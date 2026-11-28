@@ -9,6 +9,9 @@ on:
     paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
 
+# Least privilege (ADEV-374)
+permissions:
+  contents: read
 
 # ADEV-379: a new push to the same PR cancels the superseded run; main keeps every run.
 concurrency:

@@ -14,11 +14,13 @@ import { Textarea } from '@/components/ui/textarea'
 import { Trash2, Plus, Key, Copy, Check, AlertTriangle, FlaskConical, Pencil, ShieldPlus } from 'lucide-react'
 import { OAUTH_SCOPES, SCOPE_GROUPS, localizedScopeDescription, type OAuthScope } from '@/lib/oauth/oauth-scopes'
 import {
+  grantTypesForRedirectUris,
   mergeOAuthRedirectUris,
   OAUTH_REDIRECT_PRESETS,
 } from '@/lib/oauth/oauth-client-presets'
 import { useTranslations } from '@/lib/i18n/client'
 import { RichMessage, fillMessage } from '@/components/shared/RichMessage'
+import { OAuthNewClientCredentialsDialog } from '@/components/oauth-new-client-credentials-dialog'
 import { OAuthScopeGroupDialog } from '@/components/oauth-scope-group-dialog'
 import { OAuthClientEditDialog } from '@/components/oauth-client-edit-dialog'
 import { OAuthClientGuide, GRANT_TYPE_OPTIONS } from '@/components/oauth-client-guide'
@@ -63,6 +65,8 @@ export function OAuthAppManager() {
   const [selectedGrantTypes, setSelectedGrantTypes] = useState<GrantType[]>(['client_credentials'])
   const [redirectUrisInput, setRedirectUrisInput] = useState('')
   const [creating, setCreating] = useState(false)
+  // Authorization Code and Refresh Token only apply once a redirect URI exists (ADEV-401).
+  const hasRedirectUri = redirectUrisInput.split('\n').some(line => line.trim())
 
   // New client credentials (shown once)
   const [newClientCredentials, setNewClientCredentials] = useState<OAuthClientWithSecret | null>(null)
@@ -110,20 +114,12 @@ export function OAuthAppManager() {
       return
     }
 
-    if (selectedGrantTypes.length === 0) {
-      setError(t('settingsPages.apiAccess.apps.errors.grantRequired'))
-      return
-    }
-
     const redirectUris = redirectUrisInput
       .split('\n')
       .map(line => line.trim())
       .filter(Boolean)
 
-    if (selectedGrantTypes.includes('authorization_code') && redirectUris.length === 0) {
-      setError(t('settingsPages.apiAccess.apps.errors.redirectRequired'))
-      return
-    }
+    const grantTypes = redirectUris.length > 0 ? selectedGrantTypes : grantTypesForRedirectUris([])
 
     const invalidRedirect = redirectUris.find(uri => {
       try {
@@ -150,7 +146,7 @@ export function OAuthAppManager() {
           name: newAppName,
           description: newAppDescription || null,
           scopes: selectedScopes,
-          grantTypes: selectedGrantTypes,
+          grantTypes,
           redirectUris: redirectUris.length ? redirectUris : undefined,
         }),
       })
@@ -303,10 +299,13 @@ export function OAuthAppManager() {
     setEditDialogOpen(true)
   }
 
-  const testOAuthApp = async () => {
-    if (!testingClient || !testClientSecret) {
+  // `credentials` lets the just-created dialog reuse this exchange; true means it succeeded.
+  const testOAuthApp = async (credentials?: { clientId: string; clientSecret: string }): Promise<boolean> => {
+    const clientId = credentials?.clientId ?? testingClient?.clientId
+    const clientSecret = credentials?.clientSecret ?? testClientSecret
+    if (!clientId || !clientSecret) {
       setError(t('settingsPages.apiAccess.apps.errors.secretRequired'))
-      return
+      return false
     }
 
     try {
@@ -319,8 +318,8 @@ export function OAuthAppManager() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           grant_type: 'client_credentials',
-          client_id: testingClient.clientId,
-          client_secret: testClientSecret,
+          client_id: clientId,
+          client_secret: clientSecret,
         }),
       })
 
@@ -340,9 +339,11 @@ export function OAuthAppManager() {
       router.push(`/settings/api-testing?token=${encodeURIComponent(accessToken)}`)
 
       toast.success(t('settingsPages.apiAccess.apps.tokenObtained'))
+      return true
     } catch (err) {
       setError(err instanceof Error ? err.message : t('settingsPages.apiAccess.apps.errors.tokenFailedShort'))
       toast.error(err instanceof Error ? err.message : t('settingsPages.apiAccess.apps.errors.tokenFailedShort'))
+      return false
     } finally {
       setObtainingToken(false)
     }
@@ -368,106 +369,13 @@ export function OAuthAppManager() {
 
       {/* New Client Credentials Dialog */}
       {newClientCredentials && (
-        <Dialog open={!!newClientCredentials} onOpenChange={() => setNewClientCredentials(null)}>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{t('settingsPages.apiAccess.apps.createdTitle')}</DialogTitle>
-              <DialogDescription>
-                {t('settingsPages.apiAccess.apps.saveCredentialsNow')}
-              </DialogDescription>
-            </DialogHeader>
-
-            <div className="space-y-4">
-              <div>
-                <Label>{t('settingsPages.customAgents.credentials.clientId')}</Label>
-                <div className="flex items-center space-x-2 mt-1">
-                  <Input
-                    value={newClientCredentials.clientId}
-                    readOnly
-                    className="font-mono text-sm"
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => copyToClipboard(newClientCredentials.clientId, 'id')}
-                  >
-                    {copiedField === 'id' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  </Button>
-                </div>
-              </div>
-
-              <div>
-                <Label>{t('settingsPages.customAgents.credentials.clientSecret')}</Label>
-                <div className="flex items-center space-x-2 mt-1">
-                  <Input
-                    value={newClientCredentials.clientSecret}
-                    readOnly
-                    className="font-mono text-sm"
-                    type="password"
-                  />
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={() => copyToClipboard(newClientCredentials.clientSecret, 'secret')}
-                  >
-                    {copiedField === 'secret' ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
-                  </Button>
-                </div>
-                <p className="text-sm text-danger mt-2">
-                  {t('settingsPages.apiAccess.apps.secretShownOnce')}
-                </p>
-              </div>
-
-              <div className="flex flex-wrap items-center justify-end gap-2 pt-4 border-t">
-                <Button variant="outline" onClick={() => setNewClientCredentials(null)}>
-                  {t('common.close')}
-                </Button>
-                <Button
-                  onClick={async () => {
-                    setObtainingToken(true)
-                    try {
-                      const response = await fetch('/api/v1/oauth/token', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                          grant_type: 'client_credentials',
-                          client_id: newClientCredentials.clientId,
-                          client_secret: newClientCredentials.clientSecret,
-                        }),
-                      })
-
-                      if (!response.ok) {
-                        const error = await response.json()
-                        throw new Error(error.error || t('settingsPages.apiAccess.apps.errors.tokenFailed'))
-                      }
-
-                      const data = await response.json()
-                      const accessToken = data.access_token
-
-                      setNewClientCredentials(null)
-                      router.push(`/settings/api-testing?token=${encodeURIComponent(accessToken)}`)
-                      toast.success(t('settingsPages.apiAccess.apps.tokenObtained'))
-                    } catch (err) {
-                      toast.error(err instanceof Error ? err.message : t('settingsPages.apiAccess.apps.errors.tokenFailedShort'))
-                    } finally {
-                      setObtainingToken(false)
-                    }
-                  }}
-                  disabled={obtainingToken}
-                >
-                  {obtainingToken ? (
-                    t('settingsPages.apiAccess.apps.obtainingToken')
-                  ) : (
-                    <>
-                      <FlaskConical className="w-4 h-4 mr-2" />
-                      {t('settingsPages.apiAccess.apps.testNow')}
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
+        <OAuthNewClientCredentialsDialog
+          credentials={newClientCredentials}
+          copiedField={copiedField}
+          onCopy={copyToClipboard}
+          onTest={testOAuthApp}
+          onClose={() => setNewClientCredentials(null)}
+        />
       )}
 
       {/* Header */}
@@ -613,9 +521,11 @@ export function OAuthAppManager() {
 
                 <div className="flex items-center justify-between text-xs theme-text-muted">
                   <span>{t('settingsPages.apiAccess.apps.created', { date: new Date(client.createdAt).toLocaleDateString() })}</span>
-                  {client.lastUsedAt && (
-                    <span>{t('settingsPages.apiAccess.apps.lastUsed', { date: new Date(client.lastUsedAt).toLocaleDateString() })}</span>
-                  )}
+                  <span>
+                    {client.lastUsedAt
+                      ? t('settingsPages.apiAccess.apps.lastUsed', { date: new Date(client.lastUsedAt).toLocaleString() })
+                      : t('settingsPages.apiAccess.apps.neverUsed')}
+                  </span>
                 </div>
               </CardContent>
             </Card>
@@ -671,7 +581,7 @@ export function OAuthAppManager() {
               <Button variant="outline" onClick={() => setTestDialogOpen(false)}>
                 {t('common.cancel')}
               </Button>
-              <Button onClick={testOAuthApp} disabled={obtainingToken || !testClientSecret}>
+              <Button onClick={() => testOAuthApp()} disabled={obtainingToken || !testClientSecret}>
                 {obtainingToken ? t('settingsPages.apiAccess.apps.obtainingToken') : t('settingsPages.aiIntegrations.step2.testApiButton')}
               </Button>
             </div>
@@ -714,6 +624,17 @@ export function OAuthAppManager() {
               <Label>{t('settingsPages.apiAccess.apps.scopesRequired')}</Label>
               <div className="space-y-2 mt-2">
                 <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      selectScopeGroup('ci_script')
+                      setSelectedGrantTypes(['client_credentials'])
+                      setRedirectUrisInput('')
+                    }}
+                  >
+                    {t('settingsPages.apiAccess.apps.ciScriptPreset')}
+                  </Button>
                   <Button
                     size="sm"
                     variant="outline"
@@ -768,11 +689,12 @@ export function OAuthAppManager() {
             <div>
               <Label>{t('settingsPages.apiAccess.apps.grantTypesRequired')}</Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                {GRANT_TYPE_OPTIONS.map(option => (
+                {GRANT_TYPE_OPTIONS.filter(option => hasRedirectUri || option.value === 'client_credentials').map(option => (
                   <div key={option.value} className="flex items-start space-x-2">
                     <Checkbox
                       id={`grant-${option.value}`}
-                      checked={selectedGrantTypes.includes(option.value)}
+                      checked={option.value === 'client_credentials' || selectedGrantTypes.includes(option.value)}
+                      disabled={option.value === 'client_credentials'}
                       onCheckedChange={() => toggleGrantType(option.value)}
                     />
                     <label htmlFor={`grant-${option.value}`} className="text-sm cursor-pointer">
