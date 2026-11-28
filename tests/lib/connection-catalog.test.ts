@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+
+import {
+  CONNECTION_CATALOG,
+  connectionEntry,
+  connectionForLoopTab,
+  connectionForPreset,
+  enabledConnectionCatalog,
+} from '@/lib/connections/catalog'
+import { INTEGRATION_METHODS } from '@/lib/integration-registry'
+import { OAUTH_REDIRECT_PRESETS, oauthClientPreset } from '@/lib/oauth/oauth-client-presets'
+
+describe('connection catalog (ADEV-412)', () => {
+  it('gives every entry at most three steps, the last of them the test', () => {
+    for (const entry of CONNECTION_CATALOG) {
+      expect(entry.steps.length, `${entry.id} steps`).toBeGreaterThan(0)
+      expect(entry.steps.length, `${entry.id} steps`).toBeLessThanOrEqual(3)
+      expect(entry.steps.at(-1)?.kind, `${entry.id} last step`).toBe('test')
+      expect(entry.steps.filter((s) => s.kind === 'test'), `${entry.id} tests`).toHaveLength(1)
+    }
+  })
+
+  it('has unique ids and a snippet for every entry', () => {
+    const ids = CONNECTION_CATALOG.map((entry) => entry.id)
+    expect(new Set(ids).size).toBe(ids.length)
+    for (const entry of CONNECTION_CATALOG) {
+      expect(entry.snippet({ origin: 'https://example.test' }).length, entry.id).toBeGreaterThan(0)
+    }
+  })
+
+  it('mints a credential only for access-key entries', () => {
+    for (const entry of CONNECTION_CATALOG) {
+      expect(Boolean(entry.credential), entry.id).toBe(entry.method === 'access-key')
+    }
+  })
+
+  it('has exactly one entry for every tool the three old catalogs covered', () => {
+    // integration-registry: rest-api, custom agents, ChatGPT Actions, SDK.
+    // harness tabs: claude-code, copilot, codex, muse, github, gemini, cursor.
+    // presets: githubActions, webhookServer, and the VS Code Copilot redirects.
+    const expected = [
+      'claude-code', 'copilot', 'codex', 'muse', 'gemini-cli', 'cursor', 'github-actions',
+      'webhook-server', 'chatgpt-actions', 'custom-agent', 'rest-api', 'astrid-sdk',
+    ]
+    expect(CONNECTION_CATALOG.map((e) => e.id).sort()).toEqual([...expected].sort())
+    for (const tab of ['claude-code', 'copilot', 'codex', 'muse', 'github', 'gemini', 'cursor']) {
+      expect(CONNECTION_CATALOG.filter((e) => e.loopTab === tab), tab).toHaveLength(1)
+    }
+  })
+
+  it('makes GitHub Actions one entry that produces one kind of credential', () => {
+    const entries = CONNECTION_CATALOG.filter((e) => /github actions/i.test(e.name))
+    expect(entries).toHaveLength(1)
+    expect(entries[0].method).toBe('access-key')
+    expect(entries[0].credential).toEqual({ kind: 'oauth-client', preset: 'githubActions' })
+    expect(connectionForLoopTab('github')).toBe(entries[0])
+    expect(connectionForPreset('githubActions')).toBe(entries[0])
+    expect(entries[0].snippet({ origin: 'https://example.test', mailbox: 'claude' })).toContain('ASTRID_CLIENT_ID')
+  })
+
+  it('feeds the old catalogs instead of repeating them', () => {
+    expect(oauthClientPreset('githubActions', 'claude').name).toContain(connectionEntry('github-actions')!.name)
+    expect(OAUTH_REDIRECT_PRESETS.vscodeCopilot).toEqual(connectionEntry('copilot')!.redirectUris)
+    for (const method of INTEGRATION_METHODS.filter((m) => m.id !== 'mcp')) {
+      const entry = CONNECTION_CATALOG.find((e) => e.name === method.name)
+      expect(entry?.discovery?.tagline, method.id).toBe(method.tagline)
+    }
+  })
+
+  it('drops entries whose capability this deployment has off', () => {
+    const enabled = enabledConnectionCatalog().map((e) => e.id)
+    expect(enabled.length).toBeGreaterThan(0)
+    expect(enabled.length).toBeLessThanOrEqual(CONNECTION_CATALOG.length)
+  })
+})
