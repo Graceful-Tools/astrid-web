@@ -1,0 +1,44 @@
+/**
+ * ADEV-372: the second-agent security review. The ship bot holds a sensitive PR until the
+ * `agent-security-review` check exists, so the workflow must (a) post that exact check, (b)
+ * trigger on every sensitive path, and (c) keep its model token away from write powers.
+ */
+import { readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { pathTier, SECURITY_REVIEW_CHECK } from '@/scripts/lib/land-and-deploy'
+
+const workflow = readFileSync('.github/workflows/agent-security-review.yml', 'utf8')
+
+describe('agent-security-review workflow (ADEV-372)', () => {
+  it('names its job after the check the ship bot looks for', () => {
+    expect(workflow).toContain(`  ${SECURITY_REVIEW_CHECK}:\n    name: ${SECURITY_REVIEW_CHECK}`)
+  })
+
+  it('runs on pull_request, not pull_request_target', () => {
+    expect(workflow).toMatch(/^on:\n {2}pull_request:/m)
+    expect(workflow).not.toContain('pull_request_target')
+  })
+
+  it('triggers on a path of every sensitive pattern', () => {
+    const paths = [...workflow.matchAll(/^ {6}- '([^']+)'$/gm)].map(match => match[1])
+    const toRegExp = (glob: string) =>
+      new RegExp(`^${glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*/g, '\u0000').replace(/\*/g, '[^/]*').replace(/\u0000/g, '.*')}$`)
+    for (const sample of [
+      'scripts/land-and-deploy.ts', 'scripts/lib/land-and-deploy.ts', 'scripts/check-destructive-migrations.ts',
+      'scripts/lib/destructive-migrations.ts', 'scripts/lib/cloud-handoff.ts', 'scripts/deploy-preview.sh',
+      'prisma/migrations/20261128_x/migration.sql', 'prisma/schema.prisma', 'middleware.ts',
+      'lib/api-auth-middleware.ts', 'lib/list-permissions.ts', 'app/api/auth/webauthn/route.ts',
+      'app/api/v1/oauth/token/route.ts', 'package.json',
+    ]) {
+      expect(pathTier(sample), sample).toBe('sensitive')
+      expect(paths.some(glob => toRegExp(glob).test(sample)), sample).toBe(true)
+    }
+  })
+
+  it('gives the model read-only tools and no GitHub token', () => {
+    expect(workflow).toContain('--allowedTools "Read,Grep,Glob"')
+    expect(workflow).toContain('--sandbox read-only')
+    const reviewStep = workflow.slice(workflow.indexOf('- name: Review the diff'), workflow.indexOf('- name: Read the verdict'))
+    expect(reviewStep).not.toMatch(/GH_TOKEN|github\.token|GITHUB_TOKEN|mcp/i)
+  })
+})
