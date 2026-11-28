@@ -317,7 +317,14 @@ nothing. On 2026-11-24 it was renewed twice that way while the runs kept reading
   workflows. Workflows lets an agent push changes under `.github/workflows/`, so
   the ship bot (`scripts/land-and-deploy.ts`) never auto-merges a web or core PR that touches
   `.github/`, or one whose changed files it could not read in full; a human merges those
-  (ADEV-42). Without it the agent's PRs get no CI, because GitHub doesn't run workflows on events
+  (ADEV-42). A **sensitive** PR (ship and deploy scripts, migrations and `schema.prisma`,
+  middleware, `lib/api-auth*`, `lib/list-permissions.ts`, auth routes, `package.json`) lands only
+  once the `agent-security-review` check exists and passes: `.github/workflows/agent-security-review.yml`
+  has a second agent (Codex when `CODEX_AUTH_JSON` is set, else Claude) read the diff with read-only
+  tools and post a pass/fail check and comment (ADEV-372). It is not a required check, because a
+  path-filtered check must not be; the ship bot enforces it. The `open-fixall-prs.ts` string in a
+  PR body is a record, not eligibility: an `agent/` branch with a current board handoff is.
+  Without it the agent's PRs get no CI, because GitHub doesn't run workflows on events
   made with the built-in token. Core tasks (AWTD-1682) use its astrid-core access: agent runs
   push their core branch and open the PR there, and `agent-ship.yml` merges it, reading the
   token as `ASTRID_CORE_GH_TOKEN` from an `AGENT_GH_TOKEN` secret in the **`release`**

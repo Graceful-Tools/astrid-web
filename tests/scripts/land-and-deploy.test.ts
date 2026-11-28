@@ -23,7 +23,9 @@ import {
   landedDespiteError,
   landablePullRequests,
   migrationHold,
+  pathTier,
   pendingMigrations,
+  protectedPathHold,
   summary,
   taskIdsInBranch,
   tasksProductionServes,
@@ -39,7 +41,8 @@ const green = [
 
 const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
   number: 418,
-  headRefName: 'fix/awtd-1248-secure-cookie-over-http',
+  headRefName: 'agent/claude-code/AWTD-1248-secure-cookie-over-http',
+  cloudHandoffValid: true,
   body: 'Opened by the runner (`scripts/open-fixall-prs.ts`) because a scheduled session cannot run `gh`.',
   isDraft: false,
   mergeable: 'MERGEABLE',
@@ -71,7 +74,7 @@ describe('only the loop’s own work is landable', () => {
   it('a moved task with a valid handoff is landable; without one it is not', () => {
     const moved = pr({ headRefName: 'agent/claude-code/AITD-582-one-time-only-label' })
     expect(landablePullRequests([{ ...moved, cloudHandoffValid: true }]).land).toHaveLength(1)
-    expect(landablePullRequests([moved]).land).toHaveLength(0)
+    expect(landablePullRequests([{ ...moved, cloudHandoffValid: undefined }]).land).toHaveLength(0)
   })
 
   it('reads the ids out of the branch', () => {
@@ -79,17 +82,17 @@ describe('only the loop’s own work is landable', () => {
     expect(taskIdsInBranch('feat/none')).toEqual([])
   })
 
-  it('lands only PRs the runner itself opened', () => {
+  it('lands only agent handoffs, whatever the PR body says (ADEV-372)', () => {
     // A task id in the branch is not enough. When this shipped, eight
     // `fix/awtd-*` PRs were open from runs that predate the deploy permission,
-    // and Jon may have left any of them open on purpose. The marker is the
-    // line open-fixall-prs.ts writes into every PR it opens.
+    // and Jon may have left any of them open on purpose. The body marker is
+    // typeable by anyone, so it decides nothing.
     const { land, skipped } = landablePullRequests([
       pr(),
-      pr({ number: 383, body: 'Hand-written PR about the same task area.' }),
+      pr({ number: 383, headRefName: 'fix/awtd-1248-by-hand' }),
     ])
     expect(land.map(p => p.number)).toEqual([418])
-    expect(skipped[0].why).toMatch(/not opened by the runner/)
+    expect(skipped[0].why).toMatch(/not an agent handoff/)
   })
 
   it('can be told not to require the marker, for an interactive run', () => {
@@ -694,7 +697,7 @@ describe('ADEV-265: a handoff whose CI is still running is a wait the run watche
 
   it('does not count a PR that cannot land at all', () => {
     expect(decide([pr({ headRefName: 'dependabot/npm_and_yarn/x-1.0.0' })])).toEqual([])
-    expect(decide([pr({ body: 'by hand', checks: [{ name: 'E2E', bucket: 'pending' }] })])).toEqual([])
+    expect(decide([pr({ headRefName: 'fix/awtd-1-by-hand', checks: [{ name: 'E2E', bucket: 'pending' }] })])).toEqual([])
     expect(decide([pr({ checks: [{ name: 'E2E', bucket: 'fail' }, { name: 'B', bucket: 'pending' }] })])).toEqual([])
     expect(decide([pr({ mergeable: 'CONFLICTING', checks: [{ name: 'E2E', bucket: 'pending' }] })])).toEqual([])
     expect(decide([pr({ isDraft: true, checks: [{ name: 'E2E', bucket: 'pending' }] })])).toEqual([])
@@ -724,5 +727,59 @@ describe('gatePlan (ADEV-341)', () => {
 
   it('removes the worktree afterwards', () => {
     expect(plan.cleanup.args).toEqual(['worktree', 'remove', '--force', '/tmp/gate'])
+  })
+})
+
+describe('ADEV-372: three tiers of protected paths', () => {
+  it('classifies paths as workflow, sensitive or ordinary', () => {
+    expect(pathTier('.github/workflows/agent-ship.yml')).toBe('workflow')
+    for (const path of [
+      'scripts/land-and-deploy.ts', 'scripts/lib/land-and-deploy.ts', 'scripts/check-destructive-migrations.ts',
+      'scripts/lib/destructive-migrations.ts', 'scripts/lib/cloud-handoff.ts', 'scripts/deploy-preview.sh',
+      'prisma/migrations/20261128_x/migration.sql', 'prisma/schema.prisma', 'middleware.ts',
+      'lib/api-auth-middleware.ts', 'lib/list-permissions.ts', 'app/api/auth/webauthn/route.ts',
+      'app/api/v1/oauth/token/route.ts', 'package.json',
+    ]) expect(pathTier(path), path).toBe('sensitive')
+    for (const path of ['lib/utils.ts', 'package-lock.json', 'docs/github-workflows.md', 'app/page.tsx']) {
+      expect(pathTier(path), path).toBe('ordinary')
+    }
+  })
+
+  it('ordinary files carry no hold; workflow files need a person', () => {
+    expect(protectedPathHold([{ path: 'lib/utils.ts' }])).toBeNull()
+    expect(protectedPathHold([{ path: '.github/workflows/x.yml' }])).toMatch(/human reviews workflow/)
+  })
+
+  it('a sensitive change waits until the agent-security-review check exists', () => {
+    const files = [{ path: 'prisma/schema.prisma' }]
+    expect(protectedPathHold(files, [])).toMatch(/agent-security-review/)
+    expect(protectedPathHold(files, green)).toMatch(/agent-security-review/)
+    expect(protectedPathHold(files, [...green, { name: 'agent-security-review', bucket: 'pending' }])).toBeNull()
+  })
+
+  it('a test PR touching prisma/schema.prisma waits for the review, then lands once it passes', () => {
+    const files = [{ path: 'prisma/schema.prisma' }]
+    const waiting = landablePullRequests([pr({ files })])
+    expect(waiting.land).toHaveLength(0)
+    expect(waiting.skipped[0].why).toMatch(/agent-security-review/)
+    const passed = landablePullRequests([pr({ files, checks: [...green, { name: 'agent-security-review', bucket: 'pass' }] })])
+    expect(passed.land).toHaveLength(1)
+    const failed = landablePullRequests([pr({ files, checks: [...green, { name: 'agent-security-review', bucket: 'fail' }] })])
+    expect(failed.land).toHaveLength(0)
+  })
+
+  it('--reviewed lifts the workflow tier but never the sensitive one', () => {
+    const files = [{ path: 'prisma/schema.prisma' }]
+    expect(landablePullRequests([pr({ files })], { only: [418], reviewed: true }).land).toHaveLength(0)
+    const both = [{ path: '.github/workflows/x.yml' }, { path: 'middleware.ts' }]
+    expect(landablePullRequests([pr({ files: both })], { only: [418], reviewed: true }).land).toHaveLength(0)
+  })
+
+  it('a PR-body marker is not eligibility: a hand-written branch with the marker does not land', () => {
+    const { land, skipped } = landablePullRequests([pr({ headRefName: 'fix/awtd-9-x', cloudHandoffValid: undefined })])
+    expect(land).toHaveLength(0)
+    expect(skipped[0].why).toMatch(/not an agent handoff/)
+    const forged = landablePullRequests([pr({ headRefName: 'agent/claude-code/AWTD-9-x', cloudHandoffValid: false })])
+    expect(forged.land).toHaveLength(0)
   })
 })

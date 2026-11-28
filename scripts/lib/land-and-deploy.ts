@@ -46,36 +46,82 @@ export interface PullRequestSummary {
 }
 
 /**
- * Paths an agent PR may not land by itself (ADEV-42). `.github/` holds the
- * workflows (CI, the production deploy, this ship bot) and the composite
- * actions they run. Once the cloud token has the Workflows permission an agent
- * can edit them, so those PRs wait for a human merge.
+ * Paths an agent PR may not land by itself, in three tiers (ADEV-42, ADEV-372).
+ *
+ * - **workflow** — `.github/` holds the workflows (CI, the production deploy, this ship bot) and
+ *   the composite actions they run. A person runs `--reviewed`.
+ * - **sensitive** — the ship and deploy scripts, migrations and schema, auth and permissions.
+ *   Lands only once the `agent-security-review` check (a second agent, read-only) has run on the
+ *   head SHA; `landablePullRequests` then still needs every check to pass.
+ * - **ordinary** — everything else. `package-lock.json` alone is the Socket gate's.
  */
-const HUMAN_REVIEW_PREFIXES = ['.github/']
+export type PathTier = 'workflow' | 'sensitive' | 'ordinary'
+
+const WORKFLOW_PREFIXES = ['.github/']
+const SENSITIVE_PATTERNS = [
+  /^scripts\/(lib\/)?land-and-deploy/,
+  /^scripts\/check-destructive-migrations/,
+  /^scripts\/lib\/(destructive-migrations|cloud-handoff)\.ts$/,
+  /^scripts\/deploy-preview\.sh$/,
+  /^prisma\/migrations\//,
+  /^prisma\/schema\.prisma$/,
+  /^middleware/,
+  /^lib\/api-auth/,
+  /^lib\/list-permissions\.ts$/,
+  /^app\/api\/auth\//,
+  /^app\/api\/v1\/oauth\//,
+  // The file list carries no diff, so any package.json change counts: its `scripts` run in CI.
+  /^package\.json$/,
+]
+/** The check name `.github/workflows/agent-security-review.yml` posts. */
+export const SECURITY_REVIEW_CHECK = 'agent-security-review'
 /** `gh pr list --json files` stops at 100 paths; at the cap the rest are unseen. */
 const GH_FILES_CAP = 100
 
-/** Why this PR's changed files keep it from landing without a human, or null. */
-export function protectedPathHold(files: Array<{ path: string }> | undefined): string | null {
+export function pathTier(path: string): PathTier {
+  if (WORKFLOW_PREFIXES.some(prefix => path.startsWith(prefix))) return 'workflow'
+  return SENSITIVE_PATTERNS.some(pattern => pattern.test(path)) ? 'sensitive' : 'ordinary'
+}
+
+/** The unseen-files hold, which no review lifts: a reviewer can only vouch for files gh listed. */
+function unseenFilesHold(files: Array<{ path: string }> | undefined): string | null {
   if (!files) return 'changed files were not read — a human merges this one'
   if (files.length >= GH_FILES_CAP) return `${files.length}+ changed files; gh lists only ${GH_FILES_CAP}, so a human merges this one`
-  const hit = files.map(file => file.path).filter(path => HUMAN_REVIEW_PREFIXES.some(prefix => path.startsWith(prefix)))
+  return null
+}
+
+/** Why a workflow change keeps this PR from landing without a person, or null. */
+export function workflowPathHold(files: Array<{ path: string }> | undefined): string | null {
+  const unseen = unseenFilesHold(files)
+  if (unseen) return unseen
+  const hit = (files ?? []).map(file => file.path).filter(path => pathTier(path) === 'workflow')
   return hit.length ? `changes ${hit.join(', ')} — a human reviews workflow changes` : null
 }
 
-/** ADEV-325: a reviewer can only vouch for files gh actually listed. */
-function reviewedPathsVisible(files: Array<{ path: string }> | undefined): boolean {
-  return !!files && files.length < GH_FILES_CAP
+/** Why a sensitive change waits for the second-agent review, or null once that check exists. */
+export function sensitivePathHold(
+  files: Array<{ path: string }> | undefined,
+  checks: Array<{ name: string }> = [],
+): string | null {
+  const hit = (files ?? []).map(file => file.path).filter(path => pathTier(path) === 'sensitive')
+  if (!hit.length || checks.some(check => check.name === SECURITY_REVIEW_CHECK)) return null
+  return `changes ${hit.join(', ')} — waits for the ${SECURITY_REVIEW_CHECK} check on this commit`
+}
+
+/** Why this PR's changed files keep it from landing without a person or a review, or null. */
+export function protectedPathHold(
+  files: Array<{ path: string }> | undefined,
+  checks: Array<{ name: string }> = [],
+): string | null {
+  return workflowPathHold(files) ?? sensitivePathHold(files, checks)
 }
 
 /**
- * The line `scripts/open-fixall-prs.ts` writes into every PR it opens.
+ * The line `scripts/open-fixall-prs.ts` writes into a PR once it has verified the board handoff.
  *
- * This is what makes auto-landing safe to switch on in a repo that already has
- * twenty open PRs. A task id in the branch name is not enough: eight branches
- * named `fix/awtd-*` were open when this shipped, from runs that predate the
- * deploy permission, and Jon may have left any of them open on purpose. Only a
- * PR the runner itself opened is the runner's to land.
+ * A record, not a permission (ADEV-372): anyone can type this string into a PR body, so
+ * `landablePullRequests` no longer reads it. Eligibility is an `agent/` branch whose
+ * AWAITING-DEPLOY handoff on the Astrid board is current (`cloudHandoffValid`).
  */
 export const RUNNER_PR_MARKER = 'scripts/open-fixall-prs.ts'
 
@@ -129,7 +175,9 @@ export function landablePullRequests(
   prs: PullRequestSummary[],
   options: { requireRunnerMarker?: boolean; only?: number[]; reviewed?: boolean } = {},
 ): LandDecision {
-  const requireMarker = options.requireRunnerMarker ?? true
+  // ADEV-372: was the PR-body marker, which anyone can type. Now: only agent branches land
+  // unattended (and they need a valid board handoff, below); a hand-opened branch needs the flag.
+  const requireHandoff = options.requireRunnerMarker ?? true
   // `only` exists because of a real mis-land. Running with `--max-land 1` to
   // land one specific PR landed a DIFFERENT one: the cap takes the first
   // LANDABLE pr, and the intended PR happened to have a pending preview build,
@@ -144,19 +192,24 @@ export function landablePullRequests(
     const failing = checks.filter(check => check.bucket === 'fail' || check.bucket === 'cancel')
     const pending = checks.filter(check => check.bucket === 'pending')
     const passing = checks.filter(check => check.bucket === 'pass')
+    const workflowHold = workflowPathHold(pr.files)
+    const sensitiveHold = sensitivePathHold(pr.files, checks)
 
     if (only && !only.has(pr.number)) {
       skipped.push({ number: pr.number, why: 'not named by --pr' })
     } else if (!carriesTaskId(pr.headRefName)) {
       skipped.push({ number: pr.number, why: `not the loop's work (${pr.headRefName})` })
-    } else if (requireMarker && !(pr.body ?? '').includes(RUNNER_PR_MARKER)) {
-      skipped.push({ number: pr.number, why: 'not opened by the runner — a human merges this one' })
+    } else if (requireHandoff && !pr.headRefName.startsWith('agent/')) {
+      skipped.push({ number: pr.number, why: 'not an agent handoff — a human merges this one' })
     } else if (pr.headRefName.startsWith('agent/') && pr.cloudHandoffValid !== true) {
       skipped.push({ number: pr.number, why: 'cloud handoff is absent, stale, or no longer eligible on the Astrid board' })
-    } else if (protectedPathHold(pr.files) && !(only && options.reviewed && reviewedPathsVisible(pr.files))) {
+    } else if (workflowHold && !(only && options.reviewed && !unseenFilesHold(pr.files))) {
       // ADEV-325: `--reviewed --pr <n>` is a fixall session saying it read that PR's diff.
       // It lifts the workflow hold only for PRs named by `--pr`, never for unseen files.
-      skipped.push({ number: pr.number, why: protectedPathHold(pr.files)! })
+      skipped.push({ number: pr.number, why: workflowHold })
+    } else if (sensitiveHold) {
+      // ADEV-372: `--reviewed` never lifts this one; the second-agent review does.
+      skipped.push({ number: pr.number, why: sensitiveHold })
     } else if (pr.isDraft) {
       skipped.push({ number: pr.number, why: 'draft' })
     } else if (pr.mergeable === 'UNKNOWN') {

@@ -69,7 +69,6 @@ import type { OrchestrationPolicy } from '@/lib/orchestration-policy'
 import { storedGoalsAndGuardrails, type ProjectGuardrail } from '@/lib/goals-guardrails'
 import { SweepApi } from './lib/sweep-api'
 import {
-  RUNNER_PR_MARKER,
   carriesTaskId,
   deployedCompletionComment,
   deployLanded,
@@ -343,7 +342,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
 
   const isCandidate = (pr: PullRequestSummary) =>
     carriesTaskId(pr.headRefName) &&
-    (options.includeHandOpened || (pr.body ?? '').includes(RUNNER_PR_MARKER))
+    (options.includeHandOpened || pr.headRefName.startsWith('agent/'))
 
   let token: string | undefined
   for (const pr of listed.filter(pr => isCandidate(pr) && pr.headRefName.startsWith('agent/'))) {
