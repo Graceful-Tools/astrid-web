@@ -214,7 +214,15 @@
       "showSystem": "システムを表示",
       "refreshShort": "更新",
       "replyingTo": "{name}に返信中",
-      "agentThinking": "{name}が考え中..."
+      "agentThinking": "{name}が考え中...",
+      "handBack": {
+        "replyReassignReady": "返信・再割り当て・準備完了",
+        "reassignReady": "再割り当て・準備完了",
+        "replyReassign": "返信・再割り当て",
+        "reassign": "再割り当て",
+        "to": "{name} へ",
+        "handBackTo": "{name} に戻す"
+      }
     },
     "modals": {
       "deleteTitle": "タスクを削除",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "説明",
         "scopesRequired": "スコープ *",
         "aiAgentPreset": "AIエージェント",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "グラントタイプ *",
         "grantHelp": "ChatGPT などユーザーの同意が必要な連携には {code} を有効にしてください。リダイレクト URI が 1 つ以上必要です。",
         "redirectHelp": "1 行に 1 つの URL。認可コードフロー（ChatGPT、ウェブアプリ）では必須です。{appName} はここに記載された URL にのみリダイレクトします。",
@@ -1113,7 +1127,8 @@
           "updateFailed": "OAuth クライアントを更新できませんでした"
         },
         "deleteConfirm": "よろしいですか？このアプリのすべてのトークンが取り消されます。",
-        "regenerateConfirm": "クライアントシークレットを再生成しますか？古いシークレットはすぐに使えなくなります。",
+        "regenerateConfirm": "クライアントシークレットをローテーションしますか？新しいシークレットは一度だけ表示されます。古いシークレットは24時間使えるので、その間に利用側を更新してください。",
+        "deleteConfirmUsed": "このアプリを取り消しますか？最終使用：{date}。これを使っているものは、新しいクライアントIDとシークレットで再設定するまで動作しなくなります。",
         "tokenObtained": "アクセストークンを取得しました！API テストに移動します...",
         "updated": "OAuth クライアントを更新しました"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "目標をリンク",
       "unlinkGoal": "{goal} のリンクを解除",
       "viaList": "リストから",
-      "linkFailed": "目標のリンクを変更できませんでした。もう一度お試しください。"
+      "linkFailed": "目標のリンクを変更できませんでした。もう一度お試しください。",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "リストの所属ではなく、フィルター設定に基づいてタスクを表示",
       "me": "自分（{name}）",
       "assignedByFilter": "割り当て元フィルター",
+      "statusFilter": "ボード状態フィルター",
+      "allStatuses": "すべての状態",
+      "statusesShown": "{total}件中{shown}件の状態",
+      "showAllStatuses": "すべての状態を表示",
       "repeatingFilter": "繰り返しフィルター",
       "listFilter": "リストフィルター",
       "favorite": "お気に入り"

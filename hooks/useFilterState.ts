@@ -5,6 +5,7 @@ import { usePolicyEstimates } from '@/hooks/use-policy-estimates'
 import { hasListAccess } from '@/lib/list-member-utils'
 import { applyDateFilter, coreDueDateWindow, type DueDateWindow } from '@/lib/date-filter-utils'
 import { sortTasksForList } from '@/lib/task-sort'
+import { matchesStatusFilter, parseHiddenStatuses } from '@/lib/status-filter'
 import { browserCoreRules, browserRowsCore } from '@/lib/core-rules/browser'
 import { isInMyTasksScope, matchesAssigneeFilter, matchesPriorityFilter } from '@/lib/my-tasks-scope'
 import {
@@ -19,6 +20,8 @@ export interface FilterState {
   priority: number[]
   assignee: string[]
   dueDate: DueDateWindow
+  /** Board columns the list view hides (ADEV-397). */
+  hiddenStatuses: string[]
   sortBy: "auto" | "priority" | "when" | "completedAt" | "manual" | "policy"
 }
 
@@ -91,8 +94,15 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       priority: savedPriorityFilter(currentList?.filterPriority),
       assignee: savedAssigneeFilter(currentList?.filterAssignee, currentUserId),
       dueDate: savedDueDateFilter(currentList?.filterDueDate),
+      hiddenStatuses: parseHiddenStatuses(currentList?.filterHiddenStatuses),
     }),
-    [currentList?.filterPriority, currentList?.filterAssignee, currentList?.filterDueDate, currentUserId],
+    [
+      currentList?.filterPriority,
+      currentList?.filterAssignee,
+      currentList?.filterDueDate,
+      currentList?.filterHiddenStatuses,
+      currentUserId,
+    ],
   )
 
   // Regular filter state (not persisted)
@@ -103,6 +113,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
   const [filterPriority, setFilterPriority] = useState<number[]>(saved.priority)
   const [filterAssignee, setFilterAssignee] = useState<string[]>(saved.assignee)
   const [filterDueDate, setFilterDueDate] = useState<DueDateWindow>(saved.dueDate)
+  const [filterHiddenStatuses, setFilterHiddenStatuses] = useState<string[]>(saved.hiddenStatuses)
   const [sortBy, setSortBy] = useState<FilterState['sortBy']>(getValidSortBy(currentList?.sortBy))
 
   // Determine which filter set to use based on selected list
@@ -139,6 +150,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       setFilterPriority(saved.priority)
       setFilterAssignee(saved.assignee)
       setFilterDueDate(saved.dueDate)
+      setFilterHiddenStatuses(saved.hiddenStatuses)
     }
   }, [currentList?.id, saved, isMyTasks])
 
@@ -150,6 +162,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
         priority: myTasksPreferences.filters.priority,
         assignee: myTasksPreferences.filters.assignee,
         dueDate: myTasksPreferences.filters.dueDate,
+        hiddenStatuses: [] as string[],
         sortBy: myTasksPreferences.filters.sortBy
       }
       return myTasksResult
@@ -161,6 +174,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       priority: filterPriority,
       assignee: filterAssignee,
       dueDate: filterDueDate,
+      hiddenStatuses: filterHiddenStatuses,
       sortBy: sortBy
     }
     return regularListsResult
@@ -171,6 +185,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     filterPriority,
     filterAssignee,
     filterDueDate,
+    filterHiddenStatuses,
     sortBy,
     selectedListId,
     myTasksPreferences.filters
@@ -187,6 +202,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       filterPriority.length > 0 ||
       filterAssignee.length > 0 ||
       filterDueDate !== "all" ||
+      filterHiddenStatuses.length > 0 ||
       sortBy !== "auto"
     )
   }, [
@@ -196,6 +212,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     filterPriority,
     filterAssignee,
     filterDueDate,
+    filterHiddenStatuses,
     sortBy,
     myTasksPreferences.hasActiveFilters
   ])
@@ -239,6 +256,9 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
         case 'dueDate':
           setFilterDueDate(value)
           break
+        case 'hiddenStatuses':
+          setFilterHiddenStatuses(value)
+          break
         case 'sortBy':
           setSortBy(value)
           break
@@ -256,6 +276,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       setFilterPriority(saved.priority)
       setFilterAssignee(saved.assignee)
       setFilterDueDate(saved.dueDate)
+      setFilterHiddenStatuses(saved.hiddenStatuses)
       setSortBy("auto")
     }
   }, [isMyTasks, myTasksPreferences, currentList, saved])
@@ -373,6 +394,11 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       filtered = filtered.filter(task => matchesAssigneeFilter(task, activeFilters.assignee))
     }
 
+    // Board state filter: the columns the viewer hides (ADEV-397). My Tasks has none.
+    if (activeFilters.hiddenStatuses.length > 0) {
+      filtered = filtered.filter(task => matchesStatusFilter(task, activeFilters.hiddenStatuses))
+    }
+
     // Due date filter (always apply unless we know the virtual list already handled it)
     if (activeFilters.dueDate !== "all") {
       // Use date-filter-utils which correctly handles timezone for all-day vs timed tasks
@@ -436,6 +462,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     setPriority: (value: number[]) => setFilterValue('priority', value),
     setAssignee: (value: string[]) => setFilterValue('assignee', value),
     setDueDate: (value: DueDateWindow) => setFilterValue('dueDate', value),
+    setHiddenStatuses: (value: string[]) => setFilterValue('hiddenStatuses', value),
     setSortBy: (value: FilterState['sortBy']) => setFilterValue('sortBy', value),
     
     // Actions

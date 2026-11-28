@@ -214,7 +214,15 @@
       "showSystem": "Systeem tonen",
       "refreshShort": "Vernieuwen",
       "replyingTo": "Antwoord aan {name}",
-      "agentThinking": "{name} denkt na..."
+      "agentThinking": "{name} denkt na...",
+      "handBack": {
+        "replyReassignReady": "Antwoorden, toewijzen & klaar",
+        "reassignReady": "Toewijzen & klaar",
+        "replyReassign": "Antwoorden & toewijzen",
+        "reassign": "Toewijzen",
+        "to": "aan {name}",
+        "handBackTo": "Teruggeven aan {name}"
+      }
     },
     "modals": {
       "deleteTitle": "taak verwijderen",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "Beschrijving",
         "scopesRequired": "Scopes *",
         "aiAgentPreset": "AI-agent",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "Grant-typen *",
         "grantHelp": "Schakel {code} in voor ChatGPT of andere integraties met toestemming van de gebruiker. Hiervoor is minstens één redirect-URI nodig.",
         "redirectHelp": "Eén URL per regel. Vereist voor de autorisatiecode-flow (ChatGPT, webapps). {appName} verwijst alleen door naar URL’s die hier staan.",
@@ -1113,7 +1127,8 @@
           "updateFailed": "OAuth-client bijwerken mislukt"
         },
         "deleteConfirm": "Weet je het zeker? Hiermee worden alle tokens van deze app ingetrokken.",
-        "regenerateConfirm": "Clientgeheim opnieuw genereren? Het oude geheim werkt dan meteen niet meer.",
+        "regenerateConfirm": "Clientgeheim roteren? Er wordt een nieuw geheim uitgegeven dat één keer getoond wordt. Het oude blijft 24 uur werken zodat je gebruikers kunt bijwerken.",
+        "deleteConfirmUsed": "Deze app intrekken? Laatst gebruikt: {date}. Alles wat hem gebruikt stopt met werken tot het is herconfigureerd met een nieuwe client-ID en nieuw geheim.",
         "tokenObtained": "Toegangstoken ontvangen! Doorsturen naar de API-test...",
         "updated": "OAuth-client bijgewerkt"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "Doel koppelen",
       "unlinkGoal": "{goal} ontkoppelen",
       "viaList": "Van de lijst",
-      "linkFailed": "De doelkoppeling kon niet worden gewijzigd. Probeer het opnieuw."
+      "linkFailed": "De doelkoppeling kon niet worden gewijzigd. Probeer het opnieuw.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "Toon taken op basis van filterinstellingen, niet op lijstlidmaatschap",
       "me": "Ik ({name})",
       "assignedByFilter": "Toegewezen-door-filter",
+      "statusFilter": "Bordstatusfilter",
+      "allStatuses": "Alle statussen",
+      "statusesShown": "{shown} van {total} statussen",
+      "showAllStatuses": "Alle statussen tonen",
       "repeatingFilter": "Herhalingsfilter",
       "listFilter": "Lijstfilter",
       "favorite": "Favoriet"

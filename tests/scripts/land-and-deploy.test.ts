@@ -11,6 +11,7 @@ import { resolvePolicy } from '@/lib/orchestration-policy'
 import {
   astridFallbackPolicy,
   gatePlan,
+  gateEnv,
   migrationKind,
   policyHold,
 } from '@/scripts/lib/land-and-deploy'
@@ -22,6 +23,8 @@ import {
   deployVerdict,
   landedDespiteError,
   landablePullRequests,
+  landBatch,
+  servedBase,
   migrationHold,
   pendingMigrations,
   summary,
@@ -724,5 +727,60 @@ describe('gatePlan (ADEV-341)', () => {
 
   it('removes the worktree afterwards', () => {
     expect(plan.cleanup.args).toEqual(['worktree', 'remove', '--force', '/tmp/gate'])
+  })
+})
+
+describe('landBatch (ADEV-378)', () => {
+  const pr = (number: number, paths: string[] = ['lib/x.ts']) => ({
+    number,
+    headRefName: `agent/claude-code/ADEV-${number}`,
+    files: paths.map(path => ({ path })),
+  })
+
+  it('lands every eligible PR up to the cap so one deploy carries them', () => {
+    expect(landBatch([pr(1), pr(2), pr(3), pr(4), pr(5)], 4).map(p => p.number)).toEqual([1, 2, 3, 4])
+  })
+
+  it('lands only one when any PR in the batch carries a migration', () => {
+    const batch = landBatch([pr(1), pr(2, ['prisma/migrations/20261128_x/migration.sql']), pr(3)], 4)
+    expect(batch.map(p => p.number)).toEqual([1])
+  })
+
+  it('treats unread files as a possible migration', () => {
+    expect(landBatch([{ number: 1, headRefName: 'agent/claude-code/ADEV-1' }, pr(2)], 4)).toHaveLength(1)
+  })
+
+  it('lands nothing at a cap of zero', () => {
+    expect(landBatch([pr(1)], 0)).toEqual([])
+  })
+})
+
+describe('servedBase (ADEV-405)', () => {
+  const sha = 'c87db81b4564208ba5f9b7fe3e084ec49b369baa'
+
+  it('measures from the commit production serves when it is on main', () => {
+    expect(servedBase({ healthSha: sha, onMain: () => true })).toBe(sha)
+  })
+
+  it('falls back to origin/prod when production reports nothing, junk, or a commit not on main', () => {
+    expect(servedBase({ healthSha: null, onMain: () => true })).toBe('origin/prod')
+    expect(servedBase({ healthSha: 'unknown', onMain: () => true })).toBe('origin/prod')
+    expect(servedBase({ healthSha: 'abc; rm -rf /', onMain: () => true })).toBe('origin/prod')
+    expect(servedBase({ healthSha: sha, onMain: () => false })).toBe('origin/prod')
+  })
+})
+
+describe('gateEnv (ADEV-400)', () => {
+  it('drops the NODE_ENV that loadScriptEnv copied in, so next build runs as production', () => {
+    const env = gateEnv({ NODE_ENV: 'development', PATH: '/usr/bin', DATABASE_URL: 'postgres://x' })
+    expect(env.NODE_ENV).toBeUndefined()
+    expect(env.PATH).toBe('/usr/bin')
+    expect(env.DATABASE_URL).toBe('postgres://x')
+  })
+
+  it('does not change the environment it was given', () => {
+    const original: NodeJS.ProcessEnv = { NODE_ENV: 'development' }
+    gateEnv(original)
+    expect(original.NODE_ENV).toBe('development')
   })
 })

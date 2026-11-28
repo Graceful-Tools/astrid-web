@@ -214,7 +214,15 @@
       "showSystem": "Показать системные",
       "refreshShort": "Обновить",
       "replyingTo": "Ответ для {name}",
-      "agentThinking": "{name} думает..."
+      "agentThinking": "{name} думает...",
+      "handBack": {
+        "replyReassignReady": "Ответить, переназначить и готово",
+        "reassignReady": "Переназначить и готово",
+        "replyReassign": "Ответить и переназначить",
+        "reassign": "Переназначить",
+        "to": "для {name}",
+        "handBackTo": "Вернуть: {name}"
+      }
     },
     "modals": {
       "deleteTitle": "удаление задачи",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "Описание",
         "scopesRequired": "Области *",
         "aiAgentPreset": "ИИ-агент",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "Типы грантов *",
         "grantHelp": "Включите {code} для ChatGPT или других интеграций с согласием пользователя. Требуется хотя бы один URI перенаправления.",
         "redirectHelp": "По одному URL в строке. Обязательно для потока с кодом авторизации (ChatGPT, веб-приложения). {appName} будет перенаправлять только на указанные здесь URL.",
@@ -1113,7 +1127,8 @@
           "updateFailed": "Не удалось обновить OAuth-клиент"
         },
         "deleteConfirm": "Вы уверены? Все токены этого приложения будут отозваны.",
-        "regenerateConfirm": "Создать секрет клиента заново? Старый секрет сразу перестанет работать.",
+        "regenerateConfirm": "Сменить секрет клиента? Будет выдан новый секрет, он показывается один раз. Старый продолжит работать 24 часа, чтобы вы успели обновить потребителей.",
+        "deleteConfirmUsed": "Отозвать это приложение? Последнее использование: {date}. Всё, что его использует, перестанет работать, пока не будет перенастроено с новым ID клиента и секретом.",
         "tokenObtained": "Токен доступа получен! Переход к тестированию API...",
         "updated": "OAuth-клиент обновлён"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "Привязать цель",
       "unlinkGoal": "Отвязать {goal}",
       "viaList": "Из списка",
-      "linkFailed": "Не удалось изменить привязку к цели. Повторите попытку."
+      "linkFailed": "Не удалось изменить привязку к цели. Повторите попытку.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "Показывать задачи по настройкам фильтра, а не по принадлежности к списку",
       "me": "Я ({name})",
       "assignedByFilter": "Фильтр по автору назначения",
+      "statusFilter": "Фильтр по состоянию доски",
+      "allStatuses": "Все состояния",
+      "statusesShown": "{shown} из {total} состояний",
+      "showAllStatuses": "Показать все состояния",
       "repeatingFilter": "Фильтр по повторению",
       "listFilter": "Фильтр по списку",
       "favorite": "Избранное"

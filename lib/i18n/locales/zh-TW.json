@@ -214,7 +214,15 @@
       "showSystem": "顯示系統",
       "refreshShort": "重新整理",
       "replyingTo": "正在回覆 {name}",
-      "agentThinking": "{name} 正在思考..."
+      "agentThinking": "{name} 正在思考...",
+      "handBack": {
+        "replyReassignReady": "回覆、重新指派並就緒",
+        "reassignReady": "重新指派並就緒",
+        "replyReassign": "回覆並重新指派",
+        "reassign": "重新指派",
+        "to": "給 {name}",
+        "handBackTo": "交還給 {name}"
+      }
     },
     "modals": {
       "deleteTitle": "刪除任務",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "描述",
         "scopesRequired": "範圍 *",
         "aiAgentPreset": "AI 代理",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "授權類型 *",
         "grantHelp": "為 ChatGPT 或其他需要使用者同意的整合啟用 {code}。至少需要一個重新導向 URI。",
         "redirectHelp": "每行一個 URL。授權碼流程（ChatGPT、網頁應用程式）必填。{appName} 只會重新導向到此處列出的 URL。",
@@ -1113,7 +1127,8 @@
           "updateFailed": "無法更新 OAuth 用戶端"
         },
         "deleteConfirm": "確定嗎？這將撤銷此應用程式的所有權杖。",
-        "regenerateConfirm": "重新產生用戶端密鑰？舊密鑰將立即失效。",
+        "regenerateConfirm": "輪替用戶端密鑰？將發出新密鑰並僅顯示一次。舊密鑰在 24 小時內仍可使用，方便你更新呼叫端。",
+        "deleteConfirmUsed": "撤銷此應用程式？上次使用：{date}。所有使用它的服務將停止運作，直到以新的用戶端 ID 與密鑰重新設定。",
         "tokenObtained": "已取得存取權杖！正在前往 API 測試...",
         "updated": "OAuth 用戶端已更新"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "連結目標",
       "unlinkGoal": "取消連結 {goal}",
       "viaList": "來自清單",
-      "linkFailed": "無法變更目標連結。請再試一次。"
+      "linkFailed": "無法變更目標連結。請再試一次。",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "依篩選設定而非列表歸屬顯示任務",
       "me": "我（{name}）",
       "assignedByFilter": "指派者篩選",
+      "statusFilter": "看板狀態篩選",
+      "allStatuses": "所有狀態",
+      "statusesShown": "{total} 個狀態中的 {shown} 個",
+      "showAllStatuses": "顯示所有狀態",
       "repeatingFilter": "重複篩選",
       "listFilter": "列表篩選",
       "favorite": "收藏"

@@ -901,6 +901,9 @@ model UserListViewPreference {
   /// "<ProjectField.id>:<option or iteration id>" — one project-field filter
   /// on a GitHub board (AWTD-1259). No TaskList twin: it has no shared default.
   filterProjectField String?
+  /// Comma-separated board-column ids hidden in the list view (ADEV-397, lib/status-filter.ts).
+  /// No TaskList twin: it has no shared default.
+  filterHiddenStatuses String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 
@@ -1046,6 +1049,8 @@ model MCPToken {
   scope          String?
   description    String?
   expiresAt      DateTime?
+  // Throttled stamp of the last authenticated request (ADEV-403). Null = never used.
+  lastUsedAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   isActive       Boolean   @default(true)
@@ -1081,6 +1086,12 @@ model OAuthClient {
   createdAt               DateTime                 @default(now())
   updatedAt               DateTime                 @updatedAt
   lastUsedAt              DateTime?
+  /// Rotation with overlap (ADEV-402): the secret being replaced stays valid until
+  /// previousSecretExpiresAt so consumers can be updated without an outage.
+  previousClientSecret    String?
+  previousSecretExpiresAt DateTime?
+  secretRotatedAt         DateTime?
+  secretRotatedById       String?
   authorizationCodes      OAuthAuthorizationCode[]
   user                    User?                    @relation("OAuthClients", fields: [userId], references: [id], onDelete: Cascade)
   tokens                  OAuthToken[]

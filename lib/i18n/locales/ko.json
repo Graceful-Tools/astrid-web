@@ -214,7 +214,15 @@
       "showSystem": "시스템 표시",
       "refreshShort": "새로 고침",
       "replyingTo": "{name}에게 답글 작성 중",
-      "agentThinking": "{name}이(가) 생각 중..."
+      "agentThinking": "{name}이(가) 생각 중...",
+      "handBack": {
+        "replyReassignReady": "답장, 재할당 및 준비",
+        "reassignReady": "재할당 및 준비",
+        "replyReassign": "답장 및 재할당",
+        "reassign": "재할당",
+        "to": "{name}에게",
+        "handBackTo": "{name}에게 돌려주기"
+      }
     },
     "modals": {
       "deleteTitle": "작업 삭제",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "설명",
         "scopesRequired": "범위 *",
         "aiAgentPreset": "AI 에이전트",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "권한 부여 유형 *",
         "grantHelp": "ChatGPT 또는 사용자 동의가 필요한 다른 통합에는 {code} 권한 부여를 사용 설정하세요. 리디렉션 URI가 하나 이상 필요합니다.",
         "redirectHelp": "한 줄에 URL 하나. 인가 코드 흐름(ChatGPT, 웹 앱)에 필요합니다. {appName}에서는 여기에 나열된 URL로만 리디렉션합니다.",
@@ -1113,7 +1127,8 @@
           "updateFailed": "OAuth 클라이언트를 업데이트하지 못했습니다"
         },
         "deleteConfirm": "계속할까요? 이 앱의 모든 토큰이 취소됩니다.",
-        "regenerateConfirm": "클라이언트 시크릿을 재생성할까요? 기존 시크릿은 즉시 작동하지 않게 됩니다.",
+        "regenerateConfirm": "클라이언트 시크릿을 교체할까요? 새 시크릿이 한 번만 표시됩니다. 기존 시크릿은 24시간 동안 계속 작동하므로 그동안 사용처를 업데이트하세요.",
+        "deleteConfirmUsed": "이 앱을 취소할까요? 마지막 사용: {date}. 이를 사용하는 모든 것이 새 클라이언트 ID와 시크릿으로 다시 설정할 때까지 작동하지 않습니다.",
         "tokenObtained": "액세스 토큰을 받았습니다! API 테스트로 이동하는 중...",
         "updated": "OAuth 클라이언트가 업데이트되었습니다"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "목표 연결",
       "unlinkGoal": "{goal} 연결 해제",
       "viaList": "목록에서",
-      "linkFailed": "목표 연결을 변경할 수 없습니다. 다시 시도하세요."
+      "linkFailed": "목표 연결을 변경할 수 없습니다. 다시 시도하세요.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "목록 소속이 아닌 필터 설정에 따라 작업 표시",
       "me": "나 ({name})",
       "assignedByFilter": "지정한 사람 필터",
+      "statusFilter": "보드 상태 필터",
+      "allStatuses": "모든 상태",
+      "statusesShown": "상태 {total}개 중 {shown}개",
+      "showAllStatuses": "모든 상태 표시",
       "repeatingFilter": "반복 필터",
       "listFilter": "목록 필터",
       "favorite": "즐겨찾기"

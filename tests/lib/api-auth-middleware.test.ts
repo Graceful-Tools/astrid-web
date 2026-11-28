@@ -304,7 +304,10 @@ describe('validateMCPToken — expiry, deactivation, and the agent backfill', ()
     await authenticateAPI(req({ 'x-mcp-access-token': 'astrid_mcp_x' }))
 
     expect(ensureAgentUser).not.toHaveBeenCalled()
-    expect(mockPrisma.mCPToken.update).not.toHaveBeenCalled()
+    // No agent-user backfill write (the lastUsedAt stamp is the only update, ADEV-403).
+    expect(mockPrisma.mCPToken.update).not.toHaveBeenCalledWith(
+      expect.objectContaining({ data: { agentUserId: expect.anything() } }),
+    )
   })
 
   it('still authenticates when the mailbox cannot be resolved', async () => {
@@ -437,5 +440,36 @@ describe('requireScopes and getDeprecationWarning', () => {
   it('points the warning at this deployment, not a hardcoded host', () => {
     // A partner build must send its own users to its own docs.
     expect(getDeprecationWarning(auth(['*'], 'legacy_mcp'))).toContain(BRAND.domain)
+  })
+})
+
+/** ADEV-403: an access token records when it was last used, throttled. */
+describe('ADEV-403 — MCPToken lastUsedAt', () => {
+  const tokenRow = (lastUsedAt: Date | null) => ({
+    id: 't1', userId: 'u1', user: PERSON, agentUser: null, agentMailbox: null,
+    permissions: ['read'], scope: null, lastUsedAt,
+  })
+
+  it('ADEV-403: stamps lastUsedAt when a token that was never used authenticates', async () => {
+    mockPrisma.mCPToken.findFirst.mockResolvedValue(tokenRow(null))
+    await authenticateAPI(req({ 'x-mcp-access-token': 'astrid_mcp_x' }))
+    expect(mockPrisma.mCPToken.update).toHaveBeenCalledWith({
+      where: { id: 't1' },
+      data: { lastUsedAt: expect.any(Date) },
+    })
+  })
+
+  it('ADEV-403: does not write again within the throttle window', async () => {
+    mockPrisma.mCPToken.findFirst.mockResolvedValue(tokenRow(new Date(Date.now() - 60_000)))
+    await authenticateAPI(req({ 'x-mcp-access-token': 'astrid_mcp_x' }))
+    expect(mockPrisma.mCPToken.update).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-403: writes again once the window has passed, and a failed write never fails auth', async () => {
+    mockPrisma.mCPToken.findFirst.mockResolvedValue(tokenRow(new Date(Date.now() - 10 * 60_000)))
+    mockPrisma.mCPToken.update.mockRejectedValue(new Error('db down'))
+    const auth = await authenticateAPI(req({ 'x-mcp-access-token': 'astrid_mcp_x' }))
+    expect(mockPrisma.mCPToken.update).toHaveBeenCalledTimes(1)
+    expect(auth.userId).toBe('u1')
   })
 })

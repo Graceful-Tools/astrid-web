@@ -24,6 +24,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     mCPToken: {
       findFirst: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
     },
     taskList: {
       findFirst: vi.fn(),

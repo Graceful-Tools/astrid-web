@@ -236,6 +236,19 @@ export async function createOAuthClient(
   }
 }
 
+/** The replaced secret still counts while its overlap window is open (ADEV-402). */
+function matchesPreviousSecret(
+  client: { previousClientSecret: string | null; previousSecretExpiresAt: Date | null },
+  clientSecret: string,
+): boolean {
+  return (
+    !!client.previousClientSecret &&
+    !!client.previousSecretExpiresAt &&
+    client.previousSecretExpiresAt.getTime() > Date.now() &&
+    verifyClientSecret(clientSecret, client.previousClientSecret)
+  )
+}
+
 /**
  * Validate client credentials
  */
@@ -325,7 +338,10 @@ export async function validateOAuthClient(
       authMethod !== 'client_secret_post' ||
       !clientSecret ||
       !client.clientSecret ||
-      !verifyClientSecret(clientSecret, client.clientSecret)
+      !(
+        verifyClientSecret(clientSecret, client.clientSecret) ||
+        matchesPreviousSecret(client, clientSecret)
+      )
     ) {
       return null
     }
@@ -364,6 +380,8 @@ export async function getOAuthClient(clientId: string) {
       createdAt: true,
       updatedAt: true,
       lastUsedAt: true,
+      secretRotatedAt: true,
+      previousSecretExpiresAt: true,
     },
   })
 }
@@ -387,6 +405,8 @@ export async function listUserOAuthClients(userId: string) {
       createdAt: true,
       updatedAt: true,
       lastUsedAt: true,
+      secretRotatedAt: true,
+      previousSecretExpiresAt: true,
     },
     orderBy: { createdAt: 'desc' },
   })
@@ -453,6 +473,8 @@ export async function updateOAuthClient(
       createdAt: true,
       updatedAt: true,
       lastUsedAt: true,
+      secretRotatedAt: true,
+      previousSecretExpiresAt: true,
     },
   })
 }
@@ -581,6 +603,74 @@ export async function regenerateClientSecret(
   })
 
   return newSecret
+}
+
+export const DEFAULT_SECRET_OVERLAP_HOURS = 24
+export const MAX_SECRET_OVERLAP_HOURS = 24 * 30
+
+/** A rotation the caller cannot make: no such client, or a bad overlap. */
+export class SecretRotationError extends Error {
+  constructor(readonly reason: 'not_found' | 'bad_overlap', message: string) {
+    super(message)
+    this.name = 'SecretRotationError'
+  }
+}
+
+export interface RotatedClientSecret {
+  clientId: string
+  clientSecret: string
+  /** When the replaced secret stops working; null when it was revoked now. */
+  previousSecretExpiresAt: Date | null
+  rotatedAt: Date
+}
+
+/**
+ * Rotate a client's secret, keeping the client ID, scopes and history
+ * (ADEV-402). The replaced secret stays valid for `overlapHours` so consumers
+ * can be updated without an outage; 0 revokes it now. Records who rotated it.
+ */
+export async function rotateClientSecret(
+  clientId: string,
+  userId: string,
+  options: { overlapHours?: number } = {},
+): Promise<RotatedClientSecret> {
+  const overlapHours = options.overlapHours ?? DEFAULT_SECRET_OVERLAP_HOURS
+  if (!Number.isFinite(overlapHours) || overlapHours < 0 || overlapHours > MAX_SECRET_OVERLAP_HOURS) {
+    throw new SecretRotationError('bad_overlap', `overlapHours must be between 0 and ${MAX_SECRET_OVERLAP_HOURS}`)
+  }
+
+  const client = await prisma.oAuthClient.findFirst({
+    where: { clientId, userId },
+  })
+
+  if (!client || !client.isActive) {
+    throw new SecretRotationError('not_found', 'OAuth client not found or access denied')
+  }
+  if (client.tokenEndpointAuthMethod === 'none' || !client.clientSecret) {
+    throw new SecretRotationError('not_found', 'Public clients have no secret to rotate')
+  }
+
+  const newSecret = generateClientSecret()
+  const now = new Date()
+  const expiresAt = overlapHours > 0 ? new Date(now.getTime() + overlapHours * 3_600_000) : null
+
+  await prisma.oAuthClient.update({
+    where: { id: client.id },
+    data: {
+      clientSecret: hashClientSecret(newSecret),
+      previousClientSecret: expiresAt ? client.clientSecret : null,
+      previousSecretExpiresAt: expiresAt,
+      secretRotatedAt: now,
+      secretRotatedById: userId,
+    },
+  })
+
+  return {
+    clientId: client.clientId,
+    clientSecret: newSecret,
+    previousSecretExpiresAt: expiresAt,
+    rotatedAt: now,
+  }
 }
 
 /**

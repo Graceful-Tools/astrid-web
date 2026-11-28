@@ -28,6 +28,7 @@ import { audienceForTask, recordDeletion } from "@/lib/deletion-log"
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
 import { assigneeIdsOf } from '@/lib/task-assignees'
 import { withTaskRemote } from '@/lib/backends/task-remote'
+import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
 
 const log = createLogger('v1.tasks.id')
 
@@ -299,6 +300,9 @@ export const PUT = withAuth<RouteContext>(
       task.comments = [result.stateChangeComment, ...task.comments]
     }
 
+    // The response replaces the task in client state, so it carries what the GET does (ADEV-393).
+    const assignment = (await loadTaskAssignments([task])).get(task.id) ?? NO_ASSIGNMENT
+
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)
     if (deprecationWarning) {
@@ -311,6 +315,8 @@ export const PUT = withAuth<RouteContext>(
           ...withTaskRemote(task),
           listIds: task.lists?.map((list: { id: string }) => list.id) || [],
           assigneeIds: assigneeIdsOf(task),
+          assignedBy: assignment.assignedBy,
+          assignedAt: assignment.assignedAt,
         },
         meta: { apiVersion: 'v1', authSource: auth.source },
       },

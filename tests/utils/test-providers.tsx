@@ -88,7 +88,7 @@ export function makeMainContentProps(overrides: Partial<MainContentTestProps> = 
         search: { trim: () => '' },
         priority: [], assignee: [], dueDate: 'all', completed: 'default', sortBy: 'auto',
       },
-      setPriority: vi.fn(), setAssignee: vi.fn(), setDueDate: vi.fn(), setCompleted: vi.fn(), setSortBy: vi.fn(),
+      setPriority: vi.fn(), setAssignee: vi.fn(), setDueDate: vi.fn(), setHiddenStatuses: vi.fn(), setCompleted: vi.fn(), setSortBy: vi.fn(),
       hasActiveFilters: false,
       clearAllFilters: vi.fn(),
     },

@@ -214,7 +214,15 @@
       "showSystem": "System einblenden",
       "refreshShort": "Aktualisieren",
       "replyingTo": "Antwort an {name}",
-      "agentThinking": "{name} denkt nach..."
+      "agentThinking": "{name} denkt nach...",
+      "handBack": {
+        "replyReassignReady": "Antworten, zuweisen & bereit",
+        "reassignReady": "Zuweisen & bereit",
+        "replyReassign": "Antworten & zuweisen",
+        "reassign": "Zuweisen",
+        "to": "an {name}",
+        "handBackTo": "An {name} zurückgeben"
+      }
     },
     "modals": {
       "deleteTitle": "Aufgabe löschen",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "Beschreibung",
         "scopesRequired": "Bereiche *",
         "aiAgentPreset": "KI-Agent",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "Grant-Typen *",
         "grantHelp": "Aktiviere {code} für ChatGPT oder andere Integrationen mit Benutzerzustimmung. Dafür ist mindestens eine Weiterleitungs-URI nötig.",
         "redirectHelp": "Eine URL pro Zeile. Erforderlich für den Authorization-Code-Flow (ChatGPT, Web-Apps). {appName} leitet nur an die hier aufgeführten URLs weiter.",
@@ -1113,7 +1127,8 @@
           "updateFailed": "OAuth-Client konnte nicht aktualisiert werden"
         },
         "deleteConfirm": "Bist du sicher? Dadurch werden alle Tokens dieser App widerrufen.",
-        "regenerateConfirm": "Client-Secret neu generieren? Das alte Secret funktioniert dann sofort nicht mehr.",
+        "regenerateConfirm": "Client-Secret rotieren? Ein neues Secret wird einmalig angezeigt. Das alte Secret funktioniert noch 24 Stunden, damit du die Verbraucher aktualisieren kannst.",
+        "deleteConfirmUsed": "Diese App widerrufen? Zuletzt verwendet: {date}. Alles, was sie nutzt, funktioniert nicht mehr, bis es mit neuer Client-ID und neuem Secret konfiguriert wird.",
         "tokenObtained": "Zugriffstoken erhalten! Weiterleitung zum API-Test...",
         "updated": "OAuth-Client aktualisiert"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "Ziel verknüpfen",
       "unlinkGoal": "{goal} lösen",
       "viaList": "Von der Liste",
-      "linkFailed": "Die Zielverknüpfung konnte nicht geändert werden. Versuche es erneut."
+      "linkFailed": "Die Zielverknüpfung konnte nicht geändert werden. Versuche es erneut.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "Aufgaben anhand der Filtereinstellungen anzeigen, nicht anhand der Listenzugehörigkeit",
       "me": "Ich ({name})",
       "assignedByFilter": "Filter „Zugewiesen von“",
+      "statusFilter": "Board-Status-Filter",
+      "allStatuses": "Alle Status",
+      "statusesShown": "{shown} von {total} Status",
+      "showAllStatuses": "Alle Status anzeigen",
       "repeatingFilter": "Wiederholungsfilter",
       "listFilter": "Listenfilter",
       "favorite": "Favorit"

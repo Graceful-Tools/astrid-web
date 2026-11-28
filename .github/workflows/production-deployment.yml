@@ -60,6 +60,10 @@ env:
   # PRODUCTION_URL repository variable; unset, it is Astrid's (AWTD-1280).
   PRODUCTION_URL: ${{ vars.PRODUCTION_URL || 'https://astrid.cc' }}
 
+# Least privilege (ADEV-374): jobs that need more declare it themselves.
+permissions:
+  contents: read
+
 jobs:
   # Job 1: Quality Gates (Tests, Linting, Build)
   quality-gates:
@@ -225,8 +229,15 @@ jobs:
           node-version-file: .nvmrc
           cache: 'npm'
 
-      - name: Install Dependencies
-        run: npm ci
+      # ADEV-374: this job holds the production database secrets from the next step on,
+      # so no dependency install script may run in it. Prisma's CLI needs none: the
+      # engines ship in the package and `prisma generate` runs explicitly below.
+      - name: Install Dependencies (no install scripts)
+        run: |
+          npm ci --ignore-scripts
+          # Only Prisma's own install scripts run: @prisma/engines' postinstall fetches
+          # the schema engine the migration steps below need.
+          npm rebuild prisma @prisma/engines
 
       - name: Clear Stale Migration Locks
         env:
@@ -416,7 +427,7 @@ jobs:
 
       - name: Install Vercel CLI
         if: steps.fresh.outputs.superseded != 'true'
-        run: npm install --global vercel@latest
+        run: npm install --global vercel@68.0.0
 
       - name: Pull Vercel Environment Information
         if: steps.fresh.outputs.superseded != 'true'
@@ -614,8 +625,16 @@ jobs:
           # Contents + Workflows write) lifts that; without it this behaves as before.
           token: ${{ secrets.PROD_POINTER_TOKEN || github.token }}
 
+      # ADEV-405: GitHub refuses this push whenever the deployed commits change
+      # .github/workflows/ (no `workflows` permission), which is most deploys now.
+      # Production is already live and verified by then, and the ship bot reads the
+      # served commit from /api/health, so a refused push warns instead of marking a
+      # successful deploy as failed.
       - name: Point prod at the deployed commit
-        run: bash scripts/advance-prod-branch.sh "$GITHUB_SHA"
+        run: |
+          if ! bash scripts/advance-prod-branch.sh "$GITHUB_SHA"; then
+            echo "::warning title=prod pointer not moved::production serves ${GITHUB_SHA::8}, but the prod branch could not be pushed (a workflow file changed). /api/health stays the source of truth (ADEV-405)."
+          fi
 
   # Job 5 (Update AI Agent Tasks) was REMOVED — AWTD-868.
   #

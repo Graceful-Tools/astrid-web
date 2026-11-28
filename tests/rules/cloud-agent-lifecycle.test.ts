@@ -23,6 +23,24 @@ describe('cloud agent lifecycle wiring', () => {
     expect(activation['continue-on-error']).toBeUndefined()
     expect(steps.find((step: { name?: string }) => step.name === 'Build Astrid MCP transport').if).toBeUndefined()
   })
+  it('ADEV-369: cloud agent allowlist cannot merge PRs or run arbitrary node', () => {
+    const line = read(AGENT_RUN).split('\n').find((l) => l.includes('--allowedTools'))
+    expect(line).toBeDefined()
+    const tools = line!.match(/--allowedTools "([^"]*)"/)![1].split(',')
+    const bash = tools.filter((t) => t.startsWith('Bash(')).map((t) => t.slice(5, -1))
+    // A pattern can run a command when its wildcard prefix covers it.
+    const covers = (pattern: string, command: string) =>
+      pattern.endsWith('*') ? command.startsWith(pattern.slice(0, -1)) : pattern === command
+    for (const command of ['gh pr merge 1', 'gh pr merge --auto 1', 'gh pr close 1', 'gh pr edit 1']) {
+      expect(bash.filter((p) => covers(p, command)), command).toEqual([])
+    }
+    for (const sub of ['create', 'view', 'list', 'checks', 'comment']) {
+      expect(bash.some((p) => covers(p, `gh pr ${sub} 1`)), sub).toBe(true)
+    }
+    expect(bash).not.toContain('node *')
+    expect(bash.filter((p) => covers(p, 'node -e "1"'))).toEqual([])
+    expect(bash).toContain('node scripts/*')
+  })
   it('keeps workers production-free with bounded runs and durable outcomes', () => {
     const source = read('.github/workflows/agent-run.yml')
     const workflow = yaml.load(source)
@@ -352,7 +370,11 @@ describe('the loop keeps itself going without the scheduler', () => {
     expect(workflow.jobs.chain.needs).toBe('run')
     // The agent's own token: Contents write is all a repository_dispatch needs,
     // and production-deployment.yml does not listen for one.
-    expect(workflow.jobs.chain.env.GH_TOKEN).toBe('${{ secrets.AGENT_GH_TOKEN }}')
+    // ADEV-364: minted per run from the Astrid Agent CI app, with Contents write only.
+    const mint = workflow.jobs.chain.steps.find((s: { id?: string }) => s.id === 'app-token')
+    expect(mint.with['permission-contents']).toBe('write')
+    expect(Object.keys(mint.with).filter((k) => k.startsWith('permission-') && k !== 'permission-contents')).toEqual([])
+    expect(JSON.stringify(workflow)).not.toMatch(/AGENT_GH_TOKEN/)
     // The token is an `agent` environment secret: the first chained run's gh
     // call failed with an empty GH_TOKEN because this job named no environment.
     expect(workflow.jobs.chain.environment).toBe(workflow.jobs.run.environment)
@@ -401,7 +423,7 @@ describe('the loop keeps itself going without the scheduler', () => {
       }
       const result = runWorkflowStep(workflowStep(AGENT_RUN, 'chain', CHAIN_STEP), {
         cwd: dir,
-        env: { PATH: `${dir}:${process.env.PATH}`, GH_REPO: 'Graceful-Tools/astrid-web', DEPTH: depth, MAX_CHAIN: max, VERDICTS: root },
+        env: { PATH: `${dir}:${process.env.PATH}`, GH_TOKEN: 'token', GH_REPO: 'Graceful-Tools/astrid-web', DEPTH: depth, MAX_CHAIN: max, VERDICTS: root },
       })
       const calls = existsSync(join(dir, 'gh-calls')) ? read(join(dir, 'gh-calls')).trim() : ''
       return { ...result, calls }
@@ -528,7 +550,7 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
     expect(checkout.run).toContain("'!gh auth git-credential'")
     expect(checkout.run).toContain('push --dry-run')
     expect(checkout.run).toMatch(/::error::\$\{MESSAGE\}/)
-    expect(checkout.run).toContain('Contents and Pull requests read/write, Actions read-only')
+    expect(checkout.run).toContain('Astrid Agent CI app is installed on it with Contents and Pull requests write')
     expect(yaml.load(read(AGENT_RUN)).jobs.run.env.ASTRID_CORE_REPO).toBe('Graceful-Tools/astrid-core')
   })
 
@@ -545,8 +567,8 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
     expect(claude).toContain('--add-dir "${ASTRID_CORE_DIR}"')
     expect(claude).toContain('Bash(cargo *)')
     // ADEV-89: core's size gate is a node script; without this an unattended run stalls on approval.
-    // ADEV-338 widened it to `node *`, which covers scripts/ too.
-    expect(claude).toContain('Bash(node *)')
+    // ADEV-369 narrowed ADEV-338's `node *` back to scripts/ only.
+    expect(claude).toContain('Bash(node scripts/*)')
     expect(step('Preserve unfinished astrid-core work')['working-directory']).toBe('${{ env.ASTRID_CORE_DIR }}')
   })
 
@@ -575,7 +597,11 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
 
   it('AWTD-1682: the ship workflow lands core handoffs with a token that can write there', () => {
     const ship = yaml.load(read('.github/workflows/agent-ship.yml'))
-    expect(ship.jobs.ship.env.ASTRID_CORE_GH_TOKEN).toBe('${{ secrets.AGENT_GH_TOKEN }}')
+    // ADEV-364: an Astrid Agent CI app token scoped to astrid-core, exported by a step.
+    const mint = ship.jobs.ship.steps.find((s: { id?: string }) => s.id === 'core-token')
+    expect(mint.with.repositories).toBe('astrid-core')
+    expect(mint.with['permission-actions']).toBeUndefined()
+    expect(read('.github/workflows/agent-ship.yml')).toContain('ASTRID_CORE_GH_TOKEN=${CORE_TOKEN}')
     expect(read('.github/workflows/agent-ship.yml')).toContain('--max-land 1 --core-repo Graceful-Tools/astrid-core')
   })
 

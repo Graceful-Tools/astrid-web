@@ -214,7 +214,15 @@
       "showSystem": "Afficher le système",
       "refreshShort": "Actualiser",
       "replyingTo": "Réponse à {name}",
-      "agentThinking": "{name} réfléchit..."
+      "agentThinking": "{name} réfléchit...",
+      "handBack": {
+        "replyReassignReady": "Répondre, réattribuer et prêt",
+        "reassignReady": "Réattribuer et prêt",
+        "replyReassign": "Répondre et réattribuer",
+        "reassign": "Réattribuer",
+        "to": "à {name}",
+        "handBackTo": "Rendre à {name}"
+      }
     },
     "modals": {
       "deleteTitle": "supprimer la tâche",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "Description",
         "scopesRequired": "Portées *",
         "aiAgentPreset": "Agent IA",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "Types d’autorisation *",
         "grantHelp": "Activez {code} pour ChatGPT ou d’autres intégrations avec consentement de l’utilisateur. Au moins une URI de redirection est requise.",
         "redirectHelp": "Une URL par ligne. Requis pour le flux par code d’autorisation (ChatGPT, applications web). {appName} ne redirigera que vers les URL indiquées ici.",
@@ -1113,7 +1127,8 @@
           "updateFailed": "Impossible de mettre à jour le client OAuth"
         },
         "deleteConfirm": "Êtes-vous sûr ? Tous les jetons de cette application seront révoqués.",
-        "regenerateConfirm": "Régénérer le secret client ? L’ancien secret cessera de fonctionner immédiatement.",
+        "regenerateConfirm": "Faire pivoter le secret client ? Un nouveau secret est émis et affiché une seule fois. L’ancien reste valide 24 heures pour mettre à jour les consommateurs.",
+        "deleteConfirmUsed": "Révoquer cette app ? Dernière utilisation : {date}. Tout ce qui l’utilise cessera de fonctionner jusqu’à reconfiguration avec un nouvel ID et un nouveau secret client.",
         "tokenObtained": "Jeton d’accès obtenu ! Redirection vers le test de l’API...",
         "updated": "Client OAuth mis à jour"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "Lier un objectif",
       "unlinkGoal": "Délier {goal}",
       "viaList": "Depuis la liste",
-      "linkFailed": "Impossible de modifier le lien avec l'objectif. Réessayez."
+      "linkFailed": "Impossible de modifier le lien avec l'objectif. Réessayez.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "Afficher les tâches selon les filtres, et non selon l'appartenance à la liste",
       "me": "Moi ({name})",
       "assignedByFilter": "Filtre « assigné par »",
+      "statusFilter": "Filtre d’état du tableau",
+      "allStatuses": "Tous les états",
+      "statusesShown": "{shown} états sur {total}",
+      "showAllStatuses": "Afficher tous les états",
       "repeatingFilter": "Filtre de répétition",
       "listFilter": "Filtre de liste",
       "favorite": "Favoris"

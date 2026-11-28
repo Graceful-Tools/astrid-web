@@ -10,6 +10,12 @@ on:
 permissions:
   contents: read
 
+
+# ADEV-379: a new push to the same PR cancels the superseded run; main keeps every run.
+concurrency:
+  group: security-gates-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   dependency-review:
     if: github.event_name == 'pull_request'

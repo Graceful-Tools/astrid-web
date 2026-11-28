@@ -214,7 +214,15 @@
       "showSystem": "Show system",
       "refreshShort": "Refresh",
       "replyingTo": "Replying to {name}",
-      "agentThinking": "{name} is thinking..."
+      "agentThinking": "{name} is thinking...",
+      "handBack": {
+        "replyReassignReady": "Reply, Reassign & Ready",
+        "reassignReady": "Reassign & Ready",
+        "replyReassign": "Reply & Reassign",
+        "reassign": "Reassign",
+        "to": "to {name}",
+        "handBackTo": "Hand back to {name}"
+      }
     },
     "modals": {
       "deleteTitle": "Delete Task",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "Description",
         "scopesRequired": "Scopes *",
         "aiAgentPreset": "AI Agent",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "Grant Types *",
         "grantHelp": "Enable {code} for ChatGPT or other user-consented integrations. It requires at least one redirect URI.",
         "redirectHelp": "One URL per line. Required for authorization code flow (ChatGPT, web apps). {appName} will only redirect to URLs listed here.",
@@ -1113,7 +1127,8 @@
           "updateFailed": "Failed to update OAuth client"
         },
         "deleteConfirm": "Are you sure? This will revoke all tokens for this app.",
-        "regenerateConfirm": "Regenerate client secret? The old secret will stop working immediately.",
+        "regenerateConfirm": "Rotate client secret? A new secret is issued and shown once. The old secret keeps working for 24 hours so you can update consumers.",
+        "deleteConfirmUsed": "Revoke this app? It was last used {date}. Everything using it stops working until reconfigured with a new client ID and secret.",
         "tokenObtained": "Access token obtained! Redirecting to API testing...",
         "updated": "OAuth client updated"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "Link a goal",
       "unlinkGoal": "Unlink {goal}",
       "viaList": "From the list",
-      "linkFailed": "Could not change the goal link. Try again."
+      "linkFailed": "Could not change the goal link. Try again.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "Show tasks based on filter settings, not list membership",
       "me": "Me ({name})",
       "assignedByFilter": "Assigned by filter",
+      "statusFilter": "Board state filter",
+      "allStatuses": "All states",
+      "statusesShown": "{shown} of {total} states",
+      "showAllStatuses": "Show all states",
       "repeatingFilter": "Repeating filter",
       "listFilter": "List filter",
       "favorite": "Favorite"

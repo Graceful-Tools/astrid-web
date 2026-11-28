@@ -35,6 +35,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { DEFAULT_LIST_SHOW_SUBTASKS } from "@/lib/list-subtask-visibility"
 import { apiPatch } from '@/lib/api'
 import { ProjectFieldFilterSelect } from "./list-settings/ProjectFieldFilterSelect"
+import { StatusFilterSelect } from "./list-settings/StatusFilterSelect"
 import { coreDueDateWindow } from "@/lib/date-filter-utils"
 import { coreSortBy } from "@/lib/task-sort"
 
@@ -202,6 +203,7 @@ export function ListSortAndFilters({
       filterPriority: "all",
       filterInLists: "dont_filter",
       filterProjectField: null,
+      filterHiddenStatuses: null,
       sortBy: "auto"
     }
 
@@ -225,7 +227,8 @@ export function ListSortAndFilters({
     filterRepeating !== "all" ||
     filterPriority !== "all" ||
     filterInLists !== "dont_filter" ||
-    Boolean(list.filterProjectField)
+    Boolean(list.filterProjectField) ||
+    Boolean(list.filterHiddenStatuses)
   )
 
   const members = getDefaultAssigneeOptions()
@@ -312,6 +315,12 @@ export function ListSortAndFilters({
           <SelectItem value="current_user">{currentUserLabel}</SelectItem>
           {members.map(member => <MemberItem key={member.id} member={member} />)}
         </FilterRow>
+
+        {/* Hide one or more board states, custom ones included (ADEV-397) */}
+        <StatusFilterSelect
+          list={list}
+          onChange={(value) => onUpdate({ ...list, filterHiddenStatuses: value })}
+        />
 
         {/* Filter by a GitHub project field — only renders on a GitHub board (AWTD-1259) */}
         <ProjectFieldFilterSelect

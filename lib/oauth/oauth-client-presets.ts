@@ -43,6 +43,27 @@ const PRESET_LABELS: Record<OAuthClientPreset, string> = {
   webhookServer: 'Webhook server',
 }
 
+/**
+ * Grant types a client needs, decided by whether it has a redirect URI
+ * (ADEV-401). A server-to-server client has none and gets client_credentials
+ * alone; authorization_code and refresh_token only make sense with a redirect.
+ */
+export function grantTypesForRedirectUris(redirectUris: readonly string[]): string[] {
+  return redirectUris.length > 0
+    ? ['client_credentials', 'authorization_code', 'refresh_token']
+    : ['client_credentials']
+}
+
+/** A copy-able exchange of a client's secret for a bearer token. The secret is read from the environment, never inlined. */
+export function clientCredentialsCurl(origin: string, clientId: string): string {
+  return [
+    `curl -X POST ${origin}/api/v1/oauth/token \\`,
+    '  -d grant_type=client_credentials \\',
+    `  -d client_id=${clientId} \\`,
+    '  -d client_secret=$ASTRID_CLIENT_SECRET',
+  ].join('\n')
+}
+
 export function isOAuthClientPreset(value: unknown): value is OAuthClientPreset {
   return typeof value === 'string' && value in PRESET_LABELS
 }

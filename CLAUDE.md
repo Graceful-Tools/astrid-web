@@ -21,7 +21,8 @@ lives in exactly one place:
 
 ## Critical rules
 
-1. **Production deploys are MANUAL — pushing to `main` does NOT ship.** True by
+1. **Pushing to `main` does NOT ship. A deploy runs only when something dispatches the workflow:** the
+   ship bot after green gates, an agent after green gates (rule 3), or Jon. True by
    construction since 2026-08-18 (#204): `.github/workflows/production-deployment.yml`
    is `workflow_dispatch` only. Deploy from the Actions tab or with
    `./scripts/deploy-preview.sh --production`.
@@ -71,6 +72,9 @@ lives in exactly one place:
    cleanup need no review. High risk = destructive DB changes, user-data loss or exposure,
    money or acting as Jon outside the repos, credentials only Jon holds.
    (docs/FIXALL_WORKFLOW.md → *Autonomy*)
+
+8. **Rules every harness carries:** never print secrets and never merge your own PR
+   (docs/FIXALL_WORKFLOW.md → *Rules every harness carries*).
 
 ---
 

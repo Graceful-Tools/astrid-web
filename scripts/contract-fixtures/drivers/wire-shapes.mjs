@@ -309,6 +309,8 @@ function task(id, scalars, relations) {
       blocks: [],
       nextOccurrences: [],
       fieldValues: [],
+      // The `assigned` TaskEvent rows (ADEV-393); read, never sent as such.
+      events: [],
       ...relations,
     },
   )
@@ -422,7 +424,12 @@ function cursorPage() {
   })
 }
 
-const readTask = (rec) => shapeV1Task(read(rec, { include: V1_TASK_READ_INCLUDE }))
+// `assignment` is what loadTaskAssignments reads off the TaskEvent trail (ADEV-393).
+const readTask = (rec, assignment) => shapeV1Task(read(rec, { include: V1_TASK_READ_INCLUDE }), assignment)
+const AGENT_ASSIGNMENT = {
+  assignedBy: { id: 'ai-agent-claude', name: 'Claude Agent', image: null, isAIAgent: true },
+  assignedAt: T0.toISOString(),
+}
 
 // The route hydrates the viewer's favorite and view preferences onto the row before shaping.
 function readList(rec, viewer) {
@@ -460,15 +467,15 @@ const surfaces = [
     name: 'task.read',
     route: 'GET /api/v1/tasks/:id',
     shaper: 'V1_TASK_READ_INCLUDE → shapeV1Task (lib/tasks/v1-task-shape.ts)',
-    note: 'A classic task: nextOccurrenceId is null (present); remote, syncState and fields are absent.',
+    note: 'A classic task: nextOccurrenceId is null (present); remote, syncState and fields are absent. assignedBy and assignedAt are null (present): the TaskEvent trail names nobody else.',
     body: wire({ task: readTask(classicTask), meta: META }),
   },
   {
     name: 'task.event',
     route: 'SSE task_created / task_updated → data.v1Task',
     shaper: 'V1_TASK_READ_INCLUDE → shapeV1Task, via loadV1TaskForEvent (lib/tasks/v1-task-shape.ts)',
-    note: 'The single read\'s shaper, here on a GitHub-backed task in spawn mode: remote, syncState, fields and nextOccurrenceId all carry values. data.task beside it is the lean agent projection, which the app clients do not decode.',
-    body: wire({ taskId: GITHUB_TASK, v1Task: readTask(githubTask) }),
+    note: 'The single read\'s shaper, here on a GitHub-backed task in spawn mode: remote, syncState, fields and nextOccurrenceId all carry values, and so do assignedBy/assignedAt (ADEV-393: an agent gave it its current assignee; never an email). data.task beside it is the lean agent projection, which the app clients do not decode.',
+    body: wire({ taskId: GITHUB_TASK, v1Task: readTask(githubTask, AGENT_ASSIGNMENT) }),
   },
   {
     name: 'list.read',

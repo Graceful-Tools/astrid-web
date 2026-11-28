@@ -9,7 +9,7 @@ Read and follow, in this order:
 
 Work at most $ASTRID_FIXALL_MAX_TASKS task. Finish by pushing a branch named
 agent/$ASTRID_FIXALL_HARNESS/<task-key>, opening one PR with the task link, and
-commenting the PR URL on the task. Do not merge and do not deploy.
+commenting the PR URL on the task. Do not merge and do not deploy. Never print secrets.
 
 Read `.agent-output/preflight.json` for this run's queue and attention.
 An attention task with `resume` metadata is a human reply to your own handback:
@@ -102,6 +102,13 @@ from rather than nothing. Do not start anything large after that.
 `npm run ci:logs -- --pr <number>` (or `--branch <name>` / `--run <id>`, and `--tail <lines>`;
 add `--repo Graceful-Tools/astrid-core` for a core PR). A task that needs a Mac (titled `[mac]`)
 is not yours.
+
+**Blocked only by the environment** (needs the Mac: an emulator, the self-hosted iOS runner,
+sibling checkouts, local credentials)? Do not reassign the task to Jon (ADEV-363). Leave it
+Ready, assigned to your mailbox, and comment `NEEDS-MAC: <what it needs>` as the first words
+of the comment; cloud runs then skip it and the local `/fixall` takes it first. Only a
+genuinely human step (a credential, a high-risk Decision) goes to Jon, as an item on
+"Jon's setup checklist".
 
 End your output with exactly one line of its own, starting at column 0:
 

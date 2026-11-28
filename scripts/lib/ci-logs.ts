@@ -1,7 +1,7 @@
 /**
  * Read CI logs from inside a cloud agent run (ADEV-338).
  *
- * The Claude step's GH_TOKEN is AGENT_GH_TOKEN, which has no Actions access, so `gh run view`
+ * The Claude step's GH_TOKEN was once a token with no Actions access, so `gh run view`
  * answered 403 and 17 runs handed a task back for want of a CI log. Since 2026-11-27 that token
  * carries Actions: Read on every app repo it covers (ADEV-340, Jon's decision: one token to renew,
  * not a second Actions-only secret, and never the job's write-scoped `github.token`). So this
@@ -55,7 +55,7 @@ export function parseCiLogsArgs(argv: readonly string[]): CiLogsArgs {
 
 /** The environment for a `gh` read: the agent's own GH_TOKEN, and no prompts. */
 export function ciLogsEnv(env: Record<string, string | undefined>): Record<string, string | undefined> {
-  if (!env.GH_TOKEN) throw new Error('GH_TOKEN is not set: agent-run.yml passes AGENT_GH_TOKEN, which reads Actions (ADEV-340)')
+  if (!env.GH_TOKEN) throw new Error('GH_TOKEN is not set: agent-run.yml exports the Astrid Agent CI app token, which reads Actions (ADEV-340, ADEV-364)')
   return { ...env, GH_PROMPT_DISABLED: '1' }
 }
 

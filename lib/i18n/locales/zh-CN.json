@@ -214,7 +214,15 @@
       "showSystem": "显示系统",
       "refreshShort": "刷新",
       "replyingTo": "正在回复 {name}",
-      "agentThinking": "{name} 正在思考..."
+      "agentThinking": "{name} 正在思考...",
+      "handBack": {
+        "replyReassignReady": "回复、重新分配并就绪",
+        "reassignReady": "重新分配并就绪",
+        "replyReassign": "回复并重新分配",
+        "reassign": "重新分配",
+        "to": "给 {name}",
+        "handBackTo": "交还给 {name}"
+      }
     },
     "modals": {
       "deleteTitle": "删除任务",
@@ -1089,6 +1097,12 @@
         "descriptionLabel": "描述",
         "scopesRequired": "作用域 *",
         "aiAgentPreset": "AI 智能体",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "授权类型 *",
         "grantHelp": "为 ChatGPT 或其他需要用户同意的集成启用 {code}。至少需要一个重定向 URI。",
         "redirectHelp": "每行一个 URL。授权码流程（ChatGPT、Web 应用）必填。{appName} 只会重定向到此处列出的 URL。",
@@ -1113,7 +1127,8 @@
           "updateFailed": "无法更新 OAuth 客户端"
         },
         "deleteConfirm": "确定吗？这将撤销此应用的所有令牌。",
-        "regenerateConfirm": "重新生成客户端密钥？旧密钥将立即失效。",
+        "regenerateConfirm": "轮换客户端密钥？将签发新密钥并仅显示一次。旧密钥在 24 小时内仍可使用，方便你更新调用方。",
+        "deleteConfirmUsed": "撤销此应用？上次使用：{date}。所有使用它的服务将停止工作，直到用新的客户端 ID 和密钥重新配置。",
         "tokenObtained": "已获取访问令牌！正在跳转到 API 测试...",
         "updated": "OAuth 客户端已更新"
       },
@@ -2069,7 +2084,23 @@
       "linkGoal": "关联目标",
       "unlinkGoal": "取消关联 {goal}",
       "viaList": "来自列表",
-      "linkFailed": "无法更改目标关联。请重试。"
+      "linkFailed": "无法更改目标关联。请重试。",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2315,10 @@
       "savedFilterDescription": "根据筛选设置而非列表归属显示任务",
       "me": "我（{name}）",
       "assignedByFilter": "分配者筛选",
+      "statusFilter": "看板状态筛选",
+      "allStatuses": "所有状态",
+      "statusesShown": "{total} 个状态中的 {shown} 个",
+      "showAllStatuses": "显示所有状态",
       "repeatingFilter": "重复筛选",
       "listFilter": "列表筛选",
       "favorite": "收藏"
