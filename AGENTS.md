@@ -62,6 +62,8 @@ exactly one place:
   `codex@<agent-domain>` polling identity. It is not the cloud OpenAI agent
   (`openai@<agent-domain>`) and must never claim that agent's assignments.
 - Codex's queue mailbox is `codex`: `--harness codex` for the queue, `--agent codex` to claim.
+- Rules every harness carries: never print secrets and never merge
+  (docs/FIXALL_WORKFLOW.md → *Rules every harness carries*).
 - Response style: lead with the outcome, reference files as `path:line`, keep turns short.
 
 ---

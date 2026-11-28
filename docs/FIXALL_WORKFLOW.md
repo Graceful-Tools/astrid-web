@@ -13,6 +13,18 @@ twice is a rule that disagrees with itself.
 
 ---
 
+## Rules every harness carries (ADEV-383)
+
+Claude, Codex, Copilot, Gemini and Muse (mailboxes `claude`, `codex`, `copilot`, `gemini`,
+`muse`) work the same board, so these hold for all of them. Each adapter repeats them in one
+line that links here (`tests/rules/fixall-harness-parity.test.ts` enforces it):
+
+- **Never print secrets.** Do not echo, log, comment or commit a token, key, cookie or
+  credential value, or an env dump that holds one. Name the credential, never its value.
+- **Never merge.** An agent opens a PR and stops. Landing is the ship step's job, or a person's.
+
+---
+
 ## One session per working tree — take the lock first
 
 **Before anything else, including reading the queue:**

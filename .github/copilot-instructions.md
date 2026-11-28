@@ -8,9 +8,12 @@ Before changing code, read [ASTRID.md](../ASTRID.md).
   [docs/FIXALL_WORKFLOW.md](../docs/FIXALL_WORKFLOW.md), then
   [docs/FIXALL_WEB.md](../docs/FIXALL_WEB.md). Your mailbox is `copilot`.
 - For which machine and harness runs what, and where secrets live, read
-  [docs/AGENT_FLEET.md](../docs/AGENT_FLEET.md). You run with
-  `ASTRID_FIXALL_EPHEMERAL=1` semantics: no lock, no production access, and you
-  stop at the PR.
+  [docs/AGENT_FLEET.md](../docs/AGENT_FLEET.md). Cloud runs (Actions, the
+  Copilot coding agent) use `ASTRID_FIXALL_EPHEMERAL=1` semantics: no lock, no
+  production access, and they stop at the PR. A local session takes the lock and
+  follows the shared workflow.
+- Never print secrets and never merge (docs/FIXALL_WORKFLOW.md → *Rules every
+  harness carries*).
 
 These files are canonical. Do not copy their contents into this file or an
 agent-specific adapter. Verify executable behavior against `package.json`
