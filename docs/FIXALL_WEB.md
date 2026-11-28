@@ -273,7 +273,7 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
 - **Gates:** on a cloud runner, run only a fast subset before pushing: `npm run typecheck`,
   `npm run lint`, and the tests for the areas you touched. PR CI is the full gate and production
   `quality-gates` is the last line (ADEV-379). Locally, run `npm run predeploy`; it already runs
-  `check:reuse` and `check:design` (the design ratchet: no count rises; lower a budget when
+  `npm run check:reuse` and `npm run check:design` (the design ratchet: no count rises; lower a budget when
   your change lowers its count).
 - **A red predeploy files its own Astrid task.** If it was your own mid-refactor breakage,
   close that task with a one-line explanation rather than leaving a false alarm on the board.
