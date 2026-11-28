@@ -28,7 +28,12 @@ vi.mock('@/lib/brand/capabilities', () => ({ CAPABILITIES: { integrationMcp: tru
 vi.mock('@/components/webhook-settings-manager', () => ({ WebhookSettingsManager: () => null }))
 vi.mock('@/components/custom-agent-manager', () => ({ CustomAgentManager: () => null }))
 vi.mock('@/components/github-copilot-mcp-setup', () => ({ GitHubCopilotMcpSetup: () => null }))
-vi.mock('@/lib/api', () => ({ apiPut: vi.fn(), apiPost: vi.fn(), apiCall: vi.fn() }))
+vi.mock('@/lib/api', () => ({
+  apiGet: async () => new Response(JSON.stringify({ connections: [] })),
+  apiPut: vi.fn(),
+  apiPost: vi.fn(),
+  apiCall: vi.fn(),
+}))
 
 const LOCALES_DIR = join(process.cwd(), 'lib/i18n/locales')
 const LOCALES = readdirSync(LOCALES_DIR)
@@ -57,7 +62,7 @@ describe('the run-mode control says what the sentence above it calls it (AWTD-15
   })
 
   it('fills the sentence from the two keys the control is compared with', () => {
-    const page = readFileSync(join(process.cwd(), 'components/Settings/AgentsSettings.tsx'), 'utf8')
+    const page = readFileSync(join(process.cwd(), 'components/Settings/AgentsAndConnectionsSettings.tsx'), 'utf8')
     expect(page).toMatch(/astridRuns:\s*<strong>\{t\("settingsPages\.aiAgents\.yourAgents\.astridRuns"\)\}<\/strong>/)
     expect(page).toMatch(/selfRuns:\s*<strong>\{t\("settingsPages\.aiAgents\.yourAgents\.selfRuns"\)\}<\/strong>/)
   })

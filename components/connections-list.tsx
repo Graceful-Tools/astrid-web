@@ -28,8 +28,7 @@
  * before any of the rows are read.
  */
 
-import { useEffect, useMemo, useState, type ComponentProps } from 'react'
-import Link from 'next/link'
+import { useEffect, useMemo, useState, type ComponentProps, type Dispatch, type SetStateAction } from 'react'
 import { Loader2, RefreshCw, ShieldOff, ShieldPlus } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
 import { Badge } from '@/components/ui/badge'
@@ -70,9 +69,61 @@ function formatDate(value: string | null, never: string): string {
   return value ? new Date(value).toLocaleDateString() : never
 }
 
-export function ConnectionsList() {
+export interface ConnectionsSource {
+  /** `null` while the first load is in flight. */
+  connections: V1Connection[] | null
+  setConnections: Dispatch<SetStateAction<V1Connection[] | null>>
+  reload: () => Promise<void>
+}
+
+/**
+ * One fetch of the connections, shared by every list that renders a slice of
+ * it. The Agents & Connections page shows each connection exactly once, in the
+ * section it belongs to, so the slices must come from the same rows.
+ */
+export function useConnectionsSource(): ConnectionsSource {
   const { t } = useTranslations()
   const [connections, setConnections] = useState<V1Connection[] | null>(null)
+
+  const reload = () =>
+    apiGet('/api/v1/users/me/connections')
+      .then(res => res.json())
+      .then((data: V1ConnectionsResponse) => setConnections(data.connections ?? []))
+      .catch(() => {
+        toast.error(t('settingsPages.connections.loadError'))
+        setConnections([])
+      })
+
+  useEffect(() => {
+    reload()
+    // Load once: `t` is not a stable identity across renders, and a fetch
+    // keyed on it would reset the list after every revoke.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  return { connections, setConnections, reload }
+}
+
+export function ConnectionsList() {
+  const source = useConnectionsSource()
+  return <ConnectionsListView source={source} />
+}
+
+interface ConnectionsListViewProps {
+  source: ConnectionsSource
+  /** Which rows this list shows; the rest belong to another section. */
+  include?: (connection: V1Connection) => boolean
+  /** Render nothing, not the empty message, when no row is included. */
+  hideWhenEmpty?: boolean
+}
+
+export function ConnectionsListView({ source, include, hideWhenEmpty }: ConnectionsListViewProps) {
+  const { t } = useTranslations()
+  const { connections: allConnections, setConnections, reload: load } = source
+  const connections = useMemo(
+    () => (allConnections && include ? allConnections.filter(include) : allConnections),
+    [allConnections, include]
+  )
   const [pending, setPending] = useState<V1Connection | null>(null)
   const [revoking, setRevoking] = useState(false)
   const [rotateTarget, setRotateTarget] = useState<V1Connection | null>(null)
@@ -87,22 +138,6 @@ export function ConnectionsList() {
     () => new Map(reviewConnections(connections ?? []).map(review => [connectionKey(review), review])),
     [connections]
   )
-
-  const load = () =>
-    apiGet('/api/v1/users/me/connections')
-      .then(res => res.json())
-      .then((data: V1ConnectionsResponse) => setConnections(data.connections ?? []))
-      .catch(() => {
-        toast.error(t('settingsPages.connections.loadError'))
-        setConnections([])
-      })
-
-  useEffect(() => {
-    load()
-    // Load once: `t` is not a stable identity across renders, and a fetch
-    // keyed on it would reset the list after every revoke.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   // The row carries scopes but not the group the client follows, so read the
   // client itself rather than guess — the editor starts from the real row.
@@ -163,6 +198,7 @@ export function ConnectionsList() {
   }
 
   if (connections.length === 0) {
+    if (hideWhenEmpty) return null
     return (
       <p className="text-sm theme-text-muted text-center py-6">
         {t('settingsPages.connections.empty')}
@@ -286,11 +322,6 @@ export function ConnectionsList() {
                       <ShieldOff className="w-4 h-4 mr-1" />
                       {t('settingsPages.connections.revoke')}
                     </Button>
-                  )}
-                  {connection.manageIn === 'agents' && (
-                    <Link href="/settings/agents" className="text-xs text-brand hover:underline">
-                      {t('settingsPages.connections.manageInAgents')}
-                    </Link>
                   )}
                 </div>
               </div>
