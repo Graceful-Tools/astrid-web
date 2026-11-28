@@ -13,12 +13,17 @@ on:
       - 'package.json'
       - 'package-lock.json'
       - 'tsconfig.json'
-      - 'tailwind.config.js'
-      - 'next.config.js'
+      - 'tailwind.config.ts'
+      - 'next.config.mjs'
       - '.github/workflows/preview-deployment.yml'
 
 permissions:
   contents: read
+
+# ADEV-379: a new push to the same PR cancels the superseded preview run.
+concurrency:
+  group: preview-deployment-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 # Previews deploy to their own Vercel project, astrid-web-preview, with a token
 # scoped to it: the repo-level VERCEL_TOKEN can deploy production too (AWTD-1373).
@@ -48,9 +53,7 @@ jobs:
       - name: Install Dependencies
         run: npm ci
 
-      - name: Run TypeScript Check
-        run: npm run typecheck
-
+      # Typecheck and lint run on every PR in unit-tests.yml (ADEV-379), so they are not repeated here.
       - name: Check Prisma Schema Drift
         env:
           # Dummy values - not actually connecting to DB, just validating schema matches migrations
@@ -138,9 +141,6 @@ jobs:
         run: |
           echo "Checking for API breaking changes..."
           npm run check:api-breaking
-
-      - name: Run Linting
-        run: npm run lint
 
       # The unit suite is NOT run here: this workflow is path-filtered, and the
       # suite must run on every PR. It lives in unit-tests.yml (AWTD-1216).
