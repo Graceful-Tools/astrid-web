@@ -142,11 +142,9 @@ advance is ever genuinely needed, an admin disables `protect_prod` for that run.
 > rule about deploy behaviour can go stale the moment someone edits a trigger, so
 > the freshness of your check matters as much as its correctness.
 
-**Related, and still true:** `.github/workflows/monitor-deployments.yml` triggers on
-push to `main` and hourly, and runs `scripts/monitor-vercel-logs.ts`, which reports
-"✅ No failed deployments found!" when its own fetch fails and whose auto-resolve
-substring-matches `build`/`vercel` against task titles. It writes comments to the
-Astrid board. Do not trust or run it.
+**Related:** the monitor-deployments workflow was deleted on 2026-11-28 (ADEV-380).
+It ran `scripts/monitor-vercel-logs.ts` on every push and hourly; that script reports
+"✅ No failed deployments found!" when its own fetch fails. Do not trust or run the script.
 
 To check what is actually live, compare the latest production deployment's commit SHA
 against `main`.

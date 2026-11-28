@@ -43,6 +43,8 @@ jobs:
       run:
         working-directory: packages/astrid-sdk
 
+    # The app key is readable here once it moves from org to environment secrets (ADEV-385).
+    environment: release
     steps:
       - name: Mint the agent token
         id: app-token
