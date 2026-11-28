@@ -67,6 +67,7 @@ jobs:
   ai-implementation:
     name: 'AI Code Generation'
     runs-on: ubuntu-26.04
+    environment: agent
     needs: setup
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: ${{ github.repository_owner == 'Graceful-Tools' && (needs.setup.outputs.should_proceed == 'true') }}
@@ -181,6 +182,7 @@ jobs:
   monitor-and-preview:
     name: 'Monitor AI & Deploy Preview'
     runs-on: ubuntu-26.04
+    environment: agent
     needs: [setup, ai-implementation, build-and-test]
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: ${{ github.repository_owner == 'Graceful-Tools' && (always() && needs.setup.outputs.should_proceed == 'true' && needs.ai-implementation.result == 'success') }}
@@ -341,6 +343,7 @@ jobs:
   notify-completion:
     name: 'Notify Completion'
     runs-on: ubuntu-26.04
+    environment: agent
     needs: [setup, ai-implementation, build-and-test, monitor-and-preview]
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: ${{ github.repository_owner == 'Graceful-Tools' && (always() && needs.setup.outputs.should_proceed == 'true') }}
