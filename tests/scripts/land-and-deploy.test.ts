@@ -779,7 +779,7 @@ describe('gateEnv (ADEV-400)', () => {
   })
 
   it('does not change the environment it was given', () => {
-    const original = { NODE_ENV: 'development' }
+    const original: NodeJS.ProcessEnv = { NODE_ENV: 'development' }
     gateEnv(original)
     expect(original.NODE_ENV).toBe('development')
   })
