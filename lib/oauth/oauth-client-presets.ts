@@ -1,11 +1,12 @@
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { SCOPE_GROUPS } from '@/lib/oauth/oauth-scopes'
+import { connectionEntry, connectionForPreset, type OAuthClientPreset } from '@/lib/connections/catalog'
 
+export type { OAuthClientPreset }
+
+/** The redirect URIs a tool's own sign-in uses, from its connection catalog entry (ADEV-412). */
 export const OAUTH_REDIRECT_PRESETS = {
-  vscodeCopilot: [
-    'http://127.0.0.1:33418',
-    'https://vscode.dev/redirect',
-  ],
+  vscodeCopilot: connectionEntry('copilot')?.redirectUris ?? [],
 } as const
 
 export function mergeOAuthRedirectUris(currentValue: string, preset: readonly string[]): string {
@@ -28,8 +29,6 @@ export function mergeOAuthRedirectUris(currentValue: string, preset: readonly st
  * follows the `ai_agent` group so a scope added to the group reaches every
  * client minted this way (task 9ebfaba7).
  */
-export type OAuthClientPreset = 'githubActions' | 'webhookServer'
-
 export interface OAuthClientPresetParams {
   name: string
   description: string
@@ -38,10 +37,9 @@ export interface OAuthClientPresetParams {
   scopeGroup: 'ai_agent'
 }
 
-const PRESET_LABELS: Record<OAuthClientPreset, string> = {
-  githubActions: 'GitHub Actions',
-  webhookServer: 'Webhook server',
-}
+/** Display name of the tool each preset serves, read from the connection catalog. */
+const presetLabel = (preset: OAuthClientPreset): string => connectionForPreset(preset).name
+const OAUTH_CLIENT_PRESETS: readonly string[] = ['githubActions', 'webhookServer'] satisfies OAuthClientPreset[]
 
 /**
  * Grant types a client needs, decided by whether it has a redirect URI
@@ -65,13 +63,13 @@ export function clientCredentialsCurl(origin: string, clientId: string): string 
 }
 
 export function isOAuthClientPreset(value: unknown): value is OAuthClientPreset {
-  return typeof value === 'string' && value in PRESET_LABELS
+  return typeof value === 'string' && OAUTH_CLIENT_PRESETS.includes(value)
 }
 
 export function oauthClientPreset(preset: OAuthClientPreset, agentMailbox: string): OAuthClientPresetParams {
   return {
-    name: `${PRESET_LABELS[preset]} · ${agentEmail(agentMailbox)}`,
-    description: `Minted from Settings → AI Agents for the ${agentMailbox} ${PRESET_LABELS[preset].toLowerCase()}`,
+    name: `${presetLabel(preset)} · ${agentEmail(agentMailbox)}`,
+    description: `Minted from Settings → AI Agents for the ${agentMailbox} ${presetLabel(preset).toLowerCase()}`,
     grantTypes: ['client_credentials'],
     scopes: [...SCOPE_GROUPS.ai_agent],
     scopeGroup: 'ai_agent',

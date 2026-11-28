@@ -30,6 +30,7 @@ import {
   mcpUrlFor,
   type LoopHarness,
 } from '@/lib/agent-skill/loop-recipes'
+import { CONNECTION_CATALOG } from '@/lib/connections/catalog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -74,28 +75,17 @@ const DEFAULT_HARNESS: Record<string, string> = {
  * lets one "connect your coding agent" card serve every harness without first
  * asking the reader which agent row they came from.
  */
-const TAB_MAILBOX: Record<string, string> = {
-  'claude-code': 'claude',
-  copilot: 'copilot',
-  codex: 'codex',
-  muse: 'muse',
-  github: 'copilot',
-  gemini: 'gemini',
-  cursor: 'claude',
-}
+const TAB_MAILBOX: Record<string, string> = Object.fromEntries(
+  CONNECTION_CATALOG.filter((entry) => entry.loopTab).map((entry) => [entry.loopTab, entry.worksAs.agents[0]])
+)
 
 /** Every harness tab, in display order. */
 const ALL_TABS: readonly string[] = ['claude-code', 'copilot', 'codex', 'muse', 'github', 'gemini', 'cursor']
 
-const TAB_LABELS: Record<string, string> = {
-  'claude-code': 'Claude Code',
-  copilot: 'Copilot / VS Code',
-  codex: 'Codex',
-  muse: 'Muse Code',
-  github: 'GitHub Actions',
-  gemini: 'Gemini CLI',
-  cursor: 'Cursor',
-}
+/** Tab names come from the connection catalog (ADEV-412). */
+const TAB_LABELS: Record<string, string> = Object.fromEntries(
+  CONNECTION_CATALOG.filter((entry) => entry.loopTab).map((entry) => [entry.loopTab, entry.name])
+)
 
 /**
  * Which tabs a PINNED agent identity shows. A pinned row already knows what
