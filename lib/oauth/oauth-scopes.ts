@@ -123,6 +123,18 @@ export const SCOPE_GROUPS = {
   ] as OAuthScope[],
 
   /**
+   * A CI job or script that reads tasks and reports back on them: the narrowest
+   * set that covers "post the preview link on the task" (ADEV-401)
+   */
+  ci_script: [
+    'tasks:read',
+    'tasks:write',
+    'comments:read',
+    'comments:write',
+    'attachments:read',
+  ] as OAuthScope[],
+
+  /**
    * Task-only access for simple integrations
    */
   tasks_only: [
