@@ -113,7 +113,7 @@ describe('cloud agent lifecycle wiring', () => {
     expect(workflow.jobs.ship.environment).toBe('release')
     expect(workflow.on.workflow_dispatch.inputs.dry_run.default).toBe(true)
     expect(workflow.jobs.ship.if).toContain("vars.ASTRID_SHIP_ENABLED == 'true'")
-    expect(source).toContain('--max-land 4')
+    expect(source).toContain('--max-land 1')
     expect(source).not.toContain('--include-hand-opened')
     expect(source).not.toContain('--gate')
   })
@@ -602,7 +602,7 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
     expect(mint.with.repositories).toBe('astrid-core')
     expect(mint.with['permission-actions']).toBeUndefined()
     expect(read('.github/workflows/agent-ship.yml')).toContain('ASTRID_CORE_GH_TOKEN=${CORE_TOKEN}')
-    expect(read('.github/workflows/agent-ship.yml')).toContain('--max-land 4 --core-repo Graceful-Tools/astrid-core')
+    expect(read('.github/workflows/agent-ship.yml')).toContain('--max-land 1 --core-repo Graceful-Tools/astrid-core')
   })
 
   it('ADEV-265: the ship workflow chains itself while PRs are landable or still in CI', () => {
