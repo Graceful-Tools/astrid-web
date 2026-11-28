@@ -28,6 +28,9 @@ import {
   taskIdsInBranch,
   tasksProductionServes,
   waitingOnChecks,
+  protectedPathHold,
+  sensitivePaths,
+  SECURITY_REVIEW_CHECK,
   type PullRequestSummary,
 } from '@/scripts/lib/land-and-deploy'
 
@@ -39,7 +42,8 @@ const green = [
 
 const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
   number: 418,
-  headRefName: 'fix/awtd-1248-secure-cookie-over-http',
+  headRefName: 'agent/claude-code/AWTD-1248-secure-cookie-over-http',
+  cloudHandoffValid: true,
   body: 'Opened by the runner (`scripts/open-fixall-prs.ts`) because a scheduled session cannot run `gh`.',
   isDraft: false,
   mergeable: 'MERGEABLE',
@@ -69,7 +73,7 @@ describe('only the loop’s own work is landable', () => {
   })
 
   it('a moved task with a valid handoff is landable; without one it is not', () => {
-    const moved = pr({ headRefName: 'agent/claude-code/AITD-582-one-time-only-label' })
+    const moved = pr({ headRefName: 'agent/claude-code/AITD-582-one-time-only-label', cloudHandoffValid: false })
     expect(landablePullRequests([{ ...moved, cloudHandoffValid: true }]).land).toHaveLength(1)
     expect(landablePullRequests([moved]).land).toHaveLength(0)
   })
@@ -79,17 +83,15 @@ describe('only the loop’s own work is landable', () => {
     expect(taskIdsInBranch('feat/none')).toEqual([])
   })
 
-  it('lands only PRs the runner itself opened', () => {
-    // A task id in the branch is not enough. When this shipped, eight
-    // `fix/awtd-*` PRs were open from runs that predate the deploy permission,
-    // and Jon may have left any of them open on purpose. The marker is the
-    // line open-fixall-prs.ts writes into every PR it opens.
+  it('lands only agent handoff branches (ADEV-372: not a body string anyone can type)', () => {
+    // A task id in the branch is not enough: eight `fix/awtd-*` PRs predate the deploy
+    // permission, and Jon may have left any of them open on purpose.
     const { land, skipped } = landablePullRequests([
       pr(),
-      pr({ number: 383, body: 'Hand-written PR about the same task area.' }),
+      pr({ number: 383, headRefName: 'fix/awtd-1248-x' }),
     ])
     expect(land.map(p => p.number)).toEqual([418])
-    expect(skipped[0].why).toMatch(/not opened by the runner/)
+    expect(skipped[0].why).toMatch(/not an agent handoff branch/)
   })
 
   it('can be told not to require the marker, for an interactive run', () => {
@@ -694,7 +696,7 @@ describe('ADEV-265: a handoff whose CI is still running is a wait the run watche
 
   it('does not count a PR that cannot land at all', () => {
     expect(decide([pr({ headRefName: 'dependabot/npm_and_yarn/x-1.0.0' })])).toEqual([])
-    expect(decide([pr({ body: 'by hand', checks: [{ name: 'E2E', bucket: 'pending' }] })])).toEqual([])
+    expect(decide([pr({ headRefName: 'fix/awtd-1-by-hand', checks: [{ name: 'E2E', bucket: 'pending' }] })])).toEqual([])
     expect(decide([pr({ checks: [{ name: 'E2E', bucket: 'fail' }, { name: 'B', bucket: 'pending' }] })])).toEqual([])
     expect(decide([pr({ mergeable: 'CONFLICTING', checks: [{ name: 'E2E', bucket: 'pending' }] })])).toEqual([])
     expect(decide([pr({ isDraft: true, checks: [{ name: 'E2E', bucket: 'pending' }] })])).toEqual([])
