@@ -69,6 +69,7 @@
   "lists/route.ts": "all:lists:read",
   "notifications/route.ts": "all:user:read,user:write",
   "oauth/clients/[clientId]/regenerate-secret/route.ts": "none",
+  "oauth/clients/[clientId]/rotate-secret/route.ts": "none",
   "oauth/clients/[clientId]/route.ts": "none",
   "oauth/clients/route.ts": "none",
   "oauth/register/route.ts": "handler-auth",

@@ -1127,7 +1127,8 @@
           "updateFailed": "OAuth-Client konnte nicht aktualisiert werden"
         },
         "deleteConfirm": "Bist du sicher? Dadurch werden alle Tokens dieser App widerrufen.",
-        "regenerateConfirm": "Client-Secret neu generieren? Das alte Secret funktioniert dann sofort nicht mehr.",
+        "regenerateConfirm": "Client-Secret rotieren? Ein neues Secret wird einmalig angezeigt. Das alte Secret funktioniert noch 24 Stunden, damit du die Verbraucher aktualisieren kannst.",
+        "deleteConfirmUsed": "Diese App widerrufen? Zuletzt verwendet: {date}. Alles, was sie nutzt, funktioniert nicht mehr, bis es mit neuer Client-ID und neuem Secret konfiguriert wird.",
         "tokenObtained": "Zugriffstoken erhalten! Weiterleitung zum API-Test...",
         "updated": "OAuth-Client aktualisiert"
       },

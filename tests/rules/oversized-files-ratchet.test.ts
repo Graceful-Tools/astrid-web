@@ -220,7 +220,7 @@ const BUDGETS: Record<string, number> = {
   // 859 → 857: AWTD-1513 relabelled "Scopes" as "Edit permissions" and wired
   // the edit dialog to it; the granular editor itself lives in
   // components/oauth-scope-group-dialog.tsx.
-  'components/oauth-app-manager.tsx': 779,
+  'components/oauth-app-manager.tsx': 773,
   // 801 → 791: AWTD-808 moved this off its own Resend client onto the shared
   // transport. Locking the gain in, which is what the slack check is for.
   // 791 → 790: AWTD-1073 escaped the HTML templates and dropped a duplicate

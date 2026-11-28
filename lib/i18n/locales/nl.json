@@ -1127,7 +1127,8 @@
           "updateFailed": "OAuth-client bijwerken mislukt"
         },
         "deleteConfirm": "Weet je het zeker? Hiermee worden alle tokens van deze app ingetrokken.",
-        "regenerateConfirm": "Clientgeheim opnieuw genereren? Het oude geheim werkt dan meteen niet meer.",
+        "regenerateConfirm": "Clientgeheim roteren? Er wordt een nieuw geheim uitgegeven dat één keer getoond wordt. Het oude blijft 24 uur werken zodat je gebruikers kunt bijwerken.",
+        "deleteConfirmUsed": "Deze app intrekken? Laatst gebruikt: {date}. Alles wat hem gebruikt stopt met werken tot het is herconfigureerd met een nieuwe client-ID en nieuw geheim.",
         "tokenObtained": "Toegangstoken ontvangen! Doorsturen naar de API-test...",
         "updated": "OAuth-client bijgewerkt"
       },

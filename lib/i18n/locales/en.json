@@ -1127,7 +1127,8 @@
           "updateFailed": "Failed to update OAuth client"
         },
         "deleteConfirm": "Are you sure? This will revoke all tokens for this app.",
-        "regenerateConfirm": "Regenerate client secret? The old secret will stop working immediately.",
+        "regenerateConfirm": "Rotate client secret? A new secret is issued and shown once. The old secret keeps working for 24 hours so you can update consumers.",
+        "deleteConfirmUsed": "Revoke this app? It was last used {date}. Everything using it stops working until reconfigured with a new client ID and secret.",
         "tokenObtained": "Access token obtained! Redirecting to API testing...",
         "updated": "OAuth client updated"
       },
