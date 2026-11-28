@@ -15,7 +15,7 @@ export default function LegacyApiAccessPage() {
   const router = useRouter()
 
   useEffect(() => {
-    router.replace('/settings/connections')
+    router.replace('/settings/agents-connections')
   }, [router])
 
   return <LoadingScreen message="Redirecting to Connections..." />

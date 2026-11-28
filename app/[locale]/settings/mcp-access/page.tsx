@@ -15,7 +15,7 @@ export default function LegacyMCPAccessPage() {
 
   useEffect(() => {
     // Redirect to new API Access page
-    router.replace('/settings/connections')
+    router.replace('/settings/agents-connections')
   }, [router])
 
   return (
