@@ -103,6 +103,11 @@ import {
 /** How long a tick follows the production run it dispatched (the job's own timeout is 55m). */
 const DEPLOY_WATCH_MS = 40 * 60_000
 
+// ADEV-400: the environment this script was launched with, BEFORE the local env file is loaded
+// into it. The --gate predeploy runs with this snapshot: inheriting the loaded file made the
+// gate differ from CI (NODE_ENV broke `next build`; other keys changed what unit tests saw).
+const LAUNCH_ENV: NodeJS.ProcessEnv = { ...process.env }
+
 loadScriptEnv()
 
 const WORKFLOW = 'production-deployment.yml'
@@ -823,8 +828,8 @@ async function main() {
     try {
       rmSync(plan.gate.cwd, { recursive: true, force: true }) // git wants to create the directory
       predeployGreen =
-        plan.setup.every(step => succeeds(step.command, step.args, 1_800_000, step.cwd, gateEnv(process.env))) &&
-        succeeds(plan.gate.command, plan.gate.args, 1_800_000, plan.gate.cwd, gateEnv(process.env))
+        plan.setup.every(step => succeeds(step.command, step.args, 1_800_000, step.cwd, gateEnv(LAUNCH_ENV))) &&
+        succeeds(plan.gate.command, plan.gate.args, 1_800_000, plan.gate.cwd, gateEnv(LAUNCH_ENV))
     } finally {
       succeeds(plan.cleanup.command, plan.cleanup.args, 120_000, plan.cleanup.cwd)
       rmSync(plan.gate.cwd, { recursive: true, force: true })
