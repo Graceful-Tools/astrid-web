@@ -21,7 +21,9 @@ line that links here (`tests/rules/fixall-harness-parity.test.ts` enforces it):
 
 - **Never print secrets.** Do not echo, log, comment or commit a token, key, cookie or
   credential value, or an env dump that holds one. Name the credential, never its value.
-- **Never merge.** An agent opens a PR and stops. Landing is the ship step's job, or a person's.
+- **Never merge your own PR.** An agent opens a PR and stops. Landing is the ship bot's job, or the
+  landing sweep's: a different session reviews the PR and lands it with `fixall:land-reviewed`
+  (*Doing must not be a dead end*), or a person does.
 
 ---
 

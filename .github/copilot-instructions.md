@@ -12,7 +12,7 @@ Before changing code, read [ASTRID.md](../ASTRID.md).
   Copilot coding agent) use `ASTRID_FIXALL_EPHEMERAL=1` semantics: no lock, no
   production access, and they stop at the PR. A local session takes the lock and
   follows the shared workflow.
-- Never print secrets and never merge (docs/FIXALL_WORKFLOW.md → *Rules every
+- Never print secrets and never merge your own PR (docs/FIXALL_WORKFLOW.md → *Rules every
   harness carries*).
 
 These files are canonical. Do not copy their contents into this file or an
