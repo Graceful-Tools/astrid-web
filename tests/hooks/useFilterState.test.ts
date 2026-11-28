@@ -93,6 +93,7 @@ describe('useFilterState', () => {
         priority: [3],
         assignee: [],
         dueDate: 'all',
+        hiddenStatuses: [],
         sortBy: 'auto',
       })
       expect(result.current.hasActiveFilters).toBe(true)

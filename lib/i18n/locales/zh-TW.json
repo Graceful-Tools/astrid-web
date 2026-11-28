@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "依篩選設定而非列表歸屬顯示任務",
       "me": "我（{name}）",
       "assignedByFilter": "指派者篩選",
+      "statusFilter": "看板狀態篩選",
+      "allStatuses": "所有狀態",
+      "statusesShown": "{total} 個狀態中的 {shown} 個",
+      "showAllStatuses": "顯示所有狀態",
       "repeatingFilter": "重複篩選",
       "listFilter": "列表篩選",
       "favorite": "收藏"

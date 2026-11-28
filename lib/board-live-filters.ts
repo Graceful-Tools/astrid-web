@@ -1,6 +1,7 @@
 import type { Task } from "@/types/task"
 import { applyDateFilter, type DueDateWindow } from "@/lib/date-filter-utils"
 import { matchesAssigneeFilter, matchesPriorityFilter } from "@/lib/my-tasks-scope"
+import { matchesStatusFilter } from "@/lib/status-filter"
 
 /**
  * The Sort & Filters the person has set on the list (ADEV-145). The board used
@@ -14,6 +15,8 @@ export interface BoardLiveFilters {
   priority: number[]
   assignee: string[]
   dueDate: DueDateWindow
+  /** Board columns the viewer hides (ADEV-397). */
+  hiddenStatuses?: string[]
 }
 
 export function applyBoardLiveFilters(tasks: Task[], filters: BoardLiveFilters | undefined): Task[] {
@@ -24,6 +27,10 @@ export function applyBoardLiveFilters(tasks: Task[], filters: BoardLiveFilters |
   }
   if (filters.assignee.length > 0) {
     filtered = filtered.filter(task => matchesAssigneeFilter(task, filters.assignee))
+  }
+  if (filters.hiddenStatuses?.length) {
+    const hidden = filters.hiddenStatuses
+    filtered = filtered.filter(task => matchesStatusFilter(task, hidden))
   }
   if (filters.dueDate !== "all") {
     filtered = filtered.filter(task => {

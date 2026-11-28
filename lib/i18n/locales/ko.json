@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "목록 소속이 아닌 필터 설정에 따라 작업 표시",
       "me": "나 ({name})",
       "assignedByFilter": "지정한 사람 필터",
+      "statusFilter": "보드 상태 필터",
+      "allStatuses": "모든 상태",
+      "statusesShown": "상태 {total}개 중 {shown}개",
+      "showAllStatuses": "모든 상태 표시",
       "repeatingFilter": "반복 필터",
       "listFilter": "목록 필터",
       "favorite": "즐겨찾기"

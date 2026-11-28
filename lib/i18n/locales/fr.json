@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "Afficher les tâches selon les filtres, et non selon l'appartenance à la liste",
       "me": "Moi ({name})",
       "assignedByFilter": "Filtre « assigné par »",
+      "statusFilter": "Filtre d’état du tableau",
+      "allStatuses": "Tous les états",
+      "statusesShown": "{shown} états sur {total}",
+      "showAllStatuses": "Afficher tous les états",
       "repeatingFilter": "Filtre de répétition",
       "listFilter": "Filtre de liste",
       "favorite": "Favoris"

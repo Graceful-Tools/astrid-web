@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "Показывать задачи по настройкам фильтра, а не по принадлежности к списку",
       "me": "Я ({name})",
       "assignedByFilter": "Фильтр по автору назначения",
+      "statusFilter": "Фильтр по состоянию доски",
+      "allStatuses": "Все состояния",
+      "statusesShown": "{shown} из {total} состояний",
+      "showAllStatuses": "Показать все состояния",
       "repeatingFilter": "Фильтр по повторению",
       "listFilter": "Фильтр по списку",
       "favorite": "Избранное"

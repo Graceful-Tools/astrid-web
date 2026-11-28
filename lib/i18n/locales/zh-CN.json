@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "根据筛选设置而非列表归属显示任务",
       "me": "我（{name}）",
       "assignedByFilter": "分配者筛选",
+      "statusFilter": "看板状态筛选",
+      "allStatuses": "所有状态",
+      "statusesShown": "{total} 个状态中的 {shown} 个",
+      "showAllStatuses": "显示所有状态",
       "repeatingFilter": "重复筛选",
       "listFilter": "列表筛选",
       "favorite": "收藏"

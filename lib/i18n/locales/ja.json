@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "リストの所属ではなく、フィルター設定に基づいてタスクを表示",
       "me": "自分（{name}）",
       "assignedByFilter": "割り当て元フィルター",
+      "statusFilter": "ボード状態フィルター",
+      "allStatuses": "すべての状態",
+      "statusesShown": "{total}件中{shown}件の状態",
+      "showAllStatuses": "すべての状態を表示",
       "repeatingFilter": "繰り返しフィルター",
       "listFilter": "リストフィルター",
       "favorite": "お気に入り"
