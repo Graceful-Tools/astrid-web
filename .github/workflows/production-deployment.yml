@@ -236,7 +236,7 @@ jobs:
         run: |
           npm ci --ignore-scripts
           # Only Prisma's own install scripts run: @prisma/engines' postinstall fetches
-          # the schema engine that `prisma migrate deploy` needs below.
+          # the schema engine the migration steps below need.
           npm rebuild prisma @prisma/engines
 
       - name: Clear Stale Migration Locks
