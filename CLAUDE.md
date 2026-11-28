@@ -73,6 +73,9 @@ lives in exactly one place:
    money or acting as Jon outside the repos, credentials only Jon holds.
    (docs/FIXALL_WORKFLOW.md → *Autonomy*)
 
+8. **Rules every harness carries:** never print secrets and never merge your own PR
+   (docs/FIXALL_WORKFLOW.md → *Rules every harness carries*).
+
 ---
 
 ## Claude Code permissions (Claude-Code-specific)

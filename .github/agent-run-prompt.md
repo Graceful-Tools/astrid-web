@@ -9,7 +9,7 @@ Read and follow, in this order:
 
 Work at most $ASTRID_FIXALL_MAX_TASKS task. Finish by pushing a branch named
 agent/$ASTRID_FIXALL_HARNESS/<task-key>, opening one PR with the task link, and
-commenting the PR URL on the task. Do not merge and do not deploy.
+commenting the PR URL on the task. Do not merge and do not deploy. Never print secrets.
 
 Read `.agent-output/preflight.json` for this run's queue and attention.
 An attention task with `resume` metadata is a human reply to your own handback:
