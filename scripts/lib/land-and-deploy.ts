@@ -241,8 +241,24 @@ export function waitingOnChecks(prs: PullRequestSummary[], skipped: LandDecision
 }
 
 /**
+ * The commit production serves, as a git base for "what would the next deploy ship" (ADEV-405).
+ *
+ * `/api/health` reports the deployed commit, and it is the source of truth. `origin/prod` only
+ * follows it when the deploy's last step can push, and GitHub refuses that push whenever the new
+ * commits change `.github/workflows/` (the job token has no `workflows` permission). On
+ * 2026-11-28 `prod` stuck at 5a836f1 while production served c87db81. So: the health sha when it
+ * is a commit on main, else `origin/prod`. An unknown or malformed sha never wins.
+ */
+export function servedBase(input: { healthSha: string | null; onMain: (sha: string) => boolean }): string {
+  const sha = input.healthSha?.trim() ?? ''
+  if (/^[0-9a-f]{7,40}$/i.test(sha) && input.onMain(sha)) return sha
+  return 'origin/prod'
+}
+
+/**
  * Migration files waiting to be applied, from
- * `git diff --name-only origin/prod origin/main -- prisma/migrations/`.
+ * `git diff --name-only <served> origin/main -- prisma/migrations/`, where `<served>` is
+ * `servedBase` (production's commit, else `origin/prod`).
  *
  * `origin/prod` is what production is serving — only a successful deploy moves
  * it (`scripts/advance-prod-branch.sh`) — so this diff is exactly "what the
