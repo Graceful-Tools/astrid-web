@@ -77,6 +77,7 @@ import {
   landedDespiteError,
   deployVerdict,
   landablePullRequests,
+  landBatch,
   astridFallbackPolicy,
   migrationApprovalSummary,
   migrationHold,
@@ -717,7 +718,7 @@ async function main() {
     log(`  ⚠️  rework handback failed: ${(error as Error).message.split('\n')[0]}`)
   }
 
-  const take = land.slice(0, Math.max(0, options.maxLand))
+  const take = landBatch(land, options.maxLand)
   const deferred = land.slice(take.length).map(pr => pr.number)
   if (deferred.length) {
     log(`  ${deferred.length} more green PR(s) left for the next tick: ${deferred.map(n => `#${n}`).join(', ')}`)

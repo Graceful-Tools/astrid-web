@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "Mostrar tarefas com base nos filtros, não na associação à lista",
       "me": "Eu ({name})",
       "assignedByFilter": "Filtro de atribuído por",
+      "statusFilter": "Filtro de estado do quadro",
+      "allStatuses": "Todos os estados",
+      "statusesShown": "{shown} de {total} estados",
+      "showAllStatuses": "Mostrar todos os estados",
       "repeatingFilter": "Filtro de repetição",
       "listFilter": "Filtro de lista",
       "favorite": "Favorita"

@@ -286,6 +286,8 @@ describe('v1 contract — V1List shape (lists/[id] + lists[].element)', () => {
     'filterRepeating', 'filterAssignedBy', 'filterInLists',
     // The caller's one project-field filter on a GitHub board (AWTD-1259).
     'filterProjectField',
+    // The board states the caller hides in the list view (ADEV-397).
+    'filterHiddenStatuses',
     'defaultPriority', 'defaultRepeating', 'defaultAssigneeId',
     'defaultAssignee', 'defaultIsPrivate', 'defaultDueDate', 'defaultDueTime',
     'aiAgentsEnabled', 'aiAgentConfig', 'publicListType', 'showSubtasks',
@@ -321,7 +323,7 @@ describe('v1 contract — V1List shape (lists/[id] + lists[].element)', () => {
       sortBy: null, manualSortOrder: null,
       filterPriority: null, filterAssignee: null, filterDueDate: null,
       filterCompletion: null, filterRepeating: null, filterAssignedBy: null,
-      filterInLists: null, filterProjectField: null,
+      filterInLists: null, filterProjectField: null, filterHiddenStatuses: null,
       defaultPriority: null, defaultRepeating: null, defaultAssigneeId: null,
       defaultAssignee: null,
       defaultIsPrivate: null, defaultDueDate: null, defaultDueTime: null,

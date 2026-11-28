@@ -901,6 +901,9 @@ model UserListViewPreference {
   /// "<ProjectField.id>:<option or iteration id>" — one project-field filter
   /// on a GitHub board (AWTD-1259). No TaskList twin: it has no shared default.
   filterProjectField String?
+  /// Comma-separated board-column ids hidden in the list view (ADEV-397, lib/status-filter.ts).
+  /// No TaskList twin: it has no shared default.
+  filterHiddenStatuses String?
   createdAt          DateTime @default(now())
   updatedAt          DateTime @updatedAt
 

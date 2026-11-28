@@ -120,7 +120,7 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   A 100-minute harness timeout leaves time for WIP preservation, claim release and
   artifact upload within the 115-minute job (ADEV-338; the prompt tells the agent to push and
   comment by minute 80). A worker reads CI logs with `npm run ci:logs -- --pr <n>`, which reads
-  with `AGENT_GH_TOKEN` itself (Actions: Read since ADEV-340; `--repo Graceful-Tools/astrid-core`
+  with the job's Astrid Agent CI app token (Actions: Read, ADEV-340/ADEV-364; `--repo Graceful-Tools/astrid-core`
   for core); `gh run` stays off the allowlist. A task titled `[mac]`, or carrying a `NEEDS-MAC:` comment (the handback for a run
   blocked only by its environment, ADEV-363), is skipped by the cloud claim and taken first by
   the local `/fixall`. A Claude usage-limit answer in the token probe makes the worker claim nothing
@@ -130,7 +130,7 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   board (FIXALL_WORKFLOW.md → *astrid-core is worked by web and iOS*), so `agent-run.yml`
   clones `Graceful-Tools/astrid-core` beside the checkout, at `../astrid-core`
   (`$ASTRID_CORE_DIR`). It is a plain `git clone`, not `actions/checkout`, which cannot
-  write outside the workspace. Pushes there use `AGENT_GH_TOKEN` through
+  write outside the workspace. Pushes there use the app token through
   `gh auth git-credential`. A dry-run push records `$ASTRID_CORE_PUSH`; without access the
   run fails with an `::error::` naming the missing permission when a candidate is a core
   task, and only warns otherwise. The Rust toolchain (astrid-core's `rust-toolchain.toml`

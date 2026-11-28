@@ -19,6 +19,7 @@ import { getDeletionsSince } from '@/lib/deletion-log'
 import { assigneeIdsOf } from '@/lib/task-assignees'
 import { parseOmittedTaskFields } from '@/lib/tasks/v1-task-omit'
 import { shapeV1ListPageTask, v1TaskListSelect, v1TaskPageMeta } from '@/lib/tasks/v1-task-shape'
+import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
 import { withTaskRemote } from '@/lib/backends/task-remote'
 import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
 import {
@@ -122,6 +123,10 @@ export const GET = withAuth(
     // Each task's latest trade-off label and sort key, OPT-IN for the same budget reason
     // (ADEV-281): only the policy sort reads them, and a project with no policy has none.
     const includeEstimate = included.has('estimate')
+    // Who gave each task its current assignee, and when (ADEV-393), OPT-IN for the same budget
+    // reason: one more query over the page's TaskEvent rows, and only the hand-back reads it.
+    // GET /api/v1/tasks/:id and the task events always carry it.
+    const includeAssignedBy = included.has('assignedBy')
     // Delta sync: return only tasks touched since this instant. Optional and
     // purely additive — omitting it leaves the query exactly as it was, which
     // is what keeps this from being a breaking change for existing clients.
@@ -221,6 +226,12 @@ export const GET = withAuth(
     // A pure shaper, so the wire-shape contract fixture runs this exact code
     // (AWTD-1263).
     const tasksWithListIds = tasks.map(shapeV1ListPageTask)
+    if (includeAssignedBy) {
+      const assignments = await loadTaskAssignments(tasks)
+      tasksWithListIds.forEach((task, index) => {
+        Object.assign(task, assignments.get(tasks[index].id) ?? NO_ASSIGNMENT)
+      })
+    }
 
     // Delta responses also carry what disappeared. Tasks are hard-deleted, so
     // without this a client syncing incrementally keeps showing tasks that are

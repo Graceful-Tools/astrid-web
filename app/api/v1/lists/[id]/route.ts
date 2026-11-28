@@ -43,7 +43,7 @@ type RouteContext = { params: Promise<{ id: string }> }
 const FILTER_FIELDS = [
   'sortBy', 'manualSortOrder', 'filterPriority', 'filterAssignee',
   'filterDueDate', 'filterCompletion', 'filterRepeating',
-  'filterAssignedBy', 'filterInLists', 'filterProjectField', 'isFavorite'
+  'filterAssignedBy', 'filterInLists', 'filterProjectField', 'filterHiddenStatuses', 'isFavorite'
 ] as const
 
 /**

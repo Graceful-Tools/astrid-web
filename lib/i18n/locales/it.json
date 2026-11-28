@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "Mostra le attività in base ai filtri, non all'appartenenza alla lista",
       "me": "Io ({name})",
       "assignedByFilter": "Filtro assegnato da",
+      "statusFilter": "Filtro stato della bacheca",
+      "allStatuses": "Tutti gli stati",
+      "statusesShown": "{shown} stati su {total}",
+      "showAllStatuses": "Mostra tutti gli stati",
       "repeatingFilter": "Filtro ricorrenza",
       "listFilter": "Filtro lista",
       "favorite": "Preferita"

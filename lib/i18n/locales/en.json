@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "Show tasks based on filter settings, not list membership",
       "me": "Me ({name})",
       "assignedByFilter": "Assigned by filter",
+      "statusFilter": "Board state filter",
+      "allStatuses": "All states",
+      "statusesShown": "{shown} of {total} states",
+      "showAllStatuses": "Show all states",
       "repeatingFilter": "Repeating filter",
       "listFilter": "List filter",
       "favorite": "Favorite"

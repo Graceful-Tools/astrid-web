@@ -197,6 +197,26 @@ export function landablePullRequests(
   return { land, skipped }
 }
 
+/** Whether a PR adds or changes a Prisma migration (`gh pr list --json files`). */
+export function carriesMigration(pr: PullRequestSummary): boolean {
+  // Unread files (or the 100-path cap) cannot rule a migration out.
+  if (!pr.files || pr.files.length >= GH_FILES_CAP) return true
+  return pr.files.some(file => file.path.startsWith('prisma/migrations/'))
+}
+
+/**
+ * Which landable PRs go in this tick's single deploy (ADEV-378).
+ *
+ * One deploy takes 13 to 17 minutes, so landing one PR per run made three parallel workers queue
+ * behind each other. Land up to `max` and deploy once. A migration applies before the new code is
+ * live, so a batch holding one lands only that batch's first PR: the migration is never bundled
+ * with unrelated changes and its failure has one suspect.
+ */
+export function landBatch(land: PullRequestSummary[], max: number): PullRequestSummary[] {
+  const batch = land.slice(0, Math.max(0, max))
+  return batch.some(carriesMigration) ? batch.slice(0, 1) : batch
+}
+
 /**
  * The held-back PRs that are waiting on CI rather than refused — ADEV-265.
  *

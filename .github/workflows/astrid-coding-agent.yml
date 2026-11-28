@@ -67,10 +67,37 @@ jobs:
   ai-implementation:
     name: 'AI Code Generation'
     runs-on: ubuntu-26.04
+    environment: agent
     needs: setup
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: ${{ github.repository_owner == 'Graceful-Tools' && (needs.setup.outputs.should_proceed == 'true') }}
     steps:
+      # ADEV-371: a short-lived token minted from the "astrid-web CI" OAuth client
+      # (client_credentials) replaces the long-lived ASTRID_MCP_TOKEN bearer. The
+      # secret goes to curl on stdin, not argv, and the token is masked.
+      - name: Mint a short-lived Astrid token
+        id: astrid-token
+        env:
+          ASTRID_URL: ${{ secrets.ASTRID_WEBHOOK_URL || 'https://astrid.cc' }}
+          CLIENT_ID: ${{ vars.ASTRID_CI_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ASTRID_CI_CLIENT_SECRET }}
+        run: |
+          if [ -z "${CLIENT_ID}" ] || [ -z "${CLIENT_SECRET}" ]; then
+            echo "::warning::ASTRID_CI_CLIENT_ID (variable) or ASTRID_CI_CLIENT_SECRET (secret) is not set; Astrid calls in this job will fail"
+            exit 0
+          fi
+          TOKEN=$(jq -n --arg id "${CLIENT_ID}" --arg s "${CLIENT_SECRET}" \
+              '{grant_type: "client_credentials", client_id: $id, client_secret: $s}' \
+            | curl -sS -X POST "${ASTRID_URL}/api/v1/oauth/token" \
+                -H 'Content-Type: application/json' --data-binary @- \
+            | jq -r '.access_token // empty')
+          if [ -z "${TOKEN}" ]; then
+            echo "::warning::could not mint an Astrid token; Astrid calls in this job will fail"
+            exit 0
+          fi
+          echo "::add-mask::${TOKEN}"
+          echo "token=${TOKEN}" >> "${GITHUB_OUTPUT}"
+
       - name: Checkout Repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
 
@@ -87,7 +114,7 @@ jobs:
         id: trigger-ai
         env:
           TASK_ID: ${{ needs.setup.outputs.task_id }}
-          ASTRID_MCP_TOKEN: ${{ secrets.ASTRID_MCP_TOKEN }}
+          ASTRID_MCP_TOKEN: ${{ steps.astrid-token.outputs.token }}
           GITHUB_TOKEN_FOR_AI: ${{ secrets.GITHUB_TOKEN }}
         run: |
           echo "🤖 Triggering AI implementation for task: $TASK_ID"
@@ -181,16 +208,43 @@ jobs:
   monitor-and-preview:
     name: 'Monitor AI & Deploy Preview'
     runs-on: ubuntu-26.04
+    environment: agent
     needs: [setup, ai-implementation, build-and-test]
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: ${{ github.repository_owner == 'Graceful-Tools' && (always() && needs.setup.outputs.should_proceed == 'true' && needs.ai-implementation.result == 'success') }}
     timeout-minutes: 65  # ✅ Increased to 65 to accommodate 60-minute workflow monitoring
     steps:
+      # ADEV-371: a short-lived token minted from the "astrid-web CI" OAuth client
+      # (client_credentials) replaces the long-lived ASTRID_MCP_TOKEN bearer. The
+      # secret goes to curl on stdin, not argv, and the token is masked.
+      - name: Mint a short-lived Astrid token
+        id: astrid-token
+        env:
+          ASTRID_URL: ${{ secrets.ASTRID_WEBHOOK_URL || 'https://astrid.cc' }}
+          CLIENT_ID: ${{ vars.ASTRID_CI_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ASTRID_CI_CLIENT_SECRET }}
+        run: |
+          if [ -z "${CLIENT_ID}" ] || [ -z "${CLIENT_SECRET}" ]; then
+            echo "::warning::ASTRID_CI_CLIENT_ID (variable) or ASTRID_CI_CLIENT_SECRET (secret) is not set; Astrid calls in this job will fail"
+            exit 0
+          fi
+          TOKEN=$(jq -n --arg id "${CLIENT_ID}" --arg s "${CLIENT_SECRET}" \
+              '{grant_type: "client_credentials", client_id: $id, client_secret: $s}' \
+            | curl -sS -X POST "${ASTRID_URL}/api/v1/oauth/token" \
+                -H 'Content-Type: application/json' --data-binary @- \
+            | jq -r '.access_token // empty')
+          if [ -z "${TOKEN}" ]; then
+            echo "::warning::could not mint an Astrid token; Astrid calls in this job will fail"
+            exit 0
+          fi
+          echo "::add-mask::${TOKEN}"
+          echo "token=${TOKEN}" >> "${GITHUB_OUTPUT}"
+
       - name: Monitor AI Workflow Progress
         id: monitor
         env:
           TASK_ID: ${{ needs.setup.outputs.task_id }}
-          ASTRID_MCP_TOKEN: ${{ secrets.ASTRID_MCP_TOKEN }}
+          ASTRID_MCP_TOKEN: ${{ steps.astrid-token.outputs.token }}
         run: |
           echo "🔍 Monitoring AI workflow progress for task: $TASK_ID"
 
@@ -341,10 +395,37 @@ jobs:
   notify-completion:
     name: 'Notify Completion'
     runs-on: ubuntu-26.04
+    environment: agent
     needs: [setup, ai-implementation, build-and-test, monitor-and-preview]
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: ${{ github.repository_owner == 'Graceful-Tools' && (always() && needs.setup.outputs.should_proceed == 'true') }}
     steps:
+      # ADEV-371: a short-lived token minted from the "astrid-web CI" OAuth client
+      # (client_credentials) replaces the long-lived ASTRID_MCP_TOKEN bearer. The
+      # secret goes to curl on stdin, not argv, and the token is masked.
+      - name: Mint a short-lived Astrid token
+        id: astrid-token
+        env:
+          ASTRID_URL: ${{ secrets.ASTRID_WEBHOOK_URL || 'https://astrid.cc' }}
+          CLIENT_ID: ${{ vars.ASTRID_CI_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ASTRID_CI_CLIENT_SECRET }}
+        run: |
+          if [ -z "${CLIENT_ID}" ] || [ -z "${CLIENT_SECRET}" ]; then
+            echo "::warning::ASTRID_CI_CLIENT_ID (variable) or ASTRID_CI_CLIENT_SECRET (secret) is not set; Astrid calls in this job will fail"
+            exit 0
+          fi
+          TOKEN=$(jq -n --arg id "${CLIENT_ID}" --arg s "${CLIENT_SECRET}" \
+              '{grant_type: "client_credentials", client_id: $id, client_secret: $s}' \
+            | curl -sS -X POST "${ASTRID_URL}/api/v1/oauth/token" \
+                -H 'Content-Type: application/json' --data-binary @- \
+            | jq -r '.access_token // empty')
+          if [ -z "${TOKEN}" ]; then
+            echo "::warning::could not mint an Astrid token; Astrid calls in this job will fail"
+            exit 0
+          fi
+          echo "::add-mask::${TOKEN}"
+          echo "token=${TOKEN}" >> "${GITHUB_OUTPUT}"
+
       - name: Determine Overall Status
         id: status
         run: |
@@ -369,7 +450,7 @@ jobs:
       - name: Post Results to Astrid
         env:
           TASK_ID: ${{ needs.setup.outputs.task_id }}
-          ASTRID_MCP_TOKEN: ${{ secrets.ASTRID_MCP_TOKEN }}
+          ASTRID_MCP_TOKEN: ${{ steps.astrid-token.outputs.token }}
           OVERALL_STATUS: ${{ steps.status.outputs.overall_status }}
           STATUS_MESSAGE: ${{ steps.status.outputs.status_message }}
           PR_URL: ${{ needs.monitor-and-preview.outputs.pr_url }}

@@ -97,6 +97,7 @@ export interface TaskList {
   filterPriority?: string | null // "all", "0", "1", "2", "3" for priority levels
   filterInLists?: string | null // "dont_filter", "not_in_list", "in_list"
   filterProjectField?: string | null // "<fieldId>:<valueId>" on a GitHub board — lib/project-field-filter.ts
+  filterHiddenStatuses?: string | null // comma-separated hidden board-column ids — lib/status-filter.ts (ADEV-397)
   isVirtual?: boolean // For virtual lists
   virtualListType?: string | null // "today", "not-in-list", "assigned" for predefined virtual lists
   sortBy?: string | null
@@ -172,6 +173,14 @@ export interface TaskEstimateSummary {
   sortKey: number[]
 }
 
+/** `Task.assignedBy`: no email, by contract (lib/tasks/task-assigned-by.ts). */
+export interface TaskAssignedBy {
+  id: string
+  name: string | null
+  image: string | null
+  isAIAgent: boolean
+}
+
 export interface Task {
   id: string
   title: string
@@ -182,6 +191,12 @@ export interface Task {
   assigneeIds?: string[]
   creator: User
   creatorId: string
+  /**
+   * Who gave the task its current assignee, and when (ADEV-393): the server's TaskEvent trail.
+   * On `GET /api/v1/tasks/:id`, the PUT response and task events; null when the trail does not say.
+   */
+  assignedBy?: TaskAssignedBy | null
+  assignedAt?: Date | string | null
   when?: Date // Legacy due date field - kept for backward compatibility
   dueDate?: Date | null // Legacy field - kept for backward compatibility
   dueDateTime?: Date | null // New field with full datetime support

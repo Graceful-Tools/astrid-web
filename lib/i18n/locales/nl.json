@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "Toon taken op basis van filterinstellingen, niet op lijstlidmaatschap",
       "me": "Ik ({name})",
       "assignedByFilter": "Toegewezen-door-filter",
+      "statusFilter": "Bordstatusfilter",
+      "allStatuses": "Alle statussen",
+      "statusesShown": "{shown} van {total} statussen",
+      "showAllStatuses": "Alle statussen tonen",
       "repeatingFilter": "Herhalingsfilter",
       "listFilter": "Lijstfilter",
       "favorite": "Favoriet"
