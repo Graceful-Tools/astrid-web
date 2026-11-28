@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { AgentHubView, agentHubRowForService, agentRowKeyForConnection } from "@/components/agent-hub"
 import { ConnectionsListView, useConnectionsSource } from "@/components/connections-list"
 import { GitHubConnectionCard } from "@/components/Settings/GitHubConnectionCard"
+import { SyncServicesCard } from "@/components/Settings/SyncServicesCard"
 import { SomethingElseConnections } from "@/components/Settings/SomethingElseConnections"
 import { agentServiceLabel } from "@/lib/ai/agent-config"
 import { apiGet, apiPatch } from "@/lib/api"
@@ -269,6 +270,7 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
             </h3>
             <ProviderKeys onManage={key => setOpenRequest({ key, at: Date.now() })} />
           </div>
+          <SyncServicesCard />
           <ConnectionsListView source={source} include={isWebhook} hideWhenEmpty />
         </SectionCard>
 
