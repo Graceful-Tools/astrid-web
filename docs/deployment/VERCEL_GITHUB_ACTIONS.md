@@ -109,7 +109,7 @@ workflow-file changes (ADEV-115).
 |-------------|-------------|
 | `ASTRID_OAUTH_CLIENT_ID` | OAuth client ID from astrid.cc |
 | `ASTRID_OAUTH_CLIENT_SECRET` | OAuth client secret |
-| `ASTRID_MCP_TOKEN` | MCP token for AI agent authentication |
+| `ASTRID_MCP_TOKEN` | Bearer token for AI agent authentication. For a **new** CI job or script, don't mint one by hand: Settings → API access → Create OAuth Application → **CI / script** preset, then exchange the client ID and secret at `POST /api/v1/oauth/token` with `grant_type=client_credentials` (tokens last one hour). The client **secret is not a bearer token**; pasting it here breaks every step that posts to the task (ADEV-401). |
 
 #### 3. Create Vercel Service Token
 

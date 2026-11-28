@@ -20,6 +20,10 @@ on:
         type: boolean
         default: true
 
+# Least privilege (ADEV-374): this job only reads the repository.
+permissions:
+  contents: read
+
 jobs:
   monitor:
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
@@ -53,16 +57,18 @@ jobs:
         run: npm ci
 
       - name: Install Vercel CLI
-        run: npm install -g vercel@latest
+        run: npm install -g vercel@68.0.0
 
       - name: Configure Vercel Project
+        env:
+          VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+          VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
         run: |
           mkdir -p .vercel
-          echo '{"projectId":"${{ secrets.VERCEL_PROJECT_ID }}","orgId":"${{ secrets.VERCEL_ORG_ID }}","projectName":"newastrid"}' > .vercel/project.json
-          cat .vercel/project.json
+          printf '{"projectId":"%s","orgId":"%s","projectName":"newastrid"}\n' "$VERCEL_PROJECT_ID" "$VERCEL_ORG_ID" > .vercel/project.json
 
       - name: Test Vercel CLI
-        run: vercel list --token=${{ secrets.VERCEL_TOKEN }} --yes 2>&1 | head -20
+        run: vercel list --token="$VERCEL_TOKEN" --yes 2>&1 | head -20
         env:
           VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
 

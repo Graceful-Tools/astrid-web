@@ -7,6 +7,10 @@ on:
     branches: [ main, develop ]
   workflow_dispatch:
 
+# Least privilege (ADEV-374)
+permissions:
+  contents: read
+
 jobs:
   authenticated-critical:
     timeout-minutes: 30

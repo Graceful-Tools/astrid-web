@@ -189,7 +189,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@latest
+        run: npm install --global vercel@68.0.0
 
       # Every preview shares one database, astrid_preview, whose URL is a Vercel
       # Secret on astrid-web-preview. `vercel pull` redacts it, so the build runs
@@ -402,10 +402,10 @@ jobs:
   # authenticates the caller and checks ordinary task access, which is exactly
   # the auth an arbitrary preview deploy can offer.
   #
-  # ASTRID_MCP_TOKEN carries scopes: ['*'] (lib/api-auth-middleware.ts), and the
-  # route authors the comment as the token's bound agent rather than its owner
-  # — auth.agentUser?.id || auth.userId — so no aiAgentId is sent, which is the
-  # caller-chosen path that route deliberately refuses for an MCP credential.
+  # The job mints a short-lived token from the "astrid-web CI" OAuth client
+  # (ADEV-371; tasks and comments read/write, attachments read). The route authors
+  # the comment as auth.agentUser?.id || auth.userId, so with a client-credentials
+  # token the comment is the client owner's; no aiAgentId is sent.
   notify-astrid-task:
     name: 'Post Preview Link to Task'
     runs-on: ubuntu-26.04
@@ -443,11 +443,38 @@ jobs:
             echo "No task ID in the PR title or body — nothing to notify."
           fi
 
+      # ADEV-371: a short-lived token minted from the "astrid-web CI" OAuth client
+      # (client_credentials) replaces the long-lived ASTRID_MCP_TOKEN bearer. The
+      # secret goes to curl on stdin, not argv, and the token is masked.
+      - name: Mint a short-lived Astrid token
+        id: astrid-token
+        if: steps.extract-task.outputs.task_id != ''
+        env:
+          ASTRID_URL: ${{ secrets.ASTRID_WEBHOOK_URL || 'https://astrid.cc' }}
+          CLIENT_ID: ${{ vars.ASTRID_CI_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ASTRID_CI_CLIENT_SECRET }}
+        run: |
+          if [ -z "${CLIENT_ID}" ] || [ -z "${CLIENT_SECRET}" ]; then
+            echo "::warning::ASTRID_CI_CLIENT_ID (variable) or ASTRID_CI_CLIENT_SECRET (secret) is not set; Astrid calls in this job will fail"
+            exit 0
+          fi
+          TOKEN=$(jq -n --arg id "${CLIENT_ID}" --arg s "${CLIENT_SECRET}" \
+              '{grant_type: "client_credentials", client_id: $id, client_secret: $s}' \
+            | curl -sS -X POST "${ASTRID_URL}/api/v1/oauth/token" \
+                -H 'Content-Type: application/json' --data-binary @- \
+            | jq -r '.access_token // empty')
+          if [ -z "${TOKEN}" ]; then
+            echo "::warning::could not mint an Astrid token; Astrid calls in this job will fail"
+            exit 0
+          fi
+          echo "::add-mask::${TOKEN}"
+          echo "token=${TOKEN}" >> "${GITHUB_OUTPUT}"
+
       - name: Post Preview Link to Task
         if: steps.extract-task.outputs.task_id != ''
         env:
           ASTRID_WEBHOOK_URL: ${{ secrets.ASTRID_WEBHOOK_URL || 'https://astrid.cc' }}
-          ASTRID_MCP_TOKEN: ${{ secrets.ASTRID_MCP_TOKEN }}
+          ASTRID_MCP_TOKEN: ${{ steps.astrid-token.outputs.token }}
           TASK_ID: ${{ steps.extract-task.outputs.task_id }}
           PREVIEW_URL: ${{ needs.deploy-preview.outputs.preview-url }}
           PR_URL: ${{ github.event.pull_request.html_url }}
