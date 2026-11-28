@@ -46,7 +46,7 @@ export async function GET() {
 ## Docs
 
 ${integrationLinks}
-- [Integration Guide](${baseUrl}/docs/integrate): Overview of all integration methods
+- [Integration Guide](${baseUrl}/docs): Overview of all integration methods
 
 ## API
 
