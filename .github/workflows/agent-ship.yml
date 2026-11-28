@@ -93,6 +93,9 @@ jobs:
           DEPTH: ${{ inputs.chain_depth || 0 }}
           CHAIN_LIMIT: 30
         run: |
+          case "${DEPTH}" in
+            ''|*[!0-9]*) echo "::error::chain_depth '${DEPTH}' is not an integer; not chaining"; exit 0 ;;
+          esac
           if [ "${DEPTH}" -ge "${CHAIN_LIMIT}" ]; then
             echo "::warning title=Ship chain stopped::${DEPTH} runs in a row; the next CI event or tick picks it up"
             exit 0
