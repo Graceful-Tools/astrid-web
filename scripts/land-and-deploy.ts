@@ -78,6 +78,7 @@ import {
   deployVerdict,
   landablePullRequests,
   landBatch,
+  servedBase,
   astridFallbackPolicy,
   migrationApprovalSummary,
   migrationHold,
@@ -765,15 +766,20 @@ async function main() {
 
   run('git', ['fetch', 'origin', '--quiet'])
 
-  // What a deploy would ship, as a git question. Only a successful deploy moves
-  // `origin/prod` (scripts/advance-prod-branch.sh), so this is the delta.
-  const unshipped = run('git', ['rev-list', '--count', 'origin/prod..origin/main']).trim()
+  // What a deploy would ship, as a git question, from the commit production serves
+  // (ADEV-405: /api/health, since `origin/prod` sticks when a deploy changes workflows).
+  const base = servedBase({
+    healthSha: await servingSha(),
+    onMain: commit => succeeds('git', ['merge-base', '--is-ancestor', commit, 'origin/main'], 30_000),
+  })
+  if (base === 'origin/prod') log('  production did not report a commit on main; measuring from origin/prod')
+  const unshipped = run('git', ['rev-list', '--count', `${base}..origin/main`]).trim()
   const sha = run('git', ['rev-parse', 'origin/main']).trim()
   const hasSomethingToShip = Number(unshipped) > 0
   log(`  ${unshipped} commit(s) on main that production is not serving`)
 
   const pendingNames = pendingMigrations(
-    run('git', ['diff', '--name-only', 'origin/prod', 'origin/main', '--', 'prisma/migrations/']),
+    run('git', ['diff', '--name-only', base, 'origin/main', '--', 'prisma/migrations/']),
   )
   if (pendingNames.length) log(`  pending migration(s): ${pendingNames.join(', ')}`)
 

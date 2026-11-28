@@ -23,6 +23,7 @@ import {
   landedDespiteError,
   landablePullRequests,
   landBatch,
+  servedBase,
   migrationHold,
   pendingMigrations,
   summary,
@@ -750,5 +751,20 @@ describe('landBatch (ADEV-378)', () => {
 
   it('lands nothing at a cap of zero', () => {
     expect(landBatch([pr(1)], 0)).toEqual([])
+  })
+})
+
+describe('servedBase (ADEV-405)', () => {
+  const sha = 'c87db81b4564208ba5f9b7fe3e084ec49b369baa'
+
+  it('measures from the commit production serves when it is on main', () => {
+    expect(servedBase({ healthSha: sha, onMain: () => true })).toBe(sha)
+  })
+
+  it('falls back to origin/prod when production reports nothing, junk, or a commit not on main', () => {
+    expect(servedBase({ healthSha: null, onMain: () => true })).toBe('origin/prod')
+    expect(servedBase({ healthSha: 'unknown', onMain: () => true })).toBe('origin/prod')
+    expect(servedBase({ healthSha: 'abc; rm -rf /', onMain: () => true })).toBe('origin/prod')
+    expect(servedBase({ healthSha: sha, onMain: () => false })).toBe('origin/prod')
   })
 })
