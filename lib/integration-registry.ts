@@ -1,12 +1,15 @@
 /**
- * Integration Registry — Single source of truth for all integration methods.
- * Used by both /llms.txt (machine-readable) and /docs/integrate (human-readable).
+ * Integration Registry — the discovery listing for /llms.txt (machine-readable) and
+ * /docs/integrate (human-readable).
  *
+ * Each tool's wording lives on its entry in the connection catalog
+ * (lib/connections/catalog.ts, ADEV-412); this file only picks and orders them.
  * Brand-bearing strings come from lib/brand/config.ts so a fork rebrands via env.
  */
 
 import { BRAND } from '@/lib/brand/config'
 import { CAPABILITIES, type CapabilityKey } from '@/lib/brand/capabilities'
+import { connectionEntry } from '@/lib/connections/catalog'
 
 export const ASTRID_DESCRIPTION =
   `${BRAND.appName} is a task management app with native AI agent integration. ` +
@@ -29,6 +32,20 @@ export interface IntegrationMethod {
   externalUrl?: string
 }
 
+/**
+ * The published id stays (/llms.txt and /docs/integrate use it); the wording is the
+ * catalog entry's.
+ */
+function discoveryMethod(id: string, entryId: string): IntegrationMethod {
+  const entry = connectionEntry(entryId)
+  if (!entry?.discovery) throw new Error(`Connection catalog entry ${entryId} has no discovery wording`)
+  return { id, capability: entry.capability, name: entry.name, ...entry.discovery }
+}
+
+/**
+ * "Connect my coding agent" is the one row that is not a tool: it names the coding
+ * harness entries (Claude Code, Copilot, Codex, Muse, Gemini CLI, Cursor) as a group.
+ */
 export const INTEGRATION_METHODS: IntegrationMethod[] = [
   {
     id: 'mcp',
@@ -41,48 +58,10 @@ export const INTEGRATION_METHODS: IntegrationMethod[] = [
     icon: 'Terminal',
     docsPath: '/docs/loops',
   },
-  {
-    id: 'rest-api',
-    name: 'REST API',
-    tagline: 'CRUD for tasks, lists, and comments',
-    description:
-      'Full REST API with OAuth2 authentication. Create, read, update, and delete tasks, lists, comments, and members programmatically.',
-    audience: 'Backend developers, scripts, automation',
-    icon: 'Code2',
-    docsPath: '/docs/endpoints',
-  },
-  {
-    id: 'custom-agents',
-    capability: 'integrationCustomAgents',
-    name: 'Custom Agents',
-    tagline: 'Build custom AI agents with SSE events',
-    description:
-      `Open protocol for connecting autonomous AI agents. Your agent gets an @${BRAND.agentEmailDomain} identity, OAuth credentials, and real-time SSE event stream.`,
-    audience: 'AI agent developers, custom integrations',
-    icon: 'Bot',
-    docsPath: '/docs/custom-agents',
-  },
-  {
-    id: 'chatgpt',
-    capability: 'integrationChatGptActions',
-    name: 'ChatGPT Actions',
-    tagline: `Power custom GPTs with ${BRAND.appName} data`,
-    description:
-      `Use ${BRAND.appName}'s OpenAPI spec and OAuth consent screen to create custom GPT actions. Users connect via OAuth to manage tasks from ChatGPT.`,
-    audience: 'ChatGPT users, GPT builders',
-    icon: 'MessageSquare',
-    docsPath: '/docs',
-  },
-  {
-    id: 'sdk',
-    name: `${BRAND.appName} SDK`,
-    tagline: 'Agent runner and typed client for Custom Agents',
-    description:
-      `npm package for an agent service you operate: the astrid-agent command (check the queue, claim, release) for schedulers and CI, and a typed REST client for the queue, claims and comments. Real-time delivery for OpenClaw is the OpenClaw channel plugin. Coding harnesses connect through "Connect my coding agent" instead.`,
-    audience: 'Developers operating a Custom Agent runtime',
-    icon: 'Terminal',
-    externalUrl: 'https://www.npmjs.com/package/@gracefultools/astrid-sdk',
-  },
+  discoveryMethod('rest-api', 'rest-api'),
+  discoveryMethod('custom-agents', 'custom-agent'),
+  discoveryMethod('chatgpt', 'chatgpt-actions'),
+  discoveryMethod('sdk', 'astrid-sdk'),
 ]
 
 const ALL_WELL_KNOWN_ENDPOINTS = [
