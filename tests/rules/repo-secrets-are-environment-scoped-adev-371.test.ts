@@ -15,7 +15,7 @@ const yaml = require('js-yaml')
 const WORKFLOWS = '.github/workflows'
 
 const SECRET_ENVIRONMENT: Record<string, string> = {
-  ASTRID_MCP_TOKEN: 'agent|preview',
+  ASTRID_CI_CLIENT_SECRET: 'agent|preview',
   CLAUDE_CODE_OAUTH_TOKEN: 'agent',
   VERCEL_TOKEN_PREVIEW: 'preview',
   VERCEL_AUTOMATION_BYPASS_SECRET: 'preview',
@@ -42,5 +42,12 @@ describe('repo-level secrets are read only through an environment (ADEV-371)', (
       }
     }
     expect(offenders).toEqual([])
+  })
+
+  it('no workflow reads a long-lived ASTRID_MCP_TOKEN bearer: jobs mint a short-lived token from the CI client', () => {
+    const readers = readdirSync(WORKFLOWS)
+      .filter(f => /\.ya?ml$/.test(f))
+      .filter(f => /secrets\.ASTRID_MCP_TOKEN(?![A-Za-z0-9_])/.test(readFileSync(join(WORKFLOWS, f), 'utf8')))
+    expect(readers).toEqual([])
   })
 })
