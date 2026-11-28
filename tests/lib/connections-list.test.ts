@@ -173,6 +173,18 @@ describe('listConnections', () => {
     expect(where).toMatchObject({ userId: 'user-1', listId: null, isActive: true })
   })
 
+  it('ADEV-403: an access token reports its recorded lastUsedAt, or null when never used', async () => {
+    const base = { permissions: ['read'], createdAt: EARLIER, expiresAt: null, isActive: true, agentMailbox: null, agentUser: null }
+    mcpFindMany.mockResolvedValue([
+      { ...base, id: 'used', description: 'used', lastUsedAt: NOW },
+      { ...base, id: 'fresh', description: 'fresh', lastUsedAt: null },
+    ])
+    const rows = await listConnections('user-1')
+    expect(rows.find(r => r.id === 'used')?.lastUsedAt).toBe(NOW.toISOString())
+    expect(rows.find(r => r.id === 'fresh')?.lastUsedAt).toBeNull()
+    expect(mcpFindMany.mock.calls[0][0].select).toMatchObject({ lastUsedAt: true })
+  })
+
   it('AWTD-1567: shows a scoped token\'s own scopes and whether the flag enforces them', async () => {
     mcpFindMany.mockResolvedValue([{
       id: 'tok-2', description: 'Read-only reporter', permissions: ['read'], scope: 'tasks:read lists:read',

@@ -1049,6 +1049,8 @@ model MCPToken {
   scope          String?
   description    String?
   expiresAt      DateTime?
+  // Throttled stamp of the last authenticated request (ADEV-403). Null = never used.
+  lastUsedAt     DateTime?
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
   isActive       Boolean   @default(true)
