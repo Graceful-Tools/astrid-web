@@ -1147,89 +1147,6 @@
         }
       }
     },
-    "chatgpt": {
-      "title": "ChatGPT-Integration",
-      "description": "{appName} mit benutzerdefinierten GPT-Aktionen verbinden",
-      "loading": "ChatGPT-Integration wird geladen...",
-      "breadcrumb": "ChatGPT-Integration",
-      "howItWorks": {
-        "title": "So funktioniert es",
-        "description": "Verbinde {appName} mit ChatGPT über OAuth 2.0 und OpenAPI",
-        "oauth": {
-          "title": "Sicheres OAuth 2.0",
-          "description": "Authentifiziere dich sicher, ohne dein Passwort zu teilen"
-        },
-        "openapi": {
-          "title": "OpenAPI-Spezifikation",
-          "description": "Standard-API-Format, das ChatGPT versteht"
-        },
-        "shareable": {
-          "title": "Teilbare Integration",
-          "description": "Teile dein benutzerdefiniertes GPT mit anderen"
-        }
-      },
-      "mcp": {
-        "badge": "Empfohlen",
-        "title": "Über MCP verbinden",
-        "description": "Das Model Context Protocol ist der schnellste Weg, einen KI-Assistenten mit deinen Aufgaben zu verbinden",
-        "serverUrl": "MCP-Server-URL",
-        "note": "Füge diese URL in den MCP-Einstellungen deines Assistenten hinzu. Er fordert dich auf, dich bei {appName} anzumelden – kein Schlüssel zum Kopieren.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Speichere sie als .vscode/mcp.json in deinem Projekt und klicke dann beim Server auf „Start“",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "Schritt 1",
-        "title": "OAuth-Client erstellen",
-        "description": "Erstelle einen OAuth-Client, um dein GPT mit {appName} zu authentifizieren",
-        "manageButton": "Clients verwalten",
-        "instructions": {
-          "step1": "Gehe zu den API-Zugang-Einstellungen",
-          "step2": "Klicke auf 'OAuth-Client erstellen'",
-          "step3": "Setze den Berechtigungstyp auf 'authorization_code'",
-          "step4": "Füge die Weiterleitungs-URI unten hinzu",
-          "step5": "Kopiere deine Client-ID und dein Secret"
-        },
-        "redirectUri": "Weiterleitungs-URI",
-        "scopes": "Berechtigungen"
-      },
-      "step2": {
-        "badge": "Schritt 2",
-        "title": "Konfiguriere dein GPT",
-        "description": "Verwende diese URLs in der Konfiguration deines benutzerdefinierten GPT",
-        "manifestUrl": "Plugin-Manifest-URL",
-        "openapiSpec": "OpenAPI-Spezifikation",
-        "authUrl": "Autorisierungs-URL",
-        "tokenUrl": "Token-URL",
-        "note": "Kopiere diese URLs in die Aktionskonfiguration deines GPT",
-        "viewDocsButton": "Dokumentation anzeigen",
-        "testApiButton": "API testen"
-      },
-      "step3": {
-        "badge": "Schritt 3",
-        "title": "Beginne mit der Nutzung deines GPT",
-        "description": "Probiere diese Beispiel-Prompts mit deinem verbundenen GPT",
-        "examples": {
-          "example1": "Zeige mir meine Aufgaben für heute",
-          "example2": "Erstelle eine neue Aufgabe: Quartalsbericht überprüfen",
-          "example3": "Was steht auf meiner Einkaufsliste?"
-        },
-        "shareNote": "Du kannst dein benutzerdefiniertes GPT mit anderen teilen"
-      },
-      "moreDetails": {
-        "title": "Mehr erfahren",
-        "reviewButton": "OAuth-Einstellungen überprüfen",
-        "openBuilderButton": "GPT-Builder öffnen"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "MCP-Server (Alternative)",
-        "description": "Verwende das Model Context Protocol für direkte Integration",
-        "serverUrl": "MCP-Server-URL",
-        "postEndpoint": "POST-Endpunkt",
-        "note": "MCP bietet eine standardisierte Möglichkeit, KI-Modelle mit externen Tools zu verbinden"
-      }
-    },
     "contacts": {
       "title": "Kontakte",
       "description": "Kontakte für Mitarbeitervorschläge importieren",
@@ -1496,90 +1413,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "ChatGPT-Integration",
-      "description": "{appName} mit benutzerdefinierten GPT-Aktionen verbinden",
-      "loading": "ChatGPT-Integration wird geladen...",
-      "breadcrumb": "ChatGPT-Integration",
-      "howItWorks": {
-        "title": "So funktioniert es",
-        "description": "Verbinde {appName} mit ChatGPT über OAuth 2.0 und OpenAPI",
-        "oauth": {
-          "title": "Sicheres OAuth 2.0",
-          "description": "Authentifiziere dich sicher, ohne dein Passwort zu teilen"
-        },
-        "openapi": {
-          "title": "OpenAPI-Spezifikation",
-          "description": "Standard-API-Format, das ChatGPT versteht"
-        },
-        "shareable": {
-          "title": "Teilbare Integration",
-          "description": "Teile dein benutzerdefiniertes GPT mit anderen"
-        }
-      },
       "mcp": {
-        "badge": "Empfohlen",
-        "title": "Über MCP verbinden",
-        "description": "Das Model Context Protocol ist der schnellste Weg, einen KI-Assistenten mit deinen Aufgaben zu verbinden",
-        "serverUrl": "MCP-Server-URL",
-        "note": "Füge diese URL in den MCP-Einstellungen deines Assistenten hinzu. Er fordert dich auf, dich bei {appName} anzumelden – kein Schlüssel zum Kopieren.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Speichere sie als .vscode/mcp.json in deinem Projekt und klicke dann beim Server auf „Start“",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "Ein einziger Befehl – er öffnet den Browser zur Freigabe, keine Schlüssel zum Kopieren",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Dieselbe Verbindung mit einem Befehl für die Copilot-CLI",
-        "guidedSetup": "Geführte Einrichtung mit Loop-Rezepten in den KI-Agenten-Einstellungen"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "Schritt 1",
-        "title": "OAuth-Client erstellen",
         "description": "Erstelle einen OAuth-Client, um dein GPT mit {appName} zu authentifizieren",
-        "manageButton": "Clients verwalten",
-        "instructions": {
-          "step1": "Gehe zu den API-Zugang-Einstellungen",
-          "step2": "Klicke auf 'OAuth-Client erstellen'",
-          "step3": "Setze den Berechtigungstyp auf 'authorization_code'",
-          "step4": "Füge die Weiterleitungs-URI unten hinzu",
-          "step5": "Kopiere deine Client-ID und dein Secret"
-        },
         "redirectUri": "Weiterleitungs-URI",
         "scopes": "Berechtigungen"
       },
       "step2": {
         "badge": "Schritt 2",
         "title": "Konfiguriere dein GPT",
-        "description": "Verwende diese URLs in der Konfiguration deines benutzerdefinierten GPT",
         "manifestUrl": "Plugin-Manifest-URL",
         "openapiSpec": "OpenAPI-Spezifikation",
         "authUrl": "Autorisierungs-URL",
         "tokenUrl": "Token-URL",
-        "note": "Kopiere diese URLs in die Aktionskonfiguration deines GPT",
-        "viewDocsButton": "Dokumentation anzeigen",
         "testApiButton": "API testen"
       },
-      "step3": {
-        "badge": "Schritt 3",
-        "title": "Beginne mit der Nutzung deines GPT",
-        "description": "Probiere diese Beispiel-Prompts mit deinem verbundenen GPT",
-        "examples": {
-          "example1": "Zeige mir meine Aufgaben für heute",
-          "example2": "Erstelle eine neue Aufgabe: Quartalsbericht überprüfen",
-          "example3": "Was steht auf meiner Einkaufsliste?"
-        },
-        "shareNote": "Du kannst dein benutzerdefiniertes GPT mit anderen teilen"
-      },
       "moreDetails": {
-        "title": "Mehr erfahren",
-        "reviewButton": "OAuth-Einstellungen überprüfen",
         "openBuilderButton": "GPT-Builder öffnen"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "MCP-Server (Alternative)",
-        "description": "Verwende das Model Context Protocol für direkte Integration",
-        "serverUrl": "MCP-Server-URL",
-        "postEndpoint": "POST-Endpunkt",
-        "note": "MCP bietet eine standardisierte Möglichkeit, KI-Modelle mit externen Tools zu verbinden"
       }
     },
     "customAgents": {
@@ -1689,6 +1541,7 @@
         "descriptionProjects": "Verbindet {appName} mit deinen GitHub-Organisationen, damit deren Projekte hier Boards sein können.",
         "empty": "Noch nicht mit GitHub verbunden.",
         "connect": "GitHub verbinden",
+        "connectCopilot": "Copilot autorisieren",
         "installAnother": "Weitere Organisation hinzufügen",
         "refresh": "Repositories aktualisieren",
         "refreshed": "Repositories aktualisiert",

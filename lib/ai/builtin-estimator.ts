@@ -70,7 +70,7 @@ export async function runBuiltinEstimator(
     return {
       ok: false,
       reason: 'no_api_key',
-      message: 'The built-in estimator uses your own AI key. Add one in Settings → AI, then try again.',
+      message: 'The built-in estimator uses your own AI key. Add one in Settings → AI Agents, then try again.',
     }
   }
   let content: string

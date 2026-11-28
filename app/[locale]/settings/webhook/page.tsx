@@ -11,5 +11,5 @@ export default function WebhookSettingsRedirect() {
     router.replace("/settings/agents")
   }, [router])
 
-  return <LoadingScreen message="Redirecting to Coding Agents..." />
+  return <LoadingScreen message="Opening AI Agents..." />
 }

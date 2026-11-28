@@ -162,7 +162,7 @@ export default function IntegrationGuidePage() {
               <p className="theme-text-secondary">
                 Create an OAuth application in{' '}
                 <Button variant="link" className="p-0 h-auto text-sm" onClick={() => router.push('/settings/connections')}>
-                  Settings &rarr; API Access
+                  Settings &rarr; Connections
                 </Button>
                 {' '}to get a <code className="px-1 py-0.5 theme-bg-tertiary rounded text-xs font-mono">client_id</code> and{' '}
                 <code className="px-1 py-0.5 theme-bg-tertiary rounded text-xs font-mono">client_secret</code>.

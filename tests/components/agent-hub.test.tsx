@@ -147,7 +147,7 @@ describe('AgentHub', () => {
     render(<AgentHub />)
     fireEvent.click(await screen.findByText(`copilot@${BRAND.agentEmailDomain}`))
 
-    expect(await screen.findByRole('button', { name: /Connect GitHub/ })).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: /Authorize Copilot/ })).toBeInTheDocument()
     expect(screen.queryByPlaceholderText(/sk-/)).not.toBeInTheDocument()
   })
 

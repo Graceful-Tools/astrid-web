@@ -228,7 +228,7 @@ args = ["-y", "mcp-remote", "${mcpUrl}"]`}</code>
               <Step n={1} title="Create OAuth credentials">
                 Go to{' '}
                 <Button variant="link" className="p-0 h-auto text-sm" onClick={() => router.push('/settings/connections')}>
-                  Settings &rarr; API Access
+                  Settings &rarr; Connections
                 </Button>
                 {' '}and create a new OAuth application. Copy the <strong>Client ID</strong> and <strong>Client Secret</strong>.
               </Step>
