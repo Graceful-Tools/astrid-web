@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  The narrow unattended Mac run for the Astrid Web board (ADEV-377). Every 30 minutes it
+  starts `claude -p` for four duties only: the landing sweep for held PRs with a passing
+  agent-security-review, [mac] / needs-mac tasks, LONG-RUN tasks, and answering cloud runs'
+  questions about production facts. See scripts/fixall-mac-loop.sh.
+
+  A TEMPLATE. Install on the second Mac with:
+
+    ./scripts/launchd/install.sh cc.astrid.fixall-mac
+
+  KEEP THE CHECKOUT OUT OF ~/Documents, ~/Desktop AND ~/Downloads: a launchd agent reading
+  them blocks pending consent and swallows every later tick (see
+  cc.astrid.fixall-web.plist.template). The run holds the Mac awake with caffeinate and
+  takes the same lock as every other session (scripts/fixall-session.ts).
+
+    launchctl kickstart gui/$(id -u)/cc.astrid.fixall-mac
+    tail ~/Library/Logs/astrid-fixall-mac.log      # must show a RESULT: line
+    launchctl bootout gui/$(id -u)/cc.astrid.fixall-mac
+
+  Setup: docs/AGENT_FLEET.md → The second Mac.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>cc.astrid.fixall-mac</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/opt/homebrew/bin/node</string>
+        <string>__REPO_ROOT__/scripts/run-fixall-mac-loop.mjs</string>
+    </array>
+
+    <key>StartCalendarInterval</key>
+    <array>
+        <dict>
+            <key>Minute</key>
+            <integer>10</integer>
+        </dict>
+        <dict>
+            <key>Minute</key>
+            <integer>40</integer>
+        </dict>
+    </array>
+
+    <!-- Never at load: installing it must not kick off a run you did not ask for. -->
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>__HOME__/Library/Logs/astrid-fixall-mac.log</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/Library/Logs/astrid-fixall-mac.log</string>
+</dict>
+</plist>

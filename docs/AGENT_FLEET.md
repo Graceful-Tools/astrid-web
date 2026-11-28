@@ -278,6 +278,49 @@ history; restore it in a checkout containing that history.
 A runner lost before finalizers is recovered by a later stale-Doing
 sweep; unpushed work on a destroyed host cannot be recovered.
 
+## The second Mac (ADEV-377)
+
+Jon decided on 2026-11-28 that a **dedicated second Mac** runs the unattended Mac-only web
+duties, so his MacBook runs nothing unattended. Cloud runs hand a task back as `needs-mac`
+(ADEV-363) when the environment blocks them; this is the machine that takes it.
+
+`cc.astrid.fixall-mac` (`scripts/launchd/cc.astrid.fixall-mac.plist.template`, running
+`scripts/fixall-mac-loop.sh`) starts a narrow `claude -p` at :10 and :40 that does **only**:
+
+1. the landing sweep for held PRs that already carry a passing `agent-security-review`;
+2. `[mac]` and `needs-mac` tasks;
+3. `LONG-RUN` tasks;
+4. answering cloud runs' questions about production facts.
+
+It takes the same working-tree lock as every session (`scripts/fixall-session.ts`) and holds the
+Mac awake with `caffeinate -w <claude pid>`. `cc.astrid.user-feedback` (the daily intake,
+`npm run feedback:pull`) moved into the same setup. The old general loop,
+`cc.astrid.fixall-web`, is `install-default: skip`, so `install.sh` cannot bring it back.
+
+**Landing goes through the GitHub ship workflow, not local production credentials.** This Mac's
+`.env.local` is **dev-only**: no `DATABASE_URL_DIRECT`, no Vercel token, no production keys. A
+production fact it is asked for comes from the deploy workflow's output or `/api/health`.
+The intake job's keys (`APPLE_ASC_*`, `ASTRID_FEEDBACK_LIST_ID`, `ANTHROPIC_API_KEY`) are the
+only extra it holds.
+
+### Setup (a person does this once, on the second Mac)
+
+```bash
+git clone git@github.com:Graceful-Tools/astrid-web.git ~/src/astrid-web   # NOT ~/Documents, ~/Desktop, ~/Downloads
+cd ~/src/astrid-web && npm ci
+# dev-only .env.local: Astrid OAuth client for the MCP server + the intake keys; nothing from production
+claude login                                                               # the CLI subscription
+npm run validate:settings:fix                                              # .claude/settings.local.json
+./scripts/launchd/install.sh cc.astrid.fixall-mac cc.astrid.user-feedback
+launchctl kickstart gui/$(id -u)/cc.astrid.fixall-mac
+tail ~/Library/Logs/astrid-fixall-mac.log                                  # must end in a RESULT: line
+```
+
+If the log stays empty while the job reads `state = running`, macOS is waiting on a file-access
+consent: move the checkout out of the protected folders, or grant access once when prompted.
+Then remove the MacBook's copies: `launchctl bootout gui/$(id -u)/cc.astrid.fixall-web` and
+`cc.astrid.user-feedback`, and delete their plists from `~/Library/LaunchAgents`.
+
 ## Migration steps
 
 1. ✅ Production DB secrets moved to the `production` environment; previews no longer fall back to them (#515).
