@@ -26,7 +26,7 @@ vi.mock('undici', async importOriginal => ({
 vi.mock('@/lib/auth-config', () => ({ authConfig: {} }))
 vi.mock('@/lib/oauth/oauth-token-manager', () => ({ validateAccessToken: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({
-  prisma: { mCPToken: { findFirst: vi.fn() }, user: { findUnique: vi.fn() } },
+  prisma: { mCPToken: { findFirst: vi.fn(), update: vi.fn().mockResolvedValue({}) }, user: { findUnique: vi.fn() } },
 }))
 
 const user = { id: 'fixture-user', email: 'fixture@example.test', name: null, isAIAgent: false }
