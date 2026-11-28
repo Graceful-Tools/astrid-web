@@ -18,7 +18,7 @@ const PrivacyPage = lazy(() => import("./PrivacyPage"))
 const TermsPage = lazy(() => import("./TermsPage"))
 
 export const SETTINGS_PAGE_TITLES: Record<string, string> = {
-  'account': 'Account Access',
+  'account': 'Account & Access',
   'appearance': 'Appearance',
   'reminders': 'Reminders & Notifications',
   'agents-connections': 'Agents & Connections',

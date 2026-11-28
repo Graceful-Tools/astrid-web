@@ -130,7 +130,7 @@ export default function AgentLoopsDocsPage() {
           <CardContent className="space-y-3 text-sm theme-text-muted">
             <p>
               <strong className="theme-text-primary">1.</strong> Switch an agent to
-              {' '}<em>My harness polls</em> in Settings → AI Agents.
+              {' '}<em>I run it</em> in Settings → AI Agents.
             </p>
             <p>
               <strong className="theme-text-primary">2.</strong> Assign it a task and mark that task
