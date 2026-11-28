@@ -41,6 +41,7 @@ vi.mock('@/lib/ai/assignable-agents', () => ({
   getAssignableAgentEmails: () => [],
   getKeyedAgentEmails: () => [],
   getOfferableAgentEmails: () => [],
+  getNotConnectedAgentEmails: () => [],
 }))
 // @/lib/brand/agent-emails is loaded for real, on purpose. It is pure brand data
 // — lib/brand/config.ts imports nothing and lib/ai/harness-agents.ts is a static

@@ -252,6 +252,7 @@
     "priorityLevel": "우선순위 {level}",
     "userAvatarAlt": "사용자",
     "assigneeYou": "나",
+    "agentConnectToUse": "연결해서 사용",
     "board": {
       "addTaskTo": "{name}에 작업 추가",
       "addTaskPlaceholder": "작업 추가",
@@ -926,6 +927,7 @@
         "getKey": "키 받기",
         "guideLink": "내 코딩 에이전트 연결 가이드",
         "needsSetup": "설정 필요",
+        "notConnected": "연결 안 됨",
         "agentLoops": "에이전트 루프",
         "customAgents": "사용자 지정 에이전트",
         "off": "끄기",

@@ -252,6 +252,7 @@
     "priorityLevel": "優先順序 {level}",
     "userAvatarAlt": "使用者",
     "assigneeYou": "你",
+    "agentConnectToUse": "連接後使用",
     "board": {
       "addTaskTo": "新增任務至 {name}",
       "addTaskPlaceholder": "新增工作",
@@ -926,6 +927,7 @@
         "getKey": "取得金鑰",
         "guideLink": "連接我的程式代理指南",
         "needsSetup": "需要設定",
+        "notConnected": "未連接",
         "agentLoops": "代理循環",
         "customAgents": "自訂代理",
         "off": "關閉",

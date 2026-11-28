@@ -252,6 +252,7 @@
     "priorityLevel": "优先级 {level}",
     "userAvatarAlt": "用户",
     "assigneeYou": "你",
+    "agentConnectToUse": "连接后使用",
     "board": {
       "addTaskTo": "向 {name} 添加任务",
       "addTaskPlaceholder": "添加任务",
@@ -926,6 +927,7 @@
         "getKey": "获取密钥",
         "guideLink": "连接我的代码智能体指南",
         "needsSetup": "需要设置",
+        "notConnected": "未连接",
         "agentLoops": "智能体循环",
         "customAgents": "自定义智能体",
         "off": "关闭",

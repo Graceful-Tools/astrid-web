@@ -252,6 +252,7 @@
     "priorityLevel": "優先度{level}",
     "userAvatarAlt": "ユーザー",
     "assigneeYou": "あなた",
+    "agentConnectToUse": "接続して使う",
     "board": {
       "addTaskTo": "{name}にタスクを追加",
       "addTaskPlaceholder": "タスクを追加",
@@ -926,6 +927,7 @@
         "getKey": "キーを取得",
         "guideLink": "コーディングエージェント接続ガイド",
         "needsSetup": "設定が必要",
+        "notConnected": "未接続",
         "agentLoops": "エージェントループ",
         "customAgents": "カスタムエージェント",
         "off": "オフ",

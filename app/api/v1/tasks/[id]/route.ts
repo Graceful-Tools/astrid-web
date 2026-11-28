@@ -27,6 +27,8 @@ import { validateV1TaskUpdate, type V1TaskUpdateRequest } from '@/lib/api-contra
 import { audienceForTask, recordDeletion } from "@/lib/deletion-log"
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
 import { assigneeIdsOf } from '@/lib/task-assignees'
+import { prisma } from '@/lib/prisma'
+import { findNotConnectedAgentAssignees } from '@/lib/ai/assignable-agents'
 import { withTaskRemote } from '@/lib/backends/task-remote'
 import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
 
@@ -173,6 +175,31 @@ export const PUT = withAuth<RouteContext>(
 
     const agentSelectionError = validateMcpAgentSelection(auth, body.aiAgentId)
     if (agentSelectionError) return NextResponse.json({ error: agentSelectionError }, { status: 400 })
+
+    // ADEV-414: an agent with no connection cannot be given tasks. Agents the task
+    // already has are left alone, so a revoked connection never blocks other edits.
+    const requestedAssigneeIds = [
+      ...(typeof body.assigneeId === 'string' && body.assigneeId ? [body.assigneeId] : []),
+      ...(Array.isArray(body.assigneeIds) ? body.assigneeIds.filter((id): id is string => typeof id === 'string') : []),
+    ]
+    if (requestedAssigneeIds.length > 0) {
+      const current = await prisma.task.findUnique({
+        where: { id: taskId },
+        select: { assigneeId: true, assigneeIds: true },
+      })
+      const already = new Set(current ? assigneeIdsOf(current) : [])
+      const newIds = [...new Set(requestedAssigneeIds)].filter((id) => !already.has(id))
+      const [unconnected] = await findNotConnectedAgentAssignees(auth.userId, newIds)
+      if (unconnected) {
+        return NextResponse.json(
+          {
+            error: `${unconnected.name || unconnected.email} is not connected, so it cannot be given tasks. Connect it in Settings first.`,
+            code: 'AGENT_NOT_CONNECTED',
+          },
+          { status: 422 }
+        )
+      }
+    }
 
     // Subtasks: re-parent or promote to top-level (null). Validates existence,
     // self-parenting and cycles. Parsing is shared with the web route so the

@@ -450,7 +450,7 @@ export function AgentHub() {
                   <span className="text-sm font-medium theme-text-primary">{row.label}</span>
                   {!configured && !isOff && (
                     <Badge variant="outline" className="text-xs text-warning">
-                      {t('settingsPages.aiAgents.hub.needsSetup')}
+                      {t('settingsPages.aiAgents.hub.notConnected')}
                     </Badge>
                   )}
                 </div>

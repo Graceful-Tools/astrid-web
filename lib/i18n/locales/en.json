@@ -252,6 +252,7 @@
     "priorityLevel": "Priority {level}",
     "userAvatarAlt": "User",
     "assigneeYou": "You",
+    "agentConnectToUse": "Connect to use",
     "board": {
       "addTaskTo": "Add task to {name}",
       "addTaskPlaceholder": "Add a task",
@@ -926,6 +927,7 @@
         "getKey": "Get a key",
         "guideLink": "Connect my coding agent guide",
         "needsSetup": "Needs setup",
+        "notConnected": "Not connected",
         "agentLoops": "Agent Loops",
         "customAgents": "Custom Agents",
         "off": "Off",

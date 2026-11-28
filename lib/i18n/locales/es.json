@@ -252,6 +252,7 @@
     "priorityLevel": "Prioridad {level}",
     "userAvatarAlt": "Usuario",
     "assigneeYou": "Tú",
+    "agentConnectToUse": "Conéctalo para usarlo",
     "board": {
       "addTaskTo": "Añadir tarea a {name}",
       "addTaskPlaceholder": "Añadir una tarea",
@@ -926,6 +927,7 @@
         "getKey": "Obtener una clave",
         "guideLink": "Guía para conectar mi agente de código",
         "needsSetup": "Requiere configuración",
+        "notConnected": "No conectado",
         "agentLoops": "Bucles de agentes",
         "customAgents": "Agentes personalizados",
         "off": "Desactivado",
