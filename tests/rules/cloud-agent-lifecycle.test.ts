@@ -561,7 +561,10 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
     const install = step('Install the astrid-core Rust toolchain')
     expect(install.run).toContain('rust-toolchain.toml')
     expect(install.run).toContain('--component clippy,rustfmt --target wasm32-unknown-unknown')
-    expect(step("Cache astrid-core's cargo build").uses).toMatch(/^Swatinem\/rust-cache@[0-9a-f]{40}$/)
+    // ADEV-411: GitHub's own cache action, SHA-pinned; no third-party action in this job.
+    expect(step("Cache astrid-core's cargo build").uses).toMatch(/^actions\/cache@[0-9a-f]{40}$/)
+    expect(step("Key astrid-core's cargo cache").if).toContain("steps.core-queue.outputs.core == 'true'")
+    expect(read(AGENT_RUN)).not.toMatch(/Swatinem\/rust-cache/)
     // The agent may edit the core checkout and run cargo.
     const claude = step('Run Claude Code').run
     expect(claude).toContain('--add-dir "${ASTRID_CORE_DIR}"')
