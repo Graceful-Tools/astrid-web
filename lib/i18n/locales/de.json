@@ -2308,6 +2308,10 @@
       "savedFilterDescription": "Aufgaben anhand der Filtereinstellungen anzeigen, nicht anhand der Listenzugehörigkeit",
       "me": "Ich ({name})",
       "assignedByFilter": "Filter „Zugewiesen von“",
+      "statusFilter": "Board-Status-Filter",
+      "allStatuses": "Alle Status",
+      "statusesShown": "{shown} von {total} Status",
+      "showAllStatuses": "Alle Status anzeigen",
       "repeatingFilter": "Wiederholungsfilter",
       "listFilter": "Listenfilter",
       "favorite": "Favorit"

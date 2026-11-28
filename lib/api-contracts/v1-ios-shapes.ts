@@ -112,6 +112,11 @@ export interface V1List {
    * a client that does not decode it loses nothing.
    */
   filterProjectField: string | null
+  /**
+   * Comma-separated board-column ids the viewer hides in the list view, or null for none
+   * (ADEV-397). Per-user, additive: a client that does not decode it loses nothing.
+   */
+  filterHiddenStatuses: string | null
   defaultPriority: number | null
   defaultRepeating: string | null
   defaultAssigneeId: string | null
