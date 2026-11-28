@@ -828,6 +828,11 @@ jobs:
           GH_TOKEN: ${{ steps.app-token.outputs.token }}
           VERDICTS: ${{ runner.temp }}/agent-verdicts
         run: |
+          # chain_depth comes from a dispatch payload: arithmetic on it would evaluate
+          # an expression, so only a plain integer goes on (ADEV-374).
+          case "${DEPTH}" in
+            ''|*[!0-9]*) echo "::error::chain_depth '${DEPTH}' is not an integer; not chaining"; exit 0 ;;
+          esac
           if ! grep -rqsxE 'OK|PARTIAL' "${VERDICTS}"; then
             echo "No worker reported OK or PARTIAL (nothing done, or none finished); the schedule takes over"
             exit 0

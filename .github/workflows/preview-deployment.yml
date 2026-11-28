@@ -189,7 +189,7 @@ jobs:
           node-version-file: .nvmrc
 
       - name: Install Vercel CLI
-        run: npm install --global vercel@latest
+        run: npm install --global vercel@68.0.0
 
       # Every preview shares one database, astrid_preview, whose URL is a Vercel
       # Secret on astrid-web-preview. `vercel pull` redacts it, so the build runs
