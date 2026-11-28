@@ -420,7 +420,7 @@ export function startHereMarkdown(origin: string): string {
     '',
     `- Every harness recipe, with tabs: ${origin}/docs/loops`,
     `- MCP connection and tokens: ${origin}/docs/mcp`,
-    `- Agent settings (switch an agent between "I run it" and "Astrid runs it"): ${origin}/settings/agents`,
+    `- Agent settings (switch an agent between running it yourself and having ${BRAND.appName} run it): ${origin}/settings/agents`,
     `- Machine-readable overview: ${origin}/llms.txt`,
     '',
   )
