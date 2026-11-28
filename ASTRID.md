@@ -382,15 +382,15 @@ Agents deploy feature branches to preview subdomains for review before merging:
 - Single Vercel project (`astrid-web`) with `*.astrid.cc` wildcard domain
 - Each feature branch gets its own subdomain (e.g., `feature-x.astrid.cc`)
 - Multiple features can be previewed simultaneously
-- User reviews preview → approves → agent merges to main → **and then deploys**
+- A preview is for a person to look at. Agents do not wait for one to be reviewed unless the
+  task asks for it (ready by default, CLAUDE.md rule 7)
 
-**Agent workflow with previews:**
-1. Agent creates feature branch and implements changes
-2. Agent runs `./scripts/deploy-preview.sh` and posts preview URL to task
-3. User reviews at `<branch>.astrid.cc`
-4. User comments feedback or "ship it"
-5. Agent merges to main, **then runs the production deploy** — the merge alone
-   ships nothing
+**Agent workflow with previews (when a task asks for one):**
+1. Agent creates the task's branch and implements changes
+2. Agent runs `./scripts/deploy-preview.sh` and posts the preview URL to the task
+3. A person can look at `<branch>.astrid.cc` and comment
+4. The PR lands once its gates are green, **then the production deploy runs** — the merge
+   alone ships nothing
 
 **Setup for your own project:**
 1. Add a `*.yourdomain.com` wildcard domain to your Vercel project
@@ -428,7 +428,7 @@ Full reference: **[docs/WHITELABELING.md](./docs/WHITELABELING.md)**.
 5. **Verification** - Run tests, fix any regressions
 6. **Regression Tests** - Create tests for new functionality
 7. **Quality Gates** - Pass TypeScript, lint, all tests
-8. **Review** - User tests and approves
+8. **Ship** - Land the PR and deploy once the gates are green; only high-risk work waits for Jon (CLAUDE.md rule 7)
 
 ---
 
@@ -466,7 +466,8 @@ Strategy: Will fix the LoginView by updating color references from Theme to AppT
 This affects lines 71-104 in LoginView.swift. Will also add a regression test.
 ```
 
-Wait for user feedback if needed before proceeding.
+Don't wait for a reply: take the recommended option and record it on the task. Only high-risk
+work waits for Jon (CLAUDE.md rule 7).
 
 ### Step 3: Implementation — RED-GREEN TDD (Mandatory for bug fixes)
 
@@ -821,7 +822,8 @@ After all fixes pass quality gates:
 - Commit and push (pushing `main` ships nothing)
 - Once `npm run predeploy` is green on the **merged** `main`, dispatch the production
   workflow and verify `commitSha` on `/api/health` — no need to ask (Jon, 2026-10-13)
-- Two things still go to Jon: a **pending migration** and a **red gate**
+- Two things still go to Jon: a **destructive or data-rewriting migration** (additive ones ship
+  like code) and a **red gate**
   (docs/CLI_OPERATIONS.md §0–§1)
 
 ---

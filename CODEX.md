@@ -61,9 +61,7 @@ This file provides OpenAI Codex-specific instructions for the AI coding agent. F
 ## Quality Checklist
 
 Before completing tasks:
-- [ ] TypeScript compiles (`npm run predeploy:quick`)
-- [ ] Linting passes (`npm run lint`)
-- [ ] Tests pass (`npm test`)
+- [ ] `npm run predeploy` passes (typecheck, lint, tests and the repo's checks)
 - [ ] Changes work as expected
 - [ ] Document limitations or follow-up work
 
