@@ -233,7 +233,11 @@ jobs:
       # so no dependency install script may run in it. Prisma's CLI needs none: the
       # engines ship in the package and `prisma generate` runs explicitly below.
       - name: Install Dependencies (no install scripts)
-        run: npm ci --ignore-scripts
+        run: |
+          npm ci --ignore-scripts
+          # Only Prisma's own install scripts run: @prisma/engines' postinstall fetches
+          # the schema engine that `prisma migrate deploy` needs below.
+          npm rebuild prisma @prisma/engines
 
       - name: Clear Stale Migration Locks
         env:

@@ -40,6 +40,7 @@ describe('workflows declare least-privilege tokens (ADEV-374)', () => {
     const text = readFileSync(join(dir, 'production-deployment.yml'), 'utf8')
     const job = text.slice(text.indexOf('database-migration:'), text.indexOf('deploy-production:'))
     expect(job).toContain('npm ci --ignore-scripts')
+    expect(job).toContain('npm rebuild prisma @prisma/engines')
     expect(job).not.toMatch(/npm ci\s*$/m)
   })
 })
