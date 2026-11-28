@@ -480,12 +480,29 @@ jobs:
             --component clippy,rustfmt --target wasm32-unknown-unknown
           rustup show active-toolchain
 
+      # ADEV-411: GitHub's own actions/cache, not a third-party action, in the job that holds
+      # the Claude token and the app token. hashFiles cannot read the core checkout (it sits
+      # outside the workspace), so the key is computed here.
+      - name: Key astrid-core's cargo cache
+        id: cargo-key
+        if: ${{ !inputs.dry_run && steps.take.outputs.go == 'true' && steps.core-queue.outputs.core == 'true' }}
+        run: |
+          LOCK=$(sha256sum "${ASTRID_CORE_DIR}/Cargo.lock" | cut -c1-16)
+          TOOLCHAIN=$(cd "${ASTRID_CORE_DIR}" && rustup show active-toolchain | cut -d' ' -f1)
+          echo "key=agent-run-cargo-${RUNNER_OS}-${TOOLCHAIN}-${LOCK}" >> "${GITHUB_OUTPUT}"
+          echo "prefix=agent-run-cargo-${RUNNER_OS}-${TOOLCHAIN}-" >> "${GITHUB_OUTPUT}"
+
       - name: Cache astrid-core's cargo build
         if: ${{ !inputs.dry_run && steps.take.outputs.go == 'true' && steps.core-queue.outputs.core == 'true' }}
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          workspaces: ${{ env.ASTRID_CORE_DIR }} -> target
-          key: agent-run
+          path: |
+            ~/.cargo/registry/index
+            ~/.cargo/registry/cache
+            ~/.cargo/git/db
+            ${{ env.ASTRID_CORE_DIR }}/target
+          key: ${{ steps.cargo-key.outputs.key }}
+          restore-keys: ${{ steps.cargo-key.outputs.prefix }}
 
       - name: Build and verify Astrid MCP
         if: ${{ !inputs.dry_run && steps.take.outputs.go == 'true' }}
