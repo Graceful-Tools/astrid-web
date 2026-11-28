@@ -43,6 +43,7 @@ jobs:
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: github.repository_owner == 'Graceful-Tools'
     name: 'Fix Task'
+    environment: agent
     # The Mac's astrid-web runner was retired with the Mac web loop (AWTD-1363).
     runs-on: ubuntu-26.04
     needs: validate
@@ -142,6 +143,7 @@ jobs:
   deploy-preview:
     name: 'Deploy Preview'
     runs-on: ubuntu-26.04
+    environment: preview
     needs: [validate, fix-task]
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: ${{ github.repository_owner == 'Graceful-Tools' && (inputs.deploy_preview == true && needs.fix-task.result == 'success') }}
