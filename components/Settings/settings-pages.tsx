@@ -6,8 +6,7 @@ import { LoadingScreen } from "@/components/loading-screen"
 const AccountSettings = lazy(() => import("./AccountSettings"))
 const AppearanceSettings = lazy(() => import("./AppearanceSettings"))
 const RemindersSettings = lazy(() => import("./RemindersSettings"))
-const AgentsSettings = lazy(() => import("./AgentsSettings"))
-const ConnectionsSettings = lazy(() => import("./ConnectionsSettings"))
+const AgentsAndConnectionsSettings = lazy(() => import("./AgentsAndConnectionsSettings"))
 const ContactsSettings = lazy(() => import("./ContactsSettings"))
 const ProjectsSettings = lazy(() => import("./ProjectsSettings"))
 const DebugSettings =lazy(() => import("./DebugSettings"))
@@ -22,10 +21,11 @@ export const SETTINGS_PAGE_TITLES: Record<string, string> = {
   'account': 'Account Access',
   'appearance': 'Appearance',
   'reminders': 'Reminders & Notifications',
-  'agents': 'AI Agents',
-  'connections': 'Connections',
-  // Retired name; in-app navigation that still says api-access lands on Connections.
-  'api-access': 'Connections',
+  'agents-connections': 'Agents & Connections',
+  // Retired names; in-app navigation that still says one of them lands on the merged page (ADEV-413).
+  'agents': 'Agents & Connections',
+  'connections': 'Agents & Connections',
+  'api-access': 'Agents & Connections',
   'contacts': 'Contacts',
   'projects': 'Projects',
   'debug': 'Debug',
@@ -48,9 +48,10 @@ export function renderSettingsPage(page: string, props: SettingsPageProps): Reac
     case "account": return <AccountSettings {...props} />
     case "appearance": return <AppearanceSettings {...props} />
     case "reminders": return <RemindersSettings {...props} />
-    case "agents": return <AgentsSettings {...props} />
+    case "agents-connections":
+    case "agents":
     case "connections":
-    case "api-access": return <ConnectionsSettings {...props} />
+    case "api-access": return <AgentsAndConnectionsSettings {...props} />
     case "contacts": return <ContactsSettings {...props} />
     case "projects": return <ProjectsSettings {...props} />
     case "debug": return <DebugSettings {...props} />

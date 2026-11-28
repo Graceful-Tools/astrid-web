@@ -6,6 +6,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { useToast } from "@/hooks/use-toast"
 import { useProjectMode } from "@/hooks/use-project-mode"
 import { signOut } from "next-auth/react"
+import { BRAND } from "@/lib/brand/config"
 import {
   User,
   Bell,
@@ -13,7 +14,6 @@ import {
   Bug,
   Palette,
   ChevronRight,
-  Network,
   Users,
   FolderKanban,
   HelpCircle,
@@ -74,17 +74,10 @@ export default function SettingsHub({ onNavigate }: SettingsHubProps) {
     },
     {
       icon: Brain,
-      title: t("settingsPages.aiAgents.title"),
-      description: t("settingsPages.aiAgents.description"),
-      page: "agents",
+      title: t("settingsPages.agentsConnections.title"),
+      description: t("settingsPages.agentsConnections.hubDescription", { appName: BRAND.appName }),
+      page: "agents-connections",
       color: "text-agent"
-    },
-    {
-      icon: Network,
-      title: t("settingsPages.connections.title"),
-      description: t("settingsPages.connections.description"),
-      page: "connections",
-      color: "text-brand"
     },
     {
       icon: Users,

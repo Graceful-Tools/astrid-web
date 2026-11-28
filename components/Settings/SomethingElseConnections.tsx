@@ -1,33 +1,21 @@
 "use client"
 
 /**
- * Settings → Connections: what can act as this account.
- *
- * Replaces API Access, which was a developer console for creating OAuth apps
- * — a page most readers never needed (an OAuth-capable assistant registers
- * itself on connect) and one that could not answer the question people
- * actually brought to it: "what has access to my account, and how do I
- * stop it?". The audit list answers that; the console lives on underneath
- * it, collapsed, for the readers who do need it.
+ * "Something else" under Can access Astrid: the developer tools that used to
+ * be the Connections page's collapsed Developer card (ADEV-413). Hand-made
+ * OAuth apps and the OpenAPI / GPT-actions hand-off are for a script, a server
+ * or your own app, so they stay reachable but no longer lead the page.
  */
 
 import { BRAND } from '@/lib/brand/config'
 import { useEffect, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { ConnectionsList } from "@/components/connections-list"
-import { GitHubConnectionCard } from "@/components/Settings/GitHubConnectionCard"
-import { CAPABILITIES } from "@/lib/brand/capabilities"
 import { OAuthAppManager } from "@/components/oauth-app-manager"
 import { useTranslations } from "@/lib/i18n/client"
-import { Check, ChevronDown, ChevronUp, Code2, Copy, Link2 } from "lucide-react"
+import { Check, ChevronDown, ChevronUp, Code2, Copy } from "lucide-react"
 import Link from "next/link"
 import { toast } from '@/hooks/use-toast'
-
-interface ConnectionsSettingsProps {
-  onNavigate: (page: string) => void
-}
 
 type CopyFieldProps = {
   label: string
@@ -124,69 +112,47 @@ function OpenApiIntegration() {
   )
 }
 
-// onNavigate stays in the signature — the settings registry passes it to every page.
-export default function ConnectionsSettings(_props: ConnectionsSettingsProps) {
+export function SomethingElseConnections() {
   const { t } = useTranslations()
-  const [showDeveloper, setShowDeveloper] = useState(false)
+  const [open, setOpen] = useState(false)
 
   return (
-    <div className="p-2 sm:p-4">
-      <div className="max-w-sm sm:max-w-4xl mx-auto space-y-4 sm:space-y-6">
-        <div className="flex flex-wrap items-center gap-3">
-          <Link2 className="w-8 h-8 text-brand" />
-          <div>
-            <h1 className="text-2xl font-bold theme-text-primary">{t("settingsPages.connections.title")}</h1>
-            <p className="theme-text-muted">{t("settingsPages.connections.description")}</p>
+    <div className="rounded-lg border theme-border">
+      <button
+        type="button"
+        aria-expanded={open}
+        data-testid="something-else-toggle"
+        className="w-full flex items-center justify-between gap-3 p-3 text-left"
+        onClick={() => setOpen(!open)}
+      >
+        <div className="flex items-center gap-3 min-w-0">
+          <Code2 className="w-5 h-5 theme-text-muted shrink-0" />
+          <div className="min-w-0">
+            <div className="text-sm font-medium theme-text-primary">
+              {t("settingsPages.agentsConnections.somethingElse.title")}
+            </div>
+            <p className="text-xs theme-text-muted">
+              {t("settingsPages.agentsConnections.somethingElse.description")}
+            </p>
           </div>
         </div>
-
-        <Card className="theme-bg-secondary theme-border">
-          <CardContent className="pt-6">
-            <ConnectionsList />
-          </CardContent>
-        </Card>
-
-        {CAPABILITIES.githubConnection && <GitHubConnectionCard />}
-
-        <Card className="theme-bg-secondary theme-border">
-          <CardHeader>
-            <div
-              className="flex items-center justify-between cursor-pointer"
-              onClick={() => setShowDeveloper(!showDeveloper)}
-            >
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 bg-linear-to-br from-category-blue to-category-purple rounded-lg flex items-center justify-center">
-                  <Code2 className="w-5 h-5 text-white" />
-                </div>
-                <div>
-                  <CardTitle className="theme-text-primary">{t("settingsPages.connections.developer.title")}</CardTitle>
-                  <CardDescription className="theme-text-muted">
-                    {t("settingsPages.connections.developer.description")}
-                  </CardDescription>
-                </div>
-              </div>
-              <Button variant="ghost" size="sm">
-                {showDeveloper ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-              </Button>
-            </div>
-          </CardHeader>
-          {showDeveloper && (
-            <CardContent className="space-y-6 pt-0">
-              <div className="flex flex-wrap gap-2">
-                <Link href="/docs" className="text-xs text-brand hover:underline">
-                  {t("settingsPages.connections.developer.apiDocs")}
-                </Link>
-                <span className="text-xs theme-text-muted">&middot;</span>
-                <Link href="/docs/integrate" className="text-xs text-brand hover:underline">
-                  {t("settingsPages.connections.developer.integrationGuide")}
-                </Link>
-              </div>
-              <OAuthAppManager />
-              <OpenApiIntegration />
-            </CardContent>
-          )}
-        </Card>
-      </div>
+        {open ? <ChevronUp className="w-4 h-4 shrink-0" /> : <ChevronDown className="w-4 h-4 shrink-0" />}
+      </button>
+      {open && (
+        <div className="space-y-6 border-t theme-border p-3">
+          <div className="flex flex-wrap gap-2">
+            <Link href="/docs" className="text-xs text-brand hover:underline">
+              {t("settingsPages.connections.developer.apiDocs")}
+            </Link>
+            <span className="text-xs theme-text-muted">&middot;</span>
+            <Link href="/docs/integrate" className="text-xs text-brand hover:underline">
+              {t("settingsPages.connections.developer.integrationGuide")}
+            </Link>
+          </div>
+          <OAuthAppManager />
+          <OpenApiIntegration />
+        </div>
+      )}
     </div>
   )
 }
