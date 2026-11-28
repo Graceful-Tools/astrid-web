@@ -84,15 +84,45 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # ADEV-378: land up to 4 green PRs per pass and deploy once (landBatch keeps a migration
+      # alone), and keep going IN THIS RUN while more are landable or a handoff's CI is still
+      # running. Before, every "wait" slept 90s and dispatched a fresh run (a new npm ci each
+      # time), and those queued runs were most of the cancelled agent-ship runs. Passes stop at
+      # a time budget; anything still pending goes to the chain step below.
       - name: Land eligible handoffs and reconcile production
         id: land
+        env:
+          MAX_LAND: 4
+          BUDGET_SECONDS: 2400
+          WAIT_SECONDS: 90
         run: |
           mkdir -p .agent-output
           FLAGS=()
           if [ "${DRY_RUN}" = true ]; then FLAGS+=(--dry-run); fi
           set -o pipefail
-          npx tsx scripts/land-and-deploy.ts --list-id "${ASTRID_WEB_LIST_ID}" \
-            --max-land 1 --core-repo Graceful-Tools/astrid-core "${FLAGS[@]}" 2>&1 | tee .agent-output/ship.log
+          START=$(date +%s)
+          PASS=0
+          while :; do
+            PASS=$((PASS + 1))
+            PASS_OUT="${RUNNER_TEMP}/ship-pass-${PASS}.out"
+            : > "${PASS_OUT}"
+            echo "=== pass ${PASS}" | tee -a .agent-output/ship.log
+            GITHUB_OUTPUT="${PASS_OUT}" npx tsx scripts/land-and-deploy.ts --list-id "${ASTRID_WEB_LIST_ID}" \
+              --max-land "${MAX_LAND}" --core-repo Graceful-Tools/astrid-core "${FLAGS[@]}" 2>&1 | tee -a .agent-output/ship.log
+            MORE=false; WAIT=false
+            grep -qx 'more=true' "${PASS_OUT}" && MORE=true
+            grep -qx 'wait=true' "${PASS_OUT}" && WAIT=true
+            if [ "${MORE}" != true ] && [ "${WAIT}" != true ]; then break; fi
+            if [ "${DRY_RUN}" = true ]; then break; fi
+            ELAPSED=$(( $(date +%s) - START ))
+            if [ "${ELAPSED}" -ge "${BUDGET_SECONDS}" ]; then
+              # Out of budget with work pending: hand it to the chain step.
+              { [ "${MORE}" = true ] && echo 'more=true'; [ "${WAIT}" = true ] && echo 'wait=true'; } >> "${GITHUB_OUTPUT}"
+              break
+            fi
+            if [ "${MORE}" != true ]; then sleep "${WAIT_SECONDS}"; fi
+            git fetch --quiet origin
+          done
       # ADEV-265: start the next run now instead of waiting for a tick that may be hours away.
       # `more`: this run landed a PR and more green ones remain (set only after progress, so a
       # PR that cannot land does not loop). `wait`: a handoff's CI is still running, so look

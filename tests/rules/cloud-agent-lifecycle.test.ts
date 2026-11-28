@@ -113,7 +113,12 @@ describe('cloud agent lifecycle wiring', () => {
     expect(workflow.jobs.ship.environment).toBe('release')
     expect(workflow.on.workflow_dispatch.inputs.dry_run.default).toBe(true)
     expect(workflow.jobs.ship.if).toContain("vars.ASTRID_SHIP_ENABLED == 'true'")
-    expect(source).toContain('--max-land 1')
+    // ADEV-378: a pass lands up to MAX_LAND green PRs and deploys once (landBatch keeps a
+    // migration alone), and the job retries in-run within a time budget instead of
+    // dispatching a fresh run (and a fresh npm ci) for every wait.
+    expect(workflow.jobs.ship.steps.find((s: { id?: string }) => s.id === 'land').env.MAX_LAND).toBe(4)
+    expect(source).toContain('--max-land "${MAX_LAND}"')
+    expect(source).toContain('BUDGET_SECONDS')
     expect(source).not.toContain('--include-hand-opened')
     expect(source).not.toContain('--gate')
   })
@@ -605,7 +610,7 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
     expect(mint.with.repositories).toBe('astrid-core')
     expect(mint.with['permission-actions']).toBeUndefined()
     expect(read('.github/workflows/agent-ship.yml')).toContain('ASTRID_CORE_GH_TOKEN=${CORE_TOKEN}')
-    expect(read('.github/workflows/agent-ship.yml')).toContain('--max-land 1 --core-repo Graceful-Tools/astrid-core')
+    expect(read('.github/workflows/agent-ship.yml')).toContain('--max-land "${MAX_LAND}" --core-repo Graceful-Tools/astrid-core')
   })
 
   it('ADEV-265: the ship workflow chains itself while PRs are landable or still in CI', () => {
@@ -873,5 +878,57 @@ describe('ADEV-26: parallel cloud workers', () => {
       expect(forged.status).toBe(1)
       expect(forged.exported).toBe('')
     })
+  })
+})
+
+describe('ADEV-378: the ship job keeps landing in-run instead of dispatching a fresh run', () => {
+  const LAND = 'Land eligible handoffs and reconcile production'
+
+  function fakeBin(dir: string, outputsPerPass: string[]): void {
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    // npx: write this pass's flags to $GITHUB_OUTPUT (the per-pass file), count the passes.
+    writeFileSync(
+      join(bin, 'npx'),
+      `#!/usr/bin/env bash
+n=$(cat "${dir}/count" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" > "${dir}/count"
+outs=(${outputsPerPass.map(o => `"${o}"`).join(' ')})
+printf '%b' "\${outs[$((n-1))]:-}" >> "$GITHUB_OUTPUT"
+echo "pass $n ran"
+`,
+      { mode: 0o755 },
+    )
+    writeFileSync(join(bin, 'git'), '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 })
+  }
+
+  function run(outputsPerPass: string[]) {
+    const dir = mkdtempSync(join(tmpdir(), 'ship-loop-'))
+    fakeBin(dir, outputsPerPass)
+    const output = join(dir, 'github-output')
+    writeFileSync(output, '')
+    const result = runWorkflowStep(workflowStep('.github/workflows/agent-ship.yml', 'ship', LAND), {
+      cwd: dir,
+      env: {
+        PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+        GITHUB_OUTPUT: output,
+        RUNNER_TEMP: dir,
+        DRY_RUN: 'false',
+        ASTRID_WEB_LIST_ID: 'list',
+      },
+    })
+    return { ...result, passes: Number(readFileSync(join(dir, 'count'), 'utf8')), output: readFileSync(output, 'utf8') }
+  }
+
+  it('runs another pass at once while more PRs are landable, then stops', () => {
+    const r = run(['more=true\\n', ''])
+    expect(r.passes).toBe(2)
+    // Nothing left: the chain step (a fresh run) is not asked for.
+    expect(r.output).toBe('')
+  })
+
+  it('stops after one pass when nothing is landable or waiting', () => {
+    const r = run([''])
+    expect(r.passes).toBe(1)
+    expect(r.output).toBe('')
   })
 })
