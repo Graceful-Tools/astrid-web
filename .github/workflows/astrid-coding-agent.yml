@@ -18,6 +18,11 @@ on:
 env:
   ASTRID_WEBHOOK_URL: ${{ secrets.ASTRID_WEBHOOK_URL || 'https://astrid.cc' }}
 
+# Least privilege (ADEV-374): the status step writes a commit status; nothing else writes.
+permissions:
+  contents: read
+  statuses: write
+
 jobs:
   # Job 1: Validate and setup
   setup:

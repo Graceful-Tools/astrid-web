@@ -17,6 +17,10 @@ on:
         default: false
         type: boolean
 
+# Least privilege (ADEV-374)
+permissions:
+  contents: read
+
 jobs:
   validate:
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
