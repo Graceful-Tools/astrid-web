@@ -270,8 +270,11 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   PRs merged) deletes remote branches already merged into `main`. It keeps `main`, `prod`,
   open-PR heads, and merged-looking branches younger than 7 days with no merged PR (a peer's
   fresh branch). `--dry-run` lists without deleting. No need to ask (Jon, 2026-11-13).
-- **Gates:** `npm run predeploy`, plus `npm run check:reuse` and `npm run check:design` (the
-  design ratchet: no count rises; lower a budget when your change lowers its count).
+- **Gates:** on a cloud runner, run only a fast subset before pushing: `npm run typecheck`,
+  `npm run lint`, and the tests for the areas you touched. PR CI is the full gate and production
+  `quality-gates` is the last line (ADEV-379). Locally, run `npm run predeploy`; it already runs
+  `check:reuse` and `check:design` (the design ratchet: no count rises; lower a budget when
+  your change lowers its count).
 - **A red predeploy files its own Astrid task.** If it was your own mid-refactor breakage,
   close that task with a one-line explanation rather than leaving a false alarm on the board.
 - **If a task is blocked by something outside the repo**, say what unblocks it
