@@ -22,6 +22,7 @@ import {
   deployVerdict,
   landedDespiteError,
   landablePullRequests,
+  landBatch,
   migrationHold,
   pendingMigrations,
   summary,
@@ -724,5 +725,30 @@ describe('gatePlan (ADEV-341)', () => {
 
   it('removes the worktree afterwards', () => {
     expect(plan.cleanup.args).toEqual(['worktree', 'remove', '--force', '/tmp/gate'])
+  })
+})
+
+describe('landBatch (ADEV-378)', () => {
+  const pr = (number: number, paths: string[] = ['lib/x.ts']) => ({
+    number,
+    headRefName: `agent/claude-code/ADEV-${number}`,
+    files: paths.map(path => ({ path })),
+  })
+
+  it('lands every eligible PR up to the cap so one deploy carries them', () => {
+    expect(landBatch([pr(1), pr(2), pr(3), pr(4), pr(5)], 4).map(p => p.number)).toEqual([1, 2, 3, 4])
+  })
+
+  it('lands only one when any PR in the batch carries a migration', () => {
+    const batch = landBatch([pr(1), pr(2, ['prisma/migrations/20261128_x/migration.sql']), pr(3)], 4)
+    expect(batch.map(p => p.number)).toEqual([1])
+  })
+
+  it('treats unread files as a possible migration', () => {
+    expect(landBatch([{ number: 1, headRefName: 'agent/claude-code/ADEV-1' }, pr(2)], 4)).toHaveLength(1)
+  })
+
+  it('lands nothing at a cap of zero', () => {
+    expect(landBatch([pr(1)], 0)).toEqual([])
   })
 })

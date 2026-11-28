@@ -91,8 +91,23 @@ jobs:
           FLAGS=()
           if [ "${DRY_RUN}" = true ]; then FLAGS+=(--dry-run); fi
           set -o pipefail
-          npx tsx scripts/land-and-deploy.ts --list-id "${ASTRID_WEB_LIST_ID}" \
-            --max-land 1 --core-repo Graceful-Tools/astrid-core "${FLAGS[@]}" 2>&1 | tee .agent-output/ship.log
+          # ADEV-378: one run waits on CI itself instead of re-dispatching (and re-running
+          # `npm ci`) every 90 seconds. Each pass appends to ship.log; the last pass's outputs
+          # decide whether the chain step below starts another run.
+          REAL_OUTPUT="${GITHUB_OUTPUT}"
+          for attempt in $(seq 1 12); do
+            GITHUB_OUTPUT="$(mktemp)"
+            export GITHUB_OUTPUT
+            npx tsx scripts/land-and-deploy.ts --list-id "${ASTRID_WEB_LIST_ID}" \
+              --max-land 4 --core-repo Graceful-Tools/astrid-core "${FLAGS[@]}" 2>&1 | tee -a .agent-output/ship.log
+            WAIT_ONLY=false
+            if grep -q '^wait=true' "${GITHUB_OUTPUT}" && ! grep -q '^more=true' "${GITHUB_OUTPUT}"; then WAIT_ONLY=true; fi
+            if [ "${WAIT_ONLY}" != true ] || [ "${attempt}" -eq 12 ]; then
+              cat "${GITHUB_OUTPUT}" >> "${REAL_OUTPUT}"
+              break
+            fi
+            sleep 90
+          done
       # ADEV-265: start the next run now instead of waiting for a tick that may be hours away.
       # `more`: this run landed a PR and more green ones remain (set only after progress, so a
       # PR that cannot land does not loop). `wait`: a handoff's CI is still running, so look
