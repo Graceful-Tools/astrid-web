@@ -6,19 +6,35 @@ on:
     - cron: '0 8 * * 1'
   workflow_dispatch: # Allow manual trigger
 
+# ADEV-380: pushes and the PR use the Astrid Agent CI app token, so the PR runs CI and can
+# merge; the job's own token only creates labels.
 permissions:
-  contents: write
-  pull-requests: write
+  contents: read
   issues: write
 
 jobs:
   audit-fix:
     runs-on: ubuntu-26.04
+    # The app key is readable here once it moves from org to environment secrets (ADEV-385).
+    environment: release
     steps:
+      - name: Mint the agent token
+        id: app-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          owner: Graceful-Tools
+          repositories: astrid-web
+          permission-contents: write
+          permission-pull-requests: write
+
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           ref: main
-          token: ${{ secrets.GITHUB_TOKEN }}
+          # The app token, not GITHUB_TOKEN: events made with GITHUB_TOKEN start no
+          # workflows, so the fix PR would never get CI (ADEV-380).
+          token: ${{ steps.app-token.outputs.token }}
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
         with:
@@ -65,8 +81,8 @@ jobs:
           git push origin "$BRANCH"
 
           # Ensure labels exist (idempotent - won't fail if already present)
-          gh label create dependencies --color 0366d6 --description "Pull requests that update a dependency file" --force
-          gh label create security --color d73a4a --description "Security-related fix or update" --force
+          GH_TOKEN="${LABEL_TOKEN}" gh label create dependencies --color 0366d6 --description "Pull requests that update a dependency file" --force
+          GH_TOKEN="${LABEL_TOKEN}" gh label create security --color d73a4a --description "Security-related fix or update" --force
 
           # Count fixed vulnerabilities
           BEFORE=$(npm audit --json 2>/dev/null | jq '.metadata.vulnerabilities | to_entries | map(.value) | add' || echo "?")
@@ -90,4 +106,5 @@ jobs:
             --label "dependencies,security" \
             --base main
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ steps.app-token.outputs.token }}
+          LABEL_TOKEN: ${{ github.token }}

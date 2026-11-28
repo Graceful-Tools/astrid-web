@@ -70,7 +70,7 @@ describe('production secrets are environment-scoped', () => {
   // database URLs. Previews use VERCEL_TOKEN_PREVIEW (the \b stops at `_`, so match exactly).
   it('only environment-declaring production jobs name VERCEL_TOKEN (AWTD-1372)', () => {
     const TOKEN = /secrets\.VERCEL_TOKEN(?![A-Za-z0-9_])/
-    const allowed = new Set(['production-deployment.yml:deploy-production', 'monitor-deployments.yml:monitor'])
+    const allowed = new Set(['production-deployment.yml:deploy-production'])
     const offenders: string[] = []
     const missingEnvironment: string[] = []
     for (const file of workflows) {

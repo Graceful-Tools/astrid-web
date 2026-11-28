@@ -139,7 +139,7 @@ describe('and read the answer (AWTD-875)', () => {
       swallowed,
       'curl -s exits 0 on an HTTP error, so `|| echo "Warning: ..."` is dead ' +
         'code that reads as error handling. Capture %{http_code} and check it — ' +
-        'see the Post Results to Astrid step in astrid-coding-agent.yml.',
+        'see the Post Preview Link to Task step in preview-deployment.yml.',
     ).toEqual([])
   })
 
