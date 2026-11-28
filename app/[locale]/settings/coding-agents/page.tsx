@@ -16,7 +16,7 @@ export default function LegacyCodingAgentsPage() {
 
   useEffect(() => {
     const search = typeof window !== 'undefined' ? window.location.search : ''
-    router.replace(`/settings/agents${search}`)
+    router.replace(`/settings/agents-connections${search}`)
   }, [router])
 
   return <LoadingScreen message="Redirecting to AI Agents..." />

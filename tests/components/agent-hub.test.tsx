@@ -33,6 +33,8 @@ vi.mock('@/components/github-copilot-mcp-setup', () => ({
 
 const putMock = vi.fn()
 vi.mock('@/lib/api', () => ({
+  // The hub reads the account's connections for each row's Connected status (ADEV-413).
+  apiGet: async () => new Response(JSON.stringify({ connections: [] })),
   apiPut: (...args: unknown[]) => putMock(...args),
   apiPost: vi.fn(),
   apiCall: vi.fn(),

@@ -114,8 +114,8 @@ describe('ConnectionsList', () => {
     }
     expect(screen.getByText('claude@example.test')).toBeInTheDocument()
     expect(screen.getByText('copilot@example.test')).toBeInTheDocument()
-    // A row owned by the agents page says so instead of pretending to manage it here.
-    expect(screen.getAllByRole('link', { name: 'Manage in AI Agents' }).length).toBeGreaterThanOrEqual(1)
+    // Agents & Connections is one page (ADEV-413): no row points to another page to be managed.
+    expect(screen.queryByRole('link', { name: 'Manage in AI Agents' })).toBeNull()
   })
 
   it('revokes with the row\'s kind and id after confirmation, then drops the row', async () => {

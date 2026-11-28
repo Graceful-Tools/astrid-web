@@ -19,10 +19,20 @@ const caps = vi.hoisted(() => ({
   githubConnection: true,
 }))
 vi.mock('@/lib/brand/capabilities', () => ({ CAPABILITIES: caps }))
-vi.mock('@/components/connections-list', () => ({ ConnectionsList: () => <div /> }))
+vi.mock('@/components/connections-list', () => ({
+  ConnectionsList: () => <div />,
+  ConnectionsListView: () => <div />,
+  useConnectionsSource: () => ({ connections: [], setConnections: () => {}, reload: async () => {} }),
+}))
+vi.mock('@/components/agent-hub', () => ({
+  AgentHubView: () => <div />,
+  agentHubRowForService: () => null,
+  agentRowKeyForConnection: () => null,
+}))
 vi.mock('@/components/oauth-app-manager', () => ({ OAuthAppManager: () => <div /> }))
 
-import ConnectionsSettings from '@/components/Settings/ConnectionsSettings'
+// The GitHub card now lives on the merged Agents & Connections page (ADEV-413).
+import ConnectionsSettings from '@/components/Settings/AgentsAndConnectionsSettings'
 import { GitHubConnectionCardView } from '@/components/Settings/GitHubConnectionCard'
 
 vi.mock('@/lib/api', () => ({

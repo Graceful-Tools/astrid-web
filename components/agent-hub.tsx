@@ -43,6 +43,14 @@ import { WebhookSettingsManager } from '@/components/webhook-settings-manager'
 import { CustomAgentManager } from '@/components/custom-agent-manager'
 import { GitHubCopilotMcpSetup } from '@/components/github-copilot-mcp-setup'
 import { AgentCredentialsCard } from '@/components/agent-credentials-card'
+import { ConnectionsListView, useConnectionsSource, type ConnectionsSource } from '@/components/connections-list'
+import {
+  CUSTOM_AGENTS_ROW_KEY,
+  agentRowStatus,
+  sectionForConnection,
+  type AgentRowMailboxes,
+} from '@/lib/connections/agent-row-connections'
+import type { V1Connection } from '@/lib/api-contracts/v1-ios-shapes'
 import { Bot, Check, ChevronDown, ChevronUp, CircleSlash, Cloud, Eye, EyeOff, Loader2, TestTube, Terminal, Trash2, Webhook } from "lucide-react"
 import { Github } from "@/components/ui/brand-icons"
 import Link from 'next/link'
@@ -136,6 +144,30 @@ export const AGENT_HUB_ROW_COUNT = ROWS.length
  * did not (task 42349da6).
  */
 export const AGENT_HUB_MODE_MAILBOXES: readonly string[] = ROWS.map(row => row.modeMailbox)
+
+const MODES: Mode[] = ['api', 'polling', 'webhook', 'off']
+
+/** Every mailbox a row can author as, across all its modes. */
+const ROW_MAILBOXES: AgentRowMailboxes[] = ROWS.map(row => ({
+  key: row.key,
+  mailboxes: [...new Set([row.modeMailbox, row.pollMailbox, ...MODES.map(mode => row.identityFor(mode))])],
+}))
+
+/**
+ * Which agent row a connection is filed on, or null when it is not an agent's
+ * (ADEV-413: every connection is listed exactly once, so the page's other
+ * sections show only what this returns null for).
+ */
+export function agentRowKeyForConnection(connection: V1Connection): string | null {
+  const placement = sectionForConnection(connection, ROW_MAILBOXES)
+  return placement.section === 'agent' ? placement.rowKey : null
+}
+
+/** The row whose agent runs on this provider's key, for "Used by" on a key. */
+export function agentHubRowForService(service: string): { key: string; label: string } | null {
+  const row = ROWS.find(candidate => candidate.service === service)
+  return row ? { key: row.key, label: row.label } : null
+}
 
 /**
  * A row whose agent has no server-side executor, so Astrid cannot run it and
@@ -353,7 +385,20 @@ function InlineKeyEditor({
   )
 }
 
+/** The hub with its own connections fetch, for a caller that has no shared one. */
 export function AgentHub() {
+  const source = useConnectionsSource()
+  return <AgentHubView source={source} />
+}
+
+interface AgentHubViewProps {
+  /** The page-wide connections, so each is filed once across the page's sections. */
+  source: ConnectionsSource
+  /** Ask the hub to open one row (a row key); a new "at" re-opens the same row. */
+  openRequest?: { key: string; at: number } | null
+}
+
+export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
   const { t } = useTranslations()
   const [modes, setModes] = useState<Record<string, string>>({})
   const [keys, setKeys] = useState<Record<string, KeyStatus>>({})
@@ -385,6 +430,29 @@ export function AgentHub() {
 
     refreshCredentials()
   }, [])
+
+  useEffect(() => {
+    if (openRequest) setExpanded(openRequest.key)
+  }, [openRequest])
+
+  const allConnections = source.connections ?? []
+  const attachedTo = (rowKey: string) =>
+    allConnections.filter(connection => agentRowKeyForConnection(connection) === rowKey)
+  const webhookActive = allConnections.some(
+    connection => connection.kind === 'webhook' && connection.status === 'active'
+  )
+  const customStatus = agentRowStatus({
+    mode: 'polling',
+    credentialConfigured: false,
+    attached: attachedTo(CUSTOM_AGENTS_ROW_KEY),
+    webhookActive: false,
+  })
+  const rowFilter = (rowKey: string) => (connection: V1Connection) =>
+    agentRowKeyForConnection(connection) === rowKey
+  const lastSeenLabel = (lastSeen: string | null) =>
+    lastSeen
+      ? t('settingsPages.agentsConnections.lastSeen', { date: new Date(lastSeen).toLocaleDateString() })
+      : t('settingsPages.agentsConnections.neverSeen')
 
   const setMode = async (row: AgentRowConfig, mode: Mode) => {
     const previous = modes[row.modeMailbox]
@@ -432,8 +500,12 @@ export function AgentHub() {
         const isExpanded = expanded === row.key
         const identity = row.identityFor(mode)
         const keyStatus = keys[row.service]
-        const configured =
-          mode !== 'api' || (row.oauth ? copilotConnected : keyStatus?.hasKey)
+        const status = agentRowStatus({
+          mode,
+          credentialConfigured: row.oauth ? copilotConnected : keyStatus?.hasKey === true,
+          attached: attachedTo(row.key),
+          webhookActive,
+        })
         const isOff = mode === 'off'
 
         return (
@@ -448,14 +520,25 @@ export function AgentHub() {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium theme-text-primary">{row.label}</span>
-                  {!configured && !isOff && (
-                    <Badge variant="outline" className="text-xs text-warning">
-                      {t('settingsPages.aiAgents.hub.notConnected')}
-                    </Badge>
-                  )}
+                  <Badge
+                    data-agent-status={status.connected ? 'connected' : 'not-connected'}
+                    variant={status.connected ? 'default' : 'outline'}
+                    className={`text-xs ${status.connected ? 'bg-success text-success-foreground' : 'text-warning'}`}
+                  >
+                    {t(
+                      status.connected
+                        ? 'settingsPages.agentsConnections.connected'
+                        : 'settingsPages.agentsConnections.notConnected'
+                    )}
+                  </Badge>
                 </div>
                 <div className="text-xs theme-text-muted truncate">
                   {identity}@{BRAND.agentEmailDomain}
+                </div>
+                <div className="text-xs theme-text-muted">
+                  {t(OWNERSHIP_META[ownership].labelKey)}
+                  {' · '}
+                  {lastSeenLabel(status.lastSeen)}
                 </div>
               </div>
 
@@ -604,6 +687,10 @@ export function AgentHub() {
                     <WebhookSettingsManager />
                   </>
                 )}
+
+                {/* The connections that work as this agent: filed here, not in the
+                    page's "can access" section, so each is listed once. */}
+                <ConnectionsListView source={source} include={rowFilter(row.key)} hideWhenEmpty />
               </div>
             )}
           </div>
@@ -620,9 +707,22 @@ export function AgentHub() {
             <div className="flex flex-wrap items-center gap-2">
               <Bot className="w-4 h-4 text-category-orange" />
               <span className="text-sm font-medium theme-text-primary">{t('settingsPages.aiAgents.hub.customAgents')}</span>
+              <Badge
+                data-agent-status={customStatus.connected ? 'connected' : 'not-connected'}
+                variant={customStatus.connected ? 'default' : 'outline'}
+                className={`text-xs ${customStatus.connected ? 'bg-success text-success-foreground' : 'text-warning'}`}
+              >
+                {t(
+                  customStatus.connected
+                    ? 'settingsPages.agentsConnections.connected'
+                    : 'settingsPages.agentsConnections.notConnected'
+                )}
+              </Badge>
             </div>
             <div className="text-xs theme-text-muted">
               {t('settingsPages.aiAgents.hub.customAgentsDescription')}
+              {' · '}
+              {lastSeenLabel(customStatus.lastSeen)}
             </div>
           </div>
           <div className="flex items-center gap-2">
