@@ -1121,7 +1121,8 @@
           "updateFailed": "无法更新 OAuth 客户端"
         },
         "deleteConfirm": "确定吗？这将撤销此应用的所有令牌。",
-        "regenerateConfirm": "重新生成客户端密钥？旧密钥将立即失效。",
+        "regenerateConfirm": "轮换客户端密钥？将签发新密钥并仅显示一次。旧密钥在 24 小时内仍可使用，方便你更新调用方。",
+        "deleteConfirmUsed": "撤销此应用？上次使用：{date}。所有使用它的服务将停止工作，直到用新的客户端 ID 和密钥重新配置。",
         "tokenObtained": "已获取访问令牌！正在跳转到 API 测试...",
         "updated": "OAuth 客户端已更新"
       },

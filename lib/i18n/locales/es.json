@@ -1121,7 +1121,8 @@
           "updateFailed": "No se pudo actualizar el cliente OAuth"
         },
         "deleteConfirm": "¿Seguro? Esto revocará todos los tokens de esta app.",
-        "regenerateConfirm": "¿Regenerar el secreto de cliente? El secreto anterior dejará de funcionar de inmediato.",
+        "regenerateConfirm": "¿Rotar el secreto de cliente? Se emite un secreto nuevo que se muestra una sola vez. El anterior sigue funcionando 24 horas para que actualices los consumidores.",
+        "deleteConfirmUsed": "¿Revocar esta app? Se usó por última vez: {date}. Todo lo que la use dejará de funcionar hasta reconfigurarlo con un nuevo ID y secreto de cliente.",
         "tokenObtained": "¡Token de acceso obtenido! Redirigiendo a las pruebas de API...",
         "updated": "Cliente OAuth actualizado"
       },

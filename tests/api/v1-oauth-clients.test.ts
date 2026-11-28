@@ -34,6 +34,8 @@ vi.mock('@/lib/oauth/oauth-client-manager', () => {
     updateOAuthClient: vi.fn(),
     deleteOAuthClient: vi.fn(),
     regenerateClientSecret: vi.fn(),
+    rotateClientSecret: vi.fn(),
+    SecretRotationError: class extends Error {},
     adoptClientScopeGroup: vi.fn(),
     UnknownScopeGroupError,
   }
@@ -42,6 +44,7 @@ vi.mock('@/lib/oauth/oauth-client-manager', () => {
 import { GET as LIST, POST as CREATE } from '@/app/api/v1/oauth/clients/route'
 import { GET as GET_ONE, PUT, DELETE } from '@/app/api/v1/oauth/clients/[clientId]/route'
 import { POST as REGEN } from '@/app/api/v1/oauth/clients/[clientId]/regenerate-secret/route'
+import { POST as ROTATE } from '@/app/api/v1/oauth/clients/[clientId]/rotate-secret/route'
 import { authenticateAPI, UnauthorizedError } from '@/lib/api-auth-middleware'
 import {
   listUserOAuthClients,
@@ -50,6 +53,7 @@ import {
   updateOAuthClient,
   deleteOAuthClient,
   regenerateClientSecret,
+  rotateClientSecret,
   adoptClientScopeGroup,
   UnknownScopeGroupError,
 } from '@/lib/oauth/oauth-client-manager'
@@ -61,6 +65,7 @@ const mockGetOne = vi.mocked(getOAuthClient)
 const mockUpdate = vi.mocked(updateOAuthClient)
 const mockDelete = vi.mocked(deleteOAuthClient)
 const mockRegen = vi.mocked(regenerateClientSecret)
+const mockRotate = vi.mocked(rotateClientSecret)
 const mockAdopt = vi.mocked(adoptClientScopeGroup)
 
 const authedUser = {
@@ -483,6 +488,37 @@ describe('POST /api/v1/oauth/clients/:clientId/regenerate-secret', () => {
     expect(json.clientSecret).toBe('brand-new-secret-123')
     expect(json.warning).toContain('Old secret is now invalid')
     expect(mockRegen).toHaveBeenCalledWith('client-1', 'user-1')
+  })
+})
+
+describe('POST /api/v1/oauth/clients/:clientId/rotate-secret (ADEV-402)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('ADEV-402: refuses another client OAuth token', async () => {
+    mockAuth.mockResolvedValue({ ...authedUser, source: 'oauth', clientId: 'row-other' } as any)
+    mockGetOne.mockResolvedValue({ id: 'row-1' } as any)
+    const res = await ROTATE(makeReq('POST', 'http://localhost/x'), { params } as any)
+    expect(res.status).toBe(403)
+    expect(mockRotate).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-402: returns the new secret and overlap expiry for a session', async () => {
+    mockAuth.mockResolvedValue(authedUser as any)
+    const expires = new Date('2026-11-29T00:00:00Z')
+    mockRotate.mockResolvedValue({
+      clientId: 'client-1',
+      clientSecret: 'new-secret',
+      previousSecretExpiresAt: expires,
+      rotatedAt: new Date(),
+    } as any)
+    const res = await ROTATE(makeReq('POST', 'http://localhost/x', { overlapHours: 24 }), { params } as any)
+    expect(res.status).toBe(200)
+    const json = await res.json()
+    expect(json.clientSecret).toBe('new-secret')
+    expect(json.previousSecretExpiresAt).toBe(expires.toISOString())
+    expect(mockRotate).toHaveBeenCalledWith('client-1', 'user-1', { overlapHours: 24 })
   })
 })
 

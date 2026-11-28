@@ -18,6 +18,7 @@ import {
   OAUTH_REDIRECT_PRESETS,
 } from '@/lib/oauth/oauth-client-presets'
 import { useTranslations } from '@/lib/i18n/client'
+import { apiCall } from '@/lib/api'
 import { RichMessage, fillMessage } from '@/components/shared/RichMessage'
 import { OAuthScopeGroupDialog } from '@/components/oauth-scope-group-dialog'
 import { OAuthClientEditDialog } from '@/components/oauth-client-edit-dialog'
@@ -181,7 +182,9 @@ export function OAuthAppManager() {
   }
 
   const deleteClient = async (clientId: string) => {
-    if (!confirm(t('settingsPages.apiAccess.apps.deleteConfirm'))) return
+    const used = clients.find(c => c.clientId === clientId)?.lastUsedAt
+    const date = used && new Date(used).toLocaleString()
+    if (!confirm(date ? t('settingsPages.apiAccess.apps.deleteConfirmUsed', { date }) : t('settingsPages.apiAccess.apps.deleteConfirm'))) return
 
     try {
       const response = await fetch(`/api/v1/oauth/clients/${clientId}`, {
@@ -200,21 +203,12 @@ export function OAuthAppManager() {
     if (!confirm(t('settingsPages.apiAccess.apps.regenerateConfirm'))) return
 
     try {
-      const response = await fetch(`/api/v1/oauth/clients/${clientId}/regenerate-secret`, {
-        method: 'POST',
-      })
-
+      const response = await apiCall(`/api/v1/oauth/clients/${clientId}/rotate-secret`, { method: 'POST' })
       if (!response.ok) throw new Error(t('settingsPages.apiAccess.apps.errors.regenerateFailed'))
 
       const data = await response.json()
-      // Show new secret
       const client = clients.find(c => c.clientId === clientId)
-      if (client) {
-        setNewClientCredentials({
-          ...client,
-          clientSecret: data.clientSecret,
-        } as OAuthClientWithSecret)
-      }
+      if (client) setNewClientCredentials({ ...client, clientSecret: data.clientSecret } as OAuthClientWithSecret)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('settingsPages.apiAccess.apps.errors.regenerateFailed'))
     }
