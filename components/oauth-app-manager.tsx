@@ -14,6 +14,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Trash2, Plus, Key, Copy, Check, AlertTriangle, FlaskConical, Pencil, ShieldPlus } from 'lucide-react'
 import { OAUTH_SCOPES, SCOPE_GROUPS, localizedScopeDescription, type OAuthScope } from '@/lib/oauth/oauth-scopes'
 import {
+  clientCredentialsCurl,
+  grantTypesForRedirectUris,
   mergeOAuthRedirectUris,
   OAUTH_REDIRECT_PRESETS,
 } from '@/lib/oauth/oauth-client-presets'
@@ -63,6 +65,8 @@ export function OAuthAppManager() {
   const [selectedGrantTypes, setSelectedGrantTypes] = useState<GrantType[]>(['client_credentials'])
   const [redirectUrisInput, setRedirectUrisInput] = useState('')
   const [creating, setCreating] = useState(false)
+  // Authorization Code and Refresh Token only apply once a redirect URI exists (ADEV-401).
+  const hasRedirectUri = redirectUrisInput.split('\n').some(line => line.trim())
 
   // New client credentials (shown once)
   const [newClientCredentials, setNewClientCredentials] = useState<OAuthClientWithSecret | null>(null)
@@ -110,20 +114,12 @@ export function OAuthAppManager() {
       return
     }
 
-    if (selectedGrantTypes.length === 0) {
-      setError(t('settingsPages.apiAccess.apps.errors.grantRequired'))
-      return
-    }
-
     const redirectUris = redirectUrisInput
       .split('\n')
       .map(line => line.trim())
       .filter(Boolean)
 
-    if (selectedGrantTypes.includes('authorization_code') && redirectUris.length === 0) {
-      setError(t('settingsPages.apiAccess.apps.errors.redirectRequired'))
-      return
-    }
+    const grantTypes = redirectUris.length > 0 ? selectedGrantTypes : grantTypesForRedirectUris([])
 
     const invalidRedirect = redirectUris.find(uri => {
       try {
@@ -150,7 +146,7 @@ export function OAuthAppManager() {
           name: newAppName,
           description: newAppDescription || null,
           scopes: selectedScopes,
-          grantTypes: selectedGrantTypes,
+          grantTypes,
           redirectUris: redirectUris.length ? redirectUris : undefined,
         }),
       })
@@ -418,6 +414,23 @@ export function OAuthAppManager() {
                 </p>
               </div>
 
+              <div className="space-y-2">
+                <Label>{t('settingsPages.apiAccess.apps.useItTitle')}</Label>
+                <p className="text-xs theme-text-muted">{t('settingsPages.apiAccess.apps.useItBody')}</p>
+                <pre className="text-xs font-mono theme-bg-tertiary rounded p-2 overflow-x-auto">
+                  {clientCredentialsCurl(window.location.origin, newClientCredentials.clientId)}
+                </pre>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => copyToClipboard(clientCredentialsCurl(window.location.origin, newClientCredentials.clientId), 'curl')}
+                >
+                  {copiedField === 'curl' ? <Check className="w-4 h-4 mr-2" /> : <Copy className="w-4 h-4 mr-2" />}
+                  {t('settingsPages.apiAccess.apps.copyCurl')}
+                </Button>
+                <p className="text-xs text-danger">{t('settingsPages.apiAccess.apps.secretNotBearer')}</p>
+              </div>
+
               <div className="flex flex-wrap items-center justify-end gap-2 pt-4 border-t">
                 <Button variant="outline" onClick={() => setNewClientCredentials(null)}>
                   {t('common.close')}
@@ -613,9 +626,11 @@ export function OAuthAppManager() {
 
                 <div className="flex items-center justify-between text-xs theme-text-muted">
                   <span>{t('settingsPages.apiAccess.apps.created', { date: new Date(client.createdAt).toLocaleDateString() })}</span>
-                  {client.lastUsedAt && (
-                    <span>{t('settingsPages.apiAccess.apps.lastUsed', { date: new Date(client.lastUsedAt).toLocaleDateString() })}</span>
-                  )}
+                  <span>
+                    {client.lastUsedAt
+                      ? t('settingsPages.apiAccess.apps.lastUsed', { date: new Date(client.lastUsedAt).toLocaleString() })
+                      : t('settingsPages.apiAccess.apps.neverUsed')}
+                  </span>
                 </div>
               </CardContent>
             </Card>
@@ -717,6 +732,17 @@ export function OAuthAppManager() {
                   <Button
                     size="sm"
                     variant="outline"
+                    onClick={() => {
+                      selectScopeGroup('ci_script')
+                      setSelectedGrantTypes(['client_credentials'])
+                      setRedirectUrisInput('')
+                    }}
+                  >
+                    {t('settingsPages.apiAccess.apps.ciScriptPreset')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() => selectScopeGroup('mobile_app')}
                   >
                     {t('settingsPages.apiAccess.apps.mobileFullAccess')}
@@ -768,11 +794,12 @@ export function OAuthAppManager() {
             <div>
               <Label>{t('settingsPages.apiAccess.apps.grantTypesRequired')}</Label>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-3">
-                {GRANT_TYPE_OPTIONS.map(option => (
+                {GRANT_TYPE_OPTIONS.filter(option => hasRedirectUri || option.value === 'client_credentials').map(option => (
                   <div key={option.value} className="flex items-start space-x-2">
                     <Checkbox
                       id={`grant-${option.value}`}
-                      checked={selectedGrantTypes.includes(option.value)}
+                      checked={option.value === 'client_credentials' || selectedGrantTypes.includes(option.value)}
+                      disabled={option.value === 'client_credentials'}
                       onCheckedChange={() => toggleGrantType(option.value)}
                     />
                     <label htmlFor={`grant-${option.value}`} className="text-sm cursor-pointer">
