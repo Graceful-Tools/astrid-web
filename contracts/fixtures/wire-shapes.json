@@ -444,7 +444,7 @@
       "name": "task.read",
       "route": "GET /api/v1/tasks/:id",
       "shaper": "V1_TASK_READ_INCLUDE → shapeV1Task (lib/tasks/v1-task-shape.ts)",
-      "note": "A classic task: nextOccurrenceId is null (present); remote, syncState and fields are absent.",
+      "note": "A classic task: nextOccurrenceId is null (present); remote, syncState and fields are absent. assignedBy and assignedAt are null (present): the TaskEvent trail names nobody else.",
       "body": {
         "task": {
           "id": "task-0000-0000-0000-000000000001",
@@ -592,7 +592,9 @@
           "listIds": [
             "list-0000-0000-0000-000000000001"
           ],
-          "nextOccurrenceId": null
+          "nextOccurrenceId": null,
+          "assignedBy": null,
+          "assignedAt": null
         },
         "meta": {
           "apiVersion": "v1",
@@ -604,7 +606,7 @@
       "name": "task.event",
       "route": "SSE task_created / task_updated → data.v1Task",
       "shaper": "V1_TASK_READ_INCLUDE → shapeV1Task, via loadV1TaskForEvent (lib/tasks/v1-task-shape.ts)",
-      "note": "The single read's shaper, here on a GitHub-backed task in spawn mode: remote, syncState, fields and nextOccurrenceId all carry values. data.task beside it is the lean agent projection, which the app clients do not decode.",
+      "note": "The single read's shaper, here on a GitHub-backed task in spawn mode: remote, syncState, fields and nextOccurrenceId all carry values, and so do assignedBy/assignedAt (ADEV-393: an agent gave it its current assignee; never an email). data.task beside it is the lean agent projection, which the app clients do not decode.",
       "body": {
         "taskId": "task-0000-0000-0000-000000000002",
         "v1Task": {
@@ -711,6 +713,13 @@
             "list-0000-0000-0000-000000000002"
           ],
           "nextOccurrenceId": "task-0000-0000-0000-000000000003",
+          "assignedBy": {
+            "id": "ai-agent-claude",
+            "name": "Claude Agent",
+            "image": null,
+            "isAIAgent": true
+          },
+          "assignedAt": "2026-01-15T09:00:00.000Z",
           "fields": {
             "field-status": "opt-in-progress",
             "field-estimate": 3,

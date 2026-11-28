@@ -18,6 +18,7 @@ import { assigneeIdsOf } from '@/lib/task-assignees'
 import { taskFieldValuesSelect, v1TaskFieldsPatch } from '@/lib/tasks/v1-task-fields'
 import { taskEstimateSelect, v1TaskEstimatePatch, type TaskEstimateRow } from '@/lib/tasks/v1-task-estimate'
 import { withTaskRemote } from '@/lib/backends/task-remote'
+import { loadTaskAssignments, NO_ASSIGNMENT, type TaskAssignment } from '@/lib/tasks/task-assigned-by'
 
 const log = createLogger('tasks.v1-task-shape')
 
@@ -113,7 +114,9 @@ export async function loadV1Task(taskId: string) {
     where: { id: taskId },
     include: V1_TASK_READ_INCLUDE,
   })
-  return task ? shapeV1Task(task) : null
+  if (!task) return null
+  const assignments = await loadTaskAssignments([task])
+  return shapeV1Task(task, assignments.get(task.id))
 }
 
 type V1TaskRow = Prisma.TaskGetPayload<{ include: typeof V1_TASK_READ_INCLUDE }>
@@ -122,7 +125,7 @@ type V1TaskRow = Prisma.TaskGetPayload<{ include: typeof V1_TASK_READ_INCLUDE }>
  * Shape a row read with V1_TASK_READ_INCLUDE for the wire. Exported, and pure,
  * so the wire-shape contract fixture runs this exact code (AWTD-1263).
  */
-export function shapeV1Task(task: V1TaskRow) {
+export function shapeV1Task(task: V1TaskRow, assignment: TaskAssignment = NO_ASSIGNMENT) {
   // Both of these are storage shapes that a flat field replaces below, and
   // neither may also go out raw — that would put two spellings of one fact on
   // the wire. `nextOccurrences` becomes `nextOccurrenceId`; `fieldValues` is
@@ -148,6 +151,10 @@ export function shapeV1Task(task: V1TaskRow) {
     // payload does not carry the chain" to look the same, because on web they
     // are — only the detail shape carries it at all.
     nextOccurrenceId: task.nextOccurrences?.[0]?.id ?? null,
+    // Who gave the task its current assignee, and when (ADEV-393, lib/tasks/task-assigned-by.ts).
+    // Always present on this shape; null when the trail does not say.
+    assignedBy: assignment.assignedBy,
+    assignedAt: assignment.assignedAt,
     ...({
       // Live blockers only (ADEV-45): a finished blocker on a board the caller
       // cannot read otherwise looks like an open block, and agents re-parked
@@ -390,7 +397,8 @@ export async function loadV1TasksForEvent(taskIds: string[]): Promise<Map<string
       where: { id: { in: taskIds } },
       include: V1_TASK_READ_INCLUDE,
     })
-    return new Map(rows.map(row => [row.id, shapeV1Task(row)]))
+    const assignments = await loadTaskAssignments(rows)
+    return new Map(rows.map(row => [row.id, shapeV1Task(row, assignments.get(row.id))]))
   } catch (err) {
     log.error({ err }, 'Failed to load the v1 tasks for task events')
     return new Map()

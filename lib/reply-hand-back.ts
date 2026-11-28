@@ -14,6 +14,12 @@
  *   author) and your own replies are skipped, so it still points at the asker after you answer.
  * - An agent goes back in **Ready**: an agent's queue is Ready tasks assigned to it, so assigning
  *   without Ready would hand it back to an agent that never looks. A person keeps the column.
+ * - The assignment counts too (ADEV-393): when someone else gave you the task (`assignedBy`, from
+ *   the server's TaskEvent trail) and that is at least as new as the asker's comment, the task goes
+ *   back to them. An agent that assigns you a task without a word is still the one to hand it to.
+ * - A comment carrying an `AGENT-HANDBACK: <mailbox>` line counts as written by agent
+ *   `ai-agent-<mailbox>`, whoever it is signed as: an agent posting with its owner's credentials
+ *   signs as them.
  */
 
 import type { Comment, Task, User } from '@/types/task'
@@ -27,7 +33,8 @@ export interface HandBackTarget {
   statusRole: string | null
 }
 
-type HandBackTask = Pick<Task, 'assigneeId' | 'completed' | 'comments'>
+type HandBackTask = Pick<Task, 'assigneeId' | 'completed' | 'comments'> &
+  Partial<Pick<Task, 'assignedBy' | 'assignedAt'>>
 
 function allComments(comments: Comment[] | undefined): Comment[] {
   return (comments ?? []).flatMap(comment => [comment, ...allComments(comment.replies)])
@@ -38,31 +45,85 @@ function timeOf(comment: Comment): number {
   return Number.isNaN(value) ? Number.NEGATIVE_INFINITY : value
 }
 
-/** The newest comment by someone other than `currentUserId`, or null. */
-function askerComment(comments: Comment[] | undefined, currentUserId: string): Comment | null {
+/**
+ * The mailbox an `AGENT-HANDBACK: <mailbox>` line names: the first such line, trimmed (astrid-core
+ * `questions::marker_mailbox`, astrid-ios `ReplyHandBack.handbackMailbox`).
+ */
+export function handBackMailbox(content: string | null | undefined): string | null {
+  for (const line of (content ?? '').split(/\r?\n/)) {
+    const trimmed = line.trim()
+    if (!trimmed.startsWith('AGENT-HANDBACK:')) continue
+    const mailbox = trimmed.slice('AGENT-HANDBACK:'.length).trim()
+    if (mailbox) return mailbox
+  }
+  return null
+}
+
+function agentTarget(userId: string, name: string): HandBackTarget {
+  return { userId, name, isAgent: true, statusRole: READY_STATUS_ROLE }
+}
+
+/** Whom a comment counts as asking, or null for your own comment or a system line. */
+function askerOf(comment: Comment, currentUserId: string): HandBackTarget | null {
+  const mailbox = handBackMailbox(comment.content)
+  if (mailbox) {
+    const id = `ai-agent-${mailbox}`
+    if (id === currentUserId) return null
+    const name = comment.authorId === id
+      ? comment.author?.name || id
+      : mailbox.charAt(0).toUpperCase() + mailbox.slice(1) + ' Agent'
+    return agentTarget(id, name)
+  }
+  const authorId = comment.authorId
+  if (!authorId || authorId === currentUserId) return null
+  const isAgent = comment.author?.isAIAgent === true
+  return {
+    userId: authorId,
+    name: comment.author?.name || comment.author?.email || authorId,
+    isAgent,
+    statusRole: isAgent ? READY_STATUS_ROLE : null,
+  }
+}
+
+/** The newest comment by someone other than `currentUserId`, as a target with its time, or null. */
+function askerComment(
+  comments: Comment[] | undefined,
+  currentUserId: string,
+): { target: HandBackTarget; at: number } | null {
   const ordered = allComments(comments)
     .map((comment, index) => ({ comment, index }))
     // Oldest first by time; the given order breaks ties, so an untimed row keeps its place.
     .sort((a, b) => timeOf(a.comment) - timeOf(b.comment) || a.index - b.index)
     .map(entry => entry.comment)
   for (let i = ordered.length - 1; i >= 0; i -= 1) {
-    const authorId = ordered[i].authorId
-    if (authorId && authorId !== currentUserId) return ordered[i]
+    const target = askerOf(ordered[i], currentUserId)
+    if (target) return { target, at: timeOf(ordered[i]) }
   }
   return null
+}
+
+function assignedTime(value: Date | string | null | undefined): number {
+  const time = value ? new Date(value).getTime() : NaN
+  return Number.isNaN(time) ? Number.NEGATIVE_INFINITY : time
 }
 
 export function handBackTarget(task: HandBackTask, currentUserId: string | null | undefined): HandBackTarget | null {
   if (task.completed || !currentUserId || task.assigneeId !== currentUserId) return null
   const asked = askerComment(task.comments, currentUserId)
-  if (!asked?.authorId) return null
-  const isAgent = asked.author?.isAIAgent === true
-  return {
-    userId: asked.authorId,
-    name: asked.author?.name || asked.author?.email || asked.authorId,
-    isAgent,
-    statusRole: isAgent ? READY_STATUS_ROLE : null,
+  // The assignment, when someone else made it and it is at least as new as that comment.
+  const by = task.assignedBy
+  if (by?.id && by.id !== currentUserId) {
+    if (!asked || assignedTime(task.assignedAt) >= asked.at) {
+      const isAgent = by.isAIAgent === true
+      return {
+        userId: by.id,
+        name: by.name || by.id,
+        isAgent,
+        statusRole: isAgent ? READY_STATUS_ROLE : null,
+      }
+    }
   }
+  return asked?.target ?? null
 }
 
 /**
@@ -82,10 +143,12 @@ export function handBackTitleKey(target: HandBackTarget, hasReply: boolean): str
  */
 export function handedBackTask(task: Task, target: HandBackTarget, posted: Comment[] = []): Task {
   const known = allComments(task.comments).find(comment => comment.authorId === target.userId)?.author
+  const assigner = task.assignedBy?.id === target.userId ? task.assignedBy : null
   const assignee: User = known ?? {
     id: target.userId,
     name: target.name,
     email: '',
+    image: assigner?.image ?? undefined,
     createdAt: new Date(),
     isAIAgent: target.isAgent,
   }

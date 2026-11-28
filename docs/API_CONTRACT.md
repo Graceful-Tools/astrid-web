@@ -777,6 +777,27 @@ on a project with no policy. `sortKey` is a list of integers compared lexicograp
 compares it and never derives it (astrid-core `sort_by_setting`, the `policy` arm). A list saved as `sortBy:
 "policy"` reads as Auto on a client that does not know it.
 
+### `assignedBy` / `assignedAt` on task reads (ADEV-393)
+Who gave a task its **current** assignee, and when — so "Reply, Reassign & Ready" (web
+`lib/reply-hand-back.ts`, iOS `ReplyHandBack.swift`) can hand a task back to an agent that assigned
+it without commenting. Additive and nullable.
+
+```json
+"assignedBy": { "id": "ai-agent-claude", "name": "Claude Agent", "image": null, "isAIAgent": true },
+"assignedAt": "2026-11-28T10:00:00.000Z"
+```
+
+- **Always present** (null when unknown) on `GET /api/v1/tasks/{id}`, the `PUT /api/v1/tasks/{id}`
+  response, and the SSE `task_created` / `task_updated` events' `data.v1Task`.
+- **Opt-in** on `GET /api/v1/tasks?include=assignedBy` (combinable: `include=fields,assignedBy`), for the wire
+  budget reason as `include=estimate`. Without it the keys are absent; apply absent as unchanged.
+- The value is the newest `TaskEvent` of kind `assigned` whose `to` is the task's current
+  `assigneeId` and whose actor is known (`lib/tasks/task-assigned-by.ts`). An agent writing through
+  the v1 API with an agent-bound credential or `aiAgentId` is recorded as the agent (actorType
+  `agent`, id `ai-agent-*`); one that does neither is recorded as the credential's owner.
+- Creation records no event, so a task **born** assigned carries `null` until someone reassigns it.
+- `assignedBy` never carries an email. A failed history read yields nulls, never a failed read.
+
 ### GET|POST|DELETE `/api/v1/tasks/{id}/experiment`, POST `…/experiment/refresh`
 A task's experiment links and post-deploy verification windows (ADEV-279, spec:
 `docs/specs/GOALS_GUARDRAILS_SIGNALS.md` → *5. Experiments and verification*, *7. The Pending results lane*).
