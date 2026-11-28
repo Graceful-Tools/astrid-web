@@ -18,7 +18,12 @@ import { assigneeIdsOf } from '@/lib/task-assignees'
 import { taskFieldValuesSelect, v1TaskFieldsPatch } from '@/lib/tasks/v1-task-fields'
 import { taskEstimateSelect, v1TaskEstimatePatch, type TaskEstimateRow } from '@/lib/tasks/v1-task-estimate'
 import { withTaskRemote } from '@/lib/backends/task-remote'
-import { loadTaskAssignments, NO_ASSIGNMENT, type TaskAssignment } from '@/lib/tasks/task-assigned-by'
+import {
+  ASSIGNED_EVENTS_INCLUDE,
+  NO_ASSIGNMENT,
+  resolveTaskAssignments,
+  type TaskAssignment,
+} from '@/lib/tasks/task-assigned-by'
 
 const log = createLogger('tasks.v1-task-shape')
 
@@ -102,6 +107,9 @@ export const V1_TASK_READ_INCLUDE = {
   // The DETAIL shape always carries them — one task's handful of entries is a
   // few hundred bytes. The list route asks for them only on ?include=fields.
   ...taskFieldValuesSelect(),
+  // The `assigned` rows behind `assignedBy` / `assignedAt` (ADEV-393), read with the task so the
+  // event path pays no extra statement for them. Never on the wire as such.
+  ...ASSIGNED_EVENTS_INCLUDE,
 } as const
 
 /**
@@ -115,7 +123,7 @@ export async function loadV1Task(taskId: string) {
     include: V1_TASK_READ_INCLUDE,
   })
   if (!task) return null
-  const assignments = await loadTaskAssignments([task])
+  const assignments = await resolveTaskAssignments([task], task.events ?? [])
   return shapeV1Task(task, assignments.get(task.id))
 }
 
@@ -131,9 +139,10 @@ export function shapeV1Task(task: V1TaskRow, assignment: TaskAssignment = NO_ASS
   // the wire. `nextOccurrences` becomes `nextOccurrenceId`; `fieldValues` is
   // one row per value with five nullable columns and becomes the compact
   // `fields` map, which is the payload §9.4.3 exists to avoid carrying twice.
-  const { nextOccurrences, fieldValues, ...rest } = task as V1TaskRow & { fieldValues?: unknown }
+  const { nextOccurrences, fieldValues, events, ...rest } = task as V1TaskRow & { fieldValues?: unknown }
   void nextOccurrences
   void fieldValues
+  void events
   return {
     // `remote` and `syncState` on a GitHub-backed task only (AWTD-1222); the
     // raw remote columns go out in the same step.
@@ -397,7 +406,7 @@ export async function loadV1TasksForEvent(taskIds: string[]): Promise<Map<string
       where: { id: { in: taskIds } },
       include: V1_TASK_READ_INCLUDE,
     })
-    const assignments = await loadTaskAssignments(rows)
+    const assignments = await resolveTaskAssignments(rows, rows.flatMap(row => row.events ?? []))
     return new Map(rows.map(row => [row.id, shapeV1Task(row, assignments.get(row.id))]))
   } catch (err) {
     log.error({ err }, 'Failed to load the v1 tasks for task events')

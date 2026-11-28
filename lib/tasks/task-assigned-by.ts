@@ -61,18 +61,31 @@ export function pickAssignmentEvents(
   return picked
 }
 
-/** `assignedBy` / `assignedAt` for each task, keyed by task id. Tasks with none are absent. */
-export async function loadTaskAssignments(
-  tasks: ReadonlyArray<{ id: string; assigneeId?: string | null }>,
+/**
+ * The `assigned` rows a task read includes, so the event path pays no extra statement for them
+ * (AWTD-1462's request budget): V1_TASK_READ_INCLUDE spreads this.
+ */
+export const ASSIGNED_EVENTS_INCLUDE = {
+  events: {
+    where: { kind: 'assigned', actorId: { not: null } },
+    select: { taskId: true, actorId: true, to: true, createdAt: true },
+    orderBy: { createdAt: 'desc' as const },
+    take: 20,
+  },
+} as const
+
+type AssignableTask = { id: string; assigneeId?: string | null }
+
+/**
+ * Name the actors of already-read events: one primary-key lookup, and none at all when no task
+ * was given its current assignee by a known actor.
+ */
+export async function resolveTaskAssignments(
+  tasks: ReadonlyArray<AssignableTask>,
+  events: ReadonlyArray<AssignedEventRow>,
 ): Promise<Map<string, TaskAssignment>> {
-  const assigned = tasks.filter(task => task.assigneeId)
-  if (assigned.length === 0) return new Map()
   try {
-    const events = await prisma.taskEvent.findMany({
-      where: { taskId: { in: assigned.map(task => task.id) }, kind: 'assigned', actorId: { not: null } },
-      select: { taskId: true, actorId: true, to: true, createdAt: true },
-    })
-    const picked = pickAssignmentEvents(assigned, events)
+    const picked = pickAssignmentEvents(tasks, events)
     if (picked.size === 0) return new Map()
     const actorIds = [...new Set([...picked.values()].map(event => event.actorId))]
     const actors = await prisma.user.findMany({
@@ -95,6 +108,24 @@ export async function loadTaskAssignments(
       })
     }
     return result
+  } catch (err) {
+    log.error({ err, count: tasks.length }, 'Failed to name task assigners')
+    return new Map()
+  }
+}
+
+/** `assignedBy` / `assignedAt` for each task, keyed by task id. Tasks with none are absent. */
+export async function loadTaskAssignments(
+  tasks: ReadonlyArray<AssignableTask>,
+): Promise<Map<string, TaskAssignment>> {
+  const assigned = tasks.filter(task => task.assigneeId)
+  if (assigned.length === 0) return new Map()
+  try {
+    const events = await prisma.taskEvent.findMany({
+      where: { taskId: { in: assigned.map(task => task.id) }, kind: 'assigned', actorId: { not: null } },
+      select: { taskId: true, actorId: true, to: true, createdAt: true },
+    })
+    return await resolveTaskAssignments(assigned, events)
   } catch (err) {
     log.error({ err, count: assigned.length }, 'Failed to read task assignments')
     return new Map()

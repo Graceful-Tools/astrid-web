@@ -309,6 +309,8 @@ function task(id, scalars, relations) {
       blocks: [],
       nextOccurrences: [],
       fieldValues: [],
+      // The `assigned` TaskEvent rows (ADEV-393); read, never sent as such.
+      events: [],
       ...relations,
     },
   )
