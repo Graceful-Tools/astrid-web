@@ -546,7 +546,7 @@ nothing).
 - **Label chip** on the idea card, with its reason lines on hover or tap.
 - **Sort:** a `Policy` entry in `SORT_BY_OPTIONS`
   (`components/list-settings/filter-options.tsx`), offered only when a policy is stated.
-- **`ProjectGoalsStrip`:** source name, "updated 3h ago" or "stale", a sparkline of history.
+- **`ProjectGoalsEditor`** (the board-header strip was removed in ADEV-367): source name, "updated 3h ago" or "stale", a sparkline of history.
 - **`ProjectGoalsEditor`:** the metric block and a source picker.
 - **Goal chips** on task detail and list settings, to link and unlink.
 - **Task detail — experiment row:** state, verdict, per-metric deltas, the recommendation,
