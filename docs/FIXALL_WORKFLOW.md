@@ -520,7 +520,7 @@ write if the task would be stranded, and reads back to prove it.
 4. **Check where the fix actually lives before writing any.** If it belongs to the other repo,
    file it there NOW (below) rather than discovering it three steps later.
 5. **Post a short strategy comment** before writing code — `add_comment { taskId, content, type: "MARKDOWN" }`.
-6. **One branch per task**, `fix/<short-description>`.
+6. **One branch per task**, `agent/<harness>/<KEY>-<slug>`, for example `agent/claude-code/ADEV-375-mac-hardening`.
 7. **RED-GREEN TDD, mandatory for bug fixes.** Write a failing test that reproduces the bug,
    citing the task id in the test name, and confirm it fails **for the right reason**. Then the
    minimum change to make it pass. Then refactor while green.
@@ -646,8 +646,9 @@ the long-run window instead. Leave it in Ready, without comment. (*Tasks longer 
 below.) Answering the inbox, and clarifying Inbox ideas, does not count toward the limit. Unset (an interactive `/fixall`), drive the queue to
 empty.
 
-The scheduled runners (`astrid-web/scripts/fixall-loop.sh`, `astrid-ios/scripts/fixall-loop.sh`)
-set it to `1`. A run that takes the whole queue does not fit its watchdog (75 minutes since 2026-09-28) once a gate
+The scheduled runners (`astrid-web/scripts/fixall-loop.sh`, `astrid-ios/scripts/fixall-loop.sh`),
+where installed, set it to `1`. No web loop has been installed since 2026-10-28 (AWTD-1363); the
+cloud worker sets it too. A run that takes the whole queue does not fit its watchdog (75 minutes since 2026-09-28) once a gate
 takes ~10 minutes a task. On 2026-09-27 a web run was killed partway into the first of four
 tasks, and the next tick takes the next task anyway.
 

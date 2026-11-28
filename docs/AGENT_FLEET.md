@@ -171,10 +171,11 @@ or device activation is implied by these repository changes.
    ID used by the current adapters is `85eef4ce-3d4d-4072-9ca7-bd631ca815b1`;
    duplicate same-name lists must be resolved explicitly, never first-match.
 3. For optional Claude/Codex dispatches, the `agent` environment holds Astrid
-   OAuth and `AGENT_GH_TOKEN` (a fine-grained token over the Graceful-Tools app repos,
-   astrid-core included, with Contents + Pull requests + Workflows read/write, **Actions
-   read-only** (for `npm run ci:logs`, ADEV-340), and no org permissions; a PR touching `.github/` is never auto-merged). Subscription login configuration is unchanged.
-   `agent-run.yml` runs on a schedule (:05/:35, claude-code) since 2026-10-28, chains itself through a `repository_dispatch` that this same token sends, and can still be dispatched; it does not run Copilot CLI.
+   OAuth. Runs mint a short-lived token from the **Astrid Agent CI** GitHub App (ADEV-364;
+   `AGENT_APP_ID` / `AGENT_APP_PRIVATE_KEY`), scoped per job: astrid-web and astrid-core,
+   Contents + Pull requests write, **Actions read-only** (for `npm run ci:logs`), no workflows and
+   no admin. A PR touching `.github/` is never auto-merged. Subscription login configuration is unchanged.
+   `agent-run.yml` runs on a schedule (:05/:35, claude-code) since 2026-10-28, chains itself through a `repository_dispatch` sent with an app token that can write Contents only, and can still be dispatched; it does not run Copilot CLI.
 4. For the selected **GitHub issue-assigned coding agent**, provision
    `COPILOT_DISPATCH_TOKEN` only in `copilot-bridge`. GitHub requires a real
    user-to-server token; its fine-grained permission requirements include
@@ -352,20 +353,17 @@ environment's copy overrides a repo-level secret of the same name, so setting th
 nothing. On 2026-11-24 it was renewed twice that way while the runs kept reading the revoked
 2026-10-25 environment copy (ADEV-235).
 
-- `AGENT_GH_TOKEN` (in `.env.cloud`): a fine-grained token over the Graceful-Tools app repos
-  (astrid-web, astrid-core, astrid-ios, astrid-android, astrid-windows, gracefultools.com),
-  with **Contents**, **Pull requests** and **Workflows** read/write, **Actions** read-only (so
-  `npm run ci:logs` can read failed-check logs on every app repo; added 2026-11-27, ADEV-340), and
-  no org permissions. Never give it Actions write: an agent could then re-run or dispatch
-  workflows. Workflows lets an agent push changes under `.github/workflows/`, so
-  the ship bot (`scripts/land-and-deploy.ts`) never auto-merges a web or core PR that touches
-  `.github/`, or one whose changed files it could not read in full; a human merges those
-  (ADEV-42). Without it the agent's PRs get no CI, because GitHub doesn't run workflows on events
-  made with the built-in token. Core tasks (AWTD-1682) use its astrid-core access: agent runs
-  push their core branch and open the PR there, and `agent-ship.yml` merges it, reading the
-  token as `ASTRID_CORE_GH_TOKEN` from an `AGENT_GH_TOKEN` secret in the **`release`**
-  environment. Without that secret, core merges are skipped and only completions run. PRs and pushes then show the token owner as the author. A GitHub App
-  token can replace it later for a separate bot identity.
+- **Agent GitHub token (ADEV-364, 2026-11-28):** every agent job mints a short-lived installation
+  token from the org-owned **Astrid Agent CI** app (`actions/create-github-app-token`, secrets
+  `AGENT_APP_ID` and `AGENT_APP_PRIVATE_KEY`). Each job requests only what it uses: `agent-run`
+  gets astrid-web and astrid-core with Contents + Pull requests write and Actions read (so
+  `npm run ci:logs` can read failed-check logs); its chain job gets Contents write only (a
+  `repository_dispatch`); `agent-ship` gets astrid-core Contents + Pull requests write to merge core
+  handoffs as `ASTRID_CORE_GH_TOKEN`. None requests Workflows or Actions write, so no agent token
+  can dispatch a deploy, and the app is not an admin, so it cannot bypass `protect_main`. The ship
+  bot (`scripts/land-and-deploy.ts`) still never auto-merges a PR that touches `.github/` (ADEV-42).
+  Agent PRs are authored by `app/astrid-agent-ci`. The personal `AGENT_GH_TOKEN` it replaced was
+  deleted from the `agent` and `release` environments on 2026-11-28.
 - `agent` environment: created 2026-10-24 with the Astrid OAuth client and
   `ASTRID_FIXALL_MAX_TASKS`. It still needs `CLAUDE_CODE_OAUTH_TOKEN`; Codex also needs
   `CODEX_AUTH_JSON` and `CODEX_VERSION`.
