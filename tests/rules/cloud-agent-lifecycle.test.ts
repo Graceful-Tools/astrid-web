@@ -23,6 +23,24 @@ describe('cloud agent lifecycle wiring', () => {
     expect(activation['continue-on-error']).toBeUndefined()
     expect(steps.find((step: { name?: string }) => step.name === 'Build Astrid MCP transport').if).toBeUndefined()
   })
+  it('ADEV-369: cloud agent allowlist cannot merge PRs or run arbitrary node', () => {
+    const line = read(AGENT_RUN).split('\n').find((l) => l.includes('--allowedTools'))
+    expect(line).toBeDefined()
+    const tools = line!.match(/--allowedTools "([^"]*)"/)![1].split(',')
+    const bash = tools.filter((t) => t.startsWith('Bash(')).map((t) => t.slice(5, -1))
+    // A pattern can run a command when its wildcard prefix covers it.
+    const covers = (pattern: string, command: string) =>
+      pattern.endsWith('*') ? command.startsWith(pattern.slice(0, -1)) : pattern === command
+    for (const command of ['gh pr merge 1', 'gh pr merge --auto 1', 'gh pr close 1', 'gh pr edit 1']) {
+      expect(bash.filter((p) => covers(p, command)), command).toEqual([])
+    }
+    for (const sub of ['create', 'view', 'list', 'checks', 'comment']) {
+      expect(bash.some((p) => covers(p, `gh pr ${sub} 1`)), sub).toBe(true)
+    }
+    expect(bash).not.toContain('node *')
+    expect(bash.filter((p) => covers(p, 'node -e "1"'))).toEqual([])
+    expect(bash).toContain('node scripts/*')
+  })
   it('keeps workers production-free with bounded runs and durable outcomes', () => {
     const source = read('.github/workflows/agent-run.yml')
     const workflow = yaml.load(source)
@@ -545,8 +563,8 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
     expect(claude).toContain('--add-dir "${ASTRID_CORE_DIR}"')
     expect(claude).toContain('Bash(cargo *)')
     // ADEV-89: core's size gate is a node script; without this an unattended run stalls on approval.
-    // ADEV-338 widened it to `node *`, which covers scripts/ too.
-    expect(claude).toContain('Bash(node *)')
+    // ADEV-369 narrowed ADEV-338's `node *` back to scripts/ only.
+    expect(claude).toContain('Bash(node scripts/*)')
     expect(step('Preserve unfinished astrid-core work')['working-directory']).toBe('${{ env.ASTRID_CORE_DIR }}')
   })
 

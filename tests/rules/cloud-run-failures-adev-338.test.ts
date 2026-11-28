@@ -14,7 +14,7 @@ describe('ADEV-338: agent-run.yml', () => {
   })
 
   it('adds the read-only npm and node commands, and nothing that installs or downloads', () => {
-    for (const tool of ['Bash(npm view *)', 'Bash(npm ls *)', 'Bash(node *)']) expect(allowed).toContain(tool)
+    for (const tool of ['Bash(npm view *)', 'Bash(npm ls *)', 'Bash(node scripts/*)']) expect(allowed).toContain(tool)
     expect(allowed).not.toMatch(/npx \*|npm install|gh run|gh api/)
   })
 
