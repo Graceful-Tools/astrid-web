@@ -91,6 +91,7 @@ import {
   taskIdsInBranch,
   automaticDeployHold,
   gatePlan,
+  gateEnv,
   waitingOnChecks,
   type AwaitingDeployTask,
   type DeployRunOutcome,
@@ -161,10 +162,11 @@ function run(command: string, args: string[], timeoutMs = 120_000): string {
 }
 
 /** Run a command for its exit status only. */
-function succeeds(command: string, args: string[], timeoutMs = 600_000, cwd = options.repo): boolean {
+function succeeds(command: string, args: string[], timeoutMs = 600_000, cwd = options.repo, env?: NodeJS.ProcessEnv): boolean {
   try {
     execFileSync(command, args, {
       cwd,
+      env,
       encoding: 'utf8',
       timeout: timeoutMs,
       maxBuffer: 64 * 1024 * 1024,
@@ -821,8 +823,8 @@ async function main() {
     try {
       rmSync(plan.gate.cwd, { recursive: true, force: true }) // git wants to create the directory
       predeployGreen =
-        plan.setup.every(step => succeeds(step.command, step.args, 1_800_000, step.cwd)) &&
-        succeeds(plan.gate.command, plan.gate.args, 1_800_000, plan.gate.cwd)
+        plan.setup.every(step => succeeds(step.command, step.args, 1_800_000, step.cwd, gateEnv(process.env))) &&
+        succeeds(plan.gate.command, plan.gate.args, 1_800_000, plan.gate.cwd, gateEnv(process.env))
     } finally {
       succeeds(plan.cleanup.command, plan.cleanup.args, 120_000, plan.cleanup.cwd)
       rmSync(plan.gate.cwd, { recursive: true, force: true })

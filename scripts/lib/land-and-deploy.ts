@@ -694,6 +694,24 @@ export function summary(input: {
   return lines.join('\n')
 }
 
+/**
+ * ADEV-400: what the `--gate` predeploy must NOT inherit from this script's own environment.
+ *
+ * `land-and-deploy.ts` loads the local env file into `process.env` (loadScriptEnv), and a child
+ * process inherits all of it. Jon's local env file sets `NODE_ENV`, so the gate's `next build` ran
+ * in development mode and failed prerendering /404 with "<Html> should not be imported outside of
+ * pages/_document". That was every RED land gate on 2026-11-28 (ADEV-392, ADEV-400, f533ed3e),
+ * while CI, other sessions and a plain shell, none of which load that file into the environment,
+ * passed the same commits.
+ */
+export const GATE_UNSET_ENV = ['NODE_ENV'] as const
+
+/** The environment the gate's setup and predeploy run with: this one minus GATE_UNSET_ENV. */
+export function gateEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const unset: readonly string[] = GATE_UNSET_ENV
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !unset.includes(key))) as NodeJS.ProcessEnv
+}
+
 export interface GateStep {
   command: string
   args: string[]

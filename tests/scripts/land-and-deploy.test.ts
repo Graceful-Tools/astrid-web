@@ -11,6 +11,7 @@ import { resolvePolicy } from '@/lib/orchestration-policy'
 import {
   astridFallbackPolicy,
   gatePlan,
+  gateEnv,
   migrationKind,
   policyHold,
 } from '@/scripts/lib/land-and-deploy'
@@ -766,5 +767,20 @@ describe('servedBase (ADEV-405)', () => {
     expect(servedBase({ healthSha: 'unknown', onMain: () => true })).toBe('origin/prod')
     expect(servedBase({ healthSha: 'abc; rm -rf /', onMain: () => true })).toBe('origin/prod')
     expect(servedBase({ healthSha: sha, onMain: () => false })).toBe('origin/prod')
+  })
+})
+
+describe('gateEnv (ADEV-400)', () => {
+  it('drops the NODE_ENV that loadScriptEnv copied in, so next build runs as production', () => {
+    const env = gateEnv({ NODE_ENV: 'development', PATH: '/usr/bin', DATABASE_URL: 'postgres://x' })
+    expect(env.NODE_ENV).toBeUndefined()
+    expect(env.PATH).toBe('/usr/bin')
+    expect(env.DATABASE_URL).toBe('postgres://x')
+  })
+
+  it('does not change the environment it was given', () => {
+    const original = { NODE_ENV: 'development' }
+    gateEnv(original)
+    expect(original.NODE_ENV).toBe('development')
   })
 })
