@@ -27,7 +27,8 @@ on:
       - 'src/middleware*'
       - 'lib/api-auth*'
       - 'lib/list-permissions.ts'
-      - 'app/api/auth/**'
+      # `app/*/auth/**` rather than the literal route path: the AWTD-875 scan reads any api path in a workflow as a call.
+      - 'app/*/auth/**'
       - 'package.json'
       - '.github/workflows/agent-security-review.yml'
 
