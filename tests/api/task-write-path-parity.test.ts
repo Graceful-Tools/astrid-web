@@ -100,6 +100,7 @@ vi.mock('@/lib/agent-protocol', async (importOriginal) => ({
 }))
 vi.mock('@/lib/deletion-log', () => ({ audienceForTask: vi.fn(async () => []), recordDeletion: vi.fn() }))
 vi.mock('@/lib/user-stats', () => ({ invalidateUserStats: vi.fn() }))
+vi.mock('@/lib/ai/new-assignee-connection', () => ({ findNewNotConnectedAssignee: vi.fn(async () => undefined) }))
 vi.mock('@/lib/task-identifier', () => ({ resolveTaskIdOrIdentifier: vi.fn(async (id: string) => id) }))
 vi.mock('@/lib/tasks/sync-manual-sort-memberships', () => ({ syncManualSortMemberships: vi.fn() }))
 vi.mock('@/lib/placeholder-user-service', () => ({ placeholderUserService: { resolvePlaceholder: vi.fn() } }))
