@@ -16,6 +16,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useLocale, useTranslations } from "@/lib/i18n/client"
 import { formatRelativeFromNow } from "@/lib/i18n/date-format"
 import { GoalSparkline } from "@/components/projects/GoalSparkline"
+import { ConnectorPicker } from "@/components/projects/ConnectorPicker"
+import { useProjectSources } from "@/hooks/use-project-sources"
 import {
   FIELD_MAX_CHARS,
   GOALS_MAX,
@@ -32,6 +34,7 @@ import {
 } from "@/lib/goals-guardrails"
 
 interface ProjectGoalsEditorProps {
+  projectId: string
   value: GoalsAndGuardrails
   onChange: (value: GoalsAndGuardrails) => void
   /** Tasks that reported serving each goal, by goal id: the count the board's goals strip shows (ADEV-429). */
@@ -101,9 +104,32 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   )
 }
 
-export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoalsEditorProps) {
+/** Every connector a goal or an enforced guardrail reads. */
+function connectorIdsIn(value: GoalsAndGuardrails): Set<string> {
+  const ids = new Set<string>()
+  for (const goal of value.goals) if (goal.metric?.source?.connectorId) ids.add(goal.metric.source.connectorId)
+  for (const rail of value.guardrails) if (rail.check?.type === "metric" && rail.check.source.connectorId) ids.add(rail.check.source.connectorId)
+  return ids
+}
+
+export function ProjectGoalsEditor({ projectId, value, onChange: emitChange, workByGoal }: ProjectGoalsEditorProps) {
   const { t } = useTranslations()
   const locale = useLocale()
+  const sources = useProjectSources(projectId)
+
+  /**
+   * A connector nothing reads any more goes with its last user (ADEV-475), unless a task's experiment
+   * still does. One that another goal or guardrail reads stays.
+   */
+  const onChange = (next: GoalsAndGuardrails) => {
+    const kept = connectorIdsIn(next)
+    for (const id of connectorIdsIn(value)) {
+      const connector = sources.connectors?.find(c => c.id === id)
+      if (kept.has(id) || !connector || connector.usedBy?.tasks) continue
+      void sources.remove(id).catch(() => undefined)
+    }
+    emitChange(next)
+  }
 
   const setGoal = (index: number, patch: Partial<ProjectGoal>) =>
     onChange({ ...value, goals: value.goals.map((goal, i) => (i === index ? { ...goal, ...patch } : goal)) })
@@ -125,10 +151,8 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
     } else if (existing?.target !== undefined) setGoal(index, { target: raw, metric: metricWith(index, { target: undefined }) })
     else setGoal(index, { target: raw })
   }
-  const setSource = (index: number, patch: Partial<{ connectorId: string; metricKey: string }>) => {
-    const source = { connectorId: "", metricKey: "", ...value.goals[index].metric?.source, ...patch }
-    setMetric(index, { source: source.connectorId || source.metricKey ? source : undefined })
-  }
+  const setSource = (index: number, source: { connectorId: string; metricKey: string } | undefined) =>
+    setMetric(index, { source })
   const setGuardrail = (index: number, patch: Partial<ProjectGuardrail>) =>
     onChange({ ...value, guardrails: value.guardrails.map((rail, i) => (i === index ? { ...rail, ...patch } : rail)) })
   const setCheck = (index: number, patch: Partial<MetricGuardrailCheck>) => {
@@ -140,8 +164,8 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
     setGuardrail(index, { check: { ...check, ...patch } })
   }
   /** Linking a data source is what makes a guardrail enforced; clearing it makes it a stated one. */
-  const setRailSource = (index: number, source: { connectorId: string; metricKey: string }) => {
-    if (source.connectorId || source.metricKey) {
+  const setRailSource = (index: number, source: { connectorId: string; metricKey: string } | undefined) => {
+    if (source) {
       const existing = value.guardrails[index].check
       const check: MetricGuardrailCheck =
         existing?.type === "metric" ? existing : { type: "metric", source, op: "<=", threshold: 0 }
@@ -194,23 +218,8 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                   onChange={event => setGoal(index, { statement: event.target.value })}
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-2" data-testid="project-goal-source">
-                <Field id={`${goal.id}-connector`} label={t("projectMode.goals.fromConnectorLabel")}>
-                  <Input
-                    id={`${goal.id}-connector`}
-                    value={metric?.source?.connectorId ?? ""}
-                    maxLength={FIELD_MAX_CHARS}
-                    onChange={event => setSource(index, { connectorId: event.target.value })}
-                  />
-                </Field>
-                <Field id={`${goal.id}-metric-key`} label={t("projectMode.goals.fromKeyLabel")}>
-                  <Input
-                    id={`${goal.id}-metric-key`}
-                    value={metric?.source?.metricKey ?? ""}
-                    maxLength={FIELD_MAX_CHARS}
-                    onChange={event => setSource(index, { metricKey: event.target.value })}
-                  />
-                </Field>
+              <div data-testid="project-goal-source">
+                <ConnectorPicker sources={sources} idPrefix={goal.id} source={metric?.source} onChange={source => setSource(index, source)} />
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <Field id={`${goal.id}-target`} label={t("projectMode.goals.targetLabel")}>
@@ -302,23 +311,8 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                   onChange={event => setGuardrail(index, { statement: event.target.value })}
                 />
               </Field>
-              <div className="grid grid-cols-2 gap-2" data-testid="project-guardrail-source" title={t("projectMode.goals.kindHint")}>
-                <Field id={`${rail.id}-connector`} label={t("projectMode.goals.fromConnectorLabel")}>
-                  <Input
-                    id={`${rail.id}-connector`}
-                    value={check?.source.connectorId ?? ""}
-                    maxLength={FIELD_MAX_CHARS}
-                    onChange={event => setRailSource(index, { connectorId: event.target.value, metricKey: check?.source.metricKey ?? "" })}
-                  />
-                </Field>
-                <Field id={`${rail.id}-metric-key`} label={t("projectMode.goals.fromKeyLabel")}>
-                  <Input
-                    id={`${rail.id}-metric-key`}
-                    value={check?.source.metricKey ?? ""}
-                    maxLength={FIELD_MAX_CHARS}
-                    onChange={event => setRailSource(index, { connectorId: check?.source.connectorId ?? "", metricKey: event.target.value })}
-                  />
-                </Field>
+              <div data-testid="project-guardrail-source" title={t("projectMode.goals.kindHint")}>
+                <ConnectorPicker sources={sources} idPrefix={rail.id} source={check?.source} onChange={source => setRailSource(index, source)} />
               </div>
               {check && (
                 <div className="grid grid-cols-2 gap-2" data-testid="project-guardrail-check">

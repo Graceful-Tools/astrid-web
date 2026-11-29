@@ -43,11 +43,13 @@ Settings → Projects, and from a list in the project. Sections, in this order:
 | # | Section | Holds |
 |---|---|---|
 | 1 | Goals & guardrails | Goals, guardrails, and "How ideas are judged" (the trade-off policy) |
-| 2 | Data sources | The outside services the project reads from |
-| 3 | Agents | Routing, what agents may do on their own, who questions go to |
-| 4 | Statuses | The board's custom columns |
-| 5 | Lists | The lists in the project |
-| 6 | Basics | Name, description, colour, task ID prefix, delete |
+| 2 | Agents | Routing, what agents may do on their own, who questions go to |
+| 3 | Statuses | The board's custom columns |
+| 4 | Lists | The lists in the project |
+| 5 | Basics | Name, description, colour, task ID prefix, delete |
+
+There is no Data sources section (Jon, 2026-11-29, ADEV-475): each goal and guardrail picks its
+own source in "Read it from" (§4).
 
 **How it opens and saves (Jon, 2026-11-29, ADEV-446).** Project settings and list settings are
 both one shared **near full-screen pop-up** (`DIALOG_NEAR_FULLSCREEN` in `components/ui/dialog.tsx`):
@@ -143,10 +145,26 @@ screen gains Agents, Statuses and Lists, and Basics gains the task ID prefix. Cr
 from a list still asks for the prefix there, since no project exists yet to rename. Off, list
 settings is unchanged.
 
-## 4. Data sources
+## 4. Data sources: no section, a choice on each goal
 
-The section is today's `ProjectConnectionsSection` (add, test, remove), on its own, renamed
-from "Connections" (ADEV-415).
+**Built (ADEV-475).** "Read it from" on a goal or a guardrail is one picker: the project's
+connected metric services, the services it has not connected yet (from `/api/v1/capabilities` →
+`goalSignals.metricSources`), and a custom endpoint where `customEndpoints` is on; then the
+metric. Choosing an unconnected service creates the connector in the row
+(`POST /api/v1/projects/:id/connectors`) and tests it; a custom endpoint opens its URL and key
+fields inline first. A connected service is offered to the next goal with no prompt. The reading,
+or the failed test, shows in the row. A connector is removed with its last goal or guardrail
+(unless a task experiment reads it). No id is shown or typed, a stored key is never shown again,
+and the stored `metric.source { connectorId, metricKey }` is unchanged. The old
+`ProjectConnectionsSection` is deleted.
+
+**Experiment and estimator connectors** are not goal readings. The only web places that create
+them were that section; they are read by the task experiment picker (`ExperimentLinkForm`, which
+lists `kind: "experiment"` connectors). They now have one row each under "How ideas are judged"
+(`JudgingSourcesRow`), connecting inline the same way. Estimator connectors still only record the
+project's choice of service (see below).
+
+What follows is the ADEV-431 history, kept for the reasons behind the kinds.
 
 `ProjectConnector` has three kinds: `metric`, `experiment` and `estimator`. The web form sends
 `kind: "metric"` only, and nothing else in the web UI appears to create the other two.
@@ -195,7 +213,7 @@ The acceptance test for the whole change: **every row below is present on the pr
 | Hand-entered values stored before the change | Still shown; nothing deleted |
 | Per-goal progress, history, updated/stale, tasks served | Board strip, and now also on each goal |
 | Linking a task or a list to a goal | Unchanged (task detail, list settings) |
-| Data sources: add, test, remove | Data sources |
+| Data sources: connect, test, remove | On the goal or guardrail row (ADEV-475); experiment and estimate services under How ideas are judged |
 | Trade-off policy: switch, seven thresholds, goal priority | Goals & guardrails → How ideas are judged |
 | Routing, nine per-action settings, who questions go to | Agents |
 | A list's own override of the agent policy | Unchanged (list settings → "Change for this list") |

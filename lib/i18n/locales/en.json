@@ -1846,7 +1846,6 @@
     "settingsCancel": "Cancel",
     "settingsSections": "Sections",
     "settingsSection_goals": "Goals & guardrails",
-    "settingsSection_sources": "Data sources",
     "settingsSection_basics": "Basics",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "No data source",
+      "sourceConnect": "Connect",
+      "sourceConnectFailed": "Could not connect that service. Check the details and try again.",
+      "sourceReading": "Reads {value}",
+      "sourceNoValue": "The service answered, but has no value for that metric."
     },
     "connections": {
-      "title": "Data sources",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No data sources yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,23 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "Kind of source",
       "kind": {
         "metric": "Metrics",
         "experiment": "Experiments",
         "estimator": "Estimates"
       },
-      "unused": "Not used yet",
-      "usedByGoals": "Goals: {count}",
-      "usedByGuardrails": "Guardrails: {count}",
-      "usedByTasks": "Tasks: {count}",
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "Decisions",

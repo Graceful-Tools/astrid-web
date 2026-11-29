@@ -1846,7 +1846,6 @@
     "settingsCancel": "Cancelar",
     "settingsSections": "Seções",
     "settingsSection_goals": "Metas e limites",
-    "settingsSection_sources": "Fontes de dados",
     "settingsSection_basics": "Básico",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "Sem fonte de dados",
+      "sourceConnect": "Conectar",
+      "sourceConnectFailed": "Não foi possível conectar esse serviço. Verifique os dados e tente novamente.",
+      "sourceReading": "Lê {value}",
+      "sourceNoValue": "O serviço respondeu, mas não tem valor para essa métrica."
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "Tipo de fonte",
-      "kind": { "metric": "Métricas", "experiment": "Experimentos", "estimator": "Estimativas" },
-      "unused": "Ainda não usada",
-      "usedByGoals": "Metas: {count}",
-      "usedByGuardrails": "Limites: {count}",
-      "usedByTasks": "Tarefas: {count}",
+      "kind": {
+        "metric": "Métricas",
+        "experiment": "Experimentos",
+        "estimator": "Estimativas"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "Decisões",
