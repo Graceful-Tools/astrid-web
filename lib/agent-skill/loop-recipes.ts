@@ -210,17 +210,6 @@ ${cache.save}
   }
 }
 
-/**
- * The secret holding one agent's bound access token, e.g. ASTRID_CLAUDE_MCP_TOKEN.
- * Per mailbox, because the token decides who the writes are signed as: two
- * workers in one repository sharing a name would overwrite each other's
- * credential and post under the wrong agent (AWTD-1502).
- */
-export function mcpTokenSecretName(mailbox: string): string {
-  const part = (value: string) => value.replace(/[^a-z0-9]/gi, '_').toUpperCase()
-  return `${part(BRAND.wordmark)}_${part(mailbox)}_MCP_TOKEN`
-}
-
 /** The secret `claude setup-token` produces for the official Claude action. */
 export const CLAUDE_OAUTH_SECRET = 'CLAUDE_CODE_OAUTH_TOKEN'
 
@@ -240,7 +229,8 @@ function actionsAgentPrompt({ mailbox, listId, claimRequired }: LoopRecipeOption
  */
 function bearerQueueGateJob(options: LoopRecipeOptions): string {
   const { origin, mailbox } = options
-  const tokenSecret = `\${{ secrets.${mcpTokenSecretName(mailbox)} }}`
+  const clientId = `\${{ secrets.${ACTIONS_SECRET_NAMES.clientId} }}`
+  const clientSecret = `\${{ secrets.${ACTIONS_SECRET_NAMES.clientSecret} }}`
   const cache = wakeCacheSteps(mailbox)
   return `  queue-gate:
     if: ${wakeGateCondition(mailbox)}
@@ -252,11 +242,33 @@ ${cache.restore}
       - name: Is anything queued for ${mailbox}?
         id: queue
         env:
-          ASTRID_TOKEN: ${tokenSecret}
+          ASTRID_CLIENT_ID: ${clientId}
+          ASTRID_CLIENT_SECRET: ${clientSecret}
           ASTRID_API_URL: ${origin}
         run: |
 ${wakeDecision(options)}
 ${cache.save}`
+}
+
+/**
+ * The step both hosted workers share: trade the key and secret for a short-lived
+ * access token and write the MCP config that carries it as a bearer header
+ * (ADEV-423). `jq` builds the JSON, so the shell never quotes a value into it.
+ */
+function mcpConfigStep(label: string, origin: string, name: string, serverExtra: string): string {
+  return `      - name: Connect ${label} to ${BRAND.appName}
+        env:
+          ASTRID_CLIENT_ID: \${{ secrets.${ACTIONS_SECRET_NAMES.clientId} }}
+          ASTRID_CLIENT_SECRET: \${{ secrets.${ACTIONS_SECRET_NAMES.clientSecret} }}
+        run: |
+          TOKEN=$(curl -fsS -X POST "${origin}/api/v1/oauth/token" \\
+            -d grant_type=client_credentials \\
+            --data-urlencode "client_id=$ASTRID_CLIENT_ID" \\
+            --data-urlencode "client_secret=$ASTRID_CLIENT_SECRET" | jq -er .access_token)
+          echo "::add-mask::$TOKEN"
+          jq -n --arg url "${origin}/mcp" --arg auth "Bearer $TOKEN" \\
+            '{mcpServers: {${name}: {type: "http", url: $url, headers: {Authorization: $auth}${serverExtra}}}}' \\
+            > "$RUNNER_TEMP/${name}-mcp.json"`
 }
 
 /**
@@ -277,7 +289,6 @@ ${cache.save}`
 export function actionsClaudeCodeWorkflow(options: LoopRecipeOptions): { path: string; content: string } {
   const name = mcpServerName()
   const { origin } = options
-  const tokenSecret = `\${{ secrets.${mcpTokenSecretName(options.mailbox)} }}`
   const claudeSecret = `\${{ secrets.${CLAUDE_OAUTH_SECRET} }}`
   const prompt = actionsAgentPrompt(options)
   return {
@@ -305,13 +316,7 @@ ${bearerQueueGateJob(options)}
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: Connect Claude Code to ${BRAND.appName}
-        env:
-          TOKEN: ${tokenSecret}
-        run: |
-          jq -n --arg url "${origin}/mcp" --arg auth "Bearer $TOKEN" \\
-            '{mcpServers: {${name}: {type: "http", url: $url, headers: {Authorization: $auth}}}}' \\
-            > "$RUNNER_TEMP/${name}-mcp.json"
+${mcpConfigStep('Claude Code', origin, name, '')}
       - uses: anthropics/claude-code-action@v1
         env:
           GH_TOKEN: \${{ github.token }}
@@ -344,7 +349,6 @@ export const COPILOT_TOKEN_SECRET = 'COPILOT_GITHUB_TOKEN'
 export function actionsCopilotWorkflow(options: LoopRecipeOptions): { path: string; content: string } {
   const name = mcpServerName()
   const { origin } = options
-  const tokenSecret = `\${{ secrets.${mcpTokenSecretName(options.mailbox)} }}`
   const copilotSecret = `\${{ secrets.${COPILOT_TOKEN_SECRET} }}`
   const prompt = actionsAgentPrompt(options)
   return {
@@ -376,13 +380,7 @@ ${bearerQueueGateJob(options)}
           node-version: 22
       - name: Install Copilot CLI
         run: npm install -g @github/copilot
-      - name: Connect Copilot CLI to ${BRAND.appName}
-        env:
-          TOKEN: ${tokenSecret}
-        run: |
-          jq -n --arg url "${origin}/mcp" --arg auth "Bearer $TOKEN" \\
-            '{mcpServers: {${name}: {type: "http", url: $url, headers: {Authorization: $auth}, tools: ["*"]}}}' \\
-            > "$RUNNER_TEMP/${name}-mcp.json"
+${mcpConfigStep('Copilot CLI', origin, name, ', tools: ["*"]')}
       - name: Work the queue
         env:
           ${COPILOT_TOKEN_SECRET}: ${copilotSecret}

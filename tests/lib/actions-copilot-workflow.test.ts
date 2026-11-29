@@ -11,17 +11,17 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import { queueContractLine, ORCHESTRATION_GUIDANCE } from '@/lib/agent-skill/astrid-queue-skill'
 import {
+  ACTIONS_SECRET_NAMES,
   COPILOT_TOKEN_SECRET,
   actionsCopilotWorkflow,
   mcpServerName,
-  mcpTokenSecretName,
 } from '@/lib/agent-skill/loop-recipes'
 import { STARTER_AGENTS, starterAgentSetup, startHereMarkdown } from '@/lib/start-here/business-blueprint'
 
@@ -75,8 +75,9 @@ describe('Copilot CLI in GitHub Actions (AWTD-1502)', () => {
     expect(hasWork).toBe('true')
     // One astrid-agent call, on the SDK's major 1, against this list's queue.
     expect(args).toContain('@gracefultools/astrid-sdk@1 astrid-agent queue --agent copilot --list list-review')
-    // The same agent-bound token the worker uses, as ASTRID_TOKEN.
-    expect(env).toContain('ASTRID_TOKEN=astrid_mcp_test')
+    // ADEV-423: the same key and secret every start point gives, not a separate token.
+    expect(env).toContain('ASTRID_CLIENT_ID=astrid_mcp_test')
+    expect(env).toContain('ASTRID_CLIENT_SECRET=astrid_mcp_test')
     expect(env).toContain(`ASTRID_API_URL=${ORIGIN}`)
     expect(doc.jobs['queue-gate'].steps.find(s => s.id === 'queue')!.run).not.toMatch(/curl|jq/)
     expect(agentJob().needs).toBe('queue-gate')
@@ -90,11 +91,18 @@ describe('Copilot CLI in GitHub Actions (AWTD-1502)', () => {
 
   it('writes an MCP config in the shape `copilot mcp add --header` writes (AWTD-1502)', () => {
     const connect = agentJob().steps.find(s => s.name?.startsWith('Connect Copilot CLI'))!
-    expect(connect.env!.TOKEN).toBe(`\${{ secrets.${mcpTokenSecretName('copilot')} }}`)
+    expect(connect.env).toEqual({
+      ASTRID_CLIENT_ID: `\${{ secrets.${ACTIONS_SECRET_NAMES.clientId} }}`,
+      ASTRID_CLIENT_SECRET: `\${{ secrets.${ACTIONS_SECRET_NAMES.clientSecret} }}`,
+    })
+    const bin = join(tmp, 'curl-bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'curl'), '#!/bin/sh\necho \'{"access_token":"astrid_mcp_test"}\'\n', { mode: 0o755 })
     const config = execFileSync('bash', ['-e', '-c', connect.run!.replace(/> "\$RUNNER_TEMP\/[^"]+"/, '')], {
-      env: { ...process.env, TOKEN: 'astrid_mcp_test', RUNNER_TEMP: tmp },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ASTRID_CLIENT_ID: 'id', ASTRID_CLIENT_SECRET: 'secret', RUNNER_TEMP: tmp },
     }).toString()
-    expect(JSON.parse(config)).toEqual({
+    expect(config).toMatch(/^::add-mask::astrid_mcp_test\n/)
+    expect(JSON.parse(config.replace(/^::add-mask::.*\n/, ''))).toEqual({
       mcpServers: {
         [mcpServerName()]: {
           type: 'http',
@@ -130,17 +138,21 @@ describe('Copilot CLI in GitHub Actions (AWTD-1502)', () => {
     const copilot = STARTER_AGENTS.find(a => a.key === 'copilot')!
     const hosted = starterAgentSetup(copilot, ORIGIN, 'x').hosted!
     expect(hosted.workflow.path).toBe(workflow.path)
-    expect(hosted.secrets.map(s => s.name)).toEqual([COPILOT_TOKEN_SECRET, mcpTokenSecretName('copilot')])
+    expect(hosted.secrets.map(s => s.name)).toEqual([
+      COPILOT_TOKEN_SECRET,
+      ACTIONS_SECRET_NAMES.clientId,
+      ACTIONS_SECRET_NAMES.clientSecret,
+    ])
     expect(hosted.secrets[0].how).toMatch(/fine-grained/)
     expect(hosted.secrets[0].how).toMatch(/Copilot Requests/)
     const md = startHereMarkdown(ORIGIN)
     expect(md).toContain('No machine to leave on? Run GitHub Copilot in GitHub Actions instead.')
   })
 
-  it('gives each agent its own token secret, so Claude and Copilot can share a repository (AWTD-1502)', () => {
-    expect(mcpTokenSecretName('copilot')).not.toBe(mcpTokenSecretName('claude'))
-    expect(workflow.content).toContain(`secrets.${mcpTokenSecretName('copilot')}`)
-    expect(workflow.content).not.toContain(`secrets.${mcpTokenSecretName('claude')}`)
+  it('ADEV-423: reads the client key and secret, not a separate per-agent token', () => {
+    expect(workflow.content).toContain(`secrets.${ACTIONS_SECRET_NAMES.clientId}`)
+    expect(workflow.content).toContain(`secrets.${ACTIONS_SECRET_NAMES.clientSecret}`)
+    expect(workflow.content).not.toMatch(/MCP_TOKEN|ASTRID_TOKEN/)
   })
 
   it('lets a review task finish with findings instead of a new pull request (AWTD-1502)', () => {
