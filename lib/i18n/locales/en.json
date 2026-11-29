@@ -2067,6 +2067,16 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
+      "kindLabel": "Kind of source",
+      "kind": {
+        "metric": "Metrics",
+        "experiment": "Experiments",
+        "estimator": "Estimates"
+      },
+      "unused": "Not used yet",
+      "usedByGoals": "Goals: {count}",
+      "usedByGuardrails": "Guardrails: {count}",
+      "usedByTasks": "Tasks: {count}",
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
       "nameLabel": "Name (optional)",

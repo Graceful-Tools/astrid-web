@@ -18,6 +18,7 @@ import { decryptField, encryptField } from '@/lib/field-encryption'
 import { explicitlyEnabled } from '@/lib/brand/capabilities'
 import { assertPublicOutboundUrl, OutboundUrlError } from '@/lib/security/outbound-url'
 import { parseSignalServices, SIGNAL_SERVICE_KINDS, type SignalServiceKind } from '@/lib/goal-signal-services'
+import { storedGoalsAndGuardrails } from '@/lib/goals-guardrails'
 import { queryMetricSource, type MetricQueryResult, type MetricSourceTarget } from '@/lib/goal-signals-metric-source'
 
 export type ConnectorsResult<T> = { ok: true; value: T } | { ok: false; status: 400 | 403 | 404; error: string }
@@ -44,6 +45,15 @@ export interface ConnectorView {
   lastOkAt: string | null
   lastError: string | null
   createdAt: string
+  /** What reads this source (ADEV-431). Only the list read fills it. */
+  usedBy?: ConnectorUsage
+}
+
+/** How many goals, enforced guardrails and task experiments read one connector. */
+export interface ConnectorUsage {
+  goals: number
+  guardrails: number
+  tasks: number
 }
 
 interface ConnectorRow {
@@ -150,7 +160,34 @@ export async function listConnectors(projectId: string, userId: string): Promise
   const loaded = await projectForManager(projectId, userId)
   if (loaded.fail) return loaded.fail
   const rows = await prisma.projectConnector.findMany({ where: { projectId }, orderBy: { createdAt: 'asc' } })
-  return { ok: true, value: { connectors: rows.map(connectorView) } }
+  const usage = await connectorUsage(projectId)
+  return {
+    ok: true,
+    value: {
+      connectors: rows.map(row => ({ ...connectorView(row), usedBy: usage.get(row.id) ?? { goals: 0, guardrails: 0, tasks: 0 } })),
+    },
+  }
+}
+
+/** Per connector id: the goals and metric guardrails bound to it, and the tasks linked to its experiments. */
+async function connectorUsage(projectId: string): Promise<Map<string, ConnectorUsage>> {
+  const usage = new Map<string, ConnectorUsage>()
+  const of = (id: string) => {
+    const found = usage.get(id) ?? { goals: 0, guardrails: 0, tasks: 0 }
+    usage.set(id, found)
+    return found
+  }
+  const project = await prisma.project.findUnique({ where: { id: projectId }, select: { goalsAndGuardrails: true } })
+  const stated = storedGoalsAndGuardrails(project?.goalsAndGuardrails)
+  for (const goal of stated.goals) if (goal.metric?.source) of(goal.metric.source.connectorId).goals += 1
+  for (const guardrail of stated.guardrails) if (guardrail.check?.type === 'metric') of(guardrail.check.source.connectorId).guardrails += 1
+  const experiments = await prisma.taskExperiment.groupBy({
+    by: ['connectorId'],
+    where: { projectId, connectorId: { not: null } },
+    _count: { _all: true },
+  })
+  for (const group of experiments) if (group.connectorId) of(group.connectorId).tasks += group._count._all
+  return usage
 }
 
 /** `{ kind, serviceKey, name, endpointUrl?, credential? }` — `serviceKey` is a registry key or "custom". */

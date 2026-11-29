@@ -6,6 +6,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const prismaMock = vi.hoisted(() => ({
   project: { findUnique: vi.fn() },
+  taskExperiment: { groupBy: vi.fn() },
   projectConnector: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
 }))
 vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
@@ -47,6 +48,7 @@ beforeEach(() => {
   delete process.env.ASTRID_SIGNALS_ALLOW_CUSTOM_ENDPOINTS
   prismaMock.project.findUnique.mockResolvedValue(project)
   prismaMock.projectConnector.count.mockResolvedValue(0)
+  prismaMock.taskExperiment.groupBy.mockResolvedValue([])
   prismaMock.projectConnector.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => row(data))
 })
 
@@ -55,6 +57,23 @@ describe('who may manage connectors (ADEV-277)', () => {
     prismaMock.projectConnector.findMany.mockResolvedValue([row()])
     expect((await listConnectors('p1', 'owner')).ok).toBe(true)
     expect((await listConnectors('p1', 'admin')).ok).toBe(true)
+  })
+
+  it('says what uses each connector: goals, metric guardrails and experiment tasks (ADEV-431)', async () => {
+    prismaMock.projectConnector.findMany.mockResolvedValue([row(), row({ id: 'c2', kind: 'experiment' })])
+    prismaMock.project.findUnique.mockResolvedValue({
+      ...project,
+      goalsAndGuardrails: {
+        goals: [{ id: 'g1', statement: 'Grow', metric: { direction: 'up', source: { connectorId: 'c1', metricKey: 'mrr' } } }],
+        guardrails: [{ id: 'r1', statement: 'Stay up', kind: 'enforced', check: { type: 'metric', source: { connectorId: 'c1', metricKey: 'up' }, op: '>=', threshold: 99 } }],
+      },
+    })
+    prismaMock.taskExperiment.groupBy.mockResolvedValue([{ connectorId: 'c2', _count: { _all: 3 } }])
+    const result = await listConnectors('p1', 'owner')
+    expect(result.ok && result.value.connectors.map(c => c.usedBy)).toEqual([
+      { goals: 1, guardrails: 1, tasks: 0 },
+      { goals: 0, guardrails: 0, tasks: 3 },
+    ])
   })
 
   it('answers a plain member 403 and a stranger 404, on every operation', async () => {
