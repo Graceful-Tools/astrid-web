@@ -314,6 +314,12 @@ Astrid calls the service. All three share one envelope.
     "url": "https://…" }] }
 ```
 
+**A state instead of a number (ADEV-434, additive).** A metric may return `"state": "ok" | "breached"`
+in place of `value`. A goal or guardrail that reads a state has no limit to configure: `breached`
+is a violation, `ok` is not. A source that returns only `value` behaves as before, so existing
+sources need no change. The editor already asks for nothing a state needs (a data source and a
+metric); the reader that accepts `state` is a separate task.
+
 **Push is the route that exists.** `PUT /api/v1/projects/:id/goals/:goalId/measure` keeps
 `{ current, taskId? }` and additionally accepts `{ value: number, unit?, at?, externalId? }`.
 `externalId` makes a repeated push a no-op. A team whose analytics can call a webhook needs

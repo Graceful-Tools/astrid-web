@@ -16,10 +16,13 @@ const value = {
 }
 
 describe('ADEV-359 goals editor labels', () => {
-  it('shows a visible label for measure, target, current and target date', () => {
+  it('ADEV-434: asks only for the goal, where to read it from, a target and a date; the value is never typed', () => {
     render(<ProjectGoalsEditor value={value} onChange={() => {}} />)
     const labels = Array.from(screen.getByTestId('project-goal-row').querySelectorAll('label')).map(l => l.textContent)
-    for (const label of ['Measure', 'Target', 'Current', 'Target date']) expect(labels).toContain(label)
+    expect(labels).toEqual(['Goal', 'Read it from: data source', 'Metric', 'Target', 'Target date'])
+    // A hand-entered value from before still shows, read-only.
+    expect(screen.getByTestId('project-goal-current').textContent).toContain('3')
+    expect(screen.getByTestId('project-goal-row').querySelectorAll('input')).toHaveLength(5)
   })
 
   it('sets the target date', () => {

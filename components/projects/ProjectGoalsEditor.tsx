@@ -4,8 +4,9 @@
  * Editing a project's goals and guardrails (ADEV-179), inside project settings. A controlled list
  * editor: the dialog owns the value and saves it with PUT /api/v1/projects/:id/goals.
  *
- * Each goal and guardrail is a numbered card with every field labeled where it can be seen
- * (ADEV-365, matching the iOS and Mac editors).
+ * A goal or guardrail reads a number from a data source; nobody types the value (ADEV-434). So a goal
+ * is its statement, where to read it from, and an optional target and date, and a guardrail is its
+ * statement, where to read it from, and a limit.
  */
 import React from "react"
 import { Plus, X } from "lucide-react"
@@ -25,7 +26,6 @@ import {
   goalSparkValues,
   type GoalMetric,
   type GoalsAndGuardrails,
-  type GuardrailKind,
   type MetricGuardrailCheck,
   type ProjectGoal,
   type ProjectGuardrail,
@@ -63,6 +63,16 @@ export function withoutDraftIds(value: GoalsAndGuardrails): unknown {
     return strip(rest)
   })
   return { goals, guardrails }
+}
+
+/** Which way is better, from the target against the reading. With no reading yet it stays as it was. */
+export function inferDirection(
+  target: number,
+  current: number | undefined,
+  previous: GoalMetric["direction"] | undefined,
+): GoalMetric["direction"] {
+  if (current === undefined || current === target) return previous ?? "up"
+  return target < current ? "down" : "up"
 }
 
 /** A number field's text as a number: empty clears it, anything unreadable leaves it as it was. */
@@ -103,15 +113,16 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
     ...patch,
   })
   const setMetric = (index: number, patch: Partial<GoalMetric>) => setGoal(index, { metric: metricWith(index, patch) })
-  const setMetricNumber = (index: number, key: "baseline" | "staleAfterHours", raw: string) => {
-    const n = numberPatch(raw)
-    if (n !== null) setMetric(index, { [key]: n })
-  }
-  /** A plain-number target also sets the metric's target; words stay prose. */
+  /**
+   * A plain-number target also sets the metric's target; words stay prose. "Better when" is not
+   * asked: it is read off the target against the reading.
+   */
   const setTarget = (index: number, raw: string) => {
     const n = raw.trim() === "" ? NaN : Number(raw)
-    if (Number.isFinite(n)) setGoal(index, { target: raw, metric: metricWith(index, { target: n }) })
-    else if (value.goals[index].metric?.target !== undefined) setGoal(index, { target: raw, metric: metricWith(index, { target: undefined }) })
+    const existing = value.goals[index].metric
+    if (Number.isFinite(n)) {
+      setGoal(index, { target: raw, metric: metricWith(index, { target: n, direction: inferDirection(n, existing?.current, existing?.direction) }) })
+    } else if (existing?.target !== undefined) setGoal(index, { target: raw, metric: metricWith(index, { target: undefined }) })
     else setGoal(index, { target: raw })
   }
   const setSource = (index: number, patch: Partial<{ connectorId: string; metricKey: string }>) => {
@@ -127,6 +138,17 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
         ? existing
         : { type: "metric", source: { connectorId: "", metricKey: "" }, op: "<=", threshold: 0 }
     setGuardrail(index, { check: { ...check, ...patch } })
+  }
+  /** Linking a data source is what makes a guardrail enforced; clearing it makes it a stated one. */
+  const setRailSource = (index: number, source: { connectorId: string; metricKey: string }) => {
+    if (source.connectorId || source.metricKey) {
+      const existing = value.guardrails[index].check
+      const check: MetricGuardrailCheck =
+        existing?.type === "metric" ? existing : { type: "metric", source, op: "<=", threshold: 0 }
+      setGuardrail(index, { kind: "enforced", check: { ...check, source } })
+    } else {
+      setGuardrail(index, { kind: "stated", check: undefined })
+    }
   }
 
   const removeButton = (onClick: () => void) => (
@@ -151,7 +173,7 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
         {value.goals.map((goal, index) => {
           const metric = goal.metric
           const freshness = goalFreshness(goal)
-          const reading = metric?.current !== undefined ? String(metric.current) : goal.current
+          const reading = metric?.current !== undefined ? String(metric.current) : goal.current || undefined
           const age = freshness ? formatRelativeFromNow(-freshness.ageMs, locale) : ""
           const progress = goalProgress(goal)
           const served = workByGoal?.[goal.id] ?? 0
@@ -172,15 +194,6 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                   onChange={event => setGoal(index, { statement: event.target.value })}
                 />
               </Field>
-              <Field id={`${goal.id}-measure`} label={t("projectMode.goals.measureLabel")}>
-                <Input
-                  id={`${goal.id}-measure`}
-                  value={goal.measure ?? ""}
-                  maxLength={FIELD_MAX_CHARS}
-                  placeholder={t("projectMode.goals.measurePlaceholder")}
-                  onChange={event => setGoal(index, { measure: event.target.value })}
-                />
-              </Field>
               <div className="grid grid-cols-2 gap-2" data-testid="project-goal-source">
                 <Field id={`${goal.id}-connector`} label={t("projectMode.goals.fromConnectorLabel")}>
                   <Input
@@ -199,21 +212,7 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                   />
                 </Field>
               </div>
-              <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <Field id={`${goal.id}-direction`} label={t("projectMode.goals.directionLabel")}>
-                  <Select
-                    value={metric?.direction}
-                    onValueChange={direction => setMetric(index, { direction: direction as GoalMetric["direction"] })}
-                  >
-                    <SelectTrigger id={`${goal.id}-direction`} data-testid="project-goal-direction">
-                      <SelectValue placeholder={t("projectMode.goals.directionPlaceholder")} />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="up">{t("projectMode.goals.directionUp")}</SelectItem>
-                      <SelectItem value="down">{t("projectMode.goals.directionDown")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </Field>
+              <div className="grid grid-cols-2 gap-2">
                 <Field id={`${goal.id}-target`} label={t("projectMode.goals.targetLabel")}>
                   <Input
                     id={`${goal.id}-target`}
@@ -222,16 +221,6 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                     placeholder={t("projectMode.goals.targetPlaceholder")}
                     data-testid="project-goal-target"
                     onChange={event => setTarget(index, event.target.value)}
-                  />
-                </Field>
-                <Field id={`${goal.id}-unit`} label={t("projectMode.goals.unitLabel")}>
-                  <Input
-                    id={`${goal.id}-unit`}
-                    value={metric?.unit ?? ""}
-                    maxLength={FIELD_MAX_CHARS}
-                    placeholder={t("projectMode.goals.unitPlaceholder")}
-                    data-testid="project-goal-unit"
-                    onChange={event => setMetric(index, { unit: event.target.value || undefined })}
                   />
                 </Field>
                 <Field id={`${goal.id}-targetDate`} label={t("projectMode.goals.targetDateLabel")}>
@@ -244,11 +233,12 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                   />
                 </Field>
               </div>
-              {metric?.source ? (
+              {/* Never typed here: the data source's reading, or one an agent or the API recorded. */}
+              {(metric?.source || reading !== undefined) && (
                 <div className="space-y-1" data-testid="project-goal-current">
                   <span className="block text-xs theme-text-secondary">{t("projectMode.goals.currentLabel")}</span>
                   <p>
-                    {reading ?? t("projectMode.goals.noReading")}
+                    {reading !== undefined ? `${reading}${metric?.unit ? ` ${metric.unit}` : ""}` : t("projectMode.goals.noReading")}
                     {freshness && (
                       <span
                         className={`ml-2 text-xs ${freshness.stale ? "text-danger" : "theme-text-secondary"}`}
@@ -267,16 +257,6 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                     </span>
                   </p>
                 </div>
-              ) : (
-                <Field id={`${goal.id}-current`} label={t("projectMode.goals.currentLabel")}>
-                  <Input
-                    id={`${goal.id}-current`}
-                    value={goal.current ?? ""}
-                    maxLength={FIELD_MAX_CHARS}
-                    placeholder={t("projectMode.goals.currentPlaceholder")}
-                    onChange={event => setGoal(index, { current: event.target.value })}
-                  />
-                </Field>
               )}
               {workByGoal && (progress || served > 0) && (
                 <p className="text-xs theme-text-secondary" data-testid="project-goal-live">
@@ -284,36 +264,6 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                   {progress?.met && <span className="ml-2">{t("projectMode.goals.targetMet")}</span>}
                   {served > 0 && <span className="ml-2">{t("projectMode.goals.workServed", { count: String(served) })}</span>}
                 </p>
-              )}
-              {metric && (
-                <details className="text-xs" data-testid="project-goal-more">
-                  <summary className="cursor-pointer theme-text-secondary">{t("projectMode.goals.more")}</summary>
-                  <div className="mt-2 space-y-2">
-                    <div className="grid grid-cols-2 gap-2">
-                      {(["baseline", "staleAfterHours"] as const).map(key => (
-                        <Field key={key} id={`${goal.id}-${key}`} label={t(`projectMode.goals.metric_${key}`)}>
-                          <Input
-                            id={`${goal.id}-${key}`}
-                            type="number"
-                            inputMode="decimal"
-                            value={metric[key] ?? ""}
-                            data-testid={`project-goal-metric-${key}`}
-                            onChange={event => setMetricNumber(index, key, event.target.value)}
-                          />
-                        </Field>
-                      ))}
-                    </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      data-testid="project-goal-remove-metric"
-                      onClick={() => setGoal(index, { metric: null })}
-                    >
-                      {t("projectMode.goals.removeMetric")}
-                    </Button>
-                  </div>
-                </details>
               )}
             </Card>
           )
@@ -352,75 +302,50 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                   onChange={event => setGuardrail(index, { statement: event.target.value })}
                 />
               </Field>
-              <Field id={`${rail.id}-kind`} label={t("projectMode.goals.kindLabel")}>
-                <Select value={rail.kind} onValueChange={kind => setGuardrail(index, { kind: kind as GuardrailKind })}>
-                  <SelectTrigger id={`${rail.id}-kind`} title={t("projectMode.goals.kindHint")}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="stated">{t("projectMode.goals.kindStated")}</SelectItem>
-                    <SelectItem value="enforced">{t("projectMode.goals.kindEnforced")}</SelectItem>
-                  </SelectContent>
-                </Select>
-              </Field>
-              {rail.kind === "enforced" && (rail.check === undefined || check) && (
-                <div className="space-y-2" data-testid="project-guardrail-check">
-                  <div className="grid grid-cols-2 gap-2">
-                    <Field id={`${rail.id}-connector`} label={t("projectMode.goals.measureConnectorLabel")}>
-                      <Input
-                        id={`${rail.id}-connector`}
-                        value={check?.source.connectorId ?? ""}
-                        maxLength={FIELD_MAX_CHARS}
-                        onChange={event =>
-                          setCheck(index, { source: { connectorId: event.target.value, metricKey: check?.source.metricKey ?? "" } })
-                        }
-                      />
-                    </Field>
-                    <Field id={`${rail.id}-metric-key`} label={t("projectMode.goals.measureKeyLabel")}>
-                      <Input
-                        id={`${rail.id}-metric-key`}
-                        value={check?.source.metricKey ?? ""}
-                        maxLength={FIELD_MAX_CHARS}
-                        onChange={event =>
-                          setCheck(index, { source: { connectorId: check?.source.connectorId ?? "", metricKey: event.target.value } })
-                        }
-                      />
-                    </Field>
-                  </div>
-                  <div className="grid grid-cols-3 gap-2">
-                    <Field id={`${rail.id}-op`} label={t("projectMode.goals.limitLabel")}>
-                      <Select value={check?.op ?? "<="} onValueChange={op => setCheck(index, { op: op as MetricGuardrailCheck["op"] })}>
-                        <SelectTrigger id={`${rail.id}-op`} data-testid="project-guardrail-op">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="<=">{t("projectMode.goals.limitAtMost")}</SelectItem>
-                          <SelectItem value=">=">{t("projectMode.goals.limitAtLeast")}</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </Field>
-                    <Field id={`${rail.id}-threshold`} label={t("projectMode.goals.thresholdLabel")}>
-                      <Input
-                        id={`${rail.id}-threshold`}
-                        type="number"
-                        inputMode="decimal"
-                        value={check?.threshold ?? ""}
-                        data-testid="project-guardrail-threshold"
-                        onChange={event => {
-                          const n = numberPatch(event.target.value)
-                          if (typeof n === "number") setCheck(index, { threshold: n })
-                        }}
-                      />
-                    </Field>
-                    <Field id={`${rail.id}-unit`} label={t("projectMode.goals.unitLabel")}>
-                      <Input
-                        id={`${rail.id}-unit`}
-                        value={check?.unit ?? ""}
-                        maxLength={FIELD_MAX_CHARS}
-                        onChange={event => setCheck(index, { unit: event.target.value || undefined })}
-                      />
-                    </Field>
-                  </div>
+              <div className="grid grid-cols-2 gap-2" data-testid="project-guardrail-source" title={t("projectMode.goals.kindHint")}>
+                <Field id={`${rail.id}-connector`} label={t("projectMode.goals.fromConnectorLabel")}>
+                  <Input
+                    id={`${rail.id}-connector`}
+                    value={check?.source.connectorId ?? ""}
+                    maxLength={FIELD_MAX_CHARS}
+                    onChange={event => setRailSource(index, { connectorId: event.target.value, metricKey: check?.source.metricKey ?? "" })}
+                  />
+                </Field>
+                <Field id={`${rail.id}-metric-key`} label={t("projectMode.goals.fromKeyLabel")}>
+                  <Input
+                    id={`${rail.id}-metric-key`}
+                    value={check?.source.metricKey ?? ""}
+                    maxLength={FIELD_MAX_CHARS}
+                    onChange={event => setRailSource(index, { connectorId: check?.source.connectorId ?? "", metricKey: event.target.value })}
+                  />
+                </Field>
+              </div>
+              {check && (
+                <div className="grid grid-cols-2 gap-2" data-testid="project-guardrail-check">
+                  <Field id={`${rail.id}-op`} label={t("projectMode.goals.limitLabel")}>
+                    <Select value={check.op} onValueChange={op => setCheck(index, { op: op as MetricGuardrailCheck["op"] })}>
+                      <SelectTrigger id={`${rail.id}-op`} data-testid="project-guardrail-op">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="<=">{t("projectMode.goals.limitAtMost")}</SelectItem>
+                        <SelectItem value=">=">{t("projectMode.goals.limitAtLeast")}</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </Field>
+                  <Field id={`${rail.id}-threshold`} label={t("projectMode.goals.thresholdLabel")}>
+                    <Input
+                      id={`${rail.id}-threshold`}
+                      type="number"
+                      inputMode="decimal"
+                      value={check.threshold ?? ""}
+                      data-testid="project-guardrail-threshold"
+                      onChange={event => {
+                        const n = numberPatch(event.target.value)
+                        if (typeof n === "number") setCheck(index, { threshold: n })
+                      }}
+                    />
+                  </Field>
                 </div>
               )}
             </Card>
