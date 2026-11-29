@@ -13,13 +13,14 @@ vi.mock('@/lib/api-key-cache', () => ({
 
 // ADEV-437: every harness has a live connection tagged as it; these tests are about modes.
 vi.mock('@/lib/connections/list-connections', () => ({
-  listConnections: vi.fn(async () =>
-    ['claude', 'copilot', 'gemini', 'codex', 'muse', 'openai'].map(mailbox => ({
+  listConnections: vi.fn(async () => {
+    const { BRAND } = await import('@/lib/brand/config')
+    return ['claude', 'copilot', 'gemini', 'codex', 'muse', 'openai'].map(mailbox => ({
       kind: 'accessToken',
       status: 'active',
-      actsAs: `${mailbox}@astrid.cc`,
+      actsAs: `${mailbox}@${BRAND.agentEmailDomain}`,
     }))
-  ),
+  }),
 }))
 
 const email = (mailbox: string) => `${mailbox}@${BRAND.agentEmailDomain}`
