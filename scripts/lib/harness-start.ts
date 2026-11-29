@@ -57,7 +57,8 @@ export function renewalDescription(input: { runUrl: string; repo: string }): str
     `2. \`gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo ${input.repo} --env agent\`, and paste it.`,
     '   It must be the `agent` environment\'s secret: agent-run.yml runs in that environment, and its',
     '   copy overrides a repo-level secret of the same name, so setting the repo one changes nothing (ADEV-235).',
-    '3. Optional: `gh workflow run agent-run.yml --ref main`, and check that the "Check the Claude Code token" step passes.',
+    `3. \`gh variable set CLAUDE_CODE_OAUTH_TOKEN_ISSUED --repo ${input.repo} --env agent --body "$(date +%F)"\`, so the daily credential check warns a week before the new token expires (ADEV-381).`,
+    '4. Optional: `gh workflow run agent-run.yml --ref main`, and check that the "Check the Claude Code token" step passes.',
     '',
     'Then complete this task. (Filed by agent-run.yml, ADEV-236; it files one task at a time.)',
   ].join('\n')
