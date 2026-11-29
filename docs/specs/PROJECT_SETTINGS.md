@@ -137,6 +137,20 @@ from "Connections" (ADEV-415).
 ADEV-431 confirms that and, if so, lets "Add" choose the kind. Each row shows its kind and
 what uses it.
 
+**Confirmed on `main`, 2026-11-29 (ADEV-431):** the web form sent `kind: "metric"` and nothing
+else in the web UI posted to `/api/v1/projects/:id/connectors`, so an experiment or estimator
+source could not be added from the web (only through the API). Now "Add" has a kind chooser
+(Metrics, Experiments, Estimates) listing that kind's services from `/api/v1/capabilities` →
+`goalSignals` (`metricSources`, `experimentSources`, `estimators`). Notes:
+
+- The built-in estimator is not a connector and is not offered. Estimates read the
+  environment's estimator services directly, so an estimator row records the project's choice
+  of service and has no other effect yet.
+- A custom endpoint is offered for metrics and experiments, not estimates.
+- Test is shown for metric rows only; the server tests nothing else yet.
+- Each row shows its kind and `usedBy`: goals and metric guardrails bound to it, and tasks
+  linked to its experiments (`listConnectors`).
+
 ## 5. Agent autonomy presets
 
 A shortcut above the nine per-action settings, which stay on screen and editable:

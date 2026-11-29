@@ -16,11 +16,20 @@ import { useTranslations } from "@/lib/i18n/client"
 import type { ConnectorView } from "@/services/project-connectors.service"
 
 const CUSTOM = "custom"
+/** The estimator every deployment has by default. It needs no connector, so it is not offered here. */
+const BUILTIN_ESTIMATOR = "builtin"
+
+const KINDS = ["metric", "experiment", "estimator"] as const
+type Kind = (typeof KINDS)[number]
 
 interface Offering {
-  metricSources: Array<{ key: string; name: string }>
+  services: Record<Kind, Array<{ key: string; name: string }>>
   customEndpoints: boolean
 }
+
+const NO_SERVICES: Offering["services"] = { metric: [], experiment: [], estimator: [] }
+
+const listOf = (value: unknown): Array<{ key: string; name: string }> => (Array.isArray(value) ? value : [])
 
 interface ProjectConnectionsSectionProps {
   projectId: string
@@ -30,7 +39,8 @@ export function ProjectConnectionsSection({ projectId }: ProjectConnectionsSecti
   const { t } = useTranslations()
   const base = `/api/v1/projects/${encodeURIComponent(projectId)}/connectors`
   const [connectors, setConnectors] = React.useState<ConnectorView[] | null>(null)
-  const [offering, setOffering] = React.useState<Offering>({ metricSources: [], customEndpoints: false })
+  const [offering, setOffering] = React.useState<Offering>({ services: NO_SERVICES, customEndpoints: false })
+  const [kind, setKind] = React.useState<Kind>("metric")
   const [serviceKey, setServiceKey] = React.useState("")
   const [name, setName] = React.useState("")
   const [endpointUrl, setEndpointUrl] = React.useState("")
@@ -48,7 +58,11 @@ export function ProjectConnectionsSection({ projectId }: ProjectConnectionsSecti
         if (!active) return
         const signals = capsBody?.goalSignals
         setOffering({
-          metricSources: Array.isArray(signals?.metricSources) ? signals.metricSources : [],
+          services: {
+            metric: listOf(signals?.metricSources),
+            experiment: listOf(signals?.experimentSources),
+            estimator: listOf(signals?.estimators).filter(service => service.key !== BUILTIN_ESTIMATOR),
+          },
           customEndpoints: signals?.customEndpoints === true,
         })
         setConnectors(Array.isArray(listBody?.connectors) ? listBody.connectors : [])
@@ -63,17 +77,20 @@ export function ProjectConnectionsSection({ projectId }: ProjectConnectionsSecti
   }, [base])
 
   if (connectors === null) return null
-  const services = offering.metricSources
-  if (!services.length && !offering.customEndpoints && !connectors.length) return null
+  const services = offering.services[kind]
+  // A custom endpoint is read the same way for metrics and experiments; an estimator is a named service only.
+  const customAllowed = offering.customEndpoints && kind !== "estimator"
+  const kindsOffered = KINDS.filter(k => offering.services[k].length > 0 || (offering.customEndpoints && k !== "estimator"))
+  if (!kindsOffered.length && !connectors.length) return null
 
-  const custom = serviceKey === CUSTOM
+  const custom = customAllowed && serviceKey === CUSTOM
   const canAdd = !!serviceKey && (!custom || !!endpointUrl.trim())
 
   const add = async () => {
     setError(null)
     try {
       const response = await apiPost(base, {
-        kind: "metric",
+        kind,
         serviceKey,
         ...(name.trim() ? { name: name.trim() } : {}),
         ...(custom ? { endpointUrl: endpointUrl.trim(), ...(credential ? { credential } : {}) } : {}),
@@ -86,6 +103,20 @@ export function ProjectConnectionsSection({ projectId }: ProjectConnectionsSecti
     } catch {
       setError(t("projectMode.connections.saveFailed"))
     }
+  }
+
+  const chooseKind = (next: string) => {
+    setKind(next as Kind)
+    setServiceKey("")
+  }
+
+  const usageText = (usedBy: ConnectorView["usedBy"]) => {
+    const parts = [
+      usedBy?.goals ? t("projectMode.connections.usedByGoals", { count: String(usedBy.goals) }) : null,
+      usedBy?.guardrails ? t("projectMode.connections.usedByGuardrails", { count: String(usedBy.guardrails) }) : null,
+      usedBy?.tasks ? t("projectMode.connections.usedByTasks", { count: String(usedBy.tasks) }) : null,
+    ].filter(Boolean)
+    return parts.length ? parts.join(", ") : t("projectMode.connections.unused")
   }
 
   const remove = async (id: string) => {
@@ -123,6 +154,9 @@ export function ProjectConnectionsSection({ projectId }: ProjectConnectionsSecti
             <li key={connector.id} className="flex items-center gap-2 rounded-md border theme-border p-2" data-testid="project-connector-row">
               <div className="min-w-0 flex-1">
                 <div className="truncate font-medium">{connector.name}</div>
+                <div className="truncate text-xs theme-text-secondary" data-testid="project-connector-kind">
+                  {t(`projectMode.connections.kind.${connector.kind}`)} · {usageText(connector.usedBy)}
+                </div>
                 <div className="truncate text-xs theme-text-secondary">
                   {connector.state === "ok" ? t("projectMode.connections.stateOk") : t("projectMode.connections.stateError")}
                   {connector.lastError ? ` · ${connector.lastError}` : ""}
@@ -134,9 +168,11 @@ export function ProjectConnectionsSection({ projectId }: ProjectConnectionsSecti
                   </div>
                 )}
               </div>
-              <Button type="button" variant="outline" size="sm" onClick={() => test(connector.id)}>
-                {t("projectMode.connections.test")}
-              </Button>
+              {connector.kind === "metric" && (
+                <Button type="button" variant="outline" size="sm" onClick={() => test(connector.id)}>
+                  {t("projectMode.connections.test")}
+                </Button>
+              )}
               <Button
                 type="button"
                 variant="ghost"
@@ -152,8 +188,18 @@ export function ProjectConnectionsSection({ projectId }: ProjectConnectionsSecti
         </ul>
       )}
 
-      {(services.length > 0 || offering.customEndpoints) && (
+      {kindsOffered.length > 0 && (
         <div className="space-y-2 rounded-md border theme-border p-2">
+          <Select value={kind} onValueChange={chooseKind}>
+            <SelectTrigger aria-label={t("projectMode.connections.kindLabel")}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {kindsOffered.map(k => (
+                <SelectItem key={k} value={k}>{t(`projectMode.connections.kind.${k}`)}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
           <Select value={serviceKey} onValueChange={setServiceKey}>
             <SelectTrigger aria-label={t("projectMode.connections.serviceLabel")}>
               <SelectValue placeholder={t("projectMode.connections.serviceLabel")} />
@@ -162,7 +208,7 @@ export function ProjectConnectionsSection({ projectId }: ProjectConnectionsSecti
               {services.map(service => (
                 <SelectItem key={service.key} value={service.key}>{service.name}</SelectItem>
               ))}
-              {offering.customEndpoints && <SelectItem value={CUSTOM}>{t("projectMode.connections.customOption")}</SelectItem>}
+              {customAllowed && <SelectItem value={CUSTOM}>{t("projectMode.connections.customOption")}</SelectItem>}
             </SelectContent>
           </Select>
           <Input
