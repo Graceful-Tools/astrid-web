@@ -23,6 +23,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
 import { ProjectConnectionsSection } from "@/components/projects/ProjectConnectionsSection"
 import { useProjectGoals } from "@/hooks/use-project-goals"
+import { useProjectDataSources } from "@/hooks/use-project-data-sources"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
 import { EMPTY_GOALS_AND_GUARDRAILS, type GoalsAndGuardrails } from "@/lib/goals-guardrails"
 
@@ -61,6 +62,7 @@ export function ProjectSettingsDialog({
   const [failed, setFailed] = React.useState(false)
   const [goalsFailed, setGoalsFailed] = React.useState(false)
   const { state: storedGoals, save: saveGoals } = useProjectGoals(open ? projectId : null)
+  const dataSources = useProjectDataSources(open ? projectId : null)
   const [goals, setGoals] = React.useState<GoalsAndGuardrails>(EMPTY_GOALS_AND_GUARDRAILS)
   const [goalsTouched, setGoalsTouched] = React.useState(false)
 
@@ -145,6 +147,7 @@ export function ProjectSettingsDialog({
               <ProjectGoalsEditor
                 value={goals}
                 workByGoal={storedGoals?.workByGoal}
+                dataSources={dataSources}
                 onChange={next => {
                   setGoals(next)
                   setGoalsTouched(true)

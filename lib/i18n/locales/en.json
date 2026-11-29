@@ -2044,6 +2044,8 @@
       "goalLabel": "Goal",
       "guardrailLabel": "Guardrail",
       "fromConnectorLabel": "Read it from: data source",
+      "addDataSource": "Add a data source below",
+      "chooseDataSource": "Choose a data source",
       "fromKeyLabel": "Metric",
       "unitLabel": "Unit",
       "directionPlaceholder": "Choose a direction",

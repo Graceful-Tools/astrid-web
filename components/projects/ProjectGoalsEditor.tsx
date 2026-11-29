@@ -36,6 +36,8 @@ interface ProjectGoalsEditorProps {
   onChange: (value: GoalsAndGuardrails) => void
   /** Tasks that reported serving each goal, by goal id: the count the board's goals strip shows (ADEV-429). */
   workByGoal?: Record<string, number>
+  /** The project's data sources by name. Absent when they cannot be read: the source is then a plain field. */
+  dataSources?: Array<{ id: string; name: string }> | null
 }
 
 /** React keys for rows added here. Dropped before saving, so the server assigns g1, r1… */
@@ -101,7 +103,53 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   )
 }
 
-export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoalsEditorProps) {
+/**
+ * "Read it from": a select of the project's data sources by name, never a typed ID. With none yet it
+ * links to where one is added; with no list at all (not readable here) it stays a plain field.
+ */
+function DataSourceField({
+  id,
+  value,
+  dataSources,
+  onChange,
+}: {
+  id: string
+  value: string
+  dataSources?: Array<{ id: string; name: string }> | null
+  onChange: (connectorId: string) => void
+}) {
+  const { t } = useTranslations()
+  if (!dataSources) {
+    return <Input id={id} value={value} maxLength={FIELD_MAX_CHARS} onChange={event => onChange(event.target.value)} />
+  }
+  if (dataSources.length === 0 && !value) {
+    return (
+      <p className="text-xs theme-text-secondary" data-testid="project-data-source-none">
+        <a href="#project-settings-sources" className="underline">
+          {t("projectMode.goals.addDataSource")}
+        </a>
+      </p>
+    )
+  }
+  // A stored source that is no longer listed stays selectable, so opening the editor never drops it.
+  const options = !value || dataSources.some(source => source.id === value) ? dataSources : [...dataSources, { id: value, name: value }]
+  return (
+    <Select value={value || undefined} onValueChange={onChange}>
+      <SelectTrigger id={id} data-testid="project-data-source-select">
+        <SelectValue placeholder={t("projectMode.goals.chooseDataSource")} />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map(source => (
+          <SelectItem key={source.id} value={source.id}>
+            {source.name}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  )
+}
+
+export function ProjectGoalsEditor({ value, onChange, workByGoal, dataSources }: ProjectGoalsEditorProps) {
   const { t } = useTranslations()
   const locale = useLocale()
 
@@ -196,11 +244,11 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
               </Field>
               <div className="grid grid-cols-2 gap-2" data-testid="project-goal-source">
                 <Field id={`${goal.id}-connector`} label={t("projectMode.goals.fromConnectorLabel")}>
-                  <Input
+                  <DataSourceField
                     id={`${goal.id}-connector`}
                     value={metric?.source?.connectorId ?? ""}
-                    maxLength={FIELD_MAX_CHARS}
-                    onChange={event => setSource(index, { connectorId: event.target.value })}
+                    dataSources={dataSources}
+                    onChange={connectorId => setSource(index, { connectorId })}
                   />
                 </Field>
                 <Field id={`${goal.id}-metric-key`} label={t("projectMode.goals.fromKeyLabel")}>
@@ -304,11 +352,11 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
               </Field>
               <div className="grid grid-cols-2 gap-2" data-testid="project-guardrail-source" title={t("projectMode.goals.kindHint")}>
                 <Field id={`${rail.id}-connector`} label={t("projectMode.goals.fromConnectorLabel")}>
-                  <Input
+                  <DataSourceField
                     id={`${rail.id}-connector`}
                     value={check?.source.connectorId ?? ""}
-                    maxLength={FIELD_MAX_CHARS}
-                    onChange={event => setRailSource(index, { connectorId: event.target.value, metricKey: check?.source.metricKey ?? "" })}
+                    dataSources={dataSources}
+                    onChange={connectorId => setRailSource(index, { connectorId, metricKey: check?.source.metricKey ?? "" })}
                   />
                 </Field>
                 <Field id={`${rail.id}-metric-key`} label={t("projectMode.goals.fromKeyLabel")}>
