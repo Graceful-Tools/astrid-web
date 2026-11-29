@@ -12,6 +12,24 @@ import { assigneeCanBeAssigned } from '@/lib/task-assignee'
 import { canUserAssignAgentToTask, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
 import { taskBackendFor, GITHUB_PROJECT_BACKEND } from '@/lib/backends/resolve'
 import { assigneeIdsOf, nextAssigneeIds } from '@/lib/task-assignees'
+import { findNotConnectedAgentAssignees } from '@/lib/ai/assignable-agents'
+
+export const AGENT_NOT_CONNECTED = 'AGENT_NOT_CONNECTED'
+
+export type NotConnectedRefusal = { ok: false; status: 422; error: string; code: typeof AGENT_NOT_CONNECTED }
+
+/**
+ * An agent with no connection cannot be given tasks (ADEV-414, ADEV-422). One
+ * message for every write path: update, create, copy and handoff.
+ */
+export function notConnectedMessage(agent: { name: string | null; email: string }): string {
+  return `${agent.name || agent.email} is not connected, so it cannot be given tasks. Connect it in Settings first.`
+}
+
+async function refuseNotConnected(userId: string, assigneeIds: readonly string[]): Promise<NotConnectedRefusal | null> {
+  const [agent] = await findNotConnectedAgentAssignees(userId, assigneeIds)
+  return agent ? { ok: false, status: 422, error: notConnectedMessage(agent), code: AGENT_NOT_CONNECTED } : null
+}
 
 export type AssigneeAuthorization =
   /**
@@ -138,7 +156,7 @@ export async function authorizeAssigneeWrite(args: {
   task: { id: string; creatorId: string | null; assigneeId?: string | null; assigneeIds?: readonly string[] | null }
   targetListIds: string[]
   requireListMembership: boolean
-}): Promise<{ ok: true; assigneeIds: string[] } | { ok: false; status: 400 | 403; error: string }> {
+}): Promise<{ ok: true; assigneeIds: string[] } | { ok: false; status: 400 | 403; error: string } | NotConnectedRefusal> {
   const { intent, actorId, task, targetListIds, requireListMembership } = args
 
   // Several assignees only where the backend has them: a GitHub board.
@@ -161,6 +179,11 @@ export async function authorizeAssigneeWrite(args: {
     })
     if (!authorized.ok) return authorized
   }
+
+  // Agents the task already has are left alone, so a revoked connection never blocks other edits.
+  const already = new Set(assigneeIdsOf(task))
+  const notConnected = await refuseNotConnected(actorId, [...toAuthorize].filter(id => !already.has(id)))
+  if (notConnected) return notConnected
 
   // An agent run is keyed on `assigneeId`, so an agent further down the list
   // would be assigned and never run.
@@ -208,7 +231,7 @@ export async function authorizeNewTaskAssignee(args: {
   actorId: string
   targetListIds: string[]
   requireListMembership: boolean
-}): Promise<{ ok: true } | { ok: false; status: 400 | 403; error: string }> {
+}): Promise<{ ok: true } | { ok: false; status: 400 | 403; error: string } | NotConnectedRefusal> {
   const { requested, resolved, actorId, targetListIds, requireListMembership } = args
 
   if (!resolved || resolved === actorId) return { ok: true }
@@ -224,6 +247,8 @@ export async function authorizeNewTaskAssignee(args: {
     })
     if (!authorized.ok) return authorized
     assigneeExists = authorized.assigneeExists
+    const notConnected = await refuseNotConnected(actorId, [requested])
+    if (notConnected) return notConnected
   }
 
   // A bad assignee id is the caller's mistake, so it gets a 400 rather than the

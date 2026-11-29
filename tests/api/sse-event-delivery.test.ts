@@ -5,6 +5,9 @@
  * with proper types, recipients, and payloads.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+// ADEV-422: connection is its own rule (tests/services/assignee-not-connected-adev-422.test.ts).
+vi.mock('@/lib/ai/assignable-agents', () => ({ findNotConnectedAgentAssignees: vi.fn(async () => []) }))
 import { NextRequest } from 'next/server'
 import { broadcastToUsers } from '@/lib/sse-utils'
 

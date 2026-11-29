@@ -22,6 +22,9 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
+// ADEV-422: connection is its own rule (tests/services/assignee-not-connected-adev-422.test.ts).
+vi.mock('@/lib/ai/assignable-agents', () => ({ findNotConnectedAgentAssignees: vi.fn(async () => []) }))
+
 const taskCreate = vi.hoisted(() => vi.fn())
 const taskFindUnique = vi.hoisted(() => vi.fn())
 const taskFindFirst = vi.hoisted(() => vi.fn())

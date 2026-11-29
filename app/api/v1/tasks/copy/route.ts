@@ -34,7 +34,10 @@ export const POST = withAuth(
       })
 
       if (!result.ok) {
-        return NextResponse.json({ error: result.error }, { status: result.status })
+        return NextResponse.json(
+          result.code ? { error: result.error, code: result.code } : { error: result.error },
+          { status: result.status },
+        )
       }
 
       return NextResponse.json({
