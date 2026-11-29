@@ -39,6 +39,9 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ProjectDecisions } from "@/components/projects/ProjectDecisions"
 import { ProjectSettingsDialog } from "@/components/projects/ProjectSettingsDialog"
+import { useLoadedProjects } from "@/hooks/use-loaded-projects"
+import { updateLoadedProject } from "@/lib/client-projects"
+import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
 import { PriorityAssigneePicker } from "@/components/priority-assignee-picker"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import {
@@ -112,6 +115,8 @@ export function ProjectBoard({
   const columns = React.useMemo(() => getProjectBoardColumns(customStates), [customStates])
   const { listIds, loaded, saveFailed, save } = useProjectBoardRows(projectId)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
+  // The same fields as Settings → Projects (ADEV-446): description and colour come from the loaded project.
+  const loadedProject = useLoadedProjects().find(project => project.id === projectId)
   const [isListDragOver, setIsListDragOver] = React.useState(false)
   const [newListName, setNewListName] = React.useState<string | null>(null)
   const [optionsTaskId, setOptionsTaskId] = React.useState<string | null>(null)
@@ -214,7 +219,10 @@ export function ProjectBoard({
             </Button>
             <ProjectSettingsDialog
               projectId={projectId}
-              projectName={projectName}
+              projectName={loadedProject?.name ?? projectName}
+              projectDescription={loadedProject?.description ?? ""}
+              projectColor={loadedProject?.color ?? DEFAULT_LIST_COLOR}
+              onSaved={changes => updateLoadedProject(projectId, changes)}
               open={settingsOpen}
               onOpenChange={setSettingsOpen}
             />

@@ -6,6 +6,14 @@ import { X } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 
+/**
+ * The one near full-screen size (ADEV-446): the whole window less a small margin, full screen on a
+ * phone. Project settings (a Radix dialog) and list settings (SettingsModalShell) both use it, so
+ * the two never drift apart. Pair it with a body that alone scrolls.
+ */
+export const DIALOG_NEAR_FULLSCREEN =
+  "h-dvh w-screen max-w-none rounded-none sm:h-[calc(100dvh-2rem)] sm:w-[calc(100vw-2rem)] sm:rounded-lg"
+
 const Dialog = DialogPrimitive.Root
 
 const DialogTrigger = DialogPrimitive.Trigger
