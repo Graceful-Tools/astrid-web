@@ -252,6 +252,7 @@
     "priorityLevel": "Prioridade {level}",
     "userAvatarAlt": "Usuário",
     "assigneeYou": "Você",
+    "agentConnectToUse": "Conecte para usar",
     "board": {
       "addTaskTo": "Adicionar tarefa a {name}",
       "addTaskPlaceholder": "Adicionar uma tarefa",
@@ -926,6 +927,7 @@
         "getKey": "Obter uma chave",
         "guideLink": "Guia para conectar meu agente de código",
         "needsSetup": "Requer configuração",
+        "notConnected": "Não conectado",
         "agentLoops": "Loops de agentes",
         "customAgents": "Agentes personalizados",
         "off": "Desativado",
@@ -1145,89 +1147,6 @@
           "label": "Token de atualização",
           "description": "Emite tokens de atualização para manter as sessões ativas"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "Integração ChatGPT",
-      "description": "Conecte {appName} a ações GPT personalizadas",
-      "loading": "Carregando integração ChatGPT...",
-      "breadcrumb": "Integração ChatGPT",
-      "howItWorks": {
-        "title": "Como Funciona",
-        "description": "Conecte {appName} ao ChatGPT usando OAuth 2.0 e OpenAPI",
-        "oauth": {
-          "title": "OAuth 2.0 Seguro",
-          "description": "Autentique com segurança sem compartilhar sua senha"
-        },
-        "openapi": {
-          "title": "Especificação OpenAPI",
-          "description": "Formato de API padrão que o ChatGPT entende"
-        },
-        "shareable": {
-          "title": "Integração Compartilhável",
-          "description": "Compartilhe seu GPT personalizado com outros"
-        }
-      },
-      "mcp": {
-        "badge": "Recomendada",
-        "title": "Conectar via MCP",
-        "description": "O Model Context Protocol é a forma mais rápida de conectar um assistente de IA às suas tarefas",
-        "serverUrl": "URL do servidor MCP",
-        "note": "Adicione esta URL às configurações MCP do seu assistente. Ele pedirá que você entre no {appName} — nenhuma chave para copiar.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Salve como .vscode/mcp.json no seu projeto e depois clique em Start no servidor",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "Passo 1",
-        "title": "Criar Cliente OAuth",
-        "description": "Crie um cliente OAuth para autenticar seu GPT com {appName}",
-        "manageButton": "Gerenciar Clientes",
-        "instructions": {
-          "step1": "Vá para configurações de Acesso à API",
-          "step2": "Clique em 'Criar Cliente OAuth'",
-          "step3": "Defina o tipo de concessão como 'authorization_code'",
-          "step4": "Adicione a URI de redirecionamento abaixo",
-          "step5": "Copie seu ID do Cliente e Segredo"
-        },
-        "redirectUri": "URI de Redirecionamento",
-        "scopes": "Escopos"
-      },
-      "step2": {
-        "badge": "Passo 2",
-        "title": "Configure Seu GPT",
-        "description": "Use estas URLs na configuração do seu GPT personalizado",
-        "manifestUrl": "URL do Manifesto do Plugin",
-        "openapiSpec": "Especificação OpenAPI",
-        "authUrl": "URL de Autorização",
-        "tokenUrl": "URL do Token",
-        "note": "Copie estas URLs para a configuração de ações do seu GPT",
-        "viewDocsButton": "Ver Documentação",
-        "testApiButton": "Testar API"
-      },
-      "step3": {
-        "badge": "Passo 3",
-        "title": "Comece a Usar Seu GPT",
-        "description": "Experimente estes prompts de exemplo com seu GPT conectado",
-        "examples": {
-          "example1": "Mostre minhas tarefas para hoje",
-          "example2": "Crie uma nova tarefa: Revisar relatório trimestral",
-          "example3": "O que tem na minha lista de compras?"
-        },
-        "shareNote": "Você pode compartilhar seu GPT personalizado com outros"
-      },
-      "moreDetails": {
-        "title": "Mais Detalhes",
-        "reviewButton": "Revisar Configurações OAuth",
-        "openBuilderButton": "Abrir Construtor GPT"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "Servidor MCP (Alternativa)",
-        "description": "Use o Model Context Protocol para integração direta",
-        "serverUrl": "URL do Servidor MCP",
-        "postEndpoint": "Endpoint POST",
-        "note": "MCP fornece uma forma padronizada de conectar modelos de IA a ferramentas externas"
       }
     },
     "contacts": {
@@ -1496,90 +1415,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "Integração ChatGPT",
-      "description": "Conecte {appName} a ações GPT personalizadas",
-      "loading": "Carregando integração ChatGPT...",
-      "breadcrumb": "Integração ChatGPT",
-      "howItWorks": {
-        "title": "Como Funciona",
-        "description": "Conecte {appName} ao ChatGPT usando OAuth 2.0 e OpenAPI",
-        "oauth": {
-          "title": "OAuth 2.0 Seguro",
-          "description": "Autentique com segurança sem compartilhar sua senha"
-        },
-        "openapi": {
-          "title": "Especificação OpenAPI",
-          "description": "Formato de API padrão que o ChatGPT entende"
-        },
-        "shareable": {
-          "title": "Integração Compartilhável",
-          "description": "Compartilhe seu GPT personalizado com outros"
-        }
-      },
       "mcp": {
-        "badge": "Recomendada",
-        "title": "Conectar via MCP",
-        "description": "O Model Context Protocol é a forma mais rápida de conectar um assistente de IA às suas tarefas",
-        "serverUrl": "URL do servidor MCP",
-        "note": "Adicione esta URL às configurações MCP do seu assistente. Ele pedirá que você entre no {appName} — nenhuma chave para copiar.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Salve como .vscode/mcp.json no seu projeto e depois clique em Start no servidor",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "Um único comando — ele abre o navegador para aprovar o acesso, sem chaves para copiar",
-        "copilotTitle": "CLI do GitHub Copilot",
-        "copilotNote": "A mesma conexão com um comando para a CLI do Copilot",
-        "guidedSetup": "Configuração guiada com receitas de loop nas configurações de agentes de IA"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "Passo 1",
-        "title": "Criar Cliente OAuth",
         "description": "Crie um cliente OAuth para autenticar seu GPT com {appName}",
-        "manageButton": "Gerenciar Clientes",
-        "instructions": {
-          "step1": "Vá para configurações de Acesso à API",
-          "step2": "Clique em 'Criar Cliente OAuth'",
-          "step3": "Defina o tipo de concessão como 'authorization_code'",
-          "step4": "Adicione a URI de redirecionamento abaixo",
-          "step5": "Copie seu ID do Cliente e Segredo"
-        },
         "redirectUri": "URI de Redirecionamento",
         "scopes": "Escopos"
       },
       "step2": {
         "badge": "Passo 2",
         "title": "Configure Seu GPT",
-        "description": "Use estas URLs na configuração do seu GPT personalizado",
         "manifestUrl": "URL do Manifesto do Plugin",
         "openapiSpec": "Especificação OpenAPI",
         "authUrl": "URL de Autorização",
         "tokenUrl": "URL do Token",
-        "note": "Copie estas URLs para a configuração de ações do seu GPT",
-        "viewDocsButton": "Ver Documentação",
         "testApiButton": "Testar API"
       },
-      "step3": {
-        "badge": "Passo 3",
-        "title": "Comece a Usar Seu GPT",
-        "description": "Experimente estes prompts de exemplo com seu GPT conectado",
-        "examples": {
-          "example1": "Mostre minhas tarefas para hoje",
-          "example2": "Crie uma nova tarefa: Revisar relatório trimestral",
-          "example3": "O que tem na minha lista de compras?"
-        },
-        "shareNote": "Você pode compartilhar seu GPT personalizado com outros"
-      },
       "moreDetails": {
-        "title": "Mais Detalhes",
-        "reviewButton": "Revisar Configurações OAuth",
         "openBuilderButton": "Abrir Construtor GPT"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "Servidor MCP (Alternativa)",
-        "description": "Use o Model Context Protocol para integração direta",
-        "serverUrl": "URL do Servidor MCP",
-        "postEndpoint": "Endpoint POST",
-        "note": "MCP fornece uma forma padronizada de conectar modelos de IA a ferramentas externas"
       }
     },
     "customAgents": {
@@ -1689,6 +1543,7 @@
         "descriptionProjects": "Conecta o {appName} às suas organizações do GitHub para que os projetos delas possam ser quadros aqui.",
         "empty": "Ainda não conectado ao GitHub.",
         "connect": "Conectar GitHub",
+        "connectCopilot": "Autorizar o Copilot",
         "installAnother": "Adicionar outra organização",
         "refresh": "Atualizar repositórios",
         "refreshed": "Repositórios atualizados",
@@ -1786,6 +1641,15 @@
         "empty": "No provider keys stored.",
         "usedBy": "Used by {agent}",
         "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
       },
       "somethingElse": {
         "title": "Something else",

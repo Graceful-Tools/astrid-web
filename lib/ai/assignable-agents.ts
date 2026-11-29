@@ -8,6 +8,7 @@
  * set could not be configuration. Task 97208a72.
  */
 
+import { prisma } from '@/lib/prisma'
 import { hasValidApiKey } from '@/lib/api-key-cache'
 import { agentEmail, LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { ENABLED_AGENT_MAILBOXES, getAgentConfig } from '@/lib/ai/agent-config'
@@ -101,4 +102,41 @@ export async function getOfferableAgentEmails(userId: string): Promise<string[]>
   }
 
   return [...offered]
+}
+
+/**
+ * The agents this user has that cannot work: no connection (ADEV-414).
+ *
+ * An agent is a mailbox plus one connection, so one that is Off, or that Astrid
+ * is meant to run but has no provider key for, is only a name. Pickers show it
+ * as "Connect to use" instead of dropping it, and the assign API refuses it.
+ * The identity of the Codex/OpenAI pair that the chosen mode does not use is
+ * not an option at all, so it is left out rather than called not connected.
+ */
+export async function getNotConnectedAgentEmails(userId: string): Promise<string[]> {
+  const [offered, modes] = await Promise.all([
+    getOfferableAgentEmails(userId),
+    getAgentExecutionModes(userId),
+  ])
+  const unusedCodexIdentity = modes.openai === 'polling' ? 'openai' : modes.openai === 'off' ? null : 'codex'
+
+  return Object.keys(modes)
+    .filter((mailbox) => mailbox !== unusedCodexIdentity)
+    .map((mailbox) => agentEmail(mailbox))
+    .filter((email) => !offered.includes(email))
+}
+
+/** Of these user ids, the agents that have no connection for this user (ADEV-414). */
+export async function findNotConnectedAgentAssignees(
+  userId: string,
+  assigneeIds: readonly string[],
+): Promise<Array<{ id: string; name: string | null; email: string }>> {
+  if (assigneeIds.length === 0) return []
+  const agents = await prisma.user.findMany({
+    where: { id: { in: [...assigneeIds] }, isAIAgent: true },
+    select: { id: true, name: true, email: true },
+  })
+  if (agents.length === 0) return []
+  const notConnected = new Set(await getNotConnectedAgentEmails(userId))
+  return agents.filter((agent) => notConnected.has(agent.email))
 }

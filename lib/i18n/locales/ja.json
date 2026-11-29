@@ -252,6 +252,7 @@
     "priorityLevel": "優先度{level}",
     "userAvatarAlt": "ユーザー",
     "assigneeYou": "あなた",
+    "agentConnectToUse": "接続して使う",
     "board": {
       "addTaskTo": "{name}にタスクを追加",
       "addTaskPlaceholder": "タスクを追加",
@@ -926,6 +927,7 @@
         "getKey": "キーを取得",
         "guideLink": "コーディングエージェント接続ガイド",
         "needsSetup": "設定が必要",
+        "notConnected": "未接続",
         "agentLoops": "エージェントループ",
         "customAgents": "カスタムエージェント",
         "off": "オフ",
@@ -1145,89 +1147,6 @@
           "label": "リフレッシュトークン",
           "description": "セッションを維持するためにリフレッシュトークンを発行します"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "ChatGPT連携",
-      "description": "{appName}をカスタムGPTアクションに接続",
-      "loading": "ChatGPT連携を読み込み中...",
-      "breadcrumb": "ChatGPT連携",
-      "howItWorks": {
-        "title": "仕組み",
-        "description": "OAuth 2.0とOpenAPIを使用して{appName}をChatGPTに接続",
-        "oauth": {
-          "title": "安全なOAuth 2.0",
-          "description": "パスワードを共有せずに安全に認証"
-        },
-        "openapi": {
-          "title": "OpenAPI仕様",
-          "description": "ChatGPTが理解する標準APIフォーマット"
-        },
-        "shareable": {
-          "title": "共有可能な連携",
-          "description": "カスタムGPTを他の人と共有"
-        }
-      },
-      "mcp": {
-        "badge": "おすすめ",
-        "title": "MCP で接続",
-        "description": "Model Context Protocol は、AI アシスタントをタスクにつなぐいちばん手早い方法です",
-        "serverUrl": "MCP サーバーの URL",
-        "note": "この URL をアシスタントの MCP 設定に追加してください。{appName} へのサインインを求められます — コピーするキーはありません。",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "プロジェクトに .vscode/mcp.json として保存し、サーバーの Start を押します",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "ステップ1",
-        "title": "OAuthクライアントを作成",
-        "description": "GPTを{appName}で認証するためのOAuthクライアントを作成",
-        "manageButton": "クライアントを管理",
-        "instructions": {
-          "step1": "APIアクセス設定に移動",
-          "step2": "「OAuthクライアントを作成」をクリック",
-          "step3": "グラントタイプを「authorization_code」に設定",
-          "step4": "以下のリダイレクトURIを追加",
-          "step5": "クライアントIDとシークレットをコピー"
-        },
-        "redirectUri": "リダイレクトURI",
-        "scopes": "スコープ"
-      },
-      "step2": {
-        "badge": "ステップ2",
-        "title": "GPTを設定",
-        "description": "カスタムGPT設定でこれらのURLを使用",
-        "manifestUrl": "プラグインマニフェストURL",
-        "openapiSpec": "OpenAPI仕様",
-        "authUrl": "認証URL",
-        "tokenUrl": "トークンURL",
-        "note": "これらのURLをGPTのアクション設定にコピー",
-        "viewDocsButton": "ドキュメントを見る",
-        "testApiButton": "APIをテスト"
-      },
-      "step3": {
-        "badge": "ステップ3",
-        "title": "GPTの使用を開始",
-        "description": "接続されたGPTでこれらのサンプルプロンプトを試す",
-        "examples": {
-          "example1": "今日のタスクを見せて",
-          "example2": "新しいタスクを作成：四半期レポートを確認",
-          "example3": "買い物リストには何がある？"
-        },
-        "shareNote": "カスタムGPTを他の人と共有できます"
-      },
-      "moreDetails": {
-        "title": "詳細を見る",
-        "reviewButton": "OAuth設定を確認",
-        "openBuilderButton": "GPTビルダーを開く"
-      },
-      "step2b": {
-        "badge": "代替",
-        "title": "MCPサーバー（代替）",
-        "description": "直接連携のためにModel Context Protocolを使用",
-        "serverUrl": "MCPサーバーURL",
-        "postEndpoint": "POSTエンドポイント",
-        "note": "MCPはAIモデルを外部ツールに接続する標準化された方法を提供"
       }
     },
     "contacts": {
@@ -1496,90 +1415,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "ChatGPT連携",
-      "description": "{appName}をカスタムGPTアクションに接続",
-      "loading": "ChatGPT連携を読み込み中...",
-      "breadcrumb": "ChatGPT連携",
-      "howItWorks": {
-        "title": "仕組み",
-        "description": "OAuth 2.0とOpenAPIを使用して{appName}をChatGPTに接続",
-        "oauth": {
-          "title": "安全なOAuth 2.0",
-          "description": "パスワードを共有せずに安全に認証"
-        },
-        "openapi": {
-          "title": "OpenAPI仕様",
-          "description": "ChatGPTが理解する標準APIフォーマット"
-        },
-        "shareable": {
-          "title": "共有可能な連携",
-          "description": "カスタムGPTを他の人と共有"
-        }
-      },
       "mcp": {
-        "badge": "おすすめ",
-        "title": "MCP で接続",
-        "description": "Model Context Protocol は、AI アシスタントをタスクにつなぐいちばん手早い方法です",
-        "serverUrl": "MCP サーバーの URL",
-        "note": "この URL をアシスタントの MCP 設定に追加してください。{appName} へのサインインを求められます — コピーするキーはありません。",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "プロジェクトに .vscode/mcp.json として保存し、サーバーの Start を押します",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "コマンド 1 つ。ブラウザーが開いてアクセスを承認するだけで、キーのコピーは不要です",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Copilot CLI でも同じ 1 コマンドで接続できます",
-        "guidedSetup": "AI エージェント設定のループレシピでガイド付きセットアップ"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "ステップ1",
-        "title": "OAuthクライアントを作成",
         "description": "GPTを{appName}で認証するためのOAuthクライアントを作成",
-        "manageButton": "クライアントを管理",
-        "instructions": {
-          "step1": "APIアクセス設定に移動",
-          "step2": "「OAuthクライアントを作成」をクリック",
-          "step3": "グラントタイプを「authorization_code」に設定",
-          "step4": "以下のリダイレクトURIを追加",
-          "step5": "クライアントIDとシークレットをコピー"
-        },
         "redirectUri": "リダイレクトURI",
         "scopes": "スコープ"
       },
       "step2": {
         "badge": "ステップ2",
         "title": "GPTを設定",
-        "description": "カスタムGPT設定でこれらのURLを使用",
         "manifestUrl": "プラグインマニフェストURL",
         "openapiSpec": "OpenAPI仕様",
         "authUrl": "認証URL",
         "tokenUrl": "トークンURL",
-        "note": "これらのURLをGPTのアクション設定にコピー",
-        "viewDocsButton": "ドキュメントを見る",
         "testApiButton": "APIをテスト"
       },
-      "step3": {
-        "badge": "ステップ3",
-        "title": "GPTの使用を開始",
-        "description": "接続されたGPTでこれらのサンプルプロンプトを試す",
-        "examples": {
-          "example1": "今日のタスクを見せて",
-          "example2": "新しいタスクを作成：四半期レポートを確認",
-          "example3": "買い物リストには何がある？"
-        },
-        "shareNote": "カスタムGPTを他の人と共有できます"
-      },
       "moreDetails": {
-        "title": "詳細を見る",
-        "reviewButton": "OAuth設定を確認",
         "openBuilderButton": "GPTビルダーを開く"
-      },
-      "step2b": {
-        "badge": "代替",
-        "title": "MCPサーバー（代替）",
-        "description": "直接連携のためにModel Context Protocolを使用",
-        "serverUrl": "MCPサーバーURL",
-        "postEndpoint": "POSTエンドポイント",
-        "note": "MCPはAIモデルを外部ツールに接続する標準化された方法を提供"
       }
     },
     "customAgents": {
@@ -1689,6 +1543,7 @@
         "descriptionProjects": "{appName} を GitHub の組織に接続し、そのプロジェクトをここでボードとして使えるようにします。",
         "empty": "まだ GitHub に接続されていません。",
         "connect": "GitHub に接続",
+        "connectCopilot": "Copilot を承認",
         "installAnother": "別の組織を追加",
         "refresh": "リポジトリを更新",
         "refreshed": "リポジトリを更新しました",
@@ -1786,6 +1641,15 @@
         "empty": "No provider keys stored.",
         "usedBy": "Used by {agent}",
         "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
       },
       "somethingElse": {
         "title": "Something else",

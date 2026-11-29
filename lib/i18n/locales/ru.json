@@ -252,6 +252,7 @@
     "priorityLevel": "Приоритет {level}",
     "userAvatarAlt": "Пользователь",
     "assigneeYou": "Вы",
+    "agentConnectToUse": "Подключите, чтобы использовать",
     "board": {
       "addTaskTo": "Добавить задачу в «{name}»",
       "addTaskPlaceholder": "Добавить задачу",
@@ -926,6 +927,7 @@
         "getKey": "Получить ключ",
         "guideLink": "Руководство по подключению агента кода",
         "needsSetup": "Требуется настройка",
+        "notConnected": "Не подключён",
         "agentLoops": "Циклы агентов",
         "customAgents": "Пользовательские агенты",
         "off": "Выкл.",
@@ -1145,89 +1147,6 @@
           "label": "Токен обновления",
           "description": "Выдаёт токены обновления, чтобы сеансы оставались активными"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "Интеграция ChatGPT",
-      "description": "Подключите {appName} к пользовательским GPT-действиям",
-      "loading": "Загрузка интеграции ChatGPT...",
-      "breadcrumb": "Интеграция ChatGPT",
-      "howItWorks": {
-        "title": "Как это работает",
-        "description": "Подключите {appName} к ChatGPT через OAuth 2.0 и OpenAPI",
-        "oauth": {
-          "title": "Безопасный OAuth 2.0",
-          "description": "Аутентификация без передачи пароля"
-        },
-        "openapi": {
-          "title": "Спецификация OpenAPI",
-          "description": "Стандартный формат API, понятный ChatGPT"
-        },
-        "shareable": {
-          "title": "Общая интеграция",
-          "description": "Поделитесь своим GPT с другими"
-        }
-      },
-      "mcp": {
-        "badge": "Рекомендуется",
-        "title": "Подключение через MCP",
-        "description": "Model Context Protocol — самый быстрый способ подключить ИИ-ассистента к вашим задачам",
-        "serverUrl": "URL сервера MCP",
-        "note": "Добавьте этот URL в настройки MCP вашего ассистента. Он попросит войти в {appName} — никаких ключей копировать не нужно.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Сохраните как .vscode/mcp.json в проекте, затем нажмите Start у сервера",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "Шаг 1",
-        "title": "Создать OAuth-клиент",
-        "description": "Создайте OAuth-клиент для аутентификации GPT в {appName}",
-        "manageButton": "Управление клиентами",
-        "instructions": {
-          "step1": "Перейдите в настройки доступа к API",
-          "step2": "Нажмите 'Создать OAuth-клиент'",
-          "step3": "Установите тип гранта 'authorization_code'",
-          "step4": "Добавьте URI перенаправления ниже",
-          "step5": "Скопируйте ID клиента и секрет"
-        },
-        "redirectUri": "URI перенаправления",
-        "scopes": "Области доступа"
-      },
-      "step2": {
-        "badge": "Шаг 2",
-        "title": "Настройте свой GPT",
-        "description": "Используйте эти URL в настройках вашего GPT",
-        "manifestUrl": "URL манифеста плагина",
-        "openapiSpec": "Спецификация OpenAPI",
-        "authUrl": "URL авторизации",
-        "tokenUrl": "URL токена",
-        "note": "Скопируйте эти URL в настройки действий GPT",
-        "viewDocsButton": "Документация",
-        "testApiButton": "Тест API"
-      },
-      "step3": {
-        "badge": "Шаг 3",
-        "title": "Начните использовать GPT",
-        "description": "Попробуйте эти примеры запросов с подключенным GPT",
-        "examples": {
-          "example1": "Покажи мои задачи на сегодня",
-          "example2": "Создай новую задачу: Проверить квартальный отчет",
-          "example3": "Что в моем списке покупок?"
-        },
-        "shareNote": "Вы можете поделиться своим GPT с другими"
-      },
-      "moreDetails": {
-        "title": "Подробнее",
-        "reviewButton": "Проверить настройки OAuth",
-        "openBuilderButton": "Открыть GPT Builder"
-      },
-      "step2b": {
-        "badge": "Альт",
-        "title": "MCP-сервер (альтернатива)",
-        "description": "Используйте Model Context Protocol для прямой интеграции",
-        "serverUrl": "URL MCP-сервера",
-        "postEndpoint": "POST endpoint",
-        "note": "MCP предоставляет стандартизированный способ подключения ИИ-моделей к внешним инструментам"
       }
     },
     "contacts": {
@@ -1496,90 +1415,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "Интеграция ChatGPT",
-      "description": "Подключите {appName} к пользовательским GPT-действиям",
-      "loading": "Загрузка интеграции ChatGPT...",
-      "breadcrumb": "Интеграция ChatGPT",
-      "howItWorks": {
-        "title": "Как это работает",
-        "description": "Подключите {appName} к ChatGPT через OAuth 2.0 и OpenAPI",
-        "oauth": {
-          "title": "Безопасный OAuth 2.0",
-          "description": "Аутентификация без передачи пароля"
-        },
-        "openapi": {
-          "title": "Спецификация OpenAPI",
-          "description": "Стандартный формат API, понятный ChatGPT"
-        },
-        "shareable": {
-          "title": "Общая интеграция",
-          "description": "Поделитесь своим GPT с другими"
-        }
-      },
       "mcp": {
-        "badge": "Рекомендуется",
-        "title": "Подключение через MCP",
-        "description": "Model Context Protocol — самый быстрый способ подключить ИИ-ассистента к вашим задачам",
-        "serverUrl": "URL сервера MCP",
-        "note": "Добавьте этот URL в настройки MCP вашего ассистента. Он попросит войти в {appName} — никаких ключей копировать не нужно.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Сохраните как .vscode/mcp.json в проекте, затем нажмите Start у сервера",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "Одна команда — откроется браузер для подтверждения доступа, ключи копировать не нужно",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "То же подключение одной командой для Copilot CLI",
-        "guidedSetup": "Пошаговая настройка с рецептами циклов в настройках ИИ-агентов"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "Шаг 1",
-        "title": "Создать OAuth-клиент",
         "description": "Создайте OAuth-клиент для аутентификации GPT в {appName}",
-        "manageButton": "Управление клиентами",
-        "instructions": {
-          "step1": "Перейдите в настройки доступа к API",
-          "step2": "Нажмите 'Создать OAuth-клиент'",
-          "step3": "Установите тип гранта 'authorization_code'",
-          "step4": "Добавьте URI перенаправления ниже",
-          "step5": "Скопируйте ID клиента и секрет"
-        },
         "redirectUri": "URI перенаправления",
         "scopes": "Области доступа"
       },
       "step2": {
         "badge": "Шаг 2",
         "title": "Настройте свой GPT",
-        "description": "Используйте эти URL в настройках вашего GPT",
         "manifestUrl": "URL манифеста плагина",
         "openapiSpec": "Спецификация OpenAPI",
         "authUrl": "URL авторизации",
         "tokenUrl": "URL токена",
-        "note": "Скопируйте эти URL в настройки действий GPT",
-        "viewDocsButton": "Документация",
         "testApiButton": "Тест API"
       },
-      "step3": {
-        "badge": "Шаг 3",
-        "title": "Начните использовать GPT",
-        "description": "Попробуйте эти примеры запросов с подключенным GPT",
-        "examples": {
-          "example1": "Покажи мои задачи на сегодня",
-          "example2": "Создай новую задачу: Проверить квартальный отчет",
-          "example3": "Что в моем списке покупок?"
-        },
-        "shareNote": "Вы можете поделиться своим GPT с другими"
-      },
       "moreDetails": {
-        "title": "Подробнее",
-        "reviewButton": "Проверить настройки OAuth",
         "openBuilderButton": "Открыть GPT Builder"
-      },
-      "step2b": {
-        "badge": "Альт",
-        "title": "MCP-сервер (альтернатива)",
-        "description": "Используйте Model Context Protocol для прямой интеграции",
-        "serverUrl": "URL MCP-сервера",
-        "postEndpoint": "POST endpoint",
-        "note": "MCP предоставляет стандартизированный способ подключения ИИ-моделей к внешним инструментам"
       }
     },
     "customAgents": {
@@ -1689,6 +1543,7 @@
         "descriptionProjects": "Подключает {appName} к вашим организациям GitHub, чтобы их проекты могли быть досками здесь.",
         "empty": "GitHub пока не подключён.",
         "connect": "Подключить GitHub",
+        "connectCopilot": "Разрешить доступ Copilot",
         "installAnother": "Добавить ещё одну организацию",
         "refresh": "Обновить репозитории",
         "refreshed": "Репозитории обновлены",
@@ -1786,6 +1641,15 @@
         "empty": "No provider keys stored.",
         "usedBy": "Used by {agent}",
         "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
       },
       "somethingElse": {
         "title": "Something else",

@@ -27,6 +27,7 @@ import { validateV1TaskUpdate, type V1TaskUpdateRequest } from '@/lib/api-contra
 import { audienceForTask, recordDeletion } from "@/lib/deletion-log"
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
 import { assigneeIdsOf } from '@/lib/task-assignees'
+import { findNewNotConnectedAssignee } from '@/lib/ai/new-assignee-connection'
 import { withTaskRemote } from '@/lib/backends/task-remote'
 import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
 
@@ -173,6 +174,18 @@ export const PUT = withAuth<RouteContext>(
 
     const agentSelectionError = validateMcpAgentSelection(auth, body.aiAgentId)
     if (agentSelectionError) return NextResponse.json({ error: agentSelectionError }, { status: 400 })
+
+    // ADEV-414: an agent with no connection cannot be given tasks.
+    const unconnected = await findNewNotConnectedAssignee(auth.userId, taskId, body)
+    if (unconnected) {
+      return NextResponse.json(
+        {
+          error: `${unconnected.name || unconnected.email} is not connected, so it cannot be given tasks. Connect it in Settings first.`,
+          code: 'AGENT_NOT_CONNECTED',
+        },
+        { status: 422 }
+      )
+    }
 
     // Subtasks: re-parent or promote to top-level (null). Validates existence,
     // self-parenting and cycles. Parsing is shared with the web route so the

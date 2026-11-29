@@ -89,7 +89,7 @@ export default function APIDocsPage() {
               <div>
                 <h3 className="font-semibold theme-text-primary mb-2">1. Create an OAuth Application</h3>
                 <p className="text-sm theme-text-muted mb-2">
-                  Go to Settings → API Access and create a new OAuth application. You&apos;ll receive:
+                  Go to Settings → Connections and create a new connection. You&apos;ll receive:
                 </p>
                 <ul className="list-disc list-inside text-sm theme-text-muted space-y-1 ml-2">
                   <li><code className="theme-bg-tertiary px-1 rounded text-xs">client_id</code> - Your application&apos;s public identifier</li>

@@ -252,6 +252,7 @@
     "priorityLevel": "Priority {level}",
     "userAvatarAlt": "User",
     "assigneeYou": "You",
+    "agentConnectToUse": "Connect to use",
     "board": {
       "addTaskTo": "Add task to {name}",
       "addTaskPlaceholder": "Add a task",
@@ -926,6 +927,7 @@
         "getKey": "Get a key",
         "guideLink": "Connect my coding agent guide",
         "needsSetup": "Needs setup",
+        "notConnected": "Not connected",
         "agentLoops": "Agent Loops",
         "customAgents": "Custom Agents",
         "off": "Off",
@@ -1145,89 +1147,6 @@
           "label": "Refresh Token",
           "description": "Issue refresh tokens to keep sessions active"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "AI Assistant Integrations",
-      "description": "Connect {appName} to Copilot, Claude, ChatGPT and other AI tools",
-      "loading": "Loading integrations...",
-      "breadcrumb": "AI Integrations",
-      "howItWorks": {
-        "title": "How It Works",
-        "description": "Connect any MCP-capable assistant, or use OAuth + OpenAPI for GPT actions",
-        "oauth": {
-          "title": "Secure OAuth 2.0",
-          "description": "Authenticate securely without sharing your password"
-        },
-        "openapi": {
-          "title": "Open standards",
-          "description": "MCP and OpenAPI — formats every major assistant understands"
-        },
-        "shareable": {
-          "title": "Works across tools",
-          "description": "The same connection serves Copilot, Claude and ChatGPT"
-        }
-      },
-      "mcp": {
-        "badge": "Recommended",
-        "title": "Connect via MCP",
-        "description": "The Model Context Protocol is the quickest way to connect an AI assistant to your tasks",
-        "serverUrl": "MCP Server URL",
-        "note": "Add this URL to your assistant's MCP settings. It will prompt you to sign in to {appName} — no keys to copy.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Save as .vscode/mcp.json in your project, then press Start on the server",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "Step 1",
-        "title": "Create OAuth Client",
-        "description": "For OpenAPI-based integrations such as custom GPT actions",
-        "manageButton": "Manage Clients",
-        "instructions": {
-          "step1": "Go to API Access settings",
-          "step2": "Click 'Create OAuth Client'",
-          "step3": "Set grant type to 'authorization_code'",
-          "step4": "Add the redirect URI for your assistant",
-          "step5": "Copy your Client ID and Secret"
-        },
-        "redirectUri": "Redirect URI",
-        "scopes": "Scopes"
-      },
-      "step2": {
-        "badge": "Step 2",
-        "title": "Configure Your Assistant",
-        "description": "Use these URLs in your assistant's action configuration",
-        "manifestUrl": "Plugin Manifest URL",
-        "openapiSpec": "OpenAPI Specification",
-        "authUrl": "Authorization URL",
-        "tokenUrl": "Token URL",
-        "note": "Copy these URLs into your assistant's action configuration",
-        "viewDocsButton": "View Docs",
-        "testApiButton": "Test API"
-      },
-      "step3": {
-        "badge": "Step 3",
-        "title": "Start Using It",
-        "description": "Try these example prompts once connected",
-        "examples": {
-          "example1": "Show me my tasks for today",
-          "example2": "Create a new task: Review quarterly report",
-          "example3": "What's on my shopping list?"
-        },
-        "shareNote": "The same connection works across your assistants"
-      },
-      "moreDetails": {
-        "title": "Learn More",
-        "reviewButton": "Review OAuth Settings",
-        "openBuilderButton": "Open GPT Builder"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "MCP Server (Alternative)",
-        "description": "Use the Model Context Protocol for direct integration",
-        "serverUrl": "MCP Server URL",
-        "postEndpoint": "POST Endpoint",
-        "note": "MCP provides a standardized way to connect AI models to external tools"
       }
     },
     "contacts": {
@@ -1546,90 +1465,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "AI Assistant Integrations",
-      "description": "Connect {appName} to Copilot, Claude, ChatGPT and other AI tools",
-      "loading": "Loading integrations...",
-      "breadcrumb": "AI Integrations",
-      "howItWorks": {
-        "title": "How It Works",
-        "description": "Connect any MCP-capable assistant, or use OAuth + OpenAPI for GPT actions",
-        "oauth": {
-          "title": "Secure OAuth 2.0",
-          "description": "Authenticate securely without sharing your password"
-        },
-        "openapi": {
-          "title": "Open standards",
-          "description": "MCP and OpenAPI — formats every major assistant understands"
-        },
-        "shareable": {
-          "title": "Works across tools",
-          "description": "The same connection serves Copilot, Claude and ChatGPT"
-        }
-      },
       "mcp": {
-        "badge": "Recommended",
-        "title": "Connect via MCP",
-        "description": "The Model Context Protocol is the quickest way to connect an AI assistant to your tasks",
-        "serverUrl": "MCP Server URL",
-        "note": "Add this URL to your assistant's MCP settings. It will prompt you to sign in to {appName} — no keys to copy.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Save as .vscode/mcp.json in your project, then press Start on the server",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "One command — it opens your browser to approve access, no keys to copy",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Same one-command connect for the Copilot CLI",
-        "guidedSetup": "Guided setup with loop recipes in AI Agents settings"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "Step 1",
-        "title": "Create OAuth Client",
         "description": "For OpenAPI-based integrations such as custom GPT actions",
-        "manageButton": "Manage Clients",
-        "instructions": {
-          "step1": "Go to API Access settings",
-          "step2": "Click 'Create OAuth Client'",
-          "step3": "Set grant type to 'authorization_code'",
-          "step4": "Add the redirect URI for your assistant",
-          "step5": "Copy your Client ID and Secret"
-        },
         "redirectUri": "Redirect URI",
         "scopes": "Scopes"
       },
       "step2": {
         "badge": "Step 2",
         "title": "Configure Your Assistant",
-        "description": "Use these URLs in your assistant's action configuration",
         "manifestUrl": "Plugin Manifest URL",
         "openapiSpec": "OpenAPI Specification",
         "authUrl": "Authorization URL",
         "tokenUrl": "Token URL",
-        "note": "Copy these URLs into your assistant's action configuration",
-        "viewDocsButton": "View Docs",
         "testApiButton": "Test API"
       },
-      "step3": {
-        "badge": "Step 3",
-        "title": "Start Using It",
-        "description": "Try these example prompts once connected",
-        "examples": {
-          "example1": "Show me my tasks for today",
-          "example2": "Create a new task: Review quarterly report",
-          "example3": "What's on my shopping list?"
-        },
-        "shareNote": "The same connection works across your assistants"
-      },
       "moreDetails": {
-        "title": "Learn More",
-        "reviewButton": "Review OAuth Settings",
         "openBuilderButton": "Open GPT Builder"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "MCP Server (Alternative)",
-        "description": "Use the Model Context Protocol for direct integration",
-        "serverUrl": "MCP Server URL",
-        "postEndpoint": "POST Endpoint",
-        "note": "MCP provides a standardized way to connect AI models to external tools"
       }
     },
     "connections": {
@@ -1688,7 +1542,8 @@
         "description": "Connects {appName} to your GitHub accounts and organizations. Server-run coding agents create branches and pull requests through it.",
         "descriptionProjects": "Connects {appName} to your GitHub organizations, so their projects can be boards here.",
         "empty": "Not connected to GitHub yet.",
-        "connect": "Connect GitHub",
+        "connect": "Install the GitHub App",
+        "connectCopilot": "Authorize Copilot",
         "installAnother": "Add another organization",
         "refresh": "Refresh repositories",
         "refreshed": "Repositories refreshed",
@@ -1787,6 +1642,15 @@
         "usedBy": "Used by {agent}",
         "manage": "Manage"
       },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
+      },
       "somethingElse": {
         "title": "Something else",
         "description": "A script, a server, a custom agent or your own app."
@@ -1875,7 +1739,7 @@
       "label": "Default due time"
     },
     "pageTitles": {
-      "account": "Account Access",
+      "account": "Account & Access",
       "apiTesting": "API Testing",
       "githubSetup": "GitHub Setup",
       "help": "Help & Support"
@@ -2015,7 +1879,7 @@
       "show": "View",
       "none": "No estimate yet.",
       "pickerLabel": "Estimate with",
-      "noKey": "Add an AI provider key in Settings → AI to use the built-in estimator.",
+      "noKey": "Add an AI provider key in Settings → AI Agents to use the built-in estimator.",
       "failed": "Couldn't get an estimate. Try again.",
       "pending": "{name} is still working. The estimate appears here when it is ready.",
       "rough": "Rough estimate",
@@ -2136,9 +2000,9 @@
       "thresholdLabel": "Threshold"
     },
     "connections": {
-      "title": "Connections",
+      "title": "Data sources",
       "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
+      "none": "No data sources yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",

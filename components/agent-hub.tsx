@@ -274,7 +274,7 @@ function InlineKeyEditor({
             }}
           >
             <Github className="w-4 h-4 mr-1.5" />
-            {t('settingsPages.connections.github.connect')}
+            {t('settingsPages.connections.github.connectCopilot')}
           </Button>
         )}
       </div>

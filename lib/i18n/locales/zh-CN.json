@@ -252,6 +252,7 @@
     "priorityLevel": "优先级 {level}",
     "userAvatarAlt": "用户",
     "assigneeYou": "你",
+    "agentConnectToUse": "连接后使用",
     "board": {
       "addTaskTo": "向 {name} 添加任务",
       "addTaskPlaceholder": "添加任务",
@@ -926,6 +927,7 @@
         "getKey": "获取密钥",
         "guideLink": "连接我的代码智能体指南",
         "needsSetup": "需要设置",
+        "notConnected": "未连接",
         "agentLoops": "智能体循环",
         "customAgents": "自定义智能体",
         "off": "关闭",
@@ -1145,89 +1147,6 @@
           "label": "刷新令牌",
           "description": "签发刷新令牌以保持会话有效"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "ChatGPT集成",
-      "description": "将{appName}连接到自定义GPT操作",
-      "loading": "加载ChatGPT集成...",
-      "breadcrumb": "ChatGPT集成",
-      "howItWorks": {
-        "title": "工作原理",
-        "description": "使用OAuth 2.0和OpenAPI将{appName}连接到ChatGPT",
-        "oauth": {
-          "title": "安全的OAuth 2.0",
-          "description": "无需分享密码即可安全认证"
-        },
-        "openapi": {
-          "title": "OpenAPI规范",
-          "description": "ChatGPT理解的标准API格式"
-        },
-        "shareable": {
-          "title": "可分享集成",
-          "description": "与他人分享你的自定义GPT"
-        }
-      },
-      "mcp": {
-        "badge": "推荐",
-        "title": "通过 MCP 连接",
-        "description": "Model Context Protocol 是把 AI 助手连接到你的任务的最快方式",
-        "serverUrl": "MCP 服务器 URL",
-        "note": "把这个 URL 添加到助手的 MCP 设置中。它会提示你登录 {appName}——无需复制任何密钥。",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "在项目中保存为 .vscode/mcp.json，然后在服务器上点击 Start",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "步骤1",
-        "title": "创建OAuth客户端",
-        "description": "创建OAuth客户端以在{appName}中验证你的GPT",
-        "manageButton": "管理客户端",
-        "instructions": {
-          "step1": "前往API访问设置",
-          "step2": "点击'创建OAuth客户端'",
-          "step3": "将授权类型设为'authorization_code'",
-          "step4": "添加下面的重定向URI",
-          "step5": "复制你的客户端ID和密钥"
-        },
-        "redirectUri": "重定向URI",
-        "scopes": "权限范围"
-      },
-      "step2": {
-        "badge": "步骤2",
-        "title": "配置你的GPT",
-        "description": "在自定义GPT配置中使用这些URL",
-        "manifestUrl": "插件清单URL",
-        "openapiSpec": "OpenAPI规范",
-        "authUrl": "授权URL",
-        "tokenUrl": "令牌URL",
-        "note": "将这些URL复制到你的GPT操作配置中",
-        "viewDocsButton": "查看文档",
-        "testApiButton": "测试API"
-      },
-      "step3": {
-        "badge": "步骤3",
-        "title": "开始使用你的GPT",
-        "description": "用你连接的GPT尝试这些示例提示",
-        "examples": {
-          "example1": "显示我今天的任务",
-          "example2": "创建新任务：审查季度报告",
-          "example3": "我的购物清单上有什么？"
-        },
-        "shareNote": "你可以与他人分享你的自定义GPT"
-      },
-      "moreDetails": {
-        "title": "了解更多",
-        "reviewButton": "查看OAuth设置",
-        "openBuilderButton": "打开GPT构建器"
-      },
-      "step2b": {
-        "badge": "备选",
-        "title": "MCP服务器（备选方案）",
-        "description": "使用Model Context Protocol进行直接集成",
-        "serverUrl": "MCP服务器URL",
-        "postEndpoint": "POST端点",
-        "note": "MCP提供了一种标准化的方式将AI模型连接到外部工具"
       }
     },
     "contacts": {
@@ -1496,90 +1415,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "ChatGPT集成",
-      "description": "将{appName}连接到自定义GPT操作",
-      "loading": "加载ChatGPT集成...",
-      "breadcrumb": "ChatGPT集成",
-      "howItWorks": {
-        "title": "工作原理",
-        "description": "使用OAuth 2.0和OpenAPI将{appName}连接到ChatGPT",
-        "oauth": {
-          "title": "安全的OAuth 2.0",
-          "description": "无需分享密码即可安全认证"
-        },
-        "openapi": {
-          "title": "OpenAPI规范",
-          "description": "ChatGPT理解的标准API格式"
-        },
-        "shareable": {
-          "title": "可分享集成",
-          "description": "与他人分享你的自定义GPT"
-        }
-      },
       "mcp": {
-        "badge": "推荐",
-        "title": "通过 MCP 连接",
-        "description": "Model Context Protocol 是把 AI 助手连接到你的任务的最快方式",
-        "serverUrl": "MCP 服务器 URL",
-        "note": "把这个 URL 添加到助手的 MCP 设置中。它会提示你登录 {appName}——无需复制任何密钥。",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "在项目中保存为 .vscode/mcp.json，然后在服务器上点击 Start",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "一条命令即可——它会打开浏览器以批准访问，无需复制任何密钥",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Copilot CLI 同样一条命令即可连接",
-        "guidedSetup": "在 AI 代理设置中通过循环配方进行引导式设置"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "步骤1",
-        "title": "创建OAuth客户端",
         "description": "创建OAuth客户端以在{appName}中验证你的GPT",
-        "manageButton": "管理客户端",
-        "instructions": {
-          "step1": "前往API访问设置",
-          "step2": "点击'创建OAuth客户端'",
-          "step3": "将授权类型设为'authorization_code'",
-          "step4": "添加下面的重定向URI",
-          "step5": "复制你的客户端ID和密钥"
-        },
         "redirectUri": "重定向URI",
         "scopes": "权限范围"
       },
       "step2": {
         "badge": "步骤2",
         "title": "配置你的GPT",
-        "description": "在自定义GPT配置中使用这些URL",
         "manifestUrl": "插件清单URL",
         "openapiSpec": "OpenAPI规范",
         "authUrl": "授权URL",
         "tokenUrl": "令牌URL",
-        "note": "将这些URL复制到你的GPT操作配置中",
-        "viewDocsButton": "查看文档",
         "testApiButton": "测试API"
       },
-      "step3": {
-        "badge": "步骤3",
-        "title": "开始使用你的GPT",
-        "description": "用你连接的GPT尝试这些示例提示",
-        "examples": {
-          "example1": "显示我今天的任务",
-          "example2": "创建新任务：审查季度报告",
-          "example3": "我的购物清单上有什么？"
-        },
-        "shareNote": "你可以与他人分享你的自定义GPT"
-      },
       "moreDetails": {
-        "title": "了解更多",
-        "reviewButton": "查看OAuth设置",
         "openBuilderButton": "打开GPT构建器"
-      },
-      "step2b": {
-        "badge": "备选",
-        "title": "MCP服务器（备选方案）",
-        "description": "使用Model Context Protocol进行直接集成",
-        "serverUrl": "MCP服务器URL",
-        "postEndpoint": "POST端点",
-        "note": "MCP提供了一种标准化的方式将AI模型连接到外部工具"
       }
     },
     "customAgents": {
@@ -1689,6 +1543,7 @@
         "descriptionProjects": "将 {appName} 连接到你的 GitHub 组织，使其项目可以在这里作为看板。",
         "empty": "尚未连接 GitHub。",
         "connect": "连接 GitHub",
+        "connectCopilot": "授权 Copilot",
         "installAnother": "添加另一个组织",
         "refresh": "刷新仓库",
         "refreshed": "仓库已刷新",
@@ -1786,6 +1641,15 @@
         "empty": "No provider keys stored.",
         "usedBy": "Used by {agent}",
         "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
       },
       "somethingElse": {
         "title": "Something else",

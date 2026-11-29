@@ -43,6 +43,7 @@ vi.mock('@/lib/ai/assignable-agents', () => ({
   getAssignableAgentEmails: () => [],
   getKeyedAgentEmails: () => [],
   getOfferableAgentEmails: vi.fn(async () => [MUSE, CLAUDE]),
+  getNotConnectedAgentEmails: vi.fn(async () => []),
 }))
 vi.mock('@/lib/ai-agent-utils', () => ({ isCodingAgent: () => false }))
 vi.mock('@/lib/api-key-cache', () => ({ hasValidApiKey: vi.fn(async () => false) }))
