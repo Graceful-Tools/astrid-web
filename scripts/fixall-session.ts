@@ -36,6 +36,7 @@ import {
   acquireFixallSession,
   releaseFixallSession,
   readFixallSession,
+  machineLockDir,
   isProcessAlive,
 } from './lib/fixall-session-lock'
 import {
@@ -59,10 +60,19 @@ function main(): void {
   const command = process.argv[2]
   if (!command || !['acquire', 'release', 'status'].includes(command)) {
     console.error(
-      'Usage: fixall-session.ts <acquire|release|status> [--pid <pid>] [--harness <name>] [--scheduled]',
+      'Usage: fixall-session.ts <acquire|release|status> [--pid <pid>] [--harness <name>] [--scheduled] [--machine]',
     )
     process.exit(1)
   }
+
+  // Ephemeral cloud runners own their whole machine: they take neither lock.
+  if (process.env.ASTRID_FIXALL_EPHEMERAL === '1' && command !== 'status') {
+    console.log('Ephemeral runner: no fixall lock taken')
+    return
+  }
+
+  const stateDir = process.env.ASTRID_FIXALL_STATE_DIR || defaultFixallStateDir()
+  const machine = process.argv.includes('--machine')
 
   // --absolute-git-dir, so the lock path does not depend on the cwd the loop
   // happened to call from. In a linked worktree this is .git/worktrees/<name>,
@@ -71,6 +81,12 @@ function main(): void {
   const worktree = git('rev-parse', '--show-toplevel')
 
   if (command === 'status') {
+    const machineHeld = readFixallSession(machineLockDir(stateDir))
+    console.log(
+      machineHeld
+        ? `Machine lock: ${machineHeld.harness} (pid ${machineHeld.pid}, ${isProcessAlive(machineHeld.pid) ? 'live' : 'STALE (holder is gone)'}) since ${machineHeld.startedAt} in ${machineHeld.worktree}`
+        : 'Machine lock: free',
+    )
     const held = readFixallSession(gitDir)
     if (!held) {
       console.log(`No /fixall session holds ${worktree}`)
@@ -87,6 +103,41 @@ function main(): void {
   if (!Number.isFinite(pid) || pid <= 0) {
     console.error('--pid is required and must be a process id. Pass $PPID from the agent shell.')
     process.exit(1)
+  }
+
+  // --machine: the host-wide lock for UNATTENDED runs (ADEV-450). Interactive
+  // sessions never take or check it, so a scheduled run does not block them.
+  if (machine) {
+    const dir = machineLockDir(stateDir)
+    if (command !== 'acquire') {
+      const out = releaseFixallSession({ gitDir: dir, pid })
+      if (out.status === 'held-by-other') {
+        console.error(`Not released: ${out.by.harness} (pid ${out.by.pid}) holds the machine lock.`)
+        process.exit(1)
+      }
+      console.log(out.status === 'released' ? 'Released machine lock' : 'No machine lock held')
+      return
+    }
+    const out = acquireFixallSession({
+      gitDir: dir,
+      pid,
+      harness: flag('harness') ?? 'unknown',
+      worktree,
+      now: new Date(),
+      isProcessAlive,
+    })
+    if (out.status === 'held') {
+      console.error(
+        `REFUSED: ${out.by.harness} (pid ${out.by.pid}) has had an unattended run on this machine since ${out.by.startedAt} (${out.by.worktree}). One unattended run per machine; skip this tick.`,
+      )
+      process.exit(HELD_EXIT_CODE)
+    }
+    console.log(
+      out.status === 'reclaimed'
+        ? `Reclaimed machine lock from ${out.stale.harness} (pid ${out.stale.pid}, no longer running)`
+        : `Acquired machine lock (pid ${pid})`,
+    )
+    return
   }
 
   if (command === 'release') {

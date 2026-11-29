@@ -65,6 +65,17 @@ that expires under a working session is worse than no lock.
 Release when the run ends: `npx tsx scripts/fixall-session.ts release --pid $PPID`.
 `status` says who holds the tree and whether they are still alive.
 
+**One unattended run per machine (ADEV-450).** The per-tree lock does not stop one host
+running several scheduled runs in different checkouts; that load pushed predeploy from ~135s
+to 776–1200s. Scheduled launchers therefore also take a machine-wide lock, **before reading
+any queue**: `fixall-session.ts acquire --machine --pid $$ --harness <h>` (release with
+`release --machine --pid $$`). Exit `2` means another unattended run holds the host: print
+`RESULT: SKIPPED` and exit quietly. Liveness is by the holder's pid, never by age. Interactive
+sessions neither take nor check it (they keep the per-tree lock), ephemeral runners
+(`ASTRID_FIXALL_EPHEMERAL=1`) take neither, and `status` shows both locks.
+`scripts/fixall-mac-loop.sh` does this; astrid-ios `fixall-loop.sh` and astrid-windows
+`fixall-session.ps1` must call it too.
+
 ### On an ephemeral runner
 
 `ASTRID_FIXALL_EPHEMERAL=1` means you are a cloud agent run (`agent-run.yml`, or the
