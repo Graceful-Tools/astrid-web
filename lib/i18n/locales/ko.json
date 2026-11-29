@@ -2307,7 +2307,8 @@
     },
     "listSettingsTitle": "목록 설정",
     "listDetailsTitle": "목록 세부정보",
-    "statusesTab": "상태"
+    "agentsTab": "에이전트",
+    "agentsSharedGoals": "이 목표는 이 프로젝트의 다른 목록 {count}개와 공유됩니다."
   },
   "reminderSettings": {
     "title": "알림 설정",

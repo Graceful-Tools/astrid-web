@@ -2307,7 +2307,8 @@
     },
     "listSettingsTitle": "Configuración de lista",
     "listDetailsTitle": "Detalles de la lista",
-    "statusesTab": "Estados"
+    "agentsTab": "Agentes",
+    "agentsSharedGoals": "Estos objetivos se comparten con las otras {count} listas de este proyecto."
   },
   "reminderSettings": {
     "title": "Ajustes de recordatorios",

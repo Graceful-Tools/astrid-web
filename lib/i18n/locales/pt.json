@@ -2307,7 +2307,8 @@
     },
     "listSettingsTitle": "Configurações da lista",
     "listDetailsTitle": "Detalhes da lista",
-    "statusesTab": "Status"
+    "agentsTab": "Agentes",
+    "agentsSharedGoals": "Estas metas são compartilhadas com as outras {count} listas deste projeto."
   },
   "reminderSettings": {
     "title": "Configurações de lembretes",

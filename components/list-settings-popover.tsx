@@ -7,13 +7,10 @@ import { SettingsModalShell } from "./list-settings/SettingsModalShell"
 import { ListMembership } from "./list-membership"
 import { ListAdminSettings } from "./list-admin-settings"
 import type { ProjectBoardColumn } from "@/lib/project-status"
-import { ManageStatusesPanel } from "./list-admin/ManageStatusesPanel"
+import { ListAgentsSettings } from "./list-settings/ListAgentsSettings"
 import type { TaskList, User } from "../types/task"
-import { Lock, Unlock, Users, Settings, KanbanSquare, BarChart3 } from "lucide-react"
+import { Lock, Unlock, Users, Settings, Bot, BarChart3 } from "lucide-react"
 import { ListInsightsPanel } from "./list-insights/ListInsightsPanel"
-import { GoalChips } from "./projects/GoalChips"
-import { useProjectMode } from "@/hooks/use-project-mode"
-import { useFeatureFlags } from "@/contexts/feature-flag-context"
 
 interface ListSettingsPopoverProps {
   list: TaskList
@@ -65,35 +62,26 @@ export function ListSettingsPopover({
   // No longer need local filter props
 }: ListSettingsPopoverProps) {
   const { t } = useTranslations()
-  const projectMode = useProjectMode()
   // Membership is the first tab now that Sort & Filters has moved out to its
   // own control: what remains in this modal is what the list IS, shared by
   // everyone who can see it. (Task aa4e7eb0.)
   const [activeTab, setActiveTab] = useState("membership")
 
-  // The Statuses tab manages board columns — only relevant when this list has a
-  // board enabled and the viewer can edit settings.
-  // With the project settings screen on, statuses are edited there (ADEV-430).
-  const projectScreen = useFeatureFlags().isEnabled("project_settings")
-  const showStatusesTab = canEditSettings && Boolean(list.projectId) && !projectScreen
-
   // Insights (AWTD-1329) are for everyone who can see the list — but a saved
   // filter has no tasks of its own to report on.
   const showInsightsTab = !list.isVirtual
-  const tabCount = 1 + Number(showInsightsTab) + Number(showStatusesTab) + Number(canEditSettings)
+  // Agents and Admin (ADEV-474) are for those who can edit settings; statuses live in Admin.
+  const tabCount = 1 + Number(showInsightsTab) + 2 * Number(canEditSettings)
 
   // Ensure activeTab is valid for non-admin users
   React.useEffect(() => {
-    if (!canEditSettings && activeTab === "admin") {
-      setActiveTab("membership")
-    }
-    if (!showStatusesTab && activeTab === "statuses") {
+    if (!canEditSettings && (activeTab === "admin" || activeTab === "agents")) {
       setActiveTab("membership")
     }
     if (!showInsightsTab && activeTab === "insights") {
       setActiveTab("membership")
     }
-  }, [canEditSettings, showStatusesTab, showInsightsTab, activeTab])
+  }, [canEditSettings, showInsightsTab, activeTab])
 
   return (
     <SettingsModalShell
@@ -126,10 +114,10 @@ export function ListSettingsPopover({
                     <span>{t('listInsights.tab')}</span>
                   </TabsTrigger>
                 )}
-                {showStatusesTab && (
-                  <TabsTrigger value="statuses" className="flex items-center space-x-1 text-xs">
-                    <KanbanSquare className="w-3 h-3" />
-                    <span>{t('listSettings.statusesTab')}</span>
+                {canEditSettings && (
+                  <TabsTrigger value="agents" className="flex items-center space-x-1 text-xs">
+                    <Bot className="w-3 h-3" />
+                    <span>{t('listSettings.agentsTab')}</span>
                   </TabsTrigger>
                 )}
                 {canEditSettings && (
@@ -163,24 +151,20 @@ export function ListSettingsPopover({
                   </TabsContent>
                 )}
 
-                {showStatusesTab && (
-                  <TabsContent value="statuses" className="mt-0">
-                    <ManageStatusesPanel
-                      statuses={statuses}
-                      onChanged={() => onStatusesChanged?.()}
-                      projectId={list.projectId!}
-                    />
+                {canEditSettings && (
+                  <TabsContent value="agents" className="mt-0">
+                    {/* Mounted only while selected: its goals and policy reads cost nothing until opened. */}
+                    {activeTab === "agents" && (
+                      <ListAgentsSettings list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
+                    )}
                   </TabsContent>
                 )}
 
                 {canEditSettings && (
                   <TabsContent value="admin" className="mt-0">
-                    {projectMode && list.projectId && !list.isVirtual && (
-                      <div className="mb-4">
-                        <GoalChips kind="list" id={list.id} projectId={list.projectId} canEdit={canEditSettings} />
-                      </div>
-                    )}
                     <ListAdminSettings
+                      statuses={statuses}
+                      onStatusesChanged={onStatusesChanged}
                       list={list}
                       currentUser={currentUser}
                       canEditSettings={canEditSettings}

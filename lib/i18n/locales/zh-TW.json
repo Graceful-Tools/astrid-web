@@ -2307,7 +2307,8 @@
     },
     "listSettingsTitle": "列表設定",
     "listDetailsTitle": "列表詳情",
-    "statusesTab": "狀態"
+    "agentsTab": "代理",
+    "agentsSharedGoals": "這些目標與此專案中的其他 {count} 個清單共用。"
   },
   "reminderSettings": {
     "title": "提醒設定",

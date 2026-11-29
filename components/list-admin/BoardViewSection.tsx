@@ -22,7 +22,8 @@ import { RequestBoardAccessDialog } from "@/components/list-admin/RequestBoardAc
 import { fetchProjects, type ClientProject } from "@/lib/client-projects"
 import { apiCall, refusalReason } from "@/lib/api"
 import { listProjectMoves } from "@/lib/list-project-moves"
-import { ProjectSettingsDialog } from "@/components/projects/ProjectSettingsDialog"
+import { ManageStatusesPanel } from "@/components/list-admin/ManageStatusesPanel"
+import type { ProjectBoardColumn } from "@/lib/project-status"
 
 const NEW_PROJECT_VALUE = "__new_project__"
 
@@ -34,6 +35,10 @@ interface BoardViewSectionProps {
   onUpdate: (list: TaskList) => void
   onProjectBoardCreated?: (projectLists: TaskList[]) => void
   onProjectBoardRemoved?: (projectId: string, detachedListIds: string[]) => void
+  /** The board's status columns, drawn inline under the row when the list has a board. */
+  statuses?: ProjectBoardColumn[]
+  /** Reload lists after a status column is renamed/reordered/added. */
+  onStatusesChanged?: () => void
 }
 
 /**
@@ -49,6 +54,8 @@ export function BoardViewSection({
   onUpdate,
   onProjectBoardCreated,
   onProjectBoardRemoved,
+  statuses = [],
+  onStatusesChanged,
 }: BoardViewSectionProps) {
   const { t } = useTranslations()
   const { isEnabled } = useFeatureFlags()
@@ -58,10 +65,6 @@ export function BoardViewSection({
   const [showDisableBoardConfirmation, setShowDisableBoardConfirmation] = useState(false)
   const [showRequestDialog, setShowRequestDialog] = useState(false)
   const [hasRequested, setHasRequested] = useState(false)
-  // With the project settings screen on, the project's own settings are edited there, not here
-  // (ADEV-430): this section is one row, plus the create and disable buttons.
-  const projectScreen = isEnabled("project_settings")
-  const [showProjectSettings, setShowProjectSettings] = useState(false)
 
   // Project Mode is request-gated (task dd7172d8). `granted` mirrors the
   // server's two-layer check in lib/project-mode.ts; the server enforces it
@@ -269,25 +272,13 @@ export function BoardViewSection({
               <KanbanSquare className="w-4 h-4" />
               <span>{t("projectMode.boardViewLabel")}</span>
             </Label>
-            {projectScreen && list.projectId ? (
-              // One row: the project's name, linking to its settings (ADEV-430).
-              <button
-                type="button"
-                className="mt-1 text-sm text-brand underline-offset-2 hover:underline"
-                data-testid="list-project-settings-link"
-                onClick={() => setShowProjectSettings(true)}
-              >
-                {currentProject ? projectName(currentProject) : t("projectMode.settingsTitle")}
-              </button>
-            ) : (
-              <p className="mt-1 text-xs theme-text-muted">
-                {list.projectId
-                  ? t("projectMode.boardViewDescriptionEnabled")
-                  : showBoardControls
-                    ? t("projectMode.boardViewDescriptionAvailable")
-                    : t("projectMode.boardViewDescriptionLocked")}
-              </p>
-            )}
+            <p className="mt-1 text-xs theme-text-muted">
+              {list.projectId
+                ? t("projectMode.boardViewDescriptionEnabled")
+                : showBoardControls
+                  ? t("projectMode.boardViewDescriptionAvailable")
+                  : t("projectMode.boardViewDescriptionLocked")}
+            </p>
             {!showBoardControls && hasRequested ? (
               <p className="mt-1 text-xs theme-text-muted">
                 {t("projectMode.requestPendingHint")}
@@ -334,7 +325,7 @@ export function BoardViewSection({
             </Button>
           )}
         </div>
-        {!projectScreen && showBoardControls && currentUserId && (canMove || list.projectId) ? (
+        {showBoardControls && currentUserId && (canMove || list.projectId) ? (
           <div className="flex flex-wrap items-center gap-2" data-testid="list-project-picker">
             <Label htmlFor={`list-project-${list.id}`} className="text-xs theme-text-muted shrink-0">
               {t("projectMode.projectLabel")}
@@ -384,7 +375,7 @@ export function BoardViewSection({
             </span>
           </div>
         ) : null}
-        {!projectScreen && list.projectId && currentKey ? (
+        {list.projectId && currentKey ? (
           <div className="flex flex-wrap items-center gap-2">
             <Label htmlFor={`project-key-${list.id}`} className="text-xs theme-text-muted shrink-0">
               {t("projectMode.keyLabel")}
@@ -419,16 +410,13 @@ export function BoardViewSection({
         {projectBoardError ? (
           <p className="text-xs text-danger">{projectBoardError}</p>
         ) : null}
+        {list.projectId ? (
+          <div className="border-t theme-border pt-3" data-testid="list-board-statuses">
+            <h3 className="mb-2 text-sm font-semibold theme-text-primary">{t("projectMode.settingsSection_statuses")}</h3>
+            <ManageStatusesPanel statuses={statuses} onChanged={() => onStatusesChanged?.()} projectId={list.projectId} />
+          </div>
+        ) : null}
       </div>
-
-      {projectScreen && list.projectId && showProjectSettings && (
-        <ProjectSettingsDialog
-          projectId={list.projectId}
-          projectName={currentProject ? projectName(currentProject) : ""}
-          open
-          onOpenChange={setShowProjectSettings}
-        />
-      )}
 
       {showRequestDialog && (
         <RequestBoardAccessDialog

@@ -38,7 +38,7 @@ import { useUserLists } from "@/hooks/use-user-lists"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
 import { EMPTY_GOALS_AND_GUARDRAILS, type GoalsAndGuardrails } from "@/lib/goals-guardrails"
 
-/** The order is the spec's (docs/specs/PROJECT_SETTINGS.md §1). */
+/** The order of the 2026-11-28 spec, superseded for list settings by ADEV-474 (docs/specs/PROJECT_SETTINGS.md). */
 const SECTIONS = ["goals", "agents", "statuses", "lists", "basics"] as const
 
 type AutosaveField = "name" | "description" | "color" | "goals"
