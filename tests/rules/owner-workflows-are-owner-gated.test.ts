@@ -24,6 +24,7 @@ const OWNER_ONLY = [
   'agent-run.yml',
   'agent-ship.yml',
   'copilot-setup-steps.yml',
+  'credential-expiry.yml',
   'fixall.yml',
   'fixstuff.yml',
   'image-tag-published.yml',
