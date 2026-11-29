@@ -162,6 +162,7 @@
   "users/me/route.ts": "all:user:read,user:write",
   "users/me/settings/route.ts": "all:user:read,user:write",
   "users/me/smart-tasks/route.ts": "all:user:read,user:write",
+  "users/me/unconnected-agent-tasks/route.ts": "all:user:read",
   "users/me/verify-email/route.ts": "all:user:write",
   "users/me/webhook-delivery-policy/route.ts": "all:user:read,user:write",
   "users/me/webhook-settings/route.ts": "all:user:read,user:write",

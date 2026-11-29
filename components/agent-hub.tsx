@@ -33,6 +33,7 @@
  */
 
 import { useTranslations } from '@/lib/i18n/client'
+import { useUnconnectedAgentTaskCounts } from '@/hooks/use-unconnected-agent-task-counts'
 import { RichMessage } from '@/components/shared/RichMessage'
 import { BRAND } from '@/lib/brand/config'
 import { LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
@@ -224,6 +225,7 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
   const [loading, setLoading] = useState(true)
   const [savingMode, setSavingMode] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
+  const unconnectedTaskCounts = useUnconnectedAgentTaskCounts()
   const [connecting, setConnecting] = useState<{ rowKey: string; stage: 'choose' | 'self' } | null>(null)
 
   const refreshCredentials = () => {
@@ -348,6 +350,16 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
                 <div className="text-xs theme-text-muted truncate">
                   {identity}@{BRAND.agentEmailDomain}
                 </div>
+                {!status.connected && (unconnectedTaskCounts[`${identity}@${BRAND.agentEmailDomain}`] ?? 0) > 0 && (
+                  <div className="text-xs text-warning" data-testid="agent-unconnected-tasks">
+                    {t(
+                      unconnectedTaskCounts[`${identity}@${BRAND.agentEmailDomain}`] === 1
+                        ? 'settingsPages.aiAgents.hub.tasksWhileNotConnectedOne'
+                        : 'settingsPages.aiAgents.hub.tasksWhileNotConnectedMany',
+                      { count: String(unconnectedTaskCounts[`${identity}@${BRAND.agentEmailDomain}`]) }
+                    )}
+                  </div>
+                )}
                 <div className="text-xs theme-text-muted">
                   {t(OWNERSHIP_LABEL_KEY[ownership])}
                   {' · '}
