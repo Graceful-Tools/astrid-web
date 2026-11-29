@@ -21,6 +21,7 @@ import {
   GUARDRAILS_MAX,
   STATEMENT_MAX_CHARS,
   goalFreshness,
+  goalProgress,
   goalSparkValues,
   type GoalMetric,
   type GoalsAndGuardrails,
@@ -33,6 +34,8 @@ import {
 interface ProjectGoalsEditorProps {
   value: GoalsAndGuardrails
   onChange: (value: GoalsAndGuardrails) => void
+  /** Tasks that reported serving each goal, by goal id: the count the board's goals strip shows (ADEV-429). */
+  workByGoal?: Record<string, number>
 }
 
 /** React keys for rows added here. Dropped before saving, so the server assigns g1, r1… */
@@ -88,7 +91,7 @@ function Field({ id, label, children }: { id: string; label: string; children: R
   )
 }
 
-export function ProjectGoalsEditor({ value, onChange }: ProjectGoalsEditorProps) {
+export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoalsEditorProps) {
   const { t } = useTranslations()
   const locale = useLocale()
 
@@ -150,6 +153,8 @@ export function ProjectGoalsEditor({ value, onChange }: ProjectGoalsEditorProps)
           const freshness = goalFreshness(goal)
           const reading = metric?.current !== undefined ? String(metric.current) : goal.current
           const age = freshness ? formatRelativeFromNow(-freshness.ageMs, locale) : ""
+          const progress = goalProgress(goal)
+          const served = workByGoal?.[goal.id] ?? 0
           return (
             <Card key={goal.id} testId="project-goal-row">
               <div className="flex items-center justify-between gap-2">
@@ -272,6 +277,13 @@ export function ProjectGoalsEditor({ value, onChange }: ProjectGoalsEditorProps)
                     onChange={event => setGoal(index, { current: event.target.value })}
                   />
                 </Field>
+              )}
+              {(progress || served > 0) && (
+                <p className="text-xs theme-text-secondary" data-testid="project-goal-live">
+                  {progress?.percent != null && <span>{t("projectMode.goals.progressValue", { percent: String(progress.percent) })}</span>}
+                  {progress?.met && <span className="ml-2">{t("projectMode.goals.targetMet")}</span>}
+                  {served > 0 && <span className="ml-2">{t("projectMode.goals.workServed", { count: String(served) })}</span>}
+                </p>
               )}
               {metric && (
                 <details className="text-xs" data-testid="project-goal-more">
