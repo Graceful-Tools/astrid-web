@@ -16,7 +16,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import React from 'react'
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { AgentHub } from '@/components/agent-hub'
 import { applyBrandToMessages } from '@/lib/brand/i18n-values'
@@ -80,15 +80,17 @@ describe('the run-mode control says what the sentence above it calls it (AWTD-15
     )
     await screen.findByText('Gemini')
 
-    // The run-mode buttons are the pressable ones; every row offers "I run it",
-    // and the rows Astrid can execute offer "Astrid runs it" too.
-    const labels = screen.getAllByRole('button').filter((button) => button.hasAttribute('aria-pressed')).map((button) => button.textContent)
-    expect(labels).toContain(named.selfRuns)
-    expect(labels).toContain(named.astridRuns)
+    // The control is the Connect an agent flow's one question (ADEV-416): open it
+    // from a row. Every row offers "I run it"; Astrid can execute Claude's too.
+    fireEvent.click(screen.getAllByTestId('connect-agent-open')[0])
+    const self = (await screen.findByTestId('connect-agent-self')).textContent ?? ''
+    const astrid = screen.getByTestId('connect-agent-astrid').textContent ?? ''
+    expect(self).toContain(named.selfRuns)
+    expect(astrid).toContain(named.astridRuns)
     // Nothing on the control is left in English where the locale has its own word.
     if (locale !== 'en') {
-      expect(labels).not.toContain('I run it')
-      expect(labels).not.toContain('Off')
+      expect(self).not.toContain('I run it')
+      expect(astrid).not.toContain('Astrid runs it')
     }
     unmount()
   })

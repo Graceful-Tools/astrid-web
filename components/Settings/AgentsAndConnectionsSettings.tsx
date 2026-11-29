@@ -10,11 +10,14 @@ import { ConnectionsListView, useConnectionsSource } from "@/components/connecti
 import { GitHubConnectionCard } from "@/components/Settings/GitHubConnectionCard"
 import { SyncServicesCard } from "@/components/Settings/SyncServicesCard"
 import { SomethingElseConnections } from "@/components/Settings/SomethingElseConnections"
+import { AddConnectionDialog } from "@/components/Settings/ConnectionFlows"
+import { connectionEntry, type ConnectionDirection } from "@/lib/connections/catalog"
+import { useSearchParams } from "next/navigation"
 import { agentServiceLabel } from "@/lib/ai/agent-config"
 import { apiGet, apiPatch } from "@/lib/api"
 import { useTranslations } from "@/lib/i18n/client"
 import { RichMessage } from "@/components/shared/RichMessage"
-import { Brain, FileText, Bot, Check } from "lucide-react"
+import { Brain, FileText, Bot, Check, Plus } from "lucide-react"
 import Image from "next/image"
 import type { V1Connection } from "@/lib/api-contracts/v1-ios-shapes"
 
@@ -176,18 +179,24 @@ function SectionCard({
   section,
   title,
   description,
+  action,
   children,
 }: {
   section: string
   title: string
   description: string
+  /** The section's one button (Add). */
+  action?: ReactNode
   children: ReactNode
 }) {
   return (
     <Card data-agents-connections-section={section} className="theme-bg-secondary theme-border">
-      <CardHeader>
-        <CardTitle className="theme-text-primary">{title}</CardTitle>
-        <CardDescription className="theme-text-muted">{description}</CardDescription>
+      <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
+        <div className="space-y-1.5">
+          <CardTitle className="theme-text-primary">{title}</CardTitle>
+          <CardDescription className="theme-text-muted">{description}</CardDescription>
+        </div>
+        {action}
       </CardHeader>
       <CardContent className="space-y-4">{children}</CardContent>
     </Card>
@@ -199,7 +208,26 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
   const { t } = useTranslations()
   const source = useConnectionsSource()
   const [openRequest, setOpenRequest] = useState<{ key: string; at: number } | null>(null)
+  const [adding, setAdding] = useState<{ direction: ConnectionDirection; entryId: string | null } | null>(null)
+  const [somethingElseRequest, setSomethingElseRequest] = useState<number | null>(null)
   const appName = BRAND.appName
+
+  // A tool's stable direct link (`connectionDirectLink`) opens the Add flow on that tool.
+  const connectParam = useSearchParams()?.get('connect') ?? null
+  useEffect(() => {
+    if (!connectParam) return
+    const entry = connectionEntry(connectParam)
+    if (entry) setAdding({ direction: entry.direction, entryId: entry.id })
+  }, [connectParam])
+
+  const openGithub = () =>
+    document.querySelector('[data-testid="github-connection-card"]')?.scrollIntoView?.()
+  const addButton = (direction: ConnectionDirection) => (
+    <Button size="sm" data-add-connection={direction} onClick={() => setAdding({ direction, entryId: null })}>
+      <Plus className="w-4 h-4 mr-1" />
+      {t("settingsPages.agentsConnections.flows.add.button")}
+    </Button>
+  )
 
   // Section 2 holds what works as the user; an agent's connections are on its
   // row and the webhook server is under "Astrid can access".
@@ -253,15 +281,17 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
           section="access-astrid"
           title={t("settingsPages.agentsConnections.sections.canAccessApp.title", { appName })}
           description={t("settingsPages.agentsConnections.sections.canAccessApp.description")}
+          action={addButton('inbound')}
         >
           <ConnectionsListView source={source} include={worksAsUser} />
-          <SomethingElseConnections />
+          <SomethingElseConnections openRequest={somethingElseRequest} />
         </SectionCard>
 
         <SectionCard
           section="astrid-accesses"
           title={t("settingsPages.agentsConnections.sections.appCanAccess.title", { appName })}
           description={t("settingsPages.agentsConnections.sections.appCanAccess.description", { appName })}
+          action={addButton('outbound')}
         >
           {CAPABILITIES.githubConnection && <GitHubConnectionCard />}
           <div className="space-y-2">
@@ -273,6 +303,18 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
           <SyncServicesCard />
           <ConnectionsListView source={source} include={isWebhook} hideWhenEmpty />
         </SectionCard>
+
+        <AddConnectionDialog
+          open={adding !== null}
+          onOpenChange={open => {
+            if (!open) setAdding(null)
+          }}
+          direction={adding?.direction ?? 'inbound'}
+          initialEntryId={adding?.entryId}
+          onChanged={() => source.reload()}
+          onOpenGithub={openGithub}
+          onOpenOAuthApp={() => setSomethingElseRequest(Date.now())}
+        />
 
         {/* List Instructions Tip */}
         <Card className="theme-bg-secondary theme-border border-dashed">

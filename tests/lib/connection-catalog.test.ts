@@ -5,7 +5,10 @@ import {
   connectionEntry,
   connectionForLoopTab,
   connectionForPreset,
+  connectionDirectLink,
+  connectionForAgent,
   enabledConnectionCatalog,
+  searchConnectionCatalog,
 } from '@/lib/connections/catalog'
 import { INTEGRATION_METHODS } from '@/lib/integration-registry'
 import { OAUTH_REDIRECT_PRESETS, oauthClientPreset } from '@/lib/oauth/oauth-client-presets'
@@ -42,7 +45,8 @@ describe('connection catalog (ADEV-412)', () => {
       'claude-code', 'copilot', 'codex', 'muse', 'gemini-cli', 'cursor', 'github-actions',
       'webhook-server', 'chatgpt-actions', 'custom-agent', 'rest-api', 'astrid-sdk',
     ]
-    expect(CONNECTION_CATALOG.map((e) => e.id).sort()).toEqual([...expected].sort())
+    const inbound = CONNECTION_CATALOG.filter((e) => e.direction === 'inbound')
+    expect(inbound.map((e) => e.id).sort()).toEqual([...expected].sort())
     for (const tab of ['claude-code', 'copilot', 'codex', 'muse', 'github', 'gemini', 'cursor']) {
       expect(CONNECTION_CATALOG.filter((e) => e.loopTab === tab), tab).toHaveLength(1)
     }
@@ -64,6 +68,31 @@ describe('connection catalog (ADEV-412)', () => {
     for (const method of INTEGRATION_METHODS.filter((m) => m.id !== 'mcp')) {
       const entry = CONNECTION_CATALOG.find((e) => e.name === method.name)
       expect(entry?.discovery?.tagline, method.id).toBe(method.tagline)
+    }
+  })
+
+  it('filters the picker by direction and by what the user types (ADEV-416)', () => {
+    expect(searchConnectionCatalog('inbound', '').every((e) => e.direction === 'inbound')).toBe(true)
+    expect(searchConnectionCatalog('outbound', '').map((e) => e.id)).toContain('github')
+    expect(searchConnectionCatalog('inbound', 'CURSOR').map((e) => e.id)).toEqual(['cursor'])
+    expect(searchConnectionCatalog('inbound', 'zzz-nothing')).toEqual([])
+    // A script, a server, a custom agent or your own app are behind "Something else", not in the flat list.
+    expect(searchConnectionCatalog('inbound', '').map((e) => e.id)).not.toContain('webhook-server')
+    expect(searchConnectionCatalog('inbound', '', { somethingElse: true }).map((e) => e.id)).toEqual(
+      expect.arrayContaining(['webhook-server', 'rest-api'])
+    )
+  })
+
+  it('gives every tool a stable direct link and every agent its sign-in entry (ADEV-416)', () => {
+    expect(connectionDirectLink('claude-code')).toBe('/settings/agents-connections?connect=claude-code')
+    expect(connectionForAgent('claude')?.id).toBe('claude-code')
+    expect(connectionForAgent('gemini')?.id).toBe('gemini-cli')
+    expect(connectionForAgent('nobody')).toBeUndefined()
+  })
+
+  it('names the service every provider-key entry stores its key under', () => {
+    for (const entry of CONNECTION_CATALOG.filter((e) => e.method === 'provider-key')) {
+      expect(entry.service, entry.id).toBeTruthy()
     }
   })
 

@@ -8,7 +8,7 @@
  */
 
 import { BRAND } from '@/lib/brand/config'
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { OAuthAppManager } from "@/components/oauth-app-manager"
@@ -112,12 +112,20 @@ function OpenApiIntegration() {
   )
 }
 
-export function SomethingElseConnections() {
+export function SomethingElseConnections({ openRequest }: { openRequest?: number | null } = {}) {
   const { t } = useTranslations()
   const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+
+  // "Something else → OAuth app" in the Add flow asks for this section to open.
+  useEffect(() => {
+    if (!openRequest) return
+    setOpen(true)
+    ref.current?.scrollIntoView?.({ block: 'start' })
+  }, [openRequest])
 
   return (
-    <div className="rounded-lg border theme-border">
+    <div ref={ref} className="rounded-lg border theme-border">
       <button
         type="button"
         aria-expanded={open}
