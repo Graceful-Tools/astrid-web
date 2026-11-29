@@ -410,7 +410,7 @@ export async function createTaskWithSideEffects(args: {
     requireListMembership: requireAssigneeListMembership === true,
   })
   if (!assigneeAuthorized.ok) {
-    return { ok: false, status: assigneeAuthorized.status, error: assigneeAuthorized.error }
+    return assigneeAuthorized
   }
 
   // ── Dates ─────────────────────────────────────────────────────────────────
@@ -916,7 +916,7 @@ export async function updateTaskWithSideEffects(args: {
       requireListMembership: requireAssigneeListMembership === true,
     })
     if (!authorized.ok) {
-      return { ok: false, status: authorized.status, error: authorized.error }
+      return authorized
     }
 
     data.assigneeId = authorized.assigneeIds[0] ?? null

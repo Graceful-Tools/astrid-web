@@ -5,6 +5,9 @@
  * and optimistic concurrency control via If-Unmodified-Since.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+// ADEV-422: connection is its own rule (tests/services/assignee-not-connected-adev-422.test.ts).
+vi.mock('@/lib/ai/assignable-agents', () => ({ findNotConnectedAgentAssignees: vi.fn(async () => []) }))
 import { NextRequest } from 'next/server'
 // AWTD-1462: reminders, notifications, stats and dependents run after the
 // response (a task-updated job); held here and flushed before asserting.

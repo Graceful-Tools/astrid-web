@@ -24,6 +24,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach , type Mock } from 'vitest'
+
+// ADEV-422: connection is its own rule (tests/services/assignee-not-connected-adev-422.test.ts).
+vi.mock('@/lib/ai/assignable-agents', () => ({ findNotConnectedAgentAssignees: vi.fn(async () => []) }))
 import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
