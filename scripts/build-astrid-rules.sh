@@ -33,6 +33,7 @@
 #   fixtures/results.json     (core-owned, D74; the Pending results lane, ADEV-274; in core from 855d086)
 #   fixtures/tradeoff.json    (core-owned, D72/D73/D75; trade-off policy, ADEV-273; in core from 7bc3e219)
 #   fixtures/hand-back.json   (core-owned, ADEV-399; Reply, Reassign & Ready target; tests/lib/core-rules-hand-back-adev-408.test.ts)
+#   fixtures/agents-connections.json (core-owned, ADEV-441; Agents & Connections rules; tests/lib/core-rules-agents-connections-adev-441.test.ts)
 #   fixtures/decisions.json  (tests/lib/core-rules-decisions-parity.test.ts, AWTD-1626)
 #   brand/schema.json         the brand profile schema (tests/brands/core-brand-schema-awtd-1589.test.ts)
 #
@@ -80,7 +81,7 @@ cp -R "$out/node" "$pkg/node"
 cp -R "$out/web" "$pkg/web"
 # The glue is CommonJS; say so, so a "type": "module" anywhere above it cannot change how it loads.
 printf '{ "type": "commonjs" }\n' >"$pkg/node/package.json"
-for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects orchestration results tradeoff hand-back; do
+for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects orchestration results tradeoff hand-back agents-connections; do
   cp "$tree/contracts/fixtures/$fixture.json" "$pkg/fixtures/$fixture.json"
 done
 # The brand profile schema at that revision: tests/brands/core-brand-schema-awtd-1589.test.ts

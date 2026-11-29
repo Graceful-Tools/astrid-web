@@ -4,10 +4,16 @@ import { connectionEntry, connectionForPreset, type OAuthClientPreset } from '@/
 
 export type { OAuthClientPreset }
 
-/** The redirect URIs a tool's own sign-in uses, from its connection catalog entry (ADEV-412). */
+/**
+ * The redirect URIs a tool's own sign-in uses, from its connection catalog entry (ADEV-412). Read
+ * when asked, not at import: the catalog is astrid-core's (ADEV-441), and in the browser it answers
+ * once the door has loaded.
+ */
 export const OAUTH_REDIRECT_PRESETS = {
-  vscodeCopilot: connectionEntry('copilot')?.redirectUris ?? [],
-} as const
+  get vscodeCopilot(): readonly string[] {
+    return connectionEntry('copilot')?.redirectUris ?? []
+  },
+}
 
 export function mergeOAuthRedirectUris(currentValue: string, preset: readonly string[]): string {
   const currentUris = currentValue

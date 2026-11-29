@@ -21,3 +21,13 @@ export function useListPermissionsState(): ListPermissionsState {
   }, [])
   return useSyncExternalStore(subscribeBrowserListPermissions, browserListPermissionsState, pendingOnServer)
 }
+
+/**
+ * Whether astrid-core's browser door has settled (loaded, or will never load), starting the load at
+ * mount. False on the server and on the first client render, so hydration matches. For a page
+ * outside the app shell that draws core data, such as the connection catalog (ADEV-441): the shell
+ * holds its skeleton until the door has loaded, a page outside it waits for this instead.
+ */
+export function useBrowserCoreRulesSettled(): boolean {
+  return useListPermissionsState() !== 'pending'
+}

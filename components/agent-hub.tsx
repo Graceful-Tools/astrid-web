@@ -49,9 +49,12 @@ import { ProviderKeyEditor, type KeyStatus } from '@/components/Settings/Provide
 import { ConnectionsListView, useConnectionsSource, type ConnectionsSource } from '@/components/connections-list'
 import {
   CUSTOM_AGENTS_ROW_KEY,
+  agentIdentity,
   agentRowStatus,
+  agentRows,
   sectionForConnection,
-  type AgentRowMailboxes,
+  type AgentMode,
+  type AgentRow,
 } from '@/lib/connections/agent-row-connections'
 import type { V1Connection } from '@/lib/api-contracts/v1-ios-shapes'
 import { Bot, Check, ChevronDown, ChevronUp, Loader2 } from "lucide-react"
@@ -59,77 +62,13 @@ import Link from 'next/link'
 import { toast } from '@/hooks/use-toast'
 import { apiPut } from '@/lib/api'
 
-type Mode = 'api' | 'polling' | 'webhook' | 'off'
+type Mode = AgentMode
 
-interface AgentRowConfig {
-  key: string
-  label: string
-  /** Mailbox whose stored mode this row controls (codex row → openai). */
-  modeMailbox: string
-  /** Provider whose credential backs "Astrid runs it". */
-  service: string
-  /** Identity the polling queue answers to. */
-  pollMailbox: string
-  /** Identity shown per mode — the codex row's is mode-dependent. */
-  identityFor: (mode: Mode) => string
-  keyPlaceholder?: string
-  keyDocsUrl?: string
-  /** Copilot authenticates with GitHub OAuth, not a pasted key. */
-  oauth?: boolean
-}
-
-const ROWS: AgentRowConfig[] = [
-  {
-    key: 'claude',
-    label: 'Claude',
-    modeMailbox: 'claude',
-    service: 'claude',
-    pollMailbox: 'claude',
-    identityFor: () => 'claude',
-    keyPlaceholder: 'sk-ant-...',
-    keyDocsUrl: 'https://docs.anthropic.com/claude/reference/getting-started',
-  },
-  {
-    key: 'codex',
-    label: 'Codex',
-    modeMailbox: 'openai',
-    service: 'openai',
-    pollMailbox: 'codex',
-    identityFor: mode => (mode === 'polling' ? 'codex' : 'openai'),
-    keyPlaceholder: 'sk-...',
-    keyDocsUrl: 'https://platform.openai.com/docs/api-reference',
-  },
-  {
-    // Like Claude: the Muse Code CLI polls muse@, or Astrid runs it on a Meta
-    // Model API key (AWTD-1053). One identity either way.
-    key: 'muse',
-    label: 'Muse',
-    modeMailbox: 'muse',
-    service: 'muse',
-    pollMailbox: 'muse',
-    identityFor: () => 'muse',
-    keyDocsUrl: 'https://developer.meta.com/ai/',
-  },
-  {
-    key: 'copilot',
-    label: 'GitHub Copilot',
-    modeMailbox: 'copilot',
-    service: 'copilot',
-    pollMailbox: 'copilot',
-    identityFor: () => 'copilot',
-    oauth: true,
-  },
-  {
-    key: 'gemini',
-    label: 'Gemini',
-    modeMailbox: 'gemini',
-    service: 'gemini',
-    pollMailbox: 'gemini',
-    identityFor: () => 'gemini',
-    keyPlaceholder: 'AIza...',
-    keyDocsUrl: 'https://aistudio.google.com/apikey',
-  },
-]
+/**
+ * The agent rows (Claude, Codex, Muse, GitHub Copilot, Gemini), in order, with their mailboxes,
+ * provider and key hints: astrid-core's `agentRows` (ADEV-441), so every app shows the same rows.
+ */
+type AgentRowConfig = AgentRow
 
 /**
  * How many agent rows the hub renders.
@@ -138,22 +77,18 @@ const ROWS: AgentRowConfig[] = [
  * `toHaveLength(4)` went red the moment Muse was added, which is precisely the
  * "one agent, many places to remember" problem AWTD-937 set out to remove.
  */
-export const AGENT_HUB_ROW_COUNT = ROWS.length
+export function agentHubRowCount(): number {
+  return agentRows().length
+}
 
 /**
  * Every mailbox the hub writes a mode for. Exported so a test can hold this
  * table against the server's rules instead of trusting them to agree — they
  * did not (task 42349da6).
  */
-export const AGENT_HUB_MODE_MAILBOXES: readonly string[] = ROWS.map(row => row.modeMailbox)
-
-const MODES: Mode[] = ['api', 'polling', 'webhook', 'off']
-
-/** Every mailbox a row can author as, across all its modes. */
-const ROW_MAILBOXES: AgentRowMailboxes[] = ROWS.map(row => ({
-  key: row.key,
-  mailboxes: [...new Set([row.modeMailbox, row.pollMailbox, ...MODES.map(mode => row.identityFor(mode))])],
-}))
+export function agentHubModeMailboxes(): readonly string[] {
+  return agentRows().map(row => row.modeMailbox)
+}
 
 /**
  * Which agent row a connection is filed on, or null when it is not an agent's
@@ -161,13 +96,13 @@ const ROW_MAILBOXES: AgentRowMailboxes[] = ROWS.map(row => ({
  * sections show only what this returns null for).
  */
 export function agentRowKeyForConnection(connection: V1Connection): string | null {
-  const placement = sectionForConnection(connection, ROW_MAILBOXES)
+  const placement = sectionForConnection(connection)
   return placement.section === 'agent' ? placement.rowKey : null
 }
 
 /** The row whose agent runs on this provider's key, for "Used by" on a key. */
 export function agentHubRowForService(service: string): { key: string; label: string } | null {
-  const row = ROWS.find(candidate => candidate.service === service)
+  const row = agentRows().find(candidate => candidate.service === service)
   return row ? { key: row.key, label: row.label } : null
 }
 
@@ -300,7 +235,8 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
     return <div className="h-40 theme-bg-tertiary rounded-lg animate-pulse" />
   }
 
-  const connectingRow = connecting ? ROWS.find(row => row.key === connecting.rowKey) : undefined
+  const rows = agentRows()
+  const connectingRow = connecting ? rows.find(row => row.key === connecting.rowKey) : undefined
 
   return (
     <div className="space-y-3">
@@ -312,18 +248,18 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
         </div>
       )}
 
-      {ROWS.map(row => {
+      {rows.map(row => {
         const mode = (modes[row.modeMailbox] as Mode) || 'polling'
         const ownership = ownershipOf(mode)
         const isExpanded = expanded === row.key
-        const identity = row.identityFor(mode)
+        const identity = agentIdentity(row, mode)
         const keyStatus = keys[row.service]
         const status = agentRowStatus({
           mode,
           credentialConfigured: row.oauth ? copilotConnected : keyStatus?.hasKey === true,
           attached: attachedTo(row.key),
           webhookActive,
-          lastWorkedAt: ROW_MAILBOXES.find(candidate => candidate.key === row.key)?.mailboxes
+          lastWorkedAt: row.mailboxes
             .map(mailbox => lastWorkedAt[`${mailbox}@${BRAND.agentEmailDomain}`] ?? null)
             .reduce<string | null>((latest, at) => (at && (!latest || at > latest) ? at : latest), null),
         })

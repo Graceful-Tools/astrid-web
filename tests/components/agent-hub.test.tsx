@@ -15,7 +15,7 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
-import { AgentHub, AGENT_HUB_ROW_COUNT, AGENT_HUB_MODE_MAILBOXES } from '@/components/agent-hub'
+import { AgentHub, agentHubRowCount, agentHubModeMailboxes } from '@/components/agent-hub'
 import { isModeLockedToPolling, isModeSettableFor } from '@/lib/ai/agent-execution-mode'
 import { BRAND } from '@/lib/brand/config'
 
@@ -124,7 +124,7 @@ describe('AgentHub — Connect an agent (ADEV-416)', () => {
     render(<AgentHub />)
     await screen.findByText(`claude@${BRAND.agentEmailDomain}`)
 
-    expect(screen.getAllByTestId('connect-agent-open')).toHaveLength(AGENT_HUB_ROW_COUNT)
+    expect(screen.getAllByTestId('connect-agent-open')).toHaveLength(agentHubRowCount())
     fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
     expect(screen.queryByRole('button', { name: /Native coding harness/ })).not.toBeInTheDocument()
     expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
@@ -267,11 +267,11 @@ describe('AgentHub — Manage', () => {
  *
  * It survived because the tests above mock apiPut, so the client never sees a
  * rejection, and nothing held this table against the server's rules. This case
- * is that missing join — it reads ROWS and asks the real predicate, so adding
+ * is that missing join — it reads the rows and asks the real predicate, so adding
  * a harness agent to the hub fails here rather than in someone's console.
  */
 describe('the hub only offers modes the server accepts (task 42349da6)', () => {
-  it.each([...AGENT_HUB_MODE_MAILBOXES])('%s takes the modes its row can send', mailbox => {
+  it.each([...agentHubModeMailboxes()])('%s takes the modes its row can send', mailbox => {
     // Every row offers "I run it" and "Off", so both must always be settable.
     expect(isModeSettableFor(mailbox, 'polling'), `${mailbox} polling`).toBe(true)
     expect(isModeSettableFor(mailbox, 'off'), `${mailbox} off`).toBe(true)
@@ -286,7 +286,7 @@ describe('the hub only offers modes the server accepts (task 42349da6)', () => {
     // Muse was this guard's locked example. Today no hub row is locked — the
     // Codex row points at `openai` — so the it.each above covers the unlocked
     // half only. A harness-only row added later is caught by it.each again.
-    expect(AGENT_HUB_MODE_MAILBOXES).toContain('muse')
+    expect(agentHubModeMailboxes()).toContain('muse')
     expect(isModeLockedToPolling('muse')).toBe(false)
   })
 })

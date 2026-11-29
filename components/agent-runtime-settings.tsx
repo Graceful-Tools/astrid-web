@@ -30,7 +30,7 @@ import {
   mcpUrlFor,
   type LoopHarness,
 } from '@/lib/agent-skill/loop-recipes'
-import { CONNECTION_CATALOG } from '@/lib/connections/catalog'
+import { connectionCatalog } from '@/lib/connections/catalog'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -75,17 +75,17 @@ const DEFAULT_HARNESS: Record<string, string> = {
  * lets one "connect your coding agent" card serve every harness without first
  * asking the reader which agent row they came from.
  */
-const TAB_MAILBOX: Record<string, string> = Object.fromEntries(
-  CONNECTION_CATALOG.filter((entry) => entry.loopTab).map((entry) => [entry.loopTab, entry.worksAs.agents[0]])
-)
+function tabMailbox(tab: string): string | undefined {
+  return connectionCatalog().find((entry) => entry.loopTab === tab)?.worksAs.agents[0]
+}
 
 /** Every harness tab, in display order. */
 const ALL_TABS: readonly string[] = ['claude-code', 'copilot', 'codex', 'muse', 'github', 'gemini', 'cursor']
 
 /** Tab names come from the connection catalog (ADEV-412). */
-const TAB_LABELS: Record<string, string> = Object.fromEntries(
-  CONNECTION_CATALOG.filter((entry) => entry.loopTab).map((entry) => [entry.loopTab, entry.name])
-)
+function tabLabel(tab: string): string | undefined {
+  return connectionCatalog().find((entry) => entry.loopTab === tab)?.name
+}
 
 /**
  * Which tabs a PINNED agent identity shows. A pinned row already knows what
@@ -189,7 +189,7 @@ export function AgentLoopRecipes({
 }: {
   /**
    * Pin every tab to one agent identity (the per-agent runtime rows do this).
-   * Omitted, each tab uses that harness's own identity via TAB_MAILBOX.
+   * Omitted, each tab uses that harness's own identity via tabMailbox.
    */
   mailbox?: string
   origin: string
@@ -213,7 +213,7 @@ export function AgentLoopRecipes({
   const scheduleCmd = (harness: LoopHarness, tab: string) =>
     loopScheduleCommand(harness, { mailbox: agentFor(tab), origin, listId, claimRequired })
   const listClause = listId ? ` and listId "${listId}"` : ''
-  const agentFor = (tab: string) => mailbox ?? TAB_MAILBOX[tab] ?? 'claude'
+  const agentFor = (tab: string) => mailbox ?? tabMailbox(tab) ?? 'claude'
   const queueLine = (tab: string) => queueContractLine({ mailbox: agentFor(tab), listId, claimRequired })
   // Install steps serve the canonical queue skill's generated adapter, so a
   // recipe and the skill it installs cannot drift (lib/agent-skill).
@@ -287,7 +287,7 @@ ${workflow.content}`}
       {visibleTabs.length > 1 && (
         <TabsList className="flex flex-wrap h-auto">
           {visibleTabs.map(tab => (
-            <TabsTrigger key={tab} value={tab}>{TAB_LABELS[tab]}</TabsTrigger>
+            <TabsTrigger key={tab} value={tab}>{tabLabel(tab)}</TabsTrigger>
           ))}
         </TabsList>
       )}

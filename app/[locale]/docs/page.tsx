@@ -18,12 +18,15 @@ import {
 } from "lucide-react"
 import { scrollShellClassName } from "@/components/scroll-shell"
 import { enabledConnectionCatalog } from "@/lib/connections/catalog"
+import { useBrowserCoreRulesSettled } from "@/hooks/useBrowserCoreRules"
 import { START_HERE_PATH } from "@/lib/start-here/business-blueprint"
 
 export default function APIDocsPage() {
   const router = useRouter()
   const defaultOrigin = process.env.NEXT_PUBLIC_BASE_URL || `https://${BRAND.domain}`
   const [hostOrigin, setHostOrigin] = useState(defaultOrigin)
+  // The catalog is astrid-core's (ADEV-441): drawn once the browser door has loaded.
+  const coreSettled = useBrowserCoreRulesSettled()
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -342,7 +345,7 @@ export default function APIDocsPage() {
                 <span>Start Here: Run Your Business with Agents</span>
                 <ExternalLink className="w-4 h-4" />
               </Button>
-              {enabledConnectionCatalog().map((entry) => (
+              {(coreSettled ? enabledConnectionCatalog() : []).map((entry) => (
                 <Button
                   key={entry.id}
                   variant="outline"
