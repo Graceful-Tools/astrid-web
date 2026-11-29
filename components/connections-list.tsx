@@ -306,7 +306,7 @@ export function ConnectionsListView({ source, include, hideWhenEmpty }: Connecti
                       {t('settingsPages.connections.permissions.edit')}
                     </Button>
                   )}
-                  {connection.kind === 'accessToken' && connection.revocable && (
+                  {connection.kind === 'accessToken' && connection.revocable && connection.status === 'active' && (
                     <Button variant="ghost" size="sm" onClick={() => setRotateTarget(connection)}>
                       <RefreshCw className="w-4 h-4 mr-1" />
                       {t('settingsPages.connections.rotate.action')}

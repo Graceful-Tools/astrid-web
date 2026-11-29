@@ -242,6 +242,7 @@ describe('listConnections', () => {
     }])
     const rows = await listConnections('user-1')
     expect(rows.find(r => r.kind === 'oauthClient')).toMatchObject({ status: 'disabled', revocable: false })
-    expect(rows.find(r => r.kind === 'accessToken')).toMatchObject({ status: 'expired', revocable: false })
+    // ADEV-453: an expired token is still a live row in the table; it must stay removable.
+    expect(rows.find(r => r.kind === 'accessToken')).toMatchObject({ status: 'expired', revocable: true })
   })
 })
