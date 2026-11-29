@@ -1640,6 +1640,15 @@
         "usedBy": "Used by {agent}",
         "manage": "Manage"
       },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
+      },
       "somethingElse": {
         "title": "Something else",
         "description": "A script, a server, a custom agent or your own app."
