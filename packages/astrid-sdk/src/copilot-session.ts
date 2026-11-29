@@ -10,9 +10,29 @@
  */
 
 import { isAbsolute, join, relative, resolve } from 'node:path'
-import type { CreateSessionOptions, PermissionHandler } from '@microsoft/copilot-sdk'
 
 import type { HarnessProcess } from './run.js'
+
+/**
+ * The parts of the SDK's types this file uses, declared here rather than imported: the root
+ * typecheck reaches this file through cli.ts, and only packages/astrid-sdk installs the SDK.
+ */
+export type PermissionRequest =
+  | { kind: 'read'; path: string }
+  | { kind: 'write'; fileName: string }
+  | { kind: 'shell'; possibleUrls: unknown[]; possiblePaths: string[] }
+  | { kind: 'mcp'; serverName: string }
+  | { kind: 'url' | 'memory' | 'custom-tool' }
+export type PermissionDecision = { kind: 'approve-once' } | { kind: 'reject'; feedback: string }
+export type PermissionHandler = (request: PermissionRequest) => PermissionDecision
+export interface CreateSessionOptions {
+  workingDirectory: string
+  mcp: { servers: Record<string, { type: 'stdio'; command: string; args: string[]; env: Record<string, string>; tools: string[] }> }
+  permissions: { onRequest: PermissionHandler }
+}
+
+/** The SDK's package name, held in a variable so the root typecheck does not resolve it. */
+const COPILOT_SDK = '@microsoft/copilot-sdk'
 
 /** The name Astrid's MCP server is registered under; the only server a session may call. */
 export const ASTRID_MCP_SERVER = 'astrid'
@@ -52,7 +72,7 @@ export interface CopilotHarnessProcess extends HarnessProcess {
 }
 
 const loadSdk = async (): Promise<CopilotSdkModule> =>
-  (await import('@microsoft/copilot-sdk')) as unknown as CopilotSdkModule
+  (await import(COPILOT_SDK)) as unknown as CopilotSdkModule
 
 /** Whether `path` is the worktree or inside it. */
 export function insideWorktree(root: string, path: string): boolean {

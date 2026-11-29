@@ -4,7 +4,7 @@
  * transport, the permission allow-list, and the fallback to `copilot -p`.
  */
 import { describe, expect, it, vi } from 'vitest'
-import type { PermissionRequest } from '@microsoft/copilot-sdk'
+import type { PermissionRequest } from './copilot-session.js'
 import {
   ASTRID_MCP_SERVER,
   insideWorktree,

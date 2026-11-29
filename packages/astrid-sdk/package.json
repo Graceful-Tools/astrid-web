@@ -54,6 +54,6 @@
     "vitest": "^4.1.11"
   },
   "dependencies": {
-    "@microsoft/copilot-sdk": "^2.0.4"
+    "@microsoft/copilot-sdk": "2.0.4"
   }
 }
