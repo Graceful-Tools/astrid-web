@@ -136,8 +136,9 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
     // Re-pinned for ADEV-358: list_project_connectors and link_measurement_source appended after the goal-signal tools.
     // Re-pinned for ADEV-345: optional `agent` on create_task_attachment_upload and handoff_task.
     // Re-pinned for AWTD-1553: optional compact/maxDescriptionChars/limit/before on the three read tools.
+    // Re-pinned for ADEV-445: update_goal_measure takes `state` (ok / breached) beside `current`.
     expect(createHash('sha256').update(JSON.stringify(OAUTH_MCP_TOOLS)).digest('hex')).toBe(
-      '29af27ccbaa3064fabb8ab526ee3e119683cdfb1962dc506aecbe3d0feb459cb',
+      '0c42693cc4b11bb9a64f2094252ac7f613f37d0789111a9bf0a4b7dda30ca9f0',
     )
   })
 

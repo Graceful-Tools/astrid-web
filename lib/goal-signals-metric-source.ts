@@ -16,6 +16,7 @@
 
 import { generateWebhookHeaders } from '@/lib/webhook-signature'
 import { assertPublicOutboundUrl } from '@/lib/security/outbound-url'
+import { isMetricState, type MetricState } from '@/lib/goals-guardrails'
 
 export const METRIC_SOURCE_CONTRACT = 'astrid.metric-source/v1'
 export const METRIC_SOURCE_TIMEOUT_MS = 10_000
@@ -44,8 +45,10 @@ export type MetricStatus = 'ok' | 'no_data' | 'unknown_metric'
 export interface MetricReading {
   key: string
   status: MetricStatus
-  /** Present only when `status` is `ok`, and always finite then. */
+  /** Present with `status` `ok` unless the metric answers a `state`, and always finite then. */
   value?: number
+  /** A metric may answer ok / breached instead of a number (ADEV-445). Never present with `value`. */
+  state?: MetricState
   unit?: string
   /** ISO timestamp of the reading. Present with `value`. */
   at?: string
@@ -100,11 +103,15 @@ function parseReading(raw: unknown, asked: Set<string>, now: Date): MetricReadin
   const status = raw.status
   if (status === 'no_data' || status === 'unknown_metric') return { key: raw.key, status }
   if (status !== 'ok') return null
-  const value = typeof raw.value === 'string' && raw.value.trim() ? Number(raw.value) : raw.value
-  if (typeof value !== 'number' || !Number.isFinite(value)) return null
   const at = typeof raw.at === 'string' ? Date.parse(raw.at) : NaN
+  // A number wins over a state: a source that sends both is still a numeric source.
+  const value = typeof raw.value === 'string' && raw.value.trim() ? Number(raw.value) : raw.value
+  const numeric = typeof value === 'number' && Number.isFinite(value)
+  if (!numeric && !isMetricState(raw.state)) return null
   if (Number.isNaN(at) || at > now.getTime() + FUTURE_SKEW_MS) return null
-  const reading: MetricReading = { key: raw.key, status: 'ok', value, at: new Date(at).toISOString() }
+  const reading: MetricReading = numeric
+    ? { key: raw.key, status: 'ok', value, at: new Date(at).toISOString() }
+    : { key: raw.key, status: 'ok', state: raw.state as MetricState, at: new Date(at).toISOString() }
   if (typeof raw.unit === 'string' && raw.unit.trim()) reading.unit = raw.unit.trim().slice(0, KEY_MAX_CHARS)
   if (typeof raw.url === 'string' && /^https:\/\//i.test(raw.url)) reading.url = raw.url.slice(0, 500)
   return reading

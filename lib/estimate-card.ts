@@ -100,7 +100,7 @@ export function guardrailRows(impacts: GuardrailImpact[], project: GoalsAndGuard
       high: impact.high,
       delta: rough ? null : impact.delta,
       ...(check?.unit ? { unit: check.unit } : {}),
-      reference: check && typeof check.current === 'number' ? check.threshold - check.current : null,
+      reference: check && typeof check.current === 'number' && typeof check.threshold === 'number' ? check.threshold - check.current : null,
       ...(!rough && impact.breachProbability !== undefined ? { breachProbability: impact.breachProbability } : {}),
     }
   })
