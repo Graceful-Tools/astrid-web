@@ -332,7 +332,7 @@ export function QuickAdd({
                 >
                   <Avatar className="w-6 h-6">
                     <AvatarImage src={selectedAssignee.image || undefined} alt={selectedAssignee.name || t('tasks.assignee')} />
-                    <AvatarFallback className="text-xs bg-theme-active">
+                    <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
                       {getInitials(selectedAssignee.name, selectedAssignee.email)}
                     </AvatarFallback>
                   </Avatar>

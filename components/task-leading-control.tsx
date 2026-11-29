@@ -182,7 +182,7 @@ function AssigneePhoto({
   return (
     <Avatar className={className} style={style}>
       <AvatarImage src={assignee?.image || undefined} />
-      <AvatarFallback className="text-xs bg-theme-active text-theme-secondary rounded-lg">
+      <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-lg">
         {assignee?.name?.slice(0, 2) || assignee?.email?.slice(0, 2) || '?'}
       </AvatarFallback>
     </Avatar>

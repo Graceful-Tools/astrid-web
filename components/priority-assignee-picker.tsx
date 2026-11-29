@@ -447,7 +447,7 @@ export function PriorityAssigneePicker({
                     >
                       <Avatar className="w-9 h-9 grayscale">
                         <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
-                        <AvatarFallback className="text-xs bg-theme-active text-theme-secondary">
+                        <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
                           {getInitials(user.name, user.email)}
                         </AvatarFallback>
                       </Avatar>
@@ -478,7 +478,7 @@ export function PriorityAssigneePicker({
                   >
                     <Avatar className="w-9 h-9">
                       <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
-                      <AvatarFallback className="text-xs bg-theme-active text-theme-secondary">
+                      <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
                         {getInitials(user.name, user.email)}
                       </AvatarFallback>
                     </Avatar>
