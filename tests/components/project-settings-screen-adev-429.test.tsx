@@ -55,15 +55,17 @@ describe('ADEV-429 project settings screen', () => {
       />,
     )
 
-  it('ADEV-429/430: sections run Goals & guardrails, Data sources, Agents, Statuses, Lists, Basics, with links to each', async () => {
+  it('ADEV-429/430/475: sections run Goals & guardrails, Agents, Statuses, Lists, Basics, with links to each and no Data sources', async () => {
     open()
-    const sections = ['goals', 'sources', 'agents', 'statuses', 'lists', 'basics'].map(id =>
+    const sections = ['goals', 'agents', 'statuses', 'lists', 'basics'].map(id =>
       screen.getByTestId(`project-settings-section-${id}`),
     )
     sections.slice(1).forEach((section, index) => {
       expect(sections[index].compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     })
-    expect(screen.getByTestId('project-settings-nav').querySelectorAll('a')).toHaveLength(6)
+    expect(screen.queryByTestId('project-settings-section-sources')).toBeNull()
+    expect(screen.queryByText('Data sources')).toBeNull()
+    expect(screen.getByTestId('project-settings-nav').querySelectorAll('a')).toHaveLength(5)
     // How ideas are judged sits inside Goals & guardrails, beside the goals (ADEV-430).
     expect(sections[0].contains(screen.getByTestId('project-settings-judged'))).toBe(true)
     expect(screen.getByTestId('project-settings-name')).toBeTruthy()

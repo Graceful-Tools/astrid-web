@@ -1846,7 +1846,6 @@
     "settingsCancel": "取消",
     "settingsSections": "分区",
     "settingsSection_goals": "目标与护栏",
-    "settingsSection_sources": "数据源",
     "settingsSection_basics": "基本信息",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "无数据源",
+      "sourceConnect": "连接",
+      "sourceConnectFailed": "无法连接该服务。请检查信息后重试。",
+      "sourceReading": "读取值：{value}",
+      "sourceNoValue": "服务已响应，但没有该指标的值。"
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "数据源类型",
-      "kind": { "metric": "指标", "experiment": "实验", "estimator": "估算" },
-      "unused": "尚未使用",
-      "usedByGoals": "目标：{count}",
-      "usedByGuardrails": "护栏：{count}",
-      "usedByTasks": "任务：{count}",
+      "kind": {
+        "metric": "指标",
+        "experiment": "实验",
+        "estimator": "估算"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "决策",

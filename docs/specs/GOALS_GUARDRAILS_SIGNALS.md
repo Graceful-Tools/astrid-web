@@ -559,7 +559,15 @@ nothing).
   a link out, Refresh.
 - **`OrchestrationPolicySection`:** the three new autonomy actions and the trade-off
   thresholds.
-- **Project settings — Connections:** add, test and remove connectors.
+- **Project settings — "Read it from" (ADEV-475):** there is no Data sources or Connections
+  section. A goal or metric guardrail picks a service in its own row (`ConnectorPicker`); a
+  service the project has not connected asks for what it needs right there (a custom endpoint's
+  URL and key), creates the connector through `POST …/connectors`, and tests it with
+  `POST …/:connectorId/test`. A connected service is simply offered to the next goal, and nobody
+  sees a connector id. A connector goes with its last goal or guardrail, unless a task's
+  experiment still reads it. Experiment and estimator connectors are not goal readings: they have
+  one row each under "How ideas are judged" (`JudgingSourcesRow`) with the same inline connect.
+  The stored `metric.source { connectorId, metricKey }` is unchanged.
 
 All copy is i18n keys. Owner and admin checks use `lib/list-permissions.ts`.
 

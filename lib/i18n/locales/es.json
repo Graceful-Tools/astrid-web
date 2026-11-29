@@ -1846,7 +1846,6 @@
     "settingsCancel": "Cancelar",
     "settingsSections": "Secciones",
     "settingsSection_goals": "Objetivos y límites",
-    "settingsSection_sources": "Fuentes de datos",
     "settingsSection_basics": "Básico",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "Sin fuente de datos",
+      "sourceConnect": "Conectar",
+      "sourceConnectFailed": "No se pudo conectar ese servicio. Revisa los datos e inténtalo de nuevo.",
+      "sourceReading": "Lee {value}",
+      "sourceNoValue": "El servicio respondió, pero no tiene valor para esa métrica."
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "Tipo de fuente",
-      "kind": { "metric": "Métricas", "experiment": "Experimentos", "estimator": "Estimaciones" },
-      "unused": "Aún sin usar",
-      "usedByGoals": "Objetivos: {count}",
-      "usedByGuardrails": "Límites: {count}",
-      "usedByTasks": "Tareas: {count}",
+      "kind": {
+        "metric": "Métricas",
+        "experiment": "Experimentos",
+        "estimator": "Estimaciones"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "Decisiones",
