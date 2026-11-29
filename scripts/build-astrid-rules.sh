@@ -65,6 +65,14 @@ export PATH="$HOME/.cargo/bin:$PATH"
 git -C "$core" fetch --quiet origin || true
 rev="$(git -C "$core" rev-parse --verify "$rev^{commit}")"
 
+# Only a commit on astrid-core's main. ADEV-458: web pinned a commit from an open core PR, and
+# core's `check-pins` failed every core PR on that row until the PR merged; `consumers-follow-pins`
+# could not fix it either, since it moves rows only along main. Merge the core PR first.
+if ! git -C "$core" merge-base --is-ancestor "$rev" origin/main 2>/dev/null; then
+  echo "astrid-core $rev is not on origin/main. Pin only a merged commit: merge the core PR, then re-pin." >&2
+  exit 1
+fi
+
 # A throwaway worktree, so the build is of exactly that commit whatever the checkout has on it.
 tree="$(mktemp -d)/astrid-core"
 out="$(mktemp -d)"
