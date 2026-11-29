@@ -26,9 +26,10 @@
  * popout. The stored `taskDisplayMode` survives for the native clients, but
  * nothing here reads it.
  *
- * A BOARD'S TASK CHANGES THE ACTION ALONE (task 036ef139). Tapping it opens
- * the options sheet — the board's states are otherwise unreachable from the
- * row — but the mark stays the checkbox. See `leadingControlOpensOptions`
+ * A BOARD'S TASK CHANGES THE ACTION (task 036ef139): tapping it opens the
+ * options sheet — the board's states are otherwise unreachable from the row.
+ * ADEV-457 then changed the MARK there too: your own OPEN task on a board card
+ * is your photo, not the checkbox (completed stays checked). See `leadingControlOpensOptions`
  * below for why the two are decided separately.
  *
  * SOMEONE ELSE'S TASK CHANGES THE ACTION EVERYWHERE (AWTD-877, with iOS
@@ -60,11 +61,16 @@ import { priorityColor } from '@/lib/design/priority'
 
 export type TaskLeadingControlKind = 'avatar' | 'checkbox' | 'unassigned'
 
+/** Where the control is drawn. Only a board card draws your own open task as your photo (ADEV-457). */
+export type TaskLeadingControlSurface = 'listRow' | 'boardCard'
+
 export interface TaskLeadingControlInput {
   assigneeId?: string | null
   currentUserId?: string | null
   /** Completed tasks need a mark that can read as checked; "U" cannot. */
   completed?: boolean
+  /** Absent means a list row, which is every caller that predates ADEV-457. */
+  surface?: TaskLeadingControlSurface
 }
 
 /**
@@ -197,6 +203,7 @@ export function taskLeadingControlKind({
   assigneeId,
   currentUserId,
   completed = false,
+  surface = 'listRow',
 }: TaskLeadingControlInput): TaskLeadingControlKind {
   // A completed task shows the checked checkbox WHOEVER holds it (ADEV-147).
   // Neither the "U" mark nor someone else's photo has a checked state, so a
@@ -209,6 +216,12 @@ export function taskLeadingControlKind({
   if (!assigneeId) return 'unassigned'
 
   if (assigneeId !== currentUserId) return 'avatar'
+
+  // ADEV-457 (Jon, iOS ADEV-455): on a board card an OPEN task of yours wears
+  // your photo like everyone else's, so a card never mixes your checkbox with
+  // other people's faces. Completed stays the checked box (above). The tap is
+  // unchanged: a board card already opens the picker.
+  if (surface === 'boardCard') return 'avatar'
 
   return 'checkbox'
 }
