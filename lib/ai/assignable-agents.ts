@@ -13,7 +13,9 @@ import { hasValidApiKey } from '@/lib/api-key-cache'
 import { agentEmail, LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { ENABLED_AGENT_MAILBOXES, getAgentConfig } from '@/lib/ai/agent-config'
 import { getAgentExecutionModes } from '@/lib/ai/agent-execution-mode'
-import { isAgentConnected } from '@/lib/agent-connected'
+import { BRAND } from '@/lib/brand/config'
+import { askAgentNotConnected } from '@/lib/core-rules/agent-connections'
+import { loadCoreRules } from '@/lib/core-rules/wasm'
 import { listConnections } from '@/lib/connections/list-connections'
 import { loadAgentLastWorkedAt } from '@/services/agent-presence.service'
 import { assigneeIdsOf } from '@/lib/task-assignees'
@@ -108,64 +110,66 @@ export async function getOfferableAgentEmails(userId: string): Promise<string[]>
   return [...offered]
 }
 
+/** The local part of an address on the brand's agent domain, lowercased; null for any other address. */
+function agentMailboxOf(email: string): string | null {
+  const at = email.lastIndexOf('@')
+  if (at <= 0 || email.slice(at + 1).toLowerCase() !== BRAND.agentEmailDomain.toLowerCase()) return null
+  return email.slice(0, at).toLowerCase()
+}
+
 /**
- * The agents this user has that cannot work: no connection (ADEV-414).
+ * The agents this user has that cannot work: no connection (ADEV-414, ADEV-437).
  *
  * An agent is a mailbox plus one connection, so one that is Off, or that Astrid
- * is meant to run but has no provider key for, is only a name. Pickers show it
- * as "Connect to use" instead of dropping it, and the assign API refuses it.
- * The identity of the Codex/OpenAI pair that the chosen mode does not use is
- * not an option at all, so it is left out rather than called not connected.
+ * is meant to run but has no provider key for, or that the user runs but no
+ * connection has worked as, is only a name. Pickers show it as "Connect to use"
+ * instead of dropping it, and the assign API refuses it. The identity of the
+ * Codex/OpenAI pair that the chosen mode does not use is not an option at all,
+ * so it is left out rather than called not connected.
+ *
+ * The rule is astrid-core's `agentNotConnected` (ADEV-441), the same one the
+ * settings row's Connected comes from; this gathers what it reads. Throws when
+ * the vendored core cannot answer: the server does not start without it (list
+ * permissions, instrumentation.ts), and a guess here would let work be assigned
+ * to an agent that never picks it up, or refuse one that would.
  */
 export async function getNotConnectedAgentEmails(userId: string): Promise<string[]> {
-  const [offered, modes] = await Promise.all([
-    getOfferableAgentEmails(userId),
+  const [keyed, modes] = await Promise.all([
+    getKeyedAgentEmails(userId),
     getAgentExecutionModes(userId),
   ])
-  const unusedCodexIdentity = modes.openai === 'polling' ? 'openai' : modes.openai === 'off' ? null : 'codex'
 
-  const notConnected = new Set(
-    Object.keys(modes)
-      .filter((mailbox) => mailbox !== unusedCodexIdentity)
-      .map((mailbox) => agentEmail(mailbox))
-      .filter((email) => !offered.includes(email))
-  )
+  // The connections and work evidence matter only for an agent the user runs (ADEV-437).
+  const polling = Object.values(modes).some((mode) => mode === 'polling')
+  const [connections, lastWorkedAt] = polling
+    ? await Promise.all([
+        listConnections(userId).catch(() => []),
+        loadAgentLastWorkedAt(userId).catch(() => ({} as Record<string, string>)),
+      ])
+    : [[], {} as Record<string, string>]
 
-  // "I run it" is offered by its mode, but Connected needs a connection that
-  // has worked as the agent, tagged or seen (ADEV-437). Same rule as the
-  // settings row: lib/agent-connected.ts.
-  const polling = Object.entries(modes).filter(([, mode]) => mode === 'polling')
-  if (polling.length > 0) {
-    const [connections, lastWorkedAt] = await Promise.all([
-      listConnections(userId).catch(() => []),
-      loadAgentLastWorkedAt(userId).catch(() => ({} as Record<string, string>)),
-    ])
-    const activeActsAs = new Set(
-      connections
-        .filter((connection) => connection.status === 'active' && connection.actsAs)
-        .map((connection) => connection.actsAs!.toLowerCase())
-    )
-    const now = new Date()
-    for (const [mailbox] of polling) {
-      // Codex's polling identity is codex@, not the openai@ its mode is stored under.
-      const identity = agentEmail(mailbox === 'openai' ? 'codex' : mailbox)
-      const emails = [...new Set([identity, agentEmail(mailbox)].map((email) => email.toLowerCase()))]
-      const connected = isAgentConnected({
-        mode: 'polling',
-        credentialConfigured: false,
-        webhookActive: false,
-        hasActiveConnection: emails.some((email) => activeActsAs.has(email)),
-        lastWorkedAt: emails.map((email) => lastWorkedAt[email] ?? null).reduce<string | null>(
-          (latest, at) => (at && (!latest || at > latest) ? at : latest),
-          null
-        ),
-        now,
-      })
-      if (!connected && mailbox !== unusedCodexIdentity) notConnected.add(identity)
-    }
+  const harness = new Set(LOCAL_HARNESS_AGENT_MAILBOXES.map((mailbox) => mailbox.toLowerCase()))
+  const keyedMailboxes = keyed.map(agentMailboxOf).filter((m): m is string => m !== null && !harness.has(m))
+  const activeActsAs = connections
+    .filter((connection) => connection.status === 'active' && connection.actsAs)
+    .map((connection) => agentMailboxOf(connection.actsAs!))
+    .filter((m): m is string => m !== null)
+  const workedByMailbox: Record<string, string> = {}
+  for (const [email, at] of Object.entries(lastWorkedAt)) {
+    const mailbox = agentMailboxOf(email)
+    if (mailbox && (!workedByMailbox[mailbox] || at > workedByMailbox[mailbox])) workedByMailbox[mailbox] = at
   }
 
-  return [...notConnected]
+  const answer = askAgentNotConnected(loadCoreRules()?.runJson ?? null, {
+    modes,
+    keyed: keyedMailboxes,
+    harness: [...harness],
+    activeActsAs,
+    lastWorkedAt: workedByMailbox,
+    now: new Date().toISOString(),
+  })
+  if (!answer) throw new Error('astrid-core could not answer agentNotConnected')
+  return answer.map((mailbox) => agentEmail(mailbox))
 }
 
 /**

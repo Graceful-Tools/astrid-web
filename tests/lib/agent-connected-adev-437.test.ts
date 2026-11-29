@@ -7,7 +7,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mockPrisma } from '@/tests/setup'
 import { agentRowStatus } from '@/lib/connections/agent-row-connections'
-import { isAgentConnected, AGENT_WORKED_WINDOW_MS } from '@/lib/agent-connected'
 import { getNotConnectedAgentEmails } from '@/lib/ai/assignable-agents'
 import { BRAND } from '@/lib/brand/config'
 
@@ -21,30 +20,41 @@ const now = new Date('2026-11-29T12:00:00.000Z')
 const ago = (ms: number) => new Date(now.getTime() - ms).toISOString()
 const email = (mailbox: string) => `${mailbox}@${BRAND.agentEmailDomain}`
 
-describe('isAgentConnected (ADEV-437)', () => {
+/** How recent work must be to count as a live connection: 14 days (astrid-core, ADEV-441). */
+const AGENT_WORKED_WINDOW_MS = 14 * 24 * 60 * 60 * 1000
+
+// The one rule is astrid-core's `agentRowStatus` since ADEV-441; the settings row asks it.
+describe('the Connected rule (ADEV-437)', () => {
   const base = {
     mode: 'polling' as const,
     credentialConfigured: false,
-    hasActiveConnection: false,
+    attached: [] as Array<{ status: 'active'; lastUsedAt: string | null }>,
     webhookActive: false,
-    lastWorkedAt: null,
+    lastWorkedAt: null as string | null,
     now,
   }
 
   it('reads Connected when the agent worked recently with no connection filed on its row', () => {
-    expect(isAgentConnected({ ...base, lastWorkedAt: ago(60_000) })).toBe(true)
+    expect(agentRowStatus({ ...base, lastWorkedAt: ago(60_000) }).connected).toBe(true)
   })
 
   it('reads Not connected when the last work is older than the window', () => {
-    expect(isAgentConnected({ ...base, lastWorkedAt: ago(AGENT_WORKED_WINDOW_MS + 1000) })).toBe(false)
+    expect(agentRowStatus({ ...base, lastWorkedAt: ago(AGENT_WORKED_WINDOW_MS + 1000) }).connected).toBe(false)
   })
 
   it('stays Not connected with neither a connection nor evidence', () => {
-    expect(isAgentConnected(base)).toBe(false)
+    expect(agentRowStatus(base).connected).toBe(false)
   })
 
   it('Off is never connected, whatever evidence exists', () => {
-    expect(isAgentConnected({ ...base, mode: 'off', lastWorkedAt: ago(1000), hasActiveConnection: true })).toBe(false)
+    expect(
+      agentRowStatus({
+        ...base,
+        mode: 'off',
+        lastWorkedAt: ago(1000),
+        attached: [{ status: 'active', lastUsedAt: ago(1000) }],
+      }).connected
+    ).toBe(false)
   })
 
   it('the settings row uses the same answer and reports last seen from the evidence', () => {

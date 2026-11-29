@@ -3,7 +3,8 @@
  *
  * `sectionForConnection` is the single placement rule: a connection that works
  * as an agent is filed on that agent's row, the webhook server is something
- * Astrid calls out to, and the rest work as the user.
+ * Astrid calls out to, and the rest work as the user. It asks astrid-core's
+ * `agentSection` (ADEV-441), which knows the real agent rows.
  */
 
 import { describe, it, expect } from 'vitest'
@@ -15,11 +16,6 @@ import {
   agentRowStatus,
   sectionForConnection,
 } from '@/lib/connections/agent-row-connections'
-
-const ROWS = [
-  { key: 'claude', mailboxes: ['claude'] },
-  { key: 'codex', mailboxes: ['codex', 'openai'] },
-]
 
 function connection(over: Partial<V1Connection>): V1Connection {
   return {
@@ -44,25 +40,25 @@ const agent = (mailbox: string) => `${mailbox}@${BRAND.agentEmailDomain}`
 
 describe('sectionForConnection (ADEV-413)', () => {
   it('files a connection that works as an agent on that agent\'s row, either of its mailboxes', () => {
-    expect(sectionForConnection(connection({ actsAs: agent('claude') }), ROWS)).toEqual({ section: 'agent', rowKey: 'claude' })
-    expect(sectionForConnection(connection({ actsAs: agent('openai') }), ROWS)).toEqual({ section: 'agent', rowKey: 'codex' })
+    expect(sectionForConnection(connection({ actsAs: agent('claude') }))).toEqual({ section: 'agent', rowKey: 'claude' })
+    expect(sectionForConnection(connection({ actsAs: agent('openai') }))).toEqual({ section: 'agent', rowKey: 'codex' })
   })
 
   it('files a connection that works as the user under "Can access Astrid"', () => {
-    expect(sectionForConnection(connection({ actsAs: null }), ROWS)).toEqual({ section: 'access-astrid' })
-    expect(sectionForConnection(connection({ actsAs: 'jon@example.com' }), ROWS)).toEqual({ section: 'access-astrid' })
+    expect(sectionForConnection(connection({ actsAs: null }))).toEqual({ section: 'access-astrid' })
+    expect(sectionForConnection(connection({ actsAs: 'jon@example.com' }))).toEqual({ section: 'access-astrid' })
   })
 
   it('does not mistake a person whose address starts with an agent name for that agent', () => {
-    expect(sectionForConnection(connection({ actsAs: 'claude@gmail.com' }), ROWS)).toEqual({ section: 'access-astrid' })
+    expect(sectionForConnection(connection({ actsAs: 'claude@gmail.com' }))).toEqual({ section: 'access-astrid' })
   })
 
   it('files a Custom Agent on the Custom Agents row and the webhook server under "Astrid can access"', () => {
-    expect(sectionForConnection(connection({ kind: 'customAgent', actsAs: 'nightly.oc@example.test' }), ROWS)).toEqual({
+    expect(sectionForConnection(connection({ kind: 'customAgent', actsAs: 'nightly.oc@example.test' }))).toEqual({
       section: 'agent',
       rowKey: CUSTOM_AGENTS_ROW_KEY,
     })
-    expect(sectionForConnection(connection({ kind: 'webhook', id: 'webhook' }), ROWS)).toEqual({ section: 'astrid-accesses' })
+    expect(sectionForConnection(connection({ kind: 'webhook', id: 'webhook' }))).toEqual({ section: 'astrid-accesses' })
   })
 
   it('places every connection in exactly one section of the real agent rows', () => {

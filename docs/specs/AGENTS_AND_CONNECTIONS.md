@@ -89,8 +89,11 @@ There is no third "both" section. A two-way service is filed by this rule and st
     ("N tasks assigned while not connected"), from `GET /api/v1/users/me/unconnected-agent-tasks`
     (`countTasksAssignedToNotConnectedAgents`). Scope: open tasks the user created or that sit in
     a list they own.
-  - **Now (ADEV-437):** one rule, `lib/agent-connected.ts` → `isAgentConnected`, answers the
-    settings row, the pickers and the assign API. An agent the user runs is Connected when a live
+  - **Now (ADEV-437):** one rule answers the settings row, the pickers and the assign API. Since
+    ADEV-441 it is astrid-core's (`agent_connections::connected`, asked as `agentRowStatus` and
+    `agentNotConnected`), and the section filing, the agent rows and the catalog are core's too
+    (`agentSection`, `agentRows`, `agentIdentity`, `connectionCatalog`); web asks them through
+    `lib/core-rules/agent-connections.ts`. An agent the user runs is Connected when a live
     connection is filed on it, **or** a connection of theirs has read its queue or heartbeated a
     claim as it in the last 14 days (`AgentListPresence` on boards they own; `loadAgentLastWorkedAt`).
     A harness that signs in as the user and names the agent per call has no `agentMailbox`, so
