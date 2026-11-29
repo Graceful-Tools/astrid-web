@@ -12,7 +12,9 @@ import { getAllListMembers } from "@/lib/list-member-utils"
 import { agentMailboxFromEmail } from "@/lib/brand/agent-emails"
 import {
   AUTONOMY_FIELDS,
+  AUTONOMY_PRESETS,
   AUTONOMY_VALUES,
+  autonomyPresetOf,
   autonomyFor,
   LEVELS,
   TRADEOFF_LEVEL_FIELDS,
@@ -25,12 +27,14 @@ import {
   tradeoffFor,
   withAssignTo,
   withAutonomy,
+  withAutonomyPreset,
   withEscalation,
   withGoalOrder,
   withTradeoffField,
   withTradeoffStated,
   type Autonomy,
   type AutonomyField,
+  type AutonomyPreset,
   type Escalation,
   type Level,
   type OrchestrationPolicy,
@@ -204,6 +208,25 @@ export default function OrchestrationPolicySection({ list }: OrchestrationPolicy
                 </SelectContent>
               </Select>
             </PolicyRow>
+
+            <PolicyRow label={t("orchestrationPolicy.preset.label")}>
+              <Select
+                value={autonomyPresetOf(resolvePolicy(scope === "project" ? override : view.project, scope === "project" ? null : override))}
+                disabled={disabled}
+                onValueChange={value => save(scope, withAutonomyPreset(override, value as AutonomyPreset))}
+              >
+                <SelectTrigger className="theme-bg-tertiary theme-border theme-text-primary" data-testid={`orchestration-${scope}-preset`}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent className="theme-bg-primary theme-border z-above-modal">
+                  {AUTONOMY_PRESETS.map(preset => (
+                    <SelectItem key={preset} value={preset}>{t(`orchestrationPolicy.preset.${preset}`)}</SelectItem>
+                  ))}
+                  <SelectItem value="custom" disabled>{t("orchestrationPolicy.preset.custom")}</SelectItem>
+                </SelectContent>
+              </Select>
+            </PolicyRow>
+            <p className="text-xs theme-text-muted">{t("orchestrationPolicy.preset.help")}</p>
 
             {AUTONOMY_FIELDS.map(field => (
               <AutonomyRow

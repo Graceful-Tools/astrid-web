@@ -3248,6 +3248,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomia",
+      "person": "Uma pessoa faz",
+      "ask": "Perguntar primeiro",
+      "own": "Por conta própria",
+      "custom": "Personalizado",
+      "help": "Um atalho para as nove configurações abaixo. Altere uma e aqui aparecerá Personalizado. Por conta própria continua sem permitir migrações destrutivas nem gastar dinheiro."
+    },
     "title": "Política de agentes",
     "help": "Quem assume as tarefas prontas sem responsável, o que os agentes podem fazer sozinhos e a quem perguntam. Os agentes leem isto antes de mesclar, implantar ou migrar.",
     "saveFailed": "Não foi possível salvar a política de agentes",

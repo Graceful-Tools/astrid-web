@@ -3248,6 +3248,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomy",
+      "person": "A person does it",
+      "ask": "Ask first",
+      "own": "On their own",
+      "custom": "Custom",
+      "help": "A shortcut for the nine settings below. Edit any one and this shows Custom. On their own still never lets agents run destructive migrations or spend money."
+    },
     "title": "Agent policy",
     "help": "Who takes unassigned Ready tasks, what agents may do on their own, and who they ask. Agents read this before merging, deploying or migrating.",
     "saveFailed": "Could not save the agent policy",

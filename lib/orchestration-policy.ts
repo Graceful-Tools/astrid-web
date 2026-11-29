@@ -21,7 +21,9 @@
 import { handBackTs } from '@/lib/waiting-rules'
 import { ESTIMATE_LEVELS, type EstimateLevel } from '@/lib/task-estimate'
 import {
+  AUTONOMY_FIELDS,
   AUTONOMY_VALUES,
+  autonomyFor,
   ESCALATION_TARGETS,
   TRADEOFF_LABELS,
   stricterAutonomy,
@@ -454,6 +456,41 @@ export function withAutonomy(override: PolicyOverride | null, field: AutonomyFie
   const next: PolicyOverride = { ...(override ?? {}), autonomy }
   if (!Object.keys(autonomy).length) delete next.autonomy
   return parseCanonical(next)
+}
+
+/**
+ * The autonomy presets (ADEV-432, docs/specs/PROJECT_SETTINGS.md §5): a shortcut over the nine
+ * per-action settings. Nothing is stored for a preset; it is derived from the nine values, so
+ * agents and the core's rules read exactly what they read today.
+ */
+export const AUTONOMY_PRESETS = ['person', 'ask', 'own'] as const
+export type AutonomyPreset = (typeof AUTONOMY_PRESETS)[number]
+export type AutonomyPresetChoice = AutonomyPreset | 'custom'
+
+/** The nine values a preset sets. `own` keeps destructive migrations and spending money at never. */
+export function presetAutonomy(preset: AutonomyPreset): Record<AutonomyField, Autonomy> {
+  const value: Autonomy = preset === 'person' ? 'never' : preset === 'ask' ? 'ask' : 'allowed'
+  const fields = Object.fromEntries(AUTONOMY_FIELDS.map(field => [field, value])) as Record<AutonomyField, Autonomy>
+  if (preset === 'own') {
+    fields.migrateDestructive = 'never'
+    fields.spend = 'never'
+  }
+  return fields
+}
+
+/** Which preset the nine values of `policy` match, or `custom` when none. */
+export function autonomyPresetOf(policy: OrchestrationPolicy): AutonomyPresetChoice {
+  for (const preset of AUTONOMY_PRESETS) {
+    const wanted = presetAutonomy(preset)
+    if (AUTONOMY_FIELDS.every(field => autonomyFor(policy, field) === wanted[field])) return preset
+  }
+  return 'custom'
+}
+
+/** A copy of `override` with all nine autonomy values written as `preset` says. */
+export function withAutonomyPreset(override: PolicyOverride | null, preset: AutonomyPreset): PolicyOverride | null {
+  const wanted = presetAutonomy(preset)
+  return AUTONOMY_FIELDS.reduce<PolicyOverride | null>((next, field) => withAutonomy(next, field, wanted[field]), override)
 }
 
 /** The three-step scale risk and confidence are written in. */
