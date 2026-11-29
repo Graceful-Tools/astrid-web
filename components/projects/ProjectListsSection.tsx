@@ -8,6 +8,7 @@
 import React from "react"
 import { useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
 import { apiCall, refusalReason } from "@/lib/api"
 import { fetchProjects, type ClientProject } from "@/lib/client-projects"
@@ -84,23 +85,24 @@ export function ProjectListsSection({ projectId, lists, onChanged }: ProjectList
         ))}
       </ul>
       {addable.length > 0 && (
-        <select
+        <Select
           value={adding}
           disabled={busy}
-          aria-label={t("projectMode.listsAdd")}
-          data-testid="project-settings-add-list"
-          onChange={event => {
-            const list = addable.find(candidate => candidate.id === event.target.value)
-            setAdding(event.target.value)
+          onValueChange={value => {
+            const list = addable.find(candidate => candidate.id === value)
+            setAdding(value)
             if (list) void move(list, projectId)
           }}
-          className="h-7 rounded-md border theme-border bg-transparent px-2 text-xs theme-text-primary"
         >
-          <option value="">{t("projectMode.listsAdd")}</option>
-          {addable.map(list => (
-            <option key={list.id} value={list.id}>{list.name}</option>
-          ))}
-        </select>
+          <SelectTrigger className="w-56 theme-bg-tertiary theme-border theme-text-primary" aria-label={t("projectMode.listsAdd")} data-testid="project-settings-add-list">
+            <SelectValue placeholder={t("projectMode.listsAdd")} />
+          </SelectTrigger>
+          <SelectContent className="theme-bg-primary theme-border z-above-modal">
+            {addable.map(list => (
+              <SelectItem key={list.id} value={list.id}>{list.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       )}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
       <ConfirmDialog
