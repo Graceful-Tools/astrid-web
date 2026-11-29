@@ -50,6 +50,13 @@ export const POST = withAuth<RouteContext>(
         { status: 409 },
       )
     }
+    if (result.status === "pr-open") {
+      const pr = result.number ? `#${result.number}` : "A pull request"
+      return NextResponse.json(
+        { error: `${pr} is still open and already carries this task. Moved back to Doing.` },
+        { status: 409 },
+      )
+    }
     if (result.status === "conflict") {
       return NextResponse.json(
         { error: "Task changed after queue selection and was not claimed" },
