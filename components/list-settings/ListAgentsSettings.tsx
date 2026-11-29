@@ -1,0 +1,124 @@
+"use client"
+
+/**
+ * The Agents tab of list settings (ADEV-474): one scrolling page. Goals and guardrails first, saved
+ * as you go against the list's project (ADEV-446), then "How ideas are judged", then the agent
+ * settings that used to sit in Admin, moved unchanged.
+ */
+import React from "react"
+import dynamic from "next/dynamic"
+import { useTranslations } from "@/lib/i18n/client"
+import { cn } from "@/lib/utils"
+import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
+import { AgentInstructionsSection } from "@/components/list-admin/AgentInstructionsSection"
+import { ListAiAgentSection } from "@/components/list-admin/ListAiAgentSection"
+import { useProjectGoals } from "@/hooks/use-project-goals"
+import { useUserLists } from "@/hooks/use-user-lists"
+import { EMPTY_GOALS_AND_GUARDRAILS, type GoalsAndGuardrails } from "@/lib/goals-guardrails"
+import type { TaskList } from "@/types/task"
+
+// The orchestration policy (AWTD-1693) loads only when list settings open, so it costs no route
+// its first load (npm run check:bundle).
+const OrchestrationPolicySection = dynamic(() => import("@/components/list-admin/OrchestrationPolicySection"), { ssr: false })
+
+const SAVE_DELAY_MS = 1000
+
+type SaveState = "saving" | "saved" | "failed"
+
+interface ListAgentsSettingsProps {
+  list: TaskList
+  canEditSettings: boolean
+  onUpdate: (list: TaskList) => void
+}
+
+export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgentsSettingsProps) {
+  const { t } = useTranslations()
+  const projectId = list.projectId ?? null
+  const hasGoals = Boolean(projectId) && !list.isVirtual
+  const { state: storedGoals, save } = useProjectGoals(hasGoals ? projectId : null)
+  const { lists } = useUserLists(hasGoals)
+  const [goals, setGoals] = React.useState<GoalsAndGuardrails>(EMPTY_GOALS_AND_GUARDRAILS)
+  const [touched, setTouched] = React.useState(false)
+  const [saveState, setSaveState] = React.useState<SaveState | null>(null)
+  const typed = React.useRef(goals)
+  const dirty = React.useRef(false)
+  const timer = React.useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const saveRef = React.useRef(save)
+  saveRef.current = save
+
+  // Load what is stored into the editor, until the person starts editing it.
+  React.useEffect(() => {
+    if (storedGoals && !touched) setGoals({ goals: storedGoals.goals, guardrails: storedGoals.guardrails })
+  }, [storedGoals, touched])
+
+  const flush = React.useCallback(async () => {
+    clearTimeout(timer.current)
+    if (!dirty.current) return
+    setSaveState("saving")
+    try {
+      // Blank rows are dropped by the server (lib/goals-guardrails.ts), so half-typed rows are harmless.
+      await saveRef.current(withoutDraftIds(typed.current) as GoalsAndGuardrails)
+      dirty.current = false
+      setSaveState("saved")
+    } catch {
+      setSaveState("failed")
+    }
+  }, [])
+
+  // A tab switch or a close saves what is pending rather than dropping it.
+  React.useEffect(() => () => void flush(), [flush])
+
+  const sharedWith = projectId ? (lists ?? []).filter(other => other.projectId === projectId && other.id !== list.id).length : 0
+
+  return (
+    <div className="space-y-4" data-testid="list-agents-settings">
+      {hasGoals && (
+        <section className="space-y-2" data-testid="list-agents-goals">
+          <h3 className="flex items-center justify-between text-sm font-semibold theme-text-primary">
+            {t("projectMode.goals.title")}
+            {saveState && (
+              <span
+                role={saveState === "failed" ? "alert" : "status"}
+                data-testid="list-agents-goals-status"
+                className={cn("text-xs font-normal", saveState === "failed" ? "text-danger" : "theme-text-muted")}
+              >
+                {t(`projectMode.settingsField_${saveState}`)}
+              </span>
+            )}
+          </h3>
+          {sharedWith > 0 && (
+            <p className="text-xs theme-text-muted" data-testid="list-agents-goals-shared">
+              {t("listSettings.agentsSharedGoals", { count: String(sharedWith) })}
+            </p>
+          )}
+          <ProjectGoalsEditor
+            value={goals}
+            workByGoal={storedGoals?.workByGoal ?? {}}
+            onChange={next => {
+              setGoals(next)
+              setTouched(true)
+              typed.current = next
+              dirty.current = true
+              clearTimeout(timer.current)
+              timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS)
+            }}
+          />
+          <div className="space-y-2 border-t theme-border pt-3" data-testid="list-agents-judged">
+            <h4 className="text-sm font-medium theme-text-primary">{t("projectMode.judgedTitle")}</h4>
+            {canEditSettings && <OrchestrationPolicySection list={list} parts={["tradeoff"]} />}
+          </div>
+        </section>
+      )}
+
+      {/* Everything AI about this list: model, repo, per-list loop */}
+      <ListAiAgentSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
+
+      {/* Orchestration policy: who takes Ready work, what agents may do alone, who they ask */}
+      {/* With no project there are no goals yet (step 3), so it keeps its trade-off part too. */}
+      {canEditSettings && <OrchestrationPolicySection list={list} parts={hasGoals ? ["agents"] : ["agents", "tradeoff"]} />}
+
+      {/* Agent Instructions (List Description) */}
+      <AgentInstructionsSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
+    </div>
+  )
+}

@@ -73,11 +73,6 @@ interface OrchestrationPolicySectionProps {
   scopes?: Scope[]
   /** "agents" is routing, the nine actions and who is asked; "tradeoff" is How ideas are judged. */
   parts?: Part[]
-  /**
-   * List settings with the project screen on: a list in a project shows "Follows the project" and
-   * "Change for this list" opens the list-scope controls, unchanged (ADEV-430).
-   */
-  followsProject?: boolean
 }
 
 /**
@@ -98,9 +93,8 @@ function isPolicyView(data: unknown): data is PolicyView {
   return !!view.effective && !!view.canEdit && typeof view.canEdit === "object"
 }
 
-export default function OrchestrationPolicySection({ list, scopes: onlyScopes, parts = ALL_PARTS, followsProject = false }: OrchestrationPolicySectionProps) {
+export default function OrchestrationPolicySection({ list, scopes: onlyScopes, parts = ALL_PARTS }: OrchestrationPolicySectionProps) {
   const { t } = useTranslations()
-  const [changing, setChanging] = useState(false)
   const [view, setView] = useState<PolicyView | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState<Scope | null>(null)
@@ -159,9 +153,6 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
   const projectScreen = !!onlyScopes && !onlyScopes.includes("list")
   const agentsShown = parts.includes("agents")
   const tradeoffShown = parts.includes("tradeoff")
-  const follows = followsProject && !!view.projectId && !changing
-  // "Change for this list" opens the list's own controls, unchanged; the project's are on its screen.
-  const drawn = followsProject && view.projectId ? scopes.filter(scope => scope === "list") : scopes
 
   const autonomyLabel = (value: Autonomy) => t(`orchestrationPolicy.autonomy.${value}`)
   const escalationLabel = (escalation: Escalation) => {
@@ -174,30 +165,9 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
   }
   const routingLabel = (assignTo: string | null) => assignTo ?? t("orchestrationPolicy.routing.anyAgent")
 
-  if (follows) {
-    return (
-      <div className="border-t theme-border pt-4 space-y-2" data-testid="orchestration-policy">
-        <div className="flex items-center space-x-2">
-          <ShieldCheck className="w-4 h-4 text-brand" />
-          <Label className="text-sm font-medium theme-text-primary">{t("orchestrationPolicy.title")}</Label>
-        </div>
-        <div className="flex items-center justify-between gap-3">
-          <span className="text-xs theme-text-muted" data-testid="orchestration-follows-project">
-            {t(view.list ? "orchestrationPolicy.changedForList" : "orchestrationPolicy.followsProject")}
-          </span>
-          {view.canEdit.list && (
-            <Button type="button" variant="outline" size="sm" onClick={() => setChanging(true)} data-testid="orchestration-change-for-list">
-              {t("orchestrationPolicy.changeForList")}
-            </Button>
-          )}
-        </div>
-      </div>
-    )
-  }
-
   return (
-    <div className={projectScreen ? "space-y-3" : "border-t theme-border pt-4 space-y-3"} data-testid="orchestration-policy">
-      {!projectScreen && (
+    <div className={projectScreen || !agentsShown ? "space-y-3" : "border-t theme-border pt-4 space-y-3"} data-testid="orchestration-policy">
+      {!projectScreen && agentsShown && (
         <>
           <div className="flex items-center space-x-2">
             <ShieldCheck className="w-4 h-4 text-brand" />
@@ -207,7 +177,7 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
         </>
       )}
 
-      {drawn.map(scope => {
+      {scopes.map(scope => {
         const override = scope === "project" ? view.project : view.list
         // What an unset field falls back to: the default for a project, the project's policy for a list.
         const inherited = scope === "project" ? defaultOrchestrationPolicy() : resolvePolicy(view.project, null)
@@ -233,7 +203,7 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
 
         return (
           <div key={scope} className="space-y-2" data-testid={`orchestration-policy-${scope}`}>
-            {!projectScreen && (
+            {!projectScreen && agentsShown && (
               <div className="space-y-0.5">
                 <Label className="text-sm theme-text-secondary">{t(`orchestrationPolicy.scope.${scope}`)}</Label>
                 <p className="text-xs theme-text-muted">{t(`orchestrationPolicy.scope.${scope}Help`)}</p>
@@ -341,7 +311,7 @@ export default function OrchestrationPolicySection({ list, scopes: onlyScopes, p
         )
       })}
 
-      {!projectScreen && (
+      {!projectScreen && agentsShown && (
       <div className="space-y-1" data-testid="orchestration-policy-effective">
         <Label className="text-sm theme-text-secondary">{t("orchestrationPolicy.effective")}</Label>
         <ul className="text-xs theme-text-muted space-y-0.5">

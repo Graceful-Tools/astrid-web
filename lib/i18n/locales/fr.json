@@ -2310,7 +2310,8 @@
     },
     "listSettingsTitle": "Paramètres de la liste",
     "listDetailsTitle": "Détails de la liste",
-    "statusesTab": "Statuts"
+    "agentsTab": "Agents",
+    "agentsSharedGoals": "Ces objectifs sont partagés avec les {count} autres listes de ce projet."
   },
   "reminderSettings": {
     "title": "Paramètres de rappel",

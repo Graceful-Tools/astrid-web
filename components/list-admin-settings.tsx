@@ -11,16 +11,9 @@ import { RecentlyCompletedWindowSection } from "@/components/list-admin/Recently
 import { ExternalSyncSection } from "./list-admin/ExternalSyncSection"
 import { ListNameSection } from "@/components/list-admin/ListNameSection"
 import { ListColorSection } from "@/components/list-admin/ListColorSection"
-import { AgentInstructionsSection } from "@/components/list-admin/AgentInstructionsSection"
 import { DefaultTaskSettingsSection } from "@/components/list-admin/DefaultTaskSettingsSection"
-import { ListAiAgentSection } from "@/components/list-admin/ListAiAgentSection"
 import { ListIdSection } from "@/components/list-admin/ListIdSection"
-import { useFeatureFlags } from "@/contexts/feature-flag-context"
-import dynamic from "next/dynamic"
-
-// The orchestration policy (AWTD-1693) loads only when list settings open, so it costs no route
-// its first load (npm run check:bundle).
-const OrchestrationPolicySection = dynamic(() => import("@/components/list-admin/OrchestrationPolicySection"), { ssr: false })
+import type { ProjectBoardColumn } from "@/lib/project-status"
 
 interface ListAdminSettingsProps {
   list: TaskList
@@ -32,6 +25,8 @@ interface ListAdminSettingsProps {
   onEditImage?: () => void
   onProjectBoardCreated?: (projectLists: TaskList[]) => void
   onProjectBoardRemoved?: (projectId: string, detachedListIds: string[]) => void
+  statuses?: ProjectBoardColumn[]
+  onStatusesChanged?: () => void
 }
 
 export function ListAdminSettings({
@@ -43,11 +38,11 @@ export function ListAdminSettings({
   onEditName,
   onEditImage,
   onProjectBoardCreated,
-  onProjectBoardRemoved
+  onProjectBoardRemoved,
+  statuses,
+  onStatusesChanged
 }: ListAdminSettingsProps) {
   const { t } = useTranslations()
-  // The project's settings moved to the project screen (ADEV-430): list settings keeps list things.
-  const projectScreen = useFeatureFlags().isEnabled("project_settings")
   return (
     <div className="space-y-4">
       {/* List Name */}
@@ -79,16 +74,9 @@ export function ListAdminSettings({
         onUpdate={onUpdate}
         onProjectBoardCreated={onProjectBoardCreated}
         onProjectBoardRemoved={onProjectBoardRemoved}
+        statuses={statuses}
+        onStatusesChanged={onStatusesChanged}
       />
-
-      {/* Everything AI about this list: model, repo, per-list loop */}
-      <ListAiAgentSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
-
-      {/* Orchestration policy: who takes Ready work, what agents may do alone, who they ask */}
-      {canEditSettings && <OrchestrationPolicySection list={list} followsProject={projectScreen} />}
-
-      {/* Agent Instructions (List Description) */}
-      <AgentInstructionsSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
 
       <div className="border-b theme-border"></div>
 

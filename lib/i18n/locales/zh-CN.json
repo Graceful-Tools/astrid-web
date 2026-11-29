@@ -2310,7 +2310,8 @@
     },
     "listSettingsTitle": "列表设置",
     "listDetailsTitle": "列表详情",
-    "statusesTab": "状态"
+    "agentsTab": "代理",
+    "agentsSharedGoals": "这些目标与此项目中的其他 {count} 个列表共享。"
   },
   "reminderSettings": {
     "title": "提醒设置",

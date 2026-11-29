@@ -459,7 +459,7 @@ export function withAutonomy(override: PolicyOverride | null, field: AutonomyFie
 }
 
 /**
- * The autonomy presets (ADEV-432, docs/specs/PROJECT_SETTINGS.md §5): a shortcut over the nine
+ * The autonomy presets (ADEV-432, docs/specs/PROJECT_SETTINGS.md §4): a shortcut over the nine
  * per-action settings. Nothing is stored for a preset; it is derived from the nine values, so
  * agents and the core's rules read exactly what they read today.
  */

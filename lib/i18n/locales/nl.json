@@ -2310,7 +2310,8 @@
     },
     "listSettingsTitle": "Lijstinstellingen",
     "listDetailsTitle": "Lijstdetails",
-    "statusesTab": "Statussen"
+    "agentsTab": "Agenten",
+    "agentsSharedGoals": "Deze doelen worden gedeeld met de {count} andere lijsten in dit project."
   },
   "reminderSettings": {
     "title": "Herinneringsinstellingen",

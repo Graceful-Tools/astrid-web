@@ -39,8 +39,16 @@ test.describe('List Settings from the list header gear', () => {
       const dialog = await openListSettings(page)
       await expect(dialog.getByRole('heading', { name: 'List Settings' })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /membership/i })).toBeVisible()
+      await expect(dialog.getByRole('tab', { name: /insights/i })).toBeVisible()
+      await expect(dialog.getByRole('tab', { name: /^agents$/i })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /admin settings/i })).toBeVisible()
+      await expect(dialog.getByRole('tab', { name: /statuses/i })).toHaveCount(0)
       await expect(dialog.getByRole('tab', { name: /sort & filters/i })).toHaveCount(0)
+      await expect(dialog.getByRole('tab')).toHaveCount(4)
+
+      // Agent settings moved out of Admin onto Agents.
+      await dialog.getByRole('tab', { name: /^agents$/i }).click()
+      await expect(dialog.getByTestId('list-agents-settings')).toBeVisible()
 
       // Sort & Filters lives in the header instead.
       await page.keyboard.press('Escape')
@@ -62,6 +70,7 @@ test.describe('List Settings from the list header gear', () => {
       await expect(dialog.getByRole('heading', { name: 'List Details' })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /membership/i })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /admin settings/i })).toHaveCount(0)
+      await expect(dialog.getByRole('tab', { name: /^agents$/i })).toHaveCount(0)
       await dialog.getByRole('tab', { name: /membership/i }).click()
       await expect(dialog.getByRole('button', { name: /leave list/i })).toBeVisible()
     } finally {

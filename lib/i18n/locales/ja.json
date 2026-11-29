@@ -2310,7 +2310,8 @@
     },
     "listSettingsTitle": "リスト設定",
     "listDetailsTitle": "リストの詳細",
-    "statusesTab": "ステータス"
+    "agentsTab": "エージェント",
+    "agentsSharedGoals": "これらの目標は、このプロジェクトの他の {count} 件のリストと共有されます。"
   },
   "reminderSettings": {
     "title": "リマインダー設定",

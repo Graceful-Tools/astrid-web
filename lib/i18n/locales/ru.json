@@ -2310,7 +2310,8 @@
     },
     "listSettingsTitle": "Настройки списка",
     "listDetailsTitle": "Детали списка",
-    "statusesTab": "Статусы"
+    "agentsTab": "Агенты",
+    "agentsSharedGoals": "Эти цели общие ещё с {count} списками в этом проекте."
   },
   "reminderSettings": {
     "title": "Настройки напоминаний",
