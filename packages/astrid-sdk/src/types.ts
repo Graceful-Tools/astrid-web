@@ -83,6 +83,8 @@ export interface FixallClaimRequest {
   commentWatermark?: string | null
   /** Resume context, passed through as the server validates it. */
   resume?: unknown
+  /** Take the claim with a lease the holder renews by heartbeat (ADEV-449). */
+  lease?: boolean
 }
 
 export interface FixallClaimResult {

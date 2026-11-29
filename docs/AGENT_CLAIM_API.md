@@ -71,9 +71,10 @@ renews the lease and wins. The rules are `decideExpiredLease` in `lib/agent-task
 So a dead run is back in Ready within the lease plus one cron tick: 15 to 20 minutes by
 default. A heartbeat every five minutes never races the lease.
 
-Tasks claimed through `/claim-fixall` carry no lease. They are still released by the
-repo-local stale-Doing sweep (`scripts/release-stuck-doing.ts`) until those loops move to
-this route.
+Tasks claimed through `/claim-fixall` carry a lease when the request sends `"lease": true`
+(ADEV-449; `claim-fixall-task.ts` and `claim-next-fixall-task.ts` always do, for ready and
+resume claims). Without it they carry none and only the repo-local stale-Doing sweep
+(`scripts/release-stuck-doing.ts`) releases them.
 
 ## Enrollment: the list setting
 
@@ -121,5 +122,7 @@ ignores them, so a code rollback needs no schema change.
 - **A lease left on a task that is completed and reopened** before the lease ends is
   still honoured. If the reopened task is back in Doing with the same holder when the
   lease runs out, the task is released.
-- **`/claim-fixall` and its board allowlist remain** for Astrid's own loops, unchanged.
-  Retiring them, and the stale-Doing sweep scripts, follows once those loops use this route.
+- **`/claim-fixall` and its board allowlist remain** for Astrid's own loops. Its future-start
+  check, pending-deploy handoff parking, redo marker and claims file stay there; the loops
+  gain the lease, not a second route. The 180-minute idle sweep stays until the iOS and
+  Windows launchers start the heartbeat sidecar (`npm run fixall:heartbeat`).
