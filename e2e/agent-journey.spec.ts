@@ -53,6 +53,8 @@ test.describe('Agents in the UI (ADEV-297)', () => {
     const list = await freshList(request, 'Agent journey')
     const task = await seedTask(request, [list.id], `Agent task ${Date.now()}`)
     const person = (await taskState(request, task.id)).creatorId
+    // A polling agent is connected once its harness has worked this board (ADEV-437): check the queue first.
+    await queueIds(request, list.id)
 
     // Assign from the picker in task detail.
     await gotoWithRetry(page, `/lists/${list.id}`)
