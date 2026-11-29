@@ -18,6 +18,7 @@ const taskSelect = {
   dueDateTime: true,
   isAllDay: true,
   createdAt: true,
+  updatedAt: true,
   assigneeId: true,
   lists: { select: { id: true, name: true, githubRepositoryId: true, description: true } },
 } satisfies Prisma.TaskSelect

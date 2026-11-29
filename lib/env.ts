@@ -243,6 +243,7 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'ASTRID_WEBHOOK_SECRET', scope: 'optional', description: 'Verifies inbound AI-agent webhooks.' },
   { name: 'MCP_TOKEN', scope: 'tooling', description: 'MCP token used by local validation scripts.' },
   { name: 'ASTRID_CORE_PUSH', scope: 'tooling', description: 'Set by agent-run.yml: 1 when the runner can push to astrid-core, 0 when it cannot, so claim-next-fixall-task.ts skips core tasks.' },
+  { name: 'ASTRID_QUEUE_SPILL', scope: 'optional', description: 'Per-board spill settings for get_agent_queue (ADEV-452), JSON keyed by board id: {"<listId>":{"enabled":false,"thresholdMinutes":90}}. Default: on, 45 minutes. Unreadable means the default.' },
   { name: 'ASTRID_FIXALL_EPHEMERAL', scope: 'tooling', description: 'Set to 1 by agent-run.yml on a cloud runner: claim-next-fixall-task.ts then passes over a [mac] task, which needs a Mac the runner lacks (ADEV-338).' },
   { name: 'ASTRID_FIXALL_STATE_DIR', scope: 'tooling', description: 'Overrides the per-host fixall state directory that holds the machine-wide unattended-run lock (fixall-session.ts --machine, ADEV-450); tests use it.' },
   { name: 'ASTRID_PREDEPLOY_FILE_TASKS', scope: 'tooling', description: 'Predeploy files a "Predeploy Failed" board task only when HEAD is on origin/main (ADEV-31); 1 forces filing, 0 forbids it.' },

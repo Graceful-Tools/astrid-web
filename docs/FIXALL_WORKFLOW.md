@@ -344,6 +344,15 @@ A task is yours only when **all four** hold:
 The queue reports what it held and why (`held.notDueCount`, `held.scheduled`), so a queue
 held up by the clock never looks like an idle one.
 
+### An idle device may take another board's work (ADEV-452)
+
+Pass `spillListIds` (later boards, in order) and `capabilities` beside `listId`, which stays home.
+Home work and attention always win; another board's Ready task is offered only after home is idle, the
+oldest eligible task there has waited 45 minutes, and its needs fit your capabilities. Items carry
+`board.home`; `spill.boards` says why each board was or was not offered. A spilled task is worked like
+a cloud worker works one (worktree, gate, PR, `AWAITING-DEPLOY`), and the stale-Doing and landing
+sweeps stay with the home board. Detail: [AGENT_FLEET.md](./AGENT_FLEET.md) → *Home platform first*.
+
 ### The lanes are the server's (Jon, 2026-11-12)
 
 **Ready means "actionable now". Doing means "being worked right now", or finished and
