@@ -652,6 +652,8 @@ export type V1AccessTokenRotateResponse = V1AccessTokenCreateResponse & {
   /** MCPToken.id of the new row; the old one is revoked. */
   id: string
   replacedId: string
+  /** When the replaced token stops working (ADEV-439); null when it was revoked now. */
+  replacedExpiresAt: string | null
 }
 
 export interface V1AccessTokenCreateResponse {

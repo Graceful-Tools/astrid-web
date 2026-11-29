@@ -4,7 +4,8 @@
  *
  * The new token keeps the old one's permissions, explicit scopes (or none),
  * agent binding, description and lifetime; the old one is revoked in the same
- * transaction. The plaintext is returned once, here.
+ * transaction. The plaintext is returned once, here. An optional body
+ * `{ overlapHours }` keeps the old token working that long instead (ADEV-439).
  *
  * Session-only, like minting and revoking: a token that could rotate itself
  * would let a leaked credential lock its owner out and keep the access.
@@ -19,7 +20,7 @@ type RouteContext = { params: Promise<{ id: string }> }
 
 export const POST = withAuth<RouteContext>(
   { scopes: ['user:write'], tag: 'v1.users.me.access-tokens.rotate', capability: 'integrationMcp' },
-  async (_req, auth, { params }) => {
+  async (req, auth, { params }) => {
     if (auth.source !== 'session') {
       return NextResponse.json(
         { error: 'Rotating an access token requires an interactive session' },
@@ -28,7 +29,13 @@ export const POST = withAuth<RouteContext>(
     }
 
     const { id } = await params
-    const rotated = await rotateAccessToken(auth.userId, id)
+    const reqBody = await req.json().catch(() => ({}))
+    const overlapHours = reqBody?.overlapHours
+    if (overlapHours !== undefined && typeof overlapHours !== 'number') {
+      return NextResponse.json({ error: 'overlapHours must be a number' }, { status: 400 })
+    }
+
+    const rotated = await rotateAccessToken(auth.userId, id, { overlapHours })
     if (!rotated.ok) {
       return NextResponse.json({ error: rotated.error }, { status: rotated.status })
     }
@@ -37,6 +44,7 @@ export const POST = withAuth<RouteContext>(
       success: true,
       id: rotated.id,
       replacedId: rotated.replacedId,
+      replacedExpiresAt: rotated.replacedExpiresAt?.toISOString() ?? null,
       token: rotated.token,
       permissions: rotated.permissions,
       scopes: rotated.scopes,

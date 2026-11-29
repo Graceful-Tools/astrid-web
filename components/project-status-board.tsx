@@ -160,7 +160,7 @@ export function ProjectStatusBoard({
     }
     container.addEventListener("wheel", onWheel, { passive: false })
     return () => container.removeEventListener("wheel", onWheel)
-  }, [isOneColumn])
+  }, [isOneColumn, projectId, hasColumns])
 
   const boardTasks = React.useMemo(() => {
     if (!projectId) return []

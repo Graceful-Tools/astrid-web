@@ -43,6 +43,17 @@ export interface DestructiveStatement {
     | 'UPDATE'
     | 'DELETE'
     | 'TRUNCATE'
+    | 'DROP INDEX'
+    | 'DROP CONSTRAINT'
+    | 'DROP TYPE'
+    | 'DROP VIEW'
+    | 'DROP FUNCTION'
+    | 'ALTER COLUMN TYPE'
+    | 'GRANT'
+    | 'ALTER ROLE'
+    | 'CREATE POLICY'
+    | 'ALTER POLICY'
+    | 'UNRECOGNISED'
   /** The table it acts on, when the statement names one. */
   table?: string
   /** The column it acts on, for the column-level kinds. */
@@ -75,12 +86,11 @@ export interface DestructiveFinding {
  * A single pass, because the three interact: `--` inside a string is not a
  * comment, and a `'` inside a comment opens no string.
  *
- * Dollar-quoted bodies split two ways. A function or trigger body is stored,
- * not run, so it is dropped — its inner `;`s would otherwise split it into
- * fake statements. A `DO $$ ... $$` body RUNS at migration time, so its text is
- * kept (sanitised the same way) with its `;`s turned into spaces: the block
- * stays one statement starting with `DO`, which `findDestructiveStatements`
- * searches unanchored.
+ * Dollar-quoted bodies are kept (ADEV-373), sanitised the same way, with their
+ * `;`s turned into spaces so the block stays one statement. A `DO $$ ... $$`
+ * body runs at migration time; a function or trigger body runs later, on every
+ * row it touches, so a trigger that deletes rows is as destructive as a
+ * `DELETE`. Both are searched unanchored by `findDestructiveStatements`.
  */
 function sanitize(sql: string): string {
   let out = ''
@@ -117,7 +127,7 @@ function sanitize(sql: string): string {
       const end = sql.indexOf(tag, i + tag.length)
       const body = sql.slice(i + tag.length, end === -1 ? sql.length : end)
       i = end === -1 ? sql.length : end + tag.length
-      out += /\bDO\s*$/i.test(out) ? ` ${sanitize(body).replace(/;/g, ' ')} ` : ' $$ '
+      out += ` ${sanitize(body).replace(/;/g, ' ')} `
     } else {
       out += ch
       i++
@@ -175,6 +185,18 @@ const WHY = {
   rewrite:
     'it rewrites production rows when the migration job runs, before the new ' +
     'code is live, and no redeploy restores them — Jon reviews data rewrites',
+  dropObject:
+    'the old code, a policy or a migration still depends on this object, and the ' +
+    'drop cannot be undone by a redeploy — the new code must already be live',
+  columnType:
+    'the old code reads and writes this column as its old type, and the rewrite ' +
+    'can fail or change production rows before the new code is live',
+  access:
+    'it changes who can read or write production data, and applies before the ' +
+    'new code is live — Jon reviews anything that grants more access',
+  unrecognised:
+    'this kind of statement is not one the detector knows to be additive, so it ' +
+    'asks rather than passes — Jon reviews it',
   delete:
     'it deletes production rows when the migration job runs, before the new ' +
     'code is live, and no redeploy restores them — Jon reviews data rewrites',
@@ -193,11 +215,19 @@ const UPDATE_STMT = new RegExp(String.raw`\bUPDATE\s+(?:ONLY\s+)?${QUALIFIED}(?:
 const DELETE_STMT = new RegExp(String.raw`\bDELETE\s+FROM\s+(?:ONLY\s+)?${QUALIFIED}`, 'i')
 const TRUNCATE_STMT = new RegExp(String.raw`\bTRUNCATE\s+(?:TABLE\s+)?(?:ONLY\s+)?${QUALIFIED}`, 'i')
 
+/** A statement whose text holds code: a writable CTE, a DO block, or a function/procedure body. */
+function runsCode(statement: string): boolean {
+  return (
+    /^\s*(?:WITH|DO)\b/i.test(statement) ||
+    /^\s*CREATE\s+(?:OR\s+REPLACE\s+)?(?:FUNCTION|PROCEDURE)\b/i.test(statement)
+  )
+}
+
 function dataRewrites(statement: string, line: string): DestructiveStatement[] {
   const leading = /^\s*(\w+)/.exec(statement)?.[1]?.toUpperCase()
   // Where the verbs may appear: at the head of the statement, anywhere in a
-  // writable CTE or a DO block, and nowhere else.
-  const anywhere = leading === 'WITH' || leading === 'DO'
+  // writable CTE, a DO block or a function body, and nowhere else.
+  const anywhere = runsCode(statement)
   const at = (re: RegExp) => {
     const match = re.exec(statement)
     if (!match) return null
@@ -209,7 +239,7 @@ function dataRewrites(statement: string, line: string): DestructiveStatement[] {
   const update = at(UPDATE_STMT)
   if (update) {
     found.push({ kind: 'UPDATE', table: ident(update[1], update[2]), statement: line, why: WHY.rewrite })
-  } else if (leading === 'INSERT' && /\bON\s+CONFLICT\b[\s\S]*\bDO\s+UPDATE\b/i.test(statement)) {
+  } else if ((leading === 'INSERT' || anywhere) && /\bON\s+CONFLICT\b[\s\S]*\bDO\s+UPDATE\b/i.test(statement)) {
     const into = new RegExp(String.raw`\bINTO\s+${QUALIFIED}`, 'i').exec(statement)
     found.push({ kind: 'UPDATE', table: into ? ident(into[1], into[2]) : undefined, statement: line, why: WHY.rewrite })
   }
@@ -222,13 +252,63 @@ function dataRewrites(statement: string, line: string): DestructiveStatement[] {
   return found
 }
 
+const DROP_KINDS: Array<[RegExp, DestructiveStatement['kind']]> = [
+  [/\bDROP\s+INDEX\b/i, 'DROP INDEX'],
+  [/\bDROP\s+CONSTRAINT\b/i, 'DROP CONSTRAINT'],
+  [/\bDROP\s+TYPE\b/i, 'DROP TYPE'],
+  [/\bDROP\s+(?:MATERIALIZED\s+)?VIEW\b/i, 'DROP VIEW'],
+  [/\bDROP\s+(?:FUNCTION|PROCEDURE)\b/i, 'DROP FUNCTION'],
+]
+
+const ACCESS_KINDS: Array<[RegExp, DestructiveStatement['kind']]> = [
+  [/\bGRANT\s+\S/i, 'GRANT'],
+  [/\bALTER\s+ROLE\b/i, 'ALTER ROLE'],
+  [/\bCREATE\s+POLICY\b/i, 'CREATE POLICY'],
+  [/\bALTER\s+POLICY\b/i, 'ALTER POLICY'],
+]
+
+/** ADEV-373: object drops, column type changes, and statements that change who has access. */
+function riskyStatements(statement: string, line: string, table: string | undefined): DestructiveStatement[] {
+  const found: DestructiveStatement[] = []
+  for (const [re, kind] of DROP_KINDS) {
+    if (re.test(statement)) found.push({ kind, table, statement: line, why: WHY.dropObject })
+  }
+  const columnType = new RegExp(
+    String.raw`\bALTER\s+(?:COLUMN\s+)?(?:${IDENT})\s+(?:SET\s+DATA\s+)?TYPE\b`,
+    'i',
+  ).exec(statement)
+  if (columnType && /^\s*ALTER\s+TABLE\b/i.test(statement)) {
+    found.push({
+      kind: 'ALTER COLUMN TYPE',
+      table,
+      column: ident(columnType[1], columnType[2]),
+      statement: line,
+      why: WHY.columnType,
+    })
+  }
+  const anywhere = runsCode(statement)
+  for (const [re, kind] of ACCESS_KINDS) {
+    const match = re.exec(statement)
+    if (match && (anywhere || statement.slice(0, match.index).trim() === '')) {
+      found.push({ kind, table, statement: line, why: WHY.access })
+    }
+  }
+  return found
+}
+
+/** Heads of statements known to leave the old code's queries working; every other kind asks. */
+const RECOGNISED =
+  /^\s*(?:CREATE\s+(?:OR\s+REPLACE\s+)?(?:UNIQUE\s+)?(?:TABLE|INDEX|TYPE|SEQUENCE|EXTENSION|SCHEMA|VIEW|FUNCTION|PROCEDURE|TRIGGER)|ALTER\s+(?:TABLE|INDEX|SEQUENCE|TYPE)|COMMENT\s+ON|INSERT\s+INTO|SELECT|SET|BEGIN|COMMIT|DO|WITH)\b/i
+
+function isRecognised(statement: string): boolean {
+  return RECOGNISED.test(statement)
+}
+
 /**
  * Find the contract-breaking statements in one migration's SQL.
  *
- * Deliberately NOT flagged, because neither can make the old code's queries
- * fail: `DROP INDEX` (a query-plan regression at worst) and `DROP CONSTRAINT`
- * (removing a restriction). Flagging them would make this gate cry wolf on the
- * common case — the migration from the outage drops an index too.
+ * ADEV-373: `DROP INDEX` and `DROP CONSTRAINT` are flagged too, and so is any
+ * statement this function does not recognise: an unknown kind means ask, not pass.
  */
 export function findDestructiveStatements(sql: string): DestructiveStatement[] {
   const found: DestructiveStatement[] = []
@@ -236,6 +316,7 @@ export function findDestructiveStatements(sql: string): DestructiveStatement[] {
   for (const statement of statements(sql)) {
     const line = oneLine(statement)
     const table = alteredTable(statement)
+    const before = found.length
 
     // DROP TABLE "X" — but never DROP INDEX, and never a bare DROP CONSTRAINT.
     const dropTable = new RegExp(
@@ -310,6 +391,10 @@ export function findDestructiveStatements(sql: string): DestructiveStatement[] {
     }
 
     found.push(...dataRewrites(statement, line))
+    found.push(...riskyStatements(statement, line, table))
+    if (found.length === before && !isRecognised(statement)) {
+      found.push({ kind: 'UNRECOGNISED', statement: line, why: WHY.unrecognised })
+    }
   }
 
   return found

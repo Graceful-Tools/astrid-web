@@ -61,10 +61,14 @@ const oldToken = {
   createdAt: CREATED,
 }
 
-const rotate = (id = 'tok-old') =>
-  POST(new NextRequest(`http://localhost/api/v1/users/me/access-tokens/${id}/rotate`, { method: 'POST' }), {
-    params: Promise.resolve({ id }),
-  })
+const rotate = (id = 'tok-old', body?: unknown) =>
+  POST(
+    new NextRequest(`http://localhost/api/v1/users/me/access-tokens/${id}/rotate`, {
+      method: 'POST',
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    }),
+    { params: Promise.resolve({ id }) },
+  )
 
 describe('POST /api/v1/users/me/access-tokens/:id/rotate (AWTD-1567)', () => {
   beforeEach(() => {
@@ -122,6 +126,43 @@ describe('POST /api/v1/users/me/access-tokens/:id/rotate (AWTD-1567)', () => {
     expect((await rotate()).status).toBe(403)
     mockAuth.mockResolvedValue({ ...session, source: 'oauth' as const, scopes: ['user:write'] })
     expect((await rotate()).status).toBe(403)
+    expect(mockTokenCreate).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-439: with an overlap the old token stays active until the window ends, scopes unchanged', async () => {
+    const before = Date.now()
+    const res = await rotate('tok-old', { overlapHours: 1 })
+    const body = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(body.scopes).toEqual(['tasks:read', 'comments:read'])
+    expect(mockTokenCreate.mock.calls[0][0].data.scope).toBe('tasks:read comments:read')
+    const update = mockTokenUpdate.mock.calls[0][0]
+    expect(update.where).toEqual({ id: 'tok-old' })
+    expect(update.data.isActive).toBeUndefined()
+    const end = new Date(update.data.expiresAt).getTime()
+    expect(end).toBeGreaterThanOrEqual(before + 3_600_000 - 1000)
+    expect(end).toBeLessThanOrEqual(before + 3_600_000 + 5000)
+    expect(body.replacedExpiresAt).toBe(new Date(end).toISOString())
+  })
+
+  it('ADEV-439: an overlap never extends an old token past its own expiry', async () => {
+    const soon = new Date(Date.now() + 10 * 60_000)
+    mockTokenFindFirst.mockResolvedValue({ ...oldToken, expiresAt: soon })
+    await rotate('tok-old', { overlapHours: 24 })
+    expect(mockTokenUpdate.mock.calls[0][0].data.expiresAt).toEqual(soon)
+  })
+
+  it('ADEV-439: overlapHours 0 revokes the old token now', async () => {
+    const body = await (await rotate('tok-old', { overlapHours: 0 })).json()
+    expect(body.replacedExpiresAt).toBeNull()
+    expect(mockTokenUpdate).toHaveBeenCalledWith({ where: { id: 'tok-old' }, data: { isActive: false } })
+  })
+
+  it('ADEV-439: rejects a bad overlap before touching anything', async () => {
+    expect((await rotate('tok-old', { overlapHours: -1 })).status).toBe(400)
+    expect((await rotate('tok-old', { overlapHours: 'soon' })).status).toBe(400)
+    expect((await rotate('tok-old', { overlapHours: 99999 })).status).toBe(400)
     expect(mockTokenCreate).not.toHaveBeenCalled()
   })
 
