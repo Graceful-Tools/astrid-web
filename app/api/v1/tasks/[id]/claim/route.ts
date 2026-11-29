@@ -57,6 +57,7 @@ export const POST = withAuth<RouteContext>(
       agentEmail: principal.agentEmail,
       principal: runtimePrincipalOf(auth),
       leaseSeconds: body.leaseSeconds,
+      workerId: body.workerId,
     })
     if (result.outcome === 'claimed' || result.outcome === 'already_yours' || result.outcome === 'renewed') {
       await recordAgentHeartbeat({ agentId: principal.agentId, taskId })

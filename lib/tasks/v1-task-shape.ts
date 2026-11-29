@@ -236,6 +236,7 @@ export function v1TaskListSelect(opts: {
     // which reads the board here, saw no lease on any task and renewed none.
     // Leases lapsed mid-work and a second worker built the same task (ADEV-310).
     claimHolderId: true,
+    claimWorkerId: true,
     claimLeaseExpiresAt: true,
     claimHeartbeatAt: true,
     createdAt: true,

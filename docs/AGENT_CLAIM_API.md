@@ -25,6 +25,17 @@ The request must use an authenticated credential that may write the task.
 whole number from 60 to 3600, and is accepted on `claim` and `heartbeat` only. The
 default is 900 (15 minutes).
 
+`workerId` is optional (ADEV-448): an opaque string of 1 to 128 letters, digits and
+`. _ - / :`, naming the device or slot making the request, such as `ios-mac/claude-code/1`
+or `cloud/claude/slot-2/<run id>`. `claim` stores it with the lease. While the stored claim
+has one, `claim`, `resume`, `heartbeat` and `release` succeed only for a request carrying
+the same `workerId`; any other worker on the mailbox, with or without an id, gets
+`conflict`. The check is part of the conditional update, not only the read before it. A
+claim made without a `workerId`, answered without one, behaves as it always did. The
+worker id is cleared wherever the lease is (release, lease expiry), is returned as
+`claimWorkerId` on the task snapshot, and on `GET /api/v1/tasks`, so a person can see which
+device holds the task. A heartbeat renews the lease and never changes the stored worker.
+
 | Action | Transition | Successful outcome |
 |---|---|---|
 | `claim` | An incomplete Ready task becomes Doing, assigned to the agent, with a lease held by the agent. The status, assignment, and task-write access are rechecked in the conditional update. | `claimed` |
@@ -90,11 +101,12 @@ existing task updates or assignments, and the claim route works on every board e
 ## Clients
 
 - The OAuth MCP server always lists `claim_task`. Its `action` includes `heartbeat`, and
-  its optional `agent` maps to `agentMailbox`.
+  its optional `agent` maps to `agentMailbox` and its optional `worker` to `workerId`.
 - `@gracefultools/astrid-sdk` exposes `AstridClient.claimTask` and
   `AstridClient.heartbeatTask`, plus these commands:
-  - `astrid-agent claim <taskId>`: exit 0 claimed, 2 conflict, 1 error.
-  - `astrid-agent heartbeat <taskId>`: exit 0 renewed, 2 claim gone, 1 error.
+  - `astrid-agent claim <taskId> [--worker <id>]`: exit 0 claimed, 2 conflict, 1 error.
+  - `astrid-agent heartbeat <taskId> [--worker <id>]`: exit 0 renewed, 2 claim gone, 1 error.
+  - `release` takes `--worker <id>` too.
   - `claim --fixall`: still calls `/claim-fixall`.
 - Astrid's cloud runner (`agent-run.yml`) renews every lease the run took with
   `scripts/heartbeat-held-claims.ts` every five minutes; it needs `ASTRID_RUN_STARTED_AT` and
@@ -110,10 +122,11 @@ ignores them, so a code rollback needs no schema change.
 
 ## Known limits
 
-- **`already_yours` is per mailbox, not per worker.** Two sessions on one mailbox are only
-  kept apart while their claims race; a later claim by the second gets `already_yours`.
-  A worker that did not make the claim should treat `already_yours` on `claim` as taken.
-  The same applies to `heartbeat`: the lease belongs to the mailbox.
+- **A claim with no `workerId` is per mailbox, not per worker.** Without one, two
+  sessions on a mailbox are only kept apart while their claims race; a later claim by the
+  second gets `already_yours`, and `heartbeat` and `release` work for either. Send a
+  `workerId` on every claim (the SDK, `astrid-agent --worker`, MCP `claim_task { worker }`,
+  and `ASTRID_WORKER_ID` for `scripts/heartbeat-held-claims.ts`) to close that.
 - **A future start date is not checked**, unlike `/claim-fixall`. The queue already
   holds such tasks back, so claim only what the queue returned.
 - **`release` unassigns the agent**, so on a board that is not enrolled for unassigned

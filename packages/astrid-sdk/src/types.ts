@@ -47,6 +47,8 @@ export interface ClaimTaskSnapshot {
   updatedAt: string
   /** When the claim lease runs out unless renewed; absent from servers without leases. */
   claimLeaseExpiresAt?: string | null
+  /** The worker holding the claim (ADEV-448); null when it carries none. */
+  claimWorkerId?: string | null
 }
 
 export interface ClaimRequest {
@@ -58,6 +60,11 @@ export interface ClaimRequest {
   agentMailbox?: string
   /** Lease length in seconds (60–3600) for claim and heartbeat; the server's default (900) when absent. */
   leaseSeconds?: number
+  /**
+   * The worker on the mailbox (ADEV-448), e.g. `ios-mac/claude-code/1`. A claim made with one
+   * answers only requests carrying the same one; another worker gets `conflict`.
+   */
+  workerId?: string
 }
 
 export interface ClaimResult {

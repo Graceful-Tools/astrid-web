@@ -42,12 +42,13 @@ export async function expireAgentClaimLeases(options: { now?: Date; limit?: numb
       claimLeaseExpiresAt: true,
       claimHeartbeatAt: true,
       claimHolderId: true,
+      claimWorkerId: true,
       lists: { select: { agentClaimRequired: true } },
     },
   })
 
   const report: ExpiredLeaseReport = { scanned: due.length, released: 0, cleared: 0 }
-  const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null }
+  const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null }
 
   for (const task of due) {
     const expiredAt = task.claimLeaseExpiresAt

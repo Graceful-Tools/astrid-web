@@ -438,6 +438,11 @@ const CLAIM_TASK_TOOL = {
         description:
           'Agent mailbox (claude, copilot, codex, …). With an agent-bound credential it is optional and must match that agent; with client credentials it names the agent to claim for, which the caller must be allowed to assign.',
       },
+      worker: {
+        type: 'string',
+        description:
+          'Worker id of this device or slot on the mailbox, e.g. ios-mac/claude-code/1 (1-128 characters of letters, digits and . _ - / :). A claim made with one answers only requests carrying the same one, so a second worker on the same mailbox gets conflict. Send the same value on claim, resume, heartbeat and release.',
+      },
     },
     required: ['taskId', 'action'],
     additionalProperties: false,

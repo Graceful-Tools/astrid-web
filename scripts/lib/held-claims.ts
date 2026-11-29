@@ -14,17 +14,20 @@ export interface HeldClaimTask {
   id: string
   statusRole?: string | null
   claimHolderId?: string | null
+  claimWorkerId?: string | null
   claimLeaseExpiresAt?: string | null
   claimHeartbeatAt?: string | null
 }
 
 export function claimsToRenew(
   tasks: HeldClaimTask[],
-  opts: { agentId: string; runStartedAt: Date; now: Date },
+  opts: { agentId: string; runStartedAt: Date; now: Date; workerId?: string | null },
 ): string[] {
   return tasks
     .filter(task => (task.statusRole ?? '').toLowerCase() === 'doing')
     .filter(task => task.claimHolderId === opts.agentId)
+    // Another worker's claim on this mailbox is not this run's to renew (ADEV-448).
+    .filter(task => !task.claimWorkerId || task.claimWorkerId === (opts.workerId ?? null))
     .filter(task => task.claimLeaseExpiresAt && new Date(task.claimLeaseExpiresAt).getTime() > opts.now.getTime())
     .filter(task => task.claimHeartbeatAt && new Date(task.claimHeartbeatAt).getTime() >= opts.runStartedAt.getTime())
     .map(task => task.id)

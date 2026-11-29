@@ -45,11 +45,13 @@ async function main(): Promise<void> {
   // A failed board read throws (`HTTP <n> from /api/v1/tasks`) and main() prints it.
   const { tasks } = await client.getBoardTasks({ listId, limit: 500 })
   const board = tasks as HeldClaimTask[]
-  const ids = claimsToRenew(board, { agentId, runStartedAt, now: new Date() })
+  // The worker id this run claimed under (ADEV-448); none, and claims carrying one are skipped.
+  const workerId = flag('--worker') ?? process.env.ASTRID_WORKER_ID?.trim() ?? undefined
+  const ids = claimsToRenew(board, { agentId, runStartedAt, now: new Date(), workerId })
   // One line when there is nothing to do, so a silent no-op shows in the log (ADEV-310).
   if (ids.length === 0) console.log(nothingToRenewLine(board, agentId))
   for (const id of ids) {
-    const result = await client.heartbeatTask(id, { agentMailbox: mailbox })
+    const result = await client.heartbeatTask(id, { agentMailbox: mailbox, ...(workerId ? { workerId } : {}) })
     console.log(`HEARTBEAT: ${id} → HTTP ${result.status}`)
   }
 }

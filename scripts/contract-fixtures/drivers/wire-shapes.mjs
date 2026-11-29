@@ -274,6 +274,7 @@ function task(id, scalars, relations) {
       claimLeaseExpiresAt: null,
       claimHeartbeatAt: null,
       claimHolderId: null,
+      claimWorkerId: null,
       handoffReturnAssigneeId: null,
       creatorId: OWNER,
       originalTaskId: null,
