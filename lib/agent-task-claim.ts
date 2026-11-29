@@ -69,6 +69,8 @@ export interface ExpiredLeaseTask {
 }
 
 const HANDOFF_LINE = /^\s*awaiting-(?:deploy|merge):\s*\S+/i
+/** The iOS loop's handoff, "**Awaiting build:** `<sha>`" (ADEV-479); same shape as AWAITING_BUILD in scripts/lib/doing-release.ts. */
+const AWAITING_BUILD_LINE = /\*\*Awaiting build:\*\*\s*`[0-9a-f]{7,40}`/i
 /** Comments that start a new attempt, so an older marker no longer counts (scripts/lib/doing-release.ts). */
 const NEW_ATTEMPT_PREFIXES = ['🔁 Released from Doing', '🛠️ Sent back by the ship workflow', '🔌 Released: the run could not start']
 
@@ -83,7 +85,7 @@ export function hasCurrentHandoffMarker(
 ): boolean {
   const at = (comment: { createdAt: Date | string }) => new Date(comment.createdAt).getTime() || 0
   const marker = Math.max(0, ...comments
-    .filter(comment => (comment.content ?? '').split('\n').some(line => HANDOFF_LINE.test(line)))
+    .filter(comment => (comment.content ?? '').split('\n').some(line => HANDOFF_LINE.test(line) || AWAITING_BUILD_LINE.test(line)))
     .map(at))
   if (marker === 0) return false
   const superseded = Math.max(0, ...comments.filter(comment =>
