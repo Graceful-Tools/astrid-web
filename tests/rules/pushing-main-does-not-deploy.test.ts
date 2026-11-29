@@ -285,10 +285,10 @@ describe('nor does any permission gate the push (AWTD-978)', () => {
     )
   })
 
-  it('the checked-in template gates no push', () => {
-    // The template is what a fresh machine's settings.local.json is copied from,
-    // so a gate left here comes back on every new checkout.
-    const template = readFileSync(join(ROOT, '.claude/settings.json.example'), 'utf8')
+  it('the checked-in shared settings gate no push', () => {
+    // Every checkout inherits .claude/settings.json (ADEV-382), so a gate left
+    // here comes back on every machine.
+    const template = readFileSync(join(ROOT, '.claude/settings.json'), 'utf8')
 
     // pushBlockersIn reads a broken file as `[]`, which would pass vacuously;
     // allowedToolsIn throws on one, so this proves the file was actually read.

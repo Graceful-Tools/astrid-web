@@ -1132,7 +1132,13 @@
           "updateFailed": "Impossibile aggiornare il client OAuth"
         },
         "deleteConfirm": "Sei sicuro? Verranno revocati tutti i token di questa app.",
-        "regenerateConfirm": "Ruotare il client secret? Ne viene emesso uno nuovo, mostrato una sola volta. Il vecchio continua a funzionare per 24 ore per aggiornare i consumer.",
+        "rotate": {
+          "title": "Ruota il client secret",
+          "description": "Ne viene emesso uno nuovo, mostrato una sola volta. Scegli per quanto tempo il vecchio continua a funzionare per aggiornare i consumer.",
+          "now": "Revoca subito il vecchio secret",
+          "hour": "Mantieni il vecchio per 1 ora",
+          "day": "Mantieni il vecchio per 24 ore"
+        },
         "deleteConfirmUsed": "Revocare questa app? Ultimo utilizzo: {date}. Tutto ciò che la usa smetterà di funzionare finché non viene riconfigurato con un nuovo client ID e secret.",
         "tokenObtained": "Token di accesso ottenuto! Reindirizzamento al test dell’API...",
         "updated": "Client OAuth aggiornato"
@@ -1838,6 +1844,10 @@
     "settingsNameLabel": "Nome del progetto",
     "settingsSave": "Salva",
     "settingsCancel": "Annulla",
+    "settingsSections": "Sezioni",
+    "settingsSection_goals": "Obiettivi e vincoli",
+    "settingsSection_sources": "Fonti di dati",
+    "settingsSection_basics": "Generale",
     "settingsSaveFailed": "Impossibile salvare il nome del progetto. Riprova.",
     "boardRemoveRow": "Rimuovi {name} da questa bacheca",
     "boardColumnCount": "{column}: {count}",

@@ -68,6 +68,10 @@ test.describe('/start (signed in)', () => {
         `${agent.mailbox} is not available to the test user (switched off in Settings → AI Agents)`,
       )
 
+      // The agent's harness has to have worked on this board before it counts as connected (ADEV-437).
+      const check = await request.get(`/api/v1/agent-queue?agent=${agent.mailbox}&listId=${list.id}`)
+      expect(check.status(), await check.text()).toBe(200)
+
       const created = await request.post('/api/v1/tasks', {
         data: {
           title: `starthere e2e — ${blueprint.name}`,

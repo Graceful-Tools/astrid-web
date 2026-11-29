@@ -1132,7 +1132,13 @@
           "updateFailed": "OAuth-Client konnte nicht aktualisiert werden"
         },
         "deleteConfirm": "Bist du sicher? Dadurch werden alle Tokens dieser App widerrufen.",
-        "regenerateConfirm": "Client-Secret rotieren? Ein neues Secret wird einmalig angezeigt. Das alte Secret funktioniert noch 24 Stunden, damit du die Verbraucher aktualisieren kannst.",
+        "rotate": {
+          "title": "Client-Secret rotieren",
+          "description": "Ein neues Secret wird einmalig angezeigt. Wähle, wie lange das alte Secret weiter funktioniert, damit du die Verbraucher aktualisieren kannst.",
+          "now": "Altes Secret sofort widerrufen",
+          "hour": "Altes Secret 1 Stunde behalten",
+          "day": "Altes Secret 24 Stunden behalten"
+        },
         "deleteConfirmUsed": "Diese App widerrufen? Zuletzt verwendet: {date}. Alles, was sie nutzt, funktioniert nicht mehr, bis es mit neuer Client-ID und neuem Secret konfiguriert wird.",
         "tokenObtained": "Zugriffstoken erhalten! Weiterleitung zum API-Test...",
         "updated": "OAuth-Client aktualisiert"
@@ -1838,6 +1844,10 @@
     "settingsNameLabel": "Projektname",
     "settingsSave": "Speichern",
     "settingsCancel": "Abbrechen",
+    "settingsSections": "Abschnitte",
+    "settingsSection_goals": "Ziele & Leitplanken",
+    "settingsSection_sources": "Datenquellen",
+    "settingsSection_basics": "Grundlagen",
     "settingsSaveFailed": "Der Projektname konnte nicht gespeichert werden. Versuche es erneut.",
     "boardRemoveRow": "{name} von diesem Board entfernen",
     "boardColumnCount": "{column}: {count}",

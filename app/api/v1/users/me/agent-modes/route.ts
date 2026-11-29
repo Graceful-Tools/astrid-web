@@ -20,6 +20,7 @@ import {
   AGENT_EXECUTION_MODES,
 } from '@/lib/ai/agent-execution-mode'
 import { agentEmail } from '@/lib/brand/agent-emails'
+import { loadAgentLastWorkedAt } from '@/services/agent-presence.service'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('v1.users.me.agent-modes')
@@ -39,10 +40,15 @@ export const GET = withAuth(
   { scopes: ['user:read'], tag: 'v1.users.me.agent-modes' },
   async (_req, auth) => {
     try {
-      const modes = await getAgentExecutionModes(auth.userId)
+      const [modes, lastWorkedAt] = await Promise.all([
+        getAgentExecutionModes(auth.userId),
+        // Evidence that a connection of the user works as each agent (ADEV-437).
+        loadAgentLastWorkedAt(auth.userId).catch(() => ({} as Record<string, string>)),
+      ])
       return NextResponse.json({
         agents: describeAgents(modes),
         modes,
+        lastWorkedAt,
         meta: { apiVersion: 'v1' as const, authSource: auth.source },
       })
     } catch (error) {

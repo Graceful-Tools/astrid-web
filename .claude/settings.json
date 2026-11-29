@@ -1,0 +1,84 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "mcp__astrid__get_agent_queue",
+      "mcp__astrid__get_lists",
+      "mcp__astrid__get_tasks",
+      "mcp__astrid__get_task",
+      "mcp__astrid__get_task_comments",
+      "mcp__astrid__get_list_messages",
+      "mcp__astrid__add_comment",
+      "mcp__astrid__update_task",
+      "mcp__astrid__create_task",
+      "Bash(npm run *)",
+      "Bash(npm ci)",
+      "Bash(npm ci --ignore-scripts)",
+      "Bash(npm ls *)",
+      "Bash(npm view *)",
+      "Bash(npx tsx scripts/*)",
+      "Bash(npx vitest *)",
+      "Bash(npx tsc *)",
+      "Bash(npx prisma generate)",
+      "Bash(npx playwright test *)",
+      "Bash(node scripts/*)",
+      "Bash(git *)",
+      "Bash(gh pr view *)",
+      "Bash(gh pr list *)",
+      "Bash(gh pr checks *)",
+      "Bash(gh pr diff *)",
+      "Bash(gh pr create *)",
+      "Bash(gh pr comment *)",
+      "Bash(gh run list *)",
+      "Bash(gh run view *)",
+      "Bash(gh run watch *)",
+      "Bash(ls *)",
+      "Bash(wc *)",
+      "Bash(which *)",
+      "Bash(pwd)"
+    ],
+    "deny": [
+      "Read(**/.env)",
+      "Read(**/.env.local)",
+      "Read(**/.env.*.local)",
+      "Read(**/.env.production*)",
+      "Read(**/.env.development)",
+      "Read(**/.env.cloud*)",
+      "Read(**/.env.agent*)",
+      "Read(**/*.p12)",
+      "Read(**/*.pfx)",
+      "Read(**/*.pem)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f *)",
+      "Bash(git push * -f)",
+      "Bash(vercel pull*)",
+      "Bash(vercel link*)",
+      "Bash(vercel env pull*)",
+      "Bash(npx vercel pull*)",
+      "Bash(npx vercel link*)",
+      "Bash(npx vercel env pull*)",
+      "Bash(sudo *)"
+    ],
+    "ask": [
+      "Bash(npm publish *)",
+      "Bash(npx prisma migrate reset *)",
+      "Bash(npx prisma db push --force-reset *)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|Read|Grep|Edit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"$CLAUDE_PROJECT_DIR/.claude/hooks/block-secret-dump.mjs\"",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

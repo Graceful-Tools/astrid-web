@@ -82,6 +82,13 @@ There is no third "both" section. A two-way service is filed by this rule and st
     ("N tasks assigned while not connected"), from `GET /api/v1/users/me/unconnected-agent-tasks`
     (`countTasksAssignedToNotConnectedAgents`). Scope: open tasks the user created or that sit in
     a list they own.
+  - **Now (ADEV-437):** one rule, `lib/agent-connected.ts` → `isAgentConnected`, answers the
+    settings row, the pickers and the assign API. An agent the user runs is Connected when a live
+    connection is filed on it, **or** a connection of theirs has read its queue or heartbeated a
+    claim as it in the last 14 days (`AgentListPresence` on boards they own; `loadAgentLastWorkedAt`).
+    A harness that signs in as the user and names the agent per call has no `agentMailbox`, so
+    that evidence is its only sign. The evidence also feeds "last seen". Not yet done: naming on
+    the agent row which connection it uses.
 - When a connection is revoked while tasks are assigned to its agent, the tasks stay
   assigned and are flagged on the task and the agent row. They are not silently unassigned.
 - One connection per agent at a time, as today (one mode per agent).

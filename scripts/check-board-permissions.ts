@@ -199,10 +199,31 @@ export function checkBoardPermissionsFile(path: string): BoardPermissionCheck {
     return {
       ok: false,
       missing: [...BOARD_TOOLS_THE_LOOP_NEEDS],
-      problem: 'does not exist (copy .claude/settings.json.example to it)',
+      problem: 'does not exist (the board tools live in the tracked .claude/settings.json)',
     }
   }
   return checkBoardPermissions(readFileSync(path, 'utf8'))
+}
+
+/**
+ * ADEV-382: Claude Code merges the tracked `.claude/settings.json` with the machine's
+ * `.claude/settings.local.json`, so a tool allowed in either is allowed. Check the union.
+ */
+export function checkBoardPermissionsFiles(paths: string[]): BoardPermissionCheck {
+  const present = paths.filter(path => existsSync(path))
+  if (present.length === 0) {
+    return { ok: false, missing: [...BOARD_TOOLS_THE_LOOP_NEEDS], problem: 'no settings file exists' }
+  }
+  const allowed = new Set<string>()
+  for (const path of present) {
+    try {
+      for (const entry of allowedToolsIn(readFileSync(path, 'utf8'))) allowed.add(entry)
+    } catch (error) {
+      return { ok: false, missing: [...BOARD_TOOLS_THE_LOOP_NEEDS], problem: `${path} could not be parsed as JSON (${(error as Error).message})` }
+    }
+  }
+  const missing = BOARD_TOOLS_THE_LOOP_NEEDS.filter(tool => !allowed.has(tool))
+  return { ok: missing.length === 0, missing }
 }
 
 // Main execution — skipped when this module is imported (e.g. by its tests).
@@ -210,9 +231,12 @@ const invokedDirectly = process.argv[1]?.includes('check-board-permissions')
 
 if (invokedDirectly) {
   const path = process.argv[2] ?? join(process.cwd(), '.claude/settings.local.json')
-  const result = checkBoardPermissionsFile(path)
+  const shared = join(process.cwd(), '.claude/settings.json')
+  const result = process.argv[2] ? checkBoardPermissionsFile(path) : checkBoardPermissionsFiles([shared, path])
   const total = BOARD_TOOLS_THE_LOOP_NEEDS.length
-  const blockers = existsSync(path) ? pushBlockersIn(readFileSync(path, 'utf8')) : []
+  const blockers = [shared, path]
+    .filter(file => existsSync(file))
+    .flatMap(file => pushBlockersIn(readFileSync(file, 'utf8')))
 
   if (result.ok && blockers.length === 0) {
     console.log(`board tools pre-approved (${total}/${total}), nothing gates the push`)
@@ -227,7 +251,7 @@ if (invokedDirectly) {
     )
     for (const tool of result.missing) console.log(`  missing: ${tool}`)
     console.log('  → this run falls back to the OAuth scripts and cannot see `attention` (AWTD-963)')
-    console.log(`  → fix: copy the mcp__astrid__* entries from .claude/settings.json.example`)
+    console.log(`  → fix: restore the mcp__astrid__* entries in the tracked .claude/settings.json`)
   }
 
   if (blockers.length > 0) {

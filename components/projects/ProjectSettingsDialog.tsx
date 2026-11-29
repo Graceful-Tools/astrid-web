@@ -26,6 +26,9 @@ import { useProjectGoals } from "@/hooks/use-project-goals"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
 import { EMPTY_GOALS_AND_GUARDRAILS, type GoalsAndGuardrails } from "@/lib/goals-guardrails"
 
+/** Agents, Statuses and Lists join in ADEV-430; the order is the spec's (docs/specs/PROJECT_SETTINGS.md §1). */
+const SECTIONS = ["goals", "sources", "basics"] as const
+
 interface ProjectSettingsDialogProps {
   projectId: string
   projectName: string
@@ -124,62 +127,74 @@ export function ProjectSettingsDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="project-settings-dialog">
+      <DialogContent className="max-w-3xl" data-testid="project-settings-dialog">
         <form onSubmit={save} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{t("projectMode.settingsTitle")}</DialogTitle>
           </DialogHeader>
-          <label className="block space-y-1 text-sm theme-text-primary">
-            <span>{t("projectMode.settingsNameLabel")}</span>
-            <Input
-              autoFocus
-              value={name}
-              onChange={event => setName(event.target.value)}
-              data-testid="project-settings-name"
-            />
-          </label>
-          {detailsOffered && (
-            <>
+          <nav aria-label={t("projectMode.settingsSections")} className="flex flex-wrap gap-3 text-sm" data-testid="project-settings-nav">
+            {SECTIONS.map(id => (
+              <a key={id} href={`#project-settings-${id}`} className="theme-text-secondary underline-offset-2 hover:underline">
+                {t(`projectMode.settingsSection_${id}`)}
+              </a>
+            ))}
+          </nav>
+          <div className="max-h-[65vh] space-y-6 overflow-y-auto pr-1">
+            <section id="project-settings-goals" className="space-y-2" data-testid="project-settings-section-goals">
+              <h3 className="text-sm font-semibold theme-text-primary">{t("projectMode.goals.title")}</h3>
+              <ProjectGoalsEditor
+                value={goals}
+                workByGoal={storedGoals?.workByGoal}
+                onChange={next => {
+                  setGoals(next)
+                  setGoalsTouched(true)
+                }}
+              />
+            </section>
+            <section id="project-settings-sources" className="border-t theme-border pt-3 empty:hidden" data-testid="project-settings-section-sources">
+              <ProjectConnectionsSection projectId={projectId} />
+            </section>
+            <section id="project-settings-basics" className="space-y-4 border-t theme-border pt-3" data-testid="project-settings-section-basics">
+              <h3 className="text-sm font-semibold theme-text-primary">{t("projectMode.settingsSection_basics")}</h3>
               <label className="block space-y-1 text-sm theme-text-primary">
-                <span>{t("lists.listDescription")}</span>
-                <Textarea
-                  value={description}
-                  onChange={event => setDescription(event.target.value)}
-                  data-testid="project-settings-description"
+                <span>{t("projectMode.settingsNameLabel")}</span>
+                <Input
+                  value={name}
+                  onChange={event => setName(event.target.value)}
+                  data-testid="project-settings-name"
                 />
               </label>
-              <div className="flex items-center justify-between text-sm theme-text-primary">
-                <span>{t("listSettings.color.label")}</span>
-                <div className="flex flex-wrap justify-end gap-1.5" role="radiogroup" aria-label={t("listSettings.color.label")}>
-                  {LIST_COLOR_PALETTE.map(swatch => (
-                    <button
-                      key={swatch}
-                      type="button"
-                      role="radio"
-                      aria-checked={color.toLowerCase() === swatch}
-                      aria-label={swatch}
-                      data-testid={`project-settings-color-${swatch}`}
-                      onClick={() => setColor(swatch)}
-                      className={`h-6 w-6 rounded-full ring-offset-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand ${color.toLowerCase() === swatch ? "ring-2 ring-brand" : ""}`}
-                      style={{ backgroundColor: swatch }}
+              {detailsOffered && (
+                <>
+                  <label className="block space-y-1 text-sm theme-text-primary">
+                    <span>{t("lists.listDescription")}</span>
+                    <Textarea
+                      value={description}
+                      onChange={event => setDescription(event.target.value)}
+                      data-testid="project-settings-description"
                     />
-                  ))}
-                </div>
-              </div>
-            </>
-          )}
-          <div className="max-h-96 overflow-y-auto border-t theme-border pt-3">
-            <h3 className="mb-2 text-sm font-semibold theme-text-primary">{t("projectMode.goals.title")}</h3>
-            <ProjectGoalsEditor
-              value={goals}
-              onChange={next => {
-                setGoals(next)
-                setGoalsTouched(true)
-              }}
-            />
-          </div>
-          <div className="max-h-72 overflow-y-auto border-t theme-border pt-3 empty:hidden">
-            <ProjectConnectionsSection projectId={projectId} />
+                  </label>
+                  <div className="flex items-center justify-between text-sm theme-text-primary">
+                    <span>{t("listSettings.color.label")}</span>
+                    <div className="flex flex-wrap justify-end gap-1.5" role="radiogroup" aria-label={t("listSettings.color.label")}>
+                      {LIST_COLOR_PALETTE.map(swatch => (
+                        <button
+                          key={swatch}
+                          type="button"
+                          role="radio"
+                          aria-checked={color.toLowerCase() === swatch}
+                          aria-label={swatch}
+                          data-testid={`project-settings-color-${swatch}`}
+                          onClick={() => setColor(swatch)}
+                          className={`h-6 w-6 rounded-full ring-offset-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand ${color.toLowerCase() === swatch ? "ring-2 ring-brand" : ""}`}
+                          style={{ backgroundColor: swatch }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </section>
           </div>
           {failed && (
             <p role="alert" className="text-xs text-danger">{t("projectMode.settingsSaveFailed")}</p>

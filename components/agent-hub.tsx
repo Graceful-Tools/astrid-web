@@ -221,6 +221,7 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
   const { t } = useTranslations()
   const [modes, setModes] = useState<Record<string, string>>({})
   const [keys, setKeys] = useState<Record<string, KeyStatus>>({})
+  const [lastWorkedAt, setLastWorkedAt] = useState<Record<string, string>>({})
   const [copilotConnected, setCopilotConnected] = useState(false)
   const [loading, setLoading] = useState(true)
   const [savingMode, setSavingMode] = useState<string | null>(null)
@@ -242,7 +243,10 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
   useEffect(() => {
     fetch('/api/v1/users/me/agent-modes')
       .then(r => r.json())
-      .then(data => setModes(data.modes || {}))
+      .then(data => {
+        setModes(data.modes || {})
+        setLastWorkedAt(data.lastWorkedAt || {})
+      })
       .catch(() => toast.error(t('settingsPages.aiAgents.hub.loadFailed')))
       .finally(() => setLoading(false))
 
@@ -319,6 +323,9 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
           credentialConfigured: row.oauth ? copilotConnected : keyStatus?.hasKey === true,
           attached: attachedTo(row.key),
           webhookActive,
+          lastWorkedAt: ROW_MAILBOXES.find(candidate => candidate.key === row.key)?.mailboxes
+            .map(mailbox => lastWorkedAt[`${mailbox}@${BRAND.agentEmailDomain}`] ?? null)
+            .reduce<string | null>((latest, at) => (at && (!latest || at > latest) ? at : latest), null),
         })
         const isOff = mode === 'off'
 
