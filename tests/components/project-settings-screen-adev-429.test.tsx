@@ -5,6 +5,7 @@
 /**
  * ADEV-429 — one project settings screen: Goals & guardrails first, Data sources, then Basics
  * (docs/specs/PROJECT_SETTINGS.md §1–§2), with each goal's live state where it is edited.
+ * Behind the `project_settings_v2` flag (ADEV-435): off keeps the original dialog.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -12,6 +13,10 @@ import { render, screen, waitFor } from '@testing-library/react'
 const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPatch: vi.fn() }))
 vi.mock('@/lib/api', () => api)
 vi.mock('@/lib/client-projects', () => ({ renameLoadedProject: vi.fn() }))
+const flags = vi.hoisted(() => ({ on: true }))
+vi.mock('@/contexts/feature-flag-context', () => ({
+  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_settings_v2' && flags.on }),
+}))
 
 import { ProjectSettingsDialog } from '@/components/projects/ProjectSettingsDialog'
 import { __clearProjectGoalsCache } from '@/hooks/use-project-goals'
@@ -26,6 +31,7 @@ const goalsBody = {
 describe('ADEV-429 project settings screen', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    flags.on = true
     __clearProjectGoalsCache()
     api.apiGet.mockImplementation(async (url: string) => ({
       json: async () => (url.endsWith('/goals') ? goalsBody : { connectors: [] }),
@@ -63,5 +69,15 @@ describe('ADEV-429 project settings screen', () => {
     const live = await screen.findByTestId('project-goal-live')
     await waitFor(() => expect(live.textContent).toContain('25%'))
     expect(live.textContent).toContain('3')
+  })
+
+  it('ADEV-429: with the flag off the new screen is not reachable and the original dialog stays', async () => {
+    flags.on = false
+    open()
+    expect(screen.queryByTestId('project-settings-nav')).toBeNull()
+    expect(screen.queryByTestId('project-settings-section-goals')).toBeNull()
+    expect(screen.getByTestId('project-settings-name')).toBeTruthy()
+    await screen.findByText('Grow', { exact: false }).catch(() => undefined)
+    expect(screen.queryByTestId('project-goal-live')).toBeNull()
   })
 })
