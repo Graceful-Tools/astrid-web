@@ -31,7 +31,7 @@ jobs:
     # REALTIME_TEST_REDIS_URL that half is skipped by name, never faked.
     services:
       redis:
-        image: redis:7-alpine
+        image: redis:7-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe # redis:7-alpine (ADEV-438: pinned by digest)
         ports:
           - 6379:6379
         options: >-
