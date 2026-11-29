@@ -188,7 +188,9 @@ export async function claimFixallTask(
     if (sha) {
       // Put it back rather than only refusing: left in Ready, every run would
       // wake for it and be refused again. Finished work awaiting its deploy
-      // stays in Doing (R6); its assignee is left as it is.
+      // stays in Doing (R6). A task nobody holds (a released lease leaves it so) goes to
+      // the claiming agent, whose park comment is then the newest marker the ship bot
+      // checks the assignee wrote (ADEV-468); one someone holds is left as it is.
       // Parking ends no run and starts none, so it takes no capacity.
       return transact(async (tx): Promise<FixallClaimResult> => {
         const parked = await tx.task.updateMany({
@@ -196,6 +198,10 @@ export async function claimFixallTask(
           data: { statusRole: DOING_STATUS_ROLE },
         })
         if (parked.count === 1) {
+          await tx.task.updateMany({
+            where: { id: taskId, completed: false, assigneeId: null },
+            data: { assigneeId: agent.id },
+          })
           await tx.comment.create({ data: { taskId, authorId: agent.id, content: handedOffParkComment(sha) } })
         }
         return { status: 'handed-off', sha }
