@@ -39,8 +39,11 @@ export interface PullRequestSummary {
   isDraft?: boolean
   mergeable?: string
   mergeStateStatus?: string
-  /** `gh pr checks --json name,bucket`: pass | fail | pending | skipping | cancel. */
-  checks?: Array<{ name: string; bucket: string }>
+  /**
+   * `gh pr checks --json name,bucket,workflow`: bucket is pass | fail | pending | skipping | cancel.
+   * `workflow` is the Actions workflow's name, empty for a commit status (ADEV-372).
+   */
+  checks?: Array<{ name: string; bucket: string; workflow?: string }>
   /** `gh pr list --json files`: the paths the PR changes (gh reports at most 100). */
   files?: Array<{ path: string }>
 }
@@ -61,6 +64,57 @@ export function protectedPathHold(files: Array<{ path: string }> | undefined): s
   if (files.length >= GH_FILES_CAP) return `${files.length}+ changed files; gh lists only ${GH_FILES_CAP}, so a human merges this one`
   const hit = files.map(file => file.path).filter(path => HUMAN_REVIEW_PREFIXES.some(prefix => path.startsWith(prefix)))
   return hit.length ? `changes ${hit.join(', ')} — a human reviews workflow changes` : null
+}
+
+/** The check `.github/workflows/agent-security-review.yml` posts on the head SHA (ADEV-372). */
+export const SECURITY_REVIEW_CHECK = 'agent-security-review'
+
+/** That workflow's `name:`. Only its run counts: a commit status or another job could reuse the check name. */
+export const SECURITY_REVIEW_WORKFLOW = 'Agent Security Review'
+
+/**
+ * ADEV-372, the middle tier: paths that decide who may act or what ships. An agent PR touching
+ * them lands only once a second agent has reviewed the diff. Keep in step with the `paths:` filter
+ * of agent-security-review.yml (tests/scripts/land-and-deploy-security-review.test.ts reads both).
+ * `package.json` is listed whole: gh reports paths, not hunks, so a scripts change cannot be told
+ * from a dependency change. `package-lock.json` alone is the Socket gate's.
+ */
+const SENSITIVE_PATH_PATTERNS = [
+  /^scripts\/(lib\/)?land-and-deploy/,
+  /^scripts\/(lib\/)?check-destructive-migrations/,
+  /^scripts\/lib\/destructive-migrations\.ts$/,
+  /^scripts\/lib\/cloud-handoff\.ts$/,
+  /^scripts\/deploy-preview\.sh$/,
+  /^prisma\/migrations\//,
+  /^prisma\/schema\.prisma$/,
+  /^(src\/)?middleware/,
+  /^lib\/api-auth/,
+  /^lib\/list-permissions\.ts$/,
+  /^app\/api\/auth\//,
+  /^package\.json$/,
+  /^scripts\/(lib\/)?security-review-verdict\.mjs$/,
+]
+
+/** The changed paths that need the second-agent review. */
+export function sensitivePaths(files: Array<{ path: string }> | undefined): string[] {
+  return (files ?? []).map(file => file.path).filter(path => SENSITIVE_PATH_PATTERNS.some(re => re.test(path)))
+}
+
+/**
+ * Why a sensitive PR has not earned its landing yet, or null. Only a PASSING run of the review
+ * workflow itself lifts the hold. Its own first review found the name alone could be satisfied by
+ * any check or commit status. The workflow is green only for pass with low or medium risk, so a
+ * high-risk pass stays held for a person too.
+ */
+export function securityReviewHold(pr: PullRequestSummary): string | null {
+  const hit = sensitivePaths(pr.files)
+  if (!hit.length) return null
+  const review = (pr.checks ?? []).filter(check => check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW)
+  if (review.length && review.every(check => check.bucket === 'pass')) return null
+  if (review.some(check => check.bucket === 'fail' || check.bucket === 'cancel')) {
+    return `changes ${hit.slice(0, 3).join(', ')}${hit.length > 3 ? ', …' : ''} — ${SECURITY_REVIEW_CHECK} failed or rated it high risk, so a person decides`
+  }
+  return `changes ${hit.slice(0, 3).join(', ')}${hit.length > 3 ? ', …' : ''} — waiting for the ${SECURITY_REVIEW_CHECK} check`
 }
 
 /** ADEV-325: a reviewer can only vouch for files gh actually listed. */
@@ -149,14 +203,17 @@ export function landablePullRequests(
       skipped.push({ number: pr.number, why: 'not named by --pr' })
     } else if (!carriesTaskId(pr.headRefName)) {
       skipped.push({ number: pr.number, why: `not the loop's work (${pr.headRefName})` })
-    } else if (requireMarker && !(pr.body ?? '').includes(RUNNER_PR_MARKER)) {
-      skipped.push({ number: pr.number, why: 'not opened by the runner — a human merges this one' })
+    } else if (requireMarker && !pr.headRefName.startsWith('agent/')) {
+      // ADEV-372: a body string is typed by anyone. Only an agent branch with a valid board handoff is the runner's.
+      skipped.push({ number: pr.number, why: 'not an agent handoff branch — a human merges this one' })
     } else if (pr.headRefName.startsWith('agent/') && pr.cloudHandoffValid !== true) {
       skipped.push({ number: pr.number, why: 'cloud handoff is absent, stale, or no longer eligible on the Astrid board' })
     } else if (protectedPathHold(pr.files) && !(only && options.reviewed && reviewedPathsVisible(pr.files))) {
       // ADEV-325: `--reviewed --pr <n>` is a fixall session saying it read that PR's diff.
       // It lifts the workflow hold only for PRs named by `--pr`, never for unseen files.
       skipped.push({ number: pr.number, why: protectedPathHold(pr.files)! })
+    } else if (securityReviewHold(pr)) {
+      skipped.push({ number: pr.number, why: securityReviewHold(pr)! })
     } else if (pr.isDraft) {
       skipped.push({ number: pr.number, why: 'draft' })
     } else if (pr.mergeable === 'UNKNOWN') {
@@ -234,7 +291,7 @@ export function waitingOnChecks(prs: PullRequestSummary[], skipped: LandDecision
     const checks = byNumber.get(number)?.checks ?? []
     const running = checks.some(check => check.bucket === 'pending')
     const red = checks.some(check => check.bucket === 'fail' || check.bucket === 'cancel')
-    if (why.startsWith('checks still running') || why.startsWith('mergeability not computed yet') ||
+    if (why.endsWith(`waiting for the ${SECURITY_REVIEW_CHECK} check`) || why.startsWith('checks still running') || why.startsWith('mergeability not computed yet') ||
         why === 'no check has reported yet') return true
     return why === 'merge state BLOCKED' && running && !red
   }).map(({ number }) => number)
