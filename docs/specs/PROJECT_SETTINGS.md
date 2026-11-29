@@ -1,7 +1,7 @@
 # Spec: Project Settings
 
 *Spec of record for the one project settings screen, what moves onto it from list settings,
-and the checklist that keeps goals and guardrails whole. Tasks **ADEV-429** to **ADEV-433**.*
+and the checklist that keeps goals and guardrails whole. Tasks **ADEV-429** to **ADEV-434**.*
 
 Status: **decided, not implemented** (2026-11-28). Scope is the web app. The native apps'
 project settings were not surveyed. Boards and lists do not change: Jon reviewed four phone
@@ -13,8 +13,14 @@ settings live**.
 > The rule, in Jon's words (2026-11-28): *"I'm worried by simplifying you are going to drop
 > the utility of the goals and guardrails. Focus on simplifying UI but not losing utility."*
 
-So: **settings move and get grouped. Nothing is removed, and nothing about goals and
-guardrails goes behind an "Advanced" disclosure.**
+So: **settings move and get grouped, and nothing about goals and guardrails goes behind an
+"Advanced" disclosure.**
+
+One deliberate exception, also Jon's (2026-11-28, on seeing the design): *"the goals and
+guardrails has too many fields. It should be a link to an api to read the metric and users
+should not add the current metric (since that will be pulled from the data source). 'Tracked
+as a number', all that is BS. It should just read a number or a state from a service."* The
+utility is the reading from a service. The hand-entered fields go (§2).
 
 ## Why
 
@@ -48,15 +54,50 @@ project is for.
 
 ## 2. Goals & guardrails
 
-Every field in today's `ProjectGoalsEditor` stays, in the same editor:
+A goal or a guardrail reads a number or a state from a service. Nobody types the value.
 
-- **Goal**: text, measure, current, target, target date.
-- **Track as a number** (optional per goal): unit, direction, baseline, stale-after, and the
-  data source and metric it is read from.
-- **Guardrail**: text; stated or enforced. Enforced carries a data source, metric, limit
-  (at most / at least) and threshold.
+**A goal is:**
 
-Two changes, both additive:
+| Field | Notes |
+|---|---|
+| Goal | Text |
+| Read it from | Data source and metric. Optional |
+| Target, by | Both optional |
+
+**A guardrail is:**
+
+| Field | Notes |
+|---|---|
+| Guardrail | Text |
+| Read it from | Data source and metric. Optional. With one the guardrail is enforced; without one, people and agents judge it |
+| Must stay at most / at least, and the limit | Only when the service returns a number |
+
+**Removed from the editor** (ADEV-434): Measure, Current, the "Track as a number" switch,
+Unit, "Better when", Baseline, "Stale after", and the Stated / Enforced choice.
+
+| Removed | Comes from instead |
+|---|---|
+| Current value, unit, time, history | The data source's reading. The metric-source contract already returns `value`, `unit`, `at` and `series` |
+| Direction | Inferred from the target against the reading, when a target is set |
+| Baseline | The first reading |
+| Stale after | The existing default, 48 hours |
+| Stated / Enforced | Whether a data source is linked |
+
+**A state, not only a number.** The metric-source contract returns a numeric `value` today.
+ADEV-434 extends it, additively, so a metric may return a state (for example ok / breached).
+A goal or guardrail reading a state needs no limit. That change is recorded in
+[GOALS_GUARDRAILS_SIGNALS.md](./GOALS_GUARDRAILS_SIGNALS.md) by the same task.
+
+**Kept:**
+
+- A goal with no data source is valid: text only. Agents and the API can still record a
+  reading through the measure endpoint and `update_goal_measure`; it shows read-only.
+- Stored values are not deleted. A goal with a hand-entered current value keeps showing it,
+  read-only, until a data source is linked. No migration rewrites data.
+- Everything downstream that reads `GoalMetric` (progress, staleness, guardrail violations,
+  the estimator and experiment requests) keeps working with the inferred values.
+
+Two further changes, both additive:
 
 - **Each goal shows its live state where it is edited**: current value, percent of target,
   history line, updated or stale, and how many tasks served it. Today that appears only in the
@@ -117,10 +158,11 @@ The acceptance test for the whole change: **every row below is present on the pr
 
 | Capability | After |
 |---|---|
-| Goal text, measure, current, target, target date | Goals & guardrails |
-| Track as a number: unit, direction, baseline, stale-after | Goals & guardrails |
-| Goal data source and metric | Goals & guardrails |
-| Guardrails, stated or enforced, with source, metric, limit, threshold | Goals & guardrails |
+| A goal: statement, data source and metric, optional target and date | Goals & guardrails |
+| A goal's value, unit, history and updated/stale state, with nothing typed | Read from the data source |
+| A goal with no data source; a reading recorded by an agent or the API | Goals & guardrails, shown read-only |
+| A guardrail: statement; enforced when it has a data source; a limit for a number, none for a state | Goals & guardrails |
+| Hand-entered values stored before the change | Still shown; nothing deleted |
 | Per-goal progress, history, updated/stale, tasks served | Board strip, and now also on each goal |
 | Linking a task or a list to a goal | Unchanged (task detail, list settings) |
 | Data sources: add, test, remove | Data sources |
@@ -134,7 +176,7 @@ The acceptance test for the whole change: **every row below is present on the pr
 ## Out of scope
 
 - Any change to boards, lists, statuses or the Waiting rules.
-- Any change to what goals, guardrails, signals or the policy do, or to their APIs.
+- Any change to what goals, guardrails, signals or the policy do, beyond §2.
 - The native apps.
 
 ## Tasks
@@ -145,4 +187,5 @@ The acceptance test for the whole change: **every row below is present on the pr
 | ADEV-430 | Move project-level settings out of list settings into the project screen | After 429 |
 | ADEV-431 | Data sources: add experiment and estimate services from the project screen | After 429 |
 | ADEV-432 | Agent autonomy presets, on top of the nine per-action settings | After 430 |
-| ADEV-433 | Project settings: check nothing was lost | After 430, 431 and 432 |
+| ADEV-434 | Goals and guardrails: read the value from a data source, drop the hand-entered fields | After 429 |
+| ADEV-433 | Project settings: check nothing was lost | After 430, 431, 432 and 434 |
