@@ -22,13 +22,18 @@ import { renameLoadedProject } from "@/lib/client-projects"
 import { useTranslations } from "@/lib/i18n/client"
 import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
 import { ProjectConnectionsSection } from "@/components/projects/ProjectConnectionsSection"
+import { ProjectPolicySection } from "@/components/projects/ProjectPolicySection"
+import { ProjectStatusesSection } from "@/components/projects/ProjectStatusesSection"
+import { ProjectListsSection } from "@/components/projects/ProjectListsSection"
+import { ProjectKeyField } from "@/components/projects/ProjectKeyField"
 import { useProjectSettingsRedesign } from "@/hooks/use-project-settings-redesign"
 import { useProjectGoals } from "@/hooks/use-project-goals"
+import { useUserLists } from "@/hooks/use-user-lists"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
 import { EMPTY_GOALS_AND_GUARDRAILS, type GoalsAndGuardrails } from "@/lib/goals-guardrails"
 
-/** Agents, Statuses and Lists join in ADEV-430; the order is the spec's (docs/specs/PROJECT_SETTINGS.md §1). */
-const SECTIONS = ["goals", "sources", "basics"] as const
+/** The order is the spec's (docs/specs/PROJECT_SETTINGS.md §1). */
+const SECTIONS = ["goals", "sources", "agents", "statuses", "lists", "basics"] as const
 
 interface ProjectSettingsDialogProps {
   projectId: string
@@ -54,6 +59,7 @@ export function ProjectSettingsDialog({
   const { t } = useTranslations()
   // The sectioned screen is behind the admin flag (ADEV-435); off keeps the original dialog.
   const sectioned = useProjectSettingsRedesign()
+  const { lists, reload: reloadLists } = useUserLists(sectioned && open)
   const detailsOffered = projectDescription !== undefined || projectColor !== undefined
   const storedDescription = projectDescription ?? ""
   const storedColor = projectColor ?? DEFAULT_LIST_COLOR
@@ -214,13 +220,28 @@ export function ProjectSettingsDialog({
             <section id="project-settings-goals" className="space-y-2" data-testid="project-settings-section-goals">
               <h3 className="text-sm font-semibold theme-text-primary">{t("projectMode.goals.title")}</h3>
               {goalsEditor}
+              <div className="space-y-2 border-t theme-border pt-3" data-testid="project-settings-judged">
+                <h4 className="text-sm font-medium theme-text-primary">{t("projectMode.judgedTitle")}</h4>
+                <ProjectPolicySection projectId={projectId} lists={lists} part="tradeoff" />
+              </div>
             </section>
             <section id="project-settings-sources" className="border-t theme-border pt-3 empty:hidden" data-testid="project-settings-section-sources">
               <ProjectConnectionsSection projectId={projectId} />
             </section>
+            <section id="project-settings-agents" className="space-y-2 border-t theme-border pt-3" data-testid="project-settings-section-agents">
+              <h3 className="text-sm font-semibold theme-text-primary">{t("projectMode.settingsSection_agents")}</h3>
+              <ProjectPolicySection projectId={projectId} lists={lists} part="agents" />
+            </section>
+            <section id="project-settings-statuses" className="border-t theme-border pt-3" data-testid="project-settings-section-statuses">
+              <ProjectStatusesSection projectId={projectId} />
+            </section>
+            <section id="project-settings-lists" className="border-t theme-border pt-3" data-testid="project-settings-section-lists">
+              <ProjectListsSection projectId={projectId} lists={lists} onChanged={() => void reloadLists()} />
+            </section>
             <section id="project-settings-basics" className="space-y-4 border-t theme-border pt-3" data-testid="project-settings-section-basics">
               <h3 className="text-sm font-semibold theme-text-primary">{t("projectMode.settingsSection_basics")}</h3>
               {basicsFields}
+              <ProjectKeyField projectId={projectId} />
             </section>
           </div>
             </>
