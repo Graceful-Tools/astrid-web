@@ -194,7 +194,6 @@ describe("POST /api/v1/tasks/:id/claim-fixall", () => {
 
     expect(response.status).toBe(409)
     expect((await response.json()).error).toContain('3d0392a40187c84be7d91e77048de22c429c09ea')
-    expect(prisma.task.updateMany).toHaveBeenCalledTimes(1)
     expect(prisma.task.updateMany).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ id: TASK_ID, completed: false, statusRole: 'ready' }),
       data: { statusRole: 'doing' },
@@ -206,6 +205,37 @@ describe("POST /api/v1/tasks/:id/claim-fixall", () => {
       authorId: 'copilot-1',
       content: expect.stringMatching(/^AWAITING-DEPLOY: 3d0392a40187c84be7d91e77048de22c429c09ea$/m),
     }) })
+  })
+
+  it('ADEV-468: a parked handoff nobody holds goes to the claiming agent, so the ship bot can land it', async () => {
+    // ADEV-452: the lease expired and the release unassigned it; the refused claim parked it in
+    // Doing with nobody on it, and cloudHandoffEligible (assignee = branch's agent) held its PR.
+    vi.mocked(prisma.task.findUnique).mockResolvedValue({
+      comments: [{ content: 'AWAITING-DEPLOY: fcddecde462dc0270c201f5eddccba741e4102bd', createdAt: new Date('2026-11-29T18:14:34Z') }],
+    } as never)
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 })
+
+    expect((await POST(request({ action: 'ready', commentWatermark: null }), { params })).status).toBe(409)
+
+    expect(prisma.task.updateMany).toHaveBeenCalledWith({
+      where: { id: TASK_ID, assigneeId: null },
+      data: { assigneeId: 'copilot-1' },
+    })
+  })
+
+  it('ADEV-468: a parked handoff someone holds keeps its assignee', async () => {
+    vi.mocked(prisma.task.findUnique).mockResolvedValue({
+      comments: [{ content: 'AWAITING-DEPLOY: fcddecde462dc0270c201f5eddccba741e4102bd', createdAt: new Date('2026-11-29T18:14:34Z') }],
+    } as never)
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 })
+
+    await POST(request({ action: 'ready', commentWatermark: null }), { params })
+
+    // Only an unassigned task matches the second write; nothing writes any other assignee.
+    for (const [args] of vi.mocked(prisma.task.updateMany).mock.calls) {
+      const data = (args as { data: Record<string, unknown>; where: Record<string, unknown> })
+      if ('assigneeId' in data.data) expect(data.where.assigneeId).toBeNull()
+    }
   })
 
   it('AWTD-1432: claims a handed-off task once someone has commented since the handoff', async () => {
