@@ -7,18 +7,26 @@
  * widens or narrows a token. An unscoped token stays unscoped (and on '*'); a
  * scoped one keeps its scopes and stays under ASTRID_TOKEN_SCOPE_ENFORCEMENT.
  * A token with an expiry gets the same lifetime again, counted from now.
+ *
+ * `overlapHours` (ADEV-439) keeps the old token working for that long, so a
+ * consumer can be updated without an outage: the old row's expiry is pulled in
+ * to now + overlap (never pushed out past its own). 0, the default, revokes it
+ * now. The overlap changes when the old token stops, never what it can do.
  */
 
 import { prisma } from '@/lib/prisma'
 import { mcpTokenStorageFields } from '@/lib/mcp-token'
 import { generateMCPToken } from '@/lib/mcp-token-utils'
 import { explicitTokenScopes } from '@/lib/token-scope-enforcement'
+import { MAX_SECRET_OVERLAP_HOURS } from '@/lib/oauth/oauth-client-manager'
 
 export type RotateAccessTokenResult =
   | {
       ok: true
       id: string
       replacedId: string
+      /** When the replaced token stops working; null when it was revoked now. */
+      replacedExpiresAt: Date | null
       token: string
       permissions: string[]
       scopes: string[] | null
@@ -26,9 +34,18 @@ export type RotateAccessTokenResult =
       description: string | null
       createdAt: Date
     }
-  | { ok: false; status: 403 | 404; error: string }
+  | { ok: false; status: 400 | 403 | 404; error: string }
 
-export async function rotateAccessToken(userId: string, tokenId: string): Promise<RotateAccessTokenResult> {
+export async function rotateAccessToken(
+  userId: string,
+  tokenId: string,
+  options: { overlapHours?: number } = {},
+): Promise<RotateAccessTokenResult> {
+  const overlapHours = options.overlapHours ?? 0
+  if (!Number.isFinite(overlapHours) || overlapHours < 0 || overlapHours > MAX_SECRET_OVERLAP_HOURS) {
+    return { ok: false, status: 400, error: `overlapHours must be between 0 and ${MAX_SECRET_OVERLAP_HOURS}` }
+  }
+
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { mcpEnabled: true } })
   if (!user?.mcpEnabled) {
     return { ok: false, status: 403, error: 'MCP access is disabled for your account' }
@@ -54,6 +71,7 @@ export async function rotateAccessToken(userId: string, tokenId: string): Promis
     : null
   const token = generateMCPToken()
 
+  let replacedExpiresAt: Date | null = null
   const row = await prisma.$transaction(async tx => {
     const created = await tx.mCPToken.create({
       data: {
@@ -69,7 +87,14 @@ export async function rotateAccessToken(userId: string, tokenId: string): Promis
         isActive: true,
       },
     })
-    await tx.mCPToken.update({ where: { id: old.id }, data: { isActive: false } })
+    if (overlapHours > 0) {
+      const overlapEnd = Date.now() + overlapHours * 3_600_000
+      const ownEnd = old.expiresAt ? new Date(old.expiresAt).getTime() : Infinity
+      replacedExpiresAt = new Date(Math.min(overlapEnd, ownEnd))
+      await tx.mCPToken.update({ where: { id: old.id }, data: { expiresAt: replacedExpiresAt } })
+    } else {
+      await tx.mCPToken.update({ where: { id: old.id }, data: { isActive: false } })
+    }
     return created
   })
 
@@ -77,6 +102,7 @@ export async function rotateAccessToken(userId: string, tokenId: string): Promis
     ok: true,
     id: row.id,
     replacedId: old.id,
+    replacedExpiresAt,
     token,
     permissions: row.permissions,
     scopes: explicitTokenScopes(row.scope),

@@ -11,7 +11,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
-import { Trash2, Plus, Key, Copy, Check, AlertTriangle, FlaskConical, Pencil, ShieldPlus } from 'lucide-react'
+import { Trash2, Plus, Copy, Check, AlertTriangle, FlaskConical, Pencil, ShieldPlus } from 'lucide-react'
 import { OAUTH_SCOPES, SCOPE_GROUPS, localizedScopeDescription, type OAuthScope } from '@/lib/oauth/oauth-scopes'
 import {
   grantTypesForRedirectUris,
@@ -24,6 +24,8 @@ import { RichMessage, fillMessage } from '@/components/shared/RichMessage'
 import { OAuthNewClientCredentialsDialog } from '@/components/oauth-new-client-credentials-dialog'
 import { OAuthScopeGroupDialog } from '@/components/oauth-scope-group-dialog'
 import { OAuthClientEditDialog } from '@/components/oauth-client-edit-dialog'
+import { OAuthRotateSecretButton } from '@/components/oauth-rotate-secret-dialog'
+import { rotateRequestBody } from '@/lib/oauth/secret-overlap-options'
 import { OAuthClientGuide, GRANT_TYPE_OPTIONS } from '@/components/oauth-client-guide'
 import type { GrantType } from '@/types/oauth'
 import { toast } from '@/hooks/use-toast'
@@ -195,11 +197,12 @@ export function OAuthAppManager() {
     }
   }
 
-  const regenerateSecret = async (clientId: string) => {
-    if (!confirm(t('settingsPages.apiAccess.apps.regenerateConfirm'))) return
-
+  const regenerateSecret = async (clientId: string, overlapHours: number) => {
     try {
-      const response = await apiCall(`/api/v1/oauth/clients/${clientId}/rotate-secret`, { method: 'POST' })
+      const response = await apiCall(`/api/v1/oauth/clients/${clientId}/rotate-secret`, {
+        method: 'POST',
+        body: rotateRequestBody(overlapHours),
+      })
       if (!response.ok) throw new Error(t('settingsPages.apiAccess.apps.errors.regenerateFailed'))
 
       const data = await response.json()
@@ -434,14 +437,7 @@ export function OAuthAppManager() {
                       <ShieldPlus className="w-4 h-4 mr-2" />
                       {t('settingsPages.connections.permissions.edit')}
                     </Button>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => regenerateSecret(client.clientId)}
-                    >
-                      <Key className="w-4 h-4 mr-2" />
-                      {t('settingsPages.apiAccess.apps.regenerate')}
-                    </Button>
+                    <OAuthRotateSecretButton onRotate={hours => regenerateSecret(client.clientId, hours)} />
                     <Button
                       size="sm"
                       variant="destructive"
