@@ -70,7 +70,7 @@ const CreateCommentSchema = z.object({
  * second, unrelated change riding along with the extraction.
  */
 import { McpAgentIdentity } from "./agent-identity"
-import { getOAuthMcpTools, OAUTH_MCP_TOOLS } from './tool-definitions'
+import { getOAuthMcpTools, OAUTH_MCP_TOOLS, queueRoutingParams } from './tool-definitions'
 export { OAUTH_MCP_TOOLS }
 export { OAuthAPIClient }
 
@@ -245,7 +245,7 @@ export default class AstridMCPServerOAuth {
       )
     }
 
-    const params = new URLSearchParams({ agent: String(args.agent) })
+    const params = new URLSearchParams({ agent: String(args.agent), ...queueRoutingParams(args) })
     const listId = args.listId || this.defaultListId
     if (listId) params.append("listId", String(listId))
     // Flags are sent only when they differ from the API's default, so the MCP layer

@@ -37,18 +37,14 @@ import { agentOffHint, emptyQueueHint, nothingAssignedHint } from '@/lib/agent-q
 import { emptyAgentQueue } from '@/lib/agent-queue-empty'
 import { pendingAgentAnswer, pendingAgentHandback, type AgentResumeContext } from '@/lib/agent-handback'
 import { buildInboxIdeas, type AgentInbox } from '@/lib/inbox-ideas'
+import { ATTENTION_LIMIT, excerpt, unansweredChatMessages } from '@/lib/agent-queue-chat'
+import { homeHasWorkVerdicts, resolveSpill, type SpillVerdict } from '@/lib/agent-queue-spill'
 
-/**
- * How much unanswered conversation one poll reports.
- *
- * Smaller than PAGE_LIMIT on purpose. The queue is work to DO and must be
- * complete or visibly truncated; the inbox is things said to the agent, and a
- * run that answers the hundred most recent is not meaningfully worse than one
- * that answers two hundred — while a poll that drags every comment on every
- * task it has ever been assigned would make a quiet tick expensive, which is
- * the property that makes the scheduled loop affordable at all.
- */
-const ATTENTION_LIMIT = 100
+// ATTENTION_LIMIT (lib/agent-queue-chat.ts): how much unanswered conversation one poll reports.
+// Smaller than PAGE_LIMIT on purpose. The queue is work to DO and must be complete or visibly
+// truncated; the inbox is things said to the agent, and a poll that drags every comment on every
+// task it has ever been assigned would make a quiet tick expensive, which is the property that
+// makes the scheduled loop affordable at all.
 
 export interface AgentQueueTask {
   id: string
@@ -67,6 +63,11 @@ export interface AgentQueueTask {
    */
   assigned: boolean
   url: string
+  /**
+   * Present only when the caller named spill boards (ADEV-452): the board the task came from and
+   * whether it is the caller's home board or spill from a later one.
+   */
+  board?: { listId: string | null; home: boolean }
 }
 
 export { LIST_INSTRUCTIONS_MAX_CHARS, type AgentListInstructions }
@@ -171,6 +172,11 @@ export interface AgentQueueResult {
   orchestrationPolicy?: AgentListPolicyView[]
   /** Project goals and guardrails of the queued tasks (ADEV-179); absent when none are stated. */
   projectGoals?: AgentProjectGoals[]
+  /**
+   * Present only when the caller named spill boards (ADEV-452): why work from each later board was
+   * or was not offered, so an idle device never looks like an empty queue.
+   */
+  spill?: { boards: SpillVerdict[] }
 }
 
 /**
@@ -254,6 +260,13 @@ export interface AgentQueueOptions {
    */
   runtimePrincipal?: string | null
   identityOnly?: boolean // who the agent is, no queue read (AWTD-1553)
+  /**
+   * Later boards, in order, whose Ready work this caller may take when idle (ADEV-452). `listId` is
+   * home. Absent or empty: exactly the single-board response.
+   */
+  spillListIds?: string[]
+  /** What the caller's machine has (`xcode`, `cargo`, ...); a spilled task's declared needs must fit. */
+  capabilities?: string[]
 }
 
 /**
@@ -325,6 +338,8 @@ export async function buildAgentQueue({
   includeChat = false,
   runtimePrincipal = null,
   identityOnly = false,
+  spillListIds = [],
+  capabilities = [],
 }: AgentQueueOptions): Promise<AgentQueueResult> {
   // No default identity, ever. A loop that guesses which agent it is claims
   // another harness's work — the one failure here that costs duplicated effort
@@ -352,6 +367,9 @@ export async function buildAgentQueue({
     throw new UnknownAgentError(`Unknown agent "${requested}"`)
   }
 
+  if (spillListIds.length > 0 && !listId) {
+    throw new BadQueueOptionError('spillListIds requires listId, the home board that comes first.')
+  }
   if (includeUnassigned && !listId) {
     throw new BadQueueOptionError(
       'includeUnassigned requires listId — unassigned work is taken from one named board, never from every list the caller can see.'
@@ -491,7 +509,20 @@ export async function buildAgentQueue({
   if (dueTasks.length > 0) reasons.push('ready')
   if (attention.tasks.length > 0 || attention.messages.length > 0) reasons.push('attention')
 
-  const projectGoals = await collectProjectGoals(dueTasks)
+  // Spill (ADEV-452): only an idle device takes another board's work. Home work and the home
+  // attention inbox always come first, so a device with something to do is never handed more.
+  const spill =
+    listId && spillListIds.length > 0
+      ? reasons.length === 0
+        ? await resolveSpill({ agentId: agentUser.id, userId, homeListId: listId, spillListIds, capabilities, boundScope })
+        : { tasks: [], boards: homeHasWorkVerdicts(spillListIds, listId) }
+      : null
+  const spilled = spill?.tasks ?? []
+  if (spilled.length > 0) reasons.push('ready')
+  const queued = spilled.length > 0 ? spilled.map(entry => entry.task) : dueTasks
+  const boardOf = new Map(spilled.map(entry => [entry.task.id, entry.boardListId]))
+
+  const projectGoals = await collectProjectGoals(queued)
 
   // Ideas follow unassigned Ready work's bound exactly: a board the caller is on, routed to this agent.
   const inbox = unassignedOnOwnBoard && listId
@@ -502,11 +533,11 @@ export async function buildAgentQueue({
     agent: { mailbox, email, id: agentUser.id, name: agentUser.name },
     mode,
     // An explicit flag, so a loop can stop without interpreting an array.
-    empty,
-    hint: empty
+    empty: queued.length === 0,
+    hint: queued.length === 0
       ? emptyQueueHint(mailbox, notReadyCount, scheduled, requireReady, includeUnassigned)
       : undefined,
-    queue: dueTasks.map(task => ({
+    queue: queued.map(task => ({
       id: task.id,
       identifier: task.identifier,
       title: task.title,
@@ -518,6 +549,7 @@ export async function buildAgentQueue({
       githubRepositoryId: task.lists.find(l => l.githubRepositoryId)?.githubRepositoryId ?? null,
       assigned: task.assigneeId !== null,
       url: getTaskUrl(task.id),
+      ...(spill ? { board: { listId: boardOf.get(task.id) ?? listId, home: !boardOf.has(task.id) } } : {}),
     })),
     // A queue waiting on the clock must not look like an idle one — say WHEN, so
     // a recurring task that is simply not due yet is visibly different from one
@@ -527,7 +559,7 @@ export async function buildAgentQueue({
       notReadyCount,
       scheduled,
     },
-    listInstructions: collectListInstructions(dueTasks),
+    listInstructions: collectListInstructions(queued),
     // A truncated page would hide queued work behind a backlog and report a clean
     // run, so say it rather than working a silent subset.
     truncated,
@@ -542,6 +574,7 @@ export async function buildAgentQueue({
     ...(policy ? { orchestrationPolicy: [policy] } : {}),
     ...(runtimeBinding ? { runtimeBinding } : {}),
     ...(projectGoals.length ? { projectGoals } : {}),
+    ...(spill ? { spill: { boards: spill.boards } } : {}),
   }
 }
 
@@ -718,81 +751,3 @@ async function buildAttention({
   }
 }
 
-/**
- * List-chat replies posted since the agent last spoke in the board's channel.
- *
- * The watermark comes from its own query rather than from the page: the agent's
- * last message need not be ON the page, and deducing it from what is there
- * would report a whole quiet channel as unanswered on every run.
- */
-async function unansweredChatMessages({
-  agentId,
-  listId,
-  includeChat,
-  skipped,
-}: {
-  agentId: string
-  listId: string | null
-  includeChat: boolean
-  skipped: string[]
-}): Promise<AgentAttentionMessage[]> {
-  if (!includeChat) {
-    // Named, not silent. A token without the scope must not be indistinguishable
-    // from a channel with nothing in it.
-    skipped.push(
-      "list chat: this token does not carry chat:read, so the board's channel was not read",
-    )
-    return []
-  }
-
-  // No board named, no channel to read. Not a skip — there is nothing there to
-  // have missed.
-  if (!listId) return []
-
-  const channel = await prisma.chatChannel.findUnique({
-    where: { listId },
-    select: { id: true },
-  })
-
-  // A list whose chat nobody has opened has no channel row yet. Quiet, not broken.
-  if (!channel) return []
-
-  const lastOwn = await prisma.chatMessage.findFirst({
-    where: { channelId: channel.id, authorId: agentId },
-    orderBy: { createdAt: 'desc' },
-    select: { createdAt: true },
-  })
-
-  const messages = await prisma.chatMessage.findMany({
-    where: {
-      channelId: channel.id,
-      authorId: { not: agentId },
-      ...(lastOwn ? { createdAt: { gt: lastOwn.createdAt } } : {}),
-    },
-    orderBy: { createdAt: 'desc' },
-    take: ATTENTION_LIMIT,
-    select: {
-      id: true,
-      content: true,
-      createdAt: true,
-      authorId: true,
-      author: { select: { id: true, name: true, isAIAgent: true } },
-    },
-  })
-
-  // Oldest first: a conversation reads in the order it was said.
-  return messages.reverse().map(message => ({
-    id: message.id,
-    channelId: channel.id,
-    authorId: message.authorId,
-    authorName: message.author?.name ?? null,
-    content: message.content,
-    createdAt: message.createdAt.toISOString(),
-  }))
-}
-
-/** Enough of a comment to recognise it; the full text is one call away. */
-function excerpt(content: string): string {
-  const flattened = content.replace(/\s+/g, ' ').trim()
-  return flattened.length > 280 ? `${flattened.slice(0, 277)}...` : flattened
-}

@@ -25,6 +25,29 @@ contention is per machine.
 
 Hardware is the scarce resource, so a device only runs work that needs that device.
 
+## Home platform first (ADEV-452)
+
+An idle device no longer sits out while another board's queue is long. A loop passes an ordered list
+of boards (`listId` is home, `spillListIds` the rest) and its `capabilities` (`xcode`, `node`, `cargo`,
+`windows`, `android`, `prod-read`) to `get_agent_queue`. The server decides; no launcher keeps the rule:
+
+- Home work and the home attention inbox always come first.
+- A later board's Ready task is offered only when home is idle, the oldest eligible Ready task there
+  has waited past the threshold (45 minutes), and its declared needs fit the caller's capabilities.
+- Needs are one set: `[mac]`, `[needs-mac]` or a `NEEDS-MAC:` comment (xcode), `[core]` (cargo),
+  `LONG-RUN`, plus `[needs:a,b]` or a `NEEDS: a, b` line. No declaration means it runs anywhere its
+  repo's toolchain exists.
+- Core work never spills onto or off the Windows board.
+- Each item says which board it came from (`board.home`), and `spill.boards` says why each later board
+  was or was not offered, so an idle device never looks like an empty queue.
+- `ASTRID_QUEUE_SPILL` (JSON keyed by board id) turns spill off per board or tunes its threshold. The
+  setting is env, not the orchestration policy `routing`: that policy is validated by astrid-core, so a
+  new key there is a core change. Moving it is a follow-up.
+
+A spilling device works a task like a cloud worker does: its own worktree, the repo's gate, a PR and an
+`AWAITING-DEPLOY: <full sha>` handoff, with no production credentials. It runs neither the landing
+sweep nor the stale-Doing sweep for a board that is not its home.
+
 ## The boards are how machines talk
 
 No machine calls another. Every device and every cloud run reads and writes the same

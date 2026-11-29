@@ -106,6 +106,18 @@ export const OAUTH_MCP_TOOLS = [
                 "Also queue UNASSIGNED Ready tasks on the board named by listId (required with this). Default false. Use it on a board you keep for your own agents, where Ready is the hand-off; claim a task before working it, since an unassigned task is open to any agent. Only boards you own or are a member of, only Ready — Doing, Waiting and unstatused tasks never queue this way.",
               default: false,
             },
+            spillListIds: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "Later boards, in order, whose Ready work an IDLE device may take (listId is home and always comes first). Offered only when home has no queue and no attention, the other board's oldest eligible Ready task has waited past its threshold (45 minutes by default), and the task's needs fit `capabilities`. Each queue item carries `board` (home or spill); `spill.boards` says why each board was or was not offered.",
+            },
+            capabilities: {
+              type: "array",
+              items: { type: "string" },
+              description:
+                "What this machine has, e.g. xcode, node, cargo, windows, android, prod-read. A spilled task's declared needs ([mac], NEEDS-MAC:, [core], LONG-RUN, [needs:a,b], a NEEDS: line) must all be listed.",
+            },
             compact: COMPACT_PROPERTY,
             maxDescriptionChars: MAX_DESCRIPTION_PROPERTY,
           },
@@ -453,3 +465,5 @@ const CLAIM_TASK_TOOL = {
 export function getOAuthMcpTools() {
   return [...OAUTH_MCP_TOOLS, CLAIM_TASK_TOOL]
 }
+
+export { queueRoutingParams } from './queue-routing'

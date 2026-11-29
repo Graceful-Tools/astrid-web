@@ -49,6 +49,7 @@ const readyTask = {
   dueDateTime: null,
   isAllDay: false,
   createdAt: start,
+  updatedAt: start,
   assigneeId: 'agent-claude',
   lists: [list],
 }

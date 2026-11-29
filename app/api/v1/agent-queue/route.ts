@@ -46,6 +46,10 @@ function parseBooleanParam(name: string, raw: string | null, absent: boolean): b
   )
 }
 
+function csvParam(raw: string | null): string[] {
+  return (raw ?? '').split(',').map(s => s.trim()).filter(Boolean)
+}
+
 export const GET = withAuth(
   { scopes: ['tasks:read'], tag: 'v1.agent-queue' },
   async (req, auth) => {
@@ -79,6 +83,10 @@ export const GET = withAuth(
         // work is discoverable solely by its binding's enrolled OAuth client.
         runtimePrincipal: runtimePrincipalOf(auth),
         identityOnly,
+        // `?spillListIds=a,b` and `?capabilities=cargo,node` (ADEV-452): later boards an idle
+        // device may take work from, and what it has. Absent: the single-board answer.
+        spillListIds: csvParam(url.searchParams.get('spillListIds')),
+        capabilities: csvParam(url.searchParams.get('capabilities')),
       })
 
       // The queue check is the agent's sign of life on each board it named or
@@ -86,6 +94,7 @@ export const GET = withAuth(
       const listIds = new Set<string>(result.queue.flatMap(task => (task.listId ? [task.listId] : [])))
       const named = url.searchParams.get('listId')
       if (named) listIds.add(named)
+      for (const id of csvParam(url.searchParams.get('spillListIds'))) listIds.add(id)
       if (result.agent.id && !identityOnly) {
         await recordAgentQueueCheck({ agentId: result.agent.id, userId: auth.userId, listIds: [...listIds] })
       }
