@@ -3,7 +3,10 @@
  * what's typed, then hands the task back to whoever asked; a reply that fails keeps the task.
  */
 import React from 'react'
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import path from 'node:path'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
+import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { Comment, Task, User } from '@/types/task'
 
@@ -62,7 +65,11 @@ function renderBar(t: Task, newComment: string, onUpdate = vi.fn()) {
 }
 
 describe('ADEV-360 Reply, Reassign & Ready', () => {
+  // The target is astrid-core's rule (ADEV-408): the browser door answers it, installed from the vendored build.
+  const core = loadCoreRulesFrom(path.join(process.cwd(), 'packages', 'astrid-rules'))
+  afterEach(() => resetBrowserCoreRulesForTests())
   beforeEach(() => {
+    resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: () => true })
     postPendingComments.mockReset()
     vi.stubGlobal('fetch', vi.fn(async () => ({ json: async () => ({ agents: [] }) })))
   })
