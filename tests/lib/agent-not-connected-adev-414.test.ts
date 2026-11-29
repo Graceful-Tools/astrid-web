@@ -13,6 +13,19 @@ vi.mock('@/lib/api-key-cache', () => ({
   hasValidApiKey: vi.fn(async () => false),
 }))
 
+// ADEV-437: a polling agent is connected only with a connection tagged as it or
+// recent work as it. These tests are about modes, so every harness has a live
+// tagged connection.
+vi.mock('@/lib/connections/list-connections', () => ({
+  listConnections: vi.fn(async () =>
+    ['claude', 'copilot', 'gemini', 'codex', 'muse', 'openai'].map(mailbox => ({
+      kind: 'accessToken',
+      status: 'active',
+      actsAs: `${mailbox}@astrid.cc`,
+    }))
+  ),
+}))
+
 const email = (mailbox: string) => `${mailbox}@${BRAND.agentEmailDomain}`
 
 describe('getNotConnectedAgentEmails (ADEV-414)', () => {

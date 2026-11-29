@@ -11,6 +11,17 @@ vi.mock('@/lib/api-key-cache', () => ({
   hasValidApiKey: vi.fn(async () => false),
 }))
 
+// ADEV-437: every harness has a live connection tagged as it; these tests are about modes.
+vi.mock('@/lib/connections/list-connections', () => ({
+  listConnections: vi.fn(async () =>
+    ['claude', 'copilot', 'gemini', 'codex', 'muse', 'openai'].map(mailbox => ({
+      kind: 'accessToken',
+      status: 'active',
+      actsAs: `${mailbox}@astrid.cc`,
+    }))
+  ),
+}))
+
 const email = (mailbox: string) => `${mailbox}@${BRAND.agentEmailDomain}`
 
 describe('countTasksAssignedToNotConnectedAgents (ADEV-419)', () => {
