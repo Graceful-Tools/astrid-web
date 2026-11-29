@@ -271,6 +271,7 @@ model TaskList {
   userListViewPreferences UserListViewPreference[] @relation("ListViewPreferences")
   owner                   User                     @relation("ListOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   agentPresence           AgentListPresence[]
+  fleetSamples            FleetSample[]
   project                 Project?                 @relation(fields: [projectId], references: [id], onDelete: SetNull)
   tasks                   Task[]                   @relation("TaskToTaskList")
   externalLinks           ExternalListLink[]       @relation("ListExternalLinks")
@@ -2059,6 +2060,25 @@ model AgentListPresence {
 
   @@unique([listId, agentId])
   @@index([agentId])
+}
+
+/// One board's queue depth at one waiting-settle tick (ADEV-451). Counts and ids only: no task
+/// titles or descriptions. Pruned after 90 days by services/fleet-stats.service.ts.
+model FleetSample {
+  id                    String   @id @default(cuid())
+  listId                String
+  sampledAt             DateTime @default(now())
+  readyUnassigned       Int
+  /// Ready tasks assigned to an agent or person, by assignee id.
+  readyByAssignee       Json     @default("{}")
+  oldestReadyAgeSeconds Int?
+  doingLeased           Int
+  doingAwaitingDeploy   Int
+  doingOther            Int
+  list                  TaskList @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  @@index([listId, sampledAt])
+  @@index([sampledAt])
 }
 
 /// A task or a list serves one of its project's goals (ADEV-269, ADEV-271).
