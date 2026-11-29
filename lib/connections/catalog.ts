@@ -66,6 +66,13 @@ export interface ConnectionEntry {
   credential?: ConnectionCredential
   /** Capability this entry depends on; omitted when the deployment has it off. */
   capability?: CapabilityKey
+  /** The `ai-credentials` service id a `provider-key` entry stores its key under. */
+  service?: string
+  /** Placeholder and docs link for the key a `provider-key` entry asks for. */
+  keyPlaceholder?: string
+  keyDocsUrl?: string
+  /** Listed under "Something else" in the picker: a script, a server, a custom agent or your own app. */
+  somethingElse?: boolean
   /** Tab id in the loop recipes (`AgentLoopRecipes`). */
   loopTab?: string
   /** Redirect URIs the tool's own sign-in uses, prefilled on a hand-made OAuth app. */
@@ -190,6 +197,7 @@ export const CONNECTION_CATALOG: readonly ConnectionEntry[] = [
   },
   {
     id: 'webhook-server',
+    somethingElse: true,
     name: 'Webhook server',
     description: 'A server you host that receives work as soon as it is assigned.',
     direction: 'inbound',
@@ -227,6 +235,7 @@ export const CONNECTION_CATALOG: readonly ConnectionEntry[] = [
   },
   {
     id: 'custom-agent',
+    somethingElse: true,
     name: 'Custom Agents',
     description: 'An agent you build, with its own address and a live event stream.',
     direction: 'inbound',
@@ -250,6 +259,7 @@ export const CONNECTION_CATALOG: readonly ConnectionEntry[] = [
   },
   {
     id: 'rest-api',
+    somethingElse: true,
     name: 'REST API',
     description: 'Scripts and your own apps: tasks, lists and comments over HTTP.',
     direction: 'inbound',
@@ -273,6 +283,7 @@ export const CONNECTION_CATALOG: readonly ConnectionEntry[] = [
   },
   {
     id: 'astrid-sdk',
+    somethingElse: true,
     name: `${APP} SDK`,
     description: 'The agent runner and a typed client for services you operate.',
     direction: 'inbound',
@@ -294,7 +305,54 @@ export const CONNECTION_CATALOG: readonly ConnectionEntry[] = [
       externalUrl: 'https://www.npmjs.com/package/@gracefultools/astrid-sdk',
     },
   },
+  // "Astrid can access": services Astrid holds the key or authorization for.
+  {
+    id: 'github',
+    name: 'GitHub',
+    description: `Repositories and projects ${APP} reads and opens pull requests in.`,
+    direction: 'outbound',
+    method: 'authorize',
+    capability: 'githubConnection',
+    worksAs: { agents: [], user: false },
+    steps: [
+      doStep(`Install the ${APP} GitHub app on your account or organization.`),
+      doStep('Choose the repositories it may use.'),
+      testStep('Check the repositories appear under GitHub.'),
+    ],
+    snippet: ({ origin }) => `${origin}/settings/agents-connections`,
+  },
+  providerKey('claude', 'Anthropic', 'Claude', 'sk-ant-...', 'https://docs.anthropic.com/claude/reference/getting-started'),
+  providerKey('openai', 'OpenAI', 'Codex', 'sk-...', 'https://platform.openai.com/docs/api-reference'),
+  providerKey('gemini', 'Google Gemini', 'Gemini', 'AIza...', 'https://aistudio.google.com/apikey'),
+  providerKey('muse', 'Meta Model API', 'Muse', undefined, 'https://developer.meta.com/ai/'),
 ]
+
+/** A model provider key Astrid holds so it can run an agent. */
+function providerKey(
+  service: string,
+  name: string,
+  agent: string,
+  keyPlaceholder: string | undefined,
+  keyDocsUrl: string
+): ConnectionEntry {
+  return {
+    id: `provider-${service}`,
+    name: `${name} key`,
+    description: `Lets ${APP} run ${agent} for you.`,
+    direction: 'outbound',
+    method: 'provider-key',
+    service,
+    keyPlaceholder,
+    keyDocsUrl,
+    worksAs: { agents: [], user: false },
+    steps: [
+      doStep(`Create a key in your ${name} account.`),
+      doStep('Paste it here and save it.'),
+      testStep('Test the key.'),
+    ],
+    snippet: () => keyDocsUrl,
+  }
+}
 
 /** The entry with this id, or undefined. */
 export function connectionEntry(id: string): ConnectionEntry | undefined {
@@ -318,4 +376,40 @@ export function connectionForPreset(preset: OAuthClientPreset): ConnectionEntry 
 /** Entries this deployment offers. */
 export function enabledConnectionCatalog(): ConnectionEntry[] {
   return CONNECTION_CATALOG.filter((entry) => !entry.capability || CAPABILITIES[entry.capability])
+}
+
+/** The page every connection flow runs on. */
+export const AGENTS_CONNECTIONS_PATH = '/settings/agents-connections'
+
+/**
+ * The stable direct link to one tool's flow, for the Start page, docs and error
+ * messages. The page opens the Add flow on that tool.
+ */
+export function connectionDirectLink(id: string): string {
+  return `${AGENTS_CONNECTIONS_PATH}?connect=${encodeURIComponent(id)}`
+}
+
+/**
+ * The enabled entries of one direction whose name or description matches the
+ * query: the flat picker list, or with `somethingElse` the entries behind that row.
+ */
+export function searchConnectionCatalog(
+  direction: ConnectionDirection,
+  query: string,
+  { somethingElse = false }: { somethingElse?: boolean } = {}
+): ConnectionEntry[] {
+  const needle = query.trim().toLowerCase()
+  return enabledConnectionCatalog().filter(
+    (entry) =>
+      entry.direction === direction &&
+      Boolean(entry.somethingElse) === somethingElse &&
+      (!needle || `${entry.name} ${entry.description}`.toLowerCase().includes(needle))
+  )
+}
+
+/** The sign-in entry that gives an "I run it" agent its steps, or undefined when this deployment has none. */
+export function connectionForAgent(mailbox: string): ConnectionEntry | undefined {
+  return enabledConnectionCatalog().find(
+    (entry) => entry.direction === 'inbound' && entry.method === 'sign-in' && entry.worksAs.agents.includes(mailbox)
+  )
 }
