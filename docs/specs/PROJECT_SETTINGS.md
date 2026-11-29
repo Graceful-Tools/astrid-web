@@ -179,6 +179,15 @@ The acceptance test for the whole change: **every row below is present on the pr
 - Any change to what goals, guardrails, signals or the policy do, beyond §2.
 - The native apps.
 
+## Built so far (ADEV-434)
+
+The editor now asks only for what §2 lists. Direction is inferred from the target against the
+reading (`inferDirection`), a guardrail is enforced exactly when it has a data source, and a
+hand-entered current value stays visible, read-only. Baseline defaults to the first reading and
+staleness to 48 hours, as `lib/goals-guardrails.ts` already does for a metric with neither. Stored
+values are untouched. Reading a **state** from a metric is the contract change recorded in
+GOALS_GUARDRAILS_SIGNALS.md and is a follow-up task.
+
 ## Tasks
 
 | Task | Title | Starts |
