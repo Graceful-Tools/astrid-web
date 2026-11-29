@@ -93,6 +93,22 @@ roll back an enabled deployment, set the mode to `off` or revert the change.
 | **This Mac** (`.env.local`) | `*_PROD` URLs, `VERCEL_TOKEN` | Ad-hoc read-only production queries and runtime logs |
 | **Prod pointer** (repository secret `PROD_POINTER_TOKEN`, optional, not yet provisioned) | Contents and Workflows write | Read only by the deploy's *Advance prod Branch* job, so `prod` can move past workflow-file changes (ADEV-115) |
 
+### Secrets by machine role (ADEV-382)
+
+| Machine | `.env.local` | Scheduled jobs | Bootstrap |
+|---|---|---|---|
+| **Jon's MacBook**, interactive | The only machine allowed production credentials (`*_PROD` URLs, `VERCEL_TOKEN`), and only for interactive sessions | none | `scripts/bootstrap-agent-machine.sh --role macbook` |
+| **Second Mac**, unattended | dev-only: the Astrid OAuth client for the MCP server, plus the intake keys | `cc.astrid.fixall-mac`, `cc.astrid.user-feedback` | `scripts/bootstrap-agent-machine.sh --role second-mac` |
+| **PC** | dev-only | none from this repo | `scripts/bootstrap-agent-machine.ps1` |
+
+Every machine inherits the tracked `.claude/settings.json`: the board tools, a conservative
+allow list, a deny list (env and key files, force-push, `vercel pull/link/env pull`) and the
+`.claude/hooks/block-secret-dump.mjs` hook. The bootstrap is idempotent. It flags a production
+key on a dev-only machine and merges the auto-mode housekeeping rules into
+`.claude/settings.local.json`, because Claude Code reads `autoMode` only from user and local
+settings. The tracked `.mcp.json` starts the local stdio `astrid` server, which authenticates
+from `.env.local` and needs nobody present.
+
 An agent that needs a production fact writes the question on the task and hands it
 back. A Mac session answers it. `tests/rules/production-secrets-are-environment-scoped.test.ts`
 keeps the database secrets out of every other job.
@@ -308,11 +324,10 @@ only extra it holds.
 
 ```bash
 git clone git@github.com:Graceful-Tools/astrid-web.git ~/src/astrid-web   # NOT ~/Documents, ~/Desktop, ~/Downloads
-cd ~/src/astrid-web && npm ci
-# dev-only .env.local: Astrid OAuth client for the MCP server + the intake keys; nothing from production
+cd ~/src/astrid-web
 claude login                                                               # the CLI subscription
-npm run validate:settings:fix                                              # .claude/settings.local.json
-./scripts/launchd/install.sh cc.astrid.fixall-mac cc.astrid.user-feedback
+./scripts/bootstrap-agent-machine.sh --role second-mac                     # tools, npm ci, MCP build, settings, launchd jobs
+# fill in the dev-only .env.local it names (Astrid OAuth client + intake keys; nothing from production), then re-run it
 launchctl kickstart gui/$(id -u)/cc.astrid.fixall-mac
 tail ~/Library/Logs/astrid-fixall-mac.log                                  # must end in a RESULT: line
 ```

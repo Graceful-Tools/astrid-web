@@ -18,7 +18,7 @@ import * as fs from 'fs'
 import * as path from 'path'
 
 const SETTINGS_PATH = path.join(process.cwd(), '.claude/settings.local.json')
-const SETTINGS_EXAMPLE_PATH = path.join(process.cwd(), '.claude/settings.json.example')
+const SHARED_SETTINGS_PATH = path.join(process.cwd(), '.claude/settings.json')
 const BACKUP_PATH = path.join(process.cwd(), '.claude/settings.local.json.backup')
 
 interface PermissionsConfig {
@@ -33,7 +33,7 @@ interface PermissionsConfig {
  * Strip JSON-with-comments down to JSON.
  *
  * This MUST know whether it is inside a string. The permission patterns in
- * settings.json.example legitimately contain `//` — two `postgresql://` URLs, a
+ * the old settings.json.example legitimately contained `//` — two `postgresql://` URLs, a
  * `curl http://localhost` line and `Read(//dev/**)` — and the regex this used to
  * use (`/\/\/.*$/gm`) cut every one of them off mid-string, leaving an
  * unterminated string and a settings file that no longer parsed. The command
@@ -129,21 +129,14 @@ async function validateSettings(shouldFix: boolean = false): Promise<void> {
 
   // Check if file exists
   if (!fs.existsSync(SETTINGS_PATH)) {
-    console.error('❌ Error: .claude/settings.local.json not found')
-
-    if (fs.existsSync(SETTINGS_EXAMPLE_PATH)) {
-      console.log('💡 Found .claude/settings.json.example')
-      if (shouldFix) {
-        console.log('📋 Copying example to settings.local.json...')
-        const example = fs.readFileSync(SETTINGS_EXAMPLE_PATH, 'utf-8')
-        const cleaned = removeComments(example)
-        fs.writeFileSync(SETTINGS_PATH, cleaned, 'utf-8')
-        console.log('✅ Created settings.local.json from example')
-      } else {
-        console.log('Run with --fix to copy example file')
-      }
+    // ADEV-382: no broad template is copied any more. The tracked .claude/settings.json holds the
+    // shared permissions, deny list and hook; settings.local.json is optional per-machine overrides.
+    if (fs.existsSync(SHARED_SETTINGS_PATH)) {
+      console.log('ℹ️  No .claude/settings.local.json. That is fine: the tracked .claude/settings.json applies.')
+      console.log('   On a new agent machine, run scripts/bootstrap-agent-machine.sh (or .ps1).')
+      process.exit(0)
     }
-
+    console.error('❌ Error: neither .claude/settings.json nor .claude/settings.local.json exists')
     process.exit(1)
   }
 

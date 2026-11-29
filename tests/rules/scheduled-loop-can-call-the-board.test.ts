@@ -16,9 +16,10 @@
  *
  * Two halves, because the settings live in two places:
  *
- *   - `.claude/settings.json.example` is checked in and is the only copy a fresh
- *     checkout inherits (`.claude/settings.local.json` is gitignored —
- *     .claude/README.md). This test holds the template.
+ *   - `.claude/settings.json` is checked in and is the copy every checkout
+ *     inherits; Claude Code merges it with the gitignored
+ *     `.claude/settings.local.json` (ADEV-382 retired the old `.example`
+ *     template). This test holds the shared file.
  *   - The LOCAL file is what the loop actually reads, and no test can see the
  *     machine it will run on. `fixall-loop.sh` checks that itself at startup,
  *     and this test holds it to doing so.
@@ -35,7 +36,7 @@ import {
 } from '../../scripts/check-board-permissions'
 
 const ROOT = process.cwd()
-const TEMPLATE = '.claude/settings.json.example'
+const TEMPLATE = '.claude/settings.json'
 const LOOP = 'scripts/fixall-loop.sh'
 
 const template = readFileSync(join(ROOT, TEMPLATE), 'utf8')
@@ -139,8 +140,9 @@ describe('the startup check itself (AWTD-975)', () => {
   })
 
   it('reads a settings file that carries comments and trailing commas', () => {
-    // The template is JSON-with-comments and so, usually, is the local file.
-    expect(template).toMatch(/^\s*\/\//m)
-    expect(checkBoardPermissions(template).ok).toBe(true)
+    // The shared file is strict JSON (ADEV-382), but a local file often carries comments.
+    const commented = template.replace('"allow": [', '"allow": [\n      // board tools first\n').replace(/"\s*\n(\s*)\]/, '",\n$1]')
+    expect(commented).toMatch(/^\s*\/\//m)
+    expect(checkBoardPermissions(commented).ok).toBe(true)
   })
 })

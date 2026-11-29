@@ -62,13 +62,11 @@ describe('removeComments (settings.local.json corruption)', () => {
     expect(JSON.parse(removeComments('{"a": [1, 2,],}'))).toEqual({ a: [1, 2] })
   })
 
-  it('round-trips the real settings example without corrupting it', () => {
+  it('leaves the real shared settings unchanged (ADEV-382: valid JSON, nothing to strip)', () => {
     const fs = require('node:fs') as typeof import('node:fs')
-    const raw = fs.readFileSync('.claude/settings.json.example', 'utf8')
-    const parsed = JSON.parse(removeComments(raw))
-    const allow: string[] = parsed.permissions.allow
-    expect(allow).toContain('Read(//dev/**)')
-    expect(allow.some(p => p.includes('postgresql://postgres:password@localhost:5432/astrid_dev'))).toBe(true)
-    expect(allow.every(p => !p.endsWith(':') && p !== 'Read(')).toBe(true)
+    const raw = fs.readFileSync('.claude/settings.json', 'utf8')
+    expect(JSON.parse(removeComments(raw))).toEqual(JSON.parse(raw))
+    const sample = '{"permissions":{"allow":["Read(//dev/**)","Bash(DATABASE_URL=\\"postgresql://h/db\\" x)"]}}'
+    expect(JSON.parse(removeComments(sample)).permissions.allow).toEqual(['Read(//dev/**)', 'Bash(DATABASE_URL=\"postgresql://h/db\" x)'])
   })
 })

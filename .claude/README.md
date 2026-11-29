@@ -19,9 +19,14 @@ npm run validate:settings:fix
   - `deny`: Commands that are blocked
   - `ask`: Commands that require user confirmation
 
-### `settings.json.example` (Template)
-- Example configuration file
-- Copy and customize to create your own settings
+### `settings.json` (Shared, tracked — ADEV-382)
+- Valid JSON every machine and harness inherits: the board tools, a conservative allow list, a deny
+  list (env and key files, force-push, `vercel pull/link/env pull`) and the secret-dump hook
+- `settings.local.json` is optional per-machine overrides on top of it
+- `hooks/block-secret-dump.mjs`: the PreToolUse hook (Node, so it runs on Windows)
+- `automode-housekeeping.json`: auto-mode rules the bootstrap merges into `settings.local.json`,
+  because Claude Code reads `autoMode` only from user and local settings
+- New machine: `scripts/bootstrap-agent-machine.sh` (macOS/Linux) or `.ps1` (Windows)
 
 ### `validate-settings.ts` (Validation Script)
 - Validates `settings.local.json` syntax and structure

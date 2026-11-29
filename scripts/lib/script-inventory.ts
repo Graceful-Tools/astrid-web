@@ -14,8 +14,8 @@
  * former, so `npm run check:docs` passed locally and failed in CI — and CI is
  * where it gated a production deploy.
  *
- * (`.claude/settings.json.example` IS tracked and names both scripts, but its
- * `.example` extension is not in `CALLER_EXTENSIONS`, so it never compensated.)
+ * (The old `.claude/settings.json.example` was tracked and named both scripts, but its
+ * `.example` extension was not in `CALLER_EXTENSIONS`, so it never compensated. ADEV-382 retired it.)
  *
  * A file git does not track cannot be present in CI, so it must not be allowed
  * to decide a committed answer.

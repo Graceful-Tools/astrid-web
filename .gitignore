@@ -178,7 +178,7 @@ mcp/astrid-mcp
 mcp/astrid-mcp-oauth
 mcp/astrid-mcp-oauth-http
 
-# Claude Code local permissions — per-machine, never shared (.claude/settings.json.example is the template)
+# Claude Code local overrides — per-machine, never shared. The shared settings are the tracked .claude/settings.json (ADEV-382).
 .claude/settings.local.json
 
 # Signing and credential material. *.pem and certificates/ are covered above;
