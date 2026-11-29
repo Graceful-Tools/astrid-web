@@ -63,6 +63,13 @@ describe('claim lease rules (AWTD-1688)', () => {
     expect(hasCurrentHandoffMarker([marker, { content: '🔁 Returned to Ready: lease', createdAt: '2026-11-25T04:25:00Z' }])).toBe(true)
   })
 
+  it('ADEV-479: an iOS "Awaiting build" handoff counts, under the same superseded rule', () => {
+    const marker = { content: 'Landed.\n**Awaiting build:** `' + 'c'.repeat(40) + '`', createdAt: '2026-11-29T20:00:00Z' }
+    expect(hasCurrentHandoffMarker([marker])).toBe(true)
+    expect(hasCurrentHandoffMarker([marker, { content: '🔁 Released from Doing by the scheduled /fixall loop. x', createdAt: '2026-11-29T20:05:00Z' }])).toBe(false)
+    expect(hasCurrentHandoffMarker([marker, { content: 'x', systemEventType: 'COMPLETED', createdAt: '2026-11-29T20:05:00Z' }])).toBe(false)
+  })
+
   it('says why the task is back in Ready', () => {
     const text = expiredLeaseComment(new Date('2026-11-15T23:45:00.000Z'), NOW)
     expect(text).toContain('claim lease expired at 2026-11-16T00:00:00.000Z')
