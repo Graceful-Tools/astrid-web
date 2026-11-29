@@ -214,7 +214,15 @@
       "showSystem": "システムを表示",
       "refreshShort": "更新",
       "replyingTo": "{name}に返信中",
-      "agentThinking": "{name}が考え中..."
+      "agentThinking": "{name}が考え中...",
+      "handBack": {
+        "replyReassignReady": "返信・再割り当て・準備完了",
+        "reassignReady": "再割り当て・準備完了",
+        "replyReassign": "返信・再割り当て",
+        "reassign": "再割り当て",
+        "to": "{name} へ",
+        "handBackTo": "{name} に戻す"
+      }
     },
     "modals": {
       "deleteTitle": "タスクを削除",
@@ -244,6 +252,7 @@
     "priorityLevel": "優先度{level}",
     "userAvatarAlt": "ユーザー",
     "assigneeYou": "あなた",
+    "agentConnectToUse": "接続して使う",
     "board": {
       "addTaskTo": "{name}にタスクを追加",
       "addTaskPlaceholder": "タスクを追加",
@@ -918,7 +927,11 @@
         "getKey": "キーを取得",
         "guideLink": "コーディングエージェント接続ガイド",
         "needsSetup": "設定が必要",
+        "notConnected": "未接続",
         "agentLoops": "エージェントループ",
+        "tasksWhileNotConnectedOne": "未接続のまま割り当てられたタスク: {count} 件",
+        "tasksWhileNotConnectedMany": "未接続のまま割り当てられたタスク: {count} 件",
+        "assigneeNotConnected": "未接続: 接続されるまでこのタスクは処理されません",
         "customAgents": "カスタムエージェント",
         "off": "オフ",
         "transportLabel": "トランスポート:",
@@ -1089,6 +1102,12 @@
         "descriptionLabel": "説明",
         "scopesRequired": "スコープ *",
         "aiAgentPreset": "AIエージェント",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "グラントタイプ *",
         "grantHelp": "ChatGPT などユーザーの同意が必要な連携には {code} を有効にしてください。リダイレクト URI が 1 つ以上必要です。",
         "redirectHelp": "1 行に 1 つの URL。認可コードフロー（ChatGPT、ウェブアプリ）では必須です。{appName} はここに記載された URL にのみリダイレクトします。",
@@ -1113,7 +1132,8 @@
           "updateFailed": "OAuth クライアントを更新できませんでした"
         },
         "deleteConfirm": "よろしいですか？このアプリのすべてのトークンが取り消されます。",
-        "regenerateConfirm": "クライアントシークレットを再生成しますか？古いシークレットはすぐに使えなくなります。",
+        "regenerateConfirm": "クライアントシークレットをローテーションしますか？新しいシークレットは一度だけ表示されます。古いシークレットは24時間使えるので、その間に利用側を更新してください。",
+        "deleteConfirmUsed": "このアプリを取り消しますか？最終使用：{date}。これを使っているものは、新しいクライアントIDとシークレットで再設定するまで動作しなくなります。",
         "tokenObtained": "アクセストークンを取得しました！API テストに移動します...",
         "updated": "OAuth クライアントを更新しました"
       },
@@ -1130,89 +1150,6 @@
           "label": "リフレッシュトークン",
           "description": "セッションを維持するためにリフレッシュトークンを発行します"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "ChatGPT連携",
-      "description": "{appName}をカスタムGPTアクションに接続",
-      "loading": "ChatGPT連携を読み込み中...",
-      "breadcrumb": "ChatGPT連携",
-      "howItWorks": {
-        "title": "仕組み",
-        "description": "OAuth 2.0とOpenAPIを使用して{appName}をChatGPTに接続",
-        "oauth": {
-          "title": "安全なOAuth 2.0",
-          "description": "パスワードを共有せずに安全に認証"
-        },
-        "openapi": {
-          "title": "OpenAPI仕様",
-          "description": "ChatGPTが理解する標準APIフォーマット"
-        },
-        "shareable": {
-          "title": "共有可能な連携",
-          "description": "カスタムGPTを他の人と共有"
-        }
-      },
-      "mcp": {
-        "badge": "おすすめ",
-        "title": "MCP で接続",
-        "description": "Model Context Protocol は、AI アシスタントをタスクにつなぐいちばん手早い方法です",
-        "serverUrl": "MCP サーバーの URL",
-        "note": "この URL をアシスタントの MCP 設定に追加してください。{appName} へのサインインを求められます — コピーするキーはありません。",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "プロジェクトに .vscode/mcp.json として保存し、サーバーの Start を押します",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "ステップ1",
-        "title": "OAuthクライアントを作成",
-        "description": "GPTを{appName}で認証するためのOAuthクライアントを作成",
-        "manageButton": "クライアントを管理",
-        "instructions": {
-          "step1": "APIアクセス設定に移動",
-          "step2": "「OAuthクライアントを作成」をクリック",
-          "step3": "グラントタイプを「authorization_code」に設定",
-          "step4": "以下のリダイレクトURIを追加",
-          "step5": "クライアントIDとシークレットをコピー"
-        },
-        "redirectUri": "リダイレクトURI",
-        "scopes": "スコープ"
-      },
-      "step2": {
-        "badge": "ステップ2",
-        "title": "GPTを設定",
-        "description": "カスタムGPT設定でこれらのURLを使用",
-        "manifestUrl": "プラグインマニフェストURL",
-        "openapiSpec": "OpenAPI仕様",
-        "authUrl": "認証URL",
-        "tokenUrl": "トークンURL",
-        "note": "これらのURLをGPTのアクション設定にコピー",
-        "viewDocsButton": "ドキュメントを見る",
-        "testApiButton": "APIをテスト"
-      },
-      "step3": {
-        "badge": "ステップ3",
-        "title": "GPTの使用を開始",
-        "description": "接続されたGPTでこれらのサンプルプロンプトを試す",
-        "examples": {
-          "example1": "今日のタスクを見せて",
-          "example2": "新しいタスクを作成：四半期レポートを確認",
-          "example3": "買い物リストには何がある？"
-        },
-        "shareNote": "カスタムGPTを他の人と共有できます"
-      },
-      "moreDetails": {
-        "title": "詳細を見る",
-        "reviewButton": "OAuth設定を確認",
-        "openBuilderButton": "GPTビルダーを開く"
-      },
-      "step2b": {
-        "badge": "代替",
-        "title": "MCPサーバー（代替）",
-        "description": "直接連携のためにModel Context Protocolを使用",
-        "serverUrl": "MCPサーバーURL",
-        "postEndpoint": "POSTエンドポイント",
-        "note": "MCPはAIモデルを外部ツールに接続する標準化された方法を提供"
       }
     },
     "contacts": {
@@ -1481,90 +1418,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "ChatGPT連携",
-      "description": "{appName}をカスタムGPTアクションに接続",
-      "loading": "ChatGPT連携を読み込み中...",
-      "breadcrumb": "ChatGPT連携",
-      "howItWorks": {
-        "title": "仕組み",
-        "description": "OAuth 2.0とOpenAPIを使用して{appName}をChatGPTに接続",
-        "oauth": {
-          "title": "安全なOAuth 2.0",
-          "description": "パスワードを共有せずに安全に認証"
-        },
-        "openapi": {
-          "title": "OpenAPI仕様",
-          "description": "ChatGPTが理解する標準APIフォーマット"
-        },
-        "shareable": {
-          "title": "共有可能な連携",
-          "description": "カスタムGPTを他の人と共有"
-        }
-      },
       "mcp": {
-        "badge": "おすすめ",
-        "title": "MCP で接続",
-        "description": "Model Context Protocol は、AI アシスタントをタスクにつなぐいちばん手早い方法です",
-        "serverUrl": "MCP サーバーの URL",
-        "note": "この URL をアシスタントの MCP 設定に追加してください。{appName} へのサインインを求められます — コピーするキーはありません。",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "プロジェクトに .vscode/mcp.json として保存し、サーバーの Start を押します",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "コマンド 1 つ。ブラウザーが開いてアクセスを承認するだけで、キーのコピーは不要です",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Copilot CLI でも同じ 1 コマンドで接続できます",
-        "guidedSetup": "AI エージェント設定のループレシピでガイド付きセットアップ"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "ステップ1",
-        "title": "OAuthクライアントを作成",
         "description": "GPTを{appName}で認証するためのOAuthクライアントを作成",
-        "manageButton": "クライアントを管理",
-        "instructions": {
-          "step1": "APIアクセス設定に移動",
-          "step2": "「OAuthクライアントを作成」をクリック",
-          "step3": "グラントタイプを「authorization_code」に設定",
-          "step4": "以下のリダイレクトURIを追加",
-          "step5": "クライアントIDとシークレットをコピー"
-        },
         "redirectUri": "リダイレクトURI",
         "scopes": "スコープ"
       },
       "step2": {
         "badge": "ステップ2",
         "title": "GPTを設定",
-        "description": "カスタムGPT設定でこれらのURLを使用",
         "manifestUrl": "プラグインマニフェストURL",
         "openapiSpec": "OpenAPI仕様",
         "authUrl": "認証URL",
         "tokenUrl": "トークンURL",
-        "note": "これらのURLをGPTのアクション設定にコピー",
-        "viewDocsButton": "ドキュメントを見る",
         "testApiButton": "APIをテスト"
       },
-      "step3": {
-        "badge": "ステップ3",
-        "title": "GPTの使用を開始",
-        "description": "接続されたGPTでこれらのサンプルプロンプトを試す",
-        "examples": {
-          "example1": "今日のタスクを見せて",
-          "example2": "新しいタスクを作成：四半期レポートを確認",
-          "example3": "買い物リストには何がある？"
-        },
-        "shareNote": "カスタムGPTを他の人と共有できます"
-      },
       "moreDetails": {
-        "title": "詳細を見る",
-        "reviewButton": "OAuth設定を確認",
         "openBuilderButton": "GPTビルダーを開く"
-      },
-      "step2b": {
-        "badge": "代替",
-        "title": "MCPサーバー（代替）",
-        "description": "直接連携のためにModel Context Protocolを使用",
-        "serverUrl": "MCPサーバーURL",
-        "postEndpoint": "POSTエンドポイント",
-        "note": "MCPはAIモデルを外部ツールに接続する標準化された方法を提供"
       }
     },
     "customAgents": {
@@ -1674,6 +1546,7 @@
         "descriptionProjects": "{appName} を GitHub の組織に接続し、そのプロジェクトをここでボードとして使えるようにします。",
         "empty": "まだ GitHub に接続されていません。",
         "connect": "GitHub に接続",
+        "connectCopilot": "Copilot を承認",
         "installAnother": "別の組織を追加",
         "refresh": "リポジトリを更新",
         "refreshed": "リポジトリを更新しました",
@@ -1742,6 +1615,92 @@
         "newTokenDescription": "今すぐコピーしてください。再表示されません。古いトークンを使っていたものをすべて更新してください。",
         "done": "完了",
         "error": "ローテーションできませんでした"
+      }
+    },
+    "agentsConnections": {
+      "title": "Agents & Connections",
+      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "hubDescription": "Agents, and what can access {appName} or be accessed by it",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "lastSeen": "Last seen {date}",
+      "neverSeen": "Never seen",
+      "sections": {
+        "agents": {
+          "title": "Agents",
+          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+        },
+        "canAccessApp": {
+          "title": "Can access {appName}",
+          "description": "Tools that act as you. Revoke any of them here."
+        },
+        "appCanAccess": {
+          "title": "{appName} can access",
+          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+        }
+      },
+      "providerKeys": {
+        "title": "Provider keys",
+        "empty": "No provider keys stored.",
+        "usedBy": "Used by {agent}",
+        "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
+      },
+      "somethingElse": {
+        "title": "Something else",
+        "description": "A script, a server, a custom agent or your own app."
+      },
+      "flows": {
+        "connect": "Connect",
+        "manage": "Manage",
+        "change": "Change how it connects",
+        "showSteps": "Show setup steps",
+        "turnOff": "Turn off",
+        "webhookManage": "This agent receives work at a webhook server you host.",
+        "done": "Done",
+        "back": "Back",
+        "test": "Test",
+        "snippet": "Paste this",
+        "showCommands": "Show skill and schedule commands",
+        "openGithub": "Go to GitHub",
+        "connectAgent": {
+          "title": "Connect {agent}",
+          "description": "{agent} works as {address}. Who runs it?",
+          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
+          "astridDescription": "{appName} does the work with a key you give it.",
+          "noSteps": "No setup steps are available for {agent} here.",
+          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
+          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+        },
+        "add": {
+          "button": "Add",
+          "connect": "Connect {name}",
+          "titleInbound": "Add a tool that can access {appName}",
+          "titleOutbound": "Add a service {appName} can access",
+          "descriptionInbound": "Pick the tool you want to connect to {appName}.",
+          "descriptionOutbound": "Pick the service you want {appName} to use.",
+          "searchPlaceholder": "Search tools",
+          "empty": "Nothing matches. Try \"Something else\".",
+          "oauthApp": {
+            "title": "Your own app (OAuth app)",
+            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+          }
+        },
+        "worksAs": {
+          "title": "Does {name} work as you or as an agent?",
+          "me": "Works as me",
+          "meDescription": "It can do what you can do, and its actions show as yours.",
+          "agent": "Works as {address}",
+          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+        }
       }
     },
     "openInNewTab": "新しいタブで開く",
@@ -2069,7 +2028,23 @@
       "linkGoal": "目標をリンク",
       "unlinkGoal": "{goal} のリンクを解除",
       "viaList": "リストから",
-      "linkFailed": "目標のリンクを変更できませんでした。もう一度お試しください。"
+      "linkFailed": "目標のリンクを変更できませんでした。もう一度お試しください。",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2259,10 @@
       "savedFilterDescription": "リストの所属ではなく、フィルター設定に基づいてタスクを表示",
       "me": "自分（{name}）",
       "assignedByFilter": "割り当て元フィルター",
+      "statusFilter": "ボード状態フィルター",
+      "allStatuses": "すべての状態",
+      "statusesShown": "{total}件中{shown}件の状態",
+      "showAllStatuses": "すべての状態を表示",
       "repeatingFilter": "繰り返しフィルター",
       "listFilter": "リストフィルター",
       "favorite": "お気に入り"

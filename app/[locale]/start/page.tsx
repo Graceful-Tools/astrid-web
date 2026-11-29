@@ -164,7 +164,7 @@ function AgentSetup({
                 </li>
               ))}
             </ul>
-            {signedIn && <CiTokenButton mailbox={agent.mailbox} secretName={setup.hosted.secrets[1]?.name ?? ''} />}
+            {signedIn && <AgentCredentialsCard preset="githubActions" agent={agent.mailbox} />}
             <CopyBlock
               label={t('startPage.commitFile', { path: setup.hosted.workflow.path })}
               code={setup.hosted.workflow.content}
@@ -180,54 +180,6 @@ function AgentSetup({
         )}
       </div>
     </details>
-  )
-}
-
-/**
- * Mint an access token bound to one agent, for a GitHub Actions secret
- * (AWTD-1494). The same mint the Copilot cloud card uses; shown once.
- */
-function CiTokenButton({ mailbox, secretName }: { mailbox: string; secretName: string }) {
-  const { t } = useTranslations()
-  const [token, setToken] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const create = async () => {
-    setBusy(true)
-    setError(null)
-    try {
-      const res = await apiPost('/api/mcp/user-tokens', {
-        permissions: ['read', 'write'],
-        expiresInDays: 365,
-        description: `GitHub Actions — ${mailbox}`,
-        agent: mailbox,
-      })
-      const data: { token?: string; error?: string } = await res.json().catch(() => ({}))
-      if (!res.ok || !data.token) throw new Error(data.error || `HTTP ${res.status}`)
-      setToken(data.token)
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  if (token) {
-    return (
-      <div className="space-y-1">
-        <CopyBlock label={t('startPage.saveAsSecret', { secret: secretName })} code={token} />
-      </div>
-    )
-  }
-  return (
-    <div className="space-y-1">
-      <Button size="sm" variant="outline" onClick={create} disabled={busy} data-testid={`starthere-ci-token-${mailbox}`}>
-        {busy && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
-        {t('startPage.createCiToken')}
-      </Button>
-      {error && <p className="text-xs text-danger" role="alert">{error}</p>}
-    </div>
   )
 }
 
@@ -430,13 +382,13 @@ export default function StartHerePage() {
             <CardTitle className="theme-text-primary text-lg">{t('startPage.reference')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs/loops')}>
+            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs/connections/claude-code')}>
               {t('startPage.everyRecipe')}
             </Button>
-            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs/mcp')}>
+            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs')}>
               {t('startPage.mcpTokens')}
             </Button>
-            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/settings/agents')}>
+            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/settings/agents-connections')}>
               {t('startPage.agentSettings')}
             </Button>
           </CardContent>

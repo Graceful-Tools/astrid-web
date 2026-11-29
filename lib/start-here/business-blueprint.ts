@@ -22,7 +22,6 @@ import {
   actionsQueueGateWorkflow,
   CLAUDE_OAUTH_SECRET,
   COPILOT_TOKEN_SECRET,
-  mcpTokenSecretName,
   loopConnectCommand,
   loopScheduleCommand,
   type LoopHarness,
@@ -169,7 +168,7 @@ export const STARTER_AGENTS: readonly StarterAgent[] = [
     harness: null,
     list: 'automations',
     extraSteps: [
-      `Create client credentials in ${BRAND.appName} (Settings → AI Agents → Copilot → GitHub Actions) and save them as repository secrets ${ACTIONS_SECRET_NAMES.clientId} and ${ACTIONS_SECRET_NAMES.clientSecret}.`,
+      `Create client credentials in ${BRAND.appName} (Settings → Agents & Connections → Copilot → GitHub Actions) and save them as repository secrets ${ACTIONS_SECRET_NAMES.clientId} and ${ACTIONS_SECRET_NAMES.clientSecret}.`,
     ],
   },
 ]
@@ -227,10 +226,16 @@ const HOSTED_UNAVAILABLE: Partial<Record<LoopHarness, string>> = {
 
 /** Which harnesses have a verified CI path on the user's own plan. */
 function hostedSetup(agent: StarterAgent, origin: string, listId?: string | null): StarterAgentSetup['hosted'] {
-  const agentToken = {
-    name: mcpTokenSecretName(agent.mailbox),
-    how: `An ${BRAND.appName} access token bound to the "${agent.mailbox}" agent: press **Create a GitHub Actions token** on ${origin}${START_HERE_PATH}. It reads the queue and signs the agent's comments.`,
-  }
+  const agentKey = [
+    {
+      name: ACTIONS_SECRET_NAMES.clientId,
+      how: `The key id of an ${BRAND.appName} key bound to the "${agent.mailbox}" agent: create it on ${origin}${START_HERE_PATH}. It reads the queue and signs the agent's comments.`,
+    },
+    {
+      name: ACTIONS_SECRET_NAMES.clientSecret,
+      how: `The secret shown once with that key.`,
+    },
+  ]
   const prCaveat =
     'GitHub does not start other workflows for a pull request opened with the job\'s own token, so re-run CI on those PRs (or give the job a personal access token as GH_TOKEN).'
   if (agent.harness === 'copilot') {
@@ -241,7 +246,7 @@ function hostedSetup(agent: StarterAgent, origin: string, listId?: string | null
           name: COPILOT_TOKEN_SECRET,
           how: 'A fine-grained personal access token owned by your own GitHub account (not an organization) with the account permission **Copilot Requests**. Classic tokens do not work. It bills your Copilot plan.',
         },
-        agentToken,
+        ...agentKey,
       ],
       caveat: prCaveat,
     }
@@ -254,7 +259,7 @@ function hostedSetup(agent: StarterAgent, origin: string, listId?: string | null
         name: CLAUDE_OAUTH_SECRET,
         how: 'Run `claude setup-token` once on your own machine and paste what it prints. It bills your Claude plan, not an API key.',
       },
-      agentToken,
+      ...agentKey,
     ],
     caveat: prCaveat,
   }
@@ -420,7 +425,7 @@ export function startHereMarkdown(origin: string): string {
     '',
     `- Every harness recipe, with tabs: ${origin}/docs/loops`,
     `- MCP connection and tokens: ${origin}/docs/mcp`,
-    `- Agent settings (switch an agent between "My harness polls" and API mode): ${origin}/settings/agents`,
+    `- Agent settings (switch an agent between running it yourself and having ${BRAND.appName} run it): ${origin}/settings/agents-connections`,
     `- Machine-readable overview: ${origin}/llms.txt`,
     '',
   )

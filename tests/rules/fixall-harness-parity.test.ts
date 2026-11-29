@@ -43,4 +43,34 @@ describe('fixall harness parity', () => {
       expect(source, `${wf} must not be able to dispatch a deploy`).not.toMatch(/^\s*actions:\s*write\s*$/m)
     }
   })
+
+  // ADEV-383: rules that must not depend on which harness runs.
+  it.each(['CLAUDE.md', 'AGENTS.md', '.github/copilot-instructions.md', 'CODEX.md', 'GEMINI.md'])('%s carries the secrets and merge rules', adapter => {
+    const source = read(adapter).replace(/\s+/g, ' ')
+    expect(source).toMatch(/never print secrets/i)
+    expect(source).toMatch(/never merge/i)
+    expect(source).toMatch(/Rules every harness carries/)
+  })
+
+  it('the shared workflow defines the rules and names every mailbox, Muse included', () => {
+    const workflow = read('docs/FIXALL_WORKFLOW.md')
+    const section = workflow.split('## Rules every harness carries')[1]?.split('\n---')[0] ?? ''
+    expect(section).toMatch(/Never print secrets/)
+    expect(section).toMatch(/Never merge/)
+    for (const mailbox of ['claude', 'codex', 'copilot', 'gemini', 'muse']) {
+      expect(section, `${mailbox} mailbox`).toContain(`\`${mailbox}\``)
+    }
+  })
+
+  it('the cloud run prompt forbids printing secrets and merging', () => {
+    const prompt = read('.github/agent-run-prompt.md')
+    expect(prompt).toMatch(/Do not merge/)
+    expect(prompt).toMatch(/Never print secrets/)
+  })
+
+  it('the Copilot adapter does not claim ephemeral behaviour for local sessions', () => {
+    const source = read('.github/copilot-instructions.md')
+    expect(source).not.toMatch(/You run with\s+`ASTRID_FIXALL_EPHEMERAL=1`/)
+    expect(source).toMatch(/local session/i)
+  })
 })

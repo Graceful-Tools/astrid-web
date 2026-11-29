@@ -1,7 +1,7 @@
 /**
  * Re-issued tokens follow the connection's CURRENT permissions (AWTD-1521).
  *
- * Settings → Connections can untick a single permission (AWTD-1513). That
+ * Settings → Agents & Connections can untick a single permission (AWTD-1513). That
  * edits `OAuthClient.scopes`, but a refresh token or an unused authorization
  * code still carries the scopes it was minted with, and both re-issue those
  * verbatim, so a removal only reached connections that signed in again.

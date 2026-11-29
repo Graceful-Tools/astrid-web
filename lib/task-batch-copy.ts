@@ -23,7 +23,7 @@ import { createTasksInBulk } from '@/services/task-bulk-create'
 
 export type BatchCopyResult =
   | { ok: true; task: Record<string, unknown> }
-  | { ok: false; status: 400 | 403 | 404; error: string }
+  | { ok: false; status: 400 | 403 | 404 | 422; error: string; code?: string }
 
 /**
  * Whether a user may copy a task they hold: the source-side rule for every copy, single or batch.
@@ -113,7 +113,12 @@ export async function batchCopyTask(args: {
     requireListMembership: false,
   })
   if (!assigneeAllowed.ok) {
-    return { ok: false, status: assigneeAllowed.status, error: assigneeAllowed.error }
+    return {
+      ok: false,
+      status: assigneeAllowed.status,
+      error: assigneeAllowed.error,
+      ...('code' in assigneeAllowed ? { code: assigneeAllowed.code } : {}),
+    }
   }
 
   // Through the bulk create path (AWTD-1124): identifier, reminders, manual

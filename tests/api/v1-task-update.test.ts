@@ -26,6 +26,13 @@ vi.mock('@/lib/api-auth-middleware', async () =>
   (await import('../utils/route-harness')).authMiddlewareMock()
 )
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn() }))
+const notConnectedAssignees = vi.hoisted(() =>
+  vi.fn(async (_userId: string, _ids: string[]): Promise<Array<{ id: string; name: string | null; email: string }>> => [])
+)
+vi.mock('@/lib/ai/assignable-agents', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ai/assignable-agents')>()),
+  findNotConnectedAgentAssignees: notConnectedAssignees,
+}))
 
 const prisma = mockPrisma as any
 const taskUpdate = prisma.task.update as Mock
@@ -511,5 +518,44 @@ describe('comment cap on task responses (task a86b5bed)', () => {
     const ids = body.task.comments.map((c: { id: string }) => c.id)
     // Ascending order preserved; a state-change comment may be prepended.
     expect(ids.indexOf('c-old')).toBeLessThan(ids.indexOf('c-new'))
+  })
+})
+
+/**
+ * ADEV-414 — an agent is a mailbox plus one connection. Assigning a task to one
+ * with no connection would park it where nothing ever collects it, so the API
+ * refuses. A task already assigned to such an agent stays as it is.
+ */
+describe('PUT /api/v1/tasks/:id refuses a Not connected agent as assignee (ADEV-414)', () => {
+  const TASK = {
+    id: 'task-1',
+    creatorId: 'user-1',
+    assigneeId: 'someone',
+    assigneeIds: [],
+    lists: [{ ...PRIVATE_LIST, listMembers: [{ userId: 'agent-gemini', role: 'member' }] }],
+  }
+  const GEMINI = { id: 'agent-gemini', email: 'gemini@example.test', name: 'Gemini' }
+
+  beforeEach(() => {
+    taskFindUnique.mockResolvedValue(TASK)
+    taskUpdate.mockResolvedValue({ ...TASK, comments: [] })
+    notConnectedAssignees.mockImplementation(async (_userId, ids) => (ids.includes(GEMINI.id) ? [GEMINI] : []))
+  })
+
+  it('answers 422 AGENT_NOT_CONNECTED and writes nothing', async () => {
+    const { status, body } = await put({ assigneeId: GEMINI.id })
+
+    expect(status).toBe(422)
+    expect(body.code).toBe('AGENT_NOT_CONNECTED')
+    expect(taskUpdate).not.toHaveBeenCalled()
+  })
+
+  it('only asks about agents the task is not already assigned to', async () => {
+    taskFindUnique.mockResolvedValue({ ...TASK, assigneeId: GEMINI.id })
+
+    await put({ assigneeId: GEMINI.id })
+
+    // An assignment made before the connection went away is left alone.
+    for (const [, ids] of notConnectedAssignees.mock.calls) expect(ids).not.toContain(GEMINI.id)
   })
 })

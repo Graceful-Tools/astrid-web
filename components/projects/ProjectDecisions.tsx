@@ -4,7 +4,7 @@
  * A project's decisions on its board (ADEV-188, the UI half of ADEV-180), for everyone working
  * there. "New decision" starts one from the project's goals (a task holding the Decision and a
  * trade-off grid) and opens it. "Decisions" opens the project's open and decided decisions, each
- * with the choice, and records a choice after a confirmation. Mirrors ProjectGoalsStrip and its hook.
+ * with the choice, and records a choice after a confirmation. Mirrors the project goals hook.
  */
 import React from "react"
 import { CheckCircle2, Plus, Scale } from "lucide-react"

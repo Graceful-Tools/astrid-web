@@ -2,7 +2,9 @@
 
 import { CAPABILITIES } from '@/lib/brand/capabilities'
 import { useCallback, useEffect, useState } from "react"
+import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { AGENTS_CONNECTIONS_PATH } from "@/lib/settings/agents-connections-redirect"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { RefreshCw } from "lucide-react"
@@ -35,6 +37,10 @@ const EMPTY: ProviderState = { connected: false, link: null, containers: [] }
  * each member mirrors to their own connected account. Uses the same
  * /api/v1/sync + /api/v1/integrations routes the iOS app calls (they accept
  * session cookies).
+ *
+ * A service is connected once, on the Agents & Connections page (ADEV-417); this
+ * section only picks from what is connected there and never starts an authorization
+ * flow of its own.
  */
 export function ExternalSyncSection({ list }: ExternalSyncSectionProps) {
   const { t } = useTranslations()
@@ -88,13 +94,6 @@ export function ExternalSyncSection({ list }: ExternalSyncSectionProps) {
 
   useEffect(() => { load() }, [load])
 
-  const connect = async (base: string) => {
-    const res = await fetch(`/api/v1/integrations/${base}/authorize`, { credentials: "include" })
-    if (!res.ok) return
-    const { url } = await res.json()
-    if (url) window.open(url, "_blank", "noopener")
-  }
-
   const link = async (base: string, containerId: string) => {
     await fetch(`/api/v1/sync/${base}/links`, {
       method: "POST",
@@ -119,9 +118,9 @@ export function ExternalSyncSection({ list }: ExternalSyncSectionProps) {
       {!state.connected ? (
         <div className="flex items-center gap-2">
           <p className="text-xs theme-text-muted flex-1">{t("listSettings.admin.notConnected")}</p>
-          <Button variant="outline" size="sm" onClick={() => connect(base)}>
+          <Link href={AGENTS_CONNECTIONS_PATH} className="text-xs text-brand hover:underline shrink-0">
             {t("listSettings.admin.connect")}
-          </Button>
+          </Link>
         </div>
       ) : state.link ? (
         <div className="flex items-center gap-2">

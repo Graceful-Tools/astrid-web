@@ -14,6 +14,7 @@ import { Bot, ChevronDown, ChevronUp, RefreshCw, Repeat } from "lucide-react"
 import { Github } from "@/components/ui/brand-icons"
 import { ListAgentRoster } from "@/components/list-admin/ListAgentRoster"
 import { AgentLoopRecipes } from "@/components/agent-runtime-settings"
+import { AGENTS_CONNECTIONS_PATH } from "@/lib/settings/agents-connections-redirect"
 import type { TaskList } from "@/types/task"
 
 interface ListAiAgentSectionProps {
@@ -254,7 +255,7 @@ export function ListAiAgentSection({ list, canEditSettings, onUpdate }: ListAiAg
               message={t("listSettings.admin.connectGithub")}
               values={{
                 link: (
-                  <Link href="/settings/connections" className="text-brand hover:underline">
+                  <Link href={AGENTS_CONNECTIONS_PATH} className="text-brand hover:underline">
                     {t("listSettings.admin.connectGithubLink")}
                   </Link>
                 ),

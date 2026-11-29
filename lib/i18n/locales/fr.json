@@ -214,7 +214,15 @@
       "showSystem": "Afficher le système",
       "refreshShort": "Actualiser",
       "replyingTo": "Réponse à {name}",
-      "agentThinking": "{name} réfléchit..."
+      "agentThinking": "{name} réfléchit...",
+      "handBack": {
+        "replyReassignReady": "Répondre, réattribuer et prêt",
+        "reassignReady": "Réattribuer et prêt",
+        "replyReassign": "Répondre et réattribuer",
+        "reassign": "Réattribuer",
+        "to": "à {name}",
+        "handBackTo": "Rendre à {name}"
+      }
     },
     "modals": {
       "deleteTitle": "supprimer la tâche",
@@ -244,6 +252,7 @@
     "priorityLevel": "Priorité {level}",
     "userAvatarAlt": "Utilisateur",
     "assigneeYou": "Vous",
+    "agentConnectToUse": "Connecter pour utiliser",
     "board": {
       "addTaskTo": "Ajouter une tâche à {name}",
       "addTaskPlaceholder": "Ajouter une tâche",
@@ -918,7 +927,11 @@
         "getKey": "Obtenir une clé",
         "guideLink": "Guide pour connecter mon agent de code",
         "needsSetup": "Configuration requise",
+        "notConnected": "Non connecté",
         "agentLoops": "Boucles d’agents",
+        "tasksWhileNotConnectedOne": "{count} tâche assignée sans connexion",
+        "tasksWhileNotConnectedMany": "{count} tâches assignées sans connexion",
+        "assigneeNotConnected": "Non connecté : cette tâche ne sera pas prise en charge tant qu’il ne l’est pas",
         "customAgents": "Agents personnalisés",
         "off": "Désactivé",
         "transportLabel": "Transport :",
@@ -1089,6 +1102,12 @@
         "descriptionLabel": "Description",
         "scopesRequired": "Portées *",
         "aiAgentPreset": "Agent IA",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "Types d’autorisation *",
         "grantHelp": "Activez {code} pour ChatGPT ou d’autres intégrations avec consentement de l’utilisateur. Au moins une URI de redirection est requise.",
         "redirectHelp": "Une URL par ligne. Requis pour le flux par code d’autorisation (ChatGPT, applications web). {appName} ne redirigera que vers les URL indiquées ici.",
@@ -1113,7 +1132,8 @@
           "updateFailed": "Impossible de mettre à jour le client OAuth"
         },
         "deleteConfirm": "Êtes-vous sûr ? Tous les jetons de cette application seront révoqués.",
-        "regenerateConfirm": "Régénérer le secret client ? L’ancien secret cessera de fonctionner immédiatement.",
+        "regenerateConfirm": "Faire pivoter le secret client ? Un nouveau secret est émis et affiché une seule fois. L’ancien reste valide 24 heures pour mettre à jour les consommateurs.",
+        "deleteConfirmUsed": "Révoquer cette app ? Dernière utilisation : {date}. Tout ce qui l’utilise cessera de fonctionner jusqu’à reconfiguration avec un nouvel ID et un nouveau secret client.",
         "tokenObtained": "Jeton d’accès obtenu ! Redirection vers le test de l’API...",
         "updated": "Client OAuth mis à jour"
       },
@@ -1130,89 +1150,6 @@
           "label": "Jeton d’actualisation",
           "description": "Émet des jetons d’actualisation pour maintenir les sessions actives"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "Intégration ChatGPT",
-      "description": "Connecter {appName} aux actions GPT personnalisées",
-      "loading": "Chargement de l'intégration ChatGPT...",
-      "breadcrumb": "Intégration ChatGPT",
-      "howItWorks": {
-        "title": "Comment ça fonctionne",
-        "description": "Connectez {appName} à ChatGPT avec OAuth 2.0 et OpenAPI",
-        "oauth": {
-          "title": "OAuth 2.0 sécurisé",
-          "description": "Authentifiez-vous en toute sécurité sans partager votre mot de passe"
-        },
-        "openapi": {
-          "title": "Spécification OpenAPI",
-          "description": "Format API standard que ChatGPT comprend"
-        },
-        "shareable": {
-          "title": "Intégration partageable",
-          "description": "Partagez votre GPT personnalisé avec d'autres"
-        }
-      },
-      "mcp": {
-        "badge": "Recommandée",
-        "title": "Se connecter via MCP",
-        "description": "Le Model Context Protocol est le moyen le plus rapide de connecter un assistant IA à vos tâches",
-        "serverUrl": "URL du serveur MCP",
-        "note": "Ajoutez cette URL aux réglages MCP de votre assistant. Il vous demandera de vous connecter à {appName} — aucune clé à copier.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Enregistrez-le sous .vscode/mcp.json dans votre projet, puis appuyez sur Start sur le serveur",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "Étape 1",
-        "title": "Créer un client OAuth",
-        "description": "Créez un client OAuth pour authentifier votre GPT avec {appName}",
-        "manageButton": "Gérer les clients",
-        "instructions": {
-          "step1": "Allez dans les paramètres d'accès API",
-          "step2": "Cliquez sur 'Créer un client OAuth'",
-          "step3": "Définissez le type d'autorisation sur 'authorization_code'",
-          "step4": "Ajoutez l'URI de redirection ci-dessous",
-          "step5": "Copiez votre ID client et votre secret"
-        },
-        "redirectUri": "URI de redirection",
-        "scopes": "Autorisations"
-      },
-      "step2": {
-        "badge": "Étape 2",
-        "title": "Configurez votre GPT",
-        "description": "Utilisez ces URLs dans la configuration de votre GPT personnalisé",
-        "manifestUrl": "URL du manifeste du plugin",
-        "openapiSpec": "Spécification OpenAPI",
-        "authUrl": "URL d'autorisation",
-        "tokenUrl": "URL du token",
-        "note": "Copiez ces URLs dans la configuration des actions de votre GPT",
-        "viewDocsButton": "Voir la documentation",
-        "testApiButton": "Tester l'API"
-      },
-      "step3": {
-        "badge": "Étape 3",
-        "title": "Commencez à utiliser votre GPT",
-        "description": "Essayez ces exemples de prompts avec votre GPT connecté",
-        "examples": {
-          "example1": "Montre-moi mes tâches pour aujourd'hui",
-          "example2": "Crée une nouvelle tâche : Revoir le rapport trimestriel",
-          "example3": "Qu'y a-t-il sur ma liste de courses ?"
-        },
-        "shareNote": "Vous pouvez partager votre GPT personnalisé avec d'autres"
-      },
-      "moreDetails": {
-        "title": "En savoir plus",
-        "reviewButton": "Revoir les paramètres OAuth",
-        "openBuilderButton": "Ouvrir le constructeur GPT"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "Serveur MCP (Alternative)",
-        "description": "Utilisez le protocole de contexte de modèle pour une intégration directe",
-        "serverUrl": "URL du serveur MCP",
-        "postEndpoint": "Point de terminaison POST",
-        "note": "MCP fournit un moyen standardisé de connecter les modèles d'IA aux outils externes"
       }
     },
     "contacts": {
@@ -1481,90 +1418,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "Intégration ChatGPT",
-      "description": "Connecter {appName} aux actions GPT personnalisées",
-      "loading": "Chargement de l'intégration ChatGPT...",
-      "breadcrumb": "Intégration ChatGPT",
-      "howItWorks": {
-        "title": "Comment ça fonctionne",
-        "description": "Connectez {appName} à ChatGPT avec OAuth 2.0 et OpenAPI",
-        "oauth": {
-          "title": "OAuth 2.0 sécurisé",
-          "description": "Authentifiez-vous en toute sécurité sans partager votre mot de passe"
-        },
-        "openapi": {
-          "title": "Spécification OpenAPI",
-          "description": "Format API standard que ChatGPT comprend"
-        },
-        "shareable": {
-          "title": "Intégration partageable",
-          "description": "Partagez votre GPT personnalisé avec d'autres"
-        }
-      },
       "mcp": {
-        "badge": "Recommandée",
-        "title": "Se connecter via MCP",
-        "description": "Le Model Context Protocol est le moyen le plus rapide de connecter un assistant IA à vos tâches",
-        "serverUrl": "URL du serveur MCP",
-        "note": "Ajoutez cette URL aux réglages MCP de votre assistant. Il vous demandera de vous connecter à {appName} — aucune clé à copier.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Enregistrez-le sous .vscode/mcp.json dans votre projet, puis appuyez sur Start sur le serveur",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "Une seule commande — elle ouvre votre navigateur pour approuver l’accès, aucune clé à copier",
-        "copilotTitle": "CLI GitHub Copilot",
-        "copilotNote": "La même connexion en une commande pour la CLI Copilot",
-        "guidedSetup": "Configuration guidée avec des recettes de boucle dans les paramètres des agents IA"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "Étape 1",
-        "title": "Créer un client OAuth",
         "description": "Créez un client OAuth pour authentifier votre GPT avec {appName}",
-        "manageButton": "Gérer les clients",
-        "instructions": {
-          "step1": "Allez dans les paramètres d'accès API",
-          "step2": "Cliquez sur 'Créer un client OAuth'",
-          "step3": "Définissez le type d'autorisation sur 'authorization_code'",
-          "step4": "Ajoutez l'URI de redirection ci-dessous",
-          "step5": "Copiez votre ID client et votre secret"
-        },
         "redirectUri": "URI de redirection",
         "scopes": "Autorisations"
       },
       "step2": {
         "badge": "Étape 2",
         "title": "Configurez votre GPT",
-        "description": "Utilisez ces URLs dans la configuration de votre GPT personnalisé",
         "manifestUrl": "URL du manifeste du plugin",
         "openapiSpec": "Spécification OpenAPI",
         "authUrl": "URL d'autorisation",
         "tokenUrl": "URL du token",
-        "note": "Copiez ces URLs dans la configuration des actions de votre GPT",
-        "viewDocsButton": "Voir la documentation",
         "testApiButton": "Tester l'API"
       },
-      "step3": {
-        "badge": "Étape 3",
-        "title": "Commencez à utiliser votre GPT",
-        "description": "Essayez ces exemples de prompts avec votre GPT connecté",
-        "examples": {
-          "example1": "Montre-moi mes tâches pour aujourd'hui",
-          "example2": "Crée une nouvelle tâche : Revoir le rapport trimestriel",
-          "example3": "Qu'y a-t-il sur ma liste de courses ?"
-        },
-        "shareNote": "Vous pouvez partager votre GPT personnalisé avec d'autres"
-      },
       "moreDetails": {
-        "title": "En savoir plus",
-        "reviewButton": "Revoir les paramètres OAuth",
         "openBuilderButton": "Ouvrir le constructeur GPT"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "Serveur MCP (Alternative)",
-        "description": "Utilisez le protocole de contexte de modèle pour une intégration directe",
-        "serverUrl": "URL du serveur MCP",
-        "postEndpoint": "Point de terminaison POST",
-        "note": "MCP fournit un moyen standardisé de connecter les modèles d'IA aux outils externes"
       }
     },
     "customAgents": {
@@ -1674,6 +1546,7 @@
         "descriptionProjects": "Connecte {appName} à vos organisations GitHub pour que leurs projets puissent devenir des tableaux ici.",
         "empty": "Pas encore connecté à GitHub.",
         "connect": "Connecter GitHub",
+        "connectCopilot": "Autoriser Copilot",
         "installAnother": "Ajouter une autre organisation",
         "refresh": "Actualiser les dépôts",
         "refreshed": "Dépôts actualisés",
@@ -1742,6 +1615,92 @@
         "newTokenDescription": "Copiez-le maintenant : il ne sera plus affiché. Mettez à jour tout ce qui utilisait l'ancien jeton.",
         "done": "Terminé",
         "error": "Impossible de renouveler"
+      }
+    },
+    "agentsConnections": {
+      "title": "Agents & Connections",
+      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "hubDescription": "Agents, and what can access {appName} or be accessed by it",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "lastSeen": "Last seen {date}",
+      "neverSeen": "Never seen",
+      "sections": {
+        "agents": {
+          "title": "Agents",
+          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+        },
+        "canAccessApp": {
+          "title": "Can access {appName}",
+          "description": "Tools that act as you. Revoke any of them here."
+        },
+        "appCanAccess": {
+          "title": "{appName} can access",
+          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+        }
+      },
+      "providerKeys": {
+        "title": "Provider keys",
+        "empty": "No provider keys stored.",
+        "usedBy": "Used by {agent}",
+        "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
+      },
+      "somethingElse": {
+        "title": "Something else",
+        "description": "A script, a server, a custom agent or your own app."
+      },
+      "flows": {
+        "connect": "Connect",
+        "manage": "Manage",
+        "change": "Change how it connects",
+        "showSteps": "Show setup steps",
+        "turnOff": "Turn off",
+        "webhookManage": "This agent receives work at a webhook server you host.",
+        "done": "Done",
+        "back": "Back",
+        "test": "Test",
+        "snippet": "Paste this",
+        "showCommands": "Show skill and schedule commands",
+        "openGithub": "Go to GitHub",
+        "connectAgent": {
+          "title": "Connect {agent}",
+          "description": "{agent} works as {address}. Who runs it?",
+          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
+          "astridDescription": "{appName} does the work with a key you give it.",
+          "noSteps": "No setup steps are available for {agent} here.",
+          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
+          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+        },
+        "add": {
+          "button": "Add",
+          "connect": "Connect {name}",
+          "titleInbound": "Add a tool that can access {appName}",
+          "titleOutbound": "Add a service {appName} can access",
+          "descriptionInbound": "Pick the tool you want to connect to {appName}.",
+          "descriptionOutbound": "Pick the service you want {appName} to use.",
+          "searchPlaceholder": "Search tools",
+          "empty": "Nothing matches. Try \"Something else\".",
+          "oauthApp": {
+            "title": "Your own app (OAuth app)",
+            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+          }
+        },
+        "worksAs": {
+          "title": "Does {name} work as you or as an agent?",
+          "me": "Works as me",
+          "meDescription": "It can do what you can do, and its actions show as yours.",
+          "agent": "Works as {address}",
+          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+        }
       }
     },
     "openInNewTab": "Ouvrir dans un nouvel onglet",
@@ -2069,7 +2028,23 @@
       "linkGoal": "Lier un objectif",
       "unlinkGoal": "Délier {goal}",
       "viaList": "Depuis la liste",
-      "linkFailed": "Impossible de modifier le lien avec l'objectif. Réessayez."
+      "linkFailed": "Impossible de modifier le lien avec l'objectif. Réessayez.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2259,10 @@
       "savedFilterDescription": "Afficher les tâches selon les filtres, et non selon l'appartenance à la liste",
       "me": "Moi ({name})",
       "assignedByFilter": "Filtre « assigné par »",
+      "statusFilter": "Filtre d’état du tableau",
+      "allStatuses": "Tous les états",
+      "statusesShown": "{shown} états sur {total}",
+      "showAllStatuses": "Afficher tous les états",
       "repeatingFilter": "Filtre de répétition",
       "listFilter": "Filtre de liste",
       "favorite": "Favoris"

@@ -9,17 +9,17 @@
  */
 
 import { execFileSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 
 import { queueContractLine, ORCHESTRATION_GUIDANCE } from '@/lib/agent-skill/astrid-queue-skill'
 import {
+  ACTIONS_SECRET_NAMES,
   CLAUDE_OAUTH_SECRET,
   actionsClaudeCodeWorkflow,
   mcpServerName,
-  mcpTokenSecretName,
 } from '@/lib/agent-skill/loop-recipes'
 import { STARTER_AGENTS, starterAgentSetup, startHereMarkdown } from '@/lib/start-here/business-blueprint'
 
@@ -73,8 +73,9 @@ describe('Claude Code in GitHub Actions (AWTD-1494)', () => {
     expect(hasWork).toBe('true')
     // One astrid-agent call, on the SDK's major 1, against this list's queue.
     expect(args).toContain('@gracefultools/astrid-sdk@1 astrid-agent queue --agent claude --list list-build')
-    // The same agent-bound token the worker uses, as ASTRID_TOKEN.
-    expect(env).toContain('ASTRID_TOKEN=astrid_mcp_test')
+    // ADEV-423: the same key and secret every start point gives, not a separate token.
+    expect(env).toContain('ASTRID_CLIENT_ID=astrid_mcp_test')
+    expect(env).toContain('ASTRID_CLIENT_SECRET=astrid_mcp_test')
     expect(env).toContain(`ASTRID_API_URL=${ORIGIN}`)
     expect(doc.jobs['queue-gate'].steps.find(s => s.id === 'queue')!.run).not.toMatch(/curl|jq/)
   })
@@ -99,18 +100,38 @@ describe('Claude Code in GitHub Actions (AWTD-1494)', () => {
 
   it('connects Claude Code to this server\'s MCP with the agent-bound token, and allows its tools', () => {
     const connect = doc.jobs.claude.steps.find(s => s.name?.startsWith('Connect Claude Code'))!
-    expect(connect.env!.TOKEN).toBe(`\${{ secrets.${mcpTokenSecretName('claude')} }}`)
+    expect(connect.env).toEqual({
+      ASTRID_CLIENT_ID: `\${{ secrets.${ACTIONS_SECRET_NAMES.clientId} }}`,
+      ASTRID_CLIENT_SECRET: `\${{ secrets.${ACTIONS_SECRET_NAMES.clientSecret} }}`,
+    })
+    expect(connect.run).toContain(`${ORIGIN}/api/v1/oauth/token`)
     expect(connect.run).toContain(`--arg url "${ORIGIN}/mcp"`)
-    // Run the step's jq with a fake token: the config must be valid JSON.
+    // Run the step with a stubbed token endpoint: the config must be valid JSON.
+    const bin = join(tmp, 'curl-bin')
+    mkdirSync(bin, { recursive: true })
+    writeFileSync(join(bin, 'curl'), '#!/bin/sh\necho \'{"access_token":"astrid_mcp_test"}\'\n', { mode: 0o755 })
     const config = execFileSync('bash', ['-e', '-c', connect.run!.replace(/> "\$RUNNER_TEMP\/[^"]+"/, '')], {
-      env: { ...process.env, TOKEN: 'astrid_mcp_test', RUNNER_TEMP: tmp },
+      env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, ASTRID_CLIENT_ID: 'id', ASTRID_CLIENT_SECRET: 'secret', RUNNER_TEMP: tmp },
     }).toString()
-    expect(JSON.parse(config)).toEqual({
+    // The token is masked in the log before it is used.
+    expect(config).toMatch(/^::add-mask::astrid_mcp_test\n/)
+    expect(JSON.parse(config.replace(/^::add-mask::.*\n/, ''))).toEqual({
       mcpServers: { [mcpServerName()]: { type: 'http', url: `${ORIGIN}/mcp`, headers: { Authorization: 'Bearer astrid_mcp_test' } } },
     })
     const args = doc.jobs.claude.steps.find(s => s.uses?.startsWith('anthropics/'))!.with!.claude_args
     expect(args).toContain(`--mcp-config \${{ runner.temp }}/${mcpServerName()}-mcp.json`)
     expect(args).toContain(`mcp__${mcpServerName()}`)
+  })
+
+  it('ADEV-423: uses the same client key and secret names as Agents & Connections, not a separate token', () => {
+    const claude = STARTER_AGENTS.find(a => a.key === 'claude')!
+    const hosted = starterAgentSetup(claude, ORIGIN, 'x').hosted!
+    expect(hosted.secrets.map(s => s.name)).toEqual([
+      CLAUDE_OAUTH_SECRET,
+      ACTIONS_SECRET_NAMES.clientId,
+      ACTIONS_SECRET_NAMES.clientSecret,
+    ])
+    expect(workflow.content).not.toMatch(/MCP_TOKEN|ASTRID_TOKEN/)
   })
 
   it('can push a branch and open a PR, and nothing more', () => {

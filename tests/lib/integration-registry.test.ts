@@ -10,7 +10,7 @@ describe('coding-agent integration discovery (AWTD-757)', () => {
     expect(codingAgent).toMatchObject({
       id: 'mcp',
       name: 'Connect my coding agent',
-      docsPath: '/docs/loops',
+      docsPath: '/docs/connections/claude-code',
     })
     expect(codingAgent.tagline).toMatch(/assigned.*Ready.*queue/i)
     expect(otherMethods.map(method => method.name)).not.toContain('MCP (Model Context Protocol)')
@@ -23,7 +23,7 @@ describe('coding-agent integration discovery (AWTD-757)', () => {
 
     expect(codingAgentIndex).toBeGreaterThan(-1)
     expect(codingAgentIndex).toBeLessThan(restApiIndex)
-    expect(content).toContain('/docs/loops')
+    expect(content).toContain('/docs/connections/claude-code')
     expect(content).toMatch(/assign.*Ready.*get_agent_queue/is)
     expect(content).not.toContain('[MCP (Model Context Protocol)]')
   })

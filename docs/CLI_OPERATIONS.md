@@ -142,11 +142,9 @@ advance is ever genuinely needed, an admin disables `protect_prod` for that run.
 > rule about deploy behaviour can go stale the moment someone edits a trigger, so
 > the freshness of your check matters as much as its correctness.
 
-**Related, and still true:** `.github/workflows/monitor-deployments.yml` triggers on
-push to `main` and hourly, and runs `scripts/monitor-vercel-logs.ts`, which reports
-"✅ No failed deployments found!" when its own fetch fails and whose auto-resolve
-substring-matches `build`/`vercel` against task titles. It writes comments to the
-Astrid board. Do not trust or run it.
+**Related:** the monitor-deployments workflow was deleted on 2026-11-28 (ADEV-380).
+It ran `scripts/monitor-vercel-logs.ts` on every push and hourly; that script reports
+"✅ No failed deployments found!" when its own fetch fails. Do not trust or run the script.
 
 To check what is actually live, compare the latest production deployment's commit SHA
 against `main`.
@@ -326,8 +324,8 @@ report says what landed rather than offering to land it.
 builds proportionate to the work, and it is the rule the iOS repo learned the hard way
 (a push per fix exhausted its Xcode Cloud allotment on 2026-08-18).
 
-**Default branch policy:** commit directly to `main` for fixes/tests; create a branch
-only when the user asks.
+**Branch policy:** every task gets its own branch, `agent/<harness>/<KEY>-<slug>` (for example
+`agent/claude-code/ADEV-375-mac-hardening`), and lands through a PR. Never commit directly to `main`.
 
 ---
 
@@ -383,14 +381,19 @@ keyed on your process, so it clears when the session exits, and `release` clears
 immediately. The loops take the same lock with `--scheduled`, which registers them
 without pausing anything — otherwise each loop would stand down for the other forever.
 
-The scheduled `/fixall` loop (`scripts/fixall-loop.sh`) runs in this checkout every half
-hour, and the lock is the only thing that tells it someone is here. On 2026-10-05 a tick
+**No web loop is installed on any machine** since 2026-10-28 (AWTD-1363). The cloud worker
+(`agent-run.yml`, started within seconds by an `astrid-wake` dispatch when a task enters Ready)
+is how this board's tasks get picked up. The second Mac's narrow job (ADEV-377) will run
+`scripts/fixall-loop.sh` again, and wherever that script runs, the lock is the only thing that
+tells it someone is here. On 2026-10-05 a tick
 started while an unlocked session was between commits on `main`, then saved that
 session's edits as its own WIP and checked out `main` (AWTD-1095). The loop is more
 careful now: it skips when `main` has unpushed commits, and it never moves a dirty `main`.
 But a lock-free session stays invisible to it whenever its tree happens to be clean.
 
 ### Why a tick does not run (AWTD-1207)
+
+This section applies only on a machine where the loop is installed (see above).
 
 A skip exits 0 and reads as healthy, so an idle loop and a muted one look identical
 in the log. Count the outcomes before concluding anything:
@@ -597,14 +600,15 @@ When filing/updating tasks, use the **`listIds`** array field (not `listId`), an
 
 Run without asking: `git add|commit|checkout|log|status`, `npm run *`, `npx tsx *`,
 `npx tsc`, `npx prisma *`, `npx next lint`.
-Still require approval: `git push`, `git merge`, `vercel --prod`, DB destructive ops,
-deletions outside the project. (See §1.)
+Pushing a finished branch and merging a green agent PR need no approval (§1, CLAUDE.md rule 3).
+Still require approval: `vercel --prod`, DB destructive ops, deletions outside the project.
 
 **Auto mode housekeeping (Jon, 2026-11-28).** Auto mode decides through a classifier, which plain
 allow rules don't override. So `autoMode.allow` in `.claude/settings.local.json` (template:
 `.claude/settings.json.example`) tells it that these are approved: merging, closing or reopening
 Graceful-Tools PRs, cancelling or re-running Actions runs, and `@dependabot` commands on Dependabot
-PRs. All are reversible, and merging deploys nothing. Secrets, branch protection, force-push and
+PRs. All are reversible. A merge itself ships nothing, but `agent-ship` dispatches the production
+workflow after it lands an agent PR, so merge only what the landing rules allow. Secrets, branch protection, force-push and
 deletes are not on the list and still go to the classifier.
 
 ---

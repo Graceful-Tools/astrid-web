@@ -214,7 +214,15 @@
       "showSystem": "Show system",
       "refreshShort": "Refresh",
       "replyingTo": "Replying to {name}",
-      "agentThinking": "{name} is thinking..."
+      "agentThinking": "{name} is thinking...",
+      "handBack": {
+        "replyReassignReady": "Reply, Reassign & Ready",
+        "reassignReady": "Reassign & Ready",
+        "replyReassign": "Reply & Reassign",
+        "reassign": "Reassign",
+        "to": "to {name}",
+        "handBackTo": "Hand back to {name}"
+      }
     },
     "modals": {
       "deleteTitle": "Delete Task",
@@ -244,6 +252,7 @@
     "priorityLevel": "Priority {level}",
     "userAvatarAlt": "User",
     "assigneeYou": "You",
+    "agentConnectToUse": "Connect to use",
     "board": {
       "addTaskTo": "Add task to {name}",
       "addTaskPlaceholder": "Add a task",
@@ -918,7 +927,11 @@
         "getKey": "Get a key",
         "guideLink": "Connect my coding agent guide",
         "needsSetup": "Needs setup",
+        "notConnected": "Not connected",
         "agentLoops": "Agent Loops",
+        "tasksWhileNotConnectedOne": "{count} task assigned while not connected",
+        "tasksWhileNotConnectedMany": "{count} tasks assigned while not connected",
+        "assigneeNotConnected": "Not connected: this task won't be picked up until it is",
         "customAgents": "Custom Agents",
         "off": "Off",
         "transportLabel": "Transport:",
@@ -1089,6 +1102,12 @@
         "descriptionLabel": "Description",
         "scopesRequired": "Scopes *",
         "aiAgentPreset": "AI Agent",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "Grant Types *",
         "grantHelp": "Enable {code} for ChatGPT or other user-consented integrations. It requires at least one redirect URI.",
         "redirectHelp": "One URL per line. Required for authorization code flow (ChatGPT, web apps). {appName} will only redirect to URLs listed here.",
@@ -1113,7 +1132,8 @@
           "updateFailed": "Failed to update OAuth client"
         },
         "deleteConfirm": "Are you sure? This will revoke all tokens for this app.",
-        "regenerateConfirm": "Regenerate client secret? The old secret will stop working immediately.",
+        "regenerateConfirm": "Rotate client secret? A new secret is issued and shown once. The old secret keeps working for 24 hours so you can update consumers.",
+        "deleteConfirmUsed": "Revoke this app? It was last used {date}. Everything using it stops working until reconfigured with a new client ID and secret.",
         "tokenObtained": "Access token obtained! Redirecting to API testing...",
         "updated": "OAuth client updated"
       },
@@ -1130,89 +1150,6 @@
           "label": "Refresh Token",
           "description": "Issue refresh tokens to keep sessions active"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "AI Assistant Integrations",
-      "description": "Connect {appName} to Copilot, Claude, ChatGPT and other AI tools",
-      "loading": "Loading integrations...",
-      "breadcrumb": "AI Integrations",
-      "howItWorks": {
-        "title": "How It Works",
-        "description": "Connect any MCP-capable assistant, or use OAuth + OpenAPI for GPT actions",
-        "oauth": {
-          "title": "Secure OAuth 2.0",
-          "description": "Authenticate securely without sharing your password"
-        },
-        "openapi": {
-          "title": "Open standards",
-          "description": "MCP and OpenAPI — formats every major assistant understands"
-        },
-        "shareable": {
-          "title": "Works across tools",
-          "description": "The same connection serves Copilot, Claude and ChatGPT"
-        }
-      },
-      "mcp": {
-        "badge": "Recommended",
-        "title": "Connect via MCP",
-        "description": "The Model Context Protocol is the quickest way to connect an AI assistant to your tasks",
-        "serverUrl": "MCP Server URL",
-        "note": "Add this URL to your assistant's MCP settings. It will prompt you to sign in to {appName} — no keys to copy.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Save as .vscode/mcp.json in your project, then press Start on the server",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "Step 1",
-        "title": "Create OAuth Client",
-        "description": "For OpenAPI-based integrations such as custom GPT actions",
-        "manageButton": "Manage Clients",
-        "instructions": {
-          "step1": "Go to API Access settings",
-          "step2": "Click 'Create OAuth Client'",
-          "step3": "Set grant type to 'authorization_code'",
-          "step4": "Add the redirect URI for your assistant",
-          "step5": "Copy your Client ID and Secret"
-        },
-        "redirectUri": "Redirect URI",
-        "scopes": "Scopes"
-      },
-      "step2": {
-        "badge": "Step 2",
-        "title": "Configure Your Assistant",
-        "description": "Use these URLs in your assistant's action configuration",
-        "manifestUrl": "Plugin Manifest URL",
-        "openapiSpec": "OpenAPI Specification",
-        "authUrl": "Authorization URL",
-        "tokenUrl": "Token URL",
-        "note": "Copy these URLs into your assistant's action configuration",
-        "viewDocsButton": "View Docs",
-        "testApiButton": "Test API"
-      },
-      "step3": {
-        "badge": "Step 3",
-        "title": "Start Using It",
-        "description": "Try these example prompts once connected",
-        "examples": {
-          "example1": "Show me my tasks for today",
-          "example2": "Create a new task: Review quarterly report",
-          "example3": "What's on my shopping list?"
-        },
-        "shareNote": "The same connection works across your assistants"
-      },
-      "moreDetails": {
-        "title": "Learn More",
-        "reviewButton": "Review OAuth Settings",
-        "openBuilderButton": "Open GPT Builder"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "MCP Server (Alternative)",
-        "description": "Use the Model Context Protocol for direct integration",
-        "serverUrl": "MCP Server URL",
-        "postEndpoint": "POST Endpoint",
-        "note": "MCP provides a standardized way to connect AI models to external tools"
       }
     },
     "contacts": {
@@ -1531,90 +1468,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "AI Assistant Integrations",
-      "description": "Connect {appName} to Copilot, Claude, ChatGPT and other AI tools",
-      "loading": "Loading integrations...",
-      "breadcrumb": "AI Integrations",
-      "howItWorks": {
-        "title": "How It Works",
-        "description": "Connect any MCP-capable assistant, or use OAuth + OpenAPI for GPT actions",
-        "oauth": {
-          "title": "Secure OAuth 2.0",
-          "description": "Authenticate securely without sharing your password"
-        },
-        "openapi": {
-          "title": "Open standards",
-          "description": "MCP and OpenAPI — formats every major assistant understands"
-        },
-        "shareable": {
-          "title": "Works across tools",
-          "description": "The same connection serves Copilot, Claude and ChatGPT"
-        }
-      },
       "mcp": {
-        "badge": "Recommended",
-        "title": "Connect via MCP",
-        "description": "The Model Context Protocol is the quickest way to connect an AI assistant to your tasks",
-        "serverUrl": "MCP Server URL",
-        "note": "Add this URL to your assistant's MCP settings. It will prompt you to sign in to {appName} — no keys to copy.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Save as .vscode/mcp.json in your project, then press Start on the server",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "One command — it opens your browser to approve access, no keys to copy",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Same one-command connect for the Copilot CLI",
-        "guidedSetup": "Guided setup with loop recipes in AI Agents settings"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "Step 1",
-        "title": "Create OAuth Client",
         "description": "For OpenAPI-based integrations such as custom GPT actions",
-        "manageButton": "Manage Clients",
-        "instructions": {
-          "step1": "Go to API Access settings",
-          "step2": "Click 'Create OAuth Client'",
-          "step3": "Set grant type to 'authorization_code'",
-          "step4": "Add the redirect URI for your assistant",
-          "step5": "Copy your Client ID and Secret"
-        },
         "redirectUri": "Redirect URI",
         "scopes": "Scopes"
       },
       "step2": {
         "badge": "Step 2",
         "title": "Configure Your Assistant",
-        "description": "Use these URLs in your assistant's action configuration",
         "manifestUrl": "Plugin Manifest URL",
         "openapiSpec": "OpenAPI Specification",
         "authUrl": "Authorization URL",
         "tokenUrl": "Token URL",
-        "note": "Copy these URLs into your assistant's action configuration",
-        "viewDocsButton": "View Docs",
         "testApiButton": "Test API"
       },
-      "step3": {
-        "badge": "Step 3",
-        "title": "Start Using It",
-        "description": "Try these example prompts once connected",
-        "examples": {
-          "example1": "Show me my tasks for today",
-          "example2": "Create a new task: Review quarterly report",
-          "example3": "What's on my shopping list?"
-        },
-        "shareNote": "The same connection works across your assistants"
-      },
       "moreDetails": {
-        "title": "Learn More",
-        "reviewButton": "Review OAuth Settings",
         "openBuilderButton": "Open GPT Builder"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "MCP Server (Alternative)",
-        "description": "Use the Model Context Protocol for direct integration",
-        "serverUrl": "MCP Server URL",
-        "postEndpoint": "POST Endpoint",
-        "note": "MCP provides a standardized way to connect AI models to external tools"
       }
     },
     "connections": {
@@ -1673,7 +1545,8 @@
         "description": "Connects {appName} to your GitHub accounts and organizations. Server-run coding agents create branches and pull requests through it.",
         "descriptionProjects": "Connects {appName} to your GitHub organizations, so their projects can be boards here.",
         "empty": "Not connected to GitHub yet.",
-        "connect": "Connect GitHub",
+        "connect": "Install the GitHub App",
+        "connectCopilot": "Authorize Copilot",
         "installAnother": "Add another organization",
         "refresh": "Refresh repositories",
         "refreshed": "Repositories refreshed",
@@ -1742,6 +1615,92 @@
         "newTokenDescription": "Copy it now: it won't be shown again. Update everything that used the old token.",
         "done": "Done",
         "error": "Could not rotate"
+      }
+    },
+    "agentsConnections": {
+      "title": "Agents & Connections",
+      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "hubDescription": "Agents, and what can access {appName} or be accessed by it",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "lastSeen": "Last seen {date}",
+      "neverSeen": "Never seen",
+      "sections": {
+        "agents": {
+          "title": "Agents",
+          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+        },
+        "canAccessApp": {
+          "title": "Can access {appName}",
+          "description": "Tools that act as you. Revoke any of them here."
+        },
+        "appCanAccess": {
+          "title": "{appName} can access",
+          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+        }
+      },
+      "providerKeys": {
+        "title": "Provider keys",
+        "empty": "No provider keys stored.",
+        "usedBy": "Used by {agent}",
+        "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
+      },
+      "somethingElse": {
+        "title": "Something else",
+        "description": "A script, a server, a custom agent or your own app."
+      },
+      "flows": {
+        "connect": "Connect",
+        "manage": "Manage",
+        "change": "Change how it connects",
+        "showSteps": "Show setup steps",
+        "turnOff": "Turn off",
+        "webhookManage": "This agent receives work at a webhook server you host.",
+        "done": "Done",
+        "back": "Back",
+        "test": "Test",
+        "snippet": "Paste this",
+        "showCommands": "Show skill and schedule commands",
+        "openGithub": "Go to GitHub",
+        "connectAgent": {
+          "title": "Connect {agent}",
+          "description": "{agent} works as {address}. Who runs it?",
+          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
+          "astridDescription": "{appName} does the work with a key you give it.",
+          "noSteps": "No setup steps are available for {agent} here.",
+          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
+          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+        },
+        "add": {
+          "button": "Add",
+          "connect": "Connect {name}",
+          "titleInbound": "Add a tool that can access {appName}",
+          "titleOutbound": "Add a service {appName} can access",
+          "descriptionInbound": "Pick the tool you want to connect to {appName}.",
+          "descriptionOutbound": "Pick the service you want {appName} to use.",
+          "searchPlaceholder": "Search tools",
+          "empty": "Nothing matches. Try \"Something else\".",
+          "oauthApp": {
+            "title": "Your own app (OAuth app)",
+            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+          }
+        },
+        "worksAs": {
+          "title": "Does {name} work as you or as an agent?",
+          "me": "Works as me",
+          "meDescription": "It can do what you can do, and its actions show as yours.",
+          "agent": "Works as {address}",
+          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+        }
       }
     },
     "openInNewTab": "Open in new tab",
@@ -1827,7 +1786,7 @@
       "label": "Default due time"
     },
     "pageTitles": {
-      "account": "Account Access",
+      "account": "Account & Access",
       "apiTesting": "API Testing",
       "githubSetup": "GitHub Setup",
       "help": "Help & Support"
@@ -1967,7 +1926,7 @@
       "show": "View",
       "none": "No estimate yet.",
       "pickerLabel": "Estimate with",
-      "noKey": "Add an AI provider key in Settings → AI to use the built-in estimator.",
+      "noKey": "Add an AI provider key in Settings → AI Agents to use the built-in estimator.",
       "failed": "Couldn't get an estimate. Try again.",
       "pending": "{name} is still working. The estimate appears here when it is ready.",
       "rough": "Rough estimate",
@@ -2069,12 +2028,28 @@
       "linkGoal": "Link a goal",
       "unlinkGoal": "Unlink {goal}",
       "viaList": "From the list",
-      "linkFailed": "Could not change the goal link. Try again."
+      "linkFailed": "Could not change the goal link. Try again.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
-      "title": "Connections",
+      "title": "Data sources",
       "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
+      "none": "No data sources yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2284,6 +2259,10 @@
       "savedFilterDescription": "Show tasks based on filter settings, not list membership",
       "me": "Me ({name})",
       "assignedByFilter": "Assigned by filter",
+      "statusFilter": "Board state filter",
+      "allStatuses": "All states",
+      "statusesShown": "{shown} of {total} states",
+      "showAllStatuses": "Show all states",
       "repeatingFilter": "Repeating filter",
       "listFilter": "List filter",
       "favorite": "Favorite"
@@ -2849,7 +2828,7 @@
         "role": "Runs your recurring automations on a schedule in GitHub — nothing on your machine.",
         "plan": "Included with GitHub (free minutes on public and most private repos)",
         "runs": "A scheduled workflow asks the Automations queue for work every 30 minutes and only starts a job when there is some.",
-        "extraStep0": "Create client credentials in {app} (Settings → AI Agents → Copilot → GitHub Actions) and save them as repository secrets {clientId} and {clientSecret}."
+        "extraStep0": "Create client credentials in {app} (Settings → Agents & Connections → Copilot → GitHub Actions) and save them as repository secrets {clientId} and {clientSecret}."
       }
     }
   },

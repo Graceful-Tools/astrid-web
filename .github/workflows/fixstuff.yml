@@ -17,6 +17,10 @@ on:
         default: false
         type: boolean
 
+# Least privilege (ADEV-374)
+permissions:
+  contents: read
+
 jobs:
   validate:
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
@@ -43,10 +47,37 @@ jobs:
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: github.repository_owner == 'Graceful-Tools'
     name: 'Fix Task'
+    environment: agent
     # The Mac's astrid-web runner was retired with the Mac web loop (AWTD-1363).
     runs-on: ubuntu-26.04
     needs: validate
     steps:
+      # ADEV-371: a short-lived token minted from the "astrid-web CI" OAuth client
+      # (client_credentials) replaces the long-lived ASTRID_MCP_TOKEN bearer. The
+      # secret goes to curl on stdin, not argv, and the token is masked.
+      - name: Mint a short-lived Astrid token
+        id: astrid-token
+        env:
+          ASTRID_URL: ${{ secrets.ASTRID_WEBHOOK_URL || 'https://astrid.cc' }}
+          CLIENT_ID: ${{ vars.ASTRID_CI_CLIENT_ID }}
+          CLIENT_SECRET: ${{ secrets.ASTRID_CI_CLIENT_SECRET }}
+        run: |
+          if [ -z "${CLIENT_ID}" ] || [ -z "${CLIENT_SECRET}" ]; then
+            echo "::warning::ASTRID_CI_CLIENT_ID (variable) or ASTRID_CI_CLIENT_SECRET (secret) is not set; Astrid calls in this job will fail"
+            exit 0
+          fi
+          TOKEN=$(jq -n --arg id "${CLIENT_ID}" --arg s "${CLIENT_SECRET}" \
+              '{grant_type: "client_credentials", client_id: $id, client_secret: $s}' \
+            | curl -sS -X POST "${ASTRID_URL}/api/v1/oauth/token" \
+                -H 'Content-Type: application/json' --data-binary @- \
+            | jq -r '.access_token // empty')
+          if [ -z "${TOKEN}" ]; then
+            echo "::warning::could not mint an Astrid token; Astrid calls in this job will fail"
+            exit 0
+          fi
+          echo "::add-mask::${TOKEN}"
+          echo "token=${TOKEN}" >> "${GITHUB_OUTPUT}"
+
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -61,7 +92,7 @@ jobs:
 
       - name: Post session link to task
         env:
-          ASTRID_MCP_TOKEN: ${{ secrets.ASTRID_MCP_TOKEN }}
+          ASTRID_MCP_TOKEN: ${{ steps.astrid-token.outputs.token }}
           TASK_ID: ${{ needs.validate.outputs.task_id }}
         run: |
           RUN_URL="https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}"
@@ -75,7 +106,7 @@ jobs:
       - name: Trigger Astrid coding agent for task
         env:
           TASK_ID: ${{ needs.validate.outputs.task_id }}
-          ASTRID_MCP_TOKEN: ${{ secrets.ASTRID_MCP_TOKEN }}
+          ASTRID_MCP_TOKEN: ${{ steps.astrid-token.outputs.token }}
           ASTRID_WEBHOOK_URL: ${{ secrets.ASTRID_WEBHOOK_URL || 'https://astrid.cc' }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TASK_TITLE: ${{ inputs.task_title }}
@@ -142,6 +173,7 @@ jobs:
   deploy-preview:
     name: 'Deploy Preview'
     runs-on: ubuntu-26.04
+    environment: preview
     needs: [validate, fix-task]
     # Owner-only: a fork's schedule and events run nothing here (ADEV-103).
     if: ${{ github.repository_owner == 'Graceful-Tools' && (inputs.deploy_preview == true && needs.fix-task.result == 'success') }}

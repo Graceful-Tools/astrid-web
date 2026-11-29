@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
+import Link from "next/link"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -50,6 +51,8 @@ interface SearchUser {
   accessWarning?: string
   isAIAgent?: boolean
   aiAgentType?: string | null
+  /** False for an agent with no connection (ADEV-414). Absent for people. */
+  isConnected?: boolean
 }
 
 export function UserPicker({
@@ -184,6 +187,9 @@ export function UserPicker({
   }, [])
 
   const handleUserSelect = (user: SearchUser) => {
+    // ADEV-414: an agent with no connection cannot be given tasks; its row links to Connect.
+    if (user.isConnected === false) return
+
     // Handle special "unassigned" option
     if (user.id === 'unassigned') {
       onUserSelect(null)
@@ -393,6 +399,19 @@ export function UserPicker({
                   </div>
                   {user.name && (
                     <div className="text-xs text-theme-muted">{user.email}</div>
+                  )}
+                  {user.isConnected === false && (
+                    <div className="text-xs text-theme-muted">
+                      {t('settingsPages.aiAgents.hub.notConnected')}
+                      {' · '}
+                      <Link
+                        href="/settings/agents-connections"
+                        className="text-brand hover:underline"
+                        onClick={e => e.stopPropagation()}
+                      >
+                        {t('tasks.agentConnectToUse')}
+                      </Link>
+                    </div>
                   )}
                   {user.accessWarning && (
                     <div className="text-xs text-warning mt-1">

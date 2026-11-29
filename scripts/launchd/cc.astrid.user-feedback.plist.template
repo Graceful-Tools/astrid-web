@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Daily user-feedback intake (ADEV-377): App Store reviews and the public "Astrid Bugs &
+  Requests" list, triaged and filed by scripts/pull-user-feedback.ts. Moved here so the
+  second Mac runs it and Jon's MacBook runs nothing unattended. The second Mac's .env.local
+  must carry the intake keys (APPLE_ASC_*, ASTRID_FEEDBACK_LIST_ID, ANTHROPIC_API_KEY).
+
+    ./scripts/launchd/install.sh cc.astrid.user-feedback
+
+  If the old job is still installed on the MacBook, remove it there:
+    launchctl bootout gui/$(id -u)/cc.astrid.user-feedback
+    rm ~/Library/LaunchAgents/cc.astrid.user-feedback.plist
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>cc.astrid.user-feedback</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/zsh</string>
+        <string>-l</string>
+        <string>-c</string>
+        <string>cd __REPO_ROOT__ &amp;&amp; /usr/bin/caffeinate -i npm run feedback:pull</string>
+    </array>
+
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>7</integer>
+        <key>Minute</key>
+        <integer>15</integer>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <false/>
+
+    <key>StandardOutPath</key>
+    <string>__HOME__/Library/Logs/astrid-user-feedback.log</string>
+    <key>StandardErrorPath</key>
+    <string>__HOME__/Library/Logs/astrid-user-feedback.log</string>
+</dict>
+</plist>

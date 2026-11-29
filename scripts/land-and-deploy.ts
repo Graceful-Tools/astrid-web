@@ -77,6 +77,8 @@ import {
   landedDespiteError,
   deployVerdict,
   landablePullRequests,
+  landBatch,
+  servedBase,
   astridFallbackPolicy,
   migrationApprovalSummary,
   migrationHold,
@@ -89,6 +91,7 @@ import {
   taskIdsInBranch,
   automaticDeployHold,
   gatePlan,
+  gateEnv,
   waitingOnChecks,
   type AwaitingDeployTask,
   type DeployRunOutcome,
@@ -99,6 +102,11 @@ import {
 
 /** How long a tick follows the production run it dispatched (the job's own timeout is 55m). */
 const DEPLOY_WATCH_MS = 40 * 60_000
+
+// ADEV-400: the environment this script was launched with, BEFORE the local env file is loaded
+// into it. The --gate predeploy runs with this snapshot: inheriting the loaded file made the
+// gate differ from CI (NODE_ENV broke `next build`; other keys changed what unit tests saw).
+const LAUNCH_ENV: NodeJS.ProcessEnv = { ...process.env }
 
 loadScriptEnv()
 
@@ -159,10 +167,11 @@ function run(command: string, args: string[], timeoutMs = 120_000): string {
 }
 
 /** Run a command for its exit status only. */
-function succeeds(command: string, args: string[], timeoutMs = 600_000, cwd = options.repo): boolean {
+function succeeds(command: string, args: string[], timeoutMs = 600_000, cwd = options.repo, env?: NodeJS.ProcessEnv): boolean {
   try {
     execFileSync(command, args, {
       cwd,
+      env,
       encoding: 'utf8',
       timeout: timeoutMs,
       maxBuffer: 64 * 1024 * 1024,
@@ -717,7 +726,7 @@ async function main() {
     log(`  ⚠️  rework handback failed: ${(error as Error).message.split('\n')[0]}`)
   }
 
-  const take = land.slice(0, Math.max(0, options.maxLand))
+  const take = landBatch(land, options.maxLand)
   const deferred = land.slice(take.length).map(pr => pr.number)
   if (deferred.length) {
     log(`  ${deferred.length} more green PR(s) left for the next tick: ${deferred.map(n => `#${n}`).join(', ')}`)
@@ -764,15 +773,20 @@ async function main() {
 
   run('git', ['fetch', 'origin', '--quiet'])
 
-  // What a deploy would ship, as a git question. Only a successful deploy moves
-  // `origin/prod` (scripts/advance-prod-branch.sh), so this is the delta.
-  const unshipped = run('git', ['rev-list', '--count', 'origin/prod..origin/main']).trim()
+  // What a deploy would ship, as a git question, from the commit production serves
+  // (ADEV-405: /api/health, since `origin/prod` sticks when a deploy changes workflows).
+  const base = servedBase({
+    healthSha: await servingSha(),
+    onMain: commit => succeeds('git', ['merge-base', '--is-ancestor', commit, 'origin/main'], 30_000),
+  })
+  if (base === 'origin/prod') log('  production did not report a commit on main; measuring from origin/prod')
+  const unshipped = run('git', ['rev-list', '--count', `${base}..origin/main`]).trim()
   const sha = run('git', ['rev-parse', 'origin/main']).trim()
   const hasSomethingToShip = Number(unshipped) > 0
   log(`  ${unshipped} commit(s) on main that production is not serving`)
 
   const pendingNames = pendingMigrations(
-    run('git', ['diff', '--name-only', 'origin/prod', 'origin/main', '--', 'prisma/migrations/']),
+    run('git', ['diff', '--name-only', base, 'origin/main', '--', 'prisma/migrations/']),
   )
   if (pendingNames.length) log(`  pending migration(s): ${pendingNames.join(', ')}`)
 
@@ -814,8 +828,8 @@ async function main() {
     try {
       rmSync(plan.gate.cwd, { recursive: true, force: true }) // git wants to create the directory
       predeployGreen =
-        plan.setup.every(step => succeeds(step.command, step.args, 1_800_000, step.cwd)) &&
-        succeeds(plan.gate.command, plan.gate.args, 1_800_000, plan.gate.cwd)
+        plan.setup.every(step => succeeds(step.command, step.args, 1_800_000, step.cwd, gateEnv(LAUNCH_ENV))) &&
+        succeeds(plan.gate.command, plan.gate.args, 1_800_000, plan.gate.cwd, gateEnv(LAUNCH_ENV))
     } finally {
       succeeds(plan.cleanup.command, plan.cleanup.args, 120_000, plan.cleanup.cwd)
       rmSync(plan.gate.cwd, { recursive: true, force: true })

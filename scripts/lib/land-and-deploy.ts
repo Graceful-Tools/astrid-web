@@ -238,6 +238,26 @@ export function landablePullRequests(
   return { land, skipped }
 }
 
+/** Whether a PR adds or changes a Prisma migration (`gh pr list --json files`). */
+export function carriesMigration(pr: PullRequestSummary): boolean {
+  // Unread files (or the 100-path cap) cannot rule a migration out.
+  if (!pr.files || pr.files.length >= GH_FILES_CAP) return true
+  return pr.files.some(file => file.path.startsWith('prisma/migrations/'))
+}
+
+/**
+ * Which landable PRs go in this tick's single deploy (ADEV-378).
+ *
+ * One deploy takes 13 to 17 minutes, so landing one PR per run made three parallel workers queue
+ * behind each other. Land up to `max` and deploy once. A migration applies before the new code is
+ * live, so a batch holding one lands only that batch's first PR: the migration is never bundled
+ * with unrelated changes and its failure has one suspect.
+ */
+export function landBatch(land: PullRequestSummary[], max: number): PullRequestSummary[] {
+  const batch = land.slice(0, Math.max(0, max))
+  return batch.some(carriesMigration) ? batch.slice(0, 1) : batch
+}
+
 /**
  * The held-back PRs that are waiting on CI rather than refused — ADEV-265.
  *
@@ -262,8 +282,24 @@ export function waitingOnChecks(prs: PullRequestSummary[], skipped: LandDecision
 }
 
 /**
+ * The commit production serves, as a git base for "what would the next deploy ship" (ADEV-405).
+ *
+ * `/api/health` reports the deployed commit, and it is the source of truth. `origin/prod` only
+ * follows it when the deploy's last step can push, and GitHub refuses that push whenever the new
+ * commits change `.github/workflows/` (the job token has no `workflows` permission). On
+ * 2026-11-28 `prod` stuck at 5a836f1 while production served c87db81. So: the health sha when it
+ * is a commit on main, else `origin/prod`. An unknown or malformed sha never wins.
+ */
+export function servedBase(input: { healthSha: string | null; onMain: (sha: string) => boolean }): string {
+  const sha = input.healthSha?.trim() ?? ''
+  if (/^[0-9a-f]{7,40}$/i.test(sha) && input.onMain(sha)) return sha
+  return 'origin/prod'
+}
+
+/**
  * Migration files waiting to be applied, from
- * `git diff --name-only origin/prod origin/main -- prisma/migrations/`.
+ * `git diff --name-only <served> origin/main -- prisma/migrations/`, where `<served>` is
+ * `servedBase` (production's commit, else `origin/prod`).
  *
  * `origin/prod` is what production is serving — only a successful deploy moves
  * it (`scripts/advance-prod-branch.sh`) — so this diff is exactly "what the
@@ -697,6 +733,24 @@ export function summary(input: {
   }
 
   return lines.join('\n')
+}
+
+/**
+ * ADEV-400: what the `--gate` predeploy must NOT inherit from this script's own environment.
+ *
+ * `land-and-deploy.ts` loads the local env file into `process.env` (loadScriptEnv), and a child
+ * process inherits all of it. Jon's local env file sets `NODE_ENV`, so the gate's `next build` ran
+ * in development mode and failed prerendering /404 with "<Html> should not be imported outside of
+ * pages/_document". That was every RED land gate on 2026-11-28 (ADEV-392, ADEV-400, f533ed3e),
+ * while CI, other sessions and a plain shell, none of which load that file into the environment,
+ * passed the same commits.
+ */
+export const GATE_UNSET_ENV = ['NODE_ENV'] as const
+
+/** The environment the gate's setup and predeploy run with: this one minus GATE_UNSET_ENV. */
+export function gateEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const unset: readonly string[] = GATE_UNSET_ENV
+  return Object.fromEntries(Object.entries(env).filter(([key]) => !unset.includes(key))) as NodeJS.ProcessEnv
 }
 
 export interface GateStep {

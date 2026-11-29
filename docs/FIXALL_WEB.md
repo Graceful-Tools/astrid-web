@@ -120,7 +120,7 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   A 100-minute harness timeout leaves time for WIP preservation, claim release and
   artifact upload within the 115-minute job (ADEV-338; the prompt tells the agent to push and
   comment by minute 80). A worker reads CI logs with `npm run ci:logs -- --pr <n>`, which reads
-  with `AGENT_GH_TOKEN` itself (Actions: Read since ADEV-340; `--repo Graceful-Tools/astrid-core`
+  with the job's Astrid Agent CI app token (Actions: Read, ADEV-340/ADEV-364; `--repo Graceful-Tools/astrid-core`
   for core); `gh run` stays off the allowlist. A task titled `[mac]`, or carrying a `NEEDS-MAC:` comment (the handback for a run
   blocked only by its environment, ADEV-363), is skipped by the cloud claim and taken first by
   the local `/fixall`. A Claude usage-limit answer in the token probe makes the worker claim nothing
@@ -130,7 +130,7 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   board (FIXALL_WORKFLOW.md → *astrid-core is worked by web and iOS*), so `agent-run.yml`
   clones `Graceful-Tools/astrid-core` beside the checkout, at `../astrid-core`
   (`$ASTRID_CORE_DIR`). It is a plain `git clone`, not `actions/checkout`, which cannot
-  write outside the workspace. Pushes there use `AGENT_GH_TOKEN` through
+  write outside the workspace. Pushes there use the app token through
   `gh auth git-credential`. A dry-run push records `$ASTRID_CORE_PUSH`; without access the
   run fails with an `::error::` naming the missing permission when a candidate is a core
   task, and only warns otherwise. The Rust toolchain (astrid-core's `rust-toolchain.toml`
@@ -270,8 +270,11 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   PRs merged) deletes remote branches already merged into `main`. It keeps `main`, `prod`,
   open-PR heads, and merged-looking branches younger than 7 days with no merged PR (a peer's
   fresh branch). `--dry-run` lists without deleting. No need to ask (Jon, 2026-11-13).
-- **Gates:** `npm run predeploy`, plus `npm run check:reuse` and `npm run check:design` (the
-  design ratchet: no count rises; lower a budget when your change lowers its count).
+- **Gates:** on a cloud runner, run only a fast subset before pushing: `npm run typecheck`,
+  `npm run lint`, and the tests for the areas you touched. PR CI is the full gate and production
+  `quality-gates` is the last line (ADEV-379). Locally, run `npm run predeploy`; it already runs
+  `npm run check:reuse` and `npm run check:design` (the design ratchet: no count rises; lower a budget when
+  your change lowers its count).
 - **A red predeploy files its own Astrid task.** If it was your own mid-refactor breakage,
   close that task with a one-line explanation rather than leaving a false alarm on the board.
 - **If a task is blocked by something outside the repo**, say what unblocks it

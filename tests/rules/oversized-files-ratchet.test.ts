@@ -181,7 +181,7 @@ const BUDGETS: Record<string, number> = {
   // is smaller than before the feature once more.
   // 895 → 828: the custom-repeat summary went to custom-repeating-summary.ts when
   // it was translated (AWTD-1575) — as sentences per language it no longer fit here.
-  'components/task-detail/TaskFieldEditors.tsx': 806,
+  'components/task-detail/TaskFieldEditors.tsx': 800,
   'components/oauth-api-tester.tsx': 973,
   // 957 → 688: AWTD-871 needed to add a `requireReady` parameter to the
   // get_agent_queue schema, which pushed this over. The 280-line
@@ -220,7 +220,7 @@ const BUDGETS: Record<string, number> = {
   // 859 → 857: AWTD-1513 relabelled "Scopes" as "Edit permissions" and wired
   // the edit dialog to it; the granular editor itself lives in
   // components/oauth-scope-group-dialog.tsx.
-  'components/oauth-app-manager.tsx': 857,
+  'components/oauth-app-manager.tsx': 773,
   // 801 → 791: AWTD-808 moved this off its own Resend client onto the shared
   // transport. Locking the gain in, which is what the slack check is for.
   // 791 → 790: AWTD-1073 escaped the HTML templates and dropped a duplicate

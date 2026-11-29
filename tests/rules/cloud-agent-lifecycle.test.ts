@@ -23,6 +23,24 @@ describe('cloud agent lifecycle wiring', () => {
     expect(activation['continue-on-error']).toBeUndefined()
     expect(steps.find((step: { name?: string }) => step.name === 'Build Astrid MCP transport').if).toBeUndefined()
   })
+  it('ADEV-369: cloud agent allowlist cannot merge PRs or run arbitrary node', () => {
+    const line = read(AGENT_RUN).split('\n').find((l) => l.includes('--allowedTools'))
+    expect(line).toBeDefined()
+    const tools = line!.match(/--allowedTools "([^"]*)"/)![1].split(',')
+    const bash = tools.filter((t) => t.startsWith('Bash(')).map((t) => t.slice(5, -1))
+    // A pattern can run a command when its wildcard prefix covers it.
+    const covers = (pattern: string, command: string) =>
+      pattern.endsWith('*') ? command.startsWith(pattern.slice(0, -1)) : pattern === command
+    for (const command of ['gh pr merge 1', 'gh pr merge --auto 1', 'gh pr close 1', 'gh pr edit 1']) {
+      expect(bash.filter((p) => covers(p, command)), command).toEqual([])
+    }
+    for (const sub of ['create', 'view', 'list', 'checks', 'comment']) {
+      expect(bash.some((p) => covers(p, `gh pr ${sub} 1`)), sub).toBe(true)
+    }
+    expect(bash).not.toContain('node *')
+    expect(bash.filter((p) => covers(p, 'node -e "1"'))).toEqual([])
+    expect(bash).toContain('node scripts/*')
+  })
   it('keeps workers production-free with bounded runs and durable outcomes', () => {
     const source = read('.github/workflows/agent-run.yml')
     const workflow = yaml.load(source)
@@ -95,7 +113,12 @@ describe('cloud agent lifecycle wiring', () => {
     expect(workflow.jobs.ship.environment).toBe('release')
     expect(workflow.on.workflow_dispatch.inputs.dry_run.default).toBe(true)
     expect(workflow.jobs.ship.if).toContain("vars.ASTRID_SHIP_ENABLED == 'true'")
-    expect(source).toContain('--max-land 1')
+    // ADEV-378: a pass lands up to MAX_LAND green PRs and deploys once (landBatch keeps a
+    // migration alone), and the job retries in-run within a time budget instead of
+    // dispatching a fresh run (and a fresh npm ci) for every wait.
+    expect(workflow.jobs.ship.steps.find((s: { id?: string }) => s.id === 'land').env.MAX_LAND).toBe(4)
+    expect(source).toContain('--max-land "${MAX_LAND}"')
+    expect(source).toContain('BUDGET_SECONDS')
     expect(source).not.toContain('--include-hand-opened')
     expect(source).not.toContain('--gate')
   })
@@ -352,7 +375,11 @@ describe('the loop keeps itself going without the scheduler', () => {
     expect(workflow.jobs.chain.needs).toBe('run')
     // The agent's own token: Contents write is all a repository_dispatch needs,
     // and production-deployment.yml does not listen for one.
-    expect(workflow.jobs.chain.env.GH_TOKEN).toBe('${{ secrets.AGENT_GH_TOKEN }}')
+    // ADEV-364: minted per run from the Astrid Agent CI app, with Contents write only.
+    const mint = workflow.jobs.chain.steps.find((s: { id?: string }) => s.id === 'app-token')
+    expect(mint.with['permission-contents']).toBe('write')
+    expect(Object.keys(mint.with).filter((k) => k.startsWith('permission-') && k !== 'permission-contents')).toEqual([])
+    expect(JSON.stringify(workflow)).not.toMatch(/AGENT_GH_TOKEN/)
     // The token is an `agent` environment secret: the first chained run's gh
     // call failed with an empty GH_TOKEN because this job named no environment.
     expect(workflow.jobs.chain.environment).toBe(workflow.jobs.run.environment)
@@ -401,7 +428,7 @@ describe('the loop keeps itself going without the scheduler', () => {
       }
       const result = runWorkflowStep(workflowStep(AGENT_RUN, 'chain', CHAIN_STEP), {
         cwd: dir,
-        env: { PATH: `${dir}:${process.env.PATH}`, GH_REPO: 'Graceful-Tools/astrid-web', DEPTH: depth, MAX_CHAIN: max, VERDICTS: root },
+        env: { PATH: `${dir}:${process.env.PATH}`, GH_TOKEN: 'token', GH_REPO: 'Graceful-Tools/astrid-web', DEPTH: depth, MAX_CHAIN: max, VERDICTS: root },
       })
       const calls = existsSync(join(dir, 'gh-calls')) ? read(join(dir, 'gh-calls')).trim() : ''
       return { ...result, calls }
@@ -528,7 +555,7 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
     expect(checkout.run).toContain("'!gh auth git-credential'")
     expect(checkout.run).toContain('push --dry-run')
     expect(checkout.run).toMatch(/::error::\$\{MESSAGE\}/)
-    expect(checkout.run).toContain('Contents and Pull requests read/write, Actions read-only')
+    expect(checkout.run).toContain('Astrid Agent CI app is installed on it with Contents and Pull requests write')
     expect(yaml.load(read(AGENT_RUN)).jobs.run.env.ASTRID_CORE_REPO).toBe('Graceful-Tools/astrid-core')
   })
 
@@ -539,14 +566,17 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
     const install = step('Install the astrid-core Rust toolchain')
     expect(install.run).toContain('rust-toolchain.toml')
     expect(install.run).toContain('--component clippy,rustfmt --target wasm32-unknown-unknown')
-    expect(step("Cache astrid-core's cargo build").uses).toMatch(/^Swatinem\/rust-cache@[0-9a-f]{40}$/)
+    // ADEV-411: GitHub's own cache action, SHA-pinned; no third-party action in this job.
+    expect(step("Cache astrid-core's cargo build").uses).toMatch(/^actions\/cache@[0-9a-f]{40}$/)
+    expect(step("Key astrid-core's cargo cache").if).toContain("steps.core-queue.outputs.core == 'true'")
+    expect(read(AGENT_RUN)).not.toMatch(/Swatinem\/rust-cache/)
     // The agent may edit the core checkout and run cargo.
     const claude = step('Run Claude Code').run
     expect(claude).toContain('--add-dir "${ASTRID_CORE_DIR}"')
     expect(claude).toContain('Bash(cargo *)')
     // ADEV-89: core's size gate is a node script; without this an unattended run stalls on approval.
-    // ADEV-338 widened it to `node *`, which covers scripts/ too.
-    expect(claude).toContain('Bash(node *)')
+    // ADEV-369 narrowed ADEV-338's `node *` back to scripts/ only.
+    expect(claude).toContain('Bash(node scripts/*)')
     expect(step('Preserve unfinished astrid-core work')['working-directory']).toBe('${{ env.ASTRID_CORE_DIR }}')
   })
 
@@ -575,8 +605,12 @@ describe('AWTD-1682: the cloud worker does astrid-core tasks', () => {
 
   it('AWTD-1682: the ship workflow lands core handoffs with a token that can write there', () => {
     const ship = yaml.load(read('.github/workflows/agent-ship.yml'))
-    expect(ship.jobs.ship.env.ASTRID_CORE_GH_TOKEN).toBe('${{ secrets.AGENT_GH_TOKEN }}')
-    expect(read('.github/workflows/agent-ship.yml')).toContain('--max-land 1 --core-repo Graceful-Tools/astrid-core')
+    // ADEV-364: an Astrid Agent CI app token scoped to astrid-core, exported by a step.
+    const mint = ship.jobs.ship.steps.find((s: { id?: string }) => s.id === 'core-token')
+    expect(mint.with.repositories).toBe('astrid-core')
+    expect(mint.with['permission-actions']).toBeUndefined()
+    expect(read('.github/workflows/agent-ship.yml')).toContain('ASTRID_CORE_GH_TOKEN=${CORE_TOKEN}')
+    expect(read('.github/workflows/agent-ship.yml')).toContain('--max-land "${MAX_LAND}" --core-repo Graceful-Tools/astrid-core')
   })
 
   it('ADEV-265: the ship workflow chains itself while PRs are landable or still in CI', () => {
@@ -844,5 +878,57 @@ describe('ADEV-26: parallel cloud workers', () => {
       expect(forged.status).toBe(1)
       expect(forged.exported).toBe('')
     })
+  })
+})
+
+describe('ADEV-378: the ship job keeps landing in-run instead of dispatching a fresh run', () => {
+  const LAND = 'Land eligible handoffs and reconcile production'
+
+  function fakeBin(dir: string, outputsPerPass: string[]): void {
+    const bin = join(dir, 'bin')
+    mkdirSync(bin)
+    // npx: write this pass's flags to $GITHUB_OUTPUT (the per-pass file), count the passes.
+    writeFileSync(
+      join(bin, 'npx'),
+      `#!/usr/bin/env bash
+n=$(cat "${dir}/count" 2>/dev/null || echo 0); n=$((n+1)); echo "$n" > "${dir}/count"
+outs=(${outputsPerPass.map(o => `"${o}"`).join(' ')})
+printf '%b' "\${outs[$((n-1))]:-}" >> "$GITHUB_OUTPUT"
+echo "pass $n ran"
+`,
+      { mode: 0o755 },
+    )
+    writeFileSync(join(bin, 'git'), '#!/usr/bin/env bash\nexit 0\n', { mode: 0o755 })
+  }
+
+  function run(outputsPerPass: string[]) {
+    const dir = mkdtempSync(join(tmpdir(), 'ship-loop-'))
+    fakeBin(dir, outputsPerPass)
+    const output = join(dir, 'github-output')
+    writeFileSync(output, '')
+    const result = runWorkflowStep(workflowStep('.github/workflows/agent-ship.yml', 'ship', LAND), {
+      cwd: dir,
+      env: {
+        PATH: `${join(dir, 'bin')}:${process.env.PATH}`,
+        GITHUB_OUTPUT: output,
+        RUNNER_TEMP: dir,
+        DRY_RUN: 'false',
+        ASTRID_WEB_LIST_ID: 'list',
+      },
+    })
+    return { ...result, passes: Number(readFileSync(join(dir, 'count'), 'utf8')), output: readFileSync(output, 'utf8') }
+  }
+
+  it('runs another pass at once while more PRs are landable, then stops', () => {
+    const r = run(['more=true\\n', ''])
+    expect(r.passes).toBe(2)
+    // Nothing left: the chain step (a fresh run) is not asked for.
+    expect(r.output).toBe('')
+  })
+
+  it('stops after one pass when nothing is landable or waiting', () => {
+    const r = run([''])
+    expect(r.passes).toBe(1)
+    expect(r.output).toBe('')
   })
 })

@@ -5,6 +5,9 @@
  * with proper types, recipients, and payloads.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest'
+
+// ADEV-422: connection is its own rule (tests/services/assignee-not-connected-adev-422.test.ts).
+vi.mock('@/lib/ai/assignable-agents', () => ({ findNotConnectedAgentAssignees: vi.fn(async () => []) }))
 import { NextRequest } from 'next/server'
 import { broadcastToUsers } from '@/lib/sse-utils'
 
@@ -12,6 +15,7 @@ import { broadcastToUsers } from '@/lib/sse-utils'
 
 // Fixture ids like "task-123" are identifier-shaped (KEY-N); resolve them as
 // the uuids they stand for (AWTD-1016).
+vi.mock('@/lib/ai/new-assignee-connection', () => ({ findNewNotConnectedAssignee: vi.fn(async () => undefined) }))
 vi.mock('@/lib/task-identifier', () => ({ resolveTaskIdOrIdentifier: vi.fn(async (id: string) => id) }))
 vi.mock('@/lib/sse-utils', () => ({
   broadcastToUsers: vi.fn(),

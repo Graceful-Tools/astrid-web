@@ -5,7 +5,18 @@ on:
     branches: [ main, develop ]
   pull_request:
     branches: [ main, develop ]
+    # ADEV-379: a PR that changes only docs runs no browser tests.
+    paths-ignore: ['**/*.md', 'docs/**']
   workflow_dispatch:
+
+# Least privilege (ADEV-374)
+permissions:
+  contents: read
+
+# ADEV-379: a new push to the same PR cancels the superseded run; main keeps every run.
+concurrency:
+  group: e2e-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   authenticated-critical:

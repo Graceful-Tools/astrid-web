@@ -3,6 +3,11 @@
 <!--
   Scheduled /fixall for the Astrid Web board (AWTD-971).
 
+  RETIRED (ADEV-377): cloud runs take ordinary Ready work and the second Mac runs
+  cc.astrid.fixall-mac. Kept to be read or revived; naming it explicitly still installs it.
+
+  install-default: skip
+
   A TEMPLATE, not an installable plist. Install it with:
 
     ./scripts/launchd/install.sh cc.astrid.fixall-web

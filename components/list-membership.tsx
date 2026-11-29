@@ -301,7 +301,7 @@ export function ListMembership({
               <div className="space-y-0.5">
                 <div className="text-sm font-medium theme-text-primary">{t('lists.membershipPanel.aiHelpTitle')}</div>
                 <Link
-                  href="/settings/agents"
+                  href="/settings/agents-connections"
                   className="text-xs text-agent hover:text-agent/80 flex items-center gap-1"
                 >
                   {t('lists.membershipPanel.addApiKeys')}

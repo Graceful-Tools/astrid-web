@@ -3,10 +3,11 @@
  */
 
 /**
- * The mode-first agent hub (Jon, 2026-08-25): per agent, "who runs it" is the
- * only always-visible control, and everything else appears inline as the
- * answer — the provider key for "Astrid runs it", the harness recipe for
- * "My harness polls", the webhook manager for "Webhook server".
+ * The agent list (ADEV-413) and its Connect an agent flow (ADEV-416): per row,
+ * Connect asks the one question — "I run it" or "Astrid runs it" — and then
+ * shows the answer: that tool's steps from the connection catalog, or the
+ * provider key. Manage shows what is already set up. The transport picker and
+ * the per-agent setup panels are gone.
  *
  * The Codex row is the merged Codex/OpenAI option: its mode picks the live
  * identity (server-run → openai@, harness → codex@).
@@ -27,25 +28,24 @@ vi.mock('@/components/webhook-settings-manager', () => ({
 vi.mock('@/components/custom-agent-manager', () => ({
   CustomAgentManager: () => <div data-testid="custom-agent-manager" />,
 }))
-vi.mock('@/components/github-copilot-mcp-setup', () => ({
-  GitHubCopilotMcpSetup: () => <div data-testid="github-copilot-mcp-setup" />,
-}))
 
 const putMock = vi.fn()
 vi.mock('@/lib/api', () => ({
+  // The hub reads the account's connections for each row's Connected status (ADEV-413).
+  apiGet: async () => new Response(JSON.stringify({ connections: [] })),
   apiPut: (...args: unknown[]) => putMock(...args),
   apiPost: vi.fn(),
   apiCall: vi.fn(),
 }))
 
-function mockFetches(modes: Record<string, string>) {
+function mockFetches(modes: Record<string, string>, keys: Record<string, { hasKey: boolean }> = {}) {
   global.fetch = vi.fn((url: string | URL | Request) => {
     const u = String(url)
     if (u.includes('/api/v1/users/me/agent-modes')) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ modes }) } as Response)
     }
     if (u.includes('/api/v1/users/me/ai-credentials')) {
-      return Promise.resolve({ ok: true, json: () => Promise.resolve({ keys: {} }) } as Response)
+      return Promise.resolve({ ok: true, json: () => Promise.resolve({ keys }) } as Response)
     }
     if (u.includes('/api/v1/integrations/copilot/status')) {
       return Promise.resolve({ ok: true, json: () => Promise.resolve({ connected: false }) } as Response)
@@ -55,6 +55,12 @@ function mockFetches(modes: Record<string, string>) {
 }
 
 const ALL_POLLING = { claude: 'polling', openai: 'polling', copilot: 'polling', gemini: 'polling', codex: 'polling' }
+
+/** The row element for an agent, found by its address. */
+async function rowFor(mailbox: string): Promise<HTMLElement> {
+  const address = await screen.findByText(`${mailbox}@${BRAND.agentEmailDomain}`)
+  return address.closest('[data-agent-row]') as HTMLElement
+}
 
 describe('AgentHub', () => {
   beforeEach(() => {
@@ -83,26 +89,6 @@ describe('AgentHub', () => {
     expect(await screen.findByText(`openai@${BRAND.agentEmailDomain}`)).toBeInTheDocument()
   })
 
-  it('reveals the inline key editor when a row is set to "Astrid runs it"', async () => {
-    mockFetches({ ...ALL_POLLING, claude: 'api' })
-    render(<AgentHub />)
-
-    // Expand the claude row.
-    fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
-
-    expect(await screen.findByPlaceholderText('sk-ant-...')).toBeInTheDocument()
-    // The other modes' content stays hidden.
-    expect(screen.queryByTestId('webhook-manager')).not.toBeInTheDocument()
-  })
-
-  it('reveals only the harness recipe in polling mode', async () => {
-    render(<AgentHub />)
-    fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
-
-    expect(await screen.findByText(/claude mcp add/)).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText('sk-ant-...')).not.toBeInTheDocument()
-  })
-
   it('links to the public coding-agent queue guide (AWTD-757)', async () => {
     render(<AgentHub />)
 
@@ -118,66 +104,15 @@ describe('AgentHub', () => {
     expect(screen.queryByRole('link', { name: /Connect my coding agent guide/i })).not.toBeInTheDocument()
   })
 
-  it('reveals the webhook manager in webhook mode', async () => {
-    mockFetches({ ...ALL_POLLING, gemini: 'webhook' })
-    render(<AgentHub />)
-    fireEvent.click(await screen.findByText(`gemini@${BRAND.agentEmailDomain}`))
-
-    expect(await screen.findByTestId('webhook-manager')).toBeInTheDocument()
-  })
-
-  it("saves the merged Codex row's mode against the openai mailbox", async () => {
-    render(<AgentHub />)
-    await screen.findByText(`codex@${BRAND.agentEmailDomain}`)
-
-    // The Codex row's "Astrid runs it" button — second row, first ownership button.
-    const runsIt = screen.getAllByRole('button', { name: 'Astrid runs it' })[1]
-    fireEvent.click(runsIt)
-
-    await waitFor(() =>
-      expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', {
-        agent: 'openai',
-        mode: 'api',
-      })
-    )
-  })
-
-  it('offers GitHub authorization, not a key field, for Copilot in api mode', async () => {
-    mockFetches({ ...ALL_POLLING, copilot: 'api' })
-    render(<AgentHub />)
-    fireEvent.click(await screen.findByText(`copilot@${BRAND.agentEmailDomain}`))
-
-    expect(await screen.findByRole('button', { name: /Connect GitHub/ })).toBeInTheDocument()
-    expect(screen.queryByPlaceholderText(/sk-/)).not.toBeInTheDocument()
-  })
-
   it('manages Custom Agents on expand instead of offering modes', async () => {
     render(<AgentHub />)
     fireEvent.click(await screen.findByText('Custom Agents'))
 
     expect(await screen.findByTestId('custom-agent-manager')).toBeInTheDocument()
   })
-
-  it("keeps the GitHub cloud-agent setup inside the Copilot row's own harness setup", async () => {
-    render(<AgentHub />)
-
-    // Not floating on the page — only inside the expanded Copilot row.
-    expect(screen.queryByTestId('github-copilot-mcp-setup')).not.toBeInTheDocument()
-
-    fireEvent.click(await screen.findByText(`copilot@${BRAND.agentEmailDomain}`))
-    expect(await screen.findByTestId('github-copilot-mcp-setup')).toBeInTheDocument()
-  })
-
-  it('does not offer the cloud-agent setup on non-Copilot rows', async () => {
-    render(<AgentHub />)
-    fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
-
-    expect(await screen.findByText(/claude mcp add/)).toBeInTheDocument()
-    expect(screen.queryByTestId('github-copilot-mcp-setup')).not.toBeInTheDocument()
-  })
 })
 
-describe('AgentHub — ownership before transport (AWTD-762)', () => {
+describe('AgentHub — Connect an agent (ADEV-416)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     capabilities.integrationMcp = true
@@ -185,49 +120,40 @@ describe('AgentHub — ownership before transport (AWTD-762)', () => {
     mockFetches(ALL_POLLING)
   })
 
-  it('presents exactly three primary choices per row: Astrid runs it, I run it, Off', async () => {
+  it('offers Connect on every Not connected row, and no transport picker or setup panel', async () => {
     render(<AgentHub />)
     await screen.findByText(`claude@${BRAND.agentEmailDomain}`)
 
-    // Counted from the row config, not hardcoded: the point of the case is
-    // "three choices PER ROW", which is a ratio, not the number 4. Pinning the
-    // literal only asserts how many agents existed the day it was written.
-    //
-    // "Astrid runs it" is the one that is not universal: a harness-only agent
-    // has no server runtime to offer, so its row shows two choices rather than
-    // three (task 42349da6). Derived the same way, for the same reason.
-    const serverRunnable = AGENT_HUB_MODE_MAILBOXES.filter(m => !isModeLockedToPolling(m)).length
-    expect(screen.getAllByRole('button', { name: 'Astrid runs it' })).toHaveLength(serverRunnable)
-    expect(screen.getAllByRole('button', { name: 'I run it' })).toHaveLength(AGENT_HUB_ROW_COUNT)
-    expect(screen.getAllByRole('button', { name: 'Off' })).toHaveLength(AGENT_HUB_ROW_COUNT)
-    // Transport names are not primary choices any more.
-    expect(screen.queryByRole('button', { name: /My harness polls/ })).not.toBeInTheDocument()
-  })
-
-  it('shows the transport choice only inside "I run it"', async () => {
-    render(<AgentHub />)
+    expect(screen.getAllByTestId('connect-agent-open')).toHaveLength(AGENT_HUB_ROW_COUNT)
     fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
-
-    expect(await screen.findByRole('button', { name: /Native coding harness/ })).toBeInTheDocument()
-    expect(screen.getAllByRole('button', { name: /Webhook server/ })).toHaveLength(1)
-    expect(screen.getByRole('button', { name: /Custom Agent \(SSE\)/ })).toBeInTheDocument()
-  })
-
-  it('hides the transport choice when Astrid runs the agent', async () => {
-    mockFetches({ ...ALL_POLLING, claude: 'api' })
-    render(<AgentHub />)
-    fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
-
-    expect(await screen.findByPlaceholderText('sk-ant-...')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Native coding harness/ })).not.toBeInTheDocument()
+    expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
   })
 
-  it('choosing "I run it" from a server-run row stores the polling default', async () => {
+  it('asks one question: "I run it" or "Astrid runs it"', async () => {
+    render(<AgentHub />)
+    const row = await rowFor('claude')
+    fireEvent.click(within(row).getByTestId('connect-agent-open'))
+
+    expect(await screen.findByTestId('connect-agent-self')).toHaveTextContent('I run it')
+    expect(screen.getByTestId('connect-agent-astrid')).toHaveTextContent('Astrid runs it')
+    // Nothing else is asked until the question is answered.
+    expect(screen.queryByTestId('connection-steps')).not.toBeInTheDocument()
+    expect(screen.queryByPlaceholderText('sk-ant-...')).not.toBeInTheDocument()
+  })
+
+  it('"I run it" shows that tool\'s catalog steps, ending in Test, and stores the polling default', async () => {
     mockFetches({ ...ALL_POLLING, claude: 'api' })
     render(<AgentHub />)
-    await screen.findByText(`claude@${BRAND.agentEmailDomain}`)
+    const row = await rowFor('claude')
+    fireEvent.click(within(row).getByTestId('connect-agent-open'))
+    fireEvent.click(await screen.findByTestId('connect-agent-self'))
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'I run it' })[0])
+    const steps = await screen.findByTestId('connection-steps')
+    const items = within(steps).getAllByRole('listitem')
+    expect(items.length).toBeLessThanOrEqual(3)
+    expect(items.at(-1)).toHaveTextContent('Test')
+    expect(await screen.findByTestId('connection-snippet-claude-code')).toHaveTextContent(/claude mcp add/)
 
     await waitFor(() =>
       expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', {
@@ -237,41 +163,76 @@ describe('AgentHub — ownership before transport (AWTD-762)', () => {
     )
   })
 
-  it('keeps webhook as an explicit stored transport under "I run it"', async () => {
-    mockFetches({ ...ALL_POLLING, gemini: 'webhook' })
+  it('"Astrid runs it" asks for the provider key and stores the api mode', async () => {
     render(<AgentHub />)
-    await screen.findByText(`gemini@${BRAND.agentEmailDomain}`)
+    const row = await rowFor('claude')
+    fireEvent.click(within(row).getByTestId('connect-agent-open'))
+    fireEvent.click(await screen.findByTestId('connect-agent-astrid'))
 
-    // The webhook row reads as user-run in the header…
-    const geminiOwnership = screen.getAllByRole('button', { name: 'I run it' })[3]
-    expect(geminiOwnership).toHaveAttribute('aria-pressed', 'true')
+    expect(await screen.findByPlaceholderText('sk-ant-...')).toBeInTheDocument()
+    expect(screen.getByTestId('connect-agent-key-note')).toHaveTextContent(/needs a key for Claude/)
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', { agent: 'claude', mode: 'api' })
+    )
+  })
 
-    // …and switching transport writes the explicit mode, not an ownership blob.
-    fireEvent.click(await screen.findByText(`gemini@${BRAND.agentEmailDomain}`))
-    fireEvent.click(await screen.findByRole('button', { name: /Native coding harness/ }))
+  it('"Astrid runs it" reuses a provider key that is already stored', async () => {
+    mockFetches(ALL_POLLING, { claude: { hasKey: true } })
+    render(<AgentHub />)
+    const row = await rowFor('claude')
+    fireEvent.click(within(row).getByTestId('connect-agent-open'))
+    fireEvent.click(await screen.findByTestId('connect-agent-astrid'))
+
+    expect(await screen.findByTestId('connect-agent-key-note')).toHaveTextContent(/already under/)
+  })
+
+  it("saves the merged Codex row's mode against the openai mailbox", async () => {
+    render(<AgentHub />)
+    const row = await rowFor('codex')
+    fireEvent.click(within(row).getByTestId('connect-agent-open'))
+    fireEvent.click(await screen.findByTestId('connect-agent-astrid'))
+
     await waitFor(() =>
       expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', {
-        agent: 'gemini',
-        mode: 'polling',
+        agent: 'openai',
+        mode: 'api',
       })
     )
   })
 
-  it('routes the Custom Agent (SSE) transport to the Custom Agents section without a mode write', async () => {
+  it('offers GitHub authorization, not a key field, for Copilot under "Astrid runs it"', async () => {
     render(<AgentHub />)
-    fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
+    const row = await rowFor('copilot')
+    fireEvent.click(within(row).getByTestId('connect-agent-open'))
+    fireEvent.click(await screen.findByTestId('connect-agent-astrid'))
 
-    fireEvent.click(await screen.findByRole('button', { name: /Custom Agent \(SSE\)/ }))
-
-    expect(await screen.findByTestId('custom-agent-manager')).toBeInTheDocument()
-    expect(putMock).not.toHaveBeenCalled()
+    expect(await screen.findByRole('button', { name: /Authorize Copilot/ })).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(/sk-/)).not.toBeInTheDocument()
   })
 })
 
-describe('AgentHub — Off', () => {
+describe('AgentHub — Manage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    capabilities.integrationMcp = true
     putMock.mockResolvedValue({ json: async () => ({ modes: {} }) })
+  })
+
+  it('shows the inline key editor for a row Astrid runs', async () => {
+    mockFetches({ ...ALL_POLLING, claude: 'api' }, { claude: { hasKey: true } })
+    render(<AgentHub />)
+    const row = await rowFor('claude')
+    fireEvent.click(within(row).getAllByRole('button', { name: 'Manage' })[0])
+
+    expect(await screen.findByPlaceholderText(/saved/i)).toBeInTheDocument()
+  })
+
+  it('reveals the webhook manager for an agent already on a webhook runtime', async () => {
+    mockFetches({ ...ALL_POLLING, gemini: 'webhook' })
+    render(<AgentHub />)
+    fireEvent.click(await screen.findByText(`gemini@${BRAND.agentEmailDomain}`))
+
+    expect(await screen.findByTestId('webhook-manager')).toBeInTheDocument()
   })
 
   it('explains the off state instead of showing any setup', async () => {
@@ -282,6 +243,17 @@ describe('AgentHub — Off', () => {
     expect(await screen.findByText(/does not appear in assignee pickers/)).toBeInTheDocument()
     expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
     expect(screen.queryByPlaceholderText('sk-ant-...')).not.toBeInTheDocument()
+  })
+
+  it('turns an agent off with the explicit off mode', async () => {
+    mockFetches(ALL_POLLING)
+    render(<AgentHub />)
+    fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
+    fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }))
+
+    await waitFor(() =>
+      expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', { agent: 'claude', mode: 'off' })
+    )
   })
 })
 
@@ -304,11 +276,10 @@ describe('the hub only offers modes the server accepts (task 42349da6)', () => {
     expect(isModeSettableFor(mailbox, 'polling'), `${mailbox} polling`).toBe(true)
     expect(isModeSettableFor(mailbox, 'off'), `${mailbox} off`).toBe(true)
 
-    // "Astrid runs it" and the webhook transport are offered only when the
-    // agent has a server executor — and are settable exactly then.
+    // "Astrid runs it" is offered only when the agent has a server executor —
+    // and is settable exactly then.
     const serverRun = !isModeLockedToPolling(mailbox)
     expect(isModeSettableFor(mailbox, 'api'), `${mailbox} api`).toBe(serverRun)
-    expect(isModeSettableFor(mailbox, 'webhook'), `${mailbox} webhook`).toBe(serverRun)
   })
 
   it('Muse is no longer a locked row: Meta\'s Model API runs it (AWTD-1053)', () => {
@@ -322,30 +293,18 @@ describe('the hub only offers modes the server accepts (task 42349da6)', () => {
 
 describe('the Muse row, which Astrid can now run (AWTD-1053)', () => {
   beforeEach(() => {
+    vi.clearAllMocks()
     mockFetches({ muse: 'polling' })
     putMock.mockResolvedValue({ json: () => Promise.resolve({ modes: { muse: 'off' } }) })
   })
 
   it('offers "Astrid runs it", since a Meta key gives the server an executor', async () => {
     render(<AgentHub />)
-    const muse = await screen.findByText('Muse')
-    const row = muse.closest('div.border') as HTMLElement
-    expect(
-      within(row).queryByRole('button', { name: new RegExp(`${BRAND.appName} runs it`) })
-    ).not.toBeNull()
-  })
+    const row = await rowFor('muse')
+    fireEvent.click(within(row).getByTestId('connect-agent-open'))
 
-  it('can still be turned off, and says so to the server', async () => {
-    render(<AgentHub />)
-    const muse = await screen.findByText('Muse')
-    const row = muse.closest('div.border') as HTMLElement
-    fireEvent.click(within(row).getByRole('button', { name: /Off/ }))
-
-    await waitFor(() =>
-      expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', {
-        agent: 'muse',
-        mode: 'off',
-      })
+    expect(await screen.findByTestId('connect-agent-astrid')).toHaveTextContent(
+      new RegExp(`${BRAND.appName} runs it`)
     )
   })
 

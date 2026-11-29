@@ -14,8 +14,6 @@ const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPatch: vi.f
 vi.mock('@/lib/api', () => api)
 
 import { GoalChips } from '@/components/projects/GoalChips'
-import { ProjectGoalsStrip } from '@/components/projects/ProjectGoalsStrip'
-import { ProjectGoalsEditor } from '@/components/projects/ProjectGoalsEditor'
 import { __clearProjectGoalsCache } from '@/hooks/use-project-goals'
 import { goalFreshness, goalSparkValues } from '@/lib/goals-guardrails'
 
@@ -107,49 +105,4 @@ describe('GoalChips (ADEV-276)', () => {
   })
 })
 
-describe('ProjectGoalsStrip signals (ADEV-276)', () => {
-  const open = async (goal: object) => {
-    respond({ goals: [{ id: 'g1', statement: 'Faster pages', ...goal }], guardrails: [] })
-    render(<ProjectGoalsStrip projectId="p1" />)
-    fireEvent.click(await screen.findByTestId('project-goals-toggle'))
-  }
-
-  it('shows source, "updated … ago" and a sparkline', async () => {
-    await open({
-      metric: { direction: 'down', source: { connectorId: 'sentry', metricKey: 'p95' }, measuredAt: iso(3), current: 2 },
-      history: [{ value: '5', by: 'u', at: iso(9), num: 5 }, { value: '2', by: 'u', at: iso(3), num: 2 }],
-    })
-    expect(screen.getByTestId('project-goal-source').textContent).toContain('sentry · p95')
-    expect(screen.getByTestId('project-goal-freshness').dataset.stale).toBe('false')
-    expect(screen.getByTestId('project-goal-sparkline')).toBeTruthy()
-  })
-
-  it('marks an old reading stale', async () => {
-    await open({ metric: { direction: 'up', measuredAt: iso(100), current: 2 } })
-    expect(screen.getByTestId('project-goal-freshness').dataset.stale).toBe('true')
-  })
-
-  it('draws no signal for a prose goal', async () => {
-    await open({})
-    expect(screen.queryByTestId('project-goal-signal')).toBeNull()
-  })
-})
-
-describe('ProjectGoalsEditor metric block (ADEV-276)', () => {
-  it('adds, edits and clears the metric, keeping server-written keys', () => {
-    const onChange = vi.fn()
-    const metric = { direction: 'up' as const, current: 7, measuredAt: iso(1), source: { connectorId: 'c', metricKey: 'k' } }
-    const { rerender } = render(
-      <ProjectGoalsEditor value={{ goals: [{ id: 'g1', statement: 'A' }], guardrails: [] }} onChange={onChange} />,
-    )
-    fireEvent.click(screen.getByTestId('project-goal-add-metric'))
-    expect(onChange.mock.calls[0][0].goals[0].metric).toEqual({ direction: 'up' })
-
-    rerender(<ProjectGoalsEditor value={{ goals: [{ id: 'g1', statement: 'A', metric }], guardrails: [] }} onChange={onChange} />)
-    fireEvent.change(screen.getByTestId('project-goal-metric-target'), { target: { value: '200' } })
-    expect(onChange.mock.calls[1][0].goals[0].metric).toEqual({ ...metric, target: 200 })
-
-    fireEvent.click(screen.getByTestId('project-goal-remove-metric'))
-    expect(onChange.mock.calls[2][0].goals[0].metric).toBeNull()
-  })
-})
+// The editor's metric block and live reading are covered in project-goals-cards-adev-367.test.tsx.

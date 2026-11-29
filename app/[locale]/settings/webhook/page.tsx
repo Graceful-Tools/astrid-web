@@ -8,8 +8,8 @@ export default function WebhookSettingsRedirect() {
   const router = useRouter()
 
   useEffect(() => {
-    router.replace("/settings/agents")
+    router.replace("/settings/agents-connections")
   }, [router])
 
-  return <LoadingScreen message="Redirecting to Coding Agents..." />
+  return <LoadingScreen message="Opening AI Agents..." />
 }

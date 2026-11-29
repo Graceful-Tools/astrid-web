@@ -151,7 +151,7 @@ describe('/api/github/setup?sync=1 — "refresh my access" (spec §7.3, AWTD-130
     const { GET } = await import('@/app/api/github/setup/route')
     const state = mintOAuthStateWithSubject(ME, 'github-app', 'sync')
     const res = await GET(getRequest(`http://localhost/api/github/setup?code=abc&state=${encodeURIComponent(state)}`))
-    expect(res.headers.get('location')).toContain('/settings/connections?github=synced')
+    expect(res.headers.get('location')).toContain('/settings/agents-connections?github=synced')
     expect(mockPrisma.gitHubInstallationAccess.upsert).toHaveBeenCalledTimes(2)
     expect(mockPrisma.integration.upsert).toHaveBeenCalledTimes(1)
   })
@@ -172,6 +172,6 @@ describe('/api/github/setup?sync=1 — "refresh my access" (spec §7.3, AWTD-130
     const leg1 = await GET(getRequest('http://localhost/api/github/setup?sync=1&return=%2F%2Fevil.example'))
     const state = new URL(leg1.headers.get('location') ?? '').searchParams.get('state') ?? ''
     const res = await GET(getRequest(`http://localhost/api/github/setup?code=abc&state=${encodeURIComponent(state)}`))
-    expect(res.headers.get('location')).toContain('http://localhost/settings/connections?github=synced')
+    expect(res.headers.get('location')).toContain('http://localhost/settings/agents-connections?github=synced')
   })
 })

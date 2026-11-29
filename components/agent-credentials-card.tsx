@@ -34,10 +34,13 @@ interface MintedCredentials {
 export function AgentCredentialsCard({
   preset,
   agent,
+  onCreated,
 }: {
   preset: OAuthClientPreset
   /** Agent mailbox the client is minted for — it names the client. */
   agent: string
+  /** Called once the key exists, so the page's connection lists can refresh. */
+  onCreated?: () => void
 }) {
   const { t } = useTranslations()
   const [credentials, setCredentials] = useState<MintedCredentials | null>(null)
@@ -59,6 +62,7 @@ export function AgentCredentialsCard({
         throw new Error('Incomplete credentials response')
       }
       setCredentials(data.client)
+      onCreated?.()
     } catch {
       toast.error(t('settingsPages.aiAgents.credentials.error'))
     } finally {
@@ -104,7 +108,7 @@ export function AgentCredentialsCard({
           : t('settingsPages.aiAgents.credentials.sdkNeedsBoth')}
       </p>
       <p className="text-xs">
-        <Link href="/settings/connections" className="text-brand hover:underline">
+        <Link href="/settings/agents-connections" className="text-brand hover:underline">
           {t('settingsPages.aiAgents.credentials.manage')}
         </Link>
       </p>

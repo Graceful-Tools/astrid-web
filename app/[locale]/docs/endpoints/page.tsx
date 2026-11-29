@@ -385,7 +385,7 @@ export default function APIEndpointsPage() {
             <Button
               variant="outline"
               className="flex-1"
-              onClick={() => router.push('/settings/connections')}
+              onClick={() => router.push('/settings/agents-connections')}
             >
               Manage OAuth Apps
             </Button>

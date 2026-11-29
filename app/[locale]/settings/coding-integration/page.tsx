@@ -12,7 +12,7 @@ export default function LegacyCodingIntegrationPage() {
   const router = useRouter()
 
   useEffect(() => {
-    router.replace('/settings/agents')
+    router.replace('/settings/agents-connections')
   }, [router])
 
   return <LoadingScreen message="Redirecting to AI Agents..." />

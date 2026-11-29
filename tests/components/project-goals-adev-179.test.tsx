@@ -55,36 +55,14 @@ describe('ADEV-179 project goals on the board', () => {
     __clearProjectGoalsCache()
   })
 
-  it('shows the counts, and the goals with their measures and guardrails when opened', async () => {
+  it('ADEV-367: leaves goals and guardrails off the board header', async () => {
     respond(STATED)
     renderBoard()
-    const toggle = await screen.findByTestId('project-goals-toggle')
-    expect(toggle.textContent).toContain('Goals: 1 · Guardrails: 2')
-    expect(screen.queryByTestId('project-goals-detail')).toBeNull()
-    fireEvent.click(toggle)
-    const detail = screen.getByTestId('project-goals-detail')
-    expect(detail.textContent).toContain('Maximise long-term returns')
-    expect(detail.textContent).toContain('IRR · Target: ≥ 8%/yr · Now: 6.1%')
-    expect(detail.textContent).toContain('No more than 20% in one position')
-    expect(detail.textContent).toContain('Enforced')
+    await waitFor(() => expect(api.apiGet).toHaveBeenCalled())
+    expect(screen.queryByTestId('project-goals-strip')).toBeNull()
+    expect(screen.queryByText(/Goals: 1/)).toBeNull()
   })
 
-  it('draws nothing when the project states nothing', async () => {
-    respond({ goals: [], guardrails: [] })
-    renderBoard()
-    await waitFor(() => expect(api.apiGet).toHaveBeenCalledWith('/api/v1/projects/p1/goals'))
-    expect(screen.queryByTestId('project-goals-strip')).toBeNull()
-  })
-
-  it('draws nothing when the read fails', async () => {
-    api.apiGet.mockImplementation(async (url: string) => {
-      if (url.endsWith('/goals')) throw new Error('403')
-      return { json: async () => ({ listIds: [] }) }
-    })
-    renderBoard()
-    await waitFor(() => expect(api.apiGet).toHaveBeenCalledWith('/api/v1/projects/p1/goals'))
-    expect(screen.queryByTestId('project-goals-strip')).toBeNull()
-  })
 })
 
 describe('ADEV-179 project goals in settings', () => {
@@ -106,7 +84,7 @@ describe('ADEV-179 project goals in settings', () => {
     expect(screen.getAllByTestId('project-guardrail-row')).toHaveLength(2)
 
     fireEvent.click(screen.getByTestId('project-goals-add-goal'))
-    const statements = screen.getAllByLabelText('A goal, e.g. Maximise long-term returns')
+    const statements = screen.getAllByLabelText('Goal')
     fireEvent.change(statements[1], { target: { value: 'Ship weekly' } })
     fireEvent.click(screen.getByTestId('project-settings-save'))
 
@@ -118,7 +96,6 @@ describe('ADEV-179 project goals in settings', () => {
     // An unchanged name is not re-sent.
     expect(api.apiPatch).not.toHaveBeenCalled()
     await waitFor(() => expect(screen.queryByTestId('project-settings-dialog')).toBeNull())
-    expect(screen.getByTestId('project-goals-toggle').textContent).toContain('Goals: 2')
   })
 
   it('says so when saving fails, and keeps the dialog open', async () => {

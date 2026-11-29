@@ -58,12 +58,24 @@ jobs:
       ASTRID_OAUTH_CLIENT_SECRET: ${{ secrets.ASTRID_OAUTH_CLIENT_SECRET }}
       ASTRID_WEB_LIST_ID: ${{ vars.ASTRID_WEB_LIST_ID || 'a623f322-4c3c-49b5-8a94-d2d9f00c82ba' }}
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
-      # AWTD-1682: the built-in token cannot write to another repository, so merging an
-      # astrid-core handoff uses the agent's fine-grained token (the Graceful-Tools app repos,
-      # Contents and Pull requests, no Actions), which this `release` environment must hold too.
-      # Unset, core merges are skipped and core completions still run.
-      ASTRID_CORE_GH_TOKEN: ${{ secrets.AGENT_GH_TOKEN }}
+      # AWTD-1682 / ADEV-364: the built-in token cannot write to another repository, so merging an
+      # astrid-core handoff uses an Astrid Agent CI app token scoped to astrid-core (Contents and
+      # Pull requests write, no Actions). ASTRID_CORE_GH_TOKEN is set by the step below.
     steps:
+      - name: Mint the astrid-core token
+        id: core-token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          owner: Graceful-Tools
+          repositories: astrid-core
+          permission-contents: write
+          permission-pull-requests: write
+      - name: Export the astrid-core token
+        env:
+          CORE_TOKEN: ${{ steps.core-token.outputs.token }}
+        run: echo "ASTRID_CORE_GH_TOKEN=${CORE_TOKEN}" >> "${GITHUB_ENV}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -72,15 +84,45 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # ADEV-378: land up to 4 green PRs per pass and deploy once (landBatch keeps a migration
+      # alone), and keep going IN THIS RUN while more are landable or a handoff's CI is still
+      # running. Before, every "wait" slept 90s and dispatched a fresh run (a new npm ci each
+      # time), and those queued runs were most of the cancelled agent-ship runs. Passes stop at
+      # a time budget; anything still pending goes to the chain step below.
       - name: Land eligible handoffs and reconcile production
         id: land
+        env:
+          MAX_LAND: 4
+          BUDGET_SECONDS: 2400
+          WAIT_SECONDS: 90
         run: |
           mkdir -p .agent-output
           FLAGS=()
           if [ "${DRY_RUN}" = true ]; then FLAGS+=(--dry-run); fi
           set -o pipefail
-          npx tsx scripts/land-and-deploy.ts --list-id "${ASTRID_WEB_LIST_ID}" \
-            --max-land 1 --core-repo Graceful-Tools/astrid-core "${FLAGS[@]}" 2>&1 | tee .agent-output/ship.log
+          START=$(date +%s)
+          PASS=0
+          while :; do
+            PASS=$((PASS + 1))
+            PASS_OUT="${RUNNER_TEMP}/ship-pass-${PASS}.out"
+            : > "${PASS_OUT}"
+            echo "=== pass ${PASS}" | tee -a .agent-output/ship.log
+            GITHUB_OUTPUT="${PASS_OUT}" npx tsx scripts/land-and-deploy.ts --list-id "${ASTRID_WEB_LIST_ID}" \
+              --max-land "${MAX_LAND}" --core-repo Graceful-Tools/astrid-core "${FLAGS[@]}" 2>&1 | tee -a .agent-output/ship.log
+            MORE=false; WAIT=false
+            grep -qx 'more=true' "${PASS_OUT}" && MORE=true
+            grep -qx 'wait=true' "${PASS_OUT}" && WAIT=true
+            if [ "${MORE}" != true ] && [ "${WAIT}" != true ]; then break; fi
+            if [ "${DRY_RUN}" = true ]; then break; fi
+            ELAPSED=$(( $(date +%s) - START ))
+            if [ "${ELAPSED}" -ge "${BUDGET_SECONDS}" ]; then
+              # Out of budget with work pending: hand it to the chain step.
+              { [ "${MORE}" = true ] && echo 'more=true'; [ "${WAIT}" = true ] && echo 'wait=true'; } >> "${GITHUB_OUTPUT}"
+              break
+            fi
+            if [ "${MORE}" != true ]; then sleep "${WAIT_SECONDS}"; fi
+            git fetch --quiet origin
+          done
       # ADEV-265: start the next run now instead of waiting for a tick that may be hours away.
       # `more`: this run landed a PR and more green ones remain (set only after progress, so a
       # PR that cannot land does not loop). `wait`: a handoff's CI is still running, so look
@@ -93,6 +135,9 @@ jobs:
           DEPTH: ${{ inputs.chain_depth || 0 }}
           CHAIN_LIMIT: 30
         run: |
+          case "${DEPTH}" in
+            ''|*[!0-9]*) echo "::error::chain_depth '${DEPTH}' is not an integer; not chaining"; exit 0 ;;
+          esac
           if [ "${DEPTH}" -ge "${CHAIN_LIMIT}" ]; then
             echo "::warning title=Ship chain stopped::${DEPTH} runs in a row; the next CI event or tick picks it up"
             exit 0

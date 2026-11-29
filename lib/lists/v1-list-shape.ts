@@ -53,6 +53,7 @@ export type V1ListRow = Prisma.TaskListGetPayload<{ include: typeof V1_LIST_READ
   favoriteOrder?: number | null
   /** Overlaid from the caller's UserListViewPreference; TaskList has no such column. */
   filterProjectField?: string | null
+  filterHiddenStatuses?: string | null
 }
 
 /**
@@ -106,6 +107,7 @@ export function shapeV1List(
     // Per-user only (AWTD-1259): the overlay is the sole source, so a caller
     // with no preference row reads null rather than a missing key.
     filterProjectField: list.filterProjectField ?? null,
+    filterHiddenStatuses: list.filterHiddenStatuses ?? null,
     defaultPriority: list.defaultPriority,
     defaultRepeating: list.defaultRepeating,
     ownerId: list.ownerId,

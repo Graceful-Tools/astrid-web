@@ -100,7 +100,7 @@ describe('AgentLoopRecipes guided connection flow (AWTD-758)', () => {
     expect(screen.getByText(/Copilot app and GitHub\.com/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: 'Create GitHub setup' })).toHaveAttribute(
       'href',
-      'https://example.test/settings/agents',
+      'https://example.test/settings/agents-connections',
     )
   })
 

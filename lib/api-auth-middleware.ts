@@ -164,6 +164,9 @@ export function accessTokenShadowScopes(permissions: readonly string[]): string[
   return [...group]
 }
 
+/** How often an access token's lastUsedAt is written (ADEV-403). */
+const MCP_LAST_USED_WRITE_INTERVAL_MS = 5 * 60 * 1000
+
 /**
  * Validate an access token (MCPToken row)
  */
@@ -236,6 +239,18 @@ async function validateMCPToken(token: string): Promise<{
         data: { agentUserId: ensured.id },
       })
     }
+  }
+
+  // Last-used telemetry (ADEV-403), at most once per token per interval. The row
+  // is already loaded, so the throttle is stateless and holds across instances.
+  const lastUsed = mcpToken.lastUsedAt?.getTime()
+  if (lastUsed === undefined || Date.now() - lastUsed >= MCP_LAST_USED_WRITE_INTERVAL_MS) {
+    await prisma.mCPToken.update({
+      where: { id: mcpToken.id },
+      data: { lastUsedAt: new Date() },
+    }).catch(() => {
+      // Ignore errors - this is just telemetry
+    })
   }
 
   return {
@@ -326,7 +341,7 @@ export async function authenticateAPI(
   // the wire-level value other code switches on and stays; the token itself
   // is not deprecated — it is the one long-lived static bearer the product
   // offers (the GitHub.com Copilot agent needs one), listed and revocable
-  // under Settings → Connections.
+  // under Settings → Agents & Connections.
   // Check headers first, then fallback to body token (for iOS compatibility)
   const mcpToken = extractMCPToken(req) || legacyTokenFromBody
   if (mcpToken) {
@@ -379,7 +394,7 @@ export function getDeprecationWarning(auth: AuthContext): string | null {
   if (auth.source === 'legacy_mcp') {
     return `Access tokens will be limited to the scopes their permissions map to (${
       (auth.shadowScopes ?? []).join(' ') || 'see docs'
-    }). Manage them under Settings > Connections at https://${BRAND.domain}/settings/connections.`
+    }). Manage them under Settings > Agents & Connections at https://${BRAND.domain}/settings/agents-connections.`
   }
   return null
 }

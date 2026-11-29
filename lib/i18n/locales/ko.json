@@ -214,7 +214,15 @@
       "showSystem": "시스템 표시",
       "refreshShort": "새로 고침",
       "replyingTo": "{name}에게 답글 작성 중",
-      "agentThinking": "{name}이(가) 생각 중..."
+      "agentThinking": "{name}이(가) 생각 중...",
+      "handBack": {
+        "replyReassignReady": "답장, 재할당 및 준비",
+        "reassignReady": "재할당 및 준비",
+        "replyReassign": "답장 및 재할당",
+        "reassign": "재할당",
+        "to": "{name}에게",
+        "handBackTo": "{name}에게 돌려주기"
+      }
     },
     "modals": {
       "deleteTitle": "작업 삭제",
@@ -244,6 +252,7 @@
     "priorityLevel": "우선순위 {level}",
     "userAvatarAlt": "사용자",
     "assigneeYou": "나",
+    "agentConnectToUse": "연결해서 사용",
     "board": {
       "addTaskTo": "{name}에 작업 추가",
       "addTaskPlaceholder": "작업 추가",
@@ -918,7 +927,11 @@
         "getKey": "키 받기",
         "guideLink": "내 코딩 에이전트 연결 가이드",
         "needsSetup": "설정 필요",
+        "notConnected": "연결 안 됨",
         "agentLoops": "에이전트 루프",
+        "tasksWhileNotConnectedOne": "연결되지 않은 상태로 할당된 작업 {count}개",
+        "tasksWhileNotConnectedMany": "연결되지 않은 상태로 할당된 작업 {count}개",
+        "assigneeNotConnected": "연결 안 됨: 연결되기 전까지 이 작업은 처리되지 않습니다",
         "customAgents": "사용자 지정 에이전트",
         "off": "끄기",
         "transportLabel": "전송 방식:",
@@ -1089,6 +1102,12 @@
         "descriptionLabel": "설명",
         "scopesRequired": "범위 *",
         "aiAgentPreset": "AI 에이전트",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "권한 부여 유형 *",
         "grantHelp": "ChatGPT 또는 사용자 동의가 필요한 다른 통합에는 {code} 권한 부여를 사용 설정하세요. 리디렉션 URI가 하나 이상 필요합니다.",
         "redirectHelp": "한 줄에 URL 하나. 인가 코드 흐름(ChatGPT, 웹 앱)에 필요합니다. {appName}에서는 여기에 나열된 URL로만 리디렉션합니다.",
@@ -1113,7 +1132,8 @@
           "updateFailed": "OAuth 클라이언트를 업데이트하지 못했습니다"
         },
         "deleteConfirm": "계속할까요? 이 앱의 모든 토큰이 취소됩니다.",
-        "regenerateConfirm": "클라이언트 시크릿을 재생성할까요? 기존 시크릿은 즉시 작동하지 않게 됩니다.",
+        "regenerateConfirm": "클라이언트 시크릿을 교체할까요? 새 시크릿이 한 번만 표시됩니다. 기존 시크릿은 24시간 동안 계속 작동하므로 그동안 사용처를 업데이트하세요.",
+        "deleteConfirmUsed": "이 앱을 취소할까요? 마지막 사용: {date}. 이를 사용하는 모든 것이 새 클라이언트 ID와 시크릿으로 다시 설정할 때까지 작동하지 않습니다.",
         "tokenObtained": "액세스 토큰을 받았습니다! API 테스트로 이동하는 중...",
         "updated": "OAuth 클라이언트가 업데이트되었습니다"
       },
@@ -1130,89 +1150,6 @@
           "label": "리프레시 토큰",
           "description": "세션을 유지하기 위해 리프레시 토큰을 발급합니다"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "ChatGPT 통합",
-      "description": "{appName}를 맞춤 GPT 액션에 연결",
-      "loading": "ChatGPT 통합 로딩 중...",
-      "breadcrumb": "ChatGPT 통합",
-      "howItWorks": {
-        "title": "작동 방식",
-        "description": "OAuth 2.0 및 OpenAPI를 사용하여 {appName}를 ChatGPT에 연결",
-        "oauth": {
-          "title": "안전한 OAuth 2.0",
-          "description": "비밀번호를 공유하지 않고 안전하게 인증"
-        },
-        "openapi": {
-          "title": "OpenAPI 사양",
-          "description": "ChatGPT가 이해하는 표준 API 형식"
-        },
-        "shareable": {
-          "title": "공유 가능한 통합",
-          "description": "맞춤 GPT를 다른 사람과 공유"
-        }
-      },
-      "mcp": {
-        "badge": "추천",
-        "title": "MCP로 연결",
-        "description": "Model Context Protocol은 AI 어시스턴트를 작업에 연결하는 가장 빠른 방법입니다",
-        "serverUrl": "MCP 서버 URL",
-        "note": "이 URL을 어시스턴트의 MCP 설정에 추가하세요. {appName}에 로그인하라는 안내가 나타납니다 — 복사할 키는 없습니다.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "프로젝트에 .vscode/mcp.json으로 저장한 다음 서버에서 Start를 누르세요",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "단계 1",
-        "title": "OAuth 클라이언트 생성",
-        "description": "GPT를 {appName}로 인증하기 위한 OAuth 클라이언트 생성",
-        "manageButton": "클라이언트 관리",
-        "instructions": {
-          "step1": "API 액세스 설정으로 이동",
-          "step2": "'OAuth 클라이언트 생성' 클릭",
-          "step3": "권한 부여 유형을 'authorization_code'로 설정",
-          "step4": "아래 리디렉션 URI 추가",
-          "step5": "클라이언트 ID와 시크릿 복사"
-        },
-        "redirectUri": "리디렉션 URI",
-        "scopes": "범위"
-      },
-      "step2": {
-        "badge": "단계 2",
-        "title": "GPT 구성",
-        "description": "맞춤 GPT 구성에서 이 URL 사용",
-        "manifestUrl": "플러그인 매니페스트 URL",
-        "openapiSpec": "OpenAPI 사양",
-        "authUrl": "인증 URL",
-        "tokenUrl": "토큰 URL",
-        "note": "이 URL을 GPT 액션 구성에 복사",
-        "viewDocsButton": "문서 보기",
-        "testApiButton": "API 테스트"
-      },
-      "step3": {
-        "badge": "단계 3",
-        "title": "GPT 사용 시작",
-        "description": "연결된 GPT로 이 샘플 프롬프트 시도",
-        "examples": {
-          "example1": "오늘 내 작업 보여줘",
-          "example2": "새 작업 생성: 분기별 보고서 검토",
-          "example3": "쇼핑 목록에 뭐가 있어?"
-        },
-        "shareNote": "맞춤 GPT를 다른 사람과 공유할 수 있습니다"
-      },
-      "moreDetails": {
-        "title": "자세히 보기",
-        "reviewButton": "OAuth 설정 검토",
-        "openBuilderButton": "GPT 빌더 열기"
-      },
-      "step2b": {
-        "badge": "대안",
-        "title": "MCP 서버 (대안)",
-        "description": "직접 통합을 위해 Model Context Protocol 사용",
-        "serverUrl": "MCP 서버 URL",
-        "postEndpoint": "POST 엔드포인트",
-        "note": "MCP는 AI 모델을 외부 도구에 연결하는 표준화된 방법을 제공"
       }
     },
     "contacts": {
@@ -1481,90 +1418,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "ChatGPT 통합",
-      "description": "{appName}를 맞춤 GPT 액션에 연결",
-      "loading": "ChatGPT 통합 로딩 중...",
-      "breadcrumb": "ChatGPT 통합",
-      "howItWorks": {
-        "title": "작동 방식",
-        "description": "OAuth 2.0 및 OpenAPI를 사용하여 {appName}를 ChatGPT에 연결",
-        "oauth": {
-          "title": "안전한 OAuth 2.0",
-          "description": "비밀번호를 공유하지 않고 안전하게 인증"
-        },
-        "openapi": {
-          "title": "OpenAPI 사양",
-          "description": "ChatGPT가 이해하는 표준 API 형식"
-        },
-        "shareable": {
-          "title": "공유 가능한 통합",
-          "description": "맞춤 GPT를 다른 사람과 공유"
-        }
-      },
       "mcp": {
-        "badge": "추천",
-        "title": "MCP로 연결",
-        "description": "Model Context Protocol은 AI 어시스턴트를 작업에 연결하는 가장 빠른 방법입니다",
-        "serverUrl": "MCP 서버 URL",
-        "note": "이 URL을 어시스턴트의 MCP 설정에 추가하세요. {appName}에 로그인하라는 안내가 나타납니다 — 복사할 키는 없습니다.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "프로젝트에 .vscode/mcp.json으로 저장한 다음 서버에서 Start를 누르세요",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "명령 하나면 됩니다. 브라우저가 열려 액세스를 승인하고, 복사할 키는 없습니다",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Copilot CLI에서도 동일하게 명령 하나로 연결합니다",
-        "guidedSetup": "AI 에이전트 설정의 루프 레시피로 안내되는 설정"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "단계 1",
-        "title": "OAuth 클라이언트 생성",
         "description": "GPT를 {appName}로 인증하기 위한 OAuth 클라이언트 생성",
-        "manageButton": "클라이언트 관리",
-        "instructions": {
-          "step1": "API 액세스 설정으로 이동",
-          "step2": "'OAuth 클라이언트 생성' 클릭",
-          "step3": "권한 부여 유형을 'authorization_code'로 설정",
-          "step4": "아래 리디렉션 URI 추가",
-          "step5": "클라이언트 ID와 시크릿 복사"
-        },
         "redirectUri": "리디렉션 URI",
         "scopes": "범위"
       },
       "step2": {
         "badge": "단계 2",
         "title": "GPT 구성",
-        "description": "맞춤 GPT 구성에서 이 URL 사용",
         "manifestUrl": "플러그인 매니페스트 URL",
         "openapiSpec": "OpenAPI 사양",
         "authUrl": "인증 URL",
         "tokenUrl": "토큰 URL",
-        "note": "이 URL을 GPT 액션 구성에 복사",
-        "viewDocsButton": "문서 보기",
         "testApiButton": "API 테스트"
       },
-      "step3": {
-        "badge": "단계 3",
-        "title": "GPT 사용 시작",
-        "description": "연결된 GPT로 이 샘플 프롬프트 시도",
-        "examples": {
-          "example1": "오늘 내 작업 보여줘",
-          "example2": "새 작업 생성: 분기별 보고서 검토",
-          "example3": "쇼핑 목록에 뭐가 있어?"
-        },
-        "shareNote": "맞춤 GPT를 다른 사람과 공유할 수 있습니다"
-      },
       "moreDetails": {
-        "title": "자세히 보기",
-        "reviewButton": "OAuth 설정 검토",
         "openBuilderButton": "GPT 빌더 열기"
-      },
-      "step2b": {
-        "badge": "대안",
-        "title": "MCP 서버 (대안)",
-        "description": "직접 통합을 위해 Model Context Protocol 사용",
-        "serverUrl": "MCP 서버 URL",
-        "postEndpoint": "POST 엔드포인트",
-        "note": "MCP는 AI 모델을 외부 도구에 연결하는 표준화된 방법을 제공"
       }
     },
     "customAgents": {
@@ -1674,6 +1546,7 @@
         "descriptionProjects": "{appName}을(를) GitHub 조직에 연결하여 해당 프로젝트를 여기에서 보드로 사용할 수 있게 합니다.",
         "empty": "아직 GitHub에 연결되지 않았습니다.",
         "connect": "GitHub 연결",
+        "connectCopilot": "Copilot 승인",
         "installAnother": "다른 조직 추가",
         "refresh": "저장소 새로고침",
         "refreshed": "저장소를 새로고침했습니다",
@@ -1742,6 +1615,92 @@
         "newTokenDescription": "지금 복사하세요. 다시 표시되지 않습니다. 이전 토큰을 사용하던 곳을 모두 업데이트하세요.",
         "done": "완료",
         "error": "교체하지 못했습니다"
+      }
+    },
+    "agentsConnections": {
+      "title": "Agents & Connections",
+      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "hubDescription": "Agents, and what can access {appName} or be accessed by it",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "lastSeen": "Last seen {date}",
+      "neverSeen": "Never seen",
+      "sections": {
+        "agents": {
+          "title": "Agents",
+          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+        },
+        "canAccessApp": {
+          "title": "Can access {appName}",
+          "description": "Tools that act as you. Revoke any of them here."
+        },
+        "appCanAccess": {
+          "title": "{appName} can access",
+          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+        }
+      },
+      "providerKeys": {
+        "title": "Provider keys",
+        "empty": "No provider keys stored.",
+        "usedBy": "Used by {agent}",
+        "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
+      },
+      "somethingElse": {
+        "title": "Something else",
+        "description": "A script, a server, a custom agent or your own app."
+      },
+      "flows": {
+        "connect": "Connect",
+        "manage": "Manage",
+        "change": "Change how it connects",
+        "showSteps": "Show setup steps",
+        "turnOff": "Turn off",
+        "webhookManage": "This agent receives work at a webhook server you host.",
+        "done": "Done",
+        "back": "Back",
+        "test": "Test",
+        "snippet": "Paste this",
+        "showCommands": "Show skill and schedule commands",
+        "openGithub": "Go to GitHub",
+        "connectAgent": {
+          "title": "Connect {agent}",
+          "description": "{agent} works as {address}. Who runs it?",
+          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
+          "astridDescription": "{appName} does the work with a key you give it.",
+          "noSteps": "No setup steps are available for {agent} here.",
+          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
+          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+        },
+        "add": {
+          "button": "Add",
+          "connect": "Connect {name}",
+          "titleInbound": "Add a tool that can access {appName}",
+          "titleOutbound": "Add a service {appName} can access",
+          "descriptionInbound": "Pick the tool you want to connect to {appName}.",
+          "descriptionOutbound": "Pick the service you want {appName} to use.",
+          "searchPlaceholder": "Search tools",
+          "empty": "Nothing matches. Try \"Something else\".",
+          "oauthApp": {
+            "title": "Your own app (OAuth app)",
+            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+          }
+        },
+        "worksAs": {
+          "title": "Does {name} work as you or as an agent?",
+          "me": "Works as me",
+          "meDescription": "It can do what you can do, and its actions show as yours.",
+          "agent": "Works as {address}",
+          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+        }
       }
     },
     "openInNewTab": "새 탭에서 열기",
@@ -2069,7 +2028,23 @@
       "linkGoal": "목표 연결",
       "unlinkGoal": "{goal} 연결 해제",
       "viaList": "목록에서",
-      "linkFailed": "목표 연결을 변경할 수 없습니다. 다시 시도하세요."
+      "linkFailed": "목표 연결을 변경할 수 없습니다. 다시 시도하세요.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2259,10 @@
       "savedFilterDescription": "목록 소속이 아닌 필터 설정에 따라 작업 표시",
       "me": "나 ({name})",
       "assignedByFilter": "지정한 사람 필터",
+      "statusFilter": "보드 상태 필터",
+      "allStatuses": "모든 상태",
+      "statusesShown": "상태 {total}개 중 {shown}개",
+      "showAllStatuses": "모든 상태 표시",
       "repeatingFilter": "반복 필터",
       "listFilter": "목록 필터",
       "favorite": "즐겨찾기"

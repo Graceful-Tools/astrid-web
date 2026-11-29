@@ -10,7 +10,6 @@
  * Usage:
  *   npx tsx scripts/trigger-workflow.ts production-deployment
  *   npx tsx scripts/trigger-workflow.ts preview-deployment
- *   npx tsx scripts/trigger-workflow.ts astrid-coding-agent --task-id <taskId>
  */
 
 import { execSync } from 'child_process'
@@ -37,17 +36,6 @@ const WORKFLOWS: Record<string, WorkflowConfig> = {
     name: 'Preview Deployment',
     file: 'preview-deployment.yml',
     description: 'Create preview deployment for current branch'
-  },
-  'ai-agent': {
-    name: 'Astrid AI Coding Agent',
-    file: 'astrid-coding-agent.yml',
-    inputs: { task_id: '' },
-    description: 'Trigger AI coding agent for a task'
-  },
-  'monitor': {
-    name: 'Monitor Deployments',
-    file: 'monitor-deployments.yml',
-    description: 'Run deployment monitoring'
   }
 }
 

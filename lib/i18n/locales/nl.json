@@ -214,7 +214,15 @@
       "showSystem": "Systeem tonen",
       "refreshShort": "Vernieuwen",
       "replyingTo": "Antwoord aan {name}",
-      "agentThinking": "{name} denkt na..."
+      "agentThinking": "{name} denkt na...",
+      "handBack": {
+        "replyReassignReady": "Antwoorden, toewijzen & klaar",
+        "reassignReady": "Toewijzen & klaar",
+        "replyReassign": "Antwoorden & toewijzen",
+        "reassign": "Toewijzen",
+        "to": "aan {name}",
+        "handBackTo": "Teruggeven aan {name}"
+      }
     },
     "modals": {
       "deleteTitle": "taak verwijderen",
@@ -244,6 +252,7 @@
     "priorityLevel": "Prioriteit {level}",
     "userAvatarAlt": "Gebruiker",
     "assigneeYou": "Jij",
+    "agentConnectToUse": "Verbind om te gebruiken",
     "board": {
       "addTaskTo": "Taak toevoegen aan {name}",
       "addTaskPlaceholder": "Taak toevoegen",
@@ -918,7 +927,11 @@
         "getKey": "Sleutel ophalen",
         "guideLink": "Handleiding: mijn code-agent verbinden",
         "needsSetup": "Instellen vereist",
+        "notConnected": "Niet verbonden",
         "agentLoops": "Agent-loops",
+        "tasksWhileNotConnectedOne": "{count} taak toegewezen zonder verbinding",
+        "tasksWhileNotConnectedMany": "{count} taken toegewezen zonder verbinding",
+        "assigneeNotConnected": "Niet verbonden: deze taak wordt pas opgepakt als er verbinding is",
         "customAgents": "Aangepaste agents",
         "off": "Uit",
         "transportLabel": "Transport:",
@@ -1089,6 +1102,12 @@
         "descriptionLabel": "Beschrijving",
         "scopesRequired": "Scopes *",
         "aiAgentPreset": "AI-agent",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "Grant-typen *",
         "grantHelp": "Schakel {code} in voor ChatGPT of andere integraties met toestemming van de gebruiker. Hiervoor is minstens één redirect-URI nodig.",
         "redirectHelp": "Eén URL per regel. Vereist voor de autorisatiecode-flow (ChatGPT, webapps). {appName} verwijst alleen door naar URL’s die hier staan.",
@@ -1113,7 +1132,8 @@
           "updateFailed": "OAuth-client bijwerken mislukt"
         },
         "deleteConfirm": "Weet je het zeker? Hiermee worden alle tokens van deze app ingetrokken.",
-        "regenerateConfirm": "Clientgeheim opnieuw genereren? Het oude geheim werkt dan meteen niet meer.",
+        "regenerateConfirm": "Clientgeheim roteren? Er wordt een nieuw geheim uitgegeven dat één keer getoond wordt. Het oude blijft 24 uur werken zodat je gebruikers kunt bijwerken.",
+        "deleteConfirmUsed": "Deze app intrekken? Laatst gebruikt: {date}. Alles wat hem gebruikt stopt met werken tot het is herconfigureerd met een nieuwe client-ID en nieuw geheim.",
         "tokenObtained": "Toegangstoken ontvangen! Doorsturen naar de API-test...",
         "updated": "OAuth-client bijgewerkt"
       },
@@ -1130,89 +1150,6 @@
           "label": "Refresh-token",
           "description": "Geeft refresh-tokens uit om sessies actief te houden"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "ChatGPT Integratie",
-      "description": "Verbind {appName} met aangepaste GPT-acties",
-      "loading": "ChatGPT integratie laden...",
-      "breadcrumb": "ChatGPT Integratie",
-      "howItWorks": {
-        "title": "Hoe Het Werkt",
-        "description": "Verbind {appName} met ChatGPT via OAuth 2.0 en OpenAPI",
-        "oauth": {
-          "title": "Veilige OAuth 2.0",
-          "description": "Authenticeer veilig zonder je wachtwoord te delen"
-        },
-        "openapi": {
-          "title": "OpenAPI Specificatie",
-          "description": "Standaard API-formaat dat ChatGPT begrijpt"
-        },
-        "shareable": {
-          "title": "Deelbare Integratie",
-          "description": "Deel je aangepaste GPT met anderen"
-        }
-      },
-      "mcp": {
-        "badge": "Aanbevolen",
-        "title": "Verbinden via MCP",
-        "description": "Het Model Context Protocol is de snelste manier om een AI-assistent met je taken te verbinden",
-        "serverUrl": "MCP-server-URL",
-        "note": "Voeg deze URL toe aan de MCP-instellingen van je assistent. Hij vraagt je om in te loggen bij {appName} — geen sleutels om te kopiëren.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Sla het op als .vscode/mcp.json in je project en klik dan bij de server op Start",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "Stap 1",
-        "title": "OAuth Client Aanmaken",
-        "description": "Maak een OAuth-client om je GPT te authenticeren met {appName}",
-        "manageButton": "Clients Beheren",
-        "instructions": {
-          "step1": "Ga naar API Toegang instellingen",
-          "step2": "Klik op 'OAuth Client Aanmaken'",
-          "step3": "Stel grant type in op 'authorization_code'",
-          "step4": "Voeg de redirect URI hieronder toe",
-          "step5": "Kopieer je Client ID en Secret"
-        },
-        "redirectUri": "Redirect URI",
-        "scopes": "Scopes"
-      },
-      "step2": {
-        "badge": "Stap 2",
-        "title": "Configureer Je GPT",
-        "description": "Gebruik deze URLs in je aangepaste GPT configuratie",
-        "manifestUrl": "Plugin Manifest URL",
-        "openapiSpec": "OpenAPI Specificatie",
-        "authUrl": "Autorisatie URL",
-        "tokenUrl": "Token URL",
-        "note": "Kopieer deze URLs naar je GPT actie configuratie",
-        "viewDocsButton": "Bekijk Documentatie",
-        "testApiButton": "Test API"
-      },
-      "step3": {
-        "badge": "Stap 3",
-        "title": "Begin Je GPT Te Gebruiken",
-        "description": "Probeer deze voorbeeldprompts met je verbonden GPT",
-        "examples": {
-          "example1": "Toon mijn taken voor vandaag",
-          "example2": "Maak een nieuwe taak: Kwartaalrapport beoordelen",
-          "example3": "Wat staat er op mijn boodschappenlijst?"
-        },
-        "shareNote": "Je kunt je aangepaste GPT delen met anderen"
-      },
-      "moreDetails": {
-        "title": "Meer Informatie",
-        "reviewButton": "OAuth Instellingen Bekijken",
-        "openBuilderButton": "GPT Builder Openen"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "MCP Server (Alternatief)",
-        "description": "Gebruik Model Context Protocol voor directe integratie",
-        "serverUrl": "MCP Server URL",
-        "postEndpoint": "POST Endpoint",
-        "note": "MCP biedt een gestandaardiseerde manier om AI-modellen te verbinden met externe tools"
       }
     },
     "contacts": {
@@ -1481,90 +1418,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "ChatGPT Integratie",
-      "description": "Verbind {appName} met aangepaste GPT-acties",
-      "loading": "ChatGPT integratie laden...",
-      "breadcrumb": "ChatGPT Integratie",
-      "howItWorks": {
-        "title": "Hoe Het Werkt",
-        "description": "Verbind {appName} met ChatGPT via OAuth 2.0 en OpenAPI",
-        "oauth": {
-          "title": "Veilige OAuth 2.0",
-          "description": "Authenticeer veilig zonder je wachtwoord te delen"
-        },
-        "openapi": {
-          "title": "OpenAPI Specificatie",
-          "description": "Standaard API-formaat dat ChatGPT begrijpt"
-        },
-        "shareable": {
-          "title": "Deelbare Integratie",
-          "description": "Deel je aangepaste GPT met anderen"
-        }
-      },
       "mcp": {
-        "badge": "Aanbevolen",
-        "title": "Verbinden via MCP",
-        "description": "Het Model Context Protocol is de snelste manier om een AI-assistent met je taken te verbinden",
-        "serverUrl": "MCP-server-URL",
-        "note": "Voeg deze URL toe aan de MCP-instellingen van je assistent. Hij vraagt je om in te loggen bij {appName} — geen sleutels om te kopiëren.",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "Sla het op als .vscode/mcp.json in je project en klik dan bij de server op Start",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "Eén commando — het opent je browser om toegang goed te keuren, geen sleutels om te kopiëren",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Dezelfde verbinding met één commando voor de Copilot-CLI",
-        "guidedSetup": "Begeleide installatie met loop-recepten in de AI-agentinstellingen"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "Stap 1",
-        "title": "OAuth Client Aanmaken",
         "description": "Maak een OAuth-client om je GPT te authenticeren met {appName}",
-        "manageButton": "Clients Beheren",
-        "instructions": {
-          "step1": "Ga naar API Toegang instellingen",
-          "step2": "Klik op 'OAuth Client Aanmaken'",
-          "step3": "Stel grant type in op 'authorization_code'",
-          "step4": "Voeg de redirect URI hieronder toe",
-          "step5": "Kopieer je Client ID en Secret"
-        },
         "redirectUri": "Redirect URI",
         "scopes": "Scopes"
       },
       "step2": {
         "badge": "Stap 2",
         "title": "Configureer Je GPT",
-        "description": "Gebruik deze URLs in je aangepaste GPT configuratie",
         "manifestUrl": "Plugin Manifest URL",
         "openapiSpec": "OpenAPI Specificatie",
         "authUrl": "Autorisatie URL",
         "tokenUrl": "Token URL",
-        "note": "Kopieer deze URLs naar je GPT actie configuratie",
-        "viewDocsButton": "Bekijk Documentatie",
         "testApiButton": "Test API"
       },
-      "step3": {
-        "badge": "Stap 3",
-        "title": "Begin Je GPT Te Gebruiken",
-        "description": "Probeer deze voorbeeldprompts met je verbonden GPT",
-        "examples": {
-          "example1": "Toon mijn taken voor vandaag",
-          "example2": "Maak een nieuwe taak: Kwartaalrapport beoordelen",
-          "example3": "Wat staat er op mijn boodschappenlijst?"
-        },
-        "shareNote": "Je kunt je aangepaste GPT delen met anderen"
-      },
       "moreDetails": {
-        "title": "Meer Informatie",
-        "reviewButton": "OAuth Instellingen Bekijken",
         "openBuilderButton": "GPT Builder Openen"
-      },
-      "step2b": {
-        "badge": "Alt",
-        "title": "MCP Server (Alternatief)",
-        "description": "Gebruik Model Context Protocol voor directe integratie",
-        "serverUrl": "MCP Server URL",
-        "postEndpoint": "POST Endpoint",
-        "note": "MCP biedt een gestandaardiseerde manier om AI-modellen te verbinden met externe tools"
       }
     },
     "customAgents": {
@@ -1674,6 +1546,7 @@
         "descriptionProjects": "Koppelt {appName} aan je GitHub-organisaties, zodat hun projecten hier borden kunnen zijn.",
         "empty": "Nog niet verbonden met GitHub.",
         "connect": "GitHub koppelen",
+        "connectCopilot": "Copilot autoriseren",
         "installAnother": "Nog een organisatie toevoegen",
         "refresh": "Repositories vernieuwen",
         "refreshed": "Repositories vernieuwd",
@@ -1742,6 +1615,92 @@
         "newTokenDescription": "Kopieer het nu: het wordt niet opnieuw getoond. Werk alles bij dat het oude token gebruikte.",
         "done": "Klaar",
         "error": "Vernieuwen mislukt"
+      }
+    },
+    "agentsConnections": {
+      "title": "Agents & Connections",
+      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "hubDescription": "Agents, and what can access {appName} or be accessed by it",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "lastSeen": "Last seen {date}",
+      "neverSeen": "Never seen",
+      "sections": {
+        "agents": {
+          "title": "Agents",
+          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+        },
+        "canAccessApp": {
+          "title": "Can access {appName}",
+          "description": "Tools that act as you. Revoke any of them here."
+        },
+        "appCanAccess": {
+          "title": "{appName} can access",
+          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+        }
+      },
+      "providerKeys": {
+        "title": "Provider keys",
+        "empty": "No provider keys stored.",
+        "usedBy": "Used by {agent}",
+        "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
+      },
+      "somethingElse": {
+        "title": "Something else",
+        "description": "A script, a server, a custom agent or your own app."
+      },
+      "flows": {
+        "connect": "Connect",
+        "manage": "Manage",
+        "change": "Change how it connects",
+        "showSteps": "Show setup steps",
+        "turnOff": "Turn off",
+        "webhookManage": "This agent receives work at a webhook server you host.",
+        "done": "Done",
+        "back": "Back",
+        "test": "Test",
+        "snippet": "Paste this",
+        "showCommands": "Show skill and schedule commands",
+        "openGithub": "Go to GitHub",
+        "connectAgent": {
+          "title": "Connect {agent}",
+          "description": "{agent} works as {address}. Who runs it?",
+          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
+          "astridDescription": "{appName} does the work with a key you give it.",
+          "noSteps": "No setup steps are available for {agent} here.",
+          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
+          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+        },
+        "add": {
+          "button": "Add",
+          "connect": "Connect {name}",
+          "titleInbound": "Add a tool that can access {appName}",
+          "titleOutbound": "Add a service {appName} can access",
+          "descriptionInbound": "Pick the tool you want to connect to {appName}.",
+          "descriptionOutbound": "Pick the service you want {appName} to use.",
+          "searchPlaceholder": "Search tools",
+          "empty": "Nothing matches. Try \"Something else\".",
+          "oauthApp": {
+            "title": "Your own app (OAuth app)",
+            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+          }
+        },
+        "worksAs": {
+          "title": "Does {name} work as you or as an agent?",
+          "me": "Works as me",
+          "meDescription": "It can do what you can do, and its actions show as yours.",
+          "agent": "Works as {address}",
+          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+        }
       }
     },
     "openInNewTab": "Openen in nieuw tabblad",
@@ -2069,7 +2028,23 @@
       "linkGoal": "Doel koppelen",
       "unlinkGoal": "{goal} ontkoppelen",
       "viaList": "Van de lijst",
-      "linkFailed": "De doelkoppeling kon niet worden gewijzigd. Probeer het opnieuw."
+      "linkFailed": "De doelkoppeling kon niet worden gewijzigd. Probeer het opnieuw.",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2259,10 @@
       "savedFilterDescription": "Toon taken op basis van filterinstellingen, niet op lijstlidmaatschap",
       "me": "Ik ({name})",
       "assignedByFilter": "Toegewezen-door-filter",
+      "statusFilter": "Bordstatusfilter",
+      "allStatuses": "Alle statussen",
+      "statusesShown": "{shown} van {total} statussen",
+      "showAllStatuses": "Alle statussen tonen",
       "repeatingFilter": "Herhalingsfilter",
       "listFilter": "Lijstfilter",
       "favorite": "Favoriet"

@@ -61,9 +61,7 @@ This file provides OpenAI Codex-specific instructions for the AI coding agent. F
 ## Quality Checklist
 
 Before completing tasks:
-- [ ] TypeScript compiles (`npm run predeploy:quick`)
-- [ ] Linting passes (`npm run lint`)
-- [ ] Tests pass (`npm test`)
+- [ ] `npm run predeploy` passes (typecheck, lint, tests and the repo's checks)
 - [ ] Changes work as expected
 - [ ] Document limitations or follow-up work
 
@@ -104,7 +102,8 @@ All other docs go in `/docs/` subdirectories.
 
 - **[ASTRID.md](./ASTRID.md)** - Project context (REQUIRED reading)
 - **[docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md)** - System architecture
-- **[docs/FIXALL_WORKFLOW.md](./docs/FIXALL_WORKFLOW.md)** - the agent queue workflow
+- **[docs/FIXALL_WORKFLOW.md](./docs/FIXALL_WORKFLOW.md)** - the agent queue workflow.
+  Rules every harness carries: never print secrets and never merge your own PR (*Rules every harness carries*).
 - **[docs/API_CONTRACT.md](./docs/API_CONTRACT.md)** - Stable external/mobile API contract
 
 ---

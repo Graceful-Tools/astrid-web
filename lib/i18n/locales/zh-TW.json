@@ -214,7 +214,15 @@
       "showSystem": "顯示系統",
       "refreshShort": "重新整理",
       "replyingTo": "正在回覆 {name}",
-      "agentThinking": "{name} 正在思考..."
+      "agentThinking": "{name} 正在思考...",
+      "handBack": {
+        "replyReassignReady": "回覆、重新指派並就緒",
+        "reassignReady": "重新指派並就緒",
+        "replyReassign": "回覆並重新指派",
+        "reassign": "重新指派",
+        "to": "給 {name}",
+        "handBackTo": "交還給 {name}"
+      }
     },
     "modals": {
       "deleteTitle": "刪除任務",
@@ -244,6 +252,7 @@
     "priorityLevel": "優先順序 {level}",
     "userAvatarAlt": "使用者",
     "assigneeYou": "你",
+    "agentConnectToUse": "連接後使用",
     "board": {
       "addTaskTo": "新增任務至 {name}",
       "addTaskPlaceholder": "新增工作",
@@ -918,7 +927,11 @@
         "getKey": "取得金鑰",
         "guideLink": "連接我的程式代理指南",
         "needsSetup": "需要設定",
+        "notConnected": "未連接",
         "agentLoops": "代理循環",
+        "tasksWhileNotConnectedOne": "{count} 個任務在未連線時被指派",
+        "tasksWhileNotConnectedMany": "{count} 個任務在未連線時被指派",
+        "assigneeNotConnected": "未連線：連線之前不會處理此任務",
         "customAgents": "自訂代理",
         "off": "關閉",
         "transportLabel": "傳輸方式：",
@@ -1089,6 +1102,12 @@
         "descriptionLabel": "描述",
         "scopesRequired": "範圍 *",
         "aiAgentPreset": "AI 代理",
+        "ciScriptPreset": "CI / script",
+        "neverUsed": "Never used",
+        "useItTitle": "Use it from CI or a script",
+        "useItBody": "Exchange the client ID and secret for a short-lived access token at POST /api/v1/oauth/token with grant_type=client_credentials. Tokens expire after one hour, so request a new one each run.",
+        "copyCurl": "Copy curl",
+        "secretNotBearer": "The client secret is not a bearer token. Never paste it where a token is expected.",
         "grantTypesRequired": "授權類型 *",
         "grantHelp": "為 ChatGPT 或其他需要使用者同意的整合啟用 {code}。至少需要一個重新導向 URI。",
         "redirectHelp": "每行一個 URL。授權碼流程（ChatGPT、網頁應用程式）必填。{appName} 只會重新導向到此處列出的 URL。",
@@ -1113,7 +1132,8 @@
           "updateFailed": "無法更新 OAuth 用戶端"
         },
         "deleteConfirm": "確定嗎？這將撤銷此應用程式的所有權杖。",
-        "regenerateConfirm": "重新產生用戶端密鑰？舊密鑰將立即失效。",
+        "regenerateConfirm": "輪替用戶端密鑰？將發出新密鑰並僅顯示一次。舊密鑰在 24 小時內仍可使用，方便你更新呼叫端。",
+        "deleteConfirmUsed": "撤銷此應用程式？上次使用：{date}。所有使用它的服務將停止運作，直到以新的用戶端 ID 與密鑰重新設定。",
         "tokenObtained": "已取得存取權杖！正在前往 API 測試...",
         "updated": "OAuth 用戶端已更新"
       },
@@ -1130,89 +1150,6 @@
           "label": "重新整理權杖",
           "description": "簽發重新整理權杖以維持工作階段有效"
         }
-      }
-    },
-    "chatgpt": {
-      "title": "ChatGPT整合",
-      "description": "將{appName}連接到自訂GPT操作",
-      "loading": "載入ChatGPT整合...",
-      "breadcrumb": "ChatGPT整合",
-      "howItWorks": {
-        "title": "運作原理",
-        "description": "使用OAuth 2.0和OpenAPI將{appName}連接到ChatGPT",
-        "oauth": {
-          "title": "安全的OAuth 2.0",
-          "description": "無需分享密碼即可安全認證"
-        },
-        "openapi": {
-          "title": "OpenAPI規範",
-          "description": "ChatGPT理解的標準API格式"
-        },
-        "shareable": {
-          "title": "可分享整合",
-          "description": "與他人分享你的自訂GPT"
-        }
-      },
-      "mcp": {
-        "badge": "推薦",
-        "title": "透過 MCP 連線",
-        "description": "Model Context Protocol 是把 AI 助理連接到你的任務最快的方式",
-        "serverUrl": "MCP 伺服器 URL",
-        "note": "把這個 URL 加到助理的 MCP 設定中。它會提示你登入 {appName}——不必複製任何金鑰。",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "在專案中儲存為 .vscode/mcp.json，然後在伺服器上按 Start",
-        "claudeTitle": "Claude Desktop / Claude Code"
-      },
-      "step1": {
-        "badge": "步驟1",
-        "title": "建立OAuth用戶端",
-        "description": "建立OAuth用戶端以在{appName}中驗證你的GPT",
-        "manageButton": "管理用戶端",
-        "instructions": {
-          "step1": "前往API存取設定",
-          "step2": "點擊「建立OAuth用戶端」",
-          "step3": "將授權類型設為「authorization_code」",
-          "step4": "新增下面的重新導向URI",
-          "step5": "複製你的用戶端ID和密鑰"
-        },
-        "redirectUri": "重新導向URI",
-        "scopes": "權限範圍"
-      },
-      "step2": {
-        "badge": "步驟2",
-        "title": "設定你的GPT",
-        "description": "在自訂GPT設定中使用這些URL",
-        "manifestUrl": "外掛程式清單URL",
-        "openapiSpec": "OpenAPI規範",
-        "authUrl": "授權URL",
-        "tokenUrl": "權杖URL",
-        "note": "將這些URL複製到你的GPT操作設定中",
-        "viewDocsButton": "檢視文件",
-        "testApiButton": "測試API"
-      },
-      "step3": {
-        "badge": "步驟3",
-        "title": "開始使用你的GPT",
-        "description": "用你連接的GPT嘗試這些範例提示",
-        "examples": {
-          "example1": "顯示我今天的任務",
-          "example2": "建立新任務：審查季度報告",
-          "example3": "我的購物清單上有什麼？"
-        },
-        "shareNote": "你可以與他人分享你的自訂GPT"
-      },
-      "moreDetails": {
-        "title": "了解更多",
-        "reviewButton": "檢視OAuth設定",
-        "openBuilderButton": "開啟GPT建構器"
-      },
-      "step2b": {
-        "badge": "替代方案",
-        "title": "MCP伺服器（替代方案）",
-        "description": "使用Model Context Protocol進行直接整合",
-        "serverUrl": "MCP伺服器URL",
-        "postEndpoint": "POST端點",
-        "note": "MCP提供了一種標準化的方式將AI模型連接到外部工具"
       }
     },
     "contacts": {
@@ -1481,90 +1418,25 @@
       }
     },
     "aiIntegrations": {
-      "title": "ChatGPT整合",
-      "description": "將{appName}連接到自訂GPT操作",
-      "loading": "載入ChatGPT整合...",
-      "breadcrumb": "ChatGPT整合",
-      "howItWorks": {
-        "title": "運作原理",
-        "description": "使用OAuth 2.0和OpenAPI將{appName}連接到ChatGPT",
-        "oauth": {
-          "title": "安全的OAuth 2.0",
-          "description": "無需分享密碼即可安全認證"
-        },
-        "openapi": {
-          "title": "OpenAPI規範",
-          "description": "ChatGPT理解的標準API格式"
-        },
-        "shareable": {
-          "title": "可分享整合",
-          "description": "與他人分享你的自訂GPT"
-        }
-      },
       "mcp": {
-        "badge": "推薦",
-        "title": "透過 MCP 連線",
-        "description": "Model Context Protocol 是把 AI 助理連接到你的任務最快的方式",
-        "serverUrl": "MCP 伺服器 URL",
-        "note": "把這個 URL 加到助理的 MCP 設定中。它會提示你登入 {appName}——不必複製任何金鑰。",
-        "vscodeTitle": "VS Code / GitHub Copilot",
-        "vscodeNote": "在專案中儲存為 .vscode/mcp.json，然後在伺服器上按 Start",
-        "claudeTitle": "Claude Desktop / Claude Code",
-        "claudeNote": "一道指令即可——它會開啟瀏覽器以核准存取，不必複製任何金鑰",
-        "copilotTitle": "GitHub Copilot CLI",
-        "copilotNote": "Copilot CLI 同樣一道指令即可連接",
-        "guidedSetup": "在 AI 代理程式設定中透過迴圈範本進行引導式設定"
+        "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "badge": "步驟1",
-        "title": "建立OAuth用戶端",
         "description": "建立OAuth用戶端以在{appName}中驗證你的GPT",
-        "manageButton": "管理用戶端",
-        "instructions": {
-          "step1": "前往API存取設定",
-          "step2": "點擊「建立OAuth用戶端」",
-          "step3": "將授權類型設為「authorization_code」",
-          "step4": "新增下面的重新導向URI",
-          "step5": "複製你的用戶端ID和密鑰"
-        },
         "redirectUri": "重新導向URI",
         "scopes": "權限範圍"
       },
       "step2": {
         "badge": "步驟2",
         "title": "設定你的GPT",
-        "description": "在自訂GPT設定中使用這些URL",
         "manifestUrl": "外掛程式清單URL",
         "openapiSpec": "OpenAPI規範",
         "authUrl": "授權URL",
         "tokenUrl": "權杖URL",
-        "note": "將這些URL複製到你的GPT操作設定中",
-        "viewDocsButton": "檢視文件",
         "testApiButton": "測試API"
       },
-      "step3": {
-        "badge": "步驟3",
-        "title": "開始使用你的GPT",
-        "description": "用你連接的GPT嘗試這些範例提示",
-        "examples": {
-          "example1": "顯示我今天的任務",
-          "example2": "建立新任務：審查季度報告",
-          "example3": "我的購物清單上有什麼？"
-        },
-        "shareNote": "你可以與他人分享你的自訂GPT"
-      },
       "moreDetails": {
-        "title": "了解更多",
-        "reviewButton": "檢視OAuth設定",
         "openBuilderButton": "開啟GPT建構器"
-      },
-      "step2b": {
-        "badge": "替代方案",
-        "title": "MCP伺服器（替代方案）",
-        "description": "使用Model Context Protocol進行直接整合",
-        "serverUrl": "MCP伺服器URL",
-        "postEndpoint": "POST端點",
-        "note": "MCP提供了一種標準化的方式將AI模型連接到外部工具"
       }
     },
     "customAgents": {
@@ -1674,6 +1546,7 @@
         "descriptionProjects": "將 {appName} 連接到你的 GitHub 組織，讓其專案可以在這裡作為看板。",
         "empty": "尚未連接 GitHub。",
         "connect": "連接 GitHub",
+        "connectCopilot": "授權 Copilot",
         "installAnother": "新增另一個組織",
         "refresh": "重新整理存放庫",
         "refreshed": "存放庫已重新整理",
@@ -1742,6 +1615,92 @@
         "newTokenDescription": "請立即複製：它不會再次顯示。請更新所有使用舊權杖的地方。",
         "done": "完成",
         "error": "無法輪替"
+      }
+    },
+    "agentsConnections": {
+      "title": "Agents & Connections",
+      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "hubDescription": "Agents, and what can access {appName} or be accessed by it",
+      "connected": "Connected",
+      "notConnected": "Not connected",
+      "lastSeen": "Last seen {date}",
+      "neverSeen": "Never seen",
+      "sections": {
+        "agents": {
+          "title": "Agents",
+          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+        },
+        "canAccessApp": {
+          "title": "Can access {appName}",
+          "description": "Tools that act as you. Revoke any of them here."
+        },
+        "appCanAccess": {
+          "title": "{appName} can access",
+          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+        }
+      },
+      "providerKeys": {
+        "title": "Provider keys",
+        "empty": "No provider keys stored.",
+        "usedBy": "Used by {agent}",
+        "manage": "Manage"
+      },
+      "syncServices": {
+        "title": "Task sync",
+        "connect": "Connect",
+        "connected": "Connected",
+        "notConnected": "Not connected",
+        "usedByOne": "Used by 1 list",
+        "usedByMany": "Used by {count} lists",
+        "notUsed": "Not used by any list"
+      },
+      "somethingElse": {
+        "title": "Something else",
+        "description": "A script, a server, a custom agent or your own app."
+      },
+      "flows": {
+        "connect": "Connect",
+        "manage": "Manage",
+        "change": "Change how it connects",
+        "showSteps": "Show setup steps",
+        "turnOff": "Turn off",
+        "webhookManage": "This agent receives work at a webhook server you host.",
+        "done": "Done",
+        "back": "Back",
+        "test": "Test",
+        "snippet": "Paste this",
+        "showCommands": "Show skill and schedule commands",
+        "openGithub": "Go to GitHub",
+        "connectAgent": {
+          "title": "Connect {agent}",
+          "description": "{agent} works as {address}. Who runs it?",
+          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
+          "astridDescription": "{appName} does the work with a key you give it.",
+          "noSteps": "No setup steps are available for {agent} here.",
+          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
+          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+        },
+        "add": {
+          "button": "Add",
+          "connect": "Connect {name}",
+          "titleInbound": "Add a tool that can access {appName}",
+          "titleOutbound": "Add a service {appName} can access",
+          "descriptionInbound": "Pick the tool you want to connect to {appName}.",
+          "descriptionOutbound": "Pick the service you want {appName} to use.",
+          "searchPlaceholder": "Search tools",
+          "empty": "Nothing matches. Try \"Something else\".",
+          "oauthApp": {
+            "title": "Your own app (OAuth app)",
+            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+          }
+        },
+        "worksAs": {
+          "title": "Does {name} work as you or as an agent?",
+          "me": "Works as me",
+          "meDescription": "It can do what you can do, and its actions show as yours.",
+          "agent": "Works as {address}",
+          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+        }
       }
     },
     "openInNewTab": "在新分頁中開啟",
@@ -2069,7 +2028,23 @@
       "linkGoal": "連結目標",
       "unlinkGoal": "取消連結 {goal}",
       "viaList": "來自清單",
-      "linkFailed": "無法變更目標連結。請再試一次。"
+      "linkFailed": "無法變更目標連結。請再試一次。",
+      "goalCardTitle": "Goal {n}",
+      "guardrailCardTitle": "Guardrail {n}",
+      "goalLabel": "Goal",
+      "guardrailLabel": "Guardrail",
+      "fromConnectorLabel": "From: metric connector",
+      "fromKeyLabel": "From: metric key",
+      "unitLabel": "Unit",
+      "directionPlaceholder": "Choose a direction",
+      "noReading": "No reading yet",
+      "more": "More",
+      "measureConnectorLabel": "Measure: connector",
+      "measureKeyLabel": "Measure: key",
+      "limitLabel": "Limit",
+      "limitAtMost": "At most",
+      "limitAtLeast": "At least",
+      "thresholdLabel": "Threshold"
     },
     "connections": {
       "title": "Connections",
@@ -2284,6 +2259,10 @@
       "savedFilterDescription": "依篩選設定而非列表歸屬顯示任務",
       "me": "我（{name}）",
       "assignedByFilter": "指派者篩選",
+      "statusFilter": "看板狀態篩選",
+      "allStatuses": "所有狀態",
+      "statusesShown": "{total} 個狀態中的 {shown} 個",
+      "showAllStatuses": "顯示所有狀態",
       "repeatingFilter": "重複篩選",
       "listFilter": "列表篩選",
       "favorite": "收藏"
