@@ -33,6 +33,7 @@
   "empathy-art/route.ts": "handler-auth",
   "feature-requests/route.ts": "all:user:read,user:write",
   "features/route.ts": "none",
+  "fleet/stats/route.ts": "all:lists:read",
   "github/installations/route.ts": "all:user:read",
   "github/projects/[id]/bind/route.ts": "all:projects:write",
   "github/projects/[id]/binding/route.ts": "all:projects:read,projects:write",
