@@ -1,7 +1,7 @@
 /**
  * GitHub App installations the user can act on (AWTD-1114).
  *
- * Backs the GitHub card on Settings → Connections. Read from the installation
+ * Backs the GitHub card on Settings → Agents & Connections. Read from the installation
  * model (AWTD-1111): an installation appears only if the user has an access
  * row, which only GitHub's own answer grants.
  */

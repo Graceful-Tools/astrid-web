@@ -74,10 +74,10 @@ function errorStatus(err: unknown): { status?: number; code?: string } {
 }
 
 /**
- * Back from authorizing the App, the picker reopens on Settings → Connections
+ * Back from authorizing the App, the picker reopens on Settings → Agents & Connections
  * (the GitHub card consumes the parameter), wherever it was opened from.
  */
-const RETURN_TO_PICKER = `/settings/connections?${CONNECT_GITHUB_PROJECT_PARAM}=1`
+const RETURN_TO_PICKER = `/settings/agents-connections?${CONNECT_GITHUB_PROJECT_PARAM}=1`
 
 interface GitHubProjectPickerDialogProps {
   open: boolean

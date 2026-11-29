@@ -272,7 +272,7 @@ ${workflow.content}`}
   )
   const cloudSecretName =
     `COPILOT_MCP_${BRAND.wordmark.replace(/[^a-z0-9]/gi, '_').toUpperCase()}_TOKEN`
-  const tokenSetupUrl = `${origin}/settings/agents`
+  const tokenSetupUrl = `${origin}/settings/agents-connections`
 
   const visibleTabs = (mailbox && MAILBOX_TABS[mailbox]) || ALL_TABS
   const preferredTab = (mailbox && DEFAULT_HARNESS[mailbox]) || 'claude-code'

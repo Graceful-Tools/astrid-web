@@ -61,5 +61,5 @@ export function nothingAssignedHint(mailbox: string): string {
 
 /** The caller set this polling-only agent to Off, so its queue serves nothing (AWTD-1563). */
 export function agentOffHint(mailbox: string): string {
-  return `${mailbox} is turned Off in your agent settings, so its queue gives it no work. Turn it back on in Settings → AI Agents to resume.`
+  return `${mailbox} is turned Off in your agent settings, so its queue gives it no work. Turn it back on in Settings → Agents & Connections to resume.`
 }

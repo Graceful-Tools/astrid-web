@@ -102,7 +102,7 @@ export default async function OAuthAuthorizePage({ searchParams }: PageProps) {
             )}
             <div className="pt-2 flex flex-col sm:flex-row gap-2">
               <Button asChild className="flex-1">
-                <Link href="/settings/connections">{t("goToConnections")}</Link>
+                <Link href="/settings/agents-connections">{t("goToConnections")}</Link>
               </Button>
               <Button variant="outline" asChild className="flex-1">
                 <Link href="/">{t("returnHome")}</Link>
