@@ -64,7 +64,21 @@ There is no third "both" section. A two-way service is filed by this rule and st
 - Each row shows **Connected** or **Not connected**, how it is connected, and when it was
   last seen. "Needs setup" becomes "Not connected".
 - **A Not connected agent cannot be given tasks.** The assignee picker shows "Connect to
-  use" for it. What the picker does today was not checked; ADEV-414 records the answer here.
+  use" for it.
+  - **Before ADEV-414 (checked 2026-11-28):** the picker (`/api/v1/users/search`) dropped an
+    agent whose mode was Off, or Astrid-runs-it with no provider key, but only when it fell
+    back to the user's offerable agents. An agent that was already a member of the list was
+    returned whatever its mode, so it stayed assignable. Polling agents always count as
+    offered: nothing checks that a harness is actually collecting. The assign API
+    (`PUT /api/v1/tasks/:id`) checked list membership only, so any agent could be assigned.
+  - **Now:** the picker returns such an agent flagged `isConnected: false` and shows "Not
+    connected" with a "Connect to use" link to Settings → Agents. `PUT /api/v1/tasks/:id`
+    answers `422 AGENT_NOT_CONNECTED` when a write adds one; an agent the task already has is
+    left alone. "Connected" here means the agent's mode and key allow it to work
+    (`lib/ai/assignable-agents.ts` → `getNotConnectedAgentEmails`); a polling agent with no
+    sign of life is not yet "Not connected" (last-seen is not tracked).
+  - **Not done:** flagging tasks already assigned to an agent whose connection was revoked,
+    on the task and on the agent row (follow-up task).
 - When a connection is revoked while tasks are assigned to its agent, the tasks stay
   assigned and are flagged on the task and the agent row. They are not silently unassigned.
 - One connection per agent at a time, as today (one mode per agent).

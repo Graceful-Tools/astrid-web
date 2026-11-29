@@ -14,7 +14,11 @@
 
 import { openClawEmailSuffix } from '@/lib/brand/agent-emails'
 import { resolveSearchListIds } from '@/lib/user-search-scope'
-import { getAssignableAgentEmails, getOfferableAgentEmails } from '@/lib/ai/assignable-agents'
+import {
+  getAssignableAgentEmails,
+  getNotConnectedAgentEmails,
+  getOfferableAgentEmails,
+} from '@/lib/ai/assignable-agents'
 import { ensureOfferedAgentUsers } from '@/lib/ai/ensure-agent-user'
 import { agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { NextResponse } from 'next/server'
@@ -170,6 +174,36 @@ export const GET = withAuth(
         }
       }
 
+      // ADEV-414: an agent with no connection stays visible but is not assignable.
+      // The picker shows it as "Connect to use", so it is flagged rather than dropped.
+      const notConnectedEmails = new Set<string>()
+      if (includeAIAgents || aiAgents.length > 0) {
+        for (const email of await getNotConnectedAgentEmails(auth.userId)) notConnectedEmails.add(email)
+      }
+      if (includeAIAgents && notConnectedEmails.size > 0) {
+        await ensureOfferedAgentUsers([...notConnectedEmails])
+        const unconnected = await prisma.user.findMany({
+          where: {
+            AND: [
+              { isAIAgent: true }, { isActive: true },
+              { email: { in: [...notConnectedEmails] } },
+              ...(query && query.length >= 2
+                ? [{
+                    OR: [
+                      { name: { contains: query, mode: 'insensitive' as const } },
+                      { email: { contains: query, mode: 'insensitive' as const } },
+                    ],
+                  }]
+                : []),
+            ],
+          },
+          select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true },
+          take: 10,
+        })
+        const have = new Set(aiAgents.map(a => a.id))
+        aiAgents = [...aiAgents, ...unconnected.filter(a => !have.has(a.id))]
+      }
+
       const currentUser = await prisma.user.findUnique({
         where: { id: auth.userId },
         select: { id: true, name: true, email: true, image: true },
@@ -196,6 +230,7 @@ export const GET = withAuth(
           ...user,
           ...(agentMailbox ? { image: `/api/v1/agent-icon/${agentMailbox}` } : {}),
           isListMember: isListMember || isAnyAIAgent,
+          ...(isAnyAIAgent ? { isConnected: !notConnectedEmails.has(user.email) } : {}),
           isCodingAgent: isCodingAgent(user),
         }
       })

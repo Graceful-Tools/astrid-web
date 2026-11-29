@@ -252,6 +252,7 @@
     "priorityLevel": "Prioriteit {level}",
     "userAvatarAlt": "Gebruiker",
     "assigneeYou": "Jij",
+    "agentConnectToUse": "Verbind om te gebruiken",
     "board": {
       "addTaskTo": "Taak toevoegen aan {name}",
       "addTaskPlaceholder": "Taak toevoegen",
@@ -926,6 +927,7 @@
         "getKey": "Sleutel ophalen",
         "guideLink": "Handleiding: mijn code-agent verbinden",
         "needsSetup": "Instellen vereist",
+        "notConnected": "Niet verbonden",
         "agentLoops": "Agent-loops",
         "customAgents": "Aangepaste agents",
         "off": "Uit",

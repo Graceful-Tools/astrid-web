@@ -252,6 +252,7 @@
     "priorityLevel": "Приоритет {level}",
     "userAvatarAlt": "Пользователь",
     "assigneeYou": "Вы",
+    "agentConnectToUse": "Подключите, чтобы использовать",
     "board": {
       "addTaskTo": "Добавить задачу в «{name}»",
       "addTaskPlaceholder": "Добавить задачу",
@@ -926,6 +927,7 @@
         "getKey": "Получить ключ",
         "guideLink": "Руководство по подключению агента кода",
         "needsSetup": "Требуется настройка",
+        "notConnected": "Не подключён",
         "agentLoops": "Циклы агентов",
         "customAgents": "Пользовательские агенты",
         "off": "Выкл.",
