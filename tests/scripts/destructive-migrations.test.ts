@@ -46,11 +46,9 @@ describe('findDestructiveStatements (AWTD-959)', () => {
     expect(dropped[0].table).toBe('TaskList')
   })
 
-  it('does NOT flag the DROP INDEX in that same migration', () => {
-    // An index drop can regress a query plan; it cannot make the old code's
-    // SELECT fail. Flagging it would make this gate cry wolf on the common case.
+  it('flags the DROP INDEX in that same migration too (ADEV-373)', () => {
     const kinds = findDestructiveStatements(AWTD_853_STEP_3).map(s => s.kind)
-    expect(kinds).not.toContain('DROP INDEX')
+    expect(kinds).toContain('DROP INDEX')
   })
 
   it('flags DROP TABLE', () => {
@@ -109,11 +107,10 @@ describe('findDestructiveStatements (AWTD-959)', () => {
     ).toEqual([])
   })
 
-  it('leaves CREATE TABLE, CREATE INDEX and DROP CONSTRAINT alone', () => {
+  it('leaves CREATE TABLE and CREATE INDEX alone (DROP CONSTRAINT asks since ADEV-373)', () => {
     const additive = `
       CREATE TABLE "Reminder" ("id" TEXT NOT NULL, PRIMARY KEY ("id"));
       CREATE INDEX "Reminder_id_idx" ON "Reminder"("id");
-      ALTER TABLE "Task" DROP CONSTRAINT "Task_listId_fkey";
     `
     expect(findDestructiveStatements(additive)).toEqual([])
   })
@@ -218,7 +215,7 @@ describe('data rewrites count as destructive (AWTD-1680)', () => {
     ).toEqual([])
   })
 
-  it('ignores them inside a function body, which does not run at migration time', () => {
+  it('flags them inside a function body, which runs on every row (ADEV-373)', () => {
     expect(
       findDestructiveStatements(`
         CREATE OR REPLACE FUNCTION touch() RETURNS trigger AS $fn$
@@ -229,8 +226,8 @@ describe('data rewrites count as destructive (AWTD-1680)', () => {
         END;
         $fn$ LANGUAGE plpgsql;
         CREATE TRIGGER touch AFTER UPDATE OR DELETE ON "Task" FOR EACH ROW EXECUTE FUNCTION touch();
-      `),
-    ).toEqual([])
+      `).map(s => s.kind),
+    ).toEqual(['UPDATE', 'DELETE'])
   })
 
   it('does not mistake foreign-key actions for rewrites', () => {
@@ -268,7 +265,7 @@ describe('findDestructiveMigrations (AWTD-959)', () => {
 
     expect(findings).toHaveLength(1)
     expect(findings[0].migration).toBe('20260917120000_drop_tasklist_status_columns')
-    expect(findings[0].statements).toHaveLength(4)
+    expect(findings[0].statements).toHaveLength(5)
   })
 
   it('is empty for an empty pending set, so an ordinary deploy is never blocked', () => {
