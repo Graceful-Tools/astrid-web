@@ -39,8 +39,11 @@ export interface PullRequestSummary {
   isDraft?: boolean
   mergeable?: string
   mergeStateStatus?: string
-  /** `gh pr checks --json name,bucket`: pass | fail | pending | skipping | cancel. */
-  checks?: Array<{ name: string; bucket: string }>
+  /**
+   * `gh pr checks --json name,bucket,workflow`: bucket is pass | fail | pending | skipping | cancel.
+   * `workflow` is the Actions workflow's name, empty for a commit status (ADEV-372).
+   */
+  checks?: Array<{ name: string; bucket: string; workflow?: string }>
   /** `gh pr list --json files`: the paths the PR changes (gh reports at most 100). */
   files?: Array<{ path: string }>
 }
@@ -66,6 +69,9 @@ export function protectedPathHold(files: Array<{ path: string }> | undefined): s
 /** The check `.github/workflows/agent-security-review.yml` posts on the head SHA (ADEV-372). */
 export const SECURITY_REVIEW_CHECK = 'agent-security-review'
 
+/** That workflow's `name:`. Only its run counts: a commit status or another job could reuse the check name. */
+export const SECURITY_REVIEW_WORKFLOW = 'Agent Security Review'
+
 /**
  * ADEV-372, the middle tier: paths that decide who may act or what ships. An agent PR touching
  * them lands only once a second agent has reviewed the diff. Keep in step with the `paths:` filter
@@ -86,6 +92,7 @@ const SENSITIVE_PATH_PATTERNS = [
   /^lib\/list-permissions\.ts$/,
   /^app\/api\/auth\//,
   /^package\.json$/,
+  /^scripts\/(lib\/)?security-review-verdict\.mjs$/,
 ]
 
 /** The changed paths that need the second-agent review. */
@@ -93,11 +100,20 @@ export function sensitivePaths(files: Array<{ path: string }> | undefined): stri
   return (files ?? []).map(file => file.path).filter(path => SENSITIVE_PATH_PATTERNS.some(re => re.test(path)))
 }
 
-/** Why a sensitive PR has not earned its landing yet, or null. A failing check is held by the red gate. */
+/**
+ * Why a sensitive PR has not earned its landing yet, or null. Only a PASSING run of the review
+ * workflow itself lifts the hold. Its own first review found the name alone could be satisfied by
+ * any check or commit status. The workflow is green only for pass with low or medium risk, so a
+ * high-risk pass stays held for a person too.
+ */
 export function securityReviewHold(pr: PullRequestSummary): string | null {
   const hit = sensitivePaths(pr.files)
   if (!hit.length) return null
-  if ((pr.checks ?? []).some(check => check.name === SECURITY_REVIEW_CHECK)) return null
+  const review = (pr.checks ?? []).filter(check => check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW)
+  if (review.length && review.every(check => check.bucket === 'pass')) return null
+  if (review.some(check => check.bucket === 'fail' || check.bucket === 'cancel')) {
+    return `changes ${hit.slice(0, 3).join(', ')}${hit.length > 3 ? ', …' : ''} — ${SECURITY_REVIEW_CHECK} failed or rated it high risk, so a person decides`
+  }
   return `changes ${hit.slice(0, 3).join(', ')}${hit.length > 3 ? ', …' : ''} — waiting for the ${SECURITY_REVIEW_CHECK} check`
 }
 

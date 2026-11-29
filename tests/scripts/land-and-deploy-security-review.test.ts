@@ -5,6 +5,8 @@ import {
   landablePullRequests,
   protectedPathHold,
   SECURITY_REVIEW_CHECK,
+  SECURITY_REVIEW_WORKFLOW,
+  securityReviewHold,
   sensitivePaths,
   type PullRequestSummary,
 } from '@/scripts/lib/land-and-deploy'
@@ -15,6 +17,8 @@ const green = [
 ]
 
 const at = (...paths: string[]) => paths.map(path => ({ path }))
+
+const review = (bucket: string, workflow = SECURITY_REVIEW_WORKFLOW) => ({ name: SECURITY_REVIEW_CHECK, bucket, workflow })
 
 const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
   number: 500,
@@ -66,14 +70,16 @@ describe('ADEV-372: protectedPathHold has three tiers', () => {
     expect(waiting.skipped[0].why).toMatch(/agent-security-review/)
     const reviewed = pr({
       files: at('prisma/schema.prisma'),
-      checks: [...green, { name: SECURITY_REVIEW_CHECK, bucket: 'pass' }],
+      checks: [...green, review('pass')],
     })
     expect(landablePullRequests([reviewed]).land).toHaveLength(1)
   })
 
   it('a failing review check holds it; an ordinary PR needs no review', () => {
-    const failed = pr({ files: at('middleware.ts'), checks: [...green, { name: SECURITY_REVIEW_CHECK, bucket: 'fail' }] })
+    const failed = pr({ files: at('middleware.ts'), checks: [...green, review('fail')] })
     expect(landablePullRequests([failed]).land).toHaveLength(0)
+    // A failed (or high-risk) review is a decision for a person, not a wait the run polls.
+    expect(securityReviewHold(failed)).toMatch(/a person decides/)
     expect(landablePullRequests([pr()]).land).toHaveLength(1)
   })
 
@@ -81,7 +87,12 @@ describe('ADEV-372: protectedPathHold has three tiers', () => {
     const workflow = readFileSync(join(process.cwd(), '.github/workflows/agent-security-review.yml'), 'utf8')
     expect(workflow).toContain(`name: ${SECURITY_REVIEW_CHECK}`)
     expect(workflow).not.toContain('pull_request_target')
-    expect(workflow).toContain('--disallowedTools "Bash,Edit,Write')
+    // ADEV-372 review findings: the model gets no tools, answers in a schema, and the judge is the base commit's.
+    expect(workflow).toContain('--tools ""')
+    expect(workflow).toContain('--json-schema')
+    expect(workflow).toContain('ref: ${{ github.event.pull_request.base.sha }}')
+    expect(workflow).toContain(`name: ${SECURITY_REVIEW_WORKFLOW}`)
+    expect(workflow).not.toContain('codex exec')
     for (const path of ['prisma/schema.prisma', 'package.json', 'lib/list-permissions.ts', 'scripts/deploy-preview.sh']) {
       expect(sensitivePaths(at(path))).toHaveLength(1)
       expect(workflow).toContain(`- '${path}'`)
@@ -94,5 +105,20 @@ describe('ADEV-372: protectedPathHold has three tiers', () => {
     const handBranch = pr({ headRefName: 'fix/awtd-1-x', body: 'scripts/open-fixall-prs.ts' })
     expect(landablePullRequests([handBranch]).land).toHaveLength(0)
     expect(landablePullRequests([handBranch], { requireRunnerMarker: false }).land).toHaveLength(1)
+  })
+
+  it('ADEV-372: only a passing run of the review workflow itself lifts the hold', () => {
+    const files = at('lib/list-permissions.ts')
+    // A commit status or another job with the same name does not count.
+    expect(securityReviewHold(pr({ files, checks: [...green, { name: SECURITY_REVIEW_CHECK, bucket: 'pass' }] }))).toMatch(/waiting/)
+    expect(securityReviewHold(pr({ files, checks: [...green, review('pass', 'Some Other Workflow')] }))).toMatch(/waiting/)
+    expect(securityReviewHold(pr({ files, checks: [...green, review('pending')] }))).toMatch(/waiting/)
+    expect(securityReviewHold(pr({ files, checks: [...green, review('pass')] }))).toBeNull()
+    // Two runs on the head (a re-run): every one must pass.
+    expect(securityReviewHold(pr({ files, checks: [...green, review('pass'), review('fail')] }))).toMatch(/a person decides/)
+  })
+
+  it('ADEV-372: the verdict code is itself a sensitive path', () => {
+    expect(sensitivePaths(at('scripts/lib/security-review-verdict.mjs', 'scripts/security-review-verdict.mjs'))).toHaveLength(2)
   })
 })
