@@ -240,7 +240,8 @@ async function accessTokens(userId: string): Promise<ConnectionRow[]> {
       lastUsedAt: iso(token.lastUsedAt),
       expiresAt: iso(token.expiresAt),
       status: expired ? 'expired' : 'active',
-      revocable: !expired,
+      // An expired token still has an active row (ADEV-453); revoking it is how it leaves the list.
+      revocable: true,
       manageIn: 'agents',
       detail: {
         permissions: token.permissions,
