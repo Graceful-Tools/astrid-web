@@ -24,8 +24,8 @@ import { useCompletionConfirmation } from "@/components/completion-confirmation"
  *
  * Tapping your own checkbox completes the task — unless the task is on a
  * project BOARD (task 036ef139), where the tap opens the options popover so the
- * board's states are reachable from the row. The mark is untouched there:
- * still the checkbox.
+ * board's states are reachable from the row. Your own OPEN task is drawn as
+ * your photo there (ADEV-457); a completed one stays the checked box.
  *
  * SOMEONE ELSE'S TASK opens that popover too, on every surface and in both
  * modes (AWTD-877). Their avatar used to be inert on a row and grew a bespoke
@@ -212,7 +212,12 @@ export function TaskLeadingControl({
   // The MARK and the ACTION are decided separately, and on a board they
   // disagree (task 036ef139): there the checkbox stays a checkbox — Jon asked
   // for "the checkbox when tapped" — while the tap opens the sheet.
-  const kind = taskLeadingControlKind({ assigneeId, currentUserId, completed })
+  const kind = taskLeadingControlKind({
+    assigneeId,
+    currentUserId,
+    completed,
+    surface: onBoard ? 'boardCard' : 'listRow',
+  })
   const opensOptions =
     leadingControlOpensOptions({ onBoard, isSomeoneElses, kind }) && Boolean(onOpenOptions)
   // Completing directly still asks when the task is not yours (ADEV-56).

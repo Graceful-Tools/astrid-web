@@ -166,6 +166,7 @@ function TaskRowImpl({
     assigneeId: task.assigneeId,
     currentUserId,
     completed: task.completed,
+    surface: board ? 'boardCard' : 'listRow',
   })
   const opensOptions = leadingControlOpensOptions({
     onBoard: Boolean(board),

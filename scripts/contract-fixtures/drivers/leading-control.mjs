@@ -35,16 +35,19 @@ const cases = []
 for (const assigneeId of ASSIGNEES) {
   for (const currentUserId of READERS) {
     for (const completed of [false, true]) {
-      const kind = taskLeadingControlKind({ assigneeId, currentUserId, completed })
+      const kind = taskLeadingControlKind({ assigneeId, currentUserId, completed, surface: 'listRow' })
+      const boardKind = taskLeadingControlKind({ assigneeId, currentUserId, completed, surface: 'boardCard' })
       const isSomeoneElses = isSomeoneElsesTask({ assigneeId, currentUserId })
       cases.push({
         assigneeId,
         currentUserId,
         completed,
         kind,
+        // ADEV-457: the mark per surface; `kind` is the list row's.
+        kindBySurface: { listRow: kind, boardCard: boardKind },
         opensPicker: {
           listRow: leadingControlOpensOptions({ onBoard: false, isSomeoneElses, kind }),
-          boardCard: leadingControlOpensOptions({ onBoard: true, isSomeoneElses, kind }),
+          boardCard: leadingControlOpensOptions({ onBoard: true, isSomeoneElses, kind: boardKind }),
         },
         // ADEV-255: completing from the options sheet asks first (core's
         // TaskRow.completionNeedsConfirmation reads this column).
@@ -56,6 +59,6 @@ for (const assigneeId of ASSIGNEES) {
 
 process.stdout.write(JSON.stringify({
   generatedFrom: 'lib/task-leading-control.ts',
-  rule: 'completed → checkbox; else unassigned → unassigned; else someone else\'s (or no reader) → avatar; else checkbox. A tap opens the picker on a board card, on someone else\'s task, and on any mark that is not a checkbox; otherwise it completes (or reopens). asksBeforeCompleting: completed → false; no reader → true; otherwise assignee ≠ reader (ADEV-255).',
+  rule: 'completed → checkbox; else unassigned → unassigned; else someone else\'s (or no reader) → avatar; else checkbox; except on a board card an open task of the reader\'s is an avatar (ADEV-457). A tap opens the picker on a board card, on someone else\'s task, and on any mark that is not a checkbox; otherwise it completes (or reopens). asksBeforeCompleting: completed → false; no reader → true; otherwise assignee ≠ reader (ADEV-255).',
   cases,
 }))

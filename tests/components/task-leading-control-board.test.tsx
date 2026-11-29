@@ -13,8 +13,8 @@
  * pinned here:
  *
  *   the ACTION changes — tapping opens the sheet instead of completing;
- *   the MARK does not — "the checkbox when tapped" says the checkbox is still
- *   there, so a board must not swap in an avatar for your own task.
+ *   the MARK changed later (ADEV-457): your own OPEN task on a board card is
+ *   your photo; a completed one stays the checked box.
  *
  * The dead-control rule from task ffa5bbb5 still applies: with no
  * `onOpenOptions` handler, a board task completes rather than becoming a
@@ -62,12 +62,12 @@ describe('a board task in list display mode (task 036ef139)', () => {
 
   // PR #701 review: opening the picker is not completing, so it must not pop
   // the checkbox the way a completion does.
-  it('gives no completion feedback when the tap opens the picker', () => {
+  it('gives no completion feedback when the tap opens the picker (completed card)', () => {
     const { container } = render(
       <TaskLeadingControl
         assigneeId={ME}
         currentUserId={ME}
-        completed={false}
+        completed
         priority={0}
         onBoard
         onToggleComplete={vi.fn()}
@@ -92,7 +92,7 @@ describe('a board task in list display mode (task 036ef139)', () => {
     expect(container.querySelector('[data-testid="task-checkbox-art"]')).toHaveClass('task-checkbox-pop')
   })
 
-  it('keeps the checkbox as the mark — no avatar swap', () => {
+  it('draws my own open task as my photo, not the checkbox (ADEV-457)', () => {
     // The checkbox renders its drawn art; an avatar does not.
     const { container } = render(
       <TaskLeadingControl
@@ -101,6 +101,22 @@ describe('a board task in list display mode (task 036ef139)', () => {
         completed={false}
         priority={0}
         assignee={{ name: 'Jon', email: 'jon@example.com', image: null }}
+        onBoard
+        onToggleComplete={vi.fn()}
+        onOpenOptions={vi.fn()}
+      />,
+    )
+    expect(container.querySelector('[data-testid="task-checkbox-art"]')).toBeNull()
+    expect(container.querySelector('[class*="cursor-pointer"]')).toBeTruthy()
+  })
+
+  it('keeps the checked box for my completed task on a board', () => {
+    const { container } = render(
+      <TaskLeadingControl
+        assigneeId={ME}
+        currentUserId={ME}
+        completed
+        priority={0}
         onBoard
         onToggleComplete={vi.fn()}
         onOpenOptions={vi.fn()}
@@ -127,7 +143,7 @@ describe('a board task in list display mode (task 036ef139)', () => {
     expect(onOpenOptions).toHaveBeenCalledTimes(1)
   })
 
-  it('falls back to completing when no picker handler is wired', () => {
+  it('never completes from my photo when no picker handler is wired (inert, like any avatar)', () => {
     const onToggleComplete = vi.fn()
     const { container } = render(
       <TaskLeadingControl
@@ -139,8 +155,8 @@ describe('a board task in list display mode (task 036ef139)', () => {
         onToggleComplete={onToggleComplete}
       />,
     )
-    tapTheControl(container)
-    expect(onToggleComplete).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[class*="cursor-pointer"]')).toBeNull()
+    expect(onToggleComplete).not.toHaveBeenCalled()
   })
 })
 
