@@ -314,3 +314,57 @@ export function handedOffParkComment(sha: string): string {
     `AWAITING-DEPLOY: ${sha}`,
   ].join('\n')
 }
+
+/** A task comment as the PR-event check reads it: the webhook's PR events carry `remoteNodeId`. */
+export interface PullRequestEventComment {
+  remoteNodeId?: string | null
+  content?: string | null
+  createdAt?: string | Date | null
+  /** Who wrote it; `null` for the webhook's own event comments. */
+  author?: { isAIAgent?: boolean | null } | null
+}
+
+const PR_EVENT = /^astrid:pr:([^:]+):(opened|reopened|merged|closed)(?::|$)/
+
+/**
+ * The pull request that already carries this task, when one is still open and no person has
+ * commented since it opened; otherwise null (ADEV-480).
+ *
+ * A second agent claiming the task would build the same fix again: #1018/#1020 and #1015/#1016
+ * on 2026-11-26, ADEV-468 on 2026-11-29. The GitHub webhook records each PR's opened, reopened,
+ * merged and closed events on the task (lib/github/webhooks/pull-requests.ts), so the claim can
+ * read whether one is open. A person's comment after it opened — "redo this", say — lets the
+ * claim through, the same rule pendingDeployHandoff keeps.
+ */
+export function openPullRequestCarryingTask(
+  comments: readonly PullRequestEventComment[],
+): { number: number | null } | null {
+  const at = (c: PullRequestEventComment) => new Date(c.createdAt ?? 0).getTime()
+  const latest = new Map<string, { event: string; at: number; number: number | null }>()
+  for (const comment of comments) {
+    const match = PR_EVENT.exec(comment.remoteNodeId ?? '')
+    if (!match) continue
+    const [, node, event] = match
+    const seen = latest.get(node)
+    if (!seen || at(comment) >= seen.at) {
+      const number = /#(\d+)/.exec(comment.content ?? '')?.[1]
+      latest.set(node, { event, at: at(comment), number: number ? Number(number) : seen?.number ?? null })
+    }
+  }
+  const open = [...latest.values()]
+    .filter(pr => pr.event === 'opened' || pr.event === 'reopened')
+    .sort((a, b) => b.at - a.at)[0]
+  if (!open) return null
+  const personSince = comments.some(c => c.author && !c.author.isAIAgent && at(c) > open.at)
+  return personSince ? null : { number: open.number }
+}
+
+/** The note a claim refused over an open pull request leaves (ADEV-480). */
+export function openPullRequestParkComment(number: number | null): string {
+  const pr = number ? `#${number}` : 'a pull request'
+  return (
+    `This task came back to Ready, but ${pr} is still open and already carries its fix, so the ` +
+    'claim was refused and the task is back in Doing for the landing sweep to review. ' +
+    'To have it built again, close that PR or say so in a comment, then move it to Ready.'
+  )
+}
