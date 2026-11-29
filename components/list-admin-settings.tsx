@@ -15,6 +15,7 @@ import { AgentInstructionsSection } from "@/components/list-admin/AgentInstructi
 import { DefaultTaskSettingsSection } from "@/components/list-admin/DefaultTaskSettingsSection"
 import { ListAiAgentSection } from "@/components/list-admin/ListAiAgentSection"
 import { ListIdSection } from "@/components/list-admin/ListIdSection"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import dynamic from "next/dynamic"
 
 // The orchestration policy (AWTD-1693) loads only when list settings open, so it costs no route
@@ -45,6 +46,8 @@ export function ListAdminSettings({
   onProjectBoardRemoved
 }: ListAdminSettingsProps) {
   const { t } = useTranslations()
+  // The project's settings moved to the project screen (ADEV-430): list settings keeps list things.
+  const projectScreen = useFeatureFlags().isEnabled("project_settings_v2")
   return (
     <div className="space-y-4">
       {/* List Name */}
@@ -82,7 +85,7 @@ export function ListAdminSettings({
       <ListAiAgentSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
 
       {/* Orchestration policy: who takes Ready work, what agents may do alone, who they ask */}
-      {canEditSettings && <OrchestrationPolicySection list={list} />}
+      {canEditSettings && <OrchestrationPolicySection list={list} followsProject={projectScreen} />}
 
       {/* Agent Instructions (List Description) */}
       <AgentInstructionsSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />

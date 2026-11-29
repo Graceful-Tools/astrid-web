@@ -127,6 +127,12 @@ List settings then holds only list things:
 How policy resolves does not change: a list's override wins over the project, which wins over
 the default.
 
+**Built (ADEV-430), behind `project_settings_v2`.** With the flag on, list settings shows the
+one-row Board View, no Statuses tab and the "Follows the project" agent policy line; the project
+screen gains Agents, Statuses and Lists, and Basics gains the task ID prefix. Creating a board
+from a list still asks for the prefix there, since no project exists yet to rename. Off, list
+settings is unchanged.
+
 ## 4. Data sources
 
 The section is today's `ProjectConnectionsSection` (add, test, remove), on its own, renamed

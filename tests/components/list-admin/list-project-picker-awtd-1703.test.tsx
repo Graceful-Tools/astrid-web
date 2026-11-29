@@ -14,7 +14,8 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import type { TaskList } from '@/types/task'
 
 vi.mock('@/contexts/feature-flag-context', () => ({
-  useFeatureFlags: () => ({ isEnabled: () => true }),
+  // `project_settings_v2` stays off here: the picker is what list settings show with it off.
+  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_mode' }),
 }))
 
 const fetchProjects = vi.hoisted(() => vi.fn())
