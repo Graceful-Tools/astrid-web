@@ -83,6 +83,12 @@ jobs:
       - name: Tripwire
         id: tripwire
         run: |
+          if [ ! -f scripts/security-review-verdict.mjs ]; then
+            # Only the PR that introduces the reviewer: its base has no decision code yet.
+            echo "tripped=true" >> "${GITHUB_OUTPUT}"
+            echo "the base commit has no reviewer code yet, so a person reviews this one" > "${RUNNER_TEMP}/review/reason.txt"
+            exit 0
+          fi
           if REASON=$(node scripts/security-review-verdict.mjs tripwire "${RUNNER_TEMP}/review/diff.patch"); then
             echo "tripped=false" >> "${GITHUB_OUTPUT}"
           else
