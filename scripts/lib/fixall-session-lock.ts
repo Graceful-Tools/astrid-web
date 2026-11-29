@@ -30,7 +30,7 @@
  * prevents is two well-behaved loops that simply could not see one another.
  */
 
-import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, rmSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** Who holds a working tree, and since when. */
@@ -65,6 +65,21 @@ export type ReleaseOutcome =
  */
 export function fixallLockPath(gitDir: string): string {
   return join(gitDir, 'fixall-session.json')
+}
+
+/**
+ * The directory holding the MACHINE-wide lock for unattended runs (ADEV-450).
+ *
+ * The per-tree lock cannot stop one host running several scheduled runs in
+ * different checkouts at once; that load took predeploy from ~135s to 776-1200s
+ * and filed false red tasks. The machine lock is the same lock kept in a
+ * directory every checkout on the host shares (the fixall state dir), so it
+ * reuses acquire/release/read, including liveness-by-pid and never by age.
+ */
+export function machineLockDir(stateDir: string): string {
+  const dir = join(stateDir, 'machine-lock')
+  mkdirSync(dir, { recursive: true })
+  return dir
 }
 
 /**
