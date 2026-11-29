@@ -430,10 +430,10 @@ export default function StartHerePage() {
             <CardTitle className="theme-text-primary text-lg">{t('startPage.reference')}</CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
-            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs/loops')}>
+            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs/connections/claude-code')}>
               {t('startPage.everyRecipe')}
             </Button>
-            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs/mcp')}>
+            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs')}>
               {t('startPage.mcpTokens')}
             </Button>
             <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/settings/agents')}>

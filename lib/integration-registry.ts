@@ -56,7 +56,7 @@ export const INTEGRATION_METHODS: IntegrationMethod[] = [
       `Connect Claude Code, Codex, GitHub Copilot, or Gemini to ${BRAND.appName}. Assign tasks, mark them Ready, and let your existing coding harness work its queue.`,
     audience: 'Developers using a local or hosted coding harness',
     icon: 'Terminal',
-    docsPath: '/docs/loops',
+    docsPath: '/docs/connections/claude-code',
   },
   discoveryMethod('rest-api', 'rest-api'),
   discoveryMethod('custom-agents', 'custom-agent'),
