@@ -33,12 +33,13 @@ export const PROJECT_GOALS_TOOLS = [
       type: 'object',
       properties: {
         goalId: { type: 'string', description: 'The goal id, e.g. g1.' },
-        current: { type: 'string', description: 'The new current value, e.g. "6.4%".' },
+        current: { type: 'string', description: 'The new current value, e.g. "6.4%". Pass this or state.' },
+        state: { type: 'string', enum: ['ok', 'breached'], description: 'For a goal whose source answers a state instead of a number. Pass this or current.' },
         projectId: { type: 'string', description: 'The project, when you have its id.' },
         listId: { type: 'string', description: 'The list (board) you are working from.' },
         taskId: { type: 'string', description: 'The task whose work moved it; also finds the project when no projectId or listId is given.' },
       },
-      required: ['goalId', 'current'],
+      required: ['goalId'],
       additionalProperties: false,
     },
   },
@@ -170,11 +171,14 @@ async function updateGoalMeasure(client: Requester, rawArgs: unknown) {
   const goalId = pick('goalId')
   const current = pick('current')
   const taskId = pick('taskId')
-  if (!goalId || !current) throw new Error('Pass goalId and current')
+  const state = pick('state')
+  if (!goalId || (!current && !state)) throw new Error('Pass goalId and current (or state)')
+  if (current && state) throw new Error('Pass current or state, not both')
+  if (state && state !== 'ok' && state !== 'breached') throw new Error('state is "ok" or "breached"')
   const projectId = await resolveProjectId(client, args)
   const data = await client.makeRequest(
     `/api/v1/projects/${encodeURIComponent(projectId)}/goals/${encodeURIComponent(goalId)}/measure`,
-    { method: 'PUT', body: JSON.stringify({ current, ...(taskId ? { taskId } : {}) }) },
+    { method: 'PUT', body: JSON.stringify({ ...(state ? { state } : { current }), ...(taskId ? { taskId } : {}) }) },
   )
   return { content: [{ type: 'text' as const, text: JSON.stringify(data, null, 2) }] }
 }

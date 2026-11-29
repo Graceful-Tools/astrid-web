@@ -107,3 +107,26 @@ describe('numeric measure PUT (ADEV-270)', () => {
     expect(bad).toMatchObject({ ok: false, status: 400 })
   })
 })
+
+describe('state measure PUT (ADEV-445)', () => {
+  const goalsWithMetric = () => project([{ id: 'g1', statement: 'Healthy', metric: { ...METRIC, current: 180, measuredAt: '2026-11-25T10:00:00.000Z' } }])
+
+  it('records a state in place of the number, signed as a push', async () => {
+    vi.mocked(prisma.project.findUnique).mockResolvedValue(goalsWithMetric() as never)
+    const res = await recordGoalMeasurement('p1', 'owner', 'g1', { state: 'breached', at: '2026-11-29T10:00:00Z', externalId: 's-1' }, 'owner', 'human')
+    expect(res.ok).toBe(true)
+    expect(stored().current).toBe('breached')
+    expect(stored().metric.state).toBe('breached')
+    expect(stored().metric.current).toBeUndefined()
+    expect(stored().history[0]).toMatchObject({ value: 'breached', source: 'push', externalId: 's-1' })
+  })
+
+  it('refuses an unknown state, both forms at once, and a goal with no metric', async () => {
+    vi.mocked(prisma.project.findUnique).mockResolvedValue(goalsWithMetric() as never)
+    expect(await recordGoalMeasurement('p1', 'owner', 'g1', { state: 'degraded' }, 'owner', 'human')).toMatchObject({ ok: false, status: 400 })
+    expect(await recordGoalMeasurement('p1', 'owner', 'g1', { state: 'ok', value: 3 }, 'owner', 'human')).toMatchObject({ ok: false, status: 400 })
+    vi.mocked(prisma.project.findUnique).mockResolvedValue(project([{ id: 'g1', statement: 'Prose' }]) as never)
+    expect(await recordGoalMeasurement('p1', 'owner', 'g1', { state: 'ok' }, 'owner', 'human')).toMatchObject({ ok: false, status: 400 })
+    expect(prisma.project.update).not.toHaveBeenCalled()
+  })
+})

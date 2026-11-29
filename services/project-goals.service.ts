@@ -21,7 +21,10 @@ import {
   hasGoalsOrGuardrails,
   parseGoalsAndGuardrails,
   storedGoalsAndGuardrails,
+  isMetricState,
   withMeasurement,
+  withState,
+  type MetricState,
   type GoalMeasurementSource,
   type GoalMetric,
   type GoalsAndGuardrails,
@@ -150,6 +153,7 @@ export async function recordGoalMeasurement(
   const input = (body && typeof body === 'object' ? body : {}) as {
     current?: unknown
     value?: unknown
+    state?: unknown
     unit?: unknown
     at?: unknown
     externalId?: unknown
@@ -165,7 +169,26 @@ export async function recordGoalMeasurement(
   let at = new Date()
   let externalId: string | undefined
   let readingSource = source
-  if (input.value !== undefined) {
+  let state: MetricState | undefined
+  if (input.state !== undefined) {
+    // A source that answers ok / breached instead of a number (ADEV-445).
+    if (!isMetricState(input.state)) return { ok: false, status: 400, error: 'Send { state: "ok" | "breached" }' }
+    if (input.value !== undefined) return { ok: false, status: 400, error: 'Send { value } or { state }, not both' }
+    if (!goal.metric) return { ok: false, status: 400, error: 'This goal has no metric to hold a state; link a measurement source first' }
+    state = input.state
+    text = state
+    if (input.at !== undefined) {
+      const parsedAt = typeof input.at === 'string' ? new Date(input.at) : null
+      if (!parsedAt || Number.isNaN(parsedAt.getTime())) return { ok: false, status: 400, error: '`at` is an ISO timestamp' }
+      at = parsedAt
+    }
+    if (input.externalId !== undefined) {
+      if (typeof input.externalId !== 'string' || !input.externalId.trim()) return { ok: false, status: 400, error: '`externalId` is a non-empty string' }
+      externalId = input.externalId.trim().slice(0, 120)
+      if (goal.history?.some(m => m.externalId === externalId)) return { ok: true, value: projectView(project, userId, stored) }
+    }
+    if (readingSource === 'human') readingSource = 'push'
+  } else if (input.value !== undefined) {
     // A numeric reading, usually pushed by a script or a metrics service (ADEV-270).
     const n = typeof input.value === 'string' && input.value.trim() ? Number(input.value) : input.value
     if (typeof n !== 'number' || !Number.isFinite(n)) return { ok: false, status: 400, error: 'Send { value: <number> }' }
@@ -192,7 +215,11 @@ export async function recordGoalMeasurement(
   const value: GoalsAndGuardrails = {
     ...stored,
     goals: stored.goals.map(g =>
-      g.id === goalId ? withMeasurement(g, text, by, at, taskId, { num, source: readingSource, externalId }) : g,
+      g.id !== goalId
+        ? g
+        : state
+          ? withState(g, state, by, at, taskId, { source: readingSource, externalId })
+          : withMeasurement(g, text, by, at, taskId, { num, source: readingSource, externalId }),
     ),
   }
   await prisma.project.update({ where: { id: projectId }, data: { goalsAndGuardrails: value as unknown as Prisma.InputJsonValue } })
@@ -207,7 +234,7 @@ export async function recordGoalMeasurement(
 export async function recordGuardrailReading(
   projectId: string,
   source: { connectorId: string; metricKey: string },
-  reading: { value: number; at: Date },
+  reading: { value: number; at: Date } | { state: MetricState; at: Date },
 ): Promise<number> {
   const project = await prisma.project.findUnique({ where: { id: projectId }, select: { goalsAndGuardrails: true } })
   if (!project) return 0
@@ -219,7 +246,10 @@ export async function recordGuardrailReading(
     const seen = check.measuredAt ? Date.parse(check.measuredAt) : NaN
     if (!Number.isNaN(seen) && seen > reading.at.getTime()) return rail
     updated++
-    return { ...rail, check: { ...check, current: reading.value, measuredAt: reading.at.toISOString() } }
+    // A number and a state never stand together: the newer reading replaces the other kind (ADEV-445).
+    const { current: _c, state: _s, ...kept } = check
+    const measuredAt = reading.at.toISOString()
+    return { ...rail, check: { ...kept, ...('state' in reading ? { state: reading.state } : { current: reading.value }), measuredAt } }
   })
   if (!updated) return 0
   await prisma.project.update({
@@ -231,10 +261,11 @@ export async function recordGuardrailReading(
 
 /** A submitted metric with the server-written reading (`current`, `measuredAt`) carried over from the stored one. */
 function mergeMetric(submitted: GoalMetric, stored: GoalMetric | undefined): GoalMetric {
-  const { current: _c, measuredAt: _m, ...rest } = submitted
+  const { current: _c, state: _s, measuredAt: _m, ...rest } = submitted
   return {
     ...rest,
     ...(stored?.current !== undefined ? { current: stored.current } : {}),
+    ...(stored?.state ? { state: stored.state } : {}),
     ...(stored?.measuredAt ? { measuredAt: stored.measuredAt } : {}),
   }
 }
@@ -276,7 +307,7 @@ export async function setProjectGoals(projectId: string, userId: string, body: u
   value.guardrails = value.guardrails.map(rail => {
     const check = rail.check
     if (check?.type !== 'metric') return rail
-    const { current: _c, measuredAt: _m, ...rest } = check
+    const { current: _c, state: _s, measuredAt: _m, ...rest } = check
     const before = stored.guardrails.find(r => r.id === rail.id)?.check
     const same = before?.type === 'metric' && before.source.connectorId === check.source.connectorId && before.source.metricKey === check.source.metricKey
     return {
@@ -284,6 +315,7 @@ export async function setProjectGoals(projectId: string, userId: string, body: u
       check: {
         ...rest,
         ...(same && before.current !== undefined ? { current: before.current } : {}),
+        ...(same && before.state ? { state: before.state } : {}),
         ...(same && before.measuredAt ? { measuredAt: before.measuredAt } : {}),
       },
     }
