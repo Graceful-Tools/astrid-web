@@ -4,7 +4,8 @@
  * (Cargo.lock), Gradle (gradle.lockfile) and NuGet (packages.lock.json), in this repo or any repo it is run
  * from (the other app repos call .github/workflows/socket-gate-reusable.yml); `add` is npm's.
  *
- *   npm run deps:add -- <name>[@version] [...] [--save-dev]
+ *   npm run deps:add -- <name>[@version] [...] [--save-dev] [--cwd <dir>]
+ *     --cwd adds to a package with its own lockfile (packages/astrid-sdk) instead of the root.
  *     Resolve into package.json and package-lock.json only (nothing downloaded to node_modules,
  *     no install scripts), ask Socket about every package version that would be new, transitive
  *     ones included, and run `npm ci` only if all pass. A refusal restores both files.
@@ -20,6 +21,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
+import { posix } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { parseEnv } from 'node:util'
 import { GATED_FILES, addedPackages, checkPackages, formatReport, packageKey, packagesForFile, specProblem } from './lib/socket-package-gate.mjs'
@@ -94,26 +96,34 @@ async function check(args) {
 
 async function add(args) {
   const dev = args.includes('--save-dev') || args.includes('-D')
-  const specs = args.filter((arg) => !arg.startsWith('-'))
-  if (specs.length === 0) throw new Error('Usage: deps:add -- <name>[@version] [...] [--save-dev]')
+  const cwdAt = args.indexOf('--cwd')
+  const dir = cwdAt >= 0 ? (args[cwdAt + 1] ?? '') : ''
+  if (cwdAt >= 0 && (!dir || dir.startsWith('-') || posix.isAbsolute(dir) || posix.normalize(dir).startsWith('..'))) {
+    throw new Error('--cwd takes a directory inside this repo, such as packages/astrid-sdk')
+  }
+  const specs = args.filter((arg, index) => !arg.startsWith('-') && !(cwdAt >= 0 && index === cwdAt + 1))
+  if (specs.length === 0) throw new Error('Usage: deps:add -- <name>[@version] [...] [--save-dev] [--cwd <dir>]')
+  // git paths stay root-relative (additionsSince lists files from the root); only npm runs in `dir`.
+  const files = ['package.json', 'package-lock.json'].map((file) => (dir ? posix.join(dir, file) : file))
+  const npmOptions = { stdio: 'inherit', ...(dir ? { cwd: dir } : {}) }
   const problems = specs.map(specProblem).filter(Boolean)
   if (problems.length > 0) {
     console.error(problems.map((problem) => `Socket gate: ${problem}`).join('\n'))
     return EXIT_REFUSED
   }
   // A refusal restores these two files, so they must have nothing uncommitted to lose.
-  if (git(['status', '--porcelain', '--', 'package.json', 'package-lock.json']).trim()) {
-    console.error('Socket gate: package.json or package-lock.json has uncommitted changes. Commit or stash them first.')
+  if (git(['status', '--porcelain', '--', ...files]).trim()) {
+    console.error(`Socket gate: ${files.join(' or ')} has uncommitted changes. Commit or stash them first.`)
     return EXIT_REFUSED
   }
-  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', ...(dev ? ['--save-dev'] : []), ...specs], { stdio: 'inherit' })
+  execFileSync('npm', ['install', '--package-lock-only', '--ignore-scripts', ...(dev ? ['--save-dev'] : []), ...specs], npmOptions)
   const status = await gate(additionsSince('HEAD'))
   if (status !== 0) {
-    git(['checkout', '--', 'package.json', 'package-lock.json'])
-    console.error('Socket gate: nothing was installed; package.json and package-lock.json are restored.')
+    git(['checkout', '--', ...files])
+    console.error(`Socket gate: nothing was installed; ${files.join(' and ')} are restored.`)
     return status
   }
-  execFileSync('npm', ['ci'], { stdio: 'inherit' })
+  execFileSync('npm', ['ci'], npmOptions)
   return 0
 }
 

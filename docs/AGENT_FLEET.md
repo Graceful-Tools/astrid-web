@@ -70,6 +70,13 @@ CLI logins; GitHub starts its built-in Copilot worker through native assignment.
 
 `tests/rules/fixall-harness-parity.test.ts` holds the adapters to this.
 
+**Copilot in the agent runner (ADEV-237).** `astrid-agent run --harness copilot` runs a
+Copilot SDK session (`@microsoft/copilot-sdk`, in `packages/astrid-sdk` only), with Astrid's
+MCP server as its one tool and a permission handler that refuses anything outside the
+worktree. It falls back to `copilot -p` when the SDK cannot start. Add a package to that
+subpackage with `npm run deps:add -- <name>@<version> --cwd packages/astrid-sdk`. Details:
+[packages/astrid-sdk/README.md](../packages/astrid-sdk/README.md).
+
 An `agent-run.yml` run fails unless the agent's last line is `RESULT: OK` or `RESULT: SKIPPED` (see `.github/agent-run-prompt.md`).
 
 ### Due-first queue selection (opt-in)

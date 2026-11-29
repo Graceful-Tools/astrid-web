@@ -8,6 +8,7 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import { appendFileSync } from 'node:fs'
 
 import type { AstridClient } from './client.js'
+import { startCopilotSession } from './copilot-session.js'
 import type { AstridTask } from './types.js'
 
 export type Harness = 'claude' | 'codex' | 'copilot' | 'custom'
@@ -58,6 +59,10 @@ export interface HarnessProcess {
   /** Resolves to the exit code; null when killed by a signal. */
   exited: Promise<number | null>
   kill: () => void
+  /** Why it failed, in its own words (the Copilot SDK session's error text). */
+  failure?: () => string | undefined
+  /** When it last did anything. A heartbeat is sent only while this is within the lease. */
+  lastActivityAt?: () => number
 }
 
 export interface RunDeps {
@@ -65,6 +70,12 @@ export interface RunDeps {
   env: Record<string, string | undefined>
   log: (line: string) => void
   start?: (argv: string[], env: Record<string, string | undefined>, shell: boolean) => HarnessProcess
+  /**
+   * Start the Copilot SDK session (ADEV-237). Rejecting means the SDK cannot run here, and
+   * the `copilot -p` spawn takes over. Defaults to the real SDK, unless `start` is injected
+   * (a test's fake spawn), in which case there is no session.
+   */
+  startCopilot?: (prompt: string, env: Record<string, string | undefined>) => Promise<HarnessProcess>
 }
 
 const DEFAULT_LEASE_SECONDS = 900
@@ -178,21 +189,38 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
     ASTRID_AGENT: options.agent,
   }
   const start = deps.start ?? defaultStart
-  const proc = options.harness === 'custom'
+  let proc: HarnessProcess | undefined
+  if (options.harness === 'copilot') {
+    const startCopilot = deps.startCopilot ?? (deps.start ? undefined : (text: string, vars: Record<string, string | undefined>) => startCopilotSession(text, vars, { log }))
+    if (startCopilot) {
+      try {
+        proc = await startCopilot(prompt, env)
+      } catch (error) {
+        log(`COPILOT_SDK: could not start (${error instanceof Error ? error.message : String(error)}); falling back to copilot -p`)
+      }
+    }
+  }
+  proc ??= options.harness === 'custom'
     ? start([options.command as string], env, true)
     : start(harnessArgv(options.harness, prompt), env, false)
+  const running = proc
 
   let lost = false
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS
   // A fixall claim has no lease to renew; a heartbeat would answer "not yours" and stop the harness.
   const timer = options.fixall ? undefined : setInterval(() => {
+    // A session that has done nothing for a whole lease is hung: let the lease expire.
+    if (running.lastActivityAt && Date.now() - running.lastActivityAt() > leaseSeconds * 1000) {
+      log(`HEARTBEAT_SKIPPED ${taskId}: no ${options.harness} activity within the lease`)
+      return
+    }
     client.heartbeatTask(taskId, { agentMailbox: options.agent, ...(options.leaseSeconds ? { leaseSeconds } : {}) })
       .then(result => {
         if (result.outcome === 'renewed') return
         // The claim is gone: another worker may hold the task, so stop working for it.
         lost = true
         log(`HEARTBEAT_LOST ${taskId}: ${result.outcome}`)
-        proc.kill()
+        running.kill()
       })
       // A failed heartbeat is not a lost claim; the next tick tries again.
       .catch(error => log(`HEARTBEAT ${taskId}: ${error instanceof Error ? error.message : String(error)}`))
@@ -200,7 +228,7 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
 
   let code: number | null
   try {
-    code = await proc.exited
+    code = await running.exited
   } finally {
     if (timer) clearInterval(timer)
   }
@@ -208,7 +236,7 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
   if (lost) return { kind: 'lost', taskId }
   if (code === 0) return { kind: 'done', taskId }
 
-  const reason = `the ${options.harness} harness exited ${code === null ? 'on a signal' : `with code ${code}`}`
+  const reason = running.failure?.() ?? `the ${options.harness} harness exited ${code === null ? 'on a signal' : `with code ${code}`}`
   if (options.fixall) {
     // The worker's release step gives it back, with the branch it left (ASTRID_FIXALL_CLAIMS_FILE).
     await client.addComment(taskId, `Agent run failed: ${reason}. The worker's release step returns the task.`).catch(() => undefined)
