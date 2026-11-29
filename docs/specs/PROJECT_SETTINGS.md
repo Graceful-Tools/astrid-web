@@ -137,6 +137,12 @@ List settings then holds only list things:
 How policy resolves does not change: a list's override wins over the project, which wins over
 the default.
 
+**Built (ADEV-430), behind `project_settings`.** With the flag on, list settings shows the
+one-row Board View, no Statuses tab and the "Follows the project" agent policy line; the project
+screen gains Agents, Statuses and Lists, and Basics gains the task ID prefix. Creating a board
+from a list still asks for the prefix there, since no project exists yet to rename. Off, list
+settings is unchanged.
+
 ## 4. Data sources
 
 The section is today's `ProjectConnectionsSection` (add, test, remove), on its own, renamed
@@ -146,6 +152,20 @@ from "Connections" (ADEV-415).
 `kind: "metric"` only, and nothing else in the web UI appears to create the other two.
 ADEV-431 confirms that and, if so, lets "Add" choose the kind. Each row shows its kind and
 what uses it.
+
+**Confirmed on `main`, 2026-11-29 (ADEV-431):** the web form sent `kind: "metric"` and nothing
+else in the web UI posted to `/api/v1/projects/:id/connectors`, so an experiment or estimator
+source could not be added from the web (only through the API). Now "Add" has a kind chooser
+(Metrics, Experiments, Estimates) listing that kind's services from `/api/v1/capabilities` →
+`goalSignals` (`metricSources`, `experimentSources`, `estimators`). Notes:
+
+- The built-in estimator is not a connector and is not offered. Estimates read the
+  environment's estimator services directly, so an estimator row records the project's choice
+  of service and has no other effect yet.
+- A custom endpoint is offered for metrics and experiments, not estimates.
+- Test is shown for metric rows only; the server tests nothing else yet.
+- Each row shows its kind and `usedBy`: goals and metric guardrails bound to it, and tasks
+  linked to its experiments (`listConnectors`).
 
 ## 5. Agent autonomy presets
 
@@ -188,6 +208,15 @@ The acceptance test for the whole change: **every row below is present on the pr
 - Any change to boards, lists, statuses or the Waiting rules.
 - Any change to what goals, guardrails, signals or the policy do, beyond §2.
 - The native apps.
+
+## Built so far (ADEV-434)
+
+The editor now asks only for what §2 lists. Direction is inferred from the target against the
+reading (`inferDirection`), a guardrail is enforced exactly when it has a data source, and a
+hand-entered current value stays visible, read-only. Baseline defaults to the first reading and
+staleness to 48 hours, as `lib/goals-guardrails.ts` already does for a metric with neither. Stored
+values are untouched. Reading a **state** from a metric is the contract change recorded in
+GOALS_GUARDRAILS_SIGNALS.md and is a follow-up task.
 
 ## Tasks
 

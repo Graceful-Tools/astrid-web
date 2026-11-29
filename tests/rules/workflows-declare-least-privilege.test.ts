@@ -31,6 +31,18 @@ describe('workflows declare least-privilege tokens (ADEV-374)', () => {
     expect(jobsWithoutPermissions(text)).toEqual([])
   })
 
+  it('ADEV-438: pins every service and container image by digest', () => {
+    // A tag like postgres:15 is whatever was pushed last, inside a job that may hold secrets.
+    const unpinned: string[] = []
+    for (const f of files) {
+      for (const line of readFileSync(join(dir, f), 'utf8').split('\n')) {
+        const m = line.match(/^\s+image:\s+(\S+)/)
+        if (m && !m[1].includes('${{') && !/@sha256:[0-9a-f]{64}$/.test(m[1])) unpinned.push(`${f}: ${m[1]}`)
+      }
+    }
+    expect(unpinned).toEqual([])
+  })
+
   it('pins the Vercel CLI to a version, never latest', () => {
     const offenders = files.filter(f => /vercel@latest/.test(readFileSync(join(dir, f), 'utf8')))
     expect(offenders).toEqual([])

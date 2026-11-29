@@ -223,7 +223,7 @@ export function compareVerification(
     const check = rail.check
     if (rail.kind !== 'enforced' || check?.type !== 'metric') continue
     const hadBaseline = base.guardrails.find(g => g.id === rail.id)
-    const fresh = finite(check.current) && !!check.measuredAt && isReadingFresh(check.measuredAt, check.staleAfterHours, now) && sinceDeploy(check.measuredAt)
+    const fresh = (finite(check.current) || !!check.state) && !!check.measuredAt && isReadingFresh(check.measuredAt, check.staleAfterHours, now) && sinceDeploy(check.measuredAt)
     if (!fresh) {
       if (hadBaseline) findings.push({ kind: 'guardrail', id: rail.id, outcome: 'unknown', before: hadBaseline.value, text: `${rail.statement}: no fresh reading since the deploy` })
       continue
@@ -231,8 +231,9 @@ export function compareVerification(
     const reason = metricCheckViolation(check as MetricGuardrailCheck, now)
     if (reason !== null) {
       findings.push({ kind: 'guardrail', id: rail.id, outcome: 'breached', before: hadBaseline?.value, after: check.current, text: `${rail.statement}: ${reason}` })
-    } else if (hadBaseline) {
-      findings.push({ kind: 'guardrail', id: rail.id, outcome: 'held', before: hadBaseline.value, after: check.current, text: `${rail.statement}: holds (${check.current})` })
+    } else if (hadBaseline || check.state) {
+      // A state has no number to baseline: a fresh `ok` since the deploy is what holding means.
+      findings.push({ kind: 'guardrail', id: rail.id, outcome: 'held', before: hadBaseline?.value, after: check.current, text: `${rail.statement}: holds (${check.state ?? check.current})` })
     }
   }
 

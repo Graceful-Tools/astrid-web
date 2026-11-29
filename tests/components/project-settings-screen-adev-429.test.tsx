@@ -12,7 +12,12 @@ import { render, screen, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPatch: vi.fn() }))
 vi.mock('@/lib/api', () => api)
-vi.mock('@/lib/client-projects', () => ({ renameLoadedProject: vi.fn() }))
+vi.mock('@/lib/client-projects', () => ({
+  renameLoadedProject: vi.fn(),
+  fetchProjects: vi.fn(async () => []),
+  updateLoadedProject: vi.fn(),
+}))
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1' } } }) }))
 const flags = vi.hoisted(() => ({ on: true }))
 vi.mock('@/contexts/feature-flag-context', () => ({
   useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_settings' && flags.on }),
@@ -50,16 +55,17 @@ describe('ADEV-429 project settings screen', () => {
       />,
     )
 
-  it('ADEV-429: sections run Goals & guardrails, Data sources, Basics, with links to each', async () => {
+  it('ADEV-429/430: sections run Goals & guardrails, Data sources, Agents, Statuses, Lists, Basics, with links to each', async () => {
     open()
-    const sections = [
-      screen.getByTestId('project-settings-section-goals'),
-      screen.getByTestId('project-settings-section-sources'),
-      screen.getByTestId('project-settings-section-basics'),
-    ]
-    expect(sections[0].compareDocumentPosition(sections[1]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(sections[1].compareDocumentPosition(sections[2]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    expect(screen.getByTestId('project-settings-nav').querySelectorAll('a')).toHaveLength(3)
+    const sections = ['goals', 'sources', 'agents', 'statuses', 'lists', 'basics'].map(id =>
+      screen.getByTestId(`project-settings-section-${id}`),
+    )
+    sections.slice(1).forEach((section, index) => {
+      expect(sections[index].compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    })
+    expect(screen.getByTestId('project-settings-nav').querySelectorAll('a')).toHaveLength(6)
+    // How ideas are judged sits inside Goals & guardrails, beside the goals (ADEV-430).
+    expect(sections[0].contains(screen.getByTestId('project-settings-judged'))).toBe(true)
     expect(screen.getByTestId('project-settings-name')).toBeTruthy()
     expect(screen.getByTestId('project-settings-description')).toBeTruthy()
   })

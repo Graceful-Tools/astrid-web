@@ -125,7 +125,11 @@ export async function pollGoalMetrics(options: { fetchImpl?: typeof fetch; now?:
           project.id,
           project.ownerId,
           goal.id,
-          { value: reading.value, ...(goal.metric?.unit || !reading.unit ? {} : { unit: reading.unit }), at: reading.at, externalId: `${connector.id}:${source.metricKey}:${reading.at}` },
+          {
+            ...(reading.state ? { state: reading.state } : { value: reading.value, ...(goal.metric?.unit || !reading.unit ? {} : { unit: reading.unit }) }),
+            at: reading.at,
+            externalId: `${connector.id}:${source.metricKey}:${reading.at}`,
+          },
           connector.id,
           'pull',
         )
@@ -137,7 +141,7 @@ export async function pollGoalMetrics(options: { fetchImpl?: typeof fetch; now?:
         summary.guardrailsUpdated += await recordGuardrailReading(
           project.id,
           { connectorId: connector.id, metricKey: key },
-          { value: reading.value!, at: new Date(reading.at!) },
+          reading.state ? { state: reading.state, at: new Date(reading.at!) } : { value: reading.value!, at: new Date(reading.at!) },
         )
       }
       const unknown = result.readings.filter(r => r.status === 'unknown_metric').map(r => r.key)
@@ -155,7 +159,7 @@ export async function pollGoalMetrics(options: { fetchImpl?: typeof fetch; now?:
 
 /** A reading worth writing: a number, newer than what is stored, and not already past its freshness window. */
 function usable(reading: MetricReading, staleAfterHours: number | undefined, storedAt: string | undefined, now: Date): boolean {
-  if (reading.status !== 'ok' || reading.value === undefined || !reading.at) return false
+  if (reading.status !== 'ok' || (reading.value === undefined && !reading.state) || !reading.at) return false
   if (!isReadingFresh(reading.at, staleAfterHours, now)) return false
   const stored = storedAt ? Date.parse(storedAt) : NaN
   return Number.isNaN(stored) || stored <= Date.parse(reading.at)

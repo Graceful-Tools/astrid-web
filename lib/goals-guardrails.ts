@@ -46,6 +46,10 @@ export interface ProjectGoal {
   metric?: GoalMetric | null
 }
 
+export const METRIC_STATES = ['ok', 'breached'] as const
+export type MetricState = (typeof METRIC_STATES)[number]
+export const isMetricState = (v: unknown): v is MetricState => METRIC_STATES.includes(v as MetricState)
+
 /** A goal's measure as numbers, with an optional outside source to read it from. */
 export interface GoalMetric {
   unit?: string
@@ -55,6 +59,11 @@ export interface GoalMetric {
   baseline?: number
   /** Written by the server. */
   current?: number
+  /**
+   * A source that answers ok / breached instead of a number (ADEV-445). Written by the server and
+   * shown read-only; a numeric `current` and a `state` never stand together.
+   */
+  state?: MetricState
   /** ISO timestamp. Written by the server. */
   measuredAt?: string
   source?: { connectorId: string; metricKey: string }
@@ -99,11 +108,13 @@ export interface PolicyGuardrailCheck {
 export interface MetricGuardrailCheck {
   type: 'metric'
   source: { connectorId: string; metricKey: string }
-  /** The reading must be `<=` or `>=` the threshold to pass. */
-  op: '<=' | '>='
-  threshold: number
+  /** The reading must be `<=` or `>=` the threshold to pass. Absent on a source that answers a state. */
+  op?: '<=' | '>='
+  threshold?: number
   unit?: string
   current?: number
+  /** A source that answers ok / breached needs no limit: `breached` is the violation (ADEV-445). */
+  state?: MetricState
   /** ISO timestamp. */
   measuredAt?: string
   /** How old `current` may get before it is unknown. Default 48. */
@@ -220,6 +231,10 @@ function parseMetric(raw: unknown): GoalMetric | null {
     if (!finite(raw[key])) return null
     metric[key] = raw[key] as number
   }
+  if (raw.state !== undefined && raw.state !== null) {
+    if (!isMetricState(raw.state)) return null
+    metric.state = raw.state
+  }
   const measuredAt = text(raw.measuredAt)
   if (measuredAt) {
     if (Number.isNaN(Date.parse(measuredAt))) return null
@@ -244,13 +259,22 @@ function parseMetricCheck(raw: Record<string, unknown>): MetricGuardrailCheck | 
   const connectorId = text(raw.source.connectorId)
   const metricKey = text(raw.source.metricKey)
   if (!connectorId || !metricKey) return null
-  if (raw.op !== '<=' && raw.op !== '>=') return null
-  if (!finite(raw.threshold)) return null
   const check: MetricGuardrailCheck = {
     type: 'metric',
     source: { connectorId: connectorId.slice(0, ID_MAX_CHARS), metricKey: metricKey.slice(0, FIELD_MAX_CHARS) },
-    op: raw.op,
-    threshold: raw.threshold,
+  }
+  // A limit is both halves or neither: a source that answers a state needs none (ADEV-445).
+  const hasOp = raw.op !== undefined && raw.op !== null
+  const hasThreshold = raw.threshold !== undefined && raw.threshold !== null
+  if (hasOp !== hasThreshold) return null
+  if (hasOp) {
+    if ((raw.op !== '<=' && raw.op !== '>=') || !finite(raw.threshold)) return null
+    check.op = raw.op
+    check.threshold = raw.threshold
+  }
+  if (raw.state !== undefined && raw.state !== null) {
+    if (!isMetricState(raw.state)) return null
+    check.state = raw.state
   }
   const unit = text(raw.unit)
   if (unit) check.unit = unit.slice(0, FIELD_MAX_CHARS)
@@ -467,13 +491,42 @@ export function withMeasurement(
     ...(extra.source ? { source: extra.source } : {}),
     ...(extra.externalId ? { externalId: extra.externalId } : {}),
   }
-  const metric = goal.metric && num !== undefined ? { ...goal.metric, current: num, measuredAt: entry.at } : goal.metric
+  const { state: _state, ...numeric } = goal.metric ?? { direction: 'up' as const }
+  const metric = goal.metric && num !== undefined ? { ...numeric, current: num, measuredAt: entry.at } : goal.metric
   return {
     ...goal,
     current: next,
     ...(metric ? { metric } : {}),
     history: [...(goal.history ?? []), entry].slice(-GOAL_HISTORY_MAX),
   }
+}
+
+/**
+ * Record a state reading (ok / breached) on a goal whose source answers one (ADEV-445). Read-only in
+ * the editor: it replaces any numeric `current` rather than sitting beside it, and the history keeps
+ * the word. A goal with no metric block has nowhere to hold it, so it comes back unchanged.
+ */
+export function withState(
+  goal: ProjectGoal,
+  state: MetricState,
+  by: string,
+  at: Date,
+  taskId?: string,
+  extra: { source?: GoalMeasurementSource; externalId?: string } = {},
+): ProjectGoal {
+  if (!goal.metric) return goal
+  const { current: _current, ...metric } = goal.metric
+  const next = { ...goal, current: state, metric: { ...metric, state, measuredAt: at.toISOString() } }
+  if (goal.current === state) return next
+  const entry: GoalMeasurement = {
+    value: state,
+    by,
+    at: at.toISOString(),
+    ...(taskId ? { taskId } : {}),
+    ...(extra.source ? { source: extra.source } : {}),
+    ...(extra.externalId ? { externalId: extra.externalId } : {}),
+  }
+  return { ...next, history: [...(goal.history ?? []), entry].slice(-GOAL_HISTORY_MAX) }
 }
 
 function firstNumber(v: string | undefined): number | null {
@@ -591,10 +644,17 @@ export function guardrailViolations(
  */
 export function metricCheckViolation(check: MetricGuardrailCheck, now: Date = new Date()): string | null {
   const unit = check.unit ? (/^[%°]/.test(check.unit) ? check.unit : ` ${check.unit}`) : ''
+  if (check.state) {
+    if (!isReadingFresh(check.measuredAt, check.staleAfterHours, now)) {
+      return `the metric's last state (${check.state}, ${check.measuredAt ?? 'undated'}) is stale, so it is unknown`
+    }
+    return check.state === 'breached' ? 'the metric reports breached' : null
+  }
   if (!finite(check.current)) return 'the metric has no reading yet, so it is unknown'
   if (!isReadingFresh(check.measuredAt, check.staleAfterHours, now)) {
     return `the metric's last reading (${check.current}${unit}, ${check.measuredAt ?? 'undated'}) is stale, so it is unknown`
   }
+  if (!check.op || !finite(check.threshold)) return 'the metric has no limit to compare against, so it is unknown'
   const passes = check.op === '<=' ? check.current <= check.threshold : check.current >= check.threshold
   if (passes) return null
   return `the metric reads ${check.current}${unit} but this guardrail needs it ${check.op} ${check.threshold}${unit}`

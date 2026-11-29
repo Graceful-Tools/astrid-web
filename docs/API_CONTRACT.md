@@ -714,6 +714,10 @@ webhook task and the agent queue), and over MCP with `get_project_goals { listId
   string; `at` an ISO time, default now). It records `num`, and updates `metric.current` / `measuredAt` when
   the goal has a `metric`. **A repeated `externalId` already in the goal's history is a no-op** (200, same
   body). `{ current }` still works.
+- The measure `PUT` also accepts `{ state: "ok" | "breached", at?, externalId?, taskId? }` in place of
+  `value` (ADEV-445), for a goal whose source answers a state. Needs the goal to have a `metric`; it sets
+  `metric.state` and drops `metric.current`. Sending both `value` and `state` is a 400. A guardrail's metric
+  check may likewise omit `op` / `threshold` and read a `state`: `breached` is a violation.
 - GET adds `workByGoal: { [goalId]: taskCount }`: tasks of the project linked to the goal (see
   *Goal links* below), directly or through a list. Agents end a completion or handback report with a
   `GOAL: g1, g2` line, which links the task.

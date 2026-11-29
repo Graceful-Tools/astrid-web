@@ -13,6 +13,7 @@ import { Lock, Unlock, Users, Settings, KanbanSquare, BarChart3 } from "lucide-r
 import { ListInsightsPanel } from "./list-insights/ListInsightsPanel"
 import { GoalChips } from "./projects/GoalChips"
 import { useProjectMode } from "@/hooks/use-project-mode"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
 
 interface ListSettingsPopoverProps {
   list: TaskList
@@ -72,7 +73,9 @@ export function ListSettingsPopover({
 
   // The Statuses tab manages board columns — only relevant when this list has a
   // board enabled and the viewer can edit settings.
-  const showStatusesTab = canEditSettings && Boolean(list.projectId)
+  // With the project settings screen on, statuses are edited there (ADEV-430).
+  const projectScreen = useFeatureFlags().isEnabled("project_settings")
+  const showStatusesTab = canEditSettings && Boolean(list.projectId) && !projectScreen
 
   // Insights (AWTD-1329) are for everyone who can see the list — but a saved
   // filter has no tasks of its own to report on.

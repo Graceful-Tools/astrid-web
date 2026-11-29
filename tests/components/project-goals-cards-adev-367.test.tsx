@@ -8,7 +8,7 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
-import { ProjectGoalsEditor, withoutDraftIds } from '@/components/projects/ProjectGoalsEditor'
+import { ProjectGoalsEditor, inferDirection, withoutDraftIds } from '@/components/projects/ProjectGoalsEditor'
 
 const HOUR = 3_600_000
 const iso = (hoursAgo: number) => new Date(Date.now() - hoursAgo * HOUR).toISOString()
@@ -31,9 +31,20 @@ describe('ADEV-367 goals editor cards', () => {
   it('labels the goal fields', () => {
     render(<ProjectGoalsEditor value={value} onChange={() => {}} />)
     const labels = Array.from(screen.getAllByTestId('project-goal-row')[0].querySelectorAll('label')).map(l => l.textContent)
-    for (const label of ['Goal', 'Measure', 'From: metric connector', 'From: metric key', 'Better when', 'Target', 'Unit', 'Target date', 'Current']) {
-      expect(labels).toContain(label)
-    }
+    for (const label of ['Goal', 'Read it from: data source', 'Metric', 'Target', 'Target date']) expect(labels).toContain(label)
+    for (const gone of ['Measure', 'Better when', 'Unit', 'Current']) expect(labels).not.toContain(gone)
+  })
+
+  it('ADEV-434: infers which way is better from the target against the reading', () => {
+    expect(inferDirection(0, 3, 'up')).toBe('down')
+    expect(inferDirection(99, 3, 'down')).toBe('up')
+    expect(inferDirection(5, undefined, 'down')).toBe('down')
+    expect(inferDirection(5, undefined, undefined)).toBe('up')
+    const onChange = vi.fn()
+    const metric = { direction: 'up' as const, current: 7, source: { connectorId: 'c', metricKey: 'k' } }
+    render(<ProjectGoalsEditor value={{ goals: [{ id: 'g1', statement: 'A', metric }], guardrails: [] }} onChange={onChange} />)
+    fireEvent.change(screen.getByTestId('project-goal-target'), { target: { value: '2' } })
+    expect(onChange.mock.calls[0][0].goals[0].metric).toMatchObject({ direction: 'down', target: 2, current: 7 })
   })
 
   it('a number target also sets metric.target and starts the metric; words stay prose', () => {
@@ -45,18 +56,29 @@ describe('ADEV-367 goals editor cards', () => {
     expect(onChange.mock.calls[1][0].goals[0].metric).toBeUndefined()
   })
 
-  it('labels the enforced guardrail check and writes a metric check', () => {
+  it('ADEV-434: linking a data source makes a guardrail enforced and asks for the limit', () => {
     const onChange = vi.fn()
-    render(<ProjectGoalsEditor value={value} onChange={onChange} />)
+    const stated = { ...value, guardrails: [{ id: 'r1', statement: 'Stay legal', kind: 'stated' as const }] }
+    const { rerender } = render(<ProjectGoalsEditor value={stated} onChange={onChange} />)
+    expect(screen.queryByTestId('project-guardrail-check')).toBeNull()
+    const source = within(screen.getByTestId('project-guardrail-source'))
+    fireEvent.change(source.getByLabelText('Read it from: data source'), { target: { value: 'sentry' } })
+    const linked = onChange.mock.calls[0][0].guardrails[0]
+    expect(linked).toMatchObject({ kind: 'enforced', check: { type: 'metric', source: { connectorId: 'sentry', metricKey: '' }, op: '<=' } })
+
+    rerender(<ProjectGoalsEditor value={{ ...value, guardrails: [linked] }} onChange={onChange} />)
     const check = within(screen.getByTestId('project-guardrail-check'))
-    for (const label of ['Measure: connector', 'Measure: key', 'Limit', 'Threshold', 'Unit']) expect(check.getByLabelText(label)).toBeTruthy()
+    for (const label of ['Limit', 'Threshold']) expect(check.getByLabelText(label)).toBeTruthy()
     fireEvent.change(check.getByLabelText('Threshold'), { target: { value: '20' } })
-    expect(onChange.mock.calls[0][0].guardrails[0].check).toMatchObject({ type: 'metric', op: '<=', threshold: 20 })
+    expect(onChange.mock.calls[1][0].guardrails[0].check).toMatchObject({ type: 'metric', op: '<=', threshold: 20 })
   })
 
-  it('shows no check fields for a stated guardrail', () => {
-    render(<ProjectGoalsEditor value={{ ...value, guardrails: [{ id: 'r1', statement: 'x', kind: 'stated' }] }} onChange={() => {}} />)
-    expect(screen.queryByTestId('project-guardrail-check')).toBeNull()
+  it('ADEV-434: clearing the data source makes a guardrail stated again', () => {
+    const onChange = vi.fn()
+    const rail = { id: 'r1', statement: 'x', kind: 'enforced' as const, check: { type: 'metric' as const, source: { connectorId: 'c', metricKey: '' }, op: '<=' as const, threshold: 1 } }
+    render(<ProjectGoalsEditor value={{ ...value, guardrails: [rail] }} onChange={onChange} />)
+    fireEvent.change(within(screen.getByTestId('project-guardrail-source')).getByLabelText('Read it from: data source'), { target: { value: '' } })
+    expect(onChange.mock.calls[0][0].guardrails[0]).toMatchObject({ kind: 'stated', check: undefined })
   })
 
   it('withoutDraftIds leaves out a source or check with only half typed', () => {
@@ -77,8 +99,8 @@ describe('ProjectGoalsEditor metric block (ADEV-276, ADEV-367)', () => {
     edit({ metric: { direction: 'down', source: { connectorId: 'sentry', metricKey: 'p95' }, measuredAt: iso(3), current: 2 } })
     expect(screen.getByTestId('project-goal-current').textContent).toContain('2')
     expect(screen.getByTestId('project-goal-freshness').className).not.toContain('text-danger')
-    expect((screen.getByLabelText('From: metric connector') as HTMLInputElement).value).toBe('sentry')
-    expect((screen.getByLabelText('From: metric key') as HTMLInputElement).value).toBe('p95')
+    expect((screen.getByLabelText('Read it from: data source') as HTMLInputElement).value).toBe('sentry')
+    expect((screen.getByLabelText('Metric') as HTMLInputElement).value).toBe('p95')
   })
 
   it('marks an old reading stale', () => {
@@ -91,21 +113,13 @@ describe('ProjectGoalsEditor metric block (ADEV-276, ADEV-367)', () => {
     expect(screen.queryByTestId('project-goal-current')).toBeNull()
   })
 
-  it('edits the metric, keeping server-written keys, and clears it', () => {
+  it('ADEV-434: keeps server-written keys when the data source changes, and shows the unit with the reading', () => {
     const onChange = vi.fn()
-    const metric = { direction: 'up' as const, current: 7, measuredAt: iso(1), source: { connectorId: 'c', metricKey: 'k' } }
-    const { rerender } = render(
-      <ProjectGoalsEditor value={{ goals: [{ id: 'g1', statement: 'A' }], guardrails: [] }} onChange={onChange} />,
-    )
-    // Entering a unit starts the metric; there is no separate step.
-    fireEvent.change(screen.getByTestId('project-goal-unit'), { target: { value: '%' } })
-    expect(onChange.mock.calls[0][0].goals[0].metric).toEqual({ direction: 'up', unit: '%' })
-
-    rerender(<ProjectGoalsEditor value={{ goals: [{ id: 'g1', statement: 'A', metric }], guardrails: [] }} onChange={onChange} />)
-    fireEvent.change(screen.getByTestId('project-goal-metric-baseline'), { target: { value: '3' } })
-    expect(onChange.mock.calls[1][0].goals[0].metric).toEqual({ ...metric, baseline: 3 })
-
-    fireEvent.click(screen.getByTestId('project-goal-remove-metric'))
-    expect(onChange.mock.calls[2][0].goals[0].metric).toBeNull()
+    const metric = { direction: 'up' as const, current: 7, unit: '%', measuredAt: iso(1), source: { connectorId: 'c', metricKey: 'k' } }
+    render(<ProjectGoalsEditor value={{ goals: [{ id: 'g1', statement: 'A', metric }], guardrails: [] }} onChange={onChange} />)
+    expect(screen.getByTestId('project-goal-current').textContent).toContain('7 %')
+    fireEvent.change(screen.getByLabelText('Metric'), { target: { value: 'k2' } })
+    expect(onChange.mock.calls[0][0].goals[0].metric).toEqual({ ...metric, source: { connectorId: 'c', metricKey: 'k2' } })
+    expect(screen.queryByTestId('project-goal-metric-baseline')).toBeNull()
   })
 })
