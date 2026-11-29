@@ -4,11 +4,19 @@
  * whichever is newer: the newest comment by someone else, or the assignment someone else made.
  * The same rule as astrid-ios `ReplyHandBack.swift`.
  */
-import { describe, it, expect } from 'vitest'
-import { handBackMailbox, handBackTarget } from '@/lib/reply-hand-back'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, it, expect } from 'vitest'
+import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
+import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
+import { handBackTarget } from '@/lib/reply-hand-back'
 import type { Comment, Task, TaskAssignedBy, User } from '@/types/task'
 
-const me: User = { id: 'me', name: 'Jon', email: 'jon@example.com', createdAt: new Date() }
+// The rule is astrid-core's (ADEV-408): the browser door answers it, installed here from the vendored build.
+const core = loadCoreRulesFrom(path.join(process.cwd(), 'packages', 'astrid-rules'))
+beforeEach(() => resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: () => true }))
+afterEach(() => resetBrowserCoreRulesForTests())
+
+const me: User ={ id: 'me', name: 'Jon', email: 'jon@example.com', createdAt: new Date() }
 const person: User = { id: 'pat', name: 'Pat', email: 'pat@example.com', createdAt: new Date() }
 const claude: TaskAssignedBy = { id: 'ai-agent-claude', name: 'Claude', image: null, isAIAgent: true }
 
@@ -130,10 +138,4 @@ describe('ADEV-393 AGENT-HANDBACK comments', () => {
     expect(handBackTarget(t, 'me')?.userId).toBe('ai-agent-claude')
   })
 
-  it('ADEV-393: the marker parse matches astrid-core marker_mailbox', () => {
-    expect(handBackMailbox('a\n  AGENT-HANDBACK:  claude  \nb')).toBe('claude')
-    expect(handBackMailbox('AGENT-HANDBACK:   ')).toBeNull()
-    expect(handBackMailbox('no marker')).toBeNull()
-    expect(handBackMailbox('see AGENT-HANDBACK: claude inline')).toBeNull()
-  })
 })

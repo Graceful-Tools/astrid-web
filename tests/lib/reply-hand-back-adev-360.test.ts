@@ -2,7 +2,10 @@
  * ADEV-360 — "Reply, Reassign & Ready": one tap posts the reply and hands the task back to
  * whoever asked. The same rule as astrid-ios `ReplyHandBack.swift`.
  */
-import { describe, it, expect, vi } from 'vitest'
+import path from 'node:path'
+import { afterEach, beforeEach, describe, it, expect, vi } from 'vitest'
+import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
+import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 import {
   handBackTarget,
   handBackTitleKey,
@@ -12,7 +15,12 @@ import {
 } from '@/lib/reply-hand-back'
 import type { Comment, Task, User } from '@/types/task'
 
-const me: User = { id: 'me', name: 'Jon', email: 'jon@example.com', createdAt: new Date() }
+// The rule is astrid-core's (ADEV-408): the browser door answers it, installed here from the vendored build.
+const core = loadCoreRulesFrom(path.join(process.cwd(), 'packages', 'astrid-rules'))
+beforeEach(() => resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: () => true }))
+afterEach(() => resetBrowserCoreRulesForTests())
+
+const me: User ={ id: 'me', name: 'Jon', email: 'jon@example.com', createdAt: new Date() }
 const agent: User = { id: 'agent', name: 'Claude', email: 'claude@example.com', createdAt: new Date(), isAIAgent: true }
 const person: User = { id: 'pat', name: 'Pat', email: 'pat@example.com', createdAt: new Date() }
 
