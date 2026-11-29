@@ -3248,6 +3248,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomia",
+      "person": "Lo fa una persona",
+      "ask": "Chiedere prima",
+      "own": "In autonomia",
+      "custom": "Personalizzato",
+      "help": "Una scorciatoia per le nove impostazioni qui sotto. Modificane una e qui compare Personalizzato. In autonomia continua a non consentire migrazioni distruttive né spese."
+    },
     "title": "Criterio degli agenti",
     "help": "Chi prende le attività pronte non assegnate, cosa possono fare gli agenti da soli e a chi chiedono. Gli agenti lo leggono prima di unire, distribuire o migrare.",
     "saveFailed": "Impossibile salvare il criterio degli agenti",

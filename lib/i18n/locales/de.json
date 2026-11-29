@@ -3248,6 +3248,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomie",
+      "person": "Eine Person erledigt es",
+      "ask": "Erst fragen",
+      "own": "Eigenständig",
+      "custom": "Benutzerdefiniert",
+      "help": "Eine Abkürzung für die neun Einstellungen unten. Ändere eine, und hier steht Benutzerdefiniert. Eigenständig erlaubt Agenten weiterhin keine destruktiven Migrationen und keine Geldausgaben."
+    },
     "title": "Agenten-Richtlinie",
     "help": "Wer nicht zugewiesene bereite Aufgaben übernimmt, was Agenten selbst tun dürfen und wen sie fragen. Agenten lesen dies vor dem Mergen, Deployen oder Migrieren.",
     "saveFailed": "Die Agenten-Richtlinie konnte nicht gespeichert werden",

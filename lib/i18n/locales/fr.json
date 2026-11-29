@@ -3248,6 +3248,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomie",
+      "person": "Une personne s'en charge",
+      "ask": "Demander d'abord",
+      "own": "De façon autonome",
+      "custom": "Personnalisé",
+      "help": "Un raccourci pour les neuf réglages ci-dessous. Modifiez-en un et Personnalisé s'affiche. De façon autonome n'autorise toujours ni migrations destructives ni dépenses."
+    },
     "title": "Politique des agents",
     "help": "Qui prend les tâches prêtes non attribuées, ce que les agents peuvent faire seuls et à qui ils demandent. Les agents la lisent avant de fusionner, déployer ou migrer.",
     "saveFailed": "Impossible d'enregistrer la politique des agents",

@@ -3248,6 +3248,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomie",
+      "person": "Een persoon doet het",
+      "ask": "Eerst vragen",
+      "own": "Zelfstandig",
+      "custom": "Aangepast",
+      "help": "Een snelkoppeling voor de negen instellingen hieronder. Wijzig er één en hier staat Aangepast. Zelfstandig staat destructieve migraties en geld uitgeven nog steeds niet toe."
+    },
     "title": "Agentbeleid",
     "help": "Wie niet-toegewezen klaarstaande taken oppakt, wat agents zelf mogen doen en wie ze vragen. Agents lezen dit voordat ze mergen, deployen of migreren.",
     "saveFailed": "Het agentbeleid kon niet worden opgeslagen",
