@@ -78,4 +78,14 @@ describe('TaskLeadingControl (task 2bb1b196)', () => {
     expect(screen.getByTestId('task-checkbox-art')).toHaveAttribute('data-checked', 'true')
     expect(screen.queryByText('U')).not.toBeInTheDocument()
   })
+
+  it('ADEV-425: draws initials on the accent fill in accent-text (core DS38)', () => {
+    renderControl({ assigneeId: 'other', assignee: { name: 'Ada Lovelace' } })
+
+    const initials = screen.getByText('Ad')
+    expect(initials.className).toContain('bg-[rgb(var(--theme-accent))]')
+    expect(initials.className).toContain('text-[rgb(var(--theme-accent-text))]')
+    expect(initials.className).not.toContain('bg-theme-active')
+    expect(initials.className).not.toContain('text-theme-secondary')
+  })
 })
