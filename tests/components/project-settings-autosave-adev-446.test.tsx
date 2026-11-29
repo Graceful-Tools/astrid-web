@@ -11,7 +11,10 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPatch: vi.fn() }))
 vi.mock('@/lib/api', () => api)
-vi.mock('@/lib/client-projects', () => ({ renameLoadedProject: vi.fn() }))
+vi.mock('@/lib/client-projects', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/client-projects')>()),
+  renameLoadedProject: vi.fn(),
+}))
 vi.mock('@/contexts/feature-flag-context', () => ({
   useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_settings' }),
 }))
