@@ -352,7 +352,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
 
   const isCandidate = (pr: PullRequestSummary) =>
     carriesTaskId(pr.headRefName) &&
-    (options.includeHandOpened || (pr.body ?? '').includes(RUNNER_PR_MARKER))
+    (options.includeHandOpened || pr.headRefName.startsWith('agent/'))
 
   let token: string | undefined
   for (const pr of listed.filter(pr => isCandidate(pr) && pr.headRefName.startsWith('agent/'))) {
@@ -407,13 +407,13 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
 }
 
 /**
- * `gh pr checks --json name,bucket` for one PR. It exits non-zero when any check is
+ * `gh pr checks --json name,bucket,workflow` for one PR. It exits non-zero when any check is
  * failing, which is a verdict and not an error, so its output is read either way.
  */
-function prChecks(gh: (args: string[]) => string, args: string[]): Array<{ name: string; bucket: string }> {
+function prChecks(gh: (args: string[]) => string, args: string[]): Array<{ name: string; bucket: string; workflow?: string }> {
   let raw = '[]'
   try {
-    raw = gh(['pr', 'checks', ...args, '--json', 'name,bucket'])
+    raw = gh(['pr', 'checks', ...args, '--json', 'name,bucket,workflow'])
   } catch (error) {
     const stdout = (error as { stdout?: Buffer | string }).stdout
     if (stdout) raw = stdout.toString()
