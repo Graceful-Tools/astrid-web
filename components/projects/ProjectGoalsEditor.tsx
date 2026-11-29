@@ -278,7 +278,7 @@ export function ProjectGoalsEditor({ value, onChange, workByGoal }: ProjectGoals
                   />
                 </Field>
               )}
-              {(progress || served > 0) && (
+              {workByGoal && (progress || served > 0) && (
                 <p className="text-xs theme-text-secondary" data-testid="project-goal-live">
                   {progress?.percent != null && <span>{t("projectMode.goals.progressValue", { percent: String(progress.percent) })}</span>}
                   {progress?.met && <span className="ml-2">{t("projectMode.goals.targetMet")}</span>}
