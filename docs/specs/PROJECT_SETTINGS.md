@@ -49,6 +49,16 @@ Settings → Projects, and from a list in the project. Sections, in this order:
 | 5 | Lists | The lists in the project |
 | 6 | Basics | Name, description, colour, task ID prefix, delete |
 
+**How it opens and saves (Jon, 2026-11-29, ADEV-446).** Project settings and list settings are
+both one shared **near full-screen pop-up** (`DIALOG_NEAR_FULLSCREEN` in `components/ui/dialog.tsx`):
+the whole window less a small margin, full screen on a phone, with the header and section links
+fixed and the body the only thing that scrolls. Project settings **saves as you go**: every field
+saves on blur or after a short pause with a Saved / Could not save state beside it, there is no
+Save or Cancel, Done closes, and a failed save keeps what was typed and keeps the pop-up open. The
+same fields (including description and colour) show from every entry point. The project changes are
+behind `project_settings`; the shared size for list settings ships ungated. List settings already
+saves as you go (name and description on click-outside, the rest on change), so its tabs are unchanged.
+
 A row of section links sits under the title. Goals & guardrails is first because it is what a
 project is for.
 

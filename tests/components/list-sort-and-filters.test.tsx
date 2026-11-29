@@ -143,13 +143,13 @@ describe('AWTD-1271 — SettingsModalShell sheet variant', () => {
     expect(card.className.split(/\s+/)).not.toContain('h-full')
   })
 
-  it('keeps the full-screen card by default, so List Settings is unchanged', () => {
+  it('uses the shared near full-screen card by default (ADEV-446)', () => {
     render(
       <SettingsModalShell open onOpenChange={vi.fn()} header={<span>h</span>}>
         <div />
       </SettingsModalShell>,
     )
     const card = document.querySelector('[data-testid="settings-modal-card"]')!
-    expect(card.className.split(/\s+/)).toContain('h-full')
+    expect(card.className).toContain('sm:h-[calc(100dvh-2rem)]')
   })
 })
