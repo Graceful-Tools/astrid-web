@@ -94,6 +94,9 @@ a service."*)
 | Read it from | Data source and metric. Optional. With one the guardrail is enforced; without one, people and agents judge it |
 | Must stay at most / at least, and the limit | Only when the service returns a number |
 
+There is no separate Data sources section (Jon, 2026-11-29, ADEV-475): each goal and guardrail
+picks its own source in "Read it from", and connecting a service happens in that row.
+
 **Removed from the editor** (ADEV-434): Measure, Current, the "Track as a number" switch,
 Unit, "Better when", Baseline, "Stale after", and the Stated / Enforced choice.
 

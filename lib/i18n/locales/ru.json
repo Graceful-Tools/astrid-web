@@ -1846,7 +1846,6 @@
     "settingsCancel": "Отмена",
     "settingsSections": "Разделы",
     "settingsSection_goals": "Цели и ограничения",
-    "settingsSection_sources": "Источники данных",
     "settingsSection_basics": "Основное",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "Нет источника данных",
+      "sourceConnect": "Подключить",
+      "sourceConnectFailed": "Не удалось подключить сервис. Проверьте данные и повторите попытку.",
+      "sourceReading": "Показание: {value}",
+      "sourceNoValue": "Сервис ответил, но не вернул значение для этой метрики."
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "Тип источника",
-      "kind": { "metric": "Метрики", "experiment": "Эксперименты", "estimator": "Оценки" },
-      "unused": "Пока не используется",
-      "usedByGoals": "Цели: {count}",
-      "usedByGuardrails": "Ограничения: {count}",
-      "usedByTasks": "Задачи: {count}",
+      "kind": {
+        "metric": "Метрики",
+        "experiment": "Эксперименты",
+        "estimator": "Оценки"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "Решения",

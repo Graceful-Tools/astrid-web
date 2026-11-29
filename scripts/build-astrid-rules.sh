@@ -65,6 +65,13 @@ export PATH="$HOME/.cargo/bin:$PATH"
 git -C "$core" fetch --quiet origin || true
 rev="$(git -C "$core" rev-parse --verify "$rev^{commit}")"
 
+# A pin must be a commit of core's main, as core's `check-pins` requires (ADEV-466). Web #1106
+# pinned a commit that lived only on an unmerged core branch, and core's CI went red.
+if ! git -C "$core" merge-base --is-ancestor "$rev" origin/main 2>/dev/null; then
+  echo "refusing to pin $rev: it is not on astrid-core origin/main (merge the core PR first, then pin the merge commit)" >&2
+  exit 1
+fi
+
 # A throwaway worktree, so the build is of exactly that commit whatever the checkout has on it.
 tree="$(mktemp -d)/astrid-core"
 out="$(mktemp -d)"

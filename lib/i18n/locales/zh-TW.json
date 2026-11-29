@@ -1846,7 +1846,6 @@
     "settingsCancel": "取消",
     "settingsSections": "分區",
     "settingsSection_goals": "目標與護欄",
-    "settingsSection_sources": "資料來源",
     "settingsSection_basics": "基本資料",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "無資料來源",
+      "sourceConnect": "連線",
+      "sourceConnectFailed": "無法連線到該服務。請檢查資料後再試一次。",
+      "sourceReading": "讀取值：{value}",
+      "sourceNoValue": "服務已回應，但沒有該指標的值。"
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "資料來源類型",
-      "kind": { "metric": "指標", "experiment": "實驗", "estimator": "估算" },
-      "unused": "尚未使用",
-      "usedByGoals": "目標：{count}",
-      "usedByGuardrails": "護欄：{count}",
-      "usedByTasks": "任務：{count}",
+      "kind": {
+        "metric": "指標",
+        "experiment": "實驗",
+        "estimator": "估算"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "決策",

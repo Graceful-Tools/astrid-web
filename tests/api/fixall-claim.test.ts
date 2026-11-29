@@ -238,6 +238,42 @@ describe("POST /api/v1/tasks/:id/claim-fixall", () => {
     }
   })
 
+  it('ADEV-480: refuses a Ready claim while an open PR already carries the task, and parks it in Doing', async () => {
+    vi.mocked(prisma.task.findUnique).mockResolvedValue({
+      comments: [
+        { content: 'Opened pull request [#1130 x](https://g/1130).', remoteNodeId: 'astrid:pr:PR_a:opened',
+          createdAt: new Date('2026-11-29T18:14:27Z'), author: null },
+      ],
+    } as never)
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 })
+
+    const response = await POST(request({ action: 'ready', commentWatermark: null }), { params })
+
+    expect(response.status).toBe(409)
+    expect((await response.json()).error).toContain('#1130')
+    expect(prisma.task.updateMany).toHaveBeenCalledWith(expect.objectContaining({
+      where: expect.objectContaining({ id: TASK_ID, completed: false, statusRole: 'ready' }),
+      data: { statusRole: 'doing' },
+    }))
+    expect(prisma.comment.create).toHaveBeenCalledWith({ data: expect.objectContaining({
+      taskId: TASK_ID, content: expect.stringContaining('#1130 is still open'),
+    }) })
+  })
+
+  it('ADEV-480: claims normally once that PR has merged', async () => {
+    vi.mocked(prisma.task.findUnique).mockResolvedValue({
+      comments: [
+        { content: 'Opened pull request [#9 x](https://g/9).', remoteNodeId: 'astrid:pr:PR_a:opened',
+          createdAt: new Date('2026-11-29T10:00:00Z'), author: null },
+        { content: 'Merged pull request [#9 x](https://g/9) into `main`.', remoteNodeId: 'astrid:pr:PR_a:merged',
+          createdAt: new Date('2026-11-29T11:00:00Z'), author: null },
+      ],
+    } as never)
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 })
+
+    expect((await POST(request({ action: 'ready', commentWatermark: null }), { params })).status).toBe(200)
+  })
+
   it('AWTD-1432: claims a handed-off task once someone has commented since the handoff', async () => {
     vi.mocked(prisma.task.findUnique).mockResolvedValue({
       comments: [

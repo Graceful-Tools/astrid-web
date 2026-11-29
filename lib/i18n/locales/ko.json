@@ -1846,7 +1846,6 @@
     "settingsCancel": "취소",
     "settingsSections": "섹션",
     "settingsSection_goals": "목표와 가드레일",
-    "settingsSection_sources": "데이터 소스",
     "settingsSection_basics": "기본",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "데이터 소스 없음",
+      "sourceConnect": "연결",
+      "sourceConnectFailed": "해당 서비스에 연결하지 못했습니다. 내용을 확인하고 다시 시도하세요.",
+      "sourceReading": "읽은 값: {value}",
+      "sourceNoValue": "서비스가 응답했지만 이 지표의 값이 없습니다."
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "소스 종류",
-      "kind": { "metric": "지표", "experiment": "실험", "estimator": "추정" },
-      "unused": "아직 사용 안 함",
-      "usedByGoals": "목표: {count}",
-      "usedByGuardrails": "가드레일: {count}",
-      "usedByTasks": "작업: {count}",
+      "kind": {
+        "metric": "지표",
+        "experiment": "실험",
+        "estimator": "추정"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "결정",

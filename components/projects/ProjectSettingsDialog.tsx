@@ -27,7 +27,7 @@ import { cn } from "@/lib/utils"
 import { renameLoadedProject } from "@/lib/client-projects"
 import { useTranslations } from "@/lib/i18n/client"
 import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
-import { ProjectConnectionsSection } from "@/components/projects/ProjectConnectionsSection"
+import { JudgingSourcesRow } from "@/components/projects/JudgingSourcesRow"
 import { ProjectPolicySection } from "@/components/projects/ProjectPolicySection"
 import { ProjectStatusesSection } from "@/components/projects/ProjectStatusesSection"
 import { ProjectListsSection } from "@/components/projects/ProjectListsSection"
@@ -39,7 +39,7 @@ import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
 import { EMPTY_GOALS_AND_GUARDRAILS, type GoalsAndGuardrails } from "@/lib/goals-guardrails"
 
 /** The order of the 2026-11-28 spec, superseded for list settings by ADEV-474 (docs/specs/PROJECT_SETTINGS.md). */
-const SECTIONS = ["goals", "sources", "agents", "statuses", "lists", "basics"] as const
+const SECTIONS = ["goals", "agents", "statuses", "lists", "basics"] as const
 
 type AutosaveField = "name" | "description" | "color" | "goals"
 type FieldSaveState = "saving" | "saved" | "failed"
@@ -287,6 +287,7 @@ export function ProjectSettingsDialog({
 
   const goalsEditor = (
     <ProjectGoalsEditor
+      projectId={projectId}
       value={goals}
       workByGoal={sectioned ? (storedGoals?.workByGoal ?? {}) : undefined}
       onChange={next => {
@@ -319,9 +320,6 @@ export function ProjectSettingsDialog({
                 <h3 className="mb-2 text-sm font-semibold theme-text-primary">{t("projectMode.goals.title")}</h3>
                 {goalsEditor}
               </div>
-              <div className="max-h-72 overflow-y-auto border-t theme-border pt-3 empty:hidden">
-                <ProjectConnectionsSection projectId={projectId} />
-              </div>
             </>
           ) : (
             <>
@@ -346,10 +344,8 @@ export function ProjectSettingsDialog({
                   <div className="space-y-2 border-t theme-border pt-3" data-testid="project-settings-judged">
                     <h4 className="text-sm font-medium theme-text-primary">{t("projectMode.judgedTitle")}</h4>
                     <ProjectPolicySection projectId={projectId} lists={lists} part="tradeoff" />
+                    <JudgingSourcesRow projectId={projectId} />
                   </div>
-                </section>
-                <section id="project-settings-sources" className="border-t theme-border pt-3 empty:hidden" data-testid="project-settings-section-sources">
-                  <ProjectConnectionsSection projectId={projectId} />
                 </section>
                 <section id="project-settings-agents" className="space-y-2 border-t theme-border pt-3" data-testid="project-settings-section-agents">
                   <h3 className="text-sm font-semibold theme-text-primary">{t("projectMode.settingsSection_agents")}</h3>

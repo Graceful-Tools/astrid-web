@@ -4,6 +4,8 @@ import {
   buildFixallClaimData,
   fixallClaimAgentEmail,
   handedOffParkComment,
+  openPullRequestCarryingTask,
+  openPullRequestParkComment,
   nativeCopilotClaimMarker,
   redoClaimComment,
   pendingDeployHandoff,
@@ -22,6 +24,8 @@ export type FixallClaimResult =
   | { status: "agent-unavailable" }
   | { status: "conflict" }
   | { status: "handed-off"; sha: string }
+  /** An open PR already carries this task, so the claim was refused and it was parked (ADEV-480). */
+  | { status: "pr-open"; number: number | null }
   /** The board's orchestration policy does not let this agent take unassigned work (ADEV-36). */
   | { status: "policy-denied"; reason: string; message: string }
   /** A bound board refused this claim (AWTD-1669). Never a fall-back. */
@@ -179,7 +183,9 @@ export async function claimFixallTask(
   if (claim.action === 'ready') {
     const task = await prisma.task.findUnique({
       where: { id: taskId },
-      select: { comments: { orderBy: { createdAt: 'desc' }, take: 100, select: { content: true, createdAt: true } } },
+      select: { comments: { orderBy: { createdAt: 'desc' }, take: 100, select: {
+        content: true, createdAt: true, remoteNodeId: true, author: { select: { isAIAgent: true } },
+      } } },
     })
     const sha = task ? pendingDeployHandoff(task.comments) : null
     redoOf = task && !sha ? parseBlockedConditions(task.comments.map(comment => ({
@@ -203,6 +209,22 @@ export async function claimFixallTask(
           await tx.comment.create({ data: { taskId, authorId: agent.id, content: handedOffParkComment(sha) } })
         }
         return { status: 'handed-off', sha }
+      }, false)
+    }
+    // ADEV-480: an open PR already carries the fix. Park it like a handoff, so a second agent
+    // does not build it again and the task does not wake every run from Ready.
+    const openPr = task && !redoOf ? openPullRequestCarryingTask(task.comments) : null
+    if (openPr) {
+      return transact(async (tx): Promise<FixallClaimResult> => {
+        const parked = await tx.task.updateMany({
+          where: { id: taskId, completed: false, statusRole: READY_STATUS_ROLE },
+          data: { statusRole: DOING_STATUS_ROLE },
+        })
+        if (parked.count === 1) {
+          await tx.task.updateMany({ where: { id: taskId, assigneeId: null }, data: { assigneeId: agent.id } })
+          await tx.comment.create({ data: { taskId, authorId: agent.id, content: openPullRequestParkComment(openPr.number) } })
+        }
+        return { status: 'pr-open', number: openPr.number }
       }, false)
     }
   }

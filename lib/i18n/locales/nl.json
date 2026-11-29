@@ -1846,7 +1846,6 @@
     "settingsCancel": "Annuleren",
     "settingsSections": "Secties",
     "settingsSection_goals": "Doelen en vangrails",
-    "settingsSection_sources": "Gegevensbronnen",
     "settingsSection_basics": "Basis",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "Geen gegevensbron",
+      "sourceConnect": "Verbinden",
+      "sourceConnectFailed": "Kon geen verbinding maken met die dienst. Controleer de gegevens en probeer het opnieuw.",
+      "sourceReading": "Leest {value}",
+      "sourceNoValue": "De dienst antwoordde, maar heeft geen waarde voor die maatstaf."
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "Soort bron",
-      "kind": { "metric": "Meetwaarden", "experiment": "Experimenten", "estimator": "Schattingen" },
-      "unused": "Nog niet gebruikt",
-      "usedByGoals": "Doelen: {count}",
-      "usedByGuardrails": "Vangrails: {count}",
-      "usedByTasks": "Taken: {count}",
+      "kind": {
+        "metric": "Meetwaarden",
+        "experiment": "Experimenten",
+        "estimator": "Schattingen"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "Beslissingen",

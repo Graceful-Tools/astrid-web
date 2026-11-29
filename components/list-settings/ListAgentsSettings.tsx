@@ -9,6 +9,7 @@ import React from "react"
 import dynamic from "next/dynamic"
 import { useTranslations } from "@/lib/i18n/client"
 import { cn } from "@/lib/utils"
+import { JudgingSourcesRow } from "@/components/projects/JudgingSourcesRow"
 import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
 import { AgentInstructionsSection } from "@/components/list-admin/AgentInstructionsSection"
 import { ListAiAgentSection } from "@/components/list-admin/ListAiAgentSection"
@@ -92,6 +93,7 @@ export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgen
             </p>
           )}
           <ProjectGoalsEditor
+            projectId={projectId!}
             value={goals}
             workByGoal={storedGoals?.workByGoal ?? {}}
             onChange={next => {
@@ -106,6 +108,7 @@ export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgen
           <div className="space-y-2 border-t theme-border pt-3" data-testid="list-agents-judged">
             <h4 className="text-sm font-medium theme-text-primary">{t("projectMode.judgedTitle")}</h4>
             {canEditSettings && <OrchestrationPolicySection list={list} parts={["tradeoff"]} />}
+            <JudgingSourcesRow projectId={projectId!} />
           </div>
         </section>
       )}

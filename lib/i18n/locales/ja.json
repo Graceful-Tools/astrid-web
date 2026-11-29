@@ -1846,7 +1846,6 @@
     "settingsCancel": "キャンセル",
     "settingsSections": "セクション",
     "settingsSection_goals": "目標とガードレール",
-    "settingsSection_sources": "データソース",
     "settingsSection_basics": "基本",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "データソースなし",
+      "sourceConnect": "接続",
+      "sourceConnectFailed": "このサービスに接続できませんでした。内容を確認してもう一度お試しください。",
+      "sourceReading": "読み取り値: {value}",
+      "sourceNoValue": "サービスは応答しましたが、この指標の値がありません。"
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "ソースの種類",
-      "kind": { "metric": "指標", "experiment": "実験", "estimator": "見積もり" },
-      "unused": "未使用",
-      "usedByGoals": "目標: {count}",
-      "usedByGuardrails": "ガードレール: {count}",
-      "usedByTasks": "タスク: {count}",
+      "kind": {
+        "metric": "指標",
+        "experiment": "実験",
+        "estimator": "見積もり"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "意思決定",

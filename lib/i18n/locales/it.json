@@ -1846,7 +1846,6 @@
     "settingsCancel": "Annulla",
     "settingsSections": "Sezioni",
     "settingsSection_goals": "Obiettivi e vincoli",
-    "settingsSection_sources": "Fonti di dati",
     "settingsSection_basics": "Generale",
     "settingsField_saving": "Saving…",
     "settingsField_saved": "Saved",
@@ -2066,12 +2065,14 @@
       "limitLabel": "Limit",
       "limitAtMost": "At most",
       "limitAtLeast": "At least",
-      "thresholdLabel": "Threshold"
+      "thresholdLabel": "Threshold",
+      "sourceNone": "Nessuna fonte di dati",
+      "sourceConnect": "Collega",
+      "sourceConnectFailed": "Impossibile collegare il servizio. Controlla i dettagli e riprova.",
+      "sourceReading": "Legge {value}",
+      "sourceNoValue": "Il servizio ha risposto, ma non ha alcun valore per questa metrica."
     },
     "connections": {
-      "title": "Connections",
-      "intro": "Outside services this project reads numbers from. A goal or an enforced guardrail can then be bound to one of their metrics.",
-      "none": "No connections yet.",
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
@@ -2079,19 +2080,15 @@
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
-      "kindLabel": "Tipo di fonte",
-      "kind": { "metric": "Metriche", "experiment": "Esperimenti", "estimator": "Stime" },
-      "unused": "Non ancora usata",
-      "usedByGoals": "Obiettivi: {count}",
-      "usedByGuardrails": "Vincoli: {count}",
-      "usedByTasks": "Attività: {count}",
+      "kind": {
+        "metric": "Metriche",
+        "experiment": "Esperimenti",
+        "estimator": "Stime"
+      },
       "serviceLabel": "Service",
       "customOption": "Custom endpoint",
-      "nameLabel": "Name (optional)",
       "endpointLabel": "Endpoint URL (https)",
-      "credentialLabel": "Key (stored encrypted, never shown again)",
-      "add": "Add connection",
-      "saveFailed": "Could not change the connections. Try again."
+      "credentialLabel": "Key (stored encrypted, never shown again)"
     },
     "decisions": {
       "title": "Decisioni",
