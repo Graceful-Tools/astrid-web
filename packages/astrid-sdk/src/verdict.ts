@@ -31,6 +31,8 @@ export interface QueueSnapshotTask {
   title?: string
   /** Carries the LONG-RUN flag (AWTD-1041, scripts/lib/long-run.ts). */
   description?: string | null
+  /** Present only when the caller named spill boards (ADEV-452): where the task came from. */
+  board?: { listId: string | null; home: boolean }
 }
 
 export interface AttentionSnapshot {
@@ -97,12 +99,18 @@ export function wakeKeys(snapshot: QueueSnapshot): string[] {
     keys.push(`message:${message.id}`)
   }
   for (const idea of snapshot.inbox?.ideas ?? []) keys.push(ideaKey(idea))
+  for (const task of spilledTasks(snapshot)) keys.push(`spill:${task.id}`)
   return keys
 }
 
 /** An idea's key carries its last edit, so an edited note wakes another run and an unchanged one does not. */
 function ideaKey(idea: { id: string; updatedAt?: string }): string {
   return `idea:${idea.id}:${idea.updatedAt ?? ''}`
+}
+
+/** Queue items that came from a later board (ADEV-452), not the home board. */
+function spilledTasks(snapshot: QueueSnapshot): QueueSnapshotTask[] {
+  return snapshot.queue.filter(task => task.board !== undefined && !task.board.home)
 }
 
 function plural(n: number, singular: string, pluralForm = `${singular}s`): string {
@@ -124,10 +132,15 @@ export function decideQueueVerdict({
 
   // 1. The queue. Never deduplicated: a Ready task is work until it moves.
   if (snapshot.queue.length > 0) {
+    const spilled = spilledTasks(snapshot)
+    const boards = [...new Set(spilled.map(task => task.board?.listId ?? 'unknown'))]
+    const from = spilled.length > 0
+      ? ` (${spilled.length} from spill ${boards.length === 1 ? 'board' : 'boards'} ${boards.join(', ')}: ${spilled.map(label).join(', ')})`
+      : ''
     return {
       work: true,
       reason: 'queue',
-      line: `QUEUE: ${plural(snapshot.queue.length, 'task')} ready`,
+      line: `QUEUE: ${plural(snapshot.queue.length, 'task')} ready${from}`,
       keys,
     }
   }
