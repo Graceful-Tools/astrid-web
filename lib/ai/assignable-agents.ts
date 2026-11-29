@@ -13,6 +13,9 @@ import { hasValidApiKey } from '@/lib/api-key-cache'
 import { agentEmail, LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { ENABLED_AGENT_MAILBOXES, getAgentConfig } from '@/lib/ai/agent-config'
 import { getAgentExecutionModes } from '@/lib/ai/agent-execution-mode'
+import { isAgentConnected } from '@/lib/agent-connected'
+import { listConnections } from '@/lib/connections/list-connections'
+import { loadAgentLastWorkedAt } from '@/services/agent-presence.service'
 import { assigneeIdsOf } from '@/lib/task-assignees'
 
 /**
@@ -121,10 +124,48 @@ export async function getNotConnectedAgentEmails(userId: string): Promise<string
   ])
   const unusedCodexIdentity = modes.openai === 'polling' ? 'openai' : modes.openai === 'off' ? null : 'codex'
 
-  return Object.keys(modes)
-    .filter((mailbox) => mailbox !== unusedCodexIdentity)
-    .map((mailbox) => agentEmail(mailbox))
-    .filter((email) => !offered.includes(email))
+  const notConnected = new Set(
+    Object.keys(modes)
+      .filter((mailbox) => mailbox !== unusedCodexIdentity)
+      .map((mailbox) => agentEmail(mailbox))
+      .filter((email) => !offered.includes(email))
+  )
+
+  // "I run it" is offered by its mode, but Connected needs a connection that
+  // has worked as the agent, tagged or seen (ADEV-437). Same rule as the
+  // settings row: lib/agent-connected.ts.
+  const polling = Object.entries(modes).filter(([, mode]) => mode === 'polling')
+  if (polling.length > 0) {
+    const [connections, lastWorkedAt] = await Promise.all([
+      listConnections(userId).catch(() => []),
+      loadAgentLastWorkedAt(userId).catch(() => ({} as Record<string, string>)),
+    ])
+    const activeActsAs = new Set(
+      connections
+        .filter((connection) => connection.status === 'active' && connection.actsAs)
+        .map((connection) => connection.actsAs!.toLowerCase())
+    )
+    const now = new Date()
+    for (const [mailbox] of polling) {
+      // Codex's polling identity is codex@, not the openai@ its mode is stored under.
+      const identity = agentEmail(mailbox === 'openai' ? 'codex' : mailbox)
+      const emails = [...new Set([identity, agentEmail(mailbox)].map((email) => email.toLowerCase()))]
+      const connected = isAgentConnected({
+        mode: 'polling',
+        credentialConfigured: false,
+        webhookActive: false,
+        hasActiveConnection: emails.some((email) => activeActsAs.has(email)),
+        lastWorkedAt: emails.map((email) => lastWorkedAt[email] ?? null).reduce<string | null>(
+          (latest, at) => (at && (!latest || at > latest) ? at : latest),
+          null
+        ),
+        now,
+      })
+      if (!connected && mailbox !== unusedCodexIdentity) notConnected.add(identity)
+    }
+  }
+
+  return [...notConnected]
 }
 
 /**

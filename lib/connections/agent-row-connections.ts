@@ -9,6 +9,7 @@
  */
 
 import { BRAND } from '@/lib/brand/config'
+import { isAgentConnected } from '@/lib/agent-connected'
 import type { V1Connection } from '@/lib/api-contracts/v1-ios-shapes'
 
 /** The row that holds Custom Agents: each one is its own identity. */
@@ -63,18 +64,28 @@ export function agentRowStatus(input: {
   attached: readonly V1Connection[]
   /** Whether the webhook server connection is active (webhook mode). */
   webhookActive: boolean
+  /** Last time a connection of the user worked as this agent, ISO (ADEV-437). */
+  lastWorkedAt?: string | null
+  now?: Date
 }): AgentRowStatus {
   const active = input.attached.filter(connection => connection.status === 'active')
-  const lastSeen = input.attached.reduce<string | null>((latest, connection) => {
-    if (!connection.lastUsedAt) return latest
-    return !latest || connection.lastUsedAt > latest ? connection.lastUsedAt : latest
-  }, null)
+  const lastWorkedAt = input.lastWorkedAt ?? null
+  const lastSeen = input.attached.reduce<string | null>(
+    (latest, connection) => {
+      if (!connection.lastUsedAt) return latest
+      return !latest || connection.lastUsedAt > latest ? connection.lastUsedAt : latest
+    },
+    lastWorkedAt
+  )
 
-  let connected: boolean
-  if (input.mode === 'off') connected = false
-  else if (input.mode === 'api') connected = input.credentialConfigured
-  else if (input.mode === 'webhook') connected = input.webhookActive
-  else connected = active.length > 0
+  const connected = isAgentConnected({
+    mode: input.mode,
+    credentialConfigured: input.credentialConfigured,
+    hasActiveConnection: active.length > 0,
+    webhookActive: input.webhookActive,
+    lastWorkedAt,
+    now: input.now,
+  })
 
   return { connected, lastSeen }
 }

@@ -77,6 +77,34 @@ export async function recordAgentHeartbeat(input: {
   }
 }
 
+/**
+ * When each agent last worked on this user's own boards, by agent email, ISO
+ * (ADEV-437): the latest queue check or claim heartbeat. A harness that signs in
+ * as the user and names the agent per call leaves no mailbox on its credential,
+ * so this is the evidence that a connection of theirs works as that agent.
+ * Boards the user owns only: an agent is shared across accounts, and a
+ * collaborator's harness must not make this user's agent look connected.
+ */
+export async function loadAgentLastWorkedAt(userId: string): Promise<Record<string, string>> {
+  const rows = await prisma.agentListPresence.findMany({
+    where: { list: { ownerId: userId } },
+    select: {
+      lastQueueCheckAt: true,
+      lastHeartbeatAt: true,
+      agent: { select: { email: true } },
+    },
+  })
+  const latest: Record<string, string> = {}
+  for (const row of rows) {
+    const at = lastSeenAt({ lastQueueCheckAt: row.lastQueueCheckAt, lastHeartbeatAt: row.lastHeartbeatAt })
+    if (!at || !row.agent?.email) continue
+    const iso = at.toISOString()
+    const email = row.agent.email.toLowerCase()
+    if (!latest[email] || iso > latest[email]) latest[email] = iso
+  }
+  return latest
+}
+
 export interface ListAgentPresence {
   agent: { id: string; name: string | null; email: string; image: string | null }
   lastQueueCheckAt: string | null
