@@ -12,7 +12,7 @@
  * Sidecar mode (ADEV-449) is the same tick on a timer, for a device loop or an interactive
  * session, which have no workflow step to run it:
  *
- *   npm run fixall:heartbeat -- --agent claude --list <boardId> --until-pid <launcher pid>
+ *   npx tsx scripts/heartbeat-held-claims.ts --loop --agent claude --list <boardId> --until-pid <launcher pid>
  *
  * Start it BEFORE claiming: it renews only leases taken since it started (ASTRID_RUN_STARTED_AT,
  * which it sets to now when unset). It stops when --until-pid exits, so a dead run stops

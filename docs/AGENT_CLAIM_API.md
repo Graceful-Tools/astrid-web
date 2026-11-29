@@ -125,4 +125,4 @@ ignores them, so a code rollback needs no schema change.
 - **`/claim-fixall` and its board allowlist remain** for Astrid's own loops. Its future-start
   check, pending-deploy handoff parking, redo marker and claims file stay there; the loops
   gain the lease, not a second route. The 180-minute idle sweep stays until the iOS and
-  Windows launchers start the heartbeat sidecar (`npm run fixall:heartbeat`).
+  Windows launchers start the heartbeat sidecar (`npx tsx scripts/heartbeat-held-claims.ts --loop`).

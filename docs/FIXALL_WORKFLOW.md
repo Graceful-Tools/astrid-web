@@ -737,7 +737,7 @@ within lease + one cron tick, with no 180-minute wait:
 
 ```bash
 # Start it BEFORE claiming (it renews only leases taken after it started); it exits with the pid.
-npm run fixall:heartbeat -- --agent <mailbox> --list <board id> --until-pid <launcher or shell pid> &
+npx tsx scripts/heartbeat-held-claims.ts --loop --agent <mailbox> --list <board id> --until-pid <launcher or shell pid> &
 ```
 
 `scripts/fixall-mac-loop.sh` starts it for itself; cloud runs use `agent-run.yml`'s own loop.
