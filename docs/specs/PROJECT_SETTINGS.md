@@ -1,0 +1,148 @@
+# Spec: Project Settings
+
+*Spec of record for the one project settings screen, what moves onto it from list settings,
+and the checklist that keeps goals and guardrails whole. Tasks **ADEV-429** to **ADEV-433**.*
+
+Status: **decided, not implemented** (2026-11-28). Scope is the web app. The native apps'
+project settings were not surveyed. Boards and lists do not change: Jon reviewed four phone
+layouts on 2026-11-28 and kept the current board design, and Ideas/Inbox stays on every board.
+Companion to [GOALS_GUARDRAILS_SIGNALS.md](./GOALS_GUARDRAILS_SIGNALS.md), which governs what
+goals, guardrails, signals and the trade-off policy *do*; this file governs only **where their
+settings live**.
+
+> The rule, in Jon's words (2026-11-28): *"I'm worried by simplifying you are going to drop
+> the utility of the goals and guardrails. Focus on simplifying UI but not losing utility."*
+
+So: **settings move and get grouped. Nothing is removed, and nothing about goals and
+guardrails goes behind an "Advanced" disclosure.**
+
+## Why
+
+The project dialog is small. The complexity is that a project's settings live in five places,
+three of them inside a *list's* settings:
+
+| Setting | Where it lives today |
+|---|---|
+| Name, colour, description, goals and guardrails, metric services | The project dialog (`components/projects/ProjectSettingsDialog.tsx`), from the board's gear |
+| Which lists belong to the project; the task ID prefix | List settings → Admin → "Board View" (`components/list-admin/BoardViewSection.tsx`) |
+| Custom statuses | List settings → "Statuses" tab |
+| Agent policy for the project, including the trade-off policy | List settings → Admin → "Agent policy" (`components/list-admin/OrchestrationPolicySection.tsx`), behind a "This project / This list" scope |
+| The list of projects | Settings → Projects |
+
+## 1. One screen
+
+Project settings becomes one screen. It opens the same way from the board's gear, from
+Settings → Projects, and from a list in the project. Sections, in this order:
+
+| # | Section | Holds |
+|---|---|---|
+| 1 | Goals & guardrails | Goals, guardrails, and "How ideas are judged" (the trade-off policy) |
+| 2 | Data sources | The outside services the project reads from |
+| 3 | Agents | Routing, what agents may do on their own, who questions go to |
+| 4 | Statuses | The board's custom columns |
+| 5 | Lists | The lists in the project |
+| 6 | Basics | Name, description, colour, task ID prefix, delete |
+
+A row of section links sits under the title. Goals & guardrails is first because it is what a
+project is for.
+
+## 2. Goals & guardrails
+
+Every field in today's `ProjectGoalsEditor` stays, in the same editor:
+
+- **Goal**: text, measure, current, target, target date.
+- **Track as a number** (optional per goal): unit, direction, baseline, stale-after, and the
+  data source and metric it is read from.
+- **Guardrail**: text; stated or enforced. Enforced carries a data source, metric, limit
+  (at most / at least) and threshold.
+
+Two changes, both additive:
+
+- **Each goal shows its live state where it is edited**: current value, percent of target,
+  history line, updated or stale, and how many tasks served it. Today that appears only in the
+  goals strip on the board. The strip stays.
+- **"How ideas are judged" sits beside the goals.** This is the trade-off policy: its switch,
+  the seven thresholds and the goal priority order. It moves here from the list's Agent policy
+  section because every part of it is about goals. It is shown in the open.
+
+## 3. What moves out of list settings
+
+| Moves | From | To |
+|---|---|---|
+| Project agent policy: routing, the nine per-action settings, who questions go to | List → Admin → Agent policy, "This project" scope | Agents |
+| Trade-off policy | Same | Goals & guardrails → How ideas are judged |
+| Custom statuses | List → Statuses tab | Statuses |
+| Lists in the project | List → Admin → Board View (project picker) | Lists |
+| Task ID prefix and rename | List → Admin → Board View | Basics |
+
+List settings then holds only list things:
+
+- **Board View** becomes one row: the project's name, linking to its settings, or "Create a
+  board" when the list has none. "Disable Board" stays reachable from that row.
+- **The Statuses tab is removed**, leaving Membership, Insights and Admin.
+- **Agent policy** becomes one line, "Follows the project", with "Change for this list"
+  opening the existing list-scope controls, unchanged.
+
+How policy resolves does not change: a list's override wins over the project, which wins over
+the default.
+
+## 4. Data sources
+
+The section is today's `ProjectConnectionsSection` (add, test, remove), on its own, renamed
+from "Connections" (ADEV-415).
+
+`ProjectConnector` has three kinds: `metric`, `experiment` and `estimator`. The web form sends
+`kind: "metric"` only, and nothing else in the web UI appears to create the other two.
+ADEV-431 confirms that and, if so, lets "Add" choose the kind. Each row shows its kind and
+what uses it.
+
+## 5. Agent autonomy presets
+
+A shortcut above the nine per-action settings, which stay on screen and editable:
+
+| Preset | Sets |
+|---|---|
+| A person does it | Every action Never. Today's default (`defaultOrchestrationPolicy()`) |
+| Ask first | Every action Ask first |
+| On their own | Every action Allowed, except destructive migrations and spending money, which stay Never |
+| Custom | Shown when the nine values match none of the above |
+
+The preset is derived from the nine values. Nothing new is stored, so agents and the rules in
+astrid-core read exactly what they read today.
+
+## 6. Nothing lost: the checklist
+
+The acceptance test for the whole change: **every row below is present on the project screen
+(or unchanged where it lives), and none takes more taps to reach than before.**
+
+| Capability | After |
+|---|---|
+| Goal text, measure, current, target, target date | Goals & guardrails |
+| Track as a number: unit, direction, baseline, stale-after | Goals & guardrails |
+| Goal data source and metric | Goals & guardrails |
+| Guardrails, stated or enforced, with source, metric, limit, threshold | Goals & guardrails |
+| Per-goal progress, history, updated/stale, tasks served | Board strip, and now also on each goal |
+| Linking a task or a list to a goal | Unchanged (task detail, list settings) |
+| Data sources: add, test, remove | Data sources |
+| Trade-off policy: switch, seven thresholds, goal priority | Goals & guardrails → How ideas are judged |
+| Routing, nine per-action settings, who questions go to | Agents |
+| A list's own override of the agent policy | Unchanged (list settings → "Change for this list") |
+| Custom statuses: add, rename, reorder, remove | Statuses |
+| Lists in the project; task ID prefix and rename | Lists; Basics |
+| Estimates, experiment links, decisions, the Pending results column | Unchanged (board, task detail) |
+
+## Out of scope
+
+- Any change to boards, lists, statuses or the Waiting rules.
+- Any change to what goals, guardrails, signals or the policy do, or to their APIs.
+- The native apps.
+
+## Tasks
+
+| Task | Title | Starts |
+|---|---|---|
+| ADEV-429 | Project settings: one screen, with goals and guardrails first | Ready |
+| ADEV-430 | Move project-level settings out of list settings into the project screen | After 429 |
+| ADEV-431 | Data sources: add experiment and estimate services from the project screen | After 429 |
+| ADEV-432 | Agent autonomy presets, on top of the nine per-action settings | After 430 |
+| ADEV-433 | Project settings: check nothing was lost | After 430, 431 and 432 |
