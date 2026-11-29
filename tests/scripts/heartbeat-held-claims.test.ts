@@ -19,6 +19,17 @@ describe('claimsToRenew (ADEV-37)', () => {
     const tasks = [{ id: 'a', ...base, claimHeartbeatAt: '2026-11-16T16:10:00Z' }]
     expect(claimsToRenew(tasks, { agentId: 'ai-agent-claude', runStartedAt, now })).toEqual(['a'])
   })
+  it('ADEV-448: renews only claims of its own worker, or ones carrying none', () => {
+    const fresh = { ...base, claimHeartbeatAt: '2026-11-16T16:10:00Z' }
+    const tasks = [
+      { id: 'mine', ...fresh, claimWorkerId: 'cloud/claude/slot-1/9' },
+      { id: 'theirs', ...fresh, claimWorkerId: 'ios-mac/claude-code/1' },
+      { id: 'open', ...fresh, claimWorkerId: null },
+    ]
+    expect(claimsToRenew(tasks, { agentId: 'ai-agent-claude', runStartedAt, now, workerId: 'cloud/claude/slot-1/9' }))
+      .toEqual(['mine', 'open'])
+    expect(claimsToRenew(tasks, { agentId: 'ai-agent-claude', runStartedAt, now })).toEqual(['open'])
+  })
   it('leaves a claim older than the run alone (a dead session)', () => {
     const tasks = [{ id: 'b', ...base, claimHeartbeatAt: '2026-11-16T15:50:00Z' }]
     expect(claimsToRenew(tasks, { agentId: 'ai-agent-claude', runStartedAt, now })).toEqual([])

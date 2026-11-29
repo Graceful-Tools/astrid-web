@@ -52,6 +52,8 @@ export function sameBackendDispatchEnabled(env: NodeJS.ProcessEnv = process.env)
 export interface ClaimTaskRequest {
   action: 'claim' | 'resume' | 'release' | 'heartbeat'
   agentMailbox?: string
+  /** The worker on the mailbox (ADEV-448). */
+  workerId?: string
 }
 
 const AGENT_TASK_CLAIM_OUTCOMES = new Set([

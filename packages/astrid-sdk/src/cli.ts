@@ -61,10 +61,10 @@ Commands:
            The scheduled loop's preflight: QUEUE:/KEYS:/RUN-* lines on stdout, seen-file in the OS cache dir.
   queue    --lines --mark-seen --list <listId> (--seen-keys <json> | --seen-keys-file <path>) [--failed]
            Phase two of waking: record the keys a run was woken for (--failed gives each a strike).
-  claim    <taskId> [--agent <mailbox>] [--resume] [--lease-seconds <n>]
+  claim    <taskId> [--agent <mailbox>] [--resume] [--lease-seconds <n>] [--worker <id>]
            Atomic claim (POST /api/v1/tasks/:id/claim). Exit 0 claimed, 2 taken, 1 error.
            The claim holds a lease (15 min by default): heartbeat while you work.
-  heartbeat <taskId> [--agent <mailbox>] [--lease-seconds <n>]
+  heartbeat <taskId> [--agent <mailbox>] [--lease-seconds <n>] [--worker <id>]
            Renew the claim lease. Exit 0 renewed, 2 the claim is gone (stop), 1 error.
   claim    <taskId> --fixall [--agent <mailbox>] [--list <listId>]
            Claim through /claim-fixall (Astrid's allowlisted boards).
@@ -92,7 +92,7 @@ Environment:
   ASTRID_TOKEN, or ASTRID_CLIENT_ID and ASTRID_CLIENT_SECRET`
 
 const VALUED = new Set([
-  '--agent', '--list', '--seen', '--origin', '--comment', '--lease-seconds',
+  '--agent', '--list', '--seen', '--origin', '--comment', '--lease-seconds', '--worker',
   '--watermark', '--resume-context', '--resume-context-file', '--harness', '--command', '--task',
   '--board', '--seen-keys', '--seen-keys-file', '--long-run-window', '--default-minutes', '--max-tasks', '--output',
 ])
@@ -274,6 +274,7 @@ async function claim(client: AstridClient, args: Parsed, io: CliIO): Promise<num
     action: resume ? 'resume' : 'claim',
     ...(agent ? { agentMailbox: agent } : {}),
     ...(leaseSeconds !== undefined ? { leaseSeconds } : {}),
+    ...(args.flags.get('--worker') ? { workerId: args.flags.get('--worker') } : {}),
   })
   if (result.outcome === 'claimed' || (resume && result.outcome === 'already_yours')) {
     io.stdout(`${resume ? 'RESUMED' : 'CLAIMED'} ${taskId}`)
@@ -311,6 +312,7 @@ async function heartbeat(client: AstridClient, args: Parsed, io: CliIO): Promise
   const result = await client.heartbeatTask(taskId, {
     ...(agent ? { agentMailbox: agent } : {}),
     ...(leaseSeconds !== undefined ? { leaseSeconds } : {}),
+    ...(args.flags.get('--worker') ? { workerId: args.flags.get('--worker') } : {}),
   })
   if (result.outcome === 'renewed') {
     io.stdout(`RENEWED ${taskId}${result.task?.claimLeaseExpiresAt ? ` until ${result.task.claimLeaseExpiresAt}` : ''}`)
@@ -335,7 +337,7 @@ async function release(client: AstridClient, args: Parsed, io: CliIO): Promise<n
   const comment = args.flags.get('--comment')
   // Say why before the claim goes: after release the task may leave this agent's view.
   if (comment) await client.addComment(taskId, comment)
-  const result = await client.releaseTask(taskId, args.flags.get('--agent'))
+  const result = await client.releaseTask(taskId, args.flags.get('--agent'), args.flags.get('--worker'))
   if (result.outcome === 'released') {
     io.stdout(`RELEASED ${taskId}`)
     return EXIT.WORK

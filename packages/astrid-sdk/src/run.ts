@@ -32,6 +32,8 @@ export interface RunOptions {
   taskId?: string
   includeUnassigned?: boolean
   leaseSeconds?: number
+  /** Worker id sent on claim and heartbeat (ADEV-448). */
+  workerId?: string
   /** How often to renew the lease. Defaults to a third of the lease. */
   heartbeatMs?: number
   /**
@@ -162,6 +164,7 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
       action: 'claim',
       agentMailbox: options.agent,
       ...(options.leaseSeconds ? { leaseSeconds: options.leaseSeconds } : {}),
+      ...(options.workerId ? { workerId: options.workerId } : {}),
     })
     if (result.outcome === 'claimed') { claimed = id; break }
     // A lost race is ordinary: try the next task. Anything else is not.
@@ -214,7 +217,11 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
       log(`HEARTBEAT_SKIPPED ${taskId}: no ${options.harness} activity within the lease`)
       return
     }
-    client.heartbeatTask(taskId, { agentMailbox: options.agent, ...(options.leaseSeconds ? { leaseSeconds } : {}) })
+    client.heartbeatTask(taskId, {
+      agentMailbox: options.agent,
+      ...(options.leaseSeconds ? { leaseSeconds } : {}),
+      ...(options.workerId ? { workerId: options.workerId } : {}),
+    })
       .then(result => {
         if (result.outcome === 'renewed') return
         // The claim is gone: another worker may hold the task, so stop working for it.

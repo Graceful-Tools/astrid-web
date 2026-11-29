@@ -13,6 +13,20 @@ export interface AgentTaskClaimRequest {
   agentMailbox?: string
   /** Lease length for `claim` and `heartbeat` (AWTD-1688); the default when absent. */
   leaseSeconds?: number
+  /** The worker on the mailbox making the request (ADEV-448); see claimWorkerAllows. */
+  workerId?: string
+}
+
+/** The worker id (ADEV-448): opaque, e.g. `ios-mac/claude-code/1` or `cloud/claude/slot-2/12345`. */
+export const AGENT_CLAIM_WORKER_ID_PATTERN = /^[A-Za-z0-9._:/-]{1,128}$/
+
+/**
+ * May this request act on a claim held by `stored` (ADEV-448)? A claim with no worker id
+ * is open to any worker of the mailbox, as before; one with a worker id answers only
+ * the same worker, so a second device on the mailbox gets `conflict`.
+ */
+export function claimWorkerAllows(stored: string | null | undefined, requested: string | null | undefined): boolean {
+  return !stored || stored === (requested ?? null)
 }
 
 /**
@@ -137,6 +151,8 @@ export interface AgentTaskClaimTask {
   updatedAt: Date
   /** The lease end (AWTD-1688); null when the task carries none. */
   claimLeaseExpiresAt: Date | null
+  /** Which worker holds the claim (ADEV-448); null when it carries none. */
+  claimWorkerId?: string | null
 }
 
 export interface AgentTaskClaimResult {
@@ -160,7 +176,7 @@ export function parseAgentTaskClaimRequest(body: unknown): AgentTaskClaimRequest
   }
 
   const candidate = body as Record<string, unknown>
-  if (Object.keys(candidate).some(key => key !== 'action' && key !== 'agentMailbox' && key !== 'leaseSeconds')) {
+  if (Object.keys(candidate).some(key => key !== 'action' && key !== 'agentMailbox' && key !== 'leaseSeconds' && key !== 'workerId')) {
     throw new Error('Claim request contains an unsupported field')
   }
   if (
@@ -188,8 +204,16 @@ export function parseAgentTaskClaimRequest(body: unknown): AgentTaskClaimRequest
     throw new Error('Agent mailbox must be a mailbox name')
   }
 
+  if (
+    candidate.workerId !== undefined &&
+    (typeof candidate.workerId !== 'string' || !AGENT_CLAIM_WORKER_ID_PATTERN.test(candidate.workerId))
+  ) {
+    throw new Error('workerId must be 1 to 128 characters of letters, digits and . _ - / :')
+  }
+
   return {
     action: candidate.action as AgentTaskClaimAction,
+    ...(typeof candidate.workerId === 'string' ? { workerId: candidate.workerId } : {}),
     ...(typeof candidate.agentMailbox === 'string'
       ? { agentMailbox: candidate.agentMailbox }
       : {}),

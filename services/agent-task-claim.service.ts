@@ -6,6 +6,7 @@ import {
 import { taskWriteAccessWhere } from '@/lib/api-auth-middleware'
 import {
   claimLeaseExpiry,
+  claimWorkerAllows,
   type AgentTaskClaimAction,
   type AgentTaskClaimPrincipal,
   type AgentTaskClaimResult,
@@ -28,6 +29,7 @@ const CLAIM_TASK_SELECT = {
   updatedAt: true,
   claimLeaseExpiresAt: true,
   claimHolderId: true,
+  claimWorkerId: true,
 } as const
 
 /** The row as read: the snapshot plus whose lease it is, which stays server-side. */
@@ -42,6 +44,7 @@ function snapshot(task: ClaimRow): AgentTaskClaimTask {
     assigneeIds: [...task.assigneeIds],
     updatedAt: task.updatedAt,
     claimLeaseExpiresAt: task.claimLeaseExpiresAt ?? null,
+    claimWorkerId: task.claimWorkerId ?? null,
   }
 }
 
@@ -90,6 +93,8 @@ export async function claimAgentTask(input: {
   principal?: string | null
   /** Lease length for claim and heartbeat (AWTD-1688). */
   leaseSeconds?: number
+  /** The worker on the mailbox making the request (ADEV-448). */
+  workerId?: string | null
   now?: Date
 }): Promise<AgentTaskClaimResult> {
   const { taskId, userId, agentId, action } = input
@@ -99,7 +104,10 @@ export async function claimAgentTask(input: {
     claimHeartbeatAt: now,
     claimHolderId: agentId,
   }
-  const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null }
+  const workerId = input.workerId ?? null
+  const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null }
+  // Enforced in the conditional updates too, so a race cannot slip past the pre-read.
+  const workerWhere = { OR: [{ claimWorkerId: null }, { claimWorkerId: workerId }] }
   const found = await findAccessibleTask(taskId, userId)
   if (!('task' in found)) return { outcome: found.outcome, task: null }
 
@@ -138,7 +146,8 @@ export async function claimAgentTask(input: {
   }
 
   if (action === 'resume') {
-    return task.statusRole === DOING_STATUS_ROLE && task.assigneeId === agentId
+    return task.statusRole === DOING_STATUS_ROLE && task.assigneeId === agentId &&
+      claimWorkerAllows(task.claimWorkerId, workerId)
       ? { outcome: 'already_yours', task: snapshot(task) }
       : task.statusRole === DOING_STATUS_ROLE
         ? { outcome: 'conflict', task: snapshot(task) }
@@ -150,7 +159,8 @@ export async function claimAgentTask(input: {
     // lease someone else holds is theirs; a task that left Doing (or was
     // released when its lease ran out) answers not_ready, the cue to stop.
     if (task.statusRole !== DOING_STATUS_ROLE) return { outcome: 'not_ready', task: snapshot(task) }
-    if (task.assigneeId !== agentId || (task.claimHolderId && task.claimHolderId !== agentId)) {
+    if (task.assigneeId !== agentId || (task.claimHolderId && task.claimHolderId !== agentId) ||
+        !claimWorkerAllows(task.claimWorkerId, workerId)) {
       return { outcome: 'conflict', task: snapshot(task) }
     }
     // updatedAt is written back unchanged: a heartbeat is not an edit, so it
@@ -164,9 +174,16 @@ export async function claimAgentTask(input: {
         AND: [
           taskWriteAccessWhere(userId),
           { OR: [{ claimHolderId: null }, { claimHolderId: agentId }] },
+          workerWhere,
         ],
       },
-      data: { ...lease, updatedAt: task.updatedAt },
+      // The worker id belongs to the claim: a heartbeat renews the lease and never rewrites it.
+      data: {
+        claimLeaseExpiresAt: lease.claimLeaseExpiresAt,
+        claimHeartbeatAt: lease.claimHeartbeatAt,
+        claimHolderId: agentId,
+        updatedAt: task.updatedAt,
+      },
       select: CLAIM_TASK_SELECT,
     }), false)
     if (!Array.isArray(renewed)) return renewed
@@ -181,6 +198,7 @@ export async function claimAgentTask(input: {
 
   if (action === 'claim') {
     if (task.statusRole === DOING_STATUS_ROLE && task.assigneeId === agentId) {
+      if (!claimWorkerAllows(task.claimWorkerId, workerId)) return { outcome: 'conflict', task: snapshot(task) }
       return { outcome: 'already_yours', task: snapshot(task) }
     }
     // Another agent already holds it: the same answer whether this caller lost the
@@ -220,6 +238,7 @@ export async function claimAgentTask(input: {
         assigneeIds,
         statusRole: DOING_STATUS_ROLE,
         ...lease,
+        claimWorkerId: workerId,
       },
       select: CLAIM_TASK_SELECT,
     }), true)
@@ -246,7 +265,7 @@ export async function claimAgentTask(input: {
   if (task.statusRole !== DOING_STATUS_ROLE) {
     return { outcome: 'not_ready', task: snapshot(task) }
   }
-  if (task.assigneeId !== agentId) {
+  if (task.assigneeId !== agentId || !claimWorkerAllows(task.claimWorkerId, workerId)) {
     return { outcome: 'conflict', task: snapshot(task) }
   }
 
@@ -259,7 +278,7 @@ export async function claimAgentTask(input: {
       statusRole: DOING_STATUS_ROLE,
       assigneeId: agentId,
       assigneeIds: { equals: task.assigneeIds },
-      AND: [taskWriteAccessWhere(userId)],
+      AND: [taskWriteAccessWhere(userId), workerWhere],
     },
     data: {
       assigneeId: assigneeIds[0] ?? null,

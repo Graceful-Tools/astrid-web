@@ -185,6 +185,7 @@ export class AstridClient {
         // so a Custom Agent address is sent without its domain.
         ...(request.agentMailbox ? { agentMailbox: request.agentMailbox.split('@')[0] } : {}),
         ...(request.leaseSeconds !== undefined ? { leaseSeconds: request.leaseSeconds } : {}),
+        ...(request.workerId ? { workerId: request.workerId } : {}),
       },
     })
     if (body && typeof body === 'object' && 'outcome' in body && typeof body.outcome === 'string' && CLAIM_OUTCOMES.has(body.outcome)) {
@@ -202,13 +203,17 @@ export class AstridClient {
    * a claim with no heartbeat for its lease (15 minutes by default) returns to
    * Ready. `renewed` means keep going; anything else means the claim is gone.
    */
-  async heartbeatTask(taskId: string, options: { agentMailbox?: string; leaseSeconds?: number } = {}): Promise<ClaimResult> {
+  async heartbeatTask(taskId: string, options: { agentMailbox?: string; leaseSeconds?: number; workerId?: string } = {}): Promise<ClaimResult> {
     return this.claimTask(taskId, { action: 'heartbeat', ...options })
   }
 
   /** Give a Doing claim back: the task returns to Ready and this agent is unassigned. */
-  async releaseTask(taskId: string, agentMailbox?: string): Promise<ClaimResult> {
-    return this.claimTask(taskId, { action: 'release', ...(agentMailbox ? { agentMailbox } : {}) })
+  async releaseTask(taskId: string, agentMailbox?: string, workerId?: string): Promise<ClaimResult> {
+    return this.claimTask(taskId, {
+      action: 'release',
+      ...(agentMailbox ? { agentMailbox } : {}),
+      ...(workerId ? { workerId } : {}),
+    })
   }
 
   /**
