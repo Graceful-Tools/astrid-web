@@ -269,7 +269,9 @@ is edited, the same way a comment does. A note waiting on its question wakes not
 
 **Read and write tasks through the `astrid` MCP server** — the LOCAL stdio server
 (`node ../astrid-web/mcp/astrid-mcp-launch.js`), not scripts and never the database
-(Jon, 2026-08-29: the DB is for deep repair only).
+(Jon, 2026-08-29: the DB is for deep repair only). In astrid-web the tracked `.mcp.json`
+starts it, so every checkout gets it (ADEV-382). An interactive machine may keep the hosted
+server by adding its own at local scope, which wins over the project's.
 
 Not the hosted `https://www.astrid.cc/mcp` transport, which this document used to name. It is
 authorization-code OAuth, a scheduled run has no browser to complete it in, and every unattended

@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "astrid": {
+      "type": "stdio",
+      "command": "node",
+      "args": ["mcp/astrid-mcp-launch.js"]
+    }
+  }
+}

@@ -136,7 +136,7 @@ export const INTENTIONALLY_MISSING: Record<string, string> = {
   '.codex/': 'AGENTS.md names it precisely to say the broken CLAUDE.md copy invented it.',
   'components/foo.tsx': 'CODEX.md uses it to show the file:line reference FORMAT, not a real file.',
   '.claude/settings.local.json':
-    'Per-machine and gitignored — the file a developer creates from .claude/settings.json.example. ' +
+    'Per-machine and gitignored — optional overrides on top of the tracked .claude/settings.json (ADEV-382). ' +
     'It was tracked until 747cb68 untracked it, at which point every doc citing it became a path ' +
     'that resolves on the author\'s machine and nowhere else.',
   '.vercel/project.json':

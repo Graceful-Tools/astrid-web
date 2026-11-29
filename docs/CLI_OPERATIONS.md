@@ -604,8 +604,10 @@ Pushing a finished branch and merging a green agent PR need no approval (§1, CL
 Still require approval: `vercel --prod`, DB destructive ops, deletions outside the project.
 
 **Auto mode housekeeping (Jon, 2026-11-28).** Auto mode decides through a classifier, which plain
-allow rules don't override. So `autoMode.allow` in `.claude/settings.local.json` (template:
-`.claude/settings.json.example`) tells it that these are approved: merging, closing or reopening
+allow rules don't override. So `autoMode.allow` in `.claude/settings.local.json` tells it that
+these are approved. Claude Code ignores `autoMode` in a repo's shared settings, so the rules live
+in `.claude/automode-housekeeping.json` and `scripts/bootstrap-agent-machine.sh` merges them into
+each machine's local settings (ADEV-382). They are: merging, closing or reopening
 Graceful-Tools PRs, cancelling or re-running Actions runs, and `@dependabot` commands on Dependabot
 PRs. All are reversible. A merge itself ships nothing, but `agent-ship` dispatches the production
 workflow after it lands an agent PR, so merge only what the landing rules allow. Secrets, branch protection, force-push and

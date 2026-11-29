@@ -80,8 +80,9 @@ lives in exactly one place:
 
 ## Claude Code permissions (Claude-Code-specific)
 
-Claude Code reads permissions from `.claude/settings.local.json` (valid JSON — **no
-comments, no trailing commas**; template at `.claude/settings.json.example`).
+Claude Code merges the tracked `.claude/settings.json` (shared permissions, deny list and the
+secret-dump hook) with the per-machine `.claude/settings.local.json` (valid JSON — **no comments,
+no trailing commas**). `scripts/bootstrap-agent-machine.sh` (or `.ps1`) sets up a new machine.
 
 Validate at session start:
 ```bash
