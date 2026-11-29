@@ -1132,7 +1132,13 @@
           "updateFailed": "Impossible de mettre à jour le client OAuth"
         },
         "deleteConfirm": "Êtes-vous sûr ? Tous les jetons de cette application seront révoqués.",
-        "regenerateConfirm": "Faire pivoter le secret client ? Un nouveau secret est émis et affiché une seule fois. L’ancien reste valide 24 heures pour mettre à jour les consommateurs.",
+        "rotate": {
+          "title": "Faire pivoter le secret client",
+          "description": "Un nouveau secret est émis et affiché une seule fois. Choisissez combien de temps l’ancien reste valide pour mettre à jour les consommateurs.",
+          "now": "Révoquer l’ancien secret maintenant",
+          "hour": "Garder l’ancien secret 1 heure",
+          "day": "Garder l’ancien secret 24 heures"
+        },
         "deleteConfirmUsed": "Révoquer cette app ? Dernière utilisation : {date}. Tout ce qui l’utilise cessera de fonctionner jusqu’à reconfiguration avec un nouvel ID et un nouveau secret client.",
         "tokenObtained": "Jeton d’accès obtenu ! Redirection vers le test de l’API...",
         "updated": "Client OAuth mis à jour"

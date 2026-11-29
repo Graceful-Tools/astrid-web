@@ -47,6 +47,7 @@
     "codex": "polling",
     "muse": "polling"
   },
+  "lastWorkedAt": {},
   "meta": {
     "apiVersion": "v1",
     "authSource": "oauth"

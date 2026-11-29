@@ -194,8 +194,11 @@ AWTD-853 did exactly this for its first two steps; only step 3 skipped it, and s
 is the one that caused the outage. Additive migrations are unaffected — the gate flags
 8 of 86 migrations in this repo's history, all of them real.
 
-`ALTER INDEX`/`ALTER SEQUENCE` renames, `DROP INDEX` and `DROP CONSTRAINT` are
-deliberately **not** flagged: none can make the old code's queries fail.
+`ALTER INDEX`/`ALTER SEQUENCE` renames are not flagged. Since ADEV-373 the gate also asks
+about `DROP INDEX`, `DROP CONSTRAINT`, `DROP TYPE`, `DROP VIEW`, `DROP FUNCTION`,
+`ALTER COLUMN … TYPE`, `GRANT`, `ALTER ROLE`, `CREATE/ALTER POLICY`, trigger and function
+bodies that rewrite rows, and any statement of a kind it does not recognise. The approval
+card carries a Decision (Ship now / Ship with a change / Hold) and a trade-off grid.
 
 **Step 3 is a card, not a terminal (AWTD-1694).** When `land-and-deploy.ts` stops on a pending
 migration (exit 3) it posts an **approval card** on each awaiting-deploy task, stating the held
