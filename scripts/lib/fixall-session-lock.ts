@@ -30,7 +30,7 @@
  * prevents is two well-behaved loops that simply could not see one another.
  */
 
-import { readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs'
+import { readFileSync, writeFileSync, rmSync, existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 
 /** Who holds a working tree, and since when. */
@@ -63,9 +63,17 @@ export type ReleaseOutcome =
  * Inside the git directory, so `git worktree remove` takes the lock with it and
  * a stale file cannot outlive the tree it describes.
  */
-export function fixallLockPath(gitDir: string): string {
-  return join(gitDir, 'fixall-session.json')
+export function fixallLockPath(gitDir: string, fileName = 'fixall-session.json'): string {
+  return join(gitDir, fileName)
 }
+
+/**
+ * The machine-wide lock for UNATTENDED runs (ADEV-450). Same file format and the same
+ * liveness rule as the per-tree lock, kept in the fixall state dir instead of a git dir so
+ * two checkouts on one host see each other. Pass the state dir as `gitDir` to the functions
+ * below, with this file name.
+ */
+export const MACHINE_LOCK_FILE = 'unattended-session.json'
 
 /**
  * The lock currently on this working tree, or null.
@@ -74,8 +82,11 @@ export function fixallLockPath(gitDir: string): string {
  * future run would be a worse outage than the collision this prevents, and the
  * file is a coordination hint rather than a record of anything irreplaceable.
  */
-export function readFixallSession(gitDir: string): FixallSessionLock | null {
-  const path = fixallLockPath(gitDir)
+export function readFixallSession(
+  gitDir: string,
+  fileName?: string,
+): FixallSessionLock | null {
+  const path = fixallLockPath(gitDir, fileName)
   if (!existsSync(path)) return null
 
   try {
@@ -100,9 +111,11 @@ export function acquireFixallSession(input: {
   now: Date
   /** Injected so the stale-holder path is testable without killing a process. */
   isProcessAlive: (pid: number) => boolean
+  /** Lock file inside `gitDir`; defaults to the per-tree lock. */
+  fileName?: string
 }): AcquireOutcome {
-  const { gitDir, pid, harness, worktree, now, isProcessAlive } = input
-  const existing = readFixallSession(gitDir)
+  const { gitDir, pid, harness, worktree, now, isProcessAlive, fileName } = input
+  const existing = readFixallSession(gitDir, fileName)
 
   const mine: FixallSessionLock = {
     pid,
@@ -112,12 +125,12 @@ export function acquireFixallSession(input: {
   }
 
   if (!existing) {
-    write(gitDir, mine)
+    write(gitDir, mine, fileName)
     return { status: 'acquired', lock: mine }
   }
 
   if (existing.pid === pid) {
-    write(gitDir, mine)
+    write(gitDir, mine, fileName)
     return { status: 'reacquired', lock: mine }
   }
 
@@ -125,7 +138,7 @@ export function acquireFixallSession(input: {
     return { status: 'held', by: existing }
   }
 
-  write(gitDir, mine)
+  write(gitDir, mine, fileName)
   return { status: 'reclaimed', lock: mine, stale: existing }
 }
 
@@ -136,14 +149,18 @@ export function acquireFixallSession(input: {
  * the way out — the 2026-09-09 collision ended with one session tidying up
  * state the other still depended on.
  */
-export function releaseFixallSession(input: { gitDir: string; pid: number }): ReleaseOutcome {
-  const { gitDir, pid } = input
-  const existing = readFixallSession(gitDir)
+export function releaseFixallSession(input: {
+  gitDir: string
+  pid: number
+  fileName?: string
+}): ReleaseOutcome {
+  const { gitDir, pid, fileName } = input
+  const existing = readFixallSession(gitDir, fileName)
 
   if (!existing) return { status: 'not-held' }
   if (existing.pid !== pid) return { status: 'held-by-other', by: existing }
 
-  rmSync(fixallLockPath(gitDir), { force: true })
+  rmSync(fixallLockPath(gitDir, fileName), { force: true })
   return { status: 'released' }
 }
 
@@ -158,6 +175,7 @@ export function isProcessAlive(pid: number): boolean {
   }
 }
 
-function write(gitDir: string, lock: FixallSessionLock): void {
-  writeFileSync(fixallLockPath(gitDir), `${JSON.stringify(lock, null, 2)}\n`, 'utf8')
+function write(gitDir: string, lock: FixallSessionLock, fileName?: string): void {
+  mkdirSync(gitDir, { recursive: true })
+  writeFileSync(fixallLockPath(gitDir, fileName), `${JSON.stringify(lock, null, 2)}\n`, 'utf8')
 }

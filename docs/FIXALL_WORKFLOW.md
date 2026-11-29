@@ -40,6 +40,15 @@ running `/fixall` here — stop, and do not read the queue.** Start again from y
 worktree (`npm run work:start <task-slug>`), which is the arrangement this is steering
 you toward rather than away from: parallel runs are good, sharing a checkout is not.
 
+**Unattended runs also take a machine-wide lock (ADEV-450).** The per-tree lock cannot stop
+one host running several unattended runs in different checkouts, which is what made predeploy
+take 776–1200s instead of ~135s. Scheduled launchers (`scripts/fixall-mac-loop.sh`, and the
+iOS and Windows launchers) run `fixall-session.ts acquire --machine --pid $$ --harness <h>`
+before reading any queue; exit `2` means another unattended run holds the host, so they print
+`RESULT: SKIPPED` and exit. Liveness is the holder's pid, never age. Interactive sessions do
+not take it and keep the per-tree lock; ephemeral runners (`ASTRID_FIXALL_EPHEMERAL=1`) take
+neither. `fixall-session.ts status` shows both locks.
+
 **The lock is keyed on the current directory's git dir**, not on where the script lives:
 that is what makes it per working tree, and it also means a call made from the wrong
 directory locks the wrong tree while printing `Acquired` (AWTD-1659). So run it **with the

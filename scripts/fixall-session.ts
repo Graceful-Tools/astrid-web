@@ -37,6 +37,7 @@ import {
   releaseFixallSession,
   readFixallSession,
   isProcessAlive,
+  MACHINE_LOCK_FILE,
 } from './lib/fixall-session-lock'
 import {
   defaultFixallStateDir,
@@ -55,13 +56,62 @@ function flag(name: string): string | undefined {
   return index === -1 ? undefined : process.argv[index + 1]
 }
 
+/**
+ * `--machine`: the host-wide lock for unattended runs (ADEV-450). It is a second lock, not a
+ * replacement: the per-tree lock stops two sessions sharing a checkout, this one stops one
+ * machine running several unattended runs in different checkouts (predeploy took 776-1200s
+ * instead of ~135s under that load). Interactive sessions never pass it.
+ */
+function machineMain(command: string): void {
+  const stateDir = defaultFixallStateDir()
+  const pid = Number(flag('pid'))
+  if (!Number.isFinite(pid) || pid <= 0) {
+    console.error('--pid is required and must be a process id.')
+    process.exit(1)
+  }
+  if (command === 'release') {
+    const outcome = releaseFixallSession({ gitDir: stateDir, pid, fileName: MACHINE_LOCK_FILE })
+    if (outcome.status === 'held-by-other') {
+      console.error(`Not released: ${outcome.by.harness} (pid ${outcome.by.pid}) holds this machine.`)
+      process.exit(1)
+    }
+    console.log(outcome.status === 'released' ? 'Released the machine lock' : 'No machine lock')
+    return
+  }
+  const outcome = acquireFixallSession({
+    gitDir: stateDir,
+    pid,
+    harness: flag('harness') ?? 'unknown',
+    worktree: git('rev-parse', '--show-toplevel'),
+    now: new Date(),
+    isProcessAlive,
+    fileName: MACHINE_LOCK_FILE,
+  })
+  if (outcome.status === 'held') {
+    console.error(
+      `REFUSED: ${outcome.by.harness} (pid ${outcome.by.pid}) is already running an unattended /fixall on this machine (${outcome.by.worktree}) since ${outcome.by.startedAt}.`,
+    )
+    process.exit(HELD_EXIT_CODE)
+  }
+  console.log(
+    outcome.status === 'reclaimed'
+      ? `Took over the machine lock from ${outcome.stale.harness} (pid ${outcome.stale.pid}, no longer running)`
+      : `Holding the machine lock (pid ${pid})`,
+  )
+}
+
 function main(): void {
   const command = process.argv[2]
   if (!command || !['acquire', 'release', 'status'].includes(command)) {
     console.error(
-      'Usage: fixall-session.ts <acquire|release|status> [--pid <pid>] [--harness <name>] [--scheduled]',
+      'Usage: fixall-session.ts <acquire|release|status> [--pid <pid>] [--harness <name>] [--scheduled] [--machine]',
     )
     process.exit(1)
+  }
+
+  if (process.argv.includes('--machine') && command !== 'status') {
+    machineMain(command)
+    return
   }
 
   // --absolute-git-dir, so the lock path does not depend on the cwd the loop
@@ -71,6 +121,14 @@ function main(): void {
   const worktree = git('rev-parse', '--show-toplevel')
 
   if (command === 'status') {
+    const machine = readFixallSession(defaultFixallStateDir(), MACHINE_LOCK_FILE)
+    const machineLiveness =
+      machine && isProcessAlive(machine.pid) ? 'live' : 'STALE (holder is gone)'
+    console.log(
+      machine
+        ? `Machine lock: ${machine.harness} (pid ${machine.pid}, ${machineLiveness}) in ${machine.worktree} since ${machine.startedAt}`
+        : 'Machine lock: free',
+    )
     const held = readFixallSession(gitDir)
     if (!held) {
       console.log(`No /fixall session holds ${worktree}`)

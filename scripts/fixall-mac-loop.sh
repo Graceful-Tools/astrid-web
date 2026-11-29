@@ -37,6 +37,17 @@ cd "$REPO" || { echo "RESULT: FAILED — cannot enter $REPO"; exit 1; }
 [ -x "$TSX" ] || { echo "RESULT: FAILED — no tsx at $TSX (run npm ci)"; exit 1; }
 [ -x "$CLAUDE" ] || { echo "RESULT: FAILED — no claude CLI at $CLAUDE (set CLAUDE_BIN)"; exit 1; }
 
+# One unattended run per machine, before any queue is read (ADEV-450). Exit 2 is a healthy skip.
+"$TSX" scripts/fixall-session.ts acquire --machine --pid $$ --harness claude-code
+MACHINE_STATUS=$?
+if [ "$MACHINE_STATUS" -eq 2 ]; then
+  echo "RESULT: SKIPPED — another unattended run holds this machine"
+  exit 0
+elif [ "$MACHINE_STATUS" -ne 0 ]; then
+  echo "RESULT: FAILED — could not take the machine lock (exit $MACHINE_STATUS)"
+  exit 1
+fi
+
 # One session per working tree. Exit 2 is a busy tree, which is a healthy skip.
 "$TSX" scripts/fixall-session.ts acquire --pid $$ --harness claude-code --scheduled
 LOCK_STATUS=$?
@@ -47,7 +58,7 @@ elif [ "$LOCK_STATUS" -ne 0 ]; then
   echo "RESULT: FAILED — could not take the working-tree lock (exit $LOCK_STATUS)"
   exit 1
 fi
-trap '"$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1' EXIT INT TERM
+trap '"$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1; "$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1' EXIT INT TERM
 
 # This script holds the lock; the agent must not try to acquire it again.
 export ASTRID_FIXALL_LOCK_HELD=1
