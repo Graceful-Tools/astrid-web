@@ -22,11 +22,11 @@ import { renameLoadedProject } from "@/lib/client-projects"
 import { useTranslations } from "@/lib/i18n/client"
 import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
 import { ProjectConnectionsSection } from "@/components/projects/ProjectConnectionsSection"
-import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import { ProjectPolicySection } from "@/components/projects/ProjectPolicySection"
 import { ProjectStatusesSection } from "@/components/projects/ProjectStatusesSection"
 import { ProjectListsSection } from "@/components/projects/ProjectListsSection"
 import { ProjectKeyField } from "@/components/projects/ProjectKeyField"
+import { useProjectSettingsRedesign } from "@/hooks/use-project-settings-redesign"
 import { useProjectGoals } from "@/hooks/use-project-goals"
 import { useUserLists } from "@/hooks/use-user-lists"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
@@ -58,7 +58,7 @@ export function ProjectSettingsDialog({
 }: ProjectSettingsDialogProps) {
   const { t } = useTranslations()
   // The sectioned screen is behind the admin flag (ADEV-435); off keeps the original dialog.
-  const sectioned = useFeatureFlags().isEnabled("project_settings_v2")
+  const sectioned = useProjectSettingsRedesign()
   const { lists, reload: reloadLists } = useUserLists(sectioned && open)
   const detailsOffered = projectDescription !== undefined || projectColor !== undefined
   const storedDescription = projectDescription ?? ""

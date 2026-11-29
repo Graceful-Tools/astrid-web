@@ -74,7 +74,7 @@ export function ListSettingsPopover({
   // The Statuses tab manages board columns — only relevant when this list has a
   // board enabled and the viewer can edit settings.
   // With the project settings screen on, statuses are edited there (ADEV-430).
-  const projectScreen = useFeatureFlags().isEnabled("project_settings_v2")
+  const projectScreen = useFeatureFlags().isEnabled("project_settings")
   const showStatusesTab = canEditSettings && Boolean(list.projectId) && !projectScreen
 
   // Insights (AWTD-1329) are for everyone who can see the list — but a saved

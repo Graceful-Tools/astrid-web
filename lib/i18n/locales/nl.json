@@ -3257,6 +3257,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomie",
+      "person": "Een persoon doet het",
+      "ask": "Eerst vragen",
+      "own": "Zelfstandig",
+      "custom": "Aangepast",
+      "help": "Een snelkoppeling voor de negen instellingen hieronder. Wijzig er één en hier staat Aangepast. Zelfstandig staat destructieve migraties en geld uitgeven nog steeds niet toe."
+    },
     "title": "Agentbeleid",
     "followsProject": "Volgt het project",
     "changedForList": "Aangepast voor deze lijst",

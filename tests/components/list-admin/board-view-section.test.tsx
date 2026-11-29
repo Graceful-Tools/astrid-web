@@ -23,7 +23,7 @@ import { join } from 'node:path'
 // pre-existing cases below keep testing what they were written to test.
 const projectModeGranted = vi.hoisted(() => ({ value: true }))
 vi.mock('@/contexts/feature-flag-context', () => ({
-  // `project_settings_v2` stays off here: these cases pin list settings as they are with it off.
+  // `project_settings` stays off here: these cases pin list settings as they are with it off.
   useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_mode' && projectModeGranted.value }),
 }))
 

@@ -3257,6 +3257,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomie",
+      "person": "Une personne s'en charge",
+      "ask": "Demander d'abord",
+      "own": "De façon autonome",
+      "custom": "Personnalisé",
+      "help": "Un raccourci pour les neuf réglages ci-dessous. Modifiez-en un et Personnalisé s'affiche. De façon autonome n'autorise toujours ni migrations destructives ni dépenses."
+    },
     "title": "Politique des agents",
     "followsProject": "Suit le projet",
     "changedForList": "Modifiée pour cette liste",

@@ -3257,6 +3257,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomie",
+      "person": "Eine Person erledigt es",
+      "ask": "Erst fragen",
+      "own": "Eigenständig",
+      "custom": "Benutzerdefiniert",
+      "help": "Eine Abkürzung für die neun Einstellungen unten. Ändere eine, und hier steht Benutzerdefiniert. Eigenständig erlaubt Agenten weiterhin keine destruktiven Migrationen und keine Geldausgaben."
+    },
     "title": "Agenten-Richtlinie",
     "followsProject": "Folgt dem Projekt",
     "changedForList": "Für diese Liste geändert",

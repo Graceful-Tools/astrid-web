@@ -3257,6 +3257,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "自主程度",
+      "person": "由人来做",
+      "ask": "先询问",
+      "own": "自行处理",
+      "custom": "自定义",
+      "help": "下方九项设置的快捷方式。修改任意一项后这里会显示自定义。自行处理仍不允许破坏性迁移和花钱。"
+    },
     "title": "智能体策略",
     "followsProject": "遵循项目",
     "changedForList": "已为此列表更改",

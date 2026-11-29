@@ -127,7 +127,7 @@ List settings then holds only list things:
 How policy resolves does not change: a list's override wins over the project, which wins over
 the default.
 
-**Built (ADEV-430), behind `project_settings_v2`.** With the flag on, list settings shows the
+**Built (ADEV-430), behind `project_settings`.** With the flag on, list settings shows the
 one-row Board View, no Statuses tab and the "Follows the project" agent policy line; the project
 screen gains Agents, Statuses and Lists, and Basics gains the task ID prefix. Creating a board
 from a list still asks for the prefix there, since no project exists yet to rename. Off, list
@@ -184,6 +184,15 @@ The acceptance test for the whole change: **every row below is present on the pr
 - Any change to boards, lists, statuses or the Waiting rules.
 - Any change to what goals, guardrails, signals or the policy do, beyond §2.
 - The native apps.
+
+## Built so far (ADEV-434)
+
+The editor now asks only for what §2 lists. Direction is inferred from the target against the
+reading (`inferDirection`), a guardrail is enforced exactly when it has a data source, and a
+hand-entered current value stays visible, read-only. Baseline defaults to the first reading and
+staleness to 48 hours, as `lib/goals-guardrails.ts` already does for a metric with neither. Stored
+values are untouched. Reading a **state** from a metric is the contract change recorded in
+GOALS_GUARDRAILS_SIGNALS.md and is a follow-up task.
 
 ## Tasks
 

@@ -5,7 +5,7 @@
 /**
  * ADEV-429 — one project settings screen: Goals & guardrails first, Data sources, then Basics
  * (docs/specs/PROJECT_SETTINGS.md §1–§2), with each goal's live state where it is edited.
- * Behind the `project_settings_v2` flag (ADEV-435): off keeps the original dialog.
+ * Behind the `project_settings` flag (ADEV-435): off keeps the original dialog.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor } from '@testing-library/react'
@@ -20,7 +20,7 @@ vi.mock('@/lib/client-projects', () => ({
 vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1' } } }) }))
 const flags = vi.hoisted(() => ({ on: true }))
 vi.mock('@/contexts/feature-flag-context', () => ({
-  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_settings_v2' && flags.on }),
+  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_settings' && flags.on }),
 }))
 
 import { ProjectSettingsDialog } from '@/components/projects/ProjectSettingsDialog'

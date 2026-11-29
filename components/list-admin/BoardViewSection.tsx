@@ -60,7 +60,7 @@ export function BoardViewSection({
   const [hasRequested, setHasRequested] = useState(false)
   // With the project settings screen on, the project's own settings are edited there, not here
   // (ADEV-430): this section is one row, plus the create and disable buttons.
-  const projectScreen = isEnabled("project_settings_v2")
+  const projectScreen = isEnabled("project_settings")
   const [showProjectSettings, setShowProjectSettings] = useState(false)
 
   // Project Mode is request-gated (task dd7172d8). `granted` mirrors the

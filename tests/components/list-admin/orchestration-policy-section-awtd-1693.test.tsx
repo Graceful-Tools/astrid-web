@@ -56,6 +56,15 @@ describe('OrchestrationPolicySection (AWTD-1693)', () => {
     expect((screen.getByTestId('orchestration-list-merge') as HTMLButtonElement).disabled).toBe(false)
   })
 
+  it('shows Custom for a hand-edited policy (ADEV-432)', async () => {
+    mockView({ list: true, project: true })
+    render(<OrchestrationPolicySection list={list} />)
+    await waitFor(() => expect(screen.getByTestId('orchestration-project-preset')).toBeTruthy())
+    expect(within(screen.getByTestId('orchestration-project-preset')).getByText('Custom')).toBeTruthy()
+    // The nine rows stay on screen beside the preset.
+    expect(screen.getByTestId('orchestration-project-merge')).toBeTruthy()
+  })
+
   it('a list with no project has only its own override', async () => {
     mockView({ list: true, project: false }, null)
     render(<OrchestrationPolicySection list={list} />)

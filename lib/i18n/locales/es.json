@@ -3257,6 +3257,14 @@
     }
   },
   "orchestrationPolicy": {
+    "preset": {
+      "label": "Autonomía",
+      "person": "Lo hace una persona",
+      "ask": "Preguntar primero",
+      "own": "Por su cuenta",
+      "custom": "Personalizado",
+      "help": "Un atajo para los nueve ajustes de abajo. Cambia uno y aquí aparecerá Personalizado. Por su cuenta sigue sin permitir migraciones destructivas ni gastar dinero."
+    },
     "title": "Política de agentes",
     "followsProject": "Sigue al proyecto",
     "changedForList": "Cambiada para esta lista",

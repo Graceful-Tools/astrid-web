@@ -47,7 +47,7 @@ export function ListAdminSettings({
 }: ListAdminSettingsProps) {
   const { t } = useTranslations()
   // The project's settings moved to the project screen (ADEV-430): list settings keeps list things.
-  const projectScreen = useFeatureFlags().isEnabled("project_settings_v2")
+  const projectScreen = useFeatureFlags().isEnabled("project_settings")
   return (
     <div className="space-y-4">
       {/* List Name */}

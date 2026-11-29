@@ -4,7 +4,7 @@
 
 /**
  * ADEV-430 — project-level settings move out of list settings into the project screen
- * (docs/specs/PROJECT_SETTINGS.md §3). Behind the `project_settings_v2` flag: on, a list's agent
+ * (docs/specs/PROJECT_SETTINGS.md §3). Behind the `project_settings` flag: on, a list's agent
  * policy is one line and the project's controls are on the project screen; off, nothing changes.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
