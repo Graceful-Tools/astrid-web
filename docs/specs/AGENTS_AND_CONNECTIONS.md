@@ -4,8 +4,15 @@
 rule that ties an agent to a connection, and the catalog that drives the setup flows and the
 docs. Tasks **ADEV-412** to **ADEV-418**.*
 
-Status: **decided, not implemented** (2026-11-28). Scope is the web app's settings and docs.
-The native apps' settings were not surveyed.
+Status: **decided, partly implemented on web** (2026-11-28). Scope is **every interface**
+(2026-11-29, Jon: *"agents and connections still separate on iOS. We should merge these on all
+interfaces."*): web, iOS, Mac, Android and Windows. The shared base is two documents: the rules
+here (with the core rules task, which moves the section filing, the Connected rule and the
+catalog into astrid-core) and the screen's look and behaviour, in
+[DESIGN_SYSTEM.md → Agents & Connections screen](./DESIGN_SYSTEM.md) (ADEV-440), which also lists
+where web departs from it. The native apps' settings were not surveyed; each rebuilds the screen
+from the design spec, not from web's code. Sections 1 to 3 and 5 bind every client; §4 and the
+task table below describe the web implementation.
 
 > The ask, in Jon's words (2026-11-28, condensed): *"…all the ways to connect agents and
 > APIs. And then even the naming, we're creating like an MCP, but it's in a connection, and
