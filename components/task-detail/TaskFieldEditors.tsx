@@ -30,6 +30,7 @@ import { fillMessage } from "@/components/shared/RichMessage"
 import { customRepeatingSummary } from "./custom-repeating-summary"
 import type { Task, TaskList, User } from "@/types/task"
 import { UnassignButton } from "@/components/unassign-button"
+import { TaskAssigneeLabel } from "./TaskAssigneeLabel"
 
 interface TaskFieldEditorsProps {
   task: Task
@@ -153,7 +154,6 @@ export function TaskFieldEditors({
   onInviteUser
 }: TaskFieldEditorsProps) {
   const { t, locale } = useTranslations()
-
   // Local state for controlling Select dropdown open state
   const [repeatingSelectOpen, setRepeatingSelectOpen] = useState(false)
 
@@ -397,13 +397,7 @@ export function TaskFieldEditors({
                 onClick={() => !readOnly && setEditingAssignee(true)}
               >
                 {task.assignee ? (
-                  <>
-                    <Avatar className="w-6 h-6">
-                      <AvatarImage src={task.assignee.image || "/placeholder.svg"} />
-                      <AvatarFallback>{task.assignee.name?.charAt(0) || task.assignee.email?.charAt(0)}</AvatarFallback>
-                    </Avatar>
-                    <span className="text-brand">{task.assignee.name || task.assignee.email}</span>
-                  </>
+                  <TaskAssigneeLabel task={task} />
                 ) : (
                   <>
                     <Avatar className="w-6 h-6">

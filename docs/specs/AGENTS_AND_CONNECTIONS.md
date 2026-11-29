@@ -77,8 +77,11 @@ There is no third "both" section. A two-way service is filed by this rule and st
     left alone. "Connected" here means the agent's mode and key allow it to work
     (`lib/ai/assignable-agents.ts` → `getNotConnectedAgentEmails`); a polling agent with no
     sign of life is not yet "Not connected" (last-seen is not tracked).
-  - **Not done:** flagging tasks already assigned to an agent whose connection was revoked,
-    on the task and on the agent row (follow-up task).
+  - **Now (ADEV-419):** tasks already assigned to an agent whose connection was revoked stay
+    assigned and are flagged on the task's assignee row and on the agent row in Settings
+    ("N tasks assigned while not connected"), from `GET /api/v1/users/me/unconnected-agent-tasks`
+    (`countTasksAssignedToNotConnectedAgents`). Scope: open tasks the user created or that sit in
+    a list they own.
 - When a connection is revoked while tasks are assigned to its agent, the tasks stay
   assigned and are flagged on the task and the agent row. They are not silently unassigned.
 - One connection per agent at a time, as today (one mode per agent).

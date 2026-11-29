@@ -181,7 +181,7 @@ const BUDGETS: Record<string, number> = {
   // is smaller than before the feature once more.
   // 895 → 828: the custom-repeat summary went to custom-repeating-summary.ts when
   // it was translated (AWTD-1575) — as sentences per language it no longer fit here.
-  'components/task-detail/TaskFieldEditors.tsx': 806,
+  'components/task-detail/TaskFieldEditors.tsx': 800,
   'components/oauth-api-tester.tsx': 973,
   // 957 → 688: AWTD-871 needed to add a `requireReady` parameter to the
   // get_agent_queue schema, which pushed this over. The 280-line
