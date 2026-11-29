@@ -153,7 +153,7 @@ export function SomethingElseConnections({ openRequest }: { openRequest?: number
               {t("settingsPages.connections.developer.apiDocs")}
             </Link>
             <span className="text-xs theme-text-muted">&middot;</span>
-            <Link href="/docs/integrate" className="text-xs text-brand hover:underline">
+            <Link href="/docs" className="text-xs text-brand hover:underline">
               {t("settingsPages.connections.developer.integrationGuide")}
             </Link>
           </div>

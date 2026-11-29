@@ -230,7 +230,7 @@ export const CONNECTION_CATALOG: readonly ConnectionEntry[] = [
       description: `Use ${APP}'s OpenAPI spec and OAuth consent screen to create custom GPT actions. Users connect via OAuth to manage tasks from ChatGPT.`,
       audience: 'ChatGPT users, GPT builders',
       icon: 'MessageSquare',
-      docsPath: '/docs',
+      docsPath: '/docs/connections/chatgpt-actions',
     },
   },
   {
