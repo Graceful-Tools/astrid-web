@@ -459,7 +459,7 @@ export function PriorityAssigneePicker({
                           {t('settingsPages.aiAgents.hub.notConnected')}
                         </div>
                       </div>
-                      <Link href="/settings/agents" className="text-xs text-brand hover:underline shrink-0">
+                      <Link href="/settings/agents-connections" className="text-xs text-brand hover:underline shrink-0">
                         {t('tasks.agentConnectToUse')}
                       </Link>
                     </div>

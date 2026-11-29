@@ -108,7 +108,7 @@ export function AgentCredentialsCard({
           : t('settingsPages.aiAgents.credentials.sdkNeedsBoth')}
       </p>
       <p className="text-xs">
-        <Link href="/settings/connections" className="text-brand hover:underline">
+        <Link href="/settings/agents-connections" className="text-brand hover:underline">
           {t('settingsPages.aiAgents.credentials.manage')}
         </Link>
       </p>

@@ -168,7 +168,7 @@ export const STARTER_AGENTS: readonly StarterAgent[] = [
     harness: null,
     list: 'automations',
     extraSteps: [
-      `Create client credentials in ${BRAND.appName} (Settings → AI Agents → Copilot → GitHub Actions) and save them as repository secrets ${ACTIONS_SECRET_NAMES.clientId} and ${ACTIONS_SECRET_NAMES.clientSecret}.`,
+      `Create client credentials in ${BRAND.appName} (Settings → Agents & Connections → Copilot → GitHub Actions) and save them as repository secrets ${ACTIONS_SECRET_NAMES.clientId} and ${ACTIONS_SECRET_NAMES.clientSecret}.`,
     ],
   },
 ]
@@ -425,7 +425,7 @@ export function startHereMarkdown(origin: string): string {
     '',
     `- Every harness recipe, with tabs: ${origin}/docs/loops`,
     `- MCP connection and tokens: ${origin}/docs/mcp`,
-    `- Agent settings (switch an agent between running it yourself and having ${BRAND.appName} run it): ${origin}/settings/agents`,
+    `- Agent settings (switch an agent between running it yourself and having ${BRAND.appName} run it): ${origin}/settings/agents-connections`,
     `- Machine-readable overview: ${origin}/llms.txt`,
     '',
   )

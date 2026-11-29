@@ -405,7 +405,7 @@ export function UserPicker({
                       {t('settingsPages.aiAgents.hub.notConnected')}
                       {' · '}
                       <Link
-                        href="/settings/agents"
+                        href="/settings/agents-connections"
                         className="text-brand hover:underline"
                         onClick={e => e.stopPropagation()}
                       >

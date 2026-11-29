@@ -388,7 +388,7 @@ export default function StartHerePage() {
             <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/docs')}>
               {t('startPage.mcpTokens')}
             </Button>
-            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/settings/agents')}>
+            <Button variant="outline" className="w-full justify-between" onClick={() => router.push('/settings/agents-connections')}>
               {t('startPage.agentSettings')}
             </Button>
           </CardContent>

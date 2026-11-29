@@ -124,7 +124,7 @@ function scopedTokenDenial(
   return {
     missingScopes: missing,
     tokenScopes: [...auth.scopes],
-    hint: 'This access token was minted with explicit scopes and is limited to them. Mint or rotate a token with the missing scope under Settings > Connections.',
+    hint: 'This access token was minted with explicit scopes and is limited to them. Mint or rotate a token with the missing scope under Settings → Agents & Connections.',
   }
 }
 

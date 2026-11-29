@@ -75,7 +75,7 @@ export async function getCachedApiKey(
       return decryptedKey
     } catch (decryptError) {
       log.error({ err: decryptError }, `Error getting ${service} API key for user ${userId}:`)
-      log.info(`💡 [API Key Cache] The ${service} API key was encrypted with a different encryption key. Please re-enter your ${service} API key in Settings → AI Agents to fix this.`)
+      log.info(`💡 [API Key Cache] The ${service} API key was encrypted with a different encryption key. Please re-enter your ${service} API key in Settings → Agents & Connections to fix this.`)
       return null
     }
 

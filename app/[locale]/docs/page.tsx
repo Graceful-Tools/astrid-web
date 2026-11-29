@@ -42,7 +42,7 @@ export default function APIDocsPage() {
         <div className="flex items-center space-x-4">
           <Button
             variant="ghost"
-            onClick={() => router.push('/settings/connections')}
+            onClick={() => router.push('/settings/agents-connections')}
             className="p-2 hover:bg-opacity-20"
           >
             <ArrowLeft className="w-5 h-5 theme-text-primary" />
@@ -89,7 +89,7 @@ export default function APIDocsPage() {
               <div>
                 <h3 className="font-semibold theme-text-primary mb-2">1. Create an OAuth Application</h3>
                 <p className="text-sm theme-text-muted mb-2">
-                  Go to Settings → Connections and create a new connection. You&apos;ll receive:
+                  Go to Settings → Agents &amp; Connections and create a new connection. You&apos;ll receive:
                 </p>
                 <ul className="list-disc list-inside text-sm theme-text-muted space-y-1 ml-2">
                   <li><code className="theme-bg-tertiary px-1 rounded text-xs">client_id</code> - Your application&apos;s public identifier</li>
@@ -380,7 +380,7 @@ export default function APIDocsPage() {
               <Button
                 variant="outline"
                 className="w-full justify-between"
-                onClick={() => router.push('/settings/connections')}
+                onClick={() => router.push('/settings/agents-connections')}
               >
                 <span>Manage OAuth Applications</span>
                 <ExternalLink className="w-4 h-4" />

@@ -44,7 +44,7 @@ export default async function ConnectionDocsPage({ params }: { params: Promise<{
           <code>{entry.snippet({ origin })}</code>
         </pre>
         <p className="text-sm">
-          <Link href="/settings/connections" className="text-brand hover:underline">
+          <Link href="/settings/agents-connections" className="text-brand hover:underline">
             Connections
           </Link>
         </p>

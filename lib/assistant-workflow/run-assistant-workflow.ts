@@ -158,7 +158,7 @@ export async function runAssistantWorkflow(
       log.info(`⚠️ [AssistantWorkflow] No ${service} API key for user ${creatorId}`)
 
       // Post a comment explaining the issue
-      await sayAsAssignee(`I'd love to help with this task, but I need an API key to be configured. Please go to Settings → AI Agents and add your ${service.charAt(0).toUpperCase() + service.slice(1)} API key.`)
+      await sayAsAssignee(`I'd love to help with this task, but I need an API key to be configured. Please go to Settings → Agents & Connections and add your ${service.charAt(0).toUpperCase() + service.slice(1)} API key.`)
 
       return { ok: false, status: 400, error: 'No API key configured', commented: true }
     }

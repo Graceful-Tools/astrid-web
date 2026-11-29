@@ -53,7 +53,7 @@ export const GET = withAuth<RouteContext>(
  * production row — the manual grant Jon rejected on 2026-09-16.
  *
  * `scopes` replaces the client's scope set with exactly the one sent — the
- * granular editor in Settings → Connections (AWTD-1513). Every entry must be a
+ * granular editor in Settings → Agents & Connections (AWTD-1513). Every entry must be a
  * real, registerable scope or the whole request is refused; `scopeGroup: null`
  * stops the client following its group.
  */

@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * Settings → Connections → GitHub: the one place for the GitHub App
+ * Settings → Agents & Connections → GitHub: the one place for the GitHub App
  * connection (AWTD-1114, spec §7.4).
  *
  * It used to be split across a collapsed card on the Agents page made of two

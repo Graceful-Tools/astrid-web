@@ -11,6 +11,7 @@
  */
 
 import { BRAND } from '@/lib/brand/config'
+import { AGENTS_CONNECTIONS_PATH } from '@/lib/settings/agents-connections-redirect'
 import { CAPABILITIES, type CapabilityKey } from '@/lib/brand/capabilities'
 import {
   actionsQueueGateWorkflow,
@@ -379,7 +380,7 @@ export function enabledConnectionCatalog(): ConnectionEntry[] {
 }
 
 /** The page every connection flow runs on. */
-export const AGENTS_CONNECTIONS_PATH = '/settings/agents-connections'
+export { AGENTS_CONNECTIONS_PATH }
 
 /**
  * The stable direct link to one tool's flow, for the Start page, docs and error

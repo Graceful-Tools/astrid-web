@@ -2828,7 +2828,7 @@
         "role": "Runs your recurring automations on a schedule in GitHub — nothing on your machine.",
         "plan": "Included with GitHub (free minutes on public and most private repos)",
         "runs": "A scheduled workflow asks the Automations queue for work every 30 minutes and only starts a job when there is some.",
-        "extraStep0": "Create client credentials in {app} (Settings → AI Agents → Copilot → GitHub Actions) and save them as repository secrets {clientId} and {clientSecret}."
+        "extraStep0": "Create client credentials in {app} (Settings → Agents & Connections → Copilot → GitHub Actions) and save them as repository secrets {clientId} and {clientSecret}."
       }
     }
   },

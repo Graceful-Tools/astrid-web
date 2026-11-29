@@ -69,7 +69,7 @@ export function isOAuthClientPreset(value: unknown): value is OAuthClientPreset 
 export function oauthClientPreset(preset: OAuthClientPreset, agentMailbox: string): OAuthClientPresetParams {
   return {
     name: `${presetLabel(preset)} · ${agentEmail(agentMailbox)}`,
-    description: `Minted from Settings → AI Agents for the ${agentMailbox} ${presetLabel(preset).toLowerCase()}`,
+    description: `Minted from Settings → Agents & Connections for the ${agentMailbox} ${presetLabel(preset).toLowerCase()}`,
     grantTypes: ['client_credentials'],
     scopes: [...SCOPE_GROUPS.ai_agent],
     scopeGroup: 'ai_agent',
