@@ -134,6 +134,11 @@ export class AstridClient {
     return this.request<AgentQueueResponse>(`/api/v1/agent-queue?${params}`)
   }
 
+  /** `GET /api/v1/fleet/stats`: queue-depth and claim statistics for one board (ADEV-451). */
+  async getFleetStats(listId: string): Promise<{ fleet: unknown }> {
+    return this.request<{ fleet: unknown }>(`/api/v1/fleet/stats?${new URLSearchParams({ listId })}`)
+  }
+
   /** `GET /api/v1/lists`: the body as the server sent it, for a caller that resolves a board by name. */
   async getLists(): Promise<unknown> {
     return this.request<unknown>('/api/v1/lists')
