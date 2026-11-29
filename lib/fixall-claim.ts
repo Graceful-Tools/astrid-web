@@ -4,6 +4,7 @@ import { harnessAgentMailboxes } from "@/lib/ai/harness-agents"
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from "@/lib/task-status"
 import { parseAgentResumeContext, type AgentResumeContext } from '@/lib/agent-handback'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
+import { claimLeaseExpiry } from '@/lib/agent-task-claim'
 
 /**
  * The Copilot cloud identity — the DEFAULT claimant, not the only one.
@@ -115,6 +116,12 @@ export interface FixallClaimRequest {
   commentWatermark: string | null
   /** The harness claiming the task. Copilot when the caller does not say. */
   agent: FixallClaimMailbox
+  /**
+   * Take the claim with a lease (ADEV-449), as `POST /claim` does: the holder renews it with a
+   * heartbeat, and the server returns the task to Ready if the run dies. Absent, the claim has
+   * no lease and only the repo-local stale-Doing sweep releases it.
+   */
+  lease?: boolean
 }
 
 export function parseFixallClaimRequest(body: unknown): FixallClaimRequest {
@@ -134,6 +141,11 @@ export function parseFixallClaimRequest(body: unknown): FixallClaimRequest {
     throw new Error('Claim listId must be an allowed board')
   }
   const scope = typeof listId === 'string' ? { listId } : {}
+  if (candidate.lease !== undefined && typeof candidate.lease !== 'boolean') {
+    throw new Error('Claim lease must be a boolean')
+  }
+  // A pause ends a run; there is nothing to lease.
+  const leased = candidate.lease === true && action !== 'pause' ? { lease: true } : {}
   let nativeDispatch: NativeCopilotDispatch | undefined
   if (candidate.nativeDispatch !== undefined) {
     const dispatch = candidate.nativeDispatch as Partial<NativeCopilotDispatch> | null
@@ -159,12 +171,12 @@ export function parseFixallClaimRequest(body: unknown): FixallClaimRequest {
     if (commentWatermark !== resume.commentWatermark) throw new Error('Resume watermark must match context')
     if (!FIXALL_CLAIM_BOARD_IDS.includes(resume.listId)) throw new Error('Resume board is not allowed')
     if (listId !== undefined && listId !== resume.listId) throw new Error('Claim board must match resume board')
-    return { action, agent, commentWatermark: resume.commentWatermark, resume, ...scope }
+    return { action, agent, commentWatermark: resume.commentWatermark, resume, ...scope, ...leased }
   }
   if (commentWatermark !== undefined && commentWatermark !== null) {
     throw new Error("Ready claims must not include a comment watermark")
   }
-  return { action, commentWatermark: null, agent, ...scope, ...(nativeDispatch ? { nativeDispatch } : {}) }
+  return { action, commentWatermark: null, agent, ...scope, ...leased, ...(nativeDispatch ? { nativeDispatch } : {}) }
 }
 
 export function buildAtomicFixallClaimWhere(input: {
@@ -236,10 +248,22 @@ function parseClaimMailbox(value: unknown): FixallClaimMailbox {
 export function buildFixallClaimData(input: {
   agentId: string
   claim: FixallClaimRequest
-}): { assigneeId: string; statusRole: string | null } {
+  now?: Date
+}): {
+  assigneeId: string
+  statusRole: string | null
+  claimLeaseExpiresAt?: Date
+  claimHeartbeatAt?: Date
+  claimHolderId?: string
+} {
   const { agentId, claim } = input
   if (claim.action === 'pause') return { assigneeId: agentId, statusRole: null }
-  return { assigneeId: agentId, statusRole: DOING_STATUS_ROLE }
+  const base = { assigneeId: agentId, statusRole: DOING_STATUS_ROLE }
+  if (!claim.lease) return base
+  // The same three fields POST /claim writes (ADEV-449), so heartbeat and the lease sweep
+  // treat both routes' claims alike.
+  const now = input.now ?? new Date()
+  return { ...base, claimLeaseExpiresAt: claimLeaseExpiry(now), claimHeartbeatAt: now, claimHolderId: agentId }
 }
 
 /**

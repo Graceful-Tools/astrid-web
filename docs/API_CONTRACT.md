@@ -176,6 +176,12 @@ assignment. Stale, edited, reassigned, cross-board and concurrent claims return
 409 without overwriting state. Malformed metadata returns 400. Existing
 `ready`, `recheck` and `review` requests and responses are unchanged.
 
+`ready` and `resume` accept an additive optional boolean `lease` (ADEV-449). `true` writes
+the same `claimHolderId`, `claimHeartbeatAt` and `claimLeaseExpiresAt` as `POST /claim`, so
+the holder renews it with `heartbeat` and the lease sweep returns the task to Ready if the
+run dies. Absent, the claim carries no lease, as before. A non-boolean value is 400; `pause`
+ignores it.
+
 All actions accept optional `listId` to pin membership to one allowed board;
 new launchers should supply it. The additive recovery action `pause` requires
 that explicit board, `taskVersion` and an ISO `commentWatermark`; one conditional

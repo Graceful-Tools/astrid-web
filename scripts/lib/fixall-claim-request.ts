@@ -28,6 +28,8 @@ export async function requestFixallClaim(input: {
   agent?: string
   resume?: unknown
   listId?: string
+  /** Default true (ADEV-449): the claim carries a lease and the run's heartbeat sidecar renews it. */
+  lease?: boolean
 }): Promise<ClaimAttempt> {
   const result = await input.client.claimFixallTask(input.taskId, {
     action: input.action,
@@ -35,6 +37,8 @@ export async function requestFixallClaim(input: {
     ...(input.agent ? { agent: input.agent } : {}),
     ...(input.resume ? { resume: input.resume } : {}),
     ...(input.listId ? { listId: input.listId } : {}),
+    // Ready and resume claims only; the server ignores it on a pause.
+    ...(input.lease !== false && input.action !== 'pause' ? { lease: true } : {}),
   })
   return result.claimed ? { status: 'claimed' } : { status: 'conflict', reason: result.error ?? '' }
 }

@@ -231,6 +231,7 @@ export class AstridClient {
         ...(request.agent ? { agent: request.agent } : {}),
         ...(request.resume !== undefined ? { resume: request.resume } : {}),
         ...(request.listId ? { listId: request.listId } : {}),
+        ...(request.lease ? { lease: true } : {}),
       },
     })
     if (ok) {

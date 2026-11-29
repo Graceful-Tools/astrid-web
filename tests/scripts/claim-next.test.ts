@@ -133,7 +133,15 @@ describe('ADEV-26: the shared claim request', () => {
     const [url, init] = fetchImpl.mock.calls[1]
     expect(url).toBe(`${ASTRID_API}/api/v1/tasks/t1/claim-fixall`)
     expect((init?.headers as Record<string, string>)['X-OAuth-Token']).toBe('x')
-    expect(JSON.parse(String(init?.body))).toEqual({ action: 'ready', commentWatermark: null, agent: 'claude', listId: 'board' })
+    expect(JSON.parse(String(init?.body))).toEqual({ action: 'ready', commentWatermark: null, agent: 'claude', listId: 'board', lease: true })
+  })
+
+  it('ADEV-449: a pause never asks for a lease, and lease: false opts out', async () => {
+    const { client, fetchImpl } = clientFor(() => json(200))
+    await requestFixallClaim({ client, taskId: 't1', action: 'pause', commentWatermark: 'c1', agent: 'claude' })
+    await requestFixallClaim({ client, taskId: 't1', action: 'ready', agent: 'claude', lease: false })
+    expect(JSON.parse(String(fetchImpl.mock.calls[1][1]?.body))).not.toHaveProperty('lease')
+    expect(JSON.parse(String(fetchImpl.mock.calls[2][1]?.body))).not.toHaveProperty('lease')
   })
 
   it('ADEV-26: any other failure throws', async () => {
@@ -145,7 +153,7 @@ describe('ADEV-26: the shared claim request', () => {
     const { client, fetchImpl } = clientFor(() => json(200))
     await requestFixallClaim({ client, taskId: 't1', action: 'resume', commentWatermark: 'c1', resume: { a: 1 }, agent: 'claude' })
     expect(JSON.parse(String(fetchImpl.mock.calls[1][1]?.body))).toEqual({
-      action: 'resume', commentWatermark: 'c1', agent: 'claude', resume: { a: 1 },
+      action: 'resume', commentWatermark: 'c1', agent: 'claude', resume: { a: 1 }, lease: true,
     })
   })
 

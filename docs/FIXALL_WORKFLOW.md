@@ -739,6 +739,23 @@ The scheduled runners release them via `scripts/release-stuck-doing.ts`:
   no activity (task update or comment) for `FIXALL_STALE_DOING_MINUTES` (default 180, well past
   the watchdog) — an interactive session that died, or anything older than this rule.
 
+**Claims carry a lease (ADEV-449).** `claim-fixall-task.ts` and `claim-next-fixall-task.ts` send
+`lease: true`, so a Ready or resume claim through `/claim-fixall` gets the same 15-minute lease
+as `POST /claim` (`claimHolderId`, `claimHeartbeatAt`, `claimLeaseExpiresAt`), and the sweep
+above never moves a task while that lease is live. A heartbeat sidecar renews it for the life
+of the run; when the run dies the lease runs out and the server returns the task to Ready
+within lease + one cron tick, with no 180-minute wait:
+
+```bash
+# Start it BEFORE claiming (it renews only leases taken after it started); it exits with the pid.
+npx tsx scripts/heartbeat-held-claims.ts --loop --agent <mailbox> --list <board id> --until-pid <launcher or shell pid> &
+```
+
+`scripts/fixall-mac-loop.sh` starts it for itself; cloud runs use `agent-run.yml`'s own loop.
+An interactive session runs the command above (use `--until-pid $$` in the shell that
+launched the session), or it heartbeats by hand. The 180-minute backstop stays until the
+iOS (`fixall-loop.sh`) and Windows (`fixall-loop.ps1`) launchers start the sidecar too.
+
 Both skip a task whose latest marker is a current `AWAITING-DEPLOY:` / `**Awaiting build:**`
 (newer than its last completion and last release).
 

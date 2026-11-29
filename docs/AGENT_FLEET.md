@@ -158,8 +158,11 @@ share the `claude` mailbox; atomic claims are what keep two of them off one task
 - **Chaining.** One dispatch per run, if any worker reported `RESULT: OK` or `RESULT: PARTIAL` (per-slot
   verdict artifacts; matrix job outputs are last-writer-wins). The depth cap is unchanged.
 - **Leases.** The stale-Doing release never moves a task whose claim lease is live
-  (`claimHolderId` set, `claimLeaseExpiresAt` in the future; AWTD-1688). Without a lease,
-  only the 180-minute idle threshold protects a live session's task.
+  (`claimHolderId` set, `claimLeaseExpiresAt` in the future; AWTD-1688). Claims made by the
+  scripts carry a lease since ADEV-449, renewed by `npx tsx scripts/heartbeat-held-claims.ts --loop` (the device
+  loops) or `agent-run.yml` (cloud). A claim with no lease (an old launcher that does not
+  send `lease`) is protected only by the 180-minute idle threshold, which stays until the iOS
+  and Windows launchers start the sidecar.
 
 ## Shipping
 
