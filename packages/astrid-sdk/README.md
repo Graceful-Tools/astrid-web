@@ -123,6 +123,17 @@ reason and releases the claim so the next run can take the task.
 `ASTRID_TASK_ID`, `ASTRID_TASK_IDENTIFIER`, `ASTRID_TASK_TITLE`,
 `ASTRID_TASK_PROMPT` and `ASTRID_AGENT` from its environment.
 
+**`--harness copilot` runs a Copilot SDK session** (`@microsoft/copilot-sdk`, pinned
+exactly; ADEV-237), not `copilot -p`: one session per claimed task, from the same prompt.
+The only tool is Astrid's MCP server (`node mcp/astrid-mcp-launch.js` in the working
+directory, with the `ASTRID_*` variables), and a permission handler approves reads, writes
+and shell commands inside the working directory and refuses everything else, the network
+included. SDK events count as activity: a session silent for a whole lease is not
+heartbeated, so its claim lapses. A failure is released with the SDK's own error text. If
+the SDK cannot load, start or create the session, the runner logs `COPILOT_SDK: could not
+start` and spawns `copilot -p` instead. The SDK needs Node `^20.19.0 || >=22.12.0` and
+brings the Copilot runtime, so it is imported only from here, never from `app/` or `lib/`.
+
 `--fixall` claims through `claim-fixall`, the route that client credentials can
 use (the generic claim route answers them `forbidden`; an agent-bound
 `ASTRID_TOKEN` does not need it). A fixall claim carries no lease, so no
