@@ -447,6 +447,159 @@ iOS `SidebarProjectSections` (ADEV-170), on iOS, the Mac and web
   small, pointing right when collapsed and down when open. On the Mac it sits in the rows'
   count column.
 
+### Agents & Connections screen
+
+The one settings screen for agents and connections, on every client (ADEV-440). What it
+holds and why is the rule spec, [AGENTS_AND_CONNECTIONS.md](./AGENTS_AND_CONNECTIONS.md);
+this section is how it looks and behaves, in tokens and shared words, so a client builds it
+without reading web's code. Web's page is the first implementation.
+
+**Tokens.** Nothing new. Surfaces are `bg-secondary` (section) and `bg-primary` (row) with
+`border`; text is `text-primary`, `text-secondary`, `text-muted`; status is `success-ink` and
+`warning-ink` (labels) with `success` and `warning` (shapes); agent identity is `agent` and
+`agent-bubble`; the one primary action per section is the `accent` button, a row's action is
+the secondary button (`button-bg`, `button-border`). Spacing and radius come from the scales
+(`space` 8/12/16, `radius.lg` for rows). A new token needs a reason no existing one fits;
+none was needed here.
+
+#### The page
+
+Three sections, in this order, never reordered, merged or hidden when empty (an empty section
+shows its empty line and its Add):
+
+| # | Section | Holds | Section action |
+|---|---|---|---|
+| 1 | Agents | One row per agent, each with its mailbox: Astrid, Claude, Codex, Copilot, Gemini, Muse, custom | "Add a custom agent" |
+| 2 | Can access Astrid | Connections where the tool holds an Astrid key or sign-in and works as the user | Add |
+| 3 | Astrid can access | Connections where Astrid holds the other system's key: GitHub, Google, provider keys, metric services, hosted servers | Add |
+
+**Every connection appears exactly once**, filed by the rule in the rule spec §1. A tool that
+works as an agent is shown on that agent's row, never also in section 2. A provider key is a
+section 3 row and is *named* on the agent row it runs; naming is text, not a second row.
+A client that lists from the core's connection list must drop agent-filed connections from
+section 2 before drawing it.
+
+#### Agent row
+
+One row, top to bottom:
+
+1. **Name** and the status mark, on one line.
+2. **Mailbox** (`name@domain`), `text-muted`.
+3. **How it is connected**: "You run it" or "Astrid runs it", plus the connection's name when
+   one is filed. Empty for Not connected.
+4. **Last seen**: "Last seen {date}", or "Never seen".
+5. **Tasks while not connected**, only when above zero and the agent is Not connected:
+   "N tasks assigned while not connected", `warning-ink`.
+6. **One action**, trailing: **Connect** when Not connected, **Manage** when Connected.
+
+**Status is told apart by shape as well as colour.** Connected: a filled circle with a check,
+`success`, label in `success-ink`. Not connected: an empty ring, `warning`, label in
+`warning-ink`. Never colour alone, never a bare dot. The label is always shown beside the mark
+(shared string below). A Not connected row is dimmed no further than `states.disabled-opacity`
+and stays tappable.
+
+The one action opens the Connect flow (Not connected) or the Manage view (Connected): change
+how it connects, show setup steps, turn off. Tapping the row body does the same as the action;
+the action is still drawn, so the row never relies on a hidden gesture.
+
+#### Connection row
+
+1. **Name**.
+2. **Works as**: "Works as {address}" or "Works as you".
+3. **Permissions**: one line in words (read only, read and write, full access), never a scope
+   string. Scope strings appear only in the editor under "Something else".
+4. **Last used**: "Last used {date}", or "Never used".
+5. **One action**, trailing: **Manage**, which holds edit permissions, new access key and
+   revoke. Revoke asks to confirm and says which agent rows and tasks it affects.
+
+A row that needs review (unused for a long time) adds one `warning-ink` line above the
+action; it is not a second action.
+
+#### Connect an agent
+
+Opened from an agent row's Connect. One question, then at most three steps:
+
+1. **Who runs it?** Two choices, each with a one-line description: "I run it" (your own tool
+   does the work and reaches into Astrid by sign-in or access key) and "Astrid runs it"
+   (Astrid does the work with a key you give it; if a key is already held it says so and uses
+   it).
+2. **Steps for that tool.** At most three, in order. **The last is always Test**, which runs
+   the check and shows Connected or Not connected with the reason. "Astrid runs it" is the key
+   field then Test.
+3. A snippet to copy, where a step needs one, is shown with the step, once, with a Copy button.
+   An access key is shown once and cannot be shown again.
+
+"Something else" (webhook server, custom agent) is reached from the first screen's footer,
+never as a top-level choice. The steps come from the connection catalog (rule spec §4); a
+client does not write its own.
+
+#### Add
+
+Opened from section 2 or 3's Add. A **flat, searchable list** of names, each with a one-line
+description, then **Something else** as the last entry. No groups, no tabs, no icons that
+stand for categories. Search filters by name and description; an empty result says
+"Nothing matches. Try "Something else"." Choosing a tool in section 2 asks "Works as you, or
+as an agent?" and an agent choice files it on that agent's row. The list comes from the
+catalog filtered by direction and the brand's capability switches.
+
+#### Words
+
+These are shared strings, from the core's string export once it lands (until then each client
+copies web's `settingsPages.agentsConnections.*` keys verbatim). They are not per-platform
+copy; a platform may not shorten, re-case or synonym them.
+
+| Use | Exactly |
+|---|---|
+| The page | Agents & Connections |
+| The sections | Agents · Can access {appName} · {appName} can access |
+| A thing that links two systems | connection |
+| The credential | access key |
+| The browser approval | sign in |
+| Whose identity it uses | works as |
+| Status | Connected · Not connected |
+| Row actions | Connect · Manage |
+| Last step | Test |
+| Catch-all | Something else |
+
+Not used in the UI: integration, connector, token, client, credentials, secret, OAuth,
+"Needs setup", "acts as". "OAuth", "client", "token" and "MCP" appear only under "Something
+else", plus "MCP" once as the label on the URL to copy (rule spec §5).
+
+#### What a platform may and may not do
+
+| May differ | May not differ |
+|---|---|
+| Navigation: a settings page, a tab, or a pushed screen | Section order: Agents, Can access Astrid, Astrid can access |
+| Connect, Add and Manage as a sheet, a dialog or a pushed page | The words above |
+| Row layout reflowing to the width (the five agent-row lines may wrap or move the action under the text) | Every connection exactly once |
+| Platform controls: native search field, share sheet for the snippet, system copy | Status told apart by shape as well as colour |
+| Platform icons for tools (a client without the agent marks uses the name) | One question first, then at most three steps ending in Test |
+| Showing a section's rows as cards or as a grouped list | One action per row |
+
+#### Where web departs from this spec
+
+Web's page is the first implementation and is not the reference for these:
+
+- **Astrid is not an agent row.** It sits in its own card under the Agents section with a
+  model picker (`AstridAgentSelector`), and the section opens with a paragraph about "Astrid
+  runs it" and "I run it". The spec makes Astrid the first agent row; the model picker moves
+  into its Manage view. Open question 1 in the rule spec (the built-in agent's name) is
+  undecided.
+- **Section 3 is several cards, not one list.** GitHub, task sync services, provider keys and
+  hosted servers each draw their own card (`GitHubConnectionCard`, `SyncServicesCard`,
+  `ProviderKeys`, a connections list for webhooks). The spec is one row shape.
+- **Status is a badge**, filled green for Connected and outlined for Not connected; the shape
+  difference is the fill, not a mark. The spec's check and ring is not drawn.
+- **"How it is connected" shows who runs it, not the connection.** The row does not yet name
+  which connection it uses (rule spec §2, "Not yet done").
+- **Connection rows show more than the spec**: owner, status, created and expires dates, grouped
+  by category, and Edit permissions and Rotate as separate buttons. The spec has the five lines
+  and one Manage action.
+- **"Last seen" is a date**; the spec leaves date format to the platform.
+- **A list-instructions tip card** closes the page. It is not part of this screen.
+- **Not yet in the spec's shape on web:** the catalog's Test step is present, but "Something
+  else" is drawn as a card in section 2 rather than a footer entry in Connect and Add.
+
 ### Still to write
 
 Task row, sidebar row, comment bubble, pickers. Each lands with the web-only surfaces it
