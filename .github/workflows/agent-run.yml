@@ -439,6 +439,11 @@ jobs:
             echo "Slot 1 chooses in the session: the inbox, a resume, or the next Ready task"
             exit 0
           fi
+          # ADEV-488: the heartbeat renews only claims stamped since ASTRID_RUN_STARTED_AT, so the
+          # stamp must come BEFORE the claim. It was set in the agent step, after this claim, so a
+          # cloud run never renewed its own lease: every task went back to Ready 15 minutes in and
+          # a second worker built it again (#1143 / #1145).
+          echo "ASTRID_RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_ENV}"
           # use_runner (ADEV-86): astrid-agent run claims inside the Run Claude Code step.
           if [ "${USE_RUNNER}" = true ]; then
             echo "go=true" >> "${GITHUB_OUTPUT}"
@@ -550,8 +555,9 @@ jobs:
           # The CLI was installed by "Check the Claude Code token" (ADEV-236).
           # Renew this run's claim leases while the agent works (ADEV-37): MCP claim_task
           # holds a 15-minute lease, and without a heartbeat the task went back to Ready
-          # mid-run. Only leases taken since now are renewed (scripts/lib/held-claims.ts).
-          export ASTRID_RUN_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          # mid-run. Only leases taken since the claim step's stamp are renewed (ADEV-488,
+          # scripts/lib/held-claims.ts); re-stamping here would skip this run's own claim.
+          export ASTRID_RUN_STARTED_AT="${ASTRID_RUN_STARTED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
           ( while sleep 300; do
               npx tsx scripts/heartbeat-held-claims.ts --agent "${HEARTBEAT_AGENT}" --list "${ASTRID_OAUTH_LIST_ID}" || true
             done ) &
@@ -618,8 +624,9 @@ jobs:
           npm install --global "@openai/codex@${CODEX_VERSION}"
           # Renew this run's claim leases while the agent works (ADEV-37): MCP claim_task
           # holds a 15-minute lease, and without a heartbeat the task went back to Ready
-          # mid-run. Only leases taken since now are renewed (scripts/lib/held-claims.ts).
-          export ASTRID_RUN_STARTED_AT="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          # mid-run. Only leases taken since the claim step's stamp are renewed (ADEV-488,
+          # scripts/lib/held-claims.ts); re-stamping here would skip this run's own claim.
+          export ASTRID_RUN_STARTED_AT="${ASTRID_RUN_STARTED_AT:-$(date -u +%Y-%m-%dT%H:%M:%SZ)}"
           ( while sleep 300; do
               npx tsx scripts/heartbeat-held-claims.ts --agent "${HEARTBEAT_AGENT}" --list "${ASTRID_OAUTH_LIST_ID}" || true
             done ) &
