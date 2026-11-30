@@ -76,6 +76,8 @@
     "unassigned": "Nicht zugewiesen",
     "unassignedMark": "N",
     "taskOptions": "Aufgabenoptionen",
+    "agentLive": "Agent arbeitet daran",
+    "agentLapsed": "Agent hat sich nicht gemeldet; sein Anspruch ist abgelaufen",
     "boardState": "Board-Status",
     "markComplete": "Als erledigt markieren",
     "markIncomplete": "Als offen markieren",

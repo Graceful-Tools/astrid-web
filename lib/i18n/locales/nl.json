@@ -76,6 +76,8 @@
     "unassigned": "Niet toegewezen",
     "unassignedMark": "N",
     "taskOptions": "Taakopties",
+    "agentLive": "Agent werkt hieraan",
+    "agentLapsed": "Agent heeft zich niet gemeld; de claim is verlopen",
     "boardState": "Bordstatus",
     "markComplete": "Markeer als voltooid",
     "markIncomplete": "Markeer als niet voltooid",

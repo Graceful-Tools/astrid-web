@@ -11,6 +11,7 @@ import {
   leadingControlOpensOptions,
   taskLeadingControlKind,
 } from "@/lib/task-leading-control"
+import type { AgentClaimLiveness } from "@/lib/agent-claim-liveness"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
 
 /**
@@ -54,6 +55,8 @@ interface TaskLeadingControlProps {
   repeating?: boolean
   /** Only read for the 'avatar' kind. */
   assignee?: { name?: string | null; email?: string | null; image?: string | null } | null
+  /** A Doing agent's claim (ADEV-506): a 2px success ring while live, dimmed once lapsed. Avatar kind only. */
+  liveness?: AgentClaimLiveness | null
   onToggleComplete: () => void
   /**
    * Open the options popover — used when `leadingControlOpensOptions` says the
@@ -78,6 +81,8 @@ interface TaskLeadingControlProps {
  * Priority-coloured square shared by the avatar and unassigned marks, at the
  * design token's size (`size.leading-control`, docs/specs/DESIGN_SYSTEM.md).
  */
+const LIVENESS_LABEL_KEY = { live: 'tasks.agentLive', lapsed: 'tasks.agentLapsed' } as const
+
 const SQUARE_CLASS = "w-leading-control h-leading-control rounded-lg border-2 flex items-center justify-center"
 
 /**
@@ -196,6 +201,7 @@ export function TaskLeadingControl({
   priority,
   repeating = false,
   assignee,
+  liveness = null,
   onToggleComplete,
   onOpenOptions,
   onBoard = false,
@@ -276,13 +282,27 @@ export function TaskLeadingControl({
               }
             : {})}
         >
-          {repeating ? (
-            <RepeatFrame priority={priority}>
-              <AssigneePhoto assignee={assignee} className="h-full w-full rounded-lg" />
-            </RepeatFrame>
-          ) : (
-            <AssigneePhoto assignee={assignee} className={SQUARE_CLASS} style={{ borderColor }} />
-          )}
+          <div
+            data-testid={liveness ? 'agent-liveness' : undefined}
+            data-liveness={liveness ?? undefined}
+            title={liveness ? t(LIVENESS_LABEL_KEY[liveness]) : undefined}
+            className={
+              liveness === 'live'
+                ? 'rounded-lg ring-2 ring-success'
+                : liveness === 'lapsed'
+                  ? 'rounded-lg opacity-disabled'
+                  : undefined
+            }
+          >
+            {repeating ? (
+              <RepeatFrame priority={priority}>
+                <AssigneePhoto assignee={assignee} className="h-full w-full rounded-lg" />
+              </RepeatFrame>
+            ) : (
+              <AssigneePhoto assignee={assignee} className={SQUARE_CLASS} style={{ borderColor }} />
+            )}
+            {liveness && <span className="sr-only">{t(LIVENESS_LABEL_KEY[liveness])}</span>}
+          </div>
         </div>
       </>
     )

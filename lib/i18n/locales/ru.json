@@ -76,6 +76,8 @@
     "unassigned": "Не назначено",
     "unassignedMark": "Н",
     "taskOptions": "Параметры задачи",
+    "agentLive": "Агент работает над этим",
+    "agentLapsed": "Агент не выходил на связь; его захват истёк",
     "boardState": "Статус на доске",
     "markComplete": "Отметить выполненной",
     "markIncomplete": "Отметить невыполненной",
