@@ -4,6 +4,9 @@
  * windows#36 and #29 because those repos have no auto-merge.
  */
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'fs'
+import { join } from 'path'
+import { CORE_REPO, mergedCompletionComment } from '@/scripts/lib/core-handoff'
 import {
   bumpKind,
   parseBumps,
@@ -129,5 +132,23 @@ describe('one board task per PR (ADEV-482)', () => {
     expect(findDependabotTask(tasks, 'Graceful-Tools/astrid-windows', 3)).toBeNull()
     expect(dependabotTaskRef(title)).toEqual({ repoName: 'astrid-windows', number: 36 })
     expect(dependabotTaskRef('Some other task')).toBeNull()
+  })
+})
+
+describe('astrid-android agent handoffs land from the ship run (ADEV-482)', () => {
+  const workflow = readFileSync(join(process.cwd(), '.github/workflows/agent-ship.yml'), 'utf8')
+
+  it('the ship run lands Android handoffs against the Android board, with the sibling token', () => {
+    expect(workflow).toMatch(/repositories: astrid-core,astrid-ios,astrid-windows,astrid-android/)
+    expect(workflow).toContain('--merge-repo "Graceful-Tools/astrid-android=${ASTRID_ANDROID_LIST_ID}"')
+    expect(workflow).toContain('scripts/land-dependabot.ts')
+  })
+
+  it('an Android task completes with words that fit Android, not core', () => {
+    const android = mergedCompletionComment({ repo: 'Graceful-Tools/astrid-android', number: 8, sha: SHA, mergeSha: 'b'.repeat(40) })
+    expect(android).not.toContain('astrid-core')
+    expect(android).toContain('its own release')
+    const core = mergedCompletionComment({ repo: CORE_REPO, number: 1, sha: SHA, mergeSha: 'b'.repeat(40) })
+    expect(core).toContain('pin bump')
   })
 })

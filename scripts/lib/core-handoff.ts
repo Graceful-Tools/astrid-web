@@ -210,7 +210,10 @@ export function coreTasksMerged(input: {
 export function mergedCompletionComment(input: { repo: string; number: number; sha: string; mergeSha: string }): string {
   return (
     `✅ Merged: ${input.repo}#${input.number} landed as merge commit \`${input.mergeSha}\` ` +
-    `(handed-off head \`${input.sha.slice(0, 8)}\`). astrid-core has no deploy, so merged is done; ` +
-    'consumers take it with a pin bump. Marked complete by the runner (scripts/land-and-deploy.ts).'
+    `(handed-off head \`${input.sha.slice(0, 8)}\`). ` +
+    (input.repo.toLowerCase() === CORE_REPO.toLowerCase()
+      ? 'astrid-core has no deploy, so merged is done; consumers take it with a pin bump. '
+      : 'This repo ships through its own release, so merged is done here. ') +
+    'Marked complete by the runner (scripts/land-and-deploy.ts).'
   )
 }
