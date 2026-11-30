@@ -63,10 +63,20 @@ describe('ADEV-144 board empty columns show the empathy frame', () => {
     const { getByTestId } = renderBoard()
     await act(async () => {})
     const metaphor = empathyMetaphorFor(list.id, NOW)
-    for (const state of ['inbox', 'ready', 'doing', 'waiting', 'done']) {
+    for (const state of ['inbox', 'ready', 'done']) {
       expect(character(getByTestId(`status-column-${state}`))).toMatch(
         new RegExp(`^/images/empathy-art/${metaphor}-${state}\\.[0-9a-f]{12}\\.webp$`),
       )
+    }
+  })
+
+  it('ADEV-501: Doing draws a gear and Waiting an hourglass, not the mascot frame', async () => {
+    const { getByTestId } = renderBoard()
+    await act(async () => {})
+    for (const [state, symbol] of [['doing', 'doing'], ['waiting', 'waiting']]) {
+      const column = within(getByTestId(`status-column-${state}`))
+      expect(column.getByTestId('board-empty-glyph').getAttribute('data-symbol')).toBe(symbol)
+      expect(column.queryByTestId('empty-state-character')).toBeNull()
     }
   })
 
