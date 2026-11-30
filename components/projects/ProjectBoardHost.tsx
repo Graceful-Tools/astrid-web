@@ -31,9 +31,11 @@ interface ProjectBoardHostProps {
   isOneColumn?: boolean
   /** The view's Sort & Filters state; the board applies its `filters` to every row (ADEV-156). */
   filterState?: { filters: Omit<NonNullable<ProjectBoardProps["liveFilters"]>, "dueDate"> & { dueDate: string } }
+  /** What the board's gear needs to open a list's settings (ADEV-477). */
+  listSettings?: ProjectBoardProps["listSettings"]
 }
 
-export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCreateTask, onOpenTask, onCreateListInProject, selectedTaskId, isOneColumn, filterState }: ProjectBoardHostProps) {
+export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCreateTask, onOpenTask, onCreateListInProject, selectedTaskId, isOneColumn, filterState, listSettings }: ProjectBoardHostProps) {
   const projectId = useSelectedProjectId()
   const enabled = useProjectMode()
   const projects = useLoadedProjects()
@@ -61,6 +63,7 @@ export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCr
       onCreateListInProject={mayCreateList ? onCreateListInProject : undefined}
       selectedTaskId={selectedTaskId}
       isOneColumn={isOneColumn}
+      listSettings={listSettings}
       // The saved due-date window is validated where the filter state is built (savedDueDateFilter).
       liveFilters={filterState?.filters as ProjectBoardProps["liveFilters"]}
     />

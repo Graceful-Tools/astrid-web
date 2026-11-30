@@ -38,7 +38,14 @@ import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ProjectDecisions } from "@/components/projects/ProjectDecisions"
-import { ProjectSettingsDialog } from "@/components/projects/ProjectSettingsDialog"
+import { ProjectGroupDialog } from "@/components/projects/ProjectGroupDialog"
+import dynamic from "next/dynamic"
+
+// Opened only from the gear, so it loads with the click rather than with the board.
+const ListSettingsPopover = dynamic(
+  () => import("@/components/list-settings-popover").then(module => module.ListSettingsPopover),
+  { ssr: false, loading: () => null },
+)
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { updateLoadedProject } from "@/lib/client-projects"
 import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
@@ -92,6 +99,18 @@ export interface ProjectBoardProps {
   isOneColumn?: boolean
   /** The Sort & Filters set on the view, applied to every row (ADEV-145, ADEV-156). */
   liveFilters?: BoardLiveFilters & { sortBy?: string }
+  /**
+   * What list settings need (ADEV-477). With it the gear opens the list's own settings when the
+   * board shows one list; without it the gear always opens the group dialog.
+   */
+  listSettings?: {
+    availableUsers: User[]
+    canEditList: (list: TaskList) => boolean
+    onUpdate: (list: TaskList) => void
+    onDelete: (listId: string) => void
+    onLeave?: (list: TaskList, isOwnerLeaving?: boolean) => void
+    onStatusesChanged?: () => void
+  }
 }
 
 export function ProjectBoard({
@@ -108,14 +127,16 @@ export function ProjectBoard({
   selectedTaskId = null,
   isOneColumn = false,
   liveFilters,
+  listSettings,
 }: ProjectBoardProps) {
   const { t } = useTranslations()
   const [doneSince, setDoneSince] = useDoneSince(currentUser?.id, projectId)
   const customStates = useProjectCustomStates(projectId)
   const columns = React.useMemo(() => getProjectBoardColumns(customStates), [customStates])
   const { listIds, loaded, saveFailed, save } = useProjectBoardRows(projectId)
-  const [settingsOpen, setSettingsOpen] = React.useState(false)
-  // The same fields as Settings → Projects (ADEV-446): description and colour come from the loaded project.
+  const [groupOpen, setGroupOpen] = React.useState(false)
+  const [settingsListId, setSettingsListId] = React.useState<string | null>(null)
+  // The same fields as Settings → Projects: the colour comes from the loaded project.
   const loadedProject = useLoadedProjects().find(project => project.id === projectId)
   const [isListDragOver, setIsListDragOver] = React.useState(false)
   const [newListName, setNewListName] = React.useState<string | null>(null)
@@ -125,6 +146,13 @@ export function ProjectBoard({
   const rowIds = React.useMemo(() => rows.map(row => row.id), [rows])
   const lanes = React.useMemo(() => buildSwimlanes(rows, allTasks, columns, { liveFilters }), [rows, allTasks, columns, liveFilters])
   const candidates = React.useMemo(() => boardRowCandidates(lists, rowIds), [lists, rowIds])
+
+  // One list on the board: the gear is that list's settings. Several: the group dialog (ADEV-477).
+  const settingsList = settingsListId ? lists.find(list => list.id === settingsListId) : undefined
+  const openGear = () => {
+    if (listSettings && rows.length === 1) setSettingsListId(rows[0].id)
+    else setGroupOpen(true)
+  }
 
   const addRow = (listId: string) => {
     if (!lists.some(list => list.id === listId)) return
@@ -213,18 +241,19 @@ export function ProjectBoard({
               aria-label={t("projectMode.boardSettings")}
               title={t("projectMode.boardSettings")}
               data-testid="project-board-settings"
-              onClick={() => setSettingsOpen(true)}
+              onClick={openGear}
             >
               <Settings className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <ProjectSettingsDialog
+            <ProjectGroupDialog
               projectId={projectId}
               projectName={loadedProject?.name ?? projectName}
-              projectDescription={loadedProject?.description ?? ""}
               projectColor={loadedProject?.color ?? DEFAULT_LIST_COLOR}
+              project={loadedProject}
               onSaved={changes => updateLoadedProject(projectId, changes)}
-              open={settingsOpen}
-              onOpenChange={setSettingsOpen}
+              onOpenList={listSettings ? list => { setGroupOpen(false); setSettingsListId(list.id) } : undefined}
+              open={groupOpen}
+              onOpenChange={setGroupOpen}
             />
           </>
         )}
@@ -414,6 +443,27 @@ export function ProjectBoard({
         />
       )}
       {completion.dialog}
+      {listSettings && settingsList && currentUser && (
+        <ListSettingsPopover
+          key={`project-list-settings-${settingsList.id}`}
+          list={settingsList}
+          currentUser={currentUser}
+          availableUsers={listSettings.availableUsers}
+          canEditSettings={listSettings.canEditList(settingsList)}
+          open
+          onOpenChange={open => { if (!open) setSettingsListId(null) }}
+          onLeave={listSettings.onLeave}
+          onUpdate={listSettings.onUpdate}
+          statuses={columns}
+          onStatusesChanged={listSettings.onStatusesChanged}
+          onDelete={listId => {
+            listSettings.onDelete(listId)
+            setSettingsListId(null)
+          }}
+        >
+          <div />
+        </ListSettingsPopover>
+      )}
     </div>
   )
 }

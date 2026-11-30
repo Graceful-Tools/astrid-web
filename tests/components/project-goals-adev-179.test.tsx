@@ -16,7 +16,10 @@ vi.mock('@/lib/client-projects', () => ({
   peekLoadedProjects: vi.fn(() => []),
   subscribeLoadedProjects: vi.fn(() => () => {}),
   renameLoadedProject: vi.fn(),
+  removeLoadedProject: vi.fn(),
+  fetchProjects: vi.fn(async () => []),
 }))
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1' } } }) }))
 
 import { ProjectBoard } from '@/components/projects/ProjectBoard'
 import { __clearProjectGoalsCache } from '@/hooks/use-project-goals'
@@ -71,43 +74,13 @@ describe('ADEV-179 project goals in settings', () => {
     __clearProjectGoalsCache()
   })
 
-  it('loads what is stored, saves an added goal with a server id, and the board updates', async () => {
+  // Goals are edited in a list's settings now (ADEV-474, ADEV-477); the group dialog has none.
+  it('ADEV-477: the project group dialog offers no goals editor', async () => {
     respond(STATED, true)
-    const saved = {
-      goals: [...STATED.goals, { id: 'g1', statement: 'Ship weekly' }],
-      guardrails: STATED.guardrails,
-    }
-    api.apiPut.mockResolvedValue({ json: async () => ({ projectId: 'p1', ...saved, canEdit: true }) })
     renderBoard(true)
     fireEvent.click(screen.getByTestId('project-board-settings'))
-    await waitFor(() => expect(screen.getAllByTestId('project-goal-row')).toHaveLength(1))
-    expect(screen.getAllByTestId('project-guardrail-row')).toHaveLength(2)
-
-    fireEvent.click(screen.getByTestId('project-goals-add-goal'))
-    const statements = screen.getAllByLabelText('Goal')
-    fireEvent.change(statements[1], { target: { value: 'Ship weekly' } })
-    fireEvent.click(screen.getByTestId('project-settings-save'))
-
-    await waitFor(() => expect(api.apiPut).toHaveBeenCalledTimes(1))
-    const [url, body] = api.apiPut.mock.calls[0]
-    expect(url).toBe('/api/v1/projects/p1/goals')
-    expect(body.goals[1]).toEqual({ id: undefined, statement: 'Ship weekly' })
-    expect(body.goals[0].id).toBe('returns')
-    // An unchanged name is not re-sent.
-    expect(api.apiPatch).not.toHaveBeenCalled()
-    await waitFor(() => expect(screen.queryByTestId('project-settings-dialog')).toBeNull())
-  })
-
-  it('says so when saving fails, and keeps the dialog open', async () => {
-    respond(STATED, true)
-    api.apiPut.mockRejectedValue(new Error('500'))
-    renderBoard(true)
-    fireEvent.click(screen.getByTestId('project-board-settings'))
-    await waitFor(() => expect(screen.getAllByTestId('project-goal-row')).toHaveLength(1))
-    fireEvent.click(screen.getByTestId('project-goals-add-guardrail'))
-    fireEvent.click(screen.getByTestId('project-settings-save'))
-    expect(await screen.findByText('Could not save the goals and guardrails. Try again.')).toBeTruthy()
-    expect(screen.getByTestId('project-settings-dialog')).toBeTruthy()
+    expect(await screen.findByTestId('project-settings-dialog')).toBeTruthy()
+    expect(screen.queryByTestId('project-goals-add-goal')).toBeNull()
   })
 
   it('withoutDraftIds keeps stored ids and drops the editor\'s', () => {
