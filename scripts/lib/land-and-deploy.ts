@@ -750,7 +750,7 @@ export function summary(input: {
 
   if (input.coreLanded?.length) {
     lines.push('')
-    lines.push(`${verb} ${input.coreLanded.join(', ')} — astrid-core has no deploy, so merged is done.`)
+    lines.push(`${verb} ${input.coreLanded.join(', ')} — no deploy there, so merged is done.`)
   }
   if (input.coreCompleted?.length) {
     lines.push('')
@@ -775,7 +775,7 @@ export function summary(input: {
   const coreHeld = (input.coreSkipped ?? []).filter(s => !/next tick|not an agent handoff/.test(s.why))
   if (coreHeld.length) {
     lines.push('')
-    lines.push('Held back on astrid-core:')
+    lines.push('Held back on astrid-core and astrid-android:')
     for (const skip of coreHeld) lines.push(`- ${skip.ref} — ${skip.why}`)
   }
 

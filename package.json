@@ -132,7 +132,7 @@
     "test:caching": "tsx --env-file=.env.local scripts/test-progressive-caching.ts",
     "monitor:cache": "./scripts/monitor-cache-usage.sh",
     "fixall:loop": "./scripts/fixall-loop.sh",
-    "fixall:held": "tsx scripts/land-and-deploy.ts --list-id a623f322-4c3c-49b5-8a94-d2d9f00c82ba --core-repo Graceful-Tools/astrid-core --include-hand-opened --dry-run",
+    "fixall:held": "tsx scripts/land-and-deploy.ts --list-id a623f322-4c3c-49b5-8a94-d2d9f00c82ba --core-repo Graceful-Tools/astrid-core --merge-repo Graceful-Tools/astrid-android=85eef4ce-3d4d-4072-9ca7-bd631ca815b1 --include-hand-opened --dry-run",
     "fixall:pr-review": "tsx scripts/pr-review-context.ts",
     "fixall:land-reviewed": "tsx scripts/land-and-deploy.ts --list-id a623f322-4c3c-49b5-8a94-d2d9f00c82ba --include-hand-opened --gate --reviewed --pr",
     "fixall:pause": "tsx scripts/fixall-pause.ts",

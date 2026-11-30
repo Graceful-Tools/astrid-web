@@ -27,7 +27,7 @@
  *   npx tsx scripts/land-and-deploy.ts [--repo <path>] [--list-id <id>]
  *                                      [--dry-run] [--gate] [--max-land <n>]
  *                                      [--include-hand-opened] [--pr <n>] [--reviewed]
- *                                      [--core-repo <owner/name>]
+ *                                      [--core-repo <owner/name>] [--merge-repo <owner/name>=<boardId>]
  *
  * Exit codes — chosen so the caller can tell "did not" from "could not":
  *   0  deployed and verified, or nothing to do
@@ -51,6 +51,7 @@ import { resolveAgentAuthorId } from './lib/agent-author'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, onlyMainMergesSince, personApprovedMerge } from './lib/cloud-handoff'
 import {
+  CORE_REPO,
   coreHandoffEligible,
   orphanedHandoffOwner,
   coreTasksMerged,
@@ -125,6 +126,8 @@ interface Options {
   only: number[]
   reviewed: boolean
   coreRepo: string | null
+  /** ADEV-482: `owner/name=<boardId>` — another repo whose agent handoffs land like core's (astrid-android). */
+  mergeRepos: Array<{ repo: string; listId: string }>
 }
 
 function parseArgs(argv: string[]): Options {
@@ -149,6 +152,11 @@ function parseArgs(argv: string[]): Options {
     // up to --max-land goes, which is what an unattended tick wants.
     only: argv.flatMap((arg, i) => (arg === '--pr' ? [Number(argv[i + 1])] : [])).filter(Boolean),
     coreRepo: value('--core-repo'),
+    mergeRepos: argv.flatMap((arg, i) => {
+      if (arg !== '--merge-repo') return []
+      const [repo, listId] = (argv[i + 1] ?? '').split('=')
+      return repo && listId ? [{ repo, listId }] : []
+    }),
     // ADEV-325: the session read the diffs of the PRs it names with --pr, so their
     // workflow-path hold (ADEV-42) is lifted. Ignored without --pr.
     reviewed: argv.includes('--reviewed'),
@@ -472,6 +480,21 @@ function ghCore(args: string[]): string {
   }).toString()
 }
 
+/**
+ * `gh` against a sibling repo (ADEV-482), with the ship job's sibling token when it holds one. That
+ * token is scoped to astrid-core, astrid-ios, astrid-windows and astrid-android (agent-ship.yml).
+ */
+function ghSibling(args: string[]): string {
+  const token = process.env.ASTRID_SIBLING_GH_TOKEN
+  return execFileSync('gh', args, {
+    cwd: options.repo,
+    encoding: 'utf8',
+    timeout: 120_000,
+    maxBuffer: 32 * 1024 * 1024,
+    env: { ...process.env, ...(token ? { GH_TOKEN: token } : {}) },
+  }).toString()
+}
+
 async function astridAuth(): Promise<{ token: string; auth: Record<string, string> }> {
   const response = await fetch(`${API}/api/v1/oauth/token`, {
     method: 'POST',
@@ -540,29 +563,39 @@ interface CoreTick {
  * (AWTD-1682). Same one-at-a-time cap as web: core merges deploy nothing, but one a tick
  * keeps each one reviewable.
  */
-async function landAndCompleteCore(repo: string, listId: string): Promise<CoreTick> {
+async function landAndCompleteCore(
+  repo: string,
+  listId: string,
+  gh: (args: string[]) => string = ghCore,
+  tokenVar = 'ASTRID_CORE_GH_TOKEN',
+): Promise<CoreTick> {
   const ref = (n: number) => `${repo}#${n}`
   const result: CoreTick = { landed: [], skipped: [], completed: [], deferred: 0, waiting: 0 }
   const { token, auth } = await astridAuth()
 
-  const listed = JSON.parse(ghCore(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '60', '--json',
+  const listed = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '60', '--json',
     'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
   const prs: CorePullRequest[] = []
   for (const pr of listed) {
     const identifier = AGENT_BRANCH.exec(pr.headRefName)?.[2]
     if (!identifier || pr.baseRefName !== 'main') {
       // ADEV-482: a fixtures-only or CONSUMERS-only PR needs its checks read like a handoff's.
+      // Only on astrid-core: another repo's non-agent PR is never landed from here.
+      if (repo.toLowerCase() !== CORE_REPO.toLowerCase()) {
+        result.skipped.push({ ref: ref(pr.number), why: `not an agent handoff into main (${pr.headRefName})` })
+        continue
+      }
       if (routineCorePullRequest(pr)) {
         let routine: CorePullRequest = pr
         if (pr.mergeable === 'UNKNOWN') {
           try {
-            routine = { ...routine, ...JSON.parse(ghCore(['pr', 'view', String(pr.number), '--repo', repo,
+            routine = { ...routine, ...JSON.parse(gh(['pr', 'view', String(pr.number), '--repo', repo,
               '--json', 'mergeable,mergeStateStatus'])) }
           } catch {
             // Still UNKNOWN: the decision treats that as a wait.
           }
         }
-        routine.checks = prChecks(ghCore, [String(pr.number), '--repo', repo])
+        routine.checks = prChecks(gh, [String(pr.number), '--repo', repo])
         prs.push(routine)
       } else prs.push(pr)
       continue
@@ -596,13 +629,13 @@ async function landAndCompleteCore(repo: string, listId: string): Promise<CoreTi
     if (valid) {
       if (pr.mergeable === 'UNKNOWN') {
         try {
-          resolved = { ...resolved, ...JSON.parse(ghCore(['pr', 'view', String(pr.number), '--repo', repo,
+          resolved = { ...resolved, ...JSON.parse(gh(['pr', 'view', String(pr.number), '--repo', repo,
             '--json', 'mergeable,mergeStateStatus'])) }
         } catch {
           // Still UNKNOWN: the decision treats that as a wait.
         }
       }
-      resolved.checks = prChecks(ghCore, [String(pr.number), '--repo', repo])
+      resolved.checks = prChecks(gh, [String(pr.number), '--repo', repo])
     }
     prs.push(resolved)
   }
@@ -622,21 +655,21 @@ async function landAndCompleteCore(repo: string, listId: string): Promise<CoreTi
       result.landed.push(ref(pr.number))
       continue
     }
-    if (!process.env.ASTRID_CORE_GH_TOKEN) {
-      const why = `eligible, but this job holds no token that can merge on ${repo} (ASTRID_CORE_GH_TOKEN)`
+    if (!process.env[tokenVar]) {
+      const why = `eligible, but this job holds no token that can merge on ${repo} (${tokenVar})`
       log(`  ⚠️  ${ref(pr.number)} — ${why}`)
       result.skipped.push({ ref: ref(pr.number), why })
       continue
     }
     try {
       if (!pr.headRefOid) throw new Error('PR head SHA was not captured with its checks')
-      ghCore(['pr', 'merge', String(pr.number), '--repo', repo, '--merge', '--match-head-commit', pr.headRefOid])
+      gh(['pr', 'merge', String(pr.number), '--repo', repo, '--merge', '--match-head-commit', pr.headRefOid])
       log(`  landed ${ref(pr.number)} (${pr.headRefName})`)
       result.landed.push(ref(pr.number))
     } catch (error) {
       let state: string | undefined
       try {
-        state = (JSON.parse(ghCore(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state'])) as { state?: string }).state
+        state = (JSON.parse(gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state'])) as { state?: string }).state
       } catch {
         state = undefined
       }
@@ -678,7 +711,7 @@ async function landAndCompleteCore(repo: string, listId: string): Promise<CoreTi
     awaiting,
     pullRequest: (prRepo, number): CorePullRequestState | null => {
       try {
-        return JSON.parse(ghCore(['pr', 'view', String(number), '--repo', prRepo, '--json', 'state,headRefOid,mergeCommit']))
+        return JSON.parse(gh(['pr', 'view', String(number), '--repo', prRepo, '--json', 'state,headRefOid,mergeCommit']))
       } catch {
         return null
       }
@@ -1017,6 +1050,21 @@ async function main() {
     }
   } else if (options.coreRepo) {
     log('  --core-repo needs --list-id: core handoffs are checked against the board')
+  }
+
+  // ADEV-482: astrid-android's agent PRs land like core's (an AWAITING-MERGE handoff on its own
+  // board), so Jon never merges one on GitHub. Android ships through its own release, so merged is done.
+  for (const { repo, listId } of options.mergeRepos) {
+    try {
+      const tick = await landAndCompleteCore(repo, listId, ghSibling, 'ASTRID_SIBLING_GH_TOKEN')
+      core.landed.push(...tick.landed)
+      core.skipped.push(...tick.skipped)
+      core.completed.push(...tick.completed)
+      core.deferred += tick.deferred
+      core.waiting += tick.waiting
+    } catch (error) {
+      log(`  ⚠️  ${repo} landing failed: ${(error as Error).message.split('\n')[0]}`)
+    }
   }
 
   // AWTD-1701: a web fixture change must not leave astrid-core's copy stale. Best effort, and
