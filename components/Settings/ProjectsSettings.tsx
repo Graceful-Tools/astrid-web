@@ -1,27 +1,25 @@
 "use client"
 
 /**
- * Settings > Projects (ADEV-361, web half of ADEV-357): the person's projects, New Project, Edit
- * for an owner or project admin (name, description, colour, goals and guardrails) and Delete for
- * the owner. Shown only with Project Mode on; the create, edit and delete calls are the ones the
- * sidebar and the board header already make.
+ * Settings > Projects (ADEV-361, web half of ADEV-357): the person's project groups, New Project,
+ * and Edit for an owner or project admin, which opens the group dialog (name, colour, lists and
+ * delete; ADEV-477). Shown only with Project Mode on; the create call is the one the sidebar makes.
+ * A project holding one list was made silently for that list's goals, so it is not listed.
  */
 import React from "react"
 import { useSession } from "next-auth/react"
-import { Pencil, Plus, Trash2 } from "lucide-react"
+import { Pencil, Plus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { ProjectSettingsDialog } from "@/components/projects/ProjectSettingsDialog"
-import { apiCall, apiPost, refusalReason } from "@/lib/api"
+import { ProjectGroupDialog } from "@/components/projects/ProjectGroupDialog"
+import { apiPost, refusalReason } from "@/lib/api"
 import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
 import {
   addLoadedProject,
-  removeLoadedProject,
   updateLoadedProject,
   type ClientProject,
 } from "@/lib/client-projects"
-import { mayAdministerProject, mayDeleteProject } from "@/lib/list-project-moves"
+import { mayAdministerProject } from "@/lib/list-project-moves"
 import { useTranslations } from "@/lib/i18n/client"
 import { useProjectMode } from "@/hooks/use-project-mode"
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
@@ -42,13 +40,11 @@ export default function ProjectsSettings(_props: ProjectsSettingsProps) {
   const [createBusy, setCreateBusy] = React.useState(false)
   const [createError, setCreateError] = React.useState<string | null>(null)
   const [editing, setEditing] = React.useState<ClientProject | null>(null)
-  const [deleting, setDeleting] = React.useState<ClientProject | null>(null)
-  const [deleteBusy, setDeleteBusy] = React.useState(false)
-  const [deleteError, setDeleteError] = React.useState<string | null>(null)
 
   if (!projectMode) return null
 
   const projectName = (project: ClientProject) => project.name || project.key || project.id
+  const groups = projects.filter(project => project.lists?.length !== 1)
 
   const create = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -66,21 +62,6 @@ export default function ProjectsSettings(_props: ProjectsSettingsProps) {
       setCreateError(refusalReason(error) ?? t("projectMode.createBoardFailed"))
     } finally {
       setCreateBusy(false)
-    }
-  }
-
-  const confirmDelete = async () => {
-    if (!deleting) return
-    setDeleteBusy(true)
-    setDeleteError(null)
-    try {
-      await apiCall(`/api/v1/projects/${deleting.id}`, { method: "DELETE" })
-      removeLoadedProject(deleting.id)
-      setDeleting(null)
-    } catch (error) {
-      setDeleteError(refusalReason(error) ?? t("projectMode.deleteProjectFailed"))
-    } finally {
-      setDeleteBusy(false)
     }
   }
 
@@ -114,9 +95,8 @@ export default function ProjectsSettings(_props: ProjectsSettingsProps) {
         <p role="alert" className="text-xs text-danger">{createError}</p>
       )}
       <ul className="space-y-2">
-        {projects.map(project => {
+        {groups.map(project => {
           const mayEdit = mayAdministerProject(userId, project)
-          const mayDelete = mayDeleteProject(userId, project)
           return (
             <li
               key={project.id}
@@ -146,29 +126,16 @@ export default function ProjectsSettings(_props: ProjectsSettingsProps) {
                   <Pencil className="h-4 w-4" aria-hidden="true" />
                 </Button>
               )}
-              {mayDelete && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-danger"
-                  aria-label={t("projectMode.deleteProject")}
-                  title={t("projectMode.deleteProject")}
-                  data-testid={`projects-settings-delete-${project.id}`}
-                  onClick={() => setDeleting(project)}
-                >
-                  <Trash2 className="h-4 w-4" aria-hidden="true" />
-                </Button>
-              )}
             </li>
           )
         })}
       </ul>
       {editing && (
-        <ProjectSettingsDialog
+        <ProjectGroupDialog
           projectId={editing.id}
           projectName={projectName(editing)}
-          projectDescription={editing.description ?? ""}
           projectColor={editing.color ?? DEFAULT_LIST_COLOR}
+          project={editing}
           open
           onSaved={changes => updateLoadedProject(editing.id, changes)}
           onOpenChange={open => {
@@ -176,20 +143,6 @@ export default function ProjectsSettings(_props: ProjectsSettingsProps) {
           }}
         />
       )}
-      <ConfirmDialog
-        open={Boolean(deleting)}
-        title={t("projectMode.deleteProjectConfirm", { name: deleting ? projectName(deleting) : "" })}
-        detail={t("projectMode.deleteProjectDetail")}
-        confirmLabel={t("projectMode.deleteProjectAction")}
-        busy={deleteBusy}
-        error={deleteError}
-        confirmTestId="projects-settings-delete-confirm"
-        onCancel={() => {
-          setDeleting(null)
-          setDeleteError(null)
-        }}
-        onConfirm={() => void confirmDelete()}
-      />
     </div>
   )
 }

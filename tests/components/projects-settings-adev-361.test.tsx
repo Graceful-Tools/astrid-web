@@ -18,7 +18,7 @@ vi.mock('next-auth/react', () => ({
 const projects = vi.hoisted(() => ({ list: [] as unknown[] }))
 vi.mock('@/hooks/use-loaded-projects', () => ({ useLoadedProjects: () => projects.list }))
 vi.mock('@/lib/api', () => ({ apiCall: vi.fn(), apiPost: vi.fn(), apiGet: vi.fn(), apiPatch: vi.fn(), apiPut: vi.fn(), refusalReason: () => null }))
-vi.mock('@/components/projects/ProjectSettingsDialog', () => ({ ProjectSettingsDialog: () => null }))
+vi.mock('@/components/projects/ProjectGroupDialog', () => ({ ProjectGroupDialog: () => null }))
 
 import SettingsHub from '@/components/Settings/SettingsHub'
 import ProjectsSettings from '@/components/Settings/ProjectsSettings'
@@ -47,13 +47,23 @@ describe('ADEV-361 Settings Projects tab', () => {
     expect(screen.queryByTestId('projects-settings')).toBeNull()
   })
 
-  it('ADEV-361: edit is for owner or admin, delete for the owner only', () => {
+  it('ADEV-361: edit is for owner or admin; delete lives in the group dialog (ADEV-477)', () => {
     render(<ProjectsSettings onNavigate={() => {}} />)
     expect(screen.getByTestId('projects-settings-edit-owned')).toBeTruthy()
-    expect(screen.getByTestId('projects-settings-delete-owned')).toBeTruthy()
     expect(screen.getByTestId('projects-settings-edit-admin')).toBeTruthy()
-    expect(screen.queryByTestId('projects-settings-delete-admin')).toBeNull()
     expect(screen.queryByTestId('projects-settings-edit-member')).toBeNull()
-    expect(screen.queryByTestId('projects-settings-delete-member')).toBeNull()
+    expect(screen.queryByTestId('projects-settings-delete-owned')).toBeNull()
+  })
+
+  it('ADEV-477: a project holding one list is not listed as a group', () => {
+    projects.list = [
+      { id: 'silent', name: 'Silent', ownerId: 'me', members: [], lists: [{ id: 'l1' }] },
+      { id: 'group', name: 'Group', ownerId: 'me', members: [], lists: [{ id: 'l1' }, { id: 'l2' }] },
+      { id: 'fresh', name: 'Fresh', ownerId: 'me', members: [], lists: [] },
+    ]
+    render(<ProjectsSettings onNavigate={() => {}} />)
+    expect(screen.queryByTestId('projects-settings-row-silent')).toBeNull()
+    expect(screen.getByTestId('projects-settings-row-group')).toBeTruthy()
+    expect(screen.getByTestId('projects-settings-row-fresh')).toBeTruthy()
   })
 })

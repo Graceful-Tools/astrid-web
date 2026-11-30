@@ -69,6 +69,27 @@ then the project's, then the default) with the existing scope control.
 **Next:** a list with no project shows the agent settings only (this step). Goals on a list with
 no project is step 3.
 
+### The group dialog (ADEV-477, step 4 of 4)
+
+The sectioned project settings screen (`ProjectSettingsDialog`, Goals / Data sources / Agents /
+Statuses / Lists / Basics) and the `project_settings` flag are deleted. What remains of a project
+is `components/projects/ProjectGroupDialog.tsx`: name, colour, which lists are in it, and delete.
+
+| Setting | Lives in |
+|---|---|
+| Goals and guardrails, data sources, how ideas are judged | A list's settings → Agents |
+| Agent policy and agent instructions | A list's settings → Agents |
+| Board statuses | A list's settings → Admin → board row |
+| Task ID prefix (key) | A list's settings → Admin → board row |
+| Which lists are in the group | The group dialog |
+| Name, colour, delete | The group dialog |
+| Project description | Dropped from the UI (still stored; the endpoint keeps it for iOS and agents) |
+
+Entry points: the board's gear opens **list settings** when the board shows one list and the group
+dialog when it shows several (each list's name there opens that list's settings); Settings →
+Projects lists the groups and opens the same dialog. A project holding one list was created
+silently for its goals (step 3) and is not listed there. The project endpoints are unchanged.
+
 ## 2. Goals & guardrails
 
 A goal or a guardrail reads a number or a state from a service. Nobody types the value.

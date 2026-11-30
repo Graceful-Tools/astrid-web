@@ -19,7 +19,10 @@ vi.mock('@/lib/client-projects', () => ({
   peekLoadedProjects: vi.fn(() => []),
   subscribeLoadedProjects: vi.fn(() => () => {}),
   renameLoadedProject,
+  removeLoadedProject: vi.fn(),
+  fetchProjects: vi.fn(async () => []),
 }))
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'u1' } } }) }))
 
 import { ProjectBoard } from '@/components/projects/ProjectBoard'
 

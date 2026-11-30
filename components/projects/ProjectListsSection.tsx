@@ -1,7 +1,7 @@
 "use client"
 
 /**
- * The Lists section of the project settings screen (ADEV-430): which lists belong to the project,
+ * The lists in a project's group dialog (ADEV-430, ADEV-477): which lists belong to the project,
  * add and remove. It was the project picker in list settings → Board View; the rule for who may
  * move a list is the same (`listProjectMoves`, AWTD-1703) and so is the write (one PUT per list).
  */
@@ -21,9 +21,11 @@ interface ProjectListsSectionProps {
   lists: TaskList[] | null
   /** Re-read the lists after a move. */
   onChanged: () => void
+  /** Makes a list's name open that list's settings. */
+  onOpenList?: (list: TaskList) => void
 }
 
-export function ProjectListsSection({ projectId, lists, onChanged }: ProjectListsSectionProps) {
+export function ProjectListsSection({ projectId, lists, onChanged, onOpenList }: ProjectListsSectionProps) {
   const { t } = useTranslations()
   const { data: session } = useSession()
   const userId = (session?.user as { id?: string } | undefined)?.id ?? ""
@@ -68,7 +70,18 @@ export function ProjectListsSection({ projectId, lists, onChanged }: ProjectList
       <ul className="space-y-1">
         {inProject.map(list => (
           <li key={list.id} className="flex items-center justify-between gap-2 text-sm theme-text-primary">
-            <span className="truncate">{list.name}</span>
+            {onOpenList ? (
+              <button
+                type="button"
+                className="truncate text-left underline-offset-2 hover:underline"
+                data-testid={`project-group-open-list-${list.id}`}
+                onClick={() => onOpenList(list)}
+              >
+                {list.name}
+              </button>
+            ) : (
+              <span className="truncate">{list.name}</span>
+            )}
             {listProjectMoves(userId, list, projects).canLeave && (
               <Button
                 type="button"
