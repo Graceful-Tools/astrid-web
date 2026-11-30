@@ -35,6 +35,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
 import { listVisibilityWhere } from '@/lib/list-permissions'
 import { canonicalizeIdentifier } from '@/lib/task-identifier'
+import { partialIdentifierWhere } from '@/lib/task-identifier-core'
 import {
   parseSearchQuery,
   isEmptySearch,
@@ -109,8 +110,10 @@ export const GET = withAuth(
         // simple: swapping in a tsvector column is a migration, and this
         // endpoint's contract (permission-filtered, paginated, structured
         // filters) is the part that had to land first.
+        const partialId = partialIdentifierWhere(parsed.text)
         filters.push({
           OR: [
+            ...(partialId ? [partialId] : []),
             { title: { contains: terms, mode: 'insensitive' } },
             { description: { contains: terms, mode: 'insensitive' } },
             { comments: { some: { content: { contains: terms, mode: 'insensitive' } } } },
