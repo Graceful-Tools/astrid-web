@@ -658,8 +658,11 @@ project's. Shape and rules: `lib/goals-guardrails.ts`, the one place they are re
 - **Project.** `GET` (scope `projects:read`) is for everyone working in the project: its owner, its
   members and anyone with a role on one of its lists, agents included; 404 otherwise. `PUT` (scope
   `projects:write`) is for its owner or an admin (`canUserManageProject`).
-- **List.** `GET` (scope `lists:read`) for anyone with a role on the list. A list in no project
-  answers empty lists and `projectId: null`. There is no list `PUT`.
+- **List.** `GET` (scope `lists:read`) for anyone with a role on the list. A list with no goals
+  anywhere answers empty lists and `projectId: null`. `PUT` (scope `lists:write`, ADEV-476) is for
+  whoever manages the list: a list in a project edits that project's goals; on a list in no project
+  the first save that states anything gives it a project of its own (`goalsOnly`: not a board, not a
+  group, no task-ID prefix, the list's `projectId` stays null) and `projectId` then fills in.
 - **An agent never writes them**, whatever its token's scopes: 403. Guardrails bound what agents do.
 - `PUT { goals, guardrails }` replaces both. The server trims every field, drops items with a blank
   statement and empty optional fields, defaults `kind` to `stated`, and gives each item without an
