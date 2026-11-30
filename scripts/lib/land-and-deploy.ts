@@ -830,3 +830,34 @@ export function gatePlan(input: { repo: string; sha: string; worktree: string })
     cleanup: { command: 'git', args: ['worktree', 'remove', '--force', worktree], cwd: repo },
   }
 }
+
+type PrCheck = { name: string; bucket: string; workflow?: string }
+
+/**
+ * `gh pr checks --json name,bucket,workflow` for one PR. gh exits non-zero when any check is
+ * failing, which is a verdict and not an error, so its output is read either way.
+ *
+ * ADEV-499: on a PRIVATE repo the `workflow` field needs Actions read, which the sibling-repo
+ * token does not have (astrid-vscode, astrid-code). gh then fails with no output, so a read that
+ * yields nothing is asked again without `workflow`. A check with no workflow name never matches
+ * the Agent Security Review check, so this forgives nothing.
+ */
+export function readPrChecks(gh: (args: string[]) => string, args: string[]): PrCheck[] {
+  const read = (fields: string): PrCheck[] | null => {
+    let raw: string | null = null
+    try {
+      raw = gh(['pr', 'checks', ...args, '--json', fields])
+    } catch (error) {
+      const stdout = (error as { stdout?: Buffer | string }).stdout
+      if (stdout) raw = stdout.toString()
+    }
+    if (!raw) return null
+    try {
+      const parsed = JSON.parse(raw)
+      return Array.isArray(parsed) ? parsed : null
+    } catch {
+      return null
+    }
+  }
+  return read('name,bucket,workflow') ?? read('name,bucket') ?? []
+}
