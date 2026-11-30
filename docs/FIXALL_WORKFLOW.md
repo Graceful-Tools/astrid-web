@@ -817,7 +817,9 @@ sha>`. When an owner of the task's board taps **1 — Land it**, the ship bot la
 head on its next tick (`personApprovedMerge`). It doesn't wait for a session to come back. A push
 after the card voids it, so post a new card for the new head. An agent's comment never counts as
 the tap. The approval lifts only those holds: red required checks, a missing handoff or
-conflicts still hold the PR. Never send Jon a list of PRs to merge.
+conflicts still hold the PR. Never send Jon a list of PRs to merge. While the card for the current
+head is open or approved, the failed security review it asks about does not send the task back for
+rework (`mergeCardForHead`, ADEV-491). Any other red check or a conflict still does.
 
 **Dependabot PRs in astrid-ios, astrid-windows and astrid-core land from the same ship run**
 (`scripts/land-dependabot.ts`, ADEV-482). Those repos have no auto-merge. A minor or patch update

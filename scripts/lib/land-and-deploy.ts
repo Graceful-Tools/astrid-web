@@ -33,6 +33,8 @@ export interface PullRequestSummary {
    * head (personApprovedMerge). Lifts the holds that exist so that "a person decides".
    */
   personApproved?: boolean
+  /** ADEV-491: the assignee's merge card names this head, open or approved (`mergeCardForHead`). */
+  mergeCardForHead?: boolean
   /** The handoff's AWAITING-DEPLOY marker is current: no release, redo claim or rework since (ADEV-200). */
   handoffCurrent?: boolean
   /** The board task an agent branch names, read with the handoff check (ADEV-200). */

@@ -162,26 +162,46 @@ const OPTION_ONE = /^\s*1\s*[\u2014\u2013-]/
  * - after that card, a person who owns one of the task's lists answered option 1 ("1 — Land it").
  *   An agent's comment never counts, whatever it says, and neither does anyone who is not an owner.
  */
-export function personApprovedMerge(input: {
+export function personApprovedMerge(input: MergeCardInput): boolean {
+  const newest = newestMergeCardForHead(input)
+  if (!newest) return false
+  const { task, comments } = input
+  const owners = new Set((task.lists ?? []).map(list => list.ownerId).filter(Boolean))
+  return comments.some(comment =>
+    commentTime(comment) > commentTime(newest) &&
+    Boolean(comment.authorId) && owners.has(comment.authorId) &&
+    comment.author != null && comment.author.isAIAgent !== true &&
+    OPTION_ONE.test(comment.content ?? ''))
+}
+
+interface MergeCardInput {
   prNumber: number
   headSha: string
   task: CloudHandoffTask
   comments: CloudHandoffComment[]
-}): boolean {
-  const { prNumber, headSha, task, comments } = input
-  const at = (comment: CloudHandoffComment) => new Date(comment.createdAt ?? 0).getTime()
+}
+
+const commentTime = (comment: CloudHandoffComment) => new Date(comment.createdAt ?? 0).getTime()
+
+/**
+ * The assignee's newest MERGE-APPROVAL-REQUEST card for this PR, when it names `headSha`.
+ * A newer card for another head, or a push after the card, makes it null.
+ */
+function newestMergeCardForHead({ prNumber, headSha, task, comments }: MergeCardInput): CloudHandoffComment | null {
   const requestLine = new RegExp(`^${MERGE_APPROVAL_REQUEST}\\s+#(\\d+)\\s+([0-9a-f]{40})\\s*$`, 'm')
-  const requests = comments
+  const newest = comments
     .filter(comment => comment.authorId && comment.authorId === task.assignee?.id)
     .map(comment => ({ comment, match: requestLine.exec(comment.content ?? '') }))
     .filter(({ match }) => match && Number(match[1]) === prNumber)
-    .sort((a, b) => at(b.comment) - at(a.comment))
-  const newest = requests[0]
-  if (!newest || newest.match![2] !== headSha) return false
-  const owners = new Set((task.lists ?? []).map(list => list.ownerId).filter(Boolean))
-  return comments.some(comment =>
-    at(comment) > at(newest.comment) &&
-    Boolean(comment.authorId) && owners.has(comment.authorId) &&
-    comment.author != null && comment.author.isAIAgent !== true &&
-    OPTION_ONE.test(comment.content ?? ''))
+    .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]
+  return newest && newest.match![2] === headSha ? newest.comment : null
+}
+
+/**
+ * ADEV-491: is a merge card for this PR's current head open (or approved)? While it is, the ship
+ * bot must not send the task back for the failed security review the card asks the owner to
+ * overrule: doing so voided ADEV-482's handoff 19 seconds after its card was posted.
+ */
+export function mergeCardForHead(input: MergeCardInput): boolean {
+  return newestMergeCardForHead(input) !== null
 }

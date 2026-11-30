@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import { reworkReason, reworkComment, REWORK_MARKER, type ReworkCandidate } from '@/scripts/lib/pr-rework'
 import { isAwaitingDeploy } from '@/scripts/lib/doing-release'
+import { mergeCardForHead, MERGE_APPROVAL_REQUEST } from '@/scripts/lib/cloud-handoff'
 
 const HEAD = 'f508b649'.padEnd(40, '0')
 
@@ -82,5 +83,66 @@ describe('reworkComment (ADEV-200)', () => {
       { content: text, createdAt: '2026-11-22T08:00:00.000Z' },
       { content: `Rebased.\n\nAWAITING-DEPLOY: ${fresh}`, createdAt: '2026-11-22T09:00:00.000Z' },
     ])).toBe(true)
+  })
+})
+
+/**
+ * ADEV-491: on ADEV-482 the merge card for #1149 was posted at 06:55:05 and the ship bot sent the
+ * task back at 06:55:24 for the very check the card asked Jon to overrule, voiding the handoff
+ * before he could answer. While a card for the current head is open or approved, the failed
+ * security review alone does not send the task back. Every other red check or conflict still does.
+ */
+describe('a merge card holds off the rework send-back (ADEV-491)', () => {
+  const review = { name: 'agent-security-review', bucket: 'fail', workflow: 'Agent Security Review' }
+  const green = { name: 'build', bucket: 'pass', workflow: 'Unit Tests' }
+
+  it('does not send back for the security review while a card for this head is open or approved', () => {
+    expect(reworkReason(pr({ checks: [green, review], mergeCardForHead: true }))).toBeNull()
+  })
+
+  it('still sends back for the security review when no card names this head', () => {
+    expect(reworkReason(pr({ checks: [green, review] }))).toBe('its checks finished red (agent-security-review)')
+    expect(reworkReason(pr({ checks: [green, review], mergeCardForHead: false }))).toBe('its checks finished red (agent-security-review)')
+  })
+
+  it('still sends back for any other red check beside it, naming only that one', () => {
+    expect(reworkReason(pr({ checks: [review, { name: 'authenticated-critical', bucket: 'fail', workflow: 'E2E Tests' }], mergeCardForHead: true })))
+      .toBe('its checks finished red (authenticated-critical)')
+  })
+
+  it('only forgives the check from the Agent Security Review workflow, not a lookalike name', () => {
+    expect(reworkReason(pr({ checks: [{ name: 'agent-security-review', bucket: 'fail', workflow: 'Someone Else' }], mergeCardForHead: true })))
+      .toBe('its checks finished red (agent-security-review)')
+  })
+
+  it('still sends back a conflict', () => {
+    expect(reworkReason(pr({ mergeable: 'CONFLICTING', checks: [review], mergeCardForHead: true }))).toBe('it conflicts with main')
+  })
+})
+
+describe('mergeCardForHead (ADEV-491)', () => {
+  const AGENT = 'ai-agent-claude'
+  const OWNER = 'owner-1'
+  const task = { assignee: { id: AGENT }, lists: [{ id: 'web-board', ownerId: OWNER }] }
+  const card = (sha: string, authorId = AGENT, createdAt = '2026-11-30T06:55:05Z') => ({
+    authorId, createdAt, author: { isAIAgent: authorId === AGENT },
+    content: `**Decision:** let the ship bot land #1149?\n\n${MERGE_APPROVAL_REQUEST} #1149 ${sha}`,
+  })
+  const approval = { authorId: OWNER, createdAt: '2026-11-30T12:24:21Z', author: { isAIAgent: false }, content: '1 — Land it' }
+
+  it('is true for an open card naming this PR and head, and for an approved one', () => {
+    expect(mergeCardForHead({ prNumber: 1149, headSha: HEAD, task, comments: [card(HEAD)] })).toBe(true)
+    expect(mergeCardForHead({ prNumber: 1149, headSha: HEAD, task, comments: [card(HEAD), approval] })).toBe(true)
+  })
+
+  it('is false for a card that names an older head, or whose newest card does', () => {
+    const old = 'b'.repeat(40)
+    expect(mergeCardForHead({ prNumber: 1149, headSha: HEAD, task, comments: [card(old)] })).toBe(false)
+    expect(mergeCardForHead({ prNumber: 1149, headSha: HEAD, task, comments: [card(HEAD), card(old, AGENT, '2026-11-30T07:00:00Z')] })).toBe(false)
+  })
+
+  it('is false for a card posted by anyone but the task\'s assignee, or for another PR', () => {
+    expect(mergeCardForHead({ prNumber: 1149, headSha: HEAD, task, comments: [card(HEAD, 'ai-agent-codex')] })).toBe(false)
+    expect(mergeCardForHead({ prNumber: 1150, headSha: HEAD, task, comments: [card(HEAD)] })).toBe(false)
   })
 })

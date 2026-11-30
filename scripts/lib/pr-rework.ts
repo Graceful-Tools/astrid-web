@@ -22,6 +22,7 @@
  */
 
 import { REWORK_MARKER } from './doing-release'
+import { SECURITY_REVIEW_CHECK, SECURITY_REVIEW_WORKFLOW } from './land-and-deploy'
 
 export { REWORK_MARKER }
 
@@ -35,7 +36,12 @@ export interface ReworkCandidate {
   cloudHandoffValid?: boolean
   /** The agent's AWAITING-DEPLOY marker is newer than any release, redo claim or rework. */
   handoffCurrent?: boolean
-  checks?: Array<{ name: string; bucket: string }>
+  checks?: Array<{ name: string; bucket: string; workflow?: string }>
+  /**
+   * ADEV-491: the assignee's merge card names this head (open or approved, `mergeCardForHead`).
+   * The failed security review it asks the owner to overrule then does not send the task back.
+   */
+  mergeCardForHead?: boolean
 }
 
 /** Why this PR must go back to its agent, or null when it should simply wait or land. */
@@ -46,7 +52,9 @@ export function reworkReason(pr: ReworkCandidate): string | null {
   const checks = pr.checks ?? []
   // Still running: the verdict is not in yet, so wait for it.
   if (checks.some(check => check.bucket === 'pending')) return null
-  const failing = checks.filter(check => check.bucket === 'fail' || check.bucket === 'cancel')
+  const awaitingCard = (check: { name: string; workflow?: string }) =>
+    pr.mergeCardForHead === true && check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW
+  const failing = checks.filter(check => (check.bucket === 'fail' || check.bucket === 'cancel') && !awaitingCard(check))
   if (failing.length) return `its checks finished red (${failing.map(check => check.name).join(', ')})`
   return null
 }
