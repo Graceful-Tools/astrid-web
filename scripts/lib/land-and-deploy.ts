@@ -181,7 +181,7 @@ export function taskIdsInBranch(branch: string): string[] {
  */
 export function landablePullRequests(
   prs: PullRequestSummary[],
-  options: { requireRunnerMarker?: boolean; only?: number[]; reviewed?: boolean } = {},
+  options: { requireRunnerMarker?: boolean; only?: number[]; reviewed?: boolean; routine?: Set<number> } = {},
 ): LandDecision {
   const requireMarker = options.requireRunnerMarker ?? true
   // `only` exists because of a real mis-land. Running with `--max-land 1` to
@@ -201,9 +201,9 @@ export function landablePullRequests(
 
     if (only && !only.has(pr.number)) {
       skipped.push({ number: pr.number, why: 'not named by --pr' })
-    } else if (!carriesTaskId(pr.headRefName)) {
+    } else if (!options.routine?.has(pr.number) && !carriesTaskId(pr.headRefName)) {
       skipped.push({ number: pr.number, why: `not the loop's work (${pr.headRefName})` })
-    } else if (requireMarker && !pr.headRefName.startsWith('agent/')) {
+    } else if (requireMarker && !pr.headRefName.startsWith('agent/') && !options.routine?.has(pr.number)) {
       // ADEV-372: a body string is typed by anyone. Only an agent branch with a valid board handoff is the runner's.
       skipped.push({ number: pr.number, why: 'not an agent handoff branch — a human merges this one' })
     } else if (pr.headRefName.startsWith('agent/') && pr.cloudHandoffValid !== true) {

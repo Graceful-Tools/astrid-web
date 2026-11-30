@@ -49,7 +49,7 @@ import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
-import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible } from './lib/cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, onlyMainMergesSince } from './lib/cloud-handoff'
 import {
   coreHandoffEligible,
   orphanedHandoffOwner,
@@ -57,6 +57,7 @@ import {
   landableCorePullRequests,
   latestHandoff,
   mergedCompletionComment,
+  routineCorePullRequest,
   type AwaitingMergeTask,
   type CorePullRequest,
   type CorePullRequestState,
@@ -167,6 +168,18 @@ function run(command: string, args: string[], timeoutMs = 120_000): string {
 }
 
 /** Run a command for its exit status only. */
+/** ADEV-482: is `head` the marked sha plus only merges of origin/main? False when git cannot say. */
+function movedOnlyByMainMerge(marked: string, head: string): boolean {
+  if (!/^[0-9a-f]{40}$/.test(marked) || !succeeds('git', ['merge-base', '--is-ancestor', marked, head], 30_000)) return false
+  try {
+    const commits = run('git', ['rev-list', '--parents', `${marked}..${head}`]).split('\n').filter(Boolean)
+      .map(line => ({ parents: line.trim().split(/\s+/).slice(1) }))
+    return onlyMainMergesSince(commits, sha => succeeds('git', ['merge-base', '--is-ancestor', sha, 'origin/main'], 30_000))
+  } catch {
+    return false
+  }
+}
+
 function succeeds(command: string, args: string[], timeoutMs = 600_000, cwd = options.repo, env?: NodeJS.ProcessEnv): boolean {
   try {
     execFileSync(command, args, {
@@ -379,6 +392,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
+      movedOnlyByMainMerge: movedOnlyByMainMerge,
     })
     pr.handoffCurrent = isAwaitingDeploy(commentsBody.comments ?? [])
     pr.handoffTask = { id: task.id, identifier: task.identifier, assigneeEmail: task.assignee?.email }
@@ -511,11 +525,27 @@ async function landAndCompleteCore(repo: string, listId: string): Promise<CoreTi
   const { token, auth } = await astridAuth()
 
   const listed = JSON.parse(ghCore(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '60', '--json',
-    'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files'])) as CorePullRequest[]
+    'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
   const prs: CorePullRequest[] = []
   for (const pr of listed) {
     const identifier = AGENT_BRANCH.exec(pr.headRefName)?.[2]
-    if (!identifier || pr.baseRefName !== 'main') { prs.push(pr); continue }
+    if (!identifier || pr.baseRefName !== 'main') {
+      // ADEV-482: a fixtures-only or CONSUMERS-only PR needs its checks read like a handoff's.
+      if (routineCorePullRequest(pr)) {
+        let routine: CorePullRequest = pr
+        if (pr.mergeable === 'UNKNOWN') {
+          try {
+            routine = { ...routine, ...JSON.parse(ghCore(['pr', 'view', String(pr.number), '--repo', repo,
+              '--json', 'mergeable,mergeStateStatus'])) }
+          } catch {
+            // Still UNKNOWN: the decision treats that as a wait.
+          }
+        }
+        routine.checks = prChecks(ghCore, [String(pr.number), '--repo', repo])
+        prs.push(routine)
+      } else prs.push(pr)
+      continue
+    }
     const taskResponse = await fetch(`${API}/api/v1/tasks/${encodeURIComponent(identifier)}`, { headers: auth })
     if (!taskResponse.ok) {
       result.skipped.push({ ref: ref(pr.number), why: `task ${identifier} could not be read (HTTP ${taskResponse.status})` })

@@ -74,6 +74,8 @@ export function cloudHandoffEligible(input: {
   listId: string
   task: CloudHandoffTask
   comments: CloudHandoffComment[]
+  /** ADEV-482: true when `headSha` differs from the marked sha only by merges of origin/main. */
+  movedOnlyByMainMerge?: (markedSha: string, headSha: string) => boolean
 }): boolean {
   const { task, comments, branch, headSha, listId } = input
   const parts = AGENT_BRANCH.exec(branch)
@@ -82,8 +84,24 @@ export function cloudHandoffEligible(input: {
       !/^[0-9a-f]{40}$/.test(headSha) || !isAwaitingDeployLane(task) ||
       task.assignee?.email?.toLowerCase() !== agentEmail(mailbox) || !task.assignee?.id ||
       !task.lists?.some(list => list.id === listId)) return false
-  return parseBlockedConditions(comments).awaitingDeploy === headSha &&
-    parseBlockedConditions(comments.filter(comment => comment.authorId === task.assignee?.id)).awaitingDeploy === headSha
+  const namesHead = (marked: string | null | undefined) =>
+    Boolean(marked) && (marked === headSha || input.movedOnlyByMainMerge?.(marked as string, headSha) === true)
+  return namesHead(parseBlockedConditions(comments).awaitingDeploy) &&
+    namesHead(parseBlockedConditions(comments.filter(comment => comment.authorId === task.assignee?.id)).awaitingDeploy)
+}
+
+/**
+ * ADEV-482: a handoff goes stale when only a merge of main moves the head (#1136). Given the
+ * commits in `marked..head` (`git rev-list --parents`), the head is still the handed-off work
+ * when every one of them is a merge whose extra parents are already on origin/main. CI runs on
+ * the new head, so a badly resolved conflict still fails the gate rather than landing.
+ */
+export function onlyMainMergesSince(
+  commits: Array<{ parents: string[] }>,
+  onMain: (sha: string) => boolean,
+): boolean {
+  return commits.length > 0 && commits.every(commit =>
+    commit.parents.length >= 2 && commit.parents.slice(1).every(onMain))
 }
 
 /**
