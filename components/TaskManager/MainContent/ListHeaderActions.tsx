@@ -27,6 +27,9 @@ import { Filter, Settings } from "lucide-react"
 import { canUserManageList } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
 import { TaskViewToggle } from "../Header/TaskViewToggle"
+import { SidebarToggleButton, ChatPaneToggleButton } from "../Sidebar/SidebarToggleButton"
+import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
+import { useChatPaneCollapsed } from "@/hooks/task-manager/useChatPaneCollapsed"
 
 export interface ListControlsVisibility {
   /** The list being viewed, for the public-list visibility rule below. */
@@ -113,6 +116,28 @@ export function ListSortFiltersButton({ onOpen, ...visibility }: Partial<ListCon
       <Filter className="w-4 h-4" />
     </Button>
   )
+}
+
+/**
+ * The hamburger that reopens a collapsed desktop sidebar (ADEV-487). The rail is
+ * zero-width, so it lives in the list header, in a checkbox-wide gutter so it
+ * centres over the task checkboxes below.
+ */
+export function ListHeaderSidebarToggle() {
+  const [collapsed, toggle] = useSidebarCollapsed()
+  if (!collapsed) return null
+  return (
+    <div className="flex w-8 shrink-0 items-center justify-center" data-testid="list-header-sidebar-toggle">
+      <SidebarToggleButton collapsed onToggle={toggle} />
+    </div>
+  )
+}
+
+/** Reopens the hidden messages pane, right of the settings gear (ADEV-487). Board only. */
+export function ListHeaderChatToggle({ boardMode }: { boardMode: boolean }) {
+  const [hidden, toggle] = useChatPaneCollapsed()
+  if (!boardMode || !hidden) return null
+  return <ChatPaneToggleButton collapsed onToggle={toggle} />
 }
 
 /** List / Board, icons only — always, not just below a width (AWTD-1167). */
