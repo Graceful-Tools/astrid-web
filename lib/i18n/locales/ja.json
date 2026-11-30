@@ -76,6 +76,8 @@
     "unassigned": "未割り当て",
     "unassignedMark": "未",
     "taskOptions": "タスクのオプション",
+    "agentLive": "エージェントが作業中です",
+    "agentLapsed": "エージェントから応答がなく、担当の有効期限が切れました",
     "boardState": "ボードの状態",
     "markComplete": "完了にする",
     "markIncomplete": "未完了にする",

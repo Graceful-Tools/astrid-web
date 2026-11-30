@@ -76,6 +76,8 @@
     "unassigned": "未分配",
     "unassignedMark": "未",
     "taskOptions": "任务选项",
+    "agentLive": "智能体正在处理",
+    "agentLapsed": "智能体未响应,其认领已过期",
     "boardState": "看板状态",
     "markComplete": "标记为已完成",
     "markIncomplete": "标记为未完成",

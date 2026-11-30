@@ -76,6 +76,8 @@
     "unassigned": "未指派",
     "unassignedMark": "未",
     "taskOptions": "任務選項",
+    "agentLive": "智慧代理正在處理",
+    "agentLapsed": "智慧代理未回應,其認領已過期",
     "boardState": "看板狀態",
     "markComplete": "標記為已完成",
     "markIncomplete": "標記為未完成",

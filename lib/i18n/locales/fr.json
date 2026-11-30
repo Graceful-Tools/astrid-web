@@ -76,6 +76,8 @@
     "unassigned": "Non assigné",
     "unassignedMark": "N",
     "taskOptions": "Options de tâche",
+    "agentLive": "L'agent travaille dessus",
+    "agentLapsed": "L'agent ne s'est pas manifesté ; sa réservation a expiré",
     "boardState": "État du tableau",
     "markComplete": "Marquer comme terminée",
     "markIncomplete": "Marquer comme non terminée",

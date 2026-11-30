@@ -76,6 +76,8 @@
     "unassigned": "Non assegnato",
     "unassignedMark": "N",
     "taskOptions": "Opzioni attività",
+    "agentLive": "L'agente ci sta lavorando",
+    "agentLapsed": "L'agente non si è fatto vivo; la sua assegnazione è scaduta",
     "boardState": "Stato della bacheca",
     "markComplete": "Segna come completata",
     "markIncomplete": "Segna come non completata",

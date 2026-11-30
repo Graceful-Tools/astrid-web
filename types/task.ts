@@ -197,6 +197,9 @@ export interface Task {
    */
   assignedBy?: TaskAssignedBy | null
   assignedAt?: Date | string | null
+  /** The agent's claim lease and its last heartbeat (AWTD-1688); drives the Doing card's liveness ring (ADEV-506). */
+  claimHeartbeatAt?: Date | string | null
+  claimLeaseExpiresAt?: Date | string | null
   when?: Date // Legacy due date field - kept for backward compatibility
   dueDate?: Date | null // Legacy field - kept for backward compatibility
   dueDateTime?: Date | null // New field with full datetime support

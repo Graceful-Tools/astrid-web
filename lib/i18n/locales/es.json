@@ -76,6 +76,8 @@
     "unassigned": "Sin asignar",
     "unassignedMark": "S",
     "taskOptions": "Opciones de tarea",
+    "agentLive": "El agente está trabajando en esto",
+    "agentLapsed": "El agente no ha dado señales; su reclamación caducó",
     "boardState": "Estado del tablero",
     "markComplete": "Marcar como completada",
     "markIncomplete": "Marcar como incompleta",

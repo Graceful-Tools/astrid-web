@@ -76,6 +76,8 @@
     "unassigned": "Não atribuído",
     "unassignedMark": "N",
     "taskOptions": "Opções da tarefa",
+    "agentLive": "O agente está trabalhando nisto",
+    "agentLapsed": "O agente não deu sinal; a reserva expirou",
     "boardState": "Estado do quadro",
     "markComplete": "Marcar como concluída",
     "markIncomplete": "Marcar como não concluída",

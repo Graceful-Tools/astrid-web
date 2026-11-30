@@ -76,6 +76,8 @@
     "unassigned": "Unassigned",
     "unassignedMark": "U",
     "taskOptions": "Task options",
+    "agentLive": "Agent is working on this",
+    "agentLapsed": "Agent has not checked in; its claim lapsed",
     "boardState": "Board state",
     "markComplete": "Mark complete",
     "markIncomplete": "Mark incomplete",

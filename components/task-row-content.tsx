@@ -6,6 +6,7 @@ import { TaskLeadingControl } from "@/components/task-leading-control"
 import { PublicTaskCopyButton } from "@/components/public-task-copy-button"
 import { isPublicListTask, shouldHideTaskWhen } from "@/lib/public-list-utils"
 import { formatDateForDisplay } from "@/lib/date-utils"
+import { agentClaimLiveness } from "@/lib/agent-claim-liveness"
 import { isCanceled } from "@/lib/closed-reason"
 import { chipLabelText, listsShownOnRow, splitTaskLists } from "@/lib/list-flavors"
 import { useTranslations } from "@/lib/i18n/client"
@@ -74,6 +75,7 @@ export function TaskRowContent({
           assigneeId={task.assigneeId}
           currentUserId={currentUserId}
           assignee={task.assignee}
+          liveness={agentClaimLiveness(task)}
           completed={task.completed}
           priority={task.priority}
           repeating={task.repeating !== 'never'}
