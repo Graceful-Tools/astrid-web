@@ -195,11 +195,8 @@ export function LeftSidebar({
   // Desktop only: the mobile / 2-column drawer has its own hamburger (AWTD-1163).
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   if (!showHamburgerMenu && collapsed) {
-    return (
-      <div className="theme-sidebar theme-border border-r flex flex-col items-center pt-3 w-12 shrink-0" data-testid="sidebar-rail">
-        <SidebarToggleButton collapsed onToggle={toggleCollapsed} />
-      </div>
-    )
+    // Zero width: the list header carries the hamburger that reopens it (ADEV-487).
+    return <div className="w-0 shrink-0" data-testid="sidebar-rail" />
   }
 
   const canDropOnList = (list: TaskList) => {

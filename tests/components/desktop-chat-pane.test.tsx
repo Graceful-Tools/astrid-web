@@ -21,6 +21,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
 import { DesktopChatPane } from '@/components/TaskManager/DesktopChatPane'
+import { ListHeaderChatToggle } from '@/components/TaskManager/MainContent/ListHeaderActions'
 import { CHAT_PANE_COLLAPSED_KEY, setChatPaneCollapsed } from '@/hooks/task-manager/useChatPaneCollapsed'
 import { SIDEBAR_COLLAPSED_KEY } from '@/hooks/task-manager/useSidebarCollapsed'
 
@@ -37,13 +38,16 @@ beforeEach(() => {
 })
 
 describe('hideable desktop messages pane (AWTD-1178)', () => {
-  it('collapses to a rail with only "Show messages", and expands again', () => {
+  it('ADEV-487: collapses to a zero-width rail; the list header icon expands it again', () => {
     renderPane()
+    render(<ListHeaderChatToggle boardMode />)
+    expect(screen.queryByRole('button', { name: 'Show messages' })).toBeNull()
     expect(screen.getByTestId('chat')).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide messages' }))
     expect(screen.queryByTestId('chat')).toBeNull()
-    expect(screen.getByTestId('chat-pane-rail')).toBeInTheDocument()
+    expect(screen.getByTestId('chat-pane-rail').className).toContain('w-0')
+    expect(screen.getByTestId('chat-pane-rail')).toBeEmptyDOMElement()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show messages' }))
     expect(screen.getByTestId('chat')).toBeInTheDocument()
