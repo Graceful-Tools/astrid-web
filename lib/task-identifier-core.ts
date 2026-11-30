@@ -36,6 +36,22 @@ export function parseIdentifier(value: string | null | undefined): ParsedIdentif
 }
 
 /**
+ * The identifier clause for search text that is part of an id, not a whole one
+ * (ADEV-486): `486` and `#486` are a task number (any project's). A whole
+ * `ADEV-486` never gets here: the core parses it as the query's `identifier`.
+ * Null when the text is not a bare number, so a plain word never touches the
+ * identifier column.
+ */
+export function partialIdentifierWhere(
+  text: string,
+): { identifier: { endsWith: string } } | null {
+  const value = text.trim()
+  const number = /^#?(\d{1,9})$/.exec(value)
+  if (number) return { identifier: { endsWith: `-${Number(number[1])}` } }
+  return null
+}
+
+/**
  * An owner-typed project key in canonical form, or null when the identifier
  * format cannot carry it (AWTD-1018). Judged by `parseIdentifier` itself, so
  * the key rule and the id rule cannot drift apart.

@@ -38,6 +38,23 @@ beforeEach(() => {
   taskFindMany.mockResolvedValue([])
 })
 
+describe('search by part of a task id (ADEV-486)', () => {
+  for (const [q, clause] of [
+    ['486', { identifier: { endsWith: '-486' } }],
+    ['#486', { identifier: { endsWith: '-486' } }],
+  ] as const) {
+    it(`finds by id when typed as "${q}"`, async () => {
+      const where = await whereFor(q)
+      expect(JSON.stringify(where.AND)).toContain(JSON.stringify(clause))
+    })
+  }
+
+  it('leaves plain words off the identifier column', async () => {
+    const where = await whereFor('groceries')
+    expect(JSON.stringify(where.AND)).not.toContain('"identifier"')
+  })
+})
+
 describe('search by task id (AWTD-1414)', () => {
   for (const q of ['awtd-1405', 'AWTD-1405', 'Awtd-1405']) {
     it(`finds AWTD-1405 by its id when typed as "${q}"`, async () => {
