@@ -3,7 +3,7 @@
  * list's sort, and each Done card shows its completed date as a pill under the
  * title (Jon, 2026-11-19; shared with every client and astrid-core PR #93).
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, within } from '@testing-library/react'
 import { buildTask, buildTaskList } from '../fixtures/domain'
 import { ProjectStatusBoard } from '@/components/project-status-board'
@@ -32,6 +32,19 @@ function renderBoard(domain: TaskList, tasks: Task[]) {
     />,
   )
 }
+
+
+// ADEV-485: the Done column defaults to This week, which starts Monday at local midnight, and these
+// tasks were completed "hours ago" by the real clock, so on Monday morning they fell on Sunday and the
+// column was empty. Pin Date (only Date: React's timers stay real) to a mid-week noon.
+const PINNED_NOW = new Date(2026, 10, 25, 12, 0)
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(PINNED_NOW)
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe("ProjectStatusBoard's Done column", () => {
   const hoursAgo = (hours: number) => new Date(Date.now() - hours * 60 * 60 * 1000)
