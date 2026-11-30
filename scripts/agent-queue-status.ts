@@ -17,7 +17,8 @@
  *
  * Usage (every flag is `astrid-agent queue`'s; see its --help):
  *   npx tsx scripts/agent-queue-status.ts --agent claude --list <listId> [--board web]
- *   … --no-write-seen          # prints KEYS: […] and writes nothing (phase one of waking)
+ *   … --spill-list <id> [--spill-list <id>] --capabilities xcode,swift   # an idle device offered later boards' work (ADEV-452/481)
+ *   … --no-write-seen        # prints KEYS: […] and writes nothing (phase one of waking)
  *   … --mark-seen --seen-keys '<json>' [--failed]   # phase two, by how the run ended
  *   … --long-run-window 22-6 --default-minutes 75 --max-tasks 1   # the RUN-* plan lines
  *

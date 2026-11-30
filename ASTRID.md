@@ -593,6 +593,13 @@ Build and all tests pass.
 
 Distilled from recurring friction across sessions. These apply to **every** AI agent (Claude, Codex, and others) working in this repo.
 
+### Before adding to the process (the Algorithm)
+- **Before adding a workflow, CI job, check script, gate, agent rule or doc section**, answer
+  the five questions in [docs/PROCESS_ALGORITHM.md](./docs/PROCESS_ALGORITHM.md): who asked
+  (a named person), what it catches that nothing else does, what can be deleted instead, what
+  it costs per run, and whether it was proven by hand first. Question, delete, simplify,
+  accelerate, automate — in that order (ADEV-409, Jon).
+
 ### Code Reuse & Consistency (reuse before you write)
 - **Search for an existing helper/key/component before writing new logic.** Good
   abstractions already exist and get bypassed; current policy and reproducible

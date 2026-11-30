@@ -122,7 +122,16 @@ export async function loopQueue(client: AstridClient, args: LoopArgs, io: LoopIO
   }
   const seenFile = seenFileFor(args, agent, listId, io)
 
-  const query = { agent, listId, includeUnassigned: args.has('--include-unassigned') }
+  const csv = (name: string) => (args.flag(name) ?? '').split(',').map(part => part.trim()).filter(Boolean)
+  const spillListIds = csv('--spill-list')
+  const capabilities = csv('--capabilities')
+  const query = {
+    agent,
+    listId,
+    includeUnassigned: args.has('--include-unassigned'),
+    ...(spillListIds.length > 0 ? { spillListIds } : {}),
+    ...(capabilities.length > 0 ? { capabilities } : {}),
+  }
   const fetched: QueueSnapshot & { mode?: string } = await client.getQueue(query)
   // Dispatch twice is worse than not at all: a webhook-mode agent is woken by the server.
   if (args.has('--require-polling') && fetched.mode !== 'polling') {

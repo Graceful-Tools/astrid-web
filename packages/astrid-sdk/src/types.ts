@@ -21,6 +21,10 @@ export interface AgentQueueQuery {
   listId?: string
   /** Count unassigned Ready tasks as queued work too (the /fixall rule). */
   includeUnassigned?: boolean
+  /** Later boards an idle device may take work from, in order (ADEV-452). Needs `listId`, the home board. */
+  spillListIds?: string[]
+  /** What the device has (`xcode`, `cargo`, ...); a spilled task's declared needs must fit. */
+  capabilities?: string[]
 }
 
 /** `POST /api/v1/tasks/:id/claim` (docs/AGENT_CLAIM_API.md). */
