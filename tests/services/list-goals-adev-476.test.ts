@@ -99,6 +99,23 @@ describe('ADEV-476 saving a first goal on a list with no project', () => {
   })
 })
 
+describe('ADEV-476 a list admin who is not a project manager', () => {
+  const GROUP = { ...QUIET, id: 'group-1', members: [{ userId: 'owner', role: 'admin' }], lists: [{ id: 'l1', ownerId: 'owner', listMembers: [] }], goalsLists: [] }
+
+  it('cannot overwrite the goals of the group their list is in, and cannot edit them', async () => {
+    vi.mocked(prisma.taskList.findUnique).mockResolvedValue(list({ projectId: 'group-1', project: GROUP }) as never)
+    expect(await setListGoals('l1', 'padmin', STATED)).toMatchObject({ ok: false, status: 403 })
+    expect(prisma.project.update).not.toHaveBeenCalled()
+    expect(await getListGoals('l1', 'padmin')).toMatchObject({ ok: true, value: { canEdit: false } })
+  })
+
+  it('does not become a project admin of the quiet project, so losing the list loses the goals', async () => {
+    await setListGoals('l1', 'padmin', STATED)
+    const members = tx.project.create.mock.calls[0][0].data.members.create
+    expect(members).toEqual({ userId: 'owner', role: 'admin' })
+  })
+})
+
 describe('ADEV-476 a quiet project is not a group or a board', () => {
   it('is left out of the project list the sidebar and Settings read', async () => {
     vi.mocked(prisma.project.findMany).mockResolvedValue([])

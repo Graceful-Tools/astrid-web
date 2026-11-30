@@ -172,7 +172,7 @@ export async function createProjectFromList(
       } else {
         // Not a board and not a group: no key, and the list's own `projectId` stays null, so its
         // view, sidebar entry and task identifiers do not change. Owned by the list's owner, with
-        // the acting admin as its other admin so either can keep editing the goals.
+        // no one else gets a project role: the list's managers edit the goals through the list.
         const created = await tx.project.create({
           data: {
             name: list.name,
@@ -181,9 +181,7 @@ export async function createProjectFromList(
             imageUrl: list.imageUrl || null,
             goalsOnly: true,
             ownerId: list.ownerId,
-            members: {
-              create: [...new Set([list.ownerId, userId])].map(member => ({ userId: member, role: 'admin' })),
-            },
+            members: { create: { userId: list.ownerId, role: 'admin' } },
           },
         })
         const linked = await tx.taskList.updateMany({

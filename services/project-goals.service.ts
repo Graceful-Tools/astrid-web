@@ -382,7 +382,8 @@ export async function getListGoals(listId: string, userId: string): Promise<Goal
       goals: stated.goals,
       guardrails: stated.guardrails,
       // A list with no project yet is edited by whoever manages the list: saving creates its project.
-      canEdit: project ? canUserManageProject({ id: userId }, project as never) || canUserManageList({ id: userId }, list as never) : canUserManageList({ id: userId }, list as never),
+      // A list's own project is a group's: its managers edit it. Only the quiet project, or none yet, is the list's to edit.
+      canEdit: list.project ? canUserManageProject({ id: userId }, list.project as never) : canUserManageList({ id: userId }, list as never),
     },
   }
 }
@@ -391,7 +392,7 @@ export async function getListGoals(listId: string, userId: string): Promise<Goal
  * Replace a list's goals and guardrails, from the list (ADEV-476). A list in a project edits that
  * project's goals; a list in none gets a project of its own the first time something is stated,
  * flagged `goalsOnly` so it is neither a board nor a group (`createProjectFromList`). Who may:
- * whoever manages the list. Saving nothing on a list with no project creates nothing.
+ * whoever manages the list; for a list in a project, whoever manages the project. Saving nothing on a list with no project creates nothing.
  */
 export async function setListGoals(listId: string, userId: string, body: unknown): Promise<GoalsResult<ListGoalsView>> {
   const list = await prisma.taskList.findUnique({ where: { id: listId }, select: LIST_SELECT })
@@ -401,6 +402,10 @@ export async function setListGoals(listId: string, userId: string, body: unknown
   }
   if (list.isVirtual || list.listType === 'status') {
     return { ok: false, status: 400, error: 'This kind of list cannot hold goals and guardrails' }
+  }
+  // A group's goals are shared by every list in it: changing them takes the project's own permission.
+  if (list.project && !canUserManageProject({ id: userId }, list.project as never)) {
+    return { ok: false, status: 403, error: 'Only the project owner or an admin can change its goals and guardrails' }
   }
   let projectId = list.project?.id ?? list.goalsProject?.id ?? null
   if (!projectId) {
