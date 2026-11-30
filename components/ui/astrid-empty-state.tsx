@@ -18,8 +18,8 @@ interface AstridEmptyStateProps {
    * empathy frame (ADEV-144). Until then, and if it fails, the brand icon stays.
    */
   characterSrc?: string | null
-  /** Drawn in place of the character picture altogether (Doing's gear, Waiting's hourglass). */
-  art?: React.ReactNode
+  /** Laid over the frame's top-right corner once the frame is showing (Doing's gear, Waiting's hourglass). */
+  badge?: React.ReactNode
   /** The art's width. A board column passes its token size (register DS36); elsewhere a third. */
   artClassName?: string
   /** The bubble's padding, 16 unless a board column passes its density's. */
@@ -39,7 +39,7 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
   className = '',
   message: messageOverride,
   characterSrc,
-  art,
+  badge,
   artClassName = 'w-1/3',
   bubblePaddingClassName = 'p-4',
 }) => {
@@ -106,14 +106,15 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
       <div className="flex items-start space-x-4 max-w-lg w-full animate-in fade-in slide-in-from-bottom-2 duration-panel">
         {/* Astrid Icon - 1/3 of width, matching popover */}
         <div className={cn('shrink-0', artClassName)}>
-          {art ?? (
+          <div className="relative">
             <img
               src={shownCharacterSrc}
               alt={BRAND.appName}
               className="w-full h-auto"
               data-testid="empty-state-character"
             />
-          )}
+            {badge && shownCharacterSrc === characterSrc ? badge : null}
+          </div>
         </div>
 
         {/* Speech Bubble - matching popover style exactly */}

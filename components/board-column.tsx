@@ -10,7 +10,7 @@ import { Pill } from "@/components/ui/pill"
 import React from "react"
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
 import { BoardColumnQuickAdd } from "@/components/board-column-quick-add"
-import { BoardColumnSymbol, BoardEmptyGlyph } from "@/components/board-column-symbol"
+import { BoardColumnSymbol, BoardEmptyBadge } from "@/components/board-column-symbol"
 import { boardColumnSymbol } from "@/lib/board-column-symbol"
 import { BoardDoneSincePicker } from "@/components/board-done-since-picker"
 import dynamic from "next/dynamic"
@@ -173,7 +173,7 @@ export function BoardColumn({
             listName={list?.name}
             message={t(boardColumnEmptyKey(column))}
             characterSrc={empathyFrameSrc(list?.id, column, new Date())}
-            art={symbol === "doing" || symbol === "waiting" ? <BoardEmptyGlyph name={symbol} /> : undefined}
+            badge={symbol === "doing" || symbol === "waiting" ? <BoardEmptyBadge name={symbol} /> : undefined}
             className="board-column-empty py-4"
             artClassName="board-empty-art"
             bubblePaddingClassName="board-empty-bubble"

@@ -382,29 +382,76 @@ html, body {
   width: var(--empty-art);
 }
 
-/* Doing and Waiting draw a glyph in place of the mascot: a turning gear, a flipping hourglass.
-   Reduced motion stills both through the stylesheet's one rule. */
-.board-empty-glyph {
-  width: 100%;
-  height: auto;
-  color: rgb(var(--astrid-text-secondary));
+/* Doing and Waiting lay a badge over the frame's top-right corner, covering the progress bar and
+   clock the art bakes in: a turning gear, an hourglass that pours and flips. The patch is white
+   because the frames' background is. Reduced motion stills both through the stylesheet's one rule. */
+.board-empty-badge {
+  position: absolute;
+  top: 1%;
+  left: 71%;
+  width: 27%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 20%;
+  background: #fff;
+  color: #6b7280;
 }
 
-.board-empty-glyph-gear {
+.board-empty-badge svg {
+  width: 80%;
+  height: 80%;
+  overflow: visible;
+}
+
+.board-empty-badge-gear {
   animation: board-symbol-gear-turn var(--board-empty-gear-turn) linear infinite;
 }
 
-.board-empty-glyph-hourglass {
-  animation: board-empty-hourglass-flip var(--board-empty-hourglass-flip) ease-in-out infinite;
+.board-empty-badge-hourglass {
+  animation: board-empty-hourglass-flip var(--board-empty-hourglass-cycle) ease-in-out infinite;
 }
 
+.board-empty-sand-top,
+.board-empty-sand-bottom,
+.board-empty-sand-stream {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+
+.board-empty-sand-top {
+  animation: board-empty-sand-drain var(--board-empty-hourglass-cycle) linear infinite;
+}
+
+.board-empty-sand-bottom {
+  animation: board-empty-sand-fill var(--board-empty-hourglass-cycle) linear infinite;
+}
+
+.board-empty-sand-stream {
+  animation: board-empty-sand-stream var(--board-empty-hourglass-cycle) linear infinite;
+}
+
+/* Pour for 80% of the cycle and flip over the last 15%; the glass is symmetric, so the loop
+   restarts without a visible jump. */
 @keyframes board-empty-hourglass-flip {
-  0%, 70% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(180deg);
-  }
+  0%, 85% { transform: rotate(0deg); }
+  100% { transform: rotate(180deg); }
+}
+
+@keyframes board-empty-sand-drain {
+  0% { transform: scaleY(1); }
+  80%, 100% { transform: scaleY(0); }
+}
+
+@keyframes board-empty-sand-fill {
+  0% { transform: scaleY(0); }
+  80%, 100% { transform: scaleY(1); }
+}
+
+@keyframes board-empty-sand-stream {
+  0%, 78% { opacity: 1; }
+  80%, 100% { opacity: 0; }
 }
 
 .board-empty-bubble {

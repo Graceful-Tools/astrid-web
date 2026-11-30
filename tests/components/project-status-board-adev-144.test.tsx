@@ -63,21 +63,27 @@ describe('ADEV-144 board empty columns show the empathy frame', () => {
     const { getByTestId } = renderBoard()
     await act(async () => {})
     const metaphor = empathyMetaphorFor(list.id, NOW)
-    for (const state of ['inbox', 'ready', 'done']) {
+    for (const state of ['inbox', 'ready', 'doing', 'waiting', 'done']) {
       expect(character(getByTestId(`status-column-${state}`))).toMatch(
         new RegExp(`^/images/empathy-art/${metaphor}-${state}\\.[0-9a-f]{12}\\.webp$`),
       )
     }
   })
 
-  it('ADEV-501: Doing draws a gear and Waiting an hourglass, not the mascot frame', async () => {
+  it('ADEV-501: Doing and Waiting keep the mascot frame and cover its baked-in bar and clock with a gear and an hourglass', async () => {
+    outcome = 'pending'
     const { getByTestId } = renderBoard()
     await act(async () => {})
-    for (const [state, symbol] of [['doing', 'doing'], ['waiting', 'waiting']]) {
+    // Until the frame has loaded the brand icon shows, and the badge would sit on the wrong art.
+    expect(within(getByTestId('status-column-doing')).queryByTestId('board-empty-badge')).toBeNull()
+    outcome = 'load'
+    await act(async () => { pending.splice(0).forEach(fire => fire()) })
+    for (const state of ['doing', 'waiting']) {
       const column = within(getByTestId(`status-column-${state}`))
-      expect(column.getByTestId('board-empty-glyph').getAttribute('data-symbol')).toBe(symbol)
-      expect(column.queryByTestId('empty-state-character')).toBeNull()
+      expect(column.getByTestId('board-empty-badge').getAttribute('data-symbol')).toBe(state)
+      expect(column.getByTestId('empty-state-character').getAttribute('src')).toMatch(/^\/images\/empathy-art\//)
     }
+    expect(within(getByTestId('status-column-ready')).queryByTestId('board-empty-badge')).toBeNull()
   })
 
   it('ADEV-144: keeps the brand character until the frame has loaded', async () => {
