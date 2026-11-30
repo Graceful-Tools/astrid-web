@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildTask, buildTaskList } from '../fixtures/domain'
 import { render } from '@testing-library/react'
 import { ProjectStatusBoard } from '@/components/project-status-board'
@@ -26,6 +26,19 @@ function makeTask(overrides: Partial<Task> & { id: string }): Task {
   // below look the card up by its id text.
   return buildTask({ creator: owner, creatorId: owner.id, title: overrides.id, ...overrides })
 }
+
+
+// ADEV-485: the Done column defaults to This week, which starts Monday at local midnight, and these
+// tasks were completed "hours ago" by the real clock, so on Monday morning they fell on Sunday and the
+// column was empty. Pin Date (only Date: React's timers stay real) to a mid-week noon.
+const PINNED_NOW = new Date(2026, 10, 25, 12, 0)
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(PINNED_NOW)
+})
+afterEach(() => {
+  vi.useRealTimers()
+})
 
 describe("ProjectStatusBoard's Done column honors the list's Recently Completed window", () => {
   const projectId = 'project-1'
