@@ -7,11 +7,12 @@
 import { describe, it, expect } from 'vitest'
 import { mergeApprovalRequestComment, personApprovedMerge, type CloudHandoffComment } from '@/scripts/lib/cloud-handoff'
 import { landablePullRequests, RUNNER_PR_MARKER, type PullRequestSummary } from '@/scripts/lib/land-and-deploy'
+import { agentEmail } from '@/lib/brand/agent-emails'
 
 const head = 'd'.repeat(40)
 const jon = 'jon-1'
 const agent = 'ai-agent-claude'
-const task = { identifier: 'ADEV-482', assignee: { id: agent, email: 'claude@astrid.cc' }, lists: [{ id: 'web', ownerId: jon }] }
+const task = { identifier: 'ADEV-482', assignee: { id: agent, email: agentEmail('claude') }, lists: [{ id: 'web', ownerId: jon }] }
 const card = (sha = head, n = 1142, at = '2026-11-30T01:00:00Z', by = agent): CloudHandoffComment => ({
   authorId: by, createdAt: at, author: { isAIAgent: by === agent },
   content: mergeApprovalRequestComment({ prNumber: n, headSha: sha, why: 'Widens the ship bot.' }),
