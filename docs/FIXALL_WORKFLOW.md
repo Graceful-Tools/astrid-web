@@ -818,6 +818,14 @@ head on its next tick (`personApprovedMerge`). It doesn't wait for a session to 
 after the card voids it, so post a new card for the new head. An agent's comment never counts as
 the tap. The approval lifts only those holds: red required checks, a missing handoff or
 conflicts still hold the PR. Never send Jon a list of PRs to merge.
+
+**Dependabot PRs in astrid-ios, astrid-windows and astrid-core land from the same ship run**
+(`scripts/land-dependabot.ts`, ADEV-482). Those repos have no auto-merge. A minor or patch update
+with no `.github/` change lands once every check passes and the merge state is CLEAN. A red or
+conflicting update gets a Ready `[dependabot] <repo>#<n>: …` task: push a fix to its branch, or
+close the PR if the update isn't wanted. A major update, a 0.x minor (semver says those may break)
+or a workflow change gets the same task in Doing with the merge card, and Jon's tap lands it. The
+task completes when its PR merges or closes. Don't merge these by hand, and don't send them to Jon.
 4. A core PR held as `merge state BLOCKED` by **cross-platform contracts** alone is fixture drift.
    The ship bot's fixture sync (AWTD-1701) opens the refresh PR on astrid-core. If none is open,
    copy web's `contracts/fixtures/` into a core PR yourself, land it, then update the blocked PRs'

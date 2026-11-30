@@ -76,6 +76,19 @@ jobs:
         env:
           CORE_TOKEN: ${{ steps.core-token.outputs.token }}
         run: echo "ASTRID_CORE_GH_TOKEN=${CORE_TOKEN}" >> "${GITHUB_ENV}"
+      # ADEV-482: Dependabot PRs in the sibling repos land from here, so Jon never merges one on
+      # GitHub. Same app, scoped to those three repos (Contents and Pull requests write, no Actions).
+      - name: Mint the sibling-repo token
+        id: sibling-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          owner: Graceful-Tools
+          repositories: astrid-core,astrid-ios,astrid-windows
+          permission-contents: write
+          permission-pull-requests: write
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
@@ -123,6 +136,19 @@ jobs:
             if [ "${MORE}" != true ]; then sleep "${WAIT_SECONDS}"; fi
             git fetch --quiet origin
           done
+      # ADEV-482: land green minor/patch Dependabot updates in the sibling repos; file a task for a
+      # red one and an Astrid merge card for a major or workflow one (scripts/land-dependabot.ts).
+      # Best effort: a failure here never fails the web landing above.
+      - name: Land sibling-repo Dependabot updates
+        continue-on-error: true
+        env:
+          ASTRID_SIBLING_GH_TOKEN: ${{ steps.sibling-token.outputs.token }}
+        run: |
+          FLAGS=()
+          if [ "${DRY_RUN}" = true ]; then FLAGS+=(--dry-run); fi
+          npx tsx scripts/land-dependabot.ts --list-id "${ASTRID_WEB_LIST_ID}" \
+            --repo Graceful-Tools/astrid-windows --repo Graceful-Tools/astrid-ios --repo Graceful-Tools/astrid-core \
+            "${FLAGS[@]}" 2>&1 | tee -a .agent-output/ship.log
       # ADEV-265: start the next run now instead of waiting for a tick that may be hours away.
       # `more`: this run landed a PR and more green ones remain (set only after progress, so a
       # PR that cannot land does not loop). `wait`: a handoff's CI is still running, so look
