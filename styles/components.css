@@ -314,6 +314,49 @@ html, body {
     var(--board-column-header-padding-bottom);
 }
 
+/* The header's text column is the cards' (ADEV-500, iOS BoardColumnGeometry): the symbol's slot is
+   a leading control wide and starts where a card's control starts (the well's inset, the card's
+   hairline and padding), then the row gap, then the title. All of it derives from the row tokens,
+   so the header, the card titles and the add field's text form one line. */
+.board-column-header-aligned {
+  padding-left: calc(
+    var(--board-column-wall) + var(--board-column-body-padding-x) + var(--hairline-width) +
+      var(--board-card-padding-x)
+  );
+}
+
+.board-column-header-lead {
+  column-gap: var(--astrid-layout-comfortable-row-gap);
+}
+
+.board-column-symbol-slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--astrid-size-comfortable-leading-control);
+}
+
+.board-column-symbol {
+  width: 1.25rem;
+  height: 1.25rem;
+  color: rgb(var(--astrid-text-secondary));
+}
+
+/* Doing's gear: its period and phase come from the clock (components/board-column-symbol.tsx).
+   It stands still under the stylesheet's one reduced-motion rule (AWTD-1617). */
+.board-symbol-gear {
+  animation-name: board-symbol-gear-turn;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@keyframes board-symbol-gear-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
 /* The well. Its foot is never tighter than its sides: the Mac's one padding
    runs round the cards, which leaves compact 10 below. Its top is never tighter
    than the gap between two cards, so the first card never touches the header's

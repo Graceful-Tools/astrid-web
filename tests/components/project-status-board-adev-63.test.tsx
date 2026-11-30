@@ -27,11 +27,12 @@ describe('ADEV-63 list board columns', () => {
       />,
     )
 
-  it('ADEV-63: Done and Inbox headers carry no icon', () => {
+  it('ADEV-500: Done and Inbox headers lead with their state symbol', () => {
     const { getByTestId } = board()
-    for (const id of ['status-column-done', 'status-column-inbox']) {
+    const symbols = { 'status-column-done': 'done', 'status-column-inbox': 'ideas' }
+    for (const [id, symbol] of Object.entries(symbols)) {
       const header = getByTestId(id).firstElementChild as HTMLElement
-      expect(header.querySelector('svg')).toBeNull()
+      expect(header.querySelector('svg')?.getAttribute('data-symbol')).toBe(symbol)
     }
   })
 

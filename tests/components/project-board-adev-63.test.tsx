@@ -75,13 +75,13 @@ describe('ADEV-63 project board', () => {
     expect(screen.queryByText('Drop tasks here')).toBeNull()
   })
 
-  it('ADEV-63: each column has its own name and count; no icons, no shared header row', async () => {
+  it('ADEV-63: each column has its own name and count, no shared header row; ADEV-500: led by its state symbol', async () => {
     renderBoard()
     const header = await screen.findByTestId('project-board-cell-header-web-doing')
     expect(header).toHaveTextContent('Doing')
     expect(header).toHaveTextContent('1')
-    expect(header.querySelector('svg')).toBeNull()
-    expect(within(await screen.findByTestId('project-board-cell-header-web-__virtual_done__')).queryByRole('img', { hidden: true })).toBeNull()
+    expect(within(header).getByTestId('board-column-symbol')).toHaveAttribute('data-symbol', 'doing')
+    expect(within(await screen.findByTestId('project-board-cell-header-web-__virtual_done__')).getByTestId('board-column-symbol')).toHaveAttribute('data-symbol', 'done')
     expect(screen.queryByTestId('project-board-column-headers')).toBeNull()
     expect(screen.queryByRole('columnheader')).toBeNull()
   })
