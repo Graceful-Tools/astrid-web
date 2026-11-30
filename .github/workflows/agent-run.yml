@@ -427,6 +427,13 @@ jobs:
           fi
           exit 1
 
+      # ADEV-488: the heartbeat renews only claims stamped since ASTRID_RUN_STARTED_AT, so the stamp
+      # must come BEFORE the claim. It was set in the agent step, after the claim below, so a cloud
+      # run never renewed its own lease: every task went back to Ready 15 minutes in and a second
+      # worker built it again (#1143 / #1145, 2026-11-29).
+      - name: Stamp the run start before claiming
+        run: echo "ASTRID_RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_ENV}"
+
       - name: Take this worker's task
         id: take
         if: ${{ !inputs.dry_run && steps.preflight.outputs.work == 'true' && steps.auth.outputs.ok != 'false' }}
@@ -439,11 +446,6 @@ jobs:
             echo "Slot 1 chooses in the session: the inbox, a resume, or the next Ready task"
             exit 0
           fi
-          # ADEV-488: the heartbeat renews only claims stamped since ASTRID_RUN_STARTED_AT, so the
-          # stamp must come BEFORE the claim. It was set in the agent step, after this claim, so a
-          # cloud run never renewed its own lease: every task went back to Ready 15 minutes in and
-          # a second worker built it again (#1143 / #1145).
-          echo "ASTRID_RUN_STARTED_AT=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "${GITHUB_ENV}"
           # use_runner (ADEV-86): astrid-agent run claims inside the Run Claude Code step.
           if [ "${USE_RUNNER}" = true ]; then
             echo "go=true" >> "${GITHUB_OUTPUT}"
