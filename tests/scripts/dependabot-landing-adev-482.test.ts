@@ -139,7 +139,8 @@ describe('astrid-android agent handoffs land from the ship run (ADEV-482)', () =
   const workflow = readFileSync(join(process.cwd(), '.github/workflows/agent-ship.yml'), 'utf8')
 
   it('the ship run lands Android handoffs against the Android board, with the sibling token', () => {
-    expect(workflow).toMatch(/repositories: astrid-core,astrid-ios,astrid-windows,astrid-android/)
+    expect(workflow).toMatch(/repositories: astrid-core,astrid-ios,astrid-windows,astrid-android,astrid-vscode,astrid-code/)
+    expect(workflow).toContain('--merge-repo "Graceful-Tools/astrid-vscode=${ASTRID_CODE_LIST_ID}"')
     expect(workflow).toContain('--merge-repo "Graceful-Tools/astrid-android=${ASTRID_ANDROID_LIST_ID}"')
     expect(workflow).toContain('scripts/land-dependabot.ts')
   })

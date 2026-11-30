@@ -827,10 +827,11 @@ close the PR if the update isn't wanted. A major update, a 0.x minor (semver say
 or a workflow change gets the same task in Doing with the merge card, and Jon's tap lands it. The
 task completes when its PR merges or closes. Don't merge these by hand, and don't send them to Jon.
 
-**astrid-android agent PRs land the way core's do** (`--merge-repo`, ADEV-482). Finish the task in
-Doing, assigned to you, with `AWAITING-MERGE: Graceful-Tools/astrid-android#<n> <full head sha>` as
-the last line of your report. The ship bot merges the PR once it is green and CLEAN, then completes
-the task. Android ships through its own release, so merged is done.
+**Agent PRs in astrid-android, astrid-vscode and astrid-code land the way core's do** (`--merge-repo`,
+ADEV-482; the Android board for the first, the Astrid Code board for the other two). Finish the task
+in Doing, assigned to you, with `AWAITING-MERGE: Graceful-Tools/<repo>#<n> <full head sha>` as the
+last line of your report. The ship bot merges the PR once it is green and CLEAN, then completes the
+task. Those repos ship through their own release, so merged is done.
 4. A core PR held as `merge state BLOCKED` by **cross-platform contracts** alone is fixture drift.
    The ship bot's fixture sync (AWTD-1701) opens the refresh PR on astrid-core. If none is open,
    copy web's `contracts/fixtures/` into a core PR yourself, land it, then update the blocked PRs'

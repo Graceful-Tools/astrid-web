@@ -58,6 +58,7 @@ jobs:
       ASTRID_OAUTH_CLIENT_SECRET: ${{ secrets.ASTRID_OAUTH_CLIENT_SECRET }}
       ASTRID_WEB_LIST_ID: ${{ vars.ASTRID_WEB_LIST_ID || 'a623f322-4c3c-49b5-8a94-d2d9f00c82ba' }}
       ASTRID_ANDROID_LIST_ID: ${{ vars.ASTRID_ANDROID_LIST_ID || '85eef4ce-3d4d-4072-9ca7-bd631ca815b1' }}
+      ASTRID_CODE_LIST_ID: ${{ vars.ASTRID_CODE_LIST_ID || '5975ee1d-dc76-44b8-b09d-75bd97c7e30b' }}
       DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
       # AWTD-1682 / ADEV-364: the built-in token cannot write to another repository, so merging an
       # astrid-core handoff uses an Astrid Agent CI app token scoped to astrid-core (Contents and
@@ -77,9 +78,9 @@ jobs:
         env:
           CORE_TOKEN: ${{ steps.core-token.outputs.token }}
         run: echo "ASTRID_CORE_GH_TOKEN=${CORE_TOKEN}" >> "${GITHUB_ENV}"
-      # ADEV-482: Dependabot PRs in the sibling repos, and astrid-android's agent handoffs, land from
-      # here, so Jon never merges one on GitHub. Same app, scoped to those repos (Contents and Pull
-      # requests write, no Actions). ASTRID_SIBLING_GH_TOKEN is set by the step below.
+      # ADEV-482: Dependabot PRs in the sibling repos, and the agent handoffs of astrid-android,
+      # astrid-vscode and astrid-code, land from here, so Jon never merges one on GitHub. Same app,
+      # scoped to those repos (Contents and Pull requests write, no Actions). ASTRID_SIBLING_GH_TOKEN is set by the step below.
       - name: Mint the sibling-repo token
         id: sibling-token
         continue-on-error: true
@@ -88,7 +89,7 @@ jobs:
           app-id: ${{ secrets.AGENT_APP_ID }}
           private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
           owner: Graceful-Tools
-          repositories: astrid-core,astrid-ios,astrid-windows,astrid-android
+          repositories: astrid-core,astrid-ios,astrid-windows,astrid-android,astrid-vscode,astrid-code
           permission-contents: write
           permission-pull-requests: write
       - name: Export the sibling-repo token
@@ -129,7 +130,9 @@ jobs:
             echo "=== pass ${PASS}" | tee -a .agent-output/ship.log
             GITHUB_OUTPUT="${PASS_OUT}" npx tsx scripts/land-and-deploy.ts --list-id "${ASTRID_WEB_LIST_ID}" \
               --max-land "${MAX_LAND}" --core-repo Graceful-Tools/astrid-core \
-              --merge-repo "Graceful-Tools/astrid-android=${ASTRID_ANDROID_LIST_ID}" "${FLAGS[@]}" 2>&1 | tee -a .agent-output/ship.log
+              --merge-repo "Graceful-Tools/astrid-android=${ASTRID_ANDROID_LIST_ID}" \
+              --merge-repo "Graceful-Tools/astrid-vscode=${ASTRID_CODE_LIST_ID}" \
+              --merge-repo "Graceful-Tools/astrid-code=${ASTRID_CODE_LIST_ID}" "${FLAGS[@]}" 2>&1 | tee -a .agent-output/ship.log
             MORE=false; WAIT=false
             grep -qx 'more=true' "${PASS_OUT}" && MORE=true
             grep -qx 'wait=true' "${PASS_OUT}" && WAIT=true
