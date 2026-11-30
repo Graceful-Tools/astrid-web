@@ -28,6 +28,11 @@ export interface PullRequestSummary {
   headRefOid?: string
   /** Revalidated against the current Astrid handoff, not merely a PR body. */
   cloudHandoffValid?: boolean
+  /**
+   * ADEV-482: the board's owner answered "1 — Land it" in Astrid on a card naming this PR at this
+   * head (personApprovedMerge). Lifts the holds that exist so that "a person decides".
+   */
+  personApproved?: boolean
   /** The handoff's AWAITING-DEPLOY marker is current: no release, redo claim or rework since (ADEV-200). */
   handoffCurrent?: boolean
   /** The board task an agent branch names, read with the handoff check (ADEV-200). */
@@ -181,7 +186,7 @@ export function taskIdsInBranch(branch: string): string[] {
  */
 export function landablePullRequests(
   prs: PullRequestSummary[],
-  options: { requireRunnerMarker?: boolean; only?: number[]; reviewed?: boolean } = {},
+  options: { requireRunnerMarker?: boolean; only?: number[]; reviewed?: boolean; routine?: Set<number> } = {},
 ): LandDecision {
   const requireMarker = options.requireRunnerMarker ?? true
   // `only` exists because of a real mis-land. Running with `--max-land 1` to
@@ -195,24 +200,31 @@ export function landablePullRequests(
 
   for (const pr of prs) {
     const checks = pr.checks ?? []
-    const failing = checks.filter(check => check.bucket === 'fail' || check.bucket === 'cancel')
+    // ADEV-482: once the owner approved in Astrid, a failed security review is advice they have
+    // read, not a gate. It stops counting as red, and the UNSTABLE state it alone causes is fine.
+    // Every other red check still holds the PR.
+    const approvedReview = (check: { name: string; workflow?: string }) =>
+      pr.personApproved === true && check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW
+    const failing = checks.filter(check => (check.bucket === 'fail' || check.bucket === 'cancel') && !approvedReview(check))
+    const onlyApprovedRed = pr.mergeStateStatus === 'UNSTABLE' && !failing.length &&
+      checks.some(check => check.bucket === 'fail' && approvedReview(check))
     const pending = checks.filter(check => check.bucket === 'pending')
     const passing = checks.filter(check => check.bucket === 'pass')
 
     if (only && !only.has(pr.number)) {
       skipped.push({ number: pr.number, why: 'not named by --pr' })
-    } else if (!carriesTaskId(pr.headRefName)) {
+    } else if (!options.routine?.has(pr.number) && !carriesTaskId(pr.headRefName)) {
       skipped.push({ number: pr.number, why: `not the loop's work (${pr.headRefName})` })
-    } else if (requireMarker && !pr.headRefName.startsWith('agent/')) {
+    } else if (requireMarker && !pr.headRefName.startsWith('agent/') && !options.routine?.has(pr.number)) {
       // ADEV-372: a body string is typed by anyone. Only an agent branch with a valid board handoff is the runner's.
       skipped.push({ number: pr.number, why: 'not an agent handoff branch — a human merges this one' })
     } else if (pr.headRefName.startsWith('agent/') && pr.cloudHandoffValid !== true) {
       skipped.push({ number: pr.number, why: 'cloud handoff is absent, stale, or no longer eligible on the Astrid board' })
-    } else if (protectedPathHold(pr.files) && !(only && options.reviewed && reviewedPathsVisible(pr.files))) {
+    } else if (protectedPathHold(pr.files) && pr.personApproved !== true && !(only && options.reviewed && reviewedPathsVisible(pr.files))) {
       // ADEV-325: `--reviewed --pr <n>` is a fixall session saying it read that PR's diff.
       // It lifts the workflow hold only for PRs named by `--pr`, never for unseen files.
       skipped.push({ number: pr.number, why: protectedPathHold(pr.files)! })
-    } else if (securityReviewHold(pr)) {
+    } else if (securityReviewHold(pr) && pr.personApproved !== true) {
       skipped.push({ number: pr.number, why: securityReviewHold(pr)! })
     } else if (pr.isDraft) {
       skipped.push({ number: pr.number, why: 'draft' })
@@ -226,7 +238,7 @@ export function landablePullRequests(
       })
     } else if (pr.mergeable && pr.mergeable !== 'MERGEABLE') {
       skipped.push({ number: pr.number, why: `not mergeable (${pr.mergeable})` })
-    } else if (pr.mergeStateStatus && pr.mergeStateStatus !== 'CLEAN') {
+    } else if (pr.mergeStateStatus && pr.mergeStateStatus !== 'CLEAN' && !onlyApprovedRed) {
       skipped.push({ number: pr.number, why: `merge state ${pr.mergeStateStatus}` })
     } else if (failing.length) {
       skipped.push({
@@ -240,8 +252,8 @@ export function landablePullRequests(
       })
     } else if (!passing.length) {
       skipped.push({ number: pr.number, why: 'no check has reported yet' })
-    } else if (checks.some(check => !BENIGN_BUCKETS.has(check.bucket))) {
-      const odd = checks.filter(check => !BENIGN_BUCKETS.has(check.bucket))
+    } else if (checks.some(check => !BENIGN_BUCKETS.has(check.bucket) && !approvedReview(check))) {
+      const odd = checks.filter(check => !BENIGN_BUCKETS.has(check.bucket) && !approvedReview(check))
       skipped.push({
         number: pr.number,
         why: `unrecognised check state: ${odd.map(c => `${c.name}=${c.bucket}`).join(', ')}`,

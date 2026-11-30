@@ -806,7 +806,18 @@ it takes Ready work**:
    unanswered: `npm run fixall:land-reviewed -- <n>`. That merges exactly that PR, pinned to its
    head, gates the merged `main` and deploys it. A workflow change that loosens a gate, widens a
    token's permissions, or touches `agent-ship.yml` or `production-deployment.yml` is not landed
-   by an agent. Put a Decision on its task instead, and move the task to the Inbox for Jon.
+   by an agent. Put the merge approval card on its task instead (below).
+
+**What only Jon may approve, he approves in Astrid, never on GitHub (ADEV-482, Jon 2026-11-29: "I
+want to be able to work on Astrid. Not go to GitHub!").** For a PR the ship bot holds so that "a
+person decides" (a `.github/` change, or an `agent-security-review` that failed or rated it high
+risk), the task's assigned agent posts the card from `mergeApprovalRequestComment`
+(`scripts/lib/cloud-handoff.ts`). That's a Decision ending in `MERGE-APPROVAL-REQUEST: #<n> <full head
+sha>`. When an owner of the task's board taps **1 — Land it**, the ship bot lands that PR at that
+head on its next tick (`personApprovedMerge`). It doesn't wait for a session to come back. A push
+after the card voids it, so post a new card for the new head. An agent's comment never counts as
+the tap. The approval lifts only those holds: red required checks, a missing handoff or
+conflicts still hold the PR. Never send Jon a list of PRs to merge.
 4. A core PR held as `merge state BLOCKED` by **cross-platform contracts** alone is fixture drift.
    The ship bot's fixture sync (AWTD-1701) opens the refresh PR on astrid-core. If none is open,
    copy web's `contracts/fixtures/` into a core PR yourself, land it, then update the blocked PRs'
