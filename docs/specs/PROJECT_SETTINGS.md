@@ -66,8 +66,35 @@ then the project's, then the default) with the existing scope control.
 (Jon: "that's really shitty, it doesn't really work"; the chips on tasks are unchanged); every
 `project_settings` flag branch: list settings shows the same thing to everyone.
 
-**Next:** a list with no project shows the agent settings only (this step). Goals on a list with
-no project is step 3.
+### A list with no project has goals too (step 3, ADEV-476)
+
+(Jon, 2026-11-29: *"You don't need to have a group of lists, but you could."*) The Agents tab of a
+list with no project shows the same goals and guardrails editor, empty, to whoever can edit list
+settings. Nothing says "project".
+
+- **First save.** `PUT /api/v1/lists/:id/goals { goals, guardrails }` (list owner or admin, never an
+  agent). On a list in no project, the first save that states anything calls `createProjectFromList`
+  with `goalsOnly`, the one way a project is made from a list. Saving nothing, or a refused body,
+  creates nothing. A second save reuses the project; two first saves at once converge on one.
+- **Not a board, not a group.** The project is flagged `Project.goalsOnly` and linked through the
+  new `TaskList.goalsProjectId`; the list's own `projectId` stays null. So its view, board state
+  and sidebar entry are untouched, `listProjectsForUser` leaves it out (sidebar, Settings →
+  Projects), and the lists wire still says `projectId: null`. Clients need no change.
+- **Task identifiers: no prefix.** `allocateTaskIdentifier` reads `TaskList.projectId` only, so the
+  list's tasks keep having no `KEY-N` and existing tasks never change identifier. The quiet project
+  has no key.
+- **Reaches agents the same way.** `GET /api/v1/lists/:id/goals`, the agent queue's `projectGoals`
+  and the task payloads read `projectId ?? goalsProjectId`.
+- **Turning the board on** (`POST /api/v1/projects/from-list`) adopts the quiet project instead of
+  making a second one: `goalsOnly` clears, `projectId` is set, and the goals carry over.
+- **Joining a group** through the project picker sets `projectId`, which then wins; the quiet
+  project's goals no longer apply to the list and stay behind unreferenced.
+- **Project Mode.** Saving goals on a project-less list does not need Project Mode, because the
+  person is not creating a project or a board (the board row in Admin keeps `projectModeGate`).
+  Without Project Mode the Agents tab shows the same editor.
+- **Data sources** ("Read it from") need the project to exist, so they appear after the first save.
+- Migration `20261129170000_add_project_goals_only` is additive: a defaulted column, a nullable
+  column, an index and a foreign key.
 
 ### The group dialog (ADEV-477, step 4 of 4)
 
@@ -176,4 +203,4 @@ astrid-core read exactly what they read today.
 - Any change to boards, lists, statuses or the Waiting rules.
 - Any change to what goals, guardrails, signals or the policy do, beyond §2.
 - The native apps.
-- Goals on a list with no project (step 3).
+- ~~Goals on a list with no project (step 3).~~ Built (ADEV-476), above.

@@ -171,7 +171,8 @@ describe('GET /api/v1/lists/:id/goals (ADEV-179)', () => {
     vi.mocked(prisma.taskList.findUnique).mockResolvedValue(list({ projectId: null, project: null }) as never)
     vi.mocked(authenticateAPI).mockResolvedValue(person('owner') as never)
     const body = await (await getList(req(`/api/v1/lists/${LIST_ID}/goals`), listParams)).json()
-    expect(body).toMatchObject({ projectId: null, projectName: null, goals: [], guardrails: [], canEdit: false })
+    // canEdit is true for the list's owner since ADEV-476: saving there creates the list's project.
+    expect(body).toMatchObject({ projectId: null, projectName: null, goals: [], guardrails: [], canEdit: true })
   })
 
   it('is 404 for someone with no role on the list', async () => {

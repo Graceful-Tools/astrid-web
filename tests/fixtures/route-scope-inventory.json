@@ -56,7 +56,7 @@
   "lists/[id]/copy/route.ts": "all:lists:write",
   "lists/[id]/favorite/route.ts": "all:lists:write",
   "lists/[id]/goal-links/route.ts": "all:lists:read,lists:write",
-  "lists/[id]/goals/route.ts": "all:lists:read",
+  "lists/[id]/goals/route.ts": "all:lists:read,lists:write",
   "lists/[id]/insights/route.ts": "all:lists:read",
   "lists/[id]/invitations/route.ts": "all:lists:read,lists:write",
   "lists/[id]/invite/route.ts": "all:lists:manage_members",

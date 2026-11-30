@@ -272,7 +272,12 @@ model TaskList {
   owner                   User                     @relation("ListOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   agentPresence           AgentListPresence[]
   fleetSamples            FleetSample[]
-  project                 Project?                 @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  project                 Project?                 @relation("ProjectLists", fields: [projectId], references: [id], onDelete: SetNull)
+  /// The project that holds this list's goals and guardrails when the list is in no project
+  /// (ADEV-476). Not a group and not a board: the list's own `projectId` stays null, so nothing
+  /// about its view, sidebar entry or task identifiers changes.
+  goalsProjectId          String?
+  goalsProject            Project?                 @relation("ListGoalsProject", fields: [goalsProjectId], references: [id], onDelete: SetNull)
   tasks                   Task[]                   @relation("TaskToTaskList")
   externalLinks           ExternalListLink[]       @relation("ListExternalLinks")
   /// Restrict: a binding is revoked, never deleted, while a board points at it.
@@ -280,6 +285,7 @@ model TaskList {
 
   @@index([ownerId])
   @@index([projectId])
+  @@index([goalsProjectId])
   @@index([projectId, listType])
   @@index([privacy])
   @@index([createdAt])
@@ -319,6 +325,10 @@ model Project {
   /// people and agents alike so guidance can stay minimal. Shape and rules: lib/goals-guardrails.ts.
   /// NULL means nothing stated.
   goalsAndGuardrails   Json?
+  /// True when the project exists only to hold one list's goals and guardrails (ADEV-476). It is
+  /// not a board or a group: no task-ID prefix, and it is left out of the project lists, the
+  /// sidebar and Settings → Projects. Turning that list's board on clears it.
+  goalsOnly            Boolean               @default(false)
   /// Next identifier to hand out. Allocated with an atomic UPDATE ... RETURNING
   /// inside the task-create transaction — never SELECT max()+1, because
   /// concurrent creation from web, iOS, MCP and agents is the normal case here,
@@ -329,7 +339,9 @@ model Project {
   updatedAt            DateTime              @updatedAt
   owner                User                  @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: Cascade)
   members              ProjectMember[]
-  lists                TaskList[]
+  lists                TaskList[]           @relation("ProjectLists")
+  /// Lists in no project whose goals live here (ADEV-476); non-empty only when `goalsOnly`.
+  goalsLists           TaskList[]           @relation("ListGoalsProject")
   boardViews           ProjectBoardView[]
   keyAliases           ProjectKeyAlias[]
   /// The GitHub App installation a GitHub-backed board belongs to — its tenant (AWTD-1149, §8.1).

@@ -16,8 +16,11 @@ let lists: Array<{ id: string; projectId: string | null }> | null = []
 
 // Stable references, like the hook's cache: a fresh object per render would re-run the load effect forever.
 const storedState = { goals: [], guardrails: [], canEdit: true, workByGoal: {} }
+const listSave = vi.fn(async (value: unknown) => value)
+const aloneState = { ...storedState, projectId: null }
 vi.mock('@/hooks/use-project-goals', () => ({
   useProjectGoals: (projectId: string | null) => ({ state: projectId ? storedState : undefined, save }),
+  useListGoals: (listId: string | null) => ({ state: listId ? aloneState : undefined, save: listSave }),
 }))
 vi.mock('@/hooks/use-user-lists', () => ({ useUserLists: () => ({ lists, reload: vi.fn() }) }))
 vi.mock('@/components/projects/ProjectGoalsEditor', () => ({
@@ -38,6 +41,7 @@ const alone = { id: 'l1', name: 'Build', projectId: null } as unknown as TaskLis
 describe('ADEV-474 Agents tab', () => {
   beforeEach(() => {
     save.mockClear()
+    listSave.mockClear()
     lists = []
     vi.useRealTimers()
   })
@@ -57,11 +61,28 @@ describe('ADEV-474 Agents tab', () => {
     expect(screen.getByTestId('list-agents-goals-shared').textContent).toContain('2')
   })
 
-  it('ADEV-474: a list with no project shows the agent settings only', async () => {
+  it('ADEV-476: a list with no project shows the same goals editor, empty, with no project mentioned', async () => {
     render(<ListAgentsSettings list={alone} canEditSettings onUpdate={() => {}} />)
-    expect(screen.queryByTestId('list-agents-goals')).toBeNull()
-    expect(await screen.findByTestId('policy-agents+tradeoff')).toBeTruthy()
+    expect(screen.getByTestId('list-agents-goals')).toBeTruthy()
+    expect(screen.getByTestId('edit-goals')).toBeTruthy()
+    expect(await screen.findByTestId('policy-tradeoff')).toBeTruthy()
+    expect(await screen.findByTestId('policy-agents')).toBeTruthy()
+    expect(screen.queryByTestId('list-agents-goals-shared')).toBeNull()
     expect(screen.getByTestId('ai-agent')).toBeTruthy()
+  })
+
+  it('ADEV-476: a project-less list saves through the list, not a project', async () => {
+    vi.useFakeTimers()
+    render(<ListAgentsSettings list={alone} canEditSettings onUpdate={() => {}} />)
+    screen.getByTestId('edit-goals').click()
+    await act(async () => { await vi.advanceTimersByTimeAsync(1100) })
+    expect(listSave).toHaveBeenCalledWith({ goals: [{ id: 'g1', statement: 'Ship' }], guardrails: [] })
+    expect(save).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-476: a project-less list shows a non-admin no editor, since nothing is stated and they cannot save', () => {
+    render(<ListAgentsSettings list={alone} canEditSettings={false} onUpdate={() => {}} />)
+    expect(screen.queryByTestId('list-agents-goals')).toBeNull()
   })
 
   it('ADEV-474: an edit saves against the project after a pause', async () => {

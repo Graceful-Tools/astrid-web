@@ -364,7 +364,7 @@ describe('createProjectFromList', () => {
       expect.objectContaining({ data: expect.objectContaining({ name: 'Career', ownerId: USER, members: { create: { userId: USER, role: 'admin' } } }) })
     )
     expect(listUpdate).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { id: 'l1' }, data: { projectId: 'p1', listType: 'regular' } })
+      expect.objectContaining({ where: { id: 'l1' }, data: { projectId: 'p1', goalsProjectId: null, listType: 'regular' } })
     )
     if ('project' in result) {
       expect(result.project.id).toBe('p1')

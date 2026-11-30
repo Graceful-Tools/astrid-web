@@ -13,7 +13,7 @@ import { JudgingSourcesRow } from "@/components/projects/JudgingSourcesRow"
 import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
 import { AgentInstructionsSection } from "@/components/list-admin/AgentInstructionsSection"
 import { ListAiAgentSection } from "@/components/list-admin/ListAiAgentSection"
-import { useProjectGoals } from "@/hooks/use-project-goals"
+import { useListGoals, useProjectGoals } from "@/hooks/use-project-goals"
 import { useUserLists } from "@/hooks/use-user-lists"
 import { EMPTY_GOALS_AND_GUARDRAILS, type GoalsAndGuardrails } from "@/lib/goals-guardrails"
 import type { TaskList } from "@/types/task"
@@ -35,9 +35,17 @@ interface ListAgentsSettingsProps {
 export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgentsSettingsProps) {
   const { t } = useTranslations()
   const projectId = list.projectId ?? null
-  const hasGoals = Boolean(projectId) && !list.isVirtual
-  const { state: storedGoals, save } = useProjectGoals(hasGoals ? projectId : null)
-  const { lists } = useUserLists(hasGoals)
+  const canHoldGoals = !list.isVirtual && list.listType !== "status"
+  // A list in no project edits goals only when it can save them: the first save gives it a project
+  // behind the scenes (ADEV-476), so the person sees the same editor, empty.
+  const inProject = Boolean(projectId) && canHoldGoals
+  const hasGoals = canHoldGoals && (inProject || canEditSettings)
+  const project = useProjectGoals(inProject ? projectId : null)
+  const alone = useListGoals(hasGoals && !inProject ? list.id : null)
+  const storedGoals = inProject ? project.state : alone.state
+  const save = inProject ? project.save : alone.save
+  const goalsProjectId = inProject ? projectId : alone.state?.projectId ?? null
+  const { lists } = useUserLists(inProject)
   const [goals, setGoals] = React.useState<GoalsAndGuardrails>(EMPTY_GOALS_AND_GUARDRAILS)
   const [touched, setTouched] = React.useState(false)
   const [saveState, setSaveState] = React.useState<SaveState | null>(null)
@@ -93,7 +101,7 @@ export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgen
             </p>
           )}
           <ProjectGoalsEditor
-            projectId={projectId!}
+            projectId={goalsProjectId}
             value={goals}
             workByGoal={storedGoals?.workByGoal ?? {}}
             onChange={next => {
@@ -108,7 +116,7 @@ export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgen
           <div className="space-y-2 border-t theme-border pt-3" data-testid="list-agents-judged">
             <h4 className="text-sm font-medium theme-text-primary">{t("projectMode.judgedTitle")}</h4>
             {canEditSettings && <OrchestrationPolicySection list={list} parts={["tradeoff"]} />}
-            <JudgingSourcesRow projectId={projectId!} />
+            <JudgingSourcesRow projectId={goalsProjectId} />
           </div>
         </section>
       )}
@@ -117,7 +125,7 @@ export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgen
       <ListAiAgentSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
 
       {/* Orchestration policy: who takes Ready work, what agents may do alone, who they ask */}
-      {/* With no project there are no goals yet (step 3), so it keeps its trade-off part too. */}
+      {/* Where there are no goals to sit under, it keeps its trade-off part too. */}
       {canEditSettings && <OrchestrationPolicySection list={list} parts={hasGoals ? ["agents"] : ["agents", "tradeoff"]} />}
 
       {/* Agent Instructions (List Description) */}

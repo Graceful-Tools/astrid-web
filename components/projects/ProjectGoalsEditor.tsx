@@ -34,7 +34,7 @@ import {
 } from "@/lib/goals-guardrails"
 
 interface ProjectGoalsEditorProps {
-  projectId: string
+  projectId: string | null
   value: GoalsAndGuardrails
   onChange: (value: GoalsAndGuardrails) => void
   /** Tasks that reported serving each goal, by goal id: the count the board's goals strip shows (ADEV-429). */
