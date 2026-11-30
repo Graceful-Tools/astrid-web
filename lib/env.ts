@@ -205,6 +205,7 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'GITHUB_TOKEN', scope: 'tooling', description: 'Personal access token used by maintenance scripts and the gh CLI.' },
   { name: 'GH_TOKEN', scope: 'tooling', description: 'Alternative token name the gh CLI accepts.' },
   { name: 'ASTRID_CORE_GH_TOKEN', scope: 'tooling', description: 'agent-ship: token that can merge astrid-core handoff PRs (AWTD-1682); unset skips core merges.' },
+  { name: 'ASTRID_SIBLING_GH_TOKEN', scope: 'tooling', description: 'agent-ship: Agent CI token for the sibling repos (ios, windows, android, vscode, code); lands their Dependabot and agent PRs (ADEV-482).' },
   { name: 'GITHUB_REF_NAME', scope: 'tooling', description: 'Actions branch name; isolates retained cloud worker wake state by branch.' },
   { name: 'GITHUB_REPOSITORY', scope: 'tooling', description: 'Actions owner/repo; claim-next lists its open PRs to skip tasks already in one (ADEV-310).' },
   { name: 'GITHUB_RUN_ID', scope: 'tooling', description: 'Actions run id; excludes the current run when restoring retained worker state.' },
