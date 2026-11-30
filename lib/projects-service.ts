@@ -63,6 +63,8 @@ const projectInclude = {
 export async function listProjectsForUser(userId: string) {
   return prisma.project.findMany({
     where: {
+      // A project that only holds a list's goals is not a group, so no project list shows it (ADEV-476).
+      goalsOnly: false,
       OR: [
         { ownerId: userId },
         { members: { some: { userId } } },
@@ -133,7 +135,7 @@ export type CreateProjectFromListResult =
 export async function createProjectFromList(
   userId: string,
   listId: string,
-  options: { key?: string | null } = {},
+  options: { key?: string | null; goalsOnly?: boolean } = {},
 ): Promise<CreateProjectFromListResult> {
   return prisma.$transaction(async (tx) => {
     const list = await tx.taskList.findUnique({
@@ -147,11 +149,14 @@ export async function createProjectFromList(
         imageUrl: true,
         listType: true,
         projectId: true,
+        goalsProjectId: true,
       },
     })
 
     if (!list) return { error: 'list_not_found' as const }
-    if (list.ownerId !== userId) return { error: 'forbidden' as const }
+    // `goalsOnly` is called by goals saves (ADEV-476), which have already checked the person
+    // manages the list: a list admin may start its goals, a board is the owner's to turn on.
+    if (!options.goalsOnly && list.ownerId !== userId) return { error: 'forbidden' as const }
     if (list.listType === 'status') {
       return { error: 'invalid' as const, message: 'A status list cannot become a board' }
     }
@@ -159,21 +164,72 @@ export async function createProjectFromList(
       return { error: 'invalid' as const, message: 'This list is already part of a project' }
     }
 
-    const created = await tx.project.create({
-      data: {
-        name: list.name,
-        description: list.description || null,
-        color: list.color || DEFAULT_LIST_COLOR,
-        imageUrl: list.imageUrl || null,
-        ...(options.key ? { key: options.key } : {}),
-        ownerId: userId,
-        members: { create: { userId, role: 'admin' } },
-      },
-    })
+    let projectId: string
+    if (options.goalsOnly) {
+      // A concurrent first save finds the project the winner made.
+      if (list.goalsProjectId) {
+        projectId = list.goalsProjectId
+      } else {
+        // Not a board and not a group: no key, and the list's own `projectId` stays null, so its
+        // view, sidebar entry and task identifiers do not change. Owned by the list's owner, with
+        // the acting admin as its other admin so either can keep editing the goals.
+        const created = await tx.project.create({
+          data: {
+            name: list.name,
+            description: list.description || null,
+            color: list.color || DEFAULT_LIST_COLOR,
+            imageUrl: list.imageUrl || null,
+            goalsOnly: true,
+            ownerId: list.ownerId,
+            members: {
+              create: [...new Set([list.ownerId, userId])].map(member => ({ userId: member, role: 'admin' })),
+            },
+          },
+        })
+        const linked = await tx.taskList.updateMany({
+          where: { id: listId, goalsProjectId: null, projectId: null },
+          data: { goalsProjectId: created.id },
+        })
+        if (linked.count === 0) {
+          await tx.project.delete({ where: { id: created.id } })
+          const winner = await tx.taskList.findUniqueOrThrow({ where: { id: listId }, select: { goalsProjectId: true } })
+          projectId = winner.goalsProjectId as string
+        } else {
+          projectId = created.id
+        }
+      }
+      const project = await tx.project.findUniqueOrThrow({ where: { id: projectId }, include: projectInclude })
+      const unchanged = await tx.taskList.findUniqueOrThrow({ where: { id: listId } })
+      return { project, list: unchanged }
+    }
+
+    if (list.goalsProjectId) {
+      // Turning the board on adopts the project the goals already live in, so they carry over.
+      projectId = list.goalsProjectId
+      await tx.project.update({
+        where: { id: projectId },
+        data: { goalsOnly: false, ...(options.key ? { key: options.key } : {}) },
+      })
+    } else {
+      projectId = (
+        await tx.project.create({
+          data: {
+            name: list.name,
+            description: list.description || null,
+            color: list.color || DEFAULT_LIST_COLOR,
+            imageUrl: list.imageUrl || null,
+            ...(options.key ? { key: options.key } : {}),
+            ownerId: userId,
+            members: { create: { userId, role: 'admin' } },
+          },
+        })
+      ).id
+    }
+    const created = { id: projectId }
 
     const updatedList = await tx.taskList.update({
       where: { id: listId },
-      data: { projectId: created.id, listType: 'regular' },
+      data: { projectId: created.id, goalsProjectId: null, listType: 'regular' },
     })
 
     const project = await tx.project.findUniqueOrThrow({

@@ -88,6 +88,50 @@ export function useProjectGoals(projectId: string | null | undefined): {
   return { state, save }
 }
 
+export interface ListGoalsState extends ProjectGoalsState {
+  /** The project holding the goals; null until the first save on a list that is in no project. */
+  projectId: string | null
+}
+
+/**
+ * The goals of a list that is in no project (ADEV-476), from GET /api/v1/lists/:id/goals, saved with
+ * PUT on the same path. The first save is what gives the list a project, behind the scenes, so the
+ * person never sees the word; `projectId` fills in from the response. A list in a project reads
+ * through {@link useProjectGoals} instead. `undefined` while loading and when the read fails.
+ */
+export function useListGoals(listId: string | null | undefined): {
+  state: ListGoalsState | undefined
+  save: (value: GoalsAndGuardrails) => Promise<ListGoalsState>
+} {
+  const [state, setState] = useState<ListGoalsState | undefined>(undefined)
+
+  useEffect(() => {
+    setState(undefined)
+    if (!listId) return
+    let active = true
+    apiGet(`/api/v1/lists/${encodeURIComponent(listId)}/goals`)
+      .then(response => response.json())
+      .then(body => { if (active) setState({ ...toState(body), projectId: typeof body?.projectId === 'string' ? body.projectId : null }) })
+      .catch(() => { if (active) setState(undefined) })
+    return () => { active = false }
+  }, [listId])
+
+  const save = useCallback(
+    async (value: GoalsAndGuardrails) => {
+      if (!listId) throw new Error('No list')
+      const response = await apiPut(`/api/v1/lists/${encodeURIComponent(listId)}/goals`, value)
+      const body = await response.json()
+      const next: ListGoalsState = { ...toState(body), projectId: typeof body?.projectId === 'string' ? body.projectId : null }
+      if (next.projectId) publish(next.projectId, toState(body))
+      setState(next)
+      return next
+    },
+    [listId],
+  )
+
+  return { state, save }
+}
+
 /** Tests only. */
 export function __clearProjectGoalsCache() {
   cache.clear()

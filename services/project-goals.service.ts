@@ -14,7 +14,8 @@
  */
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { canUserManageProject, getUserRoleInProject, hasExplicitListRole, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
+import { createProjectFromList } from '@/lib/projects-service'
+import { canUserManageList, canUserManageProject, getUserRoleInProject, hasExplicitListRole, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
 import { getListMemberIds } from '@/lib/list-member-utils'
 import {
   EMPTY_GOALS_AND_GUARDRAILS,
@@ -57,6 +58,8 @@ const PROJECT_SELECT = {
   goalsAndGuardrails: true,
   members: { select: { userId: true, role: true } },
   lists: { select: { id: true, ownerId: true, listMembers: { select: { userId: true } } } },
+  // Lists in no project whose goals live here (ADEV-476).
+  goalsLists: { select: { id: true, ownerId: true, listMembers: { select: { userId: true } } } },
 } as const
 
 type LoadedProject = NonNullable<Awaited<ReturnType<typeof loadProject>>>
@@ -68,7 +71,7 @@ function loadProject(projectId: string) {
 /** The project's owner and members, and the people on its lists. */
 function worksInProject(project: LoadedProject, userId: string): boolean {
   if (getUserRoleInProject({ id: userId }, project)) return true
-  return project.lists.some(list => getListMemberIds(list as never).includes(userId))
+  return [...project.lists, ...(project.goalsLists ?? [])].some(list => getListMemberIds(list as never).includes(userId))
 }
 
 function projectView(project: LoadedProject, userId: string, value?: GoalsAndGuardrails): ProjectGoalsView {
@@ -277,6 +280,12 @@ export async function setProjectGoals(projectId: string, userId: string, body: u
   if (!canUserManageProject({ id: userId }, project)) {
     return { ok: false, status: 403, error: 'Only the project owner or an admin can change its goals and guardrails' }
   }
+  return storeProjectGoals(project, userId, body)
+}
+
+/** The project's goals, replaced. The caller has already decided `userId` may change them. */
+async function storeProjectGoals(project: LoadedProject, userId: string, body: unknown): Promise<GoalsResult<ProjectGoalsView>> {
+  const projectId = project.id
   if (body === undefined || (body !== null && (typeof body !== 'object' || Array.isArray(body)))) {
     return { ok: false, status: 400, error: 'Send { goals, guardrails }, or null to clear them' }
   }
@@ -348,24 +357,67 @@ const LIST_SELECT = {
       goalsAndGuardrails: true,
     },
   },
+  goalsProject: {
+    select: {
+      ...PROJECT_ACCESS_INCLUDE.project.select,
+      name: true,
+      goalsAndGuardrails: true,
+    },
+  },
 } as const
 
 /** The goals of the project a list is in, for anyone with a role on the list. */
 export async function getListGoals(listId: string, userId: string): Promise<GoalsResult<ListGoalsView>> {
   const list = await prisma.taskList.findUnique({ where: { id: listId }, select: LIST_SELECT })
   if (!list || !hasExplicitListRole({ id: userId }, list as never)) return { ok: false, status: 404, error: 'List not found' }
-  const stated = list.project ? storedGoalsAndGuardrails(list.project.goalsAndGuardrails) : EMPTY_GOALS_AND_GUARDRAILS
+  // The list's own project, else the quiet one that only holds its goals (ADEV-476).
+  const project = list.project ?? list.goalsProject
+  const stated = project ? storedGoalsAndGuardrails(project.goalsAndGuardrails) : EMPTY_GOALS_AND_GUARDRAILS
   return {
     ok: true,
     value: {
       listId: list.id,
-      projectId: list.project?.id ?? null,
-      projectName: list.project?.name ?? null,
+      projectId: project?.id ?? null,
+      projectName: project?.name ?? null,
       goals: stated.goals,
       guardrails: stated.guardrails,
-      canEdit: list.project ? canUserManageProject({ id: userId }, list.project as never) : false,
+      // A list with no project yet is edited by whoever manages the list: saving creates its project.
+      canEdit: project ? canUserManageProject({ id: userId }, project as never) || canUserManageList({ id: userId }, list as never) : canUserManageList({ id: userId }, list as never),
     },
   }
+}
+
+/**
+ * Replace a list's goals and guardrails, from the list (ADEV-476). A list in a project edits that
+ * project's goals; a list in none gets a project of its own the first time something is stated,
+ * flagged `goalsOnly` so it is neither a board nor a group (`createProjectFromList`). Who may:
+ * whoever manages the list. Saving nothing on a list with no project creates nothing.
+ */
+export async function setListGoals(listId: string, userId: string, body: unknown): Promise<GoalsResult<ListGoalsView>> {
+  const list = await prisma.taskList.findUnique({ where: { id: listId }, select: LIST_SELECT })
+  if (!list || !hasExplicitListRole({ id: userId }, list as never)) return { ok: false, status: 404, error: 'List not found' }
+  if (!canUserManageList({ id: userId }, list as never)) {
+    return { ok: false, status: 403, error: 'Only a list owner or admin can change its goals and guardrails' }
+  }
+  if (list.isVirtual || list.listType === 'status') {
+    return { ok: false, status: 400, error: 'This kind of list cannot hold goals and guardrails' }
+  }
+  let projectId = list.project?.id ?? list.goalsProject?.id ?? null
+  if (!projectId) {
+    // Validate before creating anything, so a refused body never leaves a project behind.
+    const parsed = body === null ? null : parseGoalsAndGuardrails(body)
+    if (parsed && !parsed.ok) return { ok: false, status: 400, error: parsed.error }
+    if (!parsed || !hasGoalsOrGuardrails(parsed.value)) return getListGoals(listId, userId)
+    // The one way a project is made from a list (lib/projects-service.ts), in its quiet form.
+    const created = await createProjectFromList(userId, listId, { goalsOnly: true })
+    if ('error' in created) return { ok: false, status: created.error === 'list_not_found' ? 404 : 400, error: 'message' in created ? created.message : 'List not found' }
+    projectId = created.project.id
+  }
+  const project = await loadProject(projectId)
+  if (!project) return { ok: false, status: 404, error: 'Project not found' }
+  const stored = await storeProjectGoals(project, userId, body)
+  if (!stored.ok) return stored
+  return getListGoals(listId, userId)
 }
 
 export interface ProjectGoalsForAgent {
@@ -385,10 +437,14 @@ export async function goalsForLists(listIds: string[]): Promise<ProjectGoalsForA
   const ids = [...new Set(listIds.filter(Boolean))]
   if (!ids.length) return []
   const lists = await prisma.taskList.findMany({
-    where: { id: { in: ids }, projectId: { not: null } },
-    select: { id: true, project: { select: { id: true, name: true, goalsAndGuardrails: true } } },
+    where: { id: { in: ids }, OR: [{ projectId: { not: null } }, { goalsProjectId: { not: null } }] },
+    select: {
+      id: true,
+      project: { select: { id: true, name: true, goalsAndGuardrails: true } },
+      goalsProject: { select: { id: true, name: true, goalsAndGuardrails: true } },
+    },
   })
-  const projectOfList = new Map(lists.map(list => [list.id, list.project]))
+  const projectOfList = new Map(lists.map(list => [list.id, list.project ?? list.goalsProject]))
   const byProject = new Map<string, ProjectGoalsForAgent>()
   for (const listId of ids) {
     const project = projectOfList.get(listId)

@@ -18,7 +18,7 @@ import { ConnectFields } from "@/components/projects/ConnectFields"
 const KINDS: SourceKind[] = ["experiment", "estimator"]
 
 interface JudgingSourcesRowProps {
-  projectId: string
+  projectId: string | null
 }
 
 export function JudgingSourcesRow({ projectId }: JudgingSourcesRowProps) {

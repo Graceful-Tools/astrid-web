@@ -37,12 +37,17 @@ export interface ConnectInput {
   credential?: string
 }
 
-export function useProjectSources(projectId: string) {
-  const base = `/api/v1/projects/${encodeURIComponent(projectId)}/connectors`
+/** `projectId` is null for a list whose goals have not been saved yet (ADEV-476): no project, so no sources. */
+export function useProjectSources(projectId: string | null) {
+  const base = `/api/v1/projects/${encodeURIComponent(projectId ?? "")}/connectors`
   const [connectors, setConnectors] = React.useState<ConnectorView[] | null>(null)
   const [offering, setOffering] = React.useState<SourcesOffering>(NO_OFFERING)
 
   React.useEffect(() => {
+    if (!projectId) {
+      setConnectors(null)
+      return
+    }
     let active = true
     ;(async () => {
       try {
@@ -66,7 +71,7 @@ export function useProjectSources(projectId: string) {
     return () => {
       active = false
     }
-  }, [base])
+  }, [base, projectId])
 
   const record = (view: ConnectorView) =>
     setConnectors(current => {
