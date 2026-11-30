@@ -13,6 +13,7 @@ import React from "react"
 import type { BoardColumnSymbolName } from "@/lib/board-column-symbol"
 
 export const GEAR_TURN_MS = 8000
+export const HOURGLASS_FLIP_MS = 4000
 
 /** A negative delay puts the animation where the shared clock says it is. */
 export function gearAnimationDelayMs(nowMs: number): number {
@@ -71,6 +72,29 @@ function Glyph({ name }: { name: BoardColumnSymbolName }) {
         </g>
       )
   }
+}
+
+/**
+ * The empty-column picture for Doing and Waiting (replaces the mascot frame, which drew a clock
+ * for Waiting): the same glyph, large, a gear that turns and an hourglass that flips. Both stand
+ * still under `prefers-reduced-motion` (`.board-empty-glyph-*` in styles/components.css).
+ */
+export function BoardEmptyGlyph({ name }: { name: "doing" | "waiting" }) {
+  return (
+    <svg
+      data-testid="board-empty-glyph"
+      data-symbol={name}
+      aria-hidden="true"
+      viewBox="0 0 24 24"
+      className={`board-empty-glyph ${name === "doing" ? "board-empty-glyph-gear" : "board-empty-glyph-hourglass"}`}
+      style={{
+        "--board-empty-gear-turn": `${GEAR_TURN_MS}ms`,
+        "--board-empty-hourglass-flip": `${HOURGLASS_FLIP_MS}ms`,
+      } as React.CSSProperties}
+    >
+      <Glyph name={name} />
+    </svg>
+  )
 }
 
 export function BoardColumnSymbol({ name }: { name: BoardColumnSymbolName }) {

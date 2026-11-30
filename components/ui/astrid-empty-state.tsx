@@ -2,7 +2,7 @@
 
 import { BRAND } from '@/lib/brand/config'
 import { SpeechBubbleTail } from '@/components/ui/speech-bubble-tail'
-import { memo, useEffect, useState } from 'react'
+import React, { memo, useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { useTranslations } from '@/lib/i18n/client'
 
@@ -18,6 +18,8 @@ interface AstridEmptyStateProps {
    * empathy frame (ADEV-144). Until then, and if it fails, the brand icon stays.
    */
   characterSrc?: string | null
+  /** Drawn in place of the character picture altogether (Doing's gear, Waiting's hourglass). */
+  art?: React.ReactNode
   /** The art's width. A board column passes its token size (register DS36); elsewhere a third. */
   artClassName?: string
   /** The bubble's padding, 16 unless a board column passes its density's. */
@@ -37,6 +39,7 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
   className = '',
   message: messageOverride,
   characterSrc,
+  art,
   artClassName = 'w-1/3',
   bubblePaddingClassName = 'p-4',
 }) => {
@@ -103,12 +106,14 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
       <div className="flex items-start space-x-4 max-w-lg w-full animate-in fade-in slide-in-from-bottom-2 duration-panel">
         {/* Astrid Icon - 1/3 of width, matching popover */}
         <div className={cn('shrink-0', artClassName)}>
-          <img
-            src={shownCharacterSrc}
-            alt={BRAND.appName}
-            className="w-full h-auto"
-            data-testid="empty-state-character"
-          />
+          {art ?? (
+            <img
+              src={shownCharacterSrc}
+              alt={BRAND.appName}
+              className="w-full h-auto"
+              data-testid="empty-state-character"
+            />
+          )}
         </div>
 
         {/* Speech Bubble - matching popover style exactly */}

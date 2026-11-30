@@ -382,6 +382,31 @@ html, body {
   width: var(--empty-art);
 }
 
+/* Doing and Waiting draw a glyph in place of the mascot: a turning gear, a flipping hourglass.
+   Reduced motion stills both through the stylesheet's one rule. */
+.board-empty-glyph {
+  width: 100%;
+  height: auto;
+  color: rgb(var(--astrid-text-secondary));
+}
+
+.board-empty-glyph-gear {
+  animation: board-symbol-gear-turn var(--board-empty-gear-turn) linear infinite;
+}
+
+.board-empty-glyph-hourglass {
+  animation: board-empty-hourglass-flip var(--board-empty-hourglass-flip) ease-in-out infinite;
+}
+
+@keyframes board-empty-hourglass-flip {
+  0%, 70% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(180deg);
+  }
+}
+
 .board-empty-bubble {
   padding: var(--empty-bubble-padding);
 }
