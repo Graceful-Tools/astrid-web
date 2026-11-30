@@ -75,25 +75,36 @@ function Glyph({ name }: { name: BoardColumnSymbolName }) {
 }
 
 /**
- * The empty-column picture for Doing and Waiting (replaces the mascot frame, which drew a clock
- * for Waiting): the same glyph, large, a gear that turns and an hourglass that flips. Both stand
- * still under `prefers-reduced-motion` (`.board-empty-glyph-*` in styles/components.css).
+ * Laid over the empathy frame's top-right prop on an empty Doing or Waiting column (the progress
+ * bar, the clock): a white patch hides the painted prop and a turning gear or an hourglass with
+ * sand pouring takes its place. Both stand still under `prefers-reduced-motion`
+ * (`.board-empty-glyph-*` in styles/components.css).
  */
 export function BoardEmptyGlyph({ name }: { name: "doing" | "waiting" }) {
   return (
-    <svg
+    <div
       data-testid="board-empty-glyph"
       data-symbol={name}
       aria-hidden="true"
-      viewBox="0 0 24 24"
-      className={`board-empty-glyph ${name === "doing" ? "board-empty-glyph-gear" : "board-empty-glyph-hourglass"}`}
+      className="board-empty-glyph-patch"
       style={{
         "--board-empty-gear-turn": `${GEAR_TURN_MS}ms`,
         "--board-empty-hourglass-flip": `${HOURGLASS_FLIP_MS}ms`,
       } as React.CSSProperties}
     >
-      <Glyph name={name} />
-    </svg>
+      {name === "doing" ? (
+        <svg viewBox="0 0 24 24" className="board-empty-glyph board-empty-glyph-gear">
+          <Glyph name="doing" />
+        </svg>
+      ) : (
+        <svg viewBox="0 0 24 24" className="board-empty-glyph board-empty-glyph-hourglass">
+          <Glyph name="waiting" />
+          <path className="board-empty-sand-top" d="M9.5 5h5c-.3 1.6-1.2 2.6-2.5 4.2C10.700 7.600 9.800 6.600 9.500 5z" />
+          <path className="board-empty-sand-stream" d="M12 11v8" />
+          <path className="board-empty-sand-pile" d="M9 19.500c1.200-1.300 1.800-2.500 3-2.500s1.800 1.200 3 2.500z" />
+        </svg>
+      )}
+    </div>
   )
 }
 

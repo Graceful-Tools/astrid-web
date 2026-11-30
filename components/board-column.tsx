@@ -173,7 +173,7 @@ export function BoardColumn({
             listName={list?.name}
             message={t(boardColumnEmptyKey(column))}
             characterSrc={empathyFrameSrc(list?.id, column, new Date())}
-            art={symbol === "doing" || symbol === "waiting" ? <BoardEmptyGlyph name={symbol} /> : undefined}
+            frameOverlay={symbol === "doing" || symbol === "waiting" ? <BoardEmptyGlyph name={symbol} /> : undefined}
             className="board-column-empty py-4"
             artClassName="board-empty-art"
             bubblePaddingClassName="board-empty-bubble"

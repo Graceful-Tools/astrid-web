@@ -70,14 +70,22 @@ describe('ADEV-144 board empty columns show the empathy frame', () => {
     }
   })
 
-  it('ADEV-501: Doing draws a gear and Waiting an hourglass, not the mascot frame', async () => {
+  it('ADEV-501: Doing and Waiting keep the mascot frame, with a gear and an hourglass over its prop', async () => {
     const { getByTestId } = renderBoard()
     await act(async () => {})
-    for (const [state, symbol] of [['doing', 'doing'], ['waiting', 'waiting']]) {
+    for (const state of ['doing', 'waiting']) {
       const column = within(getByTestId(`status-column-${state}`))
-      expect(column.getByTestId('board-empty-glyph').getAttribute('data-symbol')).toBe(symbol)
-      expect(column.queryByTestId('empty-state-character')).toBeNull()
+      expect(column.getByTestId('board-empty-glyph').getAttribute('data-symbol')).toBe(state)
+      expect(character(getByTestId(`status-column-${state}`))).toMatch(/^\/images\/empathy-art\//)
     }
+    expect(within(getByTestId('status-column-waiting')).getByTestId('board-empty-glyph').querySelector('.board-empty-sand-stream')).not.toBeNull()
+  })
+
+  it('ADEV-501: no overlay on the brand icon while the frame has not loaded', async () => {
+    outcome = 'pending'
+    const { getByTestId } = renderBoard()
+    await act(async () => {})
+    expect(within(getByTestId('status-column-doing')).queryByTestId('board-empty-glyph')).toBeNull()
   })
 
   it('ADEV-144: keeps the brand character until the frame has loaded', async () => {

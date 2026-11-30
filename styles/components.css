@@ -382,29 +382,70 @@ html, body {
   width: var(--empty-art);
 }
 
-/* Doing and Waiting draw a glyph in place of the mascot: a turning gear, a flipping hourglass.
-   Reduced motion stills both through the stylesheet's one rule. */
+/* Doing and Waiting keep the mascot frame; a white patch over its top-right prop (the progress
+   bar, the clock) carries a turning gear or an hourglass with sand pouring. The frames' own
+   background is white, so the patch is too. Reduced motion stills both through the stylesheet's
+   one rule. */
+.board-empty-glyph-patch {
+  position: absolute;
+  left: 72%;
+  top: 4%;
+  width: 26%;
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  border-radius: 12%;
+}
+
 .board-empty-glyph {
-  width: 100%;
-  height: auto;
-  color: rgb(var(--astrid-text-secondary));
+  width: 80%;
+  height: 80%;
+  color: #6b7280;
 }
 
 .board-empty-glyph-gear {
   animation: board-symbol-gear-turn var(--board-empty-gear-turn) linear infinite;
 }
 
-.board-empty-glyph-hourglass {
-  animation: board-empty-hourglass-flip var(--board-empty-hourglass-flip) ease-in-out infinite;
+.board-empty-sand-top,
+.board-empty-sand-pile {
+  fill: #e0a93b;
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: var(--board-empty-hourglass-flip) ease-in-out infinite;
 }
 
-@keyframes board-empty-hourglass-flip {
-  0%, 70% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(180deg);
-  }
+.board-empty-sand-top {
+  animation-name: board-empty-sand-drain;
+}
+
+.board-empty-sand-pile {
+  animation-name: board-empty-sand-fill;
+}
+
+.board-empty-sand-stream {
+  fill: none;
+  stroke: #e0a93b;
+  stroke-width: 1;
+  stroke-linecap: round;
+  stroke-dasharray: 1.5 2;
+  animation: board-empty-sand-pour 600ms linear infinite;
+}
+
+@keyframes board-empty-sand-drain {
+  from { transform: scaleY(1); }
+  to { transform: scaleY(0); }
+}
+
+@keyframes board-empty-sand-fill {
+  from { transform: scaleY(0.1); }
+  to { transform: scaleY(1); }
+}
+
+@keyframes board-empty-sand-pour {
+  to { stroke-dashoffset: -3.5; }
 }
 
 .board-empty-bubble {
