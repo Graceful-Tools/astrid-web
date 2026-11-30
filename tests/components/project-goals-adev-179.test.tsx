@@ -3,11 +3,11 @@
  */
 
 /**
- * ADEV-179 — a project's goals and guardrails on its board (everyone) and in its settings (owner or
- * admin). The board shows nothing when the project states nothing.
+ * ADEV-179 — a project's goals and guardrails on its board (everyone); they are edited
+ * in list settings (ADEV-474). The board shows nothing when the project states nothing.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor } from '@testing-library/react'
+import { render, screen, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn(), apiPatch: vi.fn() }))
 vi.mock('@/lib/api', () => api)
@@ -65,51 +65,9 @@ describe('ADEV-179 project goals on the board', () => {
 
 })
 
-describe('ADEV-179 project goals in settings', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    __clearProjectGoalsCache()
-  })
-
-  it('loads what is stored, saves an added goal with a server id, and the board updates', async () => {
-    respond(STATED, true)
-    const saved = {
-      goals: [...STATED.goals, { id: 'g1', statement: 'Ship weekly' }],
-      guardrails: STATED.guardrails,
-    }
-    api.apiPut.mockResolvedValue({ json: async () => ({ projectId: 'p1', ...saved, canEdit: true }) })
-    renderBoard(true)
-    fireEvent.click(screen.getByTestId('project-board-settings'))
-    await waitFor(() => expect(screen.getAllByTestId('project-goal-row')).toHaveLength(1))
-    expect(screen.getAllByTestId('project-guardrail-row')).toHaveLength(2)
-
-    fireEvent.click(screen.getByTestId('project-goals-add-goal'))
-    const statements = screen.getAllByLabelText('Goal')
-    fireEvent.change(statements[1], { target: { value: 'Ship weekly' } })
-    fireEvent.click(screen.getByTestId('project-settings-save'))
-
-    await waitFor(() => expect(api.apiPut).toHaveBeenCalledTimes(1))
-    const [url, body] = api.apiPut.mock.calls[0]
-    expect(url).toBe('/api/v1/projects/p1/goals')
-    expect(body.goals[1]).toEqual({ id: undefined, statement: 'Ship weekly' })
-    expect(body.goals[0].id).toBe('returns')
-    // An unchanged name is not re-sent.
-    expect(api.apiPatch).not.toHaveBeenCalled()
-    await waitFor(() => expect(screen.queryByTestId('project-settings-dialog')).toBeNull())
-  })
-
-  it('says so when saving fails, and keeps the dialog open', async () => {
-    respond(STATED, true)
-    api.apiPut.mockRejectedValue(new Error('500'))
-    renderBoard(true)
-    fireEvent.click(screen.getByTestId('project-board-settings'))
-    await waitFor(() => expect(screen.getAllByTestId('project-goal-row')).toHaveLength(1))
-    fireEvent.click(screen.getByTestId('project-goals-add-guardrail'))
-    fireEvent.click(screen.getByTestId('project-settings-save'))
-    expect(await screen.findByText('Could not save the goals and guardrails. Try again.')).toBeTruthy()
-    expect(screen.getByTestId('project-settings-dialog')).toBeTruthy()
-  })
-
+// Editing goals moved to list settings (ADEV-474); the editor's own tests are in
+// project-goals-cards-adev-367.test.tsx and project-goal-sources-adev-475.test.tsx.
+describe('ADEV-179 project goals editor helpers', () => {
   it('withoutDraftIds keeps stored ids and drops the editor\'s', () => {
     expect(
       withoutDraftIds({ goals: [{ id: 'g-draft-1', statement: 'A' }, { id: 'keep', statement: 'B' }], guardrails: [] }),

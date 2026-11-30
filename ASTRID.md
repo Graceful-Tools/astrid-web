@@ -303,7 +303,7 @@ See `docs/LIST_DESCRIPTION_AS_AGENT_INSTRUCTIONS.md` for full details.
 
 "Goals and guardrails are better than guidance" (ADEV-179). A project states its **goals** (each
 optionally with a measure, target and current value) and **guardrails** (`stated`, judged by the
-reader, or `enforced`, checked by a program). Owners and admins edit them in Project settings; the
+reader, or `enforced`, checked by a program). Owners and admins edit them in a list's settings (Agents tab); the
 board shows them to everyone. Every agent path carries them beside the list's guidance, wrapped as
 untrusted data: the server-run and webhook prompt (`buildAgentContextInstructions`), `projectGoals`
 on the agent task payload and the agent queue (one entry per queued list, matched by `listId`), the

@@ -19,7 +19,10 @@ vi.mock('@/lib/client-projects', () => ({
   peekLoadedProjects: vi.fn(() => []),
   subscribeLoadedProjects: vi.fn(() => () => {}),
   renameLoadedProject,
+  removeLoadedProject: vi.fn(),
+  fetchProjects: vi.fn(async () => []),
 }))
+vi.mock('next-auth/react', () => ({ useSession: () => ({ data: { user: { id: 'o' } } }) }))
 
 import { ProjectBoard } from '@/components/projects/ProjectBoard'
 
@@ -60,7 +63,7 @@ describe('ADEV-54 project settings', () => {
     renderBoard(true)
     fireEvent.click(screen.getByTestId('project-board-settings'))
     fireEvent.change(screen.getByTestId('project-settings-name'), { target: { value: '  Orbit ' } })
-    fireEvent.click(screen.getByTestId('project-settings-save'))
+    fireEvent.click(screen.getByTestId('project-settings-done'))
     await waitFor(() => expect(api.apiPatch).toHaveBeenCalledWith('/api/v1/projects/p1', { name: 'Orbit' }))
     expect(renameLoadedProject).toHaveBeenCalledWith('p1', 'Orbit')
   })
@@ -70,7 +73,7 @@ describe('ADEV-54 project settings', () => {
     renderBoard(true)
     fireEvent.click(screen.getByTestId('project-board-settings'))
     fireEvent.change(screen.getByTestId('project-settings-name'), { target: { value: 'Orbit' } })
-    fireEvent.click(screen.getByTestId('project-settings-save'))
+    fireEvent.click(screen.getByTestId('project-settings-done'))
     expect(await screen.findByRole('alert')).toBeTruthy()
     expect(renameLoadedProject).not.toHaveBeenCalled()
   })

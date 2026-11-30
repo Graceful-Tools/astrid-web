@@ -38,7 +38,7 @@ import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { ProjectDecisions } from "@/components/projects/ProjectDecisions"
-import { ProjectSettingsDialog } from "@/components/projects/ProjectSettingsDialog"
+import { ProjectGroupDialog } from "@/components/projects/ProjectGroupDialog"
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { updateLoadedProject } from "@/lib/client-projects"
 import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
@@ -86,6 +86,8 @@ export interface ProjectBoardProps {
   onCreateListInProject?: (name: string, projectId: string) => Promise<void> | void
   /** Opens a card's details as a list row does, anchored to the card (AITD-679). */
   onOpenTask?: (taskId: string, anchor?: HTMLElement) => void
+  /** Opens a list's settings (the board closes behind it); the gear uses it when one list is shown. */
+  onOpenListSettings?: (listId: string) => void
   /** The task whose details are open, so its card reads as selected. */
   selectedTaskId?: string | null
   /** Phone width: the columns become a snap carousel, one at a time (ADEV-4). */
@@ -105,6 +107,7 @@ export function ProjectBoard({
   onCreateTask,
   onCreateListInProject,
   onOpenTask,
+  onOpenListSettings,
   selectedTaskId = null,
   isOneColumn = false,
   liveFilters,
@@ -115,7 +118,7 @@ export function ProjectBoard({
   const columns = React.useMemo(() => getProjectBoardColumns(customStates), [customStates])
   const { listIds, loaded, saveFailed, save } = useProjectBoardRows(projectId)
   const [settingsOpen, setSettingsOpen] = React.useState(false)
-  // The same fields as Settings → Projects (ADEV-446): description and colour come from the loaded project.
+  // The colour comes from the loaded project, as in Settings → Projects.
   const loadedProject = useLoadedProjects().find(project => project.id === projectId)
   const [isListDragOver, setIsListDragOver] = React.useState(false)
   const [newListName, setNewListName] = React.useState<string | null>(null)
@@ -125,6 +128,13 @@ export function ProjectBoard({
   const rowIds = React.useMemo(() => rows.map(row => row.id), [rows])
   const lanes = React.useMemo(() => buildSwimlanes(rows, allTasks, columns, { liveFilters }), [rows, allTasks, columns, liveFilters])
   const candidates = React.useMemo(() => boardRowCandidates(lists, rowIds), [lists, rowIds])
+
+  // The gear (ADEV-477): one list on the board is just that list, so open its settings; several
+  // lists are a group, so open the group dialog.
+  const openSettings = () => {
+    if (rows.length === 1 && onOpenListSettings) onOpenListSettings(rows[0].id)
+    else setSettingsOpen(true)
+  }
 
   const addRow = (listId: string) => {
     if (!lists.some(list => list.id === listId)) return
@@ -213,16 +223,16 @@ export function ProjectBoard({
               aria-label={t("projectMode.boardSettings")}
               title={t("projectMode.boardSettings")}
               data-testid="project-board-settings"
-              onClick={() => setSettingsOpen(true)}
+              onClick={openSettings}
             >
               <Settings className="h-4 w-4" aria-hidden="true" />
             </Button>
-            <ProjectSettingsDialog
+            <ProjectGroupDialog
               projectId={projectId}
               projectName={loadedProject?.name ?? projectName}
-              projectDescription={loadedProject?.description ?? ""}
               projectColor={loadedProject?.color ?? DEFAULT_LIST_COLOR}
               onSaved={changes => updateLoadedProject(projectId, changes)}
+              onOpenList={onOpenListSettings}
               open={settingsOpen}
               onOpenChange={setSettingsOpen}
             />

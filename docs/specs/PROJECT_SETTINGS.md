@@ -69,6 +69,30 @@ then the project's, then the default) with the existing scope control.
 **Next:** a list with no project shows the agent settings only (this step). Goals on a list with
 no project is step 3.
 
+### The group dialog (ADEV-477, step 4)
+
+The sectioned project settings screen (`ProjectSettingsDialog`, with its `project_settings`
+flag) is deleted. What remains for a project is `ProjectGroupDialog`: **name, colour, which lists
+are in it, and delete**, saved as you go, with Done to close. Nothing else, and no section links.
+
+| Setting | Where it lives now |
+|---|---|
+| Name, colour | Group dialog |
+| Lists in the project (add, remove) | Group dialog |
+| Delete project (owner only) | Group dialog |
+| Goals and guardrails, "How ideas are judged", judging sources | A list's settings → Agents |
+| Agent policy (routing, the nine per-action settings, who questions go to) | A list's settings → Agents (project scope control) |
+| Statuses | A list's settings → Admin |
+| Task ID prefix (project key) | A list's settings → Admin (board row) |
+| Description | No longer edited in a dialog: the API field remains (`PATCH /api/v1/projects/:id`) |
+
+Entry points: the board's gear opens **list settings** when the board shows one list and the
+group dialog when it shows several; in the dialog each list's name opens that list's settings.
+Settings → Projects lists the groups and opens the same dialog (its list names are plain text
+there, because that page has no list to navigate to). The board row in list Admin does not open
+project settings. The `FeatureFlag` row seeded by migration `20261129120000` is left in place
+(deleting it would be a data change); nothing reads it.
+
 ## 2. Goals & guardrails
 
 A goal or a guardrail reads a number or a state from a service. Nobody types the value.

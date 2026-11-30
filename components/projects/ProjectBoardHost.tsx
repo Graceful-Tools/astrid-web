@@ -26,6 +26,7 @@ interface ProjectBoardHostProps {
   onUpdateTask: (task: Task) => void
   onCreateTask: ProjectBoardProps["onCreateTask"]
   onOpenTask?: ProjectBoardProps["onOpenTask"]
+  onOpenListSettings?: ProjectBoardProps["onOpenListSettings"]
   onCreateListInProject?: ProjectBoardProps["onCreateListInProject"]
   selectedTaskId?: string | null
   isOneColumn?: boolean
@@ -33,7 +34,7 @@ interface ProjectBoardHostProps {
   filterState?: { filters: Omit<NonNullable<ProjectBoardProps["liveFilters"]>, "dueDate"> & { dueDate: string } }
 }
 
-export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCreateTask, onOpenTask, onCreateListInProject, selectedTaskId, isOneColumn, filterState }: ProjectBoardHostProps) {
+export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCreateTask, onOpenTask, onOpenListSettings, onCreateListInProject, selectedTaskId, isOneColumn, filterState }: ProjectBoardHostProps) {
   const projectId = useSelectedProjectId()
   const enabled = useProjectMode()
   const projects = useLoadedProjects()
@@ -58,6 +59,7 @@ export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCr
       onUpdateTask={onUpdateTask}
       onCreateTask={onCreateTask}
       onOpenTask={onOpenTask}
+      onOpenListSettings={onOpenListSettings}
       onCreateListInProject={mayCreateList ? onCreateListInProject : undefined}
       selectedTaskId={selectedTaskId}
       isOneColumn={isOneColumn}

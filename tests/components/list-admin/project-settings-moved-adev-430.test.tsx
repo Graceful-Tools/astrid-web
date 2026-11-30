@@ -5,7 +5,7 @@
 /**
  * ADEV-474 (reversing ADEV-430) — list settings shows the same thing for everyone: the board row
  * holds the project picker, the task ID prefix and the statuses; the agent policy has one set of
- * controls per scope, with no `project_settings` flag branch (docs/specs/PROJECT_SETTINGS.md).
+ * controls per scope, with no feature-flag branch (docs/specs/PROJECT_SETTINGS.md).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
