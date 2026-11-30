@@ -10,6 +10,8 @@ import { Pill } from "@/components/ui/pill"
 import React from "react"
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
 import { BoardColumnQuickAdd } from "@/components/board-column-quick-add"
+import { BoardColumnSymbol } from "@/components/board-column-symbol"
+import { boardColumnSymbol } from "@/lib/board-column-symbol"
 import { BoardDoneSincePicker } from "@/components/board-done-since-picker"
 import dynamic from "next/dynamic"
 import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
@@ -124,6 +126,7 @@ export function BoardColumn({
   const { t } = useTranslations()
   const isDoneColumn = column.kind === "done"
   const blurb = boardColumnBlurb(column, t)
+  const symbol = boardColumnSymbol(column)
 
   return (
     <div
@@ -138,14 +141,19 @@ export function BoardColumn({
     >
       {lead}
       <div
-        className="flex min-h-18 shrink-0 items-start justify-between gap-2 border-b theme-border board-column-header"
+        className="flex min-h-18 shrink-0 items-start justify-between gap-2 border-b theme-border board-column-header board-column-header-aligned"
         data-testid={headerTestId}
       >
-        <div className="min-w-0">
-          <div className="flex items-center gap-2">
-            <span className="truncate text-sm font-semibold theme-text-primary">{boardColumnLabel(column, t)}</span>
+        <div className="flex min-w-0 items-start board-column-header-lead">
+          <span className="board-column-symbol-slot h-5" data-testid="board-column-symbol-slot">
+            {symbol ? <BoardColumnSymbol name={symbol} /> : null}
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <span className="truncate text-sm font-semibold theme-text-primary">{boardColumnLabel(column, t)}</span>
+            </div>
+            {blurb ? <p className="mt-1 line-clamp-2 text-xs theme-text-secondary">{blurb}</p> : null}
           </div>
-          {blurb ? <p className="mt-1 line-clamp-2 text-xs theme-text-secondary">{blurb}</p> : null}
         </div>
         {isDoneColumn && doneSince && onDoneSinceChange ? (
           <BoardDoneSincePicker count={tasks.length} since={doneSince} onChange={onDoneSinceChange} />
