@@ -150,7 +150,14 @@ export function routineCorePullRequest(pr: CorePullRequest): boolean {
  */
 export function landableCorePullRequests(prs: CorePullRequest[], options: { only?: number[] } = {}): LandDecision {
   const skipped: LandDecision['skipped'] = []
-  const routine = new Set(prs.filter(routineCorePullRequest).map(pr => pr.number))
+  // A CONSUMERS.md row lands only when core's `consumer pins` check ran and passed on it: green
+  // checks alone would pass a repo or run where that check is missing (security review, #1142).
+  const pinsPassed = (pr: CorePullRequest) =>
+    (pr.checks ?? []).some(check => check.name === 'consumer pins' && check.bucket === 'pass')
+  const consumersOnly = (pr: CorePullRequest) => (pr.files ?? []).every(file => file.path === 'CONSUMERS.md')
+  const routine = new Set(prs
+    .filter(pr => routineCorePullRequest(pr) && (!consumersOnly(pr) || pinsPassed(pr)))
+    .map(pr => pr.number))
   const candidates = prs.filter(pr => {
     if (routine.has(pr.number)) return true
     if (!AGENT_BRANCH.test(pr.headRefName) || pr.baseRefName !== 'main') {

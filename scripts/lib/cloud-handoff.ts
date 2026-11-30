@@ -97,11 +97,16 @@ export function cloudHandoffEligible(input: {
  * the new head, so a badly resolved conflict still fails the gate rather than landing.
  */
 export function onlyMainMergesSince(
-  commits: Array<{ parents: string[] }>,
+  commits: Array<{ sha?: string; parents: string[] }>,
   onMain: (sha: string) => boolean,
+  cleanMerge: (commit: { sha?: string; parents: string[] }) => boolean = () => false,
 ): boolean {
+  // `cleanMerge` closes the evil-merge hole the security review named on #1142: a merge commit
+  // can carry hand edits in its conflict resolution, which no one reviewed. Only a merge whose
+  // tree is exactly what git produces by itself (`git merge-tree --write-tree`, no conflicts)
+  // counts. With no checker, nothing counts.
   return commits.length > 0 && commits.every(commit =>
-    commit.parents.length >= 2 && commit.parents.slice(1).every(onMain))
+    commit.parents.length >= 2 && commit.parents.slice(1).every(onMain) && cleanMerge(commit))
 }
 
 /**

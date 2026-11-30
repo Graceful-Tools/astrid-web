@@ -198,7 +198,13 @@ describe('ADEV-482: routine core PRs land without an agent branch', () => {
 
   it('lands a fixtures-only PR and a CONSUMERS.md-only PR on green', () => {
     expect(lands(routine(['contracts/fixtures/a.json', 'contracts/fixtures/b/c.json']))).toBe(1)
-    expect(lands(routine(['CONSUMERS.md']))).toBe(1)
+    const pins = [{ name: 'core (linux)', bucket: 'pass' }, { name: 'consumer pins', bucket: 'pass' }]
+    expect(lands(routine(['CONSUMERS.md'], { checks: pins }))).toBe(1)
+  })
+
+  it('holds a CONSUMERS.md-only PR unless core\'s consumer pins check ran and passed (security review, #1142)', () => {
+    expect(lands(routine(['CONSUMERS.md']))).toBe(0)
+    expect(lands(routine(['CONSUMERS.md'], { checks: [{ name: 'consumer pins', bucket: 'fail' }] }))).toBe(0)
   })
 
   it('holds anything that mixes routine kinds or touches anything else', () => {

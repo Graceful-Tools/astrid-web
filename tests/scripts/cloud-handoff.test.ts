@@ -90,13 +90,19 @@ describe('ADEV-482: a head that only merged main is still the handed-off work', 
   const onMain = (commit: string) => commit === 'f'.repeat(40)
   const mergeCommit = { parents: ['1'.repeat(40), 'f'.repeat(40)] }
 
-  it('onlyMainMergesSince accepts merges of main and nothing else', () => {
-    expect(onlyMainMergesSince([mergeCommit], onMain)).toBe(true)
-    expect(onlyMainMergesSince([mergeCommit, mergeCommit], onMain)).toBe(true)
-    expect(onlyMainMergesSince([], onMain)).toBe(false)
-    expect(onlyMainMergesSince([{ parents: ['1'.repeat(40)] }], onMain)).toBe(false)
-    expect(onlyMainMergesSince([mergeCommit, { parents: ['1'.repeat(40)] }], onMain)).toBe(false)
-    expect(onlyMainMergesSince([{ parents: ['1'.repeat(40), '2'.repeat(40)] }], onMain)).toBe(false)
+  it('onlyMainMergesSince accepts clean merges of main and nothing else', () => {
+    const clean = () => true
+    expect(onlyMainMergesSince([mergeCommit], onMain, clean)).toBe(true)
+    expect(onlyMainMergesSince([mergeCommit, mergeCommit], onMain, clean)).toBe(true)
+    expect(onlyMainMergesSince([], onMain, clean)).toBe(false)
+    expect(onlyMainMergesSince([{ parents: ['1'.repeat(40)] }], onMain, clean)).toBe(false)
+    expect(onlyMainMergesSince([mergeCommit, { parents: ['1'.repeat(40)] }], onMain, clean)).toBe(false)
+    expect(onlyMainMergesSince([{ parents: ['1'.repeat(40), '2'.repeat(40)] }], onMain, clean)).toBe(false)
+  })
+
+  it('refuses a merge of main whose tree git would not produce by itself (an evil merge, #1142 review)', () => {
+    expect(onlyMainMergesSince([mergeCommit], onMain, () => false)).toBe(false)
+    expect(onlyMainMergesSince([mergeCommit], onMain)).toBe(false) // no checker, nothing counts
   })
 
   it('cloudHandoffEligible accepts a moved head only when the check says it is a main merge', () => {
