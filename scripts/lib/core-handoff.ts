@@ -97,6 +97,8 @@ export function orphanedHandoffOwner(input: {
 /** A core PR as `gh pr list --repo <core> --json` reports it. */
 export interface CorePullRequest extends PullRequestSummary {
   baseRefName?: string
+  /** `gh pr list --json isCrossRepository`: the PR comes from a fork. */
+  isCrossRepository?: boolean
 }
 
 /**
@@ -128,20 +130,43 @@ export function coreHandoffEligible(input: {
 }
 
 /**
+ * ADEV-482: a core PR with no agent branch that changes only `contracts/fixtures/**` (the
+ * fixture-sync bot) or only `CONSUMERS.md` (a client's pin row) needs no person. Same-repo
+ * branch into main, every path visible (gh lists at most 100), and the ordinary gates still
+ * apply: green checks, which on core include `check-pins` for a CONSUMERS row. A fork's PR
+ * never qualifies.
+ */
+export function routineCorePullRequest(pr: CorePullRequest): boolean {
+  const files = pr.files
+  if (!files || files.length === 0 || files.length >= 100 || pr.baseRefName !== 'main' || pr.isCrossRepository) return false
+  return files.every(file => file.path.startsWith('contracts/fixtures/') && !file.path.includes('..')) ||
+    files.every(file => file.path === 'CONSUMERS.md')
+}
+
+/**
  * Which core PRs to land. A core PR carries no runner marker in its body (the runner never
  * edits a core PR), so the board handoff is the only permission, and a branch that is not
  * an agent's is refused here before landablePullRequests' marker-free rules could take it.
  */
 export function landableCorePullRequests(prs: CorePullRequest[], options: { only?: number[] } = {}): LandDecision {
   const skipped: LandDecision['skipped'] = []
+  // A CONSUMERS.md row lands only when core's `consumer pins` check ran and passed on it: green
+  // checks alone would pass a repo or run where that check is missing (security review, #1142).
+  const pinsPassed = (pr: CorePullRequest) =>
+    (pr.checks ?? []).some(check => check.name === 'consumer pins' && check.bucket === 'pass')
+  const consumersOnly = (pr: CorePullRequest) => (pr.files ?? []).every(file => file.path === 'CONSUMERS.md')
+  const routine = new Set(prs
+    .filter(pr => routineCorePullRequest(pr) && (!consumersOnly(pr) || pinsPassed(pr)))
+    .map(pr => pr.number))
   const candidates = prs.filter(pr => {
+    if (routine.has(pr.number)) return true
     if (!AGENT_BRANCH.test(pr.headRefName) || pr.baseRefName !== 'main') {
       skipped.push({ number: pr.number, why: `not an agent handoff into main (${pr.headRefName})` })
       return false
     }
     return true
   })
-  const decision = landablePullRequests(candidates, { requireRunnerMarker: false, only: options.only })
+  const decision = landablePullRequests(candidates, { requireRunnerMarker: false, only: options.only, routine })
   return { land: decision.land, skipped: [...skipped, ...decision.skipped] }
 }
 

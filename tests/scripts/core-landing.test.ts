@@ -190,3 +190,37 @@ describe('ADEV-266: a finished handoff whose assignee went missing', () => {
     expect(orphanedHandoffOwner({ task: orphan, comments: [marker], agentId: null })).toBe(false)
   })
 })
+
+describe('ADEV-482: routine core PRs land without an agent branch', () => {
+  const routine = (files: string[], over: Partial<CorePullRequest> = {}) =>
+    pr({ headRefName: 'bot/fixture-sync', files: files.map(path => ({ path })), ...over })
+  const lands = (candidate: CorePullRequest) => landableCorePullRequests([candidate]).land.length
+
+  it('lands a fixtures-only PR and a CONSUMERS.md-only PR on green', () => {
+    expect(lands(routine(['contracts/fixtures/a.json', 'contracts/fixtures/b/c.json']))).toBe(1)
+    const pins = [{ name: 'core (linux)', bucket: 'pass' }, { name: 'consumer pins', bucket: 'pass' }]
+    expect(lands(routine(['CONSUMERS.md'], { checks: pins }))).toBe(1)
+  })
+
+  it('holds a CONSUMERS.md-only PR unless core\'s consumer pins check ran and passed (security review, #1142)', () => {
+    expect(lands(routine(['CONSUMERS.md']))).toBe(0)
+    expect(lands(routine(['CONSUMERS.md'], { checks: [{ name: 'consumer pins', bucket: 'fail' }] }))).toBe(0)
+  })
+
+  it('holds anything that mixes routine kinds or touches anything else', () => {
+    for (const files of [['contracts/fixtures/a.json', 'CONSUMERS.md'], ['contracts/fixtures/a.json', 'src/lib.rs'],
+      ['contracts/fixtures/../../x'], ['docs/CONSUMERS.md'], []]) {
+      expect(lands(routine(files))).toBe(0)
+    }
+  })
+
+  it('holds a fork, a non-main base, a hidden file list, and a red, empty or draft PR', () => {
+    const files = ['CONSUMERS.md']
+    expect(lands(routine(files, { isCrossRepository: true }))).toBe(0)
+    expect(lands(routine(files, { baseRefName: 'dev' }))).toBe(0)
+    expect(lands(routine(files, { files: undefined }))).toBe(0)
+    expect(lands(routine(files, { checks: [{ name: 'check-pins', bucket: 'fail' }] }))).toBe(0)
+    expect(lands(routine(files, { checks: [] }))).toBe(0)
+    expect(lands(routine(files, { isDraft: true }))).toBe(0)
+  })
+})

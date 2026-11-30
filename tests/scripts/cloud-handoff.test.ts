@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cloudHandoffEligible, claimsCloudHandoff, handoffAlreadyOnMain } from '@/scripts/lib/cloud-handoff'
+import { cloudHandoffEligible, claimsCloudHandoff, handoffAlreadyOnMain, onlyMainMergesSince } from '@/scripts/lib/cloud-handoff'
 import { automaticDeployHold, landablePullRequests, RUNNER_PR_MARKER } from '@/scripts/lib/land-and-deploy'
 import { agentEmail } from '@/lib/brand/agent-emails'
 
@@ -82,5 +82,39 @@ describe('cloud lifecycle release handoff', () => {
     expect(cloudHandoffEligible({ ...moved, branch: 'agent/claude-code/AITD-583-one-time-only-label' })).toBe(false)
     expect(cloudHandoffEligible({ ...moved, branch: 'agent/claude-code/AWTD-582-one-time-only-label' })).toBe(false)
     expect(cloudHandoffEligible({ ...moved, branch: 'agent/claude-code/AITD-5820-other' })).toBe(false)
+  })
+})
+
+describe('ADEV-482: a head that only merged main is still the handed-off work', () => {
+  const merged = 'e'.repeat(40)
+  const onMain = (commit: string) => commit === 'f'.repeat(40)
+  const mergeCommit = { parents: ['1'.repeat(40), 'f'.repeat(40)] }
+
+  it('onlyMainMergesSince accepts clean merges of main and nothing else', () => {
+    const clean = () => true
+    expect(onlyMainMergesSince([mergeCommit], onMain, clean)).toBe(true)
+    expect(onlyMainMergesSince([mergeCommit, mergeCommit], onMain, clean)).toBe(true)
+    expect(onlyMainMergesSince([], onMain, clean)).toBe(false)
+    expect(onlyMainMergesSince([{ parents: ['1'.repeat(40)] }], onMain, clean)).toBe(false)
+    expect(onlyMainMergesSince([mergeCommit, { parents: ['1'.repeat(40)] }], onMain, clean)).toBe(false)
+    expect(onlyMainMergesSince([{ parents: ['1'.repeat(40), '2'.repeat(40)] }], onMain, clean)).toBe(false)
+  })
+
+  it('refuses a merge of main whose tree git would not produce by itself (an evil merge, #1142 review)', () => {
+    expect(onlyMainMergesSince([mergeCommit], onMain, () => false)).toBe(false)
+    expect(onlyMainMergesSince([mergeCommit], onMain)).toBe(false) // no checker, nothing counts
+  })
+
+  it('cloudHandoffEligible accepts a moved head only when the check says it is a main merge', () => {
+    const moved = { ...input, headSha: merged }
+    expect(cloudHandoffEligible(moved)).toBe(false)
+    expect(cloudHandoffEligible({ ...moved, movedOnlyByMainMerge: () => false })).toBe(false)
+    expect(cloudHandoffEligible({ ...moved, movedOnlyByMainMerge: (marked, head) => marked === sha && head === merged })).toBe(true)
+  })
+
+  it('still refuses a merge-moved head from a non-agent author or the wrong lane', () => {
+    const yes = { headSha: merged, movedOnlyByMainMerge: () => true }
+    expect(cloudHandoffEligible({ ...input, ...yes, comments: [{ ...comments[0], authorId: 'human' }] })).toBe(false)
+    expect(cloudHandoffEligible({ ...input, ...yes, task: { ...task, statusRole: 'ready' } })).toBe(false)
   })
 })

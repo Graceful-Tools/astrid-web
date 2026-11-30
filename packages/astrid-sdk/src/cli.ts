@@ -56,6 +56,7 @@ Commands:
            Print the queue verdict as JSON. Exit 0 work, 3 idle, 1 could not tell.
            --require-polling exits 1 unless the agent is in polling mode.
   queue    --lines --agent <mailbox> (--list <listId> | --board web|ios|windows|android) [--include-unassigned]
+           [--spill-list <listId> ...] [--capabilities <a,b,c>]
            [--seen <file>] [--no-write-seen] [--long-run-window <h-h|always> --default-minutes <n> --max-tasks <n>]
            [--output <file>] [--json] [--dry-run] [--require-polling]
            The scheduled loop's preflight: QUEUE:/KEYS:/RUN-* lines on stdout, seen-file in the OS cache dir.
@@ -95,6 +96,7 @@ const VALUED = new Set([
   '--agent', '--list', '--seen', '--origin', '--comment', '--lease-seconds', '--worker',
   '--watermark', '--resume-context', '--resume-context-file', '--harness', '--command', '--task',
   '--board', '--seen-keys', '--seen-keys-file', '--long-run-window', '--default-minutes', '--max-tasks', '--output',
+  '--spill-list', '--capabilities',
 ])
 const BOOLEAN = new Set([
   '--include-unassigned', '--write-seen', '--require-polling', '--resume', '--fixall', '--policy', '--help', '-h', '--version', '-v',
@@ -117,7 +119,9 @@ function parse(argv: string[]): Parsed {
     if (VALUED.has(arg)) {
       const value = argv[i + 1]
       if (value === undefined || value.startsWith('--')) throw new UsageError(`${arg} requires a value`)
-      flags.set(arg, value)
+      // --spill-list repeats, in order; the values travel as one comma list.
+      const earlier = arg === '--spill-list' ? flags.get(arg) : undefined
+      flags.set(arg, earlier === undefined ? value : `${earlier},${value}`)
       i++
     } else if (BOOLEAN.has(arg)) {
       switches.add(arg)

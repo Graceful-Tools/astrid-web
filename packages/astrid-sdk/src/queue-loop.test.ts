@@ -74,6 +74,32 @@ describe('astrid-agent queue --lines (ADEV-83)', () => {
     expect(await harness(fakeFetch({ status: 200, body: INBOX })).run([...base, seen])).toBe(EXIT.IDLE)
   })
 
+  it('ADEV-481: --spill-list (repeatable) and --capabilities reach the endpoint; spilled work is work and is named', async () => {
+    const spilled = {
+      empty: false,
+      queue: [{ id: 'w1', identifier: 'AWTD-9', board: { listId: 'web-board', home: false } }],
+      attention: { tasks: [], messages: [] },
+    }
+    const fetchImpl = fakeFetch({ status: 200, body: spilled })
+    const h = harness(fetchImpl)
+    expect(await h.run([...base, seen, '--no-write-seen', '--spill-list', 'web-board', '--spill-list', 'core-board', '--capabilities', 'xcode,swift'])).toBe(EXIT.WORK)
+    const url = new URL(String(fetchImpl.mock.calls[0][0]))
+    expect(url.searchParams.get('spillListIds')).toBe('web-board,core-board')
+    expect(url.searchParams.get('capabilities')).toBe('xcode,swift')
+    expect(url.searchParams.get('listId')).toBe('list-1')
+    expect(h.out).toContain('QUEUE: 1 task ready (1 from spill board web-board: AWTD-9)')
+    expect(h.out.find(line => line.startsWith('KEYS: '))).toBe(`KEYS: ${JSON.stringify(['spill:w1'])}`)
+  })
+
+  it('ADEV-481: a single-board call sends no spill parameters and prints the plain line', async () => {
+    const fetchImpl = fakeFetch({ status: 200, body: READY })
+    const h = harness(fetchImpl)
+    await h.run([...base, seen, '--no-write-seen'])
+    const url = new URL(String(fetchImpl.mock.calls[0][0]))
+    expect(url.searchParams.has('spillListIds')).toBe(false)
+    expect(url.searchParams.has('capabilities')).toBe(false)
+  })
+
   it('--mark-seen records a finished run\'s keys with no network and no credentials', async () => {
     const fetchImpl = fakeFetch()
     const h = harness(fetchImpl, {})

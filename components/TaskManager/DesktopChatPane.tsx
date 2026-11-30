@@ -30,11 +30,8 @@ export function DesktopChatPane({ boardMode, dimmed, onDismissOverlay, children 
   const collapsed = boardMode && hidden
 
   if (collapsed) {
-    return (
-      <div className="order-last theme-border border-l flex flex-col items-center pt-3 w-12 shrink-0" data-testid="chat-pane-rail">
-        <ChatPaneToggleButton collapsed onToggle={toggleCollapsed} />
-      </div>
-    )
+    // Zero width: the list header carries the icon that reopens it (ADEV-487).
+    return <div className="order-last w-0 shrink-0" data-testid="chat-pane-rail" />
   }
 
   return (

@@ -1,6 +1,6 @@
 "use client"
 
-import { PanelLeftClose, PanelLeftOpen, PanelRightClose, PanelRightOpen } from "lucide-react"
+import { Menu, PanelRightClose, PanelRightOpen } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useTranslations } from "@/lib/i18n/client"
 
@@ -9,7 +9,7 @@ interface PaneToggleButtonProps {
   onToggle: () => void
 }
 
-function PaneToggleButton({ collapsed, onToggle, label, Icon }: PaneToggleButtonProps & { label: string; Icon: typeof PanelLeftOpen }) {
+function PaneToggleButton({ collapsed, onToggle, label, Icon }: PaneToggleButtonProps & { label: string; Icon: typeof Menu }) {
   return (
     <Button
       variant="ghost"
@@ -33,7 +33,7 @@ export function SidebarToggleButton({ collapsed, onToggle }: PaneToggleButtonPro
       collapsed={collapsed}
       onToggle={onToggle}
       label={collapsed ? t("navigation.showSidebar") : t("navigation.hideSidebar")}
-      Icon={collapsed ? PanelLeftOpen : PanelLeftClose}
+      Icon={Menu}
     />
   )
 }

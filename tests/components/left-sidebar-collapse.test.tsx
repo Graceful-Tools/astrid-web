@@ -17,6 +17,7 @@ import { render, screen, fireEvent, act } from '@testing-library/react'
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
 
 import { LeftSidebar } from '@/components/TaskManager/Sidebar/LeftSidebar'
+import { ListHeaderSidebarToggle } from '@/components/TaskManager/MainContent/ListHeaderActions'
 import { SIDEBAR_COLLAPSED_KEY, setSidebarCollapsed } from '@/hooks/task-manager/useSidebarCollapsed'
 
 const props: any = {
@@ -50,13 +51,15 @@ beforeEach(() => {
 })
 
 describe('collapsible desktop sidebar (AWTD-1163)', () => {
-  it('collapses to a rail with only "Show sidebar", and expands again', () => {
-    render(<LeftSidebar {...props} />)
+  it('ADEV-487: collapses to a zero-width rail; the list header hamburger expands it again', () => {
+    render(<><LeftSidebar {...props} /><ListHeaderSidebarToggle /></>)
     expect(screen.getByText(/search/i)).toBeInTheDocument()
+    expect(screen.queryByTestId('list-header-sidebar-toggle')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }))
     expect(screen.queryByText(/search/i)).toBeNull()
-    expect(screen.getByTestId('sidebar-rail')).toBeInTheDocument()
+    expect(screen.getByTestId('sidebar-rail').className).toContain('w-0')
+    expect(screen.getByTestId('sidebar-rail')).toBeEmptyDOMElement()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }))
     expect(screen.getByText(/search/i)).toBeInTheDocument()

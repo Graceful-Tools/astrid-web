@@ -37,7 +37,7 @@ import type { Task, TaskList } from "@/types/task"
 import { canUserManageList, isSystemListId } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
 import { CopyListButton } from "../CopyListButton"
-import { ListSettingsButton, ListSortFiltersButton, ListViewToggle } from "./ListHeaderActions"
+import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ListHeaderSidebarToggle, ListHeaderChatToggle } from "./ListHeaderActions"
 import { ListDescriptionBlock } from "./ListDescriptionBlock"
 import type { ColumnCount } from "@/lib/layout-detection"
 
@@ -596,6 +596,7 @@ export function MainContent({
 
                 return (
                   <div className={`flex items-center justify-start gap-4 ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
+                    <ListHeaderSidebarToggle />
                     <ListHeaderImage
                       list={currentList}
                       onPick={canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? () => handleListImageClick(currentList.id) : undefined}
@@ -646,13 +647,12 @@ export function MainContent({
                       />
                     </div>
 
-                    {/* View toggle, sort & filters, settings — compact so the name keeps
-                        the room (AWTD-1155). The funnel sits beside the gear at every
-                        width now (AWTD-1356); it used to straddle the divider line below. */}
+                    {/* View toggle, sort & filters, settings, reopen-chat — compact (AWTD-1155, AWTD-1356, ADEV-487) */}
                     <div className="flex items-center gap-0.5 shrink-0">
                       <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
                       <ListSortFiltersButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />
                       <ListSettingsButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSettingsPopover(selectedListId)} />
+                      <ListHeaderChatToggle boardMode={Boolean(hasProjectBoard && taskViewMode === 'board')} />
                     </div>
                   </div>
                 )
@@ -662,16 +662,16 @@ export function MainContent({
             {/* Default view titles for system lists */}
             {isSystemListId(selectedListId) && (
               <div className={`flex items-center justify-start space-x-4 ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
+                <ListHeaderSidebarToggle />
                 <div className="text-left flex-1 min-w-0">
                   <h1 className="text-2xl font-semibold tracking-tight theme-text-primary mb-1 truncate">{getSelectedListInfo().name}</h1>
                   <p className="theme-text-muted text-sm truncate">{getSelectedListInfo().description}</p>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                   <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
-                  {/* A system list has no shared settings to separate from, so its
-                      funnel opens the fixed settings popover — which IS its filter
-                      panel. Same button, same place as a user list's (AWTD-1356). */}
+                  {/* System list: the funnel opens the fixed settings popover, its filter panel (AWTD-1356) */}
                   <ListSortFiltersButton onOpen={() => setShowSettingsPopover(selectedListId)} />
+                  <ListHeaderChatToggle boardMode={Boolean(hasProjectBoard && taskViewMode === 'board')} />
                 </div>
               </div>
             )}
