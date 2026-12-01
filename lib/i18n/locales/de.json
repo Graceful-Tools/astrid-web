@@ -262,7 +262,8 @@
       "completedPill": "✓ am {date}",
       "attentionLabel": "Braucht dich",
       "attentionAgentStalled": "Agent hat ohne Abschluss aufgehört · {age}",
-      "attentionAgentWakeCapped": "Agenten haben sich gegenseitig geweckt · {age}"
+      "attentionAgentWakeCapped": "Agenten haben sich gegenseitig geweckt · {age}",
+      "attentionAgentQuestion": "Der Agent hat eine Frage an dich · {age}"
     },
     "dropToPlaceFirst": "Hier ablegen, um die erste Aufgabe zu platzieren",
     "decision": {

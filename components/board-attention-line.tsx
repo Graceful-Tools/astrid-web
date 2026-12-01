@@ -14,6 +14,7 @@ import { taskAttention, type AttentionTask, type TaskAttentionReason } from "@/l
 const COPY_KEY: Record<TaskAttentionReason, string> = {
   agent_stalled: "tasks.board.attentionAgentStalled",
   agent_wake_capped: "tasks.board.attentionAgentWakeCapped",
+  agent_question: "tasks.board.attentionAgentQuestion",
 }
 
 export function BoardAttentionLine({ task }: { task: AttentionTask }) {

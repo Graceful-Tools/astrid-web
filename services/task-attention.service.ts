@@ -11,7 +11,7 @@ import { persistNotifications } from '@/lib/notification-store'
 import { recordTaskEvents, type TaskEventInput } from '@/lib/task-events'
 import { defaultOrchestrationPolicy, escalateTo, parsePolicyOverride, type OrchestrationPolicy } from '@/lib/orchestration-policy'
 import { effectiveOrchestrationPolicy } from '@/lib/core-rules/orchestration-core'
-import { escalationComment, type TaskAttentionReason } from '@/lib/task-attention'
+import { attentionClearFor, attentionSetFor, escalationComment, type TaskAttentionReason } from '@/lib/task-attention'
 import { hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
 import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
@@ -63,6 +63,21 @@ export function attentionTargetFor(task: AttentionTargetTask): string | null {
 /** The assignees an escalated task carries: the target first, then whoever else was on it. */
 export function escalatedAssigneeIds(targetId: string, others: readonly string[]): string[] {
   return [targetId, ...others.filter(id => id !== targetId)]
+}
+
+/**
+ * The attention columns an update writes: cleared when it ends attention, then set to
+ * `agent_question` when an agent hands the task to a person (ADEV-505). Called with the settled `data`.
+ */
+export async function attentionWriteFor(
+  existing: { attentionReason?: string | null; assigneeId?: string | null },
+  data: Record<string, unknown>,
+  actorType: 'user' | 'agent',
+): Promise<Record<string, unknown>> {
+  const clear = attentionClearFor(existing, data)
+  if (actorType !== 'agent' || data.statusRole !== null || typeof data.assigneeId !== 'string') return clear
+  const assignee = await prisma.user.findUnique({ where: { id: data.assigneeId }, select: { isAIAgent: true } })
+  return { ...clear, ...attentionSetFor(data, { actorIsAgent: true, assigneeIsPerson: assignee?.isAIAgent === false }) }
 }
 
 /**

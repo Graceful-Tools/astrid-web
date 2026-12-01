@@ -262,7 +262,8 @@
       "completedPill": "✓ {date}",
       "attentionLabel": "需要你处理",
       "attentionAgentStalled": "代理未完成就停止了 · {age}",
-      "attentionAgentWakeCapped": "代理不断互相唤醒 · {age}"
+      "attentionAgentWakeCapped": "代理不断互相唤醒 · {age}",
+      "attentionAgentQuestion": "代理有问题要问你 · {age}"
     },
     "dropToPlaceFirst": "拖放到此处以放置第一个任务",
     "decision": {

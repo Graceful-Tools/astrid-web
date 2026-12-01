@@ -262,7 +262,8 @@
       "completedPill": "✓ le {date}",
       "attentionLabel": "A besoin de vous",
       "attentionAgentStalled": "L’agent s’est arrêté sans terminer · {age}",
-      "attentionAgentWakeCapped": "Les agents se réveillaient mutuellement · {age}"
+      "attentionAgentWakeCapped": "Les agents se réveillaient mutuellement · {age}",
+      "attentionAgentQuestion": "L’agent a une question pour vous · {age}"
     },
     "dropToPlaceFirst": "Déposez ici pour placer la première tâche",
     "decision": {
