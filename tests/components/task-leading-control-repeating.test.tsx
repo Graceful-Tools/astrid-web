@@ -119,7 +119,9 @@ describe('TaskLeadingControl repeating marks match iOS (AWTD-1579)', () => {
     expect(arrows.tagName.toLowerCase()).toBe('svg')
     expect(arrows).toHaveClass('repeat-frame-arrows')
     expect(arrows).toHaveAttribute('aria-hidden', 'true')
-    expect(arrows).toHaveStyle({ color: getPriorityColor(3) })
+    // jsdom 31 cannot compute `rgb(var(--…))` (it reports black), so read the inline style the
+    // component sets rather than the computed colour (ADEV-521).
+    expect((arrows as HTMLElement).style.getPropertyValue('color')).toBe(getPriorityColor(3))
     // Two brackets, each ending in an arrowhead: rotationally symmetric.
     expect(arrows.querySelectorAll('path')).toHaveLength(2)
     expect(arrows.querySelectorAll('polygon')).toHaveLength(2)
