@@ -23,20 +23,20 @@
 - **Rate Limiting**: Custom implementation with IP/user tracking
 
 ## Testing Stack
-- **Unit Tests**: Vitest 5.1.1
+- **Unit Tests**: Vitest 5.1.2
 - **E2E Tests**: Playwright 1.65.1
-- **Test Environment**: jsdom 30.1.1
+- **Test Environment**: jsdom 31.0.1
 - **Test Utilities**: React Testing Library 16.3.3
 
 ## UI & Styling
 - **Styling**: Tailwind CSS 4.3.5
 - **Components**: Radix UI primitives (Shadcn/ui)
-- **Icons**: Lucide React 1.77.0 (brand glyphs in `components/ui/brand-icons.tsx` — v1 dropped them)
+- **Icons**: Lucide React 1.83.0 (brand glyphs in `components/ui/brand-icons.tsx` — v1 dropped them)
 - **Forms**: Zod 4.6.6 for validation (no form library)
 
 ## Build & Development
 - **Bundler**: Next.js built-in (Turbopack in dev)
-- **ESLint**: ESLint 10.15.0
+- **ESLint**: ESLint 10.16.0
 - **TypeScript**: Strict mode
 - **PostCSS**: `@tailwindcss/postcss`, then `lib/design/tailwind-v3-sibling-spacing.mjs` (keeps v3's `space-*`/`divide-*` rule)
 
@@ -49,7 +49,7 @@
 - **GitHub Integration**: Octokit for repository access
 
 ## Email & Notifications
-- **Outbound Email**: Resend 6.39.0
+- **Outbound Email**: Resend 6.41.0
 - **Inbound Email**: Cloudflare Email Workers / Mailgun / Resend webhooks
 - **Email Parsing**: TurndownService (HTML to Markdown)
 - **Push Notifications**: web-push 4.0.0 (VAPID-based)
