@@ -8,9 +8,10 @@
  * - a green, clean minor/patch update with no workflow change is squash-merged at the inspected
  *   head (at most --max-land per repo);
  * - a red or conflicting one gets a Ready board task for an agent to fix or close;
- * - a major, 0.x-minor or workflow update that is green gets a board task (Doing, assigned to the
- *   claude agent) carrying the Astrid merge card. The board owner's "1 — Land it" at the current
- *   head lands it on a later tick (personApprovedMerge, the same check web PRs use);
+ * - a major, 0.x-minor or workflow update that is green gets a board task carrying the Astrid merge
+ *   card, which the claude agent posts and then hands to the board owner in Ready (ADEV-520). The
+ *   owner's "1 — Land it" at the current head lands it on a later tick (personApprovedMerge, the
+ *   same check web PRs use);
  * - every open `[dependabot]` task whose PR has merged or closed is completed.
  *
  * Writes to the sibling repos use ASTRID_SIBLING_GH_TOKEN (an Agent CI app token minted by
@@ -26,7 +27,7 @@ import { loadScriptEnv } from './lib/load-env'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { boardTasksUrl } from './lib/board-read-url'
 import { SweepApi } from './lib/sweep-api'
-import { mergeApprovalRequestComment, personApprovedMerge, MERGE_APPROVAL_REQUEST } from './lib/cloud-handoff'
+import { mergeApprovalRequestComment, mergeCardHandover, personApprovedMerge, MERGE_APPROVAL_REQUEST } from './lib/cloud-handoff'
 import {
   dependabotTaskDescription,
   dependabotTaskRef,
@@ -237,21 +238,29 @@ async function main() {
       const asked = comments.some((comment: { authorId?: string | null; content?: string | null }) =>
         comment.authorId === agentId &&
         (comment.content ?? '').includes(`${MERGE_APPROVAL_REQUEST} #${pr.number} ${pr.headRefOid}`))
+      // A card already posted whose handover did not land (a failed PUT) is retried here.
+      const owed = mergeCardHandover(full ?? {})
+      if (asked && canWrite && owed && full?.assignee?.id !== owed.assigneeId) {
+        await fetch(`${API}/api/v1/tasks/${task.id}`, {
+          method: 'PUT', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(owed),
+        })
+      }
       if (!asked) {
         if (canWrite) {
-          // The card must come from the task's assignee: keep the claude agent on it.
-          if (full?.assignee?.id !== agentId) {
-            await fetch(`${API}/api/v1/tasks/${task.id}`, {
-              method: 'PUT',
-              headers: { ...auth, 'Content-Type': 'application/json' },
-              body: JSON.stringify({ assigneeId: agentId, statusRole: 'doing', aiAgentId: agentId }),
-            })
-          }
           await api.comment(task, mergeApprovalRequestComment({
             prNumber: pr.number,
             headSha: pr.headRefOid!,
             why: `[${ref}](${url}) is green, but ${verdict.why}. Option 1 lets the ship bot merge it at this commit.`,
           }))
+          // ADEV-520: the card waits on the board's owner, so the task is theirs, in Ready.
+          const handover = mergeCardHandover(full ?? {})
+          if (handover) {
+            await fetch(`${API}/api/v1/tasks/${task.id}`, {
+              method: 'PUT',
+              headers: { ...auth, 'Content-Type': 'application/json' },
+              body: JSON.stringify(handover),
+            })
+          }
         }
         log(`  ${ref} asks Jon in Astrid — ${verdict.why}`)
       } else {
