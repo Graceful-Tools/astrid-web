@@ -12,6 +12,9 @@ import { recordTaskEvents, type TaskEventInput } from '@/lib/task-events'
 import { defaultOrchestrationPolicy, escalateTo, parsePolicyOverride, type OrchestrationPolicy } from '@/lib/orchestration-policy'
 import { effectiveOrchestrationPolicy } from '@/lib/core-rules/orchestration-core'
 import { escalationComment, type TaskAttentionReason } from '@/lib/task-attention'
+import { hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
+import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
+import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
 
 const log = createLogger('task-attention')
 
@@ -86,6 +89,13 @@ export async function recordEscalation(args: {
     context: { taskId, actorId: formerAssigneeId },
     dedupeKey: `attention:${taskId}:${reason}:${Date.now()}`,
   })
+  // Every open board moves the card now, not at the next sync (ADEV-503 review).
+  try {
+    const task = await prisma.task.findUnique({ where: { id: taskId }, include: TASK_FULL_INCLUDE })
+    if (task) await broadcastServerTaskMove(task, formerAssigneeId)
+  } catch (err) {
+    log.error({ err, taskId }, 'Failed to announce an escalated task')
+  }
 }
 
 /**
@@ -106,6 +116,12 @@ export async function escalateWakeCappedTask(taskId: string, now: Date = new Dat
     })
     if (!task || task.completed || task.statusRole === null) return false
     if (task.assigneeId && !task.assignee?.isAIAgent) return false
+    // Finished work awaiting its deploy, merge or build is not stuck, as in the lease sweep (ADEV-266).
+    const comments = await prisma.comment.findMany({
+      where: { taskId: task.id },
+      select: { content: true, createdAt: true, systemEventType: true },
+    })
+    if (hasCurrentHandoffMarker(comments)) return false
     const targetId = attentionTargetFor(task)
     if (!targetId) return false
 
