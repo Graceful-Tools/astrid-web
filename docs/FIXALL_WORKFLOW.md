@@ -816,7 +816,12 @@ person decides" (a `.github/` change, or an `agent-security-review` that failed 
 risk), the task's assigned agent posts the card from `mergeApprovalRequestComment`
 (`scripts/lib/cloud-handoff.ts`). That's a Decision ending in `MERGE-APPROVAL-REQUEST: #<n> <full head
 sha>`. When an owner of the task's board taps **1 — Land it**, the ship bot lands that PR at that
-head on its next tick (`personApprovedMerge`). It doesn't wait for a session to come back. A push
+head on its next tick (`personApprovedMerge`). It doesn't wait for a session to come back.
+**A task waiting on that tap is the owner's, not yours (ADEV-520, Jon 2026-12-01).** After the
+handoff marker and the card, reassign the task to the board owner and move it to **Ready**
+(`land-dependabot.ts` does this itself). On the tap, each ship tick returns it to the agent that
+wrote the card, in Doing (`mergeCardReturn`), and the usual checks land it. "2 — Not yet", or any
+other reply, leaves it with the owner. A push
 after the card voids it, so post a new card for the new head. An agent's comment never counts as
 the tap. The approval lifts only those holds: red required checks, a missing handoff or
 conflicts still hold the PR. Never send Jon a list of PRs to merge. While the card for the current

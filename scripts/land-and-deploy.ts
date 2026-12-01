@@ -49,7 +49,10 @@ import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
-import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, mergeCardForHead, onlyMainMergesSince, personApprovedMerge } from './lib/cloud-handoff'
+import {
+  AGENT_BRANCH, branchMailbox, cloudHandoffEligible, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge,
+  type CloudHandoffComment, type CloudHandoffTask,
+} from './lib/cloud-handoff'
 import {
   CORE_REPO,
   coreHandoffEligible,
@@ -376,6 +379,38 @@ async function completeDeployedTasks(listId: string): Promise<string[]> {
  * returned as listed; `landablePullRequests` rejects them on the branch name or
  * the missing runner marker, before any check matters.
  */
+/**
+ * ADEV-520: a task parked with its owner behind a merge card goes back to the agent that wrote
+ * the card, in Doing, once the owner has tapped "1 — Land it" at this head. Mutates `task` so
+ * the handoff checks that follow see the agent holding it. Any other reply leaves it with the owner.
+ */
+async function returnApprovedMergeCard(input: {
+  prNumber: number
+  headSha: string
+  branch: string
+  task: CloudHandoffTask & { id?: string; identifier?: string | null }
+  comments: CloudHandoffComment[]
+  auth: Record<string, string>
+  token: string
+}): Promise<void> {
+  const { task } = input
+  const agentId = mergeCardReturn({ prNumber: input.prNumber, headSha: input.headSha, task, comments: input.comments })
+  const mailbox = branchMailbox(AGENT_BRANCH.exec(input.branch)?.[1] ?? '')
+  if (!agentId || !mailbox || options.dryRun) return
+  // Only the branch's own agent takes it back: its card, its branch.
+  if (await resolveAgentAuthorId({ mailbox, accessToken: input.token, warn: log }) !== agentId) return
+  const put = await fetch(`${API}/api/v1/tasks/${task.id}`, {
+    method: 'PUT',
+    headers: { ...input.auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assigneeId: agentId, statusRole: 'doing', aiAgentId: agentId }),
+  })
+  log(`  ${task.identifier ?? task.id} approved in Astrid; returned to ${mailbox} in Doing (HTTP ${put.status})`)
+  if (put.ok) {
+    task.assignee = { id: agentId, email: agentEmail(mailbox) }
+    task.statusRole = 'doing'
+  }
+}
+
 async function openPullRequests(): Promise<PullRequestSummary[]> {
   const listed = JSON.parse(
     run('gh', [
@@ -416,6 +451,10 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
     if (!commentsResponse.ok) throw new Error(`Cloud handoff comments failed: HTTP ${commentsResponse.status}`)
     const commentsBody = await commentsResponse.json()
+    await returnApprovedMergeCard({
+      prNumber: pr.number, headSha: pr.headRefOid, branch: pr.headRefName, task,
+      comments: commentsBody.comments ?? [], auth, token,
+    })
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
@@ -609,6 +648,10 @@ async function landAndCompleteCore(
         if (put.ok) task.assignee = { id: agentId, email: agentEmail(branchAgent) }
       }
     }
+    // The card's PR number names the core PR; a web card on a core task never matches.
+    await returnApprovedMergeCard({
+      prNumber: pr.number, headSha: pr.headRefOid ?? '', branch: pr.headRefName, task, comments, auth, token,
+    })
     const valid = coreHandoffEligible({ repo, pr, listId, task, comments })
     let resolved: CorePullRequest = { ...pr, cloudHandoffValid: valid }
     if (valid) {

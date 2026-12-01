@@ -239,7 +239,7 @@ async function main() {
         (comment.content ?? '').includes(`${MERGE_APPROVAL_REQUEST} #${pr.number} ${pr.headRefOid}`))
       if (!asked) {
         if (canWrite) {
-          // The card must come from the task's assignee: keep the claude agent on it.
+          // The card must come from the agent holding the task, so it carries the handoff first...
           if (full?.assignee?.id !== agentId) {
             await fetch(`${API}/api/v1/tasks/${task.id}`, {
               method: 'PUT',
@@ -252,6 +252,15 @@ async function main() {
             headSha: pr.headRefOid!,
             why: `[${ref}](${url}) is green, but ${verdict.why}. Option 1 lets the ship bot merge it at this commit.`,
           }))
+          // ...then the task goes to the board owner in Ready (ADEV-520): it waits on them, not on us.
+          const ownerId = full?.lists?.find((list: { ownerId?: string | null }) => list.ownerId)?.ownerId
+          if (ownerId) {
+            await fetch(`${API}/api/v1/tasks/${task.id}`, {
+              method: 'PUT',
+              headers: { ...auth, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ assigneeId: ownerId, statusRole: 'ready' }),
+            })
+          }
         }
         log(`  ${ref} asks Jon in Astrid — ${verdict.why}`)
       } else {
