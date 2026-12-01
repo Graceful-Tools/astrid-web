@@ -7,18 +7,19 @@
  * id of a built-in column is its role. A custom column — or a renamed built-in, which keeps its id
  * and so keeps its symbol — has none: its title keeps the same start, with the symbol's slot empty.
  *
- * The table below is only the fail-safe, for a page drawn before the browser door has loaded (the
- * server answers through the Node package, so the first client render must agree with it) and for a
- * door that cannot answer. tests/lib/core-rules-board-column-symbol-adev-512.test.ts replays core's
- * fixture through both, so they cannot drift.
+ * The browser door installs itself here once it has loaded (lib/core-rules/browser-board.ts, lazy,
+ * so this file imports no door and costs the first load nothing, AWTD-1593). The table below
+ * answers until then, on the server and in the first client render alike, and whenever the core
+ * cannot answer. tests/lib/core-rules-board-column-symbol-adev-512.test.ts replays core's fixture
+ * through both, so they cannot drift.
  */
 import { RESULTS_STATUS_ROLE } from '@/lib/board-presets'
-import { coreRulesDoor, type RunJson } from '@/lib/core-rules/agent-connections'
 import type { ProjectBoardColumn } from '@/lib/project-status'
 
 export type BoardColumnSymbolName = 'ideas' | 'ready' | 'doing' | 'waiting' | 'results' | 'done'
 
 type Column = Pick<ProjectBoardColumn, 'id' | 'kind'>
+type RunJson = (request: string) => string
 
 const SYMBOLS: readonly BoardColumnSymbolName[] = ['ideas', 'ready', 'doing', 'waiting', 'results', 'done']
 
@@ -36,12 +37,16 @@ export function boardColumnSymbolFallback(column: Column): BoardColumnSymbolName
   return SYMBOL_BY_COLUMN_ID[column.id] ?? null
 }
 
-/** Tests replace the door: a function to ask, null for none, or undefined to use the real doors. */
-let testDoor: RunJson | null | undefined
+let door: RunJson | null = null
 const answered = new Map<string, BoardColumnSymbolName | null>()
 
+/** Ask `runJson` (the loaded browser door) from now on; null goes back to the table. */
+export function setBoardColumnSymbolCore(runJson: RunJson | null): void {
+  door = runJson
+  answered.clear()
+}
+
 function askCore(column: Column): BoardColumnSymbolName | null | undefined {
-  const door = testDoor !== undefined ? testDoor : coreRulesDoor('boardColumnSymbol')
   if (!door) return undefined
   try {
     const reply = JSON.parse(door(JSON.stringify({ kind: 'boardColumnSymbol', id: column.id, columnKind: column.kind }))) as {
@@ -63,10 +68,4 @@ export function boardColumnSymbol(column: Column): BoardColumnSymbolName | null 
   if (fromCore === undefined) return boardColumnSymbolFallback(column)
   answered.set(key, fromCore)
   return fromCore
-}
-
-/** Tests only: forget core's answers and ask through `door` (undefined: the real doors). */
-export function resetBoardColumnSymbolForTests(door?: RunJson | null): void {
-  testDoor = door
-  answered.clear()
 }

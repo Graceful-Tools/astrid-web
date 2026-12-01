@@ -12,6 +12,7 @@
  * route's first-load JS.
  */
 import { setBoardCore } from '@/lib/board-core-hook'
+import { setBoardColumnSymbolCore } from '@/lib/board-column-symbol'
 import { createLogger } from '@/lib/logger'
 import { createBoardCore } from './board-decider'
 
@@ -19,6 +20,8 @@ export function installBrowserBoard(door: {
   runJson(request: string): string
   answers(kind: string): boolean
 }): boolean {
+  // The header symbol (ADEV-512): asked of the door directly, with the table as the fail-safe.
+  if (door.answers('boardColumnSymbol')) setBoardColumnSymbolCore((request) => door.runJson(request))
   if (!door.answers('board')) return false
   const log = createLogger('core-rules-browser')
   const hook = createBoardCore(
