@@ -1,6 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { globSync } from 'glob'
-import ts from 'typescript'
+// AWTD-1397: Babel's parser, not TypeScript's compiler API, which TypeScript 7 no longer exports.
+import { parse } from '@babel/parser'
 import { V1_ROUTE_FAMILY_COVERAGE } from '../tests/fixtures/v1-route-coverage'
 
 const riskDomains = {
@@ -21,58 +22,84 @@ if (missing.length > 0) {
   throw new Error(`Risk coverage manifest references missing files:\n${missing.join('\n')}`)
 }
 
-const testFiles = globSync(['tests/**/*.{test,spec}.{ts,tsx}', 'e2e/**/*.spec.ts'], {
-  nodir: true,
-})
+// RISK_CONTROLS_EXTRA_TEST_DIR: a folder of test files to scan as well. Its own test writes its
+// fixtures there (outside tests/), so it never adds or deletes files under a tree that other
+// suites walk in parallel (AWTD-1397, ADEV-311).
+const extraDir = process.env.RISK_CONTROLS_EXTRA_TEST_DIR
+const testFiles = [
+  ...globSync(['tests/**/*.{test,spec}.{ts,tsx}', 'e2e/**/*.spec.ts'], { nodir: true }),
+  ...(extraDir ? globSync('*.{test,spec}.{ts,tsx}', { nodir: true, cwd: extraDir, absolute: true }) : []),
+]
+type Node = { type: string; start?: number | null; loc?: { start: { line: number } } | null } & Record<string, unknown>
+
+const isNode = (value: unknown): value is Node =>
+  typeof value === 'object' && value !== null && typeof (value as { type?: unknown }).type === 'string'
+
+const isStringLike = (node: Node | undefined) =>
+  node?.type === 'StringLiteral' || node?.type === 'TemplateLiteral'
+
+/** `test`, `test.describe`, `it.concurrent`: the dotted name of a callee, or null for anything else. */
+const dottedName = (node: Node): string | null => {
+  if (node.type === 'Identifier') return node.name as string
+  if (node.type === 'MemberExpression' && !node.computed) {
+    const object = dottedName(node.object as Node)
+    const property = node.property as Node
+    return object && property.type === 'Identifier' ? `${object}.${property.name as string}` : null
+  }
+  return null
+}
+
 const indefiniteSkips = testFiles.flatMap((file) => {
   const sourceText = readFileSync(file, 'utf8')
-  const source = ts.createSourceFile(
-    file,
-    sourceText,
-    ts.ScriptTarget.Latest,
-    true,
-    file.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS
-  )
+  const ast = parse(sourceText, {
+    sourceType: 'module',
+    errorRecovery: true,
+    plugins: [['typescript', { dts: false }], ...(file.endsWith('.tsx') ? (['jsx'] as const) : [])],
+  })
+  const lines = sourceText.split('\n')
   const violations: string[] = []
 
-  const visit = (node: ts.Node) => {
-    if (ts.isCallExpression(node) && ts.isPropertyAccessExpression(node.expression)) {
-      const method = node.expression.name.text
-      const receiver = node.expression.expression.getText(source)
+  const visit = (node: Node) => {
+    if (node.type === 'CallExpression' && isNode(node.callee) && node.callee.type === 'MemberExpression' && !node.callee.computed) {
+      const callee = node.callee
+      const property = callee.property as Node
+      const method = property.type === 'Identifier' ? (property.name as string) : ''
+      const receiver = dottedName(callee.object as Node) ?? ''
       const isDisabledTest = ['skip', 'fixme', 'todo'].includes(method)
       const isTestReceiver = /(?:^|\.)(?:test|it|describe)$/.test(receiver) ||
         /^(?:test|it|describe)\./.test(receiver)
 
       if (isDisabledTest && isTestReceiver) {
-        const condition = node.arguments[0]
+        const condition = (node.arguments as Node[])[0]
         const conditionalSkip =
           method !== 'todo' &&
           receiver !== 'describe' &&
           receiver !== 'test.describe' &&
           condition !== undefined &&
-          condition.kind !== ts.SyntaxKind.TrueKeyword &&
+          !(condition.type === 'BooleanLiteral' && condition.value === true) &&
           // vitest it.skip('title', fn): a string first argument is a title, not a condition
-          !ts.isStringLiteralLike(condition) &&
-          !ts.isTemplateExpression(condition)
+          !isStringLike(condition)
 
         // A todo is a tracked follow-up only when its title names the task that owns it.
         const trackedTodo =
           method === 'todo' &&
-          condition !== undefined &&
-          ts.isStringLiteralLike(condition) &&
-          /\b[A-Z]{2,}-\d+\b/.test(condition.text)
+          condition?.type === 'StringLiteral' &&
+          /\b[A-Z]{2,}-\d+\b/.test(condition.value as string)
 
         if (!conditionalSkip && !trackedTodo) {
-          const position = source.getLineAndCharacterOfPosition(node.getStart(source))
-          violations.push(
-            `${file}:${position.line + 1}: ${node.getText(source).split('\n')[0]}`
-          )
+          const line = node.loc?.start.line ?? 1
+          const text = sourceText.slice(node.start ?? 0).split('\n')[0] || lines[line - 1]
+          violations.push(`${file}:${line}: ${text}`)
         }
       }
     }
-    ts.forEachChild(node, visit)
+    for (const [key, value] of Object.entries(node)) {
+      if (key === 'loc' || key === 'leadingComments' || key === 'trailingComments' || key === 'innerComments') continue
+      if (Array.isArray(value)) value.forEach((child) => isNode(child) && visit(child))
+      else if (isNode(value)) visit(value)
+    }
   }
-  visit(source)
+  visit(ast.program as unknown as Node)
   return violations
 })
 if (indefiniteSkips.length > 0) {
