@@ -60,7 +60,6 @@ import { parseClosedReason } from '@/lib/closed-reason'
 import { normalizeRepeatingData, parseCompletionStamp, parseRepeating } from '@/lib/task-enums'
 import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { diffTaskEvents, recordTaskEvents } from '@/lib/task-events'
-import { attentionClearFor } from '@/lib/task-attention'
 import { taskEventSnapshot } from '@/lib/task-event-snapshot'
 import { enqueueTaskUpdatedEffects } from './task-update-deferred-effects'
 import { broadcastTaskCreated } from './task-create-broadcast'
@@ -1062,11 +1061,7 @@ export async function updateTaskWithSideEffects(args: {
 
   // List memberships, and the identifier a move onto a project mints (services/task-list-membership.ts).
   Object.assign(data, await resolveListMembershipWrite({ validatedListIds, requestedCompleted, existingTask }))
-
-  // An escalated task that leaves the Inbox, is completed or changes hands no longer needs anyone
-  // (lib/task-attention.ts). After every rule above, so it sees the status and assignee they settled on.
-  Object.assign(data, attentionClearFor(existingTask, data))
-
+  Object.assign(data, (await import('@/lib/task-attention')).attentionClearFor(existingTask, data)) // last: reads the settled status and assignee
   const lists = validatedListIds ?? (existingTask.lists ?? []).map((list: { id: string }) => list.id)
   const accepted = await (await taskBackendFor(listsBeforeAndAfter(existingTask.lists, lists))).updateTask({ actorId }, taskId, data)
   if (!accepted.ok) return { ok: false, status: accepted.status, error: accepted.error, retryAfter: accepted.retryAfter, ssoUrl: accepted.ssoUrl }
