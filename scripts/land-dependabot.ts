@@ -238,6 +238,13 @@ async function main() {
       const asked = comments.some((comment: { authorId?: string | null; content?: string | null }) =>
         comment.authorId === agentId &&
         (comment.content ?? '').includes(`${MERGE_APPROVAL_REQUEST} #${pr.number} ${pr.headRefOid}`))
+      // A card already posted whose handover did not land (a failed PUT) is retried here.
+      const owed = mergeCardHandover(full ?? {})
+      if (asked && canWrite && owed && full?.assignee?.id !== owed.assigneeId) {
+        await fetch(`${API}/api/v1/tasks/${task.id}`, {
+          method: 'PUT', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(owed),
+        })
+      }
       if (!asked) {
         if (canWrite) {
           await api.comment(task, mergeApprovalRequestComment({

@@ -184,13 +184,13 @@ export function mergeCardHandover(task: Pick<CloudHandoffTask, 'lists'>): { assi
  * (agent branch, handoff marker, head sha, green checks) decide from there. "2 — Not yet", any
  * other reply, or no reply leaves it with the owner.
  */
-export function mergeCardReturn(input: { task: CloudHandoffTask; comments: CloudHandoffComment[] }): string | null {
+export function mergeCardReturn(input: MergeCardInput): string | null {
   const { task, comments } = input
   if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return null
-  const newest = comments
-    .filter(comment => comment.author?.isAIAgent === true && Boolean(comment.authorId) && REQUEST_LINE.test(comment.content ?? ''))
-    .sort((a, b) => commentTime(b) - commentTime(a))[0]
-  return newest && ownerTappedAfter(task, comments, newest) ? newest.authorId! : null
+  // The card for this PR at its current head: a tap on an older head or a superseded card is void.
+  const card = newestMergeCardForHead(input)
+  if (!card || card.author?.isAIAgent !== true || !ownerTappedAfter(task, comments, card)) return null
+  return card.authorId ?? null
 }
 
 interface MergeCardInput {
@@ -234,13 +234,12 @@ const ownerTappedAfter = (task: CloudHandoffTask, comments: CloudHandoffComment[
  * A newer card for another head, or a push after the card, makes it null.
  */
 function newestMergeCardForHead({ prNumber, headSha, task, comments }: MergeCardInput): CloudHandoffComment | null {
-  const requestLine = REQUEST_LINE
+  // A newer card for this PR from anyone supersedes an older one: it must not leave an earlier tap standing.
   const newest = comments
-    .filter(comment => cardAuthorCounts(task, comment))
-    .map(comment => ({ comment, match: requestLine.exec(comment.content ?? '') }))
+    .map(comment => ({ comment, match: REQUEST_LINE.exec(comment.content ?? '') }))
     .filter(({ match }) => match && Number(match[1]) === prNumber)
     .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]
-  return newest && newest.match![2] === headSha ? newest.comment : null
+  return newest && cardAuthorCounts(task, newest.comment) && newest.match![2] === headSha ? newest.comment : null
 }
 
 /**

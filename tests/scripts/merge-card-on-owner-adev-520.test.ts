@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest'
 import {
   mergeApprovalRequestComment,
   mergeCardHandover,
-  mergeCardReturn,
+  mergeCardReturn as realMergeCardReturn,
   personApprovedMerge,
   type CloudHandoffComment,
 } from '@/scripts/lib/cloud-handoff'
@@ -54,6 +54,16 @@ describe('personApprovedMerge while the owner holds the task (ADEV-520)', () => 
 })
 
 describe('mergeCardReturn (ADEV-520)', () => {
+  const mergeCardReturn = (input: { task: object; comments: CloudHandoffComment[]; headSha?: string }) =>
+    realMergeCardReturn({ prNumber: 173, headSha: head, ...input } as Parameters<typeof realMergeCardReturn>[0])
+
+  it('binds the tap to the PR head: a push, or a newer card by a person, voids it', () => {
+    const comments = [card(), reply('1 — Land it')]
+    expect(mergeCardReturn({ task: heldByJon, comments, headSha: 'b'.repeat(40) })).toBeNull()
+    const personCard = { ...card('member-2', '2026-12-01T13:00:00Z', false), content: card().content!.replace(head, 'c'.repeat(40)) }
+    expect(mergeCardReturn({ task: heldByJon, comments: [...comments, personCard] })).toBeNull()
+  })
+
   it('hands an approved task back to the agent that wrote the card', () => {
     expect(mergeCardReturn({ task: heldByJon, comments: [card(), reply('1 — Land it')] })).toBe(agent)
   })

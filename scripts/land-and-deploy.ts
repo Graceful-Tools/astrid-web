@@ -416,7 +416,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
     if (!commentsResponse.ok) throw new Error(`Cloud handoff comments failed: HTTP ${commentsResponse.status}`)
     const commentsBody = await commentsResponse.json()
-    await returnApprovedTask(task, commentsBody.comments ?? [], auth, options.dryRun)
+    await returnApprovedTask(task, commentsBody.comments ?? [], auth, options.dryRun, pr.number, pr.headRefOid)
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
@@ -610,7 +610,7 @@ async function landAndCompleteCore(
         if (put.ok) task.assignee = { id: agentId, email: agentEmail(branchAgent) }
       }
     }
-    await returnApprovedTask(task, comments, auth, options.dryRun)
+    await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '')
     const valid = coreHandoffEligible({ repo, pr, listId, task, comments })
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
@@ -1145,11 +1145,16 @@ async function returnApprovedTask(
   comments: Parameters<typeof mergeCardReturn>[0]['comments'],
   auth: Record<string, string>,
   dryRun: boolean,
+  prNumber: number,
+  headSha: string,
 ): Promise<void> {
-  const agentId = mergeCardReturn({ task, comments })
+  const agentId = mergeCardReturn({ prNumber, headSha, task, comments })
   if (!agentId) return
   if (dryRun) {
     log(`  would hand ${task.identifier ?? task.id} back to ${agentId}: the owner approved its merge card`)
+    // Simulate it, so the dry run reports what the real tick would land.
+    task.statusRole = 'doing'
+    task.assignee = { id: agentId }
     return
   }
   const put = await fetch(`${API}/api/v1/tasks/${task.id}`, {
