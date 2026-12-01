@@ -1,0 +1,34 @@
+"use client"
+
+/**
+ * Why an Inbox card needs the person it is assigned to (docs/specs/STUCK_TASK_ESCALATION.md).
+ * Draws nothing unless the server escalated the task and it is still an open Inbox card.
+ */
+import React from "react"
+import { CircleAlert } from "lucide-react"
+import { useTranslations } from "@/lib/i18n/client"
+import { fillMessage } from "@/components/shared/RichMessage"
+import { ageLabel } from "@/lib/task-experiment-client"
+import { taskAttention, type AttentionTask, type TaskAttentionReason } from "@/lib/task-attention"
+
+const COPY_KEY: Record<TaskAttentionReason, string> = {
+  agent_stalled: "tasks.board.attentionAgentStalled",
+  agent_wake_capped: "tasks.board.attentionAgentWakeCapped",
+}
+
+export function BoardAttentionLine({ task }: { task: AttentionTask }) {
+  const { t } = useTranslations()
+  const attention = taskAttention(task)
+  if (!attention) return null
+  return (
+    <p
+      className="mt-1 flex items-center gap-1 text-xs text-warning"
+      data-testid="board-attention-line"
+      data-attention-reason={attention.reason}
+    >
+      <CircleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
+      <span className="sr-only">{t("tasks.board.attentionLabel")}: </span>
+      <span>{fillMessage(t(COPY_KEY[attention.reason]), { age: attention.at ? ageLabel(attention.at) : "" }).replace(/ · $/, "")}</span>
+    </p>
+  )
+}

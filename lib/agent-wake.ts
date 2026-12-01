@@ -136,7 +136,12 @@ async function requestAgentWake(wake: Omit<AgentWakePayload, 'eventAt'>, actor: 
       where: { taskId: wake.taskId, kind: 'agent_wake_capped', createdAt: { gte: since } },
       select: { id: true },
     })
-    if (!noted) await record('agent_wake_capped')
+    if (!noted) {
+      await record('agent_wake_capped')
+      // A runaway is a task for a person (docs/specs/STUCK_TASK_ESCALATION.md). Imported here:
+      // the service reads the orchestration policy, which this module must not load at import.
+      await (await import('@/services/task-attention.service')).escalateWakeCappedTask(wake.taskId, at)
+    }
     log.warn({ taskId: wake.taskId, mailbox: wake.mailbox, reason: wake.reason }, 'Agent wake capped for this task; polling will find it')
     return
   }

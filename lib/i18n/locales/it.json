@@ -259,7 +259,10 @@
       "addTaskTo": "Aggiungi attività a {name}",
       "addTaskPlaceholder": "Aggiungi un'attività",
       "completedOn": "Completata il {date}",
-      "completedPill": "✓ il {date}"
+      "completedPill": "✓ il {date}",
+      "attentionLabel": "Serve il tuo intervento",
+      "attentionAgentStalled": "L’agente si è fermato senza finire · {age}",
+      "attentionAgentWakeCapped": "Gli agenti continuavano a svegliarsi a vicenda · {age}"
     },
     "dropToPlaceFirst": "Rilascia qui per posizionare la prima attività",
     "decision": {

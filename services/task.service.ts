@@ -1061,7 +1061,7 @@ export async function updateTaskWithSideEffects(args: {
 
   // List memberships, and the identifier a move onto a project mints (services/task-list-membership.ts).
   Object.assign(data, await resolveListMembershipWrite({ validatedListIds, requestedCompleted, existingTask }))
-
+  Object.assign(data, (await import('@/lib/task-attention')).attentionClearFor(existingTask, data)) // last: reads the settled status and assignee
   const lists = validatedListIds ?? (existingTask.lists ?? []).map((list: { id: string }) => list.id)
   const accepted = await (await taskBackendFor(listsBeforeAndAfter(existingTask.lists, lists))).updateTask({ actorId }, taskId, data)
   if (!accepted.ok) return { ok: false, status: accepted.status, error: accepted.error, retryAfter: accepted.retryAfter, ssoUrl: accepted.ssoUrl }

@@ -80,6 +80,7 @@ and stack versions with `npm run check:docs`.
 - **[Fixall on the Web Board](./FIXALL_WEB.md)** - the web board's specifics (deploy rule, done, claim, gates), read by every harness
 - **[Agent Fleet](./AGENT_FLEET.md)** - which machine and harness runs what, and why agents never hold production keys
 - **[Agent Task Claim API](./AGENT_CLAIM_API.md)** - atomic claim, resume, release and heartbeat on every board; a claim holds a 15-minute lease
+- **[Stuck task escalation](./specs/STUCK_TASK_ESCALATION.md)** - a task that keeps failing moves to the Inbox, assigned to a person, and the card says why
 - **[List descriptions as agent instructions](./LIST_DESCRIPTION_AS_AGENT_INSTRUCTIONS.md)** - a list's description is the instruction file every agent on it reads; project goals and guardrails sit beside it
 - **[GitHub Copilot SDK integration](./COPILOT_SDK_INTEGRATION_PLAN.md)** - plan: the SDK in the agent runner, and server-run Copilot behind a hosted gateway
 - **[Copilot Local](./COPILOT_LOCAL_PLAN.md)** - for later (December): Copilot working tasks on your own Mac or Windows PC as a `copilot-local@` agent, through the Rust SDK

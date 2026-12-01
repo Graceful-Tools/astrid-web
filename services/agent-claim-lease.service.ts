@@ -3,7 +3,9 @@
  *
  * A claim through POST /api/v1/tasks/:id/claim carries a lease its holder
  * renews with `heartbeat`. When a run dies the heartbeats stop, the lease runs
- * out, and this returns the task to Ready with a comment saying why. It replaces,
+ * out, and this returns the task to Ready with a comment saying why. A task whose
+ * lease expires again with no person's word in between goes to the Inbox instead,
+ * for the board's escalation target (docs/specs/STUCK_TASK_ESCALATION.md). It replaces,
  * for leased claims, what the repo-local stale-Doing sweep
  * (scripts/release-stuck-doing.ts) guessed from idleness.
  *
@@ -14,6 +16,8 @@
 import { prisma } from '@/lib/prisma'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
 import { decideExpiredLease, expiredLeaseComment, hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
+import { escalationComment, leaseExpiriesWithoutProgress } from '@/lib/task-attention'
+import { ATTENTION_TARGET_SELECT, attentionTargetFor, escalatedAssigneeIds, recordEscalation } from '@/services/task-attention.service'
 
 /** One cron tick's ceiling; the rest wait five minutes for the next. */
 const EXPIRED_LEASE_BATCH = 200
@@ -24,6 +28,8 @@ export interface ExpiredLeaseReport {
   released: number
   /** The task had moved on; only the lease was cleared. */
   cleared: number
+  /** Stalled once too often: to the Inbox, assigned to a person. */
+  escalated: number
 }
 
 export async function expireAgentClaimLeases(options: { now?: Date; limit?: number } = {}): Promise<ExpiredLeaseReport> {
@@ -43,11 +49,11 @@ export async function expireAgentClaimLeases(options: { now?: Date; limit?: numb
       claimHeartbeatAt: true,
       claimHolderId: true,
       claimWorkerId: true,
-      lists: { select: { agentClaimRequired: true } },
+      ...ATTENTION_TARGET_SELECT,
     },
   })
 
-  const report: ExpiredLeaseReport = { scanned: due.length, released: 0, cleared: 0 }
+  const report: ExpiredLeaseReport = { scanned: due.length, released: 0, cleared: 0, escalated: 0 }
   const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null }
 
   for (const task of due) {
@@ -57,13 +63,14 @@ export async function expireAgentClaimLeases(options: { now?: Date; limit?: numb
     const comments = task.statusRole === DOING_STATUS_ROLE && !task.completed
       ? await prisma.comment.findMany({
           where: { taskId: task.id },
-          select: { content: true, createdAt: true, systemEventType: true },
+          select: { content: true, createdAt: true, systemEventType: true, authorId: true, author: { select: { isAIAgent: true } } },
         })
       : []
     const decision = decideExpiredLease({
       ...task,
       enrolled: task.lists.some(list => list.agentClaimRequired),
       awaitingHandoff: hasCurrentHandoffMarker(comments),
+      priorExpiries: leaseExpiriesWithoutProgress(comments),
     })
     // Every write is conditional on the lease being the one read: a heartbeat
     // that lands between the read and the write renews it, and wins.
@@ -77,6 +84,55 @@ export async function expireAgentClaimLeases(options: { now?: Date; limit?: numb
       continue
     }
 
+    // Stalled once too often: a person gets it. With nobody to give it to, it is released as before.
+    const targetId = decision.kind === 'escalate' ? attentionTargetFor(task) : null
+    if (decision.kind === 'escalate' && targetId) {
+      const expiries = leaseExpiriesWithoutProgress(comments) + 1
+      const escalated = await prisma.$transaction(async tx => {
+        const moved = await tx.task.updateMany({
+          where: {
+            id: task.id,
+            completed: false,
+            statusRole: DOING_STATUS_ROLE,
+            assigneeId: task.claimHolderId,
+            claimLeaseExpiresAt: expiredAt,
+          },
+          data: {
+            statusRole: null,
+            assigneeId: targetId,
+            assigneeIds: escalatedAssigneeIds(targetId, decision.assigneeIds),
+            ...noLease,
+            attentionReason: 'agent_stalled',
+            attentionAt: now,
+          },
+        })
+        if (moved.count !== 1) return false
+        await tx.comment.create({
+          data: {
+            taskId: task.id,
+            authorId: null,
+            content: escalationComment('agent_stalled', { expiries, lastHeartbeat: task.claimHeartbeatAt }),
+          },
+        })
+        return true
+      })
+      if (escalated) {
+        report.escalated += 1
+        await recordEscalation({
+          taskId: task.id,
+          targetId,
+          fromStatusRole: DOING_STATUS_ROLE,
+          formerAssigneeId: task.claimHolderId,
+          reason: 'agent_stalled',
+        })
+      }
+      continue
+    }
+    const release = decision.kind === 'escalate'
+      ? decideExpiredLease({ ...task, enrolled: task.lists.some(list => list.agentClaimRequired), awaitingHandoff: false })
+      : decision
+    if (release.kind !== 'release') continue
+
     const released = await prisma.$transaction(async tx => {
       const moved = await tx.task.updateMany({
         where: {
@@ -88,8 +144,8 @@ export async function expireAgentClaimLeases(options: { now?: Date; limit?: numb
         },
         data: {
           statusRole: READY_STATUS_ROLE,
-          assigneeId: decision.assigneeId,
-          assigneeIds: decision.assigneeIds,
+          assigneeId: release.assigneeId,
+          assigneeIds: release.assigneeIds,
           ...noLease,
         },
       })

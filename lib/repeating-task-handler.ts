@@ -165,6 +165,9 @@ export async function applyRepeatingTaskRollForward(
         dueDateTime: result.nextDueDate,
         occurrenceCount: result.newOccurrenceCount,
         reminderSent: false, // Reset reminder flag for next occurrence
+        // The next occurrence starts fresh: an escalation was about this one (ADEV-503).
+        attentionReason: null,
+        attentionAt: null,
         ...(nextStatusRole !== undefined ? { statusRole: nextStatusRole } : {}),
       }
     })

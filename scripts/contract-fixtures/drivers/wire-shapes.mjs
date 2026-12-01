@@ -273,6 +273,8 @@ function task(id, scalars, relations) {
       assigneeIds: [],
       claimLeaseExpiresAt: null,
       claimHeartbeatAt: null,
+      attentionReason: null,
+      attentionAt: null,
       claimHolderId: null,
       claimWorkerId: null,
       handoffReturnAssigneeId: null,

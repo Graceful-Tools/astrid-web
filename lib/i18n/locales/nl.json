@@ -259,7 +259,10 @@
       "addTaskTo": "Taak toevoegen aan {name}",
       "addTaskPlaceholder": "Taak toevoegen",
       "completedOn": "Voltooid op {date}",
-      "completedPill": "✓ op {date}"
+      "completedPill": "✓ op {date}",
+      "attentionLabel": "Heeft je nodig",
+      "attentionAgentStalled": "Agent stopte zonder af te ronden · {age}",
+      "attentionAgentWakeCapped": "Agents bleven elkaar wekken · {age}"
     },
     "dropToPlaceFirst": "Zet hier neer om de eerste taak te plaatsen",
     "decision": {

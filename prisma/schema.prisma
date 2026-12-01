@@ -482,6 +482,14 @@ model Task {
   /// When set, only a request carrying the same `workerId` may claim, resume,
   /// heartbeat or release. Null: any worker of the holder, as before.
   claimWorkerId          String?
+  /// Why the server put this task in front of a person (docs/specs/STUCK_TASK_ESCALATION.md):
+  /// agent_stalled | agent_wake_capped. Set when a task that keeps failing is moved to the Inbox
+  /// and assigned to the board's escalation target; cleared when it leaves the Inbox, is
+  /// completed, or changes hands. Read it through `taskAttention` (lib/task-attention.ts), which
+  /// answers only while the task is still an open Inbox card. Null for every other task.
+  attentionReason        String?
+  /// When `attentionReason` was set. Null with no reason.
+  attentionAt            DateTime?
   /// Who held this task when it was handed off to another list (AWTD-1686,
   /// astrid-core Waiting rule R8). The task waits unassigned on the other
   /// half; when it wakes by rule with nobody assigned, it goes back to this

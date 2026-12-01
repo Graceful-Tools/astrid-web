@@ -259,7 +259,10 @@
       "addTaskTo": "新增任務至 {name}",
       "addTaskPlaceholder": "新增工作",
       "completedOn": "完成於 {date}",
-      "completedPill": "✓ {date}"
+      "completedPill": "✓ {date}",
+      "attentionLabel": "需要你處理",
+      "attentionAgentStalled": "代理未完成就停止了 · {age}",
+      "attentionAgentWakeCapped": "代理不斷互相喚醒 · {age}"
     },
     "dropToPlaceFirst": "拖放到此處以放置第一個任務",
     "decision": {

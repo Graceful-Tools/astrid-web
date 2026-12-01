@@ -253,6 +253,13 @@ export interface Task {
    */
   statusRole?: string | null
   /**
+   * Why the server put this task in front of a person, and when
+   * (docs/specs/STUCK_TASK_ESCALATION.md): agent_stalled | agent_wake_capped. Read them through
+   * `taskAttention` (lib/task-attention.ts), which answers only for an open Inbox card.
+   */
+  attentionReason?: string | null
+  attentionAt?: Date | string | null
+  /**
    * Human-readable id, e.g. "AWTD-142" (AWTD-1016). Minted while the task is
    * on a project list and kept after it leaves. Whether it DISPLAYS is
    * `shouldShowTaskIdentifier` in lib/task-identifier-links.ts, never ad hoc.

@@ -1,0 +1,152 @@
+/**
+ * Stuck task escalation: the I/O (docs/specs/STUCK_TASK_ESCALATION.md; rules in lib/task-attention.ts).
+ *
+ * Who a stuck task goes to, the trail an escalation leaves, and the escalation of a task whose
+ * agents hit the wake cap. The expired-lease escalation writes its own row inside the lease
+ * sweep's transaction (services/agent-claim-lease.service.ts) and calls back here for the rest.
+ */
+import { prisma } from '@/lib/prisma'
+import { createLogger } from '@/lib/logger'
+import { persistNotifications } from '@/lib/notification-store'
+import { recordTaskEvents, type TaskEventInput } from '@/lib/task-events'
+import { defaultOrchestrationPolicy, escalateTo, parsePolicyOverride, type OrchestrationPolicy } from '@/lib/orchestration-policy'
+import { effectiveOrchestrationPolicy } from '@/lib/core-rules/orchestration-core'
+import { escalationComment, type TaskAttentionReason } from '@/lib/task-attention'
+import { hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
+import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
+import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
+
+const log = createLogger('task-attention')
+
+/** What the target lookup reads; spread into a task select. */
+export const ATTENTION_TARGET_SELECT = {
+  creatorId: true,
+  lists: {
+    select: {
+      ownerId: true,
+      orchestrationPolicy: true,
+      agentClaimRequired: true,
+      project: { select: { ownerId: true, orchestrationPolicy: true } },
+    },
+  },
+} as const
+
+export interface AttentionTargetTask {
+  creatorId: string | null
+  lists: Array<{
+    ownerId: string | null
+    orchestrationPolicy?: unknown
+    project?: { ownerId: string | null; orchestrationPolicy?: unknown } | null
+  }>
+}
+
+const overrideOf = (value: unknown) => {
+  const parsed = parsePolicyOverride(value)
+  return parsed.ok ? parsed.value : null
+}
+
+/**
+ * Who a stuck task goes back to: the escalation target of its board's orchestration policy (the
+ * Waiting lane's R4 write), which with no policy is the list owner. A board in a project comes
+ * first, since that is where a policy lives. Null when the task is on no list anyone owns.
+ */
+export function attentionTargetFor(task: AttentionTargetTask): string | null {
+  const list = task.lists.find(l => l.project) ?? task.lists[0]
+  if (!list) return null
+  const owner = list.ownerId ?? list.project?.ownerId ?? task.creatorId ?? ''
+  if (!owner) return null
+  const answer = effectiveOrchestrationPolicy({ project: overrideOf(list.project?.orchestrationPolicy), list: overrideOf(list.orchestrationPolicy) })
+  const policy: OrchestrationPolicy = answer.ok ? answer.value : defaultOrchestrationPolicy()
+  return escalateTo(policy, owner, task.creatorId).notify[0] ?? null
+}
+
+/** The assignees an escalated task carries: the target first, then whoever else was on it. */
+export function escalatedAssigneeIds(targetId: string, others: readonly string[]): string[] {
+  return [targetId, ...others.filter(id => id !== targetId)]
+}
+
+/**
+ * The trail an escalation leaves once its row is written: the board move and the assignment in
+ * the task's history, and a notification for the person it now sits with. The assignment is
+ * recorded as made by the agent that held the task, so "Reply, Reassign & Ready"
+ * (lib/reply-hand-back.ts) sends it straight back to that agent. Best-effort, as every trail is.
+ */
+export async function recordEscalation(args: {
+  taskId: string
+  targetId: string
+  fromStatusRole: string | null
+  formerAssigneeId: string | null
+  reason: TaskAttentionReason
+}): Promise<void> {
+  const { taskId, targetId, fromStatusRole, formerAssigneeId, reason } = args
+  const events: TaskEventInput[] = [
+    { kind: 'status_changed', from: fromStatusRole, to: null },
+    { kind: 'assigned', from: formerAssigneeId, to: targetId },
+  ]
+  await recordTaskEvents({ taskId, actorId: formerAssigneeId, actorType: 'system', events })
+  await persistNotifications({
+    targets: [{ userId: targetId, kind: 'assigned' }],
+    context: { taskId, actorId: formerAssigneeId },
+    dedupeKey: `attention:${taskId}:${reason}:${Date.now()}`,
+  })
+  // Every open board moves the card now, not at the next sync (ADEV-503 review).
+  try {
+    const task = await prisma.task.findUnique({ where: { id: taskId }, include: TASK_FULL_INCLUDE })
+    if (task) await broadcastServerTaskMove(task, formerAssigneeId)
+  } catch (err) {
+    log.error({ err, taskId }, 'Failed to announce an escalated task')
+  }
+}
+
+/**
+ * Agents hit the wake cap on this task: two of them are answering each other and nobody is
+ * deciding anything. An open task that sits with an agent (or with nobody) and is on the board is
+ * moved to the Inbox for a person. One that a person already holds, or that is already in the
+ * Inbox, is left alone: it is in front of someone.
+ */
+export async function escalateWakeCappedTask(taskId: string, now: Date = new Date()): Promise<boolean> {
+  try {
+    const task = await prisma.task.findUnique({
+      where: { id: taskId },
+      select: {
+        id: true, completed: true, statusRole: true, assigneeId: true, assigneeIds: true,
+        assignee: { select: { isAIAgent: true } },
+        ...ATTENTION_TARGET_SELECT,
+      },
+    })
+    if (!task || task.completed || task.statusRole === null) return false
+    if (task.assigneeId && !task.assignee?.isAIAgent) return false
+    // Finished work awaiting its deploy, merge or build is not stuck, as in the lease sweep (ADEV-266).
+    const comments = await prisma.comment.findMany({
+      where: { taskId: task.id },
+      select: { content: true, createdAt: true, systemEventType: true },
+    })
+    if (hasCurrentHandoffMarker(comments)) return false
+    const targetId = attentionTargetFor(task)
+    if (!targetId) return false
+
+    const reason: TaskAttentionReason = 'agent_wake_capped'
+    const moved = await prisma.$transaction(async tx => {
+      const written = await tx.task.updateMany({
+        where: { id: task.id, completed: false, statusRole: task.statusRole, assigneeId: task.assigneeId },
+        data: {
+          statusRole: null,
+          assigneeId: targetId,
+          assigneeIds: escalatedAssigneeIds(targetId, task.assigneeIds.filter(id => id !== task.assigneeId)),
+          claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null,
+          attentionReason: reason,
+          attentionAt: now,
+        },
+      })
+      if (written.count !== 1) return false
+      await tx.comment.create({ data: { taskId: task.id, authorId: null, content: escalationComment(reason) } })
+      return true
+    })
+    if (!moved) return false
+    await recordEscalation({ taskId: task.id, targetId, fromStatusRole: task.statusRole, formerAssigneeId: task.assigneeId, reason })
+    return true
+  } catch (err) {
+    log.error({ err, taskId }, 'Failed to escalate a wake-capped task')
+    return false
+  }
+}

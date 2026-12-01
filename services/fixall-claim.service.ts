@@ -145,7 +145,8 @@ export async function claimFixallTask(
               } } })),
           ],
         },
-        data: buildFixallClaimData({ agentId: agent.id, claim }),
+        // A resume takes the task out of the Inbox: whatever put it in front of a person is over.
+        data: { ...buildFixallClaimData({ agentId: agent.id, claim }), attentionReason: null, attentionAt: null },
       })
       return result.count === 1 ? { status: 'claimed', assigneeEmail: agent.email } : { status: 'conflict' }
     })

@@ -349,7 +349,8 @@ describe("POST /api/v1/tasks/:id/claim-fixall", () => {
       const body = { action: 'resume', agent: 'copilot', resume, commentWatermark: resume.commentWatermark }
       expect((await POST(request(body), { params })).status).toBe(200)
       expect(prisma.task.updateMany).toHaveBeenCalledWith(expect.objectContaining({
-        data: { assigneeId: 'copilot-1', statusRole: 'doing' },
+        // A resume also clears whatever put the task in front of a person (stuck task escalation).
+        data: { assigneeId: 'copilot-1', statusRole: 'doing', attentionReason: null, attentionAt: null },
         where: expect.objectContaining({
           statusRole: null, assigneeId: 'human', updatedAt,
           lists: { some: { id: resume.listId } },

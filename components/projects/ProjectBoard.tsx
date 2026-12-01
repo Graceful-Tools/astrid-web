@@ -30,6 +30,7 @@
 import React from "react"
 import { Plus, Settings, X } from "lucide-react"
 import { BoardCard } from "@/components/board-card"
+import { floatAttentionFirst } from "@/lib/task-attention"
 import { BoardColumn } from "@/components/board-column"
 import { useDoneSince } from "@/hooks/use-done-since"
 import { filterDoneSince } from "@/lib/board-done-since"
@@ -342,7 +343,9 @@ export function ProjectBoard({
                 {columns.map(column => {
                   const cell = lane.cells[column.id] ?? []
                   // The period filters the cards as well as the count (ADEV-133).
-                  const tasksForColumn = column.kind === "done" ? filterDoneSince(cell, doneSince) : cell
+                  // Inbox cards the server escalated come first (lib/task-attention.ts).
+                  const tasksForColumn = column.kind === "done" ? filterDoneSince(cell, doneSince)
+                    : column.kind === "inbox" ? floatAttentionFirst(cell) : cell
                   return (
                     <BoardColumn
                       key={column.id}

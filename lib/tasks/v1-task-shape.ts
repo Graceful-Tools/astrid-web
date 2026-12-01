@@ -239,6 +239,9 @@ export function v1TaskListSelect(opts: {
     claimWorkerId: true,
     claimLeaseExpiresAt: true,
     claimHeartbeatAt: true,
+    // Why the server put the task in front of a person (docs/specs/STUCK_TASK_ESCALATION.md).
+    attentionReason: true,
+    attentionAt: true,
     createdAt: true,
     updatedAt: true,
     originalTaskId: true,

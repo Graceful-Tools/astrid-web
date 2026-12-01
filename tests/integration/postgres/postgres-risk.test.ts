@@ -641,6 +641,40 @@ describe('agent claim leases against a real database (AWTD-1688)', () => {
     expect(late.outcome).toBe('not_ready')
   })
 
+  it('a second expired lease in a row moves the task to the Inbox for the list owner, and says why (ADEV-503)', async () => {
+    const { claimAgentTask } = await import('@/services/agent-task-claim.service')
+    const { expireAgentClaimLeases } = await import('@/services/agent-claim-lease.service')
+    const { taskAttention, ESCALATION_MARKER } = await import('@/lib/task-attention')
+    const { owner, agentA, agentB, task } = await board(true)
+
+    // First stall: the dead worker's task goes back to Ready, as before.
+    await claimAgentTask({ taskId: task.id, userId: owner.id, agentId: agentA.id, action: 'claim', leaseSeconds: 60 })
+    const first = (await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).claimLeaseExpiresAt!
+    const firstReport = await expireAgentClaimLeases({ now: new Date(first.getTime() + 1000) })
+    expect(firstReport.escalated).toBe(0)
+    expect(await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).toMatchObject({
+      statusRole: 'ready', attentionReason: null, attentionAt: null,
+    })
+
+    // Second stall with no person's word in between: it needs a person.
+    await claimAgentTask({ taskId: task.id, userId: owner.id, agentId: agentB.id, action: 'claim', leaseSeconds: 60 })
+    const second = (await prisma.task.findUniqueOrThrow({ where: { id: task.id } })).claimLeaseExpiresAt!
+    const at = new Date(second.getTime() + 1000)
+    const secondReport = await expireAgentClaimLeases({ now: at })
+    expect(secondReport.escalated).toBe(1)
+
+    const row = await prisma.task.findUniqueOrThrow({ where: { id: task.id }, include: { comments: true } })
+    expect(row).toMatchObject({
+      statusRole: null, completed: false, assigneeId: owner.id,
+      claimLeaseExpiresAt: null, claimHolderId: null,
+      attentionReason: 'agent_stalled',
+    })
+    expect(row.assigneeIds).not.toContain(agentB.id)
+    expect(row.attentionAt!.getTime()).toBe(at.getTime())
+    expect(row.comments.some(comment => comment.content.startsWith(ESCALATION_MARKER))).toBe(true)
+    expect(taskAttention(row)).toEqual({ reason: 'agent_stalled', at: at.toISOString() })
+  })
+
   it('an expired lease on a task a person already moved is only cleared', async () => {
     const { claimAgentTask } = await import('@/services/agent-task-claim.service')
     const { expireAgentClaimLeases } = await import('@/services/agent-claim-lease.service')
