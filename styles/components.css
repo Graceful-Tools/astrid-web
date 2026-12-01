@@ -129,7 +129,8 @@
      comfortable on touch. Compact is one surface, so it has no wall. */
   --board-column-min-width: var(--astrid-layout-compact-board-column-min-width);
   --board-column-gap: var(--astrid-layout-compact-board-column-gap);
-  --board-column-wall: 0;
+  /* A length, not a bare 0: it is added to lengths in calc() (ADEV-497). */
+  --board-column-wall: 0rem;
   --board-column-header-padding-x: var(--astrid-layout-compact-board-column-header-padding-x);
   --board-column-header-padding-top: var(--astrid-layout-compact-board-column-header-padding-top);
   --board-column-header-padding-bottom: var(--astrid-layout-compact-board-column-header-padding-bottom);
@@ -326,15 +327,17 @@ html, body {
 }
 
 /* The add field lines up with the cards (ADEV-497, iOS BoardColumnGeometry): its bar takes the
-   well's inset, so the field's edge is a card's edge, and its control is padded by a card's
-   hairline and padding, so it starts where a card's control starts. The control is already a
-   leading control wide (components/quick-add.tsx). */
+   well's inset, so the field's edge is a card's edge, and its control starts where a card's
+   control starts: past a border as wide as the card's hairline (the themes' own quick-add border,
+   styles/themes/*-theme.css, loads before this file) and the card's padding. The control is
+   already a leading control wide (components/quick-add.tsx). */
 .board-column-quick-add {
   padding-inline: calc(var(--board-column-wall) + var(--board-column-body-padding-x));
 }
 
 .board-column-quick-add .quick-add {
-  padding-left: calc(var(--hairline-width) + var(--board-card-padding-x));
+  border-width: var(--hairline-width);
+  padding-left: var(--board-card-padding-x);
 }
 
 .board-column-header-lead {
