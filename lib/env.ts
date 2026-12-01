@@ -248,6 +248,7 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'ASTRID_FIXALL_EPHEMERAL', scope: 'tooling', description: 'Set to 1 by agent-run.yml on a cloud runner: claim-next-fixall-task.ts then passes over a [mac] task, which needs a Mac the runner lacks (ADEV-338).' },
   { name: 'ASTRID_FIXALL_STATE_DIR', scope: 'tooling', description: 'Overrides the per-host fixall state directory that holds the machine-wide unattended-run lock (fixall-session.ts --machine, ADEV-450); tests use it.' },
   { name: 'ASTRID_PREDEPLOY_FILE_TASKS', scope: 'tooling', description: 'Predeploy files a "Predeploy Failed" board task only when HEAD is on origin/main (ADEV-31); 1 forces filing, 0 forbids it.' },
+  { name: 'RISK_CONTROLS_EXTRA_TEST_DIR', scope: 'tooling', description: 'A folder of test files check:risk-controls scans as well; its own test puts fixtures there so nothing under tests/ appears or vanishes mid-run (AWTD-1397).' },
   { name: 'ASTRID_RUN_STARTED_AT', scope: 'tooling', description: 'Set by agent-run.yml when the agent starts: heartbeat-held-claims.ts renews only claim leases taken since then (ADEV-37).' },
   { name: 'ASTRID_WORKER_ID', scope: 'tooling', description: 'The worker id (device or cloud slot) a run claimed under, e.g. ios-mac/claude-code/1: heartbeat-held-claims.ts sends it and renews only that worker’s claims (ADEV-448).' },
   { name: 'ASTRID_FIXALL_CLAIMS_FILE', scope: 'tooling', description: 'Set by the scheduled /fixall runner: where claim-fixall-task.ts records a run’s claims so any left in Doing are released after it.' },

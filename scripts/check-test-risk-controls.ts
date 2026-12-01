@@ -22,9 +22,14 @@ if (missing.length > 0) {
   throw new Error(`Risk coverage manifest references missing files:\n${missing.join('\n')}`)
 }
 
-const testFiles = globSync(['tests/**/*.{test,spec}.{ts,tsx}', 'e2e/**/*.spec.ts'], {
-  nodir: true,
-})
+// RISK_CONTROLS_EXTRA_TEST_DIR: a folder of test files to scan as well. Its own test writes its
+// fixtures there (outside tests/), so it never adds or deletes files under a tree that other
+// suites walk in parallel (AWTD-1397, ADEV-311).
+const extraDir = process.env.RISK_CONTROLS_EXTRA_TEST_DIR
+const testFiles = [
+  ...globSync(['tests/**/*.{test,spec}.{ts,tsx}', 'e2e/**/*.spec.ts'], { nodir: true }),
+  ...(extraDir ? globSync('*.{test,spec}.{ts,tsx}', { nodir: true, cwd: extraDir, absolute: true }) : []),
+]
 type Node = { type: string; start?: number | null; loc?: { start: { line: number } } | null } & Record<string, unknown>
 
 const isNode = (value: unknown): value is Node =>

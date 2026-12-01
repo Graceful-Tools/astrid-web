@@ -8,7 +8,9 @@ import { pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
 
 const repo = path.resolve(__dirname, '../..')
-const dir = path.join(repo, 'tests', 'tmp-adev-290')
+// Outside tests/: other suites walk that tree, and a fixture appearing or vanishing mid-walk
+// failed them (ADEV-311). The script scans this folder through RISK_CONTROLS_EXTRA_TEST_DIR.
+const dir = mkdtempSync(path.join(tmpdir(), 'risk-controls-'))
 
 function run(body: string, name = 'fixture.test.ts') {
   mkdirSync(dir, { recursive: true })
@@ -18,6 +20,7 @@ function run(body: string, name = 'fixture.test.ts') {
       cwd: repo,
       encoding: 'utf8',
       stdio: 'pipe',
+      env: { ...process.env, RISK_CONTROLS_EXTRA_TEST_DIR: dir },
     })
     return ''
   } catch (e) {
