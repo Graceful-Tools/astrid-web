@@ -67,9 +67,16 @@ describe('the ship bot honours the approval (ADEV-482)', () => {
   })
 
   it('holds a .github change until the owner approves, then lands it', () => {
+    const prompt = pr({ mergeStateStatus: 'CLEAN', files: [{ path: '.github/agent-run-prompt.md' }], checks: [{ name: 'ci', bucket: 'pass' }] })
+    expect(landablePullRequests([prompt]).land).toHaveLength(0)
+    expect(landablePullRequests([{ ...prompt, personApproved: true }]).land).toHaveLength(1)
+  })
+
+  it('ADEV-520: a workflow file stays held even when approved, since the bot app cannot merge it', () => {
     const workflow = pr({ mergeStateStatus: 'CLEAN', files: [{ path: '.github/workflows/ci.yml' }], checks: [{ name: 'ci', bucket: 'pass' }] })
-    expect(landablePullRequests([workflow]).land).toHaveLength(0)
-    expect(landablePullRequests([{ ...workflow, personApproved: true }]).land).toHaveLength(1)
+    const decision = landablePullRequests([{ ...workflow, personApproved: true }])
+    expect(decision.land).toHaveLength(0)
+    expect(decision.skipped[0]?.why).toMatch(/person merges this one on GitHub/)
   })
 
   it('approval never lifts a red required gate or a missing handoff', () => {

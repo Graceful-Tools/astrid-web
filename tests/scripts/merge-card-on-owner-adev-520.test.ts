@@ -113,11 +113,23 @@ describe('the ship bot honours the tap on a core PR too (ADEV-520)', () => {
     const pr = (personApproved: boolean) => ({
       number: 173, headRefName: 'agent/claude-code/ADEV-512-board-column-symbol', headRefOid: head, baseRefName: 'main',
       body: '', cloudHandoffValid: true, isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
-      files: [{ path: '.github/workflows/ci.yml' }, { path: 'README.md' }],
+      files: [{ path: '.github/agent-run-prompt.md' }, { path: 'README.md' }],
       checks: [{ name: 'core (linux)', bucket: 'pass' }],
       personApproved,
     }) as Parameters<typeof landableCorePullRequests>[0][number]
     expect(landableCorePullRequests([pr(false)]).land).toEqual([])
     expect(landableCorePullRequests([pr(true)]).land.map(p => p.number)).toEqual([173])
+  })
+
+  it('never lands a workflow file, even approved: the bot app cannot merge one', async () => {
+    const { landableCorePullRequests } = await import('@/scripts/lib/core-handoff')
+    const decision = landableCorePullRequests([{
+      number: 173, headRefName: 'agent/claude-code/ADEV-512-board-column-symbol', headRefOid: head, baseRefName: 'main',
+      body: '', cloudHandoffValid: true, isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
+      files: [{ path: '.github/workflows/ci.yml' }], checks: [{ name: 'core (linux)', bucket: 'pass' }],
+      personApproved: true,
+    } as Parameters<typeof landableCorePullRequests>[0][number]])
+    expect(decision.land).toEqual([])
+    expect(decision.skipped[0]?.why).toMatch(/cannot merge workflow files/)
   })
 })
