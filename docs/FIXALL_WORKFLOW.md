@@ -617,6 +617,13 @@ failed, and move on.
   worker does this too: it hands off with `AWAITING-MERGE: Graceful-Tools/astrid-core#<n> <sha>`
   and the ship workflow merges and completes it (FIXALL_WEB.md → *astrid-core tasks on an
   ephemeral runner*, AWTD-1682).
+- **Core and a client are two tasks, the client one Waiting on the core one** (Jon, 2026-12-01).
+  When a change needs astrid-core first and then a client (a re-pin, a call to the new rule, vendored
+  assets), file the client half as its own task in **Waiting** with `waitOnTaskId` set to the core
+  task (and `keepAssignee` if an agent should pick it up). The ship workflow completes the core task
+  when its PR merges, which is correct, because merged is done for core. The server then moves the
+  client task to Ready, and its PR lands on its own handoff marker. **Never put the client PR on the core task:** the core merge closes
+  that task, and the ship bot then holds the client PR as "no longer eligible" (ADEV-512, held 2.5h).
 - **The Windows board holds Windows-shell work only**: the WinUI app, its packaging, releases and
   machine. When Windows needs a core change, its loop files the core half **Ready on the web board**
   and implements the Windows half against it. It does not do the core half itself.
