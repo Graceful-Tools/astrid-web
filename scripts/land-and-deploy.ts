@@ -49,7 +49,7 @@ import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
-import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, mergeCardForHead, onlyMainMergesSince, personApprovedMerge } from './lib/cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge } from './lib/cloud-handoff'
 import {
   CORE_REPO,
   coreHandoffEligible,
@@ -416,6 +416,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
     if (!commentsResponse.ok) throw new Error(`Cloud handoff comments failed: HTTP ${commentsResponse.status}`)
     const commentsBody = await commentsResponse.json()
+    await returnApprovedTask(task, commentsBody.comments ?? [], auth, options.dryRun)
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
@@ -609,8 +610,13 @@ async function landAndCompleteCore(
         if (put.ok) task.assignee = { id: agentId, email: agentEmail(branchAgent) }
       }
     }
+    await returnApprovedTask(task, comments, auth, options.dryRun)
     const valid = coreHandoffEligible({ repo, pr, listId, task, comments })
-    let resolved: CorePullRequest = { ...pr, cloudHandoffValid: valid }
+    // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
+    let resolved: CorePullRequest = {
+      ...pr, cloudHandoffValid: valid,
+      personApproved: personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid ?? '', task, comments }),
+    }
     if (valid) {
       if (pr.mergeable === 'UNKNOWN') {
         try {
@@ -1128,3 +1134,33 @@ main().catch(error => {
   console.error(`land-and-deploy failed: ${error instanceof Error ? error.message : error}`)
   process.exit(1)
 })
+
+/**
+ * ADEV-520: a task waits on its owner, in Ready, while a merge card is open. Once an owner answers
+ * the newest card "1 — Land it", hand it back, in Doing, to the agent that wrote the card, so the
+ * ordinary eligibility checks that follow see the agent's task again. Updates `task` in place.
+ */
+async function returnApprovedTask(
+  task: { id: string; identifier?: string | null; statusRole?: string | null; assignee?: { id?: string; email?: string | null } | null },
+  comments: Parameters<typeof mergeCardReturn>[0]['comments'],
+  auth: Record<string, string>,
+  dryRun: boolean,
+): Promise<void> {
+  const agentId = mergeCardReturn({ task, comments })
+  if (!agentId) return
+  if (dryRun) {
+    log(`  would hand ${task.identifier ?? task.id} back to ${agentId}: the owner approved its merge card`)
+    return
+  }
+  const put = await fetch(`${API}/api/v1/tasks/${task.id}`, {
+    method: 'PUT',
+    headers: { ...auth, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ assigneeId: agentId, aiAgentId: agentId, statusRole: 'doing' }),
+  })
+  log(`  ${task.identifier ?? task.id}: the owner approved its merge card; back with ${agentId} in Doing (HTTP ${put.status})`)
+  if (!put.ok) return
+  const read = await fetch(`${API}/api/v1/tasks/${task.id}`, { headers: auth })
+  const fresh = read.ok ? ((await read.json()) as { task?: typeof task }).task : undefined
+  task.statusRole = 'doing'
+  task.assignee = fresh?.assignee ?? { id: agentId }
+}

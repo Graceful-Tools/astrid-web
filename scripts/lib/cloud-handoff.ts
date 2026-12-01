@@ -164,14 +164,33 @@ const OPTION_ONE = /^\s*1\s*[\u2014\u2013-]/
  */
 export function personApprovedMerge(input: MergeCardInput): boolean {
   const newest = newestMergeCardForHead(input)
-  if (!newest) return false
+  return newest !== null && ownerTappedAfter(input.task, input.comments, newest)
+}
+
+/**
+ * ADEV-520: where a task goes once its agent has posted a merge card: to the board's owner, in
+ * Ready, so it shows as theirs to answer (Jon, 2026-12-01: "Those should be on me reassigned to me
+ * to provide feedback and moved to ready"). Null when the board has no owner to hand it to.
+ */
+export function mergeCardHandover(task: Pick<CloudHandoffTask, 'lists'>): { assigneeId: string; statusRole: 'ready' } | null {
+  const owner = (task.lists ?? []).map(list => list.ownerId).find((id): id is string => Boolean(id))
+  return owner ? { assigneeId: owner, statusRole: 'ready' } : null
+}
+
+/**
+ * ADEV-520: the agent an approved task goes back to, or null. The owner holds the task in Ready
+ * while the card is open; once an owner answers the newest card "1 — Land it", the ship bot hands
+ * the task back, in Doing, to the AI agent that wrote that card, and the ordinary landing checks
+ * (agent branch, handoff marker, head sha, green checks) decide from there. "2 — Not yet", any
+ * other reply, or no reply leaves it with the owner.
+ */
+export function mergeCardReturn(input: { task: CloudHandoffTask; comments: CloudHandoffComment[] }): string | null {
   const { task, comments } = input
-  const owners = new Set((task.lists ?? []).map(list => list.ownerId).filter(Boolean))
-  return comments.some(comment =>
-    commentTime(comment) > commentTime(newest) &&
-    Boolean(comment.authorId) && owners.has(comment.authorId) &&
-    comment.author != null && comment.author.isAIAgent !== true &&
-    OPTION_ONE.test(comment.content ?? ''))
+  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return null
+  const newest = comments
+    .filter(comment => comment.author?.isAIAgent === true && Boolean(comment.authorId) && REQUEST_LINE.test(comment.content ?? ''))
+    .sort((a, b) => commentTime(b) - commentTime(a))[0]
+  return newest && ownerTappedAfter(task, comments, newest) ? newest.authorId! : null
 }
 
 interface MergeCardInput {
@@ -183,14 +202,41 @@ interface MergeCardInput {
 
 const commentTime = (comment: CloudHandoffComment) => new Date(comment.createdAt ?? 0).getTime()
 
+const REQUEST_LINE = new RegExp(`^${MERGE_APPROVAL_REQUEST}\\s+#(\\d+)\\s+([0-9a-f]{40})\\s*$`, 'm')
+
+const boardOwners = (task: CloudHandoffTask) =>
+  new Set((task.lists ?? []).map(list => list.ownerId).filter((id): id is string => Boolean(id)))
+
+/** ADEV-520: the task waits on its board's owner, who holds it, in Ready, while a card is open. */
+const heldByOwner = (task: CloudHandoffTask) =>
+  Boolean(task.assignee?.id) && boardOwners(task).has(task.assignee!.id!)
+
 /**
- * The assignee's newest MERGE-APPROVAL-REQUEST card for this PR, when it names `headSha`.
+ * Whose card counts: the assignee's, as before; or, while a board owner holds the task (ADEV-520:
+ * the agent hands it over with the card), an AI agent's. Never another person's.
+ */
+const cardAuthorCounts = (task: CloudHandoffTask, comment: CloudHandoffComment) =>
+  Boolean(comment.authorId) && (comment.authorId === task.assignee?.id ||
+    (heldByOwner(task) && comment.author?.isAIAgent === true))
+
+/** An owner's "1 — Land it" after `card`. An agent's comment never counts, whatever it says. */
+const ownerTappedAfter = (task: CloudHandoffTask, comments: CloudHandoffComment[], card: CloudHandoffComment) => {
+  const owners = boardOwners(task)
+  return comments.some(comment =>
+    commentTime(comment) > commentTime(card) &&
+    Boolean(comment.authorId) && owners.has(comment.authorId!) &&
+    comment.author != null && comment.author.isAIAgent !== true &&
+    OPTION_ONE.test(comment.content ?? ''))
+}
+
+/**
+ * The newest MERGE-APPROVAL-REQUEST card for this PR whose author counts, when it names `headSha`.
  * A newer card for another head, or a push after the card, makes it null.
  */
 function newestMergeCardForHead({ prNumber, headSha, task, comments }: MergeCardInput): CloudHandoffComment | null {
-  const requestLine = new RegExp(`^${MERGE_APPROVAL_REQUEST}\\s+#(\\d+)\\s+([0-9a-f]{40})\\s*$`, 'm')
+  const requestLine = REQUEST_LINE
   const newest = comments
-    .filter(comment => comment.authorId && comment.authorId === task.assignee?.id)
+    .filter(comment => cardAuthorCounts(task, comment))
     .map(comment => ({ comment, match: requestLine.exec(comment.content ?? '') }))
     .filter(({ match }) => match && Number(match[1]) === prNumber)
     .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]
