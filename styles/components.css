@@ -325,6 +325,18 @@ html, body {
   );
 }
 
+/* The add field lines up with the cards (ADEV-497, iOS BoardColumnGeometry): its bar takes the
+   well's inset, so the field's edge is a card's edge, and its control is padded by a card's
+   hairline and padding, so it starts where a card's control starts. The control is already a
+   leading control wide (components/quick-add.tsx). */
+.board-column-quick-add {
+  padding-inline: calc(var(--board-column-wall) + var(--board-column-body-padding-x));
+}
+
+.board-column-quick-add .quick-add {
+  padding-left: calc(var(--hairline-width) + var(--board-card-padding-x));
+}
+
 .board-column-header-lead {
   column-gap: var(--astrid-layout-comfortable-row-gap);
 }
