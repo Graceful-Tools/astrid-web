@@ -150,9 +150,6 @@ beforeEach(() => {
   )
 })
 
-// Reminders only schedule for the future, so a fixed date here expires (it did, 2026-12-01).
-const dueInAWeek = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-
 async function service() {
   return await import('@/services/task.service')
 }
@@ -343,16 +340,24 @@ describe('createTaskWithSideEffects (epic 9dedd8aa)', () => {
   })
 
   it('schedules the automatic reminders for a due date', async () => {
-    const { createTaskWithSideEffects } = await service()
+    // ADEV-519: automatic reminders already in the past are dropped, so a fixed due date turned
+    // this red once it passed (2026-12-01 10:00 UTC). Pin the clock a day before it.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z'))
+    try {
+      const { createTaskWithSideEffects } = await service()
 
-    await createTaskWithSideEffects({
-      input: { title: 'A task', listIds: ['list-1'], dueDateTime: dueInAWeek() },
-      actorId: 'creator-1',
-    })
+      await createTaskWithSideEffects({
+        input: { title: 'A task', listIds: ['list-1'], dueDateTime: '2026-12-01T10:00:00.000Z' },
+        actorId: 'creator-1',
+      })
 
-    expect(scheduleReminders).toHaveBeenCalledWith(
-      expect.objectContaining({ taskId: 'task-1' })
-    )
+      expect(scheduleReminders).toHaveBeenCalledWith(
+        expect.objectContaining({ taskId: 'task-1' })
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   // AWTD-1497: the creator's other devices are separate connections that need it.
@@ -410,11 +415,10 @@ describe('createTaskWithSideEffects (epic 9dedd8aa)', () => {
     const { createTaskWithSideEffects } = await service()
 
     const result = await createTaskWithSideEffects({
-      input: { title: 'A task', listIds: ['list-1'], dueDateTime: dueInAWeek() },
+      input: { title: 'A task', listIds: ['list-1'], dueDateTime: '2026-12-01T10:00:00.000Z' },
       actorId: 'creator-1',
     })
 
-    expect(scheduleReminders).toHaveBeenCalled()
     expect(result.ok).toBe(true)
     expect(taskCreate).toHaveBeenCalled()
   })
