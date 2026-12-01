@@ -25,7 +25,7 @@ interface BoardColumnQuickAddProps {
 export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCreateTask, testId }: BoardColumnQuickAddProps) {
   const [draft, setDraft] = React.useState("")
   return (
-    <div className="shrink-0 border-t theme-border p-2" data-testid={testId}>
+    <div className="shrink-0 border-t theme-border py-2 board-column-quick-add" data-testid={testId}>
       <AddTaskInput
         variant="inline"
         selectedListId={listId ?? ""}
