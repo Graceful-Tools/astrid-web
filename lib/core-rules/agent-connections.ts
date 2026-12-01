@@ -104,13 +104,17 @@ export interface CoreConnectionEntry {
 
 /**
  * The door to ask: the browser door when it has loaded and answers `kind`, else the Node package
- * when this is Node, else null.
+ * when this is Node, else null. Any rule asked from code that runs on both sides uses it
+ * (lib/board-column-symbol.ts, ADEV-512).
  */
-export function agentConnectionsDoor(kind: string): RunJson | null {
+export function coreRulesDoor(kind: string): RunJson | null {
   const browser = browserCoreRules()
   if (browser?.answers(kind)) return browser.runJson
   return nodeDoor()
 }
+
+/** {@link coreRulesDoor}, under the name the Agents & Connections callers use. */
+export const agentConnectionsDoor = coreRulesDoor
 
 type BuiltinHost = { process?: { getBuiltinModule?: (id: string) => unknown; cwd?: () => string } }
 
