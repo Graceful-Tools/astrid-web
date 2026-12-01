@@ -11,7 +11,6 @@ const repo = path.resolve(__dirname, '../..')
 const dir = path.join(repo, 'tests', 'tmp-adev-290')
 
 function run(body: string, name = 'fixture.test.ts') {
-  rmSync(dir, { recursive: true, force: true })
   mkdirSync(dir, { recursive: true })
   writeFileSync(path.join(dir, name), body)
   try {
@@ -63,6 +62,7 @@ describe('check-test-risk-controls skip classification (ADEV-290)', () => {
 
   it('reads .tsx test files, JSX included, and reports the line', () => {
     const out = run(`const el = <div />\n\nit.skip('x', () => el)\n`, 'fixture.test.tsx')
+    rmSync(path.join(dir, 'fixture.test.tsx'), { force: true })
     expect(out).toContain('fixture.test.tsx:3')
   })
 })
