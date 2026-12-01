@@ -11,7 +11,7 @@
  */
 
 /** Why the server put a task in front of a person. */
-export const TASK_ATTENTION_REASONS = ['agent_stalled', 'agent_wake_capped'] as const
+export const TASK_ATTENTION_REASONS = ['agent_stalled', 'agent_wake_capped', 'agent_question'] as const
 
 export type TaskAttentionReason = (typeof TASK_ATTENTION_REASONS)[number]
 
@@ -98,6 +98,22 @@ export function attentionClearFor(
     (has('completed') && data.completed === true) ||
     (has('assigneeId') && (data.assigneeId ?? null) !== (existing.assigneeId ?? null))
   return leaves ? { attentionReason: null, attentionAt: null } : {}
+}
+
+/**
+ * An agent's hand-back is astrid-core's `handBack` write: no status, assigned to a person. It
+ * carries `agent_question`, so the card floats and says why (ADEV-505). Only an agent's write
+ * counts: a person parking their own note in the Inbox asked nobody anything. Null when the
+ * update is not a hand-back.
+ */
+export function attentionSetFor(
+  data: Record<string, unknown>,
+  input: { actorIsAgent: boolean; assigneeIsPerson: boolean; now?: Date },
+): { attentionReason: 'agent_question'; attentionAt: Date } | null {
+  if (!input.actorIsAgent || !input.assigneeIsPerson) return null
+  if (!Object.hasOwn(data, 'statusRole') || (data.statusRole ?? null) !== null) return null
+  if (data.completed === true || typeof data.assigneeId !== 'string' || !data.assigneeId) return null
+  return { attentionReason: 'agent_question', attentionAt: input.now ?? new Date() }
 }
 
 /**
