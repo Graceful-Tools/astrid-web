@@ -65,6 +65,7 @@ import {
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
 import { reworkComment, reworkReason } from './lib/pr-rework'
+import { readPrChecks } from './lib/land-and-deploy'
 import { boardTasksUrl } from './lib/board-read-url'
 import { loadScriptEnv } from './lib/load-env'
 import type { OrchestrationPolicy } from '@/lib/orchestration-policy'
@@ -448,27 +449,8 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
       }
     }
 
-    return { ...resolved, checks: prChecks(args => run('gh', args), [String(pr.number)]) }
+    return { ...resolved, checks: readPrChecks(args => run('gh', args), [String(pr.number)]) }
   })
-}
-
-/**
- * `gh pr checks --json name,bucket,workflow` for one PR. It exits non-zero when any check is
- * failing, which is a verdict and not an error, so its output is read either way.
- */
-function prChecks(gh: (args: string[]) => string, args: string[]): Array<{ name: string; bucket: string; workflow?: string }> {
-  let raw = '[]'
-  try {
-    raw = gh(['pr', 'checks', ...args, '--json', 'name,bucket,workflow'])
-  } catch (error) {
-    const stdout = (error as { stdout?: Buffer | string }).stdout
-    if (stdout) raw = stdout.toString()
-  }
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return []
-  }
 }
 
 /** `gh` against the core repo, with its own token when the ship job holds one (AWTD-1682). */
@@ -598,7 +580,7 @@ async function landAndCompleteCore(
             // Still UNKNOWN: the decision treats that as a wait.
           }
         }
-        routine.checks = prChecks(gh, [String(pr.number), '--repo', repo])
+        routine.checks = readPrChecks(gh, [String(pr.number), '--repo', repo])
         prs.push(routine)
       } else prs.push(pr)
       continue
@@ -638,7 +620,7 @@ async function landAndCompleteCore(
           // Still UNKNOWN: the decision treats that as a wait.
         }
       }
-      resolved.checks = prChecks(gh, [String(pr.number), '--repo', repo])
+      resolved.checks = readPrChecks(gh, [String(pr.number), '--repo', repo])
     }
     prs.push(resolved)
   }
