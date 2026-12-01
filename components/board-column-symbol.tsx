@@ -13,7 +13,7 @@ import React from "react"
 import type { BoardColumnSymbolName } from "@/lib/board-column-symbol"
 
 export const GEAR_TURN_MS = 8000
-export const HOURGLASS_FLIP_MS = 4000
+export const HOURGLASS_CYCLE_MS = 5000
 
 /** A negative delay puts the animation where the shared clock says it is. */
 export function gearAnimationDelayMs(nowMs: number): number {
@@ -75,25 +75,33 @@ function Glyph({ name }: { name: BoardColumnSymbolName }) {
 }
 
 /**
- * The empty-column picture for Doing and Waiting (replaces the mascot frame, which drew a clock
- * for Waiting): the same glyph, large, a gear that turns and an hourglass that flips. Both stand
- * still under `prefers-reduced-motion` (`.board-empty-glyph-*` in styles/components.css).
+ * The badge an empty Doing or Waiting column lays over the mascot frame's top-right corner
+ * (ADEV-501). The frames bake in a progress bar (Doing) and a clock (Waiting); a patch the colour
+ * of the frame's background covers them and a living picture takes their place: a gear that turns,
+ * an hourglass whose sand pours and which then flips. Both stand still under
+ * `prefers-reduced-motion` (`.board-empty-badge-*` in styles/components.css).
  */
-export function BoardEmptyGlyph({ name }: { name: "doing" | "waiting" }) {
+export function BoardEmptyBadge({ name }: { name: "doing" | "waiting" }) {
   return (
-    <svg
-      data-testid="board-empty-glyph"
-      data-symbol={name}
-      aria-hidden="true"
-      viewBox="0 0 24 24"
-      className={`board-empty-glyph ${name === "doing" ? "board-empty-glyph-gear" : "board-empty-glyph-hourglass"}`}
-      style={{
-        "--board-empty-gear-turn": `${GEAR_TURN_MS}ms`,
-        "--board-empty-hourglass-flip": `${HOURGLASS_FLIP_MS}ms`,
-      } as React.CSSProperties}
-    >
-      <Glyph name={name} />
-    </svg>
+    <span data-testid="board-empty-badge" data-symbol={name} aria-hidden="true" className="board-empty-badge">
+      <svg
+        viewBox="0 0 24 24"
+        className={name === "doing" ? "board-empty-badge-gear" : "board-empty-badge-hourglass"}
+        style={{
+          "--board-empty-gear-turn": `${GEAR_TURN_MS}ms`,
+          "--board-empty-hourglass-cycle": `${HOURGLASS_CYCLE_MS}ms`,
+        } as React.CSSProperties}
+      >
+        <Glyph name={name} />
+        {name === "waiting" ? (
+          <g stroke="none" fill="currentColor">
+            <polygon className="board-empty-sand-top" points="8.6,5 15.4,5 12,11.6" />
+            <rect className="board-empty-sand-stream" x="11.7" y="12" width="0.6" height="6.5" />
+            <polygon className="board-empty-sand-bottom" points="8,20.4 16,20.4 12,14.6" />
+          </g>
+        ) : null}
+      </svg>
+    </span>
   )
 }
 

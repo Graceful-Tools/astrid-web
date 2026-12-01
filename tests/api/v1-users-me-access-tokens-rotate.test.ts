@@ -49,7 +49,8 @@ const mockAuth = vi.mocked(authenticateAPI)
 const user = { id: 'owner-id', email: 'jon@example.com', name: 'Jon', isAIAgent: false }
 const session = { userId: 'owner-id', source: 'session' as const, scopes: ['*'], isAIAgent: false, user }
 
-const CREATED = new Date('2026-11-01T00:00:00Z')
+// Relative to now: a fixed date makes the fixture token expire, and this test fail, on a calendar day (ADEV-501 run, 2026-11-30).
+const CREATED = new Date(Date.now() - 24 * 60 * 60 * 1000)
 const oldToken = {
   id: 'tok-old',
   permissions: ['read'],
