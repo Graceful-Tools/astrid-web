@@ -150,6 +150,9 @@ beforeEach(() => {
   )
 })
 
+// Reminders only schedule for the future, so a fixed date here expires (it did, 2026-12-01).
+const dueInAWeek = () => new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
+
 async function service() {
   return await import('@/services/task.service')
 }
@@ -343,7 +346,7 @@ describe('createTaskWithSideEffects (epic 9dedd8aa)', () => {
     const { createTaskWithSideEffects } = await service()
 
     await createTaskWithSideEffects({
-      input: { title: 'A task', listIds: ['list-1'], dueDateTime: '2026-12-01T10:00:00.000Z' },
+      input: { title: 'A task', listIds: ['list-1'], dueDateTime: dueInAWeek() },
       actorId: 'creator-1',
     })
 
@@ -407,10 +410,11 @@ describe('createTaskWithSideEffects (epic 9dedd8aa)', () => {
     const { createTaskWithSideEffects } = await service()
 
     const result = await createTaskWithSideEffects({
-      input: { title: 'A task', listIds: ['list-1'], dueDateTime: '2026-12-01T10:00:00.000Z' },
+      input: { title: 'A task', listIds: ['list-1'], dueDateTime: dueInAWeek() },
       actorId: 'creator-1',
     })
 
+    expect(scheduleReminders).toHaveBeenCalled()
     expect(result.ok).toBe(true)
     expect(taskCreate).toHaveBeenCalled()
   })
