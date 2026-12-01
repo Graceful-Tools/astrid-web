@@ -62,6 +62,19 @@ describe('connection catalog (ADEV-412)', () => {
     expect(entries[0].snippet({ origin: 'https://example.test', mailbox: 'claude' })).toContain('ASTRID_CLIENT_ID')
   })
 
+  // ADEV-512: core's re-pin ships the Actions gate as a `template` with `{mailbox}` in it.
+  it('fills every placeholder in a copied template, the mailbox included', () => {
+    const entry = connectionEntry('github-actions')!
+    const copilot = entry.snippet({ origin: 'https://example.test', mailbox: 'copilot' })
+    expect(copilot).not.toMatch(/\{(mailbox|origin)\}/)
+    expect(copilot).toContain('--agent copilot')
+    expect(copilot).toContain('ASTRID_API_URL: https://example.test')
+    expect(entry.snippet({ origin: 'https://example.test' })).toContain('--agent claude')
+    for (const e of connectionCatalog()) {
+      expect(e.snippet({ origin: 'https://example.test', mailbox: 'claude' }), e.id).not.toMatch(/\{(mailbox|origin)\}/)
+    }
+  })
+
   it('feeds the old catalogs instead of repeating them', () => {
     expect(oauthClientPreset('githubActions', 'claude').name).toContain(connectionEntry('github-actions')!.name)
     expect(OAUTH_REDIRECT_PRESETS.vscodeCopilot).toEqual(connectionEntry('copilot')!.redirectUris)

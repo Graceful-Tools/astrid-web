@@ -107,7 +107,9 @@ function renderSnippet(snippet: CoreSnippet): ConnectionEntry['snippet'] {
     case 'actionsQueueGate':
       return ({ origin, mailbox }) => actionsQueueGateWorkflow({ origin, mailbox: mailbox ?? 'claude' }).content
     case 'template':
-      return ({ origin }) => snippet.text.split('{origin}').join(origin)
+      // Core's templates carry `{origin}` and `{mailbox}` (the Actions gate, since core 7ae1f800).
+      return ({ origin, mailbox }) =>
+        snippet.text.split('{origin}').join(origin).split('{mailbox}').join(mailbox ?? 'claude')
     case 'literal':
       return () => snippet.text
   }

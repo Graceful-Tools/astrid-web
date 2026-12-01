@@ -8,7 +8,10 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import * as glue from '@/packages/astrid-rules/web/astrid_rules_wasm.js'
+import { coreRulesDoor } from '@/lib/core-rules/agent-connections'
+import { loadBrowserCoreRules, resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
 import {
   boardColumnSymbol,
   boardColumnSymbolFallback,
@@ -25,7 +28,44 @@ const fixture = JSON.parse(
   readFileSync(join(process.cwd(), 'packages/astrid-rules/fixtures/board-column-symbol.json'), 'utf8'),
 ) as { cases: Case[] }
 
-afterEach(() => resetBoardColumnSymbolForTests())
+glue.initSync({ module: readFileSync(join(process.cwd(), 'packages/astrid-rules/web/astrid_rules_wasm_bg.wasm')) })
+
+const ask = (runJson: (r: string) => string, c: Case) =>
+  JSON.parse(runJson(JSON.stringify({ kind: 'boardColumnSymbol', id: c.request.id, columnKind: c.request.columnKind })))
+
+afterEach(() => {
+  resetBoardColumnSymbolForTests()
+  resetBrowserCoreRulesForTests()
+})
+
+describe('both committed builds answer the fixture themselves, with no fallback (ADEV-512)', () => {
+  it('the browser build advertises boardColumnSymbol', () => {
+    expect(glue.kinds()).toContain('boardColumnSymbol')
+  })
+
+  it.each(fixture.cases.map((c) => [c.name, c] as const))('the Node build answers %s', (_name, c) => {
+    const node = coreRulesDoor('boardColumnSymbol')
+    expect(node).not.toBeNull()
+    expect(ask(node!, c)).toEqual(c.answer)
+  })
+
+  it.each(fixture.cases.map((c) => [c.name, c] as const))('the browser build answers %s', (_name, c) => {
+    expect(ask(glue.runJson, c)).toEqual(c.answer)
+  })
+
+  it('once the browser door loads, the wrapper asks it', async () => {
+    const runJson = vi.fn((request: string) => glue.runJson(request))
+    const door = await loadBrowserCoreRules({
+      enabled: true,
+      load: async () => ({ default: async () => undefined, runJson, kinds: () => glue.kinds() }),
+    })
+    expect(door).not.toBeNull()
+    resetBoardColumnSymbolForTests()
+    const c = fixture.cases[0]
+    expect(boardColumnSymbol({ id: c.request.id, kind: c.request.columnKind })).toBe(c.answer.value)
+    expect(runJson).toHaveBeenCalledWith(expect.stringContaining('"boardColumnSymbol"'))
+  })
+})
 
 describe('boardColumnSymbol is asked of astrid-core (ADEV-512)', () => {
   it('has fixture cases to replay', () => {
