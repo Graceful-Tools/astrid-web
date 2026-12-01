@@ -8,6 +8,7 @@ import {
   EXPIRED_LEASE_MARKER,
   STALLED_LEASE_LIMIT,
   attentionClearFor,
+  attentionSetFor,
   escalationComment,
   floatAttentionFirst,
   leaseExpiriesWithoutProgress,
@@ -105,5 +106,28 @@ describe('stuck task escalation: what a card shows', () => {
   it('the comment says why, and starts with the marker the count reads', () => {
     expect(escalationComment('agent_stalled', { expiries: 2 })).toMatch(/^🙋 Moved to the Inbox: .*2 times in a row/)
     expect(escalationComment('agent_wake_capped').startsWith(ESCALATION_MARKER)).toBe(true)
+  })
+})
+
+describe('ADEV-505: an agent hand-back carries agent_question', () => {
+  const handBack = { statusRole: null, assigneeId: 'jon' }
+  const agentWrites = { actorIsAgent: true, assigneeIsPerson: true, now: at(0) }
+
+  it('sets the reason and time when an agent hands a task to a person', () => {
+    expect(attentionSetFor(handBack, agentWrites)).toEqual({ attentionReason: 'agent_question', attentionAt: at(0) })
+  })
+
+  it('does not when a person writes it, the assignee is an agent, or the write is not a hand-back', () => {
+    expect(attentionSetFor(handBack, { ...agentWrites, actorIsAgent: false })).toBeNull()
+    expect(attentionSetFor(handBack, { ...agentWrites, assigneeIsPerson: false })).toBeNull()
+    expect(attentionSetFor({ statusRole: 'ready', assigneeId: 'jon' }, agentWrites)).toBeNull()
+    expect(attentionSetFor({ assigneeId: 'jon' }, agentWrites)).toBeNull()
+    expect(attentionSetFor({ statusRole: null, assigneeId: 'jon', completed: true }, agentWrites)).toBeNull()
+  })
+
+  it('draws on an open Inbox card and ends when the task gets a status', () => {
+    const card = { statusRole: null, completed: false, attentionReason: 'agent_question', attentionAt: at(0) }
+    expect(taskAttention(card)?.reason).toBe('agent_question')
+    expect(attentionClearFor(card, { statusRole: 'ready' })).toEqual({ attentionReason: null, attentionAt: null })
   })
 })

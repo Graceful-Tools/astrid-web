@@ -262,7 +262,8 @@
       "completedPill": "✓ on {date}",
       "attentionLabel": "Needs you",
       "attentionAgentStalled": "Agent stopped without finishing · {age}",
-      "attentionAgentWakeCapped": "Agents kept waking each other · {age}"
+      "attentionAgentWakeCapped": "Agents kept waking each other · {age}",
+      "attentionAgentQuestion": "Agent has a question for you · {age}"
     },
     "dropToPlaceFirst": "Drop here to place the first task",
     "decision": {

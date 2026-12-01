@@ -262,7 +262,8 @@
       "completedPill": "✓ il {date}",
       "attentionLabel": "Serve il tuo intervento",
       "attentionAgentStalled": "L’agente si è fermato senza finire · {age}",
-      "attentionAgentWakeCapped": "Gli agenti continuavano a svegliarsi a vicenda · {age}"
+      "attentionAgentWakeCapped": "Gli agenti continuavano a svegliarsi a vicenda · {age}",
+      "attentionAgentQuestion": "L’agente ha una domanda per te · {age}"
     },
     "dropToPlaceFirst": "Rilascia qui per posizionare la prima attività",
     "decision": {

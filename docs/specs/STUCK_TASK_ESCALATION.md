@@ -117,9 +117,9 @@ string there, not an enum, so a new reason is kept rather than dropped. Additive
 - **Liveness on Doing cards** (a ring on the avatar while a heartbeat is live). The lease fields
   are already on the wire; it is a client-only follow-up.
 - **"Slow" cue for a person's old Doing card.** Needs a per-board notion of typical time in lane.
-- **Explicit hand-backs in the same treatment.** A question an agent handed back sits in the
-  Inbox assigned to you but carries no `attentionReason`, so it is not floated or labelled yet.
-  Setting a reason (`agent_question`) from the hand-back write is the natural next step.
+- **Explicit hand-backs on iOS.** Web sets `agent_question` on an agent's hand-back to a person
+  (ADEV-505, `attentionSetFor` in `updateTaskWithSideEffects`) and draws "Agent has a question for
+  you" (`tasks.board.attentionAgentQuestion`). iOS needs `board.card.attention_agent_question`.
 - **The rule in astrid-core.** The decision is server-side only, so it lives in astrid-web beside
   the lease rules it extends. The client half (`taskAttention`, float-first) is small enough to
   mirror; if a third client copies it, move it to `astrid_rules::board`.
