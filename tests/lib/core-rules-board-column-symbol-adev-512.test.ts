@@ -1,0 +1,70 @@
+// @vitest-environment node
+/**
+ * ADEV-512: which symbol leads a board column's header is astrid-core's rule
+ * (`astrid_rules::board::board_column_symbol`, the door's `boardColumnSymbol`, register row DS41).
+ * Web asks it, and keeps its table only as the fail-safe for a page drawn before the browser door
+ * has loaded. The fixture is packages/astrid-rules/fixtures/board-column-symbol.json, generated in
+ * core; both paths must answer it, so the server's render and the browser's first render agree.
+ */
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  boardColumnSymbol,
+  boardColumnSymbolFallback,
+  resetBoardColumnSymbolForTests,
+} from '@/lib/board-column-symbol'
+
+interface Case {
+  name: string
+  request: { kind: string; id: string; columnKind: 'inbox' | 'status' | 'done' }
+  answer: { ok: true; value: string | null }
+}
+
+const fixture = JSON.parse(
+  readFileSync(join(process.cwd(), 'packages/astrid-rules/fixtures/board-column-symbol.json'), 'utf8'),
+) as { cases: Case[] }
+
+afterEach(() => resetBoardColumnSymbolForTests())
+
+describe('boardColumnSymbol is asked of astrid-core (ADEV-512)', () => {
+  it('has fixture cases to replay', () => {
+    expect(fixture.cases.length).toBeGreaterThanOrEqual(8)
+  })
+
+  it.each(fixture.cases.map((c) => [c.name, c] as const))('core answers %s as recorded', (_name, c) => {
+    const column = { id: c.request.id, kind: c.request.columnKind }
+    expect(boardColumnSymbol(column)).toBe(c.answer.value)
+  })
+
+  it.each(fixture.cases.map((c) => [c.name, c] as const))('the fallback answers %s the same way', (_name, c) => {
+    const column = { id: c.request.id, kind: c.request.columnKind }
+    expect(boardColumnSymbolFallback(column)).toBe(c.answer.value)
+  })
+
+  it('returns what the core answers, not its own table', () => {
+    const asked: unknown[] = []
+    resetBoardColumnSymbolForTests((request) => {
+      asked.push(JSON.parse(request))
+      return JSON.stringify({ ok: true, value: 'waiting' })
+    })
+    expect(boardColumnSymbol({ id: 'ready', kind: 'status' })).toBe('waiting')
+    expect(asked).toEqual([{ kind: 'boardColumnSymbol', id: 'ready', columnKind: 'status' }])
+  })
+
+  it('falls back to its table when no door can answer', () => {
+    resetBoardColumnSymbolForTests(null)
+    expect(boardColumnSymbol({ id: 'doing', kind: 'status' })).toBe('doing')
+  })
+
+  it('falls back when the core refuses or answers something that is not a symbol', () => {
+    resetBoardColumnSymbolForTests(() => JSON.stringify({ ok: false, error: { kind: 'unknown variant' } }))
+    expect(boardColumnSymbol({ id: 'virtual-inbox', kind: 'inbox' })).toBe('ideas')
+    resetBoardColumnSymbolForTests(() => JSON.stringify({ ok: true, value: 'sparkles' }))
+    expect(boardColumnSymbol({ id: 'virtual-done', kind: 'done' })).toBe('done')
+    resetBoardColumnSymbolForTests(() => {
+      throw new Error('trap')
+    })
+    expect(boardColumnSymbol({ id: 'my-column', kind: 'status' })).toBeNull()
+  })
+})

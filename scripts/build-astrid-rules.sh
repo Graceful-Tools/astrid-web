@@ -35,6 +35,12 @@
 #   fixtures/hand-back.json   (core-owned, ADEV-399; Reply, Reassign & Ready target; tests/lib/core-rules-hand-back-adev-408.test.ts)
 #   fixtures/agents-connections.json (core-owned, ADEV-441; Agents & Connections rules; tests/lib/core-rules-agents-connections-adev-441.test.ts)
 #   fixtures/decisions.json  (tests/lib/core-rules-decisions-parity.test.ts, AWTD-1626)
+#   fixtures/board-column-symbol.json (core-owned, ADEV-512; which symbol leads a board column's header;
+#                             tests/lib/core-rules-board-column-symbol-adev-512.test.ts)
+#   board-state/*.svg         the board header's state symbols, one drawing for every client (core
+#                             design/assets/board-state/, DS40/DS41); components/board-column-symbol.tsx
+#                             draws them inline, and tests/components/board-header-ios-art-adev-497.test.tsx
+#                             holds it to these files
 #   brand/schema.json         the brand profile schema (tests/brands/core-brand-schema-awtd-1589.test.ts)
 #
 # The browser build is ~187 KB brotli (Jon accepted that size on 2026-11-17, task 4d05306d), and
@@ -88,9 +94,14 @@ cp -R "$out/node" "$pkg/node"
 cp -R "$out/web" "$pkg/web"
 # The glue is CommonJS; say so, so a "type": "module" anywhere above it cannot change how it loads.
 printf '{ "type": "commonjs" }\n' >"$pkg/node/package.json"
-for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects orchestration results tradeoff hand-back agents-connections; do
+for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects orchestration results tradeoff hand-back agents-connections board-column-symbol; do
   cp "$tree/contracts/fixtures/$fixture.json" "$pkg/fixtures/$fixture.json"
 done
+# The board header's shared art at that revision (ADEV-512): the component inlines it, and a test
+# holds the inline drawing to these files.
+rm -rf "$pkg/board-state"
+mkdir -p "$pkg/board-state"
+cp "$tree"/design/assets/board-state/board-state-*.svg "$pkg/board-state/"
 # The brand profile schema at that revision: tests/brands/core-brand-schema-awtd-1589.test.ts
 # holds web's profiles and env keys to it (AWTD-1589).
 mkdir -p "$pkg/brand"
