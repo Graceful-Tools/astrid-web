@@ -412,15 +412,24 @@ describe('createTaskWithSideEffects (epic 9dedd8aa)', () => {
     recordTaskCreationComment.mockRejectedValueOnce(new Error('comment table gone'))
     syncManualSortMemberships.mockRejectedValueOnce(new Error('redis gone'))
     scheduleReminders.mockRejectedValueOnce(new Error('queue gone'))
-    const { createTaskWithSideEffects } = await service()
+    // ADEV-519: past reminders are dropped, so without a pinned clock the fixed due date stopped
+    // reaching scheduleReminders once it passed, and the failing-reminder path went untested.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-30T10:00:00.000Z'))
+    try {
+      const { createTaskWithSideEffects } = await service()
 
-    const result = await createTaskWithSideEffects({
-      input: { title: 'A task', listIds: ['list-1'], dueDateTime: '2026-12-01T10:00:00.000Z' },
-      actorId: 'creator-1',
-    })
+      const result = await createTaskWithSideEffects({
+        input: { title: 'A task', listIds: ['list-1'], dueDateTime: '2026-12-01T10:00:00.000Z' },
+        actorId: 'creator-1',
+      })
 
-    expect(result.ok).toBe(true)
-    expect(taskCreate).toHaveBeenCalled()
+      expect(scheduleReminders).toHaveBeenCalled()
+      expect(result.ok).toBe(true)
+      expect(taskCreate).toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('returns the winner when a concurrent retry wins the unique constraint', async () => {
