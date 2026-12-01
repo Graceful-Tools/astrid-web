@@ -373,7 +373,9 @@ to use them:
 - **A dated Ready task is moved to Waiting** by the server until its date (the date is its
   condition).
 - **Waiting on a person is not Waiting.** It is the **Inbox** (no status), assigned to that
-  person (*A human reply resumes an explicit handback*, below).
+  person (*A human reply resumes an explicit handback*, below). The server puts a task there
+  itself when it keeps failing: a second expired lease in a row, or agents hitting the wake cap
+  ([Stuck task escalation](./specs/STUCK_TASK_ESCALATION.md)).
 - **Finished work awaiting its release stays in Doing** — web with `AWAITING-DEPLOY: <sha>`
   (*Deploying is part of finishing*), iOS/Mac with `**Awaiting build:**`.
   A board may add the optional **Testing** preset column ("Deploying, in canary, or in an

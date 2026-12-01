@@ -259,7 +259,10 @@
       "addTaskTo": "{name}에 작업 추가",
       "addTaskPlaceholder": "작업 추가",
       "completedOn": "{date}에 완료",
-      "completedPill": "✓ {date}"
+      "completedPill": "✓ {date}",
+      "attentionLabel": "확인이 필요함",
+      "attentionAgentStalled": "에이전트가 완료하지 못하고 멈춤 · {age}",
+      "attentionAgentWakeCapped": "에이전트들이 서로를 계속 깨움 · {age}"
     },
     "dropToPlaceFirst": "여기에 놓아 첫 번째 작업 배치",
     "decision": {

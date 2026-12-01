@@ -259,7 +259,10 @@
       "addTaskTo": "Add task to {name}",
       "addTaskPlaceholder": "Add a task",
       "completedOn": "Completed {date}",
-      "completedPill": "✓ on {date}"
+      "completedPill": "✓ on {date}",
+      "attentionLabel": "Needs you",
+      "attentionAgentStalled": "Agent stopped without finishing · {age}",
+      "attentionAgentWakeCapped": "Agents kept waking each other · {age}"
     },
     "dropToPlaceFirst": "Drop here to place the first task",
     "decision": {

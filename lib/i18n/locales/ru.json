@@ -259,7 +259,10 @@
       "addTaskTo": "Добавить задачу в «{name}»",
       "addTaskPlaceholder": "Добавить задачу",
       "completedOn": "Выполнено {date}",
-      "completedPill": "✓ {date}"
+      "completedPill": "✓ {date}",
+      "attentionLabel": "Нужно ваше участие",
+      "attentionAgentStalled": "Агент остановился, не закончив · {age}",
+      "attentionAgentWakeCapped": "Агенты будили друг друга · {age}"
     },
     "dropToPlaceFirst": "Перетащите сюда, чтобы разместить первую задачу",
     "decision": {

@@ -9,6 +9,7 @@ import { BoardColumn } from "@/components/board-column"
 import { sortTasksForList } from "@/lib/task-sort"
 import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
 import { sortDoneColumnTasks } from "@/lib/board-done-column"
+import { floatAttentionFirst } from "@/lib/task-attention"
 import { useDoneSince } from "@/hooks/use-done-since"
 import { filterDoneSince } from "@/lib/board-done-since"
 import type { Task, TaskList, User } from "@/types/task"
@@ -347,7 +348,10 @@ export function ProjectStatusBoard({
           // Done is newest-completed first whatever the list's sort — the
           // same on every client (lib/board-done-column.ts).
           // The period filters the cards as well as the count (ADEV-133).
-          const tasksForColumn = isDoneColumn ? sortDoneColumnTasks(filterDoneSince(inColumn, doneSince)) : inColumn
+          // Inbox cards the server escalated come first, whatever the list's sort (lib/task-attention.ts).
+          const tasksForColumn = isDoneColumn
+            ? sortDoneColumnTasks(filterDoneSince(inColumn, doneSince))
+            : column.kind === 'inbox' ? floatAttentionFirst(inColumn) : inColumn
 
           return (
             <BoardColumn

@@ -3,6 +3,7 @@ import type { AuthContext } from '@/lib/api-auth-middleware'
 import type { RuntimeBindingDenial } from '@/lib/ai/runtime-binding-resolver'
 import { DOING_STATUS_ROLE } from '@/lib/task-status'
 import { REDO_CLAIM_MARKER } from '@/lib/fixall-claim'
+import { EXPIRED_LEASE_MARKER, leaseExpiryEscalates } from '@/lib/task-attention'
 
 export const AGENT_TASK_CLAIM_ACTIONS = ['claim', 'resume', 'release', 'heartbeat'] as const
 
@@ -66,6 +67,11 @@ export interface ExpiredLeaseTask {
    * it is finished and stays in Doing, assigned, until the ship workflow lands it.
    */
   awaitingHandoff?: boolean
+  /**
+   * Lease expiries on this task since a person last stepped in (`leaseExpiriesWithoutProgress`).
+   * Absent means "not counted": the task is released as before, never escalated.
+   */
+  priorExpiries?: number
 }
 
 const HANDOFF_LINE = /^\s*awaiting-(?:deploy|merge):\s*\S+/i
@@ -98,6 +104,11 @@ export function hasCurrentHandoffMarker(
 export type ExpiredLeaseDecision =
   /** The holder still owns it in Doing: back to Ready, with these assignees. */
   | { kind: 'release'; assigneeId: string | null; assigneeIds: string[] }
+  /**
+   * It has stalled once too often (docs/specs/STUCK_TASK_ESCALATION.md): to the Inbox, for a
+   * person. `assigneeIds` is everyone but the holder; the service puts the escalation target first.
+   */
+  | { kind: 'escalate'; assigneeIds: string[] }
   /** It moved on (done, another lane, another owner): only the lease goes. */
   | { kind: 'clear' }
 
@@ -115,6 +126,9 @@ export function decideExpiredLease(task: ExpiredLeaseTask): ExpiredLeaseDecision
     return { kind: 'clear' }
   }
   if (task.awaitingHandoff) return { kind: 'clear' }
+  if (task.priorExpiries !== undefined && leaseExpiryEscalates(task.priorExpiries)) {
+    return { kind: 'escalate', assigneeIds: task.assigneeIds.filter(id => id !== holder) }
+  }
   if (!task.enrolled) {
     return { kind: 'release', assigneeId: task.assigneeId, assigneeIds: [...task.assigneeIds] }
   }
@@ -123,8 +137,8 @@ export function decideExpiredLease(task: ExpiredLeaseTask): ExpiredLeaseDecision
 }
 
 /** The note an expiry leaves on the task: why it is back in Ready. */
-/** Every expired-lease comment starts with this; claim-next reads it (ADEV-310). */
-export const EXPIRED_LEASE_MARKER = '🔁 Returned to Ready: the agent that claimed this task sent no heartbeat'
+/** Every expired-lease comment starts with this; claim-next reads it (ADEV-310). Defined in lib/task-attention.ts, which counts them. */
+export { EXPIRED_LEASE_MARKER }
 
 export function expiredLeaseComment(lastHeartbeat: Date | null, expiredAt: Date): string {
   const since = lastHeartbeat ? ` since ${lastHeartbeat.toISOString()}` : ''

@@ -3,7 +3,9 @@
 `POST /api/v1/tasks/:id/claim` gives agent harnesses atomic ownership of a task, on any
 board. Since AWTD-1688 it is on by default: no env flag, no board allowlist. Every claim
 carries a **lease** that its holder renews with a **heartbeat**. When the lease runs out,
-the task goes back to Ready.
+the task goes back to Ready. When it runs out a second time with no person's comment in between,
+the task goes to the Inbox instead, assigned to the board's escalation target
+([Stuck task escalation](./specs/STUCK_TASK_ESCALATION.md)).
 
 The request must use an authenticated credential that may write the task.
 

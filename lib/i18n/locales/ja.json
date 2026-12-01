@@ -259,7 +259,10 @@
       "addTaskTo": "{name}にタスクを追加",
       "addTaskPlaceholder": "タスクを追加",
       "completedOn": "{date}に完了",
-      "completedPill": "✓ {date}"
+      "completedPill": "✓ {date}",
+      "attentionLabel": "あなたの対応が必要",
+      "attentionAgentStalled": "エージェントが完了せずに停止 · {age}",
+      "attentionAgentWakeCapped": "エージェント同士が起こし合っていました · {age}"
     },
     "dropToPlaceFirst": "ここにドロップして最初のタスクを配置",
     "decision": {

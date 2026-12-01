@@ -259,7 +259,10 @@
       "addTaskTo": "Aufgabe zu {name} hinzufügen",
       "addTaskPlaceholder": "Aufgabe hinzufügen",
       "completedOn": "Erledigt am {date}",
-      "completedPill": "✓ am {date}"
+      "completedPill": "✓ am {date}",
+      "attentionLabel": "Braucht dich",
+      "attentionAgentStalled": "Agent hat ohne Abschluss aufgehört · {age}",
+      "attentionAgentWakeCapped": "Agenten haben sich gegenseitig geweckt · {age}"
     },
     "dropToPlaceFirst": "Hier ablegen, um die erste Aufgabe zu platzieren",
     "decision": {

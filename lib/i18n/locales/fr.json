@@ -259,7 +259,10 @@
       "addTaskTo": "Ajouter une tâche à {name}",
       "addTaskPlaceholder": "Ajouter une tâche",
       "completedOn": "Terminée le {date}",
-      "completedPill": "✓ le {date}"
+      "completedPill": "✓ le {date}",
+      "attentionLabel": "A besoin de vous",
+      "attentionAgentStalled": "L’agent s’est arrêté sans terminer · {age}",
+      "attentionAgentWakeCapped": "Les agents se réveillaient mutuellement · {age}"
     },
     "dropToPlaceFirst": "Déposez ici pour placer la première tâche",
     "decision": {
