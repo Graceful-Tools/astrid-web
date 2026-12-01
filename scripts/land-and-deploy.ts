@@ -49,7 +49,7 @@ import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
-import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, mergeCardForHead, onlyMainMergesSince, personApprovedMerge } from './lib/cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge } from './lib/cloud-handoff'
 import {
   CORE_REPO,
   coreHandoffEligible,
@@ -416,6 +416,25 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
     if (!commentsResponse.ok) throw new Error(`Cloud handoff comments failed: HTTP ${commentsResponse.status}`)
     const commentsBody = await commentsResponse.json()
+    // ADEV-520: a merge card parks the task with the owner in Ready. Once the owner has tapped
+    // "1 — Land it", give it back to the agent that wrote the card, in Doing; the checks below
+    // (head sha, marker, green checks) then land it on this or the next tick.
+    const returnTo = mergeCardReturn({
+      prNumber: pr.number, headSha: pr.headRefOid, task, comments: commentsBody.comments ?? [],
+    })
+    if (returnTo) {
+      if (options.dryRun) {
+        log(`  would return ${task.identifier ?? task.id} to its agent: the owner approved #${pr.number}`)
+      } else {
+        const back = await fetch(`${API}/api/v1/tasks/${task.id}`, {
+          method: 'PUT', headers: { ...auth, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ assigneeId: returnTo, statusRole: 'doing', aiAgentId: returnTo }),
+        })
+        log(back.ok
+          ? `  returned ${task.identifier ?? task.id} to its agent: the owner approved #${pr.number}`
+          : `  could not return ${task.identifier ?? task.id} to its agent: HTTP ${back.status}`)
+      }
+    }
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],

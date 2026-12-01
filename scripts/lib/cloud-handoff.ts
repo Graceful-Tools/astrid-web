@@ -166,12 +166,35 @@ export function personApprovedMerge(input: MergeCardInput): boolean {
   const newest = newestMergeCardForHead(input)
   if (!newest) return false
   const { task, comments } = input
-  const owners = new Set((task.lists ?? []).map(list => list.ownerId).filter(Boolean))
+  const owners = ownerIds(task)
   return comments.some(comment =>
     commentTime(comment) > commentTime(newest) &&
-    Boolean(comment.authorId) && owners.has(comment.authorId) &&
+    Boolean(comment.authorId) && owners.has(comment.authorId as string) &&
     comment.author != null && comment.author.isAIAgent !== true &&
     OPTION_ONE.test(comment.content ?? ''))
+}
+
+const ownerIds = (task: CloudHandoffTask) =>
+  new Set((task.lists ?? []).map(list => list.ownerId).filter((id): id is string => Boolean(id)))
+
+const heldByBoardOwner = (task: CloudHandoffTask) => {
+  const holder = task.assignee?.id
+  return Boolean(holder) && ownerIds(task).has(holder as string)
+}
+
+/**
+ * ADEV-520: the agent to hand an approved task back to. A merge card parks the task in Ready with
+ * a board owner; once an owner has tapped "1 — Land it" the ship tick returns it, in Doing, to the
+ * agent that wrote the card, and the usual checks then land it. Null when the task is not held by
+ * an owner, the card is the owner's own assignee's, or the owner has not approved (option 2 or
+ * any other reply leaves it with them).
+ */
+export function mergeCardReturn(input: MergeCardInput): string | null {
+  const { task } = input
+  if (!task.assignee?.id || !heldByBoardOwner(task)) return null
+  const card = newestMergeCardForHead(input)
+  if (!card?.authorId || card.authorId === task.assignee.id || !personApprovedMerge(input)) return null
+  return card.authorId
 }
 
 interface MergeCardInput {
@@ -189,8 +212,12 @@ const commentTime = (comment: CloudHandoffComment) => new Date(comment.createdAt
  */
 function newestMergeCardForHead({ prNumber, headSha, task, comments }: MergeCardInput): CloudHandoffComment | null {
   const requestLine = new RegExp(`^${MERGE_APPROVAL_REQUEST}\\s+#(\\d+)\\s+([0-9a-f]{40})\\s*$`, 'm')
+  // ADEV-520: a card waiting on the owner's tap sits in Ready, assigned to the owner, so an AI
+  // agent's card also counts while a board owner holds the task.
+  const heldByOwner = heldByBoardOwner(task)
   const newest = comments
-    .filter(comment => comment.authorId && comment.authorId === task.assignee?.id)
+    .filter(comment => comment.authorId &&
+      (comment.authorId === task.assignee?.id || (heldByOwner && comment.author?.isAIAgent === true)))
     .map(comment => ({ comment, match: requestLine.exec(comment.content ?? '') }))
     .filter(({ match }) => match && Number(match[1]) === prNumber)
     .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]

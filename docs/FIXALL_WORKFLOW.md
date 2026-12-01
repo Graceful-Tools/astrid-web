@@ -823,6 +823,13 @@ conflicts still hold the PR. Never send Jon a list of PRs to merge. While the ca
 head is open or approved, the failed security review it asks about does not send the task back for
 rework (`mergeCardForHead`, ADEV-491). Any other red check or a conflict still does.
 
+**A task waiting on a merge tap is Jon's, in Ready (ADEV-520).** After the handoff marker and the
+card, reassign the task to the board's owner and move it to **Ready**, not Doing with you. When the
+owner taps **1 — Land it**, each ship tick hands the task back to the agent that wrote the card, in
+Doing (`mergeCardReturn`), and the usual checks (head sha, handoff marker, green checks) land it.
+**2 — Not yet**, or any other reply, leaves it with the owner. An agent's own "1 — Land it" never
+counts, and neither does a non-owner's tap. `scripts/land-dependabot.ts` does the same for its cards.
+
 **Dependabot PRs in astrid-ios, astrid-windows and astrid-core land from the same ship run**
 (`scripts/land-dependabot.ts`, ADEV-482). Those repos have no auto-merge. A minor or patch update
 with no `.github/` change lands once every check passes and the merge state is CLEAN. A red or

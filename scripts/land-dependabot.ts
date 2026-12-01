@@ -252,6 +252,15 @@ async function main() {
             headSha: pr.headRefOid!,
             why: `[${ref}](${url}) is green, but ${verdict.why}. Option 1 lets the ship bot merge it at this commit.`,
           }))
+          // ADEV-520: the task now waits on the owner's tap, so it goes to them, in Ready.
+          const ownerId = (full?.lists ?? []).map((list: { ownerId?: string | null }) => list.ownerId).find(Boolean)
+          if (ownerId) {
+            await fetch(`${API}/api/v1/tasks/${task.id}`, {
+              method: 'PUT',
+              headers: { ...auth, 'Content-Type': 'application/json' },
+              body: JSON.stringify({ assigneeId: ownerId, statusRole: 'ready', aiAgentId: agentId }),
+            })
+          }
         }
         log(`  ${ref} asks Jon in Astrid — ${verdict.why}`)
       } else {
