@@ -96,6 +96,16 @@ describe("the board's add field lines up with the cards (ADEV-497)", () => {
     const bar = css.match(/\.board-column-quick-add\s*\{([^}]*)\}/)?.[1] ?? ""
     expect(bar).toMatch(/padding-inline:\s*calc\(\s*var\(--board-column-wall\)\s*\+\s*var\(--board-column-body-padding-x\)\s*\)/)
     const control = css.match(/\.board-column-quick-add \.quick-add\s*\{([^}]*)\}/)?.[1] ?? ""
-    expect(control).toMatch(/padding-left:\s*calc\(\s*var\(--hairline-width\)\s*\+\s*var\(--board-card-padding-x\)\s*\)/)
+    // The surface keeps one border, as wide as the card's, and then the card's padding.
+    expect(control).toMatch(/border-width:\s*var\(--hairline-width\)/)
+    expect(control).toMatch(/padding-left:\s*var\(--board-card-padding-x\)/)
+    // ...which overrides the themes' quick-add border only because components.css loads after them.
+    const layout = readFileSync(join(process.cwd(), "app/[locale]/layout.tsx"), "utf8")
+    expect(layout.indexOf("styles/components.css")).toBeGreaterThan(layout.indexOf("styles/themes/ocean-theme.css"))
+  })
+
+  it("gives the wall a unit, so calc() can add it to lengths in compact", () => {
+    const css = readFileSync(join(process.cwd(), "styles/components.css"), "utf8")
+    expect(css).not.toMatch(/--board-column-wall:\s*0\s*;/)
   })
 })
