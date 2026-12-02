@@ -398,8 +398,8 @@ html, body {
 }
 
 /* Doing and Waiting lay a badge over the frame's top-right corner, covering the progress bar and
-   clock the art bakes in: a turning gear, an hourglass that pours and flips. The patch is white
-   because the frames' background is. Reduced motion stills both through the stylesheet's one rule. */
+   clock the art bakes in: a turning gear, an hourglass that pours and flips. The patch takes the
+   theme's surface and primary-text tokens (ADEV-533): a white gear on dark, a black one elsewhere. Reduced motion stills both through the stylesheet's one rule. */
 .board-empty-badge {
   position: absolute;
   top: 1%;
@@ -410,8 +410,8 @@ html, body {
   align-items: center;
   justify-content: center;
   border-radius: 20%;
-  background: #fff;
-  color: #6b7280;
+  background: rgb(var(--astrid-surface));
+  color: rgb(var(--astrid-text-primary));
 }
 
 .board-empty-badge svg {
