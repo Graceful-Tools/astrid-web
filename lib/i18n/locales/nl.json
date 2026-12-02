@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "Statussen",
+    "settingsSection_rows": "Bordrijen",
+    "boardRowsHint": "Kies welke lijsten dit bord als rijen toont, voor jou.",
+    "boardRowsAdd": "Rij toevoegen",
     "settingsSection_lists": "Lijsten",
     "judgedTitle": "Hoe ideeën worden beoordeeld",
     "policyNeedsList": "Voeg een lijst toe aan dit project om het agentbeleid in te stellen.",
@@ -2294,7 +2297,7 @@
     },
     "listSettingsTitle": "Lijstinstellingen",
     "listDetailsTitle": "Lijstdetails",
-    "agentsTab": "Agenten",
+    "agentsTab": "Project & agenten",
     "agentsSharedGoals": "Deze doelen worden gedeeld met de {count} andere lijsten in dit project."
   },
   "reminderSettings": {

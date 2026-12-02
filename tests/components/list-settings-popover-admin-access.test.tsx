@@ -151,15 +151,15 @@ describe('ListSettingsPopover Admin Access Control', () => {
       />
     )
 
-    // Membership + Insights + Agents + Admin (ADEV-474). Sort & Filters moved out
-    // (task aa4e7eb0); Insights is for every viewer (AWTD-1329).
+    // Members · Insights · Admin · Project & Agents (ADEV-530), iOS's order. Sort & Filters moved
+    // out (task aa4e7eb0); Insights is for every viewer (AWTD-1329).
     let tabsList = screen.getByRole('tablist')
     expect(tabsList).toHaveClass('grid-cols-4')
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
       expect.stringMatching(/membership/i),
       expect.stringMatching(/insights|listInsights\.tab/i),
-      expect.stringMatching(/agents/i),
       expect.stringMatching(/admin/i),
+      'Project & Agents',
     ])
 
     rerender(

@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "狀態",
+    "settingsSection_rows": "看板列",
+    "boardRowsHint": "選擇此看板以列顯示哪些清單（僅對你生效）。",
+    "boardRowsAdd": "新增一列",
     "settingsSection_lists": "清單",
     "judgedTitle": "如何評判想法",
     "policyNeedsList": "請先為此專案新增一個清單，再設定代理程式政策。",
@@ -2294,7 +2297,7 @@
     },
     "listSettingsTitle": "列表設定",
     "listDetailsTitle": "列表詳情",
-    "agentsTab": "代理",
+    "agentsTab": "專案與代理",
     "agentsSharedGoals": "這些目標與此專案中的其他 {count} 個清單共用。"
   },
   "reminderSettings": {

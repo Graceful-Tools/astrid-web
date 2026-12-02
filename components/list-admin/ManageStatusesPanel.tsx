@@ -13,6 +13,7 @@ import type { ProjectBoardColumn } from "@/lib/project-status"
 import { availableBoardPresets, offerableBoardPresets, type BoardPreset } from "@/lib/board-presets"
 import { useGoalSignals } from "@/hooks/use-goal-signals"
 import { apiPost, refusalReason } from "@/lib/api"
+import { refreshLoadedProjects } from "@/lib/client-projects"
 
 interface ManageStatusesPanelProps {
   /**
@@ -57,6 +58,9 @@ export function ManageStatusesPanel({ statuses, onChanged, projectId }: ManageSt
     setError(null)
     try {
       await fn()
+      // The board and these rows read the columns from the cached projects, which a write here
+      // does not touch: without this a column added "did nothing" until a reload (ADEV-530).
+      await refreshLoadedProjects()
       onChanged()
     } catch (e) {
       setError(e instanceof Error ? e.message : t("messages.somethingWentWrong"))

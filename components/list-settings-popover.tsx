@@ -115,15 +115,15 @@ export function ListSettingsPopover({
                   </TabsTrigger>
                 )}
                 {canEditSettings && (
-                  <TabsTrigger value="agents" className="flex items-center space-x-1 text-xs">
-                    <Bot className="w-3 h-3" />
-                    <span>{t('listSettings.agentsTab')}</span>
-                  </TabsTrigger>
-                )}
-                {canEditSettings && (
                   <TabsTrigger value="admin" className="flex items-center space-x-1 text-xs">
                     <Settings className="w-3 h-3" />
                     <span>{t('listSettings.adminSettings')}</span>
+                  </TabsTrigger>
+                )}
+                {canEditSettings && (
+                  <TabsTrigger value="agents" className="flex items-center space-x-1 text-xs">
+                    <Bot className="w-3 h-3" />
+                    <span>{t('listSettings.agentsTab')}</span>
                   </TabsTrigger>
                 )}
               </TabsList>
@@ -152,19 +152,8 @@ export function ListSettingsPopover({
                 )}
 
                 {canEditSettings && (
-                  <TabsContent value="agents" className="mt-0">
-                    {/* Mounted only while selected: its goals and policy reads cost nothing until opened. */}
-                    {activeTab === "agents" && (
-                      <ListAgentsSettings list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
-                    )}
-                  </TabsContent>
-                )}
-
-                {canEditSettings && (
                   <TabsContent value="admin" className="mt-0">
                     <ListAdminSettings
-                      statuses={statuses}
-                      onStatusesChanged={onStatusesChanged}
                       list={list}
                       currentUser={currentUser}
                       canEditSettings={canEditSettings}
@@ -175,9 +164,25 @@ export function ListSettingsPopover({
                       }}
                       onEditName={onEditName}
                       onEditImage={onEditImage}
-                      onProjectBoardCreated={onProjectBoardCreated}
-                      onProjectBoardRemoved={onProjectBoardRemoved}
                     />
+                  </TabsContent>
+                )}
+
+                {canEditSettings && (
+                  <TabsContent value="agents" className="mt-0">
+                    {/* Mounted only while selected: its goals and policy reads cost nothing until opened. */}
+                    {activeTab === "agents" && (
+                      <ListAgentsSettings
+                        list={list}
+                        canEditSettings={canEditSettings}
+                        onUpdate={onUpdate}
+                        currentUserId={currentUser.id}
+                        onProjectBoardCreated={onProjectBoardCreated}
+                        onProjectBoardRemoved={onProjectBoardRemoved}
+                        statuses={statuses}
+                        onStatusesChanged={onStatusesChanged}
+                      />
+                    )}
                   </TabsContent>
                 )}
               </div>

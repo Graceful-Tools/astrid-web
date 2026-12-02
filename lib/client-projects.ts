@@ -108,6 +108,20 @@ export function removeLoadedProject(projectId: string) {
   for (const listener of projectListeners) listener(cachedProjects)
 }
 
+/**
+ * Read the projects again and tell every listener, after a write the cache cannot mirror by hand
+ * (a column added, renamed, reordered or removed in Manage statuses, ADEV-530). A failed read
+ * keeps what was cached.
+ */
+export async function refreshLoadedProjects(): Promise<void> {
+  try {
+    cachedProjects = await fetchProjects()
+  } catch {
+    return
+  }
+  for (const listener of projectListeners) listener(cachedProjects)
+}
+
 /** What `loadProjectsOnce` already holds, without asking. */
 export function peekLoadedProjects(): ClientProject[] | null {
   return cachedProjects

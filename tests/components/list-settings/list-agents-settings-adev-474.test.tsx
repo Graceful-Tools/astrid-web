@@ -52,7 +52,15 @@ describe('ADEV-474 Agents tab', () => {
     expect(await screen.findByTestId('policy-tradeoff')).toBeTruthy()
     expect(await screen.findByTestId('policy-agents')).toBeTruthy()
     expect(screen.getByTestId('ai-agent')).toBeTruthy()
-    expect(screen.getByTestId('instructions')).toBeTruthy()
+    // ADEV-530: the description is Admin's now, and the project, columns and rows lead.
+    expect(screen.queryByTestId('instructions')).toBeNull()
+    expect(screen.getByTestId('list-board-statuses')).toBeTruthy()
+    // Board rows load lazily (bundle budget), so they arrive after the first paint.
+    expect(await screen.findByTestId('list-board-rows')).toBeTruthy()
+    const order = [screen.getByTestId('list-board-statuses'), screen.getByTestId('list-board-rows'), screen.getByTestId('list-agents-goals'), screen.getByTestId('ai-agent')]
+    for (let i = 1; i < order.length; i += 1) {
+      expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    }
   })
 
   it('ADEV-474: says the goals are shared when other lists are in the project', () => {

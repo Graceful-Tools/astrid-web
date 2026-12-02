@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "상태",
+    "settingsSection_rows": "보드 행",
+    "boardRowsHint": "이 보드에서 행으로 보여줄 목록을 선택합니다(나만 해당).",
+    "boardRowsAdd": "행 추가",
     "settingsSection_lists": "목록",
     "judgedTitle": "아이디어를 평가하는 방법",
     "policyNeedsList": "에이전트 정책을 설정하려면 이 프로젝트에 목록을 추가하세요.",
@@ -2294,7 +2297,7 @@
     },
     "listSettingsTitle": "목록 설정",
     "listDetailsTitle": "목록 세부정보",
-    "agentsTab": "에이전트",
+    "agentsTab": "프로젝트 및 에이전트",
     "agentsSharedGoals": "이 목표는 이 프로젝트의 다른 목록 {count}개와 공유됩니다."
   },
   "reminderSettings": {

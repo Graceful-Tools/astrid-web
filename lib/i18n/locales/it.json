@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "Stati",
+    "settingsSection_rows": "Righe della bacheca",
+    "boardRowsHint": "Scegli quali liste questa bacheca mostra come righe, per te.",
+    "boardRowsAdd": "Aggiungi una riga",
     "settingsSection_lists": "Liste",
     "judgedTitle": "Come vengono valutate le idee",
     "policyNeedsList": "Aggiungi una lista a questo progetto per impostarne il criterio degli agenti.",
@@ -2294,7 +2297,7 @@
     },
     "listSettingsTitle": "Impostazioni lista",
     "listDetailsTitle": "Dettagli lista",
-    "agentsTab": "Agenti",
+    "agentsTab": "Progetto e agenti",
     "agentsSharedGoals": "Questi obiettivi sono condivisi con le altre {count} liste di questo progetto."
   },
   "reminderSettings": {
