@@ -19,7 +19,7 @@
  */
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
-import { AGENT_BRANCH, branchMailbox, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, heldByOwner, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
 import { landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
 
 /** The core repository the web board's cloud worker opens PRs on. */
@@ -72,6 +72,21 @@ export function latestHandoff(
     if (deploy) return { kind: 'deploy', sha: deploy }
   }
   return null
+}
+
+/**
+ * ADEV-537: which tasks the merge-completion check reads. The awaiting-deploy lane (Doing, Testing)
+ * as before, and also a task its board's owner holds in Ready under an AI agent's newest
+ * `AWAITING-MERGE` marker. ADEV-520 hands a task waiting on the owner to them in Ready, and a
+ * `.github/workflows/` PR is one the ship bot cannot land, so the owner merges it by hand; without
+ * this its task never completes, and a client task Waiting on it never wakes.
+ */
+export function awaitingMergeCompletionLane(task: CloudHandoffTask, comments: CloudHandoffComment[]): boolean {
+  if (isAwaitingDeployLane(task)) return true
+  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return false
+  const newestFirst = [...comments].sort((a, b) => time(b.createdAt) - time(a.createdAt))
+  const handoff = newestFirst.find(c => parseAwaitingMerge(c.content) || parseBlockedConditions([{ content: c.content ?? '' }]).awaitingDeploy)
+  return Boolean(handoff && parseAwaitingMerge(handoff.content) && handoff.author?.isAIAgent === true)
 }
 
 /**

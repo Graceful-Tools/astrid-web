@@ -52,6 +52,7 @@ import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge } from './lib/cloud-handoff'
 import {
   CORE_REPO,
+  awaitingMergeCompletionLane,
   coreHandoffEligible,
   orphanedHandoffOwner,
   coreTasksMerged,
@@ -684,13 +685,22 @@ async function landAndCompleteCore(
   const boardBody = (await boardResponse.json()) as { tasks?: unknown } | unknown[]
   const listedTasks = ((Array.isArray(boardBody) ? boardBody : (boardBody as { tasks?: unknown }).tasks) ?? []) as Array<{
     id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean
-    assignee?: { email?: string | null } | null }>
-  const lane = listedTasks.filter(isAwaitingDeployLane)
+    assignee?: { id?: string; email?: string | null } | null; lists?: Array<{ id: string; ownerId?: string | null }> }>
+  // ADEV-537: Doing and Testing as before, plus a Ready task with an assignee, which may be an owner
+  // holding it while they merge a PR the bot cannot land (awaitingMergeCompletionLane decides).
+  const lane = listedTasks.filter(task =>
+    isAwaitingDeployLane(task) || (!task.completed && (task.statusRole ?? '').trim().toLowerCase() === 'ready' && Boolean(task.assignee)))
   const api = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')))
   const awaiting: AwaitingMergeTask[] = []
   for (const task of lane) {
     const comments = await api.comments(task)
     if (!isAwaitingMerge(comments)) continue
+    if (!isAwaitingDeployLane(task)) {
+      // The board listing may omit the owner fields, so read the task itself before deciding.
+      const full = await fetch(`${API}/api/v1/tasks/${task.id}`, { headers: auth })
+      const detail = full.ok ? ((await full.json()) as { task?: typeof task }).task : undefined
+      if (!detail || !awaitingMergeCompletionLane(detail, comments)) continue
+    }
     const handoff = latestHandoff(comments)
     if (handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase()) {
       awaiting.push({ id: task.id, identifier: task.identifier, repo: handoff.repo, number: handoff.number, sha: handoff.sha })
