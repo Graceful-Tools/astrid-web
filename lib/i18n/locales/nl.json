@@ -2091,21 +2091,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "Beslissingen",
-      "intro": "De beslissingen van dit project. Elke beslissing is een taak met de vraag en haar afwegingstabel; open er een om die in te vullen.",
-      "new": "Nieuwe beslissing",
-      "newFailed": "Kon de beslissing niet starten. Probeer het opnieuw.",
-      "openCount": "Beslissingen: {count} open",
-      "openHeading": "Open",
-      "decidedHeading": "Besloten",
-      "noneOpen": "Geen open beslissingen.",
-      "chose": "Gekozen: {option}",
-      "decide": "Beslissen",
-      "confirmTitle": "Deze keuze vastleggen?",
-      "confirmChoose": "{option} kiezen",
-      "decideFailed": "Kon de keuze niet vastleggen. Probeer het opnieuw."
     }
   },
   "viewRotator": {

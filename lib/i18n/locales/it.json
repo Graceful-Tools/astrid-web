@@ -2091,21 +2091,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "Decisioni",
-      "intro": "Le decisioni di questo progetto. Ognuna è un'attività con la domanda e la sua tabella dei compromessi; aprine una per completarla.",
-      "new": "Nuova decisione",
-      "newFailed": "Impossibile avviare la decisione. Riprova.",
-      "openCount": "Decisioni: {count} aperte",
-      "openHeading": "Aperte",
-      "decidedHeading": "Decise",
-      "noneOpen": "Nessuna decisione aperta.",
-      "chose": "Scelta: {option}",
-      "decide": "Decidi",
-      "confirmTitle": "Registrare questa scelta?",
-      "confirmChoose": "Scegli {option}",
-      "decideFailed": "Impossibile registrare la scelta. Riprova."
     }
   },
   "viewRotator": {
