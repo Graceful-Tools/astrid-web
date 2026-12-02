@@ -40,14 +40,16 @@ test.describe('List Settings from the list header gear', () => {
       await expect(dialog.getByRole('heading', { name: 'List Settings' })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /membership/i })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /insights/i })).toBeVisible()
-      await expect(dialog.getByRole('tab', { name: /^agents$/i })).toBeVisible()
+      await expect(dialog.getByRole('tab', { name: /^project & agents$/i })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /admin settings/i })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /statuses/i })).toHaveCount(0)
       await expect(dialog.getByRole('tab', { name: /sort & filters/i })).toHaveCount(0)
       await expect(dialog.getByRole('tab')).toHaveCount(4)
+      // ADEV-530: Project & Agents is the last tab.
+      await expect(dialog.getByRole('tab').last()).toHaveText(/project & agents/i)
 
-      // Agent settings moved out of Admin onto Agents.
-      await dialog.getByRole('tab', { name: /^agents$/i }).click()
+      // Agent settings moved out of Admin onto Project & Agents.
+      await dialog.getByRole('tab', { name: /^project & agents$/i }).click()
       await expect(dialog.getByTestId('list-agents-settings')).toBeVisible()
 
       // Sort & Filters lives in the header instead.
@@ -70,7 +72,7 @@ test.describe('List Settings from the list header gear', () => {
       await expect(dialog.getByRole('heading', { name: 'List Details' })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /membership/i })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /admin settings/i })).toHaveCount(0)
-      await expect(dialog.getByRole('tab', { name: /^agents$/i })).toHaveCount(0)
+      await expect(dialog.getByRole('tab', { name: /^project & agents$/i })).toHaveCount(0)
       await dialog.getByRole('tab', { name: /membership/i }).click()
       await expect(dialog.getByRole('button', { name: /leave list/i })).toBeVisible()
     } finally {
