@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { EnhancedListImageDisplay } from "./enhanced-list-image-display"
 import type { TaskList, User } from "../types/task"
-import { BoardViewSection } from "@/components/list-admin/BoardViewSection"
+import { AgentInstructionsSection } from "@/components/list-admin/AgentInstructionsSection"
 import { DeleteListSection } from "@/components/list-admin/DeleteListSection"
 import { RecentlyCompletedWindowSection } from "@/components/list-admin/RecentlyCompletedWindowSection"
 import { ExternalSyncSection } from "./list-admin/ExternalSyncSection"
@@ -23,6 +23,7 @@ interface ListAdminSettingsProps {
   onDelete: (listId: string) => void
   onEditName?: () => void
   onEditImage?: () => void
+  /** The board, its columns and rows moved to the Project & Agents tab (ADEV-530); ignored here. */
   onProjectBoardCreated?: (projectLists: TaskList[]) => void
   onProjectBoardRemoved?: (projectId: string, detachedListIds: string[]) => void
   statuses?: ProjectBoardColumn[]
@@ -37,10 +38,6 @@ export function ListAdminSettings({
   onDelete,
   onEditName,
   onEditImage,
-  onProjectBoardCreated,
-  onProjectBoardRemoved,
-  statuses,
-  onStatusesChanged
 }: ListAdminSettingsProps) {
   const { t } = useTranslations()
   return (
@@ -66,17 +63,8 @@ export function ListAdminSettings({
         </div>
       )}
 
-      {/* Project Status Board */}
-      <BoardViewSection
-        list={list}
-        currentUserId={currentUser.id}
-        canEditSettings={canEditSettings}
-        onUpdate={onUpdate}
-        onProjectBoardCreated={onProjectBoardCreated}
-        onProjectBoardRemoved={onProjectBoardRemoved}
-        statuses={statuses}
-        onStatusesChanged={onStatusesChanged}
-      />
+      {/* Description: the instructions an agent reads (moved here from Agents, ADEV-530). */}
+      <AgentInstructionsSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
 
       <div className="border-b theme-border"></div>
 

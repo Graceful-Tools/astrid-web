@@ -23,7 +23,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { __clearLoadedProjectsCache, loadProjectsOnce } from '@/lib/client-projects'
+import { __clearLoadedProjectsCache, loadProjectsOnce, subscribeLoadedProjects } from '@/lib/client-projects'
 
 /** Cached across mounts: switching boards must not refetch every time. */
 const cache = new Map<string, unknown>()
@@ -46,12 +46,24 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
       return
     }
 
-    if (cache.has(projectId)) {
-      setStates(cache.get(projectId))
-      return
+    let active = true
+    // A column added or renamed after this loaded (ADEV-530): the shared projects cache announces
+    // it, and this hook's own copy follows.
+    const unsubscribe = subscribeLoadedProjects(projects => {
+      const next = projects.find(project => project.id === projectId)?.customStates ?? []
+      cache.set(projectId, next)
+      if (active) setStates(next)
+    })
+    const stop = () => {
+      active = false
+      unsubscribe()
     }
 
-    let active = true
+    if (cache.has(projectId)) {
+      setStates(cache.get(projectId))
+      return stop
+    }
+
     // Deduplicated: two boards mounting at once must not issue two requests.
     let request = inflight.get(projectId)
     if (!request) {
@@ -70,9 +82,7 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
         if (active) setStates(undefined)
       })
 
-    return () => {
-      active = false
-    }
+    return stop
   }, [projectId])
 
   return states

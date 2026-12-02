@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "Statuts",
+    "settingsSection_rows": "Lignes du tableau",
+    "boardRowsHint": "Choisissez les listes que ce tableau affiche en lignes, pour vous.",
+    "boardRowsAdd": "Ajouter une ligne",
     "settingsSection_lists": "Listes",
     "judgedTitle": "Comment les idées sont jugées",
     "policyNeedsList": "Ajoutez une liste à ce projet pour définir sa politique d'agents.",
@@ -2309,7 +2312,7 @@
     },
     "listSettingsTitle": "Paramètres de la liste",
     "listDetailsTitle": "Détails de la liste",
-    "agentsTab": "Agents",
+    "agentsTab": "Projet et agents",
     "agentsSharedGoals": "Ces objectifs sont partagés avec les {count} autres listes de ce projet."
   },
   "reminderSettings": {

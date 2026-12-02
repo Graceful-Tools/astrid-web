@@ -9,7 +9,8 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { renderHook, waitFor } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
+import { addLoadedProjectCustomState, refreshLoadedProjects } from '@/lib/client-projects'
 import {
   useProjectCustomStates,
   __clearProjectCustomStatesCache,
@@ -83,6 +84,32 @@ describe('useProjectCustomStates (task b346e377)', () => {
 
     renderHook(() => useProjectCustomStates('p1'))
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  // ADEV-530: adding a board column "did nothing" — the POST succeeded, but this hook cached the
+  // states for the page's life and never heard that the project had changed.
+  it('ADEV-530: shows a column added after the board loaded (refresh)', async () => {
+    mockProjects([{ id: 'p1', customStates: STATES }])
+    const { result } = renderHook(() => useProjectCustomStates('p1'))
+    await waitFor(() => expect(result.current).toEqual(STATES))
+
+    const added = [...STATES, { role: 'custom-review', name: 'Review', order: 1 }]
+    mockProjects([{ id: 'p1', customStates: added }])
+    await act(async () => {
+      await refreshLoadedProjects()
+    })
+
+    await waitFor(() => expect(result.current).toEqual(added))
+  })
+
+  it('ADEV-530: shows a column pushed into the loaded projects (ADEV-282 path)', async () => {
+    mockProjects([{ id: 'p1', customStates: STATES }])
+    const { result } = renderHook(() => useProjectCustomStates('p1'))
+    await waitFor(() => expect(result.current).toEqual(STATES))
+
+    act(() => addLoadedProjectCustomState('p1', { role: 'custom-review', name: 'Review' }))
+
+    await waitFor(() => expect(result.current).toHaveLength(2))
   })
 
   it('issues one request when two boards mount at once', async () => {

@@ -1,9 +1,10 @@
 "use client"
 
 /**
- * The Agents tab of list settings (ADEV-474): one scrolling page. Goals and guardrails first, saved
- * as you go against the list's project (ADEV-446), then "How ideas are judged", then the agent
- * settings that used to sit in Admin, moved unchanged.
+ * The Project & Agents tab of list settings (ADEV-474, ADEV-530): one scrolling page. The project
+ * (which project, board on or off, key), the board's columns and rows, then goals and guardrails,
+ * saved as you go against the list's project (ADEV-446), "How ideas are judged", the AI agent and
+ * the agent policy. The list description is Admin's now.
  */
 import React from "react"
 import dynamic from "next/dynamic"
@@ -11,7 +12,9 @@ import { useTranslations } from "@/lib/i18n/client"
 import { cn } from "@/lib/utils"
 import { JudgingSourcesRow } from "@/components/projects/JudgingSourcesRow"
 import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
-import { AgentInstructionsSection } from "@/components/list-admin/AgentInstructionsSection"
+import { BoardViewSection } from "@/components/list-admin/BoardViewSection"
+import { CAPABILITIES } from "@/lib/brand/capabilities"
+import type { ProjectBoardColumn } from "@/lib/project-status"
 import { ListAiAgentSection } from "@/components/list-admin/ListAiAgentSection"
 import { useListGoals, useProjectGoals } from "@/hooks/use-project-goals"
 import { useUserLists } from "@/hooks/use-user-lists"
@@ -22,6 +25,12 @@ import type { TaskList } from "@/types/task"
 // its first load (npm run check:bundle).
 const OrchestrationPolicySection = dynamic(() => import("@/components/list-admin/OrchestrationPolicySection"), { ssr: false })
 
+// Board rows load only when the tab is open, like the policy above (npm run check:bundle, ADEV-530).
+const BoardRowsSection = dynamic(
+  () => import("@/components/list-admin/BoardRowsSection").then(module => module.BoardRowsSection),
+  { ssr: false },
+)
+
 const SAVE_DELAY_MS = 1000
 
 type SaveState = "saving" | "saved" | "failed"
@@ -30,9 +39,24 @@ interface ListAgentsSettingsProps {
   list: TaskList
   canEditSettings: boolean
   onUpdate: (list: TaskList) => void
+  currentUserId?: string
+  onProjectBoardCreated?: (projectLists: TaskList[]) => void
+  onProjectBoardRemoved?: (projectId: string, detachedListIds: string[]) => void
+  /** The board's status columns, drawn under the project row when the list has a board. */
+  statuses?: ProjectBoardColumn[]
+  onStatusesChanged?: () => void
 }
 
-export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgentsSettingsProps) {
+export function ListAgentsSettings({
+  list,
+  canEditSettings,
+  onUpdate,
+  currentUserId,
+  onProjectBoardCreated,
+  onProjectBoardRemoved,
+  statuses,
+  onStatusesChanged,
+}: ListAgentsSettingsProps) {
   const { t } = useTranslations()
   const projectId = list.projectId ?? null
   const canHoldGoals = !list.isVirtual && list.listType !== "status"
@@ -81,6 +105,21 @@ export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgen
 
   return (
     <div className="space-y-4" data-testid="list-agents-settings">
+      {/* Project (which project, board on or off, key), then the board's columns (ADEV-530). */}
+      <BoardViewSection
+        list={list}
+        currentUserId={currentUserId}
+        canEditSettings={canEditSettings}
+        onUpdate={onUpdate}
+        onProjectBoardCreated={onProjectBoardCreated}
+        onProjectBoardRemoved={onProjectBoardRemoved}
+        statuses={statuses}
+        onStatusesChanged={onStatusesChanged}
+      />
+
+      {/* Board rows: a person's own choice, so any member of the project may set it. */}
+      {projectId && CAPABILITIES.projectMode && <BoardRowsSection projectId={projectId} />}
+
       {hasGoals && (
         <section className="space-y-2" data-testid="list-agents-goals">
           <h3 className="flex items-center justify-between text-sm font-semibold theme-text-primary">
@@ -128,8 +167,6 @@ export function ListAgentsSettings({ list, canEditSettings, onUpdate }: ListAgen
       {/* Where there are no goals to sit under, it keeps its trade-off part too. */}
       {canEditSettings && <OrchestrationPolicySection list={list} parts={hasGoals ? ["agents"] : ["agents", "tradeoff"]} />}
 
-      {/* Agent Instructions (List Description) */}
-      <AgentInstructionsSection list={list} canEditSettings={canEditSettings} onUpdate={onUpdate} />
     </div>
   )
 }

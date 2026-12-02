@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "Estados",
+    "settingsSection_rows": "Filas del tablero",
+    "boardRowsHint": "Elige qué listas muestra este tablero como filas, para ti.",
+    "boardRowsAdd": "Añadir una fila",
     "settingsSection_lists": "Listas",
     "judgedTitle": "Cómo se valoran las ideas",
     "policyNeedsList": "Añade una lista a este proyecto para definir su política de agentes.",
@@ -2309,7 +2312,7 @@
     },
     "listSettingsTitle": "Configuración de lista",
     "listDetailsTitle": "Detalles de la lista",
-    "agentsTab": "Agentes",
+    "agentsTab": "Proyecto y agentes",
     "agentsSharedGoals": "Estos objetivos se comparten con las otras {count} listas de este proyecto."
   },
   "reminderSettings": {

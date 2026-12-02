@@ -161,6 +161,19 @@ export function ProjectBoard({
   }
   const removeRow = (listId: string) => void save(removeBoardRow(rowIds, listId))
 
+  const createdListRef = React.useRef<{ name: string; known: Set<string> } | null>(null)
+  React.useEffect(() => {
+    const created = createdListRef.current
+    if (!created || !loaded) return
+    const fresh = lists.find(
+      list => list.projectId === projectId && list.name === created.name && !created.known.has(list.id),
+    )
+    if (!fresh) return
+    createdListRef.current = null
+    if (!rowIds.includes(fresh.id)) void save(addBoardRow(rowIds, fresh.id))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lists, loaded])
+
   // A drop or the sheet's state: Done asks first when the task is not yours,
   // and nothing moves until the answer (ADEV-71).
   const completion = useCompletionConfirmation(currentUser?.id)
@@ -294,6 +307,9 @@ export function ProjectBoard({
             const name = newListName.trim()
             if (!name) return
             setNewListName(null)
+            // The new list is a row once it arrives (ADEV-530): with rows already saved, a list
+            // that is not among them stays off the board it was made on.
+            createdListRef.current = { name, known: new Set(lists.map(existing => existing.id)) }
             void onCreateListInProject(name, projectId)
           }}
         >

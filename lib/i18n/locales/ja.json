@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "ステータス",
+    "settingsSection_rows": "ボードの行",
+    "boardRowsHint": "このボードで行として表示するリストを選びます（あなた用）。",
+    "boardRowsAdd": "行を追加",
     "settingsSection_lists": "リスト",
     "judgedTitle": "アイデアの評価方法",
     "policyNeedsList": "エージェントポリシーを設定するには、このプロジェクトにリストを追加してください。",
@@ -2309,7 +2312,7 @@
     },
     "listSettingsTitle": "リスト設定",
     "listDetailsTitle": "リストの詳細",
-    "agentsTab": "エージェント",
+    "agentsTab": "プロジェクトとエージェント",
     "agentsSharedGoals": "これらの目標は、このプロジェクトの他の {count} 件のリストと共有されます。"
   },
   "reminderSettings": {

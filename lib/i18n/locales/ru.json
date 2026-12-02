@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "Статусы",
+    "settingsSection_rows": "Строки доски",
+    "boardRowsHint": "Выберите, какие списки эта доска показывает строками, для вас.",
+    "boardRowsAdd": "Добавить строку",
     "settingsSection_lists": "Списки",
     "judgedTitle": "Как оцениваются идеи",
     "policyNeedsList": "Добавьте в проект список, чтобы задать политику агентов.",
@@ -2309,7 +2312,7 @@
     },
     "listSettingsTitle": "Настройки списка",
     "listDetailsTitle": "Детали списка",
-    "agentsTab": "Агенты",
+    "agentsTab": "Проект и агенты",
     "agentsSharedGoals": "Эти цели общие ещё с {count} списками в этом проекте."
   },
   "reminderSettings": {

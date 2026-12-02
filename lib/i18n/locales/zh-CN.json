@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "状态",
+    "settingsSection_rows": "看板行",
+    "boardRowsHint": "选择此看板以行显示哪些列表（仅对你生效）。",
+    "boardRowsAdd": "添加一行",
     "settingsSection_lists": "列表",
     "judgedTitle": "如何评判创意",
     "policyNeedsList": "请先向此项目添加一个列表，再设置智能体策略。",
@@ -2309,7 +2312,7 @@
     },
     "listSettingsTitle": "列表设置",
     "listDetailsTitle": "列表详情",
-    "agentsTab": "代理",
+    "agentsTab": "项目与代理",
     "agentsSharedGoals": "这些目标与此项目中的其他 {count} 个列表共享。"
   },
   "reminderSettings": {

@@ -1854,6 +1854,9 @@
     "settingsField_saved": "Saved",
     "settingsField_failed": "Could not save. What you typed is kept.",
     "settingsSection_statuses": "Status",
+    "settingsSection_rows": "Board-Zeilen",
+    "boardRowsHint": "Wähle, welche Listen dieses Board für dich als Zeilen zeigt.",
+    "boardRowsAdd": "Zeile hinzufügen",
     "settingsSection_lists": "Listen",
     "judgedTitle": "Wie Ideen bewertet werden",
     "policyNeedsList": "Füge dem Projekt eine Liste hinzu, um die Agenten-Richtlinie festzulegen.",
@@ -2309,7 +2312,7 @@
     },
     "listSettingsTitle": "Listeneinstellungen",
     "listDetailsTitle": "Listendetails",
-    "agentsTab": "Agenten",
+    "agentsTab": "Projekt & Agenten",
     "agentsSharedGoals": "Diese Ziele teilen sich die {count} anderen Listen in diesem Projekt."
   },
   "reminderSettings": {

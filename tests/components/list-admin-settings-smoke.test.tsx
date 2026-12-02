@@ -98,25 +98,24 @@ describe('ListAdminSettings — smoke render across configurations', () => {
     vi.clearAllMocks()
   })
 
-  it('renders an owner-editable plain list with the Create Board action', async () => {
+  // ADEV-530: the board controls moved to the Project & Agents tab, and the description came here.
+  it('ADEV-530: an owner-editable list shows the description, and no board controls', async () => {
     await renderAdmin({ list: makeList(), canEditSettings: true })
 
     expect(screen.getByText('List Name')).toBeInTheDocument()
-    expect(screen.getByText('Board View')).toBeInTheDocument()
-    // No projectId → Create Board, not Disable Board.
-    expect(screen.getByText('Create Board')).toBeInTheDocument()
-    expect(screen.queryByText('Disable Board')).not.toBeInTheDocument()
+    expect(screen.getByText('List Description')).toBeInTheDocument()
+    expect(screen.queryByText('Board View')).not.toBeInTheDocument()
+    expect(screen.queryByText('Create Board')).not.toBeInTheDocument()
   })
 
-  it('renders a board-attached list with the Disable Board action', async () => {
+  it('ADEV-530: a board-attached list has no Disable Board action in Admin', async () => {
     await renderAdmin({
       list: makeList({ projectId: 'project-1' }),
       canEditSettings: true,
     })
 
-    expect(screen.getByText('Board View')).toBeInTheDocument()
-    expect(screen.getByText('Disable Board')).toBeInTheDocument()
-    expect(screen.queryByText('Create Board')).not.toBeInTheDocument()
+    expect(screen.getByText('List Description')).toBeInTheDocument()
+    expect(screen.queryByText('Disable Board')).not.toBeInTheDocument()
   })
 
   it('renders for a non-admin without the editable-only sections', async () => {
