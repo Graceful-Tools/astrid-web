@@ -2091,21 +2091,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "Decisions",
-      "intro": "This project's decisions. Each is a task holding the question and its trade-off grid; open one to fill it in.",
-      "new": "New decision",
-      "newFailed": "Could not start a decision. Try again.",
-      "openCount": "Decisions: {count} open",
-      "openHeading": "Open",
-      "decidedHeading": "Decided",
-      "noneOpen": "No open decisions.",
-      "chose": "Chose {option}",
-      "decide": "Decide",
-      "confirmTitle": "Record this choice?",
-      "confirmChoose": "Choose {option}",
-      "decideFailed": "Could not record the choice. Try again."
     }
   },
   "viewRotator": {

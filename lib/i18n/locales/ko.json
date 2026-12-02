@@ -2091,21 +2091,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "결정",
-      "intro": "이 프로젝트의 결정입니다. 각각은 질문과 트레이드오프 표가 담긴 작업입니다. 열어서 채우세요.",
-      "new": "새 결정",
-      "newFailed": "결정을 시작할 수 없습니다. 다시 시도하세요.",
-      "openCount": "결정: 미결 {count}건",
-      "openHeading": "미결",
-      "decidedHeading": "결정됨",
-      "noneOpen": "미결 결정이 없습니다.",
-      "chose": "선택: {option}",
-      "decide": "결정하기",
-      "confirmTitle": "이 선택을 기록할까요?",
-      "confirmChoose": "{option} 선택",
-      "decideFailed": "선택을 기록할 수 없습니다. 다시 시도하세요."
     }
   },
   "viewRotator": {

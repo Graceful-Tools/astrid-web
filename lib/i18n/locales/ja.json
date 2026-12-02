@@ -2091,21 +2091,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "意思決定",
-      "intro": "このプロジェクトの意思決定です。それぞれが質問とトレードオフ表を持つタスクです。開いて記入してください。",
-      "new": "新しい意思決定",
-      "newFailed": "意思決定を開始できませんでした。もう一度お試しください。",
-      "openCount": "意思決定: 未決 {count} 件",
-      "openHeading": "未決",
-      "decidedHeading": "決定済み",
-      "noneOpen": "未決の意思決定はありません。",
-      "chose": "選択: {option}",
-      "decide": "決定",
-      "confirmTitle": "この選択を記録しますか？",
-      "confirmChoose": "{option} を選ぶ",
-      "decideFailed": "選択を記録できませんでした。もう一度お試しください。"
     }
   },
   "viewRotator": {

@@ -2091,21 +2091,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "Decisiones",
-      "intro": "Las decisiones de este proyecto. Cada una es una tarea con la pregunta y su tabla de compensaciones; abre una para completarla.",
-      "new": "Nueva decisión",
-      "newFailed": "No se pudo iniciar la decisión. Inténtalo de nuevo.",
-      "openCount": "Decisiones: {count} abiertas",
-      "openHeading": "Abiertas",
-      "decidedHeading": "Decididas",
-      "noneOpen": "No hay decisiones abiertas.",
-      "chose": "Elegida: {option}",
-      "decide": "Decidir",
-      "confirmTitle": "¿Registrar esta elección?",
-      "confirmChoose": "Elegir {option}",
-      "decideFailed": "No se pudo registrar la elección. Inténtalo de nuevo."
     }
   },
   "viewRotator": {

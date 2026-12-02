@@ -2091,21 +2091,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "決策",
-      "intro": "此專案的決策。每個決策都是一個包含問題及其權衡表的任務；開啟即可填寫。",
-      "new": "新增決策",
-      "newFailed": "無法開始決策，請再試一次。",
-      "openCount": "決策：{count} 個待定",
-      "openHeading": "待定",
-      "decidedHeading": "已決定",
-      "noneOpen": "沒有待定的決策。",
-      "chose": "已選：{option}",
-      "decide": "決定",
-      "confirmTitle": "記錄此選擇？",
-      "confirmChoose": "選擇 {option}",
-      "decideFailed": "無法記錄選擇，請再試一次。"
     }
   },
   "viewRotator": {

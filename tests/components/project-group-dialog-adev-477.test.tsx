@@ -131,4 +131,18 @@ describe('ADEV-477 the board gear', () => {
     fireEvent.click(screen.getByTestId('project-board-settings'))
     expect(screen.getByTestId('project-settings-dialog')).toBeTruthy()
   })
+
+  // Jon, 2026-12-02: decisions are native to tasks and comments, so the board has no Decisions button.
+  it('draws no Decisions control on the board', () => {
+    render(board())
+    expect(screen.queryByTestId('project-decisions')).toBeNull()
+  })
+
+  // Jon, 2026-12-02: "the project settings doesn't scroll". The dialog is capped to the viewport and scrolls.
+  it('caps the settings dialog to the viewport so it scrolls', () => {
+    render(<ProjectGroupDialog projectId="p1" projectName="Fund" project={{ id: 'p1', ownerId: 'owner' }} open onOpenChange={() => {}} />)
+    const dialog = screen.getByTestId('project-settings-dialog')
+    expect(dialog.className).toMatch(/max-h-\[\d+dvh\]/)
+    expect(dialog.className).toContain('overflow-y-auto')
+  })
 })
