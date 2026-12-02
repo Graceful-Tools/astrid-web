@@ -38,7 +38,6 @@ import type { BoardLiveFilters } from "@/lib/board-live-filters"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ProjectDecisions } from "@/components/projects/ProjectDecisions"
 import { ProjectGroupDialog } from "@/components/projects/ProjectGroupDialog"
 import dynamic from "next/dynamic"
 
@@ -246,7 +245,6 @@ export function ProjectBoard({
       {/* No project-name heading: TaskManagerHeader already names the project (ADEV-63). */}
       <div className="flex items-center justify-end gap-3 border-b theme-border px-4 py-3">
         <div className="flex shrink-0 items-center gap-2">
-        <ProjectDecisions projectId={projectId} onOpenTask={onOpenTask ? taskId => onOpenTask(taskId) : undefined} />
         {canEditSettings && (
           <>
             <Button

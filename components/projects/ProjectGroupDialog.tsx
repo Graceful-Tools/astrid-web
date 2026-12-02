@@ -113,7 +113,7 @@ export function ProjectGroupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent data-testid="project-settings-dialog">
+      <DialogContent className="max-h-[90vh] overflow-y-auto supports-[height:100dvh]:max-h-[90dvh]" data-testid="project-settings-dialog">
         <form onSubmit={event => void save(event)} className="space-y-4">
           <DialogHeader>
             <DialogTitle>{t("projectMode.settingsTitle")}</DialogTitle>

@@ -208,7 +208,7 @@ const boardOwners = (task: CloudHandoffTask) =>
   new Set((task.lists ?? []).map(list => list.ownerId).filter((id): id is string => Boolean(id)))
 
 /** ADEV-520: the task waits on its board's owner, who holds it, in Ready, while a card is open. */
-const heldByOwner = (task: CloudHandoffTask) =>
+export const heldByOwner = (task: CloudHandoffTask) =>
   Boolean(task.assignee?.id) && boardOwners(task).has(task.assignee!.id!)
 
 /**

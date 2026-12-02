@@ -2094,21 +2094,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "Решения",
-      "intro": "Решения этого проекта. Каждое — задача с вопросом и таблицей компромиссов; откройте её, чтобы заполнить.",
-      "new": "Новое решение",
-      "newFailed": "Не удалось начать решение. Попробуйте ещё раз.",
-      "openCount": "Решения: открыто {count}",
-      "openHeading": "Открытые",
-      "decidedHeading": "Принятые",
-      "noneOpen": "Открытых решений нет.",
-      "chose": "Выбрано: {option}",
-      "decide": "Решить",
-      "confirmTitle": "Записать этот выбор?",
-      "confirmChoose": "Выбрать {option}",
-      "decideFailed": "Не удалось записать выбор. Попробуйте ещё раз."
     }
   },
   "viewRotator": {

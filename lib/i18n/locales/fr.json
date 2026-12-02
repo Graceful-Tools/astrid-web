@@ -2094,21 +2094,6 @@
       "customOption": "Custom endpoint",
       "endpointLabel": "Endpoint URL (https)",
       "credentialLabel": "Key (stored encrypted, never shown again)"
-    },
-    "decisions": {
-      "title": "Décisions",
-      "intro": "Les décisions de ce projet. Chacune est une tâche contenant la question et son tableau de compromis ; ouvrez-en une pour la compléter.",
-      "new": "Nouvelle décision",
-      "newFailed": "Impossible de lancer la décision. Réessayez.",
-      "openCount": "Décisions : {count} ouvertes",
-      "openHeading": "Ouvertes",
-      "decidedHeading": "Tranchées",
-      "noneOpen": "Aucune décision ouverte.",
-      "chose": "Choix : {option}",
-      "decide": "Décider",
-      "confirmTitle": "Enregistrer ce choix ?",
-      "confirmChoose": "Choisir {option}",
-      "decideFailed": "Impossible d'enregistrer le choix. Réessayez."
     }
   },
   "viewRotator": {

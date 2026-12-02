@@ -830,7 +830,9 @@ task back to the agent that wrote the card, in Doing (`mergeCardReturn`), and la
 head (`personApprovedMerge`), web and core alike. "2 — Not yet" or a comment leaves it with Jon.
 **Except a change to `.github/workflows/`:** the ship bot's app has no `workflows` permission, so it
 cannot merge one even when approved (core#173, 2026-12-01). Say so on the card; Jon merges that PR
-himself. The ship bot doesn't wait for a session to come back. A push
+himself. The task stays in Ready with him, and the ship bot still completes it when the PR merges,
+because completion also reads a task an owner holds in Ready under an agent's `AWAITING-MERGE`
+(`awaitingMergeCompletionLane`, ADEV-537). A client task Waiting on it then wakes. The ship bot doesn't wait for a session to come back. A push
 after the card voids it, so post a new card for the new head. An agent's comment never counts as
 the tap. The approval lifts only those holds: red required checks, a missing handoff or
 conflicts still hold the PR. Never send Jon a list of PRs to merge. While the card for the current
