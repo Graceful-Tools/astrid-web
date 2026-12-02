@@ -65,6 +65,16 @@ const HUMAN_REVIEW_PREFIXES = ['.github/']
 /** `gh pr list --json files` stops at 100 paths; at the cap the rest are unseen. */
 const GH_FILES_CAP = 100
 
+/**
+ * ADEV-520: a change to `.github/workflows/` that no approval can land. The ship bot's GitHub app has
+ * no `workflows` permission, so its merge would be refused (core#173, 2026-12-01: Jon merged it on
+ * GitHub after his tap could not). Held even when approved, so the bot never claims what it cannot do.
+ */
+export function workflowFileHold(files: Array<{ path: string }> | undefined): string | null {
+  const hit = (files ?? []).map(file => file.path).filter(path => path.startsWith('.github/workflows/'))
+  return hit.length ? `changes ${hit.join(', ')} — the ship bot cannot merge workflow files; a person merges this one on GitHub` : null
+}
+
 /** Why this PR's changed files keep it from landing without a human, or null. */
 export function protectedPathHold(files: Array<{ path: string }> | undefined): string | null {
   if (!files) return 'changed files were not read — a human merges this one'
@@ -222,6 +232,8 @@ export function landablePullRequests(
       skipped.push({ number: pr.number, why: 'not an agent handoff branch — a human merges this one' })
     } else if (pr.headRefName.startsWith('agent/') && pr.cloudHandoffValid !== true) {
       skipped.push({ number: pr.number, why: 'cloud handoff is absent, stale, or no longer eligible on the Astrid board' })
+    } else if (workflowFileHold(pr.files) && pr.personApproved === true) {
+      skipped.push({ number: pr.number, why: workflowFileHold(pr.files)! })
     } else if (protectedPathHold(pr.files) && pr.personApproved !== true && !(only && options.reviewed && reviewedPathsVisible(pr.files))) {
       // ADEV-325: `--reviewed --pr <n>` is a fixall session saying it read that PR's diff.
       // It lifts the workflow hold only for PRs named by `--pr`, never for unseen files.

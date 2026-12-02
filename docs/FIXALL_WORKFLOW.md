@@ -617,6 +617,13 @@ failed, and move on.
   worker does this too: it hands off with `AWAITING-MERGE: Graceful-Tools/astrid-core#<n> <sha>`
   and the ship workflow merges and completes it (FIXALL_WEB.md → *astrid-core tasks on an
   ephemeral runner*, AWTD-1682).
+- **Core and a client are two tasks, the client one Waiting on the core one** (Jon, 2026-12-01).
+  When a change needs astrid-core first and then a client (a re-pin, a call to the new rule, vendored
+  assets), file the client half as its own task in **Waiting** with `waitOnTaskId` set to the core
+  task (and `keepAssignee` if an agent should pick it up). The ship workflow completes the core task
+  when its PR merges, which is correct, because merged is done for core. The server then moves the
+  client task to Ready, and its PR lands on its own handoff marker. **Never put the client PR on the core task:** the core merge closes
+  that task, and the ship bot then holds the client PR as "no longer eligible" (ADEV-512, held 2.5h).
 - **The Windows board holds Windows-shell work only**: the WinUI app, its packaging, releases and
   machine. When Windows needs a core change, its loop files the core half **Ready on the web board**
   and implements the Windows half against it. It does not do the core half itself.
@@ -815,8 +822,15 @@ want to be able to work on Astrid. Not go to GitHub!").** For a PR the ship bot 
 person decides" (a `.github/` change, or an `agent-security-review` that failed or rated it high
 risk), the task's assigned agent posts the card from `mergeApprovalRequestComment`
 (`scripts/lib/cloud-handoff.ts`). That's a Decision ending in `MERGE-APPROVAL-REQUEST: #<n> <full head
-sha>`. When an owner of the task's board taps **1 — Land it**, the ship bot lands that PR at that
-head on its next tick (`personApprovedMerge`). It doesn't wait for a session to come back. A push
+sha>`. **Then hand the task to the board's owner, in Ready** (`mergeCardHandover`, ADEV-520; Jon,
+2026-12-01: "Those should be on me reassigned to me to provide feedback and moved to ready"): a task
+waiting on Jon's tap is his, not Doing with the agent. Keep the `AWAITING-DEPLOY`/`AWAITING-MERGE`
+marker before the card. When an owner of the task's board taps **1 — Land it**, the ship bot hands the
+task back to the agent that wrote the card, in Doing (`mergeCardReturn`), and lands that PR at that
+head (`personApprovedMerge`), web and core alike. "2 — Not yet" or a comment leaves it with Jon.
+**Except a change to `.github/workflows/`:** the ship bot's app has no `workflows` permission, so it
+cannot merge one even when approved (core#173, 2026-12-01). Say so on the card; Jon merges that PR
+himself. The ship bot doesn't wait for a session to come back. A push
 after the card voids it, so post a new card for the new head. An agent's comment never counts as
 the tap. The approval lifts only those holds: red required checks, a missing handoff or
 conflicts still hold the PR. Never send Jon a list of PRs to merge. While the card for the current
@@ -828,7 +842,7 @@ rework (`mergeCardForHead`, ADEV-491). Any other red check or a conflict still d
 with no `.github/` change lands once every check passes and the merge state is CLEAN. A red or
 conflicting update gets a Ready `[dependabot] <repo>#<n>: …` task: push a fix to its branch, or
 close the PR if the update isn't wanted. A major update, a 0.x minor (semver says those may break)
-or a workflow change gets the same task in Doing with the merge card, and Jon's tap lands it. The
+or a workflow change gets the same task with the merge card, handed to Jon in Ready, and Jon's tap lands it. The
 task completes when its PR merges or closes. Don't merge these by hand, and don't send them to Jon.
 
 **Agent PRs in astrid-android, astrid-vscode and astrid-code land the way core's do** (`--merge-repo`,

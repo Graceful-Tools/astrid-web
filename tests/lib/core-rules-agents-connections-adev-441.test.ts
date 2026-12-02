@@ -123,8 +123,9 @@ describe('ADEV-441 Agents & Connections asks astrid-core (agents-connections.jso
     const origin = 'https://astrid.example'
     for (const entry of connectionCatalog()) {
       const descriptor = descriptors.get(entry.id)!
-      const text = entry.snippet({ origin })
-      if (descriptor.kind === 'template') expect(text, entry.id).toBe(descriptor.text!.split('{origin}').join(origin))
+      const text = entry.snippet({ origin, mailbox: 'codex' })
+      if (descriptor.kind === 'template')
+        expect(text, entry.id).toBe(descriptor.text!.split('{origin}').join(origin).split('{mailbox}').join('codex'))
       else if (descriptor.kind === 'literal') expect(text, entry.id).toBe(descriptor.text)
       else expect(text, entry.id).toContain(origin)
     }

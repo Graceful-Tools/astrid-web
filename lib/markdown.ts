@@ -294,6 +294,13 @@ const MAX_EVEN_GRID_CRITERIA = 10
 const richText = new Marked({
   gfm: true,
   breaks: true,
+  // marked 18.3 puts one more newline at the end of a fenced block's text than 18.2 did, so a
+  // trailing blank line drew one line too many. astrid-core's `markdown` rule and the Apple apps
+  // match 18.2 (contract fixtures `fenced-code-trailing-blank`, `fenced-code-two-trailing-blanks`,
+  // ADEV-521): take that one newline back.
+  walkTokens(token) {
+    if (token.type === 'code') token.text = token.text.replace(/\n$/, '')
+  },
   renderer: {
     html: ({ text }) => typedHtmlAsText(text),
     // A trade-off grid (AWTD-1524) draws each rated cell on its colour; any other table is stock.
