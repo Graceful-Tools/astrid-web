@@ -118,11 +118,23 @@ describe('ADEV-505: an agent hand-back carries agent_question', () => {
   })
 
   it('does not when a person writes it, the assignee is an agent, or the write is not a hand-back', () => {
-    expect(attentionSetFor(handBack, { ...agentWrites, actorIsAgent: false })).toBeNull()
+    expect(attentionSetFor(handBack, { ...agentWrites, actorIsAgent: false })).toBeNull() // no actor/existing given
     expect(attentionSetFor(handBack, { ...agentWrites, assigneeIsPerson: false })).toBeNull()
     expect(attentionSetFor({ statusRole: 'ready', assigneeId: 'jon' }, agentWrites)).toBeNull()
     expect(attentionSetFor({ assigneeId: 'jon' }, agentWrites)).toBeNull()
     expect(attentionSetFor({ statusRole: null, assigneeId: 'jon', completed: true }, agentWrites)).toBeNull()
+  })
+
+  it('ADEV-539: a person asking another person in the Inbox sets it; asking themselves or an unchanged assignee does not', () => {
+    const person = { actorIsAgent: false, assigneeIsPerson: true, now: at(0), actorId: 'amy', existing: { statusRole: null, assigneeId: 'amy' } }
+    expect(attentionSetFor({ assigneeId: 'jon' }, person)).toEqual({ attentionReason: 'agent_question', attentionAt: at(0) })
+    expect(attentionSetFor({ statusRole: null, assigneeId: 'jon' }, { ...person, existing: { statusRole: 'ready', assigneeId: 'amy' } }))
+      .toEqual({ attentionReason: 'agent_question', attentionAt: at(0) })
+    expect(attentionSetFor({ assigneeId: 'amy' }, person)).toBeNull()
+    expect(attentionSetFor({ assigneeId: 'jon' }, { ...person, existing: { statusRole: null, assigneeId: 'jon' } })).toBeNull()
+    expect(attentionSetFor({ assigneeId: 'jon' }, { ...person, existing: { statusRole: 'ready', assigneeId: 'amy' } })).toBeNull()
+    expect(attentionSetFor({ assigneeId: 'jon' }, { ...person, assigneeIsPerson: false })).toBeNull()
+    expect(attentionSetFor({ assigneeId: 'jon' }, { ...person, existing: undefined })).toBeNull()
   })
 
   it('draws on an open Inbox card and ends when the task gets a status', () => {
