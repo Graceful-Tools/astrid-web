@@ -11,24 +11,21 @@
  */
 import React from "react"
 import { apiDelete, apiGet, apiPost } from "@/lib/api"
+import {
+  CUSTOM_SERVICE,
+  projectSourceConnectFields,
+  projectSourceOffering,
+  type SourceKind,
+  type SourceService,
+  type SourcesOffering,
+} from "@/lib/list-settings-layout"
 import type { ConnectorTestView, ConnectorView } from "@/services/project-connectors.service"
 
-export const CUSTOM_SERVICE = "custom"
-/** The estimator every deployment has by default. It needs no connector, so it is not offered. */
-const BUILTIN_ESTIMATOR = "builtin"
-
-export type SourceKind = ConnectorView["kind"]
-export interface SourceService {
-  key: string
-  name: string
-}
-export interface SourcesOffering {
-  services: Record<SourceKind, SourceService[]>
-  customEndpoints: boolean
-}
+// What may be offered, and what connecting asks for, is astrid-core's rule (ADEV-536).
+export { CUSTOM_SERVICE }
+export type { SourceKind, SourceService, SourcesOffering }
 
 const NO_OFFERING: SourcesOffering = { services: { metric: [], experiment: [], estimator: [] }, customEndpoints: false }
-const listOf = (value: unknown): SourceService[] => (Array.isArray(value) ? value : [])
 
 export interface ConnectInput {
   kind: SourceKind
@@ -55,14 +52,7 @@ export function useProjectSources(projectId: string | null) {
         const listBody = await list.json()
         const signals = (await caps.json())?.goalSignals
         if (!active) return
-        setOffering({
-          services: {
-            metric: listOf(signals?.metricSources),
-            experiment: listOf(signals?.experimentSources),
-            estimator: listOf(signals?.estimators).filter(service => service.key !== BUILTIN_ESTIMATOR),
-          },
-          customEndpoints: signals?.customEndpoints === true,
-        })
+        setOffering(projectSourceOffering(signals))
         setConnectors(Array.isArray(listBody?.connectors) ? listBody.connectors : [])
       } catch {
         if (active) setConnectors(null)
@@ -81,11 +71,12 @@ export function useProjectSources(projectId: string | null) {
 
   /** Create the connector; throws when the server refuses it. */
   const connect = async ({ kind, serviceKey, endpointUrl, credential }: ConnectInput): Promise<ConnectorView> => {
-    const custom = serviceKey === CUSTOM_SERVICE
+    const asks = projectSourceConnectFields(serviceKey)
     const response = await apiPost(base, {
       kind,
       serviceKey,
-      ...(custom ? { endpointUrl: endpointUrl?.trim(), ...(credential ? { credential } : {}) } : {}),
+      ...(asks.required.includes("endpointUrl") ? { endpointUrl: endpointUrl?.trim() } : {}),
+      ...(asks.optional.includes("credential") && credential ? { credential } : {}),
     })
     const created = (await response.json()) as ConnectorView
     record(created)
