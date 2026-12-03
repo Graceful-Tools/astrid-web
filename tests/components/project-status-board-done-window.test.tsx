@@ -43,8 +43,8 @@ afterEach(() => {
 describe("ProjectStatusBoard's Done column honors the list's Recently Completed window", () => {
   const projectId = 'project-1'
   const status = makeList({ id: 'ready', name: 'Ready', projectId, listType: 'status'})
-  const oldCompleted = makeTask({ id: 'old-done', completed: true, updatedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) })
-  const recentCompleted = makeTask({ id: 'recent-done', completed: true, updatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+  const oldCompleted = makeTask({ id: 'old-done', completed: true, updatedAt: new Date(PINNED_NOW.getTime() - 10 * 24 * 60 * 60 * 1000) })
+  const recentCompleted = makeTask({ id: 'recent-done', completed: true, updatedAt: new Date(PINNED_NOW.getTime() - 2 * 60 * 60 * 1000) })
 
   it('with default window (null), only completed-within-24h shows in Done', () => {
     const domain = makeList({ id: 'domain', name: 'Astrid Web', projectId, listType: 'regular' })
