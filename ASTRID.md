@@ -1052,6 +1052,7 @@ Each package has its own README with setup and usage instructions.
 
 - Create both unit AND E2E tests for user-facing changes
 - Test edge cases and error conditions
+- Pin the clock (`vi.useFakeTimers()` + `vi.setSystemTime`) in any test with a literal date or a wall-clock assertion; `npm run check:test-clock` ratchets this (ADEV-544)
 - Ensure tests pass before completing tasks
 
 ### Communication
