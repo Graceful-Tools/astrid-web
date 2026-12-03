@@ -43,15 +43,16 @@ afterEach(() => {
 describe("ProjectStatusBoard's Done column honors the list's Recently Completed window", () => {
   const projectId = 'project-1'
   const status = makeList({ id: 'ready', name: 'Ready', projectId, listType: 'status'})
-  const oldCompleted = makeTask({ id: 'old-done', completed: true, updatedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) })
-  const recentCompleted = makeTask({ id: 'recent-done', completed: true, updatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
+  // Built per test, after beforeEach pins the clock (describe-time Date.now() is the real clock).
+  const oldCompleted = () => makeTask({ id: 'old-done', completed: true, updatedAt: new Date(Date.now() - 10 * 24 * 60 * 60 * 1000) })
+  const recentCompleted = () => makeTask({ id: 'recent-done', completed: true, updatedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) })
 
   it('with default window (null), only completed-within-24h shows in Done', () => {
     const domain = makeList({ id: 'domain', name: 'Astrid Web', projectId, listType: 'regular' })
     // Attach both tasks to the domain list so they're in scope
     const tasks = [
-      makeTask({ ...oldCompleted, lists: [domain] }),
-      makeTask({ ...recentCompleted, lists: [domain] }),
+      makeTask({ ...oldCompleted(), lists: [domain] }),
+      makeTask({ ...recentCompleted(), lists: [domain] }),
     ]
 
     const { getByTestId, queryByText } = render(
@@ -86,8 +87,8 @@ describe("ProjectStatusBoard's Done column honors the list's Recently Completed 
       listType: 'regular',
     })
     const tasks = [
-      makeTask({ ...oldCompleted, lists: [domain] }),
-      makeTask({ ...recentCompleted, lists: [domain] }),
+      makeTask({ ...oldCompleted(), lists: [domain] }),
+      makeTask({ ...recentCompleted(), lists: [domain] }),
     ]
 
     // The Done period (ADEV-133) owns Done; All time must reach past the list's window.

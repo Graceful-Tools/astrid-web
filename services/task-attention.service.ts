@@ -70,14 +70,19 @@ export function escalatedAssigneeIds(targetId: string, others: readonly string[]
  * `agent_question` when an agent hands the task to a person (ADEV-505). Called with the settled `data`.
  */
 export async function attentionWriteFor(
-  existing: { attentionReason?: string | null; assigneeId?: string | null },
+  existing: { attentionReason?: string | null; assigneeId?: string | null; statusRole?: string | null },
   data: Record<string, unknown>,
   actorType: 'user' | 'agent',
+  actorId?: string,
 ): Promise<Record<string, unknown>> {
   const clear = attentionClearFor(existing, data)
-  if (actorType !== 'agent' || data.statusRole !== null || typeof data.assigneeId !== 'string') return clear
+  if (typeof data.assigneeId !== 'string' || !data.assigneeId) return clear
+  if (actorType === 'agent' && data.statusRole !== null) return clear
   const assignee = await prisma.user.findUnique({ where: { id: data.assigneeId }, select: { isAIAgent: true } })
-  return { ...clear, ...attentionSetFor(data, { actorIsAgent: true, assigneeIsPerson: assignee?.isAIAgent === false }) }
+  return {
+    ...clear,
+    ...attentionSetFor(data, { actorIsAgent: actorType === 'agent', assigneeIsPerson: assignee?.isAIAgent === false, actorId, existing }),
+  }
 }
 
 /**
