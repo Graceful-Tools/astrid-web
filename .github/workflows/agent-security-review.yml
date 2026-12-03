@@ -54,6 +54,10 @@ jobs:
     name: agent-security-review
     runs-on: ubuntu-26.04
     timeout-minutes: 20
+    # ADEV-523: Dependabot-triggered runs get Dependabot secrets only, so the model token is never
+    # there and this job could only fail. Skip it on Dependabot's PRs rather than hand it the token;
+    # majors are redone by an agent on its own branch, where this review runs.
+    if: github.event.pull_request.user.login != 'dependabot[bot]'
     # The Claude token lives in the agent environment (ADEV-371). Only the review step sees it.
     environment: agent
     permissions:

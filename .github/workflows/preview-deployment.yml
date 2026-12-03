@@ -172,7 +172,9 @@ jobs:
       pull-requests: write
     timeout-minutes: 20
     needs: build-test
-    if: needs.build-test.outputs.build-success == 'true'
+    # ADEV-523: Dependabot-triggered runs get no VERCEL_TOKEN_PREVIEW, so skip the deploy on
+    # Dependabot's PRs instead of failing it. The jobs that need a preview skip with it.
+    if: needs.build-test.outputs.build-success == 'true' && github.event.pull_request.user.login != 'dependabot[bot]'
     outputs:
       preview-url: ${{ steps.deploy.outputs.preview-url }}
       deployment-id: ${{ steps.deploy.outputs.deployment-id }}
