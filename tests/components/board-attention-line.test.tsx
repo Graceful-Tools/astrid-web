@@ -22,6 +22,13 @@ describe('BoardAttentionLine (stuck task escalation)', () => {
     expect(screen.getByTestId('board-attention-line').textContent).toMatch(/Agents kept waking each other$/)
   })
 
+  it('ADEV-539: a question is a "New question" pill that names neither asker nor addressee', () => {
+    render(<BoardAttentionLine task={{ completed: false, statusRole: null, attentionReason: 'agent_question', attentionAt: hourAgo }} />)
+    const pill = screen.getByTestId('board-attention-line')
+    expect(pill.getAttribute('data-attention-reason')).toBe('agent_question')
+    expect(pill.textContent).toBe('New question')
+  })
+
   it.each([
     ['has left the Inbox', { statusRole: 'ready', attentionReason: 'agent_stalled' }],
     ['is done', { completed: true, statusRole: null, attentionReason: 'agent_stalled' }],
