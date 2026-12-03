@@ -99,6 +99,7 @@
     "test:ui": "vitest --ui",
     "test:coverage": "vitest run --coverage",
     "check:risk-controls": "tsx scripts/check-test-risk-controls.ts",
+    "check:test-clock": "tsx scripts/check-test-clock.ts",
     "test:risk-coverage": "npm run check:risk-controls && vitest run --config vitest.risk.config.ts --coverage",
     "test:ai-agent": "tsx scripts/quick-test-ai-agent.ts",
     "test:ai-agent:full": "tsx scripts/test-ai-agent-workflow-local.ts",

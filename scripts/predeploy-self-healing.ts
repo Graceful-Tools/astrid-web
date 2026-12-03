@@ -416,6 +416,13 @@ export function getChecks(): Omit<CheckResult, 'passed' | 'output' | 'duration'>
       autoFixable: false, // Triaging a new route family is a decision, not a fix
     },
     {
+      // ADEV-544: a test with a fixed date and no pinned clock goes red later (ADEV-485, ADEV-519).
+      name: 'Test Clock',
+      command: 'npm run check:test-clock',
+      timeoutMs: DEFAULT_CHECK_TIMEOUT_MS,
+      autoFixable: false, // Pinning the clock is a test decision, not a fix
+    },
+    {
       name: 'API Breaking Changes',
       command: 'npm run check:api-breaking',
       timeoutMs: DEFAULT_CHECK_TIMEOUT_MS,
