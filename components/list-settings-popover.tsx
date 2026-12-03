@@ -9,7 +9,8 @@ import { ListAdminSettings } from "./list-admin-settings"
 import type { ProjectBoardColumn } from "@/lib/project-status"
 import { ListAgentsSettings } from "./list-settings/ListAgentsSettings"
 import type { TaskList, User } from "../types/task"
-import { Lock, Unlock, Users, Settings, Bot, BarChart3 } from "lucide-react"
+import { Lock, Unlock, Users, Settings, Bot, BarChart3, type LucideIcon } from "lucide-react"
+import { listSettingsTabs, type ListSettingsTabId } from "@/lib/list-settings-layout"
 import { ListInsightsPanel } from "./list-insights/ListInsightsPanel"
 
 interface ListSettingsPopoverProps {
@@ -34,12 +35,27 @@ interface ListSettingsPopoverProps {
   // No longer need local filter props as they will be loaded from database
 }
 
+const TAB_ICONS: Record<ListSettingsTabId, LucideIcon> = {
+  members: Users,
+  insights: BarChart3,
+  admin: Settings,
+  projectAgents: Bot,
+}
+
+const TAB_TITLE_KEYS: Record<ListSettingsTabId, string> = {
+  members: 'lists.membership',
+  insights: 'listInsights.tab',
+  admin: 'listSettings.adminSettings',
+  projectAgents: 'listSettings.agentsTab',
+}
+
 /** Literal class names, so Tailwind's scanner sees every one it may need. */
 const TAB_GRID_COLS: Record<number, string> = {
   1: 'grid-cols-1',
   2: 'grid-cols-2',
   3: 'grid-cols-3',
   4: 'grid-cols-4',
+  5: 'grid-cols-5',
 }
 
 export function ListSettingsPopover({
@@ -62,26 +78,15 @@ export function ListSettingsPopover({
   // No longer need local filter props
 }: ListSettingsPopoverProps) {
   const { t } = useTranslations()
-  // Membership is the first tab now that Sort & Filters has moved out to its
-  // own control: what remains in this modal is what the list IS, shared by
-  // everyone who can see it. (Task aa4e7eb0.)
-  const [activeTab, setActiveTab] = useState("membership")
+  // Members is the first tab: what this modal holds is what the list IS, shared by everyone who can
+  // see it (task aa4e7eb0). Which tabs follow is astrid-core's rule (ADEV-536).
+  const [activeTab, setActiveTab] = useState<ListSettingsTabId>("members")
+  const tabs = listSettingsTabs({ isSavedFilter: Boolean(list.isVirtual), canEditSettings })
 
-  // Insights (AWTD-1329) are for everyone who can see the list — but a saved
-  // filter has no tasks of its own to report on.
-  const showInsightsTab = !list.isVirtual
-  // Agents and Admin (ADEV-474) are for those who can edit settings; statuses live in Admin.
-  const tabCount = 1 + Number(showInsightsTab) + 2 * Number(canEditSettings)
-
-  // Ensure activeTab is valid for non-admin users
+  // Ensure activeTab is valid when the viewer's tabs change
   React.useEffect(() => {
-    if (!canEditSettings && (activeTab === "admin" || activeTab === "agents")) {
-      setActiveTab("membership")
-    }
-    if (!showInsightsTab && activeTab === "insights") {
-      setActiveTab("membership")
-    }
-  }, [canEditSettings, showInsightsTab, activeTab])
+    if (!tabs.includes(activeTab)) setActiveTab("members")
+  }, [tabs, activeTab])
 
   return (
     <SettingsModalShell
@@ -98,38 +103,24 @@ export function ListSettingsPopover({
         </>
       }
     >
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-              {/* One fewer column than before: Sort & Filters moved out to its
-                  own popover (task aa4e7eb0). With only Membership left for a
-                  viewer who cannot edit settings, the list still renders as a
-                  single full-width tab rather than a stranded half. */}
-              <TabsList className={`grid w-full ${TAB_GRID_COLS[tabCount]}`}>
-                <TabsTrigger value="membership" className="flex items-center space-x-1 text-xs">
-                  <Users className="w-3 h-3" />
-                  <span>{t('lists.membership')}</span>
-                </TabsTrigger>
-                {showInsightsTab && (
-                  <TabsTrigger value="insights" className="flex items-center space-x-1 text-xs">
-                    <BarChart3 className="w-3 h-3" />
-                    <span>{t('listInsights.tab')}</span>
-                  </TabsTrigger>
-                )}
-                {canEditSettings && (
-                  <TabsTrigger value="admin" className="flex items-center space-x-1 text-xs">
-                    <Settings className="w-3 h-3" />
-                    <span>{t('listSettings.adminSettings')}</span>
-                  </TabsTrigger>
-                )}
-                {canEditSettings && (
-                  <TabsTrigger value="agents" className="flex items-center space-x-1 text-xs">
-                    <Bot className="w-3 h-3" />
-                    <span>{t('listSettings.agentsTab')}</span>
-                  </TabsTrigger>
-                )}
+            <Tabs value={activeTab} onValueChange={value => setActiveTab(value as ListSettingsTabId)} className="w-full">
+              {/* Members, Insights, Admin, then Project & Agents, as astrid-core's `listSettings` says
+                  (ADEV-536). Sort & Filters has its own popover, so web asks without that tab; a viewer
+                  who cannot edit settings gets Members and Insights only. */}
+              <TabsList className={`grid w-full ${TAB_GRID_COLS[tabs.length]}`}>
+                {tabs.map(id => {
+                  const Icon = TAB_ICONS[id]
+                  return (
+                    <TabsTrigger key={id} value={id} className="flex items-center space-x-1 text-xs">
+                      <Icon className="w-3 h-3" />
+                      <span>{t(TAB_TITLE_KEYS[id])}</span>
+                    </TabsTrigger>
+                  )
+                })}
               </TabsList>
 
               <div className="p-4 pb-40 md:pb-4">
-                <TabsContent value="membership" className="mt-0">
+                <TabsContent value="members" className="mt-0">
                   <ListMembership
                     list={list}
                     currentUser={currentUser}
@@ -144,14 +135,14 @@ export function ListSettingsPopover({
                   />
                 </TabsContent>
 
-                {showInsightsTab && (
+                {tabs.includes("insights") && (
                   <TabsContent value="insights" className="mt-0">
                     {/* Mounted only while selected, so opening settings costs no query. */}
                     {activeTab === "insights" && <ListInsightsPanel listId={list.id} />}
                   </TabsContent>
                 )}
 
-                {canEditSettings && (
+                {tabs.includes("admin") && (
                   <TabsContent value="admin" className="mt-0">
                     <ListAdminSettings
                       list={list}
@@ -168,10 +159,10 @@ export function ListSettingsPopover({
                   </TabsContent>
                 )}
 
-                {canEditSettings && (
-                  <TabsContent value="agents" className="mt-0">
+                {tabs.includes("projectAgents") && (
+                  <TabsContent value="projectAgents" className="mt-0">
                     {/* Mounted only while selected: its goals and policy reads cost nothing until opened. */}
-                    {activeTab === "agents" && (
+                    {activeTab === "projectAgents" && (
                       <ListAgentsSettings
                         list={list}
                         canEditSettings={canEditSettings}
