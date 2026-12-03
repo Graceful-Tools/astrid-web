@@ -263,7 +263,7 @@
       "attentionLabel": "需要你處理",
       "attentionAgentStalled": "代理未完成就停止了 · {age}",
       "attentionAgentWakeCapped": "代理不斷互相喚醒 · {age}",
-      "attentionAgentQuestion": "代理有問題要問你 · {age}"
+      "attentionAgentQuestion": "新問題"
     },
     "dropToPlaceFirst": "拖放到此處以放置第一個任務",
     "decision": {
