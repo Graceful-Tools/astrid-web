@@ -101,19 +101,36 @@ export function attentionClearFor(
 }
 
 /**
- * An agent's hand-back is astrid-core's `handBack` write: no status, assigned to a person. It
- * carries `agent_question`, so the card floats and says why (ADEV-505). Only an agent's write
- * counts: a person parking their own note in the Inbox asked nobody anything. Null when the
- * update is not a hand-back.
+ * A hand-back to a person is astrid-core's `handBack` write: no status, assigned to a person. It
+ * carries `agent_question`, so the card floats and says why (ADEV-505). An agent's write counts
+ * when it lands in the Inbox with a person. A person's counts when they give an Inbox task to
+ * someone other than themselves and than whoever held it (ADEV-539, "@jon can you help?"); a
+ * person parking their own note, or an agent talking to an agent, asked nobody anything. Null
+ * when the update is not a hand-back.
  */
 export function attentionSetFor(
   data: Record<string, unknown>,
-  input: { actorIsAgent: boolean; assigneeIsPerson: boolean; now?: Date },
+  input: {
+    actorIsAgent: boolean
+    assigneeIsPerson: boolean
+    now?: Date
+    /** Needed for a person's write: who made it, and the task as it stood. */
+    actorId?: string
+    existing?: { statusRole?: string | null; assigneeId?: string | null }
+  },
 ): { attentionReason: 'agent_question'; attentionAt: Date } | null {
-  if (!input.actorIsAgent || !input.assigneeIsPerson) return null
-  if (!Object.hasOwn(data, 'statusRole') || (data.statusRole ?? null) !== null) return null
+  if (!input.assigneeIsPerson) return null
   if (data.completed === true || typeof data.assigneeId !== 'string' || !data.assigneeId) return null
-  return { attentionReason: 'agent_question', attentionAt: input.now ?? new Date() }
+  const set = { attentionReason: 'agent_question' as const, attentionAt: input.now ?? new Date() }
+  if (input.actorIsAgent) {
+    if (!Object.hasOwn(data, 'statusRole') || (data.statusRole ?? null) !== null) return null
+    return set
+  }
+  if (!input.existing || !input.actorId) return null
+  const role = Object.hasOwn(data, 'statusRole') ? (data.statusRole ?? null) : (input.existing.statusRole ?? null)
+  if (role !== null) return null
+  if (data.assigneeId === input.actorId || data.assigneeId === (input.existing.assigneeId ?? null)) return null
+  return set
 }
 
 /**
