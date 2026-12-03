@@ -565,7 +565,13 @@ write if the task would be stranded, and reads back to prove it.
 7. **RED-GREEN TDD, mandatory for bug fixes.** Write a failing test that reproduces the bug,
    citing the task id in the test name, and confirm it fails **for the right reason**. Then the
    minimum change to make it pass. Then refactor while green.
-8. **Run the repo's gates** and fix regressions.
+8. **Run the repo's gates** and fix regressions. **Bring in `main` once, immediately before the
+   gate, not after** (ADEV-545): `git fetch origin main && git merge origin/main`, then run
+   `predeploy`, then push. A merge after a green gate makes the PR's head a commit the gate never
+   saw, so CI and the gate run again. Merge only when `origin/main` has moved; do not merge on
+   every iteration, and never again after the final gate unless a conflict forces it.
+   `npx tsx scripts/measure-merge-churn.ts` counts merge-from-main commits and CI runs on the
+   last merged agent PRs (baseline 2026-12-03: 4 of 30 PRs, 69 of 261 CI runs on those PRs).
    A change to anything a person sees also holds to the design system
    ([specs/DESIGN_SYSTEM.md](./specs/DESIGN_SYSTEM.md)): colours, sizes and motion come
    from the design tokens and copy from the locale files, in every repo. Where the repo
