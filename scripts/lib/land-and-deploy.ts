@@ -1,4 +1,4 @@
-import { agentBranchTaskId } from './cloud-handoff'
+import { agentBranchTaskId, changesWorkflowFiles } from './cloud-handoff'
 import { findDestructiveStatements } from './destructive-migrations'
 import {
   mayAgent,
@@ -71,7 +71,7 @@ const GH_FILES_CAP = 100
  * GitHub after his tap could not). Held even when approved, so the bot never claims what it cannot do.
  */
 export function workflowFileHold(files: Array<{ path: string }> | undefined): string | null {
-  const hit = (files ?? []).map(file => file.path).filter(path => path.startsWith('.github/workflows/'))
+  const hit = changesWorkflowFiles(files)
   return hit.length ? `changes ${hit.join(', ')} — the ship bot cannot merge workflow files; a person merges this one on GitHub` : null
 }
 
