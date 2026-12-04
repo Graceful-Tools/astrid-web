@@ -90,6 +90,22 @@ export function awaitingMergeCompletionLane(task: CloudHandoffTask, comments: Cl
 }
 
 /**
+ * ADEV-546: the web counterpart. A `.github/workflows/` PR stays with the owner, in Ready, while
+ * they merge it on GitHub, but web completion read only Doing/Testing, so its task would never
+ * complete once production served it ("Dependabot PRs on web can never go green", ADEV-523). Returns
+ * the agent's `AWAITING-DEPLOY` comment when that is the newest handoff on an open task the board's
+ * owner holds in Ready, so the completion is attributed to that agent; null otherwise, including for
+ * Doing/Testing, which the existing lane already reads.
+ */
+export function awaitingDeployCompletionHandoff(task: CloudHandoffTask, comments: CloudHandoffComment[]): CloudHandoffComment | null {
+  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return null
+  const newestFirst = [...comments].sort((a, b) => time(b.createdAt) - time(a.createdAt))
+  const handoff = newestFirst.find(c => parseAwaitingMerge(c.content) || parseBlockedConditions([{ content: c.content ?? '' }]).awaitingDeploy)
+  if (!handoff || parseAwaitingMerge(handoff.content) || handoff.author?.isAIAgent !== true) return null
+  return handoff
+}
+
+/**
  * ADEV-266: finished work whose assignee went missing. The ship job needs the assignee's own
  * current marker, and two core handoffs lost the assignee after the marker (ADEV-263 was
  * "reassigned from Claude Agent to Unassigned" ten seconds after it). Whatever did it, the

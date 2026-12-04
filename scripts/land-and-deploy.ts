@@ -49,9 +49,10 @@ import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
-import { AGENT_BRANCH, branchMailbox, cloudHandoffEligible, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge } from './lib/cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
 import {
   CORE_REPO,
+  awaitingDeployCompletionHandoff,
   awaitingMergeCompletionLane,
   coreHandoffEligible,
   orphanedHandoffOwner,
@@ -291,6 +292,19 @@ async function readAwaitingDeploy(listId: string) {
   const listed = (Array.isArray(boardBody) ? boardBody : (boardBody as { tasks?: unknown }).tasks) ?? []
   const finished = (listed as BoardTask[]).filter(isAwaitingDeployLane)
 
+  // ADEV-546: plus a task its owner holds in Ready while they merge a workflow-file PR on GitHub.
+  // The board listing may omit the owner fields, so read the task itself, and attribute the row
+  // to the agent whose marker it is: the assignee is the owner, not an agent mailbox.
+  for (const task of listed as Array<BoardTask & { assignee?: { id?: string } | null }>) {
+    if (isAwaitingDeployLane(task) || task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !task.assignee) continue
+    const comments = (await api.comments(task)) as CloudHandoffComment[]
+    if (!isAwaitingDeploy(comments)) continue
+    const full = await fetch(`${API}/api/v1/tasks/${task.id}`, { headers: auth })
+    const detail = full.ok ? ((await full.json()) as { task?: CloudHandoffTask }).task : undefined
+    const handoff = detail ? awaitingDeployCompletionHandoff(detail, comments) : null
+    if (handoff?.author?.email) finished.push({ ...task, assignee: { email: handoff.author.email } })
+  }
+
   const awaiting: AwaitingDeployTask[] = []
   for (const task of finished) {
     const comments = await api.comments(task)
@@ -417,7 +431,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
     if (!commentsResponse.ok) throw new Error(`Cloud handoff comments failed: HTTP ${commentsResponse.status}`)
     const commentsBody = await commentsResponse.json()
-    await returnApprovedTask(task, commentsBody.comments ?? [], auth, options.dryRun, pr.number, pr.headRefOid)
+    await returnApprovedTask(task, commentsBody.comments ?? [], auth, options.dryRun, pr.number, pr.headRefOid, pr.files)
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
@@ -611,7 +625,7 @@ async function landAndCompleteCore(
         if (put.ok) task.assignee = { id: agentId, email: agentEmail(branchAgent) }
       }
     }
-    await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '')
+    await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files)
     const valid = coreHandoffEligible({ repo, pr, listId, task, comments })
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
@@ -1157,9 +1171,16 @@ async function returnApprovedTask(
   dryRun: boolean,
   prNumber: number,
   headSha: string,
+  files: Array<{ path: string }> | undefined,
 ): Promise<void> {
-  const agentId = mergeCardReturn({ prNumber, headSha, task, comments })
-  if (!agentId) return
+  const agentId = mergeCardReturn({ prNumber, headSha, task, comments, files })
+  if (!agentId) {
+    // ADEV-546: an approved workflow-file PR stays with the owner, who merges it on GitHub.
+    if (changesWorkflowFiles(files).length && mergeCardReturn({ prNumber, headSha, task, comments })) {
+      log(`  ${task.identifier ?? task.id}: merge card approved, but #${prNumber} changes workflow files — it stays with the owner to merge on GitHub`)
+    }
+    return
+  }
   if (dryRun) {
     log(`  would hand ${task.identifier ?? task.id} back to ${agentId}: the owner approved its merge card`)
     // Simulate it, so the dry run reports what the real tick would land.

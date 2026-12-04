@@ -13,7 +13,7 @@ export interface CloudHandoffComment {
   content?: string | null
   createdAt?: string | null
   /** Who wrote it, as the comments API reports it. */
-  author?: { isAIAgent?: boolean | null } | null
+  author?: { isAIAgent?: boolean | null; email?: string | null } | null
 }
 
 /**
@@ -183,10 +183,15 @@ export function mergeCardHandover(task: Pick<CloudHandoffTask, 'lists'>): { assi
  * the task back, in Doing, to the AI agent that wrote that card, and the ordinary landing checks
  * (agent branch, handoff marker, head sha, green checks) decide from there. "2 — Not yet", any
  * other reply, or no reply leaves it with the owner.
+ *
+ * ADEV-546: not when the PR changes `.github/workflows/`. The ship bot cannot merge it even when
+ * approved, so the owner merges it on GitHub and the task stays with them; handing it back only
+ * bounced it to an agent that can merge nothing (ADEV-523, PR #1190).
  */
 export function mergeCardReturn(input: MergeCardInput): string | null {
   const { task, comments } = input
   if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return null
+  if (changesWorkflowFiles(input.files).length) return null
   // The card for this PR at its current head: a tap on an older head or a superseded card is void.
   const card = newestMergeCardForHead(input)
   if (!card || card.author?.isAIAgent !== true || !ownerTappedAfter(task, comments, card)) return null
@@ -198,6 +203,13 @@ interface MergeCardInput {
   headSha: string
   task: CloudHandoffTask
   comments: CloudHandoffComment[]
+  /** The PR's changed files, when read; a workflow change keeps the task with the owner. */
+  files?: Array<{ path: string }>
+}
+
+/** The `.github/workflows/` paths a PR changes. The ship bot's app has no `workflows` permission. */
+export function changesWorkflowFiles(files: Array<{ path: string }> | undefined): string[] {
+  return (files ?? []).map(file => file.path).filter(path => path.startsWith('.github/workflows/'))
 }
 
 const commentTime = (comment: CloudHandoffComment) => new Date(comment.createdAt ?? 0).getTime()
