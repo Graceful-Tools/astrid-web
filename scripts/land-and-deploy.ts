@@ -54,6 +54,7 @@ import {
   CORE_REPO,
   awaitingDeployCompletionHandoff,
   awaitingMergeCompletionLane,
+  coreCompletionAgentEmail,
   coreHandoffEligible,
   orphanedHandoffOwner,
   coreTasksMerged,
@@ -706,18 +707,23 @@ async function landAndCompleteCore(
     isAwaitingDeployLane(task) || (!task.completed && (task.statusRole ?? '').trim().toLowerCase() === 'ready' && Boolean(task.assignee)))
   const api = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')))
   const awaiting: AwaitingMergeTask[] = []
+  // ADEV-548: who completes each task. An owner-held task's assignee is the owner, so it is signed
+  // as the agent whose AWAITING-MERGE marker it is (coreCompletionAgentEmail).
+  const signerEmail = new Map<string, string | null>()
   for (const task of lane) {
-    const comments = await api.comments(task)
+    const comments = (await api.comments(task)) as CloudHandoffComment[]
     if (!isAwaitingMerge(comments)) continue
+    let detail: typeof task | undefined = task
     if (!isAwaitingDeployLane(task)) {
       // The board listing may omit the owner fields, so read the task itself before deciding.
       const full = await fetch(`${API}/api/v1/tasks/${task.id}`, { headers: auth })
-      const detail = full.ok ? ((await full.json()) as { task?: typeof task }).task : undefined
+      detail = full.ok ? ((await full.json()) as { task?: typeof task }).task : undefined
       if (!detail || !awaitingMergeCompletionLane(detail, comments)) continue
     }
     const handoff = latestHandoff(comments)
     if (handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase()) {
       awaiting.push({ id: task.id, identifier: task.identifier, repo: handoff.repo, number: handoff.number, sha: handoff.sha })
+      signerEmail.set(task.id, coreCompletionAgentEmail(detail, comments))
     }
   }
   if (!awaiting.length) return result
@@ -740,7 +746,7 @@ async function landAndCompleteCore(
       result.completed.push(name)
       continue
     }
-    const mailbox = agentMailboxFromEmail(lane.find(row => row.id === task.id)?.assignee?.email ?? '')
+    const mailbox = agentMailboxFromEmail(signerEmail.get(task.id) ?? '')
     if (!mailbox) {
       log(`  ⚠️  ${name} has no agent assignee; refusing to complete it under the wrong name`)
       continue
