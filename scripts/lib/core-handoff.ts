@@ -82,11 +82,25 @@ export function latestHandoff(
  * this its task never completes, and a client task Waiting on it never wakes.
  */
 export function awaitingMergeCompletionLane(task: CloudHandoffTask, comments: CloudHandoffComment[]): boolean {
-  if (isAwaitingDeployLane(task)) return true
-  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return false
+  return isAwaitingDeployLane(task) || Boolean(ownerHeldMergeHandoff(task, comments))
+}
+
+/** The agent's AWAITING-MERGE comment on an open task the board's owner holds in Ready, or null. */
+function ownerHeldMergeHandoff(task: CloudHandoffTask, comments: CloudHandoffComment[]): CloudHandoffComment | null {
+  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return null
   const newestFirst = [...comments].sort((a, b) => time(b.createdAt) - time(a.createdAt))
   const handoff = newestFirst.find(c => parseAwaitingMerge(c.content) || parseBlockedConditions([{ content: c.content ?? '' }]).awaitingDeploy)
-  return Boolean(handoff && parseAwaitingMerge(handoff.content) && handoff.author?.isAIAgent === true)
+  return handoff && parseAwaitingMerge(handoff.content) && handoff.author?.isAIAgent === true ? handoff : null
+}
+
+/**
+ * ADEV-548: whose name core merge completion signs with. Doing/Testing: the assignee, as before. A
+ * task the owner holds in Ready (ADEV-537): the agent who wrote the AWAITING-MERGE marker, because the
+ * assignee is the owner, and signing as them found no agent mailbox, so the task never completed.
+ */
+export function coreCompletionAgentEmail(task: CloudHandoffTask, comments: CloudHandoffComment[]): string | null {
+  if (isAwaitingDeployLane(task)) return task.assignee?.email ?? null
+  return ownerHeldMergeHandoff(task, comments)?.author?.email ?? null
 }
 
 /**
