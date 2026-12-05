@@ -20,7 +20,8 @@ function fixture(taskId = 'task-1', issueNumber = 1) {
     pullReads: 0, changeHeadBeforeContinuation: false, uncertainReply: false, issue: null as null | {
     number: number; body: string; html_url: string; state: string; updated_at: string;
     user: { login: string }; assignees: Array<{ login: string }>
-  }, hasPull: false, assignmentWorks: true, truncated: false, humanResume: false }
+  }, hasPull: false, assignmentWorks: true, truncated: false, humanResume: false,
+    pullAuthor: 'Copilot', pullApp: null as string | null }
   const transport: BridgeTransport = {
     async astrid<T>(path: string, body?: unknown): Promise<T> {
       if (body !== undefined) {
@@ -79,8 +80,11 @@ function fixture(taskId = 'task-1', issueNumber = 1) {
       } else if (path.includes('/timeline')) data = state.hasPull ? [{
         event: 'cross-referenced', source: { issue: { number: issueNumber + 1, pull_request: {} } },
       }] : []
+      else if (path.endsWith(`/issues/${issueNumber + 1}`)) data = { number: issueNumber + 1, body: marker, state: 'open',
+        user: { login: state.pullAuthor }, pull_request: {},
+        performed_via_github_app: state.pullApp ? { slug: state.pullApp } : null }
       else if (path.includes(`/pulls/${issueNumber + 1}`)) data = { number: issueNumber + 1, body: marker, state: 'open',
-        user: { login: 'Copilot' }, head: { sha: (++state.pullReads > 1 && state.changeHeadBeforeContinuation ? 'b' : 'a').repeat(40) },
+        user: { login: state.pullAuthor }, head: { sha: (++state.pullReads > 1 && state.changeHeadBeforeContinuation ? 'b' : 'a').repeat(40) },
         base: { repo: { full_name: 'Graceful-Tools/astrid-web' } }, html_url: 'https://github.com/Graceful-Tools/astrid-web/pull/2' }
       else if (path.includes('/comments')) data = path.includes(`/issues/${issueNumber + 1}/`) ? prComments : issueComments
       else data = state.issue ? [state.issue] : []
@@ -304,5 +308,35 @@ describe('native GitHub Copilot bridge (AWTD-1383)', () => {
     await f.run()
     expect(f.writes.filter(row => row.path.endsWith('/claim-fixall'))).toHaveLength(1)
     expect(f.writes.filter(row => row.path.endsWith('/assignees'))).toHaveLength(1)
+  })
+
+  it('ADEV-526: forwards replies to a native PR GitHub attributes to the dispatcher via the Copilot app', async () => {
+    // GitHub opened PR #1195 for native Copilot under the assigning user's login
+    // (jonparis, MEMBER); only performed_via_github_app identifies the Copilot app.
+    const f = fixture()
+    await f.run()
+    f.state.hasPull = true
+    f.state.pullAuthor = 'owner'
+    f.state.pullApp = 'copilot-swe-agent'
+    f.comments.push({ ...f.comments[0], id: 'reply-alpha', content: '1 — Reply alpha to continue' })
+    await f.run()
+    expect(f.prComments.filter(row => row.body.includes('Reply alpha'))).toHaveLength(1)
+    expect(f.comments.some(row => row.content.includes('github-copilot-pr:2:'))).toBe(true)
+    await f.run()
+    expect(f.prComments).toHaveLength(1)
+  })
+
+  it('ADEV-526: ignores a human-authored PR carrying a copied task marker', async () => {
+    for (const [author, app] of [['owner', null], ['someone-else', 'copilot-swe-agent'], ['owner', 'other-app']]) {
+      const f = fixture()
+      await f.run()
+      f.state.hasPull = true
+      f.state.pullAuthor = author as string
+      f.state.pullApp = app
+      f.comments.push({ ...f.comments[0], id: 'reply-alpha', content: 'Reply alpha' })
+      await f.run()
+      expect(f.prComments).toEqual([])
+      expect(f.comments.some(row => row.content.includes('github-copilot-pr:'))).toBe(false)
+    }
   })
 })
