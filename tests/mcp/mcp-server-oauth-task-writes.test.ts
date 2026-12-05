@@ -21,6 +21,76 @@ function bodyOf(fetchMock: Mock, callIndex = 0) {
   return JSON.parse(fetchMock.mock.calls[callIndex][1].body)
 }
 
+describe('MCP get_tasks incomplete-task regression', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([undefined, false])('filters completed tasks when includeCompleted is %s', async (includeCompleted) => {
+    const fetchMock = stubFetch({ tasks: [] })
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+
+    await server['getTasks']({ listId: WEB_BOARD, includeCompleted })
+
+    const params = new URL(fetchMock.mock.calls[0][0]).searchParams
+    expect(params.get('completed')).toBe('false')
+    expect(params.has('includeCompleted')).toBe(false)
+    expect(params.get('cursor')).toBe('')
+  })
+
+  it('includes both complete and incomplete tasks only on explicit opt-in', async () => {
+    const fetchMock = stubFetch({ tasks: [] })
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+
+    await server['getTasks']({ listId: WEB_BOARD, includeCompleted: true })
+
+    const params = new URL(fetchMock.mock.calls[0][0]).searchParams
+    expect(params.has('completed')).toBe(false)
+    expect(params.has('includeCompleted')).toBe(false)
+  })
+
+  it('forwards filters and cursor and preserves pagination in the result', async () => {
+    const tool = OAUTH_MCP_TOOLS.find(tool => tool.name === 'get_tasks')!
+    expect(Object.keys(tool.inputSchema.properties)).toEqual(expect.arrayContaining([
+      'statusRole', 'limit', 'cursor', 'assigneeId', 'assigneeEmail', 'priority',
+    ]))
+    const tasks = [{ id: 'open-task', completed: false }]
+    const fetchMock = stubFetch({ tasks, nextCursor: 'next-page', meta: { total: 3, limit: 1 } })
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+
+    const result = await server['getTasks']({
+      listId: WEB_BOARD, statusRole: 'ready', limit: 1, cursor: 'previous-page',
+      assigneeId: 'agent-id', assigneeEmail: 'agent@example.test', priority: 0,
+    })
+
+    const params = new URL(fetchMock.mock.calls[0][0]).searchParams
+    expect(Object.fromEntries(params)).toMatchObject({
+      completed: 'false', statusRole: 'ready', limit: '1', cursor: 'previous-page',
+      assigneeId: 'agent-id', assigneeEmail: 'agent@example.test', priority: '0',
+    })
+    expect(JSON.parse(result.content[0].text)).toEqual({
+      listId: WEB_BOARD, tasks, nextCursor: 'next-page', hasMore: true, meta: { total: 3, limit: 1 },
+    })
+  })
+
+  it('reports the end of a walk and accepts omitted arguments with a default list', async () => {
+    stubFetch({ tasks: [] })
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test', defaultListId: WEB_BOARD })
+
+    const result = await server['getTasks'](undefined)
+
+    expect(JSON.parse(result.content[0].text)).toMatchObject({ hasMore: false, nextCursor: null })
+  })
+
+  it.each([0, -1, 1001, 1.5])('rejects invalid page size %s before fetching', async (limit) => {
+    const fetchMock = stubFetch({ tasks: [] })
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+
+    await expect(server['getTasks']({ listId: WEB_BOARD, limit })).rejects.toThrow()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
 describe('MCP create_task list attachment (task 86b5fbbf)', () => {
   beforeEach(() => {
     vi.restoreAllMocks()

@@ -189,13 +189,14 @@ export class OAuthAPIClient {
   }
 
   /**
-   * Get all tasks, optionally filtered by list
+   * Get a page of incomplete tasks, optionally filtered by list.
+   * Pass includeCompleted=true to include completed tasks too.
    */
   async getTasks(listId?: string, includeCompleted: boolean = false): Promise<APIResponse<Task[]>> {
     try {
       const params = new URLSearchParams()
       if (listId) params.append('listId', listId)
-      if (includeCompleted) params.append('includeCompleted', 'true')
+      if (!includeCompleted) params.append('completed', 'false')
 
       const queryString = params.toString()
       const endpoint = queryString ? `/api/v1/tasks?${queryString}` : '/api/v1/tasks'

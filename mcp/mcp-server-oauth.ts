@@ -42,7 +42,7 @@ const log = createLogger("mcp.server-oauth")
 // in ./task-schemas. Re-exported so importers — including the parity test that
 // pins them against OAUTH_MCP_TOOLS — do not have to move with them.
 import type { Task, TaskList, Comment } from "./api-shapes"
-import { CreateTaskSchema, UpdateTaskSchema } from "./task-schemas"
+import { CreateTaskSchema, GetTasksSchema, UpdateTaskSchema } from "./task-schemas"
 export { CreateTaskSchema, UpdateTaskSchema }
 
 const CreateCommentSchema = z.object({
@@ -264,7 +264,8 @@ export default class AstridMCPServerOAuth {
     return { content: [{ type: "text", text: toolJson(compactQueue(data, args), args.compact) }] }
   }
 
-  private async getTasks(args: any) {
+  private async getTasks(input: unknown) {
+    const args = GetTasksSchema.parse(input ?? {})
     const listId = args.listId || this.defaultListId
 
     if (!listId) {
@@ -275,29 +276,27 @@ export default class AstridMCPServerOAuth {
 
     const params = new URLSearchParams()
     params.append("listId", listId)
-    if (args.includeCompleted) {
-      params.append("includeCompleted", "true")
+    if (!args.includeCompleted) params.append("completed", "false")
+    params.append("cursor", args.cursor)
+    for (const key of ["statusRole", "assigneeId", "assigneeEmail", "priority", "limit"] as const) {
+      if (args[key] !== undefined) params.append(key, String(args[key]))
     }
 
-    const data = await this.oauthClient.makeRequest<{ tasks: Task[] }>(
+    const data = await this.oauthClient.makeRequest<{
+      tasks: Task[]
+      nextCursor?: string
+      meta?: { total: number; limit: number; offset: number }
+    }>(
       `/api/v1/tasks?${params.toString()}`
     )
 
-    return {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(
-            {
-              listId,
-              tasks: data.tasks,
-            },
-            null,
-            2
-          ),
-        },
-      ],
-    }
+    return { content: [{ type: "text", text: toolJson({
+      listId,
+      tasks: data.tasks,
+      nextCursor: data.nextCursor ?? null,
+      hasMore: !!data.nextCursor,
+      meta: data.meta,
+    }) }] }
   }
 
   private async getTask(args: any) {

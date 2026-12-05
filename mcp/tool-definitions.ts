@@ -61,7 +61,7 @@ export const OAUTH_MCP_TOOLS = [
       },
       {
         name: "get_tasks",
-        description: "Get all tasks from a specific list (or default list if not specified)",
+        description: "Get a page of incomplete tasks from a specific list (or default list). Returns tasks, meta, nextCursor and hasMore. While hasMore is true, pass nextCursor as cursor with the same filters to fetch the next page. For agent work selection, prefer get_agent_queue.",
         inputSchema: {
           type: "object",
           properties: {
@@ -71,8 +71,36 @@ export const OAUTH_MCP_TOOLS = [
             },
             includeCompleted: {
               type: "boolean",
-              description: "Whether to include completed tasks",
+              description: "Include completed tasks as well as incomplete tasks. Default false: only incomplete tasks.",
               default: false,
+            },
+            statusRole: {
+              type: "string",
+              description: "Filter by board role (ready, doing, waiting, or a custom role). Use none for Inbox.",
+            },
+            assigneeId: {
+              type: "string",
+              description: "Filter by assignee user ID.",
+            },
+            assigneeEmail: {
+              type: "string",
+              description: "Filter by assignee email (case-insensitive).",
+            },
+            priority: {
+              type: "integer",
+              minimum: MIN_TASK_PRIORITY,
+              maximum: MAX_TASK_PRIORITY,
+              description: "Filter by task priority.",
+            },
+            limit: {
+              type: "integer",
+              minimum: 1,
+              maximum: 1000,
+              description: "Maximum tasks per page (default 100). Check hasMore even with a large limit.",
+            },
+            cursor: {
+              type: "string",
+              description: "Omit or use an empty string for the first page; otherwise pass nextCursor from the previous response. Pages use updatedAt/id order.",
             },
           },
         },

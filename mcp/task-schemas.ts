@@ -10,6 +10,17 @@
 import { z } from "zod"
 import { MIN_TASK_PRIORITY, MAX_TASK_PRIORITY } from "../lib/task-priority"
 
+export const GetTasksSchema = z.object({
+  listId: z.string().optional(),
+  includeCompleted: z.boolean().default(false),
+  statusRole: z.string().optional(),
+  assigneeId: z.string().optional(),
+  assigneeEmail: z.string().optional(),
+  priority: z.number().int().min(MIN_TASK_PRIORITY).max(MAX_TASK_PRIORITY).optional(),
+  limit: z.number().int().min(1).max(1000).optional(),
+  cursor: z.string().default(""),
+})
+
 /**
  * Repeat configuration, shared by create and update.
  *

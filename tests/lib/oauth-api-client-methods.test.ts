@@ -74,3 +74,19 @@ describe('OAuth API client task update (task cde681e4)', () => {
     expect(JSON.parse(String((taskCall![1] as RequestInit).body))).toEqual({ completed: true })
   })
 })
+
+describe('OAuth API client incomplete-task regression', () => {
+  it.each([undefined, false, true])('uses the v1 completed filter for includeCompleted=%s', async (includeCompleted) => {
+    const fetchMock = mockFetch()
+    const { OAuthAPIClient } = await import('@/lib/oauth-api-client')
+
+    await new OAuthAPIClient().getTasks('board-id', includeCompleted)
+
+    const taskCall = fetchMock.mock.calls.find(([url]) => String(url).includes('/api/v1/tasks?'))
+    expect(taskCall).toBeDefined()
+    const params = new URL(taskCall![0]).searchParams
+    expect(params.get('listId')).toBe('board-id')
+    expect(params.get('completed')).toBe(includeCompleted === true ? null : 'false')
+    expect(params.has('includeCompleted')).toBe(false)
+  })
+})
