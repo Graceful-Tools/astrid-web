@@ -834,10 +834,14 @@ waiting on Jon's tap is his, not Doing with the agent. Keep the `AWAITING-DEPLOY
 marker before the card. When an owner of the task's board taps **1 — Land it**, the ship bot hands the
 task back to the agent that wrote the card, in Doing (`mergeCardReturn`), and lands that PR at that
 head (`personApprovedMerge`), web and core alike. "2 — Not yet" or a comment leaves it with Jon.
-**Except a change to `.github/workflows/`:** the ship bot's app has no `workflows` permission, so it
-cannot merge one even when approved (core#173, 2026-12-01). Say so on the card; Jon merges that PR
-himself. The task stays in Ready with him: a tap on that card doesn't hand it back to the agent
-(`mergeCardReturn`, ADEV-546), because no agent can merge it either. The ship bot still completes
+**A change to `.github/workflows/` lands from Astrid too (the workflow lander, 2026-12-05).** The
+ship job mints a token with the `workflows` permission (AGENT_FLEET.md → *The workflow lander*). A
+workflow change that touches no security declaration lands with no card at all
+(`scripts/lib/workflow-tier.ts`); one that does gets the card, and Jon's tap lands it and hands the
+task back to the agent like any other. Only if that token is missing (the mint failed) is the old
+rule in force: the bot cannot merge it even when approved (core#173, 2026-12-01), so say so on the
+card, Jon merges that PR himself, and the task stays in Ready with him (`mergeCardReturn`,
+ADEV-546). The ship bot still completes
 it, because completion also reads a task an owner holds in Ready under an agent's marker:
 `AWAITING-MERGE` once a core PR merges (`awaitingMergeCompletionLane`, ADEV-537), or
 `AWAITING-DEPLOY` once production serves a web PR (`awaitingDeployCompletionHandoff`, ADEV-546). Either way the completion is signed by the agent that wrote the marker, not by the owner, and under the marker's own agent id (`coreCompletionSigner`, ADEV-548). A client task Waiting on it then wakes. The ship bot doesn't wait for a session to come back. A push

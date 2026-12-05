@@ -69,6 +69,7 @@ import {
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
 import { reworkComment, reworkReason } from './lib/pr-rework'
 import { readPrChecks } from './lib/land-and-deploy'
+import type { PullRequestPatch } from './lib/workflow-tier'
 import { boardTasksUrl } from './lib/board-read-url'
 import { loadScriptEnv } from './lib/load-env'
 import type { OrchestrationPolicy } from '@/lib/orchestration-policy'
@@ -84,6 +85,7 @@ import {
   deployVerdict,
   landablePullRequests,
   landBatch,
+  needsWorkflowPatches,
   servedBase,
   astridFallbackPolicy,
   migrationApprovalSummary,
@@ -170,13 +172,44 @@ function parseArgs(argv: string[]): Options {
 const options = parseArgs(process.argv.slice(2))
 
 /** Run a command, returning stdout. Throws with the output on failure. */
-function run(command: string, args: string[], timeoutMs = 120_000): string {
+function run(command: string, args: string[], timeoutMs = 120_000, env?: NodeJS.ProcessEnv): string {
   return execFileSync(command, args, {
     cwd: options.repo,
     encoding: 'utf8',
     timeout: timeoutMs,
     maxBuffer: 32 * 1024 * 1024,
+    ...(env ? { env } : {}),
   }).toString()
+}
+
+/**
+ * The workflow lander (2026-12-05): an Astrid Agent CI app token with the `workflows` permission,
+ * scoped to astrid-web and astrid-core and minted only in the ship job (environment `release`, main
+ * only). Used for nothing but merging a PR that changes `.github/workflows/`. Absent until the app
+ * holds that permission; then workflow PRs keep their old hold.
+ */
+const LANDER_TOKEN = process.env.ASTRID_LANDER_GH_TOKEN || ''
+const canMergeWorkflows = LANDER_TOKEN !== ''
+
+/** The env for a merge: the lander token when the PR changes workflow files, else the job's own. */
+function mergeEnv(files: Array<{ path: string }> | undefined, fallbackToken?: string): NodeJS.ProcessEnv | undefined {
+  if (canMergeWorkflows && changesWorkflowFiles(files).length) return { ...process.env, GH_TOKEN: LANDER_TOKEN }
+  return fallbackToken ? { ...process.env, GH_TOKEN: fallbackToken } : undefined
+}
+
+/**
+ * A PR's `.github/` patches, which decide its tier (workflow-tier.ts). Undefined when unread, and
+ * then every `.github/` change waits for a person, as before.
+ */
+function readPatches(gh: (args: string[]) => string, repo: string, number: number): PullRequestPatch[] | undefined {
+  try {
+    const out = gh(['api', '--paginate', `repos/${repo}/pulls/${number}/files?per_page=100`,
+      '--jq', '.[] | {path: .filename, status: .status, patch: .patch}'])
+    return out.split('\n').filter(Boolean).map(line => JSON.parse(line) as PullRequestPatch)
+  } catch (error) {
+    log(`  ⚠️  #${number}: could not read its diff (${(error as Error).message.split('\n')[0]}) — any .github/ change waits for a person`)
+    return undefined
+  }
 }
 
 /** Run a command for its exit status only. */
@@ -432,7 +465,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
     if (!commentsResponse.ok) throw new Error(`Cloud handoff comments failed: HTTP ${commentsResponse.status}`)
     const commentsBody = await commentsResponse.json()
-    await returnApprovedTask(task, commentsBody.comments ?? [], auth, options.dryRun, pr.number, pr.headRefOid, pr.files)
+    await returnApprovedTask(task, commentsBody.comments ?? [], auth, options.dryRun, pr.number, pr.headRefOid, pr.files, canMergeWorkflows)
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
@@ -466,7 +499,8 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
       }
     }
 
-    return { ...resolved, checks: readPrChecks(args => run('gh', args), [String(pr.number)]) }
+    const patches = needsWorkflowPatches(pr.files) ? readPatches(args => run('gh', args), '{owner}/{repo}', pr.number) : undefined
+    return { ...resolved, patches, checks: readPrChecks(args => run('gh', args), [String(pr.number)]) }
   })
 }
 
@@ -626,7 +660,8 @@ async function landAndCompleteCore(
         if (put.ok) task.assignee = { id: agentId, email: agentEmail(branchAgent) }
       }
     }
-    await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files)
+    await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files,
+      canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase())
     const valid = coreHandoffEligible({ repo, pr, listId, task, comments })
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
@@ -647,7 +682,12 @@ async function landAndCompleteCore(
     prs.push(resolved)
   }
 
-  const { land, skipped } = landableCorePullRequests(prs)
+  for (const pr of prs) {
+    if (needsWorkflowPatches(pr.files)) pr.patches = readPatches(gh, repo, pr.number)
+  }
+  // Only astrid-core is in the lander token's scope; a sibling repo's workflow PR keeps its hold.
+  const coreLander = canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase()
+  const { land, skipped } = landableCorePullRequests(prs, { canMergeWorkflows: coreLander })
   result.waiting = waitingOnChecks(prs, skipped).length
   for (const skip of skipped) {
     log(`  ${ref(skip.number)} held back — ${skip.why}`)
@@ -670,7 +710,13 @@ async function landAndCompleteCore(
     }
     try {
       if (!pr.headRefOid) throw new Error('PR head SHA was not captured with its checks')
-      gh(['pr', 'merge', String(pr.number), '--repo', repo, '--merge', '--match-head-commit', pr.headRefOid])
+      const landerEnv = coreLander ? mergeEnv(pr.files) : undefined
+      if (landerEnv) {
+        execFileSync('gh', ['pr', 'merge', String(pr.number), '--repo', repo, '--merge', '--match-head-commit', pr.headRefOid],
+          { cwd: options.repo, encoding: 'utf8', timeout: 120_000, env: landerEnv })
+      } else {
+        gh(['pr', 'merge', String(pr.number), '--repo', repo, '--merge', '--match-head-commit', pr.headRefOid])
+      }
       log(`  landed ${ref(pr.number)} (${pr.headRefName})`)
       result.landed.push(ref(pr.number))
     } catch (error) {
@@ -819,6 +865,7 @@ async function main() {
     requireRunnerMarker: !options.includeHandOpened,
     only: options.only,
     reviewed: options.reviewed,
+    canMergeWorkflows,
   })
   const land = mergeHold ? [] : landable
   for (const skip of skipped) log(`  #${skip.number} held back — ${skip.why}`)
@@ -851,7 +898,7 @@ async function main() {
       // like a failure (see landedDespiteError). The remote branch is tidied
       // separately, where failing costs nothing.
       if (!pr.headRefOid) throw new Error('PR head SHA was not captured with its checks')
-      run('gh', ['pr', 'merge', String(pr.number), '--merge', '--match-head-commit', pr.headRefOid])
+      run('gh', ['pr', 'merge', String(pr.number), '--merge', '--match-head-commit', pr.headRefOid], 120_000, mergeEnv(pr.files))
       log(`  landed #${pr.number} (${pr.headRefName})`)
       landed.push(pr.number)
       deleteRemoteBranch(pr.headRefName)
@@ -1179,10 +1226,11 @@ async function returnApprovedTask(
   prNumber: number,
   headSha: string,
   files: Array<{ path: string }> | undefined,
+  landerCovers = false,
 ): Promise<void> {
-  const agentId = mergeCardReturn({ prNumber, headSha, task, comments, files })
+  const agentId = mergeCardReturn({ prNumber, headSha, task, comments, files, canMergeWorkflows: landerCovers })
   if (!agentId) {
-    // ADEV-546: an approved workflow-file PR stays with the owner, who merges it on GitHub.
+    // ADEV-546: without the lander token, an approved workflow-file PR stays with the owner, who merges it on GitHub.
     if (changesWorkflowFiles(files).length && mergeCardReturn({ prNumber, headSha, task, comments })) {
       log(`  ${task.identifier ?? task.id}: merge card approved, but #${prNumber} changes workflow files — it stays with the owner to merge on GitHub`)
     }

@@ -184,14 +184,15 @@ export function mergeCardHandover(task: Pick<CloudHandoffTask, 'lists'>): { assi
  * (agent branch, handoff marker, head sha, green checks) decide from there. "2 — Not yet", any
  * other reply, or no reply leaves it with the owner.
  *
- * ADEV-546: not when the PR changes `.github/workflows/`. The ship bot cannot merge it even when
- * approved, so the owner merges it on GitHub and the task stays with them; handing it back only
- * bounced it to an agent that can merge nothing (ADEV-523, PR #1190).
+ * ADEV-546: not when the PR changes `.github/workflows/` and the ship job holds no workflow lander
+ * token. Then it cannot merge it even when approved, so the owner merges it on GitHub and the task
+ * stays with them; handing it back only bounced it to an agent that can merge nothing (ADEV-523,
+ * PR #1190).
  */
 export function mergeCardReturn(input: MergeCardInput): string | null {
   const { task, comments } = input
   if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return null
-  if (changesWorkflowFiles(input.files).length) return null
+  if (changesWorkflowFiles(input.files).length && !input.canMergeWorkflows) return null
   // The card for this PR at its current head: a tap on an older head or a superseded card is void.
   const card = newestMergeCardForHead(input)
   if (!card || card.author?.isAIAgent !== true || !ownerTappedAfter(task, comments, card)) return null
@@ -205,9 +206,14 @@ interface MergeCardInput {
   comments: CloudHandoffComment[]
   /** The PR's changed files, when read; a workflow change keeps the task with the owner. */
   files?: Array<{ path: string }>
+  /**
+   * The ship job holds the workflow lander token (2026-12-05), so an approved workflow PR can land
+   * and its task goes back to the agent like any other.
+   */
+  canMergeWorkflows?: boolean
 }
 
-/** The `.github/workflows/` paths a PR changes. The ship bot's app has no `workflows` permission. */
+/** The `.github/workflows/` paths a PR changes. Merging one needs a token with the `workflows` permission. */
 export function changesWorkflowFiles(files: Array<{ path: string }> | undefined): string[] {
   return (files ?? []).map(file => file.path).filter(path => path.startsWith('.github/workflows/'))
 }

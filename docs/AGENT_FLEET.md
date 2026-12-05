@@ -220,10 +220,11 @@ or device activation is implied by these repository changes.
    ID used by the current adapters is `85eef4ce-3d4d-4072-9ca7-bd631ca815b1`;
    duplicate same-name lists must be resolved explicitly, never first-match.
 3. For optional Claude/Codex dispatches, the `agent` environment holds Astrid
-   OAuth. Runs mint a short-lived token from the **Astrid Agent CI** GitHub App (ADEV-364;
-   `AGENT_APP_ID` / `AGENT_APP_PRIVATE_KEY`), scoped per job: astrid-web and astrid-core,
+   OAuth. Runs mint a short-lived token from the **Astrid Agent Coder** GitHub App (2026-12-05;
+   `CODER_APP_ID` / `CODER_APP_PRIVATE_KEY`), scoped per job: astrid-web and astrid-core,
    Contents + Pull requests write, **Actions read-only** (for `npm run ci:logs`), no workflows and
-   no admin. A PR touching `.github/` is never auto-merged. Subscription login configuration is unchanged.
+   no admin. Which `.github/` changes land without a person: *The workflow lander* below.
+   Subscription login configuration is unchanged.
    `agent-run.yml` runs on a schedule (:05/:35, claude-code) since 2026-10-28, chains itself through a `repository_dispatch` sent with an app token that can write Contents only, and can still be dispatched; it does not run Copilot CLI.
 4. For the selected **GitHub issue-assigned coding agent**, provision
    `COPILOT_DISPATCH_TOKEN` only in `copilot-bridge`. GitHub requires a real
@@ -401,17 +402,32 @@ environment's copy overrides a repo-level secret of the same name, so setting th
 nothing. On 2026-11-24 it was renewed twice that way while the runs kept reading the revoked
 2026-10-25 environment copy (ADEV-235).
 
-- **Agent GitHub token (ADEV-364, 2026-11-28):** every agent job mints a short-lived installation
-  token from the org-owned **Astrid Agent CI** app (`actions/create-github-app-token`, secrets
-  `AGENT_APP_ID` and `AGENT_APP_PRIVATE_KEY`). Each job requests only what it uses: `agent-run`
-  gets astrid-web and astrid-core with Contents + Pull requests write and Actions read (so
-  `npm run ci:logs` can read failed-check logs); its chain job gets Contents write only (a
-  `repository_dispatch`); `agent-ship` gets astrid-core Contents + Pull requests write to merge core
-  handoffs as `ASTRID_CORE_GH_TOKEN`. None requests Workflows or Actions write, so no agent token
-  can dispatch a deploy, and the app is not an admin, so it cannot bypass `protect_main`. The ship
-  bot (`scripts/land-and-deploy.ts`) still never auto-merges a PR that touches `.github/` (ADEV-42).
-  Agent PRs are authored by `app/astrid-agent-ci`. The personal `AGENT_GH_TOKEN` it replaced was
-  deleted from the `agent` and `release` environments on 2026-11-28.
+- **Agent GitHub tokens: two apps (ADEV-364, 2026-11-28; split 2026-12-05).**
+  - **Astrid Agent Coder** (`CODER_APP_ID`, `CODER_APP_PRIVATE_KEY`, `agent` environment only):
+    what coding jobs use. `agent-run` gets astrid-web and astrid-core with Contents + Pull requests
+    write and Actions read (so `npm run ci:logs` can read failed-check logs); its chain job gets
+    Contents write only (a `repository_dispatch`); `credential-expiry` probes it read-only. The app
+    holds **no Workflows permission at all**, so a coding job cannot push a workflow change, and it
+    is not an admin. Agent PRs from the cloud are authored by `app/astrid-agent-coder`.
+  - **Astrid Agent CI** (`AGENT_APP_ID`, `AGENT_APP_PRIVATE_KEY`, `release` environment only, which
+    admits only `main`): the ship bot. It merges core and sibling-repo handoffs
+    (`ASTRID_CORE_GH_TOKEN`, `ASTRID_SIBLING_GH_TOKEN`) and is **the workflow lander**
+    (`ASTRID_LANDER_GH_TOKEN`: astrid-web and astrid-core, Contents + Pull requests + Workflows
+    write). No coding job can mint it.
+  - The personal `AGENT_GH_TOKEN` they replaced was deleted on 2026-11-28.
+- **The workflow lander (2026-12-05).** Jon: no GitHub visits, without being in the loop for every
+  workflow file. `scripts/lib/workflow-tier.ts` reads the changed **lines** of a PR's `.github/`
+  files. A change that touches no security declaration (`permissions:`, `secrets`, `environment:`,
+  triggers, `runs-on:`, the job token, checkout credentials, an event-named ref, an app token's
+  source, or an action that is not a commit-pinned `actions/*` / `github/*` or a local one) lands
+  like code: green checks plus a passing `agent-security-review` (`.github/` is a sensitive path).
+  Anything else, and every change to a guard file (`agent-ship.yml`, `production-deployment.yml`,
+  `agent-security-review.yml`, `CODEOWNERS`, `workflow-tier.ts`), waits for the owner's
+  "1 — Land it" on the merge card in Astrid; then the ship bot merges it with the lander token at
+  the approved head. It fails closed: an unread diff or a rename is a person's call. A sibling
+  repo's workflow PR is outside the lander's scope and keeps its hold.
+- `review` environment (2026-12-05): only `CLAUDE_CODE_OAUTH_TOKEN`, for `agent-security-review`,
+  which runs on `pull_request` from any branch. That is what lets `agent` admit only `main`.
 - `agent` environment: created 2026-10-24 with the Astrid OAuth client and
   `ASTRID_FIXALL_MAX_TASKS`. It still needs `CLAUDE_CODE_OAUTH_TOKEN`; Codex also needs
   `CODEX_AUTH_JSON` and `CODEX_VERSION`.

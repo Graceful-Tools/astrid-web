@@ -208,7 +208,7 @@ export function routineCorePullRequest(pr: CorePullRequest): boolean {
  * edits a core PR), so the board handoff is the only permission, and a branch that is not
  * an agent's is refused here before landablePullRequests' marker-free rules could take it.
  */
-export function landableCorePullRequests(prs: CorePullRequest[], options: { only?: number[] } = {}): LandDecision {
+export function landableCorePullRequests(prs: CorePullRequest[], options: { only?: number[]; canMergeWorkflows?: boolean } = {}): LandDecision {
   const skipped: LandDecision['skipped'] = []
   // A CONSUMERS.md row lands only when core's `consumer pins` check ran and passed on it: green
   // checks alone would pass a repo or run where that check is missing (security review, #1142).
@@ -226,7 +226,7 @@ export function landableCorePullRequests(prs: CorePullRequest[], options: { only
     }
     return true
   })
-  const decision = landablePullRequests(candidates, { requireRunnerMarker: false, only: options.only, routine })
+  const decision = landablePullRequests(candidates, { requireRunnerMarker: false, only: options.only, routine, canMergeWorkflows: options.canMergeWorkflows })
   return { land: decision.land, skipped: [...skipped, ...decision.skipped] }
 }
 

@@ -97,6 +97,30 @@ jobs:
         env:
           SIBLING_TOKEN: ${{ steps.sibling-token.outputs.token }}
         run: echo "ASTRID_SIBLING_GH_TOKEN=${SIBLING_TOKEN}" >> "${GITHUB_ENV}"
+      # The workflow lander (2026-12-05): the only token in the org that may merge a change to
+      # `.github/workflows/`. Same Astrid Agent CI app, whose key now lives only in this environment
+      # (`release`, main only); no coding job can mint it. land-and-deploy.ts uses it for nothing but
+      # merging a workflow PR, at its reviewed head: automatically when no changed line touches a
+      # security declaration (scripts/lib/workflow-tier.ts), otherwise after the owner's tap in
+      # Astrid. Until the app holds the Workflows permission this mint fails and workflow PRs keep
+      # their old hold, so it may fail without failing the job.
+      - name: Mint the workflow lander token
+        id: lander-token
+        continue-on-error: true
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.AGENT_APP_ID }}
+          private-key: ${{ secrets.AGENT_APP_PRIVATE_KEY }}
+          owner: Graceful-Tools
+          repositories: astrid-web,astrid-core
+          permission-contents: write
+          permission-pull-requests: write
+          permission-workflows: write
+      - name: Export the workflow lander token
+        if: steps.lander-token.outputs.token != ''
+        env:
+          LANDER_TOKEN: ${{ steps.lander-token.outputs.token }}
+        run: echo "ASTRID_LANDER_GH_TOKEN=${LANDER_TOKEN}" >> "${GITHUB_ENV}"
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0

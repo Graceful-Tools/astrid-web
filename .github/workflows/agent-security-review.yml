@@ -40,7 +40,8 @@ on:
       - 'package.json'
       - 'scripts/security-review-verdict.mjs'
       - 'scripts/lib/security-review-verdict.mjs'
-      - '.github/workflows/agent-security-review.yml'
+      - '.github/**'
+      - 'scripts/lib/workflow-tier.ts'
 
 permissions:
   contents: read
@@ -58,8 +59,10 @@ jobs:
     # there and this job could only fail. Skip it on Dependabot's PRs rather than hand it the token;
     # majors are redone by an agent on its own branch, where this review runs.
     if: github.event.pull_request.user.login != 'dependabot[bot]'
-    # The Claude token lives in the agent environment (ADEV-371). Only the review step sees it.
-    environment: agent
+    # The Claude token lives in the `review` environment, which holds nothing else (2026-12-05).
+    # This job runs on pull_request, from any branch; the `agent` environment, which holds the coder
+    # app key and the Astrid OAuth client, admits only main. Only the review step sees the token.
+    environment: review
     permissions:
       contents: read
       pull-requests: write
