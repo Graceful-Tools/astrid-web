@@ -16,6 +16,8 @@
  * Pure: no network, no env. The I/O lives in scripts/pull-user-feedback.ts.
  */
 
+import { defuse, quoteUntrusted } from '../../lib/untrusted-quote'
+
 export type IntakeBoard = 'web' | 'ios'
 
 /** Written into every copy; how a later run knows a submission was already filed. */
@@ -58,26 +60,8 @@ export function routeBoard(text: string): IntakeBoard {
   return /\[ios\]|\b(?:ios|iphone|ipad|testflight|apple watch|widget|macos|mac app)\b/i.test(text) ? 'ios' : 'web'
 }
 
-const INVISIBLE = /[​-‏‪-‮⁠-⁤﻿]/g
-const MARKER = /\b(AGENT-HANDBACK|AWAITING-DEPLOY|AWAITING-MERGE|LONG-RUN|BLOCKED-BY|BLOCKED-ON)\s*:/gi
-
-function defuse(text: string): string {
-  return text
-    .replace(INVISIBLE, '')
-    .replace(/!\[/g, '[') // ![Title](taskId) draws a tappable task link
-    .replace(/@\[/g, '[') // @[Name](userId) fires a push notification
-    .replace(/\*\*Decision:\*\*/gi, 'Decision:') // draws tappable choice cards
-    .replace(MARKER, (_m, name: string) => `${name.toLowerCase()} (marker removed)`)
-}
-
-/** The submitter's text as a quote block, with everything the apps or the loop act on defused. */
-export function quoteUntrusted(text: string, maxChars = 2000): string {
-  const clipped = text.length > maxChars ? `${text.slice(0, maxChars)}…` : text
-  return defuse(clipped)
-    .split(/\r?\n/)
-    .map((line) => `> ${line}`.trimEnd())
-    .join('\n')
-}
+// The defusing is shared with the handoff wake comment (ADEV-558): one copy, in lib/.
+export { quoteUntrusted }
 
 /** A one-line, bounded title with no link, mention or marker syntax. */
 export function safeTitle(prefix: string, summary: string): string {
