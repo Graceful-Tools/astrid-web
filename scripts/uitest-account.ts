@@ -38,7 +38,6 @@ export {}
 
 import { loadScriptEnv } from './lib/load-env'
 import { createScriptPrisma } from './lib/script-prisma'
-import { encode } from 'next-auth/jwt'
 import { randomUUID } from 'crypto'
 import {
   UITEST_ACCOUNT_EMAIL,
@@ -54,16 +53,12 @@ import {
   deleteUITestRun,
   mintUITestRun,
 } from '../lib/uitest-run-accounts'
+import { mintUITestSessionCookie } from '../lib/uitest-session-cookie'
+import { BRAND } from '../lib/brand/config'
 
 const EMAIL = UITEST_ACCOUNT_EMAIL
 const NAME = 'UI Test'
 const LIST_NAME = UITEST_LIST_NAME
-
-/** Matches `session.maxAge` in lib/auth-config.ts. */
-const SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60
-
-/** The cookie name the app sends and the server reads over HTTPS. */
-const COOKIE_NAME = '__Secure-next-auth.session-token'
 
 // Load .env.local before anything reads process.env.
 //
@@ -89,6 +84,28 @@ const DATASOURCE_URL = process.env.UITEST_DATABASE_URL
   ?? process.env.DATABASE_URL
 
 const prisma = createScriptPrisma({ url: DATASOURCE_URL || undefined })
+
+/**
+ * THE NARROW LOGIN (ADEV-390). A dev-only machine — the unattended second Mac — has no production
+ * database URL and no production NEXTAUTH_SECRET, only UITEST_MINT_SECRET. With that and no direct
+ * URL, `--run` and `--delete-run` go through `/api/internal/uitest-runs`, which mints on the server
+ * and can touch nothing but `uitest+<runId>` accounts. A machine that does hold a direct URL keeps
+ * the old path, so nothing changes for it.
+ */
+const MINT_SECRET = process.env.UITEST_MINT_SECRET
+const USE_MINT_ROUTE = !!MINT_SECRET && !process.env.UITEST_DATABASE_URL && !process.env.DATABASE_URL_PROD
+const MINT_URL = `${process.env.UITEST_MINT_URL ?? `https://www.${BRAND.domain}`}/api/internal/uitest-runs`
+
+async function mintRoute(method: 'POST' | 'DELETE', runId: string): Promise<any> {
+  const res = await fetch(method === 'POST' ? MINT_URL : `${MINT_URL}?runId=${encodeURIComponent(runId)}`, {
+    method,
+    headers: { Authorization: `Bearer ${MINT_SECRET}`, 'Content-Type': 'application/json' },
+    body: method === 'POST' ? JSON.stringify({ runId }) : undefined,
+  })
+  const text = await res.text()
+  if (!res.ok) throw new Error(`${method} ${MINT_URL} → ${res.status} ${text.slice(0, 200)}`)
+  return JSON.parse(text)
+}
 
 /**
  * Every query here names its columns instead of going through a Prisma model.
@@ -211,33 +228,28 @@ function flagValue(flag: string): string | null {
   return value
 }
 
-/** A session cookie for `user`, with the claim shape `renewSessionToken` produces. */
-async function mintCookie(
-  user: { id: string; email: string | null; name: string | null },
-  secret: string,
-): Promise<{ cookie: string; exp: number }> {
-  const now = Math.floor(Date.now() / 1000)
-  const exp = now + SESSION_MAX_AGE_SECONDS
-
-  // Same claim shape `renewSessionToken` produces, so the server cannot tell this
-  // apart from a token issued by a real sign-in.
-  const token = await encode({
-    token: {
-      id: user.id,
-      sub: user.id,
-      email: user.email,
-      name: user.name,
-      iat: now,
-      exp,
-      jti: randomUUID(),
-    },
-    secret,
-    maxAge: SESSION_MAX_AGE_SECONDS,
-  })
-  return { cookie: `${COOKIE_NAME}=${token}`, exp }
-}
+const mintCookie = mintUITestSessionCookie
 
 async function main() {
+  if (USE_MINT_ROUTE) {
+    const deleteRunId = flagValue('--delete-run')
+    if (deleteRunId) {
+      const { removed } = await mintRoute('DELETE', deleteRunId)
+      console.error(`✅ Run ${deleteRunId}: removed ${removed} account(s) and everything they held (via the mint route)`)
+      return
+    }
+    const runId = flagValue('--run')
+    if (runId) {
+      const { cookie, expires, fixtures, reaped } = await mintRoute('POST', runId)
+      if (reaped?.length) console.error(`• Reaped ${reaped.length} stale run(s): ${reaped.join(', ')}`)
+      console.log(JSON.stringify({ cookie, expires, fixtures }, null, 2))
+      return
+    }
+    console.error('❌ With only UITEST_MINT_SECRET this machine can mint or delete a run (--run / --delete-run); ' +
+      'the shared account and --delete-stale need a direct database URL.')
+    process.exit(1)
+  }
+
   const deleteRunId = flagValue('--delete-run')
   if (deleteRunId) {
     const removed = await deleteUITestRun(prisma, deleteRunId)
