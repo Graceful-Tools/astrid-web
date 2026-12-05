@@ -3053,7 +3053,8 @@
       "confirm": "Mover para Em espera"
     },
     "handoff": {
-      "sourceDone": "Uma tarefa concluída não pode ser repassada. Reabra-a primeiro."
+      "sourceDone": "Uma tarefa concluída não pode ser repassada. Reabra-a primeiro.",
+      "requested": "Repasse solicitado a partir de {identifier} \"{title}\" em {list}, assinado por {by}."
     }
   },
   "helpPage": {

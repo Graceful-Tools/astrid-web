@@ -3053,7 +3053,8 @@
       "confirm": "移至等待"
     },
     "handoff": {
-      "sourceDone": "已完成的任務無法移交。請先重新開啟它。"
+      "sourceDone": "已完成的任務無法移交。請先重新開啟它。",
+      "requested": "來自 {list} 中 {identifier}「{title}」的移交請求，簽署人：{by}。"
     }
   },
   "helpPage": {

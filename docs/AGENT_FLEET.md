@@ -64,6 +64,9 @@ human answers in Astrid; the scoped attention inbox and atomic resume claim rout
 the reply back without requiring a reassignment. See
 [the shared reply contract](./FIXALL_WORKFLOW.md#a-human-reply-resumes-an-explicit-handback).
 
+Asking another device for screenshots or a log, and how to treat a request that arrived from
+another board, is [FIXALL_WORKFLOW.md → *Asking another board for something only it can produce*](./FIXALL_WORKFLOW.md#asking-another-board-for-something-only-it-can-produce-adev-560).
+
 Cross-platform work is split the same way. A web run that needs an iOS change files
 the iOS half on the **iOS board** (unassigned, or for the Mac's agent) and links it with a
 blocker row (`POST /api/v1/tasks/<id>/blockers`). The Mac's loop picks it up, and the web
