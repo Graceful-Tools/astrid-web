@@ -46,6 +46,7 @@ import { getTaskForUser } from '@/services/task.service'
 import { cancelActiveCodingWorkflow } from '@/lib/tasks/cancel-active-coding-workflow'
 import { dispatchAgentAssignment } from '@/services/agent-assignment-dispatch'
 import { wakeAgentsForTaskWrite } from '@/lib/agent-wake'
+import { postHandoffResultComment } from '@/services/handoff-result-comment'
 
 const log = createLogger('services.task-dependency')
 
@@ -569,7 +570,8 @@ async function promoteIfUnblocked(args: {
   const settlement = waitingSettle(state.task, state.blockers, now, state.task.handoffReturnAssigneeId)
   if (settlement.action !== 'wakeToReady' && settlement.action !== 'resolveToInbox') return false
 
-  return moveLane({
+  const returnAssigneeId = settlement.assignee === 'return' ? settlement.returnAssigneeId : undefined
+  const moved = await moveLane({
     taskId,
     from: WAITING_STATUS_ROLE,
     to: settlement.statusRole,
@@ -578,9 +580,18 @@ async function promoteIfUnblocked(args: {
     actorType,
     clearAssignee: settlement.assignee === 'clear',
     formerAssigneeId: state.task.assigneeId,
-    returnAssigneeId: settlement.assignee === 'return' ? settlement.returnAssigneeId : undefined,
+    returnAssigneeId,
     wakeReason: 'unblocked',
   })
+  // A handoff source woken back to its holder hears what the half left behind (ADEV-558).
+  if (moved && returnAssigneeId) {
+    await postHandoffResultComment({
+      sourceTaskId: taskId,
+      halfTaskIds: state.blockers.filter(blocker => blocker.completed).map(blocker => blocker.id),
+      holderId: returnAssigneeId,
+    })
+  }
+  return moved
 }
 
 /**

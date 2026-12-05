@@ -92,6 +92,8 @@ vi.mock('@/lib/tasks/v1-task-shape', () => ({ loadV1TaskForEvent: vi.fn(async ()
 vi.mock('@/lib/tasks/cancel-active-coding-workflow', () => ({ cancelActiveCodingWorkflow: vi.fn(async () => {}) }))
 vi.mock('@/services/agent-assignment-dispatch', () => ({ dispatchAgentAssignment }))
 vi.mock('@/lib/agent-wake', () => ({ wakeAgentsForTaskWrite }))
+const postHandoffResultComment = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('@/services/handoff-result-comment', () => ({ postHandoffResultComment }))
 vi.mock('@/services/task.service', () => ({
   createTaskWithSideEffects,
   getTaskForUser: vi.fn(async (id: string) => ({ ok: true, task: { ...db.tasks.get(id) } })),
@@ -170,6 +172,20 @@ describe('AWTD-1686 handoff', () => {
     expect(source.assigneeIds).toEqual([AGENT])
     expect(source.handoffReturnAssigneeId).toBeNull()
     expect(dispatchAgentAssignment).toHaveBeenCalledWith(expect.objectContaining({ taskId: 'src', assigneeId: AGENT }))
+    // ADEV-558: the woken source is told what the half left behind.
+    expect(postHandoffResultComment).toHaveBeenCalledWith({ sourceTaskId: 'src', halfTaskIds: [result.half.id], holderId: AGENT })
+  })
+
+  it('ADEV-558: a plain blocker waking a task with nobody to return to posts no handoff result', async () => {
+    seedTask('src', { statusRole: 'doing', assigneeId: AGENT, assigneeIds: [AGENT] })
+    const { handoffTask } = await import('@/services/task-handoff.service')
+    const { promoteUnblockedDependents } = await import('@/services/task-dependency.service')
+    const result = await handoffTask({ sourceTaskId: 'src', targetListId: 'ios-board', title: 'half', actorId: AGENT })
+    if (!result.ok) throw new Error('handoff refused')
+    Object.assign(db.tasks.get('src'), { assigneeId: 'u-jon', assigneeIds: ['u-jon'] })
+    db.tasks.get(result.half.id).completed = true
+    await promoteUnblockedDependents({ blockingTaskId: result.half.id, blockerCompleted: true })
+    expect(postHandoffResultComment).not.toHaveBeenCalled()
   })
 
   it('somebody assigned during the wait keeps it', async () => {
