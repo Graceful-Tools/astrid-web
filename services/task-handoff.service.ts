@@ -24,6 +24,7 @@
 import type { AnalyticsPlatformValue } from '@/lib/analytics-events'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
+import { HANDOFF_REQUEST_EVENT } from '@/lib/handoff-origin'
 import { renderLocale, loadMessages } from '@/lib/i18n/user-locale'
 import { WAITING_STATUS_ROLE } from '@/lib/task-status'
 import { waitingHandoff, HANDOFF_SOURCE_DONE } from '@/lib/waiting-rules'
@@ -69,6 +70,35 @@ async function sourceDoneMessage(userId: string): Promise<string> {
   return messages.waiting?.handoff?.sourceDone ?? english.waiting.handoff.sourceDone
 }
 
+/**
+ * The server's proof of who asked (ADEV-557): a system comment on the half, written from the
+ * source's own row and the signer's, never from the caller's description. `loadRequestedFrom`
+ * (lib/handoff-origin.ts) reads it back together with the blocker link.
+ */
+async function stampHandoffRequest(args: {
+  halfId: string
+  source: { identifier: string | null; title: string; lists: Array<{ name: string }> }
+  signerId: string
+  localeUserId: string
+}): Promise<void> {
+  const [signer, user] = await Promise.all([
+    prisma.user.findUnique({ where: { id: args.signerId }, select: { name: true, email: true } }).catch(() => null),
+    prisma.user.findUnique({ where: { id: args.localeUserId }, select: { locale: true } }).catch(() => null),
+  ])
+  const [messages, english] = await Promise.all([loadMessages(renderLocale(user?.locale)), loadMessages(renderLocale(null))])
+  const template = messages.waiting?.handoff?.requested ?? english.waiting.handoff.requested
+  const values: Record<string, string> = {
+    identifier: args.source.identifier ?? '',
+    title: args.source.title,
+    list: args.source.lists[0]?.name ?? '',
+    by: signer?.name || signer?.email || args.signerId,
+  }
+  const content = template.replace(/\{(\w+)\}/g, (match, key: string) => values[key] ?? match)
+  await prisma.comment.create({
+    data: { taskId: args.halfId, authorId: null, content, type: 'MARKDOWN', systemEventType: HANDOFF_REQUEST_EVENT },
+  })
+}
+
 export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
   const { sourceTaskId, targetListId, actorId, actorType = 'user', platform, now = new Date() } = input
   const authorId = input.authorId ?? actorId
@@ -87,6 +117,9 @@ export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
       assigneeId: true,
       completed: true,
       handoffReturnAssigneeId: true,
+      identifier: true,
+      title: true,
+      lists: { select: { name: true }, take: 1 },
     },
   })
   if (!source) return { ok: false, status: 404, error: 'Task not found' }
@@ -116,6 +149,7 @@ export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
   const half = created.task
 
   await attachBlocker({ taskId: source.id, blockingTaskId: half.id, userId: authorId, actorType })
+  await stampHandoffRequest({ halfId: half.id, source, signerId: authorId, localeUserId: actorId })
 
   const { source: write, returnAssigneeId } = plan.value
   if (write.transition === 'enter') {

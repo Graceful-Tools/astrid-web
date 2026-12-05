@@ -29,6 +29,7 @@ import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-au
 import { assigneeIdsOf } from '@/lib/task-assignees'
 import { findNewNotConnectedAssignee } from '@/lib/ai/new-assignee-connection'
 import { withTaskRemote } from '@/lib/backends/task-remote'
+import { loadRequestedFrom } from '@/lib/handoff-origin'
 import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
 
 const log = createLogger('v1.tasks.id')
@@ -71,9 +72,12 @@ export const GET = withAuth<RouteContext>(
       headers['X-Deprecation-Warning'] = deprecationWarning
     }
 
+    // Who asked, when this task is the other half of a handoff (ADEV-557). Absent otherwise.
+    const requestedFrom = (await loadRequestedFrom([taskId])).get(taskId)
+
     return NextResponse.json(
       {
-        task,
+        task: requestedFrom ? { ...task, requestedFrom } : task,
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }

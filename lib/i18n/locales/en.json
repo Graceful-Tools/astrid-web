@@ -3053,7 +3053,8 @@
       "confirm": "Move to Waiting"
     },
     "handoff": {
-      "sourceDone": "A finished task cannot be handed off. Reopen it first."
+      "sourceDone": "A finished task cannot be handed off. Reopen it first.",
+      "requested": "Handoff requested from {identifier} \"{title}\" on {list}, signed by {by}."
     }
   },
   "helpPage": {

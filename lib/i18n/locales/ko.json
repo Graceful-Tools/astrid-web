@@ -3053,7 +3053,8 @@
       "confirm": "대기로 이동"
     },
     "handoff": {
-      "sourceDone": "완료된 작업은 넘길 수 없습니다. 먼저 다시 여세요."
+      "sourceDone": "완료된 작업은 넘길 수 없습니다. 먼저 다시 여세요.",
+      "requested": "{list}의 {identifier} \"{title}\"에서 넘기기를 요청했습니다. 서명: {by}."
     }
   },
   "helpPage": {

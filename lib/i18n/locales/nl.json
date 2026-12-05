@@ -3053,7 +3053,8 @@
       "confirm": "Naar Wachten verplaatsen"
     },
     "handoff": {
-      "sourceDone": "Een afgeronde taak kan niet worden overgedragen. Open hem eerst opnieuw."
+      "sourceDone": "Een afgeronde taak kan niet worden overgedragen. Open hem eerst opnieuw.",
+      "requested": "Overdracht gevraagd vanuit {identifier} \"{title}\" in {list}, ondertekend door {by}."
     }
   },
   "helpPage": {

@@ -3053,7 +3053,8 @@
       "confirm": "待機中に移動"
     },
     "handoff": {
-      "sourceDone": "完了したタスクは引き継げません。先に再開してください。"
+      "sourceDone": "完了したタスクは引き継げません。先に再開してください。",
+      "requested": "{list} の {identifier}「{title}」から引き継ぎが依頼されました（署名: {by}）。"
     }
   },
   "helpPage": {
