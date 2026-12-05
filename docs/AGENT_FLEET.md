@@ -131,6 +131,23 @@ roll back an enabled deployment, set the mode to `off` or revert the change.
 | **Second Mac**, unattended | dev-only: the Astrid OAuth client for the MCP server, plus the intake keys | `cc.astrid.fixall-mac`, `cc.astrid.user-feedback` | `scripts/bootstrap-agent-machine.sh --role second-mac` |
 | **PC** | dev-only | none from this repo | `scripts/bootstrap-agent-machine.ps1` |
 
+**Unattended machines push as the Astrid Agent Coder app, not a person (ADEV-563, Jon 2026-12-05).**
+The second Mac and the PC hold the coder app's key in the OS keystore (Keychain item
+`astrid-agent-coder-key`, Credential Manager entry of the same name, plus `astrid-agent-coder-app-id`),
+never in the env file. `scripts/agent-gh-token.ts` (`.ps1` on Windows) mints a 1-hour installation
+token scoped to the repos the loop needs (default astrid-web and astrid-core; `--repos` or
+`ASTRID_AGENT_GH_REPOS` adds astrid-ios, astrid-windows and others). The loop exports it as
+`GH_TOKEN`, points git at the script as a credential helper, and uses its own `gh` config directory
+(`~/.config/astrid-agent-gh`), so a person's `gh auth` is never read. The token has Contents and
+Pull requests write and Actions read: no Workflows, no admin, no merge path past the ship bot. PRs
+from these machines are authored by `app/astrid-agent-coder`. Interactive sessions on Jon's MacBook
+keep his login. **Workflow edits come from interactive sessions only** (decided 2026-12-05, option a);
+granting the coder app Workflows write waits until every environment that holds secrets admits only
+`main`. Bootstrap prompts for the key once and verifies a mint. Jon installs the app on each extra
+repo (astrid-ios, astrid-windows, and Android or vscode if a local loop works them). The PC's
+`fixall-loop.ps1` (astrid-windows) and astrid-ios's loop still need to call the script the way
+`scripts/fixall-mac-loop.sh` does.
+
 Every machine inherits the tracked `.claude/settings.json`: the board tools, a conservative
 allow list, a deny list (env and key files, force-push, `vercel pull/link/env pull`) and the
 `.claude/hooks/block-secret-dump.mjs` hook. The bootstrap is idempotent. It flags a production
