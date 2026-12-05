@@ -6,6 +6,22 @@
 
 This guide provides comprehensive testing strategies and tools for the Astrid MCP (Model Context Protocol) implementation, including both V1 and V2 testing approaches.
 
+### OAuth MCP task reads
+
+The OAuth `get_tasks` tool returns **incomplete tasks only** by default. Set
+`includeCompleted: true` to include completed tasks too. It uses the existing
+`/api/v1/tasks` `completed=false` filter; the REST API's default is unchanged.
+
+Use `statusRole: "ready"` (or `"none"` for Inbox) to filter on the server before
+paging. `assigneeId`, `assigneeEmail`, and `priority` also narrow the read.
+`limit` accepts 1–1000 (default 100). Every MCP response includes `hasMore` and
+`nextCursor` (null on the last page), plus the API's `meta`. While `hasMore` is true,
+call again with `cursor: nextCursor` and the same list and filters. The first call
+starts a keyset walk automatically, ordered by updatedAt/id rather than priority.
+For selecting work eligible for an agent, use `get_agent_queue` instead.
+
+Focused regressions: `npm run test:run -- tests/mcp/mcp-server-oauth-task-writes.test.ts tests/lib/oauth-api-client-methods.test.ts`.
+
 ## 🚀 Quick Start Summary
 
 **Astrid MCP provides 14 comprehensive operations for AI agents to interact with your task management system and GitHub repositories:**
