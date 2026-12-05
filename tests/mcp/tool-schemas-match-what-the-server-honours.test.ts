@@ -152,3 +152,22 @@ describe('the two MCP task schema declarations have not drifted', () => {
     expect(() => UpdateTaskSchema.parse({ taskId: 't', statusRoll: 'ready' })).toThrow()
   })
 })
+
+describe('ADEV-583: an agent can close a task as won\'t-do through MCP alone', () => {
+  it.each(['canceled', 'duplicate', 'not_planned'])('update_task accepts closedReason %s', reason => {
+    const args = { taskId: 'task-1', completed: true, closedReason: reason }
+    expect(UpdateTaskSchema.parse(args).closedReason).toBe(reason)
+    expect(SharedUpdateTaskSchema.parse(args).closedReason).toBe(reason)
+  })
+
+  it('update_task rejects an unknown closedReason instead of closing as done', () => {
+    expect(() => UpdateTaskSchema.parse({ taskId: 't', closedReason: 'wontfix' })).toThrow()
+  })
+
+  it('update_task advertises closedReason with the three reasons', () => {
+    const tool = OAUTH_MCP_TOOLS.find(t => t.name === 'update_task') as any
+    expect(tool.inputSchema.properties.closedReason.enum).toEqual(
+      expect.arrayContaining(['canceled', 'duplicate', 'not_planned'])
+    )
+  })
+})
