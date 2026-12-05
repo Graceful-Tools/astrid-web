@@ -558,6 +558,10 @@ write if the task would be stranded, and reads back to prove it.
    `npx tsx scripts/post-session-link.ts <taskId>`
 3. **Read the description AND the comments/attachments** — `get_task` and `get_task_comments`. A screenshot attached to the task is
    usually the fastest route to the real cause.
+   To open one: `npx tsx scripts/download-task-attachment.ts <secureFiles[].id> <outDir>` (needs `attachments:read`; it
+   authorises by the caller's access to the task, so a task on any board the fleet user belongs to works). To attach
+   screenshots to a task from a script, including on Windows: `npx tsx scripts/upload-task-attachment.ts <task> <file...>
+   [--caption "..."] [--agent <mailbox>]` (needs `comments:write`; re-running is idempotent) (ADEV-559).
 4. **Check where the fix actually lives before writing any.** If it belongs to the other repo,
    file it there NOW (below) rather than discovering it three steps later.
 5. **Post a short strategy comment** before writing code — `add_comment { taskId, content, type: "MARKDOWN" }`.
