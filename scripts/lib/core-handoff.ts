@@ -99,8 +99,23 @@ function ownerHeldMergeHandoff(task: CloudHandoffTask, comments: CloudHandoffCom
  * assignee is the owner, and signing as them found no agent mailbox, so the task never completed.
  */
 export function coreCompletionAgentEmail(task: CloudHandoffTask, comments: CloudHandoffComment[]): string | null {
-  if (isAwaitingDeployLane(task)) return task.assignee?.email ?? null
-  return ownerHeldMergeHandoff(task, comments)?.author?.email ?? null
+  return coreCompletionSigner(task, comments)?.email ?? null
+}
+
+/**
+ * ADEV-548 (Copilot on #1192): who core merge completion signs as, with the agent id to write under
+ * when it is already known. On an owner-held task that is the marker's own authorId, the validated
+ * agent identity: re-resolving it from the mailbox can come back empty, and the write would then be
+ * signed as the OAuth client owner. A Doing/Testing task has no id here (null) and resolves its
+ * assignee as before. Null when there is nobody to sign as.
+ */
+export function coreCompletionSigner(
+  task: CloudHandoffTask,
+  comments: CloudHandoffComment[],
+): { email: string; authorId: string | null } | null {
+  if (isAwaitingDeployLane(task)) return task.assignee?.email ? { email: task.assignee.email, authorId: null } : null
+  const marker = ownerHeldMergeHandoff(task, comments)
+  return marker?.author?.email && marker.authorId ? { email: marker.author.email, authorId: marker.authorId } : null
 }
 
 /**

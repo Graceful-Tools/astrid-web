@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { agentEmail } from '@/lib/brand/agent-emails'
-import { coreCompletionAgentEmail } from '@/scripts/lib/core-handoff'
+import { coreCompletionAgentEmail, coreCompletionSigner } from '@/scripts/lib/core-handoff'
 import type { CloudHandoffComment } from '@/scripts/lib/cloud-handoff'
 
 const sha = 'a'.repeat(40)
@@ -36,5 +36,25 @@ describe('coreCompletionAgentEmail (ADEV-548)', () => {
     expect(coreCompletionAgentEmail(memberHeld, [marker])).toBeNull()
     const ownerHeld = { statusRole: 'ready', assignee: { id: jon, email: 'owner@example.com' }, lists }
     expect(coreCompletionAgentEmail(ownerHeld, [{ ...marker, author: { isAIAgent: false, email: 'owner@example.com' } }])).toBeNull()
+  })
+})
+
+// Copilot's review of #1192: resolving the mailbox can still come back empty (no access token, no
+// env id), and SweepApi then writes as the OAuth client owner. On an owner-held task the marker's
+// own authorId is the validated agent identity, so completion keeps it rather than re-deriving it.
+describe('coreCompletionSigner (ADEV-548)', () => {
+  const ownerHeld = { statusRole: 'ready', assignee: { id: jon, email: 'owner@example.com' }, lists }
+
+  it("keeps the marker author's id on an owner-held task", () => {
+    expect(coreCompletionSigner(ownerHeld, [marker])).toEqual({ email: claude, authorId: 'ai-agent-claude' })
+  })
+
+  it('leaves a Doing task to resolve its assignee, as before', () => {
+    const task = { statusRole: 'doing', assignee: { id: 'ai-agent-codex', email: agentEmail('codex') }, lists }
+    expect(coreCompletionSigner(task, [marker])).toEqual({ email: agentEmail('codex'), authorId: null })
+  })
+
+  it('nobody when the owner-held marker has no author id to sign with', () => {
+    expect(coreCompletionSigner(ownerHeld, [{ ...marker, authorId: null }])).toBeNull()
   })
 })
