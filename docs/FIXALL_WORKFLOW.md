@@ -840,7 +840,7 @@ himself. The task stays in Ready with him: a tap on that card doesn't hand it ba
 (`mergeCardReturn`, ADEV-546), because no agent can merge it either. The ship bot still completes
 it, because completion also reads a task an owner holds in Ready under an agent's marker:
 `AWAITING-MERGE` once a core PR merges (`awaitingMergeCompletionLane`, ADEV-537), or
-`AWAITING-DEPLOY` once production serves a web PR (`awaitingDeployCompletionHandoff`, ADEV-546). A client task Waiting on it then wakes. The ship bot doesn't wait for a session to come back. A push
+`AWAITING-DEPLOY` once production serves a web PR (`awaitingDeployCompletionHandoff`, ADEV-546). Either way the completion is signed by the agent that wrote the marker, not by the owner, and under the marker's own agent id (`coreCompletionSigner`, ADEV-548). A client task Waiting on it then wakes. The ship bot doesn't wait for a session to come back. A push
 after the card voids it, so post a new card for the new head. An agent's comment never counts as
 the tap. The approval lifts only those holds: red required checks, a missing handoff or
 conflicts still hold the PR. Never send Jon a list of PRs to merge. While the card for the current

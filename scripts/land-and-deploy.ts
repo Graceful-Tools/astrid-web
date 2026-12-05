@@ -54,6 +54,7 @@ import {
   CORE_REPO,
   awaitingDeployCompletionHandoff,
   awaitingMergeCompletionLane,
+  coreCompletionSigner,
   coreHandoffEligible,
   orphanedHandoffOwner,
   coreTasksMerged,
@@ -706,18 +707,23 @@ async function landAndCompleteCore(
     isAwaitingDeployLane(task) || (!task.completed && (task.statusRole ?? '').trim().toLowerCase() === 'ready' && Boolean(task.assignee)))
   const api = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')))
   const awaiting: AwaitingMergeTask[] = []
+  // ADEV-548: who completes each task. An owner-held task's assignee is the owner, so it is signed
+  // as the agent whose AWAITING-MERGE marker it is, under that marker's own authorId (coreCompletionSigner).
+  const signers = new Map<string, ReturnType<typeof coreCompletionSigner>>()
   for (const task of lane) {
-    const comments = await api.comments(task)
+    const comments = (await api.comments(task)) as CloudHandoffComment[]
     if (!isAwaitingMerge(comments)) continue
+    let detail: typeof task | undefined = task
     if (!isAwaitingDeployLane(task)) {
       // The board listing may omit the owner fields, so read the task itself before deciding.
       const full = await fetch(`${API}/api/v1/tasks/${task.id}`, { headers: auth })
-      const detail = full.ok ? ((await full.json()) as { task?: typeof task }).task : undefined
+      detail = full.ok ? ((await full.json()) as { task?: typeof task }).task : undefined
       if (!detail || !awaitingMergeCompletionLane(detail, comments)) continue
     }
     const handoff = latestHandoff(comments)
     if (handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase()) {
       awaiting.push({ id: task.id, identifier: task.identifier, repo: handoff.repo, number: handoff.number, sha: handoff.sha })
+      signers.set(task.id, coreCompletionSigner(detail, comments))
     }
   }
   if (!awaiting.length) return result
@@ -740,12 +746,13 @@ async function landAndCompleteCore(
       result.completed.push(name)
       continue
     }
-    const mailbox = agentMailboxFromEmail(lane.find(row => row.id === task.id)?.assignee?.email ?? '')
-    if (!mailbox) {
+    const signer = signers.get(task.id)
+    const mailbox = agentMailboxFromEmail(signer?.email ?? '')
+    if (!signer || !mailbox) {
       log(`  ⚠️  ${name} has no agent assignee; refusing to complete it under the wrong name`)
       continue
     }
-    const authorId = await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log })
+    const authorId = signer.authorId ?? await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log })
     const attributed = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')), authorId)
     // Comment first: a completed task with no word on why is the worse failure.
     await attributed.comment(task, mergedCompletionComment(task))

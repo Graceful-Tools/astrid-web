@@ -82,11 +82,40 @@ export function latestHandoff(
  * this its task never completes, and a client task Waiting on it never wakes.
  */
 export function awaitingMergeCompletionLane(task: CloudHandoffTask, comments: CloudHandoffComment[]): boolean {
-  if (isAwaitingDeployLane(task)) return true
-  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return false
+  return isAwaitingDeployLane(task) || Boolean(ownerHeldMergeHandoff(task, comments))
+}
+
+/** The agent's AWAITING-MERGE comment on an open task the board's owner holds in Ready, or null. */
+function ownerHeldMergeHandoff(task: CloudHandoffTask, comments: CloudHandoffComment[]): CloudHandoffComment | null {
+  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return null
   const newestFirst = [...comments].sort((a, b) => time(b.createdAt) - time(a.createdAt))
   const handoff = newestFirst.find(c => parseAwaitingMerge(c.content) || parseBlockedConditions([{ content: c.content ?? '' }]).awaitingDeploy)
-  return Boolean(handoff && parseAwaitingMerge(handoff.content) && handoff.author?.isAIAgent === true)
+  return handoff && parseAwaitingMerge(handoff.content) && handoff.author?.isAIAgent === true ? handoff : null
+}
+
+/**
+ * ADEV-548: whose name core merge completion signs with. Doing/Testing: the assignee, as before. A
+ * task the owner holds in Ready (ADEV-537): the agent who wrote the AWAITING-MERGE marker, because the
+ * assignee is the owner, and signing as them found no agent mailbox, so the task never completed.
+ */
+export function coreCompletionAgentEmail(task: CloudHandoffTask, comments: CloudHandoffComment[]): string | null {
+  return coreCompletionSigner(task, comments)?.email ?? null
+}
+
+/**
+ * ADEV-548 (Copilot on #1192): who core merge completion signs as, with the agent id to write under
+ * when it is already known. On an owner-held task that is the marker's own authorId, the validated
+ * agent identity: re-resolving it from the mailbox can come back empty, and the write would then be
+ * signed as the OAuth client owner. A Doing/Testing task has no id here (null) and resolves its
+ * assignee as before. Null when there is nobody to sign as.
+ */
+export function coreCompletionSigner(
+  task: CloudHandoffTask,
+  comments: CloudHandoffComment[],
+): { email: string; authorId: string | null } | null {
+  if (isAwaitingDeployLane(task)) return task.assignee?.email ? { email: task.assignee.email, authorId: null } : null
+  const marker = ownerHeldMergeHandoff(task, comments)
+  return marker?.author?.email && marker.authorId ? { email: marker.author.email, authorId: marker.authorId } : null
 }
 
 /**
