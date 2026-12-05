@@ -25,7 +25,7 @@ export const WARN_DAYS = 7
 /** `claude setup-token` issues a token valid for one year. */
 export const CLAUDE_TOKEN_LIFETIME_DAYS = 365
 
-export type CredentialId = 'claude-code-token' | 'agent-ci-app' | 'codex-auth' | 'socket-token'
+export type CredentialId = 'claude-code-token' | 'agent-coder-app' | 'codex-auth' | 'socket-token'
 
 export type ProbeResult =
   | { state: 'unset' }
@@ -58,12 +58,14 @@ export const CREDENTIALS: Record<CredentialId, CredentialInfo> = {
       '`gh variable set CLAUDE_CODE_OAUTH_TOKEN_ISSUED --repo Graceful-Tools/astrid-web --env agent --body "$(date +%F)"`, so this check knows when the new token expires.',
     ],
   },
-  'agent-ci-app': {
-    title: 'Fix the Astrid Agent CI app key for agent runs',
-    where: '`AGENT_APP_ID` and `AGENT_APP_PRIVATE_KEY`, astrid-web `agent` environment',
+  'agent-coder-app': {
+    // ADEV-552: coding jobs mint from the Astrid Agent Coder app. The Astrid Agent CI app (the ship bot
+    // and workflow lander) lives only in `release`; its key must never go back into `agent` (ADEV-562).
+    title: 'Fix the Astrid Agent Coder app key for agent runs',
+    where: '`CODER_APP_ID` and `CODER_APP_PRIVATE_KEY`, astrid-web `agent` environment',
     steps: [
-      'Check that the Astrid Agent CI app is still installed on Graceful-Tools with access to astrid-web (org Settings → GitHub Apps).',
-      'If it is, generate a new private key (Developer settings → GitHub Apps → Astrid Agent CI → Private keys), then `gh secret set AGENT_APP_PRIVATE_KEY --repo Graceful-Tools/astrid-web --env agent < the-downloaded.pem` and the same with `--env release`.',
+      'Check that the Astrid Agent Coder app is still installed on Graceful-Tools with access to astrid-web and astrid-core (org Settings → GitHub Apps → Astrid Agent Coder → Configure).',
+      'If it is, generate a new private key (Developer settings → GitHub Apps → Astrid Agent Coder → Private keys), then `gh secret set CODER_APP_PRIVATE_KEY --repo Graceful-Tools/astrid-web --env agent < the-downloaded.pem`.',
       'Delete the downloaded `.pem` file and the old key on the app page.',
     ],
   },

@@ -96,9 +96,9 @@ describe('filing (ADEV-381)', () => {
   })
 
   it('a failed credential is due now at top priority; an expiring one is due on its expiry day', () => {
-    const failed = taskFor('agent-ci-app', { action: 'file', urgency: 'failed', detail: 'mint failed' }, { now: NOW, runUrl: 'RUN' })
+    const failed = taskFor('agent-coder-app', { action: 'file', urgency: 'failed', detail: 'mint failed' }, { now: NOW, runUrl: 'RUN' })
     expect(failed).toMatchObject({ priority: 3, dueDateTime: NOW.toISOString(), reminderType: 'both' })
-    expect(failed.title).toBe(CREDENTIALS['agent-ci-app'].title)
+    expect(failed.title).toBe(CREDENTIALS['agent-coder-app'].title)
 
     const expiresAt = inDays(5)
     const expiring = taskFor('claude-code-token', { action: 'file', urgency: 'expiring', expiresAt, detail: 'expires in 5 days' }, { now: NOW, runUrl: 'RUN' })
@@ -110,5 +110,19 @@ describe('filing (ADEV-381)', () => {
 
   it('the refused-token task from agent-run.yml also records the issue date', () => {
     expect(renewalDescription({ runUrl: 'RUN', repo: 'Graceful-Tools/astrid-web' })).toContain('CLAUDE_CODE_OAUTH_TOKEN_ISSUED')
+  })
+})
+
+describe('ADEV-562: the probe checks the Coder app, and its fix never undoes the ADEV-552 split', () => {
+  it('names the coder app and its agent-environment secrets', () => {
+    const entry = CREDENTIALS['agent-coder-app']
+    expect(entry.title).toMatch(/Agent Coder/)
+    expect(entry.where).toMatch(/CODER_APP_ID/)
+    expect(entry.steps.join('\n')).toMatch(/CODER_APP_PRIVATE_KEY --repo Graceful-Tools\/astrid-web --env agent/)
+  })
+  it('never tells the owner to put the merge-capable Agent CI key in the agent environment', () => {
+    for (const entry of Object.values(CREDENTIALS)) {
+      expect(entry.steps.join('\n')).not.toMatch(/AGENT_APP_PRIVATE_KEY[^\n]*--env agent/)
+    }
   })
 })
