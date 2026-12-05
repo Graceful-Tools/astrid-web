@@ -1,5 +1,6 @@
 import { agentBranchTaskId, changesWorkflowFiles } from './cloud-handoff'
 import { findDestructiveStatements } from './destructive-migrations'
+import { WORKFLOW_GUARD_PATHS, workflowTierHolds, type PullRequestPatch } from './workflow-tier'
 import {
   mayAgent,
   type MigrationKind,
@@ -53,6 +54,12 @@ export interface PullRequestSummary {
   checks?: Array<{ name: string; bucket: string; workflow?: string }>
   /** `gh pr list --json files`: the paths the PR changes (gh reports at most 100). */
   files?: Array<{ path: string }>
+  /**
+   * The changed lines of the PR's `.github/` files (`GET /pulls/{n}/files`), read only for PRs that
+   * touch `.github/`. With them, a workflow change that touches no security declaration lands like
+   * ordinary code (workflow-tier.ts); without them every `.github/` change waits for a person.
+   */
+  patches?: PullRequestPatch[]
 }
 
 /**
@@ -66,21 +73,37 @@ const HUMAN_REVIEW_PREFIXES = ['.github/']
 const GH_FILES_CAP = 100
 
 /**
- * ADEV-520: a change to `.github/workflows/` that no approval can land. The ship bot's GitHub app has
- * no `workflows` permission, so its merge would be refused (core#173, 2026-12-01: Jon merged it on
- * GitHub after his tap could not). Held even when approved, so the bot never claims what it cannot do.
+ * ADEV-520: a change to `.github/workflows/` that no approval can land, because the job holds no
+ * token with the `workflows` permission (core#173, 2026-12-01: Jon merged it on GitHub after his tap
+ * could not). Since the workflow lander (2026-12-05) the ship job mints one from the Astrid Agent CI
+ * app; `canMergeWorkflows` says it did, and then nothing is held here. Held even when approved
+ * otherwise, so the bot never claims what it cannot do.
  */
-export function workflowFileHold(files: Array<{ path: string }> | undefined): string | null {
+export function workflowFileHold(files: Array<{ path: string }> | undefined, canMergeWorkflows = false): string | null {
+  if (canMergeWorkflows) return null
   const hit = changesWorkflowFiles(files)
   return hit.length ? `changes ${hit.join(', ')} — the ship bot cannot merge workflow files; a person merges this one on GitHub` : null
 }
 
-/** Why this PR's changed files keep it from landing without a human, or null. */
-export function protectedPathHold(files: Array<{ path: string }> | undefined): string | null {
+/**
+ * Why this PR's changed files keep it from landing without a human, or null. With `patches`, a
+ * `.github/` change that touches no security declaration and no guard file is not held
+ * (workflow-tier.ts); the rest wait for the owner's tap on the merge card.
+ */
+export function protectedPathHold(files: Array<{ path: string }> | undefined, patches?: PullRequestPatch[]): string | null {
   if (!files) return 'changed files were not read — a human merges this one'
   if (files.length >= GH_FILES_CAP) return `${files.length}+ changed files; gh lists only ${GH_FILES_CAP}, so a human merges this one`
-  const hit = files.map(file => file.path).filter(path => HUMAN_REVIEW_PREFIXES.some(prefix => path.startsWith(prefix)))
+  if (patches) {
+    const holds = workflowTierHolds(files, patches)
+    return holds.length ? `${holds.slice(0, 3).join('; ')}${holds.length > 3 ? '; …' : ''} — a person approves this one in Astrid` : null
+  }
+  const hit = files.map(file => file.path).filter(path => HUMAN_REVIEW_PREFIXES.some(prefix => path.startsWith(prefix)) || WORKFLOW_GUARD_PATHS.includes(path))
   return hit.length ? `changes ${hit.join(', ')} — a human reviews workflow changes` : null
+}
+
+/** Does this PR touch `.github/` or a guard file, so its patches decide its tier? */
+export function needsWorkflowPatches(files: Array<{ path: string }> | undefined): boolean {
+  return (files ?? []).some(file => file.path.startsWith('.github/') || WORKFLOW_GUARD_PATHS.includes(file.path))
 }
 
 /** The check `.github/workflows/agent-security-review.yml` posts on the head SHA (ADEV-372). */
@@ -98,6 +121,8 @@ export const SECURITY_REVIEW_WORKFLOW = 'Agent Security Review'
  */
 const SENSITIVE_PATH_PATTERNS = [
   /^scripts\/(lib\/)?land-and-deploy/,
+  /^scripts\/lib\/workflow-tier\.ts$/,
+  /^\.github\//,
   /^scripts\/(lib\/)?check-destructive-migrations/,
   /^scripts\/lib\/destructive-migrations\.ts$/,
   /^scripts\/lib\/cloud-handoff\.ts$/,
@@ -198,7 +223,7 @@ export function taskIdsInBranch(branch: string): string[] {
  */
 export function landablePullRequests(
   prs: PullRequestSummary[],
-  options: { requireRunnerMarker?: boolean; only?: number[]; reviewed?: boolean; routine?: Set<number> } = {},
+  options: { requireRunnerMarker?: boolean; only?: number[]; reviewed?: boolean; routine?: Set<number>; canMergeWorkflows?: boolean } = {},
 ): LandDecision {
   const requireMarker = options.requireRunnerMarker ?? true
   // `only` exists because of a real mis-land. Running with `--max-land 1` to
@@ -232,13 +257,19 @@ export function landablePullRequests(
       skipped.push({ number: pr.number, why: 'not an agent handoff branch — a human merges this one' })
     } else if (pr.headRefName.startsWith('agent/') && pr.cloudHandoffValid !== true) {
       skipped.push({ number: pr.number, why: 'cloud handoff is absent, stale, or no longer eligible on the Astrid board' })
-    } else if (workflowFileHold(pr.files) && pr.personApproved === true) {
-      skipped.push({ number: pr.number, why: workflowFileHold(pr.files)! })
-    } else if (protectedPathHold(pr.files) && pr.personApproved !== true && !(only && options.reviewed && reviewedPathsVisible(pr.files))) {
+    } else if (workflowFileHold(pr.files, options.canMergeWorkflows) && pr.personApproved === true) {
+      skipped.push({ number: pr.number, why: workflowFileHold(pr.files, options.canMergeWorkflows)! })
+    } else if (workflowFileHold(pr.files, options.canMergeWorkflows) && !protectedPathHold(pr.files, pr.patches)) {
+      // An auto-tier workflow change still needs a token that can merge it.
+      skipped.push({ number: pr.number, why: workflowFileHold(pr.files, options.canMergeWorkflows)! })
+    } else if (protectedPathHold(pr.files, pr.patches) && pr.personApproved !== true && !(only && options.reviewed && reviewedPathsVisible(pr.files))) {
       // ADEV-325: `--reviewed --pr <n>` is a fixall session saying it read that PR's diff.
       // It lifts the workflow hold only for PRs named by `--pr`, never for unseen files.
-      skipped.push({ number: pr.number, why: protectedPathHold(pr.files)! })
-    } else if (securityReviewHold(pr) && pr.personApproved !== true) {
+      skipped.push({ number: pr.number, why: protectedPathHold(pr.files, pr.patches)! })
+    } else if (securityReviewHold(pr) && pr.personApproved !== true &&
+      // ADEV-325: a session that read the named PR's diff is that second reviewer for `.github/`,
+      // which is sensitive only so an unattended workflow change gets one (workflow lander).
+      !(only && options.reviewed && reviewedPathsVisible(pr.files) && sensitivePaths(pr.files).every(path => path.startsWith('.github/')))) {
       skipped.push({ number: pr.number, why: securityReviewHold(pr)! })
     } else if (pr.isDraft) {
       skipped.push({ number: pr.number, why: 'draft' })
