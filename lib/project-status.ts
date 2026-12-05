@@ -338,9 +338,20 @@ function typescriptColumnMove(
 export function normalizeProjectStatusListIds(
   requestedListIds: string[],
   knownLists: TaskList[],
-  options: { completed?: boolean } = {},
+  options: { completed?: boolean; dropOrphanStatus?: boolean } = {},
 ): { listIds: string[]; completedFromStatus?: boolean } {
   const allStatusIds = new Set(knownLists.filter(isProjectStatusList).map(list => list.id))
+
+  // ADEV-576: a task must not live at project level without a list. When an edit
+  // leaves only status columns, the task has left its last list, so it leaves the
+  // project too: the status memberships go with it.
+  if (
+    options.dropOrphanStatus === true &&
+    requestedListIds.length > 0 &&
+    requestedListIds.every(id => allStatusIds.has(id))
+  ) {
+    return { listIds: [] }
+  }
 
   // When the task is being marked done, strip every status membership.
   if (options.completed === true) {

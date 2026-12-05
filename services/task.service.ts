@@ -894,7 +894,7 @@ export async function updateTaskWithSideEffects(args: {
         const normalized = normalizeProjectStatusListIds(
           validatedListIds,
           [...lists, ...projectStatusLists] as never,
-          { completed: requestedCompletedFlag }
+          { completed: requestedCompletedFlag, dropOrphanStatus: true }
         )
         validatedListIds = normalized.listIds
         completedFromStatus = normalized.completedFromStatus
