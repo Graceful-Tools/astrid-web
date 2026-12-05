@@ -11,12 +11,9 @@ import { decode } from 'next-auth/jwt'
 const mintMock = vi.fn()
 const deleteMock = vi.fn()
 const reapMock = vi.fn()
-vi.mock('@/lib/prisma', () => ({ prisma: {} }))
-vi.mock('@/lib/uitest-run-accounts', () => ({
-  UITEST_RUN_STALE_HOURS: 24,
-  mintUITestRun: (...a: unknown[]) => mintMock(...a),
-  deleteUITestRun: (...a: unknown[]) => deleteMock(...a),
-  deleteStaleUITestRuns: (...a: unknown[]) => reapMock(...a),
+vi.mock('@/lib/uitest-run-service', () => ({
+  mintRunInAppDatabase: async (runId: string) => ({ reaped: await reapMock(), fixtures: await mintMock(runId) }),
+  deleteRunInAppDatabase: (runId: string) => deleteMock(runId),
 }))
 
 import { POST, DELETE } from '@/app/api/internal/uitest-runs/route'
@@ -44,7 +41,7 @@ describe('/api/internal/uitest-runs (ADEV-390)', () => {
     process.env.UITEST_MINT_SECRET = 'mint-secret'
     process.env.NEXTAUTH_SECRET = 'nextauth-secret-at-least-32-characters'
     reapMock.mockResolvedValue([])
-    mintMock.mockResolvedValue({ runId: 'r1', user: { id: 'u1', email: 'uitest+r1@astrid.cc' } })
+    mintMock.mockResolvedValue({ runId: 'r1', user: { id: 'u1', email: 'uitest+r1@example.test' } })
     deleteMock.mockResolvedValue(2)
   })
 
@@ -77,18 +74,18 @@ describe('/api/internal/uitest-runs (ADEV-390)', () => {
     expect(res.status).toBe(200)
     const json = await res.json()
     expect(reapMock).toHaveBeenCalled()
-    expect(mintMock).toHaveBeenCalledWith(expect.anything(), 'r1')
+    expect(mintMock).toHaveBeenCalledWith('r1')
     expect(json.fixtures.user.id).toBe('u1')
     const token = String(json.cookie).replace('__Secure-next-auth.session-token=', '')
     const claims = await decode({ token, secret: process.env.NEXTAUTH_SECRET! })
     expect(claims?.sub).toBe('u1')
-    expect(claims?.email).toBe('uitest+r1@astrid.cc')
+    expect(claims?.email).toBe('uitest+r1@example.test')
   })
 
   it('deletes a run', async () => {
     const res = await DELETE(del('r1'))
     expect(res.status).toBe(200)
     expect(await res.json()).toEqual({ removed: 2 })
-    expect(deleteMock).toHaveBeenCalledWith(expect.anything(), 'r1')
+    expect(deleteMock).toHaveBeenCalledWith('r1')
   })
 })

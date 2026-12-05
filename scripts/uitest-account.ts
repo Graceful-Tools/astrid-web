@@ -94,7 +94,9 @@ const prisma = createScriptPrisma({ url: DATASOURCE_URL || undefined })
  */
 const MINT_SECRET = process.env.UITEST_MINT_SECRET
 const USE_MINT_ROUTE = !!MINT_SECRET && !process.env.UITEST_DATABASE_URL && !process.env.DATABASE_URL_PROD
-const MINT_URL = `${process.env.UITEST_MINT_URL ?? `https://www.${BRAND.domain}`}/api/internal/uitest-runs`
+// `www.` only where the brand serves it: a partner host such as tasks.gracefultools.com has no www record.
+const MINT_ORIGIN = process.env.UITEST_MINT_URL ?? `https://${BRAND.wwwRedirect ? 'www.' : ''}${BRAND.domain}`
+const MINT_URL = `${MINT_ORIGIN}/api/internal/uitest-runs`
 
 async function mintRoute(method: 'POST' | 'DELETE', runId: string): Promise<any> {
   const res = await fetch(method === 'POST' ? MINT_URL : `${MINT_URL}?runId=${encodeURIComponent(runId)}`, {

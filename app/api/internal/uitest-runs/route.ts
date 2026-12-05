@@ -18,15 +18,9 @@
 
 import { type NextRequest, NextResponse } from 'next/server'
 import { timingSafeEqual } from 'crypto'
-import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { isValidUITestRunId } from '@/lib/uitest-fixtures'
-import {
-  UITEST_RUN_STALE_HOURS,
-  deleteStaleUITestRuns,
-  deleteUITestRun,
-  mintUITestRun,
-} from '@/lib/uitest-run-accounts'
+import { deleteRunInAppDatabase, mintRunInAppDatabase } from '@/lib/uitest-run-service'
 import { mintUITestSessionCookie } from '@/lib/uitest-session-cookie'
 
 const log = createLogger('internal.uitest-runs')
@@ -53,8 +47,7 @@ export async function POST(request: NextRequest) {
   const nextAuthSecret = process.env.NEXTAUTH_SECRET
   if (!nextAuthSecret) return NextResponse.json({ error: 'Server cannot mint sessions' }, { status: 503 })
 
-  const reaped = await deleteStaleUITestRuns(prisma, UITEST_RUN_STALE_HOURS)
-  const fixtures = await mintUITestRun(prisma, runId)
+  const { fixtures, reaped } = await mintRunInAppDatabase(runId)
   const { cookie, exp } = await mintUITestSessionCookie(
     { id: fixtures.user.id, email: fixtures.user.email, name: `UI Test ${runId}` }, nextAuthSecret)
   log.info({ runId, reaped: reaped.length }, 'Minted UI-test run')
@@ -65,7 +58,7 @@ export async function DELETE(request: NextRequest) {
   if (!authorized(request)) return unauthorized()
   const runId = request.nextUrl.searchParams.get('runId')
   if (!isValidUITestRunId(runId)) return badRunId()
-  const removed = await deleteUITestRun(prisma, runId)
+  const removed = await deleteRunInAppDatabase(runId)
   log.info({ runId, removed }, 'Deleted UI-test run')
   return NextResponse.json({ removed })
 }
