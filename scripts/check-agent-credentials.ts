@@ -61,7 +61,7 @@ async function main() {
       outcome: env.CLAUDE_PROBE,
       issued: env.CLAUDE_CODE_OAUTH_TOKEN_ISSUED,
     }),
-    'agent-ci-app': appProbe({ configured: env.APP_CONFIGURED === 'true', outcome: env.APP_PROBE }),
+    'agent-coder-app': appProbe({ configured: env.APP_CONFIGURED === 'true', outcome: env.APP_PROBE }),
     'codex-auth': codexProbe(env.CODEX_AUTH_JSON),
     'socket-token': await socketProbe(env.SOCKET_API_TOKEN),
   }
