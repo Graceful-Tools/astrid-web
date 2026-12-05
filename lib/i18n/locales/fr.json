@@ -3053,7 +3053,8 @@
       "confirm": "Déplacer vers En attente"
     },
     "handoff": {
-      "sourceDone": "Une tâche terminée ne peut pas être transmise. Rouvrez-la d’abord."
+      "sourceDone": "Une tâche terminée ne peut pas être transmise. Rouvrez-la d’abord.",
+      "requested": "Transmission demandée depuis {identifier} \"{title}\" dans {list}, signée par {by}."
     }
   },
   "helpPage": {

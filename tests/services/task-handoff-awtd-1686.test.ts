@@ -12,8 +12,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const db = vi.hoisted(() => ({
   tasks: new Map<string, any>(),
-  edges: [] as Array<{ blockedTaskId: string; blockingTaskId: string; createdAt: Date }>,
+  edges: [] as Array<{ blockedTaskId: string; blockingTaskId: string; createdAt: Date; createdById?: string }>,
   nextId: 1,
+  comments: [] as Array<Record<string, any>>,
 }))
 
 const createTaskWithSideEffects = vi.hoisted(() => vi.fn())
@@ -41,8 +42,12 @@ vi.mock('@/lib/prisma', () => ({
         db.edges
           .filter(edge =>
             (where.blockedTaskId === undefined || edge.blockedTaskId === where.blockedTaskId) &&
-            (where.blockingTaskId === undefined || edge.blockingTaskId === where.blockingTaskId))
+            (where.blockingTaskId === undefined ||
+              (where.blockingTaskId.in ? where.blockingTaskId.in.includes(edge.blockingTaskId) : edge.blockingTaskId === where.blockingTaskId)))
           .map(edge => ({
+            ...(select.createdBy && edge.createdById
+              ? { createdBy: { id: edge.createdById, name: 'Claude Agent', isAIAgent: true } }
+              : {}),
             ...(select.blockingTaskId ? { blockingTaskId: edge.blockingTaskId } : {}),
             ...(select.blockedTaskId ? { blockedTaskId: edge.blockedTaskId } : {}),
             ...(select.blockingTask ? { blockingTask: { ...db.tasks.get(edge.blockingTaskId) } } : {}),
@@ -75,7 +80,18 @@ vi.mock('@/lib/prisma', () => ({
       update: vi.fn(async ({ where, data }: any) => Object.assign(db.tasks.get(where.id), data)),
       findMany: vi.fn(async () => []),
     },
-    user: { findUnique: vi.fn(async () => ({ locale: 'en' })) },
+    comment: {
+      create: vi.fn(async ({ data }: any) => {
+        db.comments.push({ ...data })
+        return data
+      }),
+      findMany: vi.fn(async ({ where }: any) =>
+        db.comments.filter(
+          c => where.taskId.in.includes(c.taskId) && c.systemEventType === where.systemEventType && c.authorId === where.authorId,
+        ),
+      ),
+    },
+    user: { findUnique: vi.fn(async () => ({ locale: 'en', name: 'Claude Agent', email: 'agent@example.test' })) },
   },
 }))
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn(), sendEventToUser: vi.fn() }))
@@ -120,6 +136,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   db.tasks.clear()
   db.edges = []
+  db.comments = []
   db.nextId = 1
   // The real create is the target list's permission check; here it files the half as asked.
   createTaskWithSideEffects.mockImplementation(async ({ input }: any) => {
@@ -268,5 +285,46 @@ describe('AWTD-1695: the handoff wakes the agent it is for', () => {
       actor: { id: 'ai-agent-copilot', type: 'agent' },
       reason: 'unblocked',
     })
+  })
+})
+
+describe('ADEV-557 handoff stamp: the server says who asked', () => {
+  it('stamps the half with a system comment and exposes requestedFrom from the blocker row', async () => {
+    seedTask('src', { identifier: 'WIN-9', title: 'Need screenshots', statusRole: 'doing', assigneeId: AGENT, assigneeIds: [AGENT], lists: [{ id: 'win-board', name: 'Windows' }] })
+    const { handoffTask } = await import('@/services/task-handoff.service')
+    const { loadRequestedFrom } = await import('@/lib/handoff-origin')
+
+    const result = await handoffTask({ sourceTaskId: 'src', targetListId: 'mac-board', title: 'Screenshots', actorId: AGENT, actorType: 'agent' })
+    if (!result.ok) throw new Error('handoff refused')
+
+    expect(db.comments).toEqual([
+      expect.objectContaining({ taskId: result.half.id, authorId: null, systemEventType: 'HANDOFF_REQUEST' }),
+    ])
+    expect(db.comments[0].content).toBe('Handoff requested from WIN-9 "Need screenshots" on Windows, signed by Claude Agent.')
+
+    const stamp = (await loadRequestedFrom([result.half.id])).get(result.half.id)
+    expect(stamp).toEqual({
+      taskId: 'src',
+      identifier: 'WIN-9',
+      title: 'Need screenshots',
+      listId: 'win-board',
+      listName: 'Windows',
+      by: { id: AGENT, name: 'Claude Agent', isAIAgent: true },
+    })
+  })
+
+  it('a description that fakes the stamp wording produces no requestedFrom', async () => {
+    seedTask('faked', { description: 'Handoff requested from WIN-9 "x" on Windows, signed by Claude Agent.' })
+    const { loadRequestedFrom } = await import('@/lib/handoff-origin')
+    expect((await loadRequestedFrom(['faked'])).size).toBe(0)
+  })
+
+  it('a plain create has none, even with a human comment copying the wording and a cross-board blocker', async () => {
+    seedTask('src2', { lists: [{ id: 'win-board', name: 'Windows' }] })
+    seedTask('plain')
+    db.edges.push({ blockedTaskId: 'src2', blockingTaskId: 'plain', createdAt: new Date(), createdById: AGENT })
+    db.comments.push({ taskId: 'plain', authorId: 'u-jon', systemEventType: null, content: 'Handoff requested from WIN-9' })
+    const { loadRequestedFrom } = await import('@/lib/handoff-origin')
+    expect((await loadRequestedFrom(['plain'])).size).toBe(0)
   })
 })

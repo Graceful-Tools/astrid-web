@@ -36,7 +36,8 @@ import { collectProjectGoals, type AgentProjectGoals } from '@/lib/agent-queue-p
 import { agentOffHint, emptyQueueHint, nothingAssignedHint } from '@/lib/agent-queue-hints'
 import { emptyAgentQueue } from '@/lib/agent-queue-empty'
 import { pendingAgentAnswer, pendingAgentHandback, type AgentResumeContext } from '@/lib/agent-handback'
-import { buildInboxIdeas, type AgentInbox } from '@/lib/inbox-ideas'
+import { loadRequestedFrom, type RequestedFrom } from '@/lib/handoff-origin'
+import { buildInboxIdeas,type AgentInbox } from '@/lib/inbox-ideas'
 import { ATTENTION_LIMIT, excerpt, unansweredChatMessages } from '@/lib/agent-queue-chat'
 import { homeHasWorkVerdicts, resolveSpill, type SpillVerdict } from '@/lib/agent-queue-spill'
 
@@ -68,6 +69,8 @@ export interface AgentQueueTask {
    * whether it is the caller's home board or spill from a later one.
    */
   board?: { listId: string | null; home: boolean }
+  /** Present only on the other half of a handoff: the server's record of who asked (ADEV-557). */
+  requestedFrom?: RequestedFrom
 }
 
 export { LIST_INSTRUCTIONS_MAX_CHARS, type AgentListInstructions }
@@ -523,6 +526,7 @@ export async function buildAgentQueue({
   const boardOf = new Map(spilled.map(entry => [entry.task.id, entry.boardListId]))
 
   const projectGoals = await collectProjectGoals(queued)
+  const requestedFrom = await loadRequestedFrom(queued.map(task => task.id))
 
   // Ideas follow unassigned Ready work's bound exactly: a board the caller is on, routed to this agent.
   const inbox = unassignedOnOwnBoard && listId
@@ -550,6 +554,7 @@ export async function buildAgentQueue({
       assigned: task.assigneeId !== null,
       url: getTaskUrl(task.id),
       ...(spill ? { board: { listId: boardOf.get(task.id) ?? listId, home: !boardOf.has(task.id) } } : {}),
+      ...(requestedFrom.has(task.id) ? { requestedFrom: requestedFrom.get(task.id) } : {}),
     })),
     // A queue waiting on the clock must not look like an idle one — say WHEN, so
     // a recurring task that is simply not due yet is visibly different from one

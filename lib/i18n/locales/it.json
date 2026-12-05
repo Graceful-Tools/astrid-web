@@ -3053,7 +3053,8 @@
       "confirm": "Sposta in In attesa"
     },
     "handoff": {
-      "sourceDone": "Un’attività completata non può essere passata ad altri. Riaprila prima."
+      "sourceDone": "Un’attività completata non può essere passata ad altri. Riaprila prima.",
+      "requested": "Passaggio richiesto da {identifier} \"{title}\" in {list}, firmato da {by}."
     }
   },
   "helpPage": {

@@ -3053,7 +3053,8 @@
       "confirm": "Nach „Warten“ verschieben"
     },
     "handoff": {
-      "sourceDone": "Eine erledigte Aufgabe kann nicht übergeben werden. Öffne sie zuerst wieder."
+      "sourceDone": "Eine erledigte Aufgabe kann nicht übergeben werden. Öffne sie zuerst wieder.",
+      "requested": "Übergabe angefragt von {identifier} \"{title}\" in {list}, signiert von {by}."
     }
   },
   "helpPage": {

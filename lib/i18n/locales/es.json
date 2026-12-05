@@ -3053,7 +3053,8 @@
       "confirm": "Mover a En espera"
     },
     "handoff": {
-      "sourceDone": "Una tarea terminada no se puede traspasar. Vuelve a abrirla primero."
+      "sourceDone": "Una tarea terminada no se puede traspasar. Vuelve a abrirla primero.",
+      "requested": "Traspaso solicitado desde {identifier} \"{title}\" en {list}, firmado por {by}."
     }
   },
   "helpPage": {
