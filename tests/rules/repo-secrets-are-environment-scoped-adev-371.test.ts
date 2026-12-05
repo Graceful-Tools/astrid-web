@@ -16,7 +16,12 @@ const WORKFLOWS = '.github/workflows'
 
 const SECRET_ENVIRONMENT: Record<string, string> = {
   ASTRID_CI_CLIENT_SECRET: 'agent|preview',
-  CLAUDE_CODE_OAUTH_TOKEN: 'agent',
+  // ADEV-552: the security review reads it from `review`, which holds nothing else, so `agent` can admit only main.
+  CLAUDE_CODE_OAUTH_TOKEN: 'agent|review',
+  // ADEV-552: the app that can merge (and, as the workflow lander, merge workflow files) is minted only
+  // in `release` (main only); coding jobs mint the Coder app, which has no Workflows permission.
+  AGENT_APP_PRIVATE_KEY: 'release',
+  CODER_APP_PRIVATE_KEY: 'agent',
   VERCEL_TOKEN_PREVIEW: 'preview',
   VERCEL_AUTOMATION_BYPASS_SECRET: 'preview',
 }
