@@ -5,6 +5,13 @@
 # The PC is dev-only: no production credentials, nothing scheduled from this repo (the Windows
 # shell's own jobs live in astrid-windows). Idempotent: it never overwrites .env.local or prints a
 # secret value, and it ends with a list of what is still missing. macOS and Linux use the .sh twin.
+#
+#   pwsh ./scripts/bootstrap-agent-machine.ps1 -Role windows-worker
+#
+# windows-worker is the unattended Windows device (d24d236b, the Windows twin of ADEV-390). It runs
+# astrid-windows' scheduled /fixall loop, so it also checks what keeps that loop alive with nobody
+# there: a native Node, automatic sign-in after a restart, and the loop's registration.
+param([ValidateSet('pc', 'windows-worker')][string]$Role = 'pc')
 $ErrorActionPreference = 'Continue'
 $Root = Split-Path -Parent $PSScriptRoot
 Set-Location $Root
@@ -13,12 +20,14 @@ function Ok($m) { Write-Host "  + $m" }
 function Miss($m) { Write-Host "  x $m"; $Missing.Add($m) | Out-Null }
 function Has($cmd) { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
 
-Write-Host "Astrid agent machine bootstrap (role: pc) in $Root"
+Write-Host "Astrid agent machine bootstrap (role: $Role) in $Root"
 
 Write-Host 'Tools'
 $wantNode = (Get-Content .nvmrc -ErrorAction SilentlyContinue) -replace '\D', ''
 if (Has node) {
-  $haveNode = [int](node -p 'process.versions.node.split(".")[0]')
+  # Double quotes outside, single inside: Windows PowerShell 5.1 strips double quotes nested in a
+  # native argument, which made this read "node 0" (d24d236b).
+  $haveNode = [int](node -p "process.versions.node.split('.')[0]")
   if ($wantNode -and $haveNode -lt [int]$wantNode) { Miss "node $haveNode is older than .nvmrc ($wantNode)" } else { Ok "node $haveNode" }
 } else { Miss "node is not installed (want $wantNode, see .nvmrc)" }
 if (Has gh) {
@@ -47,18 +56,44 @@ if (Test-Path $localEnv) { Ok "$localEnv exists (left untouched)" } else {
 foreach ($key in 'ASTRID_OAUTH_CLIENT_ID', 'ASTRID_OAUTH_CLIENT_SECRET') {
   if (Select-String -Path $localEnv -Pattern "^$key=." -Quiet) { Ok "$key is set" } else { Miss "$key is empty in $localEnv (the MCP server's login; docs/setup/MCP_OAUTH_SETUP.md)" }
 }
-foreach ($key in 'DATABASE_URL_DIRECT', 'VERCEL_TOKEN') {
-  if (Select-String -Path $localEnv -Pattern "^$key=." -Quiet) { Miss "$key is set, but the PC is dev-only: remove it (docs/AGENT_FLEET.md, secrets by machine role)" }
+# Every production key, by name, not just the two this used to check: a dev-only machine that
+# still holds DATABASE_URL_PROD read "Ready" (d24d236b). Names only; no value is read.
+$prodKey = '^(DATABASE_URL_DIRECT\w*|\w+_PROD(_\w+)?|VERCEL_\w+|NEON_API_KEY|\w*PRIVATE_KEY)='
+Select-String -Path $localEnv -Pattern $prodKey | Where-Object { $_.Line -match '=.' } | ForEach-Object {
+  $key = $_.Line.Split('=')[0]
+  Miss "$key is set, but the PC is dev-only: remove it (docs/AGENT_FLEET.md, secrets by machine role)"
 }
 
 Write-Host 'Claude Code settings'
-node -e 'JSON.parse(require("fs").readFileSync(".claude/settings.json","utf8"))' *> $null
+node -e "JSON.parse(require('fs').readFileSync('.claude/settings.json','utf8'))" *> $null
 if ($LASTEXITCODE -eq 0) { Ok 'shared .claude/settings.json is valid' } else { Miss '.claude/settings.json is missing or not valid JSON' }
 $merge = node scripts/bootstrap-merge-local-settings.mjs $Root
 if ($LASTEXITCODE -eq 0) { Ok $merge } else { Miss 'could not merge the auto-mode housekeeping rules into .claude/settings.local.json' }
 
 Write-Host 'Scheduled jobs'
 Write-Host '  - none from this repo on the PC'
+
+if ($Role -eq 'windows-worker') {
+  Write-Host 'Unattended Windows worker'
+  # The shells here run emulated x64 on an ARM64 machine and report x64, so read the machine's own
+  # architecture from the registry, and compare what node itself was built for.
+  $machine = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').PROCESSOR_ARCHITECTURE
+  if (Has node) {
+    $nodeArch = node -p 'process.arch'
+    if ($machine -eq 'ARM64' -and $nodeArch -ne 'arm64') { Miss "node is the $nodeArch build on an ARM64 machine; install the ARM64 build so npm and claude run natively" } else { Ok "node is the $nodeArch build" }
+  }
+  $winlogon = Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\Winlogon' -ErrorAction SilentlyContinue
+  if ($winlogon.AutoAdminLogon -eq '1') { Ok 'automatic sign-in is on, so the loop survives a restart' } else {
+    Miss 'automatic sign-in is off: after a Windows Update restart the loop waits for someone to sign in (Sysinternals Autologon)'
+  }
+  $windows = Join-Path (Split-Path -Parent $Root) 'astrid-windows'
+  $install = Join-Path $windows 'scripts\install-fixall-task.ps1'
+  if (Test-Path $install) {
+    $status = powershell -NoProfile -ExecutionPolicy Bypass -File $install -Status 2>&1 | Out-String
+    if ($status -match 'Matches:\s+yes') { Ok 'the astrid-windows fixall loop is registered and matches its checkout' }
+    else { Miss "the astrid-windows fixall loop is not registered, or is stale: powershell -File $install" }
+  } else { Miss "no astrid-windows checkout beside this one ($windows); the worker's loop lives there" }
+}
 
 Write-Host ''
 if ($Missing.Count -eq 0) { Write-Host 'Ready. Check with: claude -p "/tasks"'; exit 0 }
