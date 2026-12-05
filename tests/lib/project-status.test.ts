@@ -168,6 +168,19 @@ describe('project status', () => {
     ).toEqual({ listIds: ['ios'] })
   })
 
+  it('ADEV-576: removing the last regular list also drops the status column, so the task leaves the project', () => {
+    const doing = statusList({ id: 'doing', name: 'Doing' })
+
+    expect(
+      normalizeProjectStatusListIds(['doing'], [doing], { dropOrphanStatus: true }),
+    ).toEqual({ listIds: [] })
+    // Creation and column moves keep a status-only request as written.
+    expect(normalizeProjectStatusListIds(['doing'], [doing])).toEqual({
+      listIds: ['doing'],
+      completedFromStatus: false,
+    })
+  })
+
   it('does not auto-add a status when a project task is created without one', () => {
     const ios = list({ id: 'ios', name: 'Astrid iOS To-do', projectId: 'project-1', listType: 'regular' })
     const doing = statusList({ id: 'doing', name: 'Doing' })
