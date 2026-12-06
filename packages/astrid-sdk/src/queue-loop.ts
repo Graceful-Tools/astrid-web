@@ -140,6 +140,7 @@ export async function loopQueue(client: AstridClient, args: LoopArgs, io: LoopIO
     listId,
     includeUnassigned: args.has('--include-unassigned'),
     ...(spillListIds.length > 0 ? { spillListIds } : {}),
+    ...(args.has('--standing') ? { standing: true } : {}),
     ...(capabilities.length > 0 ? { capabilities } : {}),
   }
   const fetched: QueueSnapshot & { mode?: string } = await client.getQueue(query)

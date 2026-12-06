@@ -132,6 +132,7 @@ export class AstridClient {
     if (query.listId) params.set('listId', query.listId)
     if (query.includeUnassigned) params.set('includeUnassigned', 'true')
     if (query.spillListIds?.length) params.set('spillListIds', query.spillListIds.join(','))
+    if (query.standing) params.set('standing', 'true')
     if (query.capabilities?.length) params.set('capabilities', query.capabilities.join(','))
     return this.request<AgentQueueResponse>(`/api/v1/agent-queue?${params}`)
   }

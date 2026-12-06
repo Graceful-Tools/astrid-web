@@ -86,6 +86,8 @@ export const GET = withAuth(
         // `?spillListIds=a,b` and `?capabilities=cargo,node` (ADEV-452): later boards an idle
         // device may take work from, and what it has. Absent: the single-board answer.
         spillListIds: csvParam(url.searchParams.get('spillListIds')),
+        // `?standing=true` (ADEV-638): one approved standing item when every queue is empty.
+        includeStanding: parseBooleanParam('standing', url.searchParams.get('standing'), false),
         capabilities: csvParam(url.searchParams.get('capabilities')),
       })
 

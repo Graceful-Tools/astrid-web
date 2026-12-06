@@ -39,6 +39,7 @@ import { pendingAgentAnswer, pendingAgentHandback, type AgentResumeContext } fro
 import { loadRequestedFrom, type RequestedFrom } from '@/lib/handoff-origin'
 import { buildInboxIdeas,type AgentInbox } from '@/lib/inbox-ideas'
 import { ATTENTION_LIMIT, excerpt, unansweredChatMessages } from '@/lib/agent-queue-chat'
+import { resolveStanding, type StandingVerdict } from '@/lib/agent-queue-standing'
 import { homeHasWorkVerdicts, resolveSpill, type SpillVerdict } from '@/lib/agent-queue-spill'
 
 // ATTENTION_LIMIT (lib/agent-queue-chat.ts): how much unanswered conversation one poll reports.
@@ -180,6 +181,8 @@ export interface AgentQueueResult {
    * or was not offered, so an idle device never looks like an empty queue.
    */
   spill?: { boards: SpillVerdict[] }
+  /** Present only when the caller asked for standing work (ADEV-638). */
+  standing?: StandingVerdict
 }
 
 /**
@@ -268,6 +271,8 @@ export interface AgentQueueOptions {
    * home. Absent or empty: exactly the single-board response.
    */
   spillListIds?: string[]
+  /** Offer one approved standing item when every queue is empty (ADEV-638). */
+  includeStanding?: boolean
   /** What the caller's machine has (`xcode`, `cargo`, ...); a spilled task's declared needs must fit. */
   capabilities?: string[]
 }
@@ -342,6 +347,7 @@ export async function buildAgentQueue({
   runtimePrincipal = null,
   identityOnly = false,
   spillListIds = [],
+  includeStanding = false,
   capabilities = [],
 }: AgentQueueOptions): Promise<AgentQueueResult> {
   // No default identity, ever. A loop that guesses which agent it is claims
@@ -522,8 +528,18 @@ export async function buildAgentQueue({
       : null
   const spilled = spill?.tasks ?? []
   if (spilled.length > 0) reasons.push('ready')
-  const queued = spilled.length > 0 ? spilled.map(entry => entry.task) : dueTasks
-  const boardOf = new Map(spilled.map(entry => [entry.task.id, entry.boardListId]))
+
+  // Standing work (ADEV-638): only when home, spill and attention are all empty.
+  const standing =
+    includeStanding && listId && reasons.length === 0
+      ? await resolveStanding({ agentId: agentUser.id, userId, boundScope })
+      : null
+  if (standing?.task) reasons.push('ready')
+  const standingTasks = standing?.task ? [{ task: standing.task, boardListId: standing.verdict.listId as string }] : []
+
+  const offered = [...spilled, ...standingTasks]
+  const queued = offered.length > 0 ? offered.map(entry => entry.task) : dueTasks
+  const boardOf = new Map(offered.map(entry => [entry.task.id, entry.boardListId]))
 
   const projectGoals = await collectProjectGoals(queued)
   const requestedFrom = await loadRequestedFrom(queued.map(task => task.id))
@@ -553,7 +569,7 @@ export async function buildAgentQueue({
       githubRepositoryId: task.lists.find(l => l.githubRepositoryId)?.githubRepositoryId ?? null,
       assigned: task.assigneeId !== null,
       url: getTaskUrl(task.id),
-      ...(spill ? { board: { listId: boardOf.get(task.id) ?? listId, home: !boardOf.has(task.id) } } : {}),
+      ...(spill || standing ? { board: { listId: boardOf.get(task.id) ?? listId, home: !boardOf.has(task.id) } } : {}),
       ...(requestedFrom.has(task.id) ? { requestedFrom: requestedFrom.get(task.id) } : {}),
     })),
     // A queue waiting on the clock must not look like an idle one — say WHEN, so
@@ -580,6 +596,7 @@ export async function buildAgentQueue({
     ...(runtimeBinding ? { runtimeBinding } : {}),
     ...(projectGoals.length ? { projectGoals } : {}),
     ...(spill ? { spill: { boards: spill.boards } } : {}),
+    ...(standing ? { standing: standing.verdict } : {}),
   }
 }
 

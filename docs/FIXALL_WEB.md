@@ -285,7 +285,15 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   external event → explain it in a comment and `set-task-status.ts <id> Waiting --until <recheck
   date>`. Do not close it, and do not work around the block by breaking users.
 - **If every Ready task is blocked, say so in a few lines and stop.** A run that ends with
-  "nothing actionable" is a correct run. Do not invent busywork to fill it. A real issue you
+  "nothing actionable" is a correct run. Do not invent busywork to fill it. The one exception is
+  the **standing work list** (ADEV-638, Jon 2026-12-06): when home, spill and the attention inbox
+  are all empty, `get_agent_queue { standing: true }` (`claim-next-fixall-task.ts --standing`,
+  `astrid-agent queue --standing`) offers one item from `ASTRID_STANDING_LIST_ID`. Only an item the
+  list's owner created counts, at most `ASTRID_STANDING_DAILY_CAP` (default 3) per agent per 24h,
+  one per poll. It carries `board.home: false` and `standing` in the answer, is claimed atomically
+  like any task, and ends in a PR like any other. Scope: test coverage, performance, flaky-test
+  hunts, ratchet budgets, agent productivity, security review, competitive analysis. Never invent
+  an item yourself. A real issue you
   *found* while working is different: file it straight to Ready (FIXALL_WORKFLOW.md →
   *Autonomy*) and, if there is time, take it.
 

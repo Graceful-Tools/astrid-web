@@ -88,9 +88,11 @@ async function main() {
     return
   }
 
+  // Idle only: the server offers one owner-approved standing item when every queue is empty (ADEV-638).
+  const standing = process.argv.includes('--standing')
   const client = scriptClient({ clientId, clientSecret })
   const refresh = async (): Promise<ClaimCandidate[]> => {
-    const { queue } = await client.getQueue({ agent, listId, includeUnassigned: true })
+    const { queue } = await client.getQueue({ agent, listId, includeUnassigned: true, ...(standing ? { standing: true } : {}) })
     return Array.isArray(queue) ? (queue as unknown as ClaimCandidate[]) : []
   }
 
@@ -120,7 +122,7 @@ async function main() {
         (noCore && isCoreCandidate(task)) || (ephemeral && (await needsMac(task, t => client.getComments(t.id)))),
     }),
     claim: async task => {
-      const attempt = await requestFixallClaim({ client, taskId: task.id, action: 'ready', agent, listId })
+      const attempt = await requestFixallClaim({ client, taskId: task.id, action: 'ready', agent, listId: (task as { board?: { listId?: string } }).board?.listId ?? listId })
       if (attempt.status === 'conflict' && attempt.reason) console.error(`  server said: ${attempt.reason}`)
       return attempt.status
     },
