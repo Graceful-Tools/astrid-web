@@ -16,7 +16,7 @@ is the one to copy.
 > own subscription with the latest published images, runs the migrator, checks
 > `/api/health` and the smoke test, and deletes the group. That check is temporary: it
 > goes away once a partner runs Astrid on Azure, because their deployment then exercises
-> the template. It uses small sizes (Burstable Postgres, Basic Redis), no custom domain
+> the template. It uses small sizes (Burstable Postgres, the smallest Managed Redis), no custom domain
 > and no SMTP relay, so those parts are still unproven.
 
 ---
@@ -33,7 +33,7 @@ One resource group per brand (or per tenant: see [Per-tenant keys](#per-tenant-k
 | `<name>-cron-*` Container Apps Jobs | One scheduled Job per entry in `vercel.json` `crons` | `cron` |
 | `<name>-worker` Container App | The durable-job worker. On by default (see [Worker](#9-the-worker)) | `worker` |
 | PostgreSQL Flexible Server | Private access only (delegated subnet), built-in PgBouncer | `postgres` |
-| Azure Cache for Redis | Realtime bus and cache, TLS only | `redis` |
+| Azure Managed Redis | Realtime bus and cache, TLS only, non-clustered | `redis` |
 | Storage account + `uploads` container | `STORAGE_DRIVER=azure-blob`, through the managed identity | `uploads` volume |
 | Key Vault | Every secret the containers read, by reference | `.env` |
 | User-assigned managed identity | Reads Key Vault, reads and writes Blob, can pull from ACR | — |
@@ -407,8 +407,10 @@ key, and Storage accepts only Entra ID (shared keys are disabled). For private e
 on those two as well, add them to the VNet and turn off public network access. The app
 needs no change, because the hostnames resolve to the private addresses.
 
-Microsoft has announced that Azure Cache for Redis will retire in favour of Azure Managed
-Redis. Check the current dates. Moving to Azure Managed Redis changes only `REDIS_URL`.
+The template uses Azure Managed Redis (`Microsoft.Cache/redisEnterprise`). Azure Cache for
+Redis refuses new instances for tenants that had none before 2026-04-01; the first smoke
+deploy (2026-12-06) hit that. The database is `NoCluster`, because the app's node-redis
+client is not cluster-aware, and listens on port 10000.
 
 ## What only hosted Astrid has (Vercel-only)
 
@@ -418,7 +420,7 @@ Redis. Check the current dates. Moving to Azure Managed Redis changes only `REDI
 | The MCP "list deployments" operation | Returns an empty list: it calls the Vercel API (`lib/vercel-client.ts`) |
 | Vercel Analytics and Speed Insights | Off. The components render only on Vercel |
 | Vercel Observability | Log Analytics and Application Insights ([Logs and traces](#10-logs-and-traces)) |
-| Vercel Blob, Upstash, Neon, Resend | Replaced by Azure Blob, Azure Cache for Redis, Flexible Server and SMTP |
+| Vercel Blob, Upstash, Neon, Resend | Replaced by Azure Blob, Azure Managed Redis, Flexible Server and SMTP |
 | `scripts/deploy-preview.sh` and the production-deployment workflow | Replaced by [Upgrades](#upgrades) |
 
 ## Still to do
