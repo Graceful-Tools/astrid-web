@@ -1108,6 +1108,17 @@ So the three destinations are not interchangeable:
 `RESULT: OK — <n> tasks`, `RESULT: SKIPPED — <why>`, `RESULT: FAILED — <why>`. Nothing else goes
 to the terminal.
 
+## Fleet throughput report (ADEV-631)
+
+Fleet throughput is limited by work supply and Jon-gated latency more than by compute, so
+`.github/workflows/fleet-throughput.yml` posts one "Fleet throughput, week of <date>" comment each
+Monday on the standing task named by the repository variable `ASTRID_THROUGHPUT_TASK_ID` (without
+it the report only prints in the run log). Per board it shows completions per worker, median time
+to claim and time in Doing (the two halves of Ready→Done), hours with Ready work and no live
+claim, spill, tasks waiting on Jon with their median age, and the top three blockers by days
+blocked. It reads the API only. Aggregation: `lib/fleet-throughput.ts`; run it by hand with
+`npm run fleet:throughput`. The raw numbers behind it are `npm run fleet:stats`.
+
 ## Pushing is part of finishing (Jon, 2026-09-06)
 
 **Do not ask permission to push.** *"I want to look at work when you are done. I don't want to
