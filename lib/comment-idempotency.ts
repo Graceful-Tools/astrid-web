@@ -17,10 +17,11 @@
 
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { COMMENT_CLIENT_REQUEST_ID_MAX } from '@/lib/task-attachment-key'
 
 /** Long enough that a collision is not an accident, short enough to index. */
 const MIN_LENGTH = 8
-const MAX_LENGTH = 128
+const MAX_LENGTH = COMMENT_CLIENT_REQUEST_ID_MAX
 
 export type ClientRequestIdResult =
   | { ok: true; clientRequestId: string | null }

@@ -201,6 +201,16 @@ describe('mintTaskAttachmentUpload (AWTD-1342)', () => {
     expect((await mint({ userId: 'a' })).ok).toBe(true)
   })
 
+  it('refuses a clientRequestId whose derived comment key would pass 128 characters, before any ticket (ADEV-613)', async () => {
+    const taskId = '6fd2140c-fc5f-441e-a6fa-d46a7c5fc5b8'
+    db.task.findUnique.mockResolvedValue({ ...taskRow({ lists: [sharedList(['member'])] }), id: taskId })
+    // 128 - 'task-attachment:'.length - 36 - 1 = 75
+    expect((await mint({ taskId, clientRequestId: 'x'.repeat(75) })).ok).toBe(true)
+    const tooLong = await mint({ taskId, clientRequestId: 'x'.repeat(76) })
+    expect(tooLong).toMatchObject({ ok: false, status: 400 })
+    expect(!tooLong.ok && tooLong.error).toMatch(/at most 75 characters/)
+  })
+
   it('always mints a clientRequestId so a retried PUT is a replay', async () => {
     const result = await mint({})
     expect(result.ok && result.claims.clientRequestId).toMatch(/^[0-9a-f-]{36}$/)

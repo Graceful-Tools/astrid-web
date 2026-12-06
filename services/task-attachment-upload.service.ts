@@ -21,6 +21,7 @@ import {
   signAttachmentUploadTicket,
   type AttachmentUploadTicket,
 } from '@/lib/attachment-upload-ticket'
+import { maxAttachmentClientRequestIdLength, taskAttachmentCommentKey } from '@/lib/task-attachment-key'
 import { randomUUID } from 'crypto'
 
 /** Below Vercel's 4.5 MB request-body ceiling, which this route's bytes cross. */
@@ -98,11 +99,14 @@ export async function mintTaskAttachmentUpload(args: {
   if (typeof caption === 'string' && caption.length > TASK_ATTACHMENT_CAPTION_MAX) {
     return { ok: false, status: 400, error: `caption must be at most ${TASK_ATTACHMENT_CAPTION_MAX} characters` }
   }
+  // The id ends up inside taskAttachmentCommentKey, which must fit the comment limit:
+  // refuse here, before a ticket is spent, not at the PUT (ADEV-613).
+  const clientRequestIdMax = Math.min(CLIENT_REQUEST_ID_MAX, maxAttachmentClientRequestIdLength(args.taskId))
   if (
     clientRequestId !== undefined &&
-    (typeof clientRequestId !== 'string' || !clientRequestId || clientRequestId.length > CLIENT_REQUEST_ID_MAX)
+    (typeof clientRequestId !== 'string' || !clientRequestId || clientRequestId.length > clientRequestIdMax)
   ) {
-    return { ok: false, status: 400, error: `clientRequestId must be a non-empty string of at most ${CLIENT_REQUEST_ID_MAX} characters` }
+    return { ok: false, status: 400, error: `clientRequestId must be a non-empty string of at most ${clientRequestIdMax} characters` }
   }
 
   if (!(await loadAccessibleTask(args.taskId, args.userId))) {
@@ -144,7 +148,7 @@ export async function completeTaskAttachmentUpload(
   if (!task) return { ok: false, status: 404, error: 'Task not found or access denied' }
 
   // One key, namespaced per task: comment keys are globally unique, file keys per uploader.
-  const key = `task-attachment:${claims.taskId}:${claims.clientRequestId}`
+  const key = taskAttachmentCommentKey(claims.taskId, claims.clientRequestId)
 
   const { file } = await storeSecureUpload({
     userId: claims.userId,

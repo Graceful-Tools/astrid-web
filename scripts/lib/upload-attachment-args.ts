@@ -43,9 +43,13 @@ export function parseUploadArgs(argv: string[]): UploadAttachmentArgs {
   return { task, files, ...(caption ? { caption } : {}), mailbox }
 }
 
-/** Same task + same bytes → same key, so a re-run replays the first comment. */
-export function attachmentClientRequestId(task: string, bytes: Uint8Array): string {
-  return `upload:${task}:${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}`
+/**
+ * Same bytes → same key, so a re-run replays the first comment. No task in it: the
+ * server already namespaces the key by task, and adding the task pushed a full uuid's
+ * key past the 128-character comment limit (ADEV-613).
+ */
+export function attachmentClientRequestId(bytes: Uint8Array): string {
+  return `upload:${createHash('sha256').update(bytes).digest('hex').slice(0, 32)}`
 }
 
 /** Extension → image MIME type, or null when the server would refuse it. */
