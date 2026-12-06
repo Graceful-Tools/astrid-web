@@ -102,6 +102,37 @@ jobs:
             az provider register --namespace "$ns" --wait
           done
 
+      # The smoke Postgres size (Standard_B1ms, set below) is not offered everywhere, and a new
+      # subscription is restricted in some regions: eastus2 and westus3 both answered
+      # SkuNotAvailable (2026-12-06), only after the network and vault were built. Ask the
+      # capabilities API first. The requested region is tried first, then the list below; the
+      # first that offers the size unrestricted becomes LOCATION. None: fail now, saying so.
+      - name: Pick a region that offers the smoke Postgres size
+        run: |
+          set -euo pipefail
+          sku=Standard_B1ms
+          picked=""
+          for r in "$LOCATION" westus3 centralus eastus westus2 southcentralus northcentralus canadacentral eastus2; do
+            caps="$(az rest --method get --url "https://management.azure.com/subscriptions/${AZURE_SUBSCRIPTION_ID}/providers/Microsoft.DBforPostgreSQL/locations/${r}/capabilities?api-version=2024-08-01" 2>/dev/null || echo '{}')"
+            verdict="$(jq -r --arg sku "$sku" '
+              [.value[]?] as $c
+              | ([$c[].restricted // empty] | any(. == "Enabled")) as $restricted
+              | ([$c[].supportedServerEditions[]? | select(.name == "Burstable") | .supportedServerSkus[]?
+                  | select(.name == $sku and ((.status // "Available") != "Disabled"))] | length > 0) as $offered
+              | if ($c | length) == 0 then "no-answer"
+                elif $restricted then "restricted: \([$c[].reason // empty] | join(" "))"
+                elif $offered then "ok"
+                else "size-not-offered" end' <<<"$caps")"
+            echo "$r: $verdict"
+            if [ "$verdict" = ok ]; then picked="$r"; break; fi
+          done
+          if [ -z "$picked" ]; then
+            echo "::error::No region offers Postgres $sku to this subscription. A new pay-as-you-go subscription may need a quota or region-access request for Azure Database for PostgreSQL (Azure portal > Help + support)."
+            exit 1
+          fi
+          [ "$picked" = "$LOCATION" ] || echo "::notice::$LOCATION does not offer Postgres $sku to this subscription; deploying in $picked"
+          echo "LOCATION=$picked" >> "$GITHUB_ENV"
+
       # In case an earlier run died before its teardown: any group this workflow made
       # (astrid-smoke-<digits>…, tagged purpose=smoke) past its `expires` tag. Nothing else in
       # the subscription is touched, whatever its tags. Timestamps are UTC ISO-8601, so string
