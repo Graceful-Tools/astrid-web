@@ -84,7 +84,9 @@ if [ "$ROLE" = second-mac ] && [ "$(uname)" = Darwin ]; then
     printf '  Coder app private key file (.pem path): '; read -r CODER_PEM
     if [ -n "$CODER_ID" ] && [ -r "$CODER_PEM" ]; then
       security add-generic-password -U -a astrid -s astrid-agent-coder-app-id -w "$CODER_ID" >/dev/null 2>&1
-      security add-generic-password -U -a astrid -s astrid-agent-coder-key -w "$(cat "$CODER_PEM")" >/dev/null 2>&1
+      # One line with literal \n: a multi-line value comes back from the Keychain as hex (ADEV-598).
+      CODER_KEY_ONE_LINE="$(awk 'BEGIN{ORS="\\n"}{print}' "$CODER_PEM")"
+      security add-generic-password -U -a astrid -s astrid-agent-coder-key -w "$CODER_KEY_ONE_LINE" >/dev/null 2>&1
       echo "  stored in Keychain. Delete the .pem now."
     fi
   fi

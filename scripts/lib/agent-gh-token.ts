@@ -28,6 +28,19 @@ export function buildAppJwt(appId: string, privateKeyPem: string, nowMs = Date.n
   return `${header}.${payload}.${base64Url(signature)}`
 }
 
+/**
+ * A key as read from the keystore (ADEV-598): macOS returns a multi-line Keychain value as hex, and
+ * a one-line value may carry literal `\n`. Both come back as a real multi-line PEM.
+ */
+export function normalizeKeychainKey(raw: string): string {
+  const value = raw.trim()
+  if (/^([0-9a-fA-F]{2})+$/.test(value)) {
+    const decoded = Buffer.from(value, 'hex').toString('utf8')
+    if (decoded.includes('-----BEGIN')) return decoded
+  }
+  return value.includes('\n') ? raw : value.replace(/\\n/g, '\n')
+}
+
 export function parseRepoList(raw: string | undefined): string[] {
   if (!raw || !raw.trim()) return [...DEFAULT_REPOS]
   const repos = raw
