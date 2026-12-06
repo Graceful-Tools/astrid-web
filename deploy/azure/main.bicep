@@ -12,7 +12,7 @@
 //   - Storage account + private container (STORAGE_DRIVER=azure-blob, Managed Identity)
 //   - PostgreSQL Flexible Server, private access, built-in PgBouncer
 //     (DATABASE_URL pooled on 6432, DATABASE_URL_DIRECT on 5432)
-//   - Azure Cache for Redis, TLS only (REDIS_URL, REALTIME_BUS=redis)
+//   - Azure Managed Redis, TLS only, non-clustered (REDIS_URL, REALTIME_BUS=redis)
 //   - Container Apps: `app` (min 1 replica) and, behind deployWorker, `worker`
 //   - Container Apps Jobs: `migrator` (manual; run before every roll) and one
 //     scheduled `cron-*` Job per entry in vercel.json `crons`
@@ -96,9 +96,10 @@ param postgresDatabase string = 'tasks'
 @description('Adopt an existing server by name: after a point-in-time restore (AZURE.md, "Backups and restore"), the restored server\'s name. Empty uses the generated name.')
 param postgresServerName string = ''
 
-@allowed(['Basic', 'Standard', 'Premium'])
-param redisSku string = 'Standard'
-param redisCapacity int = 1
+@description('Azure Managed Redis SKU. Azure Cache for Redis takes no new customers since 2026-04-01.')
+param redisSku string = 'Balanced_B1'
+@description('A replica in a second node. Off only for throwaway deployments.')
+param redisHighAvailability bool = true
 
 param vnetAddressPrefix string = '10.40.0.0/16'
 param appsSubnetPrefix string = '10.40.0.0/23'
@@ -316,7 +317,6 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
     version: postgresVersion
     administratorLogin: postgresAdminLogin
     administratorLoginPassword: postgresAdminPassword
-    authConfig: { passwordAuth: 'Enabled' }
     storage: { storageSizeGB: postgresStorageGB, autoGrow: 'Enabled' }
     backup: {
       backupRetentionDays: postgresBackupRetentionDays
@@ -353,16 +353,29 @@ var postgresPooledUrl = pooled
 
 // ── Redis ────────────────────────────────────────────────────────────────────
 
-resource redis 'Microsoft.Cache/redis@2024-03-01' = {
+// Azure Managed Redis. NoCluster: the app's node-redis client opens one plain connection
+// and is not cluster-aware. Access keys are on because REDIS_URL carries one.
+resource redis 'Microsoft.Cache/redisEnterprise@2025-07-01' = {
   name: redisName
   location: location
   tags: tags
+  sku: { name: redisSku }
   properties: {
-    sku: { name: redisSku, family: redisSku == 'Premium' ? 'P' : 'C', capacity: redisCapacity }
-    enableNonSslPort: false
     minimumTlsVersion: '1.2'
     publicNetworkAccess: 'Enabled'
-    redisVersion: '6'
+    highAvailability: redisHighAvailability ? 'Enabled' : 'Disabled'
+  }
+}
+
+resource redisDb 'Microsoft.Cache/redisEnterprise/databases@2025-07-01' = {
+  parent: redis
+  name: 'default'
+  properties: {
+    clientProtocol: 'Encrypted'
+    clusteringPolicy: 'NoCluster'
+    evictionPolicy: 'VolatileLRU'
+    accessKeysAuthentication: 'Enabled'
+    port: 10000
   }
 }
 
@@ -379,7 +392,7 @@ var requiredSecrets = {
 var generatedSecrets = {
   DATABASE_URL: postgresPooledUrl
   DATABASE_URL_DIRECT: postgresDirectUrl
-  REDIS_URL: 'rediss://:${uriComponent(redis.listKeys().primaryKey)}@${redis.properties.hostName}:${redis.properties.sslPort}'
+  REDIS_URL: 'rediss://:${uriComponent(redisDb.listKeys().primaryKey)}@${redis.properties.hostName}:${redisDb.properties.port}'
 }
 
 var optionalSecretNames = filter(objectKeys(optionalSecrets), key => !empty(optionalSecrets[key]))

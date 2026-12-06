@@ -361,7 +361,7 @@ The image is an ordinary OCI image, and compose is one way to run it.
 ## Azure
 
 `deploy/azure/main.bicep` runs this image on Azure Container Apps with Postgres Flexible
-Server, Azure Cache for Redis, Blob Storage and Key Vault, from one parameters file per
+Server, Azure Managed Redis, Blob Storage and Key Vault, from one parameters file per
 brand. Guide: [AZURE.md](./AZURE.md).
 
 ## Pointing the native apps at it

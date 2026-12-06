@@ -167,7 +167,7 @@ jobs:
           export MIGRATOR_IMAGE="ghcr.io/graceful-tools/astrid-web:${VERSION}-migrator"
           export EMAIL_TRANSPORT=log
 
-          sed "s/^param name = 'wlp'$/param name = 'smk'\nparam postgresTier = 'Burstable'\nparam postgresSku = 'Standard_B1ms'\nparam postgresStorageGB = 32\nparam postgresBackupRetentionDays = 7\nparam redisSku = 'Basic'\nparam redisCapacity = 0\nparam appMinReplicas = 1\nparam appMaxReplicas = 1/" \
+          sed "s/^param name = 'wlp'$/param name = 'smk'\nparam postgresTier = 'Burstable'\nparam postgresSku = 'Standard_B1ms'\nparam postgresStorageGB = 32\nparam postgresBackupRetentionDays = 7\nparam redisSku = 'Balanced_B0'\nparam redisHighAvailability = false\nparam appMinReplicas = 1\nparam appMaxReplicas = 1/" \
             deploy/azure/whitelabel-partner.bicepparam > deploy/azure/smoke.bicepparam
           grep -q "param name = 'smk'" deploy/azure/smoke.bicepparam
 
