@@ -1111,9 +1111,10 @@ to the terminal.
 ## Fleet throughput report (ADEV-631)
 
 Fleet throughput is limited by work supply and Jon-gated latency more than by compute, so
-`.github/workflows/fleet-throughput.yml` posts one "Fleet throughput, week of <date>" comment each
-Monday on the standing task named by the repository variable `ASTRID_THROUGHPUT_TASK_ID` (without
-it the report only prints in the run log). Per board it shows completions per worker, median time
+`scripts/fleet-throughput-report.ts` posts one "Fleet throughput, week of <date>" comment on the
+standing task named by `ASTRID_THROUGHPUT_TASK_ID` (without it the report only prints). It is meant
+to run weekly from a scheduled workflow, a sibling of `credential-expiry.yml`; a cloud agent cannot
+push workflow files, so a person adds that workflow (ADEV-631). Per board it shows completions per worker, median time
 to claim and time in Doing (the two halves of Ready→Done), hours with Ready work and no live
 claim, spill, tasks waiting on Jon with their median age, and the top three blockers by days
 blocked. It reads the API only. Aggregation: `lib/fleet-throughput.ts`; run it by hand with
