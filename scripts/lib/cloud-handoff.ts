@@ -191,11 +191,14 @@ export function mergeCardHandover(task: Pick<CloudHandoffTask, 'lists'>): { assi
  */
 export function mergeCardReturn(input: MergeCardInput): string | null {
   const { task, comments } = input
-  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return null
+  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready') return null
   if (changesWorkflowFiles(input.files).length && !input.canMergeWorkflows) return null
   // The card for this PR at its current head: a tap on an older head or a superseded card is void.
   const card = newestMergeCardForHead(input)
   if (!card || card.author?.isAIAgent !== true || !ownerTappedAfter(task, comments, card)) return null
+  // ADEV-601: the tap itself reassigns the task to the agent and leaves it in Ready, so the card's
+  // author holding it in Ready is the same state as the owner holding it: move it to Doing.
+  if (!heldByOwner(task) && task.assignee?.id !== card.authorId) return null
   return card.authorId ?? null
 }
 
