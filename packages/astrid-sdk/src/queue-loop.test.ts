@@ -91,6 +91,22 @@ describe('astrid-agent queue --lines (ADEV-83)', () => {
     expect(h.out.find(line => line.startsWith('KEYS: '))).toBe(`KEYS: ${JSON.stringify(['spill:w1'])}`)
   })
 
+  it('d24d236b: --spill-board resolves a later board by NAME and adds it to the spill ids', async () => {
+    const lists = { lists: [{ id: 'web-id', name: 'Astrid Web To-do' }, { id: 'win-id', name: 'Astrid Windows To-do' }] }
+    const fetchImpl = fakeFetch({ status: 200, body: lists }, { status: 200, body: READY })
+    const h = harness(fetchImpl)
+    expect(await h.run([...base, seen, '--no-write-seen', '--spill-board', 'web', '--capabilities', 'windows,node'])).toBe(EXIT.WORK)
+    const url = new URL(String(fetchImpl.mock.calls[1][0]))
+    expect(url.searchParams.get('spillListIds')).toBe('web-id')
+    expect(url.searchParams.get('capabilities')).toBe('windows,node')
+  })
+
+  it('d24d236b: an unknown --spill-board name is refused rather than dropped', async () => {
+    const h = harness(fakeFetch())
+    expect(await h.run([...base, seen, '--no-write-seen', '--spill-board', 'nope'])).toBe(EXIT.ERROR)
+    expect(h.err.join('\n')).toMatch(/Unknown board "nope"/)
+  })
+
   it('ADEV-481: a single-board call sends no spill parameters and prints the plain line', async () => {
     const fetchImpl = fakeFetch({ status: 200, body: READY })
     const h = harness(fetchImpl)
