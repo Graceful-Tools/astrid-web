@@ -70,7 +70,7 @@ async function main() {
         mimeType: file.mimeType,
         ...(caption ? { caption } : {}),
         ...(aiAgentId ? { aiAgentId } : {}),
-        clientRequestId: attachmentClientRequestId(args.task, file.bytes),
+        clientRequestId: attachmentClientRequestId(file.bytes),
       }),
     })
     if (!mint.ok) {

@@ -1,6 +1,8 @@
 /** ADEV-559: scripts/upload-task-attachment.ts argument handling and idempotency key. */
 import { describe, expect, it } from 'vitest'
 import { attachmentClientRequestId, imageMimeTypeFor, parseUploadArgs } from '../../scripts/lib/upload-attachment-args'
+import { parseClientRequestId } from '@/lib/comment-idempotency'
+import { taskAttachmentCommentKey } from '@/lib/task-attachment-key'
 
 describe('parseUploadArgs (ADEV-559)', () => {
   it('takes several files and defaults the mailbox', () => {
@@ -25,13 +27,19 @@ describe('parseUploadArgs (ADEV-559)', () => {
 
 describe('attachmentClientRequestId (ADEV-559)', () => {
   const bytes = new Uint8Array([1, 2, 3])
-  it('is stable for the same task and bytes', () => {
-    expect(attachmentClientRequestId('t', bytes)).toBe(attachmentClientRequestId('t', new Uint8Array([1, 2, 3])))
+  it('is stable for the same bytes', () => {
+    expect(attachmentClientRequestId(bytes)).toBe(attachmentClientRequestId(new Uint8Array([1, 2, 3])))
   })
-  it('differs by task and by content, and fits the 200 character limit', () => {
-    expect(attachmentClientRequestId('t', bytes)).not.toBe(attachmentClientRequestId('u', bytes))
-    expect(attachmentClientRequestId('t', bytes)).not.toBe(attachmentClientRequestId('t', new Uint8Array([9])))
-    expect(attachmentClientRequestId('t'.repeat(100), bytes).length).toBeLessThanOrEqual(200)
+  it('differs by content', () => {
+    expect(attachmentClientRequestId(bytes)).not.toBe(attachmentClientRequestId(new Uint8Array([9])))
+  })
+})
+
+describe('attachmentClientRequestId fits the server comment key for a full task uuid (ADEV-613)', () => {
+  it('survives the derived task-attachment key and parseClientRequestId', () => {
+    const uuid = '6fd2140c-fc5f-441e-a6fa-d46a7c5fc5b8'
+    const key = taskAttachmentCommentKey(uuid, attachmentClientRequestId(new Uint8Array([1, 2, 3])))
+    expect(parseClientRequestId(key)).toEqual({ ok: true, clientRequestId: key })
   })
 })
 
