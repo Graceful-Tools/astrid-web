@@ -4,6 +4,7 @@ import {
   base64Url,
   buildAppJwt,
   mintInstallationToken,
+  normalizeKeychainKey,
   parseRepoList,
 } from '../../scripts/lib/agent-gh-token'
 
@@ -66,5 +67,17 @@ describe('agent-gh-token (ADEV-563)', () => {
     }).catch((e: Error) => e)
     expect((err as Error).message).toMatch(/401/)
     expect((err as Error).message).not.toContain('BEGIN')
+  })
+})
+
+describe('normalizeKeychainKey (ADEV-598)', () => {
+  it('decodes a multi-line key that the Keychain returned as hex', () => {
+    expect(normalizeKeychainKey(Buffer.from(pem, 'utf8').toString('hex'))).toBe(pem)
+  })
+  it('expands a key stored on one line with literal backslash-n', () => {
+    expect(normalizeKeychainKey(pem.trim().replace(/\n/g, '\\n'))).toBe(pem.trim())
+  })
+  it('leaves a real multi-line key untouched', () => {
+    expect(normalizeKeychainKey(pem)).toBe(pem)
   })
 })

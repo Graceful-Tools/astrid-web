@@ -14,7 +14,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { mintInstallationToken, parseRepoList } from './lib/agent-gh-token'
+import { mintInstallationToken, normalizeKeychainKey, parseRepoList } from './lib/agent-gh-token'
 
 function keychain(service: string): string | undefined {
   try {
@@ -31,13 +31,13 @@ function readSecrets(): { appId: string; key: string } {
   const keyFile = process.env.ASTRID_AGENT_CODER_KEY_FILE
   // ASTRID_AGENT_CODER_KEY is set only on this process's own environment, by the .ps1 twin after it
   // reads Credential Manager. Never export it into a loop's environment.
-  let key = process.env.ASTRID_AGENT_CODER_KEY
+  const rawKey = process.env.ASTRID_AGENT_CODER_KEY
     ?? (keyFile ? readFileSync(keyFile, 'utf8') : keychain('astrid-agent-coder-key'))
   const appId = process.env.CODER_APP_ID || keychain('astrid-agent-coder-app-id')
-  if (!key) throw new Error('no coder key: store it with scripts/bootstrap-agent-machine.sh')
+  if (!rawKey) throw new Error('no coder key: store it with scripts/bootstrap-agent-machine.sh')
   if (!appId) throw new Error('no coder app id: set CODER_APP_ID or store astrid-agent-coder-app-id')
-  // A keychain value may have been stored with literal \n sequences.
-  if (!key.includes('\n')) key = key.replace(/\\n/g, '\n')
+  // A keychain value may come back as hex, or have been stored with literal \n sequences.
+  const key = normalizeKeychainKey(rawKey)
   return { appId, key }
 }
 
