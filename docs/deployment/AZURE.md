@@ -417,6 +417,10 @@ where the Postgres capabilities API reported it available and unrestricted. If a
 that, use a General Purpose size (the smoke test uses `Standard_D2ds_v5`) or ask Azure support
 for Burstable access in the region.
 
+The template allow-lists the `pg_trgm` extension (`azure.extensions`), which the migrations
+create. Flexible Server refuses `CREATE EXTENSION` for anything not on that list. A migration
+that adds another extension must add it there too.
+
 The template uses Azure Managed Redis (`Microsoft.Cache/redisEnterprise`). Azure Cache for
 Redis refuses new instances for tenants that had none before 2026-04-01; the first smoke
 deploy (2026-12-06) hit that. The database is `NoCluster`, because the app's node-redis

@@ -340,11 +340,21 @@ resource pgbouncer 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@202
   properties: { value: 'true', source: 'user-override' }
 }
 
+// Flexible Server refuses CREATE EXTENSION for anything not on this allow-list, and the
+// migrations create pg_trgm. Without it the migrator fails (smoke run 7, 2026-12-06).
+// Server configurations are applied one at a time, so this waits for pgbouncer.
+resource extensions 'Microsoft.DBforPostgreSQL/flexibleServers/configurations@2024-08-01' = {
+  parent: postgres
+  name: 'azure.extensions'
+  properties: { value: 'PG_TRGM', source: 'user-override' }
+  dependsOn: [pgbouncer]
+}
+
 resource database 'Microsoft.DBforPostgreSQL/flexibleServers/databases@2024-08-01' = {
   parent: postgres
   name: postgresDatabase
   properties: { charset: 'UTF8', collation: 'en_US.utf8' }
-  dependsOn: [pgbouncer]
+  dependsOn: [extensions]
 }
 
 var postgresCredentials = '${uriComponent(postgresAdminLogin)}:${uriComponent(postgresAdminPassword)}'
