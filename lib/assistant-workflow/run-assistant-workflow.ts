@@ -46,7 +46,6 @@
 import { BRAND } from '@/lib/brand/config'
 import { prisma } from '@/lib/prisma'
 import { getAIServiceCredential, getCachedModelPreference } from '@/lib/api-key-cache'
-import { callCopilot } from '@/lib/ai/providers/copilot-provider'
 import { callMuse } from '@/lib/ai/providers/muse-provider'
 import { getAgentConfig, type AIService } from '@/lib/ai/agent-config'
 import { fetchWithTimeout, AI_REQUEST_TIMEOUT_MS } from '@/lib/ai/clients/fetch-with-timeout'
@@ -67,7 +66,6 @@ const DEFAULT_MODELS = {
   claude: 'claude-sonnet-4-6',
   openai: 'gpt-4o',
   gemini: 'gemini-2.5-flash',
-  copilot: 'gpt-4.1',
   muse: 'muse-spark-1.3',
 } as const
 
@@ -150,6 +148,12 @@ export async function runAssistantWorkflow(
     if (service === 'openclaw') {
       await sayAsAssignee(`To use OpenClaw with ${BRAND.appName}, install the ${BRAND.appName} channel plugin in your OpenClaw instance. OpenClaw connects outbound to ${BRAND.appName} — no gateway URL needed.\n\nSee: https://github.com/Graceful-Tools/astrid-web/tree/main/packages/openclaw-astrid-channel`)
       return { ok: false, status: 400, error: 'OpenClaw uses channel plugin', commented: true }
+    }
+
+    // Copilot runs on the developer's own machine, not here (ADEV-246, ADEV-566)
+    if (service === 'copilot') {
+      await sayAsAssignee(`${BRAND.appName} no longer runs Copilot on the server. Run it on your own machine with \`astrid-agent run --harness copilot\`; the Mac app's Copilot Local agent will replace that once it ships.`)
+      return { ok: false, status: 400, error: 'Copilot runs locally', commented: true }
     }
 
     // Get the creator's API key for this service
@@ -343,7 +347,7 @@ Respond to the new comment. Be concise but thorough.`
  * For coding tasks, Astrid now dispatches to external runtimes via webhooks/SSE.
  */
 async function callAIService(
-  service: 'claude' | 'openai' | 'gemini' | 'copilot' | 'muse',
+  service: 'claude' | 'openai' | 'gemini' | 'muse',
   apiKey: string,
   prompt: string,
   model: string,
@@ -396,11 +400,6 @@ async function callAIService(
 
       const data = await response.json()
       return data.choices?.[0]?.message?.content || 'I apologize, but I was unable to generate a response.'
-    }
-
-    case 'copilot': {
-      const response = await callCopilot({ apiKey, prompt, userId, model })
-      return response.content
     }
 
     case 'muse': {
