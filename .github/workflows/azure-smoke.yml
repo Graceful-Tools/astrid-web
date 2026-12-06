@@ -236,7 +236,15 @@ jobs:
             echo "migrator: ${status:-pending}"
             case "$status" in
               Succeeded) exit 0 ;;
-              Failed|Stopped|Degraded) echo "::error::migrator ended $status"; exit 1 ;;
+              Failed|Stopped|Degraded)
+                echo "::error::migrator ended $status"
+                # The group is deleted at teardown, and its logs with it, so print them now.
+                execution="$(az containerapp job execution list -g "$RG" -n "$MIGRATOR" --query '[0].name' -o tsv)"
+                echo "::group::migrator log ($execution)"
+                az containerapp job logs show -g "$RG" -n "$MIGRATOR" --execution "$execution" \
+                  --container migrator --format text --tail 300 || echo "(could not read the migrator log)"
+                echo "::endgroup::"
+                exit 1 ;;
             esac
             sleep 20
           done
