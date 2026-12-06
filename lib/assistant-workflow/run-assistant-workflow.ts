@@ -72,7 +72,7 @@ const DEFAULT_MODELS = {
 
 /** ADEV-566: what a Copilot assistant task answers now that the server no longer runs it. */
 export const COPILOT_SERVER_RUN_RETIRED =
-  'Astrid no longer runs Copilot on its servers. Run it on your own machine with `astrid-agent run --harness copilot`.'
+  `${BRAND.appName} no longer runs Copilot on its servers. Run it on your own machine with \`astrid-agent run --harness copilot\`.`
 
 export interface RunAssistantWorkflowArgs {
   taskId: string
