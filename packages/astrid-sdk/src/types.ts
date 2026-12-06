@@ -23,6 +23,8 @@ export interface AgentQueueQuery {
   includeUnassigned?: boolean
   /** Later boards an idle device may take work from, in order (ADEV-452). Needs `listId`, the home board. */
   spillListIds?: string[]
+  /** Offer one approved standing item when every queue is empty (ADEV-638). */
+  standing?: boolean
   /** What the device has (`xcode`, `cargo`, ...); a spilled task's declared needs must fit. */
   capabilities?: string[]
 }

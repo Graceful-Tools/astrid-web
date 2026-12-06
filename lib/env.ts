@@ -244,6 +244,8 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'MCP_TOKEN', scope: 'tooling', description: 'MCP token used by local validation scripts.' },
   { name: 'ASTRID_THROUGHPUT_TASK_ID', scope: 'tooling', description: 'Task that receives the weekly fleet throughput comment (ADEV-631); unset prints the report instead.' },
   { name: 'ASTRID_CORE_PUSH', scope: 'tooling', description: 'Set by agent-run.yml: 1 when the runner can push to astrid-core, 0 when it cannot, so claim-next-fixall-task.ts skips core tasks.' },
+  { name: 'ASTRID_STANDING_LIST_ID', scope: 'optional', description: 'The standing work list (ADEV-638). Its owner-created Ready tasks are offered, one per poll, to a caller that passes standing=true when every queue is empty. Also claimable.' },
+  { name: 'ASTRID_STANDING_DAILY_CAP', scope: 'optional', description: 'Standing items one agent may take in 24 hours (ADEV-638). Default 3.' },
   { name: 'ASTRID_QUEUE_SPILL', scope: 'optional', description: 'Per-board spill settings for get_agent_queue (ADEV-452), JSON keyed by board id: {"<listId>":{"enabled":false,"thresholdMinutes":90}}. Default: on, 45 minutes. Unreadable means the default.' },
   { name: 'ASTRID_FIXALL_EPHEMERAL', scope: 'tooling', description: 'Set to 1 by agent-run.yml on a cloud runner: claim-next-fixall-task.ts then passes over a [mac] task, which needs a Mac the runner lacks (ADEV-338).' },
   { name: 'ASTRID_FIXALL_STATE_DIR', scope: 'tooling', description: 'Overrides the per-host fixall state directory that holds the machine-wide unattended-run lock (fixall-session.ts --machine, ADEV-450); tests use it.' },

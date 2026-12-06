@@ -64,6 +64,13 @@ export function fixallClaimAgentEmail(mailbox: FixallClaimMailbox): string {
  * database: nothing is claimable until it names its own boards (ADEV-103).
  */
 function resolveBoardIds(): readonly string[] {
+  // The standing work list (ADEV-638) is claimable wherever the boards are.
+  const standing = process.env.ASTRID_STANDING_LIST_ID?.trim()
+  const ids = resolveConfiguredBoardIds()
+  return standing && !ids.includes(standing) ? [...ids, standing] : ids
+}
+
+function resolveConfiguredBoardIds(): readonly string[] {
   const configured = process.env.FIXALL_CLAIM_BOARD_IDS?.trim()
   if (configured) {
     return configured.split(",").map((id) => id.trim()).filter(Boolean)
