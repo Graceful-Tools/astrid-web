@@ -102,37 +102,6 @@ jobs:
             az provider register --namespace "$ns" --wait
           done
 
-      # The smoke Postgres size (Standard_B1ms, set below) is not offered everywhere, and a new
-      # subscription is restricted in some regions: eastus2 and westus3 both answered
-      # SkuNotAvailable (2026-12-06), only after the network and vault were built. Ask the
-      # capabilities API first. The requested region is tried first, then the list below; the
-      # first that offers the size unrestricted becomes LOCATION. None: fail now, saying so.
-      - name: Pick a region that offers the smoke Postgres size
-        run: |
-          set -euo pipefail
-          sku=Standard_B1ms
-          picked=""
-          for r in "$LOCATION" westus3 centralus eastus westus2 southcentralus northcentralus canadacentral eastus2; do
-            caps="$(az rest --method get --url "https://management.azure.com/subscriptions/${AZURE_SUBSCRIPTION_ID}/providers/Microsoft.DBforPostgreSQL/locations/${r}/capabilities?api-version=2024-08-01" 2>/dev/null || echo '{}')"
-            verdict="$(jq -r --arg sku "$sku" '
-              [.value[]?] as $c
-              | ([$c[].restricted // empty] | any(. == "Enabled")) as $restricted
-              | ([$c[].supportedServerEditions[]? | select(.name == "Burstable") | .supportedServerSkus[]?
-                  | select(.name == $sku and ((.status // "Available") != "Disabled"))] | length > 0) as $offered
-              | if ($c | length) == 0 then "no-answer"
-                elif $restricted then "restricted: \([$c[].reason // empty] | join(" "))"
-                elif $offered then "ok"
-                else "size-not-offered" end' <<<"$caps")"
-            echo "$r: $verdict"
-            if [ "$verdict" = ok ]; then picked="$r"; break; fi
-          done
-          if [ -z "$picked" ]; then
-            echo "::error::No region offers Postgres $sku to this subscription. A new pay-as-you-go subscription may need a quota or region-access request for Azure Database for PostgreSQL (Azure portal > Help + support)."
-            exit 1
-          fi
-          [ "$picked" = "$LOCATION" ] || echo "::notice::$LOCATION does not offer Postgres $sku to this subscription; deploying in $picked"
-          echo "LOCATION=$picked" >> "$GITHUB_ENV"
-
       # In case an earlier run died before its teardown: any group this workflow made
       # (astrid-smoke-<digits>…, tagged purpose=smoke) past its `expires` tag. Nothing else in
       # the subscription is touched, whatever its tags. Timestamps are UTC ISO-8601, so string
@@ -150,6 +119,48 @@ jobs:
               az group delete --name "$name" --yes
             fi
           done < groups.tsv
+
+      # The smoke Postgres size (Standard_B1ms, set below) is not offered everywhere, and a new
+      # subscription is restricted in some regions: eastus2 and westus3 both answered
+      # SkuNotAvailable (2026-12-06), only after the network and vault were built. Ask the
+      # capabilities API first. The requested region is tried first, then the list below; the
+      # first that offers the size unrestricted becomes LOCATION. After the sweep, so a run that
+      # stops here still cleans up. A failed lookup is reported as one, never as "not offered".
+      - name: Pick a region that offers the smoke Postgres size
+        run: |
+          set -euo pipefail
+          sku=Standard_B1ms
+          picked=""
+          lookups_failed=0
+          for r in "$LOCATION" westus3 centralus eastus westus2 southcentralus northcentralus canadacentral eastus2; do
+            if ! caps="$(az rest --method get --url "https://management.azure.com/subscriptions/${AZURE_SUBSCRIPTION_ID}/providers/Microsoft.DBforPostgreSQL/locations/${r}/capabilities?api-version=2024-08-01" 2>"$RUNNER_TEMP/caps.err")"; then
+              echo "$r: lookup failed: $(head -c 300 "$RUNNER_TEMP/caps.err")"
+              lookups_failed=$((lookups_failed + 1))
+              continue
+            fi
+            result="$(jq -r --arg sku "$sku" '
+              def on: (.status // "Available") != "Disabled";
+              [.value[]?] as $c
+              | ([$c[].restricted // empty] | any(. == "Enabled")) as $restricted
+              | ([$c[] | select(on) | .supportedServerEditions[]? | select(.name == "Burstable" and on)
+                  | .supportedServerSkus[]? | select(.name == $sku and on)] | length > 0) as $offered
+              | if ($c | length) == 0 then "empty answer"
+                elif $restricted then "restricted: \([$c[].reason // empty] | join(" "))"
+                elif $offered then "ok"
+                else "size not offered" end' <<<"$caps")"
+            echo "$r: $result"
+            if [ "$result" = ok ]; then picked="$r"; break; fi
+          done
+          if [ -z "$picked" ]; then
+            if [ "$lookups_failed" -gt 0 ]; then
+              echo "::error::No region qualified, and $lookups_failed capability lookups failed (see above). Fix the lookup before reading this as a quota problem."
+            else
+              echo "::error::No region offers Postgres $sku to this subscription. A new pay-as-you-go subscription may need a quota or region-access request for Azure Database for PostgreSQL (Azure portal > Help + support)."
+            fi
+            exit 1
+          fi
+          [ "$picked" = "$LOCATION" ] || echo "::notice::$LOCATION does not offer Postgres $sku to this subscription; deploying in $picked"
+          echo "LOCATION=$picked" >> "$GITHUB_ENV"
 
       - name: Find the latest published release
         id: release
