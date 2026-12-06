@@ -122,6 +122,9 @@ jobs:
             --json-schema "$(node scripts/security-review-verdict.mjs schema)" \
             --max-turns 3 \
             < "${RUNNER_TEMP}/review/diff.patch" > "${RUNNER_TEMP}/review/result.json" || true
+          # A failed run says why only inside result.json; print that much (the error, never the
+          # token) so "the reviewer run ended in an error" can be diagnosed from the log.
+          node -e 'try { const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8")); if (r.is_error) console.log("::warning::reviewer error: " + JSON.stringify({ subtype: r.subtype, api_error_status: r.api_error_status, result: String(r.result ?? "").slice(0, 500), errors: r.errors })) } catch (e) { console.log("::warning::result.json unreadable: " + e.message) }' "${RUNNER_TEMP}/review/result.json"
 
       # Fails closed: only pass with low or medium risk passes.
       - name: Post the verdict and set the check
