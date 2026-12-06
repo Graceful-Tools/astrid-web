@@ -82,7 +82,7 @@ and stack versions with `npm run check:docs`.
 - **[Agent Task Claim API](./AGENT_CLAIM_API.md)** - atomic claim, resume, release and heartbeat on every board; a claim holds a 15-minute lease
 - **[Stuck task escalation](./specs/STUCK_TASK_ESCALATION.md)** - a task that keeps failing moves to the Inbox, assigned to a person, and the card says why
 - **[List descriptions as agent instructions](./LIST_DESCRIPTION_AS_AGENT_INSTRUCTIONS.md)** - a list's description is the instruction file every agent on it reads; project goals and guardrails sit beside it
-- **[GitHub Copilot SDK integration](./COPILOT_SDK_INTEGRATION_PLAN.md)** - plan: the SDK in the agent runner, and server-run Copilot behind a hosted gateway
+- **[GitHub Copilot SDK integration](./COPILOT_SDK_INTEGRATION_PLAN.md)** - plan: the SDK in the agent runner, and the SDK in the agent runner (the hosted server gateway was dropped)
 - **[Copilot Local](./COPILOT_LOCAL_PLAN.md)** - for later (December): Copilot working tasks on your own Mac or Windows PC as a `copilot-local@` agent, through the Rust SDK
 - **[SDK channel restart recovery](./SDK_CHANNEL_RECOVERY.md)** - AWTD-1565: opt-in session recovery for SDK channels after a restart
 - **[Agent integration benchmark](./benchmarks/AGENT_INTEGRATION.md)** - AWTD-1551: what Astrid adds to an agent run versus Claude Code or Codex directly, measured. First results: [AGENT_INTEGRATION_RESULTS.md](./benchmarks/AGENT_INTEGRATION_RESULTS.md)

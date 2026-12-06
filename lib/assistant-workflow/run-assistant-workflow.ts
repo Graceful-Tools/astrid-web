@@ -46,7 +46,6 @@
 import { BRAND } from '@/lib/brand/config'
 import { prisma } from '@/lib/prisma'
 import { getAIServiceCredential, getCachedModelPreference } from '@/lib/api-key-cache'
-import { callCopilot } from '@/lib/ai/providers/copilot-provider'
 import { callMuse } from '@/lib/ai/providers/muse-provider'
 import { getAgentConfig, type AIService } from '@/lib/ai/agent-config'
 import { fetchWithTimeout, AI_REQUEST_TIMEOUT_MS } from '@/lib/ai/clients/fetch-with-timeout'
@@ -70,6 +69,10 @@ const DEFAULT_MODELS = {
   copilot: 'gpt-4.1',
   muse: 'muse-spark-1.3',
 } as const
+
+/** ADEV-566: what a Copilot assistant task answers now that the server no longer runs it. */
+export const COPILOT_SERVER_RUN_RETIRED =
+  'Astrid no longer runs Copilot on its servers. Run it on your own machine with `astrid-agent run --harness copilot`.'
 
 export interface RunAssistantWorkflowArgs {
   taskId: string
@@ -398,10 +401,9 @@ async function callAIService(
       return data.choices?.[0]?.message?.content || 'I apologize, but I was unable to generate a response.'
     }
 
-    case 'copilot': {
-      const response = await callCopilot({ apiKey, prompt, userId, model })
-      return response.content
-    }
+    case 'copilot':
+      // ADEV-566: no server-run Copilot. It runs on the user's own machine.
+      throw new Error(COPILOT_SERVER_RUN_RETIRED)
 
     case 'muse': {
       const response = await callMuse({ apiKey, prompt, userId, model })
