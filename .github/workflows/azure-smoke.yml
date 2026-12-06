@@ -120,16 +120,18 @@ jobs:
             fi
           done < groups.tsv
 
-      # The smoke Postgres size (Standard_B1ms, set below) is not offered everywhere, and a new
-      # subscription is restricted in some regions: eastus2 and westus3 both answered
-      # SkuNotAvailable (2026-12-06), only after the network and vault were built. Ask the
+      # The smoke Postgres size (set below) is not offered everywhere. Burstable Standard_B1ms
+      # answered SkuNotAvailable in eastus2 and westus3 on this subscription (2026-12-06, runs
+      # 3-6), even where this API called it available, so the smoke uses the smallest General
+      # Purpose size, which also exercises PgBouncer as a partner deploy would. Ask the
       # capabilities API first. The requested region is tried first, then the list below; the
       # first that offers the size unrestricted becomes LOCATION. After the sweep, so a run that
       # stops here still cleans up. A failed lookup is reported as one, never as "not offered".
       - name: Pick a region that offers the smoke Postgres size
         run: |
           set -euo pipefail
-          sku=Standard_B1ms
+          tier=GeneralPurpose
+          sku=Standard_D2ds_v5
           picked=""
           lookups_failed=0
           for r in "$LOCATION" westus3 centralus eastus westus2 southcentralus northcentralus canadacentral eastus2; do
@@ -138,11 +140,11 @@ jobs:
               lookups_failed=$((lookups_failed + 1))
               continue
             fi
-            result="$(jq -r --arg sku "$sku" '
+            result="$(jq -r --arg sku "$sku" --arg tier "$tier" '
               def on: (.status // "Available") != "Disabled";
               [.value[]?] as $c
               | ([$c[].restricted // empty] | any(. == "Enabled")) as $restricted
-              | ([$c[] | select(on) | .supportedServerEditions[]? | select(.name == "Burstable" and on)
+              | ([$c[] | select(on) | .supportedServerEditions[]? | select(.name == $tier and on)
                   | .supportedServerSkus[]? | select(.name == $sku and on)] | length > 0) as $offered
               | if ($c | length) == 0 then "empty answer"
                 elif $restricted then "restricted: \([$c[].reason // empty] | join(" "))"
@@ -209,7 +211,7 @@ jobs:
           export MIGRATOR_IMAGE="ghcr.io/graceful-tools/astrid-web:${VERSION}-migrator"
           export EMAIL_TRANSPORT=log
 
-          sed "s/^param name = 'wlp'$/param name = 'smk'\nparam postgresTier = 'Burstable'\nparam postgresSku = 'Standard_B1ms'\nparam postgresStorageGB = 32\nparam postgresBackupRetentionDays = 7\nparam redisSku = 'Balanced_B0'\nparam redisHighAvailability = false\nparam appMinReplicas = 1\nparam appMaxReplicas = 1/" \
+          sed "s/^param name = 'wlp'$/param name = 'smk'\nparam postgresTier = 'GeneralPurpose'\nparam postgresSku = 'Standard_D2ds_v5'\nparam postgresStorageGB = 32\nparam postgresBackupRetentionDays = 7\nparam redisSku = 'Balanced_B0'\nparam redisHighAvailability = false\nparam appMinReplicas = 1\nparam appMaxReplicas = 1/" \
             deploy/azure/whitelabel-partner.bicepparam > deploy/azure/smoke.bicepparam
           grep -q "param name = 'smk'" deploy/azure/smoke.bicepparam
 

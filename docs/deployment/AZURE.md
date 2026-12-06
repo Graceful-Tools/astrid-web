@@ -407,10 +407,15 @@ key, and Storage accepts only Entra ID (shared keys are disabled). For private e
 on those two as well, add them to the VNet and turn off public network access. The app
 needs no change, because the hostnames resolve to the private addresses.
 
-Postgres storage is Premium SSD (`Premium_LRS`), named in the template. In regions that
-offer Premium SSD v2, v2 is the default, and Burstable sizes and storage autogrow are not
-available on it: an unset storage type made the first Burstable smoke deploys fail with
-`SkuNotAvailable` in eastus2 and westus3 (2026-12-06).
+Postgres storage is Premium SSD (`Premium_LRS`), named in the template so it does not depend
+on a default (the portal defaults to Premium SSD v2 in some regions, where Burstable is not
+offered).
+
+On a new pay-as-you-go subscription, Burstable `Standard_B1ms` failed to create with
+`SkuNotAvailable` in eastus2 and westus3 (2026-12-06), with the storage type named, and even
+where the Postgres capabilities API reported it available and unrestricted. If a deploy hits
+that, use a General Purpose size (the smoke test uses `Standard_D2ds_v5`) or ask Azure support
+for Burstable access in the region.
 
 The template uses Azure Managed Redis (`Microsoft.Cache/redisEnterprise`). Azure Cache for
 Redis refuses new instances for tenants that had none before 2026-04-01; the first smoke
