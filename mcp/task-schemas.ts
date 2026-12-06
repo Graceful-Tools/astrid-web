@@ -9,6 +9,7 @@
 
 import { z } from "zod"
 import { MIN_TASK_PRIORITY, MAX_TASK_PRIORITY } from "../lib/task-priority"
+import { CLOSED_REASONS } from "../lib/closed-reason"
 
 export const GetTasksSchema = z.object({
   listId: z.string().optional(),
@@ -90,6 +91,8 @@ export const UpdateTaskSchema = z.object({
   reminderType: z.enum(["push", "email", "both"]).optional(),
   isPrivate: z.boolean().optional(),
   completed: z.boolean().optional(),
+  // Close as not-done (lib/closed-reason.ts): sets completed and stamps why, so a won't-do never reads as done.
+  closedReason: z.enum(CLOSED_REASONS).nullable().optional(),
   statusRole: z.string().nullable().optional(),
   // The Waiting rules (Jon, 2026-11-12): entering Waiting clears the assignee unless kept, and
   // needs a future dueDateTime or a task to wait on.

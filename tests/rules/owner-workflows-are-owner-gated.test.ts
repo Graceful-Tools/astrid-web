@@ -23,6 +23,7 @@ const OWNER_GATE = "github.repository_owner == 'Graceful-Tools'"
 const OWNER_ONLY = [
   'agent-run.yml',
   'agent-ship.yml',
+  'azure-smoke.yml',
   'copilot-setup-steps.yml',
   'credential-expiry.yml',
   'fixall.yml',

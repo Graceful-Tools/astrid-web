@@ -45,7 +45,8 @@ else
   miss "node is not installed (want $WANT_NODE, see .nvmrc)"
 fi
 if command -v gh >/dev/null 2>&1; then
-  if gh auth status >/dev/null 2>&1; then ok "gh is signed in"; else miss "gh is not signed in: gh auth login"; fi
+  if [ "$ROLE" = second-mac ]; then ok "gh installed (the loop uses the coder app, not a login)"
+  elif gh auth status >/dev/null 2>&1; then ok "gh is signed in"; else miss "gh is not signed in: gh auth login"; fi
 else
   miss "gh is not installed"
 fi
@@ -74,6 +75,25 @@ if [ "$ROLE" != macbook ]; then
   for key in DATABASE_URL_DIRECT VERCEL_TOKEN; do
     if grep -q "^${key}=." "$LOCAL_ENV" 2>/dev/null; then miss "$key is set, but a $ROLE machine is dev-only: remove it (docs/AGENT_FLEET.md, secrets by machine role)"; fi
   done
+fi
+
+echo "Agent GitHub identity (Astrid Agent Coder app, ADEV-563)"
+if [ "$ROLE" = second-mac ] && [ "$(uname)" = Darwin ]; then
+  if ! security find-generic-password -s astrid-agent-coder-key >/dev/null 2>&1 && [ -t 0 ]; then
+    printf '  Coder app id: '; read -r CODER_ID
+    printf '  Coder app private key file (.pem path): '; read -r CODER_PEM
+    if [ -n "$CODER_ID" ] && [ -r "$CODER_PEM" ]; then
+      security add-generic-password -U -a astrid -s astrid-agent-coder-app-id -w "$CODER_ID" >/dev/null 2>&1
+      # One line with literal \n: a multi-line value comes back from the Keychain as hex (ADEV-598).
+      CODER_KEY_ONE_LINE="$(awk 'BEGIN{ORS="\\n"}{print}' "$CODER_PEM")"
+      security add-generic-password -U -a astrid -s astrid-agent-coder-key -w "$CODER_KEY_ONE_LINE" >/dev/null 2>&1
+      echo "  stored in Keychain. Delete the .pem now."
+    fi
+  fi
+  if npx tsx scripts/agent-gh-token.ts --check >/dev/null 2>&1; then ok "minted a coder-app token (loops push as app/astrid-agent-coder)"; else miss "cannot mint a coder-app token: store the key (re-run in a terminal) and install the app on the repos"; fi
+  if gh auth status >/dev/null 2>&1; then echo "  - a personal gh login exists; the loop ignores it (own GH_CONFIG_DIR), or run gh auth logout"; fi
+else
+  echo "  - role $ROLE keeps the person's gh login"
 fi
 
 echo "Claude Code settings"

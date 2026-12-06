@@ -11,9 +11,13 @@ file next to it, and [`whitelabel-partner.bicepparam`](../../deploy/azure/whitel
 is the one to copy.
 
 > **Status:** the template compiles and lints clean with the Bicep CLI, and a test pins
-> every setting it names against the app's registry (`lib/env.ts`). It has **not yet
-> been deployed to a real subscription**. The first person to run it should report
-> anything below that turned out to be wrong.
+> every setting it names against the app's registry (`lib/env.ts`). Once a month,
+> `.github/workflows/azure-smoke.yml` deploys it to a throwaway resource group in Astrid's
+> own subscription with the latest published images, runs the migrator, checks
+> `/api/health` and the smoke test, and deletes the group. That check is temporary: it
+> goes away once a partner runs Astrid on Azure, because their deployment then exercises
+> the template. It uses small sizes (Burstable Postgres, Basic Redis), no custom domain
+> and no SMTP relay, so those parts are still unproven.
 
 ---
 

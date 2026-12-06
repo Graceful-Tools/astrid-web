@@ -84,6 +84,7 @@ interface GithubIssue {
   user: { login: string } | null
   assignees: Array<{ login: string }>
   pull_request?: unknown
+  performed_via_github_app?: { slug?: string } | null
 }
 
 interface GithubPull {
@@ -96,6 +97,7 @@ interface GithubPull {
   base: { repo: { full_name: string } }
 }
 
+const COPILOT_APP_SLUG = 'copilot-swe-agent'
 const isCopilot = (login?: string) => ['copilot-swe-agent[bot]', 'copilot-swe-agent', 'Copilot'].includes(login || '')
 const sourceMarker = (list: string, task: string) => `<!-- astrid-native:v1:${list}:${task} -->`
 const prRequirements = (marker: string) => [
@@ -146,6 +148,19 @@ export async function runNativeCopilotBridge(options: {
   })
   if (!availability.data?.repository?.suggestedActors?.nodes.some(row => row.login === 'copilot-swe-agent')) {
     throw new Error('GitHub native Copilot is not assignable for this repository and token')
+  }
+
+  /**
+   * Native Copilot opens its PR either as its bot or, on the dispatcher's behalf,
+   * under the dispatcher's own login (ADEV-526: PR #1195 was authored by the human
+   * who assigned Copilot). A dispatcher-authored PR counts only when GitHub itself
+   * attributes it to the Copilot SWE app; a human PR with a copied marker does not.
+   */
+  const isNativePull = async (pull: GithubPull) => {
+    if (isCopilot(pull.user?.login)) return true
+    if (pull.user?.login !== actor.login) return false
+    const record = await api.github<GithubIssue>(`/repos/${repo}/issues/${pull.number}`)
+    return record.user?.login === actor.login && record.performed_via_github_app?.slug === COPILOT_APP_SLUG
   }
 
   const issues = await pages<GithubIssue>(api.github, `/repos/${repo}/issues?state=all`)
@@ -284,8 +299,8 @@ export async function runNativeCopilotBridge(options: {
       const reference = event.source?.issue
       if (event.event !== 'cross-referenced' || !reference?.pull_request || !reference.number) continue
       const pull = await api.github<GithubPull>(`/repos/${repo}/pulls/${reference.number}`)
-      if (pull.base.repo.full_name === repo && isCopilot(pull.user?.login) && pull.body?.includes(marker) &&
-          !pulls.some(row => row.number === pull.number)) pulls.push(pull)
+      if (pull.base.repo.full_name === repo && pull.body?.includes(marker) &&
+          !pulls.some(row => row.number === pull.number) && await isNativePull(pull)) pulls.push(pull)
     }
     if (pulls.filter(pull => pull.state === 'open').length > 1) throw new Error(`Multiple open native PRs for ${taskId}`)
     const pull = pulls.find(row => row.state === 'open')
@@ -308,7 +323,7 @@ export async function runNativeCopilotBridge(options: {
         const current = await api.github<GithubPull>(`/repos/${repo}/pulls/${number}`)
         if (current.state !== 'open' || current.head.sha !== pull.head.sha ||
             current.base.repo.full_name !== repo || !current.body?.includes(marker) ||
-            !isCopilot(current.user?.login)) throw new Error(`Native PR ${number} changed before continuation; retry from a fresh snapshot`)
+            !await isNativePull(current)) throw new Error(`Native PR ${number} changed before continuation; retry from a fresh snapshot`)
         await api.github(`/repos/${repo}/issues/${number}/comments`, {
           body: `@copilot The user replied on the source Astrid task ${taskId}, PR #${number} at head ${current.head.sha}:\n\n${replies.map(human => `${human.content}\n${replyMarker(human)}`).join('\n\n')}\n\nContinue only this task; conversational replies do not authorize migrations or privileged releases.\n<!-- astrid-continuation:${taskId}:${number}:${current.head.sha} -->`,
         })

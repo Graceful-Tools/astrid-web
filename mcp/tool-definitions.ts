@@ -301,6 +301,12 @@ export const OAUTH_MCP_TOOLS = [
               type: "boolean",
               description: "Mark as completed/incomplete",
             },
+            closedReason: {
+              type: ["string", "null"],
+              enum: ["canceled", "duplicate", "not_planned", null],
+              description:
+                "Close the task as NOT done (won't-do): \"canceled\", \"duplicate\" or \"not_planned\". Sets completed and records why, so it never reads as finished work. null clears it.",
+            },
             dueDateTime: {
               type: "string",
               format: "date-time",

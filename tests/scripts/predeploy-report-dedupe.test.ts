@@ -7,6 +7,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   PREDEPLOY_REPORT_TAG,
+  ciRunUrl,
   findAllReportTasks,
   findReportTask,
   selectReportTaskFor,
@@ -64,5 +65,12 @@ describe('predeploy report dedupe (ADEV-299)', () => {
     const { fetchPage } = pager(tasks)
     const all = await findAllReportTasks(fetchPage)
     expect(all.map(t => t.id)).toEqual(['r1', 'r2'])
+  })
+
+  // ADEV-571: a repeat red run refreshes the one report with the run link.
+  it('links the CI run, and nothing off CI', () => {
+    const env = { GITHUB_SERVER_URL: 'https://github.com', GITHUB_REPOSITORY: 'a/b', GITHUB_RUN_ID: '42' }
+    expect(ciRunUrl(env)).toBe('https://github.com/a/b/actions/runs/42')
+    expect(ciRunUrl({})).toBeNull()
   })
 })

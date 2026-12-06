@@ -177,3 +177,9 @@ export function predeployReportScope(opts: {
     ? { file: true, reason: 'GITHUB_REF is main' }
     : { file: false, reason: 'no origin/main ref and GITHUB_REF is not main' }
 }
+
+/** Link to the CI run that produced a report, or null off CI (ADEV-571). */
+export function ciRunUrl(env: Record<string, string | undefined>): string | null {
+  const { GITHUB_SERVER_URL: server, GITHUB_REPOSITORY: repo, GITHUB_RUN_ID: run } = env
+  return server && repo && run ? `${server}/${repo}/actions/runs/${run}` : null
+}
