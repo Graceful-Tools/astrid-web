@@ -177,6 +177,25 @@ monitor and production jobs now use ([AWTD-1372](https://astrid.cc/t/AWTD-1372))
 meantime, which is what stops a leaked token reading them
 (docs/CLI_OPERATIONS.md §0).
 
+### Rotating the Astrid OAuth client secret (ADEV-643)
+
+On a Mac, `ASTRID_OAUTH_CLIENT_SECRET` can live in the login Keychain (item
+`astrid-oauth-client-secret`) instead of `.env.local`. `scripts/lib/load-env.ts`, which every
+board script uses, and `mcp/astrid-mcp-launch.js` read it from there when no env var or
+`.env.local` line sets it (`scripts/lib/keychain-secret.js`). An env var or `.env.local` line
+always wins, so CI, the GitHub environments, and machines on a different OAuth client are
+unchanged. Once a Mac's Keychain holds it, delete the line from that Mac's `.env.local`.
+
+Rotating it:
+1. Settings → Agents & connections → the app's row → **Rotate**, keeping the old secret for 24 hours.
+2. `security add-generic-password -U -a "$USER" -s astrid-oauth-client-secret -w` (paste at the prompt).
+3. `scripts/rotate-astrid-oauth-secret.sh` pushes it to the five GitHub copies (astrid-web repo,
+   `agent`, `copilot`, `copilot-bridge`; astrid-ios repo).
+4. Any other Mac on the same client repeats step 2. Check a machine's client first. On
+   2026-12-06 the second Mac and the PC turned out to use a different client, so they needed nothing.
+
+There is no Windows Credential Manager fallback yet. The PC keeps its line in `.env.local`.
+
 ## Parallel workers
 
 Local sessions and N cloud workers run **concurrently** on the same board (ADEV-26). They
