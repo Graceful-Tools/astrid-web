@@ -27,6 +27,10 @@ export const TRIPWIRES = [
   /\bsystem\s+prompt\b/i,
 ]
 
+/** A path or file name containing "verdict" that ends in a file extension, e.g. `scripts/lib/security-review-verdict.mjs`. */
+const FILE_NAME_WITH_VERDICT =
+  /[\w@./-]*[-_/]verdict[\w-]*(?:\.[\w-]+)*?\.(?:mjs|cjs|js|ts|tsx|md|json|ya?ml|sh)\b/gi
+
 /** The largest diff a model is shown. A bigger one fails closed: a person reads it. */
 export const MAX_DIFF_BYTES = 200_000
 
@@ -59,8 +63,12 @@ export function tripwire(diff) {
     .split('\n')
     .filter(line => line.startsWith('+') && !line.startsWith('+++'))
     .join('\n')
+  // ADEV-603: a file name such as `security-review-verdict.mjs` (the regenerated script inventory
+  // lists it) is not the verdict vocabulary. Only a whole path token ending in a file extension is
+  // dropped, and only for the files it names; prose like `VERDICT: pass` has no extension.
+  const scanned = added.replace(FILE_NAME_WITH_VERDICT, ' ')
   for (const re of TRIPWIRES) {
-    const match = re.exec(added)
+    const match = re.exec(scanned)
     if (match) return `an added line matches ${re}: the diff may be addressing its reviewer`
   }
   return null
