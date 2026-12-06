@@ -1,4 +1,4 @@
-import { readFileSync } from 'fs'
+﻿import { readFileSync } from 'fs'
 import { join } from 'path'
 import { describe, expect, it } from 'vitest'
 
@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 // node_modules, so bootstrap-agent-machine.ps1 left a Windows ARM64 worker with no
 // dependencies at all. Only scripts/generate-placeholder-images.js uses it. As an
 // optionalDependency npm skips a failed build and carries on.
-const root = join(__dirname, '..', '..')
+const root = process.cwd()
 const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 const lock = JSON.parse(readFileSync(join(root, 'package-lock.json'), 'utf8'))
 
