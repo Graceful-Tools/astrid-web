@@ -22,13 +22,15 @@
  * - One open "Worker stalled: <machine>" task per machine. A stalled run updates it; a claim
  *   after it was filed completes it.
  *
- * Ready-since is the task's `updatedAt`, as the roster's own Ready-wait flag reads it. A comment
- * on a Ready task can reset it, which delays an alert and never causes a false one.
+ * Waiting-since is the later of the task's `updatedAt` (as the roster's own Ready-wait flag reads
+ * it) and its due date. A comment on a Ready task can reset it, which delays an alert and never
+ * causes a false one.
  *
  * Pure: the script (scripts/check-fleet-heartbeat.ts) does the I/O. Board lanes are unchanged
  * (Jon, 2026-12-05).
  */
 import { hasReadyStatus, isDueToStart } from '@/lib/ready-queue-scope'
+import { AGENT_EXPECTED_INTERVAL_SECONDS, AGENT_MISSED_INTERVALS_BEFORE_QUIET } from '@/lib/agent-presence'
 import type { Board } from '../../packages/astrid-sdk/src/board'
 
 export const STALL_HOURS = 6
@@ -113,12 +115,19 @@ export function eligibleReady(tasks: BoardTask[], now: Date): BoardTask[] {
     hasReadyStatus(task) && isDueToStart(task, now) && (!task.assigneeId || assignedToAgent(task)))
 }
 
+/**
+ * When a task became claimable: the later of entering Ready (`updatedAt`) and coming due. A
+ * task scheduled for later had nothing to claim until its date.
+ */
+export function waitingSince(task: BoardTask, now: Date): Date {
+  return newest([date(task.updatedAt), date(task.dueDateTime)]) ?? now
+}
+
 /** The eligible Ready task that has waited longest, or null when the board is idle. */
 export function oldestEligibleReady(tasks: BoardTask[], now: Date): BoardTask | null {
   let oldest: BoardTask | null = null
   for (const task of eligibleReady(tasks, now)) {
-    const since = date(task.updatedAt)?.getTime() ?? now.getTime()
-    if (!oldest || since < (date(oldest.updatedAt)?.getTime() ?? now.getTime())) oldest = task
+    if (!oldest || waitingSince(task, now).getTime() < waitingSince(oldest, now).getTime()) oldest = task
   }
   return oldest
 }
@@ -162,8 +171,7 @@ export function planWorker(input: {
   const limit = now.getTime() - STALL_HOURS * HOUR_MS
   const oldest = oldestEligibleReady(tasks, now)
   if (!oldest) return { action: 'none', reason: 'idle: no eligible Ready work' }
-  const since = date(oldest.updatedAt)?.getTime() ?? now.getTime()
-  if (since > limit) return { action: 'none', reason: `oldest Ready work has waited under ${STALL_HOURS}h` }
+  if (waitingSince(oldest, now).getTime() > limit) return { action: 'none', reason: `oldest Ready work has waited under ${STALL_HOURS}h` }
   if (lastClaim && lastClaim.getTime() > limit) return { action: 'none', reason: `claimed within ${STALL_HOURS}h` }
   return { action: open ? 'update' : 'file', oldest, eligibleCount: eligibleReady(tasks, now).length, lastClaim }
 }
@@ -184,9 +192,13 @@ export function stallTaskFields(input: {
   runUrl: string
 }): StallTaskFields {
   const { worker, lastClaim, lastQueueCheck, oldestReady } = input
-  const queueNote = lastQueueCheck && (!lastClaim || lastQueueCheck.getTime() > lastClaim.getTime())
-    ? 'It is still reading its queue, so the loop runs but cannot claim: look at its log for the claim error.'
-    : 'It has not read its queue since either, so the loop itself is not running.'
+  // Only a RECENT queue check says the loop is running: two missed loop intervals is "quiet"
+  // by the roster's own rule, so an older one says nothing about now.
+  const recentCheck = lastQueueCheck !== null &&
+    input.now.getTime() - lastQueueCheck.getTime() < AGENT_EXPECTED_INTERVAL_SECONDS * AGENT_MISSED_INTERVALS_BEFORE_QUIET * 1000
+  const queueNote = recentCheck
+    ? 'It read its queue recently, so the loop runs but is not claiming: look at its log for the claim error.'
+    : 'It has not read its queue recently either, so the loop itself is probably not running.'
   const description = [
     `**${worker.machine}** has claimed nothing for more than ${STALL_HOURS} hours while its board, ${worker.board}, has work waiting.`,
     '',

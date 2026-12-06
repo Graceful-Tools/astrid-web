@@ -23,6 +23,7 @@ import {
   openStallTask,
   planWorker,
   stallTaskFields,
+  waitingSince,
 } from './lib/fleet-heartbeat'
 
 loadScriptEnv()
@@ -55,7 +56,10 @@ async function main() {
   const lists = ((listsBody as { lists?: unknown[] })?.lists ?? listsBody) as Array<{ id: string; ownerId?: string }>
   const ownerId = (Array.isArray(lists) ? lists : []).find(list => list.id === homeListId)?.ownerId
   if (!ownerId) throw new Error('Home board owner not found; cannot assign a stall task')
-  const { tasks: homeTasks } = await client.getBoardTasks({ listId: homeListId, limit: OPEN_TASK_LIMIT })
+  const { tasks: homeTasks, meta: homeMeta } = await client.getBoardTasks({ listId: homeListId, limit: OPEN_TASK_LIMIT })
+  // A truncated read could miss an open stall task (and file a second) or the overdue work
+  // (and call a stalled worker idle), so a partial board is refused, never decided on.
+  if ((homeMeta?.total ?? 0) > OPEN_TASK_LIMIT) throw new Error(`home board has ${homeMeta?.total} open tasks, more than the ${OPEN_TASK_LIMIT} read`)
 
   const now = new Date()
   let failures = 0
@@ -64,7 +68,7 @@ async function main() {
     try {
       const listId = findBoardList(listsBody, worker.board).id
       const { tasks, meta } = await client.getBoardTasks({ listId, limit: OPEN_TASK_LIMIT })
-      if ((meta?.total ?? 0) > OPEN_TASK_LIMIT) console.log(`::warning::${worker.board}: ${meta?.total} open tasks, read the first ${OPEN_TASK_LIMIT}`)
+      if ((meta?.total ?? 0) > OPEN_TASK_LIMIT) throw new Error(`${meta?.total} open tasks, more than the ${OPEN_TASK_LIMIT} read; not deciding on a partial board`)
       const rosterResponse = await fetch(`${origin}/api/v1/lists/${encodeURIComponent(listId)}/agents`, { headers })
       if (!rosterResponse.ok) throw new Error(`reading the agent roster failed: HTTP ${rosterResponse.status}`)
       const roster = ((await rosterResponse.json()) as { roster?: Roster }).roster ?? { agents: [] }
@@ -94,7 +98,7 @@ async function main() {
         worker,
         lastClaim: plan.lastClaim,
         lastQueueCheck: lastQueueCheckAt(roster),
-        oldestReady: { identifier: plan.oldest.identifier, title: plan.oldest.title, since: new Date(plan.oldest.updatedAt ?? now) },
+        oldestReady: { identifier: plan.oldest.identifier, title: plan.oldest.title, since: waitingSince(plan.oldest, now) },
         eligibleCount: plan.eligibleCount,
         now,
         runUrl,

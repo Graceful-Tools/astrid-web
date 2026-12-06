@@ -86,6 +86,25 @@ describe('ADEV-570 fleet heartbeat', () => {
     expect(plan.action).toBe('none')
   })
 
+  it('ADEV-570: a task that came due recently has waited only since its due date', () => {
+    const task = ready({ updatedAt: hoursAgo(8), dueDateTime: hoursAgo(0.1) })
+    const plan = planWorker({ worker: MAC, tasks: [task], roster: { agents: [] }, open: null, now: NOW })
+    expect(plan.action).toBe('none')
+  })
+
+  it('ADEV-570: only a recent queue check says the loop is running', () => {
+    const base = {
+      worker: MAC,
+      lastClaim: new Date(hoursAgo(30)),
+      oldestReady: { identifier: 'ADEV-1', title: 'A fix', since: new Date(hoursAgo(8)) },
+      eligibleCount: 1,
+      now: NOW,
+      runUrl: 'u',
+    }
+    expect(stallTaskFields({ ...base, lastQueueCheck: new Date(hoursAgo(29)) }).description).toContain('probably not running')
+    expect(stallTaskFields({ ...base, lastQueueCheck: new Date(hoursAgo(0.2)) }).description).toContain('not claiming')
+  })
+
   it('ADEV-570: a worker that claimed within six hours is busy, not stalled', () => {
     const plan = planWorker({ worker: MAC, tasks: [ready()], roster: { agents: [{ lastHeartbeatAt: hoursAgo(2) }] }, open: null, now: NOW })
     expect(plan.action).toBe('none')
