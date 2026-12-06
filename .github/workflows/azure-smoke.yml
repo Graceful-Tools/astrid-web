@@ -55,6 +55,9 @@ jobs:
       contents: read
     env:
       LOCATION: ${{ inputs.location || 'eastus2' }}
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
     steps:
       - name: Checkout (tags, to find the latest release)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -72,12 +75,23 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      # The az CLI signs in with a token GitHub issues to this job (id-token: write), exchanged
+      # through the app registration's federated credential. No action from outside GitHub: the
+      # repository allows only a fixed list of those, and azure/login is not on it. The sign-in
+      # lasts about an hour and cannot renew itself, so the long steps below sign in again.
       - name: Azure login (OIDC)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/az-login.sh" <<'LOGIN'
+          set -euo pipefail
+          token="$(curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -r .value)"
+          [ -n "$token" ] && [ "$token" != "null" ] || { echo "::error::GitHub issued no OIDC token"; exit 1; }
+          echo "::add-mask::$token"
+          az login --service-principal --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
+            --federated-token "$token" --output none
+          az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+          LOGIN
+          bash "$RUNNER_TEMP/az-login.sh"
 
       # A fresh subscription has none of these registered. Idempotent; `--wait` blocks.
       - name: Register resource providers
@@ -135,6 +149,7 @@ jobs:
           VERSION: ${{ steps.release.outputs.version }}
         run: |
           set -euo pipefail
+          bash "$RUNNER_TEMP/az-login.sh"
           secret() { openssl rand -hex "$1"; }
           NEXTAUTH_SECRET="$(secret 32)"
           ENCRYPTION_KEY="$(secret 32)"
@@ -169,6 +184,7 @@ jobs:
           MIGRATOR: ${{ steps.deploy.outputs.migrator }}
         run: |
           set -euo pipefail
+          bash "$RUNNER_TEMP/az-login.sh"
           az extension add --name containerapp --upgrade --only-show-errors
           az containerapp job start -g "$RG" -n "$MIGRATOR" > /dev/null
           for _ in $(seq 1 60); do
@@ -219,13 +235,25 @@ jobs:
     permissions:
       id-token: write
       contents: read
+    env:
+      AZURE_TENANT_ID: ${{ vars.AZURE_TENANT_ID }}
+      AZURE_SUBSCRIPTION_ID: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+      AZURE_CLIENT_ID: ${{ vars.AZURE_CLIENT_ID }}
     steps:
+      # Same sign-in as the smoke job (see there); this job has no checkout to share it from.
       - name: Azure login (OIDC)
-        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
-        with:
-          tenant-id: ${{ vars.AZURE_TENANT_ID }}
-          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
-          client-id: ${{ vars.AZURE_CLIENT_ID }}
+        run: |
+          cat > "$RUNNER_TEMP/az-login.sh" <<'LOGIN'
+          set -euo pipefail
+          token="$(curl -sSf -H "Authorization: bearer ${ACTIONS_ID_TOKEN_REQUEST_TOKEN}" \
+            "${ACTIONS_ID_TOKEN_REQUEST_URL}&audience=api://AzureADTokenExchange" | jq -r .value)"
+          [ -n "$token" ] && [ "$token" != "null" ] || { echo "::error::GitHub issued no OIDC token"; exit 1; }
+          echo "::add-mask::$token"
+          az login --service-principal --username "$AZURE_CLIENT_ID" --tenant "$AZURE_TENANT_ID" \
+            --federated-token "$token" --output none
+          az account set --subscription "$AZURE_SUBSCRIPTION_ID"
+          LOGIN
+          bash "$RUNNER_TEMP/az-login.sh"
 
       - name: Delete the resource group
         run: |
