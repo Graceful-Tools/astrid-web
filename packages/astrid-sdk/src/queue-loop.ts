@@ -117,13 +117,23 @@ export async function loopQueue(client: AstridClient, args: LoopArgs, io: LoopIO
     if (target?.kind === 'board') listId = findBoardList(await client.getLists(), target.board).id
   }
   if (!listId) {
-    io.stderr('Usage: astrid-agent queue --lines --agent <mailbox> --list <listId> [--board web|ios|windows|android] [--seen <file>]')
+    io.stderr('Usage: astrid-agent queue --lines --agent <mailbox> --list <listId> [--board web|ios|windows|android] [--spill-board <name>] [--seen <file>]')
     return EXIT.ERROR
   }
   const seenFile = seenFileFor(args, agent, listId, io)
 
   const csv = (name: string) => (args.flag(name) ?? '').split(',').map(part => part.trim()).filter(Boolean)
   const spillListIds = csv('--spill-list')
+  // `--spill-board` names later boards the way `--board` names home (d24d236b): a loop never
+  // carries an id, because a stale one reads as an empty board.
+  const spillBoards = csv('--spill-board')
+  if (spillBoards.length > 0) {
+    const targets = spillBoards.map(name => parseBoardTarget({ board: name }))
+    const lists = await client.getLists()
+    for (const target of targets) {
+      if (target?.kind === 'board') spillListIds.push(findBoardList(lists, target.board).id)
+    }
+  }
   const capabilities = csv('--capabilities')
   const query = {
     agent,

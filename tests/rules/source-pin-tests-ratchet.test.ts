@@ -43,7 +43,9 @@ function walk(dir: string, out: string[] = []): string[] {
 
 export function findSourcePins(): string[] {
   return walk(TESTS)
-    .map((f) => relative(ROOT, f))
+    // '/' on every OS: on Windows relative() gives tests\rules\..., which the exemption
+    // below never matched, so the ratchet counted every rule and failed (d24d236b).
+    .map((f) => relative(ROOT, f).split('\\').join('/'))
     .filter((f) => !f.startsWith('tests/rules/'))
     .filter((f) => f !== 'tests/rules/source-pin-tests-ratchet.test.ts')
     .filter((f) => {

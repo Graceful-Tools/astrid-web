@@ -133,6 +133,7 @@ roll back an enabled deployment, set the mode to `off` or revert the change.
 | **Jon's MacBook**, interactive | The only machine allowed production credentials (`*_PROD` URLs, `VERCEL_TOKEN`), and only for interactive sessions | none | `scripts/bootstrap-agent-machine.sh --role macbook` |
 | **Second Mac**, unattended | dev-only: the Astrid OAuth client for the MCP server, plus the intake keys | `cc.astrid.fixall-mac`, `cc.astrid.user-feedback` | `scripts/bootstrap-agent-machine.sh --role second-mac` |
 | **PC** | dev-only | none from this repo | `scripts/bootstrap-agent-machine.ps1` |
+| **Windows device**, unattended | dev-only: the Astrid OAuth client is all its loop reads. Nothing on Windows needs production (its UI tests run on local test data), so it has none of the Mac's UI-test conflict | `Astrid fixall (Windows board)`, installed from astrid-windows (`scripts/install-fixall-task.ps1`) | `scripts/bootstrap-agent-machine.ps1 -Role windows-worker`, which also checks a native ARM64 Node, automatic sign-in (so a restart does not stop the loop) and that the loop's registration matches its checkout |
 
 **Unattended machines push as the Astrid Agent Coder app, not a person (ADEV-563, Jon 2026-12-05).**
 The second Mac and the PC hold the coder app's key in the OS keystore (Keychain item
@@ -401,7 +402,9 @@ Then remove the MacBook's copies: `launchctl bootout gui/$(id -u)/cc.astrid.fixa
 5. ☐ Smoke/activate additional Copilot web work and reviews alongside the cloud
    Claude worker.
 6. ☐ Verify Android's launcher on its chosen host/VM with the explicit board ID.
-7. ☐ Update and verify the existing Apple/Windows launchers on their actual devices.
+7. ☐ Update and verify the existing Apple/Windows launchers on their actual devices. Windows: the
+   loop's heartbeat and machine lock verified live on 2026-12-05; the unattended set-up is Windows
+   task 43a4856c, and board spill (`--spill-board web`, only once the machine is dev-only) is fe3e13a9.
 
 ## Setup a person has to do
 
