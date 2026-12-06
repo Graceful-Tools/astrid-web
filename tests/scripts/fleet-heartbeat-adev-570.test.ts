@@ -2,7 +2,7 @@
  * ADEV-570: a worker machine that stops claiming work turns one task red, and that task
  * completes itself once the worker claims again. Idle is not stalled.
  */
-import { describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   FLEET_WORKERS,
   STALL_HOURS,
@@ -29,6 +29,14 @@ const ready = (over: Record<string, unknown> = {}) => ({
 })
 
 describe('ADEV-570 fleet heartbeat', () => {
+  beforeAll(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(NOW)
+  })
+  afterAll(() => {
+    vi.useRealTimers()
+  })
+
   it('ADEV-570: names one worker per board: cloud, the second Mac and the Windows PC', () => {
     expect(FLEET_WORKERS.map(w => w.board)).toEqual(['web', 'ios', 'windows'])
     expect(new Set(FLEET_WORKERS.map(w => stallTitle(w))).size).toBe(3)

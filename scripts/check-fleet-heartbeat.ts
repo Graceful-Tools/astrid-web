@@ -14,6 +14,7 @@
 import { loadScriptEnv } from './lib/load-env'
 import { scriptApiOrigin, scriptClient } from './lib/script-client'
 import { findBoardList } from './lib/board-by-name'
+import { resolveAgentAuthorId } from './lib/agent-author'
 import {
   FLEET_WORKERS,
   type BoardTask,
@@ -46,6 +47,9 @@ async function main() {
   const origin = scriptApiOrigin()
   const token = await client.accessToken()
   const headers = { 'X-OAuth-Token': token, 'Content-Type': 'application/json' }
+  // Signed as claude (AWTD-1311): a stall task is the fleet's report, not the owner's own write.
+  const aiAgentId = await resolveAgentAuthorId({ mailbox: 'claude', accessToken: token, apiBase: origin, warn: message => console.log(message) })
+  const signed = aiAgentId ? { aiAgentId } : {}
 
   const listsBody = await client.getLists()
   const lists = ((listsBody as { lists?: unknown[] })?.lists ?? listsBody) as Array<{ id: string; ownerId?: string }>
@@ -77,9 +81,9 @@ async function main() {
       if (plan.action === 'complete') {
         console.log(`${worker.machine}: claimed again at ${plan.lastClaim.toISOString()}; completing ${open?.identifier ?? open?.id}`)
         if (dryRun || !open) continue
-        await client.addComment(open.id, `Claimed again at ${plan.lastClaim.toISOString()}, so this stall is over. Closed by fleet-heartbeat.yml (${runUrl}).`)
+        await client.addComment(open.id, `Claimed again at ${plan.lastClaim.toISOString()}, so this stall is over. Closed by fleet-heartbeat.yml (${runUrl}).`, signed)
         const done = await fetch(`${origin}/api/v1/tasks/${encodeURIComponent(open.id)}`, {
-          method: 'PUT', headers, body: JSON.stringify({ completed: true }),
+          method: 'PUT', headers, body: JSON.stringify({ completed: true, ...signed }),
         })
         if (!done.ok) throw new Error(`completing the stall task failed: HTTP ${done.status}`)
         continue
@@ -99,11 +103,11 @@ async function main() {
       if (dryRun) continue
       const response = plan.action === 'update' && open
         ? await fetch(`${origin}/api/v1/tasks/${encodeURIComponent(open.id)}`, {
-            method: 'PUT', headers, body: JSON.stringify({ description: fields.description }),
+            method: 'PUT', headers, body: JSON.stringify({ description: fields.description, ...signed }),
           })
         : await fetch(`${origin}/api/v1/tasks`, {
             method: 'POST', headers,
-            body: JSON.stringify({ ...fields, listIds: [homeListId], assigneeId: ownerId, statusRole: null, dueDateTime: now.toISOString() }),
+            body: JSON.stringify({ ...fields, listIds: [homeListId], assigneeId: ownerId, statusRole: null, dueDateTime: now.toISOString(), ...signed }),
           })
       if (!response.ok) throw new Error(`${plan.action === 'file' ? 'filing' : 'updating'} the stall task failed: HTTP ${response.status}`)
     } catch (error) {
