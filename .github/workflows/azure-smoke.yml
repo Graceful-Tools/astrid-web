@@ -1,0 +1,213 @@
+name: 'Azure Smoke Deploy'
+
+# TEMPORARY (ADEV-584, Jon 2026-12-05). deploy/azure/main.bicep had never been deployed to a
+# real subscription. Once a month, and on the Run workflow button, this deploys the latest
+# PUBLISHED release pair from GHCR (what a partner does) into a throwaway resource group,
+# migrates, health-checks, smoke-tests, and deletes the group. Nothing stays running.
+#
+# It does not run on releases, PRs or pushes. Delete this workflow once a real partner runs
+# Astrid on Azure: their deployment then exercises the template (docs/deployment/AZURE.md).
+#
+# Auth is OIDC against the `azure-smoke` environment (main only): app registration
+# `astrid-azure-smoke`, federated subject repo:Graceful-Tools/astrid-web:environment:azure-smoke.
+# No Azure secret is stored in GitHub. A failed run files an Astrid task, not an issue.
+on:
+  schedule:
+    - cron: '0 9 1 * *'
+  workflow_dispatch:
+    inputs:
+      location:
+        description: 'Azure region for the throwaway resource group'
+        required: false
+        default: 'eastus2'
+
+permissions:
+  contents: read
+
+# One at a time: two runs would share the sweep and the budget.
+concurrency:
+  group: azure-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: 'Deploy, check, tear down'
+    if: github.repository_owner == 'Graceful-Tools'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 120
+    environment: azure-smoke
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      RG: astrid-smoke-${{ github.run_id }}
+      LOCATION: ${{ inputs.location || 'eastus2' }}
+      ASTRID_OAUTH_CLIENT_ID: ${{ secrets.ASTRID_OAUTH_CLIENT_ID }}
+      ASTRID_OAUTH_CLIENT_SECRET: ${{ secrets.ASTRID_OAUTH_CLIENT_SECRET }}
+      ASTRID_OAUTH_LIST_ID: ${{ vars.ASTRID_WEB_LIST_ID || 'a623f322-4c3c-49b5-8a94-d2d9f00c82ba' }}
+    steps:
+      - name: Checkout (tags, to find the latest release)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      # The smoke script mints an upload grant with lib/storage; create-task.ts needs tsx.
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Azure login (OIDC)
+        uses: azure/login@a641126d1b8aa4d1fa005f4f92df94a3a4c4c906 # v3.1.0
+        with:
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+
+      # A fresh subscription has none of these registered. Idempotent; `--wait` blocks.
+      - name: Register resource providers
+        run: |
+          for ns in Microsoft.App Microsoft.DBforPostgreSQL Microsoft.Cache Microsoft.KeyVault \
+                    Microsoft.OperationalInsights Microsoft.Insights Microsoft.Storage \
+                    Microsoft.Network Microsoft.ManagedIdentity Microsoft.Authorization; do
+            az provider register --namespace "$ns" --wait
+          done
+
+      # In case an earlier run died before its teardown: any purpose=smoke group past its
+      # `expires` tag. Timestamps are UTC ISO-8601, so string comparison is time order.
+      # tsv prints a missing tag as "None"; a group with no expiry is swept too.
+      - name: Sweep expired smoke groups
+        run: |
+          now="$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+          az group list --tag purpose=smoke --query "[].{n:name,e:tags.expires}" -o tsv |
+            while IFS=$'\t' read -r name expires; do
+              [ "$name" = "$RG" ] && continue
+              if [ -z "$expires" ] || [ "$expires" = "None" ] || [[ "$expires" < "$now" ]]; then
+                echo "Deleting expired smoke group $name (expires=$expires)"
+                az group delete --name "$name" --yes
+              fi
+            done
+
+      - name: Find the latest published release
+        id: release
+        run: |
+          tag="$(git tag --list 'v[0-9]*' | grep -v -- '-' | sort -V | tail -1)"
+          [ -n "$tag" ] || { echo "::error::no release tag found"; exit 1; }
+          version="${tag#v}"
+          sha="$(git rev-list -n 1 "$tag")"
+          docker manifest inspect "ghcr.io/graceful-tools/astrid-web:${version}" > /dev/null
+          docker manifest inspect "ghcr.io/graceful-tools/astrid-web:${version}-migrator" > /dev/null
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          echo "Release $tag at $sha"
+
+      - name: Create the throwaway resource group
+        run: |
+          expires="$(date -u -d '+1 day' +%Y-%m-%dT%H:%M:%SZ)"
+          az group create --name "$RG" --location "$LOCATION" \
+            --tags purpose=smoke "expires=$expires" "run=${{ github.run_id }}"
+
+      # The partner parameters, with the name and the sizes overridden. The name is short
+      # (it prefixes every resource); the Key Vault and storage names also carry a hash of
+      # the resource group id, and the group is per run, so purge protection holding a
+      # deleted vault name for 90 days cannot collide with a later run.
+      - name: Deploy the template
+        id: deploy
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          secret() { openssl rand -hex "$1"; }
+          NEXTAUTH_SECRET="$(secret 32)"
+          ENCRYPTION_KEY="$(secret 32)"
+          CRON_SECRET="$(secret 24)"
+          POSTGRES_ADMIN_PASSWORD="A$(secret 24)a1"
+          for v in NEXTAUTH_SECRET ENCRYPTION_KEY CRON_SECRET POSTGRES_ADMIN_PASSWORD; do
+            echo "::add-mask::${!v}"
+          done
+          # The smoke test signs an upload grant and calls the cron routes, so it needs these two.
+          for v in NEXTAUTH_SECRET CRON_SECRET; do
+            echo "$v=${!v}" >> "$GITHUB_ENV"
+          done
+          export NEXTAUTH_SECRET ENCRYPTION_KEY CRON_SECRET POSTGRES_ADMIN_PASSWORD
+          export APP_IMAGE="ghcr.io/graceful-tools/astrid-web:${VERSION}"
+          export MIGRATOR_IMAGE="ghcr.io/graceful-tools/astrid-web:${VERSION}-migrator"
+          export EMAIL_TRANSPORT=log
+
+          sed "s/^param name = 'wlp'$/param name = 'smk'\nparam postgresTier = 'Burstable'\nparam postgresSku = 'Standard_B1ms'\nparam postgresStorageGB = 32\nparam postgresBackupRetentionDays = 7\nparam redisSku = 'Basic'\nparam redisCapacity = 0\nparam appMinReplicas = 1\nparam appMaxReplicas = 1/" \
+            deploy/azure/whitelabel-partner.bicepparam > deploy/azure/smoke.bicepparam
+          grep -q "param name = 'smk'" deploy/azure/smoke.bicepparam
+
+          az deployment group create --name smoke --resource-group "$RG" \
+            --template-file deploy/azure/main.bicep --parameters deploy/azure/smoke.bicepparam \
+            --query properties.outputs -o json > outputs.json
+          app_url="$(jq -r .appUrl.value outputs.json)"
+          migrator="$(jq -r .migratorJobName.value outputs.json)"
+          echo "app_url=${app_url%/}" >> "$GITHUB_OUTPUT"
+          echo "migrator=$migrator" >> "$GITHUB_OUTPUT"
+
+      - name: Run the migrator job
+        env:
+          MIGRATOR: ${{ steps.deploy.outputs.migrator }}
+        run: |
+          set -euo pipefail
+          az extension add --name containerapp --upgrade --only-show-errors
+          az containerapp job start -g "$RG" -n "$MIGRATOR" > /dev/null
+          for _ in $(seq 1 60); do
+            status="$(az containerapp job execution list -g "$RG" -n "$MIGRATOR" --query '[0].properties.status' -o tsv)"
+            echo "migrator: ${status:-pending}"
+            case "$status" in
+              Succeeded) exit 0 ;;
+              Failed|Stopped|Degraded) echo "::error::migrator ended $status"; exit 1 ;;
+            esac
+            sleep 20
+          done
+          echo "::error::migrator did not finish in 20 minutes"; exit 1
+
+      - name: Health check, release commit
+        env:
+          APP_URL: ${{ steps.deploy.outputs.app_url }}
+          EXPECTED_SHA: ${{ steps.release.outputs.sha }}
+        run: |
+          set -euo pipefail
+          for _ in $(seq 1 60); do
+            code="$(curl -sS --max-time 20 -o health.json -w '%{http_code}' "$APP_URL/api/health" 2>/dev/null || true)"
+            body="$(cat health.json 2>/dev/null || true)"
+            if [ "$code" = "200" ] && [ "$(jq -r '.status // empty' <<<"$body" 2>/dev/null)" = "healthy" ]; then
+              got="$(jq -r .commitSha <<<"$body")"
+              echo "healthy, commitSha=$got"
+              [ "$got" = "$EXPECTED_SHA" ] || { echo "::error::health reports $got, release is $EXPECTED_SHA"; exit 1; }
+              exit 0
+            fi
+            echo "waiting for $APP_URL/api/health"
+            sleep 20
+          done
+          echo "::error::app never became healthy"; exit 1
+
+      - name: Smoke test
+        env:
+          SMOKE_BASE_URL: ${{ steps.deploy.outputs.app_url }}
+        run: npx tsx scripts/self-host-smoke.ts
+
+      # Always, and a failed delete fails the run: cost must not leak silently.
+      - name: Tear down
+        if: always()
+        run: |
+          if [ "$(az group exists --name "$RG")" = "true" ]; then
+            az group delete --name "$RG" --yes
+          fi
+          [ "$(az group exists --name "$RG")" = "false" ]
+
+      - name: File an Astrid task
+        if: failure()
+        run: |
+          url="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
+          npx tsx scripts/create-task.ts "Azure smoke deploy failed (run ${GITHUB_RUN_ID})" \
+            "The monthly Azure smoke deploy failed: ${url}
+
+          Check that resource group ${RG} is gone (az group exists --name ${RG}). The next run sweeps purpose=smoke groups past their expires tag, but a stuck one costs money until then. Temporary workflow, ADEV-584; docs/deployment/AZURE.md." -p 2
