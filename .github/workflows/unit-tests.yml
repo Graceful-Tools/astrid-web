@@ -1,5 +1,9 @@
 name: 'Unit Tests'
 
+# ADEV-552: an agent's change to this file that touches no security declaration (permissions,
+# secrets, environment, triggers, runs-on, untrusted actions) lands without a person; one that does
+# waits for the owner's tap in Astrid. The rule: scripts/lib/workflow-tier.ts.
+
 # Every pull request, whatever it changes — NO `paths:` and NO `branches:` here.
 #
 # The suite used to run only inside preview-deployment.yml, which is filtered
