@@ -1,6 +1,6 @@
 # GitHub Copilot SDK: where it fits, and the plan
 
-**Status (2026-11-24):** not installed. Decision: **adopt it**, in the agent runner first (Phase 1) and, for server runs, behind a hosted gateway (Phase 2, decided 2026-11-24).
+**Status (2026-12-06):** not installed. The hosted gateway (Phase 2) was dropped and its code removed (ADEV-566); server-run Copilot stays on REST until Copilot Local ships.
 This file used to say the SDK was "implemented in code". It was, for one day in July 2026, and
 then removed. That history is the main constraint on the plan, so it comes first.
 
@@ -87,35 +87,15 @@ Vercel function ──HTTPS + shared secret──▶ copilot-gateway (container)
 
 This also keeps the SDK out of the Vercel bundle entirely: the server only makes `fetch` calls.
 
-**The gateway (`services/copilot-gateway/`, its own package and Dockerfile):**
-
-*Built (ADEV-244/245, 2026-11-24), not yet hosted:* see [services/copilot-gateway/README.md](../services/copilot-gateway/README.md). The provider side is in `copilot-provider.ts`, and the shared request/response types are in `lib/ai/providers/copilot-gateway-contract.ts`.
-
-- `POST /v1/turns`: a prompt, a model, the caller's GitHub token, and tool declarations. It
-  creates a session with `mode: "empty"` and `github.tokenProvider` returning that user's token.
-  Tools are declaration-only, so a tool call comes back to the server as a pending call. The server
-  runs it with the existing `executeToolCallback` and posts the result to
-  `POST /v1/turns/:id/tool-results`. The loop stays in one function invocation, as it does today.
-- Auth: `Authorization: Bearer <COPILOT_GATEWAY_SECRET>`, compared in constant time. TLS is
-  terminated by the host. Tokens never go into logs or onto disk (`sessionFs` in memory,
-  `state.enableCrossSessionStore` off, and sessions deleted at the end of a turn).
-- `GET /healthz` reports the SDK and runtime versions without a token.
-
-**The server (`copilot-provider.ts`):** when `COPILOT_GATEWAY_URL` and `COPILOT_GATEWAY_SECRET` are
-set, it calls the gateway. Otherwise it keeps the REST path, so nothing changes until the gateway is
-live. Phase 3 deletes the REST path.
-
-**Hosting** (Jon: an account, a monthly bill, and two secrets): one small always-on instance on
-Azure Container Apps, Fly or similar, with HTTPS on the host's domain. Vercel gets
-`COPILOT_GATEWAY_URL` and `COPILOT_GATEWAY_SECRET`. The secret is generated once and stored on both
-sides.
-
-**Rollback:** unset `COPILOT_GATEWAY_URL` in Vercel. The provider falls back to REST until Phase 3,
-and after Phase 3 Copilot server runs fail with a clear "gateway unavailable" error.
+**Removed (ADEV-566, 2026-12-06).** Jon decided on 2026-12-05 (ADEV-246) against a hosted gateway. It
+was built (ADEV-244/245) but never hosted. `services/copilot-gateway/`, its contract types,
+`COPILOT_GATEWAY_URL` and `COPILOT_GATEWAY_SECRET` are deleted, and `copilot-provider.ts` is the REST
+path only. Developers use Copilot on their own machine (`astrid-agent run --harness copilot`, then
+Copilot Local below).
 
 ### Phase 3: retire the REST provider
 
-Once the gateway has served production for a week, delete `copilot-provider.ts`'s REST call, its model-list fetch, and
+Once Copilot Local serves production, delete `copilot-provider.ts`'s REST call, its model-list fetch, and
 the tests that pin the REST contract (`tests/lib/copilot-integration.test.ts`).
 
 ### Copilot on the user's own computer
