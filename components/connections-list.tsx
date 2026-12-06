@@ -22,6 +22,11 @@
  * grant, the old one revoked, the new one shown once. Its row says whether it
  * is unscoped (full access), scoped, or scoped and held to those scopes now.
  *
+ * So does an app you made yourself (ADEV-641: Jon found no way to rotate the
+ * "Fixall scripts and Actions" secret from its row). It opens the same overlap
+ * picker the developer panel uses, so the old secret can keep working while
+ * consumers are updated, and shows the new secret once.
+ *
  * The list also reviews itself: `reviewConnections` turns the Created and
  * Last used dates into the recommendation the reader came for — which of
  * these can go — and the count at the top says how much there is to do
@@ -41,9 +46,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog'
-import { apiDelete, apiGet, apiPost } from '@/lib/api'
+import { apiCall, apiDelete, apiGet, apiPost } from '@/lib/api'
 import { CredentialField, copyCredential } from '@/components/credential-field'
 import { OAuthScopeGroupDialog } from '@/components/oauth-scope-group-dialog'
+import { OAuthRotateSecretDialog } from '@/components/oauth-rotate-secret-dialog'
+import { rotateRequestBody } from '@/lib/oauth/secret-overlap-options'
 import { useTranslations } from '@/lib/i18n/client'
 import { connectionKey, reviewConnections } from '@/lib/connections/review-connections'
 import { groupByCategory } from '@/lib/connections/connection-taxonomy'
@@ -128,7 +135,9 @@ export function ConnectionsListView({ source, include, hideWhenEmpty }: Connecti
   const [revoking, setRevoking] = useState(false)
   const [rotateTarget, setRotateTarget] = useState<V1Connection | null>(null)
   const [rotating, setRotating] = useState(false)
-  const [rotatedToken, setRotatedToken] = useState<string | null>(null)
+  const [rotateClient, setRotateClient] = useState<V1Connection | null>(null)
+  // The replacement shown once: an access token, or an app's client secret.
+  const [rotated, setRotated] = useState<{ value: string; kind: 'token' | 'clientSecret' } | null>(null)
   const [copiedField, setCopiedField] = useState<string | null>(null)
   const [scopeClient, setScopeClient] = useState<ComponentProps<typeof OAuthScopeGroupDialog>['client']>(null)
 
@@ -175,12 +184,29 @@ export function ConnectionsListView({ source, include, hideWhenEmpty }: Connecti
       const data = (await res.json()) as V1AccessTokenRotateResponse
       if (!res.ok || !data.token) throw new Error('rotate failed')
       setRotateTarget(null)
-      setRotatedToken(data.token)
+      setRotated({ value: data.token, kind: 'token' })
       load()
     } catch {
       toast.error(t('settingsPages.connections.rotate.error'))
     } finally {
       setRotating(false)
+    }
+  }
+
+  const rotateClientSecret = async (overlapHours: number) => {
+    const clientId = rotateClient?.detail?.clientId
+    setRotateClient(null)
+    if (!clientId) return
+    try {
+      const res = await apiCall(`/api/v1/oauth/clients/${clientId}/rotate-secret`, {
+        method: 'POST',
+        body: rotateRequestBody(overlapHours),
+      })
+      const data = (await res.json()) as { clientSecret?: string }
+      if (!res.ok || !data.clientSecret) throw new Error('rotate failed')
+      setRotated({ value: data.clientSecret, kind: 'clientSecret' })
+    } catch {
+      toast.error(t('settingsPages.connections.rotate.error'))
     }
   }
 
@@ -306,6 +332,12 @@ export function ConnectionsListView({ source, include, hideWhenEmpty }: Connecti
                       {t('settingsPages.connections.permissions.edit')}
                     </Button>
                   )}
+                  {connection.kind === 'oauthClient' && connection.detail?.clientId && connection.status === 'active' && (
+                    <Button variant="ghost" size="sm" onClick={() => setRotateClient(connection)}>
+                      <RefreshCw className="w-4 h-4 mr-1" />
+                      {t('settingsPages.connections.rotate.action')}
+                    </Button>
+                  )}
                   {connection.kind === 'accessToken' && connection.revocable && connection.status === 'active' && (
                     <Button variant="ghost" size="sm" onClick={() => setRotateTarget(connection)}>
                       <RefreshCw className="w-4 h-4 mr-1" />
@@ -356,26 +388,42 @@ export function ConnectionsListView({ source, include, hideWhenEmpty }: Connecti
         </DialogContent>
       </Dialog>
 
+      <OAuthRotateSecretDialog
+        open={!!rotateClient}
+        onOpenChange={open => !open && setRotateClient(null)}
+        onChoose={rotateClientSecret}
+      />
+
       <Dialog
-        open={!!rotatedToken}
+        open={!!rotated}
         onOpenChange={open => {
           if (!open) {
-            setRotatedToken(null)
+            setRotated(null)
             setCopiedField(null)
           }
         }}
       >
         <DialogContent className="theme-bg-secondary theme-border">
           <DialogHeader>
-            <DialogTitle>{t('settingsPages.connections.rotate.newTokenTitle')}</DialogTitle>
+            <DialogTitle>
+              {rotated?.kind === 'clientSecret'
+                ? t('settingsPages.apiAccess.apps.rotate.title')
+                : t('settingsPages.connections.rotate.newTokenTitle')}
+            </DialogTitle>
             <DialogDescription className="theme-text-muted">
-              {t('settingsPages.connections.rotate.newTokenDescription')}
+              {rotated?.kind === 'clientSecret'
+                ? t('settingsPages.apiAccess.apps.saveCredentialsNow')
+                : t('settingsPages.connections.rotate.newTokenDescription')}
             </DialogDescription>
           </DialogHeader>
-          {rotatedToken && (
+          {rotated && (
             <CredentialField
-              label={t('settingsPages.connections.rotate.newTokenTitle')}
-              value={rotatedToken}
+              label={
+                rotated.kind === 'clientSecret'
+                  ? t('settingsPages.customAgents.credentials.clientSecret')
+                  : t('settingsPages.connections.rotate.newTokenTitle')
+              }
+              value={rotated.value}
               field="rotated-token"
               copiedField={copiedField}
               onCopy={copyRotated}
@@ -383,7 +431,7 @@ export function ConnectionsListView({ source, include, hideWhenEmpty }: Connecti
             />
           )}
           <DialogFooter>
-            <Button onClick={() => setRotatedToken(null)}>{t('settingsPages.connections.rotate.done')}</Button>
+            <Button onClick={() => setRotated(null)}>{t('settingsPages.connections.rotate.done')}</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
