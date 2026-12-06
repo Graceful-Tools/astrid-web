@@ -56,7 +56,10 @@ foreach ($key in 'ASTRID_OAUTH_CLIENT_ID', 'ASTRID_OAUTH_CLIENT_SECRET') {
 # Every production key, by name, not just the two this used to check: a dev-only machine that
 # still holds DATABASE_URL_PROD read "Ready" (d24d236b). Names only; no value is read.
 $prodKey = '^(DATABASE_URL_DIRECT\w*|\w+_PROD(_\w+)?|VERCEL_\w+|NEON_API_KEY|\w*PRIVATE_KEY)='
-Select-String -Path $localEnv -Pattern $prodKey | Where-Object { $_.Line -match '=.' } | ForEach-Object {
+# A URL whose host (after the authority's '@', else after '//') is local is a dev value, not a
+# production key (ADEV-639). 'postgres://localhost:pw@db.example.com' has a remote host and still counts.
+$localHostUrl = '^[A-Za-z0-9_]+=["'']?[a-z][a-z0-9+.-]*://([^/@]*@|(?![^/]*@))(localhost|127\.0\.0\.1|\[::1\])([:/?"'']|$)'
+Select-String -Path $localEnv -Pattern $prodKey | Where-Object { $_.Line -match '=.' -and $_.Line -notmatch $localHostUrl } | ForEach-Object {
   $key = $_.Line.Split('=')[0]
   Miss "$key is set, but the PC is dev-only: remove it (docs/AGENT_FLEET.md, secrets by machine role)"
 }
