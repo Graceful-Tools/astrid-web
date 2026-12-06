@@ -317,7 +317,10 @@ resource postgres 'Microsoft.DBforPostgreSQL/flexibleServers@2024-08-01' = {
     version: postgresVersion
     administratorLogin: postgresAdminLogin
     administratorLoginPassword: postgresAdminPassword
-    storage: { storageSizeGB: postgresStorageGB, autoGrow: 'Enabled' }
+    // Premium SSD (v1) named explicitly: where Premium SSD v2 exists (eastus2, westus3) it is
+    // the default, and Burstable sizes are not offered on it. Left unset, a Burstable deploy
+    // failed with SkuNotAvailable in both regions (2026-12-06). v2 also has no autogrow.
+    storage: { type: 'Premium_LRS', storageSizeGB: postgresStorageGB, autoGrow: 'Enabled' }
     backup: {
       backupRetentionDays: postgresBackupRetentionDays
       geoRedundantBackup: postgresGeoRedundantBackup ? 'Enabled' : 'Disabled'
