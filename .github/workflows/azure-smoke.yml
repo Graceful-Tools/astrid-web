@@ -173,9 +173,27 @@ jobs:
           sha="$(git rev-list -n 1 "$tag")"
           docker manifest inspect "ghcr.io/graceful-tools/astrid-web:${version}" > /dev/null
           docker manifest inspect "ghcr.io/graceful-tools/astrid-web:${version}-migrator" > /dev/null
+          # The commit the image was built from, from its OCI revision label. /api/health reports
+          # that, and it can differ from the tag's commit: v1.4.0 was re-pointed when history was
+          # rewritten (2026-11-24), and the image kept the original commit (smoke run 8).
+          repo=graceful-tools/astrid-web
+          token="$(curl -sSf "https://ghcr.io/token?scope=repository:${repo}:pull" | jq -r .token)"
+          echo "::add-mask::$token"
+          accept='application/vnd.oci.image.index.v1+json,application/vnd.docker.distribution.manifest.list.v2+json,application/vnd.oci.image.manifest.v1+json,application/vnd.docker.distribution.manifest.v2+json'
+          manifest="$(curl -sSf -H "Authorization: Bearer $token" -H "Accept: $accept" "https://ghcr.io/v2/${repo}/manifests/${version}")"
+          if jq -e '.manifests' > /dev/null <<<"$manifest"; then
+            digest="$(jq -r '[.manifests[] | select(.platform.os == "linux" and .platform.architecture == "amd64")][0].digest' <<<"$manifest")"
+            manifest="$(curl -sSf -H "Authorization: Bearer $token" -H "Accept: $accept" "https://ghcr.io/v2/${repo}/manifests/${digest}")"
+          fi
+          config="$(jq -r .config.digest <<<"$manifest")"
+          image_sha="$(curl -sSfL -H "Authorization: Bearer $token" "https://ghcr.io/v2/${repo}/blobs/${config}" \
+            | jq -r '.config.Labels["org.opencontainers.image.revision"] // empty')"
+          [ -n "$image_sha" ] || { echo "::error::image ${version} has no org.opencontainers.image.revision label"; exit 1; }
+          [ "$image_sha" = "$sha" ] || echo "::notice::image ${version} was built from ${image_sha}; the tag points at ${sha}"
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "Release $tag at $sha"
+          echo "image_sha=$image_sha" >> "$GITHUB_OUTPUT"
+          echo "Release $tag at $sha, image built from $image_sha"
 
       - name: Create the throwaway resource group
         run: |
@@ -253,7 +271,7 @@ jobs:
       - name: Health check, release commit
         env:
           APP_URL: ${{ steps.deploy.outputs.app_url }}
-          EXPECTED_SHA: ${{ steps.release.outputs.sha }}
+          EXPECTED_SHA: ${{ steps.release.outputs.image_sha }}
         run: |
           set -euo pipefail
           for _ in $(seq 1 60); do
@@ -262,7 +280,7 @@ jobs:
             if [ "$code" = "200" ] && [ "$(jq -r '.status // empty' <<<"$body" 2>/dev/null)" = "healthy" ]; then
               got="$(jq -r .commitSha <<<"$body")"
               echo "healthy, commitSha=$got"
-              [ "$got" = "$EXPECTED_SHA" ] || { echo "::error::health reports $got, release is $EXPECTED_SHA"; exit 1; }
+              [ "$got" = "$EXPECTED_SHA" ] || { echo "::error::health reports $got, the image was built from $EXPECTED_SHA"; exit 1; }
               exit 0
             fi
             echo "waiting for $APP_URL/api/health"
