@@ -60,9 +60,9 @@ export function loadScriptEnv(options: LoadScriptEnvOptions = {}): LoadScriptEnv
   dotenv.config({ path: envPath, override: true, quiet: true })
 
   // ADEV-643: with the secret's line removed from .env.local, read it from the
-  // macOS Keychain. An env var or .env.local value always wins. Under vitest
+  // macOS Keychain. An env var or .env.local value always wins. Under tests (NODE_ENV=test)
   // only an injected reader is used, so no test touches the real Keychain.
-  if (options.keychain || !process.env.VITEST) {
+  if (options.keychain || process.env.NODE_ENV !== 'test') {
     fillOAuthSecretFromKeychain(process.env, options.keychain)
   }
 

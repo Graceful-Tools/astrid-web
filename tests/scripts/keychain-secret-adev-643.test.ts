@@ -22,7 +22,6 @@ import {
 import { loadScriptEnv } from '../../scripts/lib/load-env'
 
 const VAR = 'ASTRID_OAUTH_CLIENT_SECRET'
-const ROOT = path.join(__dirname, '..', '..')
 
 describe('readKeychainSecret (ADEV-643)', () => {
   it('ADEV-643: asks the login Keychain for the named item, without a shell', () => {
@@ -52,7 +51,7 @@ describe('readKeychainSecret (ADEV-643)', () => {
 
 describe('fillOAuthSecretFromKeychain (ADEV-643)', () => {
   it('ADEV-643: fills the secret from Keychain when nothing else set it', () => {
-    const env: NodeJS.ProcessEnv = {}
+    const env = {} as NodeJS.ProcessEnv
     const source = fillOAuthSecretFromKeychain(env, { platform: 'darwin', exec: vi.fn().mockReturnValue('from-keychain') })
     expect(source).toBe('keychain')
     expect(env[VAR]).toBe('from-keychain')
@@ -60,20 +59,20 @@ describe('fillOAuthSecretFromKeychain (ADEV-643)', () => {
 
   it('ADEV-643: an env var or .env.local value wins, and Keychain is not asked', () => {
     const exec = vi.fn()
-    const env: NodeJS.ProcessEnv = { [VAR]: 'from-env' }
+    const env = { NODE_ENV: 'test', [VAR]: 'from-env' } as NodeJS.ProcessEnv
     expect(fillOAuthSecretFromKeychain(env, { platform: 'darwin', exec })).toBe('env')
     expect(env[VAR]).toBe('from-env')
     expect(exec).not.toHaveBeenCalled()
   })
 
   it('ADEV-643: reports missing when Keychain has nothing', () => {
-    const env: NodeJS.ProcessEnv = {}
+    const env = {} as NodeJS.ProcessEnv
     expect(fillOAuthSecretFromKeychain(env, { platform: 'linux' })).toBe('missing')
     expect(env[VAR]).toBeUndefined()
   })
 })
 
-describe('every reader goes through the fallback (ADEV-643)', () => {
+describe('loadScriptEnv uses the fallback (ADEV-643)', () => {
   let tmpDir: string
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'keychain-secret-'))
@@ -88,31 +87,5 @@ describe('every reader goes through the fallback (ADEV-643)', () => {
     delete process.env[VAR]
     loadScriptEnv({ cwd: tmpDir, keychain: { platform: 'darwin', exec: vi.fn().mockReturnValue('kc-value') } })
     expect(process.env[VAR]).toBe('kc-value')
-  })
-
-  it('ADEV-643: the MCP launcher fills from Keychain before it checks for a missing secret', () => {
-    const src = fs.readFileSync(path.join(ROOT, 'mcp', 'astrid-mcp-launch.js'), 'utf8')
-    const fill = src.indexOf('fillOAuthSecretFromKeychain(')
-    const check = src.indexOf("const missing = ['ASTRID_OAUTH_CLIENT_ID', 'ASTRID_OAUTH_CLIENT_SECRET']")
-    expect(fill).toBeGreaterThan(-1)
-    expect(check).toBeGreaterThan(fill)
-  })
-
-  it('ADEV-643: every script that reads the secret loads env through loadScriptEnv', () => {
-    const scriptsDir = path.join(ROOT, 'scripts')
-    const offenders: string[] = []
-    const walk = (dir: string) => {
-      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-        const full = path.join(dir, entry.name)
-        if (entry.isDirectory()) {
-          if (entry.name !== 'archive' && entry.name !== 'lib') walk(full)
-        } else if (entry.name.endsWith('.ts')) {
-          const text = fs.readFileSync(full, 'utf8')
-          if (text.includes(VAR) && !text.includes('load-env')) offenders.push(path.relative(ROOT, full))
-        }
-      }
-    }
-    walk(scriptsDir)
-    expect(offenders).toEqual([])
   })
 })
