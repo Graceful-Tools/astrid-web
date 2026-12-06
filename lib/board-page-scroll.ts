@@ -12,6 +12,26 @@ export interface BoardPageInput {
   maxScroll: number
 }
 
+/**
+ * One page per swipe: inertia keeps firing wheel events, so further events are
+ * swallowed until the stream goes quiet. Returns whether this event should page.
+ * A new stream always clears the swallow, even when its opener is too small to
+ * page, or a mouse tilt that starts small never pages again (ADEV-636).
+ */
+export function createWheelPager(quietMs = 120, minDelta = 4): (timeStamp: number, deltaX: number) => boolean {
+  let lastWheel = 0
+  let paging = false
+  return (timeStamp, deltaX) => {
+    const quiet = timeStamp - lastWheel > quietMs
+    lastWheel = timeStamp
+    if (quiet) paging = false
+    if (paging) return false
+    if (Math.abs(deltaX) < minDelta) return false
+    paging = true
+    return true
+  }
+}
+
 /** Scroll offset one page away: a column edge, about the columns that fit from here. */
 export function boardPageTarget({ columnLefts, scrollLeft, clientWidth, direction, maxScroll }: BoardPageInput): number {
   const clamp = (n: number) => Math.max(0, Math.min(maxScroll, n))

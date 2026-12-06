@@ -1,7 +1,7 @@
 "use client"
 
 import { scrollBehavior } from "@/lib/design/reduced-motion"
-import { boardPageTarget } from "@/lib/board-page-scroll"
+import { boardPageTarget, createWheelPager } from "@/lib/board-page-scroll"
 import React from "react"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { BoardCard } from "@/components/board-card"
@@ -134,17 +134,11 @@ export function ProjectStatusBoard({
   React.useEffect(() => {
     const container = scrollRef.current
     if (isOneColumn || !container) return
-    let lastWheel = 0
-    let paging = false
+    const shouldPage = createWheelPager()
     const onWheel = (event: WheelEvent) => {
       if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) || event.deltaX === 0) return
       event.preventDefault()
-      const now = event.timeStamp
-      const quiet = now - lastWheel > 120
-      lastWheel = now
-      if (paging && !quiet) return
-      if (Math.abs(event.deltaX) < 4) return
-      paging = true
+      if (!shouldPage(event.timeStamp, event.deltaX)) return
       const origin = container.getBoundingClientRect().left - container.scrollLeft
       const columnLefts = Array.from(container.querySelectorAll<HTMLElement>(".board-column"))
         .map((column) => column.getBoundingClientRect().left - origin - 16)
