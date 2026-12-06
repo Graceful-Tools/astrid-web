@@ -87,6 +87,8 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'DATABASE_URL_PROD', scope: 'tooling', description: 'Production pooled URL, for local deploy/backup scripts.' },
   { name: 'DATABASE_URL_DIRECT_PROD', scope: 'tooling', description: 'Production direct URL, for local migration scripts.' },
   { name: 'PRODUCTION_DATABASE_URL', scope: 'tooling', description: 'Legacy alias read by older maintenance scripts.' },
+  { name: 'UITEST_MINT_SECRET', scope: 'optional', description: 'ADEV-390: the UI suites\' narrow login. Bearer secret for /api/internal/uitest-runs, which mints or deletes uitest+<runId> accounts and nothing else; a dev-only machine holds this instead of the production database URL. Unset leaves the route closed.' },
+  { name: 'UITEST_MINT_URL', scope: 'tooling', description: 'Overrides the origin scripts/uitest-account.ts calls for the mint route (default https://www.<brand domain>).' },
   { name: 'UITEST_DATABASE_URL', scope: 'tooling', description: 'Overrides which database scripts/uitest-account.ts mints a UI-test session in; defaults to the production URL, since the app under UI test talks to production.' },
   { name: 'AUTO_MIGRATE_ON_STARTUP', scope: 'optional', description: 'Set to "true" to run pending migrations at server start. Off by default: migrations belong to the deploy.' },
   { name: 'ALLOW_PRODUCTION_DESTRUCTIVE', scope: 'tooling', description: 'Safety interlock that destructive maintenance scripts require.' },
@@ -256,6 +258,10 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'ASTRID_FIXALL_CLAIMS_FILE', scope: 'tooling', description: 'Set by the scheduled /fixall runner: where claim-fixall-task.ts records a run’s claims so any left in Doing are released after it.' },
   { name: 'ASTRID_FIXALL_HARNESS', scope: 'tooling', description: 'Explicit polling harness selector; controls queue identity and retained cloud wake-state scope.' },
   { name: 'AGENT_QUEUE_DUE_FIRST', scope: 'optional', description: 'Agent queue selection mode: off preserves legacy selection (default), shadow compares and returns the legacy result, and on selects due tasks before the page cap. Set back to off to roll back.', validate: v => (['off', 'shadow', 'on'].includes(v.trim()) ? null : 'Must be off, shadow, or on') },
+  { name: 'ASTRID_AGENT_CODER_KEY', scope: 'tooling', description: 'Agent Coder app private key (PEM) for scripts/agent-gh-token.ts. Normally read from the OS keystore, never from a dotenv file; this override is for tests (ADEV-563).' },
+  { name: 'ASTRID_AGENT_CODER_KEY_FILE', scope: 'tooling', description: 'Path to a file holding the Coder app private key, read instead of the keystore by scripts/agent-gh-token.ts (ADEV-563).' },
+  { name: 'ASTRID_AGENT_GH_REPOS', scope: 'tooling', description: 'Comma-separated repos the minted Coder app token is scoped to (default set in scripts/agent-gh-token.ts, ADEV-563).' },
+  { name: 'CODER_APP_ID', scope: 'tooling', description: 'Agent Coder GitHub App id; falls back to the keystore entry astrid-agent-coder-app-id (ADEV-563).' },
   { name: 'FIXALL_CLAIM_BOARD_IDS', scope: 'optional', description: 'Boards an atomic /fixall claim may target. A security allowlist; unset keeps the default brand’s own boards, and none for any other brand.' },
 
   // ── Brand ─────────────────────────────────────────────────────────────────

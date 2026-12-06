@@ -37,6 +37,21 @@ cd "$REPO" || { echo "RESULT: FAILED — cannot enter $REPO"; exit 1; }
 [ -x "$TSX" ] || { echo "RESULT: FAILED — no tsx at $TSX (run npm ci)"; exit 1; }
 [ -x "$CLAUDE" ] || { echo "RESULT: FAILED — no claude CLI at $CLAUDE (set CLAUDE_BIN)"; exit 1; }
 
+# ADEV-563: this unattended loop pushes as the Astrid Agent Coder app, never as a person. It gets
+# its own `gh` config directory (so a person's `gh auth` is never read), a 1-hour app token as
+# GH_TOKEN, and a git credential helper that mints on demand, so `git push` and `gh pr create`
+# both use the app. Personal tokens in the launchd environment are dropped. Without a key the run
+# stops: falling back to a person's login is exactly what this prevents.
+unset GITHUB_TOKEN GH_ENTERPRISE_TOKEN GITHUB_ENTERPRISE_TOKEN
+export GH_CONFIG_DIR="${ASTRID_AGENT_GH_CONFIG_DIR:-$HOME/.config/astrid-agent-gh}"
+mkdir -p "$GH_CONFIG_DIR" && chmod 700 "$GH_CONFIG_DIR"
+GH_TOKEN="$("$TSX" scripts/agent-gh-token.ts)" || { echo "RESULT: FAILED — cannot mint the Astrid Agent Coder token (run scripts/bootstrap-agent-machine.sh --role second-mac)"; exit 1; }
+export GH_TOKEN
+export GIT_CONFIG_COUNT=2
+export GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=""
+export GIT_CONFIG_KEY_1=credential.https://github.com.helper
+export GIT_CONFIG_VALUE_1="!$TSX $REPO/scripts/agent-gh-token.ts --git-credential"
+
 # One unattended run per machine (ADEV-450), taken before any queue is read.
 # Exit 2 is another scheduled run on this host, which is a healthy skip.
 "$TSX" scripts/fixall-session.ts acquire --machine --pid $$ --harness claude-code

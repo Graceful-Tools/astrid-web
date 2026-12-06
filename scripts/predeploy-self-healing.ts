@@ -31,6 +31,7 @@ import {
   predeployReportScope,
   findAllReportTasks,
   findReportTask,
+  ciRunUrl,
   type PredeployTaskLike,
   type TaskPage,
 } from './lib/predeploy-report-tasks'
@@ -959,14 +960,6 @@ class SelfHealingPredeploy {
     const launchFailureTitle = `could not start any check on ${hostname()}`
     const errorSummary = launchFailure ? launchFailureTitle : failedChecks[0]?.name || 'Unknown'
 
-    // Check for existing task
-    const existingTaskId = await this.findExistingTask(errorSummary)
-    if (existingTaskId) {
-      console.log(`\n📝 Found existing task for this issue: ${existingTaskId}`)
-      await this.addTaskComment(existingTaskId, failedChecks, fixAttempts)
-      return existingTaskId
-    }
-
     // A task titled "Predeploy Failed" for a check that was merely killed sends
     // the reader hunting a broken test that does not exist.
     const allTimedOut = failedChecks.length > 0 && failedChecks.every((c) => c.timedOut)
@@ -975,6 +968,7 @@ class SelfHealingPredeploy {
       : allTimedOut
         ? `⏱️ Predeploy Timed Out: ${failedNames}`
         : `🔴 Predeploy Failed: ${failedNames}`
+    const runUrl = ciRunUrl(process.env)
     const launchFailureNote = launchFailure
       ? `\n> **Not a code failure.** Every check below died within a second without printing anything, so ` +
         `this machine could not start processes when it ran. Fix the machine (on Windows, a reboot or an ` +
@@ -989,7 +983,7 @@ class SelfHealingPredeploy {
 
 **Generated**: ${new Date().toISOString()}
 **Duration**: ${((Date.now() - this.startTime) / 1000).toFixed(1)}s
-${currentProvenance()}
+${currentProvenance()}${runUrl ? `\n**Run**: ${runUrl}` : ''}
 ${launchFailureNote}
 ### Failed Checks
 
@@ -1030,6 +1024,25 @@ ${
 
 ---
 *Created by Self-Healing Predeploy Script*`
+
+    // One open report (ADEV-571): a repeat red run refreshes it with the newest
+    // failing checks in its title, and the occurrence (checks and run link) is a
+    // comment. The description is never replaced (task 8ef93fb9).
+    const existingTaskId = await this.findExistingTask(errorSummary)
+    if (existingTaskId) {
+      console.log(`\n📝 Found existing task for this issue: ${existingTaskId}`)
+      await this.addTaskComment(existingTaskId, failedChecks, fixAttempts)
+      try {
+        await fetch(`https://astrid.cc/api/v1/tasks/${existingTaskId}`, {
+          method: 'PATCH',
+          headers: { 'X-OAuth-Token': token, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title, ...(await agentSignature(token)) }),
+        })
+      } catch {
+        // The comment already carries the newest failure.
+      }
+      return existingTaskId
+    }
 
     try {
       const response = await fetch('https://astrid.cc/api/v1/tasks', {
@@ -1077,7 +1090,7 @@ ${
 
     const comment = `## New Failure Occurrence
 
-**Time**: ${new Date().toISOString()}
+**Time**: ${new Date().toISOString()}${ciRunUrl(process.env) ? `\n**Run**: ${ciRunUrl(process.env)}` : ''}
 
 ### Failed Checks
 ${failedChecks

@@ -21,10 +21,7 @@ if (Has node) {
   $haveNode = [int](node -p 'process.versions.node.split(".")[0]')
   if ($wantNode -and $haveNode -lt [int]$wantNode) { Miss "node $haveNode is older than .nvmrc ($wantNode)" } else { Ok "node $haveNode" }
 } else { Miss "node is not installed (want $wantNode, see .nvmrc)" }
-if (Has gh) {
-  gh auth status *> $null
-  if ($LASTEXITCODE -eq 0) { Ok 'gh is signed in' } else { Miss 'gh is not signed in: gh auth login' }
-} else { Miss 'gh is not installed' }
+if (Has gh) { Ok 'gh installed (the loop uses the coder app, not a login)' } else { Miss 'gh is not installed' }
 if (Has claude) { Ok 'claude CLI' } else { Miss 'claude CLI is not installed: npm install -g @anthropic-ai/claude-code, then claude login' }
 if (Has codex) { Ok 'codex CLI' } else { Write-Host '  - codex CLI not installed (optional)' }
 
@@ -50,6 +47,21 @@ foreach ($key in 'ASTRID_OAUTH_CLIENT_ID', 'ASTRID_OAUTH_CLIENT_SECRET') {
 foreach ($key in 'DATABASE_URL_DIRECT', 'VERCEL_TOKEN') {
   if (Select-String -Path $localEnv -Pattern "^$key=." -Quiet) { Miss "$key is set, but the PC is dev-only: remove it (docs/AGENT_FLEET.md, secrets by machine role)" }
 }
+
+Write-Host 'Agent GitHub identity (Astrid Agent Coder app, ADEV-563)'
+cmdkey /list:astrid-agent-coder-key *> $null
+if (-not (cmdkey /list:astrid-agent-coder-key | Select-String 'astrid-agent-coder-key')) {
+  $id = Read-Host '  Coder app id'
+  $pemPath = Read-Host '  Coder app private key file (.pem path)'
+  if ($id -and (Test-Path $pemPath)) {
+    cmdkey /generic:astrid-agent-coder-app-id /user:astrid /pass:$id | Out-Null
+    cmdkey /generic:astrid-agent-coder-key /user:astrid /pass:((Get-Content $pemPath -Raw) -replace "`r?`n", '\n') | Out-Null
+    Write-Host '  stored in Credential Manager. Delete the .pem now.'
+  }
+}
+pwsh ./scripts/agent-gh-token.ps1 -Check *> $null
+if ($LASTEXITCODE -eq 0) { Ok 'minted a coder-app token (loops push as app/astrid-agent-coder)' } else { Miss 'cannot mint a coder-app token: store the key (re-run) and install the app on the repos' }
+Write-Host '  - fixall-loop.ps1 (astrid-windows) must set GH_TOKEN from agent-gh-token.ps1 and use its own GH_CONFIG_DIR'
 
 Write-Host 'Claude Code settings'
 node -e 'JSON.parse(require("fs").readFileSync(".claude/settings.json","utf8"))' *> $null

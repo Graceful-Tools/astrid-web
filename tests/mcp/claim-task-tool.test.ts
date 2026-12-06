@@ -139,8 +139,9 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
     // Re-pinned for ADEV-445: update_goal_measure takes `state` (ok / breached) beside `current`.
     // Re-pinned for ADEV-452: get_agent_queue takes optional spillListIds and capabilities.
     // Re-pinned for get_tasks incomplete filtering and cursor paging.
+    // Re-pinned for ADEV-583: update_task takes optional closedReason (won't-do).
     expect(createHash('sha256').update(JSON.stringify(OAUTH_MCP_TOOLS)).digest('hex')).toBe(
-      '21fa6b33b4950b9a55a123ea7317aa1ae4edd33bd17162719f6eb670219b195c',
+      '3247dd1679a76758bbcd0da9057c364664865ecaf0694d7d10f42bac9813d17f',
     )
   })
 
