@@ -16,8 +16,11 @@ is the one to copy.
 > own subscription with the latest published images, runs the migrator, checks
 > `/api/health` and the smoke test, and deletes the group. That check is temporary: it
 > goes away once a partner runs Astrid on Azure, because their deployment then exercises
-> the template. It uses small sizes (Burstable Postgres, the smallest Managed Redis), no custom domain
-> and no SMTP relay, so those parts are still unproven.
+> the template. It uses small sizes (General Purpose `Standard_D2ds_v5` Postgres, the
+> smallest Managed Redis, one app replica), no custom domain and no SMTP relay, so those
+> parts are still unproven. First green run: 2026-12-06,
+> [run 47672689334](https://github.com/Graceful-Tools/astrid-web/actions/runs/47672689334)
+> (eastus2, release v1.4.0; deploy and checks 11 minutes, teardown 28).
 
 ---
 
@@ -154,7 +157,8 @@ az containerapp job execution list -g tasks-wlp -n wlp-migrator -o table   # wai
 ```
 
 Until that succeeds, the app's readiness probe fails and it serves nothing. That is
-expected on a first deployment.
+expected on a first deployment: `az deployment group create` still finishes (seen in the
+smoke runs), and the app turns healthy once the migrator has run.
 
 Check it, using the `appUrl` output:
 
@@ -439,16 +443,16 @@ client is not cluster-aware, and listens on port 10000.
 
 ## Still to do
 
-**This template has not been deployed for real.** It compiles, and a test checks the
-settings it names. Nobody has run it against a real subscription. Until someone does, the
-tested way to run Astrid on Azure is **docker compose on an Azure VM**:
-[SELF_HOSTING.md](./SELF_HOSTING.md) on any Linux VM with Docker, which CI proves on every
-change to the image (`.github/workflows/self-host.yml`). Before a partner relies on this
-template:
+**Proven by the smoke deploy (2026-12-06):** from an empty resource group on a new
+subscription, `az deployment group create` succeeds with the default brand, the migrator
+runs, `/api/health` reports the image's commit, and `scripts/self-host-smoke.ts` passes,
+uploads included. The other tested way to run Astrid on Azure is **docker compose on an
+Azure VM**: [SELF_HOSTING.md](./SELF_HOSTING.md) on any Linux VM with Docker, which CI
+proves on every change to the image (`.github/workflows/self-host.yml`). Before a partner
+relies on this template:
 
-- `az deployment group create` from an empty subscription, with the partner brand.
-- `scripts/self-host-smoke.ts` passes against it, including one email through the SMTP
-  relay.
+- A deploy with the partner brand built in.
+- One email through the SMTP relay (the smoke run uses `EMAIL_TRANSPORT=log`).
 - Real-time events reach a client connected to the other replica (scale to two first).
 - The custom domain and managed certificate passes, on the brand's real domain.
 - Mounting a brand profile at runtime (`BRAND_PROFILE`) from the template, so the published
