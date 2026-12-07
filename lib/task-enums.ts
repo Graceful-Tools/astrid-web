@@ -98,6 +98,22 @@ export function normalizeRepeatingData(repeating: unknown, raw: unknown): unknow
   return withMinimumInterval(withMonthRepeatType(data))
 }
 
+/**
+ * Refuse a custom weekly pattern with no weekdays (ADEV-667). The core reads it as the end of
+ * the series, so the repeat vanished at the next completion with no error. Refused rather than
+ * defaulted to the due date's weekday: the caller meant a schedule, and a guess is not one.
+ */
+export function validateRepeatingData(repeating: unknown, raw: unknown): ParseResult<unknown> {
+  const data = normalizeRepeatingData(repeating, raw)
+  if (data && typeof data === 'object' && !Array.isArray(data)) {
+    const pattern = data as Record<string, unknown>
+    if (pattern.unit === 'weeks' && !(Array.isArray(pattern.weekdays) && pattern.weekdays.length > 0)) {
+      return { ok: false, error: 'repeatingData.weekdays is required (a non-empty list such as ["tuesday"]) when unit is "weeks"' }
+    }
+  }
+  return { ok: true, value: data }
+}
+
 function withMinimumInterval(data: unknown): unknown {
   if (!data || typeof data !== 'object' || Array.isArray(data)) return data
   const pattern = data as Record<string, unknown>

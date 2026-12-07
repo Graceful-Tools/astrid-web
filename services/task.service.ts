@@ -57,7 +57,7 @@ import {
 } from '@/lib/task-update-handler'
 import { applyRepeatingTaskRollForward } from '@/lib/repeating-task-handler'
 import { parseClosedReason } from '@/lib/closed-reason'
-import { normalizeRepeatingData, parseCompletionStamp, parseRepeating } from '@/lib/task-enums'
+import { parseCompletionStamp, parseRepeating, validateRepeatingData } from '@/lib/task-enums'
 import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { diffTaskEvents, recordTaskEvents } from '@/lib/task-events'
 import { taskEventSnapshot } from '@/lib/task-event-snapshot'
@@ -435,7 +435,8 @@ export async function createTaskWithSideEffects(args: {
   })
   if (!waiting.ok) return { ok: false, status: waiting.status, error: waiting.error, code: waiting.code }
 
-  const repeatingData = normalizeRepeatingData(input.repeating, input.customRepeatingData)
+  const parsedRepeatingData = validateRepeatingData(input.repeating, input.customRepeatingData)
+  if (!parsedRepeatingData.ok) return { ok: false, status: 400, error: parsedRepeatingData.error }
 
   // ── Idempotency ───────────────────────────────────────────────────────────
   const clientRequestId =
@@ -479,9 +480,7 @@ export async function createTaskWithSideEffects(args: {
 
   // Same validation as the update path, for the same reason (task e16e9b94).
   const parsedRepeating = parseRepeating(input.repeating)
-  if (!parsedRepeating.ok) {
-    return { ok: false, status: 400, error: parsedRepeating.error }
-  }
+  if (!parsedRepeating.ok) return { ok: false, status: 400, error: parsedRepeating.error }
   const validatedRepeating = parsedRepeating.value ?? 'never'
 
   // ── Create ────────────────────────────────────────────────────────────────
@@ -490,7 +489,7 @@ export async function createTaskWithSideEffects(args: {
     description: input.description || '',
     priority: input.priority ?? 0,
     repeating: validatedRepeating,
-    repeatingData: repeatingData as Prisma.InputJsonValue,
+    repeatingData: parsedRepeatingData.value as Prisma.InputJsonValue,
     // Only when asked for. The create path had no repeatFrom at all, so every
     // task created through an API took COMPLETION_DATE whatever the caller
     // wanted — and a weekly job whose run lands late then slips a day per run
@@ -1009,10 +1008,9 @@ export async function updateTaskWithSideEffects(args: {
   if (has('reminderType')) data.reminderType = intent.reminderType || null
 
   if (has('repeatingData') || has('repeating')) {
-    const repeatingData = normalizeRepeatingData(intent.repeating, intent.repeatingData)
-    if (has('repeatingData') || repeatingData === null) {
-      data.repeatingData = repeatingData
-    }
+    const parsedRepeatingData = validateRepeatingData(intent.repeating, intent.repeatingData)
+    if (!parsedRepeatingData.ok) return { ok: false, status: 400, error: parsedRepeatingData.error }
+    if (has('repeatingData') || parsedRepeatingData.value === null) data.repeatingData = parsedRepeatingData.value
   }
 
   if (requestedCompleted !== undefined) {
