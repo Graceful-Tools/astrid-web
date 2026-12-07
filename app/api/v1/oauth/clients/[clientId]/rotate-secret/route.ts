@@ -3,10 +3,12 @@
  *
  * POST /api/v1/oauth/clients/:clientId/rotate-secret
  * Body (optional): { overlapHours?: number } — 0 revokes the old secret now.
+ * A non-session caller (the client rotating itself) must also send its current
+ * `client_secret` (ADEV-657).
  */
 
 import { NextResponse } from 'next/server'
-import { getOAuthClient, rotateClientSecret, SecretRotationError } from '@/lib/oauth/oauth-client-manager'
+import { getOAuthClient, rotateClientSecret, SecretRotationError, validateOAuthClient } from '@/lib/oauth/oauth-client-manager'
 import { withAuth } from '@/lib/api-auth-wrapper'
 
 type RouteContext = { params: Promise<{ clientId: string }> }
@@ -30,6 +32,23 @@ export const POST = withAuth<RouteContext>(
     }
 
     const body = await req.json().catch(() => ({}))
+
+    // ADEV-657: a bearer token alone must not turn 1 hour of access into a
+    // permanent secret. Self-rotation proves possession of the current secret.
+    if (auth.source !== 'session') {
+      const presented = body?.client_secret
+      const proven =
+        typeof presented === 'string' && presented.length > 0
+          ? await validateOAuthClient(clientId, presented)
+          : null
+      if (!proven) {
+        return NextResponse.json(
+          { error: 'Rotating with a token requires the current client_secret in the body' },
+          { status: 403 }
+        )
+      }
+    }
+
     const overlapHours = body?.overlapHours
     if (overlapHours !== undefined && typeof overlapHours !== 'number') {
       return NextResponse.json({ error: 'overlapHours must be a number' }, { status: 400 })
