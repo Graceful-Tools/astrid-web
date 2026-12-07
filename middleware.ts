@@ -8,7 +8,8 @@ import {
   buildDeprecationHeaders,
 } from '@/lib/api-deprecation'
 import { shouldBypassIntlRouting } from '@/lib/middleware-bypass'
-import { LEGACY_USAGE_BEACON_PATH, decideLegacyBeacon } from '@/lib/legacy-api-usage'
+import { LEGACY_USAGE_BEACON_PATH } from '@/lib/legacy-api-usage'
+import { decideLegacyBeacon } from '@/lib/legacy-beacon'
 import { BRAND } from '@/lib/brand/config'
 import { corsHeadersForOrigin } from '@/lib/cors'
 import { buildContentSecurityPolicy, generateNonce, shouldUpgradeInsecureRequests } from '@/lib/csp'

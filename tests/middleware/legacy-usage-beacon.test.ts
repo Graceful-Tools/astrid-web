@@ -7,7 +7,8 @@ vi.mock('next-intl/middleware', () => ({
 vi.mock('@/lib/i18n/routing', () => ({ routing: { locales: ['en'], defaultLocale: 'en' } }))
 
 import { middleware } from '@/middleware'
-import { LEGACY_USAGE_BEACON_PATH, resetBeaconMemoryForTests } from '@/lib/legacy-api-usage'
+import { LEGACY_USAGE_BEACON_PATH } from '@/lib/legacy-api-usage'
+import { resetBeaconMemoryForTests } from '@/lib/legacy-beacon'
 import { BRAND } from '@/lib/brand/config'
 
 /**

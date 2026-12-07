@@ -13,7 +13,7 @@
  * rather than a tenth of the truth.
  */
 import { describe, it, expect, beforeEach } from 'vitest'
-import { decideLegacyBeacon, BEACON_SAMPLE_RATE, resetBeaconMemoryForTests } from '@/lib/legacy-api-usage'
+import { decideLegacyBeacon, BEACON_SAMPLE_RATE, resetBeaconMemoryForTests } from '@/lib/legacy-beacon'
 
 beforeEach(() => resetBeaconMemoryForTests())
 
