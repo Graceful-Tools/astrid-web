@@ -15,7 +15,8 @@ vi.mock('@/lib/github/app', () => ({
 
 import { dispatchFleetHeartbeat, isDispatchTick } from '@/services/fleet-heartbeat-dispatch.service'
 
-const at = (minute: number) => new Date(Date.UTC(2026, 11, 7, 12, minute, 12))
+/** A time at `minute` past some hour, derived from now (only the minute matters). */
+const at = (minute: number) => { const date = new Date(); date.setUTCMinutes(minute, 12, 0); return date }
 
 describe('fleet heartbeat dispatch (ADEV-676)', () => {
   beforeEach(() => {
