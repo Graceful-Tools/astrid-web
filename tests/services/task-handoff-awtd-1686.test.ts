@@ -14,6 +14,7 @@ const db = vi.hoisted(() => ({
   tasks: new Map<string, any>(),
   edges: [] as Array<{ blockedTaskId: string; blockingTaskId: string; createdAt: Date; createdById?: string }>,
   nextId: 1,
+  visibleLists: new Set<string>(['win-board']),
   comments: [] as Array<Record<string, any>>,
 }))
 
@@ -91,6 +92,9 @@ vi.mock('@/lib/prisma', () => ({
         ),
       ),
     },
+    taskList: {
+      findMany: vi.fn(async ({ where }: any) => where.id.in.filter((id: string) => db.visibleLists.has(id)).map((id: string) => ({ id }))),
+    },
     user: { findUnique: vi.fn(async () => ({ locale: 'en', name: 'Claude Agent', email: 'agent@example.test' })) },
   },
 }))
@@ -138,6 +142,7 @@ beforeEach(() => {
   db.edges = []
   db.comments = []
   db.nextId = 1
+  db.visibleLists = new Set(['win-board'])
   // The real create is the target list's permission check; here it files the half as asked.
   createTaskWithSideEffects.mockImplementation(async ({ input }: any) => {
     const id = `half-${db.nextId++}`
@@ -302,7 +307,7 @@ describe('ADEV-557 handoff stamp: the server says who asked', () => {
     ])
     expect(db.comments[0].content).toBe('Handoff requested from WIN-9 "Need screenshots" on Windows, signed by Claude Agent.')
 
-    const stamp = (await loadRequestedFrom([result.half.id])).get(result.half.id)
+    const stamp = (await loadRequestedFrom([result.half.id], 'u-jon')).get(result.half.id)
     expect(stamp).toEqual({
       taskId: 'src',
       identifier: 'WIN-9',
@@ -313,10 +318,32 @@ describe('ADEV-557 handoff stamp: the server says who asked', () => {
     })
   })
 
+  it('ADEV-658: a caller who cannot read the source board gets who asked, not its title or board name', async () => {
+    seedTask('src', { identifier: 'WIN-9', title: 'Private plans', statusRole: 'doing', assigneeId: AGENT, assigneeIds: [AGENT], lists: [{ id: 'private-board', name: 'Secret board' }] })
+    const { handoffTask } = await import('@/services/task-handoff.service')
+    const { loadRequestedFrom } = await import('@/lib/handoff-origin')
+    const result = await handoffTask({ sourceTaskId: 'src', targetListId: 'mac-board', title: 'Half', actorId: AGENT, actorType: 'agent' })
+    if (!result.ok) throw new Error('handoff refused')
+
+    const outsider = (await loadRequestedFrom([result.half.id], 'u-board-b-only')).get(result.half.id)
+    expect(outsider).toEqual({
+      taskId: null,
+      identifier: null,
+      title: null,
+      listId: null,
+      listName: null,
+      by: { id: AGENT, name: 'Claude Agent', isAIAgent: true },
+    })
+
+    db.visibleLists.add('private-board')
+    const member = (await loadRequestedFrom([result.half.id], 'u-both')).get(result.half.id)
+    expect(member).toMatchObject({ taskId: 'src', title: 'Private plans', listName: 'Secret board' })
+  })
+
   it('a description that fakes the stamp wording produces no requestedFrom', async () => {
     seedTask('faked', { description: 'Handoff requested from WIN-9 "x" on Windows, signed by Claude Agent.' })
     const { loadRequestedFrom } = await import('@/lib/handoff-origin')
-    expect((await loadRequestedFrom(['faked'])).size).toBe(0)
+    expect((await loadRequestedFrom(['faked'], 'u-jon')).size).toBe(0)
   })
 
   it('a plain create has none, even with a human comment copying the wording and a cross-board blocker', async () => {
@@ -325,6 +352,6 @@ describe('ADEV-557 handoff stamp: the server says who asked', () => {
     db.edges.push({ blockedTaskId: 'src2', blockingTaskId: 'plain', createdAt: new Date(), createdById: AGENT })
     db.comments.push({ taskId: 'plain', authorId: 'u-jon', systemEventType: null, content: 'Handoff requested from WIN-9' })
     const { loadRequestedFrom } = await import('@/lib/handoff-origin')
-    expect((await loadRequestedFrom(['plain'])).size).toBe(0)
+    expect((await loadRequestedFrom(['plain'], 'u-jon')).size).toBe(0)
   })
 })

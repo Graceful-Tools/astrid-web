@@ -73,7 +73,7 @@ export const GET = withAuth<RouteContext>(
     }
 
     // Who asked, when this task is the other half of a handoff (ADEV-557). Absent otherwise.
-    const requestedFrom = (await loadRequestedFrom([taskId])).get(taskId)
+    const requestedFrom = (await loadRequestedFrom([taskId], auth.userId)).get(taskId)
 
     return NextResponse.json(
       {

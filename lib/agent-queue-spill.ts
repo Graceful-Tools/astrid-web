@@ -12,6 +12,7 @@
  */
 
 import type { Prisma } from '@prisma/client'
+import { listReadByIdWhere } from '@/lib/list-permissions'
 import { prisma } from '@/lib/prisma'
 import { selectAgentQueueTasks } from '@/lib/agent-queue-due-first'
 import { READY_STATUS_ROLE } from '@/lib/task-status'
@@ -201,7 +202,7 @@ export async function resolveSpill(input: {
   for (const listId of input.spillListIds) {
     if (listId === input.homeListId) continue
     const list = await prisma.taskList.findFirst({
-      where: { id: listId, OR: [{ ownerId: input.userId }, { listMembers: { some: { userId: input.userId } } }] },
+      where: { id: listId, ...listReadByIdWhere(input.userId) },
       select: { id: true, name: true },
     })
     if (!list) {
