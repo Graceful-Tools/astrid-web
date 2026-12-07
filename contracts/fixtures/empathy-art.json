@@ -14,7 +14,8 @@
     "ready",
     "doing",
     "waiting",
-    "done"
+    "done",
+    "deciding"
   ],
   "hashes": [
     {
@@ -242,12 +243,17 @@
     {
       "completed": false,
       "statusRole": "custom",
-      "state": null
+      "state": "deciding"
     },
     {
       "completed": false,
       "statusRole": "review",
-      "state": null
+      "state": "deciding"
+    },
+    {
+      "completed": false,
+      "statusRole": "results",
+      "state": "deciding"
     }
   ]
 }

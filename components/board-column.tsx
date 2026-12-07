@@ -10,13 +10,13 @@ import { Pill } from "@/components/ui/pill"
 import React from "react"
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
 import { BoardColumnQuickAdd } from "@/components/board-column-quick-add"
-import { BoardColumnSymbol, BoardEmptyBadge } from "@/components/board-column-symbol"
+import { BoardColumnSymbol, EmpathyMarker } from "@/components/board-column-symbol"
 import { boardColumnSymbol } from "@/lib/board-column-symbol"
 import { BoardDoneSincePicker } from "@/components/board-done-since-picker"
 import dynamic from "next/dynamic"
 import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
 import { boardColumnBlurb, boardColumnEmptyKey, boardColumnLabel } from "@/lib/board-column-labels"
-import { empathyFrameSrc } from "@/lib/empathy-art/board"
+import { EMPATHY_MARKER_BOX, empathyBoardArt } from "@/lib/empathy-art/board"
 import { useTranslations } from "@/lib/i18n/client"
 import type { DoneSince } from "@/lib/board-done-since"
 import type { ProjectBoardColumn } from "@/lib/project-status"
@@ -127,6 +127,8 @@ export function BoardColumn({
   const isDoneColumn = column.kind === "done"
   const blurb = boardColumnBlurb(column, t)
   const symbol = boardColumnSymbol(column)
+  // The empty column's frame; a moving marker draws over the frame without its painted one (ADEV-604).
+  const art = empathyBoardArt(list?.id, column, new Date())
 
   return (
     <div
@@ -172,8 +174,8 @@ export function BoardColumn({
             listType="default"
             listName={list?.name}
             message={t(boardColumnEmptyKey(column))}
-            characterSrc={empathyFrameSrc(list?.id, column, new Date())}
-            badge={symbol === "doing" || symbol === "waiting" ? <BoardEmptyBadge name={symbol} /> : undefined}
+            characterSrc={art?.marker?.bareSrc ?? art?.src}
+            badge={art?.marker ? <EmpathyMarker kind={art.marker.kind} sprites={art.marker.sprites} box={EMPATHY_MARKER_BOX} /> : undefined}
             className="board-column-empty py-4"
             artClassName="board-empty-art"
             bubblePaddingClassName="board-empty-bubble"
