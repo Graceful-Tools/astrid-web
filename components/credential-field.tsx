@@ -25,11 +25,13 @@ export function CredentialField({
   sensitive?: boolean
 }) {
   return (
-    <div>
+    // min-w-0 on the wrapper and the value: a grid/flex child defaults to min-width:auto, so a long
+    // unbreakable secret widened the dialog and pushed Copy and Done outside it (ADEV-668).
+    <div className="min-w-0">
       <Label className="text-xs theme-text-muted">{label}</Label>
       <div className="flex items-center gap-2 mt-0.5">
         <code
-          className={`flex-1 text-xs font-mono p-2 theme-bg-tertiary rounded truncate ${
+          className={`min-w-0 flex-1 text-xs font-mono p-2 theme-bg-tertiary rounded truncate ${
             sensitive ? "text-danger" : "theme-text-primary"
           }`}
         >
