@@ -33,6 +33,10 @@ if (fs.existsSync(envPath)) {
   })
 }
 
+// ADEV-643: the secret may live in the macOS Keychain instead of .env.local.
+// A value from the environment or .env.local always wins.
+require(path.join(ROOT, 'scripts', 'lib', 'keychain-secret.js')).fillOAuthSecretFromKeychain(process.env)
+
 // stdout is the JSON-RPC channel for the stdio transport, and pino defaults to
 // stdout — one log line is a malformed frame. Set before the server is required
 // so the logger singleton is built with the right destination.
@@ -55,7 +59,8 @@ const missing = ['ASTRID_OAUTH_CLIENT_ID', 'ASTRID_OAUTH_CLIENT_SECRET'].filter(
 if (missing.length > 0) {
   console.error(
     `[astrid-mcp] Missing ${missing.join(', ')}.\n` +
-      `[astrid-mcp] Expected in ${envPath} — see docs/setup/MCP_OAUTH_SETUP.md`
+      `[astrid-mcp] Expected in ${envPath}, or the secret in the macOS Keychain\n` +
+      `[astrid-mcp] item astrid-oauth-client-secret — see docs/setup/MCP_OAUTH_SETUP.md`
   )
   process.exit(1)
 }
