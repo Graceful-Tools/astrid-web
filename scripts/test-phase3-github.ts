@@ -6,6 +6,7 @@
 
 import { config } from 'dotenv'
 import { createScriptPrisma } from './lib/script-prisma'
+import { describeSecret } from '../lib/secret-display'
 
 // Load environment variables
 config({ path: '.env.local' })
@@ -36,7 +37,7 @@ async function testPhase3GitHub() {
     console.log('✅ All GitHub App environment variables are set')
     console.log('   App ID:', process.env.GITHUB_APP_ID)
     console.log('   Client ID:', process.env.GITHUB_CLIENT_ID)
-    console.log('   Private Key:', process.env.GITHUB_APP_PRIVATE_KEY?.substring(0, 20) + '...')
+    console.log('   Private Key:', describeSecret(process.env.GITHUB_APP_PRIVATE_KEY))
 
     // Test 2: Test GitHub App configuration
     console.log('📝 Test 2: Testing GitHub App configuration...')

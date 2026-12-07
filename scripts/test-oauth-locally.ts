@@ -7,6 +7,7 @@
 import { prisma } from '@/lib/prisma'
 import { SCOPE_GROUPS } from '../lib/oauth/oauth-scopes'
 import { hashClientSecret } from '@/lib/oauth/oauth-token-manager'
+import { describeSecret } from '../lib/secret-display'
 
 async function testOAuthLocally() {
   console.log('🧪 Testing OAuth flow locally...\n')
@@ -70,7 +71,7 @@ async function testOAuthLocally() {
 
     const tokenData = await tokenResponse.json()
     console.log('   ✅ Token generated')
-    console.log('   Token prefix:', tokenData.access_token.substring(0, 20) + '...')
+    console.log('   Token:', describeSecret(tokenData.access_token))
     console.log('   Expires in:', tokenData.expires_in, 'seconds')
 
     // Step 4: Test token validation via API

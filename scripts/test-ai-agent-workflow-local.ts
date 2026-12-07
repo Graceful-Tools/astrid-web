@@ -8,6 +8,7 @@
 import { createScriptPrisma } from './lib/script-prisma'
 import { DEFAULT_LIST_COLOR } from '../lib/brand/colors'
 import { aiAgentWebhookService } from '@/lib/ai-agent-webhook-service'
+import { describeSecret } from '../lib/secret-display'
 
 const prisma = createScriptPrisma()
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000'
@@ -297,7 +298,7 @@ class LocalAIAgentTester {
       this.addResult(
         'AI agent has MCP token',
         !!mcpToken,
-        mcpToken ? `Token: ${mcpToken.token.substring(0, 20)}...` : 'No MCP token found'
+        mcpToken ? `Token: ${describeSecret(mcpToken.token)}` : 'No MCP token found'
       )
 
       if (mcpToken) {

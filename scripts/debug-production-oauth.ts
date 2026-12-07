@@ -7,6 +7,7 @@
  */
 
 import { loadScriptEnv } from './lib/load-env'
+import { describeSecret } from '../lib/secret-display'
 
 loadScriptEnv()
 
@@ -26,7 +27,7 @@ async function debugProductionOAuth() {
 
   console.log('📋 Configuration:')
   console.log('   Client ID:', clientId)
-  console.log('   Client Secret:', clientSecret.substring(0, 20) + '...')
+  console.log('   Client Secret:', describeSecret(clientSecret))
   console.log('   List ID:', listId)
   console.log('   API Base:', PROD_API)
   console.log()
@@ -53,7 +54,7 @@ async function debugProductionOAuth() {
 
   const tokenData = await tokenResponse.json()
   console.log('   ✅ Token generated successfully')
-  console.log('   Token prefix:', tokenData.access_token.substring(0, 30) + '...')
+  console.log('   Token:', describeSecret(tokenData.access_token))
   console.log('   Token length:', tokenData.access_token.length)
   console.log('   Token type:', tokenData.token_type)
   console.log('   Expires in:', tokenData.expires_in, 'seconds')
