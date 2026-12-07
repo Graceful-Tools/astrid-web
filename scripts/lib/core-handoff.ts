@@ -166,22 +166,26 @@ export interface CorePullRequest extends PullRequestSummary {
  * core marker: an agent branch naming the task, the task incomplete in Doing or Testing,
  * assigned to that branch's agent, on the board, and both the newest handoff overall and
  * the assignee's own newest handoff name exactly this repo, this PR and its full head sha.
+ *
+ * ADEV-686: `listId` may name several boards. A sibling repo (astrid-android, astrid-code)
+ * accepts its own board and the Web board, where its core-owned tasks are filed.
  */
 export function coreHandoffEligible(input: {
   repo: string
   pr: CorePullRequest
-  listId: string
+  listId: string | readonly string[]
   task: CloudHandoffTask
   comments: CloudHandoffComment[]
 }): boolean {
-  const { repo, pr, listId, task, comments } = input
+  const { repo, pr, task, comments } = input
+  const boards: readonly string[] = typeof input.listId === 'string' ? [input.listId] : input.listId
   const parts = AGENT_BRANCH.exec(pr.headRefName)
   const mailbox = parts && branchMailbox(parts[1])
   const head = pr.headRefOid ?? ''
   if (!parts || !mailbox || parts[2].toUpperCase() !== task.identifier?.toUpperCase() ||
       !/^[0-9a-f]{40}$/.test(head) || pr.baseRefName !== 'main' || !isAwaitingDeployLane(task) ||
       task.assignee?.email?.toLowerCase() !== agentEmail(mailbox) || !task.assignee?.id ||
-      !task.lists?.some(list => list.id === listId)) return false
+      !task.lists?.some(list => boards.includes(list.id))) return false
   const names = (handoff: Handoff | null) =>
     handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase() &&
     handoff.number === pr.number && handoff.sha === head
