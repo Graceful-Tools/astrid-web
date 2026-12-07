@@ -40,6 +40,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'user-profile',
   'mobile-tradeoff-grid-no-overflow',
   'long-unbroken-strings-wrap',
+  'oauth-connect',
   // Left PENDING_E2E_SPECS on 2026-11-20 (ADEV-141): its exit condition was "three green CI runs",
   // which a pending spec can never get, so it sat there for two weeks.
   'accessibility',
