@@ -21,7 +21,7 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 
-import { rotateClientSecret, validateOAuthClient } from '@/lib/oauth/oauth-client-manager'
+import { regenerateClientSecret, rotateClientSecret, validateOAuthClient } from '@/lib/oauth/oauth-client-manager'
 import { hashClientSecret } from '@/lib/oauth/oauth-token-manager'
 
 const OLD = 'old-secret'
@@ -81,5 +81,15 @@ describe('ADEV-402 rotateClientSecret', () => {
     await rotateClientSecret('astrid_client_abc', 'user-1')
     db.row.isActive = false
     expect(await validateOAuthClient('astrid_client_abc', OLD)).toBeNull()
+  })
+})
+
+describe('ADEV-657 regenerateClientSecret', () => {
+  it('kills the overlap secret left by an earlier rotate-with-overlap', async () => {
+    await rotateClientSecret('astrid_client_abc', 'user-1')
+    expect(await validateOAuthClient('astrid_client_abc', OLD)).not.toBeNull()
+    const fresh = await regenerateClientSecret('astrid_client_abc', 'user-1')
+    expect(await validateOAuthClient('astrid_client_abc', OLD)).toBeNull()
+    expect(await validateOAuthClient('astrid_client_abc', fresh)).not.toBeNull()
   })
 })

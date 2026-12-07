@@ -31,6 +31,7 @@ vi.mock('@/lib/oauth/oauth-client-manager', () => {
     listUserOAuthClients: vi.fn(),
     createOAuthClient: vi.fn(),
     getOAuthClient: vi.fn(),
+    validateOAuthClient: vi.fn(),
     updateOAuthClient: vi.fn(),
     deleteOAuthClient: vi.fn(),
     regenerateClientSecret: vi.fn(),
@@ -50,6 +51,7 @@ import {
   listUserOAuthClients,
   createOAuthClient,
   getOAuthClient,
+  validateOAuthClient,
   updateOAuthClient,
   deleteOAuthClient,
   regenerateClientSecret,
@@ -62,6 +64,7 @@ const mockAuth = vi.mocked(authenticateAPI)
 const mockList = vi.mocked(listUserOAuthClients)
 const mockCreate = vi.mocked(createOAuthClient)
 const mockGetOne = vi.mocked(getOAuthClient)
+const mockValidate = vi.mocked(validateOAuthClient)
 const mockUpdate = vi.mocked(updateOAuthClient)
 const mockDelete = vi.mocked(deleteOAuthClient)
 const mockRegen = vi.mocked(regenerateClientSecret)
@@ -502,6 +505,39 @@ describe('POST /api/v1/oauth/clients/:clientId/rotate-secret (ADEV-402)', () => 
     const res = await ROTATE(makeReq('POST', 'http://localhost/x'), { params } as any)
     expect(res.status).toBe(403)
     expect(mockRotate).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-657: a token caller without the current client_secret gets 403', async () => {
+    mockAuth.mockResolvedValue({ ...authedUser, source: 'oauth', clientId: 'row-1' } as any)
+    mockGetOne.mockResolvedValue({ id: 'row-1' } as any)
+    mockValidate.mockResolvedValue(null)
+    const res = await ROTATE(makeReq('POST', 'http://localhost/x', { overlapHours: 0 }), { params } as any)
+    expect(res.status).toBe(403)
+    const wrong = await ROTATE(
+      makeReq('POST', 'http://localhost/x', { overlapHours: 0, client_secret: 'wrong' }),
+      { params } as any,
+    )
+    expect(wrong.status).toBe(403)
+    expect(mockRotate).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-657: a token caller presenting the current client_secret can rotate', async () => {
+    mockAuth.mockResolvedValue({ ...authedUser, source: 'oauth', clientId: 'row-1' } as any)
+    mockGetOne.mockResolvedValue({ id: 'row-1' } as any)
+    mockValidate.mockResolvedValue({ id: 'row-1' } as any)
+    mockRotate.mockResolvedValue({
+      clientId: 'client-1',
+      clientSecret: 'new-secret',
+      previousSecretExpiresAt: null,
+      rotatedAt: new Date(),
+    } as any)
+    const res = await ROTATE(
+      makeReq('POST', 'http://localhost/x', { overlapHours: 0, client_secret: 'current' }),
+      { params } as any,
+    )
+    expect(res.status).toBe(200)
+    expect(mockValidate).toHaveBeenCalledWith('client-1', 'current')
+    expect(mockRotate).toHaveBeenCalledWith('client-1', 'user-1', { overlapHours: 0 })
   })
 
   it('ADEV-402: returns the new secret and overlap expiry for a session', async () => {
