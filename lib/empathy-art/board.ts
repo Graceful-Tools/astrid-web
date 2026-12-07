@@ -29,6 +29,8 @@ export interface EmpathyBoardArt {
 
 export interface EmpathyBoardColumn {
   id: string
+  /** What the board calls it; a column someone added is matched on this (ADEV-604). */
+  name?: string
   kind: 'inbox' | 'status' | 'done'
 }
 
@@ -39,10 +41,12 @@ export function empathyBoardArt(
   brandIcon: string = BRAND.icon,
 ): EmpathyBoardArt | null {
   if (!listId || brandIcon !== ASTRID_ICON) return null
-  // A status column's id is its role (ready/doing/waiting); a custom one's is not, so it is deciding.
+  // A status column's id is its role (ready/doing/waiting). One someone added is deciding when its
+  // name reads as testing or experimenting, and has no art otherwise.
   const state = empathyStateForColumn({
     completed: column.kind === 'done',
     statusRole: column.kind === 'inbox' || column.kind === 'done' ? null : column.id,
+    name: column.name,
   })
   if (!state) return null
   const frame = FRAMES.get(`${empathyMetaphorFor(listId, at)}/${state}`)

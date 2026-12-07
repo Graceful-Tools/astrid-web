@@ -65,7 +65,17 @@ const COLUMNS = [
   { completed: true, statusRole: 'doing' },
   { completed: false, statusRole: 'custom' },
   { completed: false, statusRole: 'review' },
-  { completed: false, statusRole: 'results' },
+  { completed: false, statusRole: 'results', name: 'Pending results' },
+  { completed: false, statusRole: 'c1', name: 'Testing' },
+  { completed: false, statusRole: 'c2', name: 'Experimenting' },
+  { completed: false, statusRole: 'c3', name: 'A/B tests' },
+  { completed: false, statusRole: 'c4', name: 'QA' },
+  { completed: false, statusRole: 'c5', name: 'Trial run' },
+  { completed: false, statusRole: 'c6', name: 'a-b' },
+  { completed: false, statusRole: 'c7', name: 'About' },
+  { completed: false, statusRole: 'c8', name: 'Latest' },
+  { completed: false, statusRole: 'testing' },
+  { completed: true, statusRole: 'c1', name: 'Testing' },
 ]
 
 process.stdout.write(JSON.stringify({

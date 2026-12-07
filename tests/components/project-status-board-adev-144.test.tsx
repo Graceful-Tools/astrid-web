@@ -123,11 +123,12 @@ describe('ADEV-144 board empty columns show the empathy frame', () => {
 describe('ADEV-144 empathyFrameSrc', () => {
   const listId = 'a623f322-4c3c-49b5-8a94-d2d9f00c82ba'
 
-  // ADEV-604: a column someone added ("Testing", "Experimenting") shows Astrid deciding, A or B.
-  it('gives a custom column the deciding frame, standing still', () => {
-    const art = empathyBoardArt(listId, { id: 'custom-1', kind: 'status' }, NOW, ASTRID_ICON)
+  // ADEV-604: a column someone added for testing ("Testing", "Experimenting") shows Astrid deciding.
+  it('gives a testing column the deciding frame, standing still, and another custom column none', () => {
+    const art = empathyBoardArt(listId, { id: 'custom-1', name: 'Testing', kind: 'status' }, NOW, ASTRID_ICON)
     expect(art?.src).toMatch(new RegExp(`^/images/empathy-art/${empathyMetaphorFor(listId, NOW)}-deciding\\.[0-9a-f]{12}\\.webp$`))
     expect(art?.marker).toBeUndefined()
+    expect(empathyBoardArt(listId, { id: 'custom-2', name: 'Pending results', kind: 'status' }, NOW, ASTRID_ICON)).toBeNull()
   })
 
   it('gives Doing its gear: the bare frame and the sprite, beside the painted still', () => {
