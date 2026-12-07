@@ -35,8 +35,13 @@ export function buildAppJwt(appId: string, privateKeyPem: string, nowMs = Date.n
 export function normalizeKeychainKey(raw: string): string {
   const value = raw.trim()
   if (/^([0-9a-fA-F]{2})+$/.test(value)) {
-    const decoded = Buffer.from(value, 'hex').toString('utf8')
-    if (decoded.includes('-----BEGIN')) return decoded
+    // Keychain hex is UTF-8. Windows' agent-gh-token.ps1 hands over the raw Credential Manager blob
+    // as hex too: UTF-8 when stored by -StoreKey (the only form that fits the 2,560-byte cap), or
+    // UTF-16LE when stored by cmdkey (ADEV-651).
+    for (const encoding of ['utf8', 'utf16le'] as const) {
+      const decoded = Buffer.from(value, 'hex').toString(encoding)
+      if (decoded.includes('-----BEGIN')) return normalizeKeychainKey(decoded)
+    }
   }
   return value.includes('\n') ? raw : value.replace(/\\n/g, '\n')
 }

@@ -120,6 +120,12 @@ the fixture is regenerated in the same PR:
 | `empathy-art.json` | `lib/empathy-art/rules.ts` (ADEV-142) |
 | `leading-control.json` | `lib/task-leading-control.ts` (ADEV-147) |
 
+`recently-completed-picks.json` is the exception that is **core-owned** (core-first, ADEV-577; ADEV-663
+chose vendoring over a web exporter, because the core generates it and a second generator would
+shadow it): `lib/recently-completed-presets.ts` is replayed against the vendored copy in
+`packages/astrid-rules/fixtures/` by `tests/lib/recently-completed-picks-contract-adev-663.test.ts`.
+Core-owned names are listed in `CORE_OWNED` in the same script.
+
 The registry is `EXPORTS` in `scripts/export-contract-fixtures.ts`. Each fixture's consumer
 is listed in astrid-core's
 [`contracts/README.md`](https://github.com/Graceful-Tools/astrid-core/blob/main/contracts/README.md).
