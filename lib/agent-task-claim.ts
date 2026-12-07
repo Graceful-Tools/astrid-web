@@ -101,6 +101,25 @@ export function hasCurrentHandoffMarker(
   return marker > superseded
 }
 
+/**
+ * The SQL form of `hasCurrentHandoffMarker`'s match rules (ADEV-659): a Prisma `where` for the
+ * comments it can use, so a caller need not load a whole thread. A superset by design (a substring
+ * match), since `hasCurrentHandoffMarker` still decides on what comes back. A function, not a
+ * constant, because REDO_CLAIM_MARKER is circular with lib/fixall-claim at import time.
+ */
+export function handoffMarkerCommentWhere() {
+  const insensitive = (text: string) => ({ content: { contains: text, mode: 'insensitive' as const } })
+  return {
+    OR: [
+      insensitive('awaiting-deploy:'),
+      insensitive('awaiting-merge:'),
+      insensitive('**Awaiting build:**'),
+      { systemEventType: 'COMPLETED' },
+      ...[...NEW_ATTEMPT_PREFIXES, REDO_CLAIM_MARKER].map(prefix => ({ content: { startsWith: prefix } })),
+    ],
+  }
+}
+
 export type ExpiredLeaseDecision =
   /** The holder still owns it in Doing: back to Ready, with these assignees. */
   | { kind: 'release'; assigneeId: string | null; assigneeIds: string[] }

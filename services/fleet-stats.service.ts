@@ -7,7 +7,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { getUserRoleInList, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
-import { hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
+import { handoffMarkerCommentWhere, hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
 import {
   FLEET_REPORT_WINDOW_DAYS,
@@ -20,6 +20,8 @@ import {
 } from '@/lib/fleet-stats'
 
 const DAY_MS = 86_400_000
+/** A board nobody has polled or sent a heartbeat for in this long is not sampled (ADEV-659). */
+const FLEET_BOARD_ACTIVE_DAYS = 7
 
 export interface FleetSamplerReport {
   boards: number
@@ -29,7 +31,12 @@ export interface FleetSamplerReport {
 
 /** Record one sample per agent board and prune what is past retention. */
 export async function sampleFleetBoards(now: Date = new Date()): Promise<FleetSamplerReport> {
-  const presence = await prisma.agentListPresence.findMany({ distinct: ['listId'], select: { listId: true } })
+  const activeSince = new Date(now.getTime() - FLEET_BOARD_ACTIVE_DAYS * DAY_MS)
+  const presence = await prisma.agentListPresence.findMany({
+    where: { OR: [{ lastQueueCheckAt: { gte: activeSince } }, { lastHeartbeatAt: { gte: activeSince } }] },
+    distinct: ['listId'],
+    select: { listId: true },
+  })
   let recorded = 0
 
   for (const { listId } of presence) {
@@ -56,7 +63,7 @@ export async function sampleFleetBoards(now: Date = new Date()): Promise<FleetSa
         : [],
       doingIds.length
         ? prisma.comment.findMany({
-            where: { taskId: { in: doingIds } },
+            where: { taskId: { in: doingIds }, ...handoffMarkerCommentWhere() },
             select: { taskId: true, content: true, createdAt: true, systemEventType: true },
           })
         : [],
@@ -68,9 +75,11 @@ export async function sampleFleetBoards(now: Date = new Date()): Promise<FleetSa
       const seen = readySince.get(event.taskId)
       if (!seen || event.createdAt > seen) readySince.set(event.taskId, event.createdAt)
     }
-    const commentsByTask = new Map<string, typeof comments>()
+    const commentsByTask = new Map<string, Array<(typeof comments)[number]>>()
     for (const comment of comments) {
-      commentsByTask.set(comment.taskId, [...(commentsByTask.get(comment.taskId) ?? []), comment])
+      const thread = commentsByTask.get(comment.taskId)
+      if (thread) thread.push(comment)
+      else commentsByTask.set(comment.taskId, [comment])
     }
 
     const sampleTasks: SampleTask[] = tasks.map(task => ({
