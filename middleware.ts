@@ -9,6 +9,7 @@ import {
 } from '@/lib/api-deprecation'
 import { shouldBypassIntlRouting } from '@/lib/middleware-bypass'
 import { LEGACY_USAGE_BEACON_PATH, decideLegacyBeacon } from '@/lib/legacy-api-usage'
+import { isKnownLegacyApiRoute } from '@/lib/legacy-api-route-patterns'
 import { BRAND } from '@/lib/brand/config'
 import { corsHeadersForOrigin } from '@/lib/cors'
 import { buildContentSecurityPolicy, generateNonce, shouldUpgradeInsecureRequests } from '@/lib/csp'
@@ -162,7 +163,11 @@ export function middleware(request: NextRequest, event?: NextFetchEvent) {
     // upserts, so sending one per legacy request roughly doubled invocations.
     // The first hit for each (route, method) on this instance is always sent —
     // see decideLegacyBeacon for why zero-hit routes must stay impossible.
-    const beacon = decideLegacyBeacon(pathname, request.method)
+    // Only routes that exist (ADEV-660): a scanner's probe is not traffic worth
+    // a row, and must not take a slot in the never-shrinking beaconedKeys set.
+    const beacon = isKnownLegacyApiRoute(pathname)
+      ? decideLegacyBeacon(pathname, request.method)
+      : { send: false, weight: 0 }
     if (beacon.send) {
       event?.waitUntil?.(beaconLegacyHit(request, pathname, beacon.weight))
     }
