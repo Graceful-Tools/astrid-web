@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 #
 # rotate-astrid-oauth-secret.sh: after rotating the "Fixall scripts and Actions"
-# OAuth client secret, push the new value from this Mac's Keychain to every
-# GitHub copy (ADEV-643). Run by a person; it never prints the value.
+# OAuth client secret, push the new value from this Mac's Keychain to the GitHub
+# copies that use this client (ADEV-643, ADEV-654). Run by a person; it never prints the value.
 #
 #   1. Settings → Agents & connections → the app's row → Rotate, keep the old
 #      secret for 24 hours, copy the new one.
@@ -19,11 +19,15 @@ set -euo pipefail
 SERVICE=astrid-oauth-client-secret
 NAME=ASTRID_OAUTH_CLIENT_SECRET
 # repo:environment ("repo:" alone is the repository secret).
+#
+# Only the places whose ASTRID_OAUTH_CLIENT_ID is THIS client ("Fixall scripts and Actions").
+# The astrid-web `agent`, `copilot` and `copilot-bridge` environments each hold their own
+# client id for a different app, and an environment secret overrides the repo one. Pushing
+# this secret there pairs it with the wrong client, and every cloud agent run fails its
+# token request with HTTP 401. That happened on 2026-12-06 (ADEV-654). Rotate those apps
+# separately, each into its own environment.
 TARGETS=(
   "Graceful-Tools/astrid-web:"
-  "Graceful-Tools/astrid-web:agent"
-  "Graceful-Tools/astrid-web:copilot"
-  "Graceful-Tools/astrid-web:copilot-bridge"
   "Graceful-Tools/astrid-ios:"
 )
 

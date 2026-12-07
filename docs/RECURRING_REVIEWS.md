@@ -43,25 +43,31 @@ and a prompt may tighten them but never loosen them.
 
 1. **Read first.** `CLAUDE.md`, `ASTRID.md`, this file, then the prompt, from `origin/main`.
    Never run a prompt from memory or from an older copy in the task description.
-2. **Take the lock.** Move the task to Doing (`update_task { statusRole: "doing" }` or
-   `npx tsx scripts/set-task-status.ts <id> Doing`) **before** anything else, then comment
-   `REVIEW-CLAIM <ISO time> <machine/harness>`. A task in Doing is out of every agent queue.
+2. **Take the lock.** Move the task to Doing **before** anything else, with MCP
+   `update_task { statusRole: "doing" }` (fallback: `npx tsx scripts/set-task-status.ts <id> Doing`),
+   then comment `REVIEW-CLAIM <time from date -u +%FT%TZ> <machine/harness>`. A task in Doing is
+   out of every agent queue. Every review uses this marker.
 3. **Unattended.** Nobody will answer a question. Make the call, record the assumption in the
    summary, keep going.
 4. **Read-only on code.** A review writes Astrid tasks and comments, and nothing else: no
    commits, pushes, merges, deploys, database writes or `npm run predeploy`. The one exception is
-   step 10.
-5. **No invented numbers.** Every number in the summary is the literal output of a command run
+   step 11.
+5. **Credentials.** Never print a secret, never read the dotenv file with a tool, and never work
+   around the secret-dump hook. If a command fails for missing credentials (a sandboxed session
+   may not reach Keychain), report it as `could not measure` and carry on.
+6. **No invented numbers.** Every number in the summary is the literal output of a command run
    in this session, printed beside it, or it is absent. A failed command is reported as
    ``could not measure: `<command>` failed with `<error>` ``. A budget is a target, not a
    measurement.
-6. **Dedupe before filing.** Load the open tasks on every board the review files to, plus the
-   last four weeks of completed tasks with this review's prefix and the previous run's summary
-   comment on this task. Nothing filed may restate an open task, or reopen one closed as
-   won't-do. A duplicate is worse than a miss.
-7. **Verify before filing.** Re-read every `file:line` you cite, and confirm the finding is not
+7. **Dedupe before filing** (skip this step when there is nothing to file). Load the open tasks on
+   every board the review files to, and read the last four summary comments on this task: their
+   "Filed" and "Not filed" sections are the record of what was already raised or rejected.
+   (MCP `get_tasks { includeCompleted: true }` pages the whole history oldest-first with no title
+   filter, so don't use it for this.) Nothing filed may restate an open task, or bring back one
+   closed as won't-do. A duplicate is worse than a miss.
+8. **Verify before filing.** Re-read every `file:line` you cite, and confirm the finding is not
    a recorded deliberate decision (`ASTRID.md`, the prompt's "Standing non-findings").
-8. **File little, file well.** The prompt sets a cap. Zero is a good outcome when nothing is
+9. **File little, file well.** The prompt sets a cap. Zero is a good outcome when nothing is
    wrong; say so plainly. Every task filed:
    - has a title that **states the fix**, not "investigate X" or "audit Y";
    - starts with the review's prefix (e.g. `[test-audit]`);
@@ -69,22 +75,27 @@ and a prompt may tighten them but never loosen them.
      change, and a done-when;
    - goes to **Ready**, assigned to the agent mailbox, priority by impact (3 only for a security
      hole or live breakage);
-   - is created with MCP `create_task { listId, ... }`, checking the response's `lists` is not
-     empty, or with `npx tsx scripts/create-task.ts "<title>" "<description>" -p <n>`
-     (`scripts/file-ios-task.ts` for the iOS board).
-9. **Summarise, then complete.** Post one comment on the task, in this order:
+   - is created with MCP `create_task { listId, ... }` (it takes no `agent` field), checking the
+     response's `lists` is not empty. Fallback: `npx tsx scripts/create-task.ts "<title>"
+     "<description>" -p <n>` (`scripts/file-ios-task.ts` for the iOS board).
+10. **Summarise, then complete.** Post one comment on the task, in this order:
    1. **Numbers**: every measured value with its command, and the delta from last run.
    2. **Checked**: what ran, and anything that failed to run.
    3. **Filed**: by title, never only by id.
    4. **Not filed**: what you found and deliberately left, and why.
    5. **Seen, owned elsewhere**: one line each, naming the owning review.
-   6. **Prompt changes**: the PR from step 10, or "none".
+   6. **Prompt changes**: the PR from step 11, or "none".
 
    End the comment with exactly one line:
    `RESULT: OK — <n> filed, <m> not filed` or `RESULT: FAILED — <why>`.
-   Then `update_task { completed: true }`. That rolls the repeat forward. A FAILED run still
-   completes: the next occurrence must not be lost to a stuck Doing task.
-10. **Keep the prompt evergreen.** If the prompt is wrong (a command that no longer exists, a
+   Then `update_task { completed: true }`. That rolls the repeat forward. **Read the task back:**
+   the rolled-forward occurrence can keep `statusRole: "doing"`, which hides it from every queue.
+   If it isn't `waiting`, set `update_task { statusRole: "waiting" }`. Also check that `repeating`
+   is not `never` and the due date moved forward. If the series ended, restore the repeat and due
+   date from the trigger table, and say so in a second comment. A FAILED run still
+   completes: the next occurrence must not be lost to a stuck Doing task. A run pulled forward
+   early uses up its slot (the next due date counts from the old one); that is expected.
+11. **Keep the prompt evergreen.** If the prompt is wrong (a command that no longer exists, a
     stale fact, a rule that misfired), fix the prompt file in a small PR on
     `agent/<harness>/<this task id>-prompt`, link it in the summary, and hand it to the ship bot
     as usual. Never silently deviate from the prompt. Either follow it, or change it in the
@@ -95,9 +106,9 @@ and a prompt may tighten them but never loosen them.
 
 For an agent checking whether these reviews work:
 - **Read the last four summary comments** on the task. Each must end in a `RESULT:` line and
-  follow step 9's order. A missing week means the trigger or lock broke: check whether the task
+  follow step 10's order. A missing week means the trigger or lock broke: check whether the task
   is stuck in Doing.
-- **Sample the filed tasks.** Each must meet step 8. Note any closed as duplicate or won't-do:
+- **Sample the filed tasks.** Each must meet step 9. Note any closed as duplicate or won't-do:
   that is the review filing noise.
 - **Compare with the prompt.** Every command in the prompt's Commands section should appear in
   the Numbers or Checked part of the summary, or be reported as failed.
@@ -112,9 +123,9 @@ board.
 
 | | |
 |---|---|
-| Assignee | the Claude agent mailbox (`ai-agent-claude`), so one mailbox sweeps them in order |
+| Assignee | none. A task entering Waiting is unassigned by the board's lane rules, and an unassigned Ready task is eligible for any agent queue |
 | Priority | 1. A recurring chore at a higher priority pins the top of the board. |
-| Repeat | weekly (the test suite audit: custom, every 2 weeks), **repeat from due date**, so a late run doesn't drag the slot |
+| Repeat | `repeating: "weekly"`, **`repeatFrom: "DUE_DATE"`**, so a late run doesn't drag the slot. The test suite audit: `repeating: "custom"` with `repeatingData: { type: "custom", unit: "weeks", interval: 2, weekdays: ["tuesday"], endCondition: "never" }`. **Always give `weekdays`**: a weekly custom pattern without it ended the series on completion (2026-12-06) |
 | Description | the short pointer below, nothing else |
 
 ```
