@@ -35,6 +35,7 @@ import {
   isCoreCandidate,
   needsMac,
   needsMacFirst,
+  needsWorkflowPush,
   openPrBranches,
   runnerClaimedTask,
   skipTasksWithOpenPr,
@@ -119,7 +120,10 @@ async function main() {
       comments: task => client.getComments(task.id),
       log,
       otherwise: async task =>
-        (noCore && isCoreCandidate(task)) || (ephemeral && (await needsMac(task, t => client.getComments(t.id)))),
+        (noCore && isCoreCandidate(task)) ||
+        (ephemeral && (await needsMac(task, t => client.getComments(t.id)))) ||
+        // ADEV-655: no agent can push `.github/workflows/`; a person has to answer first.
+        (await needsWorkflowPush(task, t => client.getComments(t.id))),
     }),
     claim: async task => {
       const attempt = await requestFixallClaim({ client, taskId: task.id, action: 'ready', agent, listId: (task as { board?: { listId?: string } }).board?.listId ?? listId })

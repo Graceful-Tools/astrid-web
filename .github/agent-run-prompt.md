@@ -110,6 +110,13 @@ of the comment; cloud runs then skip it and the local `/fixall` takes it first. 
 genuinely human step (a credential, a high-risk Decision) goes to Jon, as an item on
 "Jon's setup checklist".
 
+**A change under `.github/workflows/`** cannot be pushed from a cloud run: the coder token holds
+no `workflows` permission (ADEV-655). Check in your strategy step, before implementing. If the
+planned diff touches that directory, or a push is refused for the `workflows` permission, stop:
+comment `NEEDS-WORKFLOW-PUSH: <branch or patch>` as the first words (with the patch inline when
+there is no branch), move the task to Ready assigned to the board owner, and say `RESULT: OK`.
+Agents then skip the task until a person comments after the marker.
+
 End your output with exactly one line of its own, starting at column 0:
 
 RESULT: OK | SKIPPED | PARTIAL | FAILED — <one sentence why>
