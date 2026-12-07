@@ -32,7 +32,7 @@ If 1 fails for missing credentials, report `could not measure` (protocol step 5)
 ```bash
 # 1. Throughput and queue health (API, never the database)
 npm run fleet:stats
-npm run fleet:throughput            # prints the report; do NOT pass --task here
+ASTRID_THROUGHPUT_TASK_ID= npm run fleet:throughput   # empty var: print only, never comment on the standing task
 
 # 2. Merge churn on recently merged agent PRs
 npx tsx scripts/measure-merge-churn.ts --limit 30

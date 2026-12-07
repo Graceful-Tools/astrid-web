@@ -30,6 +30,18 @@ npm ci                                                         # the lockfile, n
 npm run audit:prod; echo "exit=$?"                               # don't pipe it: a pipe loses the exit code
 ```
 
+Main is not necessarily what production runs, because deploys are dispatched separately. If
+production serves a different commit **and** its lockfile differs, audit that too, and record
+both SHAs:
+
+```bash
+PROD=$(curl -s https://astrid.cc/api/health | jq -r .commitSha)
+git fetch origin "$PROD" 2>/dev/null; git diff --quiet "$PROD" origin/main -- package-lock.json && echo "same lockfile" \
+  || { git checkout --detach "$PROD" && npm ci && npm run audit:prod; echo "exit=$?"; git checkout --detach origin/main; }
+```
+
+A finding fixed on main but still in production is filed as "deploy the fix", not as an upgrade.
+
 In a fresh worktree `npm ci` is a full install. Its `allow-scripts` warnings (fsevents, prisma,
 unrs-resolver) are expected and don't affect the audit.
 

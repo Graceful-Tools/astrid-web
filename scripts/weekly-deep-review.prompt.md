@@ -152,6 +152,7 @@ grep -rn "APIEndpoint" "Astrid App" --include="*.swift" | grep -vE '^[^:]*:[0-9]
 npm run check:localizations
 npm run check:brand      # NOT check:brands — that one is an xcodebuild matrix
 # no audit:dependencies: it is npm audit, and dependency advisories belong to another review
+cd -    # back to the astrid-web checkout: every later step, including filing, runs from there
 ```
 
 **Production traffic** — read-only SELECTs against `DATABASE_URL_PROD` (the Neon URL; **not**
