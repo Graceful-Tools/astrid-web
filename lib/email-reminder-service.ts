@@ -310,7 +310,7 @@ export class EmailReminderService {
           }
           .button {
             background-color: ${isOverdue ? DANGER_COLOR : BRAND.accentColor};
-            color: white;
+            color: white !important;
             padding: 14px 28px;
             text-decoration: none;
             border-radius: 8px;
@@ -402,10 +402,10 @@ export class EmailReminderService {
 
           <!-- Action buttons -->
           <div class="actions">
-            <a href="${this.getTaskUrl(data)}" class="button">
+            <a href="${this.getTaskUrl(data)}" class="button" style="color: white;">
               ${h(isOverdue ? t('actions.viewOverdueTask') : t('actions.viewTask'))}
             </a>
-            <a href="${this.getSnoozeUrl(data)}" class="button button-secondary">
+            <a href="${this.getSnoozeUrl(data)}" class="button button-secondary" style="color: white;">
               ${h(t('actions.snoozeReminder'))}
             </a>
           </div>
@@ -644,7 +644,7 @@ ${t('email.reminder.footerPreferences')}
           .task-title { font-weight: bold; color: ${EMAIL_PALETTE.text}; }
           .task-meta { font-size: 14px; color: ${EMAIL_PALETTE.textMuted}; margin-top: 4px; }
           .footer { margin-top: 40px; font-size: 12px; color: ${EMAIL_PALETTE.textMuted}; text-align: center; }
-          .button { background-color: ${BRAND.accentColor}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; }
+          .button { background-color: ${BRAND.accentColor}; color: white !important; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; }
         </style>
       </head>
       <body>
@@ -668,7 +668,7 @@ ${t('email.reminder.footerPreferences')}
           </div>
 
           <div style="text-align: center; margin: 30px 0;">
-            <a href="${this.getAppUrl()}" class="button">${h(t('actions.openTaskManager'))}</a>
+            <a href="${this.getAppUrl()}" class="button" style="color: white;">${h(t('actions.openTaskManager'))}</a>
           </div>
 
           <div class="footer">

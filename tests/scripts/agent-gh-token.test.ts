@@ -81,3 +81,24 @@ describe('normalizeKeychainKey (ADEV-598)', () => {
     expect(normalizeKeychainKey(pem)).toBe(pem)
   })
 })
+
+describe('normalizeKeychainKey on Windows Credential Manager blobs (ADEV-651)', () => {
+  // agent-gh-token.ps1 hands the raw blob over as hex: a key stored as UTF-8 is the only form that
+  // fits Credential Manager's 2,560-byte cap, and one stored by cmdkey is UTF-16LE.
+  it('decodes a blob stored as UTF-8', () => {
+    expect(normalizeKeychainKey(Buffer.from(pem, 'utf8').toString('hex'))).toBe(pem)
+  })
+  it('decodes a blob stored as UTF-16LE', () => {
+    expect(normalizeKeychainKey(Buffer.from(pem, 'utf16le').toString('hex'))).toBe(pem)
+  })
+  it('expands literal backslash-n inside a UTF-16LE blob, as cmdkey stored it', () => {
+    const oneLine = pem.trim().replace(/\n/g, '\\n')
+    expect(normalizeKeychainKey(Buffer.from(oneLine, 'utf16le').toString('hex'))).toBe(pem.trim())
+  })
+  it('a 2048-bit key as UTF-8 fits the 2,560-byte cap, and as UTF-16LE does not', () => {
+    const { privateKey: rsa } = generateKeyPairSync('rsa', { modulusLength: 2048 })
+    const pkcs1 = rsa.export({ type: 'pkcs1', format: 'pem' }).toString()
+    expect(Buffer.byteLength(pkcs1, 'utf8')).toBeLessThanOrEqual(2560)
+    expect(Buffer.byteLength(pkcs1, 'utf16le')).toBeGreaterThan(2560)
+  })
+})

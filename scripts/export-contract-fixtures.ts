@@ -197,8 +197,12 @@ const EXPORTS: Record<string, () => Record<string, unknown>> = {
  *   search.json — the search box's grammar, astrid-core `searchParse` (ADEV-305 core half, ADEV-313
  *     step B: web has no TypeScript parser left; tests/lib/core-rules-search-parity.test.ts replays
  *     it through parseSearchQuery with the core installed).
+ *   recently-completed-picks.json — the "Recently completed window" presets and which row a stored
+ *     window ticks (ADEV-577 core-first; ADEV-663: lib/recently-completed-presets.ts is replayed by
+ *     tests/lib/recently-completed-picks-contract-adev-663.test.ts). Copied from core, ahead of
+ *     REVISION, without moving the pin; the next re-vendor brings it in with the rest.
  */
-const CORE_OWNED = ['waiting.json', 'sidebar-projects.json', 'permissions.json', 'search.json'] as const
+const CORE_OWNED = ['waiting.json', 'sidebar-projects.json', 'permissions.json', 'search.json', 'recently-completed-picks.json'] as const
 const vendoredDir = join(webRoot, 'packages', 'astrid-rules', 'fixtures')
 
 let failed = false
