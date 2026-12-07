@@ -24,9 +24,11 @@ vi.mock("@/lib/prisma", () => ({
 }))
 
 vi.mock("@/services/agent-presence.service", () => ({ recordAgentHeartbeat: vi.fn() }))
+vi.mock("@/services/agent-claim-origin.service", () => ({ postClaimOriginComment: vi.fn() }))
 
 import { POST } from "@/app/api/v1/tasks/[id]/claim-fixall/route"
 import { recordAgentHeartbeat } from "@/services/agent-presence.service"
+import { postClaimOriginComment } from "@/services/agent-claim-origin.service"
 import { authenticateAPI, requireTaskAccess } from "@/lib/api-auth-middleware"
 import { prisma } from "@/lib/prisma"
 import { BRAND } from '@/lib/brand/config'
@@ -94,6 +96,31 @@ describe("POST /api/v1/tasks/:id/claim-fixall", () => {
     vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 0 })
     await POST(request({ action: "ready", commentWatermark: null }), { params })
     expect(recordAgentHeartbeat).not.toHaveBeenCalled()
+  })
+
+  it("ADEV-676: a claim posts its device and session as the agent; a lost race posts nothing", async () => {
+    const run = "https://github.com/Graceful-Tools/astrid-web/actions/runs/47754312566"
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 })
+    await POST(request({ action: "ready", commentWatermark: null, device: "cloud", session: "run 47754312566 · slot 2", sessionUrl: run }), { params })
+    expect(postClaimOriginComment).toHaveBeenCalledWith({
+      taskId: TASK_ID,
+      agentId: "copilot-1",
+      origin: expect.objectContaining({ device: "cloud", session: "run 47754312566 · slot 2", sessionUrl: run }),
+    })
+
+    vi.mocked(postClaimOriginComment).mockClear()
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 0 })
+    await POST(request({ action: "ready", commentWatermark: null, device: "cloud" }), { params })
+    expect(postClaimOriginComment).not.toHaveBeenCalled()
+  })
+
+  it("ADEV-676: the labels are never a gate: bad ones are dropped and the claim succeeds", async () => {
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 })
+    const response = await POST(request({ action: "ready", commentWatermark: null, device: 42, sessionUrl: "https://evil.example" }), { params })
+    expect(response.status).toBe(200)
+    const { origin } = vi.mocked(postClaimOriginComment).mock.calls.at(-1)![0]
+    expect(origin).not.toHaveProperty("device")
+    expect(origin).not.toHaveProperty("sessionUrl")
   })
 
   it("AWTD-1555 characterization: preserves the legacy success response", async () => {

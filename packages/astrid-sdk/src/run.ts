@@ -10,6 +10,7 @@ import { appendFileSync } from 'node:fs'
 import type { AstridClient } from './client.js'
 import { startCopilotSession } from './copilot-session.js'
 import type { AstridTask } from './types.js'
+import { deriveWorkerIdentity, workerIdentityFields } from './worker-identity.js'
 
 export type Harness = 'claude' | 'codex' | 'copilot' | 'custom'
 
@@ -155,7 +156,8 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
   let claimed: string | null = null
   for (const id of candidates) {
     if (options.fixall) {
-      const result = await client.claimFixallTask(id, { action: 'ready', agent: options.agent, listId: options.listId })
+      const origin = workerIdentityFields(deriveWorkerIdentity(deps.env))
+      const result = await client.claimFixallTask(id, { action: 'ready', agent: options.agent, listId: options.listId, ...origin })
       if (result.claimed) { claimed = id; break }
       log(`CLAIM_CONFLICT ${id}: ${result.error ?? 'taken'}`)
       continue

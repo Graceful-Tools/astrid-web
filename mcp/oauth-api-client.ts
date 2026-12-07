@@ -54,6 +54,10 @@ export interface ClaimTaskRequest {
   agentMailbox?: string
   /** The worker on the mailbox (ADEV-448). */
   workerId?: string
+  /** Where the claim comes from (ADEV-676): labels for the Doing card, never a gate. */
+  device?: string
+  session?: string
+  sessionUrl?: string
 }
 
 const AGENT_TASK_CLAIM_OUTCOMES = new Set([

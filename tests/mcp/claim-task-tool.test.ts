@@ -41,6 +41,8 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
 
   it('registers and proxies the atomic claim action', async () => {
     vi.stubEnv('ASTRID_AGENT_CLAIM_API', 'on')
+    vi.stubEnv('ASTRID_DEVICE_LABEL', 'Jons-MacBook-Air')
+    vi.stubEnv('ASTRID_SESSION_LABEL', 'pid 811')
     const apiResult = { outcome: 'claimed', task: { id: 'task-1', statusRole: 'doing' } }
     const fetchMock = stubFetch(apiResult)
     const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
@@ -61,8 +63,20 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
     expect(bodyOf(fetchMock)).toEqual({
       action: 'claim',
       agentMailbox: 'copilot',
+      // ADEV-676: this MCP server is one agent session; a claim says which device and session.
+      device: 'Jons-MacBook-Air',
+      session: 'pid 811',
     })
     expect(JSON.parse(result.content[0].text)).toEqual(apiResult)
+  })
+
+  it('ADEV-676: only a claim carries the device and session; a heartbeat stays as it was', async () => {
+    vi.stubEnv('ASTRID_AGENT_CLAIM_API', 'on')
+    vi.stubEnv('ASTRID_DEVICE_LABEL', 'Jons-MacBook-Air')
+    const fetchMock = stubFetch({ outcome: 'renewed', task: null })
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+    await callTool(server, 'claim_task', { taskId: 'task-1', action: 'heartbeat', agent: 'claude' })
+    expect(bodyOf(fetchMock)).toEqual({ action: 'heartbeat', agentMailbox: 'claude' })
   })
 
   it.each([

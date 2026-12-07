@@ -4,6 +4,7 @@ import { harnessAgentMailboxes } from "@/lib/ai/harness-agents"
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from "@/lib/task-status"
 import { parseAgentResumeContext, type AgentResumeContext } from '@/lib/agent-handback'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
+import { parseClaimOrigin } from '@/lib/agent-claim-origin'
 import { claimLeaseExpiry } from '@/lib/agent-task-claim'
 
 /**
@@ -129,6 +130,14 @@ export interface FixallClaimRequest {
    * no lease and only the repo-local stale-Doing sweep releases it.
    */
   lease?: boolean
+  /**
+   * Where the claim comes from (ADEV-676): the device ("cloud", "second-mac") and the session on
+   * it ("run 4775… · slot 2", "pid 811"), plus the session's run page. Posted as one comment
+   * by the claiming agent (services/agent-claim-origin.service.ts); never a gate.
+   */
+  device?: string
+  session?: string
+  sessionUrl?: string
 }
 
 export function parseFixallClaimRequest(body: unknown): FixallClaimRequest {
@@ -153,6 +162,8 @@ export function parseFixallClaimRequest(body: unknown): FixallClaimRequest {
   }
   // A pause ends a run; there is nothing to lease.
   const leased = candidate.lease === true && action !== 'pause' ? { lease: true } : {}
+  // Labels, not a gate: a bad one is dropped, never a reason to refuse the claim.
+  const labelled = action === 'pause' ? {} : parseClaimOrigin(candidate)
   let nativeDispatch: NativeCopilotDispatch | undefined
   if (candidate.nativeDispatch !== undefined) {
     const dispatch = candidate.nativeDispatch as Partial<NativeCopilotDispatch> | null
@@ -178,12 +189,12 @@ export function parseFixallClaimRequest(body: unknown): FixallClaimRequest {
     if (commentWatermark !== resume.commentWatermark) throw new Error('Resume watermark must match context')
     if (!FIXALL_CLAIM_BOARD_IDS.includes(resume.listId)) throw new Error('Resume board is not allowed')
     if (listId !== undefined && listId !== resume.listId) throw new Error('Claim board must match resume board')
-    return { action, agent, commentWatermark: resume.commentWatermark, resume, ...scope, ...leased }
+    return { action, agent, commentWatermark: resume.commentWatermark, resume, ...scope, ...leased, ...labelled }
   }
   if (commentWatermark !== undefined && commentWatermark !== null) {
     throw new Error("Ready claims must not include a comment watermark")
   }
-  return { action, commentWatermark: null, agent, ...scope, ...leased, ...(nativeDispatch ? { nativeDispatch } : {}) }
+  return { action, commentWatermark: null, agent, ...scope, ...leased, ...labelled, ...(nativeDispatch ? { nativeDispatch } : {}) }
 }
 
 export function buildAtomicFixallClaimWhere(input: {

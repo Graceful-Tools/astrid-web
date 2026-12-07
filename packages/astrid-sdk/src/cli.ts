@@ -28,6 +28,7 @@ import { AstridApiError, AstridClient, type AstridAuth } from './client.js'
 import { couldNotTell, loopQueue, markSeen, type LoopArgs } from './queue-loop.js'
 import { HARNESSES, runAgent, type Harness, type RunDeps } from './run.js'
 import { decideQueueVerdict } from './verdict.js'
+import { deriveWorkerIdentity, workerIdentityFields } from './worker-identity.js'
 
 export const EXIT = {
   /** Work to do / the write succeeded. */
@@ -253,12 +254,14 @@ async function claim(client: AstridClient, args: Parsed, io: CliIO): Promise<num
     if (resume && !watermark) throw new UsageError('claim --fixall --resume needs --watermark <comment id>')
     if (!resume && watermark) throw new UsageError('--watermark only applies to claim --fixall --resume')
     const resumeContext = resume ? readResumeContext(args) : undefined
+    const origin = workerIdentityFields(deriveWorkerIdentity(io.env))
     const result = await client.claimFixallTask(taskId, {
       action: resume ? 'resume' : 'ready',
       ...(watermark ? { commentWatermark: watermark } : {}),
       ...(resumeContext !== undefined ? { resume: resumeContext } : {}),
       ...(agent ? { agent } : {}),
       ...(args.flags.get('--list') ? { listId: args.flags.get('--list') } : {}),
+      ...origin,
     })
     if (!result.claimed) {
       // A lost race and "no active agent account" are both 409; print the

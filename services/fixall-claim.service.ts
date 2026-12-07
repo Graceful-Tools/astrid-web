@@ -13,6 +13,7 @@ import {
 import { prisma } from "@/lib/prisma"
 import { routingRefusal } from '@/services/orchestration-policy.service'
 import { recordAgentHeartbeat } from '@/services/agent-presence.service'
+import { postClaimOriginComment } from '@/services/agent-claim-origin.service'
 import { pendingAgentHandback } from '@/lib/agent-handback'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
@@ -64,7 +65,11 @@ export async function claimFixallTask(
   // recordAgentHeartbeat never throws.
   if (result.status === 'claimed' && claim.action !== 'pause') {
     const agent = await prisma.user.findUnique({ where: { email: result.assigneeEmail }, select: { id: true } })
-    if (agent) await recordAgentHeartbeat({ agentId: agent.id, taskId })
+    if (agent) {
+      await recordAgentHeartbeat({ agentId: agent.id, taskId })
+      // Which device and session picked it up (ADEV-676). Never throws.
+      await postClaimOriginComment({ taskId, agentId: agent.id, origin: claim })
+    }
   }
   return result
 }

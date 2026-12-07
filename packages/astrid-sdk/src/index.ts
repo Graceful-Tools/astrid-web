@@ -60,3 +60,4 @@ export { runAgent, buildPrompt, harnessArgv, HARNESSES, type Harness, type RunOp
 export { runCli, EXIT, USAGE, type CliIO } from './cli.js'
 
 export { resolveApiBase, resolveOrigin } from './config/api-base.js'
+export { cleanWorkerLabel, deriveWorkerIdentity, workerIdentityFields, WORKER_LABEL_MAX, type WorkerIdentity } from './worker-identity.js'

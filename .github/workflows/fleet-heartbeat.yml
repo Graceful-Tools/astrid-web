@@ -9,8 +9,13 @@ name: Fleet heartbeat
 # Decisions: scripts/lib/fleet-heartbeat.ts. Filing: scripts/check-fleet-heartbeat.ts.
 
 on:
+  # GitHub throttles this schedule badly for this repository (one run in the first 11 hours), so
+  # the Vercel waiting-settle cron also sends a `fleet-heartbeat` repository_dispatch each hour
+  # (ADEV-676, services/fleet-heartbeat-dispatch.service.ts). The schedule stays as the fallback.
   schedule:
     - cron: '41 * * * *'
+  repository_dispatch:
+    types: [fleet-heartbeat]
   workflow_dispatch:
 
 # Least privilege (ADEV-374): it reads nothing from the repository beyond the checkout.
