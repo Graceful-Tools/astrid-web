@@ -263,7 +263,8 @@
       "attentionLabel": "Нужно ваше участие",
       "attentionAgentStalled": "Агент остановился, не закончив · {age}",
       "attentionAgentWakeCapped": "Агенты будили друг друга · {age}",
-      "attentionAgentQuestion": "Новый вопрос"
+      "attentionAgentQuestion": "Новый вопрос",
+      "attentionWaitingOnYou": "Ждёт вас · {age}"
     },
     "dropToPlaceFirst": "Перетащите сюда, чтобы разместить первую задачу",
     "decision": {

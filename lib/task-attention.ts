@@ -71,13 +71,18 @@ export interface TaskAttention {
   at: string | null
 }
 
+/** The lanes a card can ask for a person in: the Inbox, and Ready for an agent's handover (ADEV-647). */
+function asksInLane(statusRole: string | null | undefined): boolean {
+  return (statusRole ?? null) === null || statusRole === 'ready'
+}
+
 /**
- * The attention a card shows, or null. Answers only for an open Inbox card (no status, not
- * completed): the fields are cleared when a task leaves the Inbox, and this guard means a row
- * some other write path moved without clearing them still draws nothing.
+ * The attention a card shows, or null. Answers only for an open Inbox or Ready card (not
+ * completed): the fields are cleared when a task moves on, and this guard means a row some other
+ * write path moved without clearing them still draws nothing.
  */
 export function taskAttention(task: AttentionTask): TaskAttention | null {
-  if (task.completed || (task.statusRole ?? null) !== null) return null
+  if (task.completed || !asksInLane(task.statusRole)) return null
   if (!isTaskAttentionReason(task.attentionReason)) return null
   const time = task.attentionAt ? new Date(task.attentionAt).getTime() : NaN
   return { reason: task.attentionReason, at: Number.isNaN(time) ? null : new Date(time).toISOString() }
@@ -103,7 +108,7 @@ export function attentionClearFor(
 /**
  * A hand-back to a person is astrid-core's `handBack` write: no status, assigned to a person. It
  * carries `agent_question`, so the card floats and says why (ADEV-505). An agent's write counts
- * when it lands in the Inbox with a person. A person's counts when they give an Inbox task to
+ * when it lands in the Inbox or Ready with a person (Ready is a merge card's handover, ADEV-647). A person's counts when they give an Inbox task to
  * someone other than themselves and than whoever held it (ADEV-539, "@jon can you help?"); a
  * person parking their own note, or an agent talking to an agent, asked nobody anything. Null
  * when the update is not a hand-back.
@@ -123,7 +128,7 @@ export function attentionSetFor(
   if (data.completed === true || typeof data.assigneeId !== 'string' || !data.assigneeId) return null
   const set = { attentionReason: 'agent_question' as const, attentionAt: input.now ?? new Date() }
   if (input.actorIsAgent) {
-    if (!Object.hasOwn(data, 'statusRole') || (data.statusRole ?? null) !== null) return null
+    if (!Object.hasOwn(data, 'statusRole') || !asksInLane(data.statusRole as string | null | undefined)) return null
     return set
   }
   if (!input.existing || !input.actorId) return null

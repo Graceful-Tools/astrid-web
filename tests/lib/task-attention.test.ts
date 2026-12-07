@@ -76,7 +76,7 @@ describe('stuck task escalation: what a card shows', () => {
 
   it('answers only for an open Inbox card with a known reason', () => {
     expect(taskAttention(flagged)).toEqual({ reason: 'agent_stalled', at: at(5).toISOString() })
-    expect(taskAttention({ ...flagged, statusRole: 'ready' })).toBeNull()
+    expect(taskAttention({ ...flagged, statusRole: 'doing' })).toBeNull()
     expect(taskAttention({ ...flagged, completed: true })).toBeNull()
     expect(taskAttention({ ...flagged, attentionReason: 'something_newer' })).toBeNull()
     expect(taskAttention({ completed: false, statusRole: null })).toBeNull()
@@ -120,7 +120,7 @@ describe('ADEV-505: an agent hand-back carries agent_question', () => {
   it('does not when a person writes it, the assignee is an agent, or the write is not a hand-back', () => {
     expect(attentionSetFor(handBack, { ...agentWrites, actorIsAgent: false })).toBeNull() // no actor/existing given
     expect(attentionSetFor(handBack, { ...agentWrites, assigneeIsPerson: false })).toBeNull()
-    expect(attentionSetFor({ statusRole: 'ready', assigneeId: 'jon' }, agentWrites)).toBeNull()
+    expect(attentionSetFor({ statusRole: 'doing', assigneeId: 'jon' }, agentWrites)).toBeNull()
     expect(attentionSetFor({ assigneeId: 'jon' }, agentWrites)).toBeNull()
     expect(attentionSetFor({ statusRole: null, assigneeId: 'jon', completed: true }, agentWrites)).toBeNull()
   })
@@ -140,6 +140,30 @@ describe('ADEV-505: an agent hand-back carries agent_question', () => {
   it('draws on an open Inbox card and ends when the task gets a status', () => {
     const card = { statusRole: null, completed: false, attentionReason: 'agent_question', attentionAt: at(0) }
     expect(taskAttention(card)?.reason).toBe('agent_question')
-    expect(attentionClearFor(card, { statusRole: 'ready' })).toEqual({ attentionReason: null, attentionAt: null })
+    expect(attentionClearFor(card, { statusRole: 'doing' })).toEqual({ attentionReason: null, attentionAt: null })
+  })
+})
+
+describe('ADEV-647: an agent handing a person a task in Ready is waiting on them', () => {
+  const agentWrites = { actorIsAgent: true, assigneeIsPerson: true, now: at(0) }
+  const mergeCard = { statusRole: 'ready', assigneeId: 'jon' }
+
+  it('sets agent_question on the merge-card handover write', () => {
+    expect(attentionSetFor(mergeCard, agentWrites)).toEqual({ attentionReason: 'agent_question', attentionAt: at(0) })
+    expect(attentionSetFor(mergeCard, { ...agentWrites, assigneeIsPerson: false })).toBeNull()
+  })
+
+  it('draws on an open Ready card and floats first in Ready', () => {
+    const card = { statusRole: 'ready', completed: false, attentionReason: 'agent_question', attentionAt: at(0) }
+    expect(taskAttention(card)?.reason).toBe('agent_question')
+    expect(floatAttentionFirst([{ id: 'a', statusRole: 'ready' }, { id: 'b', ...card }]).map(c => c.id)).toEqual(['b', 'a'])
+  })
+
+  it('clears when the task moves to Doing, is completed or leaves the person', () => {
+    const card = { attentionReason: 'agent_question', assigneeId: 'jon' }
+    const cleared = { attentionReason: null, attentionAt: null }
+    expect(attentionClearFor(card, { statusRole: 'doing' })).toEqual(cleared)
+    expect(attentionClearFor(card, { completed: true })).toEqual(cleared)
+    expect(attentionClearFor(card, { assigneeId: 'ai-agent-claude' })).toEqual(cleared)
   })
 })
