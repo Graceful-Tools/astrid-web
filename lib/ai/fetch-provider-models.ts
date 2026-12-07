@@ -1,4 +1,5 @@
 import { createLogger } from '@/lib/logger'
+import { secretFingerprint } from '@/lib/secret-display'
 
 const log = createLogger('ai.fetch-provider-models')
 
@@ -21,8 +22,9 @@ export async function fetchProviderModels(
   service: 'claude' | 'openai' | 'gemini' | 'copilot' | 'muse',
   apiKey: string
 ): Promise<string[]> {
-  // Cache key uses first 8 chars of key to scope per-key without storing the full key
-  const cacheKey = `${service}:${apiKey.substring(0, 8)}`
+  // Scope the cache per key without storing it. A fingerprint, not a prefix: a prefix leaks part of
+  // the key and collides across keys sharing a vendor prefix (`sk-ant-a…`) (ADEV-652).
+  const cacheKey = `${service}:${secretFingerprint(apiKey)}`
   const cached = modelCache.get(cacheKey)
   if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS) {
     return cached.models

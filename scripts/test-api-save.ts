@@ -1,3 +1,4 @@
+import { describeSecret } from '../lib/secret-display'
 /**
  * Test API Key Saving Flow
  * Debug the API key save endpoint
@@ -43,7 +44,7 @@ async function testAPISave() {
 
   if (process.env.ENCRYPTION_KEY) {
     console.log('Key length:', process.env.ENCRYPTION_KEY.length)
-    console.log('Key preview:', process.env.ENCRYPTION_KEY.substring(0, 8) + '...')
+    console.log('Key:', describeSecret(process.env.ENCRYPTION_KEY))
   }
 
   // Test encryption functions

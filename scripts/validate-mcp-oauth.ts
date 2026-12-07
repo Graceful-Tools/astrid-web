@@ -15,6 +15,7 @@
 import path from 'path'
 import fs from 'fs'
 import { loadScriptEnv } from './lib/load-env'
+import { describeSecret } from '../lib/secret-display'
 
 loadScriptEnv()
 
@@ -89,7 +90,7 @@ async function validateEnvironmentVariables(): Promise<ValidationResult> {
   for (const { key, description } of required) {
     const value = process.env[key]
     if (value) {
-      details.push(`✅ ${description} (${key}): ${value.substring(0, 20)}...`)
+      details.push(`✅ ${description} (${key}): ${describeSecret(value)}`)
     } else {
       details.push(`❌ ${description} (${key}): MISSING`)
       allValid = false

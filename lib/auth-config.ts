@@ -142,7 +142,7 @@ const customAdapter = {
     if (process.env.NODE_ENV === "development") {
       log.info({
         userId: session.userId,
-        sessionToken: session.sessionToken?.substring(0, 10) + "...",
+        hasSessionToken: Boolean(session.sessionToken),
         expires: session.expires
       }, "[Auth] CreateSession called:")
     }
