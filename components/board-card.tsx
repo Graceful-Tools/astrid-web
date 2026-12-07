@@ -109,7 +109,7 @@ export function BoardCard({
             <BoardCompletedOnPill task={task} />
           ) : taskAttention(task) ? (
             /* The server put this card in front of a person; it says why (docs/specs/STUCK_TASK_ESCALATION.md). */
-            <BoardAttentionLine task={task} />
+            <BoardAttentionLine task={task} currentUserId={currentUserId} />
           ) : isIdea ? (
             /* An idea is an open Inbox card (ADEV-280); draws nothing outside Project Mode. */
             <EstimateControl taskId={task.id} projectId={task.lists?.find(list => list.projectId)?.projectId} compact />

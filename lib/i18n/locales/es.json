@@ -263,7 +263,8 @@
       "attentionLabel": "Te necesita",
       "attentionAgentStalled": "El agente se detuvo sin terminar · {age}",
       "attentionAgentWakeCapped": "Los agentes se despertaban entre sí · {age}",
-      "attentionAgentQuestion": "Nueva pregunta"
+      "attentionAgentQuestion": "Nueva pregunta",
+      "attentionWaitingOnYou": "Esperando por ti · {age}"
     },
     "dropToPlaceFirst": "Suelta aquí para colocar la primera tarea",
     "decision": {

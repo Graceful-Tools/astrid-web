@@ -65,14 +65,15 @@ Select-String -Path $localEnv -Pattern $prodKey | Where-Object { $_.Line -match 
 }
 
 Write-Host 'Agent GitHub identity (Astrid Agent Coder app, ADEV-563)'
-cmdkey /list:astrid-agent-coder-key *> $null
-if (-not (cmdkey /list:astrid-agent-coder-key | Select-String 'astrid-agent-coder-key')) {
+# Asked through CredRead, not by grepping cmdkey: cmdkey prints the target's name in its header even
+# when it then says "* NONE *", so that check was always true and this never prompted (ADEV-651).
+# Stored by -StoreKey as UTF-8: as UTF-16 (cmdkey) the key exceeds Credential Manager's 2,560 bytes.
+if ((pwsh ./scripts/agent-gh-token.ps1 -HasKey) -ne 'yes') {
   $id = Read-Host '  Coder app id'
   $pemPath = Read-Host '  Coder app private key file (.pem path)'
   if ($id -and (Test-Path $pemPath)) {
-    cmdkey /generic:astrid-agent-coder-app-id /user:astrid /pass:$id | Out-Null
-    cmdkey /generic:astrid-agent-coder-key /user:astrid /pass:((Get-Content $pemPath -Raw) -replace "`r?`n", '\n') | Out-Null
-    Write-Host '  stored in Credential Manager. Delete the .pem now.'
+    pwsh ./scripts/agent-gh-token.ps1 -StoreKey $pemPath -AppId $id
+    if ($LASTEXITCODE -eq 0) { Write-Host '  Delete the .pem now.' }
   }
 }
 pwsh ./scripts/agent-gh-token.ps1 -Check *> $null

@@ -64,6 +64,50 @@ export async function needsMac(task: ClaimCandidate, comments: CommentReader): P
   }
 }
 
+/**
+ * ADEV-655: the Astrid Agent Coder app holds no `workflows` permission, so no cloud run can push a
+ * change under `.github/workflows/`. A run whose push is refused for that comments
+ * `NEEDS-WORKFLOW-PUSH: <branch or patch>` and hands the task to the board owner in Ready. Without
+ * a guard the next run claimed it again, rebuilt the change and failed at push (12 runs, 129
+ * minutes in one week). Agents skip a task whose newest marker has no person's comment after it.
+ */
+export const NEEDS_WORKFLOW_PUSH_MARKER = 'NEEDS-WORKFLOW-PUSH:'
+
+export interface WorkflowPushComment extends ClaimComment {
+  systemEventType?: string | null
+  author?: { isAIAgent?: boolean | null } | null
+}
+
+/** True while the newest agent marker stands unanswered. A person's later comment lifts it. */
+export function holdsForWorkflowPush(comments: readonly WorkflowPushComment[]): boolean {
+  const time = (comment: WorkflowPushComment) => {
+    const at = comment.createdAt ? new Date(comment.createdAt).getTime() : NaN
+    return Number.isNaN(at) ? 0 : at
+  }
+  const markers = comments.filter(
+    c => c.author?.isAIAgent === true && (c.content ?? '').trimStart().startsWith(NEEDS_WORKFLOW_PUSH_MARKER),
+  )
+  if (markers.length === 0) return false
+  const newest = Math.max(...markers.map(time))
+  return !comments.some(c => c.author?.isAIAgent === false && !c.systemEventType && time(c) > newest)
+}
+
+/** Does the planned diff touch `.github/workflows/`? The strategy step stops before building it. */
+export function touchesWorkflowFiles(paths: readonly string[]): boolean {
+  return paths.some(p => p.replace(/^\.?\//, '').startsWith('.github/workflows/'))
+}
+
+/** FAIL-OPEN: a comment read that errors does not hold the task. */
+export async function needsWorkflowPush(task: ClaimCandidate, comments: CommentReaderOf<WorkflowPushComment>): Promise<boolean> {
+  try {
+    return holdsForWorkflowPush(await comments(task))
+  } catch {
+    return false
+  }
+}
+
+type CommentReaderOf<T> = (task: ClaimCandidate) => Promise<readonly T[]>
+
 /** The local /fixall takes `needs-mac` tasks first; the rest keep the queue's order. */
 export async function needsMacFirst<T extends ClaimCandidate>(tasks: readonly T[], comments: CommentReader): Promise<T[]> {
   const flags = await Promise.all(tasks.map(task => needsMac(task, comments)))

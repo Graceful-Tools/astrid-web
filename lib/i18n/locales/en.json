@@ -263,7 +263,8 @@
       "attentionLabel": "Needs you",
       "attentionAgentStalled": "Agent stopped without finishing · {age}",
       "attentionAgentWakeCapped": "Agents kept waking each other · {age}",
-      "attentionAgentQuestion": "New question"
+      "attentionAgentQuestion": "New question",
+      "attentionWaitingOnYou": "Waiting on you · {age}"
     },
     "dropToPlaceFirst": "Drop here to place the first task",
     "decision": {

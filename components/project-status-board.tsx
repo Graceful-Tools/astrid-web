@@ -345,7 +345,7 @@ export function ProjectStatusBoard({
           // Inbox cards the server escalated come first, whatever the list's sort (lib/task-attention.ts).
           const tasksForColumn = isDoneColumn
             ? sortDoneColumnTasks(filterDoneSince(inColumn, doneSince))
-            : column.kind === 'inbox' ? floatAttentionFirst(inColumn) : inColumn
+            : column.kind === 'inbox' || column.id === 'ready' ? floatAttentionFirst(inColumn) : inColumn
 
           return (
             <BoardColumn

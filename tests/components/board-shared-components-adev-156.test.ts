@@ -32,6 +32,6 @@ describe('ADEV-156: both boards render the shared BoardColumn and BoardCard', ()
     expect(board).toMatch(/liveFilters/)
     // The Done sort is the swimlane builder's; the empty-state art is the shared column's.
     expect(read('lib/project-board-rows.ts')).toMatch(/sortDoneColumnTasks/)
-    expect(read('components/board-column.tsx')).toMatch(/empathyFrameSrc\(/)
+    expect(read('components/board-column.tsx')).toMatch(/empathyBoardArt\(/)
   })
 })

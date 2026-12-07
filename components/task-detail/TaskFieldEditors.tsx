@@ -439,7 +439,7 @@ export function TaskFieldEditors({
                 {tempWhen ? (locale && locale !== 'en' ? tempWhen.toLocaleDateString(locale, { dateStyle: 'long' }) : format(tempWhen, "PPP")) : t('tasks.detail.selectDate')}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0">
+            <PopoverContent className="w-auto p-0 max-h-(--radix-popover-content-available-height) overflow-y-auto" /* scroll: "No date" stays reachable on short viewports (ADEV-664) */>
               <div className="p-3 border-b border-theme-surface">
                 <div className="grid grid-cols-3 gap-2">
                   <Button

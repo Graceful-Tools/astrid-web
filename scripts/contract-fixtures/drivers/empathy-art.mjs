@@ -65,6 +65,7 @@ const COLUMNS = [
   { completed: true, statusRole: 'doing' },
   { completed: false, statusRole: 'custom' },
   { completed: false, statusRole: 'review' },
+  { completed: false, statusRole: 'results' },
 ]
 
 process.stdout.write(JSON.stringify({

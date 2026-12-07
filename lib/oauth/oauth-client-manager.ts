@@ -599,7 +599,8 @@ export async function regenerateClientSecret(
 
   await prisma.oAuthClient.update({
     where: { id: client.id },
-    data: { clientSecret: newSecretHash },
+    // ADEV-657: regenerate is the emergency kill, so it also ends any overlap.
+    data: { clientSecret: newSecretHash, previousClientSecret: null, previousSecretExpiresAt: null },
   })
 
   return newSecret

@@ -12,10 +12,37 @@ import { EMPATHY_METAPHORS, EMPATHY_STATES, type EmpathyMetaphor, type EmpathySt
 export const EMPATHY_ART_MANIFEST_VERSION = 1
 export const EMPATHY_ART_PUBLIC_PATH = '/images/empathy-art'
 
-export interface EmpathyArtFrameRecord {
+interface FileRecord {
+  file: string
+  sha256: string
+  bytes: number
+}
+
+/** A marker that moves (ADEV-604): Inbox's bulb blinks, Doing's gear turns, Waiting's sand runs. */
+export type EmpathyMarker = 'bulb' | 'gear' | 'hourglass'
+
+export interface EmpathyArtFrameRecord extends FileRecord {
   metaphor: EmpathyMetaphor
   state: EmpathyState
-  file: string
+  /** The marker painted in this frame, when it is one that moves. */
+  marker?: EmpathyMarker
+  /** The same frame with no marker, for an app that draws the marker moving over it. */
+  bare?: FileRecord
+}
+
+export interface EmpathyArtSpriteRecord extends FileRecord {
+  name: string
+}
+
+/** Where the marker sits, as fractions of the frame's side, from its top-left corner. */
+export interface EmpathyMarkerBox {
+  left: number
+  top: number
+  size: number
+}
+
+interface WireFile {
+  url: string
   sha256: string
   bytes: number
 }
@@ -25,29 +52,50 @@ export interface EmpathyArtManifest {
   revision: string
   metaphors: readonly EmpathyMetaphor[]
   states: readonly EmpathyState[]
-  frames: Array<{ metaphor: EmpathyMetaphor; state: EmpathyState; url: string; sha256: string; bytes: number }>
+  frames: Array<WireFile & { metaphor: EmpathyMetaphor; state: EmpathyState; marker?: EmpathyMarker; bare?: WireFile }>
+  /** The moving markers (ADEV-604). Additive: a client that ignores it draws `url`, which has the
+   * marker painted in, and shows the same picture standing still. */
+  markers: {
+    box: EmpathyMarkerBox
+    /** Each marker's sprites by name, the first being the one painted into the frame. */
+    sprites: Record<EmpathyMarker, string[]>
+    files: Array<WireFile & { name: string }>
+  }
 }
 
 export const EMPATHY_ART_FRAMES = framesFile.frames as EmpathyArtFrameRecord[]
+export const EMPATHY_ART_SPRITES = framesFile.sprites as EmpathyArtSpriteRecord[]
+export const EMPATHY_MARKER_BOX = framesFile.markerBox as EmpathyMarkerBox
+export const EMPATHY_MARKER_SPRITES = framesFile.markerSprites as Record<EmpathyMarker, string[]>
 
-/** sha256 over the frames' metaphor, state and content hash, in manifest order. */
+/** sha256 over every file the manifest names (frames, bare frames, sprites) and the marker box,
+ * in manifest order, so a client refetches whenever any of them changes. */
 export const EMPATHY_ART_REVISION = createHash('sha256')
-  .update(EMPATHY_ART_FRAMES.map(frame => `${frame.metaphor}/${frame.state}/${frame.sha256}`).join('\n'))
+  .update([
+    ...EMPATHY_ART_FRAMES.map(frame => `${frame.metaphor}/${frame.state}/${frame.sha256}${frame.bare ? `/bare/${frame.bare.sha256}` : ''}`),
+    ...EMPATHY_ART_SPRITES.map(sprite => `marker/${sprite.name}/${sprite.sha256}`),
+    `box/${EMPATHY_MARKER_BOX.left}/${EMPATHY_MARKER_BOX.top}/${EMPATHY_MARKER_BOX.size}`,
+  ].join('\n'))
   .digest('hex')
 
 export function buildEmpathyArtManifest(baseUrl: string): EmpathyArtManifest {
   const origin = baseUrl.replace(/\/+$/, '')
+  const wire = ({ file, sha256, bytes }: FileRecord): WireFile => ({ url: `${origin}${EMPATHY_ART_PUBLIC_PATH}/${file}`, sha256, bytes })
   return {
     version: EMPATHY_ART_MANIFEST_VERSION,
     revision: EMPATHY_ART_REVISION,
     metaphors: EMPATHY_METAPHORS,
     states: EMPATHY_STATES,
-    frames: EMPATHY_ART_FRAMES.map(({ metaphor, state, file, sha256, bytes }) => ({
+    frames: EMPATHY_ART_FRAMES.map(({ metaphor, state, marker, bare, ...file }) => ({
       metaphor,
       state,
-      url: `${origin}${EMPATHY_ART_PUBLIC_PATH}/${file}`,
-      sha256,
-      bytes,
+      ...wire(file),
+      ...(marker && bare ? { marker, bare: wire(bare) } : {}),
     })),
+    markers: {
+      box: EMPATHY_MARKER_BOX,
+      sprites: EMPATHY_MARKER_SPRITES,
+      files: EMPATHY_ART_SPRITES.map(({ name, ...file }) => ({ name, ...wire(file) })),
+    },
   }
 }

@@ -542,7 +542,7 @@ export async function buildAgentQueue({
   const boardOf = new Map(offered.map(entry => [entry.task.id, entry.boardListId]))
 
   const projectGoals = await collectProjectGoals(queued)
-  const requestedFrom = await loadRequestedFrom(queued.map(task => task.id))
+  const requestedFrom = await loadRequestedFrom(queued.map(task => task.id), userId)
 
   // Ideas follow unassigned Ready work's bound exactly: a board the caller is on, routed to this agent.
   const inbox = unassignedOnOwnBoard && listId

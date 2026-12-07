@@ -263,7 +263,8 @@
       "attentionLabel": "あなたの対応が必要",
       "attentionAgentStalled": "エージェントが完了せずに停止 · {age}",
       "attentionAgentWakeCapped": "エージェント同士が起こし合っていました · {age}",
-      "attentionAgentQuestion": "新しい質問"
+      "attentionAgentQuestion": "新しい質問",
+      "attentionWaitingOnYou": "あなたを待っています · {age}"
     },
     "dropToPlaceFirst": "ここにドロップして最初のタスクを配置",
     "decision": {

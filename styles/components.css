@@ -397,76 +397,85 @@ html, body {
   width: var(--empty-art);
 }
 
-/* Doing and Waiting lay a badge over the frame's top-right corner, covering the progress bar and
-   clock the art bakes in: a turning gear, an hourglass that pours and flips. The patch takes the
-   theme's surface and primary-text tokens (ADEV-533): a white gear on dark, a black one elsewhere. Reduced motion stills both through the stylesheet's one rule. */
-.board-empty-badge {
+/* The moving marker over an empty column's frame (ADEV-604). The column draws the frame without
+   its marker and this lays the 3D sprites in the square the still frame has it painted in (left,
+   top and width come from the manifest's box). No patch: the sprite is the picture. Every sprite
+   but the first is hidden until its keyframes show it, so reduced motion, which stops every
+   animation, leaves the still pose: the lit bulb, the gear, the half-run hourglass. */
+.empathy-marker {
   position: absolute;
-  top: 1%;
-  left: 71%;
-  width: 27%;
   aspect-ratio: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 20%;
-  background: rgb(var(--astrid-surface));
-  color: rgb(var(--astrid-text-primary));
+  pointer-events: none;
 }
 
-.board-empty-badge svg {
-  width: 80%;
-  height: 80%;
-  overflow: visible;
+.empathy-marker-turn,
+.empathy-marker img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
 }
 
-.board-empty-badge-gear {
-  animation: board-symbol-gear-turn var(--board-empty-gear-turn) linear infinite;
+.empathy-marker img:not([data-sprite="0"]) {
+  opacity: 0;
 }
 
-.board-empty-badge-hourglass {
-  animation: board-empty-hourglass-flip var(--board-empty-hourglass-cycle) ease-in-out infinite;
+.empathy-marker-gear img {
+  animation: board-symbol-gear-turn var(--empathy-marker-cycle) linear infinite;
+  animation-delay: var(--empathy-marker-delay);
 }
 
-.board-empty-sand-top,
-.board-empty-sand-bottom,
-.board-empty-sand-stream {
-  transform-box: fill-box;
-  transform-origin: 50% 100%;
+/* The bulb: lit, then a double flicker off and back. */
+.empathy-marker-bulb img[data-sprite="1"] {
+  animation: empathy-bulb-off var(--empathy-marker-cycle) linear infinite;
+  animation-delay: var(--empathy-marker-delay);
 }
 
-.board-empty-sand-top {
-  animation: board-empty-sand-drain var(--board-empty-hourglass-cycle) linear infinite;
+@keyframes empathy-bulb-off {
+  0%, 74% { opacity: 0; }
+  76%, 80% { opacity: 1; }
+  82%, 85% { opacity: 0; }
+  87%, 91% { opacity: 1; }
+  93%, 100% { opacity: 0; }
 }
 
-.board-empty-sand-bottom {
-  animation: board-empty-sand-fill var(--board-empty-hourglass-cycle) linear infinite;
+/* The hourglass: full, half, run through, then it turns over, and run through upside down is
+   full again, so the loop restarts without a jump. Sprites: 0 half, 1 full, 2 empty. */
+.empathy-marker-hourglass .empathy-marker-turn {
+  animation: empathy-hourglass-turn var(--empathy-marker-cycle) ease-in-out infinite;
+  animation-delay: var(--empathy-marker-delay);
 }
 
-.board-empty-sand-stream {
-  animation: board-empty-sand-stream var(--board-empty-hourglass-cycle) linear infinite;
+.empathy-marker-hourglass img {
+  animation-duration: var(--empathy-marker-cycle);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+  animation-delay: var(--empathy-marker-delay);
 }
 
-/* Pour for 80% of the cycle and flip over the last 15%; the glass is symmetric, so the loop
-   restarts without a visible jump. */
-@keyframes board-empty-hourglass-flip {
-  0%, 85% { transform: rotate(0deg); }
-  100% { transform: rotate(180deg); }
+.empathy-marker-hourglass img[data-sprite="1"] { animation-name: empathy-hourglass-full; }
+.empathy-marker-hourglass img[data-sprite="0"] { animation-name: empathy-hourglass-half; }
+.empathy-marker-hourglass img[data-sprite="2"] { animation-name: empathy-hourglass-empty; }
+
+@keyframes empathy-hourglass-full {
+  0%, 24% { opacity: 1; }
+  27%, 100% { opacity: 0; }
 }
 
-@keyframes board-empty-sand-drain {
-  0% { transform: scaleY(1); }
-  80%, 100% { transform: scaleY(0); }
+@keyframes empathy-hourglass-half {
+  0%, 24% { opacity: 0; }
+  27%, 48% { opacity: 1; }
+  51%, 100% { opacity: 0; }
 }
 
-@keyframes board-empty-sand-fill {
-  0% { transform: scaleY(0); }
-  80%, 100% { transform: scaleY(1); }
+@keyframes empathy-hourglass-empty {
+  0%, 48% { opacity: 0; }
+  51%, 100% { opacity: 1; }
 }
 
-@keyframes board-empty-sand-stream {
-  0%, 78% { opacity: 1; }
-  80%, 100% { opacity: 0; }
+@keyframes empathy-hourglass-turn {
+  0%, 78% { transform: rotate(0deg); }
+  96%, 100% { transform: rotate(180deg); }
 }
 
 .board-empty-bubble {

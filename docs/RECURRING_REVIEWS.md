@@ -20,7 +20,7 @@ Why this shape (ADEV-650, 2026-12-06):
 |---|---|---|---|---|
 | `[recurring] Production advisories` | Is anything we ship carrying a known advisory? | [`scripts/recurring/production-advisories.prompt.md`](../scripts/recurring/production-advisories.prompt.md) | weekly | any harness with npm and network |
 | `[recurring] Deep review — both repos` | Has the code drifted from our security, architecture, contract, performance, hygiene or documentation rules? | [`scripts/weekly-deep-review.prompt.md`](../scripts/weekly-deep-review.prompt.md) | weekly | a Mac session: sibling astrid-ios / astrid-core checkouts; production traffic needs Jon's interactive MacBook |
-| `[recurring] Test suite audit` | Is the test suite catching regressions cheaply, and where is it not? | [`scripts/recurring/test-suite-audit.prompt.md`](../scripts/recurring/test-suite-audit.prompt.md) | every 2 weeks | `gh` (run history); the cloud worker's allowlist excludes `gh run` |
+| `[recurring] Test suite audit` | Is the test suite catching regressions cheaply, and where is it not? | [`scripts/recurring/test-suite-audit.prompt.md`](../scripts/recurring/test-suite-audit.prompt.md) | every 2 weeks (`custom`, `unit: "weeks"`, `interval: 2`; `weekdays` is required, and the API refuses a weekly pattern without it, ADEV-667) | `gh` (run history); the cloud worker's allowlist excludes `gh run` |
 | `[recurring] Workflow audit` | Where did agent work lose time or fail last week, and what one change prevents it? | [`scripts/recurring/workflow-audit.prompt.md`](../scripts/recurring/workflow-audit.prompt.md) | weekly | `gh` (run history and logs), local transcripts; a Mac session |
 
 ### Who owns what, in short
