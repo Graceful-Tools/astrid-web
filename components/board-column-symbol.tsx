@@ -11,6 +11,7 @@
  */
 import React from "react"
 import type { BoardColumnSymbolName } from "@/lib/board-column-symbol"
+import type { EmpathyMarker as EmpathyMarkerKind, EmpathyMarkerBox } from "@/lib/empathy-art/manifest"
 
 export const GEAR_TURN_MS = 8000
 export const HOURGLASS_CYCLE_MS = 5000
@@ -81,32 +82,44 @@ function Glyph({ name }: { name: BoardColumnSymbolName }) {
 }
 
 /**
- * The badge an empty Doing or Waiting column lays over the mascot frame's top-right corner
- * (ADEV-501). The frames bake in a progress bar (Doing) and a clock (Waiting); a patch the colour
- * of the frame's background covers them and a living picture takes their place: a gear that turns,
- * an hourglass whose sand pours and which then flips. Both stand still under
- * `prefers-reduced-motion` (`.board-empty-badge-*` in styles/components.css).
+ * The moving marker over an empty column's frame (ADEV-604): Inbox's bulb blinks, Doing's gear
+ * turns, Waiting's hourglass runs through its sand and flips. The column draws the frame without
+ * its marker (`bareSrc`) and this lays the marker's 3D sprites in the very square the still frame
+ * has it painted in, so nothing shows through and the picture is the same one, moving. It replaces
+ * ADEV-501's flat gear and hourglass on a patch. Every marker on the page keeps the same time, and
+ * all stand still under `prefers-reduced-motion`, showing the painted pose (`.empathy-marker-*` in
+ * styles/components.css).
  */
-export function BoardEmptyBadge({ name }: { name: "doing" | "waiting" }) {
+export const BULB_BLINK_MS = 4000
+
+export function EmpathyMarker({
+  kind,
+  sprites,
+  box,
+}: {
+  kind: EmpathyMarkerKind
+  /** The marker's sprites, the first being the still pose: bulb lit/off, gear, hourglass half/full/empty. */
+  sprites: string[]
+  box: EmpathyMarkerBox
+}) {
+  // Read once on mount: a server render and the first client render must agree.
+  const [now, setNow] = React.useState<number | null>(null)
+  React.useEffect(() => setNow(Date.now()), [])
+  const cycle = kind === "gear" ? GEAR_TURN_MS : kind === "hourglass" ? HOURGLASS_CYCLE_MS : BULB_BLINK_MS
+  const style = {
+    left: `${box.left * 100}%`,
+    top: `${box.top * 100}%`,
+    width: `${box.size * 100}%`,
+    "--empathy-marker-cycle": `${cycle}ms`,
+    ...(now !== null ? { "--empathy-marker-delay": `${-(now % cycle)}ms` } : {}),
+  } as React.CSSProperties
   return (
-    <span data-testid="board-empty-badge" data-symbol={name} aria-hidden="true" className="board-empty-badge">
-      <svg
-        viewBox="0 0 24 24"
-        className={name === "doing" ? "board-empty-badge-gear" : "board-empty-badge-hourglass"}
-        style={{
-          "--board-empty-gear-turn": `${GEAR_TURN_MS}ms`,
-          "--board-empty-hourglass-cycle": `${HOURGLASS_CYCLE_MS}ms`,
-        } as React.CSSProperties}
-      >
-        <Glyph name={name} />
-        {name === "waiting" ? (
-          <g stroke="none" fill="currentColor">
-            <polygon className="board-empty-sand-top" points="8.6,5 15.4,5 12,11.6" />
-            <rect className="board-empty-sand-stream" x="11.7" y="12" width="0.6" height="6.5" />
-            <polygon className="board-empty-sand-bottom" points="8,20.4 16,20.4 12,14.6" />
-          </g>
-        ) : null}
-      </svg>
+    <span data-testid="empathy-marker" data-marker={kind} aria-hidden="true" className={`empathy-marker empathy-marker-${kind}`} style={style}>
+      <span className="empathy-marker-turn">
+        {sprites.map((src, index) => (
+          <img key={src} src={src} alt="" draggable={false} data-sprite={index} />
+        ))}
+      </span>
     </span>
   )
 }

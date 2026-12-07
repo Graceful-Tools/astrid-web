@@ -12,7 +12,7 @@ import { buildTaskList } from '../fixtures/domain'
 import { ProjectStatusBoard } from '@/components/project-status-board'
 import { AstridEmptyState } from '@/components/ui/astrid-empty-state'
 import { ASTRID_ICON, BRAND } from '@/lib/brand/config'
-import { empathyFrameSrc } from '@/lib/empathy-art/board'
+import { EMPATHY_MARKER_BOX, empathyBoardArt, empathyFrameSrc } from '@/lib/empathy-art/board'
 import { empathyMetaphorFor } from '@/lib/empathy-art/rules'
 
 type Outcome = 'load' | 'error' | 'pending'
@@ -63,27 +63,37 @@ describe('ADEV-144 board empty columns show the empathy frame', () => {
     const { getByTestId } = renderBoard()
     await act(async () => {})
     const metaphor = empathyMetaphorFor(list.id, NOW)
+    // Inbox, Doing and Waiting draw the frame without its marker, which moves over it (ADEV-604).
     for (const state of ['inbox', 'ready', 'doing', 'waiting', 'done']) {
+      const bare = state === 'ready' || state === 'done' ? '' : '-bare'
       expect(character(getByTestId(`status-column-${state}`))).toMatch(
-        new RegExp(`^/images/empathy-art/${metaphor}-${state}\\.[0-9a-f]{12}\\.webp$`),
+        new RegExp(`^/images/empathy-art/${metaphor}-${state}${bare}\\.[0-9a-f]{12}\\.webp$`),
       )
     }
   })
 
-  it('ADEV-501: Doing and Waiting keep the mascot frame and cover its baked-in bar and clock with a gear and an hourglass', async () => {
+  it('ADEV-604: Inbox, Doing and Waiting lay their moving 3D marker over the bare frame, where the still one is painted', async () => {
     outcome = 'pending'
     const { getByTestId } = renderBoard()
     await act(async () => {})
-    // Until the frame has loaded the brand icon shows, and the badge would sit on the wrong art.
-    expect(within(getByTestId('status-column-doing')).queryByTestId('board-empty-badge')).toBeNull()
+    // Until the frame has loaded the brand icon shows, and the marker would sit on the wrong art.
+    expect(within(getByTestId('status-column-doing')).queryByTestId('empathy-marker')).toBeNull()
     outcome = 'load'
     await act(async () => { pending.splice(0).forEach(fire => fire()) })
-    for (const state of ['doing', 'waiting']) {
+    const expected = { inbox: ['bulb', 2], doing: ['gear', 1], waiting: ['hourglass', 3] } as const
+    for (const [state, [kind, sprites]] of Object.entries(expected)) {
       const column = within(getByTestId(`status-column-${state}`))
-      expect(column.getByTestId('board-empty-badge').getAttribute('data-symbol')).toBe(state)
-      expect(column.getByTestId('empty-state-character').getAttribute('src')).toMatch(/^\/images\/empathy-art\//)
+      const marker = column.getByTestId('empathy-marker')
+      expect(marker.getAttribute('data-marker')).toBe(kind)
+      expect(marker.querySelectorAll('img')).toHaveLength(sprites)
+      marker.querySelectorAll('img').forEach(img => expect(img.getAttribute('src')).toMatch(/^\/images\/empathy-art\/marker-[a-z-]+\.[0-9a-f]{12}\.webp$/))
+      expect(marker.style.left).toBe(`${EMPATHY_MARKER_BOX.left * 100}%`)
+      expect(marker.style.width).toBe(`${EMPATHY_MARKER_BOX.size * 100}%`)
+      expect(column.getByTestId('empty-state-character').getAttribute('src')).toMatch(/-bare\.[0-9a-f]{12}\.webp$/)
     }
-    expect(within(getByTestId('status-column-ready')).queryByTestId('board-empty-badge')).toBeNull()
+    for (const state of ['ready', 'done']) {
+      expect(within(getByTestId(`status-column-${state}`)).queryByTestId('empathy-marker')).toBeNull()
+    }
   })
 
   it('ADEV-144: keeps the brand character until the frame has loaded', async () => {
@@ -113,8 +123,19 @@ describe('ADEV-144 board empty columns show the empathy frame', () => {
 describe('ADEV-144 empathyFrameSrc', () => {
   const listId = 'a623f322-4c3c-49b5-8a94-d2d9f00c82ba'
 
-  it('gives a custom column no frame', () => {
-    expect(empathyFrameSrc(listId, { id: 'custom-1', kind: 'status' }, NOW, ASTRID_ICON)).toBeNull()
+  // ADEV-604: a column someone added ("Testing", "Experimenting") shows Astrid deciding, A or B.
+  it('gives a custom column the deciding frame, standing still', () => {
+    const art = empathyBoardArt(listId, { id: 'custom-1', kind: 'status' }, NOW, ASTRID_ICON)
+    expect(art?.src).toMatch(new RegExp(`^/images/empathy-art/${empathyMetaphorFor(listId, NOW)}-deciding\\.[0-9a-f]{12}\\.webp$`))
+    expect(art?.marker).toBeUndefined()
+  })
+
+  it('gives Doing its gear: the bare frame and the sprite, beside the painted still', () => {
+    const art = empathyBoardArt(listId, { id: 'doing', kind: 'status' }, NOW, ASTRID_ICON)
+    expect(art?.src).toMatch(/-doing\.[0-9a-f]{12}\.webp$/)
+    expect(art?.marker?.kind).toBe('gear')
+    expect(art?.marker?.bareSrc).toMatch(/-doing-bare\.[0-9a-f]{12}\.webp$/)
+    expect(art?.marker?.sprites).toEqual([expect.stringMatching(/\/marker-gear\.[0-9a-f]{12}\.webp$/)])
   })
 
   it('gives a partner brand no frame, so our mascot never shows on their board', () => {

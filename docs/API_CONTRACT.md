@@ -888,12 +888,29 @@ show the built-in art. Fetch it while idle, never block a board on it.
   "version": 1,
   "revision": "<sha256 over the set>",
   "metaphors": ["race", "wall", "chef", "garden", "hike"],
-  "states": ["inbox", "ready", "doing", "waiting", "done"],
-  "frames": [{ "metaphor": "race", "state": "inbox", "url": "https://…/images/empathy-art/race-inbox.<hash12>.webp", "sha256": "…", "bytes": 98123 }]
+  "states": ["inbox", "ready", "doing", "waiting", "done", "deciding"],
+  "frames": [
+    { "metaphor": "race", "state": "ready", "url": "https://…/images/empathy-art/race-ready.<hash12>.webp", "sha256": "…", "bytes": 98123 },
+    { "metaphor": "race", "state": "doing", "url": "https://…/race-doing.<hash12>.webp", "sha256": "…", "bytes": 110922,
+      "marker": "gear", "bare": { "url": "https://…/race-doing-bare.<hash12>.webp", "sha256": "…", "bytes": 100302 } }
+  ],
+  "markers": {
+    "box": { "left": 0.73, "top": 0.025, "size": 0.23 },
+    "sprites": { "bulb": ["bulb-lit", "bulb-off"], "gear": ["gear"], "hourglass": ["hourglass-half", "hourglass-full", "hourglass-empty"] },
+    "files": [{ "name": "gear", "url": "https://…/images/empathy-art/marker-gear.<hash12>.webp", "sha256": "…", "bytes": 33692 }]
+  }
 }
 ```
 
-- One frame per metaphor × state (25): a 1024² transparent WebP of about 100 KB.
+- One frame per metaphor × state (30): a 1024² transparent WebP of about 100 KB. States are
+  appended; a client skips a state it does not know and keeps drawing the rest.
+- **Moving markers (ADEV-604), additive.** Each frame has its state marker painted top right.
+  Inbox's bulb, Doing's gear and Waiting's hourglass can move: those frames carry `marker` and a
+  `bare` copy with no marker. A client that animates draws `bare` and lays the marker's sprites
+  over it in `markers.box` (fractions of the frame's side, from its top-left). The first sprite is
+  the still pose painted into `url`, which is what to show under reduced motion. The gear turns;
+  the hourglass shows full, half and empty, then turns over; the bulb flickers off and back on.
+  A client that ignores `markers` draws `url` and shows the same picture standing still.
 - Frame URLs carry their content hash and are served `immutable`; cache them forever. Refetch
   frames only when `revision` changes. The response has `ETag: "<revision>"` and answers `304`
   to a matching `If-None-Match`.
@@ -909,7 +926,8 @@ metaphors[(fnv1a32(utf8(listId)) + floor(epochMs / 86400000)) % metaphors.length
 FNV-1a 32-bit (offset `0x811c9dc5`, prime `0x01000193`) over the list id exactly as the server
 sends it; the day changes at 00:00 UTC; the sum has no 32-bit wraparound. The column's state:
 Done (completed tasks) → `done`; Inbox (`statusRole` null) → `inbox`; `ready`, `doing`, `waiting` →
-themselves; any custom column → no frame. Implementation: `lib/empathy-art/rules.ts`; cases every
+themselves; any other column (one someone added, "Testing", "Pending results") → `deciding`
+(ADEV-604). Implementation: `lib/empathy-art/rules.ts`; cases every
 port must reproduce: `contracts/fixtures/empathy-art.json`.
 
 The art is drawn in [astrid-ios](https://github.com/Graceful-Tools/astrid-ios/tree/main/docs/design/empathy-states/hifi/webp) and copied here with

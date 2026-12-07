@@ -10,7 +10,9 @@
 
 /** The order matters: the daily rotation indexes into it. Append only. */
 export const EMPATHY_METAPHORS = ['race', 'wall', 'chef', 'garden', 'hike'] as const
-export const EMPATHY_STATES = ['inbox', 'ready', 'doing', 'waiting', 'done'] as const
+/** Append only, too: a client that predates a state skips its frames and keeps the rest. `deciding` is
+ * a custom column's (ADEV-604): Astrid choosing between A and B. */
+export const EMPATHY_STATES = ['inbox', 'ready', 'doing', 'waiting', 'done', 'deciding'] as const
 
 export type EmpathyMetaphor = (typeof EMPATHY_METAPHORS)[number]
 export type EmpathyState = (typeof EMPATHY_STATES)[number]
@@ -45,13 +47,15 @@ export function empathyMetaphorFor(listId: string, at: Date): EmpathyMetaphor {
 
 /**
  * A column's state, in the wire's own terms: the Done column holds completed tasks, and every
- * other column is named by the `statusRole` its tasks carry (Inbox's is null). Custom columns,
- * whatever their role string, get no frame (null).
+ * other column is named by the `statusRole` its tasks carry (Inbox's is null). Any other role is a
+ * column someone added ("Testing", "Experimenting"), and shows Astrid deciding (ADEV-604). Jon,
+ * 2026-12-06: "only if the user creates a new custom board … the existing board images are great.
+ * don't change them". Never null now; the type keeps null for a caller's own guard.
  */
 export function empathyStateForColumn(column: { completed: boolean; statusRole: string | null }): EmpathyState | null {
   const { completed, statusRole } = column
   if (completed) return 'done'
   if (statusRole === null) return 'inbox'
   if (statusRole === 'ready' || statusRole === 'doing' || statusRole === 'waiting') return statusRole
-  return null
+  return 'deciding'
 }
