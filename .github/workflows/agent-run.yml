@@ -274,24 +274,13 @@ jobs:
           fi
           AGENT=$(node -e 'const m={"claude-code":"claude","codex":"codex"}; const a=m[process.env.ASTRID_FIXALL_HARNESS]; if(!a) process.exit(1); process.stdout.write(a)')
           echo "agent=${AGENT}" >> "${GITHUB_OUTPUT}"
-          # ADEV-654: a rotated secret that no longer matches the environment's client id
-          # failed every slot with only "exit code 1". Name the cause at the run level.
-          queue_status() {
-            local log; log="$(mktemp)"
-            npx tsx scripts/agent-queue-status.ts "$@" > "${log}" 2>&1 && STATUS=0 || STATUS=$?
-            cat "${log}"
-            if grep -q 'OAuth token request failed: HTTP 401' "${log}"; then
-              echo "::error::OAuth client rejected (401): the agent env secret is stale"
-            fi
-            rm -f "${log}"
-          }
           if [ "${DRY_RUN}" != "true" ]; then
             if [ -z "${GH_TOKEN}" ]; then
               echo "::error::the Astrid Agent CI app token is required so branch pushes and PRs receive CI"
               exit 1
             fi
-            queue_status --agent "${AGENT}" --list "${ASTRID_OAUTH_LIST_ID}" \
-              --require-polling --dry-run --no-write-seen
+            npx tsx scripts/agent-queue-status.ts --agent "${AGENT}" --list "${ASTRID_OAUTH_LIST_ID}" \
+              --require-polling --dry-run --no-write-seen && STATUS=0 || STATUS=$?
             if [ "${STATUS}" != 0 ] && [ "${STATUS}" != 3 ]; then exit "${STATUS}"; fi
             # Slot 1 only (ADEV-26): N workers sweeping at once could each release
             # the same stale task, and a second release marker hands it back.
@@ -304,10 +293,10 @@ jobs:
           if [ "${DRY_RUN}" = "true" ]; then FLAGS+=(--dry-run); fi
           # Check mode BEFORE either a claim or a lane mutation; a polling worker
           # must not race the server's api/webhook dispatcher.
-          queue_status --agent "${AGENT}" \
+          npx tsx scripts/agent-queue-status.ts --agent "${AGENT}" \
             --board web --list "${ASTRID_OAUTH_LIST_ID}" --include-unassigned \
             --require-polling --no-write-seen --seen .agent-state/seen.json \
-            --output .agent-output/preflight.json "${FLAGS[@]}"
+            --output .agent-output/preflight.json "${FLAGS[@]}" && STATUS=0 || STATUS=$?
           if [ "${STATUS}" != 0 ] && [ "${STATUS}" != 3 ]; then exit "${STATUS}"; fi
           # Slot 1 works on the full verdict: Ready work or an unanswered inbox item.
           # Every other slot works only Ready tasks, and only while the queue holds
