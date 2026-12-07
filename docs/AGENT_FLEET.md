@@ -198,12 +198,14 @@ unchanged. Once a Mac's Keychain holds it, delete the line from that Mac's `.env
 Rotating it:
 1. Settings → Agents & connections → the app's row → **Rotate**, keeping the old secret for 24 hours.
 2. `security add-generic-password -U -a "$USER" -s astrid-oauth-client-secret -w` (paste at the prompt).
-3. `scripts/rotate-astrid-oauth-secret.sh` pushes it to the two GitHub copies that use this
-   client: the astrid-web and astrid-ios **repository** secrets. **Not** the `agent`, `copilot`
-   or `copilot-bridge` environments: each has its own `ASTRID_OAUTH_CLIENT_ID` for a different
-   app, and overwriting their secret took every cloud agent run down with HTTP 401 on
-   2026-12-06 (ADEV-654). Rotate those apps one at a time, each into its own environment:
-   `pbpaste | gh secret set ASTRID_OAUTH_CLIENT_SECRET -R Graceful-Tools/astrid-web --env <env>`.
+3. `scripts/rotate-astrid-oauth-secret.sh` pushes it to the three GitHub copies that use this
+   client: the astrid-web and astrid-ios **repository** secrets and the astrid-web `agent`
+   environment (on the Fixall client since 2026-12-07). **Not** `copilot` or `copilot-bridge`:
+   they hold the client id of the "GitHub Actions · copilot@astrid.cc" app, and an environment
+   secret overrides the repo one, so pushing Fixall's secret there causes HTTP 401. That took
+   the cloud fleet down on 2026-12-06 (ADEV-654). Rotate that app separately into both
+   environments: `pbpaste | gh secret set ASTRID_OAUTH_CLIENT_SECRET -R Graceful-Tools/astrid-web --env <env>`.
+   An environment's secret must always come from the same app as its `ASTRID_OAUTH_CLIENT_ID`.
 4. Any other Mac on the same client repeats step 2. Check a machine's client first. On
    2026-12-06 the second Mac and the PC turned out to use a different client, so they needed nothing.
 
