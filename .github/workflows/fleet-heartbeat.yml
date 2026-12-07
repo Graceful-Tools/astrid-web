@@ -1,0 +1,53 @@
+name: Fleet heartbeat
+
+# ADEV-570: one task turns red when a worker machine stops claiming work. Each hour this reads
+# the web, iOS and Windows boards (resolved by name) and their agent rosters. A worker whose
+# board has had eligible Ready work for more than 6 hours with no claim since gets ONE
+# "Worker stalled: <machine>" task for the board's owner; it completes itself once the worker
+# claims again. Idle (no eligible Ready work) is never stalled. Only names, times and HTTP
+# statuses are printed.
+# Decisions: scripts/lib/fleet-heartbeat.ts. Filing: scripts/check-fleet-heartbeat.ts.
+
+on:
+  schedule:
+    - cron: '41 * * * *'
+  workflow_dispatch:
+
+# Least privilege (ADEV-374): it reads nothing from the repository beyond the checkout.
+permissions:
+  contents: read
+
+concurrency:
+  group: fleet-heartbeat
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # Owner-only: a fork's schedule runs nothing here (ADEV-103).
+    if: github.repository_owner == 'Graceful-Tools'
+    name: Check worker heartbeats
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    # The agent environment holds the board OAuth client credential-expiry.yml uses.
+    environment: agent
+    env:
+      ASTRID_OAUTH_CLIENT_ID: ${{ secrets.ASTRID_OAUTH_CLIENT_ID }}
+      ASTRID_OAUTH_CLIENT_SECRET: ${{ secrets.ASTRID_OAUTH_CLIENT_SECRET }}
+      ASTRID_OAUTH_LIST_ID: ${{ vars.ASTRID_WEB_LIST_ID || 'a623f322-4c3c-49b5-8a94-d2d9f00c82ba' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Check and report
+        run: |
+          npx tsx scripts/check-fleet-heartbeat.ts --list "${ASTRID_OAUTH_LIST_ID}" \
+            --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"

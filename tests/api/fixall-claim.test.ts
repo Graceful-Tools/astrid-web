@@ -23,7 +23,10 @@ vi.mock("@/lib/prisma", () => ({
   },
 }))
 
+vi.mock("@/services/agent-presence.service", () => ({ recordAgentHeartbeat: vi.fn() }))
+
 import { POST } from "@/app/api/v1/tasks/[id]/claim-fixall/route"
+import { recordAgentHeartbeat } from "@/services/agent-presence.service"
 import { authenticateAPI, requireTaskAccess } from "@/lib/api-auth-middleware"
 import { prisma } from "@/lib/prisma"
 import { BRAND } from '@/lib/brand/config'
@@ -80,6 +83,17 @@ describe("POST /api/v1/tasks/:id/claim-fixall", () => {
         statusRole: "ready",
       }),
     }))
+  })
+
+  it("ADEV-570: a successful claim is a sign of life on the board; a lost race is not", async () => {
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 1 })
+    await POST(request({ action: "ready", commentWatermark: null }), { params })
+    expect(recordAgentHeartbeat).toHaveBeenCalledWith({ agentId: "copilot-1", taskId: TASK_ID })
+
+    vi.mocked(recordAgentHeartbeat).mockClear()
+    vi.mocked(prisma.task.updateMany).mockResolvedValue({ count: 0 })
+    await POST(request({ action: "ready", commentWatermark: null }), { params })
+    expect(recordAgentHeartbeat).not.toHaveBeenCalled()
   })
 
   it("AWTD-1555 characterization: preserves the legacy success response", async () => {

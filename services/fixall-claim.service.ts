@@ -12,6 +12,7 @@ import {
 } from "@/lib/fixall-claim"
 import { prisma } from "@/lib/prisma"
 import { routingRefusal } from '@/services/orchestration-policy.service'
+import { recordAgentHeartbeat } from '@/services/agent-presence.service'
 import { pendingAgentHandback } from '@/lib/agent-handback'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
@@ -56,6 +57,22 @@ export async function claimFixallTask(
   taskId: string,
   claim: FixallClaimRequest,
   context: FixallClaimContext = {},
+): Promise<FixallClaimResult> {
+  const result = await claimFixallTaskOnce(taskId, claim, context)
+  // A loop's claim is a sign of life on the board (ADEV-570): the fleet heartbeat reads it from
+  // the agent roster, as it does for /claim. A pause hands the task to nobody, so it is not one.
+  // recordAgentHeartbeat never throws.
+  if (result.status === 'claimed' && claim.action !== 'pause') {
+    const agent = await prisma.user.findUnique({ where: { email: result.assigneeEmail }, select: { id: true } })
+    if (agent) await recordAgentHeartbeat({ agentId: agent.id, taskId })
+  }
+  return result
+}
+
+async function claimFixallTaskOnce(
+  taskId: string,
+  claim: FixallClaimRequest,
+  context: FixallClaimContext,
 ): Promise<FixallClaimResult> {
   const expectedEmail = fixallClaimAgentEmail(claim.agent)
   const agent = await prisma.user.findUnique({

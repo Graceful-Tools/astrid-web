@@ -135,6 +135,15 @@ roll back an enabled deployment, set the mode to `off` or revert the change.
 | **PC** | dev-only | none from this repo | `scripts/bootstrap-agent-machine.ps1` |
 | **Windows device**, unattended | dev-only: the Astrid OAuth client is all its loop reads. Nothing on Windows needs production (its UI tests run on local test data), so it has none of the Mac's UI-test conflict | `Astrid fixall (Windows board)`, installed from astrid-windows (`scripts/install-fixall-task.ps1`) | `scripts/bootstrap-agent-machine.ps1 -Role windows-worker`, which also checks a native ARM64 Node, automatic sign-in (so a restart does not stop the loop) and that the loop's registration matches its checkout |
 
+**A worker that stops claiming turns one task red (ADEV-570).** `fleet-heartbeat.yml` runs hourly
+and reads the web (cloud), iOS (second Mac) and Windows boards by name, with each board's agent
+roster (`GET /api/v1/lists/:id/agents`). When a board's oldest eligible Ready task has waited more
+than 6 hours and nothing has claimed or renewed a claim there since, it files one
+"Worker stalled: <machine>" task on the web board for the board's owner, with the last claim, the
+last queue check and the likely fix, and updates that task while the stall lasts. The task
+completes itself once the worker claims again. A board with no eligible Ready work is idle and
+never alerts. Rules: `scripts/lib/fleet-heartbeat.ts`.
+
 **Unattended machines push as the Astrid Agent Coder app, not a person (ADEV-563, Jon 2026-12-05).**
 The second Mac and the PC hold the coder app's key in the OS keystore (Keychain item
 `astrid-agent-coder-key`, Credential Manager entry of the same name, plus `astrid-agent-coder-app-id`),
