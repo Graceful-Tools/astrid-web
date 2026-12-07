@@ -359,7 +359,7 @@ export function ProjectBoard({
                   // The period filters the cards as well as the count (ADEV-133).
                   // Inbox cards the server escalated come first (lib/task-attention.ts).
                   const tasksForColumn = column.kind === "done" ? filterDoneSince(cell, doneSince)
-                    : column.kind === "inbox" ? floatAttentionFirst(cell) : cell
+                    : column.kind === "inbox" || column.id === "ready" ? floatAttentionFirst(cell) : cell
                   return (
                     <BoardColumn
                       key={column.id}

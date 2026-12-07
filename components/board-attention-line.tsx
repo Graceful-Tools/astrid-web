@@ -17,13 +17,18 @@ const COPY_KEY: Record<TaskAttentionReason, string> = {
   agent_question: "tasks.board.attentionAgentQuestion",
 }
 
-export function BoardAttentionLine({ task }: { task: AttentionTask }) {
+export function BoardAttentionLine({ task, currentUserId }: { task: AttentionTask & { assigneeId?: string | null }; currentUserId?: string }) {
   const { t } = useTranslations()
   const attention = taskAttention(task)
   if (!attention) return null
   if (attention.reason === "agent_question") {
     // A question is a short pill, for an agent's and a person's alike (ADEV-539): the assignee says
     // who it is for and the comments who asked, so the badge names neither.
+    // The person it waits on is told so, with how long (ADEV-647); everyone else still sees the card is blocked.
+    const waitingOnViewer = !!currentUserId && task.assigneeId === currentUserId
+    const copy = waitingOnViewer
+      ? fillMessage(t("tasks.board.attentionWaitingOnYou"), { age: attention.at ? ageLabel(attention.at) : "" }).replace(/ · $/, "")
+      : t(COPY_KEY.agent_question)
     return (
       <span
         className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning"
@@ -31,7 +36,7 @@ export function BoardAttentionLine({ task }: { task: AttentionTask }) {
         data-attention-reason={attention.reason}
       >
         <CircleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
-        {t(COPY_KEY.agent_question)}
+        {copy}
       </span>
     )
   }

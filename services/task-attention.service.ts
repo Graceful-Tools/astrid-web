@@ -77,7 +77,7 @@ export async function attentionWriteFor(
 ): Promise<Record<string, unknown>> {
   const clear = attentionClearFor(existing, data)
   if (typeof data.assigneeId !== 'string' || !data.assigneeId) return clear
-  if (actorType === 'agent' && data.statusRole !== null) return clear
+  if (actorType === 'agent' && data.statusRole !== null && data.statusRole !== 'ready') return clear
   const assignee = await prisma.user.findUnique({ where: { id: data.assigneeId }, select: { isAIAgent: true } })
   return {
     ...clear,

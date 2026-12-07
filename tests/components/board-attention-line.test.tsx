@@ -29,8 +29,17 @@ describe('BoardAttentionLine (stuck task escalation)', () => {
     expect(pill.textContent).toBe('New question')
   })
 
+  it('ADEV-647: the assignee of a Ready card an agent handed over sees "Waiting on you · 3h"; anyone else "New question"', () => {
+    const task = { completed: false, statusRole: 'ready', attentionReason: 'agent_question', attentionAt: hourAgo, assigneeId: 'jon' }
+    const { unmount } = render(<BoardAttentionLine task={task} currentUserId="jon" />)
+    expect(screen.getByTestId('board-attention-line').textContent).toBe('Waiting on you · 3h')
+    unmount()
+    render(<BoardAttentionLine task={task} currentUserId="amy" />)
+    expect(screen.getByTestId('board-attention-line').textContent).toBe('New question')
+  })
+
   it.each([
-    ['has left the Inbox', { statusRole: 'ready', attentionReason: 'agent_stalled' }],
+    ['has left the Inbox', { statusRole: 'doing', attentionReason: 'agent_stalled' }],
     ['is done', { completed: true, statusRole: null, attentionReason: 'agent_stalled' }],
     ['was never escalated', { statusRole: null }],
     ['carries a reason this build does not know', { statusRole: null, attentionReason: 'something_newer' }],
