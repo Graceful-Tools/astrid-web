@@ -194,6 +194,14 @@ describe('ADEV-452 buildAgentQueue spill', () => {
     expect(result.spill?.boards).toMatchObject([{ listId: 'list-ios', offered: true, reason: 'offered' }])
   })
 
+  it('ADEV-658: checks the spill board with the shared read helper, so a project-access member is offered it', async () => {
+    spill = [row('ios-1', 'list-ios')]
+    await poll()
+    const where = JSON.stringify(mockPrisma.taskList.findFirst.mock.calls[0][0].where)
+    expect(where).toContain('"project":{"ownerId":"user-1"}')
+    expect(where).toContain('"project":{"members":{"some":{"userId":"user-1"}}}')
+  })
+
   it('withholds spill while the other board is younger than the threshold, and says why', async () => {
     spill = [row('ios-1', 'list-ios', { createdAt: minutesAgo(5), updatedAt: minutesAgo(5) })]
     const result = await poll()
