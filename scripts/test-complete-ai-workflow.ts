@@ -4,6 +4,7 @@ import { createScriptPrisma } from './lib/script-prisma'
 import { DEFAULT_LIST_COLOR } from '../lib/brand/colors'
 import { generateMCPToken } from '../lib/mcp-token-utils'
 import { mcpTokenStorageFields } from '../lib/mcp-token'
+import { describeSecret } from '../lib/secret-display'
 
 const prisma = createScriptPrisma()
 const BASE_URL = process.env.NEXT_PUBLIC_BASE_URL || process.env.NEXTAUTH_URL || 'http://localhost:3000'
@@ -119,7 +120,7 @@ class CompleteAIWorkflowTester {
       console.log(`👤 Test User: ${this.testUser.email}`)
       console.log(`🤖 Claude Agent: ${this.claudeAgent.name}`)
       console.log(`📋 Test List: ${this.testList.name}`)
-      console.log(`🔑 MCP Token: ${this.mcpToken.token.substring(0, 20)}...`)
+      console.log(`🔑 MCP Token: ${describeSecret(this.mcpToken.token)}`)
       console.log('✅ Setup complete\n')
 
     } catch (error) {

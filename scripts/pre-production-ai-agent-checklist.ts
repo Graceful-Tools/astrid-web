@@ -6,6 +6,7 @@
  */
 
 import { createScriptPrisma } from './lib/script-prisma'
+import { describeSecret } from '../lib/secret-display'
 
 const prisma = createScriptPrisma()
 const PROD_BASE_URL = 'https://astrid.cc'
@@ -105,7 +106,7 @@ class PreProductionChecker {
           'Create MCP token for AI agent'
         )
       } else {
-        this.addCheck('MCP Token', 'PASS', `Token exists: ${mcpToken.token.substring(0, 20)}...`)
+        this.addCheck('MCP Token', 'PASS', `Token exists: ${describeSecret(mcpToken.token)}`)
       }
 
     } catch (error) {

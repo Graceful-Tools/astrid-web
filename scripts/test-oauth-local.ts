@@ -11,6 +11,7 @@ import { generateMCPToken } from '../lib/mcp-token-utils'
 import { mcpTokenStorageFields } from '../lib/mcp-token'
 import { SCOPE_GROUPS } from '../lib/oauth/oauth-scopes'
 import { createOAuthClient } from '../lib/oauth/oauth-client-manager'
+import { describeSecret } from '../lib/secret-display'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
 
@@ -42,7 +43,7 @@ async function main() {
     })
     console.log('✅ OAuth client created:')
     console.log(`   Client ID: ${client.clientId}`)
-    console.log(`   Client Secret: ${client.clientSecret.substring(0, 20)}...`)
+    console.log(`   Client Secret: ${describeSecret(client.clientSecret)}`)
     console.log(`   Scopes: ${client.scopes.join(', ')}\n`)
 
     // Step 3: Test client credentials flow
@@ -67,7 +68,7 @@ async function main() {
 
     const tokenData = await tokenResponse.json()
     console.log('✅ Access token obtained:')
-    console.log(`   Token: ${tokenData.access_token.substring(0, 30)}...`)
+    console.log(`   Token: ${describeSecret(tokenData.access_token)}`)
     console.log(`   Type: ${tokenData.token_type}`)
     console.log(`   Expires in: ${tokenData.expires_in}s`)
     console.log(`   Scope: ${tokenData.scope}\n`)

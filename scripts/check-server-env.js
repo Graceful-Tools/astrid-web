@@ -12,7 +12,7 @@ console.log('ENCRYPTION_KEY exists:', !!process.env.ENCRYPTION_KEY)
 
 if (process.env.ENCRYPTION_KEY) {
   console.log('ENCRYPTION_KEY length:', process.env.ENCRYPTION_KEY.length)
-  console.log('ENCRYPTION_KEY preview:', process.env.ENCRYPTION_KEY.substring(0, 8) + '...')
+  console.log('ENCRYPTION_KEY:', `set (${process.env.ENCRYPTION_KEY.length} chars)`) // never a prefix (ADEV-652)
 } else {
   console.log('❌ ENCRYPTION_KEY is not set!')
   console.log('📁 Checking .env.local file...')

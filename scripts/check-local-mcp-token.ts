@@ -1,4 +1,5 @@
 import { createScriptPrisma } from './lib/script-prisma'
+import { describeSecret } from '../lib/secret-display'
 
 const prisma = createScriptPrisma()
 
@@ -52,7 +53,7 @@ async function main() {
     console.log(`\n📋 Active MCP tokens in database: ${allTokens.length}`)
     allTokens.forEach(t => {
       console.log(`  - User: ${t.user.name} (${t.user.email})`)
-      console.log(`    Token: ${t.token.substring(0, 20)}...`)
+      console.log(`    Token: ${describeSecret(t.token)}`)
     })
   }
 }
