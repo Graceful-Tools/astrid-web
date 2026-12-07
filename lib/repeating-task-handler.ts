@@ -14,7 +14,10 @@ import { prisma } from '@/lib/prisma'
 import { Prisma } from '@prisma/client'
 import type { RepeatFromMode } from '@/types/task'
 import { isKnownTimeZone } from '@/types/repeating'
-import { nextOccurrenceForTask } from '@/lib/repeating-rollover'
+import { nextOccurrenceForTask, RolloverUnavailableError } from '@/lib/repeating-rollover'
+import { createLogger } from '@/lib/logger'
+
+const log = createLogger('repeating-task-handler')
 
 
 export interface RepeatingTaskResult {
@@ -113,6 +116,15 @@ export async function handleRepeatingTaskCompletion(
     timeZone: calendarZone,
     isAllDay: task.isAllDay,
   })
+
+  // A pattern that says it never ends cannot be ended by the core: that answer means the pattern
+  // is malformed (a weekly one with no weekdays), and clearing the repeat would drop the series
+  // with no error (ADEV-667). Refuse the completion; nothing has been written.
+  const pattern = task.repeatingData as { endCondition?: unknown } | null
+  if (answer.shouldTerminate && task.repeating === 'custom' && pattern?.endCondition === 'never') {
+    log.error({ taskId }, 'Core ended a custom series whose endCondition is never; refusing the completion')
+    throw new RolloverUnavailableError('the repeat pattern is invalid (the core ended a series that never ends)')
+  }
 
   return {
     shouldRollForward: !answer.shouldTerminate,

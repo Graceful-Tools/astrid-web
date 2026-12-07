@@ -163,7 +163,7 @@ const BUDGETS: Record<string, number> = {
   // notifiableUpdateEvents).
   // 1269 → 1268: ADEV-279 added the Pending results step to the update path,
   // paid for by moving the list-membership write to services/task-list-membership.ts.
-  'services/task.service.ts': 1268,
+  'services/task.service.ts': 1266,
   // 1078 → 1039: AWTD-945 added the board-state row, which this budget
   // refused. Rather than raise it, the new row went straight into its own
   // TaskDetailBoardStateRow.tsx and the DESCRIPTION row — the largest
