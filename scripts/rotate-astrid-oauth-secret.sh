@@ -21,13 +21,16 @@ NAME=ASTRID_OAUTH_CLIENT_SECRET
 # repo:environment ("repo:" alone is the repository secret).
 #
 # Only the places whose ASTRID_OAUTH_CLIENT_ID is THIS client ("Fixall scripts and Actions").
-# The astrid-web `agent`, `copilot` and `copilot-bridge` environments each hold their own
-# client id for a different app, and an environment secret overrides the repo one. Pushing
-# this secret there pairs it with the wrong client, and every cloud agent run fails its
-# token request with HTTP 401. That happened on 2026-12-06 (ADEV-654). Rotate those apps
-# separately, each into its own environment.
+# An environment secret overrides the repo one, so an environment counts only if its own
+# client id is Fixall's. Since 2026-12-07 the astrid-web `agent` environment uses the Fixall
+# client (ADEV-654). The `copilot` and `copilot-bridge` environments use the
+# "GitHub Actions · copilot@astrid.cc" app: pushing this secret there pairs it with the wrong
+# client, and their runs fail the token request with HTTP 401 (that took the cloud fleet down
+# on 2026-12-06). Rotate that app separately, into those two environments.
+# If you point an environment at another client, update this list in the same change.
 TARGETS=(
   "Graceful-Tools/astrid-web:"
+  "Graceful-Tools/astrid-web:agent"
   "Graceful-Tools/astrid-ios:"
 )
 
