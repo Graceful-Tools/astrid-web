@@ -274,12 +274,25 @@ jobs:
           fi
           AGENT=$(node -e 'const m={"claude-code":"claude","codex":"codex"}; const a=m[process.env.ASTRID_FIXALL_HARNESS]; if(!a) process.exit(1); process.stdout.write(a)')
           echo "agent=${AGENT}" >> "${GITHUB_OUTPUT}"
+          # ADEV-673: a stale OAuth secret used to surface only as "QUEUE: unknown".
+          # Name the cause so the next rotation slip is obvious from the run summary.
+          queue_status() {
+            local log rc
+            log="$(mktemp)"
+            npx tsx scripts/agent-queue-status.ts "$@" > "${log}" 2>&1 && rc=0 || rc=$?
+            cat "${log}"
+            if grep -q 'OAuth token request failed: HTTP 401' "${log}"; then
+              echo "::error::OAuth client rejected (401): the agent env secret is stale. See docs/AGENT_FLEET.md → Rotating the Astrid OAuth client secret"
+            fi
+            rm -f "${log}"
+            return "${rc}"
+          }
           if [ "${DRY_RUN}" != "true" ]; then
             if [ -z "${GH_TOKEN}" ]; then
               echo "::error::the Astrid Agent CI app token is required so branch pushes and PRs receive CI"
               exit 1
             fi
-            npx tsx scripts/agent-queue-status.ts --agent "${AGENT}" --list "${ASTRID_OAUTH_LIST_ID}" \
+            queue_status --agent "${AGENT}" --list "${ASTRID_OAUTH_LIST_ID}" \
               --require-polling --dry-run --no-write-seen && STATUS=0 || STATUS=$?
             if [ "${STATUS}" != 0 ] && [ "${STATUS}" != 3 ]; then exit "${STATUS}"; fi
             # Slot 1 only (ADEV-26): N workers sweeping at once could each release
@@ -293,7 +306,7 @@ jobs:
           if [ "${DRY_RUN}" = "true" ]; then FLAGS+=(--dry-run); fi
           # Check mode BEFORE either a claim or a lane mutation; a polling worker
           # must not race the server's api/webhook dispatcher.
-          npx tsx scripts/agent-queue-status.ts --agent "${AGENT}" \
+          queue_status --agent "${AGENT}" \
             --board web --list "${ASTRID_OAUTH_LIST_ID}" --include-unassigned \
             --require-polling --no-write-seen --seen .agent-state/seen.json \
             --output .agent-output/preflight.json "${FLAGS[@]}" && STATUS=0 || STATUS=$?
