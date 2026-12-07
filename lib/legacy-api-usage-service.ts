@@ -96,6 +96,7 @@ export async function getLegacyUsageReport(options?: {
 
   const [rows, observingSince] = await Promise.all([
     prisma.legacyApiDailyUsage.findMany({
+      where: { day: { gte: windowStart } },
       select: { route: true, method: true, platform: true, day: true, count: true },
     }),
     legacyObservingSince(),
