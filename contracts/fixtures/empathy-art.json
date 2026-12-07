@@ -243,17 +243,77 @@
     {
       "completed": false,
       "statusRole": "custom",
-      "state": "deciding"
+      "state": null
     },
     {
       "completed": false,
       "statusRole": "review",
-      "state": "deciding"
+      "state": null
     },
     {
       "completed": false,
       "statusRole": "results",
+      "name": "Pending results",
+      "state": null
+    },
+    {
+      "completed": false,
+      "statusRole": "c1",
+      "name": "Testing",
       "state": "deciding"
+    },
+    {
+      "completed": false,
+      "statusRole": "c2",
+      "name": "Experimenting",
+      "state": "deciding"
+    },
+    {
+      "completed": false,
+      "statusRole": "c3",
+      "name": "A/B tests",
+      "state": "deciding"
+    },
+    {
+      "completed": false,
+      "statusRole": "c4",
+      "name": "QA",
+      "state": "deciding"
+    },
+    {
+      "completed": false,
+      "statusRole": "c5",
+      "name": "Trial run",
+      "state": "deciding"
+    },
+    {
+      "completed": false,
+      "statusRole": "c6",
+      "name": "a-b",
+      "state": "deciding"
+    },
+    {
+      "completed": false,
+      "statusRole": "c7",
+      "name": "About",
+      "state": null
+    },
+    {
+      "completed": false,
+      "statusRole": "c8",
+      "name": "Latest",
+      "state": null
+    },
+    {
+      "completed": false,
+      "statusRole": "testing",
+      "state": "deciding"
+    },
+    {
+      "completed": true,
+      "statusRole": "c1",
+      "name": "Testing",
+      "state": "done"
     }
   ]
 }

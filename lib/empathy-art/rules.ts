@@ -46,16 +46,40 @@ export function empathyMetaphorFor(listId: string, at: Date): EmpathyMetaphor {
 }
 
 /**
- * A column's state, in the wire's own terms: the Done column holds completed tasks, and every
- * other column is named by the `statusRole` its tasks carry (Inbox's is null). Any other role is a
- * column someone added ("Testing", "Experimenting"), and shows Astrid deciding (ADEV-604). Jon,
- * 2026-12-06: "only if the user creates a new custom board … the existing board images are great.
- * don't change them". Never null now; the type keeps null for a caller's own guard.
+ * Whether a column someone added is a testing or experimenting one, by its name (ADEV-604). Jon,
+ * 2026-12-06: "the art can be in any column named experiment or testing … don't be so rigid".
+ * So it is a loose match on words, not a list of names: a word starting "test", "experiment" or
+ * "trial" (Testing, Tests, Experiments, Trial run), the word "QA", or "A/B" ("A/B", "a-b", "AB").
  */
-export function empathyStateForColumn(column: { completed: boolean; statusRole: string | null }): EmpathyState | null {
-  const { completed, statusRole } = column
+export function isDecidingColumnName(name: string | null | undefined): boolean {
+  if (!name) return false
+  const words = name.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
+  return words.some(
+    (word, i) =>
+      word.startsWith('test') ||
+      word.startsWith('experiment') ||
+      word.startsWith('trial') ||
+      word === 'qa' ||
+      word === 'ab' ||
+      (word === 'a' && words[i + 1] === 'b'),
+  )
+}
+
+/**
+ * A column's state, in the wire's own terms: the Done column holds completed tasks, and every
+ * other column is named by the `statusRole` its tasks carry (Inbox's is null). A column someone
+ * added shows Astrid deciding, A or B, when its name (or, without one, its role) reads as testing
+ * or experimenting (`isDecidingColumnName`); any other column someone added has no art. The
+ * built-in columns' art never changes (Jon, 2026-12-06: "the existing board images are great").
+ */
+export function empathyStateForColumn(column: {
+  completed: boolean
+  statusRole: string | null
+  name?: string | null
+}): EmpathyState | null {
+  const { completed, statusRole, name } = column
   if (completed) return 'done'
   if (statusRole === null) return 'inbox'
   if (statusRole === 'ready' || statusRole === 'doing' || statusRole === 'waiting') return statusRole
-  return 'deciding'
+  return isDecidingColumnName(name) || isDecidingColumnName(statusRole) ? 'deciding' : null
 }

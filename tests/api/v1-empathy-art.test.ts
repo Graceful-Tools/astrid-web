@@ -23,6 +23,7 @@ import {
   daysSinceEpochUTC,
   empathyMetaphorFor,
   empathyStateForColumn,
+  isDecidingColumnName,
   fnv1a32,
 } from '@/lib/empathy-art/rules'
 
@@ -151,11 +152,24 @@ describe('ADEV-142 rotation rule', () => {
     days.forEach((metaphor, d) => expect(metaphor).toBe(EMPATHY_METAPHORS[(first + d) % 5]))
   })
 
-  it('maps columns to states, and a custom column to Astrid deciding (ADEV-604)', () => {
+  it('maps columns to states', () => {
     expect(empathyStateForColumn({ completed: false, statusRole: null })).toBe('inbox')
     expect(empathyStateForColumn({ completed: false, statusRole: 'waiting' })).toBe('waiting')
     expect(empathyStateForColumn({ completed: true, statusRole: 'doing' })).toBe('done')
-    expect(empathyStateForColumn({ completed: false, statusRole: 'custom' })).toBe('deciding')
-    expect(empathyStateForColumn({ completed: false, statusRole: 'testing' })).toBe('deciding')
+  })
+
+  // Jon, 2026-12-06: "the art can be in any column named experiment or testing … don't be so rigid".
+  it('gives Astrid deciding to a column someone added for testing or experimenting (ADEV-604)', () => {
+    for (const name of ['Testing', 'Tests', 'Experimenting', 'Experiments', 'A/B tests', 'a-b', 'QA', 'Trial run', 'User testing']) {
+      expect(empathyStateForColumn({ completed: false, statusRole: 'c1', name }), name).toBe('deciding')
+    }
+    expect(empathyStateForColumn({ completed: false, statusRole: 'testing' }), 'no name: the role').toBe('deciding')
+    expect(isDecidingColumnName('Latest')).toBe(false)
+    expect(isDecidingColumnName('About')).toBe(false)
+  })
+
+  it('leaves any other column someone added without art', () => {
+    expect(empathyStateForColumn({ completed: false, statusRole: 'results', name: 'Pending results' })).toBeNull()
+    expect(empathyStateForColumn({ completed: false, statusRole: 'custom' })).toBeNull()
   })
 })

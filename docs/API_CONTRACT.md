@@ -926,8 +926,10 @@ metaphors[(fnv1a32(utf8(listId)) + floor(epochMs / 86400000)) % metaphors.length
 FNV-1a 32-bit (offset `0x811c9dc5`, prime `0x01000193`) over the list id exactly as the server
 sends it; the day changes at 00:00 UTC; the sum has no 32-bit wraparound. The column's state:
 Done (completed tasks) → `done`; Inbox (`statusRole` null) → `inbox`; `ready`, `doing`, `waiting` →
-themselves; any other column (one someone added, "Testing", "Pending results") → `deciding`
-(ADEV-604). Implementation: `lib/empathy-art/rules.ts`; cases every
+themselves; a column someone added → `deciding` when its name (or, without one, its role) reads
+as testing or experimenting: any word starting `test`, `experiment` or `trial`, the word `qa`, or
+A/B (`ab`, or `a` then `b`, as in "A/B" or "a-b"), with words split on anything not a letter or a
+digit, case ignored. Any other column someone added ("Pending results") has no art (ADEV-604). Implementation: `lib/empathy-art/rules.ts`; cases every
 port must reproduce: `contracts/fixtures/empathy-art.json`.
 
 The art is drawn in [astrid-ios](https://github.com/Graceful-Tools/astrid-ios/tree/main/docs/design/empathy-states/hifi/webp) and copied here with
