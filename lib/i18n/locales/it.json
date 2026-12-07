@@ -263,7 +263,8 @@
       "attentionLabel": "Serve il tuo intervento",
       "attentionAgentStalled": "L’agente si è fermato senza finire · {age}",
       "attentionAgentWakeCapped": "Gli agenti continuavano a svegliarsi a vicenda · {age}",
-      "attentionAgentQuestion": "Nuova domanda"
+      "attentionAgentQuestion": "Nuova domanda",
+      "attentionWaitingOnYou": "In attesa di te · {age}"
     },
     "dropToPlaceFirst": "Rilascia qui per posizionare la prima attività",
     "decision": {

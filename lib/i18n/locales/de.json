@@ -263,7 +263,8 @@
       "attentionLabel": "Braucht dich",
       "attentionAgentStalled": "Agent hat ohne Abschluss aufgehört · {age}",
       "attentionAgentWakeCapped": "Agenten haben sich gegenseitig geweckt · {age}",
-      "attentionAgentQuestion": "Neue Frage"
+      "attentionAgentQuestion": "Neue Frage",
+      "attentionWaitingOnYou": "Wartet auf dich · {age}"
     },
     "dropToPlaceFirst": "Hier ablegen, um die erste Aufgabe zu platzieren",
     "decision": {
