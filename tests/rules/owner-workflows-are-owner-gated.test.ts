@@ -28,6 +28,7 @@ const OWNER_ONLY = [
   'credential-expiry.yml',
   'fixall.yml',
   'fixstuff.yml',
+  'fleet-heartbeat.yml',
   'image-tag-published.yml',
   'native-copilot-bridge.yml',
   'publish-astrid-sdk.yml',
