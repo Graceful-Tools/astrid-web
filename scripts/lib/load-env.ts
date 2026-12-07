@@ -16,6 +16,7 @@
 import dotenv from 'dotenv'
 import fs from 'fs'
 import path from 'path'
+import { fillAscFromEnvFile } from './asc-env-file'
 import { fillOAuthSecretFromKeychain } from './keychain-secret'
 
 export interface LoadScriptEnvOptions {
@@ -42,6 +43,9 @@ export function loadScriptEnv(options: LoadScriptEnvOptions = {}): LoadScriptEnv
   const envPath = path.resolve(cwd, '.env.local')
 
   if (!fs.existsSync(envPath)) {
+    // A worktree without its own .env.local still finds the App Store Connect
+    // key. Inert in CI and on Vercel, where ASC_ENV_FILE is not set.
+    fillAscFromEnvFile()
     return { path: null, overridden: [] }
   }
 
@@ -65,6 +69,10 @@ export function loadScriptEnv(options: LoadScriptEnvOptions = {}): LoadScriptEnv
   if (options.keychain || process.env.NODE_ENV !== 'test') {
     fillOAuthSecretFromKeychain(process.env, options.keychain)
   }
+
+  // App Store Connect key from the file named by ASC_ENV_FILE, for the names
+  // .env.local left unset: one copy per machine, shared with astrid-ios.
+  fillAscFromEnvFile()
 
   return { path: envPath, overridden }
 }

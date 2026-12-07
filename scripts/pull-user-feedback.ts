@@ -23,6 +23,8 @@
  *   APPLE_ASC_ISSUER_ID                Issuer UUID from App Store Connect → Users and Access → Keys
  *   APPLE_ASC_PRIVATE_KEY              Contents of the .p8 file (use \n for newlines or quoted multi-line)
  *   APPLE_APP_STORE_APP_ID             Numeric app ID (verify in App Store Connect)
+ *                                      The four APPLE_* values may instead live in the file named
+ *                                      by ASC_ENV_FILE, shared with astrid-ios (scripts/lib/asc-env-file.ts)
  *   ANTHROPIC_API_KEY                  For Claude triage
  *
  * Flags:

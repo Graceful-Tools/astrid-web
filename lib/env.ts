@@ -351,6 +351,7 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'APPLE_ASC_ISSUER_ID', scope: 'tooling', description: 'App Store Connect API issuer id.' },
   { name: 'APPLE_ASC_KEY_ID', scope: 'tooling', description: 'App Store Connect API key id.' },
   { name: 'APPLE_ASC_PRIVATE_KEY', scope: 'tooling', description: 'App Store Connect API private key.' },
+  { name: 'ASC_ENV_FILE', scope: 'tooling', description: 'Path to a credentials file outside the repositories holding the four APPLE_* App Store Connect values; scripts/lib/asc-env-file.ts fills any that .env.local leaves unset. Shared with astrid-ios.' },
   { name: 'ASC_APP_ID', scope: 'tooling', description: 'Short alias for APPLE_APP_STORE_APP_ID read by lib/app-store-connect-client.ts.' },
   { name: 'ASC_ISSUER_ID', scope: 'tooling', description: 'Short alias for APPLE_ASC_ISSUER_ID.' },
   { name: 'ASC_KEY_ID', scope: 'tooling', description: 'Short alias for APPLE_ASC_KEY_ID.' },
