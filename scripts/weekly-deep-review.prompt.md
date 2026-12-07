@@ -14,6 +14,21 @@ revision, `astrid-windows` and `astrid-android` (ASTRID.md → *Project Overview
 Read `CLAUDE.md` and `ASTRID.md` in whichever repo you start from before anything else.
 `ASTRID.md` is the architecture source of truth and supplies two of the lenses below.
 
+This is one of the recurring reviews in `astrid-web/docs/RECURRING_REVIEWS.md`. Its protocol
+(lock, dedupe, no invented numbers, the summary order, the `RESULT:` line, completing the task,
+and fixing this prompt in the open when it is wrong) applies here. Where this prompt is stricter,
+this prompt wins.
+
+## Not in scope
+
+These questions belong to other recurring reviews. Mention what you see under "Seen, owned
+elsewhere" in the summary, and do not file it:
+- **Dependency advisories** in the production tree: production advisories (`npm run audit:prod`).
+- **The test suite's health** (coverage, flaky, dead or weak tests, missing E2E, ratchet budgets):
+  the test suite audit.
+- **Agent workflow losses** (CI rework, ship-bot holds, merge churn, refused commands): the
+  workflow audit.
+
 ---
 
 ## Hard rules
@@ -60,10 +75,11 @@ Read this twice. Lenses 4 and 5 are exactly where a model invents numbers.
 
 ## Step 0 — Take the lock
 
-Before any analysis, on the driver task:
+Run from the `astrid-web` checkout (the trigger task lives on Astrid Web To-do, which has the
+`astrid` MCP server). Before any analysis, on the trigger task:
 
 ```bash
-cd ../astrid-web && npx tsx scripts/set-task-status.ts <this task id> Doing
+npx tsx scripts/set-task-status.ts <this task id> Doing
 ```
 
 A task in `Doing` is not in `get_agent_queue`, so this — not the comment — is the real lock.
@@ -82,7 +98,7 @@ task. Duplicate tasks are worse than missed ones — they make the board untrust
 `[web]` task and an `[ios]` task describing two halves of one contract are **one** finding.
 
 Also read the last four weeks of **completed** `[deep-review]` titles and the previous run's
-summary comment on the driver task. A finding that was filed and closed as wontfix must not
+summary comment on the trigger task. A finding that was filed and closed as wontfix must not
 come back. Last week's numbers are how you compute this week's deltas.
 
 ## Step 2 — Gather evidence
@@ -102,13 +118,13 @@ npm run check:unimported
 npm run check:docs
 npm run check:i18n
 npm run check:env
-npm audit --omit=dev 2>&1 | tail -40
 curl -s -o /dev/null -w 'health %{http_code} %{time_total}s\n' https://astrid.cc/api/health
 curl -s -o /dev/null -w 'home   %{http_code} %{time_total}s\n' https://astrid.cc/
 curl -s https://astrid.cc/api/health
 ```
 
-**astrid-ios** (baseline `origin/iosdev` — that is the branch iOS ships from, not `main`):
+**astrid-ios** (from the sibling checkout, `cd ../astrid-ios && git fetch origin`; baseline
+`origin/iosdev` — that is the branch iOS ships from, not `main`):
 
 ```bash
 git log --oneline --since='8 days ago' origin/iosdev
@@ -230,7 +246,7 @@ SLOT=$(( $(date +%V | sed 's/^0//') % 6 ))   # ISO week, six-week cycle
 | 5 | Docs, scripts and dead weight — `check:unimported`, `check:docs`, stale flags, dead `.claude/commands` |
 
 Print the slot and ISO week in your summary. Jon can override for one week with a
-`DEEP-REVIEW-SLOT: <n>` comment on the driver task. **If the run is going long, cut the
+`DEEP-REVIEW-SLOT: <n>` comment on the trigger task. **If the run is going long, cut the
 extra-depth area — never the security lens or the §8 contract walk** — and say which you cut.
 A serious finding outside the slot is still filed; rotation controls where effort goes, not
 what may be reported.
@@ -271,23 +287,19 @@ Findings you could not verify go in the summary, not on the board.
 Web / server findings:
 
 ```bash
-cd ../astrid-web && npx tsx scripts/create-task.ts "[deep-review] <title>" "<description>" -p <1|2|3>
+npx tsx scripts/create-task.ts "[deep-review] <title>" "<description>" -p <1|2|3>
 ```
 
-Swift findings — never commit to `astrid-ios`, file a task. **Use the OAuth script, not MCP
-`create_task`:**
+Swift findings — never commit to `astrid-ios`, file a task on the iOS board:
 
 ```bash
-cd ../astrid-web && npx tsx scripts/file-ios-task.ts "[deep-review] <title>" "<description>" -p 2
+npx tsx scripts/file-ios-task.ts "[deep-review] <title>" "<description>" -p 2
 ```
 
-**Do not file with MCP `create_task`.** Its schema exposes `listId` (singular), the API wants
-`listIds` (an array), and the mismatch is silent: the task is created successfully, returns a
-task id, and is attached to **no list at all** — an orphan, invisible on every board.
-Verified 2026-09-06; task `22c86a5c-44ce-4b0e-b4fa-8edc7fb3d815` is one such orphan. A
-`create_task` response with `"lists": []` means the task did not land. `file-ios-task.ts` goes
-through the OAuth API, resolves the board by name, refuses duplicate open titles, and supports
-`--dry-run`.
+MCP `create_task { listId, ... }` also works. Check that the response's `lists` is not empty:
+an empty `lists` means the task landed on no board. (That was a real bug in 2026-09; it is fixed,
+but the check is cheap.) `file-ios-task.ts` goes through the OAuth API, resolves the board by
+name, refuses duplicate open titles, and supports `--dry-run`.
 
 Priority scale is `0=none, 1=low, 2=medium, 3=high`. Use `3` only for a security hole or
 active production breakage, `2` for a real defect worth scheduling, `1` for nice-to-have.
@@ -302,8 +314,10 @@ Print, in this order:
 3. What you filed, **by title** — Jon does not read task ids.
 4. What you found and deliberately did not file, with the reason.
 5. Coverage you skipped, and the rotation slot used this week.
+6. **Seen, owned elsewhere**: one line each, naming the owning review (see "Not in scope").
+7. **Prompt changes**: the PR that fixed this prompt, or "none".
 
-Post that whole summary as a comment on the driver task — that comment *is* the persistence
+Post that whole summary as a comment on the trigger task — that comment *is* the persistence
 mechanism, and next week's run reads it. Then `update_task { taskId, completed: true }`,
 which rolls the repeat forward.
 
