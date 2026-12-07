@@ -138,7 +138,10 @@ export default mergeConfig(
          *
          * Measured 2026-11-26 (ADEV-292) over the includes above: lines 68.11,
          * statements 67.68, functions 71.68, branches 63.68 (was 47.10, 46.89,
-         * 50.46, 43.36 on 2026-09-09). The old 80% was
+         * 50.46, 43.36 on 2026-09-09). Raised 2026-12-07 (ADEV-665) to the
+         * measurement on 0a4d2b0a: lines 71.02, statements 70.48, functions
+         * 73.75, branches 66.18 (CI run 47719804554: 71.2, 70.67, 74.06,
+         * 66.26). The old 80% was
          * reachable only because it described three globs; over the real
          * application it would fail on the first run, and an unreachable gate
          * gets deleted rather than met.
@@ -156,10 +159,10 @@ export default mergeConfig(
          * whole suite is too slow for predeploy.
          */
         thresholds: {
-          lines: 67,
-          statements: 66.5,
-          functions: 70,
-          branches: 62.5,
+          lines: 70,
+          statements: 69.5,
+          functions: 72.5,
+          branches: 65,
         },
       },
     },
