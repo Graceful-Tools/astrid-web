@@ -41,6 +41,7 @@
     "check:agent-docs": "node scripts/check-agent-docs.mjs",
     "fleet:stats": "tsx scripts/fleet-stats.ts",
     "fleet:throughput": "tsx scripts/fleet-throughput-report.ts",
+    "generate:legacy-api-routes": "tsx scripts/generate-legacy-api-routes.ts",
     "check:reuse": "tsx scripts/check-reuse.ts --strict && npm run check:api-boundaries",
     "check:api-boundaries": "tsx scripts/check-api-boundaries.ts",
     "check:brands": "vitest run tests/brands",

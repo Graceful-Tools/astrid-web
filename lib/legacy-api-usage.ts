@@ -27,6 +27,7 @@
 
 import { isInviteToken } from '@/lib/invite-token-format'
 import { isShortcode } from '@/lib/shortcode-format'
+import { LEGACY_API_ROUTE_PATTERNS } from '@/lib/legacy-api-routes.generated'
 
 /**
  * Where the middleware beacons a hit. Must be excluded from
@@ -104,6 +105,32 @@ export function resetBeaconMemoryForTests(): void {
   beaconedKeys.clear()
 }
 
+function matchesPattern(pattern: string[], path: string[], p = 0, i = 0): boolean {
+  if (p === pattern.length) return i === path.length
+  const seg = pattern[p]
+  if (seg === '**?' || seg === '**') {
+    for (let k = seg === '**' ? i + 1 : i; k <= path.length; k++) {
+      if (matchesPattern(pattern, path, p + 1, k)) return true
+    }
+    return false
+  }
+  if (i >= path.length) return false
+  return (seg === '*' || seg === path[i]) && matchesPattern(pattern, path, p + 1, i + 1)
+}
+
+const ROUTE_PATTERNS = LEGACY_API_ROUTE_PATTERNS.map(p => p.split('/'))
+
+/**
+ * Does a route handler exist for this path (ADEV-660)? Scanners probing paths
+ * like `/api/phpinfo.php` hit nothing, so counting them fills the census with
+ * noise and costs a second invocation each. The patterns are generated from
+ * `app/api/**` and held to disk by a rule test.
+ */
+export function isRealLegacyApiRoute(pathname: string): boolean {
+  const path = pathname.replace(/\/+$/, '').split('/')
+  return ROUTE_PATTERNS.some(pattern => matchesPattern(pattern, path))
+}
+
 export interface BeaconDecision {
   send: boolean
   /** How many hits this beacon stands for, so sampled counts stay unbiased. */
@@ -126,6 +153,8 @@ export function decideLegacyBeacon(
   method: string,
   random: () => number = Math.random,
 ): BeaconDecision {
+  if (!isRealLegacyApiRoute(pathname)) return { send: false, weight: 0 }
+
   // Normalised, or one task id would consume the route's guaranteed first hit
   // and every other id would be sampled.
   const key = `${method} ${normalizeLegacyRoute(pathname)}`
@@ -221,7 +250,7 @@ export interface LegacyUsageRow {
 
 export interface LegacyRouteSummary {
   route: string
-  /** Hits across the whole retained history, not just the window. */
+  /** Hits across the rows given (the report reads only its window). */
   total: number
   /** Last day this route was seen at all — what "zero traffic since" means. */
   lastSeen: Date | null

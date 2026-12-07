@@ -60,3 +60,17 @@ describe('decideLegacyBeacon (task f9ba26b3)', () => {
     expect(sent).toBeLessThan(expected * 1.3)
   })
 })
+
+describe('decideLegacyBeacon only counts routes that exist (ADEV-660)', () => {
+  it('does not beacon scanner probes for paths no route handles', () => {
+    for (const probe of ['/api/' + '.env', '/api/phpinfo.php', '/api/actuator/env', '/api/.git/config']) {
+      expect(decideLegacyBeacon(probe, 'GET', () => 0)).toEqual({ send: false, weight: 0 })
+    }
+  })
+
+  it('still beacons a real dynamic route', () => {
+    expect(
+      decideLegacyBeacon('/api/lists/11111111-1111-1111-1111-111111111111/members', 'GET', () => 0.99).send,
+    ).toBe(true)
+  })
+})
