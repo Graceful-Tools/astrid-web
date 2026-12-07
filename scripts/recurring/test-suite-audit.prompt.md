@@ -25,13 +25,14 @@ Run from a detached `origin/main` with fresh dependencies (`git checkout --detac
 Record each output in Numbers. Compare with the previous summary on this task.
 
 ```bash
-# 1. Size and health of the unit suite (5–10 min). Read the summary lines, not every test.
-npx vitest run --coverage --reporter=dot 2>&1 | tail -40
+# 1. Size and health of the unit suite (5–10 min). The totals print above the coverage table,
+#    so save the log and grep it rather than tailing it.
+L=$(mktemp); npx vitest run --coverage --reporter=dot > "$L" 2>&1; grep -E "Test Files|Tests |All files|Statements|Branches|Functions|Lines" "$L"
 #    record: files, tests passed / failed / skipped, statements / branches / functions / lines %
 
-# 2. Skips and todos, which rot silently
-grep -rnE "\b(it|test|describe)\.(skip|todo)\(" tests e2e | wc -l
-grep -rnE "\b(it|test|describe)\.(skip|todo)\(" tests e2e | head -40
+# 2. Skips and todos, which rot silently (the risk-controls test holds skip strings as fixtures)
+grep -rnE "\b(it|test|describe)\.(skip|todo)\(" tests e2e | grep -v check-test-risk-controls.test.ts | wc -l
+grep -rnE "\b(it|test|describe)\.(skip|todo)\(" tests e2e | grep -v check-test-risk-controls.test.ts | head -40
 
 # 3. Prisma mocking: a growing count means tests are written against mocks, not behaviour
 grep -rl "vi.mock('@/lib/prisma'" tests | wc -l
@@ -39,21 +40,33 @@ grep -rl "vi.mock('@/lib/prisma'" tests | wc -l
 # 4. Ratchets: each budget and the measured value
 ls tests/rules/*ratchet*.test.ts
 npx vitest run tests/rules --reporter=dot 2>&1 | tail -15
-#    then, per ratchet file, read its BUDGET constant and how it counts
+#    then, per ratchet file, read its BUDGET constant and how it counts. Ceilings go DOWN to the
+#    measured value. The coverage floors in vitest.config.ts are the opposite kind: they go UP to
+#    about a point under the coverage measured in command 1.
 
-# 5. Flakes on main over the last 14 days: a job that failed and then passed on the same sha
-gh run list --branch main --workflow unit-tests.yml --limit 60 --json headSha,conclusion,attempt,createdAt
-gh run list --branch main --workflow e2e-tests.yml  --limit 60 --json headSha,conclusion,attempt,createdAt
-#    for each failure, read the failing test name: gh run view <id> --log-failed | grep -E "FAIL|✘|Error" | head
+# 5. Flakes over the last 14 days. Main jobs are rarely re-run, so "failed then passed on the same
+#    sha" seldom shows up. A flake is the same test failing on several branches, or a main failure
+#    that the next near-identical sha passes.
+SINCE=$(date -u -v-14d +%F 2>/dev/null || date -u -d '14 days ago' +%F)
+gh run list --workflow unit-tests.yml --limit 1000 --created ">=$SINCE" --status failure --json databaseId,headBranch,headSha
+gh run list --workflow e2e-tests.yml  --limit 1000 --created ">=$SINCE" --status failure --json databaseId,headBranch,headSha
+#    failing test names (ESLint warnings also say "Error:", so match the runners' markers):
+gh run view <id> --log-failed | grep -E " FAIL |✘|\) \[.*\] › " | head
 
 # 6. The other test gates still pass
 npm run check:test-clock
 npm run check:risk-controls
 
-# 7. End-to-end coverage against routes
+# 7. End-to-end coverage against routes. Pages live under app/[locale]/ and route groups, so
+#    strip those segments before matching a page path against the paths specs visit.
 ls e2e/*.spec.ts | wc -l
 find app -name page.tsx | wc -l
 ```
+
+Start incremental: check that the last run's filed tasks landed, then spend the depth on the most
+consequential code that changed since then. Counts are triage hints, not proof. A route no test
+names can still be exercised through a shared service or a contract test, and a source-string
+ratchet can't establish runtime behaviour.
 
 Then read, don't just count:
 - **Remove:** tests that assert only that a mock was called, duplicate another test's case, or
@@ -63,6 +76,11 @@ Then read, don't just count:
 - **Add:** user flows with no `e2e/` spec. Recent production bugs (Done tasks in the last 14 days
   whose title starts with "Fix" or carries a bug label) that have no regression test naming them.
 - **Ratchets:** any budget above its measured value. Lower it to the measured value.
+
+Two tests every finding must pass:
+- A proposed **deletion** names the behaviour that stays covered elsewhere, and where.
+- A proposed **new test** must be able to fail for the regression it claims to catch. Say how
+  you'd break the code to see it go red.
 
 ## Standing non-findings
 

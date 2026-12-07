@@ -84,7 +84,7 @@ npx tsx scripts/set-task-status.ts <this task id> Doing
 
 A task in `Doing` is not in `get_agent_queue`, so this — not the comment — is the real lock.
 Then post a claim comment so a human can see who is running:
-`add_comment { taskId, content: "DEEP-REVIEW-CLAIM <ISO timestamp> <session url>", type: "MARKDOWN" }`.
+`add_comment { taskId, content: "REVIEW-CLAIM <date -u +%FT%TZ> <machine/harness>" }` (the protocol's marker).
 
 ## Step 1 — Load both boards first (dedupe)
 
@@ -107,7 +107,8 @@ come back. Last week's numbers are how you compute this week's deltas.
 
 ```bash
 git log --oneline --since='8 days ago' origin/main
-git diff --stat "@{8 days ago}"...origin/main
+# not "@{8 days ago}": a fresh worktree's reflog doesn't reach back that far
+git diff --stat "$(git rev-list -1 --before='8 days ago' origin/main)"...origin/main
 npm run check:reuse:warn
 npm run lint 2>&1 | tail -60
 npm run typecheck 2>&1 | tail -40
@@ -123,22 +124,22 @@ curl -s -o /dev/null -w 'home   %{http_code} %{time_total}s\n' https://astrid.cc
 curl -s https://astrid.cc/api/health
 ```
 
-**astrid-ios** (from the sibling checkout, `cd ../astrid-ios && git fetch origin`; baseline
-`origin/iosdev` — that is the branch iOS ships from, not `main`):
+**astrid-ios** (baseline `origin/iosdev` — that is the branch iOS ships from, not `main`). The
+sibling `../astrid-ios` checkout is shared with other sessions and may be on another commit with
+local edits, so never review its working tree. Export a clean copy and run the checks there:
+`git -C ../astrid-ios fetch origin && rm -rf /tmp/dr-ios && mkdir /tmp/dr-ios && git -C ../astrid-ios archive origin/iosdev | tar -x -C /tmp/dr-ios && cd /tmp/dr-ios`
+(the `npm run` checks need `npm ci` there first). The git commands below run in `../astrid-ios`:
 
 ```bash
 git log --oneline --since='8 days ago' origin/iosdev
-git diff --stat "@{8 days ago}"...origin/iosdev
-# Architecture invariants from ASTRID.md §0. Baselines measured 2026-09-06 — these are
-# counts that must not GROW. Scope them to source: the test targets contain the dead paths
-# on purpose (V1APIContractIntegrationTests lists them to assert their absence), so an
-# unscoped grep reports five false positives.
-grep -rn "AstridAPIClient.shared" "Astrid App/Views" "Astrid Mac" --include="*.swift" | wc -l
-#   rule 1 — baseline 1. That one hit is real: Astrid Mac/App/MacRootView.swift:1196 calls
-#   AstridAPIClient.shared.getPublicLists directly from a view. File it if it is still there
-#   and not already on the board; the fix is a ListService method.
+git diff --stat "$(git rev-list -1 --before='8 days ago' origin/iosdev)"...origin/iosdev
+# Architecture invariants from ASTRID.md §0: counts that must not GROW. Each run records the
+# counts in its summary; the previous summary is the baseline (keep dated numbers out of this
+# file). Scope every grep to source: the test targets contain the dead paths on purpose
+# (V1APIContractIntegrationTests lists them to assert their absence).
+grep -rn "AstridAPIClient.shared" "Astrid App/Views" "Astrid Mac" --include="*.swift" | wc -l   # rule 1 — 0 expected
 
-grep -rn "updateTask(completed: true)" --include="*.swift" . | wc -l        # rule 2 — baseline 0
+grep -rn "updateTask(completed: true)" --include="*.swift" "Astrid App" "Astrid Mac" "Astrid" | wc -l   # rule 2 — 0 expected
 
 grep -rn 'path: "/api/' --include="*.swift" "Astrid App" "Astrid Mac" "Astrid" \
   | grep -v "/api/v1/" | grep -v "/api/mcp/" | wc -l                        # rule 6 — baseline 0
@@ -150,11 +151,15 @@ grep -rn "APIEndpoint" "Astrid App" --include="*.swift" | grep -vE '^[^:]*:[0-9]
 #   still say "APIEndpoint" say it in comments, which a file count used to report as 5.
 npm run check:localizations
 npm run check:brand      # NOT check:brands — that one is an xcodebuild matrix
-npm run audit:dependencies
+# no audit:dependencies: it is npm audit, and dependency advisories belong to another review
+cd -    # back to the astrid-web checkout: every later step, including filing, runs from there
 ```
 
 **Production traffic** — read-only SELECTs against `DATABASE_URL_PROD` (the Neon URL; **not**
-`DATABASE_URL`, which is localhost). SELECT only, and print the exact SQL you ran:
+`DATABASE_URL`, which is localhost). Only Jon's MacBook holds it, and only for interactive
+sessions (docs/AGENT_FLEET.md). Without it, report `could not measure`. Run every query inside
+`BEGIN READ ONLY` through a script that loads env with `loadScriptEnv` and never prints the URL.
+SELECT only, and print the exact SQL you ran:
 
 - `AnalyticsDailyStats` over 14 days → week-over-week DAU/WAU/MAU, per-platform including
   `dauMacApp`, and the per-event daily counters.
@@ -164,8 +169,7 @@ npm run audit:dependencies
 **Production SHA** (read-only, and remember `main` ahead of production is *expected*):
 
 ```bash
-curl -s "https://api.vercel.com/v9/projects/prj_MUWxfWJ9lIZOi2clHPZhlHsYqSiy?teamId=team_gFxp7fWaX7e8tUPt8Vt3YXl0" \
-  -H "Authorization: Bearer $VERCEL_TOKEN" | jq '.targets.production.meta.githubCommitSha'
+curl -s https://astrid.cc/api/health | jq -r .commitSha
 ```
 
 **Production deploys are manual, and that is enforced rather than assumed.**
@@ -262,7 +266,8 @@ still says what the finding claims, and confirm it is not a deliberate past deci
   (Memory → IndexedDB → Network), not a Redis cache — do not group it with the server caches.
 - `/api/v1/*` and `/api/*` are **not** duplicates — iOS uses both.
 - `main` ahead of production is expected.
-- The six iOS 1000+ line god files are known. File only on **growth**.
+- The iOS 1000+ line god files are known (record their line counts in the summary; exclude the
+  generated `astrid_uniffi.swift`). File only on **growth** against last week's counts.
 - The legacy `APIClient`/`APIEndpoint` is gone from iOS (AITD-504). Any non-comment use of
   either name is a regression — file it.
 - `ImageCache.clearMemoryCache()` being dead code and the missing task-side `SyncOrphanPrune`
@@ -333,26 +338,23 @@ or `RESULT: FAILED — <why>`.
 
 ## The cache hit rate
 
-Jon asks for this specifically, so be precise about why you probably cannot report one.
+Jon asks for this specifically. It is measured: hits and misses are persisted hourly to the
+`CacheMetricBucket` table (`bucketStart`, `hits`, `misses`, `loads`, `coalesced`, `errors`) and
+shown on `/admin/analytics` → Redis Cache. The budget is in `docs/PERFORMANCE_BUDGETS.md` (read
+it; don't copy the number here).
 
-**The number is not being produced at all** — this is not an access problem. The
-`Cache lookup` / `Cache load` events at `lib/redis.ts:404,408,416` are `log.debug`, and
-`getLogLevel()` in `lib/logger.ts` returns `info` when `NODE_ENV === "production"` unless
-`LOG_LEVEL` is set. They are filtered at the logger before Vercel ever sees them. Meanwhile
-`RedisCache.getMetrics()` (`lib/redis.ts:261`) already computes `hitRate` and has **zero
-callers**. So `docs/PERFORMANCE_BUDGETS.md`'s ">= 80% after warm-up" has never been measurable
-in production.
+With `DATABASE_URL_PROD` (see Production traffic), read-only:
 
-What you **can** do without telemetry:
+```sql
+SELECT sum(hits) AS hits, sum(misses) AS misses,
+       round(100.0 * sum(hits) / nullif(sum(hits) + sum(misses), 0), 2) AS hit_rate_pct
+FROM "CacheMetricBucket"
+WHERE "bucketStart" >= now() - interval '7 days';
+```
 
-- **Audit the cache surface statically.** Every `RedisCache.getOrSet` call site with its TTL,
-  cross-referenced against every `delPattern`/invalidation site. A cached key with no
-  invalidation path is a staleness bug you can find by reading. On iOS, walk the twelve caches
-  in `docs/LOCAL_FIRST_PATTERN.md` and ask, for each: is the "cleared by" column still true in
-  the code?
-- **Measure warm-vs-cold latency** on the four endpoints `docs/PERFORMANCE_BUDGETS.md` names,
-  with `curl --write-out '%{time_total} %{size_download}'`. A flat warm-vs-cold delta is
-  evidence a cache is not working, and is reportable. A latency figure is not a hit rate.
+Without it, report `could not measure`. Never infer a rate from latency.
 
-**Week one's honest answer to "what is our cache hit rate?" is: unknown — and here are the
-commits that would make it knowable.** That is the correct outcome, not a failed run.
+Beyond the number, audit the cache surface statically: every `RedisCache.getOrSet` call site
+with its TTL, cross-referenced against every `delPattern`/invalidation site. A cached key with no
+invalidation path is a staleness bug you can find by reading. On iOS, walk the caches in
+`docs/LOCAL_FIRST_PATTERN.md` and check that each "cleared by" entry is still true in the code.

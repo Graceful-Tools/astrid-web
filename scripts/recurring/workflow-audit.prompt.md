@@ -24,34 +24,45 @@ agents were refused (hooks, permissions), and work a person had to do that a too
 
 ## Commands
 
-Record each output in Numbers, with the delta from the last summary on this task.
+Record each output in Numbers, with the delta from the last summary on this task. `--limit 100`
+covers only hours on busy workflows, so every list below is bounded by date instead:
+`SINCE=$(date -u -v-7d +%F 2>/dev/null || date -u -d '7 days ago' +%F)` (macOS, then GNU).
+If 1 fails for missing credentials, report `could not measure` (protocol step 5).
 
 ```bash
 # 1. Throughput and queue health (API, never the database)
 npm run fleet:stats
-npm run fleet:throughput            # prints the report; do NOT pass --task here
+ASTRID_THROUGHPUT_TASK_ID= npm run fleet:throughput   # empty var: print only, never comment on the standing task
 
 # 2. Merge churn on recently merged agent PRs
 npx tsx scripts/measure-merge-churn.ts --limit 30
 
 # 3. What the ship bot held, and why (last 7 days)
-gh run list --workflow agent-ship.yml --limit 100 --json databaseId,createdAt,conclusion
-#    for runs in the window:
-gh run view <id> --log | grep -E "held back|awaits its deploy|handoff stale" | sed 's/^.*Z //' | sort | uniq -c | sort -rn | head -20
+gh run list --workflow agent-ship.yml --limit 1000 --created ">=$SINCE" --json databaseId,conclusion \
+  --jq '.[] | select(.conclusion=="success" or .conclusion=="failure") | .databaseId' > /tmp/wa-ship.txt
+#    cancelled runs were superseded; read success and failure only. Count each hold ONCE per run
+#    (a run repeats its lines), with a loop, not xargs (the inline command gets too long):
+while read id; do gh run view "$id" --log | grep -oE '#[0-9]+ held back — [^—]{0,80}|ADEV-[0-9]+ awaits its deploy' | sort -u; done < /tmp/wa-ship.txt | sort | uniq -c | sort -rn | head -20
 
 # 4. Agent runs that failed or ended without a PR
-gh run list --workflow agent-run.yml --limit 100 --json databaseId,createdAt,conclusion,displayTitle
-gh run view <id> --log | grep -E "^RESULT:|RESULT: " | tail -3      # for each failed run
+gh run list --workflow agent-run.yml --limit 1000 --created ">=$SINCE" --json databaseId,conclusion,displayTitle
+#    for each failed run, the real outcome is the first error line (a RESULT: grep also matches the
+#    prompt template the run printed):
+gh run view <id> --log | grep -m1 '##\[error\]'
+#    agent-hours lost: sum the failed runs' job durations
+gh run view <id> --json jobs --jq '[.jobs[] | ((.completedAt|fromdate) - (.startedAt|fromdate))] | add'
 
 # 5. Red CI on agent branches (rework)
-gh run list --workflow unit-tests.yml --limit 100 --json headBranch,conclusion,createdAt
-gh run list --workflow e2e-tests.yml  --limit 100 --json headBranch,conclusion,createdAt
+gh run list --workflow unit-tests.yml --limit 1000 --created ">=$SINCE" --json headBranch,conclusion
+gh run list --workflow e2e-tests.yml  --limit 1000 --created ">=$SINCE" --json headBranch,conclusion
 #    count failures on agent/* branches; read the failing step for the top three
 
 # 6. Refused commands in local sessions. Only on a Mac that has transcripts; skip and say so otherwise.
-#    Print hook names and refusal kinds only. Never print a transcript line or any value from one.
-F=$(mktemp); find ~/.claude/projects -maxdepth 2 -name '*.jsonl' -path '*astrid*' -mtime -7 > "$F"; wc -l < "$F"
-xargs grep -ho 'BLOCKED by [^:"]*' < "$F" | sort | uniq -c | sort -rn | head
+#    Count refusal KINDS only. Never print a transcript line or any value from one. Include
+#    subagent transcripts (no -maxdepth), and leave out this session's own file, whose commands
+#    contain the patterns. Each block can repeat across lines, so read the counts as relative.
+F=$(mktemp); find ~/.claude/projects -name '*.jsonl' -path '*astrid*' -mtime -7 -mmin +30 > "$F"; wc -l < "$F"
+xargs grep -hoE 'BLOCKED by [^ ]+: [a-z ,/-]{10,70}' < "$F" | sed 's/^BLOCKED by [^ ]*: //' | sort | uniq -c | sort -rn | head
 xargs grep -hoE 'Permission to use [A-Za-z]+ with command [a-z0-9_-]+' < "$F" | sort | uniq -c | sort -rn | head
 xargs grep -hoE 'requires approval' < "$F" | wc -l
 ```
@@ -59,10 +70,11 @@ xargs grep -hoE 'requires approval' < "$F" | wc -l
 Then read the board, through MCP `get_tasks` on Astrid Web To-do and the iOS, Windows and
 Android boards:
 - **Stuck:** tasks in Doing with no claim heartbeat or comment for more than 24 hours.
-- **Corrected:** tasks completed in the window (`get_tasks { includeCompleted: true }`, filter on
-  `completedAt`) whose comments include "Correction", a second `AWAITING-DEPLOY`, "reopened", or
-  a person redoing an agent's step. If `includeCompleted` returns no completed tasks at all, the
-  read failed. Report `could not measure` rather than "none".
+- **Corrected:** agent PRs merged in the window whose task needed a correction. Find the tasks
+  from the PRs (`gh pr list --state merged --search "merged:>=$SINCE head:agent/" --json number,headRefName --limit 200`,
+  task id from the branch name), then read each task's comments with MCP `get_task_comments`
+  for "Correction", a second `AWAITING-DEPLOY`, "reopened", or a person redoing an agent's step.
+  (`get_tasks { includeCompleted: true }` pages the whole history oldest-first; don't use it.)
 - **Person-done:** comments where Jon ran a command or edited a file an agent was blocked from.
   Each one is a candidate for a tool, a pre-approved command, or a clearer instruction.
 

@@ -27,8 +27,23 @@ inside an already-accepted range (AWTD-909).
 ```bash
 git fetch origin main && git checkout --detach origin/main   # audit what main ships
 npm ci                                                         # the lockfile, not a stale node_modules
-npm run audit:prod; echo "exit=$?"
+npm run audit:prod; echo "exit=$?"                               # don't pipe it: a pipe loses the exit code
 ```
+
+Main is not necessarily what production runs, because deploys are dispatched separately. If
+production serves a different commit **and** its lockfile differs, audit that too, and record
+both SHAs:
+
+```bash
+PROD=$(curl -s https://astrid.cc/api/health | jq -r .commitSha)
+git fetch origin "$PROD" 2>/dev/null; git diff --quiet "$PROD" origin/main -- package-lock.json && echo "same lockfile" \
+  || { git checkout --detach "$PROD" && npm ci && npm run audit:prod; echo "exit=$?"; git checkout --detach origin/main; }
+```
+
+A finding fixed on main but still in production is filed as "deploy the fix", not as an upgrade.
+
+In a fresh worktree `npm ci` is a full install. Its `allow-scripts` warnings (fsevents, prisma,
+unrs-resolver) are expected and don't affect the audit.
 
 `npm run audit:prod` is `scripts/audit-production-advisories.ts`. It reads the resolved tree in
 `package-lock.json` filtered to what ships, plus the registry's bulk advisory endpoint, and prints
@@ -42,7 +57,7 @@ Exit codes, and what each means:
 |---|---|---|
 | `0` | Clean | Summarise and complete. |
 | `1` | Critical or high found | File (see below), then complete. |
-| `3` | **UNKNOWN**: the tool could not prove advisories are visible. It checks a known-vulnerable canary (`next@16.3.2`) first. | **Never record a clean week.** Report what failed (network, a changed response shape, a range the matcher refused) as `RESULT: FAILED`. If the tool is broken, fix it under step 10 of the protocol. |
+| `3` | **UNKNOWN**: the tool could not prove advisories are visible. It checks a known-vulnerable canary (`next@16.3.2`) first. | **Never record a clean week.** Report what failed (network, a changed response shape, a range the matcher refused) as `RESULT: FAILED`. If the tool is broken, fix it under step 11 of the protocol. |
 | other | The command itself failed | `RESULT: FAILED` with the error. |
 
 After any dependency bump lands, re-run the audit rather than trusting a transitive dependency
