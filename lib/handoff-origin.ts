@@ -12,6 +12,7 @@
  */
 
 import { createLogger } from '@/lib/logger'
+import { listReadByIdWhere } from '@/lib/list-permissions'
 import { prisma } from '@/lib/prisma'
 
 const log = createLogger('handoff-origin')
@@ -19,9 +20,10 @@ const log = createLogger('handoff-origin')
 export const HANDOFF_REQUEST_EVENT = 'HANDOFF_REQUEST'
 
 export interface RequestedFrom {
-  taskId: string
+  /** Null, with the rest of the source's fields, when the caller cannot read the source's board (ADEV-658). */
+  taskId: string | null
   identifier: string | null
-  title: string
+  title: string | null
   listId: string | null
   listName: string | null
   /** Who signed the handoff: the agent or person the blocker link is attributed to. */
@@ -32,18 +34,21 @@ export interface RequestedFrom {
  * The handoff stamp for each of `taskIds` that was filed by a handoff; tasks without one are absent.
  * Best-effort: the stamp is extra context on a read, so a failed lookup logs and answers "none"
  * rather than failing the task read or the agent's queue.
+ *
+ * The source task belongs to another board, so its title and board name reach only a caller who can
+ * read that board (ADEV-658). Anyone else still learns who asked, so the card reads the same.
  */
-export async function loadRequestedFrom(taskIds: string[]): Promise<Map<string, RequestedFrom>> {
+export async function loadRequestedFrom(taskIds: string[], userId: string): Promise<Map<string, RequestedFrom>> {
   if (taskIds.length === 0) return new Map()
   try {
-    return await readRequestedFrom(taskIds)
+    return await readRequestedFrom(taskIds, userId)
   } catch (err) {
     log.warn({ err }, 'handoff stamp lookup failed')
     return new Map()
   }
 }
 
-async function readRequestedFrom(taskIds: string[]): Promise<Map<string, RequestedFrom>> {
+async function readRequestedFrom(taskIds: string[], userId: string): Promise<Map<string, RequestedFrom>> {
   const out = new Map<string, RequestedFrom>()
 
   const stamped = await prisma.comment.findMany({
@@ -59,19 +64,30 @@ async function readRequestedFrom(taskIds: string[]): Promise<Map<string, Request
     select: {
       blockingTaskId: true,
       createdBy: { select: { id: true, name: true, isAIAgent: true } },
-      blockedTask: { select: { id: true, identifier: true, title: true, lists: { select: { id: true, name: true }, take: 1 } } },
+      blockedTask: { select: { id: true, identifier: true, title: true, lists: { select: { id: true, name: true } } } },
     },
   })
+  const listIds = [...new Set(links.flatMap(link => link.blockedTask.lists.map(list => list.id)))]
+  const visible = new Set<string>()
+  if (listIds.length > 0) {
+    const rows = await prisma.taskList.findMany({ where: { id: { in: listIds }, ...listReadByIdWhere(userId) }, select: { id: true } })
+    for (const row of rows) visible.add(row.id)
+  }
   for (const link of links) {
     if (out.has(link.blockingTaskId)) continue
-    const list = link.blockedTask.lists[0]
+    const by = link.createdBy ? { id: link.createdBy.id, name: link.createdBy.name ?? null, isAIAgent: link.createdBy.isAIAgent } : null
+    const list = link.blockedTask.lists.find(candidate => visible.has(candidate.id))
+    if (!list) {
+      out.set(link.blockingTaskId, { taskId: null, identifier: null, title: null, listId: null, listName: null, by })
+      continue
+    }
     out.set(link.blockingTaskId, {
       taskId: link.blockedTask.id,
       identifier: link.blockedTask.identifier ?? null,
       title: link.blockedTask.title,
-      listId: list?.id ?? null,
-      listName: list?.name ?? null,
-      by: link.createdBy ? { id: link.createdBy.id, name: link.createdBy.name ?? null, isAIAgent: link.createdBy.isAIAgent } : null,
+      listId: list.id,
+      listName: list.name,
+      by,
     })
   }
   return out
