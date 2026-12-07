@@ -47,7 +47,7 @@ const FULL =
 
 describe('fillAscFromEnvFile', () => {
   it('fills the four App Store Connect names from the file', () => {
-    const env: NodeJS.ProcessEnv = { ASC_ENV_FILE: writeAscFile(FULL) }
+    const env: Record<string, string | undefined> = { ASC_ENV_FILE: writeAscFile(FULL) }
 
     const filled = fillAscFromEnvFile(env)
 
@@ -58,7 +58,7 @@ describe('fillAscFromEnvFile', () => {
   })
 
   it('never overrides a value that is already set', () => {
-    const env: NodeJS.ProcessEnv = {
+    const env: Record<string, string | undefined> = {
       ASC_ENV_FILE: writeAscFile(FULL),
       APPLE_ASC_KEY_ID: 'key-from-env',
     }
@@ -70,8 +70,20 @@ describe('fillAscFromEnvFile', () => {
     expect(env.APPLE_ASC_ISSUER_ID).toBe('issuer-from-file')
   })
 
+  it('treats an explicitly empty value as unset, like the scripts that read it', () => {
+    const env: Record<string, string | undefined> = {
+      ASC_ENV_FILE: writeAscFile(FULL),
+      APPLE_APP_STORE_APP_ID: '',
+    }
+
+    const filled = fillAscFromEnvFile(env)
+
+    expect(env.APPLE_APP_STORE_APP_ID).toBe('123')
+    expect(filled).toContain('APPLE_APP_STORE_APP_ID')
+  })
+
   it('reads only the App Store Connect names, whatever else the file holds', () => {
-    const env: NodeJS.ProcessEnv = {
+    const env: Record<string, string | undefined> = {
       ASC_ENV_FILE: writeAscFile(`${FULL}${UNRELATED}=must-not-leak\n`),
     }
 
@@ -81,14 +93,14 @@ describe('fillAscFromEnvFile', () => {
   })
 
   it('is inert when ASC_ENV_FILE is unset', () => {
-    const env: NodeJS.ProcessEnv = {}
+    const env: Record<string, string | undefined> = {}
 
     expect(fillAscFromEnvFile(env)).toEqual([])
     expect(env).toEqual({})
   })
 
   it('is inert when the file cannot be read', () => {
-    const env: NodeJS.ProcessEnv = { ASC_ENV_FILE: path.join(tmpDir, 'missing.env') }
+    const env: Record<string, string | undefined> = { ASC_ENV_FILE: path.join(tmpDir, 'missing.env') }
 
     expect(fillAscFromEnvFile(env)).toEqual([])
     expect(env.APPLE_ASC_KEY_ID).toBeUndefined()

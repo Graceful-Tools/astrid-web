@@ -7,10 +7,13 @@
  * (`scripts/pull-user-feedback.ts`), so a machine holds the key once, outside
  * every checkout, instead of once per `.env.local`.
  *
- * A fallback, never an override: an env var or a `.env.local` line always
- * wins, and only the four App Store Connect names are read, whatever else the
- * file holds. An unset `ASC_ENV_FILE` or an unreadable file changes nothing;
- * the caller then reports the variable as missing by name. No value is logged.
+ * A fallback, never an override: a value from an env var or a `.env.local`
+ * line always wins, and only the four App Store Connect names are read,
+ * whatever else the file holds. An empty value (`APPLE_ASC_KEY_ID=`) counts as
+ * unset, as it does for the Keychain fallback (keychain-secret.js) and for the
+ * scripts that read these names, which report an empty one as missing. An unset
+ * `ASC_ENV_FILE` or an unreadable file changes nothing; the caller then reports
+ * the variable as missing by name. No value is logged.
  */
 
 import dotenv from 'dotenv'
@@ -27,7 +30,9 @@ export const ASC_ENV_FILE_VARS = [
  * Fill the App Store Connect variables that nothing else set from `ASC_ENV_FILE`.
  * @returns the names that were filled.
  */
-export function fillAscFromEnvFile(env: NodeJS.ProcessEnv = process.env): string[] {
+export function fillAscFromEnvFile(
+  env: Record<string, string | undefined> = process.env,
+): string[] {
   const file = env.ASC_ENV_FILE
   if (!file) return []
 
