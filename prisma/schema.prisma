@@ -581,6 +581,8 @@ model Task {
   @@index([closedReason])
   @@index([statusRole])
   @@index([claimLeaseExpiresAt])
+  /// hasSome over assignees (unconnected-agent-tasks, ADEV-661).
+  @@index([assigneeIds], type: Gin)
   /// Trigram indexes for search's ILIKE '%term%' (AWTD-1452).
   @@index([title(ops: raw("gin_trgm_ops"))], type: Gin)
   @@index([description(ops: raw("gin_trgm_ops"))], type: Gin)
