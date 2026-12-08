@@ -90,10 +90,14 @@ Take no other Ready task. If none of the four has work, end with RESULT: SKIPPED
 # Claims carry a 15-minute lease (ADEV-449). This sidecar renews them while this script lives, so a
 # killed run's task returns to Ready by lease expiry rather than by the idle sweep. Started before
 # the session claims anything: it renews only leases taken after it started.
+# ADEV-691: claim-fixall-task.ts appends each claim to ASTRID_FIXALL_CLAIMS_FILE, and the sidecar
+# renews only those, never a cloud run's fresh claim on the same mailbox.
+CLAIMS_FILE=$(mktemp "${TMPDIR:-/tmp}/fixall-mac-claims.XXXXXX")
+export ASTRID_FIXALL_CLAIMS_FILE="$CLAIMS_FILE"
 "$TSX" scripts/heartbeat-held-claims.ts --agent "$ASTRID_AGENT_MAILBOX" \
-  --list a623f322-4c3c-49b5-8a94-d2d9f00c82ba --until-pid $$ &
+  --list a623f322-4c3c-49b5-8a94-d2d9f00c82ba --until-pid $$ --claims-file "$CLAIMS_FILE" &
 HEARTBEAT_PID=$!
-trap 'kill "$HEARTBEAT_PID" 2>/dev/null; "$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1' EXIT INT TERM
+trap 'kill "$HEARTBEAT_PID" 2>/dev/null; rm -f "$CLAIMS_FILE"; "$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1' EXIT INT TERM
 
 BUDGET_ARGS=()
 [ -n "$MAX_USD" ] && BUDGET_ARGS=(--max-budget-usd "$MAX_USD")
