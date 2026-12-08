@@ -8,6 +8,7 @@
 import { appendFileSync } from 'node:fs'
 
 import type { AstridClient } from '../../packages/astrid-sdk/src/client'
+import { deriveWorkerIdentity, workerIdentityFields } from '../../packages/astrid-sdk/src/worker-identity'
 import { ASTRID_API } from './script-client'
 
 export { ASTRID_API }
@@ -31,6 +32,7 @@ export async function requestFixallClaim(input: {
   /** Default true (ADEV-449): the claim carries a lease and the run's heartbeat sidecar renews it. */
   lease?: boolean
 }): Promise<ClaimAttempt> {
+  const origin = workerIdentityFields(deriveWorkerIdentity())
   const result = await input.client.claimFixallTask(input.taskId, {
     action: input.action,
     commentWatermark: input.commentWatermark ?? null,
@@ -39,6 +41,8 @@ export async function requestFixallClaim(input: {
     ...(input.listId ? { listId: input.listId } : {}),
     // Ready and resume claims only; the server ignores it on a pause.
     ...(input.lease !== false && input.action !== 'pause' ? { lease: true } : {}),
+    // Which device and session (ADEV-676): the cloud run and slot, or the host name and parent process.
+    ...(input.action !== 'pause' ? origin : {}),
   })
   return result.claimed ? { status: 'claimed' } : { status: 'conflict', reason: result.error ?? '' }
 }

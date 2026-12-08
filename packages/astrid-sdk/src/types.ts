@@ -71,6 +71,13 @@ export interface ClaimRequest {
    * answers only requests carrying the same one; another worker gets `conflict`.
    */
   workerId?: string
+  /**
+   * Where the claim comes from (ADEV-676): device, session and the session's run page. Labels the
+   * Doing card shows, never a gate. Send them on `claim`; a server older than ADEV-676 refuses them.
+   */
+  device?: string
+  session?: string
+  sessionUrl?: string
 }
 
 export interface ClaimResult {
@@ -98,6 +105,14 @@ export interface FixallClaimRequest {
   resume?: unknown
   /** Take the claim with a lease the holder renews by heartbeat (ADEV-449). */
   lease?: boolean
+  /**
+   * Where the claim comes from (ADEV-676): this device ("cloud", a host name), the session on it
+   * ("run 4775… · slot 2", "pid 811") and the session's run page. Shown on the Doing card; never
+   * a gate. `deriveWorkerIdentity()` gives the defaults.
+   */
+  device?: string
+  session?: string
+  sessionUrl?: string
 }
 
 export interface FixallClaimResult {

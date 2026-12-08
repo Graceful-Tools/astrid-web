@@ -4,6 +4,7 @@ import type { RuntimeBindingDenial } from '@/lib/ai/runtime-binding-resolver'
 import { DOING_STATUS_ROLE } from '@/lib/task-status'
 import { REDO_CLAIM_MARKER } from '@/lib/fixall-claim'
 import { EXPIRED_LEASE_MARKER, leaseExpiryEscalates } from '@/lib/task-attention'
+import { parseClaimOrigin } from '@/lib/agent-claim-origin'
 
 export const AGENT_TASK_CLAIM_ACTIONS = ['claim', 'resume', 'release', 'heartbeat'] as const
 
@@ -16,6 +17,10 @@ export interface AgentTaskClaimRequest {
   leaseSeconds?: number
   /** The worker on the mailbox making the request (ADEV-448); see claimWorkerAllows. */
   workerId?: string
+  /** Where the claim comes from (ADEV-676): labels for the claim comment, never a gate. */
+  device?: string
+  session?: string
+  sessionUrl?: string
 }
 
 /** The worker id (ADEV-448): opaque, e.g. `ios-mac/claude-code/1` or `cloud/claude/slot-2/12345`. */
@@ -205,13 +210,19 @@ export interface AgentTaskClaimPrincipal {
   agentMailbox: string
 }
 
+/**
+ * The fields a claim request may carry. `device`, `session` and `sessionUrl` (ADEV-676) say where
+ * a claim comes from; they are labels for the claim comment, never a gate.
+ */
+const AGENT_TASK_CLAIM_FIELDS = new Set(['action', 'agentMailbox', 'leaseSeconds', 'workerId', 'device', 'session', 'sessionUrl'])
+
 export function parseAgentTaskClaimRequest(body: unknown): AgentTaskClaimRequest {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
     throw new Error('Claim request must be an object')
   }
 
   const candidate = body as Record<string, unknown>
-  if (Object.keys(candidate).some(key => key !== 'action' && key !== 'agentMailbox' && key !== 'leaseSeconds' && key !== 'workerId')) {
+  if (Object.keys(candidate).some(key => !AGENT_TASK_CLAIM_FIELDS.has(key))) {
     throw new Error('Claim request contains an unsupported field')
   }
   if (
@@ -253,6 +264,8 @@ export function parseAgentTaskClaimRequest(body: unknown): AgentTaskClaimRequest
       ? { agentMailbox: candidate.agentMailbox }
       : {}),
     ...(typeof leaseSeconds === 'number' ? { leaseSeconds } : {}),
+    // Labels, not a gate: a bad one is dropped, never a reason to refuse the claim.
+    ...parseClaimOrigin(candidate),
   }
 }
 

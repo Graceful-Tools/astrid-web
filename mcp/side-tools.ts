@@ -28,8 +28,10 @@ export async function callSideTool(
   name: string,
   args: unknown,
   signFor: SignFor,
+  /** ADEV-676: true only for the stdio server, whose machine is the agent session's. */
+  opts: { localIdentity?: boolean } = {},
 ) {
-  if (name === "claim_task") return callClaimTaskTool(client, args)
+  if (name === "claim_task") return callClaimTaskTool(client, args, opts.localIdentity ? undefined : null)
   if (isBlockerTool(name)) return callBlockerTool(client, name, args, signFor)
   if (isListTool(name)) return callListTool(client, name, args)
   if (isOrchestrationTool(name)) return callOrchestrationTool(client, name, args)
