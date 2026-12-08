@@ -53,8 +53,9 @@ list view in sections.
    today called board rows): none saved means all the project's own lists. A task in two of
    the lists is one task.
 2. **Lists show on the task.** Each row and card carries its lists as chips, using the list
-   chips rows already draw. The chips are the project's lists only, so a card is not
-   crowded by lists from elsewhere. Rows in list view also carry the status pill that list
+   chips rows already draw. The chips are every list the task is in that the viewer can see, the project's
+   lists first, in the project's order, then the others (Jon, 2026-12-08). A list the
+   viewer cannot see is never named. Rows in list view also carry the status pill that list
    rows already draw (AITD-613). Sorted by List, the chip for the group's own list is
    dropped, as a list hides its own chip today.
 3. **Columns** are the project's columns, and a card's column is `board::column_for`
@@ -102,7 +103,8 @@ list view in sections.
 Core first, then each platform renders it.
 
 - **astrid-core.** A `project_view` rule beside `board_rows`:
-  - the tasks of the resolved lists, each once, with the project lists it is in;
+  - the tasks of the resolved lists, each once, with the lists it is in that the viewer
+    can see, the project's first;
   - kept by `filters::keeps` and ordered by `filters::sort_by_setting`, with `list` added
     as a sort that groups in the lists' saved order (a task in two lists appears in both
     groups, as "a card on two row lists is a card in both rows" does today);
@@ -140,8 +142,8 @@ Each has a recommendation, which is what the rule above assumes.
    the view) or one setting for the whole project.
 4. **Default on a phone.** Recommended: list view, automatic sort. The alternative is the
    board.
-5. **Chips: the project's lists only**, or every list the task is in? Recommended: the
-   project's only.
+5. **Chips.** **Decided** (Jon, 2026-12-08): every list the task is in that the viewer
+   can see, the project's lists first.
 
 ## Depends on
 
