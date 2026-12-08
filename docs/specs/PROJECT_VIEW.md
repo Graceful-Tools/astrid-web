@@ -3,7 +3,8 @@
 *Spec of record for what opening a project shows, on every platform. Proposed by Jon on
 2026-12-08: "make the project view kind of a list of lists".*
 
-Status: **decided, not built** (2026-12-08). Companion to
+Status: **decided, not built** (2026-12-08). Core: ADEV-709; web ADEV-710, iOS and Mac
+ADEV-711, Android ADEV-712, Windows ADEV-713. Companion to
 [PROJECT_MODE.md](../product/PROJECT_MODE.md), which governs gating and the one-primitive
 rule, and to astrid-core's `docs/CONTRACTS.md`, which will hold the rule's fixtures.
 
