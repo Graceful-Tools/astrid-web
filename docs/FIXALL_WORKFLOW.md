@@ -885,7 +885,9 @@ head (`personApprovedMerge`), web and core alike. "2 — Not yet" or a comment l
 ship job mints a token with the `workflows` permission (AGENT_FLEET.md → *The workflow lander*). A
 workflow change that touches no security declaration lands with no card at all
 (`scripts/lib/workflow-tier.ts`); one that does gets the card, and Jon's tap lands it and hands the
-task back to the agent like any other. Only if that token is missing (the mint failed) is the old
+task back to the agent like any other. That covers astrid-web and astrid-core. A local `fixall:held`
+dry run never holds the token, so its "cannot merge workflow files" is not the verdict (ADEV-677). Only
+if that token is missing in the ship job (the mint failed) is the old
 rule in force: the bot cannot merge it even when approved (core#173, 2026-12-01), so say so on the
 card, Jon merges that PR himself, and the task stays in Ready with him (`mergeCardReturn`,
 ADEV-546). The ship bot still completes

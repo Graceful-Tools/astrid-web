@@ -76,7 +76,7 @@ describe('the ship bot honours the approval (ADEV-482)', () => {
     const workflow = pr({ mergeStateStatus: 'CLEAN', files: [{ path: '.github/workflows/ci.yml' }], checks: [{ name: 'ci', bucket: 'pass' }] })
     const decision = landablePullRequests([{ ...workflow, personApproved: true }])
     expect(decision.land).toHaveLength(0)
-    expect(decision.skipped[0]?.why).toMatch(/person merges this one on GitHub/)
+    expect(decision.skipped[0]?.why).toMatch(/no workflow lander token/)
   })
 
   it('approval never lifts a red required gate or a missing handoff', () => {

@@ -77,12 +77,14 @@ const GH_FILES_CAP = 100
  * token with the `workflows` permission (core#173, 2026-12-01: Jon merged it on GitHub after his tap
  * could not). Since the workflow lander (2026-12-05) the ship job mints one from the Astrid Agent CI
  * app; `canMergeWorkflows` says it did, and then nothing is held here. Held even when approved
- * otherwise, so the bot never claims what it cannot do.
+ * otherwise, so the bot never claims what it cannot do. ADEV-677: the reason names the missing token
+ * rather than "a person merges this one", because a local `fixall:held` dry run never holds it and
+ * that wording sent a mergeable core PR to Jon.
  */
 export function workflowFileHold(files: Array<{ path: string }> | undefined, canMergeWorkflows = false): string | null {
   if (canMergeWorkflows) return null
   const hit = changesWorkflowFiles(files)
-  return hit.length ? `changes ${hit.join(', ')} — the ship bot cannot merge workflow files; a person merges this one on GitHub` : null
+  return hit.length ? `changes ${hit.join(', ')} — this run holds no workflow lander token (ASTRID_LANDER_GH_TOKEN), so it cannot merge workflow files; the Agent ship job mints one, so a local dry run is not the verdict` : null
 }
 
 /**
