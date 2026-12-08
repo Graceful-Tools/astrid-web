@@ -581,3 +581,76 @@ describe('AWTD-1695: one agent\'s handoff or question wakes the agent it is for'
     expect(db.task.findUnique).not.toHaveBeenCalled()
   })
 })
+
+describe('ADEV-725: a hand-off or a "Land it" tap starts the ship bot', () => {
+  // The wake starts an Agent Run, which finds nothing to claim and ends; agent-ship.yml runs on
+  // every Agent Run's completion and chains while a PR is landable or in CI. So the hand-off lands
+  // in minutes instead of waiting for GitHub's throttled schedule.
+  const sha = 'a'.repeat(40)
+  const card = {
+    id: 'c-card',
+    authorId: 'agent-claude',
+    author: { isAIAgent: true },
+    content: `**Decision:** let the ship bot land #1280?\n- **1.** Land it (recommended)\n- **2.** Not yet\n\nMERGE-APPROVAL-REQUEST: #1280 ${sha}`,
+    createdAt: new Date('2026-11-14T11:00:00.000Z'),
+    updatedAt: new Date('2026-11-14T11:00:00.000Z'),
+  }
+  const tap = {
+    id: 'c-tap',
+    authorId: 'jon',
+    author: { isAIAgent: false },
+    content: '1 — Land it',
+    createdAt: new Date('2026-11-14T11:59:00.000Z'),
+    updatedAt: new Date('2026-11-14T11:59:00.000Z'),
+  }
+  const shipJobs = () => wakeJobs().filter(j => (j.payload as { reason?: string }).reason === 'ship')
+
+  it('ADEV-725: an agent posting AWAITING-DEPLOY on its own task queues one ship wake', async () => {
+    enroll()
+    state.task = storedTask({ statusRole: 'doing' })
+    await wake.wakeAgentsForComment({
+      taskId: 'task-1',
+      comment: { id: 'c-1', content: `PR: https://github.com/x/y/pull/1\n\nAWAITING-DEPLOY: ${sha}` },
+      commenter: { id: 'agent-claude', isAIAgent: true },
+    })
+    expect(shipJobs()).toHaveLength(1)
+    expect(shipJobs()[0].payload).toMatchObject({ listId: BOARD, mailbox: 'any', taskId: 'task-1', reason: 'ship' })
+  })
+
+  it('ADEV-725: an AWAITING-MERGE core hand-off queues a ship wake too', async () => {
+    enroll()
+    state.task = storedTask({ statusRole: 'doing' })
+    await wake.wakeAgentsForComment({
+      taskId: 'task-1',
+      comment: { id: 'c-1', content: `AWAITING-MERGE: Graceful-Tools/astrid-core#221 ${sha}` },
+      commenter: { id: 'agent-claude', isAIAgent: true },
+    })
+    expect(shipJobs()).toHaveLength(1)
+  })
+
+  it('ADEV-725: the owner tapping "1 — Land it" on an agent\'s merge card queues a ship wake', async () => {
+    enroll()
+    state.task = storedTask({ statusRole: 'ready', assigneeId: 'jon', assignee: { email: 'jon@example.com', isAIAgent: false }, comments: [tap, card] })
+    await wake.wakeAgentsForComment({ taskId: 'task-1', comment: { id: 'c-tap', content: tap.content }, commenter: { id: 'jon', isAIAgent: false } })
+    expect(shipJobs()).toHaveLength(1)
+  })
+
+  it('ADEV-725: an option-one reply with no merge card, or a plain agent comment, starts nothing', async () => {
+    enroll()
+    state.task = storedTask({ statusRole: 'ready', assigneeId: 'jon', assignee: { email: 'jon@example.com', isAIAgent: false }, comments: [tap] })
+    await wake.wakeAgentsForComment({ taskId: 'task-1', comment: { id: 'c-tap', content: tap.content }, commenter: { id: 'jon', isAIAgent: false } })
+    await wake.wakeAgentsForComment({ taskId: 'task-1', comment: { id: 'c-2', content: 'working on it' }, commenter: { id: 'agent-claude', isAIAgent: true } })
+    expect(shipJobs()).toHaveLength(0)
+  })
+
+  it('ADEV-725: a board that is not enrolled sends no ship wake', async () => {
+    enroll(OTHER_BOARD)
+    state.task = storedTask({ statusRole: 'doing' })
+    await wake.wakeAgentsForComment({
+      taskId: 'task-1',
+      comment: { id: 'c-1', content: `AWAITING-DEPLOY: ${sha}` },
+      commenter: { id: 'agent-claude', isAIAgent: true },
+    })
+    expect(shipJobs()).toHaveLength(0)
+  })
+})

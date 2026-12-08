@@ -19,6 +19,12 @@
  *   5. an agent records a question (`AGENT-HANDBACK: <asker>`) on a task
  *      another polling agent holds, and that agent's answer wakes the asker.
  *
+ * And, since ADEV-725, for landing rather than work:
+ *
+ *   6. a handoff marker (`AWAITING-DEPLOY:` / `AWAITING-MERGE:`) or a person's "1 — ..." reply to
+ *      an agent's merge card wakes `any` with reason `ship`: the run claims nothing, and its
+ *      completion runs agent-ship.yml, which lands the PR. An agent's own marker counts here.
+ *
  * An agent's own write or comment never wakes its own mailbox, and wakes an
  * agent causes are capped per task per hour (WAKE_CAP_PER_TASK_HOUR), so two
  * agents cannot wake each other forever. Every queued wake writes an
@@ -56,6 +62,7 @@ import { SYSTEM_GENERATED_MARKER } from '@/lib/comments/post-comment-side-effect
 import { getGitHubApp, githubAppConfigured } from '@/lib/github/app'
 import { ANY_AGENT_MAILBOX, WAKE_EVENT_TYPE } from '@/lib/agent-wake-event'
 import { CLOUD_CAPABILITIES, withinCapabilities } from '@/lib/agent-queue-spill'
+import { carriesHandoffMarker } from '@/lib/agent-task-claim'
 
 const log = createLogger('agent-wake')
 
@@ -341,6 +348,25 @@ async function wakeForAgentComment(args: {
   }
 }
 
+const MERGE_CARD_LINE = /^MERGE-APPROVAL-REQUEST:\s+#\d+\s+[0-9a-f]{40}\s*$/m
+const OPTION_ONE = /^\s*1\s*[\u2014\u2013-]/
+
+/**
+ * ADEV-725: finished work waits in Doing until agent-ship.yml runs, and GitHub throttles its
+ * schedule to every few hours. A handoff marker, or a person's "1 — ..." reply to an agent's merge
+ * card, wakes the board's worker; that run claims nothing and ends, and agent-ship.yml runs on its
+ * completion and chains while the PR is landable or in CI. A false positive costs one empty run.
+ */
+function shipNudge(
+  content: string,
+  commenter: { isAIAgent: boolean },
+  task: { comments: Array<{ content: string | null; author: { isAIAgent: boolean } | null }> },
+): boolean {
+  if (carriesHandoffMarker(content)) return true
+  if (commenter.isAIAgent || !OPTION_ONE.test(content)) return false
+  return task.comments.some(comment => comment.author?.isAIAgent && MERGE_CARD_LINE.test(comment.content ?? ''))
+}
+
 /** The comment service calls this after a comment is written. Never throws. */
 export async function wakeAgentsForComment(args: {
   taskId: string
@@ -352,14 +378,20 @@ export async function wakeAgentsForComment(args: {
     // Automation output is nobody's question.
     if (args.comment.content.includes(SYSTEM_GENERATED_MARKER)) return
 
+    const task = await loadCommentTask(args.taskId)
+    if (task && shipNudge(args.comment.content, args.commenter, task)) {
+      const shipActor: WakeActor = { id: args.commenter.id, type: args.commenter.isAIAgent ? 'agent' : 'user' }
+      for (const list of enrolledLists(task.lists)) {
+        await requestAgentWake({ listId: list.id, mailbox: ANY_AGENT_MAILBOX, taskId: task.id, reason: 'ship' }, shipActor)
+      }
+    }
+
     if (args.commenter.isAIAgent) {
-      const task = await loadCommentTask(args.taskId)
       const lists = enrolledLists(task?.lists)
       if (task && lists.length > 0) await wakeForAgentComment({ ...args, task, lists })
       return
     }
 
-    const task = await loadCommentTask(args.taskId)
     if (!task) return
     const actor: WakeActor = { id: args.commenter.id, type: 'user' }
     const lists = enrolledLists(task.lists)
