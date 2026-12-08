@@ -80,6 +80,24 @@ describe('AWTD-1682: the AWAITING-MERGE marker', () => {
   })
 })
 
+describe('ADEV-686: a sibling repo handoff from the Web board', () => {
+  const ANDROID = 'Graceful-Tools/astrid-android'
+  const androidMarker = { ...marker, content: `AWAITING-MERGE: ${ANDROID}#41 ${head}` }
+  const android = (over: Partial<Parameters<typeof coreHandoffEligible>[0]> = {}) =>
+    coreHandoffEligible({ repo: ANDROID, pr: pr(), listId: ['android', 'web'], task, comments: [androidMarker], ...over })
+
+  it('ADEV-686: lands when the task is on any accepted board, not only the sibling repo\'s own', () => {
+    expect(android()).toBe(true)
+    expect(android({ task: { ...task, lists: [{ id: 'android' }] } })).toBe(true)
+  })
+
+  it('ADEV-686: still refuses a task on none of the accepted boards, or with a wrong marker', () => {
+    expect(android({ task: { ...task, lists: [{ id: 'ios' }] } })).toBe(false)
+    expect(android({ listId: ['android'] })).toBe(false)
+    expect(android({ comments: [{ ...androidMarker, authorId: 'someone-else' }] })).toBe(false)
+  })
+})
+
 describe('AWTD-1682: which core PRs may be landed', () => {
   it('AWTD-1682: accepts the assignee\'s exact handoff on a Doing or Testing task on the board', () => {
     expect(eligible()).toBe(true)
