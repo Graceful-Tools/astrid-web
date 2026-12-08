@@ -2722,7 +2722,7 @@
     "downloadForMac": "Downloaden voor Mac",
     "viewReleases": "Releases bekijken",
     "featureQuickAdd": "Snel toevoegen vanuit de menubalk en globale sneltoets",
-    "featureViews": "Bord-, lijst- en kalenderweergave",
+    "featureViews": "Bord- en lijstweergave",
     "featureOffline": "Werkt offline, synchroniseert zodra je weer verbinding hebt",
     "featureApple": "Integratie met Apple Herinneringen en Agenda",
     "installNote": "Open de DMG en sleep {appName} naar je map Apps. De app is ondertekend en genotariseerd door Apple, dus hij opent zonder extra stappen. macOS 14 of nieuwer.",

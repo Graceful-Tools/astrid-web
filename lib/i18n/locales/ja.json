@@ -2722,7 +2722,7 @@
     "downloadForMac": "Mac版をダウンロード",
     "viewReleases": "リリースを見る",
     "featureQuickAdd": "メニューバーからのクイック追加とグローバルホットキー",
-    "featureViews": "ボード、リスト、カレンダーの各ビュー",
+    "featureViews": "ボードとリストの各ビュー",
     "featureOffline": "オフラインでも使え、再接続時に同期",
     "featureApple": "Appleのリマインダーとカレンダーに連携",
     "installNote": "DMGを開き、{appName}を「アプリケーション」フォルダにドラッグします。アプリはAppleによる署名と公証を受けているため、追加の手順なしで開けます。macOS 14以降。",
