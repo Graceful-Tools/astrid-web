@@ -122,7 +122,7 @@ and stack versions with `npm run check:docs`.
 - **[Spec: Agents & Connections](./specs/AGENTS_AND_CONNECTIONS.md)** - Decided, not implemented (ADEV-412 to ADEV-418): one settings page replacing AI Agents and Connections, an agent is a mailbox plus one connection, two directions (can access Astrid / Astrid can access), one catalog driving setup flows and per-tool docs
 - **[Spec: List settings, goals and guardrails](./specs/PROJECT_SETTINGS.md)** - ADEV-474 (supersedes the 2026-11-28 project settings spec): list settings has four tabs (Membership, Insights, Agents with goals inside, Admin with statuses inside), plus what a goal and a guardrail are and the autonomy presets; ADEV-477 deletes the project settings screen, leaving a small group dialog (name, colour, lists, delete)
 - **[Task Cost Intelligence](./product/TASK_COST_INTELLIGENCE.md)** - Phases 0–1 built behind the `task_cost` flag (schema, `POST /api/v1/tasks/:id/cost`); estimates, rollups and UI not built
-- **[Astrid vs Linear](./product/ASTRID_VS_LINEAR.md)** - Re-review of 2026-08-19: where Astrid stands against Linear, row by row
+- **[Astrid vs Linear](./product/ASTRID_VS_LINEAR.md)** - Comparison of 2026-12-08: features, strengths and weaknesses on both sides, and what to build next
 
 ### 🎨 UI & Design
 - **[Spec: The Astrid Design System](./specs/DESIGN_SYSTEM.md)** - Decided, partly built: one token source in astrid-core with iOS and Mac as the reference, generated per platform; themes as data; component specs; what a platform may do differently
