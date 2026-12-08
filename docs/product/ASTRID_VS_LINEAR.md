@@ -35,8 +35,8 @@ Two things changed since August:
 | Cycles, roadmap, milestones, initiatives | All native | None native. Iterations and milestones are only mirrored from GitHub Projects. |
 | Estimates | Points and t-shirt scales | No points. AI impact, risk and effort estimates (`TaskEstimate`), behind `goal_signals`. |
 | Triage | Triage inbox, rules, Triage Intelligence (Business and up) | The Inbox column and stuck-task escalation ([spec](../specs/STUCK_TASK_ESCALATION.md)) |
-| Views, filters, bulk edit | Shared custom views, bulk edit | Personal saved-filter lists. No shared views. No bulk edit. |
-| Labels | Native, grouped | Only labels mirrored from GitHub draw. No way to create or apply a native one. |
+| Views, filters, bulk edit | Shared custom views, bulk edit | Saved-filter lists, personal by design (see [Lists do the job of labels and views](#lists-do-the-job-of-labels-and-views)). No bulk edit. |
+| Labels | Native, grouped | No separate label. A task can be in several lists, so a list is the label. |
 | Relations | Blocking, related, duplicate | Blockers (`TaskDependency`) and subtasks |
 | Analytics | Insights (Business), dashboards (Enterprise) | Per-list insights: created vs completed, time in each column |
 | Documents and updates | Documents, project updates, Pulse digest | List chat and comments. No documents. |
@@ -84,8 +84,9 @@ trail written on both API surfaces.
 1. **No planning layer.** No cycles, roadmap, native milestones, initiatives or points.
 2. **No organisation model.** No workspace, SAML, SCIM, guests, admin audit log or
    certifications. This blocks selling to anything larger than a small team.
-3. **Missing daily basics.** Native labels, bulk edit, shared saved views, and related or
-   duplicate links.
+3. **Missing daily basics.** Bulk edit, and related or duplicate links. Labels and shared
+   views are not on this list: see
+   [Lists do the job of labels and views](#lists-do-the-job-of-labels-and-views).
 4. **No way in.** No importer from Linear, Jira or CSV, and no Slack or Zapier.
 5. **Distribution.** The board is request-gated, only web and Mac are released, iOS has no
    remote push that we could find, and there is no billing.
@@ -101,12 +102,32 @@ trail written on both API surfaces.
 - No native "assign to Claude Code" integration that we could confirm. It runs inside
   Linear's paid coding sessions or through third-party bridges.
 
+## Lists do the job of labels and views
+
+Astrid has one primitive, the list, and does not add a second way to do the same thing
+(Jon, 2026-12-08). Two Linear features are therefore not gaps:
+
+- **Labels.** A Linear label is a tag on an issue; an issue can carry several. An Astrid
+  task can be in several lists, so putting it in a "Bug" list labels it. The difference is
+  weight: a list also carries members, permissions, a chat channel and agent instructions,
+  so adding a task to a list can change who sees it. A label never does. If that weight
+  gets in the way, the fix is a quicker "add to another list" and filtering a board by a
+  second list, not a label type.
+- **Shared views.** A Linear view is a saved filter the whole team opens. Astrid's
+  saved-filter list is personal on purpose: it shows each person their own filters applied
+  to what they can see, so adding a person to one promises a shared view it cannot deliver
+  (`canUserBeAddedAsMember` in `lib/list-permissions.ts`, Jon 2026-09-13). A team that
+  wants one shared set of tasks uses an ordinary list.
+
+The August review counted "no label picker" as a half-closed gap. It is closed by this
+decision, not by building one.
+
 ## What to build next
 
 Ranked by what a person switching from Linear would miss first:
 
-1. **Daily basics:** a native label picker, bulk edit, then shared saved views. The August
-   advice to wait on shared views until the search client existed is now met: it exists.
+1. **Bulk edit.** The one daily basic no list covers. Then, only if list weight proves a
+   problem, a quicker "add to another list".
 2. **A way in:** an importer (Linear and CSV first), then Slack.
 3. **Release what is built:** take the board out of the request gate, ship iOS to the App
    Store, and decide Android and Windows.
@@ -124,7 +145,7 @@ Ranked by what a person switching from Linear would miss first:
 | Search: no client | Shipped: `hooks/use-task-search.ts` |
 | Insights: not started | Per-list insights: `components/list-insights/ListInsightsPanel.tsx` |
 | Relations: not started | Blockers shipped (`TaskDependency`); related and duplicate links are still missing |
-| Labels: no picker | Unchanged. Only GitHub-mirrored labels draw (`components/task-detail/TaskDetailListsRow.tsx`). |
+| Labels: no picker | Not a gap: a list is the label. Labels mirrored from GitHub still draw (`components/task-detail/TaskDetailListsRow.tsx`). |
 
 The lesson from August stands: something built but unreachable counts as not done. Three
 things are in that state now: `goal_signals`, `task_cost` and the request-gated board.
