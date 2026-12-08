@@ -601,7 +601,7 @@ interface CoreTick {
  */
 async function landAndCompleteCore(
   repo: string,
-  listId: string,
+  listIds: string[],
   gh: (args: string[]) => string = ghCore,
   tokenVar = 'ASTRID_CORE_GH_TOKEN',
 ): Promise<CoreTick> {
@@ -662,7 +662,7 @@ async function landAndCompleteCore(
     }
     await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files,
       canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase())
-    const valid = coreHandoffEligible({ repo, pr, listId, task, comments })
+    const valid = coreHandoffEligible({ repo, pr, listId: listIds, task, comments })
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
       ...pr, cloudHandoffValid: valid,
@@ -738,15 +738,22 @@ async function landAndCompleteCore(
   }
 
   // Completion: every core handoff on the board whose PR has merged, this tick or by hand.
-  const boardResponse = await fetch(boardTasksUrl({ boardId: listId, limit: 500 }), { headers: auth })
-  if (!boardResponse.ok) {
-    log(`  ⚠️  awaiting-merge check skipped: board read failed with HTTP ${boardResponse.status}`)
-    return result
-  }
-  const boardBody = (await boardResponse.json()) as { tasks?: unknown } | unknown[]
-  const listedTasks = ((Array.isArray(boardBody) ? boardBody : (boardBody as { tasks?: unknown }).tasks) ?? []) as Array<{
+  // ADEV-686: a sibling repo's handoffs may sit on its own board or the Web board; read each once.
+  type BoardTask = {
     id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean
-    assignee?: { id?: string; email?: string | null } | null; lists?: Array<{ id: string; ownerId?: string | null }> }>
+    assignee?: { id?: string; email?: string | null } | null; lists?: Array<{ id: string; ownerId?: string | null }> }
+  const byId = new Map<string, BoardTask>()
+  for (const boardId of new Set(listIds)) {
+    const boardResponse = await fetch(boardTasksUrl({ boardId, limit: 500 }), { headers: auth })
+    if (!boardResponse.ok) {
+      log(`  ⚠️  awaiting-merge check skipped for board ${boardId}: board read failed with HTTP ${boardResponse.status}`)
+      continue
+    }
+    const boardBody = (await boardResponse.json()) as { tasks?: unknown } | unknown[]
+    const tasks = ((Array.isArray(boardBody) ? boardBody : (boardBody as { tasks?: unknown }).tasks) ?? []) as BoardTask[]
+    for (const task of tasks) if (!byId.has(task.id)) byId.set(task.id, task)
+  }
+  const listedTasks = [...byId.values()]
   // ADEV-537: Doing and Testing as before, plus a Ready task with an assignee, which may be an owner
   // holding it while they merge a PR the bot cannot land (awaitingMergeCompletionLane decides).
   const lane = listedTasks.filter(task =>
@@ -1113,7 +1120,7 @@ async function main() {
   let core: CoreTick = { landed: [], skipped: [], completed: [], deferred: 0, waiting: 0 }
   if (options.coreRepo && options.listId) {
     try {
-      core = await landAndCompleteCore(options.coreRepo, options.listId)
+      core = await landAndCompleteCore(options.coreRepo, [options.listId])
     } catch (error) {
       log(`  ⚠️  astrid-core landing failed: ${(error as Error).message.split('\n')[0]}`)
     }
@@ -1125,7 +1132,9 @@ async function main() {
   // board), so Jon never merges one on GitHub. Android ships through its own release, so merged is done.
   for (const { repo, listId } of options.mergeRepos) {
     try {
-      const tick = await landAndCompleteCore(repo, listId, ghSibling, 'ASTRID_SIBLING_GH_TOKEN')
+      // ADEV-686: its core-owned tasks are filed on the Web board, so accept that board as well.
+      const boards = options.listId ? [listId, options.listId] : [listId]
+      const tick = await landAndCompleteCore(repo, boards, ghSibling, 'ASTRID_SIBLING_GH_TOKEN')
       core.landed.push(...tick.landed)
       core.skipped.push(...tick.skipped)
       core.completed.push(...tick.completed)

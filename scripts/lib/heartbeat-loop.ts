@@ -26,12 +26,20 @@ export async function runHeartbeatLoop(opts: {
   sleep?: (ms: number) => Promise<void>
   /** Test hook: stop after this many ticks. */
   maxTicks?: number
+  /**
+   * ADEV-691: stop after this long. A sidecar with no pid to watch ran for 30 hours on
+   * 2026-12-06 and kept dead claims in Doing; the script sets this when --until-pid is absent.
+   */
+  maxSeconds?: number
+  now?: () => number
 }): Promise<number> {
   const alive = opts.alive ?? isProcessAlive
   const sleep = opts.sleep ?? (ms => new Promise<void>(resolve => setTimeout(resolve, ms)))
+  const now = opts.now ?? Date.now
   const interval = (opts.intervalSeconds ?? DEFAULT_HEARTBEAT_INTERVAL_SECONDS) * 1000
+  const deadline = opts.maxSeconds === undefined ? Infinity : now() + opts.maxSeconds * 1000
   let ticks = 0
-  while (opts.untilPid === undefined || alive(opts.untilPid)) {
+  while ((opts.untilPid === undefined || alive(opts.untilPid)) && now() < deadline) {
     try {
       await opts.tick()
     } catch (error) {

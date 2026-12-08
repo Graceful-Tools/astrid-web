@@ -21,11 +21,13 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 vi.mock('@/services/assignee-authorization', () => ({ authorizeAssigneeChange: vi.fn() }))
+vi.mock('@/services/agent-claim-origin.service', () => ({ postClaimOriginComment: vi.fn() }))
 
 import { POST } from '@/app/api/v1/tasks/[id]/claim/route'
 import { authenticateAPI, requireScopes } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { claimWorkerAllows, parseAgentTaskClaimRequest } from '@/lib/agent-task-claim'
+import { postClaimOriginComment } from '@/services/agent-claim-origin.service'
 
 const TASK_ID = '11111111-1111-4111-8111-111111111111'
 const params = Promise.resolve({ id: TASK_ID })
@@ -125,6 +127,30 @@ describe('claim worker ids (ADEV-448)', () => {
     expect(vi.mocked(prisma.task.updateManyAndReturn).mock.calls[0][0]).toMatchObject({
       data: { statusRole: 'doing', claimHolderId: 'claude-1', claimWorkerId: MAC },
     })
+  })
+
+  it('ADEV-676: a claim posts its device and session; one without a device is labelled by its worker id', async () => {
+    vi.mocked(prisma.task.findFirst).mockResolvedValue(base as never)
+    vi.mocked(prisma.task.updateManyAndReturn).mockResolvedValue([heldBy(MAC)] as never)
+    await POST(request({ action: 'claim', workerId: MAC, device: 'Jons-MacBook-Air', session: 'pid 811' }), { params })
+    expect(postClaimOriginComment).toHaveBeenCalledWith({
+      taskId: TASK_ID, agentId: 'claude-1',
+      origin: expect.objectContaining({ device: 'Jons-MacBook-Air', session: 'pid 811' }),
+    })
+
+    vi.mocked(postClaimOriginComment).mockClear()
+    await POST(request({ action: 'claim', workerId: MAC }), { params })
+    expect(postClaimOriginComment).toHaveBeenCalledWith(expect.objectContaining({
+      origin: expect.objectContaining({ device: MAC }),
+    }))
+  })
+
+  it('ADEV-676: a heartbeat posts nothing, and the labels never gate it', async () => {
+    vi.mocked(prisma.task.findFirst).mockResolvedValue(heldBy(MAC) as never)
+    vi.mocked(prisma.task.updateManyAndReturn).mockResolvedValue([heldBy(MAC)] as never)
+    const response = await POST(request({ action: 'heartbeat', workerId: MAC, device: 'somewhere else' }), { params })
+    expect(await response.json()).toMatchObject({ outcome: 'renewed' })
+    expect(postClaimOriginComment).not.toHaveBeenCalled()
   })
 
   it('a heartbeat that loses the race to another worker answers conflict', async () => {

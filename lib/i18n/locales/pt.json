@@ -2722,7 +2722,7 @@
     "downloadForMac": "Baixar para Mac",
     "viewReleases": "Ver versões",
     "featureQuickAdd": "Adição rápida pela barra de menus e atalho global",
-    "featureViews": "Visualizações de quadro, lista e calendário",
+    "featureViews": "Visualizações de quadro e lista",
     "featureOffline": "Funciona offline e sincroniza quando você se reconecta",
     "featureApple": "Integração com Lembretes e Calendário da Apple",
     "installNote": "Abra o DMG e arraste o {appName} para a pasta Aplicativos. O app é assinado e autenticado pela Apple, então abre sem etapas extras. macOS 14 ou posterior.",

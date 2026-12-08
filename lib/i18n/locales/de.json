@@ -2722,7 +2722,7 @@
     "downloadForMac": "Für Mac herunterladen",
     "viewReleases": "Versionen ansehen",
     "featureQuickAdd": "Schnelleingabe in der Menüleiste und globales Tastenkürzel",
-    "featureViews": "Board-, Listen- und Kalenderansicht",
+    "featureViews": "Board- und Listenansicht",
     "featureOffline": "Funktioniert offline, synchronisiert bei erneuter Verbindung",
     "featureApple": "Integration mit Apple Erinnerungen und Kalender",
     "installNote": "Öffne das DMG und ziehe {appName} in deinen Programme-Ordner. Die App ist von Apple signiert und notarisiert und öffnet sich daher ohne weitere Schritte. macOS 14 oder neuer.",

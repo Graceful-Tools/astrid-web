@@ -2722,7 +2722,7 @@
     "downloadForMac": "Scarica per Mac",
     "viewReleases": "Vedi le versioni",
     "featureQuickAdd": "Aggiunta rapida dalla barra dei menu e scorciatoia globale",
-    "featureViews": "Viste bacheca, lista e calendario",
+    "featureViews": "Viste bacheca e lista",
     "featureOffline": "Funziona offline e si sincronizza quando torni online",
     "featureApple": "Integrazione con Promemoria e Calendario di Apple",
     "installNote": "Apri il DMG e trascina {appName} nella cartella Applicazioni. L’app è firmata e autenticata da Apple, quindi si apre senza passaggi aggiuntivi. macOS 14 o successivo.",

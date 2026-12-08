@@ -2722,7 +2722,7 @@
     "downloadForMac": "下载 Mac 版",
     "viewReleases": "查看发布版本",
     "featureQuickAdd": "菜单栏快速添加和全局快捷键",
-    "featureViews": "看板、列表和日历视图",
+    "featureViews": "看板和列表视图",
     "featureOffline": "可离线使用，重新联网后自动同步",
     "featureApple": "与 Apple 提醒事项和日历集成",
     "installNote": "打开 DMG，将 {appName} 拖到“应用程序”文件夹。该应用已由 Apple 签名并公证，无需额外步骤即可打开。需要 macOS 14 或更高版本。",

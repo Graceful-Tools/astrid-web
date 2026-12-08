@@ -11,6 +11,9 @@
  * whose holder stopped heartbeating goes back to Ready. That part has no mode switch — only claims
  * made through the leased route carry a lease, so nothing older is touched.
  *
+ * And starts the hourly fleet heartbeat (ADEV-676, services/fleet-heartbeat-dispatch.service.ts),
+ * because GitHub throttles that workflow's own schedule.
+ *
  * Same secret as every cron route; fails closed without it.
  */
 import { NextRequest } from 'next/server'
@@ -20,6 +23,7 @@ import { runWaitingSettleJob } from '@/services/waiting-settle-job'
 import { expireAgentClaimLeases } from '@/services/agent-claim-lease.service'
 import { notifyQuietAgents } from '@/services/agent-presence.service'
 import { sampleFleetBoards } from '@/services/fleet-stats.service'
+import { dispatchFleetHeartbeat } from '@/services/fleet-heartbeat-dispatch.service'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('cron')
@@ -33,15 +37,17 @@ export async function GET(request: NextRequest) {
   return runCronJob('waiting-settle', async () => {
     // Counts only: the cron summary is logged, and it names no task.
     // The lease sweep runs whatever the settle job does, and its failure never fails the settle.
-    const [settled, expired, quiet, fleet] = await Promise.allSettled([
+    const [settled, expired, quiet, fleet, heartbeat] = await Promise.allSettled([
       runWaitingSettleJob(),
       expireAgentClaimLeases(),
       notifyQuietAgents(),
       sampleFleetBoards(),
+      dispatchFleetHeartbeat(),
     ])
     if (settled.status === 'rejected') throw settled.reason
     if (fleet.status === 'rejected') log.error({ err: fleet.reason }, 'fleet sampling FAILED')
     if (quiet.status === 'rejected') log.error({ err: quiet.reason }, 'quiet agent notification FAILED')
+    if (heartbeat.status === 'rejected') log.error({ err: heartbeat.reason }, 'fleet heartbeat dispatch FAILED')
     const report = settled.value
     const leases = expired.status === 'fulfilled' ? expired.value : { scanned: -1, released: 0, cleared: 0 }
     if (expired.status === 'rejected') log.error({ err: expired.reason }, 'claim lease expiry FAILED')
@@ -64,6 +70,7 @@ export async function GET(request: NextRequest) {
       leasesCleared: leases.cleared,
       fleetSamples: fleet.status === 'fulfilled' ? fleet.value.recorded : -1,
       quietAgentsNotified: quiet.status === 'fulfilled' ? quiet.value.notified : -1,
+      fleetHeartbeat: heartbeat.status === 'fulfilled' ? heartbeat.value : 'failed',
     }
   })
 }

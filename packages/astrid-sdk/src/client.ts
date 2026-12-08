@@ -189,6 +189,9 @@ export class AstridClient {
         ...(request.agentMailbox ? { agentMailbox: request.agentMailbox.split('@')[0] } : {}),
         ...(request.leaseSeconds !== undefined ? { leaseSeconds: request.leaseSeconds } : {}),
         ...(request.workerId ? { workerId: request.workerId } : {}),
+        ...(request.device ? { device: request.device } : {}),
+        ...(request.session ? { session: request.session } : {}),
+        ...(request.sessionUrl ? { sessionUrl: request.sessionUrl } : {}),
       },
     })
     if (body && typeof body === 'object' && 'outcome' in body && typeof body.outcome === 'string' && CLAIM_OUTCOMES.has(body.outcome)) {
@@ -235,6 +238,9 @@ export class AstridClient {
         ...(request.resume !== undefined ? { resume: request.resume } : {}),
         ...(request.listId ? { listId: request.listId } : {}),
         ...(request.lease ? { lease: true } : {}),
+        ...(request.device ? { device: request.device } : {}),
+        ...(request.session ? { session: request.session } : {}),
+        ...(request.sessionUrl ? { sessionUrl: request.sessionUrl } : {}),
       },
     })
     if (ok) {

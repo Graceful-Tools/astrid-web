@@ -2722,7 +2722,7 @@
     "downloadForMac": "Télécharger pour Mac",
     "viewReleases": "Voir les versions",
     "featureQuickAdd": "Ajout rapide depuis la barre des menus et raccourci global",
-    "featureViews": "Vues tableau, liste et calendrier",
+    "featureViews": "Vues tableau et liste",
     "featureOffline": "Fonctionne hors ligne, synchronise à la reconnexion",
     "featureApple": "Intégration avec Rappels et Calendrier d’Apple",
     "installNote": "Ouvrez le DMG et faites glisser {appName} dans votre dossier Applications. L’application est signée et notarisée par Apple : elle s’ouvre sans étape supplémentaire. macOS 14 ou version ultérieure.",

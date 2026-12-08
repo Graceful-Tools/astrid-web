@@ -32,7 +32,7 @@ function harness(fetchImpl: ReturnType<typeof fakeFetch>, env: Record<string, st
     out,
     err,
     run: (argv: string[]) => runCli(argv, {
-      env: { ASTRID_API_URL: 'https://astrid.test', ...env },
+      env: { ASTRID_API_URL: 'https://astrid.test', ASTRID_DEVICE_LABEL: 'test box', ASTRID_SESSION_LABEL: 'test session', ...env },
       fetch: fetchImpl,
       stdout: line => out.push(line),
       stderr: line => err.push(line),
@@ -205,7 +205,8 @@ describe('astrid-agent claim (AWTD-1691)', () => {
       expect(await h.run(['claim', 'task-1', '--fixall', '--agent', 'claude', '--list', 'list-1'])).toBe(EXIT.WORK)
       expect(String(fetchImpl.mock.calls[0][0])).toBe('https://astrid.test/api/v1/tasks/task-1/claim-fixall')
       expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({
-        action: 'ready', commentWatermark: null, agent: 'claude', listId: 'list-1',
+        // ADEV-676: the device and session ride along (ASTRID_DEVICE_LABEL / ASTRID_SESSION_LABEL in the harness env).
+        action: 'ready', commentWatermark: null, agent: 'claude', listId: 'list-1', device: 'test box', session: 'test session',
       })
     })
 
@@ -229,7 +230,7 @@ describe('astrid-agent claim (AWTD-1691)', () => {
           'claim', 'task-1', '--fixall', '--resume', '--watermark', 'c-9', '--resume-context-file', context, '--agent', 'claude',
         ])).toBe(EXIT.WORK)
         expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({
-          action: 'resume', commentWatermark: 'c-9', agent: 'claude', resume: { reply: 'go ahead' },
+          action: 'resume', commentWatermark: 'c-9', agent: 'claude', resume: { reply: 'go ahead' }, device: 'test box', session: 'test session',
         })
         expect(readFileSync(claims, 'utf8')).toBe('task-1\n')
       } finally {

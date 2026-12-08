@@ -2722,7 +2722,7 @@
     "downloadForMac": "Mac용 다운로드",
     "viewReleases": "릴리스 보기",
     "featureQuickAdd": "메뉴 막대 빠른 추가 및 전역 단축키",
-    "featureViews": "보드, 목록, 캘린더 보기",
+    "featureViews": "보드 및 목록 보기",
     "featureOffline": "오프라인에서도 작동하고 다시 연결되면 동기화",
     "featureApple": "Apple 미리 알림 및 캘린더 통합",
     "installNote": "DMG를 열고 {appName}를 응용 프로그램 폴더로 드래그하세요. Apple의 서명과 공증을 받은 앱이라 추가 단계 없이 열립니다. macOS 14 이상.",

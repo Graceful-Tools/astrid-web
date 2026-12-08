@@ -89,6 +89,35 @@ Tasks claimed through `/claim-fixall` carry a lease when the request sends `"lea
 resume claims). Without it they carry none and only the repo-local stale-Doing sweep
 (`scripts/release-stuck-doing.ts`) releases them.
 
+## Who picked it up: agent, device and session (ADEV-676)
+
+One agent (Claude, Copilot, Codex, Gemini, ...) can run in several places at once: three cloud
+slots, two Claude Code sessions on one Mac, a loop on the second Mac. So a claim says where it
+comes from, and the task gets one comment, authored by the claiming agent:
+
+> Picked up on cloud · run 47754312566 · slot 2 (https://github.com/…/actions/runs/47754312566).
+
+The agent is the comment's author; the comment names the **device** and the **session**:
+
+| Where it runs | device | session | link |
+|---|---|---|---|
+| `agent-run.yml` (cloud) | `cloud` | `run <run id> · slot <n>` | the Actions run page |
+| A loop or script on a machine | host name (`second-mac`) | `pid <parent pid>`: the loop tick | none |
+| An interactive session (the stdio MCP server, one per session) | host name | `pid <parent pid>`: the Claude Code / Codex / Copilot CLI process | none |
+
+`ASTRID_DEVICE_LABEL` and `ASTRID_SESSION_LABEL` override the derived names ("second Mac",
+"iOS fixall"). The SDK derives them (`deriveWorkerIdentity` in
+`packages/astrid-sdk/src/worker-identity.ts`); `/claim-fixall` (every loop) and `/claim` (the
+`claim_task` MCP tool, on `claim` only) take `device`, `session` and `sessionUrl`. A `/claim`
+that names no device is labelled by its `workerId`; a claim that names neither gets no comment.
+
+These are labels, never a gate. A bad one is dropped and the claim still succeeds; `sessionUrl`
+is kept only when it is a GitHub Actions run page. No heartbeat or release is checked against
+them: `workerId` stays the gate. The comment is written directly (no notification, no wake), and a
+failed write never fails the claim. A server older than ADEV-676 refuses the new fields on
+`/claim` (it rejects unknown fields); `/claim-fixall` ignores them.
+Rules: `lib/agent-claim-origin.ts`; the write: `services/agent-claim-origin.service.ts`.
+
 ## Enrollment: the list setting
 
 Each board has a list setting, **"Agents claim tasks before working them"**

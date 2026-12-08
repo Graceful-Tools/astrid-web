@@ -134,7 +134,13 @@ export async function loopQueue(client: AstridClient, args: LoopArgs, io: LoopIO
       if (target?.kind === 'board') spillListIds.push(findBoardList(lists, target.board).id)
     }
   }
-  const capabilities = csv('--capabilities')
+  // ADEV-726: an ephemeral cloud runner has no Mac, Windows or Android. Unless the caller says
+  // otherwise, it reads the queue as what it is, so a Mac-only task never reads as work for it.
+  const capabilities = args.flag('--capabilities') !== undefined
+    ? csv('--capabilities')
+    : process.env.ASTRID_FIXALL_EPHEMERAL === '1'
+      ? ['node', ...(process.env.ASTRID_CORE_PUSH === '0' ? [] : ['cargo'])]
+      : []
   const query = {
     agent,
     listId,

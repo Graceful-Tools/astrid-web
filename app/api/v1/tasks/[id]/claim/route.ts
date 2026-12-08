@@ -9,6 +9,7 @@ import {
 } from '@/lib/agent-task-claim'
 import { claimAgentTask, resolveDelegatedClaimPrincipal } from '@/services/agent-task-claim.service'
 import { recordAgentHeartbeat } from '@/services/agent-presence.service'
+import { postClaimOriginComment } from '@/services/agent-claim-origin.service'
 import { runtimePrincipalOf } from '@/lib/runtime-binding/task-runtime'
 import { runtimeBindingDenialStatus } from '@/lib/runtime-binding/denial-response'
 
@@ -61,6 +62,11 @@ export const POST = withAuth<RouteContext>(
     })
     if (result.outcome === 'claimed' || result.outcome === 'already_yours' || result.outcome === 'renewed') {
       await recordAgentHeartbeat({ agentId: principal.agentId, taskId })
+    }
+    if (result.outcome === 'claimed') {
+      // Which device and session picked it up (ADEV-676). A caller that names no device is
+      // labelled by its worker id, the closest thing it sent. Never throws.
+      await postClaimOriginComment({ taskId, agentId: principal.agentId, origin: { ...body, device: body.device ?? body.workerId } })
     }
     return NextResponse.json(result, {
       status: result.outcome === 'binding_denied' && result.binding

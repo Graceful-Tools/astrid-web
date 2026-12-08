@@ -38,6 +38,9 @@ of boards (`listId` is home, `spillListIds` the rest) and its `capabilities` (`x
   `LONG-RUN`, plus `[needs:a,b]` or a `NEEDS: a, b` line. No declaration means it runs anywhere its
   repo's toolchain exists.
 - Core work never spills onto or off the Windows board.
+- A caller that names `capabilities` is never handed a home-board task whose needs it lacks (ADEV-726).
+  A cloud runner (`ASTRID_FIXALL_EPHEMERAL=1`) defaults to `node,cargo`, and the event wake skips a
+  task a cloud run cannot do, so a `[mac]` or NEEDS-MAC task wakes no cloud run.
 - Each item says which board it came from (`board.home`), and `spill.boards` says why each later board
   was or was not offered, so an idle device never looks like an empty queue.
 - `ASTRID_QUEUE_SPILL` (JSON keyed by board id) turns spill off per board or tunes its threshold. The

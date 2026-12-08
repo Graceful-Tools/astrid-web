@@ -746,6 +746,16 @@ cloud worker sets it too. A run that takes the whole queue does not fit its watc
 takes ~10 minutes a task. On 2026-09-27 a web run was killed partway into the first of four
 tasks, and the next tick takes the next task anyway.
 
+**The next run starts as soon as the last one did work.** One task per run does not mean one
+task per tick (Jon, 2026-12-08). Every runner chains: after a run that ends `RESULT: OK` it
+starts a fresh run at once, with its own locks, guards, watchdog and `claude -p`, until a run
+ends `SKIPPED` (the queue is empty, or a person or another loop holds the machine) or `FAILED`,
+or the chain reaches `FIXALL_MAX_CHAIN` runs (default 8; under 1 turns chaining off). The cloud
+does it through `agent-run-next` (`ASTRID_AGENT_MAX_CHAIN`); astrid-windows inside its loop
+(`scripts/lib/fixall-chain.ps1`, which also checks the next run fits Task Scheduler's deadline);
+the Mac's launchd loops in their shims (`scripts/lib/fixall-chain.mjs`, the same file in
+astrid-ios, astrid-android and astrid-web). A launchd tick that falls inside a chain is skipped.
+
 **A run that dies mid-task no longer wedges the loop.** The runner commits whatever the run
 left uncommitted as a WIP commit on the task branch — or a `wip/` branch, never `main` —
 pushes it, says so in list chat, and returns the checkout to `main`. Before this it left the
@@ -815,12 +825,19 @@ within lease + one cron tick, with no 180-minute wait:
 
 ```bash
 # Start it BEFORE claiming (it renews only leases taken after it started); it exits with the pid.
-npx tsx scripts/heartbeat-held-claims.ts --loop --agent <mailbox> --list <board id> --until-pid <launcher or shell pid> &
+# --claims-file: renew only the claims this session made (claim with ASTRID_FIXALL_CLAIMS_FILE set to it).
+npx tsx scripts/heartbeat-held-claims.ts --loop --agent <mailbox> --list <board id> \
+  --until-pid <launcher or shell pid> --claims-file <path> &
 ```
 
 `scripts/fixall-mac-loop.sh` starts it for itself; cloud runs use `agent-run.yml`'s own loop.
 An interactive session runs the command above (use `--until-pid $$` in the shell that
-launched the session), or it heartbeats by hand. The 180-minute backstop stays until the
+launched the session), or it heartbeats by hand. **Always pass `--claims-file`** and claim with
+`ASTRID_FIXALL_CLAIMS_FILE=<same path> npx tsx scripts/claim-fixall-task.ts …` (ADEV-691). Without
+it, the sidecar renews every fresh claim on the mailbox: cloud runs' claims carry no worker id, and
+each claim it renews stays "fresh" because of that renewal. A sidecar started on 2026-12-06 with no
+`--until-pid` kept two dead claims in Doing for up to 15 hours. A `--loop` with no `--until-pid`
+now stops after `--max-hours` (default 4). The 180-minute backstop stays until the
 iOS (`fixall-loop.sh`) and Windows (`fixall-loop.ps1`) launchers start the sidecar too.
 
 Both skip a task whose latest marker is a current `AWAITING-DEPLOY:` / `**Awaiting build:**`
