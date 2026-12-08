@@ -2722,7 +2722,7 @@
     "downloadForMac": "Descargar para Mac",
     "viewReleases": "Ver versiones",
     "featureQuickAdd": "Creación rápida desde la barra de menús y atajo global",
-    "featureViews": "Vistas de tablero, lista y calendario",
+    "featureViews": "Vistas de tablero y lista",
     "featureOffline": "Funciona sin conexión y sincroniza al reconectarte",
     "featureApple": "Integración con Recordatorios y Calendario de Apple",
     "installNote": "Abre el DMG y arrastra {appName} a tu carpeta Aplicaciones. La app está firmada y certificada por Apple, así que se abre sin pasos adicionales. macOS 14 o posterior.",

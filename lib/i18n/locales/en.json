@@ -2722,7 +2722,7 @@
     "downloadForMac": "Download for Mac",
     "viewReleases": "View releases",
     "featureQuickAdd": "Menu-bar quick add and global hotkey",
-    "featureViews": "Board, list, and calendar views",
+    "featureViews": "Board and list views",
     "featureOffline": "Works offline, syncs when you reconnect",
     "featureApple": "Apple Reminders and Calendar integration",
     "installNote": "Open the DMG and drag {appName} to your Applications folder. The app is signed and notarized by Apple, so it opens without extra steps. macOS 14 or later.",
