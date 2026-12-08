@@ -35,7 +35,7 @@ Two things changed since August:
 | Cycles, roadmap, milestones, initiatives | All native | None native. Iterations and milestones are only mirrored from GitHub Projects. |
 | Estimates | Points and t-shirt scales | No points. AI impact, risk and effort estimates (`TaskEstimate`), behind `goal_signals`. |
 | Triage | Triage inbox, rules, Triage Intelligence (Business and up) | The Inbox column and stuck-task escalation ([spec](../specs/STUCK_TASK_ESCALATION.md)) |
-| Views, filters, bulk edit | Shared custom views, bulk edit | Saved-filter lists, personal by design (see [Lists do the job of labels and views](#lists-do-the-job-of-labels-and-views)). No bulk edit. |
+| Views, filters, bulk edit | Shared custom views, bulk edit | Sort and filters are personal per list, and the board honours only some of them. No shared view and no bulk edit yet; all three are planned (see [Lists do the job of labels and views](#lists-do-the-job-of-labels-and-views)). |
 | Labels | Native, grouped | A label is a flavour of list (`LIST_TYPE_LABEL`, `lib/list-flavors.ts`): a tag with no chat, defaults or agent config. Search filters on it. Nothing in the web app offers to make one yet. |
 | Relations | Blocking, related, duplicate | Blockers (`TaskDependency`) and subtasks |
 | Analytics | Insights (Business), dashboards (Enterprise) | Per-list insights: created vs completed, time in each column |
@@ -84,8 +84,9 @@ trail written on both API surfaces.
 1. **No planning layer.** No cycles, roadmap, native milestones, initiatives or points.
 2. **No organisation model.** No workspace, SAML, SCIM, guests, general admin audit log or
    certifications. This blocks selling to anything larger than a small team.
-3. **Missing daily basics.** Bulk edit, and related or duplicate links. Labels and shared
-   views are not on this list: see
+3. **Missing daily basics.** Bulk edit, a view a team shares, a board that follows the
+   list's filters, and related or duplicate links. The first three are planned as
+   refinements of the list, not as new things: see
    [Lists do the job of labels and views](#lists-do-the-job-of-labels-and-views).
 4. **No way in.** No importer from Linear, Jira or CSV, and no Slack or Zapier.
 5. **Distribution.** The board is request-gated, only web and Mac are released, iOS has no
@@ -105,7 +106,8 @@ trail written on both API surfaces.
 ## Lists do the job of labels and views
 
 Astrid has one primitive, the list, and does not add a second way to do the same thing
-(Jon, 2026-12-08). Two Linear features are therefore not gaps:
+(Jon, 2026-12-08). Two Linear features are therefore met by refining the list, not by
+adding a label type or a view type:
 
 - **Labels.** A Linear label is a tag on an issue; an issue can carry several. An Astrid
   task can be in several lists, so putting it in a "Bug" list labels it. For a tag that
@@ -114,10 +116,11 @@ Astrid has one primitive, the list, and does not add a second way to do the same
   the existing "in lists" filter. What is missing is small: the web app does not yet offer
   to turn a list into a label. That refines the list; it does not add a second thing.
 - **Shared views.** A Linear view is a saved filter the whole team opens. Astrid's
-  saved-filter list is personal on purpose: it shows each person their own filters applied
-  to what they can see, so adding a person to one promises a shared view it cannot deliver
-  (`canUserBeAddedAsMember` in `lib/list-permissions.ts`, Jon 2026-09-13). A team that
-  wants one shared set of tasks uses an ordinary list.
+  sort and filters became personal on 2026-09-13, because changing your own filter silently
+  changed everyone's (`lib/list-view-preferences.ts`), and people cannot be added to a
+  saved filter (`canUserBeAddedAsMember` in `lib/list-permissions.ts`). The planned
+  refinement keeps your view yours and gives each list one default view that an owner or
+  admin sets on purpose (ADEV-694). No view picker and no second kind of list.
 
 The August review counted "no label picker" as a half-closed gap. It stays small: the
 label flavour exists, and the remaining work is offering it.
@@ -126,8 +129,12 @@ label flavour exists, and the remaining work is offering it.
 
 Ranked by what a person switching from Linear would miss first:
 
-1. **Bulk edit.** The one daily basic no list covers. Then, only if list weight proves a
-   problem, a quicker "add to another list".
+1. **Three refinements of the list** (Jon, 2026-12-08), each built in astrid-core and
+   rendered on every platform, with no new controls where that can be avoided:
+   - a list's shared default view, with each person's view still their own (ADEV-694);
+   - the board follows the list's sort and filters, including "in lists", so a board can
+     be filtered by another list or a label (ADEV-695);
+   - bulk edit by extending the selection, with no toolbar or mode (ADEV-696).
 2. **A way in:** an importer (Linear and CSV first), then Slack.
 3. **Release what is built:** take the board out of the request gate, ship iOS to the App
    Store, and decide Android and Windows.
