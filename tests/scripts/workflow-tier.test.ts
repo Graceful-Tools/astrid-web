@@ -121,6 +121,9 @@ describe('the ship bot with the lander token', () => {
     const why = landablePullRequests([pr()]).skipped[0]?.why ?? ''
     expect(why).toMatch(/ASTRID_LANDER_GH_TOKEN/)
     expect(why).not.toMatch(/a person merges/)
+    // Copilot on #1280: an Android/iOS/Windows workflow PR is held because the token never covers
+    // that repo, so the reason must say which repos it covers rather than imply a ship run clears it.
+    expect(why).toMatch(/astrid-web and astrid-core only/)
   })
 
   it('holds a declaration change until the owner taps, then lands it', () => {

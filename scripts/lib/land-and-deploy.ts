@@ -84,7 +84,7 @@ const GH_FILES_CAP = 100
 export function workflowFileHold(files: Array<{ path: string }> | undefined, canMergeWorkflows = false): string | null {
   if (canMergeWorkflows) return null
   const hit = changesWorkflowFiles(files)
-  return hit.length ? `changes ${hit.join(', ')} — this run holds no workflow lander token (ASTRID_LANDER_GH_TOKEN), so it cannot merge workflow files; the Agent ship job mints one, so a local dry run is not the verdict` : null
+  return hit.length ? `changes ${hit.join(', ')} — this run cannot merge workflow files: it holds no workflow lander token (ASTRID_LANDER_GH_TOKEN) for this repository. The Agent ship job holds one for astrid-web and astrid-core only, and a local dry run never does` : null
 }
 
 /**
