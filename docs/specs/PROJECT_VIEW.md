@@ -3,7 +3,7 @@
 *Spec of record for what opening a project shows, on every platform. Proposed by Jon on
 2026-12-08: "make the project view kind of a list of lists".*
 
-Status: **proposed, not built** (2026-12-08). Companion to
+Status: **decided, not built** (2026-12-08). Companion to
 [PROJECT_MODE.md](../product/PROJECT_MODE.md), which governs gating and the one-primitive
 rule, and to astrid-core's `docs/CONTRACTS.md`, which will hold the rule's fixtures.
 
@@ -127,23 +127,17 @@ Core first, then each platform renders it.
   it is the phone's natural shape; board view with the existing column paging.
 - **Windows.** As web, to the extent its board and sort surface exist.
 
-## Decisions for Jon
+## Decisions
 
-Each has a recommendation, which is what the rule above assumes.
+All five were put to Jon on 2026-12-08, and he decided them the same day.
 
-1. **Is "sort by List" the way to get lanes?** Recommended: yes. The alternative is a
-   three-way view control, which is a new element on every platform.
-2. **Reordering in the flat board.** Recommended: none (rule 6). The alternative is a
-   manual order stored on the project, shared by its members: a second place an order
-   lives, and a second thing two people can disagree about.
-3. **Where a new task goes in the flat views** (rule 7). **Decided** (Jon, 2026-12-08):
-   the project has a default list the person can change, and the first list is the
-   default. Still open: whether the default is per person (assumed here, like the rest of
-   the view) or one setting for the whole project.
-4. **Default on a phone.** Recommended: list view, automatic sort. The alternative is the
-   board.
-5. **Chips.** **Decided** (Jon, 2026-12-08): every list the task is in that the viewer
-   can see, the project's lists first.
+1. **Lanes are board view sorted by List.** No three-way view control.
+2. **No hand-reordering in the flat board** (rule 6). No order is stored on the project.
+3. **A new task in the flat views goes to the project's default list** (rule 7). The person
+   can change it; the first list is the default. It is saved per person, like the rest of
+   the view.
+4. **A phone opens a project in list view**, with the automatic sort.
+5. **Chips show every list the task is in that the viewer can see**, the project's first.
 
 ## Depends on
 
