@@ -40,7 +40,7 @@ import { loadRequestedFrom, type RequestedFrom } from '@/lib/handoff-origin'
 import { buildInboxIdeas,type AgentInbox } from '@/lib/inbox-ideas'
 import { ATTENTION_LIMIT, excerpt, unansweredChatMessages } from '@/lib/agent-queue-chat'
 import { resolveStanding, type StandingVerdict } from '@/lib/agent-queue-standing'
-import { homeHasWorkVerdicts, resolveSpill, type SpillVerdict } from '@/lib/agent-queue-spill'
+import { homeHasWorkVerdicts, resolveSpill, withinCapabilities, type SpillVerdict } from '@/lib/agent-queue-spill'
 
 // ATTENTION_LIMIT (lib/agent-queue-chat.ts): how much unanswered conversation one poll reports.
 // Smaller than PAGE_LIMIT on purpose. The queue is work to DO and must be complete or visibly
@@ -490,8 +490,10 @@ export async function buildAgentQueue({
       ? { OR: [assignedToAgent, unassignedOnOwnBoard] }
       : assignedToAgent),
   }
-  const { dueTasks, scheduled, notDueCount, truncated } =
-    await selectAgentQueueTasks(queueWhere)
+  const selected = await selectAgentQueueTasks(queueWhere)
+  const { scheduled, notDueCount, truncated } = selected
+  // ADEV-726: a caller that names its capabilities is never handed work it cannot do, home board included.
+  const dueTasks = await withinCapabilities(selected.dueTasks, capabilities)
   const empty = dueTasks.length === 0
 
   // Asked only when the answer is empty. A loop with work to do must not pay a

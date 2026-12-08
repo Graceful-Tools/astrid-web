@@ -65,6 +65,36 @@ export function missingCapabilities(needs: readonly string[], capabilities: Read
   return needs.filter(need => !capabilities.has(need))
 }
 
+/**
+ * What a cloud run (`agent-run.yml`) can do: Node and the Rust toolchain. No Mac, Windows or
+ * Android, which ADEV-726's skipped runs kept finding out one session at a time.
+ */
+export const CLOUD_CAPABILITIES: readonly string[] = ['node', 'cargo']
+
+/** The ids among `taskIds` carrying a `NEEDS-MAC:` comment. */
+export async function needsMacCommentIds(taskIds: readonly string[]): Promise<Set<string>> {
+  if (!taskIds.length) return new Set()
+  const marked = await prisma.comment.findMany({
+    where: { taskId: { in: [...taskIds] }, content: { startsWith: NEEDS_MAC_COMMENT_PREFIX } },
+    select: { taskId: true },
+  })
+  return new Set(marked.map(m => m.taskId))
+}
+
+/**
+ * ADEV-726: drop the tasks whose declared needs the caller lacks. A caller that names no
+ * capabilities is not filtered (every older loop); only one that says what it has is narrowed.
+ */
+export async function withinCapabilities<T extends { id: string; title: string; description: string | null }>(
+  tasks: readonly T[],
+  capabilities: readonly string[],
+): Promise<T[]> {
+  if (!capabilities.length) return [...tasks]
+  const have = normalizeCapabilities(capabilities)
+  const marked = await needsMacCommentIds(tasks.map(t => t.id))
+  return tasks.filter(t => missingCapabilities(parseTaskNeeds(t, marked.has(t.id)), have).length === 0)
+}
+
 export interface SpillSetting {
   enabled: boolean
   thresholdMinutes: number
@@ -221,13 +251,7 @@ export async function resolveSpill(input: {
       lists: { some: { id: listId }, ...input.boundScope },
     }
     const { dueTasks } = await selectAgentQueueTasks(where)
-    const marked = dueTasks.length
-      ? await prisma.comment.findMany({
-          where: { taskId: { in: dueTasks.map(t => t.id) }, content: { startsWith: NEEDS_MAC_COMMENT_PREFIX } },
-          select: { taskId: true },
-        })
-      : []
-    const markedIds = new Set(marked.map(m => m.taskId))
+    const markedIds = await needsMacCommentIds(dueTasks.map(t => t.id))
     const { verdict, offeredIds } = judgeSpillBoard({
       board: { listId, listName: list.name, homeListName: home?.name ?? null },
       candidates: dueTasks.map(t => ({ ...t, needsMacComment: markedIds.has(t.id) })),

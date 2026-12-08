@@ -55,6 +55,7 @@ import { routedAgentForList } from '@/services/orchestration-policy.service'
 import { SYSTEM_GENERATED_MARKER } from '@/lib/comments/post-comment-side-effects'
 import { getGitHubApp, githubAppConfigured } from '@/lib/github/app'
 import { ANY_AGENT_MAILBOX, WAKE_EVENT_TYPE } from '@/lib/agent-wake-event'
+import { CLOUD_CAPABILITIES, withinCapabilities } from '@/lib/agent-queue-spill'
 
 const log = createLogger('agent-wake')
 
@@ -240,6 +241,8 @@ export async function wakeAgentsForTaskWrite(args: {
         id: true,
         statusRole: true,
         completed: true,
+        title: true,
+        description: true,
         creatorId: true,
         assigneeId: true,
         assignee: { select: { email: true, isAIAgent: true } },
@@ -247,6 +250,9 @@ export async function wakeAgentsForTaskWrite(args: {
       },
     })
     if (!task || !hasReadyStatus(task)) return
+    // ADEV-726: the wake starts a cloud run. A task it cannot do (`[mac]`, a NEEDS-MAC comment,
+    // `[needs:windows]`) is for a local loop's own poll, so it wakes nothing.
+    if (typeof task.title === 'string' && (await withinCapabilities([task], CLOUD_CAPABILITIES)).length === 0) return
 
     const lists = enrolledLists(task.lists)
     if (lists.length === 0) return
