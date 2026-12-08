@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest'
 import { createHash } from 'node:crypto'
+import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js'
 import AstridMCPServerOAuth from '@/mcp/mcp-server-oauth'
 import { getOAuthMcpTools, OAUTH_MCP_TOOLS } from '@/mcp/tool-definitions'
 
@@ -43,9 +44,15 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
     vi.stubEnv('ASTRID_AGENT_CLAIM_API', 'on')
     vi.stubEnv('ASTRID_DEVICE_LABEL', 'Jons-MacBook-Air')
     vi.stubEnv('ASTRID_SESSION_LABEL', 'pid 811')
+    // A local session fixture: on GitHub Actions the identity would add the run's sessionUrl.
+    vi.stubEnv('GITHUB_ACTIONS', 'false')
     const apiResult = { outcome: 'claimed', task: { id: 'task-1', statusRole: 'doing' } }
     const fetchMock = stubFetch(apiResult)
     const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+    // The stdio server (run()) is one agent session on one machine; stand in for its transport.
+    Object.defineProperty((server as unknown as { server: object }).server, 'transport', {
+      get: () => Object.create(StdioServerTransport.prototype),
+    })
 
     const result = await callTool(server, 'claim_task', {
       taskId: 'task-1',
@@ -77,6 +84,17 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
     const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
     await callTool(server, 'claim_task', { taskId: 'task-1', action: 'heartbeat', agent: 'claude' })
     expect(bodyOf(fetchMock)).toEqual({ action: 'heartbeat', agentMailbox: 'claude' })
+  })
+
+  it('ADEV-676: the hosted /mcp server never stamps its own machine on a claim', async () => {
+    vi.stubEnv('ASTRID_AGENT_CLAIM_API', 'on')
+    vi.stubEnv('ASTRID_DEVICE_LABEL', 'web-server-host')
+    vi.stubEnv('ASTRID_SESSION_LABEL', 'pid 1')
+    const fetchMock = stubFetch({ outcome: 'claimed', task: null })
+    // Built per HTTP request, never run() over stdio.
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+    await callTool(server, 'claim_task', { taskId: 'task-1', action: 'claim', agent: 'claude', worker: 'win/codex/1' })
+    expect(bodyOf(fetchMock)).toEqual({ action: 'claim', agentMailbox: 'claude', workerId: 'win/codex/1' })
   })
 
   it.each([

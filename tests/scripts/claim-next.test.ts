@@ -115,6 +115,8 @@ describe('ADEV-26: the shared claim request', () => {
   beforeEach(() => {
     vi.stubEnv('ASTRID_DEVICE_LABEL', 'test box')
     vi.stubEnv('ASTRID_SESSION_LABEL', 'test session')
+    // A local fixture: on GitHub Actions the identity would add the run's sessionUrl.
+    vi.stubEnv('GITHUB_ACTIONS', 'false')
   })
   afterEach(() => { vi.unstubAllEnvs() })
   const origin = { device: 'test box', session: 'test session' }
