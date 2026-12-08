@@ -73,8 +73,14 @@ list view in sections.
    nothing. No project-level order is added.
 7. **Adding a task.** A task must live in a list. Sorted by List, a new task goes into the
    lane or section it was added in. Otherwise it goes into the list the view is filtered
-   to, if it is filtered to exactly one; failing that, the project's first list. The
+   to, if it is filtered to exactly one; failing that, the project's **default list**. The
    composer shows which, with the existing list picker to change it.
+
+   The default list is the first of the project's lists until the person picks another
+   (Jon, 2026-12-08). They pick it where they already choose and order the project's lists
+   (the board rows editor), by marking one list as the default. It is saved per person
+   with the rest of their view, and falls back to the first list if the chosen one is
+   removed from the project or from their lists.
 8. **Your view is yours.** List or board, the sort and the filters are saved per person per
    project, beside the lists they chose. A shared default for a project, in the manner of
    ADEV-694, is out of scope until someone asks.
@@ -101,12 +107,14 @@ Core first, then each platform renders it.
     as a sort that groups in the lists' saved order (a task in two lists appears in both
     groups, as "a card on two row lists is a card in both rows" does today);
   - columns from the project, through `board_cards::column_cards`;
-  - where a new task goes (rule 7) and what a drop writes (rule 6).
+  - where a new task goes, including the default list and its fallback (rule 7), and what
+    a drop writes (rule 6).
 
   Contract: `contracts/fixtures/project-view.json`, plus the `list` sort in
   `filters.json`. `board_rows` stays as the grouped case and keeps its fixture.
-- **Server.** `ProjectBoardView` gains the person's view mode, sort and filters (additive,
-  nullable columns; the same field names `UserListViewPreference` uses). Read and written
+- **Server.** `ProjectBoardView` gains the person's view mode, sort, filters and default
+  list (additive, nullable columns; the same field names `UserListViewPreference` uses,
+  plus `defaultListId`). Read and written
   through the existing `/api/v1/projects/{id}/board-rows` route or a sibling. No new
   table.
 - **Web.** The project already opens in place of the list (`ProjectBoardHost`). It gains
@@ -126,9 +134,10 @@ Each has a recommendation, which is what the rule above assumes.
 2. **Reordering in the flat board.** Recommended: none (rule 6). The alternative is a
    manual order stored on the project, shared by its members: a second place an order
    lives, and a second thing two people can disagree about.
-3. **Where a new task goes in the flat views** (rule 7). Recommended: the filtered list,
-   else the project's first list, shown in the composer. The alternative is to ask every
-   time.
+3. **Where a new task goes in the flat views** (rule 7). **Decided** (Jon, 2026-12-08):
+   the project has a default list the person can change, and the first list is the
+   default. Still open: whether the default is per person (assumed here, like the rest of
+   the view) or one setting for the whole project.
 4. **Default on a phone.** Recommended: list view, automatic sort. The alternative is the
    board.
 5. **Chips: the project's lists only**, or every list the task is in? Recommended: the
