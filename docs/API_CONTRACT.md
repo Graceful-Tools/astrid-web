@@ -477,6 +477,16 @@ Batch copy multiple tasks.
 }
 ```
 
+### POST `/api/v1/import/tasks`
+
+Import tasks from a Linear CSV export or a plain CSV (ADEV-715). Scopes: `tasks:write` and `lists:write`.
+
+Body: `{ "format": "linear" | "csv", "content": "<file text>", "dryRun"?: boolean }`. Up to 2000 rows (413 above).
+
+`dryRun` defaults to **true** and writes nothing. The response carries `total`, `toCreate`, `alreadyImported`, `listsToCreate`, `listsExisting`, `unmatchedAssignees` and `warnings`. Send `dryRun: false` to write; the response adds `created` and `failed[]`. Re-running a file creates no duplicates: each row has a deterministic `clientRequestId`.
+
+A Linear project and each label become a list. Priority: Urgent 3, High 2, Medium 1, Low/none 0. An assignee is kept only if they are the caller or already a member of a target list.
+
 ---
 
 ## List Endpoints
