@@ -28,8 +28,13 @@ export const NOISE_KIB = 1
  * KiB). Heaviest route `/[locale]/admin/analytics` at 358.3 KiB gzipped locally, ~0.6 KiB
  * more on CI; rounded up to a whole KiB, plus NOISE_KIB.
  * (362 → 360; 2026-11-13 set 362, AWTD-1604 389, AWTD-1593 405.)
+ *
+ * 2026-12-08 (ADEV-730): the minor-and-patch group (Next 16.4.6 → 16.5.0, lucide-react,
+ * tailwind-merge, recharts, next-intl) grew the shared first load of every route by ~4 KiB with
+ * no app code changed. Heaviest route `/[locale]/lists/[listId]` measured 364.3 KiB on CI;
+ * rounded up plus NOISE_KIB. Lower it when a later bump or a split gives the room back.
  */
-export const CEILING_KIB = 360
+export const CEILING_KIB = 366
 
 export interface RouteBundleStat {
   route: string
