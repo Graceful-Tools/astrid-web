@@ -22,9 +22,16 @@
  */
 
 import type { DueDateWindow } from "@/lib/date-filter-utils"
-import { ListSettingsPopover } from "../../list-settings-popover"
+import dynamic from "next/dynamic"
 import { FixedListSettingsPopover } from "../../fixed-list-settings-popover"
 import { ListSortAndFiltersPopover } from "../../list-sort-and-filters-popover"
+
+// Opens only on a tap, so a static import put it in the first load (ADEV-697: the list routes
+// went past the initial-JS ceiling). Nothing draws until it is open.
+const ListSettingsPopover = dynamic(
+  () => import("../../list-settings-popover").then(module => module.ListSettingsPopover),
+  { ssr: false, loading: () => null },
+)
 
 // Lists Astrid provides itself get the fixed (filter-only) popover. The id set
 // is owned by lib/list-permissions (task e2803305) — do not re-spell it here.

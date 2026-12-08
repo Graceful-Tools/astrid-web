@@ -66,10 +66,10 @@ describe('ListSettingsHost (task ecf56cd3)', () => {
     expect(screen.queryByTestId('list-settings-popover')).toBeNull()
   })
 
-  it('gives user lists the full popover', () => {
+  it('gives user lists the full popover', async () => {
     renderHost()
 
-    expect(screen.getByTestId('list-settings-popover')).toBeTruthy()
+    expect(await screen.findByTestId('list-settings-popover')).toBeTruthy()
     expect(screen.queryByTestId('fixed-list-settings-popover')).toBeNull()
   })
 
