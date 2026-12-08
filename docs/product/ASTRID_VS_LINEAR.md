@@ -36,14 +36,14 @@ Two things changed since August:
 | Estimates | Points and t-shirt scales | No points. AI impact, risk and effort estimates (`TaskEstimate`), behind `goal_signals`. |
 | Triage | Triage inbox, rules, Triage Intelligence (Business and up) | The Inbox column and stuck-task escalation ([spec](../specs/STUCK_TASK_ESCALATION.md)) |
 | Views, filters, bulk edit | Shared custom views, bulk edit | Saved-filter lists, personal by design (see [Lists do the job of labels and views](#lists-do-the-job-of-labels-and-views)). No bulk edit. |
-| Labels | Native, grouped | No separate label. A task can be in several lists, so a list is the label. |
+| Labels | Native, grouped | A label is a flavour of list (`LIST_TYPE_LABEL`, `lib/list-flavors.ts`): a tag with no chat, defaults or agent config. Search filters on it. Nothing in the web app offers to make one yet. |
 | Relations | Blocking, related, duplicate | Blockers (`TaskDependency`) and subtasks |
 | Analytics | Insights (Business), dashboards (Enterprise) | Per-list insights: created vs completed, time in each column |
 | Documents and updates | Documents, project updates, Pulse digest | List chat and comments. No documents. |
 | Customer feedback | Customer requests; Asks by Slack, email and forms | Email-to-task |
 | Assigning to an agent | A human stays the assignee; the agent is a contributor | The agent is the assignee, with a claim, a 15-minute lease and a heartbeat ([AGENT_CLAIM_API.md](../AGENT_CLAIM_API.md)) |
 | An agent asks a person | A reply inside the agent session | The card goes back to that person, with a "New question" or "Waiting on you" pill, and Decision cards with numbered options and trade-off grids ([DECISIONS.md](../DECISIONS.md)) |
-| Limits on agents | Guidance text, app approval, spend limits | A policy per project and per list: nine action switches (merge, deploy, migrate, spend and others) and approval cards bound to a commit (`lib/orchestration-policy.ts`) |
+| Limits on agents | Guidance text, app approval, spend limits | A policy per project and per list: eight action switches (merge, deploy, migrate, release, spend and others) and approval cards bound to a commit (`lib/orchestration-policy.ts`) |
 | Where agents run | Linear's cloud sandbox, billed in credits, or a third-party agent | Your machines and your AI subscriptions: queue polling, webhook or MCP ([support matrix](../AGENT_INTEGRATION_SUPPORT_MATRIX.md)) |
 | Built-in assistant | Linear Agent, in every surface, on all plans | "Astrid" in list chat; on-device on iOS |
 | Goals and experiments | Initiatives, without measures | Goals, guardrails, measures and experiment links, behind `goal_signals` ([spec](../specs/GOALS_GUARDRAILS_SIGNALS.md)) |
@@ -54,7 +54,7 @@ Two things changed since August:
 | Apps | Web, Mac, Windows, iOS, Android, all released | Web and Mac released. iOS on TestFlight. Android and Windows built, not in stores. |
 | Offline | "A failsafe" | Native apps are local-first (astrid-core's cache and write journal); web has an offline cache |
 | Personal tasks | Owned by a team; no private to-dos | Private lists, Today, repeating tasks, timed reminders with snooze, quick-add parsing, a timer |
-| Admin and security | Guests, private teams, SAML, SCIM, audit log, SOC 2, ISO 27001, HIPAA, EU hosting | List roles and one OIDC provider per deployment. No SAML, SCIM, guest role, admin audit log or certifications. |
+| Admin and security | Guests, private teams, SAML, SCIM, audit log, SOC 2, ISO 27001, HIPAA, EU hosting | List roles and one OIDC provider per deployment. No SAML, SCIM, guest role, general admin audit log or certifications. |
 | Hosting and licence | Cloud only, closed source | MIT, Docker self-host ([SELF_HOSTING.md](../deployment/SELF_HOSTING.md)), whitelabel ([WHITELABELING.md](../WHITELABELING.md)) |
 | Price | Free up to 250 issues; $10 and $16 per seat a month, billed yearly; Enterprise; AI credits on top | No billing exists |
 | Languages | Not verified | 12 on web |
@@ -82,7 +82,7 @@ trail written on both API surfaces.
 ## Astrid's weaknesses
 
 1. **No planning layer.** No cycles, roadmap, native milestones, initiatives or points.
-2. **No organisation model.** No workspace, SAML, SCIM, guests, admin audit log or
+2. **No organisation model.** No workspace, SAML, SCIM, guests, general admin audit log or
    certifications. This blocks selling to anything larger than a small team.
 3. **Missing daily basics.** Bulk edit, and related or duplicate links. Labels and shared
    views are not on this list: see
@@ -108,19 +108,19 @@ Astrid has one primitive, the list, and does not add a second way to do the same
 (Jon, 2026-12-08). Two Linear features are therefore not gaps:
 
 - **Labels.** A Linear label is a tag on an issue; an issue can carry several. An Astrid
-  task can be in several lists, so putting it in a "Bug" list labels it. The difference is
-  weight: a list also carries members, permissions, a chat channel and agent instructions,
-  so adding a task to a list can change who sees it. A label never does. If that weight
-  gets in the way, the fix is a quicker "add to another list" and filtering a board by a
-  second list, not a label type.
+  task can be in several lists, so putting it in a "Bug" list labels it. For a tag that
+  should not carry a chat channel, defaults or agent instructions, the list has a label
+  flavour (`LIST_TYPE_LABEL` in `lib/list-flavors.ts`): still a list, so filtering by it is
+  the existing "in lists" filter. What is missing is small: the web app does not yet offer
+  to turn a list into a label. That refines the list; it does not add a second thing.
 - **Shared views.** A Linear view is a saved filter the whole team opens. Astrid's
   saved-filter list is personal on purpose: it shows each person their own filters applied
   to what they can see, so adding a person to one promises a shared view it cannot deliver
   (`canUserBeAddedAsMember` in `lib/list-permissions.ts`, Jon 2026-09-13). A team that
   wants one shared set of tasks uses an ordinary list.
 
-The August review counted "no label picker" as a half-closed gap. It is closed by this
-decision, not by building one.
+The August review counted "no label picker" as a half-closed gap. It stays small: the
+label flavour exists, and the remaining work is offering it.
 
 ## What to build next
 
@@ -145,10 +145,11 @@ Ranked by what a person switching from Linear would miss first:
 | Search: no client | Shipped: `hooks/use-task-search.ts` |
 | Insights: not started | Per-list insights: `components/list-insights/ListInsightsPanel.tsx` |
 | Relations: not started | Blockers shipped (`TaskDependency`); related and duplicate links are still missing |
-| Labels: no picker | Not a gap: a list is the label. Labels mirrored from GitHub still draw (`components/task-detail/TaskDetailListsRow.tsx`). |
+| Labels: no picker | Still true. The label flavour and the API to convert a list exist (`lib/list-flavors.ts`), and label chips draw (`components/task-detail/TaskDetailListsRow.tsx`), but nothing in the web app offers the conversion. |
 
-The lesson from August stands: something built but unreachable counts as not done. Three
-things are in that state now: `goal_signals`, `task_cost` and the request-gated board.
+The lesson from August stands: something built but unreachable counts as not done. The
+flag-gated features are in that state now: `goal_signals`, `task_cost`, `google_tasks`
+and the request-gated board.
 
 One older lesson also stands. Status was twice stored as a list membership and twice
 shipped a duplication bug, until it became a field on the task (2026-08-02). An attribute
