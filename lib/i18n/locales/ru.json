@@ -2112,6 +2112,8 @@
     "adminSettings": "Настройки администратора",
     "sortAndFilters": "Сортировка и фильтры",
     "sortAndFiltersAreYours": "Это видите только вы — для других участников список не меняется.",
+    "makeDefaultForEveryone": "Сделать по умолчанию для всех",
+    "makeDefaultForEveryoneHint": "Её увидят все, кто не менял собственный вид.",
     "listOptions": "Параметры списка",
     "sortBy": "Сортировать по",
     "showTasks": "Показывать задачи",
