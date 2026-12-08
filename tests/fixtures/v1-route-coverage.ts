@@ -33,6 +33,7 @@ export const V1_ROUTE_FAMILY_COVERAGE = {
     tests: ['tests/lib/feature-access-requests.test.ts'],
   },
   features: { mode: 'direct', tests: ['tests/api/v1-features.test.ts'] },
+  import: { mode: 'direct', tests: ['tests/api/v1-import-tasks.test.ts'] },
   fleet: { mode: 'direct', tests: ['tests/api/v1-fleet-stats.test.ts'] },
   github: {
     mode: 'direct',

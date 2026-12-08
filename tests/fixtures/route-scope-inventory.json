@@ -40,6 +40,7 @@
   "github/projects/route.ts": "all:projects:read",
   "github/repositories/route.ts": "all:user:read",
   "github/status/route.ts": "all:user:read",
+  "import/tasks/route.ts": "all:lists:write,tasks:write",
   "integrations/copilot/authorize/route.ts": "all:tasks:write",
   "integrations/copilot/callback/route.ts": "handler-auth",
   "integrations/copilot/complete/route.ts": "all:tasks:write",
