@@ -17,7 +17,12 @@
  * Start it BEFORE claiming: it renews only leases taken since it started (ASTRID_RUN_STARTED_AT,
  * which it sets to now when unset). It stops when --until-pid exits, so a dead run stops
  * renewing and its task returns to Ready within lease + one cron tick. --interval is seconds.
+ *
+ * ADEV-691: pass `--claims-file <path>` (default ASTRID_FIXALL_CLAIMS_FILE, which
+ * claim-fixall-task.ts appends to) so it renews only this session's own claims, re-read each
+ * tick. A --loop with no --until-pid stops after --max-hours (default 4).
  */
+import { existsSync, readFileSync } from 'node:fs'
 import { loadScriptEnv } from './lib/load-env'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { scriptClient } from './lib/script-client'
@@ -55,7 +60,10 @@ async function tick(runStartedAt: Date): Promise<void> {
   const board = tasks as HeldClaimTask[]
   // The worker id this run claimed under (ADEV-448); none, and claims carrying one are skipped.
   const workerId = flag('--worker') ?? process.env.ASTRID_WORKER_ID?.trim() ?? undefined
-  const ids = claimsToRenew(board, { agentId, runStartedAt, now: new Date(), workerId })
+  // ADEV-691: with a claims file, only this session's claims; a missing file means none yet.
+  const claimsFile = flag('--claims-file') ?? process.env.ASTRID_FIXALL_CLAIMS_FILE?.trim() ?? undefined
+  const ownClaims = claimsFile ? (existsSync(claimsFile) ? readFileSync(claimsFile, 'utf8').split('\n') : []) : undefined
+  const ids = claimsToRenew(board, { agentId, runStartedAt, now: new Date(), workerId, ownClaims })
   // One line when there is nothing to do, so a silent no-op shows in the log (ADEV-310).
   if (ids.length === 0) console.log(nothingToRenewLine(board, agentId))
   for (const id of ids) {
@@ -73,11 +81,19 @@ async function main(): Promise<void> {
   const pidFlag = flag('--until-pid')
   const untilPid = pidFlag === undefined ? undefined : Number(pidFlag)
   const interval = Number(flag('--interval') ?? DEFAULT_HEARTBEAT_INTERVAL_SECONDS)
-  if ((untilPid !== undefined && !Number.isInteger(untilPid)) || !(interval > 0)) {
-    console.error('HEARTBEAT: --until-pid must be a pid and --interval a positive number of seconds')
+  const maxHoursFlag = flag('--max-hours')
+  // ADEV-691: nothing to watch means nothing ends it, so bound it.
+  const maxHours = maxHoursFlag !== undefined ? Number(maxHoursFlag) : untilPid === undefined ? 4 : undefined
+  if ((untilPid !== undefined && !Number.isInteger(untilPid)) || !(interval > 0) ||
+      (maxHours !== undefined && !(maxHours > 0))) {
+    console.error('HEARTBEAT: --until-pid must be a pid, and --interval and --max-hours positive numbers')
     return
   }
-  await runHeartbeatLoop({ tick: () => tick(runStartedAt), intervalSeconds: interval, untilPid })
+  if (untilPid === undefined) console.log(`HEARTBEAT: no --until-pid, so this sidecar stops after ${maxHours}h`)
+  await runHeartbeatLoop({
+    tick: () => tick(runStartedAt), intervalSeconds: interval, untilPid,
+    ...(maxHours !== undefined ? { maxSeconds: maxHours * 3600 } : {}),
+  })
 }
 
 main().catch(error => console.error(`HEARTBEAT: ${(error as Error).message}`))

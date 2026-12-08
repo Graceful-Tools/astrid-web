@@ -815,12 +815,19 @@ within lease + one cron tick, with no 180-minute wait:
 
 ```bash
 # Start it BEFORE claiming (it renews only leases taken after it started); it exits with the pid.
-npx tsx scripts/heartbeat-held-claims.ts --loop --agent <mailbox> --list <board id> --until-pid <launcher or shell pid> &
+# --claims-file: renew only the claims this session made (claim with ASTRID_FIXALL_CLAIMS_FILE set to it).
+npx tsx scripts/heartbeat-held-claims.ts --loop --agent <mailbox> --list <board id> \
+  --until-pid <launcher or shell pid> --claims-file <path> &
 ```
 
 `scripts/fixall-mac-loop.sh` starts it for itself; cloud runs use `agent-run.yml`'s own loop.
 An interactive session runs the command above (use `--until-pid $$` in the shell that
-launched the session), or it heartbeats by hand. The 180-minute backstop stays until the
+launched the session), or it heartbeats by hand. **Always pass `--claims-file`** and claim with
+`ASTRID_FIXALL_CLAIMS_FILE=<same path> npx tsx scripts/claim-fixall-task.ts …` (ADEV-691). Without
+it, the sidecar renews every fresh claim on the mailbox: cloud runs' claims carry no worker id, and
+each claim it renews stays "fresh" because of that renewal. A sidecar started on 2026-12-06 with no
+`--until-pid` kept two dead claims in Doing for up to 15 hours. A `--loop` with no `--until-pid`
+now stops after `--max-hours` (default 4). The 180-minute backstop stays until the
 iOS (`fixall-loop.sh`) and Windows (`fixall-loop.ps1`) launchers start the sidecar too.
 
 Both skip a task whose latest marker is a current `AWAITING-DEPLOY:` / `**Awaiting build:**`

@@ -45,6 +45,40 @@ describe('claimsToRenew (ADEV-37)', () => {
   })
 })
 
+describe('ADEV-691: a sidecar renews only the claims its own session made', () => {
+  const fresh = { ...base, claimHeartbeatAt: '2026-11-16T16:10:00Z' }
+  const tasks = [
+    { id: 'uuid-mine', identifier: 'ADEV-1', ...fresh },
+    { id: 'uuid-by-id', identifier: 'ADEV-2', ...fresh },
+    { id: 'uuid-cloud', identifier: 'ADEV-3', ...fresh },
+  ]
+  it('ADEV-691: with a claims list, a fresh claim another run took is left to expire', () => {
+    expect(claimsToRenew(tasks, { agentId: 'ai-agent-claude', runStartedAt, now, ownClaims: ['ADEV-1', 'uuid-by-id'] }))
+      .toEqual(['uuid-mine', 'uuid-by-id'])
+  })
+  it('ADEV-691: an empty claims list renews nothing', () => {
+    expect(claimsToRenew(tasks, { agentId: 'ai-agent-claude', runStartedAt, now, ownClaims: [] })).toEqual([])
+  })
+})
+
+describe('ADEV-691: a sidecar with no pid to watch does not live forever', () => {
+  it('ADEV-691: stops once maxSeconds have passed', async () => {
+    const { runHeartbeatLoop } = await import('../../scripts/lib/heartbeat-loop')
+    let clock = 0
+    const ticks = await runHeartbeatLoop({
+      tick: async () => {}, intervalSeconds: 600, maxSeconds: 3600,
+      now: () => clock, sleep: async ms => { clock += ms },
+    })
+    expect(ticks).toBe(6)
+  })
+  it('ADEV-691: the script bounds a --loop that has no --until-pid', async () => {
+    const { readFileSync } = await import('node:fs')
+    const src = readFileSync('scripts/heartbeat-held-claims.ts', 'utf8')
+    expect(src).toContain('--max-hours')
+    expect(src).toContain('--claims-file')
+  })
+})
+
 describe('agent-run.yml keeps the leases alive (ADEV-37)', () => {
   it('both harness steps run the heartbeat loop in the background and stop it on exit', async () => {
     const { readFileSync } = await import('node:fs')

@@ -12,6 +12,7 @@
  */
 export interface HeldClaimTask {
   id: string
+  identifier?: string | null
   statusRole?: string | null
   claimHolderId?: string | null
   claimWorkerId?: string | null
@@ -19,12 +20,19 @@ export interface HeldClaimTask {
   claimHeartbeatAt?: string | null
 }
 
+/**
+ * ADEV-691: `ownClaims` is the session's claims file (ids or identifiers it claimed). Without
+ * it, a long-lived sidecar matches every fresh claim on the mailbox, including cloud runs'
+ * (they carry no worker id) and every claim it renewed itself, so dead claims never expire.
+ */
 export function claimsToRenew(
   tasks: HeldClaimTask[],
-  opts: { agentId: string; runStartedAt: Date; now: Date; workerId?: string | null },
+  opts: { agentId: string; runStartedAt: Date; now: Date; workerId?: string | null; ownClaims?: readonly string[] },
 ): string[] {
+  const own = opts.ownClaims && new Set(opts.ownClaims.map(id => id.trim().toUpperCase()).filter(Boolean))
   return tasks
     .filter(task => (task.statusRole ?? '').toLowerCase() === 'doing')
+    .filter(task => !own || own.has(task.id.toUpperCase()) || own.has((task.identifier ?? '').toUpperCase()))
     .filter(task => task.claimHolderId === opts.agentId)
     // Another worker's claim on this mailbox is not this run's to renew (ADEV-448).
     .filter(task => !task.claimWorkerId || task.claimWorkerId === (opts.workerId ?? null))
