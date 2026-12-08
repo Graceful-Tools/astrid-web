@@ -2112,6 +2112,8 @@
     "adminSettings": "管理員設定",
     "sortAndFilters": "排序與篩選",
     "sortAndFiltersAreYours": "僅你可見，不會改變其他成員看到的清單。",
+    "makeDefaultForEveryone": "設為所有人的預設檢視",
+    "makeDefaultForEveryoneHint": "尚未更改自己檢視的成員將看到此檢視。",
     "listOptions": "清單選項",
     "sortBy": "排序方式",
     "showTasks": "顯示工作",

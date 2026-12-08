@@ -13,6 +13,8 @@ import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-event
 import { hydrateSingleListFavorite, toggleFavorite } from '@/lib/favorites'
 import {
   hydrateSingleListViewPreferences,
+  parseListDefaultView,
+  resetListViewPreferences,
   saveListViewPreferences,
   splitListViewPreferences,
 } from '@/lib/list-view-preferences'
@@ -21,7 +23,7 @@ import { authorizeProjectListMove, collectProjectMemberUserIds } from '@/lib/pro
 import { RedisCache } from '@/lib/redis'
 import { createLogger } from '@/lib/logger'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
-import { canUserManageList, listReadByIdWhere } from "@/lib/list-permissions"
+import { canUserManageList, canUserSetListDefaultView, listReadByIdWhere } from "@/lib/list-permissions"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
 import { normalizeAgentEnabledConfig } from "@/lib/resolve-default-agent"
 import { shapeV1List, V1_LIST_READ_INCLUDE } from "@/lib/lists/v1-list-shape"
@@ -43,7 +45,10 @@ type RouteContext = { params: Promise<{ id: string }> }
 const FILTER_FIELDS = [
   'sortBy', 'manualSortOrder', 'filterPriority', 'filterAssignee',
   'filterDueDate', 'filterCompletion', 'filterRepeating',
-  'filterAssignedBy', 'filterInLists', 'filterProjectField', 'filterHiddenStatuses', 'isFavorite'
+  'filterAssignedBy', 'filterInLists', 'filterProjectField', 'filterHiddenStatuses', 'isFavorite',
+  // The list's default view (ADEV-697): `resetView` is any member's own view; `defaultView` is
+  // owner/admin only, refused with a 403 below rather than hidden behind the 404.
+  'defaultView', 'resetView',
 ] as const
 
 /**
@@ -174,6 +179,24 @@ export const PUT = withAuth<RouteContext>(
 
     const updateData: any = {}
 
+    // The list's default view (ADEV-697): one person chooses, once, what everyone with no view of
+    // their own sees. Only the people core says may (owner and admin), and never by accident, so
+    // it is its own key rather than the sort and filter keys a member's save already sends.
+    const defaultView = body.defaultView === undefined ? undefined : parseListDefaultView(body.defaultView)
+    if (body.defaultView !== undefined) {
+      if (!canUserSetListDefaultView({ id: auth.userId }, existingList as never)) {
+        return NextResponse.json(
+          { error: 'Only a list owner or admin can set the default view', code: 'LIST_DEFAULT_VIEW_FORBIDDEN' },
+          { status: 403 }
+        )
+      }
+      if (!defaultView) {
+        return NextResponse.json({ error: 'defaultView must be an object' }, { status: 400 })
+      }
+      Object.assign(updateData, defaultView)
+    }
+    const returnsToDefault = body.defaultView !== undefined || body.resetView === true
+
     if (isOwnerOrAdmin) {
       if (body.name !== undefined) updateData.name = body.name
       if (body.description !== undefined) updateData.description = body.description
@@ -284,8 +307,12 @@ export const PUT = withAuth<RouteContext>(
     // user's own row rather than the shared column, which is what stops one
     // member's filter changing everyone's view (task aa4e7eb0). Allowed for any
     // member, as before: it is their own view they are changing.
+    //
+    // Setting the default or returning to it ends the caller's own view instead: whatever view
+    // keys rode along are not written, and their row goes once the list is updated below, so
+    // they follow what the list now holds (the admin who just set it included).
     const { viewPreferences } = splitListViewPreferences(body)
-    if (Object.keys(viewPreferences).length > 0) {
+    if (!returnsToDefault && Object.keys(viewPreferences).length > 0) {
       await saveListViewPreferences({ userId: auth.userId, listId: id, preferences: viewPreferences })
     }
 
@@ -308,6 +335,8 @@ export const PUT = withAuth<RouteContext>(
       }
       throw error
     }
+
+    if (returnsToDefault) await resetListViewPreferences({ userId: auth.userId, listId: id })
 
     await hydrateSingleListFavorite(list, auth.userId)
     await hydrateSingleListViewPreferences(list, auth.userId)

@@ -2841,6 +2841,73 @@
         "serviceKey": "posthog"
       },
       "rule": "rows::list_settings::connect_fields"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "down"
+      },
+      "name": "direction/target-below-the-reading-is-down-adev-595",
+      "request": {
+        "current": 3,
+        "kind": "projectGoalDirection",
+        "previous": "up",
+        "target": 0
+      },
+      "rule": "rows::list_settings::infer_goal_direction"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "up"
+      },
+      "name": "direction/target-above-the-reading-is-up-adev-595",
+      "request": {
+        "current": 3,
+        "kind": "projectGoalDirection",
+        "previous": "down",
+        "target": 99
+      },
+      "rule": "rows::list_settings::infer_goal_direction"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "down"
+      },
+      "name": "direction/no-reading-keeps-the-previous-adev-595",
+      "request": {
+        "kind": "projectGoalDirection",
+        "previous": "down",
+        "target": 5
+      },
+      "rule": "rows::list_settings::infer_goal_direction"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "up"
+      },
+      "name": "direction/no-reading-and-no-previous-is-up-adev-595",
+      "request": {
+        "kind": "projectGoalDirection",
+        "target": 5
+      },
+      "rule": "rows::list_settings::infer_goal_direction"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "down"
+      },
+      "name": "direction/reading-equal-to-the-target-keeps-the-previous-adev-595",
+      "request": {
+        "current": 5,
+        "kind": "projectGoalDirection",
+        "previous": "down",
+        "target": 5
+      },
+      "rule": "rows::list_settings::infer_goal_direction"
     }
   ],
   "door": "astrid_rules::rules::run_json — the WebAssembly build's runJson. Send `request`, expect `answer`.",

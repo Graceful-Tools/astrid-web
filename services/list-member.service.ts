@@ -29,7 +29,6 @@
  */
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
-import { canUserBeAddedAsMember, SAVED_FILTER_MEMBER_ERROR } from '@/lib/list-permissions'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import type { SseEventType } from '@/lib/sse-event-types'
 import { getListMemberIds } from '@/lib/list-member-utils'
@@ -107,20 +106,6 @@ function audience(list: MemberListContext): string[] {
  * The audience is computed AFTER the write so the new member is in it — they
  * are the one person who most needs the event, and v1 computed it before.
  */
-/**
- * Adding a person to a saved filter, which is refused.
- *
- * A class rather than a string so each surface can map it to its own 400
- * without string-matching, and so lib/api-boundary-guard.ts recognises the
- * message as one deliberately written for the caller. (Task aa4e7eb0.)
- */
-export class SavedFilterMembershipError extends Error {
-  constructor(message = SAVED_FILTER_MEMBER_ERROR) {
-    super(message)
-    this.name = 'SavedFilterMembershipError'
-  }
-}
-
 export async function addListMember(args: {
   list: MemberListContext
   member: AffectedMember
@@ -128,13 +113,6 @@ export async function addListMember(args: {
   actor: MemberActor
 }): Promise<void> {
   const { list, member, role, actor } = args
-
-  // Enforced HERE rather than at each route, because this is the one place all
-  // three surfaces (v1, legacy, MCP) funnel through — a fourth caller inherits
-  // the rule instead of having to remember it.
-  if (!canUserBeAddedAsMember(member, list)) {
-    throw new SavedFilterMembershipError()
-  }
 
   await prisma.listMember.create({
     data: { listId: list.id, userId: member.id, role },

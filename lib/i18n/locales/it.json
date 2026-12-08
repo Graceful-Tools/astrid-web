@@ -2112,6 +2112,8 @@
     "adminSettings": "Impostazioni amministratore",
     "sortAndFilters": "Ordinamento e filtri",
     "sortAndFiltersAreYours": "Solo tu vedi queste impostazioni: non cambiano la lista per nessun altro.",
+    "makeDefaultForEveryone": "Imposta come predefinita per tutti",
+    "makeDefaultForEveryoneHint": "Chi non ha modificato la propria vista vedrà questa.",
     "listOptions": "Opzioni elenco",
     "sortBy": "Ordina per",
     "showTasks": "Mostra attività",

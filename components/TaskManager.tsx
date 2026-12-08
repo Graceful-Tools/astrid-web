@@ -9,6 +9,7 @@ import { useTaskManagerModals } from "@/hooks/useTaskManagerModals"
 import { ReminderProvider } from "@/components/reminder-provider"
 import { LazyImagePicker, LazyOwnerLeaveDialog, usePreloadTaskDetail } from "@/components/TaskManager/lazy-panels"
 import { TaskManagerView } from "./TaskManagerView"
+import { ListDefaultViewContext } from "@/hooks/list-default-view-context"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { useToast } from "@/hooks/use-toast"
 import { useListChatChannel } from "@/hooks/use-list-chat-channel"
@@ -325,6 +326,7 @@ export function TaskManager({
   // The view component receives all data and handlers as props
   // This makes it completely testable and React Native compatible
   return (
+    <ListDefaultViewContext.Provider value={controller.handleListDefaultView}>
     <ReminderProvider
       currentUser={controller.effectiveSession?.user}
       tasks={controller.tasks}
@@ -549,6 +551,7 @@ export function TaskManager({
       {/* The complete-task shortcut's "not yours" confirmation (ADEV-56). */}
       {controller.completionConfirmationDialog}
     </ReminderProvider>
+    </ListDefaultViewContext.Provider>
   )
 }
 

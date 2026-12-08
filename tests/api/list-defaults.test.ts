@@ -395,6 +395,8 @@ describe('/api/lists - List Defaults', () => {
           defaultDueDate: 'tomorrow',
           isFavorite: false,
           favoriteOrder: null,
+          // No view of their own, so they follow the list's default (ADEV-697)
+          followsDefaultView: true,
           owner: mockSession.user,
           // Removed legacy admins
           defaultAssigneeId: 'assignee-1',
@@ -419,6 +421,7 @@ describe('/api/lists - List Defaults', () => {
           defaultDueDate: 'none',
           isFavorite: false,
           favoriteOrder: null,
+          followsDefaultView: true,
           owner: mockSession.user,
           // Removed legacy admins
           defaultAssigneeId: null,
