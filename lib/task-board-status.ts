@@ -21,7 +21,7 @@
  *
  * Pure: the row reads it synchronously from what it already holds.
  */
-import { DEFAULT_STATES, isDefaultStatusRole, parseCustomStates } from '@/lib/task-status'
+import { DEFAULT_STATES, isDefaultStatusRole } from '@/lib/task-status'
 
 export type TaskBoardStatusKind = 'inbox' | 'ready' | 'doing' | 'waiting' | 'done' | 'custom'
 
@@ -115,31 +115,19 @@ export function taskBoardStatus(
   else if (!role) kind = 'inbox'
   else kind = isDefaultStatusRole(role) ? (role as TaskBoardStatusKind) : 'custom'
 
+  // ADEV-721 (web half of ADEV-720, iOS TaskBoardStatus.inView): the pill is
+  // drawn only in a view of a board the task is also on. My Tasks, a plain list
+  // and another board's list draw nothing.
+  const board = source.board
+  if (!board || !boardIds.includes(board.projectId)) return null
+
   // Inbox and Done are virtual columns: always the built-in, localized name.
   if (kind === 'inbox' || kind === 'done') return { kind, boardName: null }
 
-  // On the board being viewed, its own columns name the status.
-  const board = source.board
-  if (board && boardIds.includes(board.projectId)) {
-    const column = board.columns.find(candidate => candidate.kind === 'status' && candidate.id === role)
-    if (!column) return kind === 'custom' ? null : { kind, boardName: null }
-    const renamed = column.name && column.name !== BUILT_IN_NAMES[role] ? column.name : null
-    return { kind, boardName: renamed }
-  }
-
-  let boardName: string | null = null
-  for (const id of boardIds) {
-    const project = (source.projects ?? []).find(candidate => candidate.id === id)
-    const state = parseCustomStates(project?.customStates).find(candidate => candidate.role === role)
-    if (state) {
-      // A built-in renamed back to its own English name is not a rename: it is
-      // translated, as the board and the status picker translate it
-      // (lib/board-column-labels.ts) — one rule for every surface.
-      boardName = state.name === BUILT_IN_NAMES[role] ? null : state.name
-      break
-    }
-  }
-
-  if (kind === 'custom' && !boardName) return null
-  return { kind, boardName }
+  // The viewed board's own columns name the status. A built-in renamed back to
+  // its own English name is not a rename: it is translated, as the board does.
+  const column = board.columns.find(candidate => candidate.kind === 'status' && candidate.id === role)
+  if (!column) return kind === 'custom' ? null : { kind, boardName: null }
+  const renamed = column.name && column.name !== BUILT_IN_NAMES[role] ? column.name : null
+  return { kind, boardName: renamed }
 }
