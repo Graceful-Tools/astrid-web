@@ -108,12 +108,27 @@ describe('astrid-agent queue --lines (ADEV-83)', () => {
   })
 
   it('ADEV-481: a single-board call sends no spill parameters and prints the plain line', async () => {
+    vi.stubEnv('ASTRID_FIXALL_EPHEMERAL', '')
     const fetchImpl = fakeFetch({ status: 200, body: READY })
     const h = harness(fetchImpl)
     await h.run([...base, seen, '--no-write-seen'])
     const url = new URL(String(fetchImpl.mock.calls[0][0]))
     expect(url.searchParams.has('spillListIds')).toBe(false)
     expect(url.searchParams.has('capabilities')).toBe(false)
+  })
+
+  it('ADEV-726: an ephemeral cloud runner reads the queue as node,cargo unless told otherwise', async () => {
+    vi.stubEnv('ASTRID_FIXALL_EPHEMERAL', '1')
+    try {
+      const fetchImpl = fakeFetch({ status: 200, body: READY })
+      await harness(fetchImpl).run([...base, seen, '--no-write-seen'])
+      expect(new URL(String(fetchImpl.mock.calls[0][0])).searchParams.get('capabilities')).toBe('node,cargo')
+      const explicit = fakeFetch({ status: 200, body: READY })
+      await harness(explicit).run([...base, seen, '--no-write-seen', '--capabilities', 'xcode'])
+      expect(new URL(String(explicit.mock.calls[0][0])).searchParams.get('capabilities')).toBe('xcode')
+    } finally {
+      vi.unstubAllEnvs()
+    }
   })
 
   it('--mark-seen records a finished run\'s keys with no network and no credentials', async () => {

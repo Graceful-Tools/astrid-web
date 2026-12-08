@@ -64,6 +64,7 @@ const db = vi.hoisted(() => ({
   taskList: {
     findUnique: vi.fn(async () => ({ githubRepositoryId: state.repository })),
   },
+  comment: { findMany: vi.fn(async () => [] as Array<{ taskId: string }>) },
   taskEvent: {
     count: vi.fn(async ({ where }: { where: EventWhere }) => eventsMatching(where).length),
     findFirst: vi.fn(async ({ where }: { where: EventWhere }) => eventsMatching(where)[0] ?? null),
@@ -204,6 +205,16 @@ describe('AWTD-1556: a task becoming runnable wakes its agent', () => {
       reason: 'ready',
       eventAt: NOW.toISOString(),
     })
+  })
+
+  it('ADEV-726: a Mac-only Ready task wakes no cloud run; a plain one still does', async () => {
+    enroll()
+    state.task = storedTask({ title: '[mac] Xcode work', description: null })
+    await wake.wakeAgentsForTaskWrite({ before, after })
+    expect(wakeJobs()).toHaveLength(0)
+    state.task = storedTask({ title: 'Fix a bug', description: null })
+    await wake.wakeAgentsForTaskWrite({ before, after })
+    expect(wakeJobs()).toHaveLength(1)
   })
 
   it('AWTD-1556: queues a wake when a Ready task is assigned to a polling agent', async () => {
