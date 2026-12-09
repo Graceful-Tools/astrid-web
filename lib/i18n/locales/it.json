@@ -57,6 +57,23 @@
     "deselectAll": "Deseleziona tutto"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} attività aggiunte a {list}",
+      "addedToListOne": "1 attività aggiunta a {list}",
+      "deleteConfirm": "Eliminare {count} attività?",
+      "deleteConfirmOne": "Eliminare 1 attività?",
+      "movedToList": "{count} attività spostate in {list}",
+      "movedToListOne": "1 attività spostata in {list}",
+      "nothingChanged": "Nessuna modifica applicata",
+      "skipped": {
+        "cannotEdit": "{count} attività saltate: non puoi modificarle",
+        "cannotEditOne": "1 attività saltata: non puoi modificarla",
+        "needsWaitCondition": "{count} attività saltate: per attendere serve una data o un'attività bloccante",
+        "needsWaitConditionOne": "1 attività saltata: per attendere serve una data o un'attività bloccante",
+        "notFound": "{count} attività saltate: non sono più qui",
+        "notFoundOne": "1 attività saltata: non è più qui"
+      }
+    },
     "task": "Compito",
     "tasks": "Attività",
     "newTask": "Nuova attività",

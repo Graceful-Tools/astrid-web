@@ -57,6 +57,23 @@
     "deselectAll": "Desmarcar tudo"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} tarefas adicionadas a {list}",
+      "addedToListOne": "1 tarefa adicionada a {list}",
+      "deleteConfirm": "Excluir {count} tarefas?",
+      "deleteConfirmOne": "Excluir 1 tarefa?",
+      "movedToList": "{count} tarefas movidas para {list}",
+      "movedToListOne": "1 tarefa movida para {list}",
+      "nothingChanged": "Nenhuma alteração aplicada",
+      "skipped": {
+        "cannotEdit": "{count} tarefas ignoradas: você não pode editá-las",
+        "cannotEditOne": "1 tarefa ignorada: você não pode editá-la",
+        "needsWaitCondition": "{count} tarefas ignoradas: esperar exige uma data ou uma tarefa bloqueadora",
+        "needsWaitConditionOne": "1 tarefa ignorada: esperar exige uma data ou uma tarefa bloqueadora",
+        "notFound": "{count} tarefas ignoradas: elas não estão mais aqui",
+        "notFoundOne": "1 tarefa ignorada: ela não está mais aqui"
+      }
+    },
     "task": "Tarefa",
     "tasks": "Tarefas",
     "newTask": "Nova tarefa",

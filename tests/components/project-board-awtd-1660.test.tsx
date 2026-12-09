@@ -288,7 +288,7 @@ describe('ProjectBoard rows (AWTD-1660)', () => {
     const card = (await screen.findByText('Task a')).closest('[data-task-id]') as HTMLElement
     expect(card).toHaveAttribute('data-task-id', 'a')
     fireEvent.click(card)
-    expect(onOpenTask).toHaveBeenCalledWith('a', card)
+    expect(onOpenTask).toHaveBeenCalledWith('a', card, expect.objectContaining({ shiftKey: false }))
     expect(screen.queryByTestId('inline-task-detail')).toBeNull()
   })
 

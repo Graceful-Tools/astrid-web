@@ -33,8 +33,13 @@ export const NOISE_KIB = 1
  * tailwind-merge, recharts, next-intl) grew the shared first load of every route by ~4 KiB with
  * no app code changed. Heaviest route `/[locale]/lists/[listId]` measured 364.3 KiB on CI;
  * rounded up plus NOISE_KIB. Lower it when a later bump or a split gives the room back.
+ *
+ * 2026-12-09 (ADEV-705): quick-add's parser and its keyword tables for every language moved out of
+ * the task view's first load (lib/parse-task-input.ts, loaded when a task is created), which paid
+ * for bulk selection and returned ~2 KiB. Heaviest route `/[locale]/lists/[listId]` measured
+ * 362.2 KiB locally (main was 364.5); rounded up plus NOISE_KIB.
  */
-export const CEILING_KIB = 366
+export const CEILING_KIB = 364
 
 export interface RouteBundleStat {
   route: string

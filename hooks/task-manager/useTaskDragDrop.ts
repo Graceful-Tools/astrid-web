@@ -36,6 +36,12 @@ export interface UseTaskDragDropProps {
   setLists: React.Dispatch<React.SetStateAction<TaskList[]>>
   setSelectedTaskId: (id: string) => void
   newTaskOperations: TaskOperationsRef
+  /**
+   * Dragging one of several selected tasks onto a list carries the rest (ADEV-705). Answers true
+   * when it took the drop. A ref, for the same reason as `newTaskOperations`: the selection is
+   * built after this hook.
+   */
+  carriedListDrop?: { current: ((draggedId: string, listId: string, options: { shiftKey: boolean }) => Promise<boolean>) | null }
 }
 
 export interface UseTaskDragDropReturn {
@@ -73,7 +79,8 @@ export function useTaskDragDrop({
   setTasks,
   setLists,
   setSelectedTaskId,
-  newTaskOperations
+  newTaskOperations,
+  carriedListDrop
 }: UseTaskDragDropProps): UseTaskDragDropReturn {
   const { toast } = useToast()
 
@@ -539,6 +546,11 @@ export function useTaskDragDrop({
       return
     }
 
+    if (await carriedListDrop?.current?.(activeDragTaskId, listId, { shiftKey: options.shiftKey || isShiftDrag })) {
+      clearTaskDragState()
+      return
+    }
+
     const task = tasks.find(item => item.id === activeDragTaskId)
     if (!task) {
       clearTaskDragState()
@@ -712,7 +724,7 @@ export function useTaskDragDrop({
       lastDragOverListIdRef.current = null
       clearTaskDragState()
     }
-  }, [activeDragTaskId, lists, tasks, newTaskOperations, toast, clearTaskDragState, isShiftDrag, selectedListId, setLists, setTasks])
+  }, [activeDragTaskId, lists, tasks, newTaskOperations, carriedListDrop, toast, clearTaskDragState, isShiftDrag, selectedListId, setLists, setTasks])
 
   // Drag end handler
   const handleTaskDragEnd = useCallback(() => {

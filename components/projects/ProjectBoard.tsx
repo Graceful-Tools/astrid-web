@@ -77,6 +77,8 @@ import {
   removeBoardRow,
   resolveBoardRows,
 } from "@/lib/project-board-rows"
+import type { ClickModifiers } from "@/lib/selection"
+import { useCarriedColumnMove } from "@/hooks/task-manager/useCarriedColumnMove"
 import type { Task, TaskList, User } from "@/types/task"
 
 export interface ProjectBoardProps {
@@ -92,7 +94,7 @@ export interface ProjectBoardProps {
   /** Offered only where the person may create a list in this project (the sidebar's rule). */
   onCreateListInProject?: (name: string, projectId: string) => Promise<void> | void
   /** Opens a card's details as a list row does, anchored to the card (AITD-679). */
-  onOpenTask?: (taskId: string, anchor?: HTMLElement) => void
+  onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   /** The task whose details are open, so its card reads as selected. */
   selectedTaskId?: string | null
   /** Phone width: the columns become a snap carousel, one at a time (ADEV-4). */
@@ -176,8 +178,11 @@ export function ProjectBoard({
   // A drop or the sheet's state: Done asks first when the task is not yours,
   // and nothing moves until the answer (ADEV-71).
   const completion = useCompletionConfirmation(currentUser?.id)
+  const carriedMove = useCarriedColumnMove({ tasks: allTasks, lists, currentUser })
   const moveTask = (taskId: string, column: ProjectBoardColumn) => {
     const task = allTasks.find(candidate => candidate.id === taskId)
+    // Dragging one of several selected cards carries the rest (ADEV-705).
+    if (task && carriedMove(taskId, column, picked => applyProjectColumnTo(picked, column.id, columns, lists, onUpdateTask))) return
     if (task) completion.requestColumnMove(task, column, () => applyProjectColumnTo(task, column.id, columns, lists, onUpdateTask))
   }
 
@@ -403,7 +408,8 @@ export function ProjectBoard({
                           currentListId={lane.list.id}
                           isSelected={selectedTaskId === task.id}
                           isDone={column.kind === "done"}
-                          onActivate={(taskId, card) => onOpenTask?.(taskId, card)}
+                          onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
+                          selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
                           onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
                           onOpenOptions={
                             isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId: currentUser?.id })

@@ -57,6 +57,23 @@
     "deselectAll": "Deseleccionar todo"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} tareas añadidas a {list}",
+      "addedToListOne": "1 tarea añadida a {list}",
+      "deleteConfirm": "¿Eliminar {count} tareas?",
+      "deleteConfirmOne": "¿Eliminar 1 tarea?",
+      "movedToList": "{count} tareas movidas a {list}",
+      "movedToListOne": "1 tarea movida a {list}",
+      "nothingChanged": "No se aplicó ningún cambio",
+      "skipped": {
+        "cannotEdit": "{count} tareas omitidas: no puedes editarlas",
+        "cannotEditOne": "1 tarea omitida: no puedes editarla",
+        "needsWaitCondition": "{count} tareas omitidas: para esperar hace falta una fecha o una tarea que bloquee",
+        "needsWaitConditionOne": "1 tarea omitida: para esperar hace falta una fecha o una tarea que bloquee",
+        "notFound": "{count} tareas omitidas: ya no están aquí",
+        "notFoundOne": "1 tarea omitida: ya no está aquí"
+      }
+    },
     "task": "Tarea",
     "tasks": "Tareas",
     "newTask": "Nueva tarea",

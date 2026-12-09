@@ -121,7 +121,7 @@ describe('a board card opens task details like a list row (AWTD-1653, core DS30,
     const card = screen.getByTestId('status-card-task-1')
     await u.click(card)
 
-    expect(onOpenTask).toHaveBeenCalledWith('task-1', card)
+    expect(onOpenTask).toHaveBeenCalledWith('task-1', card, expect.objectContaining({ shiftKey: false }))
     expect(document.querySelector('[data-task-detail-panel]')).toBeNull()
   })
 
@@ -152,7 +152,8 @@ describe('a board card opens task details like a list row (AWTD-1653, core DS30,
     card.focus()
     await u.keyboard('{Enter}')
 
-    expect(onOpenTask).toHaveBeenCalledWith('task-1', card)
+    // Enter is no click: it carries no modifiers.
+    expect(onOpenTask).toHaveBeenCalledWith('task-1', card, undefined)
   })
 
   it('AITD-679: on a wide board (iPad, desktop) the card opens the same way and never expands in place', async () => {
@@ -164,7 +165,7 @@ describe('a board card opens task details like a list row (AWTD-1653, core DS30,
     await u.click(card)
 
     // The card is the callout's anchor, so it is passed along with the id.
-    expect(onOpenTask).toHaveBeenCalledWith('task-1', card)
+    expect(onOpenTask).toHaveBeenCalledWith('task-1', card, expect.objectContaining({ shiftKey: false }))
     expect(document.querySelector('[data-task-detail-panel]')).toBeNull()
     expect(screen.getByTestId('status-card-task-1')).toBe(card)
   })

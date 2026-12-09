@@ -11,7 +11,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { isTaskDueToday, isTaskOverdue } from '@/lib/date-filter-utils'
 import { formatDateForDisplay } from '@/lib/date-utils'
-import { parseTaskInput } from '@/lib/task-manager-utils'
+import { parseTaskInput } from '@/lib/parse-task-input'
 import type { Task } from '@/types/task'
 
 // Mon 9 Nov 2026, 09:00 in Auckland (NZDT, UTC+13) — Sun 8 Nov, 20:00 UTC.
