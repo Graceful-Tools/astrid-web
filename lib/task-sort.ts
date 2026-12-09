@@ -10,8 +10,12 @@ import type { Task } from "@/types/task"
  * estimate under the trade-off policy. It compares; it never evaluates. It is offered only where a
  * policy is stated (components/list-settings/filter-options.tsx), and a client pinned before it reads
  * a saved `policy` as auto.
+ *
+ * `list` (ADEV-735, core `project_view`) groups a project view by list. It is not an order of
+ * tasks: the grouping is the view's, and tasks inside a group, or in a flat view, read as auto, as
+ * core's `sort_by_setting` does for any name it has no arm for.
  */
-export type TaskSortBy = "auto" | "priority" | "when" | "completedAt" | "manual" | "createdAt" | "policy"
+export type TaskSortBy = "auto" | "priority" | "when" | "completedAt" | "manual" | "createdAt" | "policy" | "list"
 
 const RETIRED_SORTS = new Set(["assignee", "completed", "incomplete"])
 

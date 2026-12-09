@@ -604,6 +604,22 @@ named in `listIds`.
 { "listIds": ["list-b", "list-a"] }
 ```
 
+**The project view (ADEV-735).** The same row saves how the person views the project (core's
+`project_view` rule). `GET` also returns `view`, every key `null` when nothing is saved (the
+platform's default view):
+```json
+{ "listIds": null, "view": { "viewMode": "board", "sortBy": "list", "filterPriority": null,
+  "filterAssignee": null, "filterDueDate": null, "filterCompletion": null, "filterRepeating": null,
+  "filterAssignedBy": null, "filterInLists": null, "defaultListId": "list-a" },
+  "meta": { "apiVersion": "v1" } }
+```
+`PUT` takes any of these keys beside, or without, `listIds`. A key left out stays as saved; `null`
+clears it. `viewMode` is `list` or `board`. `sortBy` is a list's order (`auto`, `priority`, `when`,
+`completedAt`, `manual`, `createdAt`, `policy`) or `list` (group by list); anything else is 400. The
+`filter*` keys are the strings `UserListViewPreference` stores, at most 500 characters.
+`defaultListId` is a list the caller can see (else 403, named in `listIds`); a saved one that later
+becomes invisible reads as `null`. A body with none of these and no `listIds` is 400.
+
 ### GET|PUT `/api/v1/lists/{id}/orchestration-policy` and `/api/v1/projects/{id}/orchestration-policy`
 The orchestration policy (AWTD-1693; rules in astrid-core's [ORCHESTRATION_POLICY.md](https://github.com/Graceful-Tools/astrid-core/blob/main/docs/ORCHESTRATION_POLICY.md), D71).
 It decides who takes unassigned Ready work, what an agent may do alone (merge, deploy, migrate

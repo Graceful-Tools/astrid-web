@@ -181,6 +181,56 @@ describe('PUT /api/v1/projects/:id/board-rows (AWTD-1660)', () => {
     expect((await PUT(req('PUT', { listIds: Array.from({ length: 101 }, (_, i) => `l${i}`) }), context as never)).status).toBe(400)
   })
 
+  it('ADEV-735: saves the project view beside the rows, and a key left out stays as saved', async () => {
+    prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: ['l1'], viewMode: 'board', sortBy: 'list', filterPriority: '2' })
+    const res = await PUT(req('PUT', { viewMode: 'board', sortBy: 'list', filterPriority: '2' }), context as never)
+    expect(res.status).toBe(200)
+    expect(prismaMock.projectBoardView.upsert.mock.calls[0][0].update).toEqual({ viewMode: 'board', sortBy: 'list', filterPriority: '2' })
+    const body = await res.json()
+    expect(body.listIds).toEqual(['l1'])
+    expect(body.view).toMatchObject({ viewMode: 'board', sortBy: 'list', filterPriority: '2', filterDueDate: null, defaultListId: null })
+  })
+
+  it('ADEV-735: null clears a view field', async () => {
+    prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: [] })
+    await PUT(req('PUT', { sortBy: null }), context as never)
+    expect(prismaMock.projectBoardView.upsert.mock.calls[0][0].update).toEqual({ sortBy: null })
+  })
+
+  it('ADEV-735: refuses a viewMode or sortBy it does not know', async () => {
+    expect((await PUT(req('PUT', { viewMode: 'calendar' }), context as never)).status).toBe(400)
+    expect((await PUT(req('PUT', { sortBy: 'assignee' }), context as never)).status).toBe(400)
+    expect((await PUT(req('PUT', { filterPriority: 3 }), context as never)).status).toBe(400)
+    expect(prismaMock.projectBoardView.upsert).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-735: accepts the list sort', async () => {
+    prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: [] })
+    expect((await PUT(req('PUT', { sortBy: 'list' }), context as never)).status).toBe(200)
+  })
+
+  it('ADEV-735: a default list the person cannot see refuses the write', async () => {
+    prismaMock.taskList.findMany.mockResolvedValue([])
+    const res = await PUT(req('PUT', { defaultListId: 'someone-elses' }), context as never)
+    expect(res.status).toBe(403)
+    await expect(res.json()).resolves.toMatchObject({ listIds: ['someone-elses'] })
+    expect(prismaMock.projectBoardView.upsert).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-735: GET returns the saved view, and drops a default list that is no longer visible', async () => {
+    prismaMock.projectBoardView.findUnique.mockResolvedValue({ listIds: [], viewMode: 'list', sortBy: 'list', defaultListId: 'gone' })
+    prismaMock.taskList.findMany.mockResolvedValue([])
+    const body = await (await GET(req('GET'), context as never)).json()
+    expect(body.view).toMatchObject({ viewMode: 'list', sortBy: 'list', defaultListId: null, filterAssignee: null })
+  })
+
+  it('ADEV-735: GET with nothing saved has an all-null view', async () => {
+    prismaMock.projectBoardView.findUnique.mockResolvedValue(null)
+    const body = await (await GET(req('GET'), context as never)).json()
+    expect(body.view.viewMode).toBeNull()
+    expect(body.view.sortBy).toBeNull()
+  })
+
   it('a person not on the project cannot save rows for it', async () => {
     mockAttach.mockResolvedValue({ error: 'forbidden' })
     const res = await PUT(req('PUT', { listIds: [] }), context as never)
