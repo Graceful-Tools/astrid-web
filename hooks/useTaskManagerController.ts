@@ -4,6 +4,7 @@ import { isInMyTasksScope } from "@/lib/my-tasks-scope"
 import { completeManualOrder } from "@/lib/task-sort"
 import { shouldOpenCreatedTask, type CreateTaskOptions } from '@/hooks/task-manager/create-task-options'
 import { unwrapTask, unwrapList } from '@/lib/v1-response'
+import { useListDefaultView } from '@/hooks/use-list-default-view'
 import { useRouter } from "next/navigation"
 import { useToast } from "@/hooks/use-toast"
 import { useTaskOperations } from "@/hooks/useTaskOperations"
@@ -972,19 +973,6 @@ export function useTaskManagerController({
     if (!effectiveSession?.user) return
 
     try {
-      const originalList = listState.lists.find(l => l.id === updatedList.id)
-      const fieldsChanged: string[] = []
-      if (originalList) {
-        if (originalList.name !== updatedList.name) fieldsChanged.push('name')
-        if (originalList.description !== updatedList.description) fieldsChanged.push('description')
-        if (originalList.privacy !== updatedList.privacy) fieldsChanged.push('privacy')
-        if (originalList.color !== updatedList.color) fieldsChanged.push('color')
-        if (originalList.isFavorite !== updatedList.isFavorite) fieldsChanged.push('isFavorite')
-        if (originalList.defaultPriority !== updatedList.defaultPriority) fieldsChanged.push('defaultPriority')
-        if (originalList.defaultAssigneeId !== updatedList.defaultAssigneeId) fieldsChanged.push('defaultAssignee')
-        if (originalList.defaultDueDate !== updatedList.defaultDueDate) fieldsChanged.push('defaultDueDate')
-      }
-
       listState.setLists((prevLists: TaskList[]) =>
         prevLists.map((list: TaskList) =>
           list.id === updatedList.id ? updatedList : list
@@ -1004,9 +992,6 @@ export function useTaskManagerController({
       // taskCount — was silently dropped, leaving the optimistic value in
       // place until a reload. (Task 72717eff.)
       const result = unwrapList<TaskList>(await response.json())
-
-      if (fieldsChanged.length > 0) {
-      }
 
       // A null here means the body was neither shape — keep the optimistic
       // value rather than writing a null into the list array.
@@ -1035,6 +1020,10 @@ export function useTaskManagerController({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [listState.lists, listState.setLists, listState.loadData, effectiveSession?.user, toast])
+
+  const handleListDefaultView = useListDefaultView({
+    signedIn: !!effectiveSession?.user, lists: listState.lists, setLists: listState.setLists, reload: listState.loadData, toast,
+  })
 
   const handleToggleListFavorite = useCallback(async (listId: string) => {
     if (!effectiveSession?.user) return
@@ -1493,6 +1482,7 @@ export function useTaskManagerController({
     handleDeleteList,
     handleUpdateList,
     handleToggleListFavorite,
+    handleListDefaultView,
     handleSaveListFilters,
     handleLeaveList,
 

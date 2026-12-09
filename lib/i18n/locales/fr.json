@@ -2130,6 +2130,8 @@
     },
     "adminSettings": "Paramètres d’administration",
     "sortAndFilters": "Tri et filtres",
+    "makeDefaultForEveryone": "Définir par défaut pour tous",
+    "makeDefaultForEveryoneHint": "Toute personne n'ayant pas modifié sa propre vue verra celle-ci.",
     "filtersOn": "Les filtres sont activés",
     "sortAndFiltersAreYours": "Vous seul voyez ces réglages : ils ne modifient la liste pour personne d'autre.",
     "listOptions": "Options de la liste",

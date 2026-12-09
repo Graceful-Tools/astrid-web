@@ -34,6 +34,16 @@
  * view for someone who has never set one, which is why this is additive rather
  * than a migration that has to move data and can strand people on rollback.
  *
+ * ## The list's default view (ADEV-694, ADEV-697)
+ *
+ * The rule above stands: changing a sort or filter writes only YOUR row. What was
+ * missing was a way for one person to choose, once and on purpose, what everyone
+ * with no row of their own sees. An owner or admin copies their current view to the
+ * `TaskList` columns ({@link LIST_DEFAULT_VIEW_FIELDS}) with `defaultView`, and
+ * anyone returns to it with `resetView` (their row is deleted). A person with no row
+ * follows the default and sees it change; `followsDefaultView` on the list payload
+ * says which state a caller is in. Spec: astrid-core docs/LIST_DEFAULT_VIEW.md.
+ *
  * `manualSortOrder` is deliberately NOT one of these fields. The hand-arranged
  * order is shared — people arrange a shared list together, and
  * lib/list-manual-order.ts broadcasts it to every member — but the decision to
@@ -42,6 +52,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { LIST_DEFAULT_VIEW_FIELDS, type ListDefaultViewField } from '@/lib/list-default-view'
 
 
 /**
@@ -72,8 +83,10 @@ export type ListViewPreferenceField = (typeof LIST_VIEW_PREFERENCE_FIELDS)[numbe
 
 export type ListViewPreferences = Partial<Record<ListViewPreferenceField, string | null>>
 
+export type ListDefaultView = Partial<Record<ListDefaultViewField, string | null>>
+
 /** A list payload carrying the view fields, however it was loaded. */
-type ViewPreferenceCarrier = { id: string } & ListViewPreferences
+type ViewPreferenceCarrier = { id: string; followsDefaultView?: boolean } & ListViewPreferences
 
 function isViewPreferenceField(key: string): key is ListViewPreferenceField {
   return (LIST_VIEW_PREFERENCE_FIELDS as readonly string[]).includes(key)
@@ -104,6 +117,31 @@ export function splitListViewPreferences<T extends Record<string, unknown>>(
   }
 
   return { viewPreferences, rest }
+}
+
+/**
+ * The `defaultView` a client sent, reduced to the fields a list can hold, or `null` when it is
+ * not an object. A key that is absent is left as the list has it; `null` clears it.
+ */
+export function parseListDefaultView(value: unknown): ListDefaultView | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null
+  const view: ListDefaultView = {}
+  for (const field of LIST_DEFAULT_VIEW_FIELDS) {
+    const entry = (value as Record<string, unknown>)[field]
+    if (entry === undefined) continue
+    view[field] = entry === null ? null : String(entry)
+  }
+  return view
+}
+
+/**
+ * Return the caller to the list's default view: delete their row, so they follow whatever the
+ * list holds. Their own view is the only thing this touches (ADEV-697).
+ */
+export async function resetListViewPreferences(args: { userId: string; listId: string }): Promise<void> {
+  await prisma.userListViewPreference?.deleteMany({
+    where: { userId: args.userId, listId: args.listId },
+  })
 }
 
 /**
@@ -140,6 +178,8 @@ export function overlayListViewPreferences(
   list: ViewPreferenceCarrier,
   stored: ListViewPreferences | undefined
 ): void {
+  // No row is how a person follows the list's default (ADEV-697); a row is their own view.
+  list.followsDefaultView = !stored
   if (!stored) return
   for (const field of LIST_VIEW_PREFERENCE_FIELDS) {
     // `null` in the row is a real value — the user cleared that filter — and

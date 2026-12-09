@@ -2132,6 +2132,8 @@
     "sortAndFilters": "並び替えとフィルター",
     "filtersOn": "フィルターがオンです",
     "sortAndFiltersAreYours": "これはあなたにのみ適用されます。他のメンバーのリストは変わりません。",
+    "makeDefaultForEveryone": "全員のデフォルトにする",
+    "makeDefaultForEveryoneHint": "自分の表示を変更していないメンバーには、この表示が適用されます。",
     "listOptions": "リストのオプション",
     "sortBy": "並べ替え",
     "showTasks": "タスクの表示",

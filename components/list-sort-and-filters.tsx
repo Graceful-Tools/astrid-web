@@ -11,7 +11,8 @@
  * be text links that only turned into dropdowns once tapped.
  */
 
-import React, { useState, useEffect } from "react"
+import React, { useContext, useState, useEffect } from "react"
+import { ListDefaultViewContext } from "@/hooks/list-default-view-context"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -38,6 +39,8 @@ import { ProjectFieldFilterSelect } from "./list-settings/ProjectFieldFilterSele
 import { StatusFilterSelect } from "./list-settings/StatusFilterSelect"
 import { coreDueDateWindow } from "@/lib/date-filter-utils"
 import { coreSortBy } from "@/lib/task-sort"
+import { canUserSetListDefaultView } from "@/lib/list-permissions"
+import { followsListDefaultView } from "@/lib/list-default-view"
 import { inListsFilterFor, inListsFilterListId } from "@/lib/in-lists-filter"
 
 interface ListSortAndFiltersProps {
@@ -55,6 +58,17 @@ interface ListSortAndFiltersProps {
   /** The lists "in lists" can name, regular or label (ADEV-701). Without them only the any/none values show. */
   lists?: TaskList[]
 }
+
+/** [value, colour class, i18n key] of each option in the Repeating filter. */
+const REPEATING_FILTER_ITEMS = [
+  ["all", "text-category-blue", "listSettings.show.allTasks"],
+  ["not_repeating", "text-theme-muted", "listSettings.filters.notRepeating"],
+  ["daily", "text-category-green", "repeating.daily"],
+  ["weekly", "text-category-blue", "repeating.weekly"],
+  ["monthly", "text-category-purple", "repeating.monthly"],
+  ["yearly", "text-category-orange", "repeating.yearly"],
+  ["custom", "text-category-pink", "repeating.custom"],
+] as const
 
 /** A label on the left, its dropdown on the right — the one row shape every filter uses. */
 function FilterRow({
@@ -108,6 +122,10 @@ export function ListSortAndFilters({
   lists = []
 }: ListSortAndFiltersProps) {
   const { t } = useTranslations()
+  // Make my current view the list's default for everyone ('set'), or return me to the list's
+  // default ('return'). Absent outside the task manager, where the panel behaves as it did before
+  // a list had a default (ADEV-697).
+  const onDefaultView = useContext(ListDefaultViewContext)
 
   // Filter states loaded from list settings
   const [filterPriority, setFilterPriority] = useState<string>(list.filterPriority || "all")
@@ -154,20 +172,8 @@ export function ListSortAndFilters({
     const allMembers = getAllListMembers(list)
 
     // Convert ListMemberDefinition to User format for the dropdown
-    return allMembers.map(member => ({
-      id: member.id,
-      name: member.name,
-      email: member.email,
-      image: member.image,
-      createdAt: new Date(), // Required by User type
-      updatedAt: new Date(), // Required by User type
-      emailVerified: null,
-      isActive: true,
-      pendingEmail: null,
-      emailVerificationToken: null,
-      emailTokenExpiresAt: null,
-      password: null
-    } as User))
+    // MemberItem reads only these four.
+    return allMembers.map(({ id, name, email, image }) => ({ id, name, email, image } as User))
   }
 
   const handleToggleFavorite = async () => {
@@ -197,7 +203,20 @@ export function ListSortAndFilters({
     }
   }
 
+  // The one new control: owners and admins (core decides) copy their view to the list. Not offered
+  // to someone who is already looking at the default, since there is nothing of theirs to copy.
+  const followsDefault = followsListDefaultView(list)
+  const canMakeDefault =
+    !!onDefaultView && canUserSetListDefaultView(currentUser, list) && !followsDefault
+  // On a list that reports it, clearing goes back to the list's default, which is "no filters"
+  // only when nobody has set one. Someone already on the default has nothing to clear.
+  const clearsToDefault = !!onDefaultView && list.followsDefaultView !== undefined
+
   const clearAllFilters = () => {
+    if (clearsToDefault) {
+      void onDefaultView?.(list.id, 'return')
+      return
+    }
     const resetFilters = {
       filterCompletion: "default",
       filterDueDate: "all",
@@ -348,13 +367,9 @@ export function ListSortAndFilters({
             onUpdate({ ...list, filterRepeating: value })
           }}
         >
-          <SelectItem value="all"><span className="text-category-blue">{t('listSettings.show.allTasks')}</span></SelectItem>
-          <SelectItem value="not_repeating"><span className="text-theme-muted">{t('listSettings.filters.notRepeating')}</span></SelectItem>
-          <SelectItem value="daily"><span className="text-category-green">{t('repeating.daily')}</span></SelectItem>
-          <SelectItem value="weekly"><span className="text-category-blue">{t('repeating.weekly')}</span></SelectItem>
-          <SelectItem value="monthly"><span className="text-category-purple">{t('repeating.monthly')}</span></SelectItem>
-          <SelectItem value="yearly"><span className="text-category-orange">{t('repeating.yearly')}</span></SelectItem>
-          <SelectItem value="custom"><span className="text-category-pink">{t('repeating.custom')}</span></SelectItem>
+          {REPEATING_FILTER_ITEMS.map(([value, color, key]) => (
+            <SelectItem key={value} value={value}><span className={color}>{t(key)}</span></SelectItem>
+          ))}
         </FilterRow>
 
         <FilterRow
@@ -375,7 +390,7 @@ export function ListSortAndFilters({
           ))}
         </FilterRow>
 
-        {hasActiveFilters && (
+        {(clearsToDefault ? !followsDefault : hasActiveFilters) && (
           <div className="flex justify-end">
             <Button
               variant="ghost"
@@ -384,6 +399,21 @@ export function ListSortAndFilters({
               className="text-xs text-brand hover:text-brand-hover"
             >
               {t('common.clearAll')}
+            </Button>
+          </div>
+        )}
+
+        {canMakeDefault && (
+          <div className="flex items-center justify-between gap-3" data-testid="make-default-view-row">
+            <span className="text-xs theme-text-muted">{t('listSettings.makeDefaultForEveryoneHint')}</span>
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => void onDefaultView?.(list.id, 'set')}
+              data-testid="make-default-view-button"
+              className="shrink-0 text-xs"
+            >
+              {t('listSettings.makeDefaultForEveryone')}
             </Button>
           </div>
         )}

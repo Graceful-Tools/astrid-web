@@ -2132,6 +2132,8 @@
     "sortAndFilters": "Sorteren en filters",
     "filtersOn": "Filters staan aan",
     "sortAndFiltersAreYours": "Alleen jij ziet dit — het verandert de lijst voor niemand anders.",
+    "makeDefaultForEveryone": "Maak dit de standaard voor iedereen",
+    "makeDefaultForEveryoneHint": "Wie zijn eigen weergave niet heeft aangepast, ziet deze.",
     "listOptions": "Lijstopties",
     "sortBy": "Sorteren op",
     "showTasks": "Taken tonen",

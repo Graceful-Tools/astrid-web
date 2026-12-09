@@ -2132,6 +2132,8 @@
     "sortAndFilters": "Ordinamento e filtri",
     "filtersOn": "I filtri sono attivi",
     "sortAndFiltersAreYours": "Solo tu vedi queste impostazioni: non cambiano la lista per nessun altro.",
+    "makeDefaultForEveryone": "Imposta come predefinita per tutti",
+    "makeDefaultForEveryoneHint": "Chi non ha modificato la propria vista vedrà questa.",
     "listOptions": "Opzioni elenco",
     "sortBy": "Ordina per",
     "showTasks": "Mostra attività",

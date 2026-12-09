@@ -125,11 +125,14 @@ export async function createTasksInBulk(args: {
   const manualLists: Array<Record<string, any>> = []
   await prisma.$transaction(
     async tx => {
-      const lists = await tx.taskList.findMany({
-        where: { id: { in: allListIds } },
-        select: { id: true, projectId: true, sortBy: true, manualSortOrder: true },
-        orderBy: { createdAt: 'asc' },
-      })
+      // A saved filter is a view, never a container: members of one would see the task (ADEV-697).
+      const lists = (
+        await tx.taskList.findMany({
+          where: { id: { in: allListIds } },
+          select: { id: true, projectId: true, sortBy: true, manualSortOrder: true, isVirtual: true },
+          orderBy: { createdAt: 'asc' },
+        })
+      ).filter(list => !list.isVirtual)
 
       const identifiers = args.fromRemote
         ? remoteIdentifiers(accepted)

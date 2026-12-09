@@ -2132,6 +2132,8 @@
     "sortAndFilters": "Sortierung & Filter",
     "filtersOn": "Filter sind aktiv",
     "sortAndFiltersAreYours": "Nur du siehst diese Einstellungen – sie ändern die Liste für niemanden sonst.",
+    "makeDefaultForEveryone": "Für alle als Standard festlegen",
+    "makeDefaultForEveryoneHint": "Alle, die ihre Ansicht nicht selbst geändert haben, sehen diese.",
     "listOptions": "Listenoptionen",
     "sortBy": "Sortieren nach",
     "showTasks": "Aufgaben anzeigen",

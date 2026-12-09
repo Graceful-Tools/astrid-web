@@ -117,6 +117,12 @@ export interface V1List {
    * (ADEV-397). Per-user, additive: a client that does not decode it loses nothing.
    */
   filterHiddenStatuses: string | null
+  /**
+   * True when the caller has no view of their own and sees the list's default view; false when
+   * their own sort and filters are showing (ADEV-694). Absent when the server did not say, which
+   * clients read as "their own view". Additive.
+   */
+  followsDefaultView?: boolean
   defaultPriority: number | null
   defaultRepeating: string | null
   defaultAssigneeId: string | null
