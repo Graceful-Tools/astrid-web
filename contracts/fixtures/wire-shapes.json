@@ -621,6 +621,151 @@
       }
     },
     {
+      "name": "task.read.working",
+      "route": "GET /api/v1/tasks/:id (an agent working it in Doing)",
+      "shaper": "V1_TASK_READ_INCLUDE → shapeV1Task, v1TaskWorkingPatch (lib/tasks/v1-task-working.ts)",
+      "note": "ADEV-733: working { agentName, device, session, sessionUrl, since, live, heartbeatAt, commentId } is present only on an open Doing task an agent holds, and ABSENT otherwise (task.read has no working key). device, session, sessionUrl, heartbeatAt and commentId are null when the claim did not say. commentId is the pickup comment. live is true while the claim lease runs. The stored claim* columns never go out raw.",
+      "body": {
+        "task": {
+          "id": "task-0000-0000-0000-000000000005",
+          "title": "Fix the login redirect",
+          "description": "",
+          "priority": 0,
+          "repeating": "never",
+          "repeatingData": null,
+          "isPrivate": false,
+          "completed": false,
+          "completedAt": null,
+          "completedSource": null,
+          "closedReason": null,
+          "identifier": null,
+          "sequence": null,
+          "statusRole": "doing",
+          "statusRoleBeforeDone": null,
+          "createdAt": "2026-01-15T09:00:00.000Z",
+          "updatedAt": "2026-01-15T09:30:00.000Z",
+          "assigneeId": "ai-agent-claude",
+          "assigneeIds": [
+            "ai-agent-claude"
+          ],
+          "claimLeaseExpiresAt": "2100-01-01T00:00:00.000Z",
+          "claimHeartbeatAt": "2026-01-15T09:40:00.000Z",
+          "attentionReason": null,
+          "attentionAt": null,
+          "claimHolderId": "ai-agent-claude",
+          "claimWorkerId": null,
+          "handoffReturnAssigneeId": null,
+          "creatorId": "user-owner-0001",
+          "originalTaskId": null,
+          "sourceListId": null,
+          "dueDateTime": null,
+          "isAllDay": false,
+          "reminderSent": false,
+          "reminderTime": null,
+          "reminderType": null,
+          "aiAgentId": null,
+          "clientRequestId": null,
+          "occurrenceCount": 0,
+          "repeatFrom": "COMPLETION_DATE",
+          "timerDuration": null,
+          "lastTimerValue": null,
+          "parentTaskId": null,
+          "previousOccurrenceId": null,
+          "costEstimateMicrocents": null,
+          "costEstimateSource": null,
+          "lists": [
+            {
+              "ownerId": "user-owner-0001",
+              "id": "list-0000-0000-0000-000000000001",
+              "name": "Home",
+              "color": "#3b82f6",
+              "privacy": "SHARED",
+              "githubRepositoryId": null,
+              "aiAgentConfiguredBy": null,
+              "listMembers": [
+                {
+                  "id": "member-list-0000-0000-0000-000000000001-user-owner-0001",
+                  "listId": "list-0000-0000-0000-000000000001",
+                  "userId": "user-owner-0001",
+                  "role": "admin"
+                },
+                {
+                  "id": "member-list-0000-0000-0000-000000000001-user-member-0002",
+                  "listId": "list-0000-0000-0000-000000000001",
+                  "userId": "user-member-0002",
+                  "role": "member"
+                }
+              ]
+            }
+          ],
+          "assignee": {
+            "id": "ai-agent-claude",
+            "name": "Claude Agent",
+            "email": "claude@astrid.cc",
+            "image": null,
+            "isAIAgent": true,
+            "aiAgentType": "claude_agent"
+          },
+          "creator": {
+            "id": "user-owner-0001",
+            "name": "Owner",
+            "email": "owner@example.com",
+            "image": null
+          },
+          "comments": [
+            {
+              "id": "comment-pickup",
+              "content": "Picked up on cloud · run 4775 · slot 2.",
+              "type": "TEXT",
+              "systemEventType": null,
+              "createdAt": "2026-01-15T09:10:00.000Z",
+              "updatedAt": "2026-01-15T09:10:00.000Z",
+              "authorId": "ai-agent-claude",
+              "taskId": "task-0000-0000-0000-000000000005",
+              "attachmentUrl": null,
+              "attachmentName": null,
+              "attachmentType": null,
+              "attachmentSize": null,
+              "parentCommentId": null,
+              "clientRequestId": null,
+              "author": {
+                "id": "ai-agent-claude",
+                "name": "Claude Agent",
+                "email": "claude@astrid.cc",
+                "image": null,
+                "isAIAgent": true
+              },
+              "secureFiles": []
+            }
+          ],
+          "attachments": [],
+          "secureFiles": [],
+          "blockedBy": [],
+          "blocks": [],
+          "working": {
+            "agentName": "Claude Agent",
+            "device": "cloud",
+            "session": "run 4775 · slot 2",
+            "sessionUrl": "https://github.com/Graceful-Tools/astrid-web/actions/runs/4775",
+            "since": "2026-01-15T09:10:00.000Z",
+            "live": true,
+            "heartbeatAt": "2026-01-15T09:40:00.000Z",
+            "commentId": "comment-pickup"
+          },
+          "listIds": [
+            "list-0000-0000-0000-000000000001"
+          ],
+          "nextOccurrenceId": null,
+          "assignedBy": null,
+          "assignedAt": null
+        },
+        "meta": {
+          "apiVersion": "v1",
+          "authSource": "oauth"
+        }
+      }
+    },
+    {
       "name": "task.event",
       "route": "SSE task_created / task_updated → data.v1Task",
       "shaper": "V1_TASK_READ_INCLUDE → shapeV1Task, via loadV1TaskForEvent (lib/tasks/v1-task-shape.ts)",

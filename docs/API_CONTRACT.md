@@ -1670,6 +1670,12 @@ X-RateLimit-Reset: 1640000000
 - Added the `muse` AI service id (Meta Model API). `muse@` can now be server-run (AWTD-1053)
 - Added `serverTime` to `GET /api/v1/tasks` and `GET /api/v1/lists`, and keyset paging
   (`?cursor=` → `nextCursor`) to `GET /api/v1/tasks`. Additive (AWTD-1470)
+- Added `working` to `GET /api/v1/tasks`, `GET /api/v1/tasks/{id}` and the task events (ADEV-733):
+  `{ agentName, device, session, sessionUrl, since, live, heartbeatAt, commentId }` on an open task
+  an agent holds in Doing, absent otherwise. `device`, `session` and `sessionUrl` are what the claim
+  (`POST /claim`, `POST /claim-fixall`) named, stored at claim time and cleared on release, lease
+  lapse and escalation; `commentId` is the pickup comment; `live` is true while the claim lease
+  runs. The stored `claim*` origin columns are not on the wire. Additive.
 - Added the claim lease (`claimHolderId`, `claimLeaseExpiresAt`, `claimHeartbeatAt`) to each
   row of `GET /api/v1/tasks`; `GET /api/v1/tasks/{id}` already carried it. Additive. The claim
   heartbeat reads the board from this list and, without the fields, never renewed a lease (ADEV-310)

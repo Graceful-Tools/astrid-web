@@ -18,6 +18,7 @@ import { assigneeIdsOf } from '@/lib/task-assignees'
 import { taskFieldValuesSelect, v1TaskFieldsPatch } from '@/lib/tasks/v1-task-fields'
 import { taskEstimateSelect, v1TaskEstimatePatch, type TaskEstimateRow } from '@/lib/tasks/v1-task-estimate'
 import { withTaskRemote } from '@/lib/backends/task-remote'
+import { v1TaskWorkingPatch, withoutClaimOrigin, type WorkingRow } from '@/lib/tasks/v1-task-working'
 import {
   ASSIGNED_EVENTS_INCLUDE,
   NO_ASSIGNMENT,
@@ -146,7 +147,10 @@ export function shapeV1Task(task: V1TaskRow, assignment: TaskAssignment = NO_ASS
   return {
     // `remote` and `syncState` on a GitHub-backed task only (AWTD-1222); the
     // raw remote columns go out in the same step.
-    ...withTaskRemote(rest),
+    ...withTaskRemote(withoutClaimOrigin(rest)),
+    // Who is working it, from where and whether they are alive (ADEV-733); absent unless an agent
+    // holds the task in Doing. Built from `rest` so the stored origin columns never go out raw.
+    ...v1TaskWorkingPatch(rest),
     // Query is newest-first so the cap keeps recent comments; the wire order
     // stays ascending, which is what clients always received (task a86b5bed).
     // Copied, not reversed in place: the row may be shared with the caller.
@@ -239,6 +243,12 @@ export function v1TaskListSelect(opts: {
     claimWorkerId: true,
     claimLeaseExpiresAt: true,
     claimHeartbeatAt: true,
+    // Where the claim came from, read for `working` (ADEV-733); the raw columns stay off the wire.
+    claimDevice: true,
+    claimSession: true,
+    claimSessionUrl: true,
+    claimCommentId: true,
+    claimStartedAt: true,
     // Why the server put the task in front of a person (docs/specs/STUCK_TASK_ESCALATION.md).
     attentionReason: true,
     attentionAt: true,
@@ -337,7 +347,7 @@ export function v1TaskListSelect(opts: {
  * this exact code (AWTD-1263).
  */
 export function shapeV1ListPageTask<
-  T extends Parameters<typeof withTaskRemote>[0] & {
+  T extends Parameters<typeof withTaskRemote>[0] & WorkingRow & {
     lists?: { id: string }[] | null
     assigneeId?: string | null
     assigneeIds?: readonly string[] | null
@@ -353,7 +363,9 @@ export function shapeV1ListPageTask<
   return {
     // `remote` and `syncState` on a GitHub-backed task only (AWTD-1222);
     // the raw remote columns go out in the same step.
-    ...withTaskRemote(rest),
+    ...withTaskRemote(withoutClaimOrigin(rest)),
+    // Who is working it (ADEV-733), as on the single read.
+    ...v1TaskWorkingPatch(rest),
     // iOS expects a flat listIds array alongside the relation
     listIds: task.lists?.map(list => list.id) || [],
     // Everyone assigned, `assigneeId` first (AWTD-1190).

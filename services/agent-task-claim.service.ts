@@ -13,6 +13,7 @@ import {
   type AgentTaskClaimTask,
 } from '@/lib/agent-task-claim'
 import { prisma } from '@/lib/prisma'
+import { CLAIM_ORIGIN_CLEARED } from '@/lib/tasks/v1-task-working'
 import { agentEmail, agentMailboxFromEmail, isBrandAgentEmail } from '@/lib/brand/agent-emails'
 import { routingRefusal } from '@/services/orchestration-policy.service'
 import { authorizeAssigneeChange } from '@/services/assignee-authorization'
@@ -105,7 +106,7 @@ export async function claimAgentTask(input: {
     claimHolderId: agentId,
   }
   const workerId = input.workerId ?? null
-  const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null }
+  const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null, ...CLAIM_ORIGIN_CLEARED }
   // Enforced in the conditional updates too, so a race cannot slip past the pre-read.
   const workerWhere = { OR: [{ claimWorkerId: null }, { claimWorkerId: workerId }] }
   const found = await findAccessibleTask(taskId, userId)

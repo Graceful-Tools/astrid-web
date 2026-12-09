@@ -223,6 +223,11 @@ describe('POST /api/v1/tasks/:id/claim (AWTD-1555)', () => {
         claimHeartbeatAt: null,
         claimHolderId: null,
         claimWorkerId: null,
+        claimDevice: null,
+        claimSession: null,
+        claimSessionUrl: null,
+        claimCommentId: null,
+        claimStartedAt: null,
       },
     }))
   })
