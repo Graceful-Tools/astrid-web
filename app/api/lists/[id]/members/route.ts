@@ -6,6 +6,9 @@ import { sendListInvitationEmail } from "@/lib/email"
 import { broadcastToUsers } from "@/lib/sse-utils"
 import {
   addListMember,
+  assertSavedFilterHoldsNoTasks,
+  SAVED_FILTER_HOLDS_TASKS_BODY,
+  SavedFilterHoldsTasksError,
   changeListMemberRole,
   removeListMember as removeListMemberService,
 } from "@/services/list-member.service"
@@ -247,6 +250,14 @@ export async function POST(
       // Add existing user as member immediately (quote_vote approach).
       // Through the service, which owns the write, the cache invalidation and
       // the list_member_added broadcast for every surface.
+      try {
+        await assertSavedFilterHoldsNoTasks(listId)
+      } catch (error) {
+        if (error instanceof SavedFilterHoldsTasksError) {
+          return NextResponse.json(SAVED_FILTER_HOLDS_TASKS_BODY, { status: 409 })
+        }
+        throw error
+      }
       await addListMember({
         list: await loadListWithMembers(listId) ?? list,
         member: {

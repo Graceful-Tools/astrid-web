@@ -94,7 +94,14 @@ export async function afterListUpdated(args: {
 
   // Per-user favorite state is the caller's; each viewer gets their own in
   // `v1List` (AWTD-1046).
-  const { isFavorite: _isFavorite, favoriteOrder: _favoriteOrder, ...data } = list
+  // Likewise `followsDefaultView` is the actor's: every recipient reads their own in `v1List`
+  // (ADEV-697), so an admin who sets the default must not tell others they follow nothing.
+  const {
+    isFavorite: _isFavorite,
+    favoriteOrder: _favoriteOrder,
+    followsDefaultView: _followsDefaultView,
+    ...data
+  } = list
   try {
     await broadcastListEvent({ listId: before.id, recipients, type: 'list_updated', data })
   } catch (err) {
