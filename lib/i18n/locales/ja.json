@@ -1,4 +1,11 @@
 {
+  "comment_attach": {
+    "decision": "決定を依頼",
+    "camera": "カメラから",
+    "documents": "書類から",
+    "photos": "写真から",
+    "file": "ファイルを添付"
+  },
   "navigation": {
     "myTasks": "マイタスク",
     "today": "今日",

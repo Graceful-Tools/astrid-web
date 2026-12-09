@@ -1,4 +1,11 @@
 {
+  "comment_attach": {
+    "decision": "Запросить решение",
+    "camera": "С камеры",
+    "documents": "Из документов",
+    "photos": "Из фото",
+    "file": "Прикрепить файл"
+  },
   "navigation": {
     "myTasks": "Мои задачи",
     "today": "Сегодня",

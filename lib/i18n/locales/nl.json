@@ -1,4 +1,11 @@
 {
+  "comment_attach": {
+    "decision": "Om een beslissing vragen",
+    "camera": "Vanuit de camera",
+    "documents": "Uit documenten",
+    "photos": "Uit foto’s",
+    "file": "Bestand bijvoegen"
+  },
   "navigation": {
     "myTasks": "Mijn taken",
     "today": "Vandaag",

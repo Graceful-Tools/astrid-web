@@ -1,4 +1,11 @@
 {
+  "comment_attach": {
+    "decision": "请求决定",
+    "camera": "从相机",
+    "documents": "从文档",
+    "photos": "从照片",
+    "file": "添加附件"
+  },
   "navigation": {
     "myTasks": "我的任务",
     "today": "今天",

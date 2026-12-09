@@ -1,4 +1,11 @@
 {
+  "comment_attach": {
+    "decision": "결정 요청",
+    "camera": "카메라에서",
+    "documents": "문서에서",
+    "photos": "사진에서",
+    "file": "파일 첨부"
+  },
   "navigation": {
     "myTasks": "내 작업",
     "today": "오늘",
