@@ -24,8 +24,8 @@ export function BoardWorkingLine({ task }: { task: Task }) {
     age: line.ageLabel ?? "",
   }).replace(/ · $/, "")
   return (
-    <p
-      className={`mt-1 flex items-center gap-1 text-xs ${line.live ? "text-primary" : "text-muted-foreground"}`}
+    <span
+      className={`flex items-center gap-1 text-xs ${line.live ? "text-primary" : "text-muted-foreground"}`}
       data-testid="board-working-line"
       data-working-live={line.live ? "true" : "false"}
       // The tap bubbles to the card, which opens the task; the details then scroll to this comment.
@@ -35,6 +35,6 @@ export function BoardWorkingLine({ task }: { task: Task }) {
     >
       {line.live ? <Loader2 className="h-3 w-3 shrink-0 animate-spin" aria-hidden="true" /> : null}
       <span>{copy}</span>
-    </p>
+    </span>
   )
 }

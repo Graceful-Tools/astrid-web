@@ -119,7 +119,7 @@ export function BoardCard({
         onCopyPublic={onCopyPublic ?? (() => {})}
         identifier={shouldShowTaskIdentifier(task, "row-board", lists) ? task.identifier : null}
         currentListId={currentListId}
-        belowTitle={
+        inlineStatus={
           isDone ? (
             <BoardCompletedOnPill task={task} />
           ) : taskAttention(task) ? (
@@ -128,7 +128,10 @@ export function BoardCard({
           ) : task.statusRole === "doing" && task.working ? (
             /* A worked Doing card says so, from core's row (ADEV-722). */
             <BoardWorkingLine task={task} />
-          ) : isIdea ? (
+          ) : null
+        }
+        belowTitle={
+          isDone || taskAttention(task) || (task.statusRole === "doing" && task.working) ? null : isIdea ? (
             /* An idea is an open Inbox card (ADEV-280); draws nothing outside Project Mode. */
             <EstimateControl taskId={task.id} projectId={task.lists?.find(list => list.projectId)?.projectId} compact />
           ) : (
