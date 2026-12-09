@@ -459,21 +459,21 @@ export function useTaskManagerController({
     setShowMobileSidebar?.(false)
 
     // Shift+click extends from the anchor and Cmd/Ctrl+click toggles one (ADEV-705). Core decides;
-    // with no answer the click is an ordinary one.
+    // with no answer nothing changes.
     if (modifiers?.shiftKey || modifiers?.metaKey || modifiers?.ctrlKey) {
-      const next = bulkSelection.gesture({ kind: modifiers.shiftKey ? 'extend' : 'toggle', id: taskId }, modifiers.displayedIds, modifiers.visibleIds)
-      if (next) {
+      void bulkSelection.gesture({ kind: modifiers.shiftKey ? 'extend' : 'toggle', id: taskId }, modifiers.displayedIds, modifiers.visibleIds).then(next => {
+        if (!next) return
         if (next.focus === taskId && taskElement) {
           setSelectedTaskElement(taskElement)
           setSelectedTaskRect(taskElement.getBoundingClientRect())
         }
         window.history.replaceState(null, '', taskDetailPath(navigationState.selectedListId, next.focus ?? undefined))
-        return
-      }
+      })
+      return
     }
 
     // A plain click returns several to one; it never closes the pane it is about to show.
-    if (bulkSelection.isMultiple) bulkSelection.gesture({ kind: 'click', id: taskId })
+    if (bulkSelection.isMultiple) void bulkSelection.gesture({ kind: 'click', id: taskId })
     else if (selectedTaskId === taskId) {
       taskPaneState.closeTaskPaneAnimated()
       if (isMobile) {

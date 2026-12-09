@@ -50,17 +50,19 @@ export function useBulkEditing({ selection, selectedTaskId, tasks, lists, select
 
   // Shift+arrow grows the selection a task at a time.
   const handleExtendSelection = useCallback((direction: "up" | "down") => {
-    const next = selection.gesture({ kind: "step", direction })
-    if (!next?.focus) return
-    requestAnimationFrame(() => {
-      document.querySelector(`[data-task-id="${next.focus}"]`)?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest", inline: "nearest" })
+    void selection.gesture({ kind: "step", direction }).then(next => {
+      if (!next?.focus) return
+      requestAnimationFrame(() => {
+        document.querySelector(`[data-task-id="${next.focus}"]`)?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest", inline: "nearest" })
+      })
     })
   }, [selection])
 
   /** Escape returns several to one. True when it did, so the key is only taken when there was something to collapse. */
   const handleClearSelection = useCallback(() => {
     if (!selection.isMultiple) return false
-    return selection.gesture({ kind: "clear" }) !== null
+    void selection.gesture({ kind: "clear" })
+    return true
   }, [selection])
 
   /** Delete asks once, with the count, when several are selected. */

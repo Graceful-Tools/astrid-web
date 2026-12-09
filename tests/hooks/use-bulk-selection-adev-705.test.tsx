@@ -8,7 +8,7 @@
  * detail pane is unchanged) and asks core for every gesture.
  */
 
-import { act, renderHook } from '@testing-library/react'
+import { act, renderHook, waitFor } from '@testing-library/react'
 import { useMemo, useState } from 'react'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -39,54 +39,54 @@ describe('ADEV-705 useBulkSelection', () => {
     expect(result.current.selectedIds).toEqual([])
   })
 
-  it('shift-click extends from the anchor and moves the focus', () => {
+  it('shift-click extends from the anchor and moves the focus', async () => {
     const { result } = renderHook(() => useHarness('b', DISPLAYED))
-    let next: ReturnType<typeof result.current.gesture> = null
-    act(() => { next = result.current.gesture({ kind: 'extend', id: 'd' }) })
+    let next: Awaited<ReturnType<typeof result.current.gesture>> = null
+    await act(async () => { next = await result.current.gesture({ kind: 'extend', id: 'd' }) })
     expect(next).toMatchObject({ focus: 'd', ids: ['b', 'c', 'd'] })
     expect(result.current.focusId).toBe('d')
     expect(result.current.selectedIds).toEqual(['b', 'c', 'd'])
     expect(result.current.isMultiple).toBe(true)
   })
 
-  it('ctrl-click toggles one task', () => {
+  it('ctrl-click toggles one task', async () => {
     const { result } = renderHook(() => useHarness('a', DISPLAYED))
-    act(() => { result.current.gesture({ kind: 'toggle', id: 'c' }) })
+    await act(async () => { await result.current.gesture({ kind: 'toggle', id: 'c' }) })
     expect(result.current.selectedIds).toEqual(['a', 'c'])
-    act(() => { result.current.gesture({ kind: 'toggle', id: 'a' }) })
+    await act(async () => { await result.current.gesture({ kind: 'toggle', id: 'a' }) })
     expect(result.current.selectedIds).toEqual(['c'])
   })
 
-  it('escape returns to the focused task', () => {
+  it('escape returns to the focused task', async () => {
     const { result } = renderHook(() => useHarness('a', DISPLAYED))
-    act(() => { result.current.gesture({ kind: 'extend', id: 'c' }) })
-    act(() => { result.current.gesture({ kind: 'clear' }) })
+    await act(async () => { await result.current.gesture({ kind: 'extend', id: 'c' }) })
+    await act(async () => { await result.current.gesture({ kind: 'clear' }) })
     expect(result.current.selectedIds).toEqual(['c'])
     expect(result.current.isMultiple).toBe(false)
   })
 
-  it('drops a task that leaves the view', () => {
+  it('drops a task that leaves the view', async () => {
     const { result, rerender } = renderHook(({ shown }) => useHarness('a', shown), {
       initialProps: { shown: DISPLAYED },
     })
-    act(() => { result.current.gesture({ kind: 'extend', id: 'c' }) })
+    await act(async () => { await result.current.gesture({ kind: 'extend', id: 'c' }) })
     expect(result.current.selectedIds).toEqual(['a', 'b', 'c'])
     rerender({ shown: ['a', 'c', 'd', 'e'] })
-    expect(result.current.selectedIds).toEqual(['a', 'c'])
+    await waitFor(() => expect(result.current.selectedIds).toEqual(['a', 'c']))
   })
 
-  it('a changed single selection replaces the extended one', () => {
+  it('a changed single selection replaces the extended one', async () => {
     const { result } = renderHook(() => useHarness('a', DISPLAYED))
-    act(() => { result.current.gesture({ kind: 'extend', id: 'c' }) })
+    await act(async () => { await result.current.gesture({ kind: 'extend', id: 'c' }) })
     act(() => result.current.setFocusId('e'))
     expect(result.current.selectedIds).toEqual(['e'])
   })
 
-  it('keeps the single selection when core cannot answer', () => {
+  it('keeps the single selection when core cannot answer', async () => {
     resetBrowserCoreRulesForTests(null)
     const { result } = renderHook(() => useHarness('a', DISPLAYED))
     let next: unknown = 'unset'
-    act(() => { next = result.current.gesture({ kind: 'extend', id: 'c' }) })
+    await act(async () => { next = await result.current.gesture({ kind: 'extend', id: 'c' }) })
     expect(next).toBeNull()
     expect(result.current.selectedIds).toEqual(['a'])
   })
