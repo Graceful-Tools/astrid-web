@@ -23,8 +23,8 @@ import { useOptimisticListInfo } from "@/hooks/use-optimistic-list-info"
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete, refusalReason } from "@/lib/api"
 import { getListDisplayInfo } from "@/lib/virtual-list-utils"
 import { getColumnCount } from "@/lib/layout-detection"
+import { parseTaskInputLazy } from "@/lib/parse-task-input-lazy"
 import {
-  parseTaskInput,
   getTaskCountForList,
   getSavedFilterTaskCount,
   canEditListSettings,
@@ -665,7 +665,7 @@ export function useTaskManagerController({
     setIsCreatingTask(true)
 
     try {
-      const parsedTask = parseTaskInput(taskTitle.trim(), navigationState.selectedListId, effectiveSession, listState.lists, !smartTaskCreationEnabled)
+      const parsedTask = await parseTaskInputLazy(taskTitle.trim(), navigationState.selectedListId, effectiveSession, listState.lists, !smartTaskCreationEnabled)
 
       const currentList = navigationState.selectedListId !== "my-tasks"
         ? listState.lists.find(l => l.id === navigationState.selectedListId) || null

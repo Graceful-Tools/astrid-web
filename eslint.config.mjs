@@ -74,6 +74,7 @@ const eslintConfig = [
       "lib/list-member-utils.ts",
       "lib/list-member-operations.ts",
       "lib/task-manager-utils.ts",
+      "lib/parse-task-input.ts",
       "lib/admin-access.ts",
       "lib/chat-access.ts",
       "lib/chat-channel-eligibility.ts",
