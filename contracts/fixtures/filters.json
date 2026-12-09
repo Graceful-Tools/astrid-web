@@ -5578,6 +5578,22 @@
       ]
     },
     {
+      "id": "sort/list",
+      "sortBy": "list",
+      "manualOrder": null,
+      "shown": [
+        "s3",
+        "s2",
+        "s5",
+        "s4",
+        "s9",
+        "s1",
+        "s6",
+        "s8",
+        "s7"
+      ]
+    },
+    {
       "id": "sort/somethingLater",
       "sortBy": "somethingLater",
       "manualOrder": null,

@@ -383,6 +383,19 @@ model ProjectBoardView {
   userId    String
   projectId String
   listIds   String[] @default([])
+  /// The person's project view (ADEV-735, core `project_view`): `list` or `board`; null = the platform default.
+  viewMode         String?
+  /// Same names and values as `UserListViewPreference`, plus `list` (group by list).
+  sortBy           String?
+  filterPriority   String?
+  filterAssignee   String?
+  filterDueDate    String?
+  filterCompletion String?
+  filterRepeating  String?
+  filterAssignedBy String?
+  filterInLists    String?
+  /// Where a new task goes when the view has no group of its own. Not a relation: the list may be deleted or hidden, and a read drops it then.
+  defaultListId    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)

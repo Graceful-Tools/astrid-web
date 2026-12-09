@@ -12,6 +12,9 @@
  * not ship it, 403 `not_granted` when this person has not been given it), then
  * the project's owner or a member, then — on PUT — every list must be one the
  * caller can see; one that is not refuses the whole write with 403 and names it.
+ *
+ * The same row also saves the person's project view (ADEV-735): `viewMode`, `sortBy`, the
+ * `filter*` strings and `defaultListId`, returned as `view`. A PUT may carry either part.
  * The rules live in lib/project-board-view.ts.
  */
 import { NextResponse } from 'next/server'
@@ -19,6 +22,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { projectModeGate } from '@/lib/project-mode'
 import {
   parseBoardRowListIds,
+  parseProjectViewPatch,
   readProjectBoardRows,
   saveProjectBoardRows,
   type BoardViewRefusal,
@@ -46,7 +50,7 @@ export const GET = withAuth<RouteContext>(
     const result = await readProjectBoardRows(auth.userId, projectId)
     if ('error' in result) return refusal(result)
     return NextResponse.json(
-      { listIds: result.listIds, meta: { apiVersion: 'v1' } },
+      { listIds: result.listIds, view: result.view, meta: { apiVersion: 'v1' } },
       { headers: { 'Cache-Control': 'private, no-cache' } },
     )
   },
@@ -60,13 +64,18 @@ export const PUT = withAuth<RouteContext>(
     const { id: projectId } = await params
 
     const body = await req.json().catch(() => null)
-    const listIds = parseBoardRowListIds(body?.listIds)
-    if (!listIds) {
+    const parsedView = parseProjectViewPatch(body)
+    if ('error' in parsedView) return NextResponse.json({ error: parsedView.error }, { status: 400 })
+
+    // `listIds` may be left out when the body carries view fields; it is never optional on its own.
+    const hasView = Object.keys(parsedView.patch).length > 0
+    const listIds = body?.listIds === undefined && hasView ? undefined : parseBoardRowListIds(body?.listIds)
+    if (listIds === null) {
       return NextResponse.json({ error: `listIds must be an array of at most ${PROJECT_BOARD_MAX_ROWS} list ids` }, { status: 400 })
     }
 
-    const result = await saveProjectBoardRows(auth.userId, projectId, listIds)
+    const result = await saveProjectBoardRows(auth.userId, projectId, listIds, parsedView.patch)
     if ('error' in result) return refusal(result)
-    return NextResponse.json({ listIds: result.listIds, meta: { apiVersion: 'v1' } })
+    return NextResponse.json({ listIds: result.listIds, view: result.view, meta: { apiVersion: 'v1' } })
   },
 )

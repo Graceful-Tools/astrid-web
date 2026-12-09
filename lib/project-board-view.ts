@@ -31,23 +31,112 @@ async function visibleListIds(userId: string, listIds: string[]): Promise<string
   return listIds.filter(id => visible.has(id))
 }
 
+/** The project view's modes (ADEV-735, core `project_view`). */
+export const PROJECT_VIEW_MODES = ['list', 'board'] as const
+
 /**
- * The saved rows, minus any list the person can no longer see. `null` when
+ * The orders a project view may save: a list's own (lib/task-sort.ts) plus `list`, which groups
+ * the view by list. Core reads `list` as "not a column sort"; a flat view orders it as auto.
+ */
+export const PROJECT_VIEW_SORTS = ['auto', 'priority', 'when', 'completedAt', 'manual', 'createdAt', 'policy', 'list'] as const
+
+/** The filter values are the strings `UserListViewPreference` stores; this bounds their size. */
+const MAX_FILTER_LENGTH = 500
+
+/** Filter columns, named as on `UserListViewPreference`. */
+export const PROJECT_VIEW_FILTER_FIELDS = [
+  'filterPriority',
+  'filterAssignee',
+  'filterDueDate',
+  'filterCompletion',
+  'filterRepeating',
+  'filterAssignedBy',
+  'filterInLists',
+] as const
+
+export type ProjectViewFilterField = (typeof PROJECT_VIEW_FILTER_FIELDS)[number]
+
+/** What the person saved of the project view. Null = nothing saved, the platform's default. */
+export interface ProjectViewSettings {
+  viewMode: (typeof PROJECT_VIEW_MODES)[number] | null
+  sortBy: string | null
+  filterPriority: string | null
+  filterAssignee: string | null
+  filterDueDate: string | null
+  filterCompletion: string | null
+  filterRepeating: string | null
+  filterAssignedBy: string | null
+  filterInLists: string | null
+  defaultListId: string | null
+}
+
+/** A partial write: a key left out stays as saved, `null` clears it. */
+export type ProjectViewPatch = Partial<ProjectViewSettings>
+
+const EMPTY_VIEW: ProjectViewSettings = {
+  viewMode: null,
+  sortBy: null,
+  filterPriority: null,
+  filterAssignee: null,
+  filterDueDate: null,
+  filterCompletion: null,
+  filterRepeating: null,
+  filterAssignedBy: null,
+  filterInLists: null,
+  defaultListId: null,
+}
+
+const VIEW_COLUMNS = Object.fromEntries(Object.keys(EMPTY_VIEW).map(key => [key, true])) as Record<keyof ProjectViewSettings, true>
+
+/**
+ * Validate the view fields of a request body. `{ patch }` holds only the keys the body carried;
+ * `{ error }` names the first bad one. A body with none yields an empty patch.
+ */
+export function parseProjectViewPatch(body: unknown): { patch: ProjectViewPatch } | { error: string } {
+  const source = (body && typeof body === 'object' ? body : {}) as Record<string, unknown>
+  const patch: Record<string, string | null> = {}
+  for (const key of Object.keys(EMPTY_VIEW) as (keyof ProjectViewSettings)[]) {
+    if (!(key in source) || source[key] === undefined) continue
+    const value = source[key]
+    if (value !== null && typeof value !== 'string') return { error: `${key} must be a string or null` }
+    if (value !== null && (value.length === 0 || value.length > MAX_FILTER_LENGTH)) {
+      return { error: `${key} must be 1-${MAX_FILTER_LENGTH} characters, or null` }
+    }
+    if (key === 'viewMode' && value !== null && !(PROJECT_VIEW_MODES as readonly string[]).includes(value)) {
+      return { error: `viewMode must be one of ${PROJECT_VIEW_MODES.join(', ')}` }
+    }
+    if (key === 'sortBy' && value !== null && !(PROJECT_VIEW_SORTS as readonly string[]).includes(value)) {
+      return { error: `sortBy must be one of ${PROJECT_VIEW_SORTS.join(', ')}` }
+    }
+    patch[key] = value
+  }
+  return { patch: patch as ProjectViewPatch }
+}
+
+/**
+ * The saved rows and view, minus any list the person can no longer see. `listIds` is `null` when
  * nothing has been saved, which the client draws as the project's own lists.
  */
 export async function readProjectBoardRows(
   userId: string,
   projectId: string,
-): Promise<BoardViewRefusal | { listIds: string[] | null }> {
+): Promise<BoardViewRefusal | { listIds: string[] | null; view: ProjectViewSettings }> {
   const access = await authorizeProjectAttach(projectId, userId)
   if ('error' in access) return access
 
   const saved = await prisma.projectBoardView.findUnique({
     where: { userId_projectId: { userId, projectId } },
-    select: { listIds: true },
+    select: { listIds: true, ...VIEW_COLUMNS },
   })
-  if (!saved) return { listIds: null }
-  return { listIds: await visibleListIds(userId, saved.listIds) }
+  if (!saved) return { listIds: null, view: { ...EMPTY_VIEW } }
+
+  const view: ProjectViewSettings = { ...EMPTY_VIEW }
+  for (const key of Object.keys(EMPTY_VIEW) as (keyof ProjectViewSettings)[]) {
+    ;(view as unknown as Record<string, unknown>)[key] = (saved as Record<string, unknown>)[key] ?? null
+  }
+  // A default list the person can no longer see reads as none, as a hidden row does.
+  if (view.defaultListId) view.defaultListId = (await visibleListIds(userId, [view.defaultListId]))[0] ?? null
+  return { listIds: await visibleListIds(userId, saved.listIds), view }
 }
 
 /**
@@ -61,24 +150,34 @@ export function parseBoardRowListIds(value: unknown): string[] | null {
   return Array.from(new Set(value as string[]))
 }
 
-/** Save the rows. Refuses the whole write if any list is not visible to the person. */
+/**
+ * Save the rows and/or the view. Either part may be left out and stays as saved. Refuses the whole
+ * write if any list (a row, or the default list) is not visible to the person.
+ */
 export async function saveProjectBoardRows(
   userId: string,
   projectId: string,
-  listIds: string[],
-): Promise<BoardViewRefusal | { listIds: string[] }> {
+  listIds: string[] | undefined,
+  view: ProjectViewPatch = {},
+): Promise<BoardViewRefusal | { listIds: string[]; view: ProjectViewSettings }> {
   const access = await authorizeProjectAttach(projectId, userId)
   if ('error' in access) return access
 
-  const visible = new Set(await visibleListIds(userId, listIds))
-  const unreadable = listIds.filter(id => !visible.has(id))
+  const asked = [...(listIds ?? []), ...(view.defaultListId ? [view.defaultListId] : [])]
+  const visible = new Set(await visibleListIds(userId, asked))
+  const unreadable = asked.filter(id => !visible.has(id))
   if (unreadable.length > 0) return { error: 'unreadable', listIds: unreadable }
 
+  const data = { ...(listIds === undefined ? {} : { listIds }), ...view }
   const saved = await prisma.projectBoardView.upsert({
     where: { userId_projectId: { userId, projectId } },
-    create: { userId, projectId, listIds },
-    update: { listIds },
-    select: { listIds: true },
+    create: { userId, projectId, ...data },
+    update: data,
+    select: { listIds: true, ...VIEW_COLUMNS },
   })
-  return { listIds: saved.listIds }
+  const savedView: ProjectViewSettings = { ...EMPTY_VIEW }
+  for (const key of Object.keys(EMPTY_VIEW) as (keyof ProjectViewSettings)[]) {
+    ;(savedView as unknown as Record<string, unknown>)[key] = (saved as Record<string, unknown>)[key] ?? null
+  }
+  return { listIds: saved.listIds, view: savedView }
 }
