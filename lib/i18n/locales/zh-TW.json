@@ -2111,6 +2111,7 @@
     },
     "adminSettings": "管理員設定",
     "sortAndFilters": "排序與篩選",
+    "filtersOn": "篩選已開啟",
     "sortAndFiltersAreYours": "僅你可見，不會改變其他成員看到的清單。",
     "listOptions": "清單選項",
     "sortBy": "排序方式",
@@ -2281,6 +2282,7 @@
       "showAllStatuses": "顯示所有狀態",
       "repeatingFilter": "重複篩選",
       "listFilter": "列表篩選",
+      "alsoInList": "同時在 {name} 中",
       "favorite": "收藏"
     },
     "fixed": {

@@ -8,6 +8,7 @@ import { sortTasksForList } from '@/lib/task-sort'
 import { matchesStatusFilter, parseHiddenStatuses } from '@/lib/status-filter'
 import { browserCoreRules, browserRowsCore } from '@/lib/core-rules/browser'
 import { isInMyTasksScope, matchesAssigneeFilter, matchesPriorityFilter } from '@/lib/my-tasks-scope'
+import { matchesInListsFilter } from '@/lib/in-lists-filter'
 import {
   shouldShowCompletedByFilter,
   type CompletionFilterMode,
@@ -175,11 +176,14 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       assignee: filterAssignee,
       dueDate: filterDueDate,
       hiddenStatuses: filterHiddenStatuses,
+      // Saved on the list; the board reads it from here with the other live filters (ADEV-701).
+      inLists: currentList?.filterInLists ?? null,
       sortBy: sortBy
     }
     return regularListsResult
   }, [
     isMyTasks,
+    currentList?.filterInLists,
     searchQuery,
     filterCompleted,
     filterPriority,
@@ -203,10 +207,12 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       filterAssignee.length > 0 ||
       filterDueDate !== "all" ||
       filterHiddenStatuses.length > 0 ||
+      (Boolean(currentList?.filterInLists) && currentList?.filterInLists !== "dont_filter") ||
       sortBy !== "auto"
     )
   }, [
     isMyTasks,
+    currentList?.filterInLists,
     searchQuery,
     filterCompleted,
     filterPriority,
@@ -360,7 +366,16 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     }
 
     // THEN: Apply other filters
-    
+
+    // "In lists" on a regular list: the same matcher the board uses, so one list and view show
+    // the same tasks both ways (ADEV-701). Virtual lists apply it in applyVirtualListFilter.
+    if (!isUniversalSearch && !skipListFiltering) {
+      const openedList = lists?.find(l => l.id === selectedListId)
+      if (openedList && !openedList.virtualListType) {
+        filtered = filtered.filter(task => matchesInListsFilter(task, openedList.filterInLists))
+      }
+    }
+
     // Search filter
     if (activeFilters.search.trim() && !serverSearchApplied) {
       const searchLower = activeFilters.search.toLowerCase()

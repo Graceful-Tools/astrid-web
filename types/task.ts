@@ -95,7 +95,7 @@ export interface TaskList {
   filterAssignedBy?: string | null // "current_user", specific user ID, etc.
   filterRepeating?: string | null // "not_repeating", "daily", "weekly", "monthly", "yearly", "custom", "all"
   filterPriority?: string | null // "all", "0", "1", "2", "3" for priority levels
-  filterInLists?: string | null // "dont_filter", "not_in_list", "in_list"
+  filterInLists?: string | null // "dont_filter", "not_in_list", "in_list", "list:<id>" (ADEV-701)
   filterProjectField?: string | null // "<fieldId>:<valueId>" on a GitHub board — lib/project-field-filter.ts
   filterHiddenStatuses?: string | null // comma-separated hidden board-column ids — lib/status-filter.ts (ADEV-397)
   isVirtual?: boolean // For virtual lists

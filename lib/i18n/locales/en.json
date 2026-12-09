@@ -2111,6 +2111,7 @@
     },
     "adminSettings": "Admin Settings",
     "sortAndFilters": "Sort & Filters",
+    "filtersOn": "Filters are on",
     "sortAndFiltersAreYours": "Only you see these — they don't change the list for anyone else.",
     "listOptions": "List options",
     "sortBy": "Sort by",
@@ -2281,6 +2282,7 @@
       "showAllStatuses": "Show all states",
       "repeatingFilter": "Repeating filter",
       "listFilter": "List filter",
+      "alsoInList": "Also in {name}",
       "favorite": "Favorite"
     },
     "fixed": {

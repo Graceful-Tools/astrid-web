@@ -2111,6 +2111,7 @@
     },
     "adminSettings": "Настройки администратора",
     "sortAndFilters": "Сортировка и фильтры",
+    "filtersOn": "Фильтры включены",
     "sortAndFiltersAreYours": "Это видите только вы — для других участников список не меняется.",
     "listOptions": "Параметры списка",
     "sortBy": "Сортировать по",
@@ -2281,6 +2282,7 @@
       "showAllStatuses": "Показать все состояния",
       "repeatingFilter": "Фильтр по повторению",
       "listFilter": "Фильтр по списку",
+      "alsoInList": "Также в {name}",
       "favorite": "Избранное"
     },
     "fixed": {

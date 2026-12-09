@@ -650,7 +650,7 @@ export function MainContent({
                     {/* View toggle, sort & filters, settings, reopen-chat — compact (AWTD-1155, AWTD-1356, ADEV-487) */}
                     <div className="flex items-center gap-0.5 shrink-0">
                       <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
-                      <ListSortFiltersButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />
+                      <ListSortFiltersButton filtersOn={newFilterState.hasActiveFilters} list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />
                       <ListSettingsButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSettingsPopover(selectedListId)} />
                       <ListHeaderChatToggle boardMode={Boolean(hasProjectBoard && taskViewMode === 'board')} />
                     </div>

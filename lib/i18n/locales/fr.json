@@ -2111,6 +2111,7 @@
     },
     "adminSettings": "Paramètres d’administration",
     "sortAndFilters": "Tri et filtres",
+    "filtersOn": "Les filtres sont activés",
     "sortAndFiltersAreYours": "Vous seul voyez ces réglages : ils ne modifient la liste pour personne d'autre.",
     "listOptions": "Options de la liste",
     "sortBy": "Trier par",
@@ -2281,6 +2282,7 @@
       "showAllStatuses": "Afficher tous les états",
       "repeatingFilter": "Filtre de répétition",
       "listFilter": "Filtre de liste",
+      "alsoInList": "Aussi dans {name}",
       "favorite": "Favoris"
     },
     "fixed": {

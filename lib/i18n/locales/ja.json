@@ -2111,6 +2111,7 @@
     },
     "adminSettings": "管理者設定",
     "sortAndFilters": "並び替えとフィルター",
+    "filtersOn": "フィルターがオンです",
     "sortAndFiltersAreYours": "これはあなたにのみ適用されます。他のメンバーのリストは変わりません。",
     "listOptions": "リストのオプション",
     "sortBy": "並べ替え",
@@ -2281,6 +2282,7 @@
       "showAllStatuses": "すべての状態を表示",
       "repeatingFilter": "繰り返しフィルター",
       "listFilter": "リストフィルター",
+      "alsoInList": "{name} にも含まれる",
       "favorite": "お気に入り"
     },
     "fixed": {
