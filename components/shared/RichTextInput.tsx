@@ -458,16 +458,17 @@ export const RichTextInput = React.memo(function RichTextInput({
                     </button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="start" side="top">
-                    <DropdownMenuItem disabled={attachDisabled} onSelect={() => fileInputRef.current?.click()} data-testid="attach-file">
-                      <Paperclip className="w-4 h-4 mr-2" />
-                      {t("richTextInput.attachFile")}
-                    </DropdownMenuItem>
+                    {/* Extra entries first, above Attach file, as on iOS (ADEV-747) */}
                     {attachMenuItems.map(item => (
                       <DropdownMenuItem key={item.key} onSelect={item.onSelect} data-testid={item.testId}>
                         {item.icon}
                         {item.label}
                       </DropdownMenuItem>
                     ))}
+                    <DropdownMenuItem disabled={attachDisabled} onSelect={() => fileInputRef.current?.click()} data-testid="attach-file">
+                      <Paperclip className="w-4 h-4 mr-2" />
+                      {t("richTextInput.attachFile")}
+                    </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
               )

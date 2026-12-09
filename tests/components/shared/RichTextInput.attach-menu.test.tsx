@@ -40,4 +40,11 @@ describe('RichTextInput attach menu (ADEV-747)', () => {
     fireEvent.click(screen.getByTestId('ask-for-decision'))
     expect(onSelect).toHaveBeenCalledTimes(1)
   })
+
+  it('lists the extra item first, above Attach file, in the order iOS uses (ADEV-747)', () => {
+    renderInput({ attachMenuItems: [{ key: 'decision', label: 'Ask for a decision', onSelect: vi.fn(), testId: 'ask-for-decision' }] })
+    fireEvent.keyDown(screen.getByTestId('attach-menu'), { key: 'Enter' })
+    const items = screen.getAllByRole('menuitem').map(el => el.getAttribute('data-testid'))
+    expect(items).toEqual(['ask-for-decision', 'attach-file'])
+  })
 })

@@ -8,7 +8,7 @@ import type { Comment, Task, User } from "@/types/task"
 import type { FileAttachment } from "@/hooks/task-detail/useTaskDetailState"
 import { hasExplicitListRole } from "@/lib/list-permissions"
 import { buildPendingComments, postPendingComments } from "@/lib/comment-posting"
-import { Vote } from "lucide-react"
+import { ListTodo } from "lucide-react"
 import { DecisionComposer, type DecisionDestination } from "@/components/task-detail/DecisionComposer"
 import { appendDecision } from "@/lib/decision-draft"
 import { handBackTarget, handedBackTask, replyThenHandBack } from "@/lib/reply-hand-back"
@@ -238,7 +238,7 @@ export function CommentInputBar({
         attachMenuItems={[{
           key: 'decision',
           label: t('tasks.decisionComposer.title'),
-          icon: <Vote className="w-4 h-4 mr-2" />,
+          icon: <ListTodo className="w-4 h-4 mr-2" />,
           onSelect: () => setComposerOpen(true),
           testId: 'ask-for-decision',
         }]}
