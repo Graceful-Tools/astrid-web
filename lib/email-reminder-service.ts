@@ -353,8 +353,8 @@ export class EmailReminderService {
           <!-- Header with task title -->
           <div class="header ${isOverdue ? '' : 'normal'}">
             ${isOverdue ? `<span class="overdue-badge">${h(t('email.reminder.overdueBadge'))}</span>` : ''}
-            <h1 class="task-title">${escapeEmailHtml(data.title)}</h1>
-            <p class="due-info">${h(t('email.due', { when: dueText }))}</p>
+            <h1 class="task-title" style="color: white !important;">${escapeEmailHtml(data.title)}</h1>
+            <p class="due-info" style="color: white !important;">${h(t('email.due', { when: dueText }))}</p>
           </div>
 
           <!-- ${BRAND.appName} mascot with motivational quote -->
