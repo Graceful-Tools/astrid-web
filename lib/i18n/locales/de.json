@@ -70,8 +70,8 @@
         "cannotEditOne": "1 Aufgabe übersprungen: Du darfst sie nicht bearbeiten",
         "needsWaitCondition": "{count} Aufgaben übersprungen: Zum Warten braucht es ein Datum oder eine blockierende Aufgabe",
         "needsWaitConditionOne": "1 Aufgabe übersprungen: Zum Warten braucht es ein Datum oder eine blockierende Aufgabe",
-        "notFound": "{count} Aufgaben übersprungen: Sie sind nicht mehr vorhanden",
-        "notFoundOne": "1 Aufgabe übersprungen: Sie ist nicht mehr vorhanden"
+        "notFound": "{count} Aufgaben übersprungen: nicht mehr vorhanden",
+        "notFoundOne": "1 Aufgabe übersprungen: nicht mehr vorhanden"
       }
     },
     "task": "Aufgabe",
