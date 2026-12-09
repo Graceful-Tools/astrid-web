@@ -8,7 +8,7 @@ import type { Comment, Task, User } from "@/types/task"
 import type { FileAttachment } from "@/hooks/task-detail/useTaskDetailState"
 import { hasExplicitListRole } from "@/lib/list-permissions"
 import { buildPendingComments, postPendingComments } from "@/lib/comment-posting"
-import { Vote } from "lucide-react"
+import { ListTodo } from "lucide-react"
 import { DecisionComposer, type DecisionDestination } from "@/components/task-detail/DecisionComposer"
 import { appendDecision } from "@/lib/decision-draft"
 import { handBackTarget, handedBackTask, replyThenHandBack } from "@/lib/reply-hand-back"
@@ -235,18 +235,13 @@ export function CommentInputBar({
         uploadError={uploadError}
         onUploadErrorChange={setUploadError}
         onTimerClick={onTimerClick}
-        leadingActions={
-          <button
-            type="button"
-            onClick={() => setComposerOpen(true)}
-            className="shrink-0 h-9 w-9 flex items-center justify-center rounded-full theme-text-muted hover:theme-text-secondary transition-colors"
-            title={t('tasks.decisionComposer.title')}
-            aria-label={t('tasks.decisionComposer.title')}
-            data-testid="ask-for-decision"
-          >
-            <Vote className="w-5 h-5" />
-          </button>
-        }
+        attachMenuItems={[{
+          key: 'decision',
+          label: t('tasks.decisionComposer.title'),
+          icon: <ListTodo className="w-4 h-4 mr-2" />,
+          onSelect: () => setComposerOpen(true),
+          testId: 'ask-for-decision',
+        }]}
       />
       {composerOpen && (
         <DecisionComposer
