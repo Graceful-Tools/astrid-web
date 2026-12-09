@@ -264,7 +264,9 @@
       "attentionAgentStalled": "代理未完成就停止了 · {age}",
       "attentionAgentWakeCapped": "代理不斷互相喚醒 · {age}",
       "attentionAgentQuestion": "新問題",
-      "attentionWaitingOnYou": "等待您處理 · {age}"
+      "attentionWaitingOnYou": "等待您處理 · {age}",
+      "workingInProgress": "進行中 · {age}",
+      "workingWaitingToLand": "等待合併 · {age}"
     },
     "dropToPlaceFirst": "拖放到此處以放置第一個任務",
     "decision": {

@@ -264,7 +264,9 @@
       "attentionAgentStalled": "Агент остановился, не закончив · {age}",
       "attentionAgentWakeCapped": "Агенты будили друг друга · {age}",
       "attentionAgentQuestion": "Новый вопрос",
-      "attentionWaitingOnYou": "Ждёт вас · {age}"
+      "attentionWaitingOnYou": "Ждёт вас · {age}",
+      "workingInProgress": "В работе · {age}",
+      "workingWaitingToLand": "Ждёт слияния · {age}"
     },
     "dropToPlaceFirst": "Перетащите сюда, чтобы разместить первую задачу",
     "decision": {
