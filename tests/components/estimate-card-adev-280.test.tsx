@@ -27,6 +27,8 @@ const FakeApiError = api.ApiError
 vi.mock('@/lib/api', () => api)
 const mode = vi.hoisted(() => ({ on: true }))
 vi.mock('@/hooks/use-project-mode', () => ({ useProjectMode: () => mode.on }))
+const goalSignals = vi.hoisted(() => ({ on: true }))
+vi.mock('@/hooks/use-goal-signals', () => ({ useGoalSignals: () => goalSignals.on }))
 
 import { EstimateControl, resetEstimatorOffering } from '@/components/projects/EstimateControl'
 import { EstimateCard, type EstimateCardData } from '@/components/projects/EstimateCard'
@@ -75,6 +77,7 @@ function serve(opts: { estimators?: Array<{ key: string; name: string }>; latest
 beforeEach(() => {
   vi.clearAllMocks()
   mode.on = true
+  goalSignals.on = true
   resetEstimatorOffering()
   __clearProjectGoalsCache()
 })
@@ -159,6 +162,15 @@ describe('EstimateCard (ADEV-280)', () => {
 describe('EstimateControl (ADEV-280)', () => {
   it('draws nothing outside Project Mode', async () => {
     mode.on = false
+    serve()
+    const { container } = render(<EstimateControl taskId="t1" projectId="p1" />)
+    await new Promise(resolve => setTimeout(resolve, 0))
+    expect(container).toBeEmptyDOMElement()
+    expect(api.apiGet).not.toHaveBeenCalled()
+  })
+
+  it('draws nothing, and asks for nothing, while the goal_signals flag is off (ADEV-754)', async () => {
+    goalSignals.on = false
     serve()
     const { container } = render(<EstimateControl taskId="t1" projectId="p1" />)
     await new Promise(resolve => setTimeout(resolve, 0))

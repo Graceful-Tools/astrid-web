@@ -19,6 +19,7 @@ import { ApiError, apiGet, apiPost } from "@/lib/api"
 import { useTranslations } from "@/lib/i18n/client"
 import { useProjectGoals } from "@/hooks/use-project-goals"
 import { useProjectMode } from "@/hooks/use-project-mode"
+import { useGoalSignals } from "@/hooks/use-goal-signals"
 import { EstimateCard, type EstimateCardData } from "./EstimateCard"
 import { EstimateLabelChip } from "./EstimateLabelChip"
 
@@ -61,7 +62,9 @@ interface EstimateControlProps {
 
 export function EstimateControl({ taskId, projectId, compact = false, canEdit = true }: EstimateControlProps) {
   const { t } = useTranslations()
-  const projectMode = useProjectMode()
+  // Estimating is part of Goal Signals; it stays behind that flag until it works (ADEV-754).
+  const goalSignals = useGoalSignals()
+  const projectMode = useProjectMode() && goalSignals
   const { state: project } = useProjectGoals(projectMode ? projectId : undefined)
   const [estimators, setEstimators] = React.useState<EstimatorChoice[] | null>(null)
   const [chosen, setChosen] = React.useState<string>("")
