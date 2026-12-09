@@ -99,6 +99,7 @@ export const ChatInput = React.memo(function ChatInput({
         tasks={tasks}
         selectedListId={selectedListId}
         enableAttachments
+        attachSurface="listChat"
         uploadContext={uploadContext}
         attachedFiles={attachedFiles}
         onAttachedFilesChange={setAttachedFiles}

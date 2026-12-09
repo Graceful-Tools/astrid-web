@@ -1,4 +1,11 @@
 {
+  "comment_attach": {
+    "decision": "Chiedi una decisione",
+    "camera": "Dalla fotocamera",
+    "documents": "Dai documenti",
+    "photos": "Dalle foto",
+    "file": "Allega file"
+  },
   "navigation": {
     "myTasks": "I miei compiti",
     "today": "Oggi",

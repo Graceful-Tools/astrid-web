@@ -39,6 +39,8 @@
 #   fixtures/decisions.json (tests/lib/core-rules-decisions-parity.test.ts, AWTD-1626)
 #   fixtures/list-settings.json (core-owned, ADEV-528; the list-settings layout and source offering;
 #                             tests/lib/core-rules-list-settings-adev-536.test.ts)
+#   fixtures/comment-attach-menu.json (core-owned, ADEV-755; the comment bar's attach menu entries;
+#                             tests/lib/core-rules-comment-attach-menu-adev-757.test.ts)
 #   fixtures/board-column-symbol.json (core-owned, ADEV-512; which symbol leads a board column's header;
 #                             tests/lib/core-rules-board-column-symbol-adev-512.test.ts)
 #   board-state/*.svg         the board header's state symbols, one drawing for every client (core
@@ -98,7 +100,7 @@ cp -R "$out/node" "$pkg/node"
 cp -R "$out/web" "$pkg/web"
 # The glue is CommonJS; say so, so a "type": "module" anywhere above it cannot change how it loads.
 printf '{ "type": "commonjs" }\n' >"$pkg/node/package.json"
-for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects recently-completed-picks orchestration results tradeoff hand-back agents-connections board-column-symbol list-settings selection; do
+for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects recently-completed-picks orchestration results tradeoff hand-back agents-connections board-column-symbol list-settings selection comment-attach-menu; do
   cp "$tree/contracts/fixtures/$fixture.json" "$pkg/fixtures/$fixture.json"
 done
 # The board header's shared art at that revision (ADEV-512): the component inlines it, and a test
