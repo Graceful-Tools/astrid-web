@@ -153,6 +153,11 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   current marker naming exactly that PR and head, Doing or Testing, this board, base `main`,
   green checks, a merge commit pinned to the head). Then it completes every task whose PR is
   merged at its recorded head, a PR a person merged included, and comments the merge sha.
+  A live core handoff whose PR is `CONFLICTING`, or whose required checks finished red, goes
+  back to Ready under the same rework comment as a web PR (ADEV-741); a job cancelled with no
+  runner is not red (core's `rerun-unacquired.yml` re-runs it). To stop core PRs colliding in
+  `docs/CONTRACTS.md` (recorded choice): a core PR's section names its task (`ADEV-nnn`) and
+  does not claim the next D-number; a `merge=union` attribute is a later core change.
   **Nothing waits on the schedule** (ADEV-265). GitHub fires the `:17/:47` cron about every
   6-9 hours, not every 30 minutes, so it is a backstop only. A run starts when an agent PR's
   CI finishes, or when `Agent Run` finishes (a cloud worker may have opened a PR, astrid-core's

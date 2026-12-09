@@ -67,8 +67,8 @@ import {
   type CorePullRequestState,
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
-import { reworkComment, reworkReason } from './lib/pr-rework'
-import { readPrChecks } from './lib/land-and-deploy'
+import { coreReworkReason, neverStarted, reworkComment, reworkReason } from './lib/pr-rework'
+import { readPrChecks, type PrCheck } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
 import { boardTasksUrl } from './lib/board-read-url'
 import { loadScriptEnv } from './lib/load-env'
@@ -584,6 +584,52 @@ async function sendBackForRework(prs: PullRequestSummary[]): Promise<string[]> {
   return sent
 }
 
+/**
+ * ADEV-741: a check that finished `cancel` with no start time never got a runner; core's
+ * rerun-unacquired.yml re-runs it, so it is not red work. Read only when a check is cancelled.
+ */
+function markUnacquired(gh: (args: string[]) => string, args: string[], checks: PrCheck[]): PrCheck[] {
+  if (!checks.some(check => check.bucket === 'cancel')) return checks
+  let started: Array<{ name: string; startedAt?: string | null }> = []
+  try {
+    started = JSON.parse(gh(['pr', 'checks', ...args, '--json', 'name,startedAt']))
+  } catch (error) {
+    const stdout = (error as { stdout?: Buffer | string }).stdout
+    try { started = stdout ? JSON.parse(stdout.toString()) : [] } catch { started = [] }
+  }
+  return checks.map(check => check.bucket === 'cancel' && started.some(s => s.name === check.name) &&
+    started.filter(s => s.name === check.name).every(s => neverStarted(s.startedAt))
+    ? { ...check, unacquired: true } : check)
+}
+
+/** ADEV-741: send a conflicted or red core handoff back to Ready, comment first. True when sent. */
+async function sendBackCore(input: {
+  repo: string
+  pr: CorePullRequest
+  reason: string
+  task: { id: string; identifier?: string | null; assignee?: { email?: string | null } | null }
+}): Promise<boolean> {
+  const { repo, pr, reason, task } = input
+  const name = task.identifier ?? task.id
+  if (options.dryRun) {
+    log(`  would send ${name} back to Ready — ${repo}#${pr.number}: ${reason}`)
+    return true
+  }
+  const mailbox = agentMailboxFromEmail(task.assignee?.email ?? '')
+  if (!mailbox) {
+    log(`  ⚠️  not sending ${name} back: it has no agent assignee`)
+    return false
+  }
+  const session = await astridAuth()
+  const authorId = await resolveAgentAuthorId({ mailbox, accessToken: session.token, warn: log })
+  const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), authorId)
+  const target = { id: task.id, identifier: task.identifier }
+  await api.comment(target, reworkComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason, repo }))
+  await api.setStatus(target, 'ready')
+  log(`  sent ${name} back to Ready — ${repo}#${pr.number}: ${reason}`)
+  return true
+}
+
 interface CoreTick {
   landed: string[]
   skipped: Array<{ ref: string; why: string }>
@@ -612,6 +658,7 @@ async function landAndCompleteCore(
   const listed = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '60', '--json',
     'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
   const prs: CorePullRequest[] = []
+  const coreRework: Array<{ pr: CorePullRequest; reason: string; task: { id: string; identifier?: string | null; assignee?: { email?: string | null } | null } }> = []
   for (const pr of listed) {
     const identifier = AGENT_BRANCH.exec(pr.headRefName)?.[2]
     if (!identifier || pr.baseRefName !== 'main') {
@@ -678,8 +725,21 @@ async function landAndCompleteCore(
         }
       }
       resolved.checks = readPrChecks(gh, [String(pr.number), '--repo', repo])
+      resolved.checks = markUnacquired(gh, [String(pr.number), '--repo', repo], resolved.checks)
+      // ADEV-741: a live core handoff that cannot land goes back to its agent, as a web PR does.
+      const reason = coreReworkReason(resolved, { valid, current: isAwaitingMerge(comments) })
+      if (reason) coreRework.push({ pr: resolved, reason, task })
     }
     prs.push(resolved)
+  }
+
+  for (const { pr, reason, task } of coreRework) {
+    try {
+      const sent = await sendBackCore({ repo, pr, reason, task })
+      if (sent) result.skipped.push({ ref: ref(pr.number), why: `sent back to its agent: ${reason}` })
+    } catch (error) {
+      log(`  ⚠️  ${ref(pr.number)} rework handback failed: ${(error as Error).message.split('\n')[0]}`)
+    }
   }
 
   for (const pr of prs) {

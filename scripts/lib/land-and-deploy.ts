@@ -51,7 +51,7 @@ export interface PullRequestSummary {
    * `gh pr checks --json name,bucket,workflow`: bucket is pass | fail | pending | skipping | cancel.
    * `workflow` is the Actions workflow's name, empty for a commit status (ADEV-372).
    */
-  checks?: Array<{ name: string; bucket: string; workflow?: string }>
+  checks?: PrCheck[]
   /** `gh pr list --json files`: the paths the PR changes (gh reports at most 100). */
   files?: Array<{ path: string }>
   /**
@@ -876,7 +876,8 @@ export function gatePlan(input: { repo: string; sha: string; worktree: string })
   }
 }
 
-type PrCheck = { name: string; bucket: string; workflow?: string }
+/** `unacquired` (ADEV-741): cancelled with no runner, set by the core lander and ignored by rework. */
+export type PrCheck = { name: string; bucket: string; workflow?: string; unacquired?: boolean }
 
 /**
  * `gh pr checks --json name,bucket,workflow` for one PR. gh exits non-zero when any check is

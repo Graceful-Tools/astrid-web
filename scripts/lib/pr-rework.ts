@@ -36,7 +36,7 @@ export interface ReworkCandidate {
   cloudHandoffValid?: boolean
   /** The agent's AWAITING-DEPLOY marker is newer than any release, redo claim or rework. */
   handoffCurrent?: boolean
-  checks?: Array<{ name: string; bucket: string; workflow?: string }>
+  checks?: Array<{ name: string; bucket: string; workflow?: string; unacquired?: boolean }>
   /**
    * ADEV-491: the assignee's merge card names this head (open or approved, `mergeCardForHead`).
    * The failed security review it asks the owner to overrule then does not send the task back.
@@ -54,21 +54,41 @@ export function reworkReason(pr: ReworkCandidate): string | null {
   if (checks.some(check => check.bucket === 'pending')) return null
   const awaitingCard = (check: { name: string; workflow?: string }) =>
     pr.mergeCardForHead === true && check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW
-  const failing = checks.filter(check => (check.bucket === 'fail' || check.bucket === 'cancel') && !awaitingCard(check))
+  // ADEV-741: a job cancelled with no runner is not red work; core's rerun-unacquired.yml re-runs it.
+  const failing = checks.filter(check =>
+    (check.bucket === 'fail' || check.bucket === 'cancel') && !check.unacquired && !awaitingCard(check))
   if (failing.length) return `its checks finished red (${failing.map(check => check.name).join(', ')})`
   return null
 }
 
+/**
+ * ADEV-741: the same rework for a core handoff (`AWAITING-MERGE: <repo>#<n> <sha>`). `coreHandoffEligible`
+ * already requires the newest marker, the assignee's own, to name this repo, PR and head, with the task
+ * in Doing/Testing under the branch's agent (`handoffValid`); `handoffCurrent` is `isAwaitingMerge`:
+ * no release, rework or redo claim since, so a run already reworking it is left alone.
+ */
+export function coreReworkReason(pr: ReworkCandidate, handoff: { valid: boolean; current: boolean }): string | null {
+  return reworkReason({ ...pr, cloudHandoffValid: handoff.valid, handoffCurrent: handoff.current })
+}
+
+/** `gh pr checks --json name,startedAt` start times that mean the job never got a runner. */
+export function neverStarted(startedAt: string | null | undefined): boolean {
+  return !startedAt || startedAt.startsWith('0001-01-01')
+}
+
 /** The comment that sends the task back. It opens with REWORK_MARKER so it supersedes the old marker. */
-export function reworkComment(input: { number: number; branch: string; headSha: string; reason: string }): string {
+export function reworkComment(input: { number: number; branch: string; headSha: string; reason: string; repo?: string }): string {
+  const core = input.repo !== undefined
+  const where = core ? `${input.repo}#${input.number}` : `PR #${input.number}`
   return [
-    `${REWORK_MARKER}: PR #${input.number} cannot land because ${input.reason}.`,
+    `${REWORK_MARKER}: ${where} cannot land because ${input.reason}.`,
     '',
     `The finished work is on \`${input.branch}\` at \`${input.headSha.slice(0, 8)}\`. Resume from that branch:`,
     '1. Merge `origin/main` into it and resolve the conflicts, or fix what the red check reports.',
     '   A known flake (the Firefox passkey e2e) needs only a re-run of the failed job.',
     '2. Run the gates again and push the same branch, so the same PR updates.',
-    '3. End the report with a fresh `AWAITING-DEPLOY: <new head sha>`.',
+    core ? `3. End the report with a fresh \`AWAITING-MERGE: ${input.repo}#${input.number} <new head sha>\`.`
+      : '3. End the report with a fresh `AWAITING-DEPLOY: <new head sha>`.',
     '',
     'Moved back to Ready, still assigned, so the next run picks it up.',
   ].join('\n')
