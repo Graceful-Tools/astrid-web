@@ -482,6 +482,15 @@ model Task {
   /// When set, only a request carrying the same `workerId` may claim, resume,
   /// heartbeat or release. Null: any worker of the holder, as before.
   claimWorkerId          String?
+  /// Where the current claim came from (ADEV-733), stored at claim time so the card can say who
+  /// is working it without parsing the pickup comment. Device and session are labels, the URL a
+  /// GitHub Actions run page, `claimCommentId` the pickup comment and `claimStartedAt` the claim.
+  /// All null once the claim is released, lapses or the task is escalated.
+  claimDevice            String?
+  claimSession           String?
+  claimSessionUrl        String?
+  claimCommentId         String?
+  claimStartedAt         DateTime?
   /// Why the server put this task in front of a person (docs/specs/STUCK_TASK_ESCALATION.md):
   /// agent_stalled | agent_wake_capped. Set when a task that keeps failing is moved to the Inbox
   /// and assigned to the board's escalation target; cleared when it leaves the Inbox, is

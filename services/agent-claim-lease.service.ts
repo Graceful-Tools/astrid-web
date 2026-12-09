@@ -14,6 +14,7 @@
  * lib/agent-task-claim.ts; this is the I/O.
  */
 import { prisma } from '@/lib/prisma'
+import { CLAIM_ORIGIN_CLEARED } from '@/lib/tasks/v1-task-working'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
 import { decideExpiredLease, expiredLeaseComment, hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
 import { escalationComment, leaseExpiriesWithoutProgress } from '@/lib/task-attention'
@@ -54,7 +55,7 @@ export async function expireAgentClaimLeases(options: { now?: Date; limit?: numb
   })
 
   const report: ExpiredLeaseReport = { scanned: due.length, released: 0, cleared: 0, escalated: 0 }
-  const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null }
+  const noLease = { claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null, ...CLAIM_ORIGIN_CLEARED }
 
   for (const task of due) {
     const expiredAt = task.claimLeaseExpiresAt
