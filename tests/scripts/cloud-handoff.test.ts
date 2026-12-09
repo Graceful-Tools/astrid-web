@@ -27,6 +27,17 @@ describe('cloud lifecycle release handoff', () => {
   it('accepts an exact, agent-authored deployed-work handoff on its board', () => {
     expect(cloudHandoffEligible(input)).toBe(true)
   })
+  it('ADEV-756: a short-sha marker that the head starts with names that head', () => {
+    // ADEV-747's run wrote `AWAITING-DEPLOY: ed6587fe`. The parser takes 7–40 hex characters, but
+    // this check wanted all 40, so PR #1294 sat CLEAN and green in Doing for 5 hours.
+    const head = 'ed6587fe' + '1'.repeat(32)
+    const short = (marker: string) => [{ ...comments[0], content: `Done\nAWAITING-DEPLOY: ${marker}` }]
+    expect(cloudHandoffEligible({ ...input, headSha: head, comments: short('ed6587fe') })).toBe(true)
+    expect(cloudHandoffEligible({ ...input, headSha: head, comments: short('ed6587f') })).toBe(true)
+    // A short marker naming another commit is still stale.
+    expect(cloudHandoffEligible({ ...input, headSha: head, comments: short('ed6587ff') })).toBe(false)
+    expect(cloudHandoffEligible({ ...input, headSha: 'b'.repeat(40), comments: short('ed6587fe') })).toBe(false)
+  })
   it('R6: accepts the handoff in Doing or the optional Testing column, never Waiting, Ready or the Inbox', () => {
     expect(cloudHandoffEligible({ ...input, task: { ...task, statusRole: 'testing' } })).toBe(true)
     expect(cloudHandoffEligible({ ...input, task: { ...task, statusRole: 'waiting' } })).toBe(false)
