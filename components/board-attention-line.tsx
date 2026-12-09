@@ -31,7 +31,7 @@ export function BoardAttentionLine({ task, currentUserId }: { task: AttentionTas
       : t(COPY_KEY.agent_question)
     return (
       <span
-        className="mt-1 inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning"
+        className="inline-flex items-center gap-1 rounded-full bg-warning/15 px-2 py-0.5 text-xs font-medium text-warning"
         data-testid="board-attention-line"
         data-attention-reason={attention.reason}
       >
@@ -41,14 +41,14 @@ export function BoardAttentionLine({ task, currentUserId }: { task: AttentionTas
     )
   }
   return (
-    <p
-      className="mt-1 flex items-center gap-1 text-xs text-warning"
+    <span
+      className="flex items-center gap-1 text-xs text-warning"
       data-testid="board-attention-line"
       data-attention-reason={attention.reason}
     >
       <CircleAlert className="h-3 w-3 shrink-0" aria-hidden="true" />
       <span className="sr-only">{t("tasks.board.attentionLabel")}: </span>
       <span>{fillMessage(t(COPY_KEY[attention.reason]), { age: attention.at ? ageLabel(attention.at) : "" }).replace(/ · $/, "")}</span>
-    </p>
+    </span>
   )
 }

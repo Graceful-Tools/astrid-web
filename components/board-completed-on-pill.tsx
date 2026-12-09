@@ -6,7 +6,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { completedOnDay, doneCompletionDate, formatCompletedOnLabel } from "@/lib/board-done-column"
 
 /**
- * A Done card's completed date, as a small pill under its title: "✓ on Nov 19"
+ * A Done card's completed date, as a small pill in its meta row, after the id (ADEV-744): "✓ on Nov 19"
  * (Jon, 2026-11-19; the same on every client — lib/board-done-column.ts).
  * Nothing renders when the task has no date.
  */
@@ -21,7 +21,7 @@ export function BoardCompletedOnPill({ task }: {
   return (
     <time
       dateTime={completedOnDay(date)}
-      className={pillClassName("done", "mt-1")}
+      className={pillClassName("done")}
       data-testid="board-card-completed-on"
       aria-label={description}
       title={description}
