@@ -6,7 +6,7 @@ import { BRAND } from '@/lib/brand/config'
 import { foldCompletionStreaks, isSystemComment } from "@/lib/completion-streak"
 import { StreakRow } from "@/components/task-detail/StreakRow"
 import { useState, useRef, useMemo, useCallback, useEffect } from "react"
-import { requestCommentFocus, takeCommentFocus } from "@/lib/comment-focus"
+import { useCommentFocus } from "@/hooks/use-comment-focus"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -134,15 +134,7 @@ export function CommentSection({
   const [localReplyUploadError, setLocalReplyUploadError] = useState<string | null>(null)
   const [isRefreshingDesktop, setIsRefreshingDesktop] = useState(false)
   const commentsContainerRef = useRef<HTMLDivElement>(null)
-  // A Doing card's "In progress" line asked to land on its pickup comment (ADEV-722). Keep the
-  // request until that comment is on screen, since comments may load after the details open.
-  useEffect(() => {
-    const commentId = takeCommentFocus(task.id)
-    if (!commentId) return
-    const el = document.querySelector(`[data-comment-id="${CSS.escape(commentId)}"]`)
-    if (el) el.scrollIntoView({ block: "center" })
-    else requestCommentFocus(task.id, commentId)
-  }, [task.id, task.comments])
+  useCommentFocus(task.id, task.comments)
   // Fetch Astrid agent for mention autocomplete
   const [defaultAgent, setDefaultAgent] = useState<User | null>(null)
   useEffect(() => {

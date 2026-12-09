@@ -86,6 +86,7 @@ export type ListDecision =
   | "canManage"
   | "canManageMembers"
   | "canDelete"
+  | "canSetDefaultView"
 
 type ListRoleAnswer = "owner" | "admin" | "member" | "viewer" | null
 
@@ -408,6 +409,11 @@ export function canUserManageMembers(user: UserLike, list: ListLike): boolean {
 
 export function canUserDeleteList(user: UserLike, list: ListLike): boolean {
   return decided("canDelete", user, list)
+}
+
+/** May this person set the list's default view (ADEV-694; owner and admin, core's own question). */
+export function canUserSetListDefaultView(user: UserLike, list: ListLike): boolean {
+  return decided("canSetDefaultView", user, list)
 }
 
 export function getListPermissionDescription(role: "owner" | "admin" | "member" | "viewer" | null): string {

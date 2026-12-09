@@ -17,6 +17,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   canUserDeleteList,
+  canUserSetListDefaultView,
   canUserEditTask,
   canUserEditTasks,
   canUserManageList,
@@ -50,6 +51,7 @@ interface Fixture {
       canManageList: boolean
       canManageMembers: boolean
       canDeleteList: boolean
+      canSetListDefaultView: boolean
     }
   }>
 }
@@ -72,11 +74,12 @@ function answersFor(list: FixtureList) {
     canManageList: canUserManageList(user, list),
     canManageMembers: canUserManageMembers(user, list),
     canDeleteList: canUserDeleteList(user, list),
+    canSetListDefaultView: canUserSetListDefaultView(user, list),
   }
 }
 
 /** Public function calls answersFor makes per case — each one a question put to the core. */
-const DECISIONS_PER_CASE = 9
+const DECISIONS_PER_CASE = 10
 
 const cases = fixture.cases.map((c) => [c.name, c] as const)
 

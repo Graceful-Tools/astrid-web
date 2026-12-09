@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as glue from '@/packages/astrid-rules/web/astrid_rules_wasm.js'
 import { coreWorkingLine } from '@/lib/core-rules/working-core'
 import { requestCommentFocus, takeCommentFocus } from '@/lib/comment-focus'
@@ -8,7 +8,9 @@ import type { Task } from '@/types/task'
 
 glue.initSync({ module: readFileSync(path.join(process.cwd(), 'packages', 'astrid-rules', 'web', 'astrid_rules_wasm_bg.wasm')) })
 
-const now = new Date('2026-12-09T06:00:00Z')
+vi.useFakeTimers()
+vi.setSystemTime(new Date('2026-12-09T06:00:00Z'))
+const now = new Date()
 
 const doing = (working: Partial<NonNullable<Task['working']>> | null, extra: Partial<Task> = {}) =>
   ({
