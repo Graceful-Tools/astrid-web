@@ -42,6 +42,15 @@ describe('ADEV-248 the answer to a decision', () => {
     expect(decisionAnswer(asked, [asked, other], options)?.id).toBe('r1')
   })
 
+  it('ADEV-731: a GitHub-synced comment (no Astrid author) never answers the decision', () => {
+    // Copilot's PR review synced onto core#221's task three minutes after its merge card and made
+    // the card inert, so Jon saw no "Land it" button (2026-12-08).
+    const review = { ...reply('gh', null, 'Reviewed pull request #1280 …', 1), remoteAuthorLogin: 'Copilot' }
+    expect(decisionAnswer(asked, [asked, review], options)).toBeNull()
+    const pick = reply('r2', 'ana', '1 — Lisbon', 2)
+    expect(decisionAnswer(asked, [asked, review, pick], options)?.id).toBe('r2')
+  })
+
   it('ignores system lines and replies from before the question', () => {
     const system = reply('s', null, 'Jon Paris moved this task', 1)
     const earlier = reply('e', 'ana', '1', -1)

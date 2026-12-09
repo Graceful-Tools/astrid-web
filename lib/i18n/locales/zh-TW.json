@@ -264,7 +264,9 @@
       "attentionAgentStalled": "代理未完成就停止了 · {age}",
       "attentionAgentWakeCapped": "代理不斷互相喚醒 · {age}",
       "attentionAgentQuestion": "新問題",
-      "attentionWaitingOnYou": "等待您處理 · {age}"
+      "attentionWaitingOnYou": "等待您處理 · {age}",
+      "workingInProgress": "進行中 · {age}",
+      "workingWaitingToLand": "等待合併 · {age}"
     },
     "dropToPlaceFirst": "拖放到此處以放置第一個任務",
     "decision": {
@@ -2111,6 +2113,7 @@
     },
     "adminSettings": "管理員設定",
     "sortAndFilters": "排序與篩選",
+    "filtersOn": "篩選已開啟",
     "sortAndFiltersAreYours": "僅你可見，不會改變其他成員看到的清單。",
     "makeDefaultForEveryone": "設為所有人的預設檢視",
     "makeDefaultForEveryoneHint": "尚未更改自己檢視的成員將看到此檢視。",
@@ -2283,6 +2286,7 @@
       "showAllStatuses": "顯示所有狀態",
       "repeatingFilter": "重複篩選",
       "listFilter": "列表篩選",
+      "alsoInList": "同時在 {name} 中",
       "favorite": "收藏"
     },
     "fixed": {

@@ -20,8 +20,11 @@
 
 import { execFileSync } from 'child_process'
 import { existsSync, readFileSync } from 'fs'
+import { join } from 'path'
 import { loadScriptEnv } from './lib/load-env'
-import { branchesForCompletedTask, isFinishedWork, prBody, prTitle, type CandidateBranch } from './lib/fixall-prs'
+import {
+  branchesForCompletedTask, cloudPrBodyPath, isFinishedWork, prBody, prTitle, savedCloudPrBody, type CandidateBranch,
+} from './lib/fixall-prs'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { RUNNER_PR_MARKER } from './lib/land-and-deploy'
 import { claimsCloudHandoff, cloudHandoffEligible, handoffAlreadyOnMain, pickHandoffPr } from './lib/cloud-handoff'
@@ -171,7 +174,25 @@ async function main() {
           console.log(`  PR: ${task.identifier} — ${branch} already has #${pr.number} (${pr.state.toLowerCase()})`)
           continue
         }
-        if (cloudAgent) throw new Error('Cloud worker did not open its required PR; refusing template-free recovery PR')
+        if (cloudAgent) {
+          // ADEV-724: a session that outlived its GitHub token pushed nothing and opened no PR; the
+          // rescue step pushed the branch with a re-minted token. The branch already passed
+          // cloudHandoffEligible (its head is the assignee's AWAITING-DEPLOY sha), so open the PR
+          // from the body the session saved — never a template-free one — and register it.
+          const bodyFile = join(repo, cloudPrBodyPath(task.identifier ?? ''))
+          const saved = savedCloudPrBody(existsSync(bodyFile) ? readFileSync(bodyFile, 'utf8') : null, task, RUNNER_PR_MARKER)
+          if (!saved) throw new Error('Cloud worker did not open its required PR; refusing template-free recovery PR')
+          if (dryRun) {
+            console.log(`  PR: ${task.identifier} — would open the session's saved PR for ${branch} [dry run]`)
+            continue
+          }
+          const url = run('gh', [
+            'pr', 'create', '--base', 'main', '--head', branch, '--title', prTitle(task),
+            '--body', `${saved}\n\nCloud handoff verified by \`${RUNNER_PR_MARKER}\`: ${awaitingSha}.`,
+          ], repo).trim().split('\n').at(-1)
+          console.log(`  PR: ${task.identifier} — opened ${url} for ${branch} from the session's saved body`)
+          continue
+        }
         if (dryRun) {
           console.log(`  PR: ${task.identifier} — would open one for ${branch} [dry run]`)
           continue

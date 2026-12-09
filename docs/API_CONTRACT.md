@@ -604,6 +604,22 @@ named in `listIds`.
 { "listIds": ["list-b", "list-a"] }
 ```
 
+**The project view (ADEV-735).** The same row saves how the person views the project (core's
+`project_view` rule). `GET` also returns `view`, every key `null` when nothing is saved (the
+platform's default view):
+```json
+{ "listIds": null, "view": { "viewMode": "board", "sortBy": "list", "filterPriority": null,
+  "filterAssignee": null, "filterDueDate": null, "filterCompletion": null, "filterRepeating": null,
+  "filterAssignedBy": null, "filterInLists": null, "defaultListId": "list-a" },
+  "meta": { "apiVersion": "v1" } }
+```
+`PUT` takes any of these keys beside, or without, `listIds`. A key left out stays as saved; `null`
+clears it. `viewMode` is `list` or `board`. `sortBy` is a list's order (`auto`, `priority`, `when`,
+`completedAt`, `manual`, `createdAt`, `policy`) or `list` (group by list); anything else is 400. The
+`filter*` keys are the strings `UserListViewPreference` stores, at most 500 characters.
+`defaultListId` is a list the caller can see (else 403, named in `listIds`); a saved one that later
+becomes invisible reads as `null`. A body with none of these and no `listIds` is 400.
+
 ### GET|PUT `/api/v1/lists/{id}/orchestration-policy` and `/api/v1/projects/{id}/orchestration-policy`
 The orchestration policy (AWTD-1693; rules in astrid-core's [ORCHESTRATION_POLICY.md](https://github.com/Graceful-Tools/astrid-core/blob/main/docs/ORCHESTRATION_POLICY.md), D71).
 It decides who takes unassigned Ready work, what an agent may do alone (merge, deploy, migrate
@@ -1654,6 +1670,12 @@ X-RateLimit-Reset: 1640000000
 - Added the `muse` AI service id (Meta Model API). `muse@` can now be server-run (AWTD-1053)
 - Added `serverTime` to `GET /api/v1/tasks` and `GET /api/v1/lists`, and keyset paging
   (`?cursor=` → `nextCursor`) to `GET /api/v1/tasks`. Additive (AWTD-1470)
+- Added `working` to `GET /api/v1/tasks`, `GET /api/v1/tasks/{id}` and the task events (ADEV-733):
+  `{ agentName, device, session, sessionUrl, since, live, heartbeatAt, commentId }` on an open task
+  an agent holds in Doing, absent otherwise. `device`, `session` and `sessionUrl` are what the claim
+  (`POST /claim`, `POST /claim-fixall`) named, stored at claim time and cleared on release, lease
+  lapse and escalation; `commentId` is the pickup comment; `live` is true while the claim lease
+  runs. The stored `claim*` origin columns are not on the wire. Additive.
 - Added the claim lease (`claimHolderId`, `claimLeaseExpiresAt`, `claimHeartbeatAt`) to each
   row of `GET /api/v1/tasks`; `GET /api/v1/tasks/{id}` already carried it. Additive. The claim
   heartbeat reads the board from this list and, without the fields, never renewed a lease (ADEV-310)

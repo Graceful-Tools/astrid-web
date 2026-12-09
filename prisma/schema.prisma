@@ -383,6 +383,19 @@ model ProjectBoardView {
   userId    String
   projectId String
   listIds   String[] @default([])
+  /// The person's project view (ADEV-735, core `project_view`): `list` or `board`; null = the platform default.
+  viewMode         String?
+  /// Same names and values as `UserListViewPreference`, plus `list` (group by list).
+  sortBy           String?
+  filterPriority   String?
+  filterAssignee   String?
+  filterDueDate    String?
+  filterCompletion String?
+  filterRepeating  String?
+  filterAssignedBy String?
+  filterInLists    String?
+  /// Where a new task goes when the view has no group of its own. Not a relation: the list may be deleted or hidden, and a read drops it then.
+  defaultListId    String?
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -482,6 +495,15 @@ model Task {
   /// When set, only a request carrying the same `workerId` may claim, resume,
   /// heartbeat or release. Null: any worker of the holder, as before.
   claimWorkerId          String?
+  /// Where the current claim came from (ADEV-733), stored at claim time so the card can say who
+  /// is working it without parsing the pickup comment. Device and session are labels, the URL a
+  /// GitHub Actions run page, `claimCommentId` the pickup comment and `claimStartedAt` the claim.
+  /// All null once the claim is released, lapses or the task is escalated.
+  claimDevice            String?
+  claimSession           String?
+  claimSessionUrl        String?
+  claimCommentId         String?
+  claimStartedAt         DateTime?
   /// Why the server put this task in front of a person (docs/specs/STUCK_TASK_ESCALATION.md):
   /// agent_stalled | agent_wake_capped. Set when a task that keeps failing is moved to the Inbox
   /// and assigned to the board's escalation target; cleared when it leaves the Inbox, is

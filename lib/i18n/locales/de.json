@@ -264,7 +264,9 @@
       "attentionAgentStalled": "Agent hat ohne Abschluss aufgehört · {age}",
       "attentionAgentWakeCapped": "Agenten haben sich gegenseitig geweckt · {age}",
       "attentionAgentQuestion": "Neue Frage",
-      "attentionWaitingOnYou": "Wartet auf dich · {age}"
+      "attentionWaitingOnYou": "Wartet auf dich · {age}",
+      "workingInProgress": "In Arbeit · {age}",
+      "workingWaitingToLand": "Wartet auf Übernahme · {age}"
     },
     "dropToPlaceFirst": "Hier ablegen, um die erste Aufgabe zu platzieren",
     "decision": {
@@ -2111,6 +2113,7 @@
     },
     "adminSettings": "Admin-Einstellungen",
     "sortAndFilters": "Sortierung & Filter",
+    "filtersOn": "Filter sind aktiv",
     "sortAndFiltersAreYours": "Nur du siehst diese Einstellungen – sie ändern die Liste für niemanden sonst.",
     "makeDefaultForEveryone": "Für alle als Standard festlegen",
     "makeDefaultForEveryoneHint": "Alle, die ihre Ansicht nicht selbst geändert haben, sehen diese.",
@@ -2283,6 +2286,7 @@
       "showAllStatuses": "Alle Status anzeigen",
       "repeatingFilter": "Wiederholungsfilter",
       "listFilter": "Listenfilter",
+      "alsoInList": "Auch in {name}",
       "favorite": "Favorit"
     },
     "fixed": {

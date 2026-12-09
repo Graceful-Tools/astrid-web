@@ -89,6 +89,7 @@ second mechanism, and nothing changes until a board is enrolled.
 | A blocker completes and the Waiting task returns to Ready, to its holder (R8) | `moveLane` in `services/task-dependency.service.ts`, which writes lanes without the update broadcast | the task's assignee (the returned holder), or the routed agent / `any` | `unblocked` |
 | An agent records a question (a comment with `AGENT-HANDBACK: <asker>`) on a task another polling agent holds | the comment hook | the agent holding the task | `agent-question` |
 | Another agent answers it (the next authored comment, by a different agent) | the comment hook | the asker named in the handback line | `agent-answer` |
+| A handoff marker is posted (`AWAITING-DEPLOY:` / `AWAITING-MERGE:`), or a person replies "1 — …" to an agent's merge card (`MERGE-APPROVAL-REQUEST:`) (ADEV-725) | the comment hook | `any`. The run claims nothing and ends; `agent-ship.yml` runs on every Agent Run's completion and chains while the PR is landable or in CI, so the handoff lands in minutes instead of waiting on GitHub's throttled schedule. An agent's own marker counts here, unlike its other comments | `ship` |
 
 The routing rule applies to every unassigned Ready wake, a person's included. A board with no
 `routing.assignTo` still wakes `any`, as before. A board that routes to an agent that is not polling

@@ -77,8 +77,10 @@ export interface AgentWakePayload {
    * A person's events (AWTD-1556): `ready`, `assigned`, `reply`, `handback-reply`. An agent's
    * (AWTD-1695): `unblocked` (a blocker completed and the waiting task is Ready again),
    * `agent-question` (another agent asked the holder) and `agent-answer` (the asker's answer).
+   * `ship` (ADEV-725): a handoff marker or an owner's "1 — Land it" on a merge card. The run it
+   * starts finds nothing to claim; its completion runs agent-ship.yml, which lands the handoff.
    */
-  reason: 'ready' | 'assigned' | 'reply' | 'handback-reply' | 'unblocked' | 'agent-question' | 'agent-answer'
+  reason: 'ready' | 'assigned' | 'reply' | 'handback-reply' | 'unblocked' | 'agent-question' | 'agent-answer' | 'ship'
   /** When the event happened, so a run can report its wake latency. */
   eventAt: string
 }

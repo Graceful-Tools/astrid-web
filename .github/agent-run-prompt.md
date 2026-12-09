@@ -47,7 +47,13 @@ mailbox as `agent`. If MCP is unavailable, fail explicitly rather than silently
 running without task communication.
 
 For finished implementation, run `npm run predeploy`, push your branch and open
-the PR using the repository template. Post its URL and end your report with
+the PR using the repository template. Write the body to
+`.agent-output/pr-body-<task-key>.md` first (for example `.agent-output/pr-body-AWTD-1410.md`;
+it keeps the template's `## Summary`, `## Changes` and `## Test Plan` and links the task), then
+run `gh pr create --base main --body-file` with that file. Your GitHub token lasts an hour: if the
+push or `gh pr create` fails on authentication, keep the commit and the file, and post the report
+anyway. The runner re-mints the token, pushes the branch and opens the PR from your file
+(ADEV-724). Post the PR's URL if you opened it, and end your report with
 `AWAITING-DEPLOY: <full pushed HEAD sha>`, and leave the task incomplete and in
 Doing, assigned to you — never Waiting. The release step skips it, and the runner
 validates this handoff before making the PR eligible for deterministic shipping.

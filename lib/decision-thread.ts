@@ -15,7 +15,8 @@ const time = (c: ThreadComment) => new Date(c.createdAt).getTime()
 /**
  * The first comment after `asked` that answers it, or null while nobody has: a reply from someone
  * else, or the asker's own reply choosing one of its options (someone weighing their own trade-off
- * chooses too). A system line and the asker's follow-up in words are not answers.
+ * chooses too). A system line, a GitHub-synced comment and the asker's follow-up in words are not
+ * answers.
  */
 export function decisionAnswer<T extends ThreadComment>(
   asked: ThreadComment,
@@ -24,7 +25,9 @@ export function decisionAnswer<T extends ThreadComment>(
 ): T | null {
   const askedAt = time(asked)
   return comments
-    .filter(c => c.id !== asked.id && !isSystemComment(c) && time(c) > askedAt)
+    // ADEV-731: a comment with no Astrid author (a GitHub-synced review, PR event or comment) is
+    // not a reply to the card; a Copilot review synced after a merge card used to make it inert.
+    .filter(c => c.id !== asked.id && !isSystemComment(c) && Boolean(c.authorId) && time(c) > askedAt)
     .sort((a, b) => time(a) - time(b))
     .find(c => c.authorId !== asked.authorId || chosenNumber(c.content, options) !== null) ?? null
 }

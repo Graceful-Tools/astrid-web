@@ -95,7 +95,7 @@ export interface TaskList {
   filterAssignedBy?: string | null // "current_user", specific user ID, etc.
   filterRepeating?: string | null // "not_repeating", "daily", "weekly", "monthly", "yearly", "custom", "all"
   filterPriority?: string | null // "all", "0", "1", "2", "3" for priority levels
-  filterInLists?: string | null // "dont_filter", "not_in_list", "in_list"
+  filterInLists?: string | null // "dont_filter", "not_in_list", "in_list", "list:<id>" (ADEV-701)
   filterProjectField?: string | null // "<fieldId>:<valueId>" on a GitHub board — lib/project-field-filter.ts
   followsDefaultView?: boolean // true: the caller has no view of their own and sees the list's default (ADEV-697)
   filterHiddenStatuses?: string | null // comma-separated hidden board-column ids — lib/status-filter.ts (ADEV-397)
@@ -260,6 +260,20 @@ export interface Task {
    */
   attentionReason?: string | null
   attentionAt?: Date | string | null
+  /**
+   * Who is working this open Doing task (ADEV-676/733). Drawn through core's row
+   * (lib/core-rules/working-core.ts), never from these fields in TypeScript.
+   */
+  working?: {
+    agentName?: string | null
+    device?: string | null
+    session?: string | null
+    sessionUrl?: string | null
+    since: string
+    live: boolean
+    heartbeatAt?: string | null
+    commentId?: string | null
+  } | null
   /**
    * Human-readable id, e.g. "AWTD-142" (AWTD-1016). Minted while the task is
    * on a project list and kept after it leaves. Whether it DISPLAYS is

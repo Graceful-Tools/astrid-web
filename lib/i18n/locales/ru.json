@@ -264,7 +264,9 @@
       "attentionAgentStalled": "Агент остановился, не закончив · {age}",
       "attentionAgentWakeCapped": "Агенты будили друг друга · {age}",
       "attentionAgentQuestion": "Новый вопрос",
-      "attentionWaitingOnYou": "Ждёт вас · {age}"
+      "attentionWaitingOnYou": "Ждёт вас · {age}",
+      "workingInProgress": "В работе · {age}",
+      "workingWaitingToLand": "Ждёт слияния · {age}"
     },
     "dropToPlaceFirst": "Перетащите сюда, чтобы разместить первую задачу",
     "decision": {
@@ -2111,6 +2113,7 @@
     },
     "adminSettings": "Настройки администратора",
     "sortAndFilters": "Сортировка и фильтры",
+    "filtersOn": "Фильтры включены",
     "sortAndFiltersAreYours": "Это видите только вы — для других участников список не меняется.",
     "makeDefaultForEveryone": "Сделать по умолчанию для всех",
     "makeDefaultForEveryoneHint": "Её увидят все, кто не менял собственный вид.",
@@ -2283,6 +2286,7 @@
       "showAllStatuses": "Показать все состояния",
       "repeatingFilter": "Фильтр по повторению",
       "listFilter": "Фильтр по списку",
+      "alsoInList": "Также в {name}",
       "favorite": "Избранное"
     },
     "fixed": {

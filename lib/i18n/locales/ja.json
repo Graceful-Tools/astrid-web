@@ -264,7 +264,9 @@
       "attentionAgentStalled": "エージェントが完了せずに停止 · {age}",
       "attentionAgentWakeCapped": "エージェント同士が起こし合っていました · {age}",
       "attentionAgentQuestion": "新しい質問",
-      "attentionWaitingOnYou": "あなたを待っています · {age}"
+      "attentionWaitingOnYou": "あなたを待っています · {age}",
+      "workingInProgress": "進行中 · {age}",
+      "workingWaitingToLand": "反映待ち · {age}"
     },
     "dropToPlaceFirst": "ここにドロップして最初のタスクを配置",
     "decision": {
@@ -2111,6 +2113,7 @@
     },
     "adminSettings": "管理者設定",
     "sortAndFilters": "並び替えとフィルター",
+    "filtersOn": "フィルターがオンです",
     "sortAndFiltersAreYours": "これはあなたにのみ適用されます。他のメンバーのリストは変わりません。",
     "makeDefaultForEveryone": "全員のデフォルトにする",
     "makeDefaultForEveryoneHint": "自分の表示を変更していないメンバーには、この表示が適用されます。",
@@ -2283,6 +2286,7 @@
       "showAllStatuses": "すべての状態を表示",
       "repeatingFilter": "繰り返しフィルター",
       "listFilter": "リストフィルター",
+      "alsoInList": "{name} にも含まれる",
       "favorite": "お気に入り"
     },
     "fixed": {

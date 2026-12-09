@@ -51,7 +51,7 @@ export interface PullRequestSummary {
    * `gh pr checks --json name,bucket,workflow`: bucket is pass | fail | pending | skipping | cancel.
    * `workflow` is the Actions workflow's name, empty for a commit status (ADEV-372).
    */
-  checks?: Array<{ name: string; bucket: string; workflow?: string }>
+  checks?: PrCheck[]
   /** `gh pr list --json files`: the paths the PR changes (gh reports at most 100). */
   files?: Array<{ path: string }>
   /**
@@ -77,12 +77,14 @@ const GH_FILES_CAP = 100
  * token with the `workflows` permission (core#173, 2026-12-01: Jon merged it on GitHub after his tap
  * could not). Since the workflow lander (2026-12-05) the ship job mints one from the Astrid Agent CI
  * app; `canMergeWorkflows` says it did, and then nothing is held here. Held even when approved
- * otherwise, so the bot never claims what it cannot do.
+ * otherwise, so the bot never claims what it cannot do. ADEV-677: the reason names the missing token
+ * rather than "a person merges this one", because a local `fixall:held` dry run never holds it and
+ * that wording sent a mergeable core PR to Jon.
  */
 export function workflowFileHold(files: Array<{ path: string }> | undefined, canMergeWorkflows = false): string | null {
   if (canMergeWorkflows) return null
   const hit = changesWorkflowFiles(files)
-  return hit.length ? `changes ${hit.join(', ')} — the ship bot cannot merge workflow files; a person merges this one on GitHub` : null
+  return hit.length ? `changes ${hit.join(', ')} — this run cannot merge workflow files: it holds no workflow lander token (ASTRID_LANDER_GH_TOKEN) for this repository. The Agent ship job holds one for astrid-web and astrid-core only, and a local dry run never does` : null
 }
 
 /**
@@ -874,7 +876,8 @@ export function gatePlan(input: { repo: string; sha: string; worktree: string })
   }
 }
 
-type PrCheck = { name: string; bucket: string; workflow?: string }
+/** `unacquired` (ADEV-741): cancelled with no runner, set by the core lander and ignored by rework. */
+export type PrCheck = { name: string; bucket: string; workflow?: string; unacquired?: boolean }
 
 /**
  * `gh pr checks --json name,bucket,workflow` for one PR. gh exits non-zero when any check is

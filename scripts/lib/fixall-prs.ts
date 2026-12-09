@@ -72,6 +72,35 @@ export function prTitle(task: { identifier?: string | null; title?: string | nul
   return task.identifier ? `${task.identifier}: ${short}` : short
 }
 
+/**
+ * ADEV-724: where a cloud session saves its templated PR body before `gh pr create --body-file`.
+ * A session that outlives its GitHub token cannot open the PR itself; the runner re-mints the
+ * token and opens it from this file (scripts/open-fixall-prs.ts). `.agent-output/` is git-ignored.
+ */
+export const cloudPrBodyPath = (identifier: string) => `.agent-output/pr-body-${identifier.toUpperCase()}.md`
+
+/** Sections of .github/PULL_REQUEST_TEMPLATE.md a saved body must keep. */
+const TEMPLATE_SECTIONS = ['Summary', 'Changes', 'Test Plan']
+
+/**
+ * The saved body, when the runner may open the cloud PR with it: it keeps the template's
+ * sections, names its own task, and does not already carry the runner's marker (only the runner
+ * registers a handoff, after checking it). Otherwise null, and the runner refuses as before.
+ */
+export function savedCloudPrBody(
+  text: string | null | undefined,
+  task: { identifier?: string | null },
+  runnerMarker: string,
+): string | null {
+  const body = (text ?? '').trim()
+  const id = task.identifier?.trim()
+  if (!body || !id || body.includes(runnerMarker)) return null
+  const hasSection = (name: string) => new RegExp(`^## ${name}\\s*$`, 'm').test(body)
+  const escaped = id.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const namesTask = new RegExp(`(^|[^A-Za-z0-9-])${escaped}(?![0-9])`, 'i').test(body)
+  return TEMPLATE_SECTIONS.every(hasSection) && namesTask ? body : null
+}
+
 export function prBody(input: {
   task: { identifier?: string | null; title?: string | null }
   taskUrl: string

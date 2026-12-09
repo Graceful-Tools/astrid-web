@@ -17,6 +17,7 @@ import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   canUserDeleteList,
+  canUserSetListDefaultView,
   canUserEditTask,
   canUserEditTasks,
   canUserManageList,

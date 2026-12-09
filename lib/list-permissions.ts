@@ -409,7 +409,7 @@ export function canUserDeleteList(user: UserLike, list: ListLike): boolean {
   return decided("canDelete", user, list)
 }
 
-/** May this person set the list's default view for everyone (owner or admin; ADEV-694)? */
+/** May this person set the list's default view (ADEV-694; owner and admin, core's own question). */
 export function canUserSetListDefaultView(user: UserLike, list: ListLike): boolean {
   return decided("canSetDefaultView", user, list)
 }

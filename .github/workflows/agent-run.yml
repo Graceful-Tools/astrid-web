@@ -683,6 +683,47 @@ jobs:
           fi
           echo "result=$(printf '%s\n' "${RESULT}" | sed -E 's/^RESULT: (OK|SKIPPED).*/\1/')" >> "${GITHUB_OUTPUT}"
 
+      # ADEV-724: an installation token lasts one hour and the session may run 100 minutes, so
+      # the token minted at the start can be dead by now. A run that finished after ~55 minutes
+      # could neither push nor open its PR, and the rescue below failed on the same credential.
+      # Re-mint here, after the session and outside it (the app key never reaches the agent),
+      # with the same app, repositories and permissions as the first mint.
+      - name: Re-mint the agent token after the session
+        id: app-token-late
+        if: ${{ always() && !inputs.dry_run && steps.take.outputs.go == 'true' }}
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ secrets.CODER_APP_ID }}
+          private-key: ${{ secrets.CODER_APP_PRIVATE_KEY }}
+          owner: Graceful-Tools
+          repositories: |
+            astrid-web
+            astrid-core
+          permission-contents: write
+          permission-pull-requests: write
+          permission-actions: read
+      # actions/checkout keeps its header in an includeIf'd file, not in .git/config, so setting
+      # the config key could leave git sending two Authorization headers. Command-line-scope
+      # config (GIT_CONFIG_COUNT) is read last: the empty value resets the extraheader list, then
+      # the fresh header is added. gh (the PR step) and astrid-core's `gh auth git-credential`
+      # read GH_TOKEN.
+      - name: Point git and gh at the fresh token
+        if: ${{ always() && !inputs.dry_run && steps.take.outputs.go == 'true' && steps.app-token-late.outputs.token != '' }}
+        env:
+          APP_TOKEN: ${{ steps.app-token-late.outputs.token }}
+        run: |
+          echo "::add-mask::${APP_TOKEN}"
+          BASIC=$(printf 'x-access-token:%s' "${APP_TOKEN}" | base64 -w0)
+          echo "::add-mask::${BASIC}"
+          {
+            echo "GH_TOKEN=${APP_TOKEN}"
+            echo "GIT_CONFIG_COUNT=2"
+            echo "GIT_CONFIG_KEY_0=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_0="
+            echo "GIT_CONFIG_KEY_1=http.https://github.com/.extraheader"
+            echo "GIT_CONFIG_VALUE_1=AUTHORIZATION: basic ${BASIC}"
+          } >> "${GITHUB_ENV}"
+
       - name: Preserve unfinished work
         if: ${{ always() && !inputs.dry_run && steps.take.outputs.go == 'true' }}
         run: |

@@ -6,6 +6,7 @@
  * sweep's transaction (services/agent-claim-lease.service.ts) and calls back here for the rest.
  */
 import { prisma } from '@/lib/prisma'
+import { CLAIM_ORIGIN_CLEARED } from '@/lib/tasks/v1-task-working'
 import { createLogger } from '@/lib/logger'
 import { persistNotifications } from '@/lib/notification-store'
 import { recordTaskEvents, type TaskEventInput } from '@/lib/task-events'
@@ -153,7 +154,7 @@ export async function escalateWakeCappedTask(taskId: string, now: Date = new Dat
           statusRole: null,
           assigneeId: targetId,
           assigneeIds: escalatedAssigneeIds(targetId, task.assigneeIds.filter(id => id !== task.assigneeId)),
-          claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null,
+          claimLeaseExpiresAt: null, claimHeartbeatAt: null, claimHolderId: null, claimWorkerId: null, ...CLAIM_ORIGIN_CLEARED,
           attentionReason: reason,
           attentionAt: now,
         },

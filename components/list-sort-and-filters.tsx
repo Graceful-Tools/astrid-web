@@ -41,6 +41,7 @@ import { coreDueDateWindow } from "@/lib/date-filter-utils"
 import { coreSortBy } from "@/lib/task-sort"
 import { canUserSetListDefaultView } from "@/lib/list-permissions"
 import { followsListDefaultView } from "@/lib/list-default-view"
+import { inListsFilterFor, inListsFilterListId } from "@/lib/in-lists-filter"
 
 interface ListSortAndFiltersProps {
   list: TaskList
@@ -54,6 +55,8 @@ interface ListSortAndFiltersProps {
    * offer a control whose save is rejected. (Task dce843a1)
    */
   canEditSettings?: boolean
+  /** The lists "in lists" can name, regular or label (ADEV-701). Without them only the any/none values show. */
+  lists?: TaskList[]
 }
 
 /** [value, colour class, i18n key] of each option in the Repeating filter. */
@@ -115,7 +118,8 @@ export function ListSortAndFilters({
   currentUser,
   onUpdate,
   onFavoriteToggle,
-  canEditSettings = false
+  canEditSettings = false,
+  lists = []
 }: ListSortAndFiltersProps) {
   const { t } = useTranslations()
   // Make my current view the list's default for everyone ('set'), or return me to the list's
@@ -250,6 +254,14 @@ export function ListSortAndFilters({
     Boolean(list.filterHiddenStatuses)
   )
 
+  // Every other list this person can see, regular or label (a label is a flavour of list). A value
+  // naming a list that is no longer visible stays selectable so the row never reads blank.
+  const namedLists = lists.filter(other => other.id !== list.id && !other.virtualListType && other.listType !== "status")
+  const pickedListId = inListsFilterListId(filterInLists)
+  if (pickedListId && !namedLists.some(other => other.id === pickedListId)) {
+    namedLists.push({ id: pickedListId, name: pickedListId } as TaskList)
+  }
+
   const members = getDefaultAssigneeOptions()
   const currentUserLabel = t('listSettings.filters.me', { name: currentUser.name || currentUser.email })
 
@@ -371,6 +383,11 @@ export function ListSortAndFilters({
           <SelectItem value="dont_filter"><span className="text-category-blue">{t('listSettings.show.allTasks')}</span></SelectItem>
           <SelectItem value="in_list"><span className="text-category-green">{t('listSettings.filters.inAnyList')}</span></SelectItem>
           <SelectItem value="not_in_list"><span className="text-category-orange">{t('listSettings.filters.notInAnyList')}</span></SelectItem>
+          {namedLists.map(other => (
+            <SelectItem key={other.id} value={inListsFilterFor(other.id)}>
+              <span className="text-category-purple">{t('listSettings.filters.alsoInList', { name: other.name })}</span>
+            </SelectItem>
+          ))}
         </FilterRow>
 
         {(clearsToDefault ? !followsDefault : hasActiveFilters) && (

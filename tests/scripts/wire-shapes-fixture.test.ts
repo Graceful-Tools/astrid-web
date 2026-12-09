@@ -46,6 +46,9 @@ function scalarColumns(model: string): string[] {
 
 // Replaced on the wire by `remote` + `syncState` (lib/backends/task-remote.ts).
 const REMOTE_COLUMNS = new Set(['remoteNodeId', 'remoteKind', 'remoteVersion', 'syncState'])
+// Replaced on the wire by `working` (lib/tasks/v1-task-working.ts, ADEV-733).
+const CLAIM_ORIGIN_COLUMNS = ['claimDevice', 'claimSession', 'claimSessionUrl', 'claimCommentId', 'claimStartedAt']
+for (const column of CLAIM_ORIGIN_COLUMNS) REMOTE_COLUMNS.add(column)
 
 // Every key of V1List, checked exhaustively at compile time (typecheck:tests runs in predeploy):
 // a key added to the type and not here fails `_exhaustive`.

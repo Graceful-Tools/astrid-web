@@ -264,7 +264,9 @@
       "attentionAgentStalled": "L’agent s’est arrêté sans terminer · {age}",
       "attentionAgentWakeCapped": "Les agents se réveillaient mutuellement · {age}",
       "attentionAgentQuestion": "Nouvelle question",
-      "attentionWaitingOnYou": "En attente de vous · {age}"
+      "attentionWaitingOnYou": "En attente de vous · {age}",
+      "workingInProgress": "En cours · {age}",
+      "workingWaitingToLand": "En attente d'intégration · {age}"
     },
     "dropToPlaceFirst": "Déposez ici pour placer la première tâche",
     "decision": {
@@ -2113,6 +2115,7 @@
     "sortAndFilters": "Tri et filtres",
     "makeDefaultForEveryone": "Définir par défaut pour tous",
     "makeDefaultForEveryoneHint": "Toute personne n'ayant pas modifié sa propre vue verra celle-ci.",
+    "filtersOn": "Les filtres sont activés",
     "sortAndFiltersAreYours": "Vous seul voyez ces réglages : ils ne modifient la liste pour personne d'autre.",
     "listOptions": "Options de la liste",
     "sortBy": "Trier par",
@@ -2283,6 +2286,7 @@
       "showAllStatuses": "Afficher tous les états",
       "repeatingFilter": "Filtre de répétition",
       "listFilter": "Filtre de liste",
+      "alsoInList": "Aussi dans {name}",
       "favorite": "Favoris"
     },
     "fixed": {

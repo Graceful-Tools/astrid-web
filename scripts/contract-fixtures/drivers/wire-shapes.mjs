@@ -123,6 +123,7 @@ const TASK = 'task-0000-0000-0000-000000000001'
 const GITHUB_TASK = 'task-0000-0000-0000-000000000002'
 const NEXT_TASK = 'task-0000-0000-0000-000000000003'
 const BLOCKER = 'task-0000-0000-0000-000000000004'
+const WORKING_TASK = 'task-0000-0000-0000-000000000005'
 
 // ── Users ─────────────────────────────────────────────────────────────
 
@@ -277,6 +278,11 @@ function task(id, scalars, relations) {
       attentionAt: null,
       claimHolderId: null,
       claimWorkerId: null,
+      claimDevice: null,
+      claimSession: null,
+      claimSessionUrl: null,
+      claimCommentId: null,
+      claimStartedAt: null,
       handoffReturnAssigneeId: null,
       creatorId: OWNER,
       originalTaskId: null,
@@ -350,6 +356,31 @@ const classicTask = task(
       record({ id: 'attachment-1', name: 'plants.jpg', url: 'https://example.com/plants.jpg', type: 'image/jpeg', size: 1024, createdAt: at(5), taskId: TASK }),
     ],
     blockedBy: [record({ blockingTaskId: BLOCKER }, { blockingTask: record({ completed: false }) })],
+  },
+)
+
+// An agent working an open Doing task (ADEV-733): `working` is present. The lease runs to 2100 so
+// `live` is true on whatever day the fixture is checked.
+const workingTask = task(
+  WORKING_TASK,
+  {
+    title: 'Fix the login redirect',
+    statusRole: 'doing',
+    assigneeId: AGENT,
+    assigneeIds: [AGENT],
+    claimHolderId: AGENT,
+    claimHeartbeatAt: at(40),
+    claimLeaseExpiresAt: new Date('2100-01-01T00:00:00.000Z'),
+    claimDevice: 'cloud',
+    claimSession: 'run 4775 · slot 2',
+    claimSessionUrl: 'https://github.com/Graceful-Tools/astrid-web/actions/runs/4775',
+    claimCommentId: 'comment-pickup',
+    claimStartedAt: at(10),
+  },
+  {
+    lists: [classicList],
+    assignee: agentUser,
+    comments: [comment('comment-pickup', WORKING_TASK, 10, agentUser, 'Picked up on cloud · run 4775 · slot 2.')],
   },
 )
 
@@ -472,6 +503,13 @@ const surfaces = [
     shaper: 'V1_TASK_READ_INCLUDE → shapeV1Task (lib/tasks/v1-task-shape.ts)',
     note: 'A classic task: nextOccurrenceId is null (present); remote, syncState and fields are absent. assignedBy and assignedAt are null (present): the TaskEvent trail names nobody else.',
     body: wire({ task: readTask(classicTask), meta: META }),
+  },
+  {
+    name: 'task.read.working',
+    route: 'GET /api/v1/tasks/:id (an agent working it in Doing)',
+    shaper: 'V1_TASK_READ_INCLUDE → shapeV1Task, v1TaskWorkingPatch (lib/tasks/v1-task-working.ts)',
+    note: 'ADEV-733: working { agentName, device, session, sessionUrl, since, live, heartbeatAt, commentId } is present only on an open Doing task an agent holds, and ABSENT otherwise (task.read has no working key). device, session, sessionUrl, heartbeatAt and commentId are null when the claim did not say. commentId is the pickup comment. live is true while the claim lease runs. The stored claim* columns never go out raw.',
+    body: wire({ task: readTask(workingTask), meta: META }),
   },
   {
     name: 'task.event',

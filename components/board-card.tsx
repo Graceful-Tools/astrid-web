@@ -10,6 +10,7 @@ import React from "react"
 import { TaskRowContent } from "@/components/task-row-content"
 import { BoardCompletedOnPill } from "@/components/board-completed-on-pill"
 import { BoardAttentionLine } from "@/components/board-attention-line"
+import { BoardWorkingLine } from "@/components/board-working-line"
 import { taskAttention } from "@/lib/task-attention"
 import { EstimateControl } from "@/components/projects/EstimateControl"
 import { PendingResultsLine } from "@/components/projects/PendingResultsLine"
@@ -110,6 +111,9 @@ export function BoardCard({
           ) : taskAttention(task) ? (
             /* The server put this card in front of a person; it says why (docs/specs/STUCK_TASK_ESCALATION.md). */
             <BoardAttentionLine task={task} currentUserId={currentUserId} />
+          ) : task.statusRole === "doing" && task.working ? (
+            /* A worked Doing card says so, from core's row (ADEV-722). */
+            <BoardWorkingLine task={task} />
           ) : isIdea ? (
             /* An idea is an open Inbox card (ADEV-280); draws nothing outside Project Mode. */
             <EstimateControl taskId={task.id} projectId={task.lists?.find(list => list.projectId)?.projectId} compact />

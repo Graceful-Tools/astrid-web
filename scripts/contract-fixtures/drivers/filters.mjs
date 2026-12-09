@@ -200,7 +200,7 @@ const SORT_TASKS = [
 ]
 const MANUAL_ORDER = ['s5', 's1', 's9', 's2', 's3', 's4', 's6', 's7', 's8']
 
-const SORTS = [null, 'auto', 'priority', 'when', 'assignee', 'completed', 'incomplete', 'completedAt', 'manual', 'createdAt', 'somethingLater']
+const SORTS = [null, 'auto', 'priority', 'when', 'assignee', 'completed', 'incomplete', 'completedAt', 'manual', 'createdAt', 'list', 'somethingLater']
 
 const sort = SORTS.map((sortBy) => ({
   id: `sort/${sortBy ?? 'null'}`,
