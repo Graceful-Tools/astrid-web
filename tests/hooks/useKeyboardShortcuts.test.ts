@@ -453,4 +453,46 @@ describe('useKeyboardShortcuts', () => {
       }
     })
   })
+
+  // ADEV-705: bulk edit extends the selection; there is no mode.
+  describe('ADEV-705 extending the selection', () => {
+    const press = (key: string, options: KeyboardEventInit = {}) => {
+      const event = new KeyboardEvent('keydown',{ key, bubbles: true, cancelable: true, ...options })
+      document.dispatchEvent(event)
+      return event
+    }
+
+    beforeEach(() => {
+      mockHandlers.onExtendSelection = vi.fn()
+      mockHandlers.onClearSelection = vi.fn(() => true)
+      renderHook(() => useKeyboardShortcuts({
+        handlers: mockHandlers,
+        selectedTask: buildTask({ id: 'task-1', title: 'Test Task' }),
+        isEnabled: true,
+      }))
+    })
+
+    it('Shift+ArrowDown and Shift+ArrowUp extend the selection instead of moving it', () => {
+      press('ArrowDown', { shiftKey: true })
+      press('ArrowUp', { shiftKey: true })
+      expect(mockHandlers.onExtendSelection).toHaveBeenNthCalledWith(1, 'down')
+      expect(mockHandlers.onExtendSelection).toHaveBeenNthCalledWith(2, 'up')
+      expect(mockHandlers.onSelectNextTask).not.toHaveBeenCalled()
+      expect(mockHandlers.onSelectPreviousTask).not.toHaveBeenCalled()
+    })
+
+    it('a plain arrow still moves the one selection', () => {
+      press('ArrowDown')
+      expect(mockHandlers.onSelectNextTask).toHaveBeenCalledTimes(1)
+      expect(mockHandlers.onExtendSelection).not.toHaveBeenCalled()
+    })
+
+    it('Escape returns several to one, and is taken only when it did', () => {
+      expect(press('Escape').defaultPrevented).toBe(true)
+      expect(mockHandlers.onClearSelection).toHaveBeenCalledTimes(1)
+
+      ;(mockHandlers.onClearSelection as ReturnType<typeof vi.fn>).mockReturnValue(false)
+      expect(press('Escape').defaultPrevented).toBe(false)
+    })
+  })
 })

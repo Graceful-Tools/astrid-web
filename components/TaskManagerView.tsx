@@ -42,6 +42,7 @@ import { useSlideCloseAnimation } from "@/hooks/task-manager/useSlideCloseAnimat
 import { useTaskManagerLayoutRouter } from "@/hooks/task-manager/useTaskManagerLayoutRouter"
 import type { useFilterState } from "@/hooks/useFilterState"
 import type { TaskManagerControllerReturn } from "@/hooks/task-manager/controller-contract"
+import type { ClickModifiers } from "@/lib/selection"
 
 export interface TaskManagerViewModel {
   // Data from controller
@@ -179,7 +180,7 @@ export interface TaskManagerViewModel {
 
   // Business logic methods
   loadData: () => Promise<void>
-  handleTaskClick: (taskId: string, taskElement?: HTMLElement) => void
+  handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: ClickModifiers) => void
   handleUpdateTask: (task: Task) => void
   handleLocalUpdateTask: (task: Task) => void
   handleToggleTaskComplete: (taskId: string) => Promise<void>
@@ -229,6 +230,9 @@ export interface TaskManagerViewModel {
   // Keyboard shortcut handlers
   handleSelectNextTask: () => void
   handleSelectPreviousTask: () => void
+  handleExtendSelection: (direction: 'up' | 'down') => void
+  handleClearSelection: () => boolean
+  handleDeleteSelection: () => void
   handleToggleTaskPanel: () => void
   handleCycleListFilters: () => void
   handleJumpToDate: () => void
@@ -410,6 +414,9 @@ const TaskManagerView = memo(function TaskManagerView({
   handleListImageClick,
   handleSelectNextTask,
   handleSelectPreviousTask,
+  handleExtendSelection,
+  handleClearSelection,
+  handleDeleteSelection,
   handleToggleTaskPanel,
   handleCycleListFilters,
   handleJumpToDate,
@@ -556,12 +563,14 @@ const TaskManagerView = memo(function TaskManagerView({
   const keyboardShortcutHandlers: KeyboardShortcutHandlers = {
     onSelectNextTask: handleSelectNextTask,
     onSelectPreviousTask: handleSelectPreviousTask,
+    onExtendSelection: handleExtendSelection,
+    onClearSelection: handleClearSelection,
     onToggleTaskPanel: handleToggleTaskPanel,
     onCycleListFilters: handleCycleListFilters,
     onJumpToDate: handleJumpToDate,
     onNewTask: handleNewTask,
     onCompleteTask: handleCompleteTask,
-    onDeleteTask: () => selectedTaskId && handleDeleteTask(selectedTaskId),
+    onDeleteTask: handleDeleteSelection,
     onPostponeTask: handlePostponeTask,
     onRemoveDueDate: handleRemoveDueDate,
     onSetPriority: handleSetPriority,
@@ -850,7 +859,7 @@ const TaskManagerView = memo(function TaskManagerView({
             handleLeaveList={handleLeaveList}
             handleQuickTaskKeyDown={handleQuickTaskKeyDown}
             handleAddTaskButtonClick={handleAddTaskButtonClick}
-            handleTaskClick={async (taskId: string, taskElement?: HTMLElement) => handleTaskClick(taskId, taskElement)}
+            handleTaskClick={async (taskId: string, taskElement?: HTMLElement, modifiers?: ClickModifiers) => handleTaskClick(taskId, taskElement, modifiers)}
             handleUpdateTask={handleUpdateTask}
             handleToggleTaskComplete={handleToggleTaskComplete}
             handleQuickCreateTask={handleQuickCreateTask}
