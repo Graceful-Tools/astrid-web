@@ -57,6 +57,23 @@
     "deselectAll": "Deselect all"
   },
   "tasks": {
+    "bulk": {
+      "deleteConfirm": "Delete {count} tasks?",
+      "deleteConfirmOne": "Delete 1 task?",
+      "movedToList": "{count} tasks moved to {list}",
+      "movedToListOne": "1 task moved to {list}",
+      "addedToList": "{count} tasks added to {list}",
+      "addedToListOne": "1 task added to {list}",
+      "nothingChanged": "No changes applied",
+      "skipped": {
+        "cannotEdit": "{count} tasks skipped: you can't edit them",
+        "cannotEditOne": "1 task skipped: you can't edit it",
+        "needsWaitCondition": "{count} tasks skipped: Waiting needs a date or a blocker",
+        "needsWaitConditionOne": "1 task skipped: Waiting needs a date or a blocker",
+        "notFound": "{count} tasks skipped: they are no longer here",
+        "notFoundOne": "1 task skipped: it is no longer here"
+      }
+    },
     "task": "Task",
     "tasks": "Tasks",
     "newTask": "New task",

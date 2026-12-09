@@ -57,6 +57,23 @@
     "deselectAll": "取消全選"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "已將 {count} 個任務加入 {list}",
+      "addedToListOne": "已將 1 個任務加入 {list}",
+      "deleteConfirm": "刪除 {count} 個任務？",
+      "deleteConfirmOne": "刪除 1 個任務？",
+      "movedToList": "已將 {count} 個任務移至 {list}",
+      "movedToListOne": "已將 1 個任務移至 {list}",
+      "nothingChanged": "沒有套用任何變更",
+      "skipped": {
+        "cannotEdit": "已略過 {count} 個任務：你無權編輯它們",
+        "cannotEditOne": "已略過 1 個任務：你無權編輯它",
+        "needsWaitCondition": "已略過 {count} 個任務：等待需要日期或阻擋的任務",
+        "needsWaitConditionOne": "已略過 1 個任務：等待需要日期或阻擋的任務",
+        "notFound": "已略過 {count} 個任務：它們已不在這裡",
+        "notFoundOne": "已略過 1 個任務：它已不在這裡"
+      }
+    },
     "task": "任務",
     "tasks": "任務",
     "newTask": "新任務",

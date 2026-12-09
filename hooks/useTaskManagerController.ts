@@ -24,8 +24,8 @@ import { useOptimisticListInfo } from "@/hooks/use-optimistic-list-info"
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete, refusalReason } from "@/lib/api"
 import { getListDisplayInfo } from "@/lib/virtual-list-utils"
 import { getColumnCount } from "@/lib/layout-detection"
+import { parseTaskInputLazy } from "@/lib/parse-task-input-lazy"
 import {
-  parseTaskInput,
   getTaskCountForList,
   getSavedFilterTaskCount,
   canEditListSettings,
@@ -45,6 +45,11 @@ import { v1TaskUpdateBody } from "@/lib/tasks/v1-task-update-body"
 import type { UseTaskManagerControllerProps } from "@/hooks/task-manager/controller-contract"
 import { WAITING_PROMPT_OFFLINE } from "@/lib/waiting-prompt-offline"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
+import { useBulkSelection } from "@/hooks/task-manager/useBulkSelection"
+import { useBulkEditing } from "@/hooks/task-manager/useBulkEditing"
+import type { useCarriedListDrop } from "@/hooks/task-manager/useCarriedListDrop"
+import { navigateToTask } from "@/hooks/task-manager/useTaskSelection"
+import type { ClickModifiers } from "@/lib/selection"
 // On demand, not in the first load (AWTD-1593); offline the chunk cannot load, and the edit goes as asked.
 const waitingPrompt = () => import("@/lib/waiting-prompt").catch(() => WAITING_PROMPT_OFFLINE)
 import { postponeTaskDueDate, shiftTaskDueDate } from "@/lib/date-comparison"
@@ -181,13 +186,6 @@ export function useTaskManagerController({
     finalTasks: listState.finalTasks
   })
 
-  // Sync selection state with temp state (since we had to bootstrap them)
-  useEffect(() => {
-    if (selectionState.selectedTaskId !== tempSelectedTaskId) {
-      // Keep them in sync - selection state is the source of truth after initial render
-    }
-  }, [selectionState.selectedTaskId, tempSelectedTaskId])
-
   // Use selection state as the canonical source
   const selectedTaskId = tempSelectedTaskId
   const setSelectedTaskId = setTempSelectedTaskId
@@ -235,7 +233,9 @@ export function useTaskManagerController({
   // and surfaced as "Unable to update task" (task ce2553e8).
   const taskOperationsRef = useRef<{ updateTaskLists: (taskId: string, listIds: string[], currentTask?: Task) => Promise<Task | null> } | null>(null)
 
+  const carriedListDropRef = useRef<ReturnType<typeof useCarriedListDrop> | null>(null)
   const dragDropState = useTaskDragDrop({
+    carriedListDrop: carriedListDropRef,
     tasks: listState.tasks,
     lists: listState.lists,
     selectedListId: navigationState.selectedListId,
@@ -336,6 +336,9 @@ export function useTaskManagerController({
     }
     return task
   }, [listState.finalTasks, selectedTaskId])
+
+  // Bulk edit extends the selection (ADEV-705); `selectedTaskId` stays its focus.
+  const bulkSelection = useBulkSelection({ focusId: selectedTaskId, setFocusId: setSelectedTaskId, tasks: listState.tasks, filteredTasks: finalFilteredTasks })
 
   // Task operations hook
   const newTaskOperations = useTaskOperations({
@@ -453,10 +456,26 @@ export function useTaskManagerController({
   }, [taskPaneState, selectedTaskId, navigationState.selectedListId])
 
   // Task click handler
-  const handleTaskClick = useCallback((taskId: string, taskElement?: HTMLElement) => {
+  const handleTaskClick = useCallback((taskId: string, taskElement?: HTMLElement, modifiers?: ClickModifiers) => {
     setShowMobileSidebar?.(false)
 
-    if (selectedTaskId === taskId) {
+    // Shift+click extends from the anchor and Cmd/Ctrl+click toggles one (ADEV-705). Core decides;
+    // with no answer nothing changes.
+    if (modifiers?.shiftKey || modifiers?.metaKey || modifiers?.ctrlKey) {
+      void bulkSelection.gesture({ kind: modifiers.shiftKey ? 'extend' : 'toggle', id: taskId }, modifiers.displayedIds, modifiers.visibleIds).then(next => {
+        if (!next) return
+        if (next.focus === taskId && taskElement) {
+          setSelectedTaskElement(taskElement)
+          setSelectedTaskRect(taskElement.getBoundingClientRect())
+        }
+        window.history.replaceState(null, '', taskDetailPath(navigationState.selectedListId, next.focus ?? undefined))
+      })
+      return
+    }
+
+    // A plain click returns several to one; it never closes the pane it is about to show.
+    if (bulkSelection.isMultiple) void bulkSelection.gesture({ kind: 'click', id: taskId })
+    else if (selectedTaskId === taskId) {
       taskPaneState.closeTaskPaneAnimated()
       if (isMobile) {
         navigationState.setMobileViewSafe('list')
@@ -479,6 +498,7 @@ export function useTaskManagerController({
     }
   }, [
     selectedTaskId,
+    bulkSelection,
     isMobile,
     navigationState,
     taskPaneState,
@@ -646,7 +666,7 @@ export function useTaskManagerController({
     setIsCreatingTask(true)
 
     try {
-      const parsedTask = parseTaskInput(taskTitle.trim(), navigationState.selectedListId, effectiveSession, listState.lists, !smartTaskCreationEnabled)
+      const parsedTask = await parseTaskInputLazy(taskTitle.trim(), navigationState.selectedListId, effectiveSession, listState.lists, !smartTaskCreationEnabled)
 
       const currentList = navigationState.selectedListId !== "my-tasks"
         ? listState.lists.find(l => l.id === navigationState.selectedListId) || null
@@ -1170,32 +1190,7 @@ export function useTaskManagerController({
     const currentIndex = finalFilteredTasks.findIndex(task => task.id === selectedTaskId)
     const nextIndex = currentIndex < finalFilteredTasks.length - 1 ? currentIndex + 1 : 0
     const nextTask = finalFilteredTasks[nextIndex]
-    if (nextTask) {
-      // Navigate to task
-      setSelectedTaskId(nextTask.id)
-
-      document.querySelectorAll('[data-task-id]').forEach(el => {
-        if (el instanceof HTMLElement) {
-          el.style.pointerEvents = 'none'
-          setTimeout(() => { el.style.pointerEvents = '' }, 0)
-        }
-      })
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const taskElement = document.querySelector(`[data-task-id="${nextTask.id}"]`) as HTMLElement
-          if (taskElement) {
-            setSelectedTaskElement(taskElement)
-            setSelectedTaskRect(taskElement.getBoundingClientRect())
-            isKeyboardScrollingRef.current = true
-            taskElement.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest', inline: 'nearest' })
-            setTimeout(() => {
-              isKeyboardScrollingRef.current = false
-            }, 500)
-          }
-        })
-      })
-    }
+    if (nextTask) navigateToTask(nextTask.id, setSelectedTaskId, setSelectedTaskElement, setSelectedTaskRect, isKeyboardScrollingRef)
   }, [finalFilteredTasks, selectedTaskId, setSelectedTaskId, setSelectedTaskElement, setSelectedTaskRect, isKeyboardScrollingRef])
 
   const handleSelectPreviousTask = useCallback(() => {
@@ -1203,31 +1198,7 @@ export function useTaskManagerController({
     const currentIndex = finalFilteredTasks.findIndex(task => task.id === selectedTaskId)
     const prevIndex = currentIndex > 0 ? currentIndex - 1 : finalFilteredTasks.length - 1
     const prevTask = finalFilteredTasks[prevIndex]
-    if (prevTask) {
-      setSelectedTaskId(prevTask.id)
-
-      document.querySelectorAll('[data-task-id]').forEach(el => {
-        if (el instanceof HTMLElement) {
-          el.style.pointerEvents = 'none'
-          setTimeout(() => { el.style.pointerEvents = '' }, 0)
-        }
-      })
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const taskElement = document.querySelector(`[data-task-id="${prevTask.id}"]`) as HTMLElement
-          if (taskElement) {
-            setSelectedTaskElement(taskElement)
-            setSelectedTaskRect(taskElement.getBoundingClientRect())
-            isKeyboardScrollingRef.current = true
-            taskElement.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest', inline: 'nearest' })
-            setTimeout(() => {
-              isKeyboardScrollingRef.current = false
-            }, 500)
-          }
-        })
-      })
-    }
+    if (prevTask) navigateToTask(prevTask.id, setSelectedTaskId, setSelectedTaskElement, setSelectedTaskRect, isKeyboardScrollingRef)
   }, [finalFilteredTasks, selectedTaskId, setSelectedTaskId, setSelectedTaskElement, setSelectedTaskRect, isKeyboardScrollingRef])
 
   const handleToggleTaskPanel = useCallback(() => {
@@ -1256,36 +1227,57 @@ export function useTaskManagerController({
 
   // Asks first when the task is not yours (ADEV-56); TaskManager renders the dialog.
   const { request: requestCompletion, dialog: completionConfirmationDialog } = useCompletionConfirmation(effectiveSession?.user?.id)
+  // With several selected, the shortcuts below act on all of them (ADEV-705): core plans which
+  // tasks each reaches, and a task the person cannot edit is skipped and reported.
+  const { actions: bulkActions, handleExtendSelection, handleClearSelection, handleDeleteSelection } = useBulkEditing({
+    selection: bulkSelection,
+    selectedTaskId,
+    tasks: listState.tasks,
+    lists: listState.lists,
+    selectedListId: navigationState.selectedListId,
+    user: effectiveSession?.user,
+    updateTask: handleUpdateTask,
+    deleteTask: handleDeleteTask,
+    operations: taskOperationsRef,
+    setTasks: listState.setTasks,
+    carriedListDropRef,
+  })
   const handleCompleteTask = useCallback(() => {
-    if (selectedTask) requestCompletion(selectedTask, () => { void handleToggleTaskComplete(selectedTask.id) })
-  }, [selectedTask, handleToggleTaskComplete, requestCompletion])
+    if (bulkSelection.isMultiple) void bulkActions.run({ kind: 'complete' })
+    else if (selectedTask) requestCompletion(selectedTask, () => { void handleToggleTaskComplete(selectedTask.id) })
+  }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleToggleTaskComplete, requestCompletion])
 
   const handlePostponeTask = useCallback(async () => {
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'postpone' }); return }
     if (!selectedTask) return
     await handleUpdateTask({ ...selectedTask, ...postponeTaskDueDate(selectedTask.dueDateTime, !!selectedTask.isAllDay) })
-  }, [selectedTask, handleUpdateTask])
+  }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleRemoveDueDate = useCallback(async () => {
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'removeDueDate' }); return }
     if (!selectedTask) return
     const updatedTask = { ...selectedTask, dueDateTime: null, isAllDay: false }
     await handleUpdateTask(updatedTask)
-  }, [selectedTask, handleUpdateTask])
+  }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleSetPriority = useCallback(async (priority: 0 | 1 | 2 | 3) => {
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'setPriority', priority }); return }
     if (!selectedTask) return
     const updatedTask = { ...selectedTask, priority }
     await handleUpdateTask(updatedTask)
-  }, [selectedTask, handleUpdateTask])
+  }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleMakeDueDateEarlier = useCallback(async () => {
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'dueDateEarlier' }); return }
     if (!selectedTask) return
     await handleUpdateTask({ ...selectedTask, ...shiftTaskDueDate(selectedTask.dueDateTime, !!selectedTask.isAllDay, -1) })
-  }, [selectedTask, handleUpdateTask])
+  }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleMakeDueDateLater = useCallback(async () => {
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'dueDateLater' }); return }
     if (!selectedTask) return
     await handleUpdateTask({ ...selectedTask, ...shiftTaskDueDate(selectedTask.dueDateTime, !!selectedTask.isAllDay, 1) })
-  }, [selectedTask, handleUpdateTask])
+  }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleEditTaskLists = useCallback(() => {
     if (selectedTask && !selectedTaskId) {
@@ -1312,10 +1304,11 @@ export function useTaskManagerController({
   }, [selectedTask, selectedTaskId, setSelectedTaskId])
 
   const handleAssignToNoOne = useCallback(async () => {
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'assignToNoOne' }); return }
     if (!selectedTask) return
     const updatedTask = { ...selectedTask, assigneeId: null }
     await handleUpdateTask(updatedTask)
-  }, [selectedTask, handleUpdateTask])
+  }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   // Nesting by keyboard. The rules live in lib/subtask-nesting so this and the iOS/Mac
   // port cannot disagree about what a keystroke means; both return null for a no-op, so
@@ -1501,6 +1494,9 @@ export function useTaskManagerController({
     // Keyboard shortcut handlers
     handleSelectNextTask,
     handleSelectPreviousTask,
+    bulkShortcutHandlers: { onExtendSelection: handleExtendSelection, onClearSelection: handleClearSelection, onDeleteTask: handleDeleteSelection },
+    bulkSelectedIds: bulkSelection.selectedIds,
+    bulkDeleteDialog: bulkActions.deleteDialog,
     handleToggleTaskPanel,
     handleCycleListFilters,
     handleJumpToDate,

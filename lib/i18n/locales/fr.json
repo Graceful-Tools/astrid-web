@@ -57,6 +57,23 @@
     "deselectAll": "Tout désélectionner"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} tâches ajoutées à {list}",
+      "addedToListOne": "1 tâche ajoutée à {list}",
+      "deleteConfirm": "Supprimer {count} tâches ?",
+      "deleteConfirmOne": "Supprimer 1 tâche ?",
+      "movedToList": "{count} tâches déplacées vers {list}",
+      "movedToListOne": "1 tâche déplacée vers {list}",
+      "nothingChanged": "Aucune modification appliquée",
+      "skipped": {
+        "cannotEdit": "{count} tâches ignorées : vous ne pouvez pas les modifier",
+        "cannotEditOne": "1 tâche ignorée : vous ne pouvez pas la modifier",
+        "needsWaitCondition": "{count} tâches ignorées : l'attente demande une date ou une tâche bloquante",
+        "needsWaitConditionOne": "1 tâche ignorée : l'attente demande une date ou une tâche bloquante",
+        "notFound": "{count} tâches ignorées : elles ne sont plus là",
+        "notFoundOne": "1 tâche ignorée : elle n'est plus là"
+      }
+    },
     "task": "Tâche",
     "tasks": "Tâches",
     "newTask": "Nouvelle tâche",

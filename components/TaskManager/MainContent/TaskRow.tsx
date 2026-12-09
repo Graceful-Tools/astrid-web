@@ -20,6 +20,7 @@ import { taskBoardStatus, type BoardStatusSource } from "@/lib/task-board-status
 import type { Task, TaskList } from "@/types/task"
 import { subtaskIndent } from "@/lib/design/subtask-indent"
 import type { TaskManagerControllerReturn } from "@/hooks/task-manager/controller-contract"
+import { useIsBulkSelected } from "@/hooks/task-manager/bulk-selection-context"
 
 interface DraggingTaskMetrics {
   taskId: string
@@ -228,12 +229,16 @@ function TaskRowImpl({
     [task, boardStatusSource],
   )
 
+  // One of several selected (ADEV-705) wears the same selected style as the single selection.
+  const inBulkSelection = useIsBulkSelected(task.id)
+  const isSelected = selectedTaskId === task.id || inBulkSelection
+
   // Unified card styling for both mobile and desktop
   const classNames = [
     'task-row task-card transition-theme relative theme-surface theme-border',
     task.completed
       ? 'task-row-completed theme-bg-hover'
-      : selectedTaskId === task.id
+      : isSelected
         ? 'task-row-selected theme-bg-selected'
         : 'theme-surface-hover'
   ]
@@ -362,7 +367,7 @@ function TaskRowImpl({
         ref={rowRef}
         data-task-id={task.id}
         className={classNames.join(' ')}
-        onClick={(e) => onTaskClick(task.id, e.currentTarget as HTMLElement)}
+        onClick={(e) => onTaskClick(task.id, e.currentTarget as HTMLElement, e)}
         draggable={dragCapability.html5Drag}
         onDragStart={(event) => {
           if (!dragCapability.html5Drag) return
@@ -428,7 +433,7 @@ function TaskRowImpl({
         <TaskRowContent
           task={task}
           currentUserId={currentUserId}
-          isSelected={selectedTaskId === task.id}
+          isSelected={isSelected}
           isMobile={isMobile}
           onToggleComplete={() => onToggleComplete(task.id)}
           onCopyPublic={() => onCopyPublic(task.id)}

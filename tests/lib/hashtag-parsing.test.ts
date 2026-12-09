@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { buildTaskList } from '../fixtures/domain'
-import { parseTaskInput } from '@/lib/task-manager-utils'
+import { parseTaskInput } from '@/lib/parse-task-input'
 import type { TaskList } from '@/types/task'
 
 describe('Hashtag Parsing', () => {

@@ -202,6 +202,7 @@ describe('TaskManagerView', () => {
     // Keyboard shortcuts
     handleSelectNextTask: vi.fn(),
     handleSelectPreviousTask: vi.fn(),
+    bulkShortcutHandlers: { onExtendSelection: vi.fn(), onClearSelection: vi.fn(() => false), onDeleteTask: vi.fn() },
     handleToggleTaskPanel: vi.fn(),
     handleCycleListFilters: vi.fn(),
     handleJumpToDate: vi.fn(),

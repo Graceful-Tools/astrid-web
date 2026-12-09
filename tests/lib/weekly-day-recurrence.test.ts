@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseTaskInput } from '@/lib/task-manager-utils'
+import { parseTaskInput } from '@/lib/parse-task-input'
 import { mapTaskDataForApi } from '@/lib/task-creation-utils'
 
 /**

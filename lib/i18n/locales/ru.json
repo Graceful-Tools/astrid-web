@@ -57,6 +57,23 @@
     "deselectAll": "Снять выбор"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "Задач добавлено в {list}: {count}",
+      "addedToListOne": "1 задача добавлена в {list}",
+      "deleteConfirm": "Удалить задачи ({count})?",
+      "deleteConfirmOne": "Удалить 1 задачу?",
+      "movedToList": "Задач перемещено в {list}: {count}",
+      "movedToListOne": "1 задача перемещена в {list}",
+      "nothingChanged": "Изменений нет",
+      "skipped": {
+        "cannotEdit": "Задач пропущено: {count}. Вы не можете их редактировать",
+        "cannotEditOne": "1 задача пропущена: вы не можете её редактировать",
+        "needsWaitCondition": "Задач пропущено: {count}. Для ожидания нужна дата или блокирующая задача",
+        "needsWaitConditionOne": "1 задача пропущена: для ожидания нужна дата или блокирующая задача",
+        "notFound": "Задач пропущено: {count}. Их больше нет",
+        "notFoundOne": "1 задача пропущена: её больше нет"
+      }
+    },
     "task": "Задача",
     "tasks": "Задачи",
     "newTask": "Новая задача",

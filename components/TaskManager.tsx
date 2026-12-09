@@ -7,6 +7,7 @@ import { useTaskManagerController } from "@/hooks/useTaskManagerController"
 import { useTaskManagerLayout } from "@/hooks/useTaskManagerLayout"
 import { useTaskManagerModals } from "@/hooks/useTaskManagerModals"
 import { ReminderProvider } from "@/components/reminder-provider"
+import { BulkSelectionProvider } from "@/hooks/task-manager/bulk-selection-context"
 import { LazyImagePicker, LazyOwnerLeaveDialog, usePreloadTaskDetail } from "@/components/TaskManager/lazy-panels"
 import { TaskManagerView } from "./TaskManagerView"
 import { ListDefaultViewContext } from "@/hooks/list-default-view-context"
@@ -327,6 +328,7 @@ export function TaskManager({
   // This makes it completely testable and React Native compatible
   return (
     <ListDefaultViewContext.Provider value={controller.handleListDefaultView}>
+    <BulkSelectionProvider ids={controller.bulkSelectedIds}>
     <ReminderProvider
       currentUser={controller.effectiveSession?.user}
       tasks={controller.tasks}
@@ -467,6 +469,7 @@ export function TaskManager({
       // Keyboard shortcut handlers
       handleSelectNextTask={controller.handleSelectNextTask}
       handleSelectPreviousTask={controller.handleSelectPreviousTask}
+      bulkShortcutHandlers={controller.bulkShortcutHandlers}
       handleToggleTaskPanel={controller.handleToggleTaskPanel}
       handleCycleListFilters={controller.handleCycleListFilters}
       handleJumpToDate={controller.handleJumpToDate}
@@ -550,7 +553,11 @@ export function TaskManager({
 
       {/* The complete-task shortcut's "not yours" confirmation (ADEV-56). */}
       {controller.completionConfirmationDialog}
+
+      {/* Delete with several selected asks once, with the count (ADEV-705). */}
+      {controller.bulkDeleteDialog}
     </ReminderProvider>
+    </BulkSelectionProvider>
     </ListDefaultViewContext.Provider>
   )
 }

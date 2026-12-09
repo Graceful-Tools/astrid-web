@@ -34,7 +34,7 @@ globalThis.Date = FixedDate
 
 registerWebAliases(webRoot)
 
-const { parseTaskInput } = await import(pathToFileURL(join(webRoot, 'lib/task-manager-utils.ts')).href)
+const { parseTaskInput } = await import(pathToFileURL(join(webRoot, 'lib/parse-task-input.ts')).href)
 const { nlpKeywords } = await import(pathToFileURL(join(webRoot, 'lib/i18n/nlp-keywords.ts')).href)
 
 const LISTS = [
