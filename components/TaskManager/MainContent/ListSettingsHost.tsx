@@ -151,6 +151,7 @@ export function ListSettingsHost(props: ListSettingsHostProps) {
           onUpdate={onListUpdate as never}
           onFavoriteToggle={onFavoriteToggle as never}
           canEditSettings={canEditListSettings(currentList as never) && !isViewingFromFeatured}
+          lists={lists as never}
         />
       )}
       {settingsOpen && (

@@ -2111,6 +2111,7 @@
     },
     "adminSettings": "Beheerdersinstellingen",
     "sortAndFilters": "Sorteren en filters",
+    "filtersOn": "Filters staan aan",
     "sortAndFiltersAreYours": "Alleen jij ziet dit — het verandert de lijst voor niemand anders.",
     "listOptions": "Lijstopties",
     "sortBy": "Sorteren op",
@@ -2281,6 +2282,7 @@
       "showAllStatuses": "Alle statussen tonen",
       "repeatingFilter": "Herhalingsfilter",
       "listFilter": "Lijstfilter",
+      "alsoInList": "Ook in {name}",
       "favorite": "Favoriet"
     },
     "fixed": {

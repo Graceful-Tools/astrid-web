@@ -2111,6 +2111,7 @@
     },
     "adminSettings": "Ajustes de administrador",
     "sortAndFilters": "Orden y filtros",
+    "filtersOn": "Los filtros están activados",
     "sortAndFiltersAreYours": "Solo tú ves esto: no cambia la lista para nadie más.",
     "listOptions": "Opciones de la lista",
     "sortBy": "Ordenar por",
@@ -2281,6 +2282,7 @@
       "showAllStatuses": "Mostrar todos los estados",
       "repeatingFilter": "Filtro de repetición",
       "listFilter": "Filtro de lista",
+      "alsoInList": "También en {name}",
       "favorite": "Favorita"
     },
     "fixed": {

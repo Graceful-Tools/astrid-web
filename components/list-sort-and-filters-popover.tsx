@@ -40,6 +40,8 @@ export interface ListSortAndFiltersPopoverProps {
   onFavoriteToggle?: (listId: string) => void
   /** Gates the list-level "Show subtasks" toggle inside the panel. */
   canEditSettings?: boolean
+  /** The lists "in lists" can name (ADEV-701). */
+  lists?: TaskList[]
 }
 
 export function ListSortAndFiltersPopover({
@@ -50,6 +52,7 @@ export function ListSortAndFiltersPopover({
   onUpdate,
   onFavoriteToggle,
   canEditSettings = false,
+  lists,
 }: ListSortAndFiltersPopoverProps) {
   const { t } = useTranslations()
 
@@ -80,6 +83,7 @@ export function ListSortAndFiltersPopover({
           onUpdate={onUpdate}
           onFavoriteToggle={onFavoriteToggle}
           canEditSettings={canEditSettings}
+          lists={lists}
         />
       </div>
     </SettingsModalShell>

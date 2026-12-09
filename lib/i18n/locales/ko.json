@@ -2111,6 +2111,7 @@
     },
     "adminSettings": "관리자 설정",
     "sortAndFilters": "정렬 및 필터",
+    "filtersOn": "필터가 켜져 있습니다",
     "sortAndFiltersAreYours": "나에게만 적용됩니다. 다른 구성원의 목록은 바뀌지 않습니다.",
     "listOptions": "목록 옵션",
     "sortBy": "정렬 기준",
@@ -2281,6 +2282,7 @@
       "showAllStatuses": "모든 상태 표시",
       "repeatingFilter": "반복 필터",
       "listFilter": "목록 필터",
+      "alsoInList": "{name}에도 포함",
       "favorite": "즐겨찾기"
     },
     "fixed": {

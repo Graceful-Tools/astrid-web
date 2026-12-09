@@ -95,7 +95,7 @@ export function ListSettingsButton({ onOpen, ...visibility }: ListControlsVisibi
  *
  * System lists pass no visibility (always shown).
  */
-export function ListSortFiltersButton({ onOpen, ...visibility }: Partial<ListControlsVisibility> & { onOpen: () => void }) {
+export function ListSortFiltersButton({ onOpen, filtersOn = false, ...visibility }: Partial<ListControlsVisibility> & { onOpen: () => void; filtersOn?: boolean }) {
   const { t } = useTranslations()
   if (visibility.list !== undefined && !canUseListControls(visibility as ListControlsVisibility)) return null
   return (
@@ -107,13 +107,21 @@ export function ListSortFiltersButton({ onOpen, ...visibility }: Partial<ListCon
         onOpen()
       }}
       onMouseDown={stop}
-      className={iconButton}
+      className={`${iconButton} relative`}
       data-sort-filters-button="true"
       data-testid="list-sort-filters-button"
       aria-label={t('listSettings.sortAndFilters')}
       title={t('listSettings.sortAndFilters')}
     >
       <Filter className="w-4 h-4" />
+      {filtersOn && (
+        <span
+          className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand"
+          data-testid="list-sort-filters-on"
+          role="status"
+          aria-label={t('listSettings.filtersOn')}
+        />
+      )}
     </Button>
   )
 }
