@@ -235,18 +235,13 @@ export function CommentInputBar({
         uploadError={uploadError}
         onUploadErrorChange={setUploadError}
         onTimerClick={onTimerClick}
-        leadingActions={
-          <button
-            type="button"
-            onClick={() => setComposerOpen(true)}
-            className="shrink-0 h-9 w-9 flex items-center justify-center rounded-full theme-text-muted hover:theme-text-secondary transition-colors"
-            title={t('tasks.decisionComposer.title')}
-            aria-label={t('tasks.decisionComposer.title')}
-            data-testid="ask-for-decision"
-          >
-            <Vote className="w-5 h-5" />
-          </button>
-        }
+        attachMenuItems={[{
+          key: 'decision',
+          label: t('tasks.decisionComposer.title'),
+          icon: <Vote className="w-4 h-4 mr-2" />,
+          onSelect: () => setComposerOpen(true),
+          testId: 'ask-for-decision',
+        }]}
       />
       {composerOpen && (
         <DecisionComposer

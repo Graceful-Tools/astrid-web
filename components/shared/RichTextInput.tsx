@@ -1,6 +1,7 @@
 "use client"
 
 import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react'
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu'
 import { Send, Hash, CheckCircle2, Circle, Users, Globe, Paperclip, Loader2, X, Image as ImageIcon, FileText, Timer } from 'lucide-react'
 import { useChatMentions, type AutocompleteItem, type AutocompleteType } from '@/hooks/use-chat-mentions'
 import type { User, TaskList, Task } from '@/types/task'
@@ -109,14 +110,22 @@ export interface RichTextInputProps {
   hideSendButton?: boolean
   /** Task detail only: show a timer button in the send slot while the input is empty */
   onTimerClick?: () => void
-  /** Extra buttons beside the paperclip (task detail: "Ask for a decision", ADEV-240) */
-  leadingActions?: React.ReactNode
+  /** Extra entries under the paperclip, which then opens a menu (task detail: "Ask for a decision", ADEV-747) */
+  attachMenuItems?: AttachMenuItem[]
   /** Custom class for the wrapper */
   className?: string
   /** Accept file types for upload */
   accept?: string
   /** Whether the input is currently submitting */
   isSending?: boolean
+}
+
+export interface AttachMenuItem {
+  key: string
+  label: string
+  icon?: React.ReactNode
+  onSelect: () => void
+  testId?: string
 }
 
 // ─── Component ────────────────────────────────────────────────────
@@ -140,7 +149,7 @@ export const RichTextInput = React.memo(function RichTextInput({
   disabled = false,
   hideSendButton = false,
   onTimerClick,
-  leadingActions,
+  attachMenuItems,
   className = '',
   accept = 'image/*,video/*,.pdf,.doc,.docx,.txt,.zip',
   isSending = false,
@@ -429,21 +438,42 @@ export const RichTextInput = React.memo(function RichTextInput({
               className="hidden"
               disabled={disabled || uploading || isAttachmentQueueFull(attachedFiles)}
             />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              disabled={disabled || uploading || isAttachmentQueueFull(attachedFiles)}
-              className="shrink-0 h-9 w-9 flex items-center justify-center rounded-full theme-text-muted hover:theme-text-secondary transition-colors"
-              title={uploading ? t("richTextInput.uploading") : t("richTextInput.attachFile")}
-            >
-              {uploading ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : (
-                <Paperclip className="w-5 h-5" />
-              )}
-            </button>
+            {(() => {
+              const attachDisabled = disabled || uploading || isAttachmentQueueFull(attachedFiles)
+              const buttonClass = "shrink-0 h-9 w-9 flex items-center justify-center rounded-full theme-text-muted hover:theme-text-secondary transition-colors"
+              const title = uploading ? t("richTextInput.uploading") : t("richTextInput.attachFile")
+              const icon = uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Paperclip className="w-5 h-5" />
+              if (!attachMenuItems?.length) {
+                return (
+                  <button onClick={() => fileInputRef.current?.click()} disabled={attachDisabled} className={buttonClass} title={title}>
+                    {icon}
+                  </button>
+                )
+              }
+              return (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button type="button" disabled={disabled || uploading} className={buttonClass} title={title} aria-label={title} data-testid="attach-menu">
+                      {icon}
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" side="top">
+                    <DropdownMenuItem disabled={attachDisabled} onSelect={() => fileInputRef.current?.click()} data-testid="attach-file">
+                      <Paperclip className="w-4 h-4 mr-2" />
+                      {t("richTextInput.attachFile")}
+                    </DropdownMenuItem>
+                    {attachMenuItems.map(item => (
+                      <DropdownMenuItem key={item.key} onSelect={item.onSelect} data-testid={item.testId}>
+                        {item.icon}
+                        {item.label}
+                      </DropdownMenuItem>
+                    ))}
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )
+            })()}
           </>
         )}
-        {leadingActions}
 
         {/* Textarea with highlight overlay */}
         <div className="flex-1 relative">
