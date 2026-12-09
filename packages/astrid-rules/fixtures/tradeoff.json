@@ -1175,6 +1175,7 @@
             "review",
             "unlabelled"
           ],
+          "isFiltered": true,
           "matched": 4,
           "offset": 0,
           "sortBy": "policy",
@@ -1244,6 +1245,7 @@
             "b",
             "done"
           ],
+          "isFiltered": true,
           "matched": 3,
           "offset": 0,
           "sortBy": "policy",

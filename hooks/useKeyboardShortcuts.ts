@@ -5,6 +5,10 @@ export interface KeyboardShortcutHandlers {
   // Navigation
   onSelectNextTask: () => void
   onSelectPreviousTask: () => void
+  /** Shift+arrow grows the selection a task at a time (ADEV-705). */
+  onExtendSelection?: (direction: 'up' | 'down') => void
+  /** Escape returns several selected tasks to one; true when it did, so the key is taken. */
+  onClearSelection?: () => boolean
   onToggleTaskPanel: () => void
   onCycleListFilters: () => void
   onJumpToDate: () => void
@@ -313,13 +317,19 @@ export function useKeyboardShortcuts({
       case 'k':
       case 'ArrowUp':
         event.preventDefault()
-        handlers.onSelectPreviousTask()
+        if (key === 'ArrowUp' && event.shiftKey && handlers.onExtendSelection) handlers.onExtendSelection('up')
+        else handlers.onSelectPreviousTask()
         break
 
       case 'j':
       case 'ArrowDown':
         event.preventDefault()
-        handlers.onSelectNextTask()
+        if (key === 'ArrowDown' && event.shiftKey && handlers.onExtendSelection) handlers.onExtendSelection('down')
+        else handlers.onSelectNextTask()
+        break
+
+      case 'Escape':
+        if (handlers.onClearSelection?.()) event.preventDefault()
         break
 
       case '?':
