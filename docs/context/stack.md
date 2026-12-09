@@ -2,7 +2,7 @@
 
 ## Runtime & Framework
 - **Runtime**: Node.js 24 — declared once in `.nvmrc` and `engines.node`; CI and Vercel both read it
-- **Framework**: Next.js 16.4.6 (App Router)
+- **Framework**: Next.js 16.5.0 (App Router)
 - **Language**: TypeScript 6
 - **Package Manager**: npm
 - **React**: React 19.3.1
@@ -24,14 +24,14 @@
 
 ## Testing Stack
 - **Unit Tests**: Vitest 5.1.2
-- **E2E Tests**: Playwright 1.65.1
+- **E2E Tests**: Playwright 1.65.2
 - **Test Environment**: jsdom 31.0.1
 - **Test Utilities**: React Testing Library 16.3.3
 
 ## UI & Styling
 - **Styling**: Tailwind CSS 4.3.5
 - **Components**: Radix UI primitives (Shadcn/ui)
-- **Icons**: Lucide React 1.83.0 (brand glyphs in `components/ui/brand-icons.tsx` — v1 dropped them)
+- **Icons**: Lucide React 1.87.0 (brand glyphs in `components/ui/brand-icons.tsx` — v1 dropped them)
 - **Forms**: Zod 4.6.6 for validation (no form library)
 
 ## Build & Development

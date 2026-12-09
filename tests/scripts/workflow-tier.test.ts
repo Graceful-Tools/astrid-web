@@ -117,6 +117,15 @@ describe('the ship bot with the lander token', () => {
     expect(decision.skipped[0]?.why).toMatch(/cannot merge workflow files/)
   })
 
+  it('ADEV-677: a run without the lander token says so, instead of sending the PR to a person', () => {
+    const why = landablePullRequests([pr()]).skipped[0]?.why ?? ''
+    expect(why).toMatch(/ASTRID_LANDER_GH_TOKEN/)
+    expect(why).not.toMatch(/a person merges/)
+    // Copilot on #1280: an Android/iOS/Windows workflow PR is held because the token never covers
+    // that repo, so the reason must say which repos it covers rather than imply a ship run clears it.
+    expect(why).toMatch(/astrid-web and astrid-core only/)
+  })
+
   it('holds a declaration change until the owner taps, then lands it', () => {
     const scoped = pr({ patches: [{ path: wf, patch: patch('+      contents: write') }] })
     expect(landablePullRequests([scoped], { canMergeWorkflows: true }).land).toHaveLength(0)

@@ -38,6 +38,9 @@ of boards (`listId` is home, `spillListIds` the rest) and its `capabilities` (`x
   `LONG-RUN`, plus `[needs:a,b]` or a `NEEDS: a, b` line. No declaration means it runs anywhere its
   repo's toolchain exists.
 - Core work never spills onto or off the Windows board.
+- A caller that names `capabilities` is never handed a home-board task whose needs it lacks (ADEV-726).
+  A cloud runner (`ASTRID_FIXALL_EPHEMERAL=1`) defaults to `node,cargo`, and the event wake skips a
+  task a cloud run cannot do, so a `[mac]` or NEEDS-MAC task wakes no cloud run.
 - Each item says which board it came from (`board.home`), and `spill.boards` says why each later board
   was or was not offered, so an idle device never looks like an empty queue.
 - `ASTRID_QUEUE_SPILL` (JSON keyed by board id) turns spill off per board or tunes its threshold. The
@@ -481,8 +484,12 @@ nothing. On 2026-11-24 it was renewed twice that way while the runs kept reading
   Anything else, and every change to a guard file (`agent-ship.yml`, `production-deployment.yml`,
   `agent-security-review.yml`, `CODEOWNERS`, `workflow-tier.ts`), waits for the owner's
   "1 — Land it" on the merge card in Astrid; then the ship bot merges it with the lander token at
-  the approved head. It fails closed: an unread diff or a rename is a person's call. A sibling
-  repo's workflow PR is outside the lander's scope and keeps its hold.
+  the approved head. It fails closed: an unread diff or a rename is a person's call. **astrid-core
+  is in scope** (the token covers astrid-web and astrid-core; `coreLander` in
+  `scripts/land-and-deploy.ts`). Other sibling repos' workflow PRs (iOS, Windows, Android) keep
+  their hold. A local `npm run fixall:held` holds no lander token, so it reports every workflow PR
+  as unmergeable. Trust the Agent ship run, not the dry run (ADEV-677). Core's wasm size budget
+  lives in `scripts/wasm-budget.json`, not in `ci.yml`, so raising it never touches `.github/`.
 - `review` environment (2026-12-05): only `CLAUDE_CODE_OAUTH_TOKEN`, for `agent-security-review`,
   which runs on `pull_request` from any branch. That is what lets `agent` admit only `main`.
 - `agent` environment: created 2026-10-24 with the Astrid OAuth client and

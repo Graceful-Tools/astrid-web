@@ -746,6 +746,16 @@ cloud worker sets it too. A run that takes the whole queue does not fit its watc
 takes ~10 minutes a task. On 2026-09-27 a web run was killed partway into the first of four
 tasks, and the next tick takes the next task anyway.
 
+**The next run starts as soon as the last one did work.** One task per run does not mean one
+task per tick (Jon, 2026-12-08). Every runner chains: after a run that ends `RESULT: OK` it
+starts a fresh run at once, with its own locks, guards, watchdog and `claude -p`, until a run
+ends `SKIPPED` (the queue is empty, or a person or another loop holds the machine) or `FAILED`,
+or the chain reaches `FIXALL_MAX_CHAIN` runs (default 8; under 1 turns chaining off). The cloud
+does it through `agent-run-next` (`ASTRID_AGENT_MAX_CHAIN`); astrid-windows inside its loop
+(`scripts/lib/fixall-chain.ps1`, which also checks the next run fits Task Scheduler's deadline);
+the Mac's launchd loops in their shims (`scripts/lib/fixall-chain.mjs`, the same file in
+astrid-ios, astrid-android and astrid-web). A launchd tick that falls inside a chain is skipped.
+
 **A run that dies mid-task no longer wedges the loop.** The runner commits whatever the run
 left uncommitted as a WIP commit on the task branch — or a `wip/` branch, never `main` —
 pushes it, says so in list chat, and returns the checkout to `main`. Before this it left the
@@ -885,7 +895,9 @@ head (`personApprovedMerge`), web and core alike. "2 — Not yet" or a comment l
 ship job mints a token with the `workflows` permission (AGENT_FLEET.md → *The workflow lander*). A
 workflow change that touches no security declaration lands with no card at all
 (`scripts/lib/workflow-tier.ts`); one that does gets the card, and Jon's tap lands it and hands the
-task back to the agent like any other. Only if that token is missing (the mint failed) is the old
+task back to the agent like any other. That covers astrid-web and astrid-core. A local `fixall:held`
+dry run never holds the token, so its "cannot merge workflow files" is not the verdict (ADEV-677). Only
+if that token is missing in the ship job (the mint failed) is the old
 rule in force: the bot cannot merge it even when approved (core#173, 2026-12-01), so say so on the
 card, Jon merges that PR himself, and the task stays in Ready with him (`mergeCardReturn`,
 ADEV-546). The ship bot still completes
