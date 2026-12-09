@@ -222,3 +222,20 @@ describe('createTasksInBulk (AWTD-1124)', () => {
     expect(new Set(recipients)).toEqual(new Set([ACTOR]))
   })
 })
+
+describe('createTasksInBulk never connects a task to a saved filter (ADEV-697, rule 5)', () => {
+  it('skips a saved filter among a row listIds, so its members can never be handed the task', async () => {
+    tx.taskList.findMany.mockResolvedValue([
+      { id: 'list-p', projectId: 'proj-1', sortBy: 'manual', manualSortOrder: [], isVirtual: false },
+      { id: 'vl-1', projectId: null, sortBy: 'manual', manualSortOrder: [], isVirtual: true },
+    ])
+
+    await createTasksInBulk({
+      actorId: ACTOR,
+      tasks: [{ data: { title: 'a', description: '', priority: 0 }, listIds: ['list-p', 'vl-1'] }],
+    })
+
+    const written = tx.taskList.update.mock.calls.map(call => call[0].where.id)
+    expect(written).toEqual(['list-p'])
+  })
+})

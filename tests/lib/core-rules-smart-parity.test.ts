@@ -22,7 +22,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { parseTaskInput } from '@/lib/task-manager-utils'
+import { parseTaskInput } from '@/lib/parse-task-input'
 import type { TaskList } from '@/types/task'
 import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 

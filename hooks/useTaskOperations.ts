@@ -408,36 +408,6 @@ export const useTaskOperations = ({
           apiData
         )
 
-        // Track completion changes
-        if (updates.completed !== undefined && existingTask && updates.completed !== existingTask.completed) {
-          const trackProps = {
-            taskId,
-            listId: updatedTask.lists?.[0]?.id,
-            hasDescription: !!updatedTask.description,
-            hasDueDate: !!updatedTask.dueDateTime,
-            priority: updatedTask.priority,
-            isRepeating: updatedTask.repeating !== 'never',
-          }
-          if (updates.completed) {
-          } else {
-          }
-        }
-
-        // Track task edits (non-completion changes)
-        if (existingTask) {
-          const fieldsChanged: string[] = []
-          if (updates.title !== undefined && updates.title !== existingTask.title) fieldsChanged.push('title')
-          if (updates.description !== undefined && updates.description !== existingTask.description) fieldsChanged.push('description')
-          if (updates.priority !== undefined && updates.priority !== existingTask.priority) fieldsChanged.push('priority')
-          if (updates.dueDate !== undefined) fieldsChanged.push('dueDate')
-          if (updates.assigneeId !== undefined && updates.assigneeId !== existingTask.assigneeId) fieldsChanged.push('assignee')
-          if (updates.listIds !== undefined) fieldsChanged.push('lists')
-          if (updates.repeating !== undefined && updates.repeating !== existingTask.repeating) fieldsChanged.push('repeating')
-
-          if (fieldsChanged.length > 0) {
-          }
-        }
-
         // Notify success
         onTaskUpdated?.(updatedTask)
         toast({
@@ -456,36 +426,6 @@ export const useTaskOperations = ({
       if (taskData) {
         // Save to IndexedDB for offline cache
         await OfflineTaskOperations.saveTask(taskData)
-
-        // Track completion changes
-        if (updates.completed !== undefined && existingTask && updates.completed !== existingTask.completed) {
-          const trackProps = {
-            taskId,
-            listId: taskData.lists?.[0]?.id,
-            hasDescription: !!taskData.description,
-            hasDueDate: !!taskData.dueDateTime,
-            priority: taskData.priority,
-            isRepeating: taskData.repeating !== 'never',
-          }
-          if (updates.completed) {
-          } else {
-          }
-        }
-
-        // Track task edits (non-completion changes)
-        if (existingTask) {
-          const fieldsChanged: string[] = []
-          if (updates.title !== undefined && updates.title !== existingTask.title) fieldsChanged.push('title')
-          if (updates.description !== undefined && updates.description !== existingTask.description) fieldsChanged.push('description')
-          if (updates.priority !== undefined && updates.priority !== existingTask.priority) fieldsChanged.push('priority')
-          if (updates.dueDate !== undefined) fieldsChanged.push('dueDate')
-          if (updates.assigneeId !== undefined && updates.assigneeId !== existingTask.assigneeId) fieldsChanged.push('assignee')
-          if (updates.listIds !== undefined) fieldsChanged.push('lists')
-          if (updates.repeating !== undefined && updates.repeating !== existingTask.repeating) fieldsChanged.push('repeating')
-
-          if (fieldsChanged.length > 0) {
-          }
-        }
 
         onTaskUpdated?.(taskData)
 

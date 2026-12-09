@@ -66,13 +66,13 @@ type ProjectRow = { ownerId: string; members: { userId: string }[]; lists: ListR
 type ListRow = {
   id: string; ownerId: string; privacy: string; listMembers: { userId: string; role?: string }[]
   // The fields the project and label branches of the visibility clause read (AWTD-1519).
-  listType: string; remoteNodeId: string | null; project: ProjectRow | null; tasks: TaskRow[]
+  listType: string; remoteNodeId: string | null; project: ProjectRow | null; tasks: TaskRow[]; isVirtual: boolean
 }
 type TaskRow = { id: string; creatorId: string; assigneeId: string | null; lists: ListRow[] }
 
 const list = (row: Pick<ListRow, 'id' | 'ownerId' | 'privacy' | 'listMembers'> & Partial<ListRow>): ListRow =>
   ({
-    listType: 'regular', remoteNodeId: null, project: null, tasks: [], ...row,
+    listType: 'regular', remoteNodeId: null, project: null, tasks: [], isVirtual: false, ...row,
     // The write clause reads the seat's role (AWTD-1644); a plain seat is a member.
     listMembers: row.listMembers.map(m => ({ role: 'member', ...m })),
   })

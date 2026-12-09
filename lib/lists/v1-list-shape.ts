@@ -54,6 +54,8 @@ export type V1ListRow = Prisma.TaskListGetPayload<{ include: typeof V1_LIST_READ
   /** Overlaid from the caller's UserListViewPreference; TaskList has no such column. */
   filterProjectField?: string | null
   filterHiddenStatuses?: string | null
+  /** Set by the view-preference overlay: true when the viewer has no row of their own (ADEV-697). */
+  followsDefaultView?: boolean
 }
 
 /**
@@ -108,6 +110,9 @@ export function shapeV1List(
     // with no preference row reads null rather than a missing key.
     filterProjectField: list.filterProjectField ?? null,
     filterHiddenStatuses: list.filterHiddenStatuses ?? null,
+    // Whether the viewer sees the list's default view (no row of their own). A row that was not
+    // overlaid says false, which is how a client reads "the server did not say" (ADEV-697).
+    followsDefaultView: list.followsDefaultView ?? false,
     defaultPriority: list.defaultPriority,
     defaultRepeating: list.defaultRepeating,
     ownerId: list.ownerId,

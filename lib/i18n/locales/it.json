@@ -57,6 +57,23 @@
     "deselectAll": "Deseleziona tutto"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} attività aggiunte a {list}",
+      "addedToListOne": "1 attività aggiunta a {list}",
+      "deleteConfirm": "Eliminare {count} attività?",
+      "deleteConfirmOne": "Eliminare 1 attività?",
+      "movedToList": "{count} attività spostate in {list}",
+      "movedToListOne": "1 attività spostata in {list}",
+      "nothingChanged": "Nessuna modifica applicata",
+      "skipped": {
+        "cannotEdit": "{count} attività saltate: non puoi modificarle",
+        "cannotEditOne": "1 attività saltata: non puoi modificarla",
+        "needsWaitCondition": "{count} attività saltate: per attendere serve una data o un'attività bloccante",
+        "needsWaitConditionOne": "1 attività saltata: per attendere serve una data o un'attività bloccante",
+        "notFound": "{count} attività saltate: non sono più qui",
+        "notFoundOne": "1 attività saltata: non è più qui"
+      }
+    },
     "task": "Compito",
     "tasks": "Attività",
     "newTask": "Nuova attività",
@@ -1848,6 +1865,11 @@
     "showLists": "Mostra le liste di {name}",
     "hideLists": "Nascondi le liste di {name}",
     "boardAddList": "Aggiungi lista",
+    "defaultList": "Lista predefinita",
+    "makeDefaultList": "Imposta {name} come lista predefinita",
+    "newTaskGoesTo": "Le nuove attività vanno in {name}",
+    "filterAllLists": "Tutte le liste",
+    "viewSwitch": "Vista del progetto",
     "boardSettings": "Impostazioni del progetto",
     "settingsTitle": "Impostazioni del progetto",
     "settingsNameLabel": "Nome del progetto",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "Ordinamento e filtri",
     "filtersOn": "I filtri sono attivi",
     "sortAndFiltersAreYours": "Solo tu vedi queste impostazioni: non cambiano la lista per nessun altro.",
+    "makeDefaultForEveryone": "Imposta come predefinita per tutti",
+    "makeDefaultForEveryoneHint": "Chi non ha modificato la propria vista vedrà questa.",
     "listOptions": "Opzioni elenco",
     "sortBy": "Ordina per",
     "showTasks": "Mostra attività",

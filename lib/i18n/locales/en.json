@@ -57,6 +57,23 @@
     "deselectAll": "Deselect all"
   },
   "tasks": {
+    "bulk": {
+      "deleteConfirm": "Delete {count} tasks?",
+      "deleteConfirmOne": "Delete 1 task?",
+      "movedToList": "{count} tasks moved to {list}",
+      "movedToListOne": "1 task moved to {list}",
+      "addedToList": "{count} tasks added to {list}",
+      "addedToListOne": "1 task added to {list}",
+      "nothingChanged": "No changes applied",
+      "skipped": {
+        "cannotEdit": "{count} tasks skipped: you can't edit them",
+        "cannotEditOne": "1 task skipped: you can't edit it",
+        "needsWaitCondition": "{count} tasks skipped: Waiting needs a date or a blocker",
+        "needsWaitConditionOne": "1 task skipped: Waiting needs a date or a blocker",
+        "notFound": "{count} tasks skipped: they are no longer here",
+        "notFoundOne": "1 task skipped: it is no longer here"
+      }
+    },
     "task": "Task",
     "tasks": "Tasks",
     "newTask": "New task",
@@ -1848,6 +1865,11 @@
     "showLists": "Show lists in {name}",
     "hideLists": "Hide lists in {name}",
     "boardAddList": "Add list",
+    "defaultList": "Default list",
+    "makeDefaultList": "Make {name} the default list",
+    "newTaskGoesTo": "New tasks go to {name}",
+    "filterAllLists": "All lists",
+    "viewSwitch": "Project view",
     "boardSettings": "Project settings",
     "settingsTitle": "Project settings",
     "settingsNameLabel": "Project name",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "Sort & Filters",
     "filtersOn": "Filters are on",
     "sortAndFiltersAreYours": "Only you see these — they don't change the list for anyone else.",
+    "makeDefaultForEveryone": "Make this the default for everyone",
+    "makeDefaultForEveryoneHint": "Anyone who hasn't changed their own view will see it.",
     "listOptions": "List options",
     "sortBy": "Sort by",
     "showTasks": "Show tasks",

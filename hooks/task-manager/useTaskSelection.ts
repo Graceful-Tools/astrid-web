@@ -6,7 +6,7 @@ import type { Task } from "@/types/task"
  * Navigate to a task with proper scrolling and element tracking.
  * Shared logic for keyboard navigation (up/down arrow keys).
  */
-function navigateToTask(
+export function navigateToTask(
   taskId: string,
   setSelectedTaskId: (id: string) => void,
   setSelectedTaskElement: (el: HTMLElement | null) => void,

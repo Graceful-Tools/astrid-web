@@ -91,7 +91,8 @@ describe('TaskRow (Stage 20a / task 0a16228c)', () => {
     const { container } = render(<TaskRow {...makeProps({ controller })} />)
     const row = container.querySelector('[data-task-id="task-1"]') as HTMLElement
     fireEvent.click(row)
-    expect(controller.handleTaskClick).toHaveBeenCalledWith('task-1', row)
+    // The click's modifiers go along: Shift extends and Cmd/Ctrl toggles the selection (ADEV-705).
+    expect(controller.handleTaskClick).toHaveBeenCalledWith('task-1', row, expect.objectContaining({ shiftKey: false }))
   })
 
   it('wires complete and copy callbacks through to the row id', () => {

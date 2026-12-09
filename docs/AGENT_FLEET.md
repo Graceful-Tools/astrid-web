@@ -20,8 +20,8 @@ contention is per machine.
 | **Cloud (`agent-run.yml`)** | The Claude Code web workers: N in parallel per run (repo variable `ASTRID_AGENT_WORKERS`, default 3; see *Parallel workers* below), each on its own task. A run in which any worker finishes or advances a task starts the next one (up to `ASTRID_AGENT_MAX_CHAIN`, default 8), and the :05/:35 schedule restarts an ended chain; it shares the Web board's atomic claims with other web harnesses. The Mac's web loop, the Copilot app's web-queue cron and the `astrid-web` self-hosted runner were retired 2026-10-28 (AWTD-1363) |
 | **GitHub's built-in Copilot coding agent** | Additional web changes and independent reviews of Claude changes, scoped to the Web board and `copilot` mailbox. `native-copilot-bridge.yml` bridges Astrid to GitHub's issue-assigned agent; `copilot-setup-steps.yml` prepares its worker. This is not Copilot CLI in Actions |
 | **Dedicated Apple device** | Keep the existing Claude Code iOS/Mac loop, Xcode and TestFlight work in astrid-ios; the same Claude loop also works the Astrid Code To-do (`5975ee1d-dc76-44b8-b09d-75bd97c7e30b`: the Code-OSS fork and astrid-vscode, ADEV-113) |
-| **Windows device** | Keep its existing Claude Code worker and `fixall-loop.ps1`; `windows-latest` continues builds/unit tests |
-| **Android host/VM** | Android's own worker and toolchain; the coordinating Mac is an available host. Do not silently move or install it as part of a web PR |
+| **Windows device** | Keep its existing Claude Code worker and `fixall-loop.ps1`; `windows-latest` continues builds/unit tests. Since 2026-12-06 it also works the Android board, through its loop's spill (astrid-windows `c33957a`, astrid-android PR #11) |
+| **Android** | No host of its own. The Windows device takes Android Ready work through spill (Jon, 2026-12-06: "use this PC instead"; the cloud plan was dropped). The Mac's `cc.astrid.fixall-android` LaunchAgent was retired on 2026-12-09 (ADEV-729): the Mac is for astrid-ios only (AATD-79) |
 
 Hardware is the scarce resource, so a device only runs work that needs that device.
 
@@ -438,7 +438,7 @@ Then remove the MacBook's copies: `launchctl bootout gui/$(id -u)/cc.astrid.fixa
 4. ☐ Smoke/activate `agent-ship.yml` and the shared reply/resume API after deployment.
 5. ☐ Smoke/activate additional Copilot web work and reviews alongside the cloud
    Claude worker.
-6. ☐ Verify Android's launcher on its chosen host/VM with the explicit board ID.
+6. ✅ Android's host: the Windows device, through spill (2026-12-06); the Mac's Android loop retired (ADEV-729).
 7. ☐ Update and verify the existing Apple/Windows launchers on their actual devices. Windows: the
    loop's heartbeat and machine lock verified live on 2026-12-05; the unattended set-up is Windows
    task 43a4856c, and board spill (`--spill-board web`, only once the machine is dev-only) is fe3e13a9.

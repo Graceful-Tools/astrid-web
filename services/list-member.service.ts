@@ -29,7 +29,6 @@
  */
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
-import { canUserBeAddedAsMember, SAVED_FILTER_MEMBER_ERROR } from '@/lib/list-permissions'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import type { SseEventType } from '@/lib/sse-event-types'
 import { getListMemberIds } from '@/lib/list-member-utils'
@@ -101,26 +100,39 @@ function audience(list: MemberListContext): string[] {
   return getListMemberIds(list as never)
 }
 
+/** A saved filter that still has tasks connected to it cannot take members (ADEV-697). */
+export class SavedFilterHoldsTasksError extends Error {
+  readonly code = 'SAVED_FILTER_HOLDS_TASKS'
+  constructor() {
+    super('This saved filter still has tasks connected to it. Remove them before sharing it.')
+  }
+}
+
+/**
+ * Sharing a saved filter shares its rule, never tasks. Membership of a list grants its tasks, so
+ * a saved filter that was converted from a populated list must be emptied first; a real saved
+ * filter holds none (production had 0 of 387 on 2026-12-08).
+ */
+export async function assertSavedFilterHoldsNoTasks(listId: string): Promise<void> {
+  const held = await prisma.taskList.findFirst({
+    where: { id: listId, isVirtual: true, tasks: { some: {} } },
+    select: { id: true },
+  })
+  if (held) throw new SavedFilterHoldsTasksError()
+}
+
+/** The refusal as a response body, for routes that answer before calling the service. */
+export const SAVED_FILTER_HOLDS_TASKS_BODY = {
+  error: 'This saved filter still has tasks connected to it. Remove them before sharing it.',
+  code: 'SAVED_FILTER_HOLDS_TASKS',
+} as const
+
 /**
  * Add a member: write, invalidate their cache, tell everyone.
  *
  * The audience is computed AFTER the write so the new member is in it — they
  * are the one person who most needs the event, and v1 computed it before.
  */
-/**
- * Adding a person to a saved filter, which is refused.
- *
- * A class rather than a string so each surface can map it to its own 400
- * without string-matching, and so lib/api-boundary-guard.ts recognises the
- * message as one deliberately written for the caller. (Task aa4e7eb0.)
- */
-export class SavedFilterMembershipError extends Error {
-  constructor(message = SAVED_FILTER_MEMBER_ERROR) {
-    super(message)
-    this.name = 'SavedFilterMembershipError'
-  }
-}
-
 export async function addListMember(args: {
   list: MemberListContext
   member: AffectedMember
@@ -129,12 +141,7 @@ export async function addListMember(args: {
 }): Promise<void> {
   const { list, member, role, actor } = args
 
-  // Enforced HERE rather than at each route, because this is the one place all
-  // three surfaces (v1, legacy, MCP) funnel through — a fourth caller inherits
-  // the rule instead of having to remember it.
-  if (!canUserBeAddedAsMember(member, list)) {
-    throw new SavedFilterMembershipError()
-  }
+  await assertSavedFilterHoldsNoTasks(list.id)
 
   await prisma.listMember.create({
     data: { listId: list.id, userId: member.id, role },

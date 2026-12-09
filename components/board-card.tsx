@@ -15,6 +15,8 @@ import { taskAttention } from "@/lib/task-attention"
 import { EstimateControl } from "@/components/projects/EstimateControl"
 import { PendingResultsLine } from "@/components/projects/PendingResultsLine"
 import { shouldShowTaskIdentifier } from "@/lib/task-identifier-links"
+import { useIsBulkSelected } from "@/hooks/task-manager/bulk-selection-context"
+import type { ClickModifiers } from "@/lib/selection"
 import type { Task, TaskList } from "@/types/task"
 
 interface BoardCardProps {
@@ -28,7 +30,9 @@ interface BoardCardProps {
   isDone: boolean
   testId?: string
   /** A card opens task details as a list row does, anchored to itself (AITD-679). */
-  onActivate: (taskId: string, card: HTMLElement) => void
+  onActivate: (taskId: string, card: HTMLElement, modifiers?: ClickModifiers) => void
+  /** The cards in this column and on the whole board, for Shift and Cmd/Ctrl+click (ADEV-705). */
+  selectionScope?: { columnIds: readonly string[]; visibleIds: readonly string[] }
   onToggleComplete: () => void
   onCopyPublic?: () => void | Promise<void>
   /** Set only for someone else's card: opens the options sheet (AWTD-877). */
@@ -50,6 +54,7 @@ export function BoardCard({
   isDone,
   testId,
   onActivate,
+  selectionScope,
   onToggleComplete,
   onCopyPublic,
   onOpenOptions,
@@ -58,6 +63,9 @@ export function BoardCard({
   onPointerEnd,
   consumeSuppressedClick,
 }: BoardCardProps) {
+  // One of several selected wears the same selected style as the single selection (ADEV-705).
+  const inBulkSelection = useIsBulkSelected(task.id)
+  isSelected = isSelected || inBulkSelection
   const isIdea = !task.completed && !task.statusRole && !!task.lists?.some(list => list.projectId)
   return (
     <div
@@ -84,7 +92,13 @@ export function BoardCard({
       onPointerCancel={onPointerEnd}
       onClick={(event) => {
         if (consumeSuppressedClick?.(task.id)) return
-        onActivate(task.id, event.currentTarget)
+        onActivate(task.id, event.currentTarget, {
+          shiftKey: event.shiftKey,
+          metaKey: event.metaKey,
+          ctrlKey: event.ctrlKey,
+          displayedIds: selectionScope?.columnIds,
+          visibleIds: selectionScope?.visibleIds,
+        })
       }}
       onKeyDown={(event) => {
         if (event.key === "Enter" || event.key === " ") {
@@ -105,7 +119,7 @@ export function BoardCard({
         onCopyPublic={onCopyPublic ?? (() => {})}
         identifier={shouldShowTaskIdentifier(task, "row-board", lists) ? task.identifier : null}
         currentListId={currentListId}
-        belowTitle={
+        inlineStatus={
           isDone ? (
             <BoardCompletedOnPill task={task} />
           ) : taskAttention(task) ? (
@@ -114,7 +128,10 @@ export function BoardCard({
           ) : task.statusRole === "doing" && task.working ? (
             /* A worked Doing card says so, from core's row (ADEV-722). */
             <BoardWorkingLine task={task} />
-          ) : isIdea ? (
+          ) : null
+        }
+        belowTitle={
+          isDone || taskAttention(task) || (task.statusRole === "doing" && task.working) ? null : isIdea ? (
             /* An idea is an open Inbox card (ADEV-280); draws nothing outside Project Mode. */
             <EstimateControl taskId={task.id} projectId={task.lists?.find(list => list.projectId)?.projectId} compact />
           ) : (

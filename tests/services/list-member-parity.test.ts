@@ -120,7 +120,9 @@ const eventOfType = (...types: string[]) =>
 beforeEach(() => {
   vi.clearAllMocks()
   mockPrisma.taskList.findUnique.mockResolvedValue(list() as never)
-  mockPrisma.taskList.findFirst.mockResolvedValue(list() as never)
+  // The saved-filter guard (ADEV-697) asks findFirst whether the list holds tasks: none does.
+  mockPrisma.taskList.findFirst.mockImplementation(((args: { where?: { isVirtual?: boolean } }) =>
+    Promise.resolve(args?.where?.isVirtual === true ? null : list())) as never)
   // The add path asks "is this user already a member?" and must get null; the
   // role and remove paths ask "does this member exist?" and must get a row.
   mockPrisma.listMember.findFirst.mockImplementation(

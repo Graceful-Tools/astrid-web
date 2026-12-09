@@ -57,6 +57,23 @@
     "deselectAll": "すべて解除"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count}件のタスクを{list}に追加しました",
+      "addedToListOne": "1件のタスクを{list}に追加しました",
+      "deleteConfirm": "{count}件のタスクを削除しますか？",
+      "deleteConfirmOne": "1件のタスクを削除しますか？",
+      "movedToList": "{count}件のタスクを{list}に移動しました",
+      "movedToListOne": "1件のタスクを{list}に移動しました",
+      "nothingChanged": "変更はありませんでした",
+      "skipped": {
+        "cannotEdit": "{count}件のタスクをスキップしました：編集する権限がありません",
+        "cannotEditOne": "1件のタスクをスキップしました：編集する権限がありません",
+        "needsWaitCondition": "{count}件のタスクをスキップしました：待機には日付またはブロックするタスクが必要です",
+        "needsWaitConditionOne": "1件のタスクをスキップしました：待機には日付またはブロックするタスクが必要です",
+        "notFound": "{count}件のタスクをスキップしました：すでに存在しません",
+        "notFoundOne": "1件のタスクをスキップしました：すでに存在しません"
+      }
+    },
     "task": "タスク",
     "tasks": "タスク",
     "newTask": "新しいタスク",
@@ -1848,6 +1865,11 @@
     "showLists": "{name} のリストを表示",
     "hideLists": "{name} のリストを隠す",
     "boardAddList": "リストを追加",
+    "defaultList": "既定のリスト",
+    "makeDefaultList": "{name}を既定のリストにする",
+    "newTaskGoesTo": "新しいタスクは{name}に入ります",
+    "filterAllLists": "すべてのリスト",
+    "viewSwitch": "プロジェクトビュー",
     "boardSettings": "プロジェクト設定",
     "settingsTitle": "プロジェクト設定",
     "settingsNameLabel": "プロジェクト名",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "並び替えとフィルター",
     "filtersOn": "フィルターがオンです",
     "sortAndFiltersAreYours": "これはあなたにのみ適用されます。他のメンバーのリストは変わりません。",
+    "makeDefaultForEveryone": "全員のデフォルトにする",
+    "makeDefaultForEveryoneHint": "自分の表示を変更していないメンバーには、この表示が適用されます。",
     "listOptions": "リストのオプション",
     "sortBy": "並べ替え",
     "showTasks": "タスクの表示",

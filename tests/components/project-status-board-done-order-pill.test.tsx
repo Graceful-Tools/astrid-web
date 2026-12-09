@@ -88,8 +88,8 @@ describe("ProjectStatusBoard's Done column", () => {
     // Screen readers and the tooltip get the words, not "check mark".
     expect(pill.getAttribute('aria-label')).toBe(`Completed ${date}`)
     expect(pill.getAttribute('title')).toBe(`Completed ${date}`)
-    // Directly under the title: the title's next sibling.
-    expect(pill.previousElementSibling?.className).toContain('task-title')
+    // ADEV-744: in the meta row that follows the title, not on a line of its own.
+    expect(pill.parentElement?.previousElementSibling?.className).toContain('task-title')
     expect(within(getByTestId('status-card-open-task')).queryByTestId('board-card-completed-on')).toBeNull()
   })
 })

@@ -28,13 +28,24 @@
  * components/TaskManager/lazy-panels.tsx, so none of this is first-load JS.
  */
 import React from "react"
-import { Plus, Settings, X } from "lucide-react"
+import { KanbanSquare, ListChecks, Plus, Settings, X } from "lucide-react"
+import { ProjectListView, DefaultListMark } from "@/components/projects/ProjectListView"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SORT_BY_OPTIONS } from "@/components/list-settings/filter-options"
+import {
+  askNewTaskListId,
+  askProjectView,
+  NO_SAVED_VIEW,
+  PROJECT_LIST_SORT,
+  projectViewCoreReady,
+  subscribeProjectViewCore,
+} from "@/lib/project-view"
 import { BoardCard } from "@/components/board-card"
 import { floatAttentionFirst } from "@/lib/task-attention"
 import { BoardColumn } from "@/components/board-column"
 import { useDoneSince } from "@/hooks/use-done-since"
 import { filterDoneSince } from "@/lib/board-done-since"
-import type { BoardLiveFilters } from "@/lib/board-live-filters"
+import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -77,6 +88,8 @@ import {
   removeBoardRow,
   resolveBoardRows,
 } from "@/lib/project-board-rows"
+import type { ClickModifiers } from "@/lib/selection"
+import { useCarriedColumnMove } from "@/hooks/task-manager/useCarriedColumnMove"
 import type { Task, TaskList, User } from "@/types/task"
 
 export interface ProjectBoardProps {
@@ -92,7 +105,7 @@ export interface ProjectBoardProps {
   /** Offered only where the person may create a list in this project (the sidebar's rule). */
   onCreateListInProject?: (name: string, projectId: string) => Promise<void> | void
   /** Opens a card's details as a list row does, anchored to the card (AITD-679). */
-  onOpenTask?: (taskId: string, anchor?: HTMLElement) => void
+  onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   /** The task whose details are open, so its card reads as selected. */
   selectedTaskId?: string | null
   /** Phone width: the columns become a snap carousel, one at a time (ADEV-4). */
@@ -133,7 +146,7 @@ export function ProjectBoard({
   const [doneSince, setDoneSince] = useDoneSince(currentUser?.id, projectId)
   const customStates = useProjectCustomStates(projectId)
   const columns = React.useMemo(() => getProjectBoardColumns(customStates), [customStates])
-  const { listIds, loaded, saveFailed, save } = useProjectBoardRows(projectId)
+  const { listIds, view = NO_SAVED_VIEW, loaded, saveFailed, save, saveView } = useProjectBoardRows(projectId)
   const [groupOpen, setGroupOpen] = React.useState(false)
   const [settingsListId, setSettingsListId] = React.useState<string | null>(null)
   // The same fields as Settings → Projects: the colour comes from the loaded project.
@@ -144,7 +157,48 @@ export function ProjectBoard({
 
   const rows = React.useMemo(() => resolveBoardRows(listIds, projectId, lists), [listIds, projectId, lists])
   const rowIds = React.useMemo(() => rows.map(row => row.id), [rows])
-  const lanes = React.useMemo(() => buildSwimlanes(rows, allTasks, columns, { liveFilters }), [rows, allTasks, columns, liveFilters])
+  // The list the view is filtered to joins the Sort & Filters set on the header (ADEV-710).
+  const filters = React.useMemo(() => {
+    const inLists = view.filterInLists ?? liveFilters?.inLists ?? null
+    if (!liveFilters) return inLists ? { priority: [], assignee: [], dueDate: "all" as const, inLists } : undefined
+    return { ...liveFilters, inLists }
+  }, [liveFilters, view.filterInLists])
+  const lanes = React.useMemo(() => buildSwimlanes(rows, allTasks, columns, { liveFilters: filters }), [rows, allTasks, columns, filters])
+
+  const coreReady = React.useSyncExternalStore(subscribeProjectViewCore, projectViewCoreReady, () => false)
+  // The board is the web default at every width, as it was before the view switch (ADEV-710).
+  const wide = true
+  const viewTasks = React.useMemo(() => applyBoardLiveFilters(allTasks, filters), [allTasks, filters])
+  const answer = React.useMemo(
+    () => (coreReady && loaded
+      ? askProjectView({
+          projectId,
+          savedListIds: listIds,
+          lists,
+          tasks: viewTasks,
+          // The filter is already applied above, in the header's own terms.
+          saved: { ...view, filterInLists: null },
+          customStates,
+          currentUserId: currentUser?.id,
+          wide,
+        })
+      : null),
+    [coreReady, loaded, projectId, listIds, lists, viewTasks, view, customStates, currentUser?.id, wide],
+  )
+  const mode = view.viewMode ?? answer?.viewMode ?? (wide ? "board" : "list")
+  const sortBy = view.sortBy ?? answer?.sortBy ?? (wide ? PROJECT_LIST_SORT : null)
+  const defaultListId = view.defaultListId ?? answer?.defaultListId ?? rows[0]?.id ?? null
+  const newTaskListId = React.useMemo(
+    () => (coreReady
+      ? askNewTaskListId({ projectId, savedListIds: listIds, lists, filterInLists: filters?.inLists, defaultListId: view.defaultListId })
+      : null) ?? defaultListId,
+    [coreReady, projectId, listIds, lists, filters?.inLists, view.defaultListId, defaultListId],
+  )
+  const tasksById = React.useMemo(() => new Map(allTasks.map(task => [task.id, task])), [allTasks])
+  const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
+  // Sorted by List the board is the lane board; any other sort is one board for the project.
+  const flatGroup = mode === "board" && sortBy !== PROJECT_LIST_SORT && answer && !answer.grouped ? answer.groups[0] : undefined
+  const showList = mode === "list" && answer
   const candidates = React.useMemo(() => boardRowCandidates(lists, rowIds), [lists, rowIds])
 
   // One list on the board: the gear is that list's settings. Several: the group dialog (ADEV-477).
@@ -176,8 +230,11 @@ export function ProjectBoard({
   // A drop or the sheet's state: Done asks first when the task is not yours,
   // and nothing moves until the answer (ADEV-71).
   const completion = useCompletionConfirmation(currentUser?.id)
+  const carriedMove = useCarriedColumnMove({ tasks: allTasks, lists, currentUser })
   const moveTask = (taskId: string, column: ProjectBoardColumn) => {
     const task = allTasks.find(candidate => candidate.id === taskId)
+    // Dragging one of several selected cards carries the rest (ADEV-705).
+    if (task && carriedMove(taskId, column, picked => applyProjectColumnTo(picked, column.id, columns, lists, onUpdateTask))) return
     if (task) completion.requestColumnMove(task, column, () => applyProjectColumnTo(task, column.id, columns, lists, onUpdateTask))
   }
 
@@ -199,6 +256,11 @@ export function ProjectBoard({
           )}
           <div className="min-w-0 truncate text-sm font-semibold leading-tight">{lane.list.name}</div>
         </div>
+        <DefaultListMark
+          name={lane.list.name}
+          isDefault={defaultListId === lane.list.id}
+          onSelect={() => void saveView({ defaultListId: lane.list.id })}
+        />
         <Button
           variant="ghost"
           size="sm"
@@ -243,7 +305,53 @@ export function ProjectBoard({
       }}
     >
       {/* No project-name heading: TaskManagerHeader already names the project (ADEV-63). */}
-      <div className="flex items-center justify-end gap-3 border-b theme-border px-4 py-3">
+      <div className="flex flex-wrap items-center justify-end gap-3 border-b theme-border px-4 py-3">
+        <div className="flex shrink-0 items-center gap-2" data-testid="project-view-controls">
+        <div className="flex rounded-md border theme-border theme-bg-secondary p-0.5" role="group" aria-label={t("projectMode.viewSwitch")} data-testid="project-view-switch">
+          {([["list", ListChecks, t("lists.list")], ["board", KanbanSquare, t("viewRotator.board")]] as const).map(([segment, Icon, label]) => (
+            <Button
+              key={segment}
+              type="button"
+              size="sm"
+              variant={mode === segment ? "default" : "ghost"}
+              className="h-8 gap-1.5 px-2.5"
+              aria-pressed={mode === segment}
+              title={label}
+              data-segment={segment}
+              onClick={() => { if (mode !== segment) void saveView({ viewMode: segment }) }}
+            >
+              <Icon className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">{label}</span>
+            </Button>
+          ))}
+        </div>
+        <Select value={sortBy ?? "auto"} onValueChange={value => void saveView({ sortBy: value })}>
+          <SelectTrigger className="h-8 w-auto gap-1 text-sm" aria-label={t("listSettings.sortBy")} data-testid="project-view-sort">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {/* List is a sort only here: it groups the project by its lists (ADEV-710). */}
+            <SelectItem value={PROJECT_LIST_SORT}>{t("lists.list")}</SelectItem>
+            {SORT_BY_OPTIONS.filter(option => !option.requiresPolicy).map(option => (
+              <SelectItem key={option.value} value={option.value}>{option.labelKey ? t(option.labelKey) : option.label}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <Select
+          value={view.filterInLists?.startsWith("list:") ? view.filterInLists : "all"}
+          onValueChange={value => void saveView({ filterInLists: value === "all" ? null : value })}
+        >
+          <SelectTrigger className="h-8 w-auto gap-1 text-sm" aria-label={t("projectMode.filterAllLists")} data-testid="project-view-list-filter">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t("projectMode.filterAllLists")}</SelectItem>
+            {rows.map(row => (
+              <SelectItem key={row.id} value={`list:${row.id}`}>{row.name}</SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        </div>
         <div className="flex shrink-0 items-center gap-2">
         {canEditSettings && (
           <>
@@ -330,12 +438,94 @@ export function ProjectBoard({
         <p role="alert" className="px-4 pt-2 text-xs text-danger">{t("projectMode.boardSaveFailed")}</p>
       )}
 
+      {showList && answer && (
+        <ProjectListView
+          projectId={projectId}
+          groups={answer.groups}
+          tasks={allTasks}
+          lists={lists}
+          rows={rows}
+          columns={columns}
+          currentUser={currentUser}
+          selectedTaskId={selectedTaskId}
+          defaultListId={defaultListId}
+          newTaskListId={newTaskListId}
+          onSetDefaultList={listId => void saveView({ defaultListId: listId })}
+          onOpenTask={onOpenTask}
+          onUpdateTask={onUpdateTask}
+          onCreateTask={onCreateTask}
+        />
+      )}
+
+      {mode === "board" && (
       <div
         className={`flex-1 min-h-0 overflow-auto p-4 pt-0 ${isOneColumn ? "snap-x snap-mandatory scroll-px-4 overscroll-x-contain" : ""}`}
         data-testid="project-board-scroller"
         data-board-callout-viewport
       >
-        {loaded && lanes.length === 0 ? (
+        {flatGroup ? (
+          <div className={`${isOneColumn ? "flex" : "inline-flex min-w-full"} flex-col gap-3`} data-testid="project-board-flat">
+            <div className="board-row flex" role="row">
+              {columns.map(column => {
+                const cell = (flatGroup.columns.find(candidate => candidate.id === column.id)?.taskIds ?? [])
+                  .map(id => tasksById.get(id))
+                  .filter((task): task is Task => Boolean(task))
+                const tasksForColumn = column.kind === "done" ? filterDoneSince(cell, doneSince)
+                  : column.kind === "inbox" || column.id === "ready" ? floatAttentionFirst(cell) : cell
+                return (
+                  <BoardColumn
+                    key={column.id}
+                    column={column}
+                    tasks={tasksForColumn}
+                    isOneColumn={isOneColumn}
+                    testId={`project-board-cell-flat-${column.id}`}
+                    headerTestId={`project-board-cell-header-flat-${column.id}`}
+                    bodyClassName="board-column-body h-96 shrink-0 overflow-y-auto scrollbar-hide"
+                    bodyTestId={`project-board-cell-body-flat-${column.id}`}
+                    doneSince={doneSince}
+                    onDoneSinceChange={setDoneSince}
+                    onDragOver={(event) => {
+                      if (!isListDrag(event)) event.preventDefault()
+                    }}
+                    onDrop={(event) => {
+                      if (isListDrag(event)) return
+                      event.preventDefault()
+                      event.stopPropagation()
+                      moveTask(event.dataTransfer.getData("text/plain"), column)
+                    }}
+                    quickAdd={{
+                      listId: newTaskListId ?? undefined,
+                      lists,
+                      currentUser,
+                      onCreateTask,
+                      testId: `project-board-add-flat-${column.id}`,
+                    }}
+                    renderCard={(task) => (
+                      <BoardCard
+                        // The chips are core's: every list the viewer can see, the project's first.
+                        task={{ ...task, lists: (flatGroup.chips[task.id] ?? []).map(id => listsById.get(id)).filter((list): list is TaskList => Boolean(list)) }}
+                        lists={lists}
+                        currentUserId={currentUser?.id}
+                        currentListId=""
+                        isSelected={selectedTaskId === task.id}
+                        isDone={column.kind === "done"}
+                        onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
+                        selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
+                        onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
+                        onOpenOptions={
+                          isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId: currentUser?.id })
+                            ? () => setOptionsTaskId(task.id)
+                            : undefined
+                        }
+                      />
+                    )}
+                  />
+                )
+              })}
+              {snapTail}
+            </div>
+          </div>
+        ) : loaded && lanes.length === 0 ? (
           <div className="flex min-h-28 items-center justify-center rounded-md border border-dashed theme-border px-3 text-center text-sm theme-text-muted">
             {t("projectMode.boardEmpty")}
           </div>
@@ -403,7 +593,8 @@ export function ProjectBoard({
                           currentListId={lane.list.id}
                           isSelected={selectedTaskId === task.id}
                           isDone={column.kind === "done"}
-                          onActivate={(taskId, card) => onOpenTask?.(taskId, card)}
+                          onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
+                          selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
                           onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
                           onOpenOptions={
                             isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId: currentUser?.id })
@@ -422,6 +613,7 @@ export function ProjectBoard({
           </div>
         )}
       </div>
+      )}
 
       {optionsTask && (
         <PriorityAssigneePicker

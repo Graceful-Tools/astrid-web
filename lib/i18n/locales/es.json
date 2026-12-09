@@ -57,6 +57,23 @@
     "deselectAll": "Deseleccionar todo"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} tareas añadidas a {list}",
+      "addedToListOne": "1 tarea añadida a {list}",
+      "deleteConfirm": "¿Eliminar {count} tareas?",
+      "deleteConfirmOne": "¿Eliminar 1 tarea?",
+      "movedToList": "{count} tareas movidas a {list}",
+      "movedToListOne": "1 tarea movida a {list}",
+      "nothingChanged": "No se aplicó ningún cambio",
+      "skipped": {
+        "cannotEdit": "{count} tareas omitidas: no puedes editarlas",
+        "cannotEditOne": "1 tarea omitida: no puedes editarla",
+        "needsWaitCondition": "{count} tareas omitidas: para esperar hace falta una fecha o una tarea que bloquee",
+        "needsWaitConditionOne": "1 tarea omitida: para esperar hace falta una fecha o una tarea que bloquee",
+        "notFound": "{count} tareas omitidas: ya no están aquí",
+        "notFoundOne": "1 tarea omitida: ya no está aquí"
+      }
+    },
     "task": "Tarea",
     "tasks": "Tareas",
     "newTask": "Nueva tarea",
@@ -1848,6 +1865,11 @@
     "showLists": "Mostrar listas de {name}",
     "hideLists": "Ocultar listas de {name}",
     "boardAddList": "Añadir lista",
+    "defaultList": "Lista predeterminada",
+    "makeDefaultList": "Hacer de {name} la lista predeterminada",
+    "newTaskGoesTo": "Las tareas nuevas van a {name}",
+    "filterAllLists": "Todas las listas",
+    "viewSwitch": "Vista del proyecto",
     "boardSettings": "Ajustes del proyecto",
     "settingsTitle": "Ajustes del proyecto",
     "settingsNameLabel": "Nombre del proyecto",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "Orden y filtros",
     "filtersOn": "Los filtros están activados",
     "sortAndFiltersAreYours": "Solo tú ves esto: no cambia la lista para nadie más.",
+    "makeDefaultForEveryone": "Usar como predeterminada para todos",
+    "makeDefaultForEveryoneHint": "Quien no haya cambiado su propia vista verá esta.",
     "listOptions": "Opciones de la lista",
     "sortBy": "Ordenar por",
     "showTasks": "Mostrar tareas",

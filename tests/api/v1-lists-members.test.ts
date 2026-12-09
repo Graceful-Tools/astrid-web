@@ -5,6 +5,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     taskList: {
       findUnique: vi.fn(),
+      findFirst: vi.fn(),
     },
     listMember: {
       create: vi.fn(),

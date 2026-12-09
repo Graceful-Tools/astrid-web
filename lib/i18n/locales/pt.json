@@ -57,6 +57,23 @@
     "deselectAll": "Desmarcar tudo"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} tarefas adicionadas a {list}",
+      "addedToListOne": "1 tarefa adicionada a {list}",
+      "deleteConfirm": "Excluir {count} tarefas?",
+      "deleteConfirmOne": "Excluir 1 tarefa?",
+      "movedToList": "{count} tarefas movidas para {list}",
+      "movedToListOne": "1 tarefa movida para {list}",
+      "nothingChanged": "Nenhuma alteração aplicada",
+      "skipped": {
+        "cannotEdit": "{count} tarefas ignoradas: você não pode editá-las",
+        "cannotEditOne": "1 tarefa ignorada: você não pode editá-la",
+        "needsWaitCondition": "{count} tarefas ignoradas: esperar exige uma data ou uma tarefa bloqueadora",
+        "needsWaitConditionOne": "1 tarefa ignorada: esperar exige uma data ou uma tarefa bloqueadora",
+        "notFound": "{count} tarefas ignoradas: elas não estão mais aqui",
+        "notFoundOne": "1 tarefa ignorada: ela não está mais aqui"
+      }
+    },
     "task": "Tarefa",
     "tasks": "Tarefas",
     "newTask": "Nova tarefa",
@@ -1848,6 +1865,11 @@
     "showLists": "Mostrar listas de {name}",
     "hideLists": "Ocultar listas de {name}",
     "boardAddList": "Adicionar lista",
+    "defaultList": "Lista padrão",
+    "makeDefaultList": "Tornar {name} a lista padrão",
+    "newTaskGoesTo": "Novas tarefas vão para {name}",
+    "filterAllLists": "Todas as listas",
+    "viewSwitch": "Visualização do projeto",
     "boardSettings": "Configurações do projeto",
     "settingsTitle": "Configurações do projeto",
     "settingsNameLabel": "Nome do projeto",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "Ordenação e filtros",
     "filtersOn": "Os filtros estão ativos",
     "sortAndFiltersAreYours": "Só você vê isto — não altera a lista para mais ninguém.",
+    "makeDefaultForEveryone": "Tornar padrão para todos",
+    "makeDefaultForEveryoneHint": "Quem não alterou a própria visualização verá esta.",
     "listOptions": "Opções da lista",
     "sortBy": "Ordenar por",
     "showTasks": "Mostrar tarefas",

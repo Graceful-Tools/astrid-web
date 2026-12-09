@@ -4,7 +4,9 @@
 linking tasks to experiments, estimating an idea's impact and risk, and the trade-off policy
 that labels and sorts ideas. Task **ADEV-269**.*
 
-Status: **decided, not implemented** (2026-11-25). Companion to
+Status: **implemented behind the `goal_signals` flag** (decided 2026-11-25; built in ADEV-277
+to ADEV-283: the schema, routes, `components/projects/` and the MCP tools; the phase table
+below is older and marks fewer phases built). Companion to
 [PROJECT_MODE.md](../product/PROJECT_MODE.md), which governs gating and progressive
 disclosure; to [DECISIONS.md](../DECISIONS.md), which governs the decision grid; and to
 astrid-core's `docs/GOAL_SIGNALS.md`, which governs the rules that live in the core (the

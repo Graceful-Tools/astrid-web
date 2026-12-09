@@ -3,7 +3,7 @@ import { getUnifiedSession } from "@/lib/session-utils"
 import { prisma } from "@/lib/prisma"
 import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
-import { announceListMemberAdded } from '@/services/list-member.service'
+import { announceListMemberAdded, assertSavedFilterHoldsNoTasks } from '@/services/list-member.service'
 import { updateTaskWithSideEffects } from '@/services/task.service'
 
 const log = createLogger('invitations.[token]')
@@ -131,6 +131,7 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
           if (invitation.listId) {
             // Add user to ListMember table based on the role specified in the invitation
             const role = invitation.role || "member"
+            await assertSavedFilterHoldsNoTasks(invitation.listId)
 
             // Create or update list member entry
             await tx.listMember.upsert({

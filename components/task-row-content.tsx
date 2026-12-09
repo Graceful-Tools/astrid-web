@@ -41,6 +41,10 @@ export interface TaskRowContentProps {
    *  pill (components/board-completed-on-pill.tsx). A slot, not a date, so the
    *  pill's code stays in the lazily loaded board chunks (initial-JS budget). */
   belowTitle?: React.ReactNode
+  /** Status notes drawn inline in the metadata row, after the id and before the
+   *  date: the completed-on pill, the question pill, the working note and the
+   *  escalation note (ADEV-743/744). Never below the card. */
+  inlineStatus?: React.ReactNode
 }
 
 export function TaskRowContent({
@@ -56,6 +60,7 @@ export function TaskRowContent({
   currentListId,
   boardStatus,
   belowTitle,
+  inlineStatus,
 }: TaskRowContentProps) {
   const { t, locale } = useTranslations()
   // Split memberships once: lists are destinations, labels are tags
@@ -107,11 +112,12 @@ export function TaskRowContent({
 
         {belowTitle}
 
-        {(identifier || (task.dueDateTime && !shouldHideTaskWhen(task)) || boardStatusName || domainLists.length > 0 || labels.length > 0) && (
-          <div className="flex items-center mt-1 gap-2">
+        {(identifier || inlineStatus || (task.dueDateTime && !shouldHideTaskWhen(task)) || boardStatusName || domainLists.length > 0 || labels.length > 0) && (
+          <div className="flex flex-wrap items-center mt-1 gap-x-2 gap-y-1">
             {identifier && (
               <span className="text-xs font-mono theme-text-muted shrink-0">{identifier}</span>
             )}
+            {inlineStatus}
             {task.dueDateTime && !shouldHideTaskWhen(task) && (
               <div className="text-xs theme-text-muted shrink-0">
                 {formatDateForDisplay(new Date(task.dueDateTime), task.isAllDay, { locale, t })}

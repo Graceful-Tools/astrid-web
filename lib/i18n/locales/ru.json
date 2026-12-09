@@ -57,6 +57,23 @@
     "deselectAll": "Снять выбор"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "Задач добавлено в {list}: {count}",
+      "addedToListOne": "1 задача добавлена в {list}",
+      "deleteConfirm": "Удалить задачи ({count})?",
+      "deleteConfirmOne": "Удалить 1 задачу?",
+      "movedToList": "Задач перемещено в {list}: {count}",
+      "movedToListOne": "1 задача перемещена в {list}",
+      "nothingChanged": "Изменений нет",
+      "skipped": {
+        "cannotEdit": "Задач пропущено: {count}. Вы не можете их редактировать",
+        "cannotEditOne": "1 задача пропущена: вы не можете её редактировать",
+        "needsWaitCondition": "Задач пропущено: {count}. Для ожидания нужна дата или блокирующая задача",
+        "needsWaitConditionOne": "1 задача пропущена: для ожидания нужна дата или блокирующая задача",
+        "notFound": "Задач пропущено: {count}. Их больше нет",
+        "notFoundOne": "1 задача пропущена: её больше нет"
+      }
+    },
     "task": "Задача",
     "tasks": "Задачи",
     "newTask": "Новая задача",
@@ -1848,6 +1865,11 @@
     "showLists": "Показать списки в {name}",
     "hideLists": "Скрыть списки в {name}",
     "boardAddList": "Добавить список",
+    "defaultList": "Список по умолчанию",
+    "makeDefaultList": "Сделать «{name}» списком по умолчанию",
+    "newTaskGoesTo": "Новые задачи попадают в «{name}»",
+    "filterAllLists": "Все списки",
+    "viewSwitch": "Вид проекта",
     "boardSettings": "Настройки проекта",
     "settingsTitle": "Настройки проекта",
     "settingsNameLabel": "Название проекта",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "Сортировка и фильтры",
     "filtersOn": "Фильтры включены",
     "sortAndFiltersAreYours": "Это видите только вы — для других участников список не меняется.",
+    "makeDefaultForEveryone": "Сделать по умолчанию для всех",
+    "makeDefaultForEveryoneHint": "Её увидят все, кто не менял собственный вид.",
     "listOptions": "Параметры списка",
     "sortBy": "Сортировать по",
     "showTasks": "Показывать задачи",

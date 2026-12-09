@@ -145,9 +145,20 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     isEdgeSwipeRef.current = false
   }, [trackTouch, threshold, edgeThreshold, handlers])
 
+  // Safari fires touchcancel instead of touchend when it takes over a gesture. Without this the
+  // drag feedback is stranded part-way and the stale start point survives (ADEV-746).
+  const onTouchCancel = useCallback(() => {
+    if (!trackTouch || !touchStartRef.current) return
+    touchStartRef.current = null
+    touchEndRef.current = null
+    isEdgeSwipeRef.current = false
+    handlers.onSwipeCancel?.()
+  }, [trackTouch, handlers])
+
   return {
     onTouchStart,
     onTouchMove,
     onTouchEnd,
+    onTouchCancel,
   }
 }

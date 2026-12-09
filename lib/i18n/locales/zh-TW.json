@@ -57,6 +57,23 @@
     "deselectAll": "取消全選"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "已將 {count} 個任務加入 {list}",
+      "addedToListOne": "已將 1 個任務加入 {list}",
+      "deleteConfirm": "刪除 {count} 個任務？",
+      "deleteConfirmOne": "刪除 1 個任務？",
+      "movedToList": "已將 {count} 個任務移至 {list}",
+      "movedToListOne": "已將 1 個任務移至 {list}",
+      "nothingChanged": "沒有套用任何變更",
+      "skipped": {
+        "cannotEdit": "已略過 {count} 個任務：你無權編輯它們",
+        "cannotEditOne": "已略過 1 個任務：你無權編輯它",
+        "needsWaitCondition": "已略過 {count} 個任務：等待需要日期或阻擋的任務",
+        "needsWaitConditionOne": "已略過 1 個任務：等待需要日期或阻擋的任務",
+        "notFound": "已略過 {count} 個任務：它們已不在這裡",
+        "notFoundOne": "已略過 1 個任務：它已不在這裡"
+      }
+    },
     "task": "任務",
     "tasks": "任務",
     "newTask": "新任務",
@@ -1848,6 +1865,11 @@
     "showLists": "顯示 {name} 中的清單",
     "hideLists": "隱藏 {name} 中的清單",
     "boardAddList": "新增清單",
+    "defaultList": "預設清單",
+    "makeDefaultList": "將{name}設為預設清單",
+    "newTaskGoesTo": "新工作會加入{name}",
+    "filterAllLists": "所有清單",
+    "viewSwitch": "專案檢視",
     "boardSettings": "專案設定",
     "settingsTitle": "專案設定",
     "settingsNameLabel": "專案名稱",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "排序與篩選",
     "filtersOn": "篩選已開啟",
     "sortAndFiltersAreYours": "僅你可見，不會改變其他成員看到的清單。",
+    "makeDefaultForEveryone": "設為所有人的預設檢視",
+    "makeDefaultForEveryoneHint": "尚未更改自己檢視的成員將看到此檢視。",
     "listOptions": "清單選項",
     "sortBy": "排序方式",
     "showTasks": "顯示工作",

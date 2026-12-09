@@ -341,7 +341,7 @@ describe('/api/lists - List Defaults', () => {
             // its domain lists — how boards are actually shared (task 142e4dd9).
             {
               listType: "status",
-              project: { lists: { some: { listMembers: { some: { userId: mockSession.user.id } } } } },
+              project: { lists: { some: { isVirtual: { not: true }, listMembers: { some: { userId: mockSession.user.id } } } } },
             },
             // A GitHub label's list is visible through a task the viewer can
             // already see, rather than through ListMember rows (AWTD-1193).
@@ -395,6 +395,8 @@ describe('/api/lists - List Defaults', () => {
           defaultDueDate: 'tomorrow',
           isFavorite: false,
           favoriteOrder: null,
+          // No view of their own, so they follow the list's default (ADEV-697)
+          followsDefaultView: true,
           owner: mockSession.user,
           // Removed legacy admins
           defaultAssigneeId: 'assignee-1',
@@ -419,6 +421,7 @@ describe('/api/lists - List Defaults', () => {
           defaultDueDate: 'none',
           isFavorite: false,
           favoriteOrder: null,
+          followsDefaultView: true,
           owner: mockSession.user,
           // Removed legacy admins
           defaultAssigneeId: null,

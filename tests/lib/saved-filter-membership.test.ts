@@ -1,83 +1,36 @@
 /**
- * Task aa4e7eb0 — a saved filter accepts AI agents only.
+ * ADEV-697 (web half of ADEV-694) — a saved filter takes people as members.
  *
- * Jon, 2026-09-13: "disable adding non-AI members to saved filters."
+ * Task aa4e7eb0 (2026-09-13) refused everyone but AI agents, because each person saw the
+ * results of their own filters, so sharing one promised nothing. With a list default view a
+ * member sees the list's default filters, so the refusal is gone.
  *
- * This is the other half of making filters per-user. Once a saved filter's
- * contents come from the VIEWER's own filters applied to the tasks the viewer
- * can see, adding a person to one promises something it cannot deliver: they
- * would not see the list you see, and nothing about their membership would
- * make them. So it is not a restriction to explain away — it is an operation
- * with no coherent result.
- *
- * AI agents stay eligible, because agent membership is not about sharing a
- * view: it is how an agent is granted access to act on a list at all.
+ * What replaces it is the other half of the rule: sharing a view never shares a task. A saved
+ * filter applies its filters to the tasks the viewer can already see, so membership of one
+ * grants access to no task.
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import {
-  canUserBeAddedAsMember,
-  isSavedFilterList,
-  SAVED_FILTER_MEMBER_ERROR,
-} from '@/lib/list-permissions'
-import { BRAND } from '@/lib/brand/config'
+import * as listPermissions from '@/lib/list-permissions'
+import { applyVirtualListFilter } from '@/lib/virtual-list-utils'
 
-describe('isSavedFilterList / canUserBeAddedAsMember (task aa4e7eb0)', () => {
-  const HUMAN = { isAIAgent: false }
-  const AGENT = { isAIAgent: true }
-  const REAL_LIST = { isVirtual: false }
-  const SAVED_FILTER = { isVirtual: true }
-
-  it('recognises a saved filter', () => {
-    expect(isSavedFilterList(SAVED_FILTER)).toBe(true)
-    expect(isSavedFilterList(REAL_LIST)).toBe(false)
-  })
-
-  it('refuses a person on a saved filter', () => {
-    expect(canUserBeAddedAsMember(HUMAN, SAVED_FILTER)).toBe(false)
-  })
-
-  it('allows an AI agent on a saved filter', () => {
-    expect(canUserBeAddedAsMember(AGENT, SAVED_FILTER)).toBe(true)
-  })
-
-  it('allows anyone on a real list — this changes nothing there', () => {
-    expect(canUserBeAddedAsMember(HUMAN, REAL_LIST)).toBe(true)
-    expect(canUserBeAddedAsMember(AGENT, REAL_LIST)).toBe(true)
-  })
-
-  it('treats an unknown agent flag as a person, so a saved filter refuses', () => {
-    // The safe direction: a caller that forgot to select `isAIAgent` gets a
-    // refusal it will notice, not a silent bypass of the rule.
-    expect(canUserBeAddedAsMember({}, SAVED_FILTER)).toBe(false)
-    expect(canUserBeAddedAsMember(undefined, SAVED_FILTER)).toBe(false)
-    expect(canUserBeAddedAsMember({ isAIAgent: null }, SAVED_FILTER)).toBe(false)
-  })
-
-  it('treats an unknown isVirtual as a real list', () => {
-    // Permissive here on purpose: a read path that did not select the column
-    // must not start refusing members on ordinary lists.
-    expect(canUserBeAddedAsMember(HUMAN, {})).toBe(true)
-    expect(canUserBeAddedAsMember(HUMAN, undefined)).toBe(true)
-  })
-
-  it('explains itself in one sentence a person can act on', () => {
-    expect(SAVED_FILTER_MEMBER_ERROR).toMatch(/saved filter/i)
-    expect(SAVED_FILTER_MEMBER_ERROR).toMatch(/AI agents/i)
+describe('the saved-filter member refusal is gone (ADEV-697)', () => {
+  it('no longer exports the rule or its message', () => {
+    expect('canUserBeAddedAsMember' in listPermissions).toBe(false)
+    expect('SAVED_FILTER_MEMBER_ERROR' in listPermissions).toBe(false)
+    expect('isSavedFilterList' in listPermissions).toBe(false)
   })
 })
 
-/**
- * The rule is enforced in the member service, which is the one place all three
- * surfaces (v1, legacy, MCP) funnel through — so a fourth caller inherits it
- * rather than having to remember it.
- */
-describe('addListMember refuses people on a saved filter (task aa4e7eb0)', () => {
+describe('addListMember on a saved filter (ADEV-697)', () => {
   beforeEach(() => vi.resetModules())
 
+  const holdsTasks = vi.fn()
+
   async function load() {
+    holdsTasks.mockResolvedValue(null)
     vi.doMock('@/lib/prisma', () => ({
-      prisma: { listMember: { create: vi.fn() } },
+      prisma: { listMember: { create: vi.fn() }, taskList: { findFirst: holdsTasks } },
     }))
     vi.doMock('@/lib/list-member-operations', () => ({
       invalidateMemberCache: vi.fn(),
@@ -92,58 +45,39 @@ describe('addListMember refuses people on a saved filter (task aa4e7eb0)', () =>
   }
 
   const savedFilter = { id: 'vl-1', name: 'Due soon', isVirtual: true }
-  const realList = { id: 'l-1', name: 'Work', isVirtual: false }
   const actor = { id: 'owner-1', name: 'Jon' }
 
-  it('throws SavedFilterMembershipError and writes nothing', async () => {
-    const { service, prisma } = await load()
-
-    await expect(
-      service.addListMember({
-        list: savedFilter,
-        member: { id: 'person-1', email: 'p@example.com', isAIAgent: false },
-        role: 'member',
-        actor,
-      })
-    ).rejects.toBeInstanceOf(service.SavedFilterMembershipError)
-
-    expect(prisma.listMember.create).not.toHaveBeenCalled()
-  })
-
-  it('lets an AI agent onto a saved filter', async () => {
+  it('adds a person to a saved filter', async () => {
     const { service, prisma } = await load()
 
     await service.addListMember({
       list: savedFilter,
-      member: { id: 'ai-agent-claude', email: `claude@${BRAND.agentEmailDomain}`, isAIAgent: true },
-      role: 'member',
-      actor,
-    })
-
-    expect(prisma.listMember.create).toHaveBeenCalledWith({
-      data: { listId: 'vl-1', userId: 'ai-agent-claude', role: 'member' },
-    })
-  })
-
-  it('still adds a person to an ordinary list', async () => {
-    const { service, prisma } = await load()
-
-    await service.addListMember({
-      list: realList,
       member: { id: 'person-1', email: 'p@example.com', isAIAgent: false },
       role: 'member',
       actor,
     })
 
     expect(prisma.listMember.create).toHaveBeenCalledWith({
-      data: { listId: 'l-1', userId: 'person-1', role: 'member' },
+      data: { listId: 'vl-1', userId: 'person-1', role: 'member' },
     })
   })
 
-  it('refuses when the caller did not say whether the member is an agent', async () => {
-    // `isAIAgent` is optional on the type, so this is the case a future caller
-    // gets wrong. It must fail loudly rather than admit a person quietly.
+  it('adds one when the caller did not say whether the member is an agent', async () => {
     const { service, prisma } = await load()
+
+    await service.addListMember({
+      list: savedFilter,
+      member: { id: 'person-1', email: 'p@example.com' },
+      role: 'member',
+      actor,
+    })
+
+    expect(prisma.listMember.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a saved filter that still has tasks connected (a populated list converted to one)', async () => {
+    const { service, prisma } = await load()
+    holdsTasks.mockResolvedValue({ id: 'vl-1' })
 
     await expect(
       service.addListMember({
@@ -152,8 +86,41 @@ describe('addListMember refuses people on a saved filter (task aa4e7eb0)', () =>
         role: 'member',
         actor,
       })
-    ).rejects.toBeInstanceOf(service.SavedFilterMembershipError)
+    ).rejects.toBeInstanceOf(service.SavedFilterHoldsTasksError)
 
+    expect(holdsTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'vl-1', isVirtual: true, tasks: { some: {} } } })
+    )
     expect(prisma.listMember.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('a saved filter does not open its project (ADEV-697)', () => {
+  it('leaves saved filters out of the sibling lists that grant status-list access', () => {
+    const where = listPermissions.listVisibilityWhere('person-1', { includePublic: false })
+    const statusClause = where.OR.find(clause => clause.listType === 'status') as {
+      project: { lists: { some: Record<string, unknown> } }
+    }
+    expect(statusClause.project.lists.some.isVirtual).toEqual({ not: true })
+    expect(listPermissions.PROJECT_ACCESS_INCLUDE.project.select.lists.where).toEqual({
+      isVirtual: { not: true },
+    })
+  })
+})
+
+describe('membership of a saved filter grants no task (ADEV-697, rule 5)', () => {
+  it('only ever narrows the tasks the viewer was already given', () => {
+    // The viewer's tasks are the ONLY input: the filter cannot produce one it was not handed.
+    const visibleToViewer = [
+      { id: 't1', title: 'mine', priority: 1, completed: false, lists: [{ id: 'l1' }] },
+      { id: 't2', title: 'also mine', priority: 3, completed: false, lists: [{ id: 'l1' }] },
+    ]
+    const savedFilter = { id: 'vl-1', isVirtual: true, filterPriority: '3' }
+
+    const shown = applyVirtualListFilter(visibleToViewer as never, savedFilter as never, 'person-1')
+
+    const givenIds = new Set(visibleToViewer.map(task => task.id))
+    expect(shown.every((task: { id: string }) => givenIds.has(task.id))).toBe(true)
+    expect(shown.length).toBeLessThanOrEqual(visibleToViewer.length)
   })
 })

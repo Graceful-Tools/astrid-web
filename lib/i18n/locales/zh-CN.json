@@ -57,6 +57,23 @@
     "deselectAll": "取消全选"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "已将 {count} 个任务添加到 {list}",
+      "addedToListOne": "已将 1 个任务添加到 {list}",
+      "deleteConfirm": "删除 {count} 个任务？",
+      "deleteConfirmOne": "删除 1 个任务？",
+      "movedToList": "已将 {count} 个任务移到 {list}",
+      "movedToListOne": "已将 1 个任务移到 {list}",
+      "nothingChanged": "没有应用任何更改",
+      "skipped": {
+        "cannotEdit": "已跳过 {count} 个任务：你无权编辑它们",
+        "cannotEditOne": "已跳过 1 个任务：你无权编辑它",
+        "needsWaitCondition": "已跳过 {count} 个任务：等待需要日期或阻塞任务",
+        "needsWaitConditionOne": "已跳过 1 个任务：等待需要日期或阻塞任务",
+        "notFound": "已跳过 {count} 个任务：它们已不在这里",
+        "notFoundOne": "已跳过 1 个任务：它已不在这里"
+      }
+    },
     "task": "任务",
     "tasks": "任务",
     "newTask": "新任务",
@@ -1848,6 +1865,11 @@
     "showLists": "显示 {name} 中的列表",
     "hideLists": "隐藏 {name} 中的列表",
     "boardAddList": "添加列表",
+    "defaultList": "默认列表",
+    "makeDefaultList": "将{name}设为默认列表",
+    "newTaskGoesTo": "新任务将添加到{name}",
+    "filterAllLists": "所有列表",
+    "viewSwitch": "项目视图",
     "boardSettings": "项目设置",
     "settingsTitle": "项目设置",
     "settingsNameLabel": "项目名称",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "排序和筛选",
     "filtersOn": "筛选已开启",
     "sortAndFiltersAreYours": "仅你可见，不会改变其他成员看到的列表。",
+    "makeDefaultForEveryone": "设为所有人的默认视图",
+    "makeDefaultForEveryoneHint": "尚未更改自己视图的成员将看到此视图。",
     "listOptions": "列表选项",
     "sortBy": "排序方式",
     "showTasks": "显示任务",

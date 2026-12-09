@@ -19,7 +19,7 @@ import {
   loadBrowserCoreRules,
   resetBrowserCoreRulesForTests,
 } from '@/lib/core-rules/browser'
-import { parseTaskInput } from '@/lib/task-manager-utils'
+import { parseTaskInput } from '@/lib/parse-task-input'
 import { isSystemListId } from '@/lib/list-permissions'
 import type { TaskList } from '@/types/task'
 

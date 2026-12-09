@@ -158,6 +158,7 @@ export const GET = withAuth(
           filterInLists: list.filterInLists,
           filterProjectField: list.filterProjectField ?? null,
           filterHiddenStatuses: list.filterHiddenStatuses ?? null,
+          followsDefaultView: list.followsDefaultView ?? false,
           defaultPriority: list.defaultPriority,
           defaultRepeating: list.defaultRepeating,
           defaultAssigneeId: list.defaultAssigneeId,

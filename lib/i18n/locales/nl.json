@@ -57,6 +57,23 @@
     "deselectAll": "Alles Deselecteren"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} taken toegevoegd aan {list}",
+      "addedToListOne": "1 taak toegevoegd aan {list}",
+      "deleteConfirm": "{count} taken verwijderen?",
+      "deleteConfirmOne": "1 taak verwijderen?",
+      "movedToList": "{count} taken verplaatst naar {list}",
+      "movedToListOne": "1 taak verplaatst naar {list}",
+      "nothingChanged": "Geen wijzigingen toegepast",
+      "skipped": {
+        "cannotEdit": "{count} taken overgeslagen: je mag ze niet bewerken",
+        "cannotEditOne": "1 taak overgeslagen: je mag hem niet bewerken",
+        "needsWaitCondition": "{count} taken overgeslagen: wachten vraagt om een datum of een blokkerende taak",
+        "needsWaitConditionOne": "1 taak overgeslagen: wachten vraagt om een datum of een blokkerende taak",
+        "notFound": "{count} taken overgeslagen: ze zijn er niet meer",
+        "notFoundOne": "1 taak overgeslagen: hij is er niet meer"
+      }
+    },
     "task": "Taak",
     "tasks": "Taken",
     "newTask": "Nieuwe taak",
@@ -1848,6 +1865,11 @@
     "showLists": "Lijsten in {name} tonen",
     "hideLists": "Lijsten in {name} verbergen",
     "boardAddList": "Lijst toevoegen",
+    "defaultList": "Standaardlijst",
+    "makeDefaultList": "Maak {name} de standaardlijst",
+    "newTaskGoesTo": "Nieuwe taken gaan naar {name}",
+    "filterAllLists": "Alle lijsten",
+    "viewSwitch": "Projectweergave",
     "boardSettings": "Projectinstellingen",
     "settingsTitle": "Projectinstellingen",
     "settingsNameLabel": "Projectnaam",
@@ -2115,6 +2137,8 @@
     "sortAndFilters": "Sorteren en filters",
     "filtersOn": "Filters staan aan",
     "sortAndFiltersAreYours": "Alleen jij ziet dit — het verandert de lijst voor niemand anders.",
+    "makeDefaultForEveryone": "Maak dit de standaard voor iedereen",
+    "makeDefaultForEveryoneHint": "Wie zijn eigen weergave niet heeft aangepast, ziet deze.",
     "listOptions": "Lijstopties",
     "sortBy": "Sorteren op",
     "showTasks": "Taken tonen",

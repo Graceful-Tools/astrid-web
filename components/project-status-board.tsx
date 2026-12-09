@@ -29,6 +29,8 @@ import { isSomeoneElsesTask } from "@/lib/task-leading-control"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
 import { useProjectFields } from "@/hooks/use-project-fields"
 import { useProjectFieldValues } from "@/hooks/use-project-field-values"
+import type { ClickModifiers } from "@/lib/selection"
+import { useCarriedColumnMove } from "@/hooks/task-manager/useCarriedColumnMove"
 import {
   githubBoardListFor,
   matchesProjectFieldFilter,
@@ -51,7 +53,7 @@ interface ProjectStatusBoardProps {
    * the full-screen view, a multi-column board floats the callout beside the
    * card (components/board-task-callout.tsx). A card never expands in place.
    */
-  onOpenTask?: (taskId: string, anchor?: HTMLElement) => void
+  onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   /** The task whose details are open, so its card reads as selected like a row. */
   selectedTaskId?: string | null
   /**
@@ -76,6 +78,7 @@ export function ProjectStatusBoard({
 }:ProjectStatusBoardProps) {
   const [optionsTaskId, setOptionsTaskId] = React.useState<string | null>(null)
   const completion = useCompletionConfirmation(currentUser?.id)
+  const carriedMove = useCarriedColumnMove({ tasks: allTasks, lists, currentUser })
 
   const projectId = getProjectIdForBoard(lists, selectedListId)
   // Custom columns live on the project (task b346e377). Undefined while the
@@ -206,6 +209,8 @@ export function ProjectStatusBoard({
   const moveTaskToColumn = (taskId: string, column: ProjectBoardColumn) => {
     const task = boardTasks.find(candidate => candidate.id === taskId)
     if (!task) return
+    // Dragging one of several selected cards carries the rest (ADEV-705).
+    if (carriedMove(taskId, column, picked => applyMove(picked, column))) return
     // Every move lands here — a drop, a touch drag, the sheet's state — so Done
     // asks once for all of them when the task is not yours (ADEV-71). Nothing
     // moves until the answer: a cancelled drop leaves the card in its column.
@@ -299,9 +304,11 @@ export function ProjectStatusBoard({
   // A card opens task details exactly as a list row does — the same handler,
   // the same detail view — and never expands in place (core DS30, AWTD-1653,
   // AITD-679). Where the details appear is the layout's call, not the board's.
-  const activateCard = (taskId: string, card: HTMLElement) => {
-    onOpenTask?.(taskId, card)
+  const activateCard = (taskId: string, card: HTMLElement, modifiers?: ClickModifiers) => {
+    onOpenTask?.(taskId, card, modifiers)
   }
+  // Shift+click reaches within a column; Cmd/Ctrl+click may add a card from any (ADEV-705).
+  const visibleIds = boardTasks.map(task => task.id)
 
   const columnTestId = (column: ProjectBoardColumn) => {
     if (column.id === VIRTUAL_INBOX_COLUMN_ID) return 'status-column-inbox'
@@ -347,6 +354,8 @@ export function ProjectStatusBoard({
             ? sortDoneColumnTasks(filterDoneSince(inColumn, doneSince))
             : column.kind === 'inbox' || column.id === 'ready' ? floatAttentionFirst(inColumn) : inColumn
 
+          const columnIds = tasksForColumn.map(task => task.id)
+
           return (
             <BoardColumn
               key={column.id}
@@ -377,6 +386,7 @@ export function ProjectStatusBoard({
                   isMobile={isOneColumn}
                   isDone={isDoneColumn}
                   onActivate={activateCard}
+                  selectionScope={{ columnIds, visibleIds }}
                   onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
                   onCopyPublic={async () => {
                     if (onCopyTask) await onCopyTask(task.id)

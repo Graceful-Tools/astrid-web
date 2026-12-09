@@ -57,6 +57,23 @@
     "deselectAll": "Tout désélectionner"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} tâches ajoutées à {list}",
+      "addedToListOne": "1 tâche ajoutée à {list}",
+      "deleteConfirm": "Supprimer {count} tâches ?",
+      "deleteConfirmOne": "Supprimer 1 tâche ?",
+      "movedToList": "{count} tâches déplacées vers {list}",
+      "movedToListOne": "1 tâche déplacée vers {list}",
+      "nothingChanged": "Aucune modification appliquée",
+      "skipped": {
+        "cannotEdit": "{count} tâches ignorées : vous ne pouvez pas les modifier",
+        "cannotEditOne": "1 tâche ignorée : vous ne pouvez pas la modifier",
+        "needsWaitCondition": "{count} tâches ignorées : l'attente demande une date ou une tâche bloquante",
+        "needsWaitConditionOne": "1 tâche ignorée : l'attente demande une date ou une tâche bloquante",
+        "notFound": "{count} tâches ignorées : elles ne sont plus là",
+        "notFoundOne": "1 tâche ignorée : elle n'est plus là"
+      }
+    },
     "task": "Tâche",
     "tasks": "Tâches",
     "newTask": "Nouvelle tâche",
@@ -1848,6 +1865,11 @@
     "showLists": "Afficher les listes de {name}",
     "hideLists": "Masquer les listes de {name}",
     "boardAddList": "Ajouter une liste",
+    "defaultList": "Liste par défaut",
+    "makeDefaultList": "Faire de {name} la liste par défaut",
+    "newTaskGoesTo": "Les nouvelles tâches vont dans {name}",
+    "filterAllLists": "Toutes les listes",
+    "viewSwitch": "Vue du projet",
     "boardSettings": "Paramètres du projet",
     "settingsTitle": "Paramètres du projet",
     "settingsNameLabel": "Nom du projet",
@@ -2113,6 +2135,8 @@
     },
     "adminSettings": "Paramètres d’administration",
     "sortAndFilters": "Tri et filtres",
+    "makeDefaultForEveryone": "Définir par défaut pour tous",
+    "makeDefaultForEveryoneHint": "Toute personne n'ayant pas modifié sa propre vue verra celle-ci.",
     "filtersOn": "Les filtres sont activés",
     "sortAndFiltersAreYours": "Vous seul voyez ces réglages : ils ne modifient la liste pour personne d'autre.",
     "listOptions": "Options de la liste",
