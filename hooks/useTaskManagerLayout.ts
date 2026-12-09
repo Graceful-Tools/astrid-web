@@ -215,8 +215,9 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear }: UseTaskManage
     },
     // Real-time drag feedback - panel follows finger
     onSwipeProgress: (deltaX) => {
-      if (isMobile && mobileView === 'task' && deltaX > 0) {
-        setTaskDetailDragOffset(deltaX)
+      if (isMobile && mobileView === 'task') {
+        // Dragging back past the start must not strand the panel at its last positive offset.
+        setTaskDetailDragOffset(Math.max(deltaX, 0))
       }
     },
     // Spring back if swipe wasn't completed
