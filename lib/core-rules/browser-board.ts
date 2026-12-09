@@ -14,6 +14,7 @@
 import { setBoardCore } from '@/lib/board-core-hook'
 import { setBoardColumnSymbolCore } from '@/lib/board-column-symbol'
 import { setListSettingsCore } from '@/lib/list-settings-layout'
+import { setProjectViewCore } from '@/lib/project-view'
 import { createLogger } from '@/lib/logger'
 import { createBoardCore } from './board-decider'
 
@@ -25,6 +26,10 @@ export function installBrowserBoard(door: {
   if (door.answers('boardColumnSymbol')) setBoardColumnSymbolCore((request) => door.runJson(request))
   // List settings' tabs and the project-source offering (ADEV-536): asked of the door directly.
   if (door.answers('listSettings')) setListSettingsCore((request) => door.runJson(request))
+  // The project view and where its new tasks go (ADEV-710): asked of the door directly.
+  if (door.answers('projectView') && door.answers('projectViewNewTask')) {
+    setProjectViewCore((request) => door.runJson(request))
+  }
   if (!door.answers('board')) return false
   const log = createLogger('core-rules-browser')
   const hook = createBoardCore(
