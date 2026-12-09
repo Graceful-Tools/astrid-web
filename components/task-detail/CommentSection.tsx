@@ -6,6 +6,7 @@ import { BRAND } from '@/lib/brand/config'
 import { foldCompletionStreaks, isSystemComment } from "@/lib/completion-streak"
 import { StreakRow } from "@/components/task-detail/StreakRow"
 import { useState, useRef, useMemo, useCallback, useEffect } from "react"
+import { useCommentFocus } from "@/hooks/use-comment-focus"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -133,6 +134,7 @@ export function CommentSection({
   const [localReplyUploadError, setLocalReplyUploadError] = useState<string | null>(null)
   const [isRefreshingDesktop, setIsRefreshingDesktop] = useState(false)
   const commentsContainerRef = useRef<HTMLDivElement>(null)
+  useCommentFocus(task.id, task.comments)
   // Fetch Astrid agent for mention autocomplete
   const [defaultAgent, setDefaultAgent] = useState<User | null>(null)
   useEffect(() => {
@@ -697,7 +699,7 @@ export function CommentSection({
           }
           const comment = entry.comment as any
           return (
-          <div key={comment.id}>
+          <div key={comment.id} data-comment-id={comment.id}>
             {renderChatBubble(comment)}
 
             {/* Replies as nested bubbles */}

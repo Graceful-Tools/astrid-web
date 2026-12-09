@@ -260,6 +260,20 @@ export interface Task {
   attentionReason?: string | null
   attentionAt?: Date | string | null
   /**
+   * Who is working this open Doing task (ADEV-676/733). Drawn through core's row
+   * (lib/core-rules/working-core.ts), never from these fields in TypeScript.
+   */
+  working?: {
+    agentName?: string | null
+    device?: string | null
+    session?: string | null
+    sessionUrl?: string | null
+    since: string
+    live: boolean
+    heartbeatAt?: string | null
+    commentId?: string | null
+  } | null
+  /**
    * Human-readable id, e.g. "AWTD-142" (AWTD-1016). Minted while the task is
    * on a project list and kept after it leaves. Whether it DISPLAYS is
    * `shouldShowTaskIdentifier` in lib/task-identifier-links.ts, never ad hoc.

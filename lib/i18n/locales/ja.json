@@ -264,7 +264,9 @@
       "attentionAgentStalled": "エージェントが完了せずに停止 · {age}",
       "attentionAgentWakeCapped": "エージェント同士が起こし合っていました · {age}",
       "attentionAgentQuestion": "新しい質問",
-      "attentionWaitingOnYou": "あなたを待っています · {age}"
+      "attentionWaitingOnYou": "あなたを待っています · {age}",
+      "workingInProgress": "進行中 · {age}",
+      "workingWaitingToLand": "反映待ち · {age}"
     },
     "dropToPlaceFirst": "ここにドロップして最初のタスクを配置",
     "decision": {

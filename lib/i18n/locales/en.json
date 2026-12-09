@@ -264,7 +264,9 @@
       "attentionAgentStalled": "Agent stopped without finishing · {age}",
       "attentionAgentWakeCapped": "Agents kept waking each other · {age}",
       "attentionAgentQuestion": "New question",
-      "attentionWaitingOnYou": "Waiting on you · {age}"
+      "attentionWaitingOnYou": "Waiting on you · {age}",
+      "workingInProgress": "In progress · {age}",
+      "workingWaitingToLand": "Waiting to land · {age}"
     },
     "dropToPlaceFirst": "Drop here to place the first task",
     "decision": {

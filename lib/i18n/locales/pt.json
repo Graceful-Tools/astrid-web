@@ -264,7 +264,9 @@
       "attentionAgentStalled": "O agente parou sem terminar · {age}",
       "attentionAgentWakeCapped": "Os agentes ficaram acordando uns aos outros · {age}",
       "attentionAgentQuestion": "Nova pergunta",
-      "attentionWaitingOnYou": "Aguardando você · {age}"
+      "attentionWaitingOnYou": "Aguardando você · {age}",
+      "workingInProgress": "Em andamento · {age}",
+      "workingWaitingToLand": "Aguardando integração · {age}"
     },
     "dropToPlaceFirst": "Solte aqui para posicionar a primeira tarefa",
     "decision": {
