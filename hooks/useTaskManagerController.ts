@@ -45,12 +45,10 @@ import type { UseTaskManagerControllerProps } from "@/hooks/task-manager/control
 import { WAITING_PROMPT_OFFLINE } from "@/lib/waiting-prompt-offline"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import { useBulkSelection } from "@/hooks/task-manager/useBulkSelection"
-import { useSelectedProjectId } from "@/hooks/use-selected-project"
-import { useBulkTaskActions } from "@/hooks/task-manager/useBulkTaskActions"
-import { useCarriedListDrop } from "@/hooks/task-manager/useCarriedListDrop"
-import { canUserEditTask } from "@/lib/list-permissions"
+import { useBulkEditing } from "@/hooks/task-manager/useBulkEditing"
+import type { useCarriedListDrop } from "@/hooks/task-manager/useCarriedListDrop"
+import { navigateToTask } from "@/hooks/task-manager/useTaskSelection"
 import type { ClickModifiers } from "@/lib/selection"
-const NO_TASK_IDS: readonly string[] = []
 // On demand, not in the first load (AWTD-1593); offline the chunk cannot load, and the edit goes as asked.
 const waitingPrompt = () => import("@/lib/waiting-prompt").catch(() => WAITING_PROMPT_OFFLINE)
 import { postponeTaskDueDate, shiftTaskDueDate } from "@/lib/date-comparison"
@@ -186,13 +184,6 @@ export function useTaskManagerController({
     finalFilteredTasks: [], // Will be updated with filtered tasks below
     finalTasks: listState.finalTasks
   })
-
-  // Sync selection state with temp state (since we had to bootstrap them)
-  useEffect(() => {
-    if (selectionState.selectedTaskId !== tempSelectedTaskId) {
-      // Keep them in sync - selection state is the source of truth after initial render
-    }
-  }, [selectionState.selectedTaskId, tempSelectedTaskId])
 
   // Use selection state as the canonical source
   const selectedTaskId = tempSelectedTaskId
@@ -346,14 +337,7 @@ export function useTaskManagerController({
   }, [listState.finalTasks, selectedTaskId])
 
   // Bulk edit extends the selection (ADEV-705); `selectedTaskId` stays its focus.
-  // The project board draws every task of the project, not the filtered list, so a selection made
-  // there is only pruned of tasks that no longer exist.
-  const projectBoardOpen = Boolean(useSelectedProjectId())
-  const displayedTaskIds = useMemo(
-    () => (projectBoardOpen ? listState.tasks : finalFilteredTasks).map(task => task.id),
-    [projectBoardOpen, listState.tasks, finalFilteredTasks],
-  )
-  const bulkSelection = useBulkSelection({ focusId: selectedTaskId, setFocusId: setSelectedTaskId, displayedIds: displayedTaskIds })
+  const bulkSelection = useBulkSelection({ focusId: selectedTaskId, setFocusId: setSelectedTaskId, tasks: listState.tasks, filteredTasks: finalFilteredTasks })
 
   // Task operations hook
   const newTaskOperations = useTaskOperations({
@@ -1217,32 +1201,7 @@ export function useTaskManagerController({
     const currentIndex = finalFilteredTasks.findIndex(task => task.id === selectedTaskId)
     const nextIndex = currentIndex < finalFilteredTasks.length - 1 ? currentIndex + 1 : 0
     const nextTask = finalFilteredTasks[nextIndex]
-    if (nextTask) {
-      // Navigate to task
-      setSelectedTaskId(nextTask.id)
-
-      document.querySelectorAll('[data-task-id]').forEach(el => {
-        if (el instanceof HTMLElement) {
-          el.style.pointerEvents = 'none'
-          setTimeout(() => { el.style.pointerEvents = '' }, 0)
-        }
-      })
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const taskElement = document.querySelector(`[data-task-id="${nextTask.id}"]`) as HTMLElement
-          if (taskElement) {
-            setSelectedTaskElement(taskElement)
-            setSelectedTaskRect(taskElement.getBoundingClientRect())
-            isKeyboardScrollingRef.current = true
-            taskElement.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest', inline: 'nearest' })
-            setTimeout(() => {
-              isKeyboardScrollingRef.current = false
-            }, 500)
-          }
-        })
-      })
-    }
+    if (nextTask) navigateToTask(nextTask.id, setSelectedTaskId, setSelectedTaskElement, setSelectedTaskRect, isKeyboardScrollingRef)
   }, [finalFilteredTasks, selectedTaskId, setSelectedTaskId, setSelectedTaskElement, setSelectedTaskRect, isKeyboardScrollingRef])
 
   const handleSelectPreviousTask = useCallback(() => {
@@ -1250,47 +1209,8 @@ export function useTaskManagerController({
     const currentIndex = finalFilteredTasks.findIndex(task => task.id === selectedTaskId)
     const prevIndex = currentIndex > 0 ? currentIndex - 1 : finalFilteredTasks.length - 1
     const prevTask = finalFilteredTasks[prevIndex]
-    if (prevTask) {
-      setSelectedTaskId(prevTask.id)
-
-      document.querySelectorAll('[data-task-id]').forEach(el => {
-        if (el instanceof HTMLElement) {
-          el.style.pointerEvents = 'none'
-          setTimeout(() => { el.style.pointerEvents = '' }, 0)
-        }
-      })
-
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          const taskElement = document.querySelector(`[data-task-id="${prevTask.id}"]`) as HTMLElement
-          if (taskElement) {
-            setSelectedTaskElement(taskElement)
-            setSelectedTaskRect(taskElement.getBoundingClientRect())
-            isKeyboardScrollingRef.current = true
-            taskElement.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest', inline: 'nearest' })
-            setTimeout(() => {
-              isKeyboardScrollingRef.current = false
-            }, 500)
-          }
-        })
-      })
-    }
+    if (prevTask) navigateToTask(prevTask.id, setSelectedTaskId, setSelectedTaskElement, setSelectedTaskRect, isKeyboardScrollingRef)
   }, [finalFilteredTasks, selectedTaskId, setSelectedTaskId, setSelectedTaskElement, setSelectedTaskRect, isKeyboardScrollingRef])
-
-  // Shift+arrow grows the selection a task at a time; Escape returns to one (ADEV-705).
-  const handleExtendSelection = useCallback((direction: 'up' | 'down') => {
-    const next = bulkSelection.gesture({ kind: 'step', direction })
-    if (!next?.focus) return
-    requestAnimationFrame(() => {
-      document.querySelector(`[data-task-id="${next.focus}"]`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest', inline: 'nearest' })
-    })
-  }, [bulkSelection])
-
-  /** True when it did something, so Escape is only taken from the page when there was a selection to collapse. */
-  const handleClearSelection = useCallback(() => {
-    if (!bulkSelection.isMultiple) return false
-    return bulkSelection.gesture({ kind: 'clear' }) !== null
-  }, [bulkSelection])
 
   const handleToggleTaskPanel = useCallback(() => {
     if (selectedTaskId) {
@@ -1320,64 +1240,52 @@ export function useTaskManagerController({
   const { request: requestCompletion, dialog: completionConfirmationDialog } = useCompletionConfirmation(effectiveSession?.user?.id)
   // With several selected, the shortcuts below act on all of them (ADEV-705): core plans which
   // tasks each reaches, and a task the person cannot edit is skipped and reported.
-  const canEditSelected = useCallback((task: Task) => {
-    const list = task.lists?.[0] || listState.lists.find(l => l.id === navigationState.selectedListId)
-    return list ? canUserEditTask(effectiveSession?.user, task, list) : true
-  }, [listState.lists, navigationState.selectedListId, effectiveSession?.user])
-  carriedListDropRef.current = useCarriedListDrop({
+  const { actions: bulkActions, handleExtendSelection, handleClearSelection, handleDeleteSelection } = useBulkEditing({
+    selection: bulkSelection,
+    selectedTaskId,
     tasks: listState.tasks,
     lists: listState.lists,
     selectedListId: navigationState.selectedListId,
-    selectedIds: bulkSelection.isMultiple ? bulkSelection.selectedIds : NO_TASK_IDS,
-    canEdit: canEditSelected,
-    operations: taskOperationsRef,
-    setTasks: listState.setTasks,
-  })
-  const bulkActions = useBulkTaskActions({
-    selectedIds: bulkSelection.selectedIds,
-    tasks: listState.tasks,
-    canEdit: canEditSelected,
+    user: effectiveSession?.user,
     updateTask: handleUpdateTask,
     deleteTask: handleDeleteTask,
+    operations: taskOperationsRef,
+    setTasks: listState.setTasks,
+    carriedListDropRef,
   })
   const handleCompleteTask = useCallback(() => {
-    if (bulkSelection.isMultiple) void bulkActions.complete()
+    if (bulkSelection.isMultiple) void bulkActions.run({ kind: 'complete' })
     else if (selectedTask) requestCompletion(selectedTask, () => { void handleToggleTaskComplete(selectedTask.id) })
   }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleToggleTaskComplete, requestCompletion])
 
-  const handleDeleteSelection = useCallback(() => {
-    if (bulkSelection.isMultiple) bulkActions.requestDelete()
-    else if (selectedTaskId) void handleDeleteTask(selectedTaskId)
-  }, [bulkSelection.isMultiple, bulkActions, selectedTaskId, handleDeleteTask])
-
   const handlePostponeTask = useCallback(async () => {
-    if (bulkSelection.isMultiple) { await bulkActions.postpone(); return }
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'postpone' }); return }
     if (!selectedTask) return
     await handleUpdateTask({ ...selectedTask, ...postponeTaskDueDate(selectedTask.dueDateTime, !!selectedTask.isAllDay) })
   }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleRemoveDueDate = useCallback(async () => {
-    if (bulkSelection.isMultiple) { await bulkActions.removeDueDate(); return }
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'removeDueDate' }); return }
     if (!selectedTask) return
     const updatedTask = { ...selectedTask, dueDateTime: null, isAllDay: false }
     await handleUpdateTask(updatedTask)
   }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleSetPriority = useCallback(async (priority: 0 | 1 | 2 | 3) => {
-    if (bulkSelection.isMultiple) { await bulkActions.setPriority(priority); return }
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'setPriority', priority }); return }
     if (!selectedTask) return
     const updatedTask = { ...selectedTask, priority }
     await handleUpdateTask(updatedTask)
   }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleMakeDueDateEarlier = useCallback(async () => {
-    if (bulkSelection.isMultiple) { await bulkActions.makeDueDateEarlier(); return }
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'dueDateEarlier' }); return }
     if (!selectedTask) return
     await handleUpdateTask({ ...selectedTask, ...shiftTaskDueDate(selectedTask.dueDateTime, !!selectedTask.isAllDay, -1) })
   }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
 
   const handleMakeDueDateLater = useCallback(async () => {
-    if (bulkSelection.isMultiple) { await bulkActions.makeDueDateLater(); return }
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'dueDateLater' }); return }
     if (!selectedTask) return
     await handleUpdateTask({ ...selectedTask, ...shiftTaskDueDate(selectedTask.dueDateTime, !!selectedTask.isAllDay, 1) })
   }, [bulkSelection.isMultiple, bulkActions, selectedTask, handleUpdateTask])
@@ -1407,7 +1315,7 @@ export function useTaskManagerController({
   }, [selectedTask, selectedTaskId, setSelectedTaskId])
 
   const handleAssignToNoOne = useCallback(async () => {
-    if (bulkSelection.isMultiple) { await bulkActions.assignToNoOne(); return }
+    if (bulkSelection.isMultiple) { await bulkActions.run({ kind: 'assignToNoOne' }); return }
     if (!selectedTask) return
     const updatedTask = { ...selectedTask, assigneeId: null }
     await handleUpdateTask(updatedTask)
@@ -1596,9 +1504,7 @@ export function useTaskManagerController({
     // Keyboard shortcut handlers
     handleSelectNextTask,
     handleSelectPreviousTask,
-    handleExtendSelection,
-    handleClearSelection,
-    handleDeleteSelection,
+    bulkShortcutHandlers: { onExtendSelection: handleExtendSelection, onClearSelection: handleClearSelection, onDeleteTask: handleDeleteSelection },
     bulkSelectedIds: bulkSelection.selectedIds,
     bulkDeleteDialog: bulkActions.deleteDialog,
     handleToggleTaskPanel,

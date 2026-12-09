@@ -9,7 +9,7 @@
  */
 
 import { act, renderHook } from '@testing-library/react'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
@@ -22,7 +22,8 @@ const DISPLAYED = ['a', 'b', 'c', 'd', 'e']
 /** The controller's side of the contract: it owns the single `selectedTaskId`, which the hook follows. */
 function useHarness(initialFocus: string, displayedIds: string[]) {
   const [focusId, setFocusId] = useState(initialFocus)
-  return { focusId, setFocusId, ...useBulkSelection({ focusId, setFocusId, displayedIds }) }
+  const shown = useMemo(() => displayedIds.map(id => ({ id })), [displayedIds])
+  return { focusId, setFocusId, ...useBulkSelection({ focusId, setFocusId, tasks: shown, filteredTasks: shown }) }
 }
 
 describe('ADEV-705 useBulkSelection', () => {

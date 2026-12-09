@@ -42,7 +42,6 @@ import { useSlideCloseAnimation } from "@/hooks/task-manager/useSlideCloseAnimat
 import { useTaskManagerLayoutRouter } from "@/hooks/task-manager/useTaskManagerLayoutRouter"
 import type { useFilterState } from "@/hooks/useFilterState"
 import type { TaskManagerControllerReturn } from "@/hooks/task-manager/controller-contract"
-import type { ClickModifiers } from "@/lib/selection"
 
 export interface TaskManagerViewModel {
   // Data from controller
@@ -180,7 +179,7 @@ export interface TaskManagerViewModel {
 
   // Business logic methods
   loadData: () => Promise<void>
-  handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: ClickModifiers) => void
+  handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: import('@/lib/selection').ClickModifiers) => void
   handleUpdateTask: (task: Task) => void
   handleLocalUpdateTask: (task: Task) => void
   handleToggleTaskComplete: (taskId: string) => Promise<void>
@@ -230,9 +229,8 @@ export interface TaskManagerViewModel {
   // Keyboard shortcut handlers
   handleSelectNextTask: () => void
   handleSelectPreviousTask: () => void
-  handleExtendSelection: (direction: 'up' | 'down') => void
-  handleClearSelection: () => boolean
-  handleDeleteSelection: () => void
+  /** Shift+arrow, Escape and Delete when several tasks are selected (ADEV-705). */
+  bulkShortcutHandlers: Pick<KeyboardShortcutHandlers, 'onExtendSelection' | 'onClearSelection' | 'onDeleteTask'>
   handleToggleTaskPanel: () => void
   handleCycleListFilters: () => void
   handleJumpToDate: () => void
@@ -414,9 +412,7 @@ const TaskManagerView = memo(function TaskManagerView({
   handleListImageClick,
   handleSelectNextTask,
   handleSelectPreviousTask,
-  handleExtendSelection,
-  handleClearSelection,
-  handleDeleteSelection,
+  bulkShortcutHandlers,
   handleToggleTaskPanel,
   handleCycleListFilters,
   handleJumpToDate,
@@ -552,10 +548,6 @@ const TaskManagerView = memo(function TaskManagerView({
     autoOpenedSidebarRef.current = false
   }, [handleTaskDragEnd, showMobileSidebar, setShowMobileSidebar])
 
-  // Refs for calculating task panel position
-  // Refs are now passed as props from parent component
-  // (removed local ref creation to use refs from useTaskManagerLayout)
-
   // Where the list-view details pane sits (ADEV-288: measured from the main column).
   useTaskPanePositionMeasure({ taskManagerRef, open: Boolean(selectedTaskId || settingsSubPage), is1Column, is2Column, is3Column, showHamburgerMenu, isBoardMode, isSettingsActive, setTaskPanePosition })
 
@@ -563,14 +555,12 @@ const TaskManagerView = memo(function TaskManagerView({
   const keyboardShortcutHandlers: KeyboardShortcutHandlers = {
     onSelectNextTask: handleSelectNextTask,
     onSelectPreviousTask: handleSelectPreviousTask,
-    onExtendSelection: handleExtendSelection,
-    onClearSelection: handleClearSelection,
     onToggleTaskPanel: handleToggleTaskPanel,
     onCycleListFilters: handleCycleListFilters,
     onJumpToDate: handleJumpToDate,
     onNewTask: handleNewTask,
     onCompleteTask: handleCompleteTask,
-    onDeleteTask: handleDeleteSelection,
+    ...bulkShortcutHandlers,
     onPostponeTask: handlePostponeTask,
     onRemoveDueDate: handleRemoveDueDate,
     onSetPriority: handleSetPriority,
@@ -859,7 +849,7 @@ const TaskManagerView = memo(function TaskManagerView({
             handleLeaveList={handleLeaveList}
             handleQuickTaskKeyDown={handleQuickTaskKeyDown}
             handleAddTaskButtonClick={handleAddTaskButtonClick}
-            handleTaskClick={async (taskId: string, taskElement?: HTMLElement, modifiers?: ClickModifiers) => handleTaskClick(taskId, taskElement, modifiers)}
+            handleTaskClick={async (taskId: string, taskElement?: HTMLElement, modifiers?: Parameters<typeof handleTaskClick>[2]) => handleTaskClick(taskId, taskElement, modifiers)}
             handleUpdateTask={handleUpdateTask}
             handleToggleTaskComplete={handleToggleTaskComplete}
             handleQuickCreateTask={handleQuickCreateTask}

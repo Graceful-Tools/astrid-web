@@ -57,6 +57,23 @@
     "deselectAll": "Alles Deselecteren"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} taken toegevoegd aan {list}",
+      "addedToListOne": "1 taak toegevoegd aan {list}",
+      "deleteConfirm": "{count} taken verwijderen?",
+      "deleteConfirmOne": "1 taak verwijderen?",
+      "movedToList": "{count} taken verplaatst naar {list}",
+      "movedToListOne": "1 taak verplaatst naar {list}",
+      "nothingChanged": "Geen wijzigingen toegepast",
+      "skipped": {
+        "cannotEdit": "{count} taken overgeslagen: je mag ze niet bewerken",
+        "cannotEditOne": "1 taak overgeslagen: je mag hem niet bewerken",
+        "needsWaitCondition": "{count} taken overgeslagen: wachten vraagt om een datum of een blokkerende taak",
+        "needsWaitConditionOne": "1 taak overgeslagen: wachten vraagt om een datum of een blokkerende taak",
+        "notFound": "{count} taken overgeslagen: ze zijn er niet meer",
+        "notFoundOne": "1 taak overgeslagen: hij is er niet meer"
+      }
+    },
     "task": "Taak",
     "tasks": "Taken",
     "newTask": "Nieuwe taak",

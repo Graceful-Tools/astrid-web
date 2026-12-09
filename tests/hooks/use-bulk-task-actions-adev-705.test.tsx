@@ -48,14 +48,14 @@ describe('ADEV-705 useBulkTaskActions', () => {
 
   it('sets one priority on every selected task, in selection order', async () => {
     const { hook, updateTask } = setup(['c', 'a', 'b'])
-    await act(async () => { await hook.result.current.setPriority(3) })
+    await act(async () => { await hook.result.current.run({ kind: 'setPriority', priority: 3 }) })
     expect(updateTask.mock.calls.map(([t]) => [t.id, t.priority])).toEqual([['c', 3], ['a', 3], ['b', 3]])
     expect(toast).not.toHaveBeenCalled()
   })
 
   it('skips a task the person cannot edit and says so once', async () => {
     const { hook, updateTask } = setup(['a', 'b', 'c'], t => t.id !== 'b')
-    await act(async () => { await hook.result.current.setPriority(2) })
+    await act(async () => { await hook.result.current.run({ kind: 'setPriority', priority: 2 }) })
     expect(updateTask.mock.calls.map(([t]) => t.id)).toEqual(['a', 'c'])
     expect(toast).toHaveBeenCalledTimes(1)
     expect(toast.mock.calls[0][0].title).toBe('tasks.bulk.skipped.cannotEditOne 1')
@@ -63,33 +63,33 @@ describe('ADEV-705 useBulkTaskActions', () => {
 
   it('skips a selected task that is no longer in the cache', async () => {
     const { hook, updateTask } = setup(['a', 'gone'])
-    await act(async () => { await hook.result.current.setPriority(1) })
+    await act(async () => { await hook.result.current.run({ kind: 'setPriority', priority: 1 }) })
     expect(updateTask.mock.calls.map(([t]) => t.id)).toEqual(['a'])
     expect(toast.mock.calls[0][0].title).toBe('tasks.bulk.skipped.notFoundOne 1')
   })
 
   it('completes them all, and reopens them all once every one is done', async () => {
     const first = setup(['a', 'b'])
-    await act(async () => { await first.hook.result.current.complete() })
+    await act(async () => { await first.hook.result.current.run({ kind: 'complete' }) })
     expect(first.updateTask.mock.calls.map(([t]) => t.completed)).toEqual([true, true])
 
     const done = [task('a', { completed: true }), task('b', { completed: true })]
     const updateTask = vi.fn()
     const { result } = renderHook(() => useBulkTaskActions({ selectedIds: ['a', 'b'], tasks: done, canEdit: () => true, updateTask, deleteTask: vi.fn() }))
-    await act(async () => { await result.current.complete() })
+    await act(async () => { await result.current.run({ kind: 'complete' }) })
     expect(updateTask.mock.calls.map(([t]) => t.completed)).toEqual([false, false])
   })
 
   it('removes the due date from each selected task', async () => {
     const { hook, updateTask } = setup(['a', 'b'])
-    await act(async () => { await hook.result.current.removeDueDate() })
+    await act(async () => { await hook.result.current.run({ kind: 'removeDueDate' }) })
     expect(updateTask.mock.calls.map(([t]) => t.dueDateTime)).toEqual([null, null])
   })
 
   it('does nothing before core can answer', async () => {
     resetBrowserCoreRulesForTests(null)
     const { hook, updateTask } = setup(['a', 'b'])
-    await act(async () => { await hook.result.current.setPriority(3) })
+    await act(async () => { await hook.result.current.run({ kind: 'setPriority', priority: 3 }) })
     expect(updateTask).not.toHaveBeenCalled()
   })
 
@@ -97,7 +97,8 @@ describe('ADEV-705 useBulkTaskActions', () => {
     const { hook, deleteTask } = setup(['a', 'b', 'c'])
     act(() => hook.result.current.requestDelete())
     const { unmount } = render(<>{hook.result.current.deleteDialog}</>)
-    expect(screen.getByText('tasks.bulk.deleteConfirm 3')).toBeTruthy()
+    // The dialog is loaded when it is first asked for.
+    expect(await screen.findByText('tasks.bulk.deleteConfirm 3')).toBeTruthy()
     expect(deleteTask).not.toHaveBeenCalled()
     await act(async () => { fireEvent.click(screen.getByText('common.delete')) })
     expect(deleteTask.mock.calls.map(([id]) => id)).toEqual(['a', 'b', 'c'])

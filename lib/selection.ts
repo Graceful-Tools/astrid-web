@@ -61,22 +61,6 @@ export interface ClickModifiers {
   visibleIds?: readonly string[]
 }
 
-type Translate = (key: string, replacements?: Record<string, string>) => string
-
-/** The locale files make a plural with a `One` key beside the key (`copied` / `copiedOne`). */
-export function countedCopy(t: Translate, key: string, count: number, replacements: Record<string, string> = {}): string {
-  return t(count === 1 ? `${key}One` : key, { ...replacements, count: String(count) })
-}
-
-/**
- * The one line that says how many were skipped and why, or null when none were. Core hands back
- * the grouped reasons; the wording is ours (`tasks.bulk.skipped.<reason>`, plural by count).
- */
-export function skippedNoticeLine(plan: SelectionPlan, t: Translate): string | null {
-  if (!plan.notice) return null
-  return plan.notice.reasons.map(({ reason, count }) => countedCopy(t, `tasks.bulk.skipped.${reason}`, count)).join("; ")
-}
-
 export const EMPTY_SELECTION: SelectionState = { ids: [], anchor: null, focus: null }
 
 /** A selection of exactly this task. */
@@ -84,7 +68,8 @@ export function selectionOf(id: string): SelectionState {
   return id ? { ids: [id], anchor: id, focus: id } : EMPTY_SELECTION
 }
 
-function ask<T>(kind: 'selection' | 'selectionPlan', body: Record<string, unknown>): T | null {
+/** One question to core's door; null while it is not there or when it cannot answer. */
+export function askCore<T>(kind: 'selection' | 'selectionPlan', body: Record<string, unknown>): T | null {
   const door = browserCoreRules()
   if (!door?.answers(kind)) return null
   try {
@@ -105,10 +90,5 @@ export function stepSelection(
   displayed: readonly string[],
   visible?: readonly string[],
 ): SelectionState | null {
-  return ask<SelectionState>('selection', { selection, gesture, displayed, ...(visible ? { visible } : {}) })
-}
-
-/** Which of `targets` the action reaches, and which it skips. */
-export function planSelection(action: SelectionAction, targets: readonly SelectionTarget[]): SelectionPlan | null {
-  return ask<SelectionPlan>('selectionPlan', { action, targets })
+  return askCore<SelectionState>('selection', { selection, gesture, displayed, ...(visible ? { visible } : {}) })
 }

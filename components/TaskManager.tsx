@@ -467,9 +467,7 @@ export function TaskManager({
       // Keyboard shortcut handlers
       handleSelectNextTask={controller.handleSelectNextTask}
       handleSelectPreviousTask={controller.handleSelectPreviousTask}
-      handleExtendSelection={controller.handleExtendSelection}
-      handleClearSelection={controller.handleClearSelection}
-      handleDeleteSelection={controller.handleDeleteSelection}
+      bulkShortcutHandlers={controller.bulkShortcutHandlers}
       handleToggleTaskPanel={controller.handleToggleTaskPanel}
       handleCycleListFilters={controller.handleCycleListFilters}
       handleJumpToDate={controller.handleJumpToDate}

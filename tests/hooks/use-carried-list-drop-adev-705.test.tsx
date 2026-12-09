@@ -35,7 +35,7 @@ const task = (id: string) => ({ id, title: id, lists: [home] }) as unknown as Ta
 const TASKS = [task('a'), task('b'), task('c')]
 
 function setup(selectedIds: string[], canEdit: (t: Task) => boolean = () => true) {
-  const updateTaskLists = vi.fn(async (id: string) => task(id))
+  const updateTaskLists = vi.fn(async (id: string, _listIds: string[]) => task(id))
   const setTasks = vi.fn()
   const drop = renderHook(() =>
     useCarriedListDrop({

@@ -55,10 +55,11 @@ describe('ADEV-705 dragging a selected card onto a column', () => {
   })
   afterEach(() => resetBrowserCoreRulesForTests())
 
-  it('moves every selected card, in selection order', () => {
+  // The cards move once the actions module has loaded, a tick after the drop is taken.
+  it('moves every selected card, in selection order', async () => {
     const move = vi.fn()
     expect(carried(['b', 'a', 'd'])('a', { id: 'doing' }, move)).toBe(true)
-    expect(move.mock.calls.map(([t]) => t.id)).toEqual(['b', 'a', 'd'])
+    await vi.waitFor(() => expect(move.mock.calls.map(([t]) => t.id)).toEqual(['b', 'a', 'd']))
     expect(toast).not.toHaveBeenCalled()
   })
 
@@ -73,14 +74,14 @@ describe('ADEV-705 dragging a selected card onto a column', () => {
     expect(carried([])('a', { id: 'doing' }, move)).toBe(false)
   })
 
-  it('skips a card the person cannot edit and says so once', () => {
+  it('skips a card the person cannot edit and says so once', async () => {
     const move = vi.fn()
     expect(carried(['a', 'c'])('a', { id: 'doing' }, move)).toBe(true)
+    await vi.waitFor(() => expect(toast.mock.calls.map(([t]) => t.title)).toEqual(['tasks.bulk.skipped.cannotEditOne 1']))
     expect(move.mock.calls.map(([t]) => t.id)).toEqual(['a'])
-    expect(toast.mock.calls.map(([t]) => t.title)).toEqual(['tasks.bulk.skipped.cannotEditOne 1'])
   })
 
-  it('moves into Waiting only the cards that have a date to wait for', () => {
+  it('moves into Waiting only the cards that have a date to wait for', async () => {
     const move = vi.fn()
     const later = new Date(Date.now() + 86_400_000).toISOString()
     const wrapper = ({ children }: { children: React.ReactNode }) => <BulkSelectionProvider ids={['a', 'b']}>{children}</BulkSelectionProvider>
@@ -89,7 +90,7 @@ describe('ADEV-705 dragging a selected card onto a column', () => {
       { wrapper },
     ).result.current
     expect(hook('a', { id: 'waiting' }, move)).toBe(true)
+    await vi.waitFor(() => expect(toast.mock.calls.map(([t]) => t.title)).toEqual(['tasks.bulk.skipped.needsWaitConditionOne 1']))
     expect(move.mock.calls.map(([t]) => t.id)).toEqual(['b'])
-    expect(toast.mock.calls.map(([t]) => t.title)).toEqual(['tasks.bulk.skipped.needsWaitConditionOne 1'])
   })
 })

@@ -57,6 +57,23 @@
     "deselectAll": "Alle abwählen"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "{count} Aufgaben zu {list} hinzugefügt",
+      "addedToListOne": "1 Aufgabe zu {list} hinzugefügt",
+      "deleteConfirm": "{count} Aufgaben löschen?",
+      "deleteConfirmOne": "1 Aufgabe löschen?",
+      "movedToList": "{count} Aufgaben nach {list} verschoben",
+      "movedToListOne": "1 Aufgabe nach {list} verschoben",
+      "nothingChanged": "Keine Änderungen vorgenommen",
+      "skipped": {
+        "cannotEdit": "{count} Aufgaben übersprungen: Du darfst sie nicht bearbeiten",
+        "cannotEditOne": "1 Aufgabe übersprungen: Du darfst sie nicht bearbeiten",
+        "needsWaitCondition": "{count} Aufgaben übersprungen: Zum Warten braucht es ein Datum oder eine blockierende Aufgabe",
+        "needsWaitConditionOne": "1 Aufgabe übersprungen: Zum Warten braucht es ein Datum oder eine blockierende Aufgabe",
+        "notFound": "{count} Aufgaben übersprungen: Sie sind nicht mehr vorhanden",
+        "notFoundOne": "1 Aufgabe übersprungen: Sie ist nicht mehr vorhanden"
+      }
+    },
     "task": "Aufgabe",
     "tasks": "Aufgaben",
     "newTask": "Neue Aufgabe",

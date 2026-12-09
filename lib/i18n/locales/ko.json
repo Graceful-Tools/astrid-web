@@ -57,6 +57,23 @@
     "deselectAll": "모두 해제"
   },
   "tasks": {
+    "bulk": {
+      "addedToList": "작업 {count}개를 {list}에 추가했습니다",
+      "addedToListOne": "작업 1개를 {list}에 추가했습니다",
+      "deleteConfirm": "작업 {count}개를 삭제할까요?",
+      "deleteConfirmOne": "작업 1개를 삭제할까요?",
+      "movedToList": "작업 {count}개를 {list}(으)로 이동했습니다",
+      "movedToListOne": "작업 1개를 {list}(으)로 이동했습니다",
+      "nothingChanged": "적용된 변경 사항이 없습니다",
+      "skipped": {
+        "cannotEdit": "작업 {count}개를 건너뛰었습니다: 편집할 수 없습니다",
+        "cannotEditOne": "작업 1개를 건너뛰었습니다: 편집할 수 없습니다",
+        "needsWaitCondition": "작업 {count}개를 건너뛰었습니다: 대기하려면 날짜 또는 막고 있는 작업이 필요합니다",
+        "needsWaitConditionOne": "작업 1개를 건너뛰었습니다: 대기하려면 날짜 또는 막고 있는 작업이 필요합니다",
+        "notFound": "작업 {count}개를 건너뛰었습니다: 더 이상 없습니다",
+        "notFoundOne": "작업 1개를 건너뛰었습니다: 더 이상 없습니다"
+      }
+    },
     "task": "작업",
     "tasks": "작업",
     "newTask": "새 작업",

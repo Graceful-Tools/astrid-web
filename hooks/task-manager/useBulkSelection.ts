@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react"
+import { useSelectedProjectId } from "@/hooks/use-selected-project"
 import {
   selectionOf,
   stepSelection,
@@ -10,10 +11,9 @@ export interface UseBulkSelectionProps {
   /** The single selected task (`selectedTaskId`): the focus, which the detail pane shows. */
   focusId: string
   setFocusId: (id: string) => void
-  /** The tasks as displayed in the one list or board column the gesture is made in. */
-  displayedIds: readonly string[]
-  /** Every task on screen, so cmd/ctrl+click can add a card from another board column. */
-  visibleIds?: readonly string[]
+  /** Every task loaded, and the ones the list shows after its filters. */
+  tasks: readonly { id: string }[]
+  filteredTasks: readonly { id: string }[]
 }
 
 export interface UseBulkSelectionReturn {
@@ -34,8 +34,12 @@ export interface UseBulkSelectionReturn {
  * any other way of selecting (a plain click, j/k, opening a link) returns to one without anyone
  * having to reset this.
  */
-export function useBulkSelection({ focusId, setFocusId, displayedIds, visibleIds }: UseBulkSelectionProps): UseBulkSelectionReturn {
+export function useBulkSelection({ focusId, setFocusId, tasks, filteredTasks }: UseBulkSelectionProps): UseBulkSelectionReturn {
   const [extended, setExtended] = useState<SelectionState | null>(null)
+  // The project board draws every task of the project, not the filtered list, so a selection made
+  // there is only pruned of tasks that no longer exist.
+  const projectBoardOpen = Boolean(useSelectedProjectId())
+  const displayedIds = useMemo(() => (projectBoardOpen ? tasks : filteredTasks)?.map(task => task.id) ?? [], [projectBoardOpen, tasks, filteredTasks])
 
   const current = useMemo<SelectionState>(() => {
     if (!extended || extended.focus !== focusId) return selectionOf(focusId)
@@ -44,13 +48,13 @@ export function useBulkSelection({ focusId, setFocusId, displayedIds, visibleIds
     return stepSelection(extended, { kind: "refresh" }, displayedIds) ?? extended
   }, [extended, focusId, displayedIds])
 
-  const gesture = useCallback<UseBulkSelectionReturn["gesture"]>((next, displayed = displayedIds, visible = visibleIds) => {
+  const gesture = useCallback<UseBulkSelectionReturn["gesture"]>((next, displayed = displayedIds, visible) => {
     const answer = stepSelection(current, next, displayed, visible)
     if (!answer) return null
     setExtended(answer)
     setFocusId(answer.focus ?? "")
     return answer
-  }, [current, displayedIds, visibleIds, setFocusId])
+  }, [current, displayedIds, setFocusId])
 
   return { selectedIds: current.ids, isMultiple: current.ids.length > 1, gesture }
 }

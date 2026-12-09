@@ -9,7 +9,8 @@ import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
 import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
-import { planSelection, stepSelection, type SelectionState } from '@/lib/selection'
+import { planSelection } from '@/lib/bulk-selection-actions'
+import { stepSelection, type SelectionState } from '@/lib/selection'
 
 const PACKAGE_DIR = path.join(process.cwd(), 'packages', 'astrid-rules')
 const core = loadCoreRulesFrom(PACKAGE_DIR)

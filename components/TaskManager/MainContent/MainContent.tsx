@@ -40,7 +40,6 @@ import { CopyListButton } from "../CopyListButton"
 import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ListHeaderSidebarToggle, ListHeaderChatToggle } from "./ListHeaderActions"
 import { ListDescriptionBlock } from "./ListDescriptionBlock"
 import type { ColumnCount } from "@/lib/layout-detection"
-import type { ClickModifiers } from "@/lib/selection"
 
 interface MainContentProps {
   // Layout and responsive props
@@ -144,7 +143,7 @@ interface MainContentProps {
   handleLeaveList: (list: TaskList, isOwnerLeaving?: boolean) => Promise<void>
   handleQuickTaskKeyDown: (e: React.KeyboardEvent) => void
   handleAddTaskButtonClick: () => void
-  handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: ClickModifiers) => Promise<void>
+  handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: import("@/lib/selection").ClickModifiers) => Promise<void>
   handleUpdateTask: (task: Task) => void
   handleToggleTaskComplete: (taskId: string) => Promise<void>
   handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[] }) => Promise<string | null>
