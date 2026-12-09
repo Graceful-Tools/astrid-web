@@ -82,7 +82,7 @@ describe('the existing ways of seeing a list are untouched (AWTD-1193)', () => {
   it('still covers a board’s status lists via its shared domain lists', () => {
     expect(clauses()).toEqual(
       expect.arrayContaining([
-        { listType: 'status', project: { lists: { some: { listMembers: { some: { userId: 'u1' } } } } } },
+        { listType: 'status', project: { lists: { some: { isVirtual: { not: true }, listMembers: { some: { userId: 'u1' } } } } } },
       ]),
     )
   })

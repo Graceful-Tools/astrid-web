@@ -33,7 +33,10 @@ export function useListDefaultView({ signedIn, lists, setLists, reload, toast }:
       `/api/v1/lists/${listId}`,
       action === 'set' ? setDefaultViewBody(list) : returnToDefaultViewBody(),
     ).catch(() => null)
-    const result = response?.ok ? unwrapList<TaskList>(await response.json()) : null
+    const payload = response?.ok ? await response.json() : null
+    // Offline the write is queued and answered with { queued: true }: pending, not failed.
+    if (payload?.queued === true) return
+    const result = payload ? unwrapList<TaskList>(payload) : null
     if (result) return setLists(prev => prev.map(l => (l.id === result.id ? result : l)))
     await reload()
     toast({ title: "Error", description: "Failed to update the list's default view.", variant: "destructive" })

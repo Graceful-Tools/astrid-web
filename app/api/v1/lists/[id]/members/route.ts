@@ -8,7 +8,12 @@
 import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
-import { addListMember } from '@/services/list-member.service'
+import {
+  addListMember,
+  assertSavedFilterHoldsNoTasks,
+  SAVED_FILTER_HOLDS_TASKS_BODY,
+  SavedFilterHoldsTasksError,
+} from '@/services/list-member.service'
 import { isListAdminOrOwner } from '@/lib/list-member-utils'
 import { sendListInvitationEmail } from '@/lib/email'
 import { randomBytes } from 'crypto'
@@ -298,6 +303,15 @@ export const POST = withAuth<RouteContext>(
         { error: 'User is already a member of this list' },
         { status: 400 }
       )
+    }
+
+    try {
+      await assertSavedFilterHoldsNoTasks(list.id)
+    } catch (error) {
+      if (error instanceof SavedFilterHoldsTasksError) {
+        return NextResponse.json(SAVED_FILTER_HOLDS_TASKS_BODY, { status: 409 })
+      }
+      throw error
     }
 
     await addListMember({

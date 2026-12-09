@@ -47,7 +47,10 @@ vi.mock('@/services/task.service', () => ({ updateTaskWithSideEffects }))
 // Accepting a list invitation is announced the member service's way — caches
 // and list_member_added — instead of silently (spec §5.2 step 6).
 const { announceListMemberAdded } = vi.hoisted(() => ({ announceListMemberAdded: vi.fn() }))
-vi.mock('@/services/list-member.service', () => ({ announceListMemberAdded }))
+vi.mock('@/services/list-member.service', () => ({
+  announceListMemberAdded,
+  assertSavedFilterHoldsNoTasks: vi.fn().mockResolvedValue(undefined),
+}))
 
 vi.mock('@/lib/redis', () => ({
   RedisCache: {

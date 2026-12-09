@@ -100,6 +100,33 @@ function audience(list: MemberListContext): string[] {
   return getListMemberIds(list as never)
 }
 
+/** A saved filter that still has tasks connected to it cannot take members (ADEV-697). */
+export class SavedFilterHoldsTasksError extends Error {
+  readonly code = 'SAVED_FILTER_HOLDS_TASKS'
+  constructor() {
+    super('This saved filter still has tasks connected to it. Remove them before sharing it.')
+  }
+}
+
+/**
+ * Sharing a saved filter shares its rule, never tasks. Membership of a list grants its tasks, so
+ * a saved filter that was converted from a populated list must be emptied first; a real saved
+ * filter holds none (production had 0 of 387 on 2026-12-08).
+ */
+export async function assertSavedFilterHoldsNoTasks(listId: string): Promise<void> {
+  const held = await prisma.taskList.findFirst({
+    where: { id: listId, isVirtual: true, tasks: { some: {} } },
+    select: { id: true },
+  })
+  if (held) throw new SavedFilterHoldsTasksError()
+}
+
+/** The refusal as a response body, for routes that answer before calling the service. */
+export const SAVED_FILTER_HOLDS_TASKS_BODY = {
+  error: 'This saved filter still has tasks connected to it. Remove them before sharing it.',
+  code: 'SAVED_FILTER_HOLDS_TASKS',
+} as const
+
 /**
  * Add a member: write, invalidate their cache, tell everyone.
  *
@@ -113,6 +140,8 @@ export async function addListMember(args: {
   actor: MemberActor
 }): Promise<void> {
   const { list, member, role, actor } = args
+
+  await assertSavedFilterHoldsNoTasks(list.id)
 
   await prisma.listMember.create({
     data: { listId: list.id, userId: member.id, role },

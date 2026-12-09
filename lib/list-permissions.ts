@@ -195,7 +195,12 @@ export const PROJECT_ACCESS_INCLUDE = {
       // Sibling lists' members, so a board's status lists can inherit access
       // from the domain lists people are actually shared on (task 142e4dd9).
       // Small: a project has one domain list today.
-      lists: { select: { id: true, listMembers: { select: { userId: true } } } },
+      // Saved filters are left out: a member of one (ADEV-697) shares a view, not
+      // the project's lists, so it must not open its status lists.
+      lists: {
+        where: { isVirtual: { not: true } },
+        select: { id: true, listMembers: { select: { userId: true } } },
+      },
     },
   },
 } as const
@@ -257,7 +262,7 @@ export function listVisibilityWhere(
     // the status-list branch of astrid-core's listAccess; the two must agree.
     {
       listType: "status",
-      project: { lists: { some: { listMembers: { some: { userId } } } } },
+      project: { lists: { some: { isVirtual: { not: true }, listMembers: { some: { userId } } } } },
     },
     // A GitHub label's list is visible to anyone who can see a task carrying
     // that label (AWTD-1193). It is owned by whoever's board met the label

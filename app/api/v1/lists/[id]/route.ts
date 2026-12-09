@@ -312,8 +312,24 @@ export const PUT = withAuth<RouteContext>(
     // keys rode along are not written, and their row goes once the list is updated below, so
     // they follow what the list now holds (the admin who just set it included).
     const { viewPreferences } = splitListViewPreferences(body)
+    //
+    // A save that only repeats what the caller already sees (a rename that round-trips the whole
+    // list) is not a change of view, so it must not give them a row and stop them following the
+    // default.
     if (!returnsToDefault && Object.keys(viewPreferences).length > 0) {
-      await saveListViewPreferences({ userId: auth.userId, listId: id, preferences: viewPreferences })
+      const ownRow = await prisma.userListViewPreference?.findUnique({
+        where: { userId_listId: { userId: auth.userId, listId: id } },
+        select: { id: true },
+      })
+      const repeatsDefault = Object.entries(viewPreferences).every(
+        ([field, value]) => {
+          const stored = (existingList as Record<string, unknown>)[field]
+          return (stored === undefined || stored === null ? null : String(stored)) === value
+        }
+      )
+      if (ownRow || !repeatsDefault) {
+        await saveListViewPreferences({ userId: auth.userId, listId: id, preferences: viewPreferences })
+      }
     }
 
     let list

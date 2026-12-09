@@ -25,9 +25,12 @@ describe('the saved-filter member refusal is gone (ADEV-697)', () => {
 describe('addListMember on a saved filter (ADEV-697)', () => {
   beforeEach(() => vi.resetModules())
 
+  const holdsTasks = vi.fn()
+
   async function load() {
+    holdsTasks.mockResolvedValue(null)
     vi.doMock('@/lib/prisma', () => ({
-      prisma: { listMember: { create: vi.fn() } },
+      prisma: { listMember: { create: vi.fn() }, taskList: { findFirst: holdsTasks } },
     }))
     vi.doMock('@/lib/list-member-operations', () => ({
       invalidateMemberCache: vi.fn(),
@@ -70,6 +73,38 @@ describe('addListMember on a saved filter (ADEV-697)', () => {
     })
 
     expect(prisma.listMember.create).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a saved filter that still has tasks connected (a populated list converted to one)', async () => {
+    const { service, prisma } = await load()
+    holdsTasks.mockResolvedValue({ id: 'vl-1' })
+
+    await expect(
+      service.addListMember({
+        list: savedFilter,
+        member: { id: 'person-1', email: 'p@example.com' },
+        role: 'member',
+        actor,
+      })
+    ).rejects.toBeInstanceOf(service.SavedFilterHoldsTasksError)
+
+    expect(holdsTasks).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { id: 'vl-1', isVirtual: true, tasks: { some: {} } } })
+    )
+    expect(prisma.listMember.create).not.toHaveBeenCalled()
+  })
+})
+
+describe('a saved filter does not open its project (ADEV-697)', () => {
+  it('leaves saved filters out of the sibling lists that grant status-list access', () => {
+    const where = listPermissions.listVisibilityWhere('person-1', { includePublic: false })
+    const statusClause = where.OR.find(clause => clause.listType === 'status') as {
+      project: { lists: { some: Record<string, unknown> } }
+    }
+    expect(statusClause.project.lists.some.isVirtual).toEqual({ not: true })
+    expect(listPermissions.PROJECT_ACCESS_INCLUDE.project.select.lists.where).toEqual({
+      isVirtual: { not: true },
+    })
   })
 })
 

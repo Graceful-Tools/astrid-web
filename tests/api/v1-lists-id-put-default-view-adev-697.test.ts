@@ -180,6 +180,14 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
     expect(prefs().deleteMany).not.toHaveBeenCalled()
   })
 
+  it('a rename that repeats the default back does not end following it', async () => {
+    actAs(MEMBER)
+    const res = await put({ name: 'Renamed', sortBy: (list as any).sortBy ?? null })
+
+    expect(res.status).toBe(200)
+    expect(prefs().upsert).not.toHaveBeenCalled()
+  })
+
   it('says whether the caller follows the default', async () => {
     actAs(MEMBER)
     const following = await (await put({ resetView: true })).json()

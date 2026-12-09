@@ -341,7 +341,7 @@ describe('/api/lists - List Defaults', () => {
             // its domain lists — how boards are actually shared (task 142e4dd9).
             {
               listType: "status",
-              project: { lists: { some: { listMembers: { some: { userId: mockSession.user.id } } } } },
+              project: { lists: { some: { isVirtual: { not: true }, listMembers: { some: { userId: mockSession.user.id } } } } },
             },
             // A GitHub label's list is visible through a task the viewer can
             // already see, rather than through ListMember rows (AWTD-1193).
