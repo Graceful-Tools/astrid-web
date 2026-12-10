@@ -5,7 +5,7 @@
  * task is not sent back twice or treated as still awaiting its deploy.
  */
 import { describe, it, expect } from 'vitest'
-import { reworkReason, reworkComment, REWORK_MARKER, type ReworkCandidate } from '@/scripts/lib/pr-rework'
+import { reworkReason, reworkComment, baseRedNote, REWORK_MARKER, type ReworkCandidate } from '@/scripts/lib/pr-rework'
 import { isAwaitingDeploy } from '@/scripts/lib/doing-release'
 import { mergeCardForHead, MERGE_APPROVAL_REQUEST } from '@/scripts/lib/cloud-handoff'
 
@@ -144,5 +144,30 @@ describe('mergeCardForHead (ADEV-491)', () => {
   it('is false for a card posted by anyone but the task\'s assignee, or for another PR', () => {
     expect(mergeCardForHead({ prNumber: 1149, headSha: HEAD, task, comments: [card(HEAD, 'ai-agent-codex')] })).toBe(false)
     expect(mergeCardForHead({ prNumber: 1150, headSha: HEAD, task, comments: [card(HEAD)] })).toBe(false)
+  })
+})
+
+describe('reworkReason when the check is red on the base branch (ADEV-773)', () => {
+  const red = [{ name: 'build', bucket: 'pass' }, { name: 'consumer pins', bucket: 'fail' }]
+
+  it('holds the PR instead of sending it back when the failing check is red on main too', () => {
+    expect(reworkReason(pr({ checks: red, redOnBase: ['consumer pins'] }))).toBeNull()
+  })
+
+  it('still sends it back when another check is red only on the PR', () => {
+    expect(reworkReason(pr({ checks: [...red, { name: 'e2e', bucket: 'fail' }], redOnBase: ['consumer pins'] })))
+      .toBe('its checks finished red (e2e)')
+  })
+
+  it('never excuses the security review, even when main has a red run of that name', () => {
+    const checks = [{ name: 'agent-security-review', bucket: 'fail' }]
+    expect(reworkReason(pr({ checks, redOnBase: ['agent-security-review'] })))
+      .toBe('its checks finished red (agent-security-review)')
+    expect(baseRedNote(pr({ checks, redOnBase: ['agent-security-review'] }))).toBeNull()
+  })
+
+  it('names the check as red on main, not this PR', () => {
+    expect(baseRedNote(pr({ checks: red, redOnBase: ['consumer pins'] }))).toBe('consumer pins red on main, not this PR')
+    expect(baseRedNote(pr({ checks: red }))).toBeNull()
   })
 })

@@ -28,6 +28,8 @@ import orchestrationFixture from '@/packages/astrid-rules/fixtures/orchestration
 /** A pull request as `gh pr list --json` reports it, plus its checks. */
 export interface PullRequestSummary {
   headRefOid?: string
+  /** ADEV-773: checks whose latest run on the base branch is red too (see `readBaseRedChecks`). */
+  redOnBase?: string[]
   /** Revalidated against the current Astrid handoff, not merely a PR body. */
   cloudHandoffValid?: boolean
   /** ADEV-778: why the handoff marker does not name the head, when known. */
@@ -954,4 +956,29 @@ export function readPrChecks(gh: (args: string[]) => string, args: string[]): Pr
     }
   }
   return read('name,bucket,workflow') ?? read('name,bucket') ?? []
+}
+
+/**
+ * ADEV-773: names of the checks whose latest run on the base branch's head is red, so a PR whose
+ * same-named check is red was not the one to break it. Only asked for when some check is red.
+ * `repo` is `owner/name`; omit it for the current repo. A failed read answers none (the PR is
+ * then judged on its own checks, as before).
+ */
+export function readBaseRedChecks(
+  gh: (args: string[]) => string,
+  checks: PrCheck[],
+  repo = '{owner}/{repo}',
+  base = 'main',
+): string[] {
+  if (!checks.some(check => check.bucket === 'fail' || check.bucket === 'cancel')) return []
+  try {
+    const raw = gh(['api', `repos/${repo}/commits/${base}/check-runs?per_page=100`,
+      '--jq', '[.check_runs[] | {name, conclusion}]'])
+    const runs = JSON.parse(raw) as Array<{ name: string; conclusion: string | null }>
+    // A cancelled run is not red work (superseded, or no runner), so it excuses nothing.
+    const failed = ['failure', 'timed_out', 'startup_failure']
+    return [...new Set(runs.filter(r => r.conclusion && failed.includes(r.conclusion)).map(r => r.name))]
+  } catch {
+    return []
+  }
 }
