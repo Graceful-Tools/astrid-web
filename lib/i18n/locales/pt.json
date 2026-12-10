@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title} vence às {time}",
       "overdueTitle": "Tarefa atrasada",
       "overdueBody": "{title} está atrasada",
+      "waitingTitle": "{name} está aguardando você",
       "mentionTitle": "{name} mencionou você",
       "mentionBody": "\"{excerpt}\" em {task}",
       "commentTitle": "Novo comentário na sua tarefa",

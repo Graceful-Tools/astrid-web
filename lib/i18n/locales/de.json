@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title} ist um {time} fällig",
       "overdueTitle": "Aufgabe überfällig",
       "overdueBody": "{title} ist überfällig",
+      "waitingTitle": "{name} wartet auf dich",
       "mentionTitle": "{name} hat dich erwähnt",
       "mentionBody": "„{excerpt}“ in {task}",
       "commentTitle": "Neuer Kommentar zu deiner Aufgabe",

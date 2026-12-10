@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title} vence a las {time}",
       "overdueTitle": "Tarea vencida",
       "overdueBody": "{title} está vencida",
+      "waitingTitle": "{name} está esperando tu respuesta",
       "mentionTitle": "{name} te mencionó",
       "mentionBody": "\"{excerpt}\" en {task}",
       "commentTitle": "Nuevo comentario en tu tarea",
