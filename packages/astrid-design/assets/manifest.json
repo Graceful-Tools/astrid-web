@@ -59,6 +59,42 @@
       "name": "agent-openclaw",
       "owner": "Astrid. A placeholder drawing (an orange lobster) for OpenClaw agents and custom agents with no image of their own; not OpenClaw's own mark.",
       "sha256": "704f0a5570cde561141b5863d789f0323bad0e8166e3f7038d925290119138b8"
+    },
+    {
+      "file": "board-state/board-state-ideas.svg",
+      "name": "board-state-ideas",
+      "owner": "Astrid. The board column header symbols, drawn for astrid-ios (ADEV-483, ADEV-511) on a 24-unit canvas: line art stroked in currentColor (the theme's muted ink). The colour and movement are drawn over the art by each client, not in it (DS40): Ready's bottom light filled in `success` with a glow, a `warning` glow behind Ideas' bulb and a lit filament inside it, Waiting's sand falling in the ink, Doing's gear turning.",
+      "sha256": "b10576de52c4bbda9126fefaaf9785e4e2aabd081f52489272b5b2b63458bf54"
+    },
+    {
+      "file": "board-state/board-state-ready.svg",
+      "name": "board-state-ready",
+      "owner": "Astrid. The board column header symbols, drawn for astrid-ios (ADEV-483, ADEV-511) on a 24-unit canvas: line art stroked in currentColor (the theme's muted ink). The colour and movement are drawn over the art by each client, not in it (DS40): Ready's bottom light filled in `success` with a glow, a `warning` glow behind Ideas' bulb and a lit filament inside it, Waiting's sand falling in the ink, Doing's gear turning.",
+      "sha256": "f53b2f14366cef683799c548652da4d51547628b5703ee482fcbe4e86d1978bb"
+    },
+    {
+      "file": "board-state/board-state-doing.svg",
+      "name": "board-state-doing",
+      "owner": "Astrid. The board column header symbols, drawn for astrid-ios (ADEV-483, ADEV-511) on a 24-unit canvas: line art stroked in currentColor (the theme's muted ink). The colour and movement are drawn over the art by each client, not in it (DS40): Ready's bottom light filled in `success` with a glow, a `warning` glow behind Ideas' bulb and a lit filament inside it, Waiting's sand falling in the ink, Doing's gear turning.",
+      "sha256": "30e780f5fd2a52f99cd8693df5ee334bdbbd5f2038c9dbbd219787c8fe8e6e06"
+    },
+    {
+      "file": "board-state/board-state-waiting.svg",
+      "name": "board-state-waiting",
+      "owner": "Astrid. The board column header symbols, drawn for astrid-ios (ADEV-483, ADEV-511) on a 24-unit canvas: line art stroked in currentColor (the theme's muted ink). The colour and movement are drawn over the art by each client, not in it (DS40): Ready's bottom light filled in `success` with a glow, a `warning` glow behind Ideas' bulb and a lit filament inside it, Waiting's sand falling in the ink, Doing's gear turning.",
+      "sha256": "5795ab1a4a9fa9475781f2cb94594098f3c053c7bf3dd8fb8a7479633d668dad"
+    },
+    {
+      "file": "board-state/board-state-results.svg",
+      "name": "board-state-results",
+      "owner": "Astrid. The board column header symbols, drawn for astrid-ios (ADEV-483, ADEV-511) on a 24-unit canvas: line art stroked in currentColor (the theme's muted ink). The colour and movement are drawn over the art by each client, not in it (DS40): Ready's bottom light filled in `success` with a glow, a `warning` glow behind Ideas' bulb and a lit filament inside it, Waiting's sand falling in the ink, Doing's gear turning.",
+      "sha256": "ed76b77d19b2af88e98d8d627a641c684632f75f8344cd7e07f9235c31754cb9"
+    },
+    {
+      "file": "board-state/board-state-done.svg",
+      "name": "board-state-done",
+      "owner": "Astrid. The board column header symbols, drawn for astrid-ios (ADEV-483, ADEV-511) on a 24-unit canvas: line art stroked in currentColor (the theme's muted ink). The colour and movement are drawn over the art by each client, not in it (DS40): Ready's bottom light filled in `success` with a glow, a `warning` glow behind Ideas' bulb and a lit filament inside it, Waiting's sand falling in the ink, Doing's gear turning.",
+      "sha256": "b1c431dc7c4c4e4921816d1f131f063cd0693fd1b69216bff7ed1422ad9922a6"
     }
   ],
   "version": 1
