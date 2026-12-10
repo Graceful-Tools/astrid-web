@@ -22,6 +22,7 @@ import { BRAND_COPY } from '@/lib/brand/copy'
 import { AUTH_PROVIDER_KINDS } from '@/lib/brand/auth-providers'
 import { SERVER_API_LEVEL } from '@/lib/api-level'
 import { goalSignalsOffering } from '@/lib/goal-signal-services'
+import { speechOffering } from '@/lib/speech-model'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,6 +31,7 @@ export async function GET() {
   // nothing, so the common case adds no bytes at all and clients keep their built-in
   // set — the endpoint carries what DIFFERS, not the whole voice. Task 97208a72.
   const hasBrandCopy = Object.keys(BRAND_COPY).length > 0
+  const speech = speechOffering()
 
   return NextResponse.json(
     {
@@ -75,6 +77,10 @@ export async function GET() {
       // What goal signals offers here (ADEV-269). Empty lists and false mean
       // "offer nothing", so a client shows only what exists. Absent reads as off.
       goalSignals: goalSignalsOffering(),
+      // Where the on-device speech model for voice add-task comes from (ADEV-768). Absent
+      // means this deployment offers none, and clients show no mic. The client downloads
+      // it only after the person agrees; audio never reaches this server.
+      ...(speech ? { speech } : {}),
       // The brand this deployment presents itself as. TEXT ONLY, and deliberately so:
       // one mobile binary can point at several deployments, so the brand cannot be a
       // purely build-time value on the client any more than the capability set could be.
