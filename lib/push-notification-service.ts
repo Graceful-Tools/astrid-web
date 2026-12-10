@@ -9,6 +9,7 @@ import type { PrismaClient } from '@prisma/client'
 import { createLogger } from '@/lib/logger'
 import { getUserNotificationTranslator, type NotificationTranslator } from '@/lib/i18n/user-locale'
 import type { Locale } from '@/lib/i18n/config'
+import { apnsConfigFromEnv, sendApns } from '@/lib/apns'
 
 const log = createLogger('push-notification-service')
 
@@ -95,6 +96,11 @@ export class PushNotificationService {
         },
       })
 
+      // Apple devices (ADEV-798) get the same push; never fails the web-push path.
+      await this.deliverToApple(userId, payload).catch(err =>
+        log.error({ err }, 'APNs delivery failed')
+      )
+
       if (subscriptions.length === 0) {
         log.info(`No active push subscriptions found for user ${userId}`)
         return
@@ -109,6 +115,24 @@ export class PushNotificationService {
       log.error({ err: error }, 'Error sending push notifications:')
       throw error
     }
+  }
+
+  private async deliverToApple(userId: string, payload: PushNotificationPayload): Promise<void> {
+    const config = apnsConfigFromEnv()
+    if (!config) return
+    const devices = await this.prisma.apnsDeviceToken.findMany({ where: { userId, isActive: true } })
+    await Promise.allSettled(
+      devices.map(async device => {
+        try {
+          const result = await sendApns(config, device, payload)
+          if (!result.ok && result.invalidToken) {
+            await this.prisma.apnsDeviceToken.update({ where: { id: device.id }, data: { isActive: false } })
+          }
+        } catch (err) {
+          log.error({ err }, `Failed to send APNs push to device ${device.id}`)
+        }
+      })
+    )
   }
 
   private async sendToSubscription(subscription: any, payload: PushNotificationPayload): Promise<void> {
