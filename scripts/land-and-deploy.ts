@@ -67,8 +67,8 @@ import {
   type CorePullRequestState,
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
-import { coreReworkReason, neverStarted, reworkComment, reworkReason } from './lib/pr-rework'
-import { readPrChecks, type PrCheck } from './lib/land-and-deploy'
+import { baseRedNote, coreReworkReason, neverStarted, reworkComment, reworkReason } from './lib/pr-rework'
+import { readBaseRedChecks, readPrChecks, type PrCheck } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
 import { boardTasksUrl } from './lib/board-read-url'
 import { loadScriptEnv } from './lib/load-env'
@@ -500,7 +500,12 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     }
 
     const patches = needsWorkflowPatches(pr.files) ? readPatches(args => run('gh', args), '{owner}/{repo}', pr.number) : undefined
-    return { ...resolved, patches, checks: readPrChecks(args => run('gh', args), [String(pr.number)]) }
+    const checks = readPrChecks(args => run('gh', args), [String(pr.number)])
+    // ADEV-773: a check red on main too is not this PR's fault; it is held, not sent back.
+    const redOnBase = readBaseRedChecks(args => run('gh', args), checks)
+    const note = baseRedNote({ number: pr.number, headRefName: pr.headRefName, checks, redOnBase })
+    if (note) log(`  #${pr.number}: ${note}`)
+    return { ...resolved, patches, checks, redOnBase }
   })
 }
 
@@ -726,6 +731,9 @@ async function landAndCompleteCore(
       }
       resolved.checks = readPrChecks(gh, [String(pr.number), '--repo', repo])
       resolved.checks = markUnacquired(gh, [String(pr.number), '--repo', repo], resolved.checks)
+      resolved.redOnBase = readBaseRedChecks(gh, resolved.checks, repo)
+      const baseNote = baseRedNote(resolved)
+      if (baseNote) log(`  ${ref(pr.number)}: ${baseNote}`)
       // ADEV-741: a live core handoff that cannot land goes back to its agent, as a web PR does.
       const reason = coreReworkReason(resolved, { valid, current: isAwaitingMerge(comments) })
       if (reason) coreRework.push({ pr: resolved, reason, task })

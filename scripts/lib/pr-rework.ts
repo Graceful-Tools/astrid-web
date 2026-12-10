@@ -42,6 +42,8 @@ export interface ReworkCandidate {
    * The failed security review it asks the owner to overrule then does not send the task back.
    */
   mergeCardForHead?: boolean
+  /** ADEV-773: names of checks whose latest run on the base branch is red, so the PR did not break them. */
+  redOnBase?: string[]
 }
 
 /** Why this PR must go back to its agent, or null when it should simply wait or land. */
@@ -56,9 +58,18 @@ export function reworkReason(pr: ReworkCandidate): string | null {
     pr.mergeCardForHead === true && check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW
   // ADEV-741: a job cancelled with no runner is not red work; core's rerun-unacquired.yml re-runs it.
   const failing = checks.filter(check =>
-    (check.bucket === 'fail' || check.bucket === 'cancel') && !check.unacquired && !awaitingCard(check))
+    (check.bucket === 'fail' || check.bucket === 'cancel') && !check.unacquired && !awaitingCard(check) &&
+    !pr.redOnBase?.includes(check.name))
   if (failing.length) return `its checks finished red (${failing.map(check => check.name).join(', ')})`
   return null
+}
+
+/** ADEV-773: the log line for a PR held because its red checks are red on the base branch too, else null. */
+export function baseRedNote(pr: ReworkCandidate): string | null {
+  const names = (pr.checks ?? [])
+    .filter(check => (check.bucket === 'fail' || check.bucket === 'cancel') && pr.redOnBase?.includes(check.name))
+    .map(check => check.name)
+  return names.length ? `${names.join(', ')} red on main, not this PR` : null
 }
 
 /**
