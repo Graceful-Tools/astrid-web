@@ -113,6 +113,7 @@ model User {
   projectMemberships           ProjectMember[]            @relation("ProjectMembership")
   projectBoardViews            ProjectBoardView[]
   pushSubscriptions            PushSubscription[]
+  apnsDeviceTokens             ApnsDeviceToken[]
   reminderQueue                ReminderQueue[]
   reminderSettings             ReminderSettings?
   webhookConfig                UserWebhookConfig?
@@ -1082,6 +1083,25 @@ model PushSubscription {
   @@unique([userId, endpoint])
   @@index([userId, isActive])
   @@index([endpoint])
+}
+
+/// ADEV-798: an Apple device's APNs token, one row per (user, token).
+model ApnsDeviceToken {
+  id          String   @id @default(cuid())
+  userId      String
+  token       String
+  /// "production" or "sandbox" — Xcode debug builds get sandbox tokens.
+  environment String   @default("production")
+  platform    String   @default("ios")
+  /// The app's bundle id, which APNs requires as the apns-topic.
+  bundleId    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, token])
+  @@index([userId, isActive])
 }
 
 model MCPToken {
