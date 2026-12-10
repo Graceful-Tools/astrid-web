@@ -474,6 +474,13 @@ credential and payer and no personal fallback. It is built but parked, inert beh
 `ASTRID_RUNTIME_BINDING_RESOLVER` and `ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS`. See the
 [runtime binding partner guide](./architecture/RUNTIME_BINDING_PARTNER_GUIDE.md).
 
+**Voice add-task's speech model** (ADEV-768). The apps transcribe speech on the device with a
+WhisperKit model they download only after the person agrees, from the address your server
+names in `speech` on `/api/v1/capabilities`. A partner brand offers none by default, so its
+users are never sent to a third party and see no mic. Set `ASTRID_SPEECH_MODEL` to JSON
+`{ endpoint, repo, variant, sizeBytes }` to offer a model, from your own Hugging Face–style
+mirror if you like.
+
 Clients learn all of this from **`GET /api/v1/capabilities`** rather than assuming, since
 one mobile build can point at several deployments.
 
