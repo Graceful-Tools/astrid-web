@@ -43,9 +43,9 @@ describe('stylesheets animate with the motion tokens (AWTD-1574)', () => {
     )
   })
 
-  it('the drawer reads the drawer token, so the tap guard still waits for the panel', () => {
+  it('the drawer reads motion tokens: medium for speed (ADEV-809), the drawer curve', () => {
     const css = read('styles', 'components.css')
-    expect(css).toContain('--ios-drawer-duration: var(--astrid-motion-drawer-duration);')
+    expect(css).toContain('--ios-drawer-duration: var(--astrid-motion-medium-duration);')
     expect(css).toContain('--ios-drawer-ease: var(--astrid-motion-drawer-ease);')
   })
 
