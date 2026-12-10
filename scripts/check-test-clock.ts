@@ -20,6 +20,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { globSync } from 'glob'
+import { toPosixPath } from './lib/posix-path'
 
 export const BASELINE_PATH = path.join(__dirname, 'test-clock-baseline.json')
 
@@ -45,7 +46,8 @@ function scan(): Record<string, number> {
     ...globSync(['tests/**/*.{test,spec}.{ts,tsx}', 'e2e/**/*.spec.ts', 'services/**/*.test.ts', 'packages/**/*.test.ts'], {
       nodir: true,
       ignore: '**/node_modules/**',
-    }),
+      // The baseline's keys are posix; Windows glob matches are not (ADEV-810).
+    }).map(file => toPosixPath(file)),
     ...(extra ? globSync('*.{test,spec}.{ts,tsx}', { nodir: true, cwd: extra, absolute: true }) : []),
   ]
   const counts: Record<string, number> = {}
