@@ -159,6 +159,13 @@ describe('reworkReason when the check is red on the base branch (ADEV-773)', () 
       .toBe('its checks finished red (e2e)')
   })
 
+  it('never excuses the security review, even when main has a red run of that name', () => {
+    const checks = [{ name: 'agent-security-review', bucket: 'fail' }]
+    expect(reworkReason(pr({ checks, redOnBase: ['agent-security-review'] })))
+      .toBe('its checks finished red (agent-security-review)')
+    expect(baseRedNote(pr({ checks, redOnBase: ['agent-security-review'] }))).toBeNull()
+  })
+
   it('names the check as red on main, not this PR', () => {
     expect(baseRedNote(pr({ checks: red, redOnBase: ['consumer pins'] }))).toBe('consumer pins red on main, not this PR')
     expect(baseRedNote(pr({ checks: red }))).toBeNull()

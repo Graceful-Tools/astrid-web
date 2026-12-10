@@ -46,6 +46,15 @@ export interface ReworkCandidate {
   redOnBase?: string[]
 }
 
+/**
+ * ADEV-773: a red check is excused only when main is red on the same name. The security review is
+ * never excused: it judges this diff, so main being red says nothing about it.
+ */
+function excusedByBase(pr: ReworkCandidate, check: { name: string }): boolean {
+  if (check.name === SECURITY_REVIEW_CHECK) return false
+  return pr.redOnBase?.includes(check.name) === true
+}
+
 /** Why this PR must go back to its agent, or null when it should simply wait or land. */
 export function reworkReason(pr: ReworkCandidate): string | null {
   if (!pr.headRefName.startsWith('agent/') || pr.cloudHandoffValid !== true || pr.handoffCurrent !== true) return null
@@ -59,7 +68,7 @@ export function reworkReason(pr: ReworkCandidate): string | null {
   // ADEV-741: a job cancelled with no runner is not red work; core's rerun-unacquired.yml re-runs it.
   const failing = checks.filter(check =>
     (check.bucket === 'fail' || check.bucket === 'cancel') && !check.unacquired && !awaitingCard(check) &&
-    !pr.redOnBase?.includes(check.name))
+    !excusedByBase(pr, check))
   if (failing.length) return `its checks finished red (${failing.map(check => check.name).join(', ')})`
   return null
 }
@@ -67,7 +76,7 @@ export function reworkReason(pr: ReworkCandidate): string | null {
 /** ADEV-773: the log line for a PR held because its red checks are red on the base branch too, else null. */
 export function baseRedNote(pr: ReworkCandidate): string | null {
   const names = (pr.checks ?? [])
-    .filter(check => (check.bucket === 'fail' || check.bucket === 'cancel') && pr.redOnBase?.includes(check.name))
+    .filter(check => (check.bucket === 'fail' || check.bucket === 'cancel') && excusedByBase(pr, check))
     .map(check => check.name)
   return names.length ? `${names.join(', ')} red on main, not this PR` : null
 }

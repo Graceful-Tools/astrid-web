@@ -930,7 +930,8 @@ export function readBaseRedChecks(
     const raw = gh(['api', `repos/${repo}/commits/${base}/check-runs?per_page=100`,
       '--jq', '[.check_runs[] | {name, conclusion}]'])
     const runs = JSON.parse(raw) as Array<{ name: string; conclusion: string | null }>
-    const failed = ['failure', 'timed_out', 'cancelled', 'startup_failure']
+    // A cancelled run is not red work (superseded, or no runner), so it excuses nothing.
+    const failed = ['failure', 'timed_out', 'startup_failure']
     return [...new Set(runs.filter(r => r.conclusion && failed.includes(r.conclusion)).map(r => r.name))]
   } catch {
     return []
