@@ -13,6 +13,7 @@
  * exists.
  */
 
+import { agentMayComplete, blockedTasksToWake } from './land-and-deploy'
 import { scriptApiOrigin } from './script-client'
 
 /**
@@ -73,6 +74,48 @@ export class SweepApi {
       this.report(`  ⚠️ could not complete ${task.id}: HTTP ${response.status}`)
     }
     return response.ok
+  }
+
+  /** The task as the API reports it (`repeating`, `closedReason`, `blocks`), or null when unreadable. */
+  async detail(task: { id: string }): Promise<{
+    repeating?: string | null
+    closedReason?: string | null
+    statusRole?: string | null
+    blocks?: Array<{ id: string; completed?: boolean }>
+  } | null> {
+    const response = await this.fetchImpl(`${this.apiBase}/api/v1/tasks/${task.id}`, { headers: this.auth })
+    if (!response.ok) return null
+    const body = await response.json()
+    return body.task ?? body
+  }
+
+  /** Remove `blockingId` as a blocker of `blockedId`; the server wakes the task when it was the last (ADEV-783). */
+  async removeBlocker(blockedId: string, blockingId: string): Promise<boolean> {
+    if (this.dryRun) return true
+    const response = await this.fetchImpl(`${this.apiBase}/api/v1/tasks/${blockedId}/blockers/${blockingId}`, {
+      method: "DELETE",
+      headers: this.auth,
+    })
+    if (!response.ok) {
+      this.report(`  ⚠️ could not remove ${blockingId} as a blocker of ${blockedId}: HTTP ${response.status}`)
+    }
+    return response.ok
+  }
+
+  /**
+   * ADEV-783: work on `main` moves to Testing, and the tasks waiting on it wake. A repeating or
+   * closed-as-not-done task is the exception and is completed. Returns what happened.
+   */
+  async moveToTesting(task: { id: string; statusRole?: string | null }): Promise<'testing' | 'completed' | 'unchanged'> {
+    const detail = await this.detail(task)
+    if (detail && agentMayComplete(detail)) {
+      return (await this.complete(task)) ? 'completed' : 'unchanged'
+    }
+    if ((task.statusRole ?? detail?.statusRole ?? '').trim().toLowerCase() !== 'testing') await this.setStatus(task, 'testing')
+    for (const blockedId of blockedTasksToWake(detail ?? {})) {
+      await this.removeBlocker(blockedId, task.id)
+    }
+    return 'testing'
   }
 
   /** Post an approval card (AWTD-1694). One card per action and commit: a repeat answers 200, not 201. */

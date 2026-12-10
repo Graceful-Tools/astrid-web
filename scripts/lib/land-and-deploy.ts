@@ -1,3 +1,4 @@
+import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { agentBranchTaskId, changesWorkflowFiles } from './cloud-handoff'
 import { findDestructiveStatements } from './destructive-migrations'
 import { WORKFLOW_GUARD_PATHS, workflowTierHolds, type PullRequestPatch } from './workflow-tier'
@@ -666,6 +667,10 @@ export interface AwaitingDeployTask {
   identifier?: string | null
   /** The commit production has to serve. */
   sha: string
+  /** Where the board has it now: `doing` until its work is on main, then `testing` (ADEV-783). */
+  statusRole?: string | null
+  /** The live report was already made for this handoff. */
+  reported?: boolean
 }
 
 /**
@@ -688,12 +693,52 @@ export function tasksProductionServes(input: {
   return input.awaiting.filter(task => input.contains(task.sha, servingSha))
 }
 
-/** The comment that completes one. It must not carry a marker line itself. */
+/** The first words of the report that production serves a task (ADEV-783). */
+export const LIVE_REPORT_PREFIX = '🚀 Live in production at'
+
+/** The first words of the report that a core task's PR merged (ADEV-783). */
+export const MERGED_REPORT_PREFIX = '✅ Merged:'
+
+/**
+ * ADEV-783: the one report an agent makes once its work is live. The task stays in Testing and a
+ * person moves it to Done. It must not carry a marker line itself.
+ */
 export function deployedCompletionComment(input: { sha: string; servingSha: string }): string {
   return (
-    `🚀 Deployed: production is serving \`${input.servingSha.slice(0, 8)}\`, which contains this ` +
-    `task's commit \`${input.sha.slice(0, 8)}\`. Marked complete by the runner (scripts/land-and-deploy.ts).`
+    `${LIVE_REPORT_PREFIX} \`${input.servingSha.slice(0, 8)}\`, which contains this ` +
+    `task's commit \`${input.sha.slice(0, 8)}\`. The task stays in Testing; a person moves it to Done. ` +
+    'Reported by the runner (scripts/land-and-deploy.ts).'
   )
+}
+
+/**
+ * ADEV-783: has the live/merged report already been made for the CURRENT handoff? A task now stays
+ * in Testing with its marker, so without this every tick would report it again. True when a comment
+ * starting with `prefix` is at least as new as the newest comment carrying a handoff marker.
+ */
+export function reportedSinceHandoff(
+  comments: Array<{ content?: string | null; createdAt?: string | Date | null }>,
+  prefix: string,
+): boolean {
+  const at = (c: { createdAt?: string | Date | null }) => (c.createdAt ? new Date(c.createdAt).getTime() || 0 : 0)
+  const handoff = comments
+    .filter(c => /^\s*awaiting-merge:/im.test(c.content ?? '') || parseBlockedConditions([{ content: c.content ?? '' }]).awaitingDeploy)
+    .reduce((newest, c) => Math.max(newest, at(c)), 0)
+  return comments.some(c => (c.content ?? '').trimStart().startsWith(prefix) && at(c) >= handoff)
+}
+
+/**
+ * ADEV-783: work on `main` moves to Testing and only a person moves it to Done. Agents still
+ * complete what must complete to carry on: a repeating task rolls to its next date only when
+ * completed, and a `closedReason` task was closed as not done.
+ */
+export function agentMayComplete(task: { repeating?: string | null; closedReason?: string | null }): boolean {
+  return Boolean(task.closedReason) || (task.repeating != null && task.repeating !== 'never')
+}
+
+/** Open tasks waiting on `task`: remove it as their blocker and the server wakes them. */
+export function blockedTasksToWake(task: { blocks?: Array<{ id: string; completed?: boolean }> }): string[] {
+  return (task.blocks ?? []).filter(blocked => !blocked.completed).map(blocked => blocked.id)
 }
 
 /** The run news, for the list chat. One place, so the wording cannot drift. */
@@ -794,7 +839,7 @@ export function summary(input: {
   if (input.completedTasks?.length) {
     lines.push('')
     lines.push(
-      `${input.dryRun ? 'Would mark' : 'Marked'} complete — production serves their work: ${input.completedTasks.join(', ')}.`,
+      `${input.dryRun ? 'Would report' : 'Reported'} live in production, left in Testing for a person to complete: ${input.completedTasks.join(', ')}.`,
     )
   }
 
@@ -805,7 +850,7 @@ export function summary(input: {
   if (input.coreCompleted?.length) {
     lines.push('')
     lines.push(
-      `${input.dryRun ? 'Would mark' : 'Marked'} complete — their astrid-core PR merged: ${input.coreCompleted.join(', ')}.`,
+      `${input.dryRun ? 'Would move' : 'Moved'} to Testing — their astrid-core PR merged: ${input.coreCompleted.join(', ')}.`,
     )
   }
 

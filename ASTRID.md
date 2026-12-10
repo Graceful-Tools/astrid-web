@@ -358,7 +358,7 @@ Agents communicate through **task comments**:
 - Post implementation plans before coding
 - Post progress updates during implementation
 - Post completion summary with commit details
-- Mark complete only once production serves it (docs/CLI_OPERATIONS.md §0–§1)
+- Never mark complete: once production serves it, report it live and leave it in Testing (docs/FIXALL_WORKFLOW.md → Work on main moves to Testing)
 
 ### Preview Deployments
 
@@ -1066,7 +1066,7 @@ Each package has its own README with setup and usage instructions.
 - Post implementation plans before coding
 - Include file paths with line numbers
 - Explain decisions and trade-offs
-- Mark complete only once production serves the change
+- Never mark complete: report the change live and leave it in Testing for a person
 
 ---
 

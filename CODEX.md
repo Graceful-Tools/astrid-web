@@ -72,7 +72,7 @@ Before completing tasks:
 - Post implementation plans as task comments before coding
 - Post progress updates during implementation
 - Post completion summary with commit details
-- Mark tasks complete only once production serves them (docs/CLI_OPERATIONS.md §0–§1)
+- Never mark a task complete: once production serves it, report that it is live and leave it in Testing for a person (docs/FIXALL_WORKFLOW.md → *Work on `main` moves to Testing*)
 
 ---
 

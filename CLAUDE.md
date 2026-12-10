@@ -53,8 +53,9 @@ lives in exactly one place:
    `main` ships nothing (rule 1), so it is how work becomes reviewable — one push at the end
    of a run. Shipping used to wait for "ready to ship it?"; since 2026-10-13 it waits for
    evidence instead: `npm run predeploy` green on the **merged** commit, then dispatch the
-   workflow and verify `commitSha` on `/api/health`. **A task is not done until production
-   serves it.** Two exceptions keep asking: a **destructive or data-rewriting migration**
+   workflow and verify `commitSha` on `/api/health`. **A task is not finished until production
+   serves it; it then waits in Testing and only a person moves it to Done** (docs/FIXALL_WORKFLOW.md
+   → *Work on `main` moves to Testing*). Two exceptions keep asking: a **destructive or data-rewriting migration**
    (`DROP`/`RENAME`/`SET NOT NULL`/`UPDATE`/`DELETE` — it applies before the new code is live;
    additive migrations ship like code) and a **red gate**.
    (Jon, 2026-09-06, 2026-10-13 and 2026-11-15; docs/CLI_OPERATIONS.md §0–§1)

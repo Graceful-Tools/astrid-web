@@ -20,7 +20,7 @@
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { AGENT_BRANCH, branchMailbox, heldByOwner, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
-import { landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
+import { MERGED_REPORT_PREFIX, landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
 
 /** The core repository the web board's cloud worker opens PRs on. */
 export const CORE_REPO = 'Graceful-Tools/astrid-core'
@@ -270,14 +270,17 @@ export function coreTasksMerged(input: {
   return { done, waiting }
 }
 
-/** The comment that completes a core task. It must not carry a marker line itself. */
+/**
+ * The report that a core task's PR merged (ADEV-783). The task moves to Testing and a person moves
+ * it to Done. It must not carry a marker line itself.
+ */
 export function mergedCompletionComment(input: { repo: string; number: number; sha: string; mergeSha: string }): string {
   return (
-    `✅ Merged: ${input.repo}#${input.number} landed as merge commit \`${input.mergeSha}\` ` +
+    `${MERGED_REPORT_PREFIX} ${input.repo}#${input.number} landed as merge commit \`${input.mergeSha}\` ` +
     `(handed-off head \`${input.sha.slice(0, 8)}\`). ` +
     (input.repo.toLowerCase() === CORE_REPO.toLowerCase()
-      ? 'astrid-core has no deploy, so merged is done; consumers take it with a pin bump. '
-      : 'This repo ships through its own release, so merged is done here. ') +
-    'Marked complete by the runner (scripts/land-and-deploy.ts).'
+      ? 'astrid-core has no deploy, so merged is as live as it gets; consumers take it with a pin bump. '
+      : 'This repo ships through its own release, so merged is as live as it gets here. ') +
+    'The task stays in Testing; a person moves it to Done. Reported by the runner (scripts/land-and-deploy.ts).'
   )
 }
