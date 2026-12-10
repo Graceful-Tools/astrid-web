@@ -60,6 +60,21 @@
 .board-status-waiting { --board-status: var(--astrid-pill-waiting-fill); --board-status-ink: var(--astrid-pill-waiting-ink); }
 .board-status-done { --board-status: var(--astrid-pill-done-fill); --board-status-ink: var(--astrid-pill-done-ink); }
 
+/* The list row's board-status pill is a solid fill (ADEV-761, core ADEV-760): the core's
+   `status-fill-<kind>` behind `status-fill-text`, held to 4.5:1 by the generator. It
+   replaces the wash above on the row only; the board's capsules keep the wash. */
+.board-status-solid {
+  background: rgb(var(--board-status-fill));
+  border-color: rgb(var(--board-status-fill));
+  color: rgb(var(--astrid-status-fill-text));
+}
+.board-status-solid.board-status-inbox { --board-status-fill: var(--astrid-status-fill-inbox); }
+.board-status-solid.board-status-ready { --board-status-fill: var(--astrid-status-fill-ready); }
+.board-status-solid.board-status-doing { --board-status-fill: var(--astrid-status-fill-doing); }
+.board-status-solid.board-status-waiting { --board-status-fill: var(--astrid-status-fill-waiting); }
+.board-status-solid.board-status-done { --board-status-fill: var(--astrid-status-fill-done); }
+.board-status-solid.board-status-custom { --board-status-fill: var(--astrid-status-fill-custom); }
+
 /* The repeat arrows round someone else's photo or the "U" (AWTD-1579, register
    DS6). The arrows are the leading control's size and the mark fills them, so a
    repeating task's face is as big as every other face in the column. Both
