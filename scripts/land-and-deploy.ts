@@ -49,7 +49,7 @@ import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
-import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, cloudHandoffHoldReason, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
 import {
   CORE_REPO,
   awaitingDeployCompletionHandoff,
@@ -471,6 +471,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
       listId: options.listId, comments: commentsBody.comments ?? [],
       movedOnlyByMainMerge: movedOnlyByMainMerge,
     })
+    pr.cloudHandoffWhy = cloudHandoffHoldReason({ headSha: pr.headRefOid, comments: commentsBody.comments ?? [] })
     pr.personApproved = personApprovedMerge({
       prNumber: pr.number, headSha: pr.headRefOid, task, comments: commentsBody.comments ?? [],
     })

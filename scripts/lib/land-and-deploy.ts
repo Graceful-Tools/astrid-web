@@ -31,6 +31,8 @@ export interface PullRequestSummary {
   redOnBase?: string[]
   /** Revalidated against the current Astrid handoff, not merely a PR body. */
   cloudHandoffValid?: boolean
+  /** ADEV-778: why the handoff marker does not name the head, when known. */
+  cloudHandoffWhy?: string | null
   /**
    * ADEV-482: the board's owner answered "1 — Land it" in Astrid on a card naming this PR at this
    * head (personApprovedMerge). Lifts the holds that exist so that "a person decides".
@@ -260,7 +262,8 @@ export function landablePullRequests(
       // ADEV-372: a body string is typed by anyone. Only an agent branch with a valid board handoff is the runner's.
       skipped.push({ number: pr.number, why: 'not an agent handoff branch — a human merges this one' })
     } else if (pr.headRefName.startsWith('agent/') && pr.cloudHandoffValid !== true) {
-      skipped.push({ number: pr.number, why: 'cloud handoff is absent, stale, or no longer eligible on the Astrid board' })
+      const detail = pr.cloudHandoffWhy ? ` (${pr.cloudHandoffWhy})` : ''
+      skipped.push({ number: pr.number, why: `cloud handoff is absent, stale, or no longer eligible on the Astrid board${detail}` })
     } else if (workflowFileHold(pr.files, options.canMergeWorkflows) && pr.personApproved === true) {
       skipped.push({ number: pr.number, why: workflowFileHold(pr.files, options.canMergeWorkflows)! })
     } else if (workflowFileHold(pr.files, options.canMergeWorkflows) && !protectedPathHold(pr.files, pr.patches)) {
