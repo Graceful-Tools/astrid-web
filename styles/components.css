@@ -98,11 +98,12 @@
   --selection-outline-width: var(--astrid-size-compact-selection-outline);
   --selection-outline-color: rgba(var(--theme-border-focus), var(--astrid-state-selection-outline-opacity));
 
-  /* How long the left drawer takes to slide open: the drawer motion token. The
-     content, the sidebar and the tap guard that waits for them all read it from
-     here (AWTD-1379), so the guard cannot drift out of step with the panel it
-     is waiting for. */
-  --ios-drawer-duration: var(--astrid-motion-drawer-duration);
+  /* How long the left drawer takes to slide open. The content, the sidebar and
+     the tap guard that travels with them all read it from here (AWTD-1379), so
+     the guard cannot drift out of step with the panel. On web it is the medium
+     token (220ms), not the drawer token (300ms): Jon asked for a faster slide
+     (ADEV-809). The curve stays the drawer's. */
+  --ios-drawer-duration: var(--astrid-motion-medium-duration);
   --ios-drawer-ease: var(--astrid-motion-drawer-ease);
 
   /* How strong the wash behind a notice is: bg-danger-subtle, bg-brand-subtle
@@ -1076,34 +1077,34 @@ html, body {
   box-shadow: var(--astrid-shadow-panel);
 }
 
-/* Overlay that appears on content when drawer is open */
-/* Only covers the content area (right side), not the sidebar */
+/* The tint over the content while the drawer is open. It covers the content
+   area only, never the sidebar.
+   ADEV-809: it travels WITH the content — pinned at the content's left edge and
+   slid by the same distance, duration and curve — so it can appear at once.
+   AWTD-1379 had to delay it by the whole slide because it was pinned at the
+   drawer's FINAL edge, where it hung as a grey rectangle over content that had
+   not moved yet; moving with the content it is never anywhere but on top of it. */
 .ios-drawer-overlay {
   @apply fixed top-0 bottom-0 right-0 z-30 bg-black pointer-events-none;
-  /* Start from where sidebar ends - matches ios-drawer-content-open transform */
-  left: min(85vw, 320px);
+  left: 0;
+  transform: translateX(0);
   opacity: 0;
-  /* No delay here, so closing fades the tint out in step with the panel sliding
-     back. The delay belongs only to the opening half, below. */
-  transition: opacity var(--ios-drawer-duration) var(--ios-drawer-ease);
+  /* Closing: slides back with the content and fades out in step, no delay. */
+  transition: transform var(--ios-drawer-duration) var(--ios-drawer-ease),
+              opacity var(--ios-drawer-duration) var(--ios-drawer-ease);
 }
 
-/* AWTD-1379: the guard waits for the panel.
-   It is pinned to the drawer's FINAL left edge and is not itself animated, so
-   while the content is still travelling it has nowhere honest to be — it hung
-   in the air as a grey rectangle over content that had not moved yet. Delaying
-   it by the drawer's own duration means it only ever appears once the panel is
-   completely open, which is what Jon asked for.
-   `transition-behavior: allow-discrete` holds the tap target back with the tint;
-   where a browser does not support it the guard simply becomes tappable as
-   early as it always did, so there is nothing to fall back from. */
 .ios-drawer-overlay-visible {
+  /* Matches .ios-drawer-content-open's transform. */
+  transform: translateX(min(85vw, 320px));
   opacity: 0.3;
   pointer-events: auto;
-  /* pointer-events takes the drawer's whole duration and switches at the end
-     (step-end), so it turns on as the panel lands: the same moment as a 0s
-     transition delayed by that duration, without writing a duration out. */
-  transition: opacity var(--ios-drawer-duration) var(--ios-drawer-ease) var(--ios-drawer-duration),
+  /* Opening: opacity is not listed, so the tint is there on the next frame
+     (ADEV-809). pointer-events takes the drawer's whole duration and switches
+     at the end (step-end), so a tap is caught only once the panel lands.
+     `transition-behavior: allow-discrete` lets pointer-events transition; where
+     a browser does not support it the guard is simply tappable at once. */
+  transition: transform var(--ios-drawer-duration) var(--ios-drawer-ease),
               pointer-events var(--ios-drawer-duration) step-end;
   transition-behavior: allow-discrete;
 }

@@ -14,15 +14,12 @@ interface DrawerTapGuardProps {
  * tints what the drawer is covering and catches the tap that closes it.
  *
  * It stays mounted whether or not the drawer is open, and that is the point
- * (AWTD-1379). The guard is positioned at the drawer's FINAL left edge, so it
- * has nowhere sensible to be while the content is still sliding — and rendering
- * it only once the drawer began to open meant React inserted it with its final
- * class already applied. A freshly inserted element has no previous computed
- * style to transition from, so it painted at full strength on the first frame:
- * a grey rectangle sitting in a fixed position over content that had not moved
- * yet. Mounted up front at `opacity: 0`, adding the class is a state change the
- * browser can animate, and the CSS delays it by the drawer's own duration so it
- * only ever appears once the panel is completely open.
+ * (AWTD-1379): a freshly inserted element has no previous computed style to
+ * transition from, so mounting it only once the drawer opened painted it at its
+ * final position on the first frame. Mounted up front, adding the class is a
+ * state change the browser can animate: the CSS slides the guard along with the
+ * content, so its tint can appear at once (ADEV-809) and still only ever covers
+ * the content. It catches taps once the panel has landed.
  */
 export function DrawerTapGuard({ open, onDismiss }: DrawerTapGuardProps) {
   return (

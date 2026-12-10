@@ -237,7 +237,7 @@ count in the ratchet.
 | `medium` | `var(--astrid-motion-medium-duration) var(--astrid-motion-medium-ease)` | `duration-medium ease-medium` |
 | `spring` | `var(--astrid-motion-spring-duration) var(--motion-spring-ease)` | `duration-spring` |
 | `panel` | `var(--astrid-motion-panel-duration) var(--astrid-motion-panel-ease)` | `duration-panel ease-panel` |
-| `drawer` | `var(--ios-drawer-duration) var(--ios-drawer-ease)`, which read the token | `duration-drawer ease-drawer` |
+| `drawer` | `var(--ios-drawer-duration) var(--ios-drawer-ease)`: the drawer curve, but on web the `medium` duration (220ms), since Jon asked for a faster left nav (ADEV-809) | `duration-drawer ease-drawer` |
 
 CSS has no spring, so `--motion-spring-ease` (`styles/components.css`) is the one curve
 that overshoots and settles; it stands in for the tokens' damping. The spring forms of

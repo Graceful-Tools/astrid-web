@@ -80,23 +80,45 @@ describe('iOS drawer tap guard (AWTD-1379)', () => {
     expect(onDismiss).not.toHaveBeenCalled()
   })
 
-  it('waits for the panel before tinting anything — the delay equals the slide', () => {
-    // The guard sits at the drawer's final left edge, so any opacity it carries
-    // before the slide ends is drawn in the wrong place.
+  it('tints at once when the drawer opens — no delay, no fade-in (ADEV-809)', () => {
+    // Jon (ADEV-809): "overlay should be instant". It used to wait out the whole
+    // slide and then fade in over the same duration again: 600ms before the tint
+    // was fully there. The -visible rule's transition no longer names opacity, so
+    // adding the class paints 0.3 on the next frame.
     const visible = ruleBody('.ios-drawer-overlay-visible')
     expect(visible).toMatch(/opacity:\s*0\.3/)
-    expect(visible).toMatch(/var\(--ios-drawer-duration\)/)
-
-    // One source for both halves, so the guard cannot drift out of step with the
-    // panel it is waiting for.
-    expect(ruleBody('.ios-drawer-content')).toMatch(/var\(--ios-drawer-duration\)/)
+    expect(visible).not.toMatch(/opacity\s+var\(/)
   })
 
-  it('closes at once rather than waiting out the delay a second time', () => {
-    // Only the -visible rule carries the delay. Dropping that class reverts to
-    // the base rule, whose transition has none, so the tint leaves with the panel.
+  it('travels with the content, so an instant tint is never drawn over content that has not moved (ADEV-809, AWTD-1379)', () => {
+    // AWTD-1379's grey rectangle came from a guard pinned at the drawer's FINAL
+    // edge. Now it is pinned at the content's edge and slides by the same distance,
+    // over the same duration and curve, so it covers exactly what the content covers.
     const base = ruleBody('.ios-drawer-overlay')
-    expect(base).toMatch(/opacity:\s*0/)
+    const visible = ruleBody('.ios-drawer-overlay-visible')
+    const contentOpen = ruleBody('.ios-drawer-content-open')
+    expect(base).toMatch(/left:\s*0;/)
+    expect(base).toMatch(/transform:\s*translateX\(0\)/)
+    expect(base).toMatch(/transform var\(--ios-drawer-duration\) var\(--ios-drawer-ease\)/)
+    const distance = /transform:\s*(translateX\([^;]+\));/
+    expect(visible.match(distance)?.[1]).toBe(contentOpen.match(distance)?.[1])
+    expect(visible).toMatch(/transform var\(--ios-drawer-duration\) var\(--ios-drawer-ease\)/)
+    expect(ruleBody('.ios-drawer-content')).toMatch(/transform var\(--ios-drawer-duration\) var\(--ios-drawer-ease\)/)
+  })
+
+  it('still only catches a tap once the panel has landed', () => {
+    expect(ruleBody('.ios-drawer-overlay-visible')).toMatch(/pointer-events var\(--ios-drawer-duration\) step-end/)
+  })
+
+  it('fades out with the panel on close, with no delay', () => {
+    const base = ruleBody('.ios-drawer-overlay')
+    expect(base).toMatch(/opacity:\s*0;/)
+    expect(base).toMatch(/opacity var\(--ios-drawer-duration\) var\(--ios-drawer-ease\)/)
     expect(base).not.toMatch(/transition-delay/)
+  })
+
+  it('slides faster than the shared drawer token on web (ADEV-809)', () => {
+    // 300ms (the drawer token) became the medium token's 220ms.
+    expect(css).toContain('--ios-drawer-duration: var(--astrid-motion-medium-duration);')
   })
 })
