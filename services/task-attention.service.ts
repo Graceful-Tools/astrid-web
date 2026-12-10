@@ -15,6 +15,7 @@ import { effectiveOrchestrationPolicy } from '@/lib/core-rules/orchestration-cor
 import { attentionClearFor, attentionSetFor, escalationComment, questionFirstLine, type TaskAttentionReason } from '@/lib/task-attention'
 import { shouldDeliverExternally } from '@/lib/notifications'
 import { brandIconUrl } from '@/lib/brand/icons'
+import { BRAND } from '@/lib/brand/config'
 import { hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
 import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
@@ -114,7 +115,7 @@ export async function pushWaitingOnPerson(args: { taskId: string; targetId: stri
     const question = actorId ? questionFirstLine(task.comments[0]?.content) : null
     const { PushNotificationService } = await import('@/lib/push-notification-service')
     await new PushNotificationService().sendLocalizedNotification(targetId, t => ({
-      title: t('push.waitingTitle', { name: actor?.name || 'Astrid' }),
+      title: t('push.waitingTitle', { name: actor?.name || BRAND.appName }),
       body: question ?? task.title,
       data: { taskId, action: 'waiting_on_you', url: `/tasks/${taskId}` },
       icon: brandIconUrl({ kind: 'icon', size: 192 }),
@@ -125,6 +126,17 @@ export async function pushWaitingOnPerson(args: { taskId: string; targetId: stri
     log.error({ err, taskId }, 'Failed to push that a task is waiting on a person')
     return false
   }
+}
+
+/** An update that newly set `agent_question` on a task handed to a person pushes once; any other write does not. */
+export async function pushIfHandedBack(
+  before: { attentionAt?: Date | string | null },
+  after: { id: string; assigneeId?: string | null; attentionReason?: string | null; attentionAt?: Date | string | null },
+  actorId: string,
+): Promise<void> {
+  const at = (value: Date | string | null | undefined) => new Date(value ?? 0).getTime()
+  if (after.attentionReason !== 'agent_question' || !after.assigneeId || at(after.attentionAt) === at(before.attentionAt)) return
+  await pushWaitingOnPerson({ taskId: after.id, targetId: after.assigneeId, actorId })
 }
 
 /**

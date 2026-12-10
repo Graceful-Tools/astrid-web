@@ -77,6 +77,29 @@ describe('pushWaitingOnPerson (ADEV-792)', () => {
   })
 })
 
+describe('pushIfHandedBack (ADEV-792)', () => {
+  const after = { id: 'task-1', assigneeId: 'jon', attentionReason: 'agent_question', attentionAt: '2026-12-10T10:00:00Z' }
+
+  it('pushes once when the update newly set agent_question', async () => {
+    const { pushIfHandedBack } = await import('@/services/task-attention.service')
+    await pushIfHandedBack({ attentionAt: null }, after, 'agent-1')
+    expect(m.send).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not push for a write that leaves the attention unchanged or clears it', async () => {
+    const { pushIfHandedBack } = await import('@/services/task-attention.service')
+    await pushIfHandedBack({ attentionAt: after.attentionAt }, after, 'agent-1')
+    await pushIfHandedBack({ attentionAt: null }, { ...after, attentionReason: null }, 'agent-1')
+    expect(m.send).not.toHaveBeenCalled()
+  })
+
+  it('does not push for the person\'s own write', async () => {
+    const { pushIfHandedBack } = await import('@/services/task-attention.service')
+    await pushIfHandedBack({ attentionAt: null }, after, 'jon')
+    expect(m.send).not.toHaveBeenCalled()
+  })
+})
+
 describe('questionFirstLine (ADEV-792)', () => {
   it('takes the first non-empty line without markdown markers and trims long ones', () => {
     expect(questionFirstLine('\n## Decision: pick one\nmore')).toBe('Decision: pick one')

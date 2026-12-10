@@ -139,6 +139,8 @@ export function planTaskUpdatedJob(args: {
  * is logged like any other side-effect failure past the write.
  */
 export async function enqueueTaskUpdatedEffects(args: Parameters<typeof planTaskUpdatedJob>[0]): Promise<void> {
+  // A hand-back to a person also pushes, once (ADEV-792); the bell row is the job's `assigned` one.
+  await import('@/services/task-attention.service').then(s => s.pushIfHandedBack(args.existingTask, args.task, args.actorId)).catch(() => undefined)
   try {
     const payload = planTaskUpdatedJob(args)
     if (!payload) return
