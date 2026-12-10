@@ -1167,9 +1167,35 @@ titled by the task, with its completion report as the body. So **put the task id
 name or the commit message**, or the runner cannot find the work. An interactive `/fixall` can
 run `gh` and opens its own. A PR the runner could not open is posted to the list chat.
 
+## Work on `main` moves to Testing; only a person moves it to Done (Jon, 2026-12-10, ADEV-783)
+
+**The same rule on every board** (web, astrid-core, iOS, Android, Windows). This is the one
+place it is stated; the adapters (CLAUDE.md, AGENTS.md, CODEX.md, GEMINI.md) link here.
+
+> *"Same rule across project. That is right. Humans can move to done."*
+
+- **Doing** while an agent builds the work, and while its PR waits to land.
+- **Testing** once the work is on `main`: the PR merged (web and core), or landed and pushed
+  (iOS, Android, Windows). Tasks waiting on it wake then, because its code is on `main`: the
+  runner removes it as a blocker of each task waiting on it.
+- **Then the agent reports that it is live, once, and stops**, on the task:
+  web: production serves it (`Live in production at <sha>`); iOS and Mac: a TestFlight build is
+  valid; core: merged, since core has no deploy; Android and Windows: their build or release
+  step. The task **stays in Testing**.
+- **Done is a person's move.** Work behind a feature flag, or waiting on experiment results,
+  stays in Testing as long as needed. A weekly review lists Testing tasks by age.
+- **Agents still complete** a repeating task (it rolls to its next date only when completed) and
+  a task closed as not done (`closedReason`: duplicate, canceled, not_planned).
+
+On web and core, `scripts/land-and-deploy.ts` does the move and the report each tick
+(`moveLandedToTesting`, `completeDeployedTasks`, the core merge loop); it never completes a task
+otherwise. The release and rework paths touch Doing only, so a Testing task is left alone.
+Every use of "done" below means *live and reported*, not completed.
+
 ## Deploying is part of finishing — web only (Jon, 2026-10-13)
 
-**On web, a task is not done until production serves it.**
+**On web, a task is not finished until production serves it.** (Jon, 2026-12-10: it then waits
+in Testing for a person to complete it, see above.)
 
 > *"Don't move to done until deployed to prod. You can deploy to prod if all tests are
 > green."* Then, asked whether the unattended runner got the same permission as an
@@ -1253,10 +1279,11 @@ above. `open-fixall-prs.ts` accepts a marker on `main` without a branch, and the
 `RESULT: OK`: the work is handed off, so PARTIAL would turn the run red for nothing (2026-11-09).
 
 The runner then opens the PR, lands it once its checks are green, and deploys `main`. On every
-tick `land-and-deploy.ts` asks `/api/health` which commit production serves, and it completes
-each Doing (or Testing) task with an `AWAITING-DEPLOY` marker whose sha is an ancestor of that
-commit, with a comment naming it. A deploy dispatched by hand counts too. A failed deploy
-completes nothing. A pending destructive migration on `main` holds every one of these tasks in Doing until
+tick `land-and-deploy.ts` first moves each Doing task with an `AWAITING-DEPLOY` marker whose sha
+is on `origin/main` to Testing. It then asks `/api/health` which commit production serves, and
+for each such task whose sha is an ancestor of that commit it comments `Live in production at
+<sha>` once and leaves the task in Testing (ADEV-783). A deploy dispatched by hand counts too. A
+failed deploy reports nothing. A pending destructive migration on `main` holds every one of these tasks in Doing until
 Jon ships the migration: that is the rule working, not the loop stuck. A squash merge drops the
 recorded sha, so such a task never matches and stays in Doing. Land these PRs with a merge
 commit (the runner always does).

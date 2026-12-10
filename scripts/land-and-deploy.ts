@@ -79,6 +79,9 @@ import {
   RUNNER_PR_MARKER,
   carriesTaskId,
   deployedCompletionComment,
+  LIVE_REPORT_PREFIX,
+  MERGED_REPORT_PREFIX,
+  reportedSinceHandoff,
   deployLanded,
   deployRunOutcome,
   landedDespiteError,
@@ -346,7 +349,12 @@ async function readAwaitingDeploy(listId: string) {
     // again for a redo still carries its old marker, and production already serves it.
     if (!isAwaitingDeploy(comments)) continue
     const sha = parseBlockedConditions(comments).awaitingDeploy
-    if (sha) awaiting.push({ id: task.id, identifier: task.identifier, sha })
+    if (sha) {
+      awaiting.push({
+        id: task.id, identifier: task.identifier, sha, statusRole: task.statusRole,
+        reported: reportedSinceHandoff(comments, LIVE_REPORT_PREFIX),
+      })
+    }
   }
   return { token, auth, finished, awaiting }
 }
@@ -394,27 +402,67 @@ async function completeDeployedTasks(listId: string): Promise<string[]> {
     log(`  ${task.identifier ?? task.id} awaits its deploy: production does not serve ${task.sha.slice(0, 8)} yet`)
   }
 
-  const completed: string[] = []
-  for (const task of done) {
+  // ADEV-783: report once and leave the task in Testing; a person moves it to Done.
+  const reported: string[] = []
+  for (const task of done.filter(t => !t.reported)) {
     const name = task.identifier ?? task.id
     if (options.dryRun) {
-      log(`  would mark ${name} complete — production serves ${task.sha.slice(0, 8)}`)
-      completed.push(name)
+      log(`  would report ${name} live — production serves ${task.sha.slice(0, 8)}`)
+      reported.push(name)
       continue
     }
-    // Comment first: a completed task with no word on why is the worse failure.
-    const original = finished.find(row => row.id === task.id)
-    const mailbox = agentMailboxFromEmail(original?.assignee?.email ?? '')
-    if (!mailbox) throw new Error(`Awaiting-deploy task ${name} has no agent assignee; refusing incorrect attribution`)
-    const authorId = await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log })
-    const attributed = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')), authorId)
+    const attributed = await attributedApi(board, task, name)
     await attributed.comment(task, deployedCompletionComment({ sha: task.sha, servingSha: serving ?? '' }))
-    if (await attributed.complete(task)) {
-      log(`  marked ${name} complete — production serves ${task.sha.slice(0, 8)}`)
-      completed.push(name)
+    // Normally already in Testing (moveLandedToTesting ran first); this also covers a hand merge.
+    await attributed.moveToTesting(task)
+    log(`  reported ${name} live — production serves ${task.sha.slice(0, 8)}`)
+    reported.push(name)
+  }
+  return reported
+}
+
+/** The API signed as the agent whose handoff this task is. */
+async function attributedApi(
+  board: { token: string; auth: Record<string, string>; finished: BoardTask[] },
+  task: { id: string },
+  name: string,
+): Promise<SweepApi> {
+  const original = board.finished.find(row => row.id === task.id)
+  const mailbox = agentMailboxFromEmail(original?.assignee?.email ?? '')
+  if (!mailbox) throw new Error(`Awaiting-deploy task ${name} has no agent assignee; refusing incorrect attribution`)
+  const authorId = await resolveAgentAuthorId({ mailbox, accessToken: board.token, warn: log })
+  return new SweepApi(board.auth, options.dryRun, (...args) => log(args.join(' ')), authorId)
+}
+
+/**
+ * ADEV-783: the same rule on every board. A task is in Doing while its PR waits to land, and moves
+ * to Testing once its handed-off commit is on `main`, whoever merged it. Tasks waiting on it wake.
+ * Best effort: a failure leaves the task for the next tick.
+ */
+async function moveLandedToTesting(listId: string): Promise<string[]> {
+  const board = await readAwaitingDeploy(listId)
+  if (!board) return []
+  const moved: string[] = []
+  for (const task of board.awaiting) {
+    if ((task.statusRole ?? '').trim().toLowerCase() === 'testing') continue
+    // An unknown commit (not fetched, squash-merged away) is "not yet", never "yes".
+    if (!succeeds('git', ['merge-base', '--is-ancestor', task.sha, 'origin/main'], 30_000)) continue
+    const name = task.identifier ?? task.id
+    if (options.dryRun) {
+      log(`  would move ${name} to Testing — ${task.sha.slice(0, 8)} is on main`)
+      moved.push(name)
+      continue
+    }
+    try {
+      const attributed = await attributedApi(board, task, name)
+      await attributed.moveToTesting(task)
+      log(`  moved ${name} to Testing — ${task.sha.slice(0, 8)} is on main`)
+      moved.push(name)
+    } catch (error) {
+      log(`  ⚠️  could not move ${name} to Testing: ${(error as Error).message.split('\n')[0]}`)
     }
   }
-  return completed
+  return moved
 }
 
 /**
@@ -835,6 +883,8 @@ async function landAndCompleteCore(
     }
     const handoff = latestHandoff(comments)
     if (handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase()) {
+      // ADEV-783: reported once; the task then waits in Testing for a person.
+      if (reportedSinceHandoff(comments, MERGED_REPORT_PREFIX)) continue
       awaiting.push({ id: task.id, identifier: task.identifier, repo: handoff.repo, number: handoff.number, sha: handoff.sha })
       signers.set(task.id, coreCompletionSigner(detail, comments))
     }
@@ -855,7 +905,7 @@ async function landAndCompleteCore(
   for (const task of done) {
     const name = task.identifier ?? task.id
     if (options.dryRun) {
-      log(`  would mark ${name} complete — ${ref(task.number)} merged as ${task.mergeSha.slice(0, 8)}`)
+      log(`  would move ${name} to Testing — ${ref(task.number)} merged as ${task.mergeSha.slice(0, 8)}`)
       result.completed.push(name)
       continue
     }
@@ -867,10 +917,11 @@ async function landAndCompleteCore(
     }
     const authorId = signer.authorId ?? await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log })
     const attributed = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')), authorId)
-    // Comment first: a completed task with no word on why is the worse failure.
+    // Comment first: a task that moved with no word on why is the worse failure.
     await attributed.comment(task, mergedCompletionComment(task))
-    if (await attributed.complete(task)) {
-      log(`  marked ${name} complete — ${ref(task.number)} merged as ${task.mergeSha.slice(0, 8)}`)
+    // ADEV-783: merged is as live as core gets. The task waits in Testing for a person to complete it.
+    if ((await attributed.moveToTesting(task)) !== 'unchanged') {
+      log(`  moved ${name} to Testing — ${ref(task.number)} merged as ${task.mergeSha.slice(0, 8)}`)
       result.completed.push(name)
     }
   }
@@ -1171,6 +1222,8 @@ async function main() {
   let completedTasks: string[] = []
   if (options.listId) {
     try {
+      // ADEV-783: work on main goes to Testing first, then is reported live once production serves it.
+      await moveLandedToTesting(options.listId)
       completedTasks = await completeDeployedTasks(options.listId)
     } catch (error) {
       log(`  ⚠️  awaiting-deploy check failed: ${(error as Error).message.split('\n')[0]}`)

@@ -241,10 +241,11 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   the workflow file and `gh run list --workflow=production-deployment.yml`, never the Vercel
   deployment list — an Actions deploy appears there as `source=cli` and reads as a human. The
   ratchet is `tests/rules/pushing-main-does-not-deploy.test.ts`.
-- **A task is DONE when production serves it** (Jon, 2026-10-13: *"Don't move to done until
+- **A task is finished when production serves it** (Jon, 2026-10-13: *"Don't move to done until
   deployed to prod"*). Committed, gates green, PR merged, deployed, and
-  `scripts/verify-deployed-sha.sh` agrees — *then* mark it complete, and say in the report
-  what production is serving. The old finish line stopped at "committed with predeploy
+  `scripts/verify-deployed-sha.sh` agrees — *then* say in the report what production is
+  serving. **Do not mark it complete**: it waits in Testing and a person moves it to Done
+  (Jon, 2026-12-10, ADEV-783; FIXALL_WORKFLOW.md → *Work on `main` moves to Testing*). The old finish line stopped at "committed with predeploy
   green", which is how [AWTD-839](https://astrid.cc/t/AWTD-839) sat committed-but-unpushed
   for seventeen days and [AWTD-1039](https://astrid.cc/t/AWTD-1039) sat PR-less for four,
   both while the board said done. A task whose deploy is gated on a migration stays

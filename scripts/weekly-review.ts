@@ -95,6 +95,20 @@ async function gatherServerHealth(): Promise<string> {
   lines.push(`| Archivable tasks (365+ days) | ${archivableTasks} |`)
   lines.push('')
 
+  // ADEV-783: work on main waits in Testing until a person moves it to Done. Oldest first.
+  const testing = await prisma.task.findMany({
+    where: { completed: false, statusRole: 'testing' },
+    select: { title: true, updatedAt: true },
+    orderBy: { updatedAt: 'asc' },
+    take: 50,
+  })
+  lines.push(`**Testing (waiting on a person to move to Done): ${testing.length}**`)
+  for (const task of testing) {
+    const days = Math.floor((NOW.getTime() - task.updatedAt.getTime()) / 86400000)
+    lines.push(`- ${days}d — ${task.title}`)
+  }
+  lines.push('')
+
   // Production health endpoint
   try {
     const healthStart = Date.now()
