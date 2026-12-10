@@ -5,6 +5,8 @@
  * The same cases as astrid-ios TaskBoardStatusPillTests, so the platforms cannot drift.
  */
 import { describe, it, expect } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   boardStatusClass,
   boardStatusNameKey,
@@ -80,9 +82,20 @@ describe('taskBoardStatus (AWTD-1582)', () => {
       const key = boardStatusNameKey(kind)!
       expect(key).toBe(`board.status.${kind}`)
       expect((en as { board: { status: Record<string, string> } }).board.status[kind]).toBeTruthy()
-      expect(boardStatusClass(kind)).toBe(`board-status-pill board-status-${kind}`)
+      expect(boardStatusClass(kind)).toBe(`board-status-pill board-status-solid board-status-${kind}`)
     }
     expect(boardStatusNameKey('custom')).toBeNull()
+  })
+
+  it('ADEV-761: the row pill is a solid status-fill with status-fill-text, not the 15% wash', () => {
+    const css = readFileSync(join(process.cwd(), 'styles/components.css'), 'utf8')
+    const rule = css.match(/\.board-status-solid\s*\{[^}]*\}/)?.[0] ?? ''
+    expect(rule).toContain('var(--astrid-status-fill-text)')
+    expect(rule).toContain('rgb(var(--board-status-fill))')
+    for (const kind of ['inbox', 'ready', 'doing', 'waiting', 'done', 'custom']) {
+      expect(css).toContain(`.board-status-solid.board-status-${kind}`)
+      expect(css).toContain(`var(--astrid-status-fill-${kind})`)
+    }
   })
 
   it("AWTD-1582: a synced list's projectId finds the board for a member who is not a project member", () => {

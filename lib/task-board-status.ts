@@ -48,9 +48,9 @@ export function boardStatusNameKey(kind: TaskBoardStatusKind): string | null {
   return kind === 'custom' ? null : `board.status.${kind}`
 }
 
-/** The pill's colour class (styles/components.css), from the theme's semantic tokens. */
+/** The row pill's colour class (styles/components.css): a solid `status-fill-<kind>` with `status-fill-text` (ADEV-761). */
 export function boardStatusClass(kind: TaskBoardStatusKind): string {
-  return `board-status-pill board-status-${kind}`
+  return `board-status-pill board-status-solid board-status-${kind}`
 }
 
 type ListRef = { id: string; projectId?: string | null }
