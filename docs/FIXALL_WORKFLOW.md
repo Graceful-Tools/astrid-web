@@ -174,6 +174,12 @@ Astrid's stored values: it is prose about the policy, not a second copy of it.
   "so Jon can promote it". **Agents never file to the Inbox.** It holds people's own notes and
   genuine handbacks, and the run helps turn those notes into work (*Clarifying Inbox ideas*,
   below).
+- **Check for an open twin first (ADEV-774).** Before filing, run
+  `npx tsx scripts/find-open-twin.ts "<words, paths, failing check>" --list <board-id>`. Exit 4
+  (`POSSIBLE_TWIN <id>`) means an open task created in the last 24h already covers it: comment
+  there instead of filing. (ADEV-767 and ADEV-769 were one fix, filed twice within minutes.)
+  If you will work what you file, file it already claimed (`statusRole: "doing"`, assigned to
+  your mailbox) so a peer's queue never offers it.
 - **Shared-design implementation, system or performance work, and code cleanup are yours.** File
   them Ready and pick them up. They do not need a review.
 - **A choice with a recommended option is not a question.** When you would write a Decision whose
