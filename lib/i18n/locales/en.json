@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title} is due at {time}",
       "overdueTitle": "Task Overdue",
       "overdueBody": "{title} is overdue",
+      "waitingTitle": "{name} is waiting on you",
       "mentionTitle": "{name} mentioned you",
       "mentionBody": "\"{excerpt}\" in {task}",
       "commentTitle": "New comment on your task",

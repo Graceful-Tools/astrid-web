@@ -12,7 +12,9 @@ import { persistNotifications } from '@/lib/notification-store'
 import { recordTaskEvents, type TaskEventInput } from '@/lib/task-events'
 import { defaultOrchestrationPolicy, escalateTo, parsePolicyOverride, type OrchestrationPolicy } from '@/lib/orchestration-policy'
 import { effectiveOrchestrationPolicy } from '@/lib/core-rules/orchestration-core'
-import { attentionClearFor, attentionSetFor, escalationComment, type TaskAttentionReason } from '@/lib/task-attention'
+import { attentionClearFor, attentionSetFor, escalationComment, questionFirstLine, type TaskAttentionReason } from '@/lib/task-attention'
+import { shouldDeliverExternally } from '@/lib/notifications'
+import { brandIconUrl } from '@/lib/brand/icons'
 import { hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
 import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
@@ -87,6 +89,45 @@ export async function attentionWriteFor(
 }
 
 /**
+ * Tell the person a task now waits on (ADEV-792): a web push naming who is waiting and the first
+ * line of the question, opening the task. The bell row is the update's own `assigned` one
+ * (hand-back) or `recordEscalation`'s, so this adds only the push. Never the person who just
+ * acted, never an agent, and it honours the user's push preference. Best-effort.
+ */
+export async function pushWaitingOnPerson(args: { taskId: string; targetId: string; actorId: string | null }): Promise<boolean> {
+  const { taskId, targetId, actorId } = args
+  if (!targetId || targetId === actorId) return false
+  try {
+    const [target, task, actor] = await Promise.all([
+      prisma.user.findUnique({ where: { id: targetId }, select: { isAIAgent: true, enablePushReminders: true } }),
+      prisma.task.findUnique({
+        where: { id: taskId },
+        select: {
+          title: true,
+          comments: { where: { authorId: actorId ?? undefined, systemEventType: null }, orderBy: { createdAt: 'desc' }, take: 1, select: { content: true } },
+        },
+      }),
+      actorId ? prisma.user.findUnique({ where: { id: actorId }, select: { name: true } }) : null,
+    ])
+    if (!target || target.isAIAgent || !task) return false
+    if (!shouldDeliverExternally('assigned', target).push) return false
+    const question = actorId ? questionFirstLine(task.comments[0]?.content) : null
+    const { PushNotificationService } = await import('@/lib/push-notification-service')
+    await new PushNotificationService().sendLocalizedNotification(targetId, t => ({
+      title: t('push.waitingTitle', { name: actor?.name || 'Astrid' }),
+      body: question ?? task.title,
+      data: { taskId, action: 'waiting_on_you', url: `/tasks/${taskId}` },
+      icon: brandIconUrl({ kind: 'icon', size: 192 }),
+      badge: brandIconUrl({ kind: 'icon', size: 72 }),
+    }))
+    return true
+  } catch (err) {
+    log.error({ err, taskId }, 'Failed to push that a task is waiting on a person')
+    return false
+  }
+}
+
+/**
  * The trail an escalation leaves once its row is written: the board move and the assignment in
  * the task's history, and a notification for the person it now sits with. The assignment is
  * recorded as made by the agent that held the task, so "Reply, Reassign & Ready"
@@ -110,6 +151,7 @@ export async function recordEscalation(args: {
     context: { taskId, actorId: formerAssigneeId },
     dedupeKey: `attention:${taskId}:${reason}:${Date.now()}`,
   })
+  await pushWaitingOnPerson({ taskId, targetId, actorId: formerAssigneeId })
   // Every open board moves the card now, not at the next sync (ADEV-503 review).
   try {
     const task = await prisma.task.findUnique({ where: { id: taskId }, include: TASK_FULL_INCLUDE })

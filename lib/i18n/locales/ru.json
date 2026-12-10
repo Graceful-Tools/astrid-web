@@ -3199,6 +3199,7 @@
       "dueAtBody": "Срок «{title}» — {time}",
       "overdueTitle": "Задача просрочена",
       "overdueBody": "«{title}» просрочена",
+      "waitingTitle": "{name} ждёт вашего ответа",
       "mentionTitle": "{name} упомянул(а) вас",
       "mentionBody": "«{excerpt}» в {task}",
       "commentTitle": "Новый комментарий к вашей задаче",

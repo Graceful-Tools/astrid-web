@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title} scade alle {time}",
       "overdueTitle": "Attività in ritardo",
       "overdueBody": "{title} è in ritardo",
+      "waitingTitle": "{name} aspetta una tua risposta",
       "mentionTitle": "{name} ti ha menzionato",
       "mentionBody": "\"{excerpt}\" in {task}",
       "commentTitle": "Nuovo commento sulla tua attività",

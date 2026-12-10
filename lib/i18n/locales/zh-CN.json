@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title}将于{time}到期",
       "overdueTitle": "任务已逾期",
       "overdueBody": "{title}已逾期",
+      "waitingTitle": "{name}正在等你",
       "mentionTitle": "{name}提到了你",
       "mentionBody": "在{task}中：“{excerpt}”",
       "commentTitle": "你的任务有新评论",

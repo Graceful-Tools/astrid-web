@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title}の期限は{time}です",
       "overdueTitle": "期限切れのタスク",
       "overdueBody": "{title}は期限切れです",
+      "waitingTitle": "{name}があなたの返信を待っています",
       "mentionTitle": "{name}さんがあなたをメンションしました",
       "mentionBody": "{task}で「{excerpt}」",
       "commentTitle": "あなたのタスクに新しいコメント",

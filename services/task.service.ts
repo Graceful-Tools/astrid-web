@@ -1135,6 +1135,13 @@ async function runUpdateSideEffects(args: {
 
   const justCompleted = requestedCompleted === true && !existingTask.completed
 
+  // A hand-back to a person: push it once (ADEV-792). The bell row is the update's own `assigned` one.
+  if (task.attentionReason === 'agent_question' && task.assigneeId &&
+      new Date(task.attentionAt ?? 0).getTime() !== new Date(existingTask.attentionAt ?? 0).getTime()) {
+    await (await import('@/services/task-attention.service'))
+      .pushWaitingOnPerson({ taskId: task.id, targetId: task.assigneeId, actorId })
+  }
+
   // Stop the agent working on something that is now done, or no longer its.
   await cancelCodingWorkflowForUpdate({
     taskId: task.id, justCompleted, completionReason: cancelWorkflowReason,

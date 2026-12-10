@@ -159,3 +159,13 @@ export function escalationComment(reason: TaskAttentionReason, detail: { expirie
   const times = detail.expiries && detail.expiries > 1 ? `${detail.expiries} times in a row` : 'again'
   return `${ESCALATION_MARKER}: the agent working this task stopped ${times} without finishing, so it needs a person.${since} ${back}`
 }
+
+/**
+ * The first line of a question an agent handed back, trimmed for a notification (ADEV-792).
+ * Null when there is nothing to show, so the push falls back to the task's title.
+ */
+export function questionFirstLine(content: string | null | undefined, max = 140): string | null {
+  const line = (content ?? '').split('\n').map(part => part.replace(/^[#>*\s-]+/, '').trim()).find(Boolean)
+  if (!line) return null
+  return line.length > max ? `${line.slice(0, max - 1)}…` : line
+}

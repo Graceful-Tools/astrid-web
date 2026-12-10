@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title}의 마감 시간은 {time}입니다",
       "overdueTitle": "기한 지난 작업",
       "overdueBody": "{title}의 기한이 지났습니다",
+      "waitingTitle": "{name}님이 회원님의 답변을 기다리고 있습니다",
       "mentionTitle": "{name}님이 회원님을 멘션했습니다",
       "mentionBody": "{task}에서: \"{excerpt}\"",
       "commentTitle": "내 작업에 새 댓글",

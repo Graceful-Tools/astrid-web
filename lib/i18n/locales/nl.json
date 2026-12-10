@@ -3199,6 +3199,7 @@
       "dueAtBody": "{title} vervalt om {time}",
       "overdueTitle": "Taak verlopen",
       "overdueBody": "{title} is verlopen",
+      "waitingTitle": "{name} wacht op jou",
       "mentionTitle": "{name} heeft je vermeld",
       "mentionBody": "\"{excerpt}\" in {task}",
       "commentTitle": "Nieuwe opmerking bij je taak",
