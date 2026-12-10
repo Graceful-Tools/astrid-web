@@ -9,6 +9,9 @@ Check the **Ready** list on the Astrid Web To-do and autonomously work every tas
 Copilot and Codex read the same two files. This one holds only what is particular to
 **Claude Code**:
 
+- **Fresh tooling first** (ADEV-779), before the lock, on a Mac with astrid-ios beside this
+  checkout: `../astrid-ios/scripts/update-web-tooling.sh`. It fast-forwards this checkout to
+  `origin/main` and stands down if a session holds it. Skip it in scheduled and ephemeral runs.
 - **Lock:** `npx tsx scripts/fixall-session.ts acquire --pid $PPID --harness claude-code`.
   Skip it when `ASTRID_FIXALL_LOCK_HELD=1` (the launchd runner holds it) or
   `ASTRID_FIXALL_EPHEMERAL=1` (an `agent-run.yml` runner). In the Bash tool, `$PPID` is the
