@@ -97,6 +97,23 @@ export function cloudHandoffEligible(input: {
 }
 
 /**
+ * ADEV-778: why a handoff marker does not name the pushed head, or null when it does. The ship bot
+ * printed one generic line for every refusal, so a short sha sat unexplained for 5 hours.
+ */
+export function cloudHandoffHoldReason(input: {
+  headSha: string
+  comments: CloudHandoffComment[]
+}): string | null {
+  const marked = parseBlockedConditions(input.comments).awaitingDeploy
+  if (!marked) return 'no AWAITING-DEPLOY marker with a 7–40 hex sha in the task comments'
+  if (marked === input.headSha) return null
+  if (marked.length < 40) {
+    return input.headSha.startsWith(marked) ? null : `marker sha is short: ${marked}`
+  }
+  return `marker sha ${marked} names another commit than head ${input.headSha}`
+}
+
+/**
  * ADEV-482: a handoff goes stale when only a merge of main moves the head (#1136). Given the
  * commits in `marked..head` (`git rev-list --parents`), the head is still the handed-off work
  * when every one of them is a merge whose extra parents are already on origin/main. CI runs on
