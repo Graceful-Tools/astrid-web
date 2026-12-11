@@ -1,10 +1,10 @@
 // @vitest-environment node
 // ADEV-543: check:test-clock must fail a test that hardcodes a date without pinning the clock.
-import { execFileSync } from 'node:child_process'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
+import { execTsxSync } from '../helpers/tsx-spawn'
 
 const repo = path.resolve(__dirname, '../..')
 const dir = mkdtempSync(path.join(tmpdir(), 'test-clock-'))
@@ -12,7 +12,7 @@ const dir = mkdtempSync(path.join(tmpdir(), 'test-clock-'))
 function run(body: string) {
   writeFileSync(path.join(dir, 'fixture.test.ts'), body)
   try {
-    execFileSync('npx', ['tsx', 'scripts/check-test-clock.ts'], {
+    execTsxSync(['scripts/check-test-clock.ts'], {
       cwd: repo,
       encoding: 'utf8',
       stdio: 'pipe',

@@ -9,8 +9,8 @@
  * unchanged so local runs without a token stay a choice, not an error.
  */
 import { describe, it, expect } from 'vitest'
-import { spawnSync } from 'child_process'
 import path from 'path'
+import { runTsxSync } from '../helpers/tsx-spawn'
 
 const SCRIPT = path.join(process.cwd(), 'scripts', 'check-model-sync.ts')
 
@@ -21,7 +21,7 @@ delete tokenlessEnv.GITHUB_TOKEN
 delete tokenlessEnv.GH_TOKEN
 
 const run = (...args: string[]) =>
-  spawnSync('npx', ['tsx', SCRIPT, ...args], {
+  runTsxSync([SCRIPT, ...args], {
     env: tokenlessEnv,
     encoding: 'utf8',
     timeout: 60_000,

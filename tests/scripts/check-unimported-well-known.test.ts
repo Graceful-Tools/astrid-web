@@ -4,11 +4,11 @@
  * app/.well-known and reported the modules those routes import as test-only.
  */
 import { describe, it, expect } from 'vitest'
-import { execFileSync } from 'child_process'
+import { execTsxSync } from '../helpers/tsx-spawn'
 
 describe('check:unimported walks app/.well-known (ADEV-291)', () => {
   it('does not report modules imported by the .well-known routes as test-only', () => {
-    const out = execFileSync('npx', ['tsx', 'scripts/check-unimported.ts'], {
+    const out = execTsxSync(['scripts/check-unimported.ts'], {
       cwd: process.cwd(),
       encoding: 'utf8',
     })
