@@ -49,7 +49,9 @@ describe('TaskRowContent hides the list being viewed (AWTD-1025)', () => {
   it('shows every list outside a list (no current list, or a virtual view)', () => {
     render(<TaskRowContent task={task} onToggleComplete={vi.fn()} onCopyPublic={vi.fn()} />)
     expect(screen.getByText('Work')).toBeTruthy()
-    expect(screen.getByText('Home')).toBeTruthy()
+    // Two chips, then "+N" (ADEV-835): the label and Work show, Home is the +1.
+    expect(screen.getByText('Urgent')).toBeTruthy()
+    expect(screen.getByText('+1')).toBeTruthy()
   })
 })
 

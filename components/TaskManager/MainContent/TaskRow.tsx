@@ -236,11 +236,12 @@ function TaskRowImpl({
   // Unified card styling for both mobile and desktop
   const classNames = [
     'task-row task-card transition-theme relative theme-surface theme-border',
-    task.completed
-      ? 'task-row-completed theme-bg-hover'
-      : isSelected
-        ? 'task-row-selected theme-bg-selected'
-        : 'theme-surface-hover'
+    // A completed row keeps its fill; only its title is struck and muted
+    // (ADEV-835, audit L7, register DS18).
+    task.completed ? 'task-row-completed' : '',
+    isSelected
+      ? 'task-row-selected theme-bg-selected'
+      : 'theme-surface-hover'
   ]
   if (isMobile) {
     classNames.push('mobile-task-item')

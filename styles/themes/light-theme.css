@@ -156,7 +156,9 @@
   background-color: rgba(var(--astrid-surface), 0.7);
   backdrop-filter: blur(20px);
   -webkit-backdrop-filter: blur(20px);
-  border-color: rgba(var(--astrid-surface), 0.3);
+  /* The row's only edge now that it has no shadow: iOS draws a hairline in the
+     border colour (ADEV-835, audit L5). A white-on-white edge vanished. */
+  border-color: rgb(var(--astrid-border));
 }
 
 .light .task-card:hover {

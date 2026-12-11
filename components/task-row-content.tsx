@@ -13,6 +13,10 @@ import { useTranslations } from "@/lib/i18n/client"
 import { boardStatusClass, boardStatusNameKey, type TaskBoardStatus } from "@/lib/task-board-status"
 import { formatClockTime } from "@/lib/i18n/date-format"
 import type { Task } from "@/types/task"
+import { Tag } from "lucide-react"
+
+/** A row shows this many chips, then "+N" (ADEV-835, audit L10). */
+const ROW_CHIP_LIMIT = 2
 
 export interface TaskRowContentProps {
   task: Task
@@ -90,9 +94,8 @@ export function TaskRowContent({
         />
       )}
       <div className="flex-1 min-w-0">
+        {/* Size and weight are type.<density>.row-title, in .task-title (ADEV-835). */}
         <div className={`task-title ${
-          isMobile ? 'text-base font-medium leading-tight' : ''
-        } ${
           task.completed
             ? "task-title-completed theme-text-muted"
             : isSelected
@@ -133,33 +136,31 @@ export function TaskRowContent({
               </span>
             )}
             <div className="flex flex-wrap gap-1 min-w-0 flex-1">
-              {/* Labels render as their own chips, board columns as columns —
-                  neither belongs in the list-membership row (task 60f5849d). */}
-              {labels.map((label) => (
+              {/* Labels and lists are both the neutral chip, two of them and
+                  then "+N", on every width, as on iOS and the Mac (ADEV-835,
+                  audit L9/L10). A label keeps its colour on its tag glyph. */}
+              {labels.slice(0, ROW_CHIP_LIMIT).map((label) => (
                 <div
                   key={label.id}
-                  className="flex items-center rounded-full px-2 py-0 text-xs"
-                  style={{ backgroundColor: `${label.color}25`, color: label.color }}
+                  data-testid="task-row-label-chip"
+                  className="flex items-center gap-1 rounded px-1.5 py-0 text-xs theme-bg-secondary"
                 >
-                  <span className="whitespace-nowrap">{chipLabelText(label.name)}</span>
+                  <Tag aria-hidden className="w-3 h-3 shrink-0" style={{ color: label.color }} />
+                  <span className="theme-text-secondary whitespace-nowrap">{chipLabelText(label.name)}</span>
                 </div>
               ))}
-              {domainLists.length > 0 && (
-                <>
-                  {domainLists.slice(0, isMobile ? 2 : undefined).map((list) => (
-                    <div
-                      key={list.id}
-                      className="flex items-center space-x-1 rounded px-1.5 py-0 text-xs"
-                      style={{ backgroundColor: `${list.color}15` }}
-                    >
-                      <ListGlyph list={list} className={`w-3 h-3 ${isMobile ? 'shrink-0' : ''}`} />
-                      <span className="theme-text-secondary whitespace-nowrap">{chipLabelText(list.name)}</span>
-                    </div>
-                  ))}
-                  {isMobile && domainLists.length > 2 && (
-                    <span className="text-xs theme-text-muted">+{domainLists.length - 2}</span>
-                  )}
-                </>
+              {domainLists.slice(0, Math.max(0, ROW_CHIP_LIMIT - labels.length)).map((list) => (
+                <div
+                  key={list.id}
+                  data-testid="task-row-list-chip"
+                  className="flex items-center gap-1 rounded px-1.5 py-0 text-xs theme-bg-secondary"
+                >
+                  <ListGlyph list={list} className="w-3 h-3 shrink-0" />
+                  <span className="theme-text-secondary whitespace-nowrap">{chipLabelText(list.name)}</span>
+                </div>
+              ))}
+              {labels.length + domainLists.length > ROW_CHIP_LIMIT && (
+                <span className="text-xs theme-text-muted">+{labels.length + domainLists.length - ROW_CHIP_LIMIT}</span>
               )}
             </div>
           </div>

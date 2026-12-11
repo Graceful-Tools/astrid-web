@@ -166,7 +166,8 @@
    bg-selected-border is the accent itself, and under the outline it read as a
    solid accent line (register DS5). */
 .dark .task-row-selected {
-  background-color: rgb(var(--theme-bg-selected)) !important;
+  /* iOS's selected row in Dark is the hover surface, not navy (ADEV-835, audit L6). */
+  background-color: rgb(var(--astrid-surface-hover)) !important;
   border-color: transparent;
 }
 
