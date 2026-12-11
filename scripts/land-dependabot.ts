@@ -15,7 +15,9 @@
  * - every open `[dependabot]` task whose PR has merged or closed is completed.
  *
  * Writes to the sibling repos use ASTRID_SIBLING_GH_TOKEN (an Agent CI app token minted by
- * agent-ship.yml). Without it the run only reads and reports.
+ * agent-ship.yml). astrid-web (ADEV-813) uses the job's GH_TOKEN, and ASTRID_LANDER_GH_TOKEN to
+ * merge a workflow change; its green minor/patch updates are left to dependabot-auto-merge.yml.
+ * A repo with no token for it is only read and reported.
  *
  * Usage:
  *   npx tsx scripts/land-dependabot.ts --list-id <boardId> --repo Graceful-Tools/astrid-windows \
@@ -31,8 +33,9 @@ import { mergeApprovalRequestComment, mergeCardHandover, personApprovedMerge, ME
 import {
   dependabotTaskDescription,
   dependabotTaskRef,
+  dependabotGhToken,
   dependabotTaskTitle,
-  dependabotVerdict,
+  dependabotVerdictFor,
   findDependabotTask,
   type DependabotPullRequest,
 } from './lib/dependabot-landing'
@@ -57,8 +60,8 @@ function parseArgs(argv: string[]) {
 const options = parseArgs(process.argv.slice(2))
 const log = (...args: unknown[]) => console.log(...args)
 
-function gh(args: string[]): string {
-  const token = process.env.ASTRID_SIBLING_GH_TOKEN
+/** `token` comes from `dependabotGhToken`: the right one differs by repo and PR (ADEV-813). */
+function gh(args: string[], token: string | null): string {
   return execFileSync('gh', args, {
     encoding: 'utf8',
     timeout: 120_000,
@@ -67,10 +70,10 @@ function gh(args: string[]): string {
   }).toString()
 }
 
-function checksOf(repo: string, number: number): Array<{ name: string; bucket: string }> {
+function checksOf(repo: string, number: number, token: string | null): Array<{ name: string; bucket: string }> {
   let raw = '[]'
   try {
-    raw = gh(['pr', 'checks', String(number), '--repo', repo, '--json', 'name,bucket'])
+    raw = gh(['pr', 'checks', String(number), '--repo', repo, '--json', 'name,bucket'], token)
   } catch (error) {
     // gh exits 8 while checks are pending and 1 when one failed; the JSON is still on stdout.
     const stdout = (error as { stdout?: Buffer | string }).stdout
@@ -95,8 +98,8 @@ async function main() {
     console.error('Usage: land-dependabot.ts --list-id <boardId> --repo <owner/name> [--repo …] [--dry-run]')
     process.exit(1)
   }
-  const canWrite = Boolean(process.env.ASTRID_SIBLING_GH_TOKEN) && !options.dryRun
-  if (!process.env.ASTRID_SIBLING_GH_TOKEN) log('  (no ASTRID_SIBLING_GH_TOKEN: reading and reporting only)')
+  // Per repo (ADEV-813): set at the top of each repo's pass from the token that repo uses.
+  let canWrite = false
 
   const tokenResponse = await fetch(`${API}/api/v1/oauth/token`, {
     method: 'POST',
@@ -143,16 +146,18 @@ async function main() {
 
   const merge = (repo: string, pr: DependabotPullRequest): boolean => {
     const ref = `${repo}#${pr.number}`
-    if (!canWrite) {
-      log(`  would land ${ref} (${pr.title})`)
+    const mergeToken = dependabotGhToken(repo, process.env, pr)
+    if (!canWrite || !mergeToken) {
+      log(canWrite ? `  ${ref} has no token that may merge it (a workflow change needs the lander token)`
+        : `  would land ${ref} (${pr.title})`)
       return false
     }
     try {
-      gh(['pr', 'merge', String(pr.number), '--repo', repo, '--squash', '--match-head-commit', pr.headRefOid!])
+      gh(['pr', 'merge', String(pr.number), '--repo', repo, '--squash', '--match-head-commit', pr.headRefOid!], mergeToken)
     } catch (error) {
       let state = ''
       try {
-        state = (JSON.parse(gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state'])) as { state?: string }).state ?? ''
+        state = (JSON.parse(gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state'], mergeToken)) as { state?: string }).state ?? ''
       } catch { /* unreadable: treat as not merged */ }
       if (state !== 'MERGED') {
         log(`  ⚠️  ${ref} could not land: ${(error as Error).message.split('\n')[0]}`)
@@ -166,10 +171,13 @@ async function main() {
 
   for (const repo of options.repos) {
     const repoName = repo.split('/').pop()!
+    const readToken = dependabotGhToken(repo, process.env)
+    canWrite = Boolean(readToken) && !options.dryRun
+    if (!readToken) log(`  (${repo}: no token for it in this run: reading and reporting only)`)
     let prs: DependabotPullRequest[] = []
     try {
       prs = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--author', 'app/dependabot', '--limit', '50',
-        '--json', 'number,title,body,headRefName,headRefOid,baseRefName,isDraft,isCrossRepository,mergeStateStatus,author,files,url']))
+        '--json', 'number,title,body,headRefName,headRefOid,baseRefName,isDraft,isCrossRepository,mergeStateStatus,author,files,url'], readToken))
     } catch (error) {
       log(`  ⚠️  ${repo}: could not list PRs: ${(error as Error).message.split('\n')[0]}`)
       continue
@@ -178,10 +186,10 @@ async function main() {
     let landedHere = 0
 
     for (const listed of prs) {
-      const pr: DependabotPullRequest & { url?: string } = { ...listed, checks: checksOf(repo, listed.number) }
+      const pr: DependabotPullRequest & { url?: string } = { ...listed, checks: checksOf(repo, listed.number, readToken) }
       const ref = `${repo}#${pr.number}`
       const url = pr.url ?? `https://github.com/${repo}/pull/${pr.number}`
-      const verdict = dependabotVerdict(pr)
+      const verdict = dependabotVerdictFor(repo, pr)
       const existing = findDependabotTask(board, repo, pr.number)
 
       if (verdict.action === 'ignore') continue
@@ -274,7 +282,7 @@ async function main() {
       if (!named || named.repoName !== repoName || open.has(named.number) || task.completed) continue
       let state = ''
       try {
-        state = (JSON.parse(gh(['pr', 'view', String(named.number), '--repo', repo, '--json', 'state'])) as { state?: string }).state ?? ''
+        state = (JSON.parse(gh(['pr', 'view', String(named.number), '--repo', repo, '--json', 'state'], readToken)) as { state?: string }).state ?? ''
       } catch {
         continue
       }

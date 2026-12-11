@@ -13,6 +13,9 @@
  * - **fix**: a check failed. The bot files a Ready task so an agent repairs or closes it.
  * - **wait**: checks are still running, or GitHub has not computed mergeability yet.
  *
+ * astrid-web runs through here too (ADEV-813), for what its auto-merge workflow does not land; see
+ * `dependabotVerdictFor`.
+ *
  * Every PR the bot cannot land by itself gets ONE board task, found again by its title prefix
  * (`dependabotTaskTitle`), and completed when the PR merges or closes.
  */
@@ -117,7 +120,7 @@ export function dependabotVerdict(pr: DependabotPullRequest): DependabotVerdict 
   const files = pr.files ?? []
   const reasons: string[] = []
   if (files.length === 0 || files.length >= 100) reasons.push('its changed files could not all be read')
-  if (files.some(file => file.path.startsWith('.github/'))) reasons.push('it changes a workflow under .github/')
+  if (changesWorkflow(pr)) reasons.push('it changes a workflow under .github/')
   const bumps = parseBumps(pr)
   if (bumps.length === 0) reasons.push('the bot could not read its version change')
   for (const bump of bumps) {
@@ -132,6 +135,45 @@ export function dependabotVerdict(pr: DependabotPullRequest): DependabotVerdict 
       : { action: 'wait', why: `merge state ${pr.mergeStateStatus ?? 'unknown'}` }
   }
   return { action: 'land' }
+}
+
+/**
+ * ADEV-813: repos whose own `dependabot-auto-merge.yml` merges green minor/patch updates. The
+ * ship bot leaves those to it, so the two never race on one PR, and takes only what that workflow
+ * never lands: majors, 0.x minors, workflow changes (the built-in token cannot merge `.github/`)
+ * and red updates. Before this, web majors and Actions bumps had no path at all (#1261, #1263,
+ * #1264 sat green from 2026-12-07).
+ */
+export const AUTO_MERGED_REPOS = new Set(['Graceful-Tools/astrid-web'])
+
+/** `dependabotVerdict`, minus what the repo's own auto-merge workflow already lands. */
+export function dependabotVerdictFor(repo: string, pr: DependabotPullRequest): DependabotVerdict {
+  const verdict = dependabotVerdict(pr)
+  if (verdict.action === 'land' && AUTO_MERGED_REPOS.has(repo)) {
+    return { action: 'ignore', why: 'dependabot-auto-merge.yml lands it' }
+  }
+  return verdict
+}
+
+function changesWorkflow(pr: Pick<DependabotPullRequest, 'files'>): boolean {
+  return (pr.files ?? []).some(file => file.path.startsWith('.github/'))
+}
+
+/**
+ * ADEV-813: which token the `gh` calls for `repo` use, or null when the run holds none that can.
+ * astrid-web is the ship run's own repo: the job token (`GH_TOKEN`) reads and merges there, but
+ * only the workflow lander token may merge a `.github/` change. The sibling repos use the sibling
+ * token, which is not minted for astrid-web. Pass `pr` to ask for the token that merges it.
+ */
+export function dependabotGhToken(
+  repo: string,
+  env: Record<string, string | undefined>,
+  pr?: Pick<DependabotPullRequest, 'files'>,
+): string | null {
+  if (repo === 'Graceful-Tools/astrid-web') {
+    return (pr && changesWorkflow(pr) ? env.ASTRID_LANDER_GH_TOKEN : env.GH_TOKEN) || null
+  }
+  return env.ASTRID_SIBLING_GH_TOKEN || null
 }
 
 /** The title prefix that finds a PR's board task again. `repo` is `owner/name`. */
