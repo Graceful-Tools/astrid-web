@@ -13,6 +13,9 @@ import {
   dependabotVerdict,
   dependabotVerdictFor,
   dependabotGhToken,
+  autoMergeWorkflowLands,
+  dependabotTaskOnClose,
+  shipPassNeeded,
   dependabotTaskTitle,
   findDependabotTask,
   dependabotTaskRef,
@@ -147,6 +150,38 @@ describe('astrid-web Dependabot PRs (ADEV-813)', () => {
     expect(dependabotVerdictFor(WEB, globMajor).action).toBe('person')
     expect(dependabotVerdictFor(WEB, actionsBump).action).toBe('person')
     expect(dependabotVerdictFor(WEB, pr({ checks: [{ name: 'unit', bucket: 'fail' }] })).action).toBe('fix')
+  })
+
+  it('leaves a web 0.x minor to dependabot-auto-merge.yml, which merges it, instead of racing it with a card', () => {
+    const zeroMinor = pr({
+      title: 'Bump left-pad from 0.32.2 to 0.33.0',
+      body: 'Bumps [left-pad](https://github.com/x/left-pad) from 0.32.2 to 0.33.0.',
+      headRefName: 'dependabot/npm_and_yarn/left-pad-0.33.0',
+    })
+    expect(dependabotVerdict(zeroMinor).action).toBe('person')
+    expect(autoMergeWorkflowLands(zeroMinor)).toBe(true)
+    expect(dependabotVerdictFor(WEB, zeroMinor).action).toBe('ignore')
+    expect(dependabotVerdictFor('Graceful-Tools/astrid-windows', zeroMinor).action).toBe('person')
+    expect(autoMergeWorkflowLands(globMajor)).toBe(false)
+    expect(autoMergeWorkflowLands(actionsBump)).toBe(false)
+  })
+
+  it('moves a merged PR\'s task to Testing for a person, and completes only a closed one', () => {
+    expect(dependabotTaskOnClose('MERGED')).toBe('testing')
+    expect(dependabotTaskOnClose('CLOSED')).toBe('complete')
+  })
+
+  it('asks for another ship pass only when a web update landed, since the job token starts no deploy', () => {
+    expect(shipPassNeeded(['Graceful-Tools/astrid-web#1264'])).toBe(true)
+    expect(shipPassNeeded(['Graceful-Tools/astrid-windows#36'])).toBe(false)
+    expect(shipPassNeeded([])).toBe(false)
+  })
+
+  it('the script moves merged tasks to Testing and starts the deploy pass (source shape)', () => {
+    const script = readFileSync(join(process.cwd(), 'scripts/land-dependabot.ts'), 'utf8')
+    expect(script).toContain('dependabotTaskOnClose(state)')
+    expect(script).toContain('shipPassNeeded(landed)')
+    expect(script).not.toMatch(/landed \$\{ref\} \(\$\{pr\.headRefOid\}\)\.`\)\n\s*if \(await api\.complete/)
   })
 
   it('uses the job token for web, the lander token for a web workflow change, the sibling token elsewhere', () => {

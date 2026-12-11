@@ -12,7 +12,8 @@
  *   card, which the claude agent posts and then hands to the board owner in Ready (ADEV-520). The
  *   owner's "1 — Land it" at the current head lands it on a later tick (personApprovedMerge, the
  *   same check web PRs use);
- * - every open `[dependabot]` task whose PR has merged or closed is completed.
+ * - an open `[dependabot]` task whose PR merged moves to Testing for a person; one whose PR
+ *   closed unmerged is completed (ADEV-813).
  *
  * Writes to the sibling repos use ASTRID_SIBLING_GH_TOKEN (an Agent CI app token minted by
  * agent-ship.yml). astrid-web (ADEV-813) uses the job's GH_TOKEN, and ASTRID_LANDER_GH_TOKEN to
@@ -34,9 +35,12 @@ import {
   dependabotTaskDescription,
   dependabotTaskRef,
   dependabotGhToken,
+  dependabotTaskOnClose,
   dependabotTaskTitle,
+  dependabotVerdict,
   dependabotVerdictFor,
   findDependabotTask,
+  shipPassNeeded,
   type DependabotPullRequest,
 } from './lib/dependabot-landing'
 
@@ -121,6 +125,15 @@ async function main() {
   const landed: string[] = []
   const filed: string[] = []
   const completed: string[] = []
+  const testing: string[] = []
+
+  // ADEV-783/813: a merged PR is work on main, so its task waits in Testing for a person.
+  const toTesting = async (task: BoardTask) => {
+    const result = await api.moveToTesting(task)
+    if (result === 'completed') completed.push(task.title)
+    else if (result === 'testing') testing.push(task.title)
+    task.statusRole = 'testing'
+  }
 
   const createTask = async (title: string, description: string, statusRole: string, assigneeId: string | null) => {
     if (!canWrite) {
@@ -189,7 +202,9 @@ async function main() {
       const pr: DependabotPullRequest & { url?: string } = { ...listed, checks: checksOf(repo, listed.number, readToken) }
       const ref = `${repo}#${pr.number}`
       const url = pr.url ?? `https://github.com/${repo}/pull/${pr.number}`
-      const verdict = dependabotVerdictFor(repo, pr)
+      // ADEV-813: what the repo's own auto-merge workflow lands is left to it.
+      if (dependabotVerdictFor(repo, pr).action === 'ignore') continue
+      const verdict = dependabotVerdict(pr)
       const existing = findDependabotTask(board, repo, pr.number)
 
       if (verdict.action === 'ignore') continue
@@ -206,7 +221,7 @@ async function main() {
           landedHere++
           if (existing && canWrite) {
             await api.comment(existing, `✅ The ship bot landed ${ref} (${pr.headRefOid}).`)
-            if (await api.complete(existing)) completed.push(existing.title)
+            await toTesting(existing)
           }
         }
         continue
@@ -239,7 +254,7 @@ async function main() {
         } else if (merge(repo, pr)) {
           landedHere++
           await api.comment(task, `✅ Approved in Astrid; the ship bot landed ${ref} (${pr.headRefOid}).`)
-          if (await api.complete(task)) completed.push(task.title)
+          await toTesting(task)
         }
         continue
       }
@@ -280,6 +295,7 @@ async function main() {
     for (const task of board) {
       const named = dependabotTaskRef(task.title)
       if (!named || named.repoName !== repoName || open.has(named.number) || task.completed) continue
+      if ((task.statusRole ?? '').trim().toLowerCase() === 'testing') continue // already handed to a person
       let state = ''
       try {
         state = (JSON.parse(gh(['pr', 'view', String(named.number), '--repo', repo, '--json', 'state'], readToken)) as { state?: string }).state ?? ''
@@ -287,17 +303,36 @@ async function main() {
         continue
       }
       if (state === 'OPEN') continue
+      const next = dependabotTaskOnClose(state)
       if (canWrite) {
-        await api.comment(task, `${repo}#${named.number} is ${state.toLowerCase()}, so this task is done.`)
-        if (await api.complete(task)) completed.push(task.title)
+        if (next === 'testing') {
+          await api.comment(task, `${repo}#${named.number} is merged; this task waits in Testing for a person.`)
+          await toTesting(task)
+        } else {
+          await api.comment(task, `${repo}#${named.number} is ${state.toLowerCase()}, so this task is done.`)
+          if (await api.complete(task)) completed.push(task.title)
+        }
       } else {
-        log(`  would complete "${task.title}" (${state.toLowerCase()})`)
+        log(`  would ${next === 'testing' ? 'move to Testing' : 'complete'} "${task.title}" (${state.toLowerCase()})`)
       }
     }
   }
 
+  // ADEV-813: this step runs after the pass that deploys, and a job-token merge starts no
+  // workflow, so ask for one more pass to deploy what landed on astrid-web just now.
+  if (shipPassNeeded(landed) && !options.dryRun) {
+    try {
+      gh(['workflow', 'run', 'agent-ship.yml', '--repo', 'Graceful-Tools/astrid-web', '--ref', 'main',
+        '-f', 'dry_run=false', '-f', 'chain_depth=0'], dependabotGhToken('Graceful-Tools/astrid-web', process.env))
+      log('  started another ship pass to deploy the astrid-web update')
+    } catch (error) {
+      log(`  ⚠️  could not start another ship pass: ${(error as Error).message.split('\n')[0]}`)
+    }
+  }
+
   log('')
-  log(`Dependabot: landed ${landed.length ? landed.join(', ') : 'none'}; filed ${filed.length}; completed ${completed.length}.`)
+  log(`Dependabot: landed ${landed.length ? landed.join(', ') : 'none'}; filed ${filed.length}; ` +
+    `moved to Testing ${testing.length}; completed ${completed.length}.`)
 }
 
 main().catch(error => {

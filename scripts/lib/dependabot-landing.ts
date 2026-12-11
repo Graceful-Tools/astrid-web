@@ -17,7 +17,7 @@
  * `dependabotVerdictFor`.
  *
  * Every PR the bot cannot land by itself gets ONE board task, found again by its title prefix
- * (`dependabotTaskTitle`), and completed when the PR merges or closes.
+ * (`dependabotTaskTitle`); it moves to Testing when the PR merges and is completed when it closes.
  */
 
 export const DEPENDABOT_LOGINS = new Set(['app/dependabot', 'dependabot[bot]', 'dependabot'])
@@ -138,21 +138,54 @@ export function dependabotVerdict(pr: DependabotPullRequest): DependabotVerdict 
 }
 
 /**
- * ADEV-813: repos whose own `dependabot-auto-merge.yml` merges green minor/patch updates. The
- * ship bot leaves those to it, so the two never race on one PR, and takes only what that workflow
- * never lands: majors, 0.x minors, workflow changes (the built-in token cannot merge `.github/`)
- * and red updates. Before this, web majors and Actions bumps had no path at all (#1261, #1263,
- * #1264 sat green from 2026-12-07).
+ * ADEV-813: repos whose own `dependabot-auto-merge.yml` merges every update Dependabot itself
+ * does not call major. The ship bot leaves those to it, so the two never race on one PR, and
+ * takes only what that workflow never lands: majors, workflow changes (the built-in token cannot
+ * merge `.github/`) and red updates. Before this, web majors and Actions bumps had no path at all
+ * (#1261, #1263, #1264 sat green from 2026-12-07).
+ *
+ * A 0.x minor (0.32 → 0.33) is the one place the two policies differ: `bumpKind` calls it major,
+ * but Dependabot's metadata says `semver-minor`, so web's workflow auto-merges it. The ship bot
+ * defers to that workflow here rather than post a merge card the workflow would race past.
  */
 export const AUTO_MERGED_REPOS = new Set(['Graceful-Tools/astrid-web'])
 
+const leadingNumber = (version: string) => VERSION.exec(version.trim())?.[1].split('.')[0]
+
+/** Whether `dependabot-auto-merge.yml` lands this PR on its own: no workflow change, no major in Dependabot's sense. */
+export function autoMergeWorkflowLands(pr: DependabotPullRequest): boolean {
+  const files = pr.files ?? []
+  const bumps = parseBumps(pr)
+  return files.length > 0 && files.length < 100 && !changesWorkflow(pr) && bumps.length > 0 &&
+    bumps.every(bump => bump.kind !== 'unknown' && leadingNumber(bump.from) === leadingNumber(bump.to))
+}
+
 /** `dependabotVerdict`, minus what the repo's own auto-merge workflow already lands. */
 export function dependabotVerdictFor(repo: string, pr: DependabotPullRequest): DependabotVerdict {
-  const verdict = dependabotVerdict(pr)
-  if (verdict.action === 'land' && AUTO_MERGED_REPOS.has(repo)) {
+  const outcome = dependabotVerdict(pr)
+  const landable = outcome.action === 'land' || outcome.action === 'person'
+  if (landable && AUTO_MERGED_REPOS.has(repo) && autoMergeWorkflowLands(pr)) {
     return { action: 'ignore', why: 'dependabot-auto-merge.yml lands it' }
   }
-  return verdict
+  return outcome
+}
+
+/**
+ * ADEV-813: what happens to a `[dependabot]` task once its PR is no longer open. Merged is work
+ * on `main`, so it moves to Testing and a person completes it (ADEV-783); closed unmerged is a
+ * task closed as not done, which the bot may complete itself.
+ */
+export function dependabotTaskOnClose(state: string): 'testing' | 'complete' {
+  return state.toUpperCase() === 'MERGED' ? 'testing' : 'complete'
+}
+
+/**
+ * ADEV-813: whether this run must ask for another ship pass. The Dependabot step runs after the
+ * pass that reconciles production, and a merge made with the job token starts no workflow, so a
+ * web PR landed here would otherwise wait for an unrelated run or the cron to deploy.
+ */
+export function shipPassNeeded(landedRefs: string[]): boolean {
+  return landedRefs.some(ref => [...AUTO_MERGED_REPOS].some(repo => ref.startsWith(`${repo}#`)))
 }
 
 function changesWorkflow(pr: Pick<DependabotPullRequest, 'files'>): boolean {
