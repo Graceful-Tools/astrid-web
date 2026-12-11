@@ -87,4 +87,26 @@ describe('ADEV-823: "Mark as done" is the same row as "Mark as to-do"', () => {
     expect(screen.getByTestId('task-options-complete')).toHaveTextContent('tasks.markAsDone')
     expect(screen.queryByTestId('task-options-complete-holder')).toBeNull()
   })
+
+  /*
+   * PR #1321 review: the Cancel button was the sheet's only keyboard way out
+   * for someone else's task. The backdrop is aria-hidden and not focusable, so
+   * Escape has to dismiss the sheet, without completing anything.
+   */
+  it('Escape dismisses the sheet without completing the task', () => {
+    vi.useFakeTimers()
+    try {
+      const onClose = vi.fn()
+      const onToggleComplete = vi.fn()
+      openSheet({ onClose, onToggleComplete })
+
+      fireEvent.keyDown(document, { key: 'Escape' })
+      vi.advanceTimersByTime(250)
+
+      expect(onClose).toHaveBeenCalledTimes(1)
+      expect(onToggleComplete).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

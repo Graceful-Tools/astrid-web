@@ -127,9 +127,10 @@ export function PriorityAssigneePicker({
    * The sheet IS the question (ADEV-71, matching iOS ADEV-79). It used to show a
    * Complete button that opened a second "Complete this task?" dialog: checkbox,
    * Complete, confirm — three taps. Jon: "Tap the checkbox. It confirms.
-   * Completes. Done." So for a task that is not yours the sheet opens on the
-   * question, with its own Complete and Cancel, and the leading control's tap
-   * that opened the sheet is the first of two.
+   * Completes. Done." So for a task that is not yours the sheet's "Mark as
+   * done" row says whose it is, and tapping that row completes (ADEV-823: the
+   * same row as for your own task, no separate Complete / Cancel). The leading
+   * control's tap that opened the sheet is the first of two.
    *
    * Decided HERE rather than by each caller, because this sheet is the route to
    * completion for someone else's task, an unassigned one and a board's on
@@ -191,6 +192,20 @@ export function PriorityAssigneePicker({
       setIsClosing(false)
     }, 200)
   }, [onClose])
+
+  /*
+   * Escape dismisses (PR #1321 review, ADEV-823). The backdrop is aria-hidden
+   * and not focusable, and once the Cancel button left the "Mark as done" row
+   * nothing else in the sheet closed it from a keyboard.
+   */
+  useEffect(() => {
+    if (!isOpen || isClosing) return
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') handleClose()
+    }
+    document.addEventListener('keydown', onKeyDown)
+    return () => document.removeEventListener('keydown', onKeyDown)
+  }, [isOpen, isClosing, handleClose])
 
   // Handle backdrop click
   const handleBackdropClick = useCallback((e: React.MouseEvent) => {
