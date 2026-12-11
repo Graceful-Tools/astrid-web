@@ -1,11 +1,11 @@
 // @vitest-environment node
 // ADEV-290: check:risk-controls must flag a plain vitest it.skip('title', fn).
-import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
+import { execTsxSync } from '../helpers/tsx-spawn'
 
 const repo = path.resolve(__dirname, '../..')
 // Outside tests/: other suites walk that tree, and a fixture appearing or vanishing mid-walk
@@ -16,7 +16,7 @@ function run(body: string, name = 'fixture.test.ts') {
   mkdirSync(dir, { recursive: true })
   writeFileSync(path.join(dir, name), body)
   try {
-    execFileSync('npx', ['tsx', 'scripts/check-test-risk-controls.ts'], {
+    execTsxSync(['scripts/check-test-risk-controls.ts'], {
       cwd: repo,
       encoding: 'utf8',
       stdio: 'pipe',
@@ -100,7 +100,7 @@ describe('check-test-risk-controls runs without the TypeScript compiler API (AWT
         '}',
       ].join('\n'),
     )
-    const out = execFileSync('npx', ['tsx', '--import', pathToFileURL(register).href, 'scripts/check-test-risk-controls.ts'], {
+    const out = execTsxSync(['--import', pathToFileURL(register).href, 'scripts/check-test-risk-controls.ts'], {
       cwd: repo,
       encoding: 'utf8',
       stdio: 'pipe',

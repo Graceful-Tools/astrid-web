@@ -4,13 +4,13 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync } from 'node:fs'
-import { spawnSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import {
   acquireFixallSession,
   machineLockDir,
 } from '@/scripts/lib/fixall-session-lock'
+import { runTsxSync } from '../helpers/tsx-spawn'
 
 const now = new Date('2026-11-29T05:30:00.000Z')
 let stateDir: string
@@ -44,7 +44,7 @@ describe('machine lock (ADEV-450)', () => {
 
 describe('fixall-session.ts --machine', () => {
   const run = (args: string[], env: Record<string, string> = {}) =>
-    spawnSync('npx', ['tsx', 'scripts/fixall-session.ts', ...args], {
+    runTsxSync(['scripts/fixall-session.ts', ...args], {
       encoding: 'utf8',
       env: { ...process.env, ASTRID_FIXALL_EPHEMERAL: '', ASTRID_FIXALL_STATE_DIR: stateDir, ...env },
     })
