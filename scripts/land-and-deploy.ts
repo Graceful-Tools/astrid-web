@@ -56,6 +56,8 @@ import {
   awaitingMergeCompletionLane,
   coreCompletionSigner,
   coreHandoffEligible,
+  coreHandoffHoldReason,
+  mergeHandoffHolders,
   orphanedHandoffOwner,
   coreTasksMerged,
   landableCorePullRequests,
@@ -65,6 +67,7 @@ import {
   type AwaitingMergeTask,
   type CorePullRequest,
   type CorePullRequestState,
+  type MergeHandoffHolder,
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
 import { baseRedNote, coreReworkReason, neverStarted, reworkComment, reworkReason } from './lib/pr-rework'
@@ -713,13 +716,57 @@ async function landAndCompleteCore(
     'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
   const prs: CorePullRequest[] = []
   const coreRework: Array<{ pr: CorePullRequest; reason: string; task: { id: string; identifier?: string | null; assignee?: { email?: string | null } | null } }> = []
+  type BoardTask = {
+    id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean
+    assignee?: { id?: string; email?: string | null } | null; lists?: Array<{ id: string; ownerId?: string | null }> }
+  // ADEV-686: a sibling repo's handoffs may sit on its own board or the Web board; read each once.
+  const readBoardTasks = async (): Promise<BoardTask[]> => {
+    const byId = new Map<string, BoardTask>()
+    for (const boardId of new Set(listIds)) {
+      const boardResponse = await fetch(boardTasksUrl({ boardId, limit: 500 }), { headers: auth })
+      if (!boardResponse.ok) {
+        log(`  ⚠️  awaiting-merge check skipped for board ${boardId}: board read failed with HTTP ${boardResponse.status}`)
+        continue
+      }
+      const boardBody = (await boardResponse.json()) as { tasks?: unknown } | unknown[]
+      const tasks = ((Array.isArray(boardBody) ? boardBody : (boardBody as { tasks?: unknown }).tasks) ?? []) as BoardTask[]
+      for (const task of tasks) if (!byId.has(task.id)) byId.set(task.id, task)
+    }
+    return [...byId.values()]
+  }
+  // ADEV-537: Doing and Testing, plus a Ready task with an assignee, which may be an owner
+  // holding it while they merge a PR the bot cannot land (awaitingMergeCompletionLane decides).
+  const inMergeLane = (task: BoardTask) =>
+    isAwaitingDeployLane(task) || (!task.completed && (task.statusRole ?? '').trim().toLowerCase() === 'ready' && Boolean(task.assignee))
+  // ADEV-812: which board task holds each PR's AWAITING-MERGE, read only when a PR is held, so the
+  // hold can say "branch names ADEV-696, the handoff is on ADEV-797" rather than a generic line.
+  let holdersRead: Promise<MergeHandoffHolder[]> | null = null
+  const holders = () => holdersRead ??= (async () => {
+    try {
+      const lane = (await readBoardTasks()).filter(inMergeLane)
+      const withComments = []
+      for (const task of lane) {
+        const response = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
+        if (response.ok) withComments.push({ task, comments: ((await response.json()).comments ?? []) as CloudHandoffComment[] })
+      }
+      return mergeHandoffHolders(repo, withComments)
+    } catch (error) {
+      log(`  ⚠️  hold reasons unavailable: ${(error as Error).message.split('\n')[0]}`)
+      return []
+    }
+  })()
   for (const pr of listed) {
     const identifier = AGENT_BRANCH.exec(pr.headRefName)?.[2]
     if (!identifier || pr.baseRefName !== 'main') {
+      // ADEV-812: an agent-looking branch the bot cannot read (a uuid prefix) says what is wrong with it.
+      if (pr.headRefName.startsWith('agent/') && !routineCorePullRequest(pr)) {
+        pr.cloudHandoffWhy = coreHandoffHoldReason({ repo, pr, listId: listIds, holders: await holders() })
+      }
       // ADEV-482: a fixtures-only or CONSUMERS-only PR needs its checks read like a handoff's.
       // Only on astrid-core: another repo's non-agent PR is never landed from here.
       if (repo.toLowerCase() !== CORE_REPO.toLowerCase()) {
-        result.skipped.push({ ref: ref(pr.number), why: `not an agent handoff into main (${pr.headRefName})` })
+        const detail = pr.cloudHandoffWhy ? `: ${pr.cloudHandoffWhy}` : ''
+        result.skipped.push({ ref: ref(pr.number), why: `not an agent handoff into main (${pr.headRefName})${detail}` })
         continue
       }
       if (routineCorePullRequest(pr)) {
@@ -767,6 +814,7 @@ async function landAndCompleteCore(
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
       ...pr, cloudHandoffValid: valid,
+      cloudHandoffWhy: valid ? null : coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, holders: await holders() }),
       personApproved: personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid ?? '', task, comments }),
     }
     if (valid) {
@@ -854,27 +902,9 @@ async function landAndCompleteCore(
     }
   }
 
-  // Completion: every core handoff on the board whose PR has merged, this tick or by hand.
-  // ADEV-686: a sibling repo's handoffs may sit on its own board or the Web board; read each once.
-  type BoardTask = {
-    id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean
-    assignee?: { id?: string; email?: string | null } | null; lists?: Array<{ id: string; ownerId?: string | null }> }
-  const byId = new Map<string, BoardTask>()
-  for (const boardId of new Set(listIds)) {
-    const boardResponse = await fetch(boardTasksUrl({ boardId, limit: 500 }), { headers: auth })
-    if (!boardResponse.ok) {
-      log(`  ⚠️  awaiting-merge check skipped for board ${boardId}: board read failed with HTTP ${boardResponse.status}`)
-      continue
-    }
-    const boardBody = (await boardResponse.json()) as { tasks?: unknown } | unknown[]
-    const tasks = ((Array.isArray(boardBody) ? boardBody : (boardBody as { tasks?: unknown }).tasks) ?? []) as BoardTask[]
-    for (const task of tasks) if (!byId.has(task.id)) byId.set(task.id, task)
-  }
-  const listedTasks = [...byId.values()]
-  // ADEV-537: Doing and Testing as before, plus a Ready task with an assignee, which may be an owner
-  // holding it while they merge a PR the bot cannot land (awaitingMergeCompletionLane decides).
-  const lane = listedTasks.filter(task =>
-    isAwaitingDeployLane(task) || (!task.completed && (task.statusRole ?? '').trim().toLowerCase() === 'ready' && Boolean(task.assignee)))
+  // Completion: every core handoff on the board whose PR has merged, this tick or by hand. Read
+  // afresh, after landing and any reassignment above, never from the hold-reason read.
+  const lane = (await readBoardTasks()).filter(inMergeLane)
   const api = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')))
   const awaiting: AwaitingMergeTask[] = []
   // ADEV-548: who completes each task. An owner-held task's assignee is the owner, so it is signed

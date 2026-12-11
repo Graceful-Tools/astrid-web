@@ -116,7 +116,25 @@ export function parseStartArgs(
     }
   }
   const [taskIdentifier = '', ...descriptionParts] = rest
+  if (branch) assertBranchNamesTask(taskIdentifier, branch)
   return { taskIdentifier, description: descriptionParts.join(' '), branch }
+}
+
+/**
+ * ADEV-812: an agent branch names the task it was started for. The ship bot reads the task the
+ * branch names, so `work:start -- adev-797 --branch agent/claude-code/ADEV-696-…` (a split task's
+ * branch named for its parent) or `agent/claude/5375ed43-…` (a uuid prefix) can never land. Only
+ * checked when the task argument is an identifier; a free slug or uuid says nothing to compare.
+ */
+export function assertBranchNamesTask(taskIdentifier: string, branch: string): void {
+  if (!branch.startsWith('agent/')) return
+  const task = /^([A-Z][A-Z0-9]*-\d+)(?:$|[-/])/i.exec(taskIdentifier)?.[1]?.toUpperCase()
+  if (!task) return
+  const named = /^agent\/[^/]+\/([A-Z][A-Z0-9]*-\d+)(?:$|[-/])/i.exec(branch)?.[1]?.toUpperCase()
+  if (named !== task) {
+    throw new Error(`--branch ${branch} ${named ? `names ${named}` : 'names no task identifier'}, but the task is ${task}. ` +
+      `Name it agent/<harness>/${task}-<slug>: the ship bot lands only a branch naming the task that holds the handoff.`)
+  }
 }
 
 function createWorktree(taskIdentifier: string, description?: string, branchOverride?: string): WorktreeInfo {

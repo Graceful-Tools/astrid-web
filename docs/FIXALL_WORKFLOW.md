@@ -572,6 +572,12 @@ write if the task would be stranded, and reads back to prove it.
    file it there NOW (below) rather than discovering it three steps later.
 5. **Post a short strategy comment** before writing code — `add_comment { taskId, content, type: "MARKDOWN" }`.
 6. **One branch per task**, `agent/<harness>/<KEY>-<slug>`, for example `agent/claude-code/ADEV-375-mac-hardening`.
+   `<KEY>` is the identifier of **the task you claimed and will put the handoff on** — never its
+   parent's, and never a uuid prefix. A client half or port split from ADEV-696 and claimed as
+   ADEV-797 is `agent/claude-code/ADEV-797-…`. The ship bot reads the task the branch names, so a
+   branch named for another task can never land; it now says so in its hold line ("branch names
+   ADEV-696, the handoff is on ADEV-797", ADEV-812). A task from a board without identifiers still
+   has one: read the task's `identifier` field.
 7. **RED-GREEN TDD, mandatory for bug fixes.** Write a failing test that reproduces the bug,
    citing the task id in the test name, and confirm it fails **for the right reason**. Then the
    minimum change to make it pass. Then refactor while green.
