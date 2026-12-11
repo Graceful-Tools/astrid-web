@@ -22,7 +22,18 @@
  */
 import { runGit, type RunGitOptions } from "./git-exec"
 import { readFileSync, readdirSync, statSync } from "node:fs"
-import { basename, extname, join, relative } from "node:path"
+import { basename, extname, join, relative as hostRelative, sep } from "node:path"
+
+/**
+ * `path.relative`, always with `/`. Every comparison here is against git's own
+ * paths (`git ls-files` prints `/` on every platform) or a `/` literal; on
+ * Windows the host separator matched none of them, so no tracked file was a
+ * source and the inventory disagreed with the committed one (ADEV-816, task
+ * ff990d64).
+ */
+function relative(root: string, path: string): string {
+  return hostRelative(root, path).split(sep).join("/")
+}
 
 export type Category = "package" | "workflow" | "documentation" | "caller" | "unreferenced"
 
@@ -161,7 +172,9 @@ export function buildInventory(root: string): Map<Category, string[]> {
 }
 
 export function inventoryProblems(root: string, inventory: Map<Category, string[]>): string[] {
-  const documented = readFileSync(join(root, "docs/SCRIPT_INVENTORY.md"), "utf8")
+  // LF-normalised: a core.autocrlf checkout has CRLF, and the section regex
+  // below anchors on `\n` (ADEV-816).
+  const documented = readFileSync(join(root, "docs/SCRIPT_INVENTORY.md"), "utf8").replace(/\r\n/g, "\n")
   const problems: string[] = []
   for (const [category, scripts] of inventory) {
     const section = documented.match(new RegExp(`## ${category}\\n([\\s\\S]*?)(?=\\n## |$)`))?.[1] ?? ""

@@ -14,7 +14,7 @@
  * next time anyone regenerated it locally.
  */
 import { describe, it, expect } from 'vitest'
-import { relative } from 'node:path'
+import { relative, sep } from 'node:path'
 import { runGit } from '@/scripts/lib/git-exec'
 import {
   scannableSources,
@@ -75,7 +75,8 @@ describe('script inventory sources (task 67b83f7e)', { timeout: 30_000 }, () => 
     expect(tracked, 'git must be answering for this test to mean anything').not.toBeNull()
 
     const untracked = scannableSources(root)
-      .map(path => relative(root, path))
+      // git's paths use `/` on every platform (ADEV-816, task ff990d64).
+      .map(path => relative(root, path).split(sep).join('/'))
       .filter(path => !tracked!.has(path))
 
     expect(untracked).toEqual([])

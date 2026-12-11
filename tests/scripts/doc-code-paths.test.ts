@@ -15,10 +15,32 @@ import {
   normalizeCodePath,
   findBrokenCodePaths,
   findGitIgnoredCodePaths,
+  ignoredByCheckIgnore,
   INTENTIONALLY_MISSING,
   AUTHORITATIVE_DOCS,
 } from '@/scripts/lib/doc-code-paths'
 import { BRAND } from '@/lib/brand/config'
+
+describe('ignoredByCheckIgnore (ADEV-816, task ff990d64)', () => {
+  // `git check-ignore -v -z` output: source NUL line NUL pattern NUL path NUL.
+  const record = (pattern: string, path: string, line = 1) => `.gitignore\0${line}\0${pattern}\0${path}\0`
+
+  it('reports a path a real pattern ignores', () => {
+    expect([...ignoredByCheckIgnore(record('.vercel', '.vercel/project.json'))]).toEqual([
+      '.vercel/project.json',
+    ])
+  })
+
+  it('ignores nothing on a blank CRLF line, which git reads as an empty pattern', () => {
+    // A Windows core.autocrlf checkout: every blank .gitignore line is "\r",
+    // and its empty pattern "matches" any path ending in `/`.
+    expect([...ignoredByCheckIgnore(record('\r', 'archive/', 210))]).toEqual([])
+  })
+
+  it('does not count a negated match as ignored', () => {
+    expect([...ignoredByCheckIgnore(record('!.env.example', '.env.example'))]).toEqual([])
+  })
+})
 
 describe('extractCodePathReferences (task ff74f430)', () => {
   it('finds a path written as inline code in prose', () => {

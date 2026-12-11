@@ -28,7 +28,7 @@
 import { describe, it, expect } from 'vitest'
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
-import { join } from 'node:path'
+import { join, posix, win32 } from 'node:path'
 import { turbopackRoot, commonAncestor } from '@/scripts/lib/turbopack-root.mjs'
 
 const WORKTREE = '/Users/jonparis/mycode/www-task-awtd-1240'
@@ -36,10 +36,11 @@ const CHECKOUT = '/Users/jonparis/mycode/astrid-web'
 
 describe('turbopackRoot (AWTD-1240)', () => {
   it('names an ancestor of both trees when node_modules is linked out of the worktree', () => {
-    const root = turbopackRoot(WORKTREE, {
-      linked: true,
-      realPath: `${CHECKOUT}/node_modules`,
-    })
+    const root = turbopackRoot(
+      WORKTREE,
+      { linked: true, realPath: `${CHECKOUT}/node_modules` },
+      posix
+    )
 
     expect(root).toBe('/Users/jonparis/mycode')
   })
@@ -47,18 +48,18 @@ describe('turbopackRoot (AWTD-1240)', () => {
   it('sets no root at all in a normal checkout, so a production build is untouched', () => {
     // This is the case that runs on Vercel and in CI. `undefined` means the
     // config omits `turbopack.root` entirely and Next keeps inferring it.
-    expect(turbopackRoot(CHECKOUT, { linked: false })).toBeUndefined()
+    expect(turbopackRoot(CHECKOUT, { linked: false }, posix)).toBeUndefined()
   })
 
   it('sets no root when the link stays inside the project', () => {
     // Nothing to widen: Turbopack can already resolve it.
     expect(
-      turbopackRoot(WORKTREE, { linked: true, realPath: `${WORKTREE}/vendor/node_modules` })
+      turbopackRoot(WORKTREE, { linked: true, realPath: `${WORKTREE}/vendor/node_modules` }, posix)
     ).toBeUndefined()
   })
 
   it('refuses a root of / rather than handing Turbopack the filesystem', () => {
-    expect(turbopackRoot('/srv/worktree', { linked: true, realPath: '/opt/deps/node_modules' }))
+    expect(turbopackRoot('/srv/worktree', { linked: true, realPath: '/opt/deps/node_modules' }, posix))
       .toBeUndefined()
   })
 
@@ -72,7 +73,9 @@ describe('turbopackRoot (AWTD-1240)', () => {
     const deps = join(root, 'checkout', 'node_modules')
     mkdirSync(project)
     mkdirSync(deps, { recursive: true })
-    symlinkSync(deps, join(project, 'node_modules'))
+    // A junction is what a Windows worktree links with (it needs no
+    // privilege); the type argument is ignored on every other platform.
+    symlinkSync(deps, join(project, 'node_modules'), 'junction')
 
     expect(turbopackRoot(project)).toBe(root)
 
@@ -96,19 +99,53 @@ describe('turbopackRoot (AWTD-1240)', () => {
 
 describe('commonAncestor (AWTD-1240)', () => {
   it('stops at the last shared segment', () => {
-    expect(commonAncestor('/a/b/c/d', '/a/b/e')).toBe('/a/b')
+    expect(commonAncestor('/a/b/c/d', '/a/b/e', posix)).toBe('/a/b')
   })
 
   it('does not treat a shared PREFIX as a shared directory', () => {
     // /a/bbb is not inside /a/bb, and a string prefix check would say it is.
-    expect(commonAncestor('/a/bb/x', '/a/bbb/y')).toBe('/a')
+    expect(commonAncestor('/a/bb/x', '/a/bbb/y', posix)).toBe('/a')
   })
 
   it('returns the root when nothing but / is shared', () => {
-    expect(commonAncestor('/srv/one', '/opt/two')).toBe('/')
+    expect(commonAncestor('/srv/one', '/opt/two', posix)).toBe('/')
   })
 
   it('returns the directory itself when one contains the other', () => {
-    expect(commonAncestor('/a/b', '/a/b/c')).toBe('/a/b')
+    expect(commonAncestor('/a/b', '/a/b/c', posix)).toBe('/a/b')
+  })
+})
+
+/**
+ * ADEV-816 (task ff990d64): the same decisions with Windows paths, whose root
+ * is a drive (`C:\`) rather than `/`. Splitting on the separator used to leave
+ * `C:` (a drive-RELATIVE path) as the shared root, which slipped past the
+ * `root === sep` guard. Injecting path.win32 reproduces that from any machine.
+ */
+describe('Windows paths (ADEV-816, task ff990d64)', () => {
+  it('names an ancestor of both trees on one drive', () => {
+    const worktree = 'C:\\Users\\jon\\astrid-web\\.claude\\worktrees\\ADEV-1'
+    const deps = 'C:\\Users\\jon\\astrid-web\\node_modules'
+
+    expect(turbopackRoot(worktree, { linked: true, realPath: deps }, win32)).toBe(
+      'C:\\Users\\jon\\astrid-web'
+    )
+  })
+
+  it('refuses a drive root rather than handing Turbopack the whole drive', () => {
+    expect(
+      turbopackRoot('C:\\wt', { linked: true, realPath: 'C:\\deps\\node_modules' }, win32)
+    ).toBeUndefined()
+  })
+
+  it('refuses a link that crosses to another drive', () => {
+    expect(
+      turbopackRoot('C:\\wt', { linked: true, realPath: 'D:\\deps\\node_modules' }, win32)
+    ).toBeUndefined()
+  })
+
+  it('returns the drive root itself, never a drive-relative "C:"', () => {
+    expect(commonAncestor('C:\\srv\\one', 'C:\\opt\\two', win32)).toBe('C:\\')
+    expect(commonAncestor('C:\\a\\b\\c', 'C:\\a\\b\\d', win32)).toBe('C:\\a\\b')
   })
 })

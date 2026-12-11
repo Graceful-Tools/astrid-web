@@ -28,7 +28,15 @@
  */
 
 import { lstatSync, realpathSync } from 'node:fs'
-import { join, resolve, sep } from 'node:path'
+import path, { join } from 'node:path'
+
+/**
+ * The path flavour to reason in. The host's by default; tests pass
+ * `path.posix` or `path.win32` so each platform's answers are pinned from any
+ * machine (ADEV-816, task ff990d64).
+ *
+ * @typedef {Pick<import('node:path').PlatformPath, 'resolve' | 'parse' | 'sep'>} PathFlavour
+ */
 
 /**
  * The deepest directory that contains both paths.
@@ -37,24 +45,34 @@ import { join, resolve, sep } from 'node:path'
  * `startsWith` check would say it is — which would hand Turbopack a root that
  * does not contain the project.
  *
+ * The filesystem root is taken from `parse().root` rather than by splitting on
+ * the separator: on Windows the root is `C:\`, and splitting left `C:` — a
+ * drive-RELATIVE path — which slipped past the "refuse the root" guard below.
+ *
  * @param {string} a
  * @param {string} b
- * @returns {string} an absolute path; `/` when nothing else is shared
+ * @param {PathFlavour} [p]
+ * @returns {string | undefined} an absolute path; the bare root (`/`, `C:\`)
+ *   when nothing else is shared; `undefined` when the paths are on different
+ *   roots (two Windows drives) and so share no directory at all
  */
-export function commonAncestor(a, b) {
-  const left = resolve(a).split(sep)
-  const right = resolve(b).split(sep)
+export function commonAncestor(a, b, p = path) {
+  const left = p.resolve(a)
+  const right = p.resolve(b)
+  const root = p.parse(left).root
+  if (p.parse(right).root !== root) return undefined
+
+  const segments = (absolute) => absolute.slice(root.length).split(p.sep).filter(Boolean)
+  const l = segments(left)
+  const r = segments(right)
 
   const shared = []
-  for (let i = 0; i < Math.min(left.length, right.length); i += 1) {
-    if (left[i] !== right[i]) break
-    shared.push(left[i])
+  for (let i = 0; i < Math.min(l.length, r.length); i += 1) {
+    if (l[i] !== r[i]) break
+    shared.push(l[i])
   }
 
-  // resolve() guarantees a leading separator, so shared[0] is the empty string
-  // and join() reproduces it. Only `/` itself in common leaves nothing to join.
-  const joined = shared.join(sep)
-  return joined === '' ? sep : joined
+  return root + shared.join(p.sep)
 }
 
 /**
@@ -62,11 +80,12 @@ export function commonAncestor(a, b) {
  *
  * @param {string} candidate
  * @param {string} parent
+ * @param {PathFlavour} p
  */
-function isInside(candidate, parent) {
-  const target = resolve(candidate)
-  const base = resolve(parent)
-  return target === base || target.startsWith(base.endsWith(sep) ? base : base + sep)
+function isInside(candidate, parent, p) {
+  const target = p.resolve(candidate)
+  const base = p.resolve(parent)
+  return target === base || target.startsWith(base.endsWith(p.sep) ? base : base + p.sep)
 }
 
 /**
@@ -98,20 +117,22 @@ export function nodeModulesFacts(projectDir) {
  *
  * @param {string} projectDir the directory holding next.config.mjs
  * @param {NodeModulesFacts} [facts] injected in tests; read from disk otherwise
+ * @param {PathFlavour} [p] injected in tests; the host's otherwise
  * @returns {string | undefined}
  */
-export function turbopackRoot(projectDir, facts = nodeModulesFacts(projectDir)) {
+export function turbopackRoot(projectDir, facts = nodeModulesFacts(projectDir), p = path) {
   if (!facts.linked) return undefined
 
   // A link that lands inside the project needs no wider root: Turbopack can
   // already see it.
-  if (isInside(facts.realPath, projectDir)) return undefined
+  if (isInside(facts.realPath, projectDir, p)) return undefined
 
-  const root = commonAncestor(projectDir, facts.realPath)
+  const root = commonAncestor(projectDir, facts.realPath, p)
 
-  // `/` would make the whole filesystem the project's root — slower, and a
-  // surprise nobody asked for. Let the build fail with its own message instead.
-  if (root === sep) return undefined
+  // `/` (or `C:\`) would make the whole filesystem the project's root — slower,
+  // and a surprise nobody asked for; two drives share no root at all. Let the
+  // build fail with its own message instead.
+  if (root === undefined || root === p.parse(root).root) return undefined
 
   return root
 }

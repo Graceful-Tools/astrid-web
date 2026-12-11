@@ -38,7 +38,11 @@ if (typeof registerHooks !== 'function') {
   process.exit(2)
 }
 
-const read = (rel: string) => readFileSync(join(webRoot, rel), 'utf8')
+// LF-normalised, here and in `--check` below: a Windows checkout with core.autocrlf has CRLF
+// files, so the sources parsed differently and every committed fixture read as out of date
+// although git stores them byte-identical (ADEV-816, task ff990d64).
+const lf = (text: string) => text.replace(/\r\n/g, '\n')
+const read = (rel: string) => lf(readFileSync(join(webRoot, rel), 'utf8'))
 
 // Display keys in the KEYBOARD_SHORTCUTS table vs the KeyboardEvent.key names the switch matches.
 const EVENT_KEY: Record<string, string> = { '←': 'ArrowLeft', '→': 'ArrowRight', '↑': 'ArrowUp', '↓': 'ArrowDown' }
@@ -235,7 +239,7 @@ for (const [name, build] of Object.entries(EXPORTS)) {
   const text = JSON.stringify(payload, null, 2) + '\n'
   const path = join(fixturesDir, name)
   if (check) {
-    const current = existsSync(path) ? readFileSync(path, 'utf8') : ''
+    const current = existsSync(path) ? lf(readFileSync(path, 'utf8')) : ''
     if (current !== text) {
       console.error(`fixture out of date: contracts/fixtures/${name} (run npm run export:contract-fixtures)`)
       failed = true
