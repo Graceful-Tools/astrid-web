@@ -76,7 +76,8 @@ list view in sections.
 7. **Adding a task.** A task must live in a list. Sorted by List, a new task goes into the
    lane or section it was added in. Otherwise it goes into the list the view is filtered
    to, if it is filtered to exactly one; failing that, the project's **default list**. The
-   composer shows which, with the existing list picker to change it.
+   composer is the list's own add-task box, and says which list in its placeholder; `#list`
+   picks another, as on any list (ADEV-822: no project-only picker).
 
    The default list is the first of the project's lists until the person picks another
    (Jon, 2026-12-08). They pick it where they already choose and order the project's lists
@@ -122,7 +123,9 @@ Core first, then each platform renders it.
   table.
 - **Web.** The project already opens in place of the list (`ProjectBoardHost`). It gains
   the list/board switch and Sort & Filters, and "sorted by List" replaces the lane board as
-  a separate thing.
+  a separate thing. Its list view is the list view (Jon, 2026-12-11, ADEV-822): the list's
+  own rows and add-task box, with every list the task is in on each row, and it draws the
+  project's tasks even before the core can answer rather than an empty page.
 - **Mac.** As web: `MacProjectBoardView` becomes the grouped case of the one view.
 - **iOS, Android.** The sidebar's project name opens the project view. List view first, as
   it is the phone's natural shape; board view with the existing column paging.
