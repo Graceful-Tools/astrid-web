@@ -193,6 +193,81 @@ export function coreHandoffEligible(input: {
     names(latestHandoff(comments.filter(comment => comment.authorId === task.assignee?.id)))
 }
 
+/** A board task whose newest handoff is an AWAITING-MERGE marker, and the PR that marker names. */
+export interface MergeHandoffHolder {
+  identifier?: string | null
+  repo: string
+  number: number
+}
+
+/** The board tasks whose newest handoff is an AWAITING-MERGE on `repo`. */
+export function mergeHandoffHolders(
+  repo: string,
+  tasks: Array<{ task: { identifier?: string | null }; comments: CloudHandoffComment[] }>,
+): MergeHandoffHolder[] {
+  const holders: MergeHandoffHolder[] = []
+  for (const { task, comments } of tasks) {
+    const handoff = latestHandoff(comments)
+    if (handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase()) {
+      holders.push({ identifier: task.identifier, repo: handoff.repo, number: handoff.number })
+    }
+  }
+  return holders
+}
+
+/**
+ * ADEV-812: why a core (or sibling repo) PR is not an eligible handoff, or null when it is. The ship
+ * bot printed "absent, stale, or no longer eligible" for every refusal, which hid the commonest one:
+ * a split task's branch named for its parent (`agent/claude-code/ADEV-696-…` holding ADEV-797's
+ * work), or a Windows loop branch carrying a task uuid prefix. `coreHandoffEligible` reads the task
+ * the branch names, so neither could ever land. `holders` are the board's AWAITING-MERGE tasks
+ * (mergeHandoffHolders), so the reason can name the task that actually holds this PR's handoff.
+ */
+export function coreHandoffHoldReason(input: {
+  repo: string
+  pr: CorePullRequest
+  listId: string | readonly string[]
+  /** The task the branch names, when it names one and it could be read. */
+  task?: CloudHandoffTask | null
+  comments?: CloudHandoffComment[]
+  holders?: MergeHandoffHolder[]
+}): string | null {
+  const { repo, pr } = input
+  const parts = AGENT_BRANCH.exec(pr.headRefName)
+  const key = parts?.[2]?.toUpperCase() ?? null
+  const holder = (input.holders ?? []).find(h =>
+    h.repo.toLowerCase() === repo.toLowerCase() && h.number === pr.number)
+  const heldBy = holder?.identifier?.toUpperCase()
+  if (heldBy && heldBy !== key) {
+    return key
+      ? `branch names ${key}, the handoff is on ${heldBy}: rename the branch to agent/<agent>/${heldBy}-…`
+      : `branch names no task identifier (${pr.headRefName}), the handoff is on ${heldBy}: rename the branch to agent/<agent>/${heldBy}-…`
+  }
+  if (!parts) {
+    return `branch names no task identifier (${pr.headRefName}): an agent branch is agent/<agent>/<IDENTIFIER>-…, never a uuid prefix`
+  }
+  if (!branchMailbox(parts[1])) return `branch agent "${parts[1]}" is not a known agent mailbox`
+  if (pr.baseRefName !== 'main') return `PR targets ${pr.baseRefName ?? 'an unknown base'}, not main`
+  const task = input.task
+  if (!task) return `task ${key} could not be read`
+  if (task.identifier?.toUpperCase() !== key) return `branch names ${key}, the task read is ${task.identifier ?? 'unidentified'}`
+  if (coreHandoffEligible({ repo, pr, listId: input.listId, task, comments: input.comments ?? [] })) return null
+  if (!isAwaitingDeployLane(task)) return `${key} is ${task.completed ? 'completed' : `in ${task.statusRole || 'no status'}`}, not Doing or Testing`
+  const mailbox = branchMailbox(parts[1])!
+  if (task.assignee?.email?.toLowerCase() !== agentEmail(mailbox) || !task.assignee?.id) {
+    return `${key} is assigned to ${task.assignee?.email ?? 'nobody'}, not ${agentEmail(mailbox)}`
+  }
+  const boards: readonly string[] = typeof input.listId === 'string' ? [input.listId] : input.listId
+  if (!task.lists?.some(list => boards.includes(list.id))) return `${key} is not on an accepted board`
+  const handoff = latestHandoff(input.comments ?? [])
+  if (handoff?.kind !== 'merge') return `${key}'s newest handoff is ${handoff ? 'an AWAITING-DEPLOY' : 'missing'}, not AWAITING-MERGE: ${repo}#${pr.number}`
+  if (handoff.repo.toLowerCase() !== repo.toLowerCase() || handoff.number !== pr.number) {
+    return `${key}'s handoff names ${handoff.repo}#${handoff.number}, not ${repo}#${pr.number}`
+  }
+  if (handoff.sha !== pr.headRefOid) return `${key}'s handoff names ${handoff.sha.slice(0, 12)}, the head is ${(pr.headRefOid ?? '').slice(0, 12)}`
+  return `${key}'s assignee has not written their own current handoff for ${repo}#${pr.number}`
+}
+
 /**
  * ADEV-482: a core PR with no agent branch that changes only `contracts/fixtures/**` (the
  * fixture-sync bot) or only `CONSUMERS.md` (a client's pin row) needs no person. Same-repo
@@ -225,7 +300,9 @@ export function landableCorePullRequests(prs: CorePullRequest[], options: { only
   const candidates = prs.filter(pr => {
     if (routine.has(pr.number)) return true
     if (!AGENT_BRANCH.test(pr.headRefName) || pr.baseRefName !== 'main') {
-      skipped.push({ number: pr.number, why: `not an agent handoff into main (${pr.headRefName})` })
+      // ADEV-812: a uuid-prefixed agent branch whose handoff a board task holds says which task.
+      const detail = pr.cloudHandoffWhy ? `: ${pr.cloudHandoffWhy}` : ''
+      skipped.push({ number: pr.number, why: `not an agent handoff into main (${pr.headRefName})${detail}` })
       return false
     }
     return true
