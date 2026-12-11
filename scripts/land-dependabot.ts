@@ -12,10 +12,13 @@
  *   card, which the claude agent posts and then hands to the board owner in Ready (ADEV-520). The
  *   owner's "1 — Land it" at the current head lands it on a later tick (personApprovedMerge, the
  *   same check web PRs use);
- * - every open `[dependabot]` task whose PR has merged or closed is completed.
+ * - an open `[dependabot]` task whose PR merged moves to Testing for a person; one whose PR
+ *   closed unmerged is completed (ADEV-813).
  *
  * Writes to the sibling repos use ASTRID_SIBLING_GH_TOKEN (an Agent CI app token minted by
- * agent-ship.yml). Without it the run only reads and reports.
+ * agent-ship.yml). astrid-web (ADEV-813) uses the job's GH_TOKEN, and ASTRID_LANDER_GH_TOKEN to
+ * merge a workflow change; its green minor/patch updates are left to dependabot-auto-merge.yml.
+ * A repo with no token for it is only read and reported.
  *
  * Usage:
  *   npx tsx scripts/land-dependabot.ts --list-id <boardId> --repo Graceful-Tools/astrid-windows \
@@ -23,6 +26,7 @@
  */
 
 import { execFileSync } from 'child_process'
+import { existsSync, readFileSync } from 'fs'
 import { loadScriptEnv } from './lib/load-env'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { boardTasksUrl } from './lib/board-read-url'
@@ -31,9 +35,14 @@ import { mergeApprovalRequestComment, mergeCardHandover, personApprovedMerge, ME
 import {
   dependabotTaskDescription,
   dependabotTaskRef,
+  dependabotGhToken,
+  dependabotTaskOnClose,
   dependabotTaskTitle,
   dependabotVerdict,
+  dependabotVerdictFor,
   findDependabotTask,
+  shipPassNeeded,
+  nextChainDepth,
   type DependabotPullRequest,
 } from './lib/dependabot-landing'
 
@@ -57,8 +66,8 @@ function parseArgs(argv: string[]) {
 const options = parseArgs(process.argv.slice(2))
 const log = (...args: unknown[]) => console.log(...args)
 
-function gh(args: string[]): string {
-  const token = process.env.ASTRID_SIBLING_GH_TOKEN
+/** `token` comes from `dependabotGhToken`: the right one differs by repo and PR (ADEV-813). */
+function gh(args: string[], token: string | null): string {
   return execFileSync('gh', args, {
     encoding: 'utf8',
     timeout: 120_000,
@@ -67,10 +76,10 @@ function gh(args: string[]): string {
   }).toString()
 }
 
-function checksOf(repo: string, number: number): Array<{ name: string; bucket: string }> {
+function checksOf(repo: string, number: number, token: string | null): Array<{ name: string; bucket: string }> {
   let raw = '[]'
   try {
-    raw = gh(['pr', 'checks', String(number), '--repo', repo, '--json', 'name,bucket'])
+    raw = gh(['pr', 'checks', String(number), '--repo', repo, '--json', 'name,bucket'], token)
   } catch (error) {
     // gh exits 8 while checks are pending and 1 when one failed; the JSON is still on stdout.
     const stdout = (error as { stdout?: Buffer | string }).stdout
@@ -95,8 +104,8 @@ async function main() {
     console.error('Usage: land-dependabot.ts --list-id <boardId> --repo <owner/name> [--repo …] [--dry-run]')
     process.exit(1)
   }
-  const canWrite = Boolean(process.env.ASTRID_SIBLING_GH_TOKEN) && !options.dryRun
-  if (!process.env.ASTRID_SIBLING_GH_TOKEN) log('  (no ASTRID_SIBLING_GH_TOKEN: reading and reporting only)')
+  // Per repo (ADEV-813): set at the top of each repo's pass from the token that repo uses.
+  let canWrite = false
 
   const tokenResponse = await fetch(`${API}/api/v1/oauth/token`, {
     method: 'POST',
@@ -118,6 +127,15 @@ async function main() {
   const landed: string[] = []
   const filed: string[] = []
   const completed: string[] = []
+  const testing: string[] = []
+
+  // ADEV-783/813: a merged PR is work on main, so its task waits in Testing for a person.
+  const toTesting = async (task: BoardTask) => {
+    const result = await api.moveToTesting(task)
+    if (result === 'completed') completed.push(task.title)
+    else if (result === 'testing') testing.push(task.title)
+    task.statusRole = 'testing'
+  }
 
   const createTask = async (title: string, description: string, statusRole: string, assigneeId: string | null) => {
     if (!canWrite) {
@@ -143,16 +161,18 @@ async function main() {
 
   const merge = (repo: string, pr: DependabotPullRequest): boolean => {
     const ref = `${repo}#${pr.number}`
-    if (!canWrite) {
-      log(`  would land ${ref} (${pr.title})`)
+    const mergeToken = dependabotGhToken(repo, process.env, pr)
+    if (!canWrite || !mergeToken) {
+      log(canWrite ? `  ${ref} has no token that may merge it (a workflow change needs the lander token)`
+        : `  would land ${ref} (${pr.title})`)
       return false
     }
     try {
-      gh(['pr', 'merge', String(pr.number), '--repo', repo, '--squash', '--match-head-commit', pr.headRefOid!])
+      gh(['pr', 'merge', String(pr.number), '--repo', repo, '--squash', '--match-head-commit', pr.headRefOid!], mergeToken)
     } catch (error) {
       let state = ''
       try {
-        state = (JSON.parse(gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state'])) as { state?: string }).state ?? ''
+        state = (JSON.parse(gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'state'], mergeToken)) as { state?: string }).state ?? ''
       } catch { /* unreadable: treat as not merged */ }
       if (state !== 'MERGED') {
         log(`  ⚠️  ${ref} could not land: ${(error as Error).message.split('\n')[0]}`)
@@ -166,10 +186,13 @@ async function main() {
 
   for (const repo of options.repos) {
     const repoName = repo.split('/').pop()!
+    const readToken = dependabotGhToken(repo, process.env)
+    canWrite = Boolean(readToken) && !options.dryRun
+    if (!readToken) log(`  (${repo}: no token for it in this run: reading and reporting only)`)
     let prs: DependabotPullRequest[] = []
     try {
       prs = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--author', 'app/dependabot', '--limit', '50',
-        '--json', 'number,title,body,headRefName,headRefOid,baseRefName,isDraft,isCrossRepository,mergeStateStatus,author,files,url']))
+        '--json', 'number,title,body,headRefName,headRefOid,baseRefName,isDraft,isCrossRepository,mergeStateStatus,author,files,url'], readToken))
     } catch (error) {
       log(`  ⚠️  ${repo}: could not list PRs: ${(error as Error).message.split('\n')[0]}`)
       continue
@@ -178,9 +201,11 @@ async function main() {
     let landedHere = 0
 
     for (const listed of prs) {
-      const pr: DependabotPullRequest & { url?: string } = { ...listed, checks: checksOf(repo, listed.number) }
+      const pr: DependabotPullRequest & { url?: string } = { ...listed, checks: checksOf(repo, listed.number, readToken) }
       const ref = `${repo}#${pr.number}`
       const url = pr.url ?? `https://github.com/${repo}/pull/${pr.number}`
+      // ADEV-813: what the repo's own auto-merge workflow lands is left to it.
+      if (dependabotVerdictFor(repo, pr).action === 'ignore') continue
       const verdict = dependabotVerdict(pr)
       const existing = findDependabotTask(board, repo, pr.number)
 
@@ -198,7 +223,7 @@ async function main() {
           landedHere++
           if (existing && canWrite) {
             await api.comment(existing, `✅ The ship bot landed ${ref} (${pr.headRefOid}).`)
-            if (await api.complete(existing)) completed.push(existing.title)
+            await toTesting(existing)
           }
         }
         continue
@@ -231,7 +256,7 @@ async function main() {
         } else if (merge(repo, pr)) {
           landedHere++
           await api.comment(task, `✅ Approved in Astrid; the ship bot landed ${ref} (${pr.headRefOid}).`)
-          if (await api.complete(task)) completed.push(task.title)
+          await toTesting(task)
         }
         continue
       }
@@ -272,24 +297,51 @@ async function main() {
     for (const task of board) {
       const named = dependabotTaskRef(task.title)
       if (!named || named.repoName !== repoName || open.has(named.number) || task.completed) continue
+      if ((task.statusRole ?? '').trim().toLowerCase() === 'testing') continue // already handed to a person
       let state = ''
       try {
-        state = (JSON.parse(gh(['pr', 'view', String(named.number), '--repo', repo, '--json', 'state'])) as { state?: string }).state ?? ''
+        state = (JSON.parse(gh(['pr', 'view', String(named.number), '--repo', repo, '--json', 'state'], readToken)) as { state?: string }).state ?? ''
       } catch {
         continue
       }
       if (state === 'OPEN') continue
+      const next = dependabotTaskOnClose(state)
       if (canWrite) {
-        await api.comment(task, `${repo}#${named.number} is ${state.toLowerCase()}, so this task is done.`)
-        if (await api.complete(task)) completed.push(task.title)
+        if (next === 'testing') {
+          await api.comment(task, `${repo}#${named.number} is merged; this task waits in Testing for a person.`)
+          await toTesting(task)
+        } else {
+          await api.comment(task, `${repo}#${named.number} is ${state.toLowerCase()}, so this task is done.`)
+          if (await api.complete(task)) completed.push(task.title)
+        }
       } else {
-        log(`  would complete "${task.title}" (${state.toLowerCase()})`)
+        log(`  would ${next === 'testing' ? 'move to Testing' : 'complete'} "${task.title}" (${state.toLowerCase()})`)
+      }
+    }
+  }
+
+  // ADEV-813: this step runs after the pass that deploys, and a job-token merge starts no
+  // workflow, so ask for one more pass to deploy what landed on astrid-web just now.
+  // Task fc64d051: that pass continues this run's chain, so CHAIN_LIMIT still bounds it.
+  if (shipPassNeeded(landed) && !options.dryRun) {
+    const eventPath = process.env.GITHUB_EVENT_PATH
+    const depth = nextChainDepth(eventPath && existsSync(eventPath) ? readFileSync(eventPath, 'utf8') : undefined)
+    if (depth === null) {
+      log('  ⚠️  not starting another ship pass: the chain is at its limit, or its depth is unreadable; the next tick deploys the astrid-web update')
+    } else {
+      try {
+        gh(['workflow', 'run', 'agent-ship.yml', '--repo', 'Graceful-Tools/astrid-web', '--ref', 'main',
+          '-f', 'dry_run=false', '-f', `chain_depth=${depth}`], dependabotGhToken('Graceful-Tools/astrid-web', process.env))
+        log(`  started another ship pass (chain depth ${depth}) to deploy the astrid-web update`)
+      } catch (error) {
+        log(`  ⚠️  could not start another ship pass: ${(error as Error).message.split('\n')[0]}`)
       }
     }
   }
 
   log('')
-  log(`Dependabot: landed ${landed.length ? landed.join(', ') : 'none'}; filed ${filed.length}; completed ${completed.length}.`)
+  log(`Dependabot: landed ${landed.length ? landed.join(', ') : 'none'}; filed ${filed.length}; ` +
+    `moved to Testing ${testing.length}; completed ${completed.length}.`)
 }
 
 main().catch(error => {
