@@ -1874,7 +1874,6 @@
     "boardAddList": "リストを追加",
     "defaultList": "既定のリスト",
     "makeDefaultList": "{name}を既定のリストにする",
-    "newTaskGoesTo": "新しいタスクは{name}に入ります",
     "filterAllLists": "すべてのリスト",
     "viewSwitch": "プロジェクトビュー",
     "boardSettings": "プロジェクト設定",

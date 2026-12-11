@@ -245,7 +245,7 @@ describe('ListMembersManager', () => {
     
     // Find dropdown menu buttons (should be multiple for different members)
     const dropdownButtons = screen.getAllByRole('button').filter(button => 
-      button.querySelector('[class*="lucide-more-vertical"]') || 
+      button.querySelector('[class*="lucide-ellipsis"], [class*="lucide-more-horizontal"]') || 
       button.querySelector('svg')
     )
     
@@ -281,7 +281,7 @@ describe('ListMembersManager', () => {
     
     // Find the current user's dropdown menu
     const dropdownButtons = screen.getAllByRole('button').filter(button => 
-      button.querySelector('[class*="lucide-more-vertical"]')
+      button.querySelector('[class*="lucide-ellipsis"], [class*="lucide-more-horizontal"]')
     )
     
     if (dropdownButtons.length > 0) {

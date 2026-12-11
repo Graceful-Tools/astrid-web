@@ -247,7 +247,6 @@
     --chart-3: var(--astrid-palette-list-3);
     --chart-4: var(--astrid-palette-list-4);
     --chart-5: var(--astrid-palette-list-5);
-    --radius: 0.625rem;
     --sidebar-background: var(--astrid-sidebar-bg);
     --sidebar-foreground: var(--astrid-text-secondary);
     --sidebar-primary: var(--astrid-text-primary);

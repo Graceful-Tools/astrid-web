@@ -13,7 +13,7 @@
  * exists.
  */
 
-import { agentMayComplete, blockedTasksToWake } from './land-and-deploy'
+import { agentMayComplete, blockedTasksToWake, type BlockedTaskRef } from './land-and-deploy'
 import { scriptApiOrigin } from './script-client'
 
 /**
@@ -81,7 +81,7 @@ export class SweepApi {
     repeating?: string | null
     closedReason?: string | null
     statusRole?: string | null
-    blocks?: Array<{ id: string; completed?: boolean }>
+    blocks?: BlockedTaskRef[]
   } | null> {
     const response = await this.fetchImpl(`${this.apiBase}/api/v1/tasks/${task.id}`, { headers: this.auth })
     if (!response.ok) return null

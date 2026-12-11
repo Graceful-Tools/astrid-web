@@ -53,23 +53,19 @@ const config: Config = {
   		spacing: tokenSpacing,
   		transitionDuration: tokenDurations,
   		transitionTimingFunction: tokenEasings,
-  		fontSize: {
-  			...tokenFontSizes,
-  			'display': ['2rem', { lineHeight: '2.5rem', letterSpacing: '-0.01em', fontWeight: '600' }],
-  			'title': ['1.5rem', { lineHeight: '2rem', letterSpacing: '-0.01em', fontWeight: '600' }],
-  			'subtitle': ['1.125rem', { lineHeight: '1.5rem', fontWeight: '500' }],
-  			'body': ['0.9375rem', { lineHeight: '1.5rem', fontWeight: '400' }],
-  			'caption': ['0.8125rem', { lineHeight: '1.25rem', fontWeight: '400' }],
-  			'micro': ['0.6875rem', { lineHeight: '1rem', fontWeight: '500' }],
-  		},
+  		// Only the type tokens (ADEV-834, audit row P4): the off-token display,
+  		// title, subtitle, body, caption and micro sizes are gone.
+  		fontSize: tokenFontSizes,
   		// `border` is a hairline: half a point on a high-density screen (DS20).
   		// `border-1` is a whole point, for a border the spec sizes in points
   		// (a Decision card's 1 pt edge).
   		borderWidth: { DEFAULT: 'var(--hairline-width)', '1': '1px' },
+  		// The radius tokens, step for step (ADEV-834, audit row P3): 12 / 8 / 6, as
+  		// iOS's radius.lg / md / sm. shadcn's --radius (10) is gone.
   		borderRadius: {
-  			lg: 'var(--radius)',
-  			md: 'calc(var(--radius) - 2px)',
-  			sm: 'calc(var(--radius) - 4px)'
+  			lg: 'var(--astrid-radius-lg)',
+  			md: 'var(--astrid-radius-md)',
+  			sm: 'var(--astrid-radius-sm)'
   		},
   		keyframes: {
   			'accordion-down': {

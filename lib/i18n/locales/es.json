@@ -1874,7 +1874,6 @@
     "boardAddList": "Añadir lista",
     "defaultList": "Lista predeterminada",
     "makeDefaultList": "Hacer de {name} la lista predeterminada",
-    "newTaskGoesTo": "Las tareas nuevas van a {name}",
     "filterAllLists": "Todas las listas",
     "viewSwitch": "Vista del proyecto",
     "boardSettings": "Ajustes del proyecto",
