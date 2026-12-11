@@ -9,7 +9,9 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
+        // The accent, as iOS draws a primary action (ADEV-834, audit row P2). Not
+        // `bg-primary`: shadcn's primary is the text colour here, black in Light.
+        default: "bg-brand text-brand-foreground hover:bg-brand-hover",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
         outline:
