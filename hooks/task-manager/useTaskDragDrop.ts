@@ -260,7 +260,7 @@ export function useTaskDragDrop({
     const now = performance.now()
     const cooldown = 80
     if (lastDragUpdateRef.current) {
-      const { time, taskId: lastTaskId, position: lastPosition } = lastDragUpdateRef.current
+      const { time, taskId: lastTaskId } = lastDragUpdateRef.current
       const elapsed = now - time
 
       if (taskId !== lastTaskId && elapsed < cooldown) {
@@ -269,12 +269,9 @@ export function useTaskDragDrop({
         }
         return
       }
-
-      if (taskId === lastTaskId && position !== lastPosition) {
-        if (elapsed < cooldown / 2) {
-          return
-        }
-      }
+      // A flip on the SAME row is never throttled (ADEV-835). The row's 35%-65% dead band
+      // already keeps it from flickering; a timer here only dropped the last position, so a
+      // quick drag to a row's top edge, released at once, landed below it.
     }
 
     if (process.env.NODE_ENV === 'development') {

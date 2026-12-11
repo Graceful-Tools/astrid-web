@@ -37,7 +37,7 @@ describe('TaskLeadingControl repeating marks (AWTD-1571)', () => {
     renderControl({ assigneeId: 'other', assignee: { name: 'Ada Lovelace' }, repeating: true })
 
     expect(screen.getByTestId('repeat-frame')).toBeInTheDocument()
-    expect(screen.getByText('Ad')).toBeInTheDocument()
+    expect(screen.getByText('AL')).toBeInTheDocument()
   })
 
   it('frames the "U" mark in the repeat arrows when an unassigned task repeats', () => {
@@ -69,7 +69,7 @@ describe('TaskLeadingControl repeating marks (AWTD-1571)', () => {
       repeating: true,
     })
 
-    await user.click(screen.getByText('Ad'))
+    await user.click(screen.getByText('AL'))
 
     expect(onOpenOptions).toHaveBeenCalledTimes(1)
     expect(onToggleComplete).not.toHaveBeenCalled()
@@ -91,7 +91,7 @@ describe('TaskLeadingControl repeating marks match iOS (AWTD-1579)', () => {
 
     const mark = screen.getByTestId('repeat-frame-mark')
     expect(mark).toHaveClass('repeat-frame-mark', 'rounded-lg', 'overflow-hidden')
-    const avatar = screen.getByText('Ad').parentElement!
+    const avatar = screen.getByText('AL').parentElement!
     expect(mark).toContainElement(avatar)
     expect(avatar).toHaveClass('h-full', 'w-full', 'rounded-lg')
     expect(avatar).not.toHaveClass('h-5')
@@ -100,8 +100,8 @@ describe('TaskLeadingControl repeating marks match iOS (AWTD-1579)', () => {
 
   it("AWTD-1579: the initials and the \"U\" are the one-off's size inside the arrows", () => {
     renderControl({ ...other, repeating: true })
-    expect(screen.getByText('Ad')).toHaveClass('text-xs')
-    expect(screen.getByText('Ad')).not.toHaveClass('text-[10px]')
+    expect(screen.getByText('AL')).toHaveClass('text-xs')
+    expect(screen.getByText('AL')).not.toHaveClass('text-[10px]')
   })
 
   it('AWTD-1579: the "U" of an unassigned repeating task is the one-off\'s size', () => {
@@ -131,7 +131,7 @@ describe('TaskLeadingControl repeating marks match iOS (AWTD-1579)', () => {
 
   it('AWTD-1579: a one-off keeps the plain priority square', () => {
     renderControl(other)
-    const avatar = screen.getByText('Ad').parentElement!
+    const avatar = screen.getByText('AL').parentElement!
     expect(avatar).toHaveClass('w-leading-control', 'h-leading-control', 'rounded-lg', 'border-2')
     expect(screen.queryByTestId('repeat-frame-arrows')).not.toBeInTheDocument()
   })

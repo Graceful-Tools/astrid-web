@@ -183,9 +183,10 @@
   background-color: rgba(var(--astrid-surface), 0.95);
 }
 
-/* Selected task card: White with blue accent border */
+/* Selected task card: the surface, solid, with the accent outline — as iOS
+   draws it (ADEV-835, audit L6). */
 .ocean .task-row-selected {
-  background-color: rgba(var(--astrid-surface), 0.95) !important;
+  background-color: rgb(var(--astrid-surface)) !important;
 }
 
 /* Task list area: the cyan page. Restated after the surfaces above on purpose:
