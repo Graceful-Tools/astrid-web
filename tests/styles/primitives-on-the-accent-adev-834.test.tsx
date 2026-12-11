@@ -17,6 +17,7 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MoreHorizontal, Share } from 'lucide-react'
+import type { ReactElement } from 'react'
 import type { Task, User } from '@/types/task'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
@@ -116,7 +117,7 @@ describe('ADEV-834 P7: the actions menu is the horizontal ellipsis, share the bo
   const currentUser = { id: 'u1', email: 'u@example.com', name: 'U', createdAt: new Date() } as User
 
   /** The lucide class an icon renders with (`lucide-ellipsis`, `lucide-share`). */
-  function lucideClass(icon: JSX.Element): string {
+  function lucideClass(icon: ReactElement): string {
     const { container, unmount } = render(icon)
     const cls = [...container.querySelector('svg')!.classList].find((c) => c.startsWith('lucide-'))!
     unmount()
