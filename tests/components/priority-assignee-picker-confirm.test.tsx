@@ -73,13 +73,14 @@ describe('completing someone else\'s task from the options sheet (AWTD-877, ADEV
   it('opens on the question itself, naming whose task it is', () => {
     openSheet({ onToggleComplete: vi.fn() })
 
-    // ADEV-158: one muted line, no title above it.
+    // ADEV-158: one muted line, no title above it. ADEV-823: inside the
+    // "Mark as done" row, not above a Cancel / Complete pair.
     expect(screen.queryByText('tasks.confirmCompleteTitle')).toBeNull()
     expect(screen.getByText(/Sam Smith/)).toBeTruthy()
-    expect(completeButton()).toHaveTextContent('common.complete')
+    expect(completeButton()).toHaveTextContent('tasks.markAsDone')
   })
 
-  it('completes on one press of Complete, with no second dialog (ADEV-71)', () => {
+  it('completes on one press of the row, with no second dialog (ADEV-71)', () => {
     const onToggleComplete = vi.fn()
     openSheet({ onToggleComplete })
 
@@ -89,13 +90,11 @@ describe('completing someone else\'s task from the options sheet (AWTD-877, ADEV
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
-  it('Cancel closes the sheet and completes nothing', () => {
+  it('opening the sheet completes nothing; there is no separate Cancel (ADEV-823)', () => {
     const onToggleComplete = vi.fn()
-    const onClose = vi.fn()
-    openSheet({ onToggleComplete, onClose })
+    openSheet({ onToggleComplete })
 
-    fireEvent.click(screen.getByTestId('task-options-complete-cancel'))
-
+    expect(screen.queryByTestId('task-options-complete-cancel')).toBeNull()
     expect(onToggleComplete).not.toHaveBeenCalled()
   })
 
@@ -106,7 +105,7 @@ describe('completing someone else\'s task from the options sheet (AWTD-877, ADEV
       currentUser: { id: ME, name: 'Me', email: 'me@example.com', createdAt: new Date() },
     })
 
-    expect(completeButton()).toHaveTextContent('common.complete')
+    expect(screen.getByTestId('task-options-complete-holder')).toHaveTextContent(/Sam Smith/)
   })
 })
 

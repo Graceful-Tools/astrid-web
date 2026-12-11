@@ -373,7 +373,8 @@ export function PriorityAssigneePicker({
 
           {/* Complete / reopen — the route to completion for a task on a
               board, unassigned, or assigned to somebody else. For a task that
-              is not yours it is the confirmation itself (ADEV-71). */}
+              is not yours it is the confirmation itself (ADEV-71): the same
+              row, saying whose it is (ADEV-823). */}
           {onToggleComplete && (
             <>
               <div className="px-4 py-4">
@@ -381,14 +382,14 @@ export function PriorityAssigneePicker({
                   priority={tempPriority}
                   completed={Boolean(completed)}
                   repeating={repeating}
-                  asksBeforeCompleting={asksBeforeCompleting}
-                  holderLine={
-                    holderId
-                      ? t('tasks.confirmCompleteAssigned', { name: completionAssigneeLabel(holderId, selectedAssignee) ?? '' })
-                      : t('tasks.confirmCompleteUnassigned')
+                  note={
+                    !asksBeforeCompleting
+                      ? undefined
+                      : holderId
+                        ? t('tasks.confirmCompleteAssigned', { name: completionAssigneeLabel(holderId, selectedAssignee) ?? '' })
+                        : t('tasks.confirmCompleteUnassigned')
                   }
                   onToggleComplete={onToggleComplete}
-                  onCancel={handleClose}
                 />
               </div>
               <div className="h-px bg-theme-active" />
