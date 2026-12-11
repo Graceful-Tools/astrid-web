@@ -22,8 +22,9 @@
  */
 
 import { readdirSync, readFileSync, statSync } from 'fs'
-import { join, dirname, normalize } from 'path'
+import { join } from 'path'
 import { repoRelativePath } from './lib/repo-relative-path'
+import { resolveImportSpecifier } from './lib/posix-path'
 
 const ROOT = process.cwd()
 const SKIP = new Set(['node_modules', '.next', '.git', 'archived', 'dist', '.vercel', 'coverage', 'public'])
@@ -96,26 +97,12 @@ function main() {
   const files = walk(ROOT)
   const known = new Set(files)
 
-  function resolve(spec: string, importer: string): string | null {
-    let base: string
-    if (spec.startsWith('@/')) base = spec.slice(2)
-    else if (spec.startsWith('.')) base = normalize(join(dirname(importer), spec))
-    else return null
-
-    for (const ext of ['.ts', '.tsx', '.js', '.mjs', '']) {
-      if (known.has(base + ext)) return base + ext
-    }
-    for (const ext of ['.ts', '.tsx', '.js']) {
-      const index = join(base, `index${ext}`)
-      if (known.has(index)) return index
-    }
-    return null
-  }
-
   const importedBy = new Map<string, string[]>()
   for (const file of files) {
     for (const spec of specifiersIn(readFileSync(join(ROOT, file), 'utf8'))) {
-      const target = resolve(spec, file)
+      // Posix resolution: host join/normalize built backslash paths on Windows that
+      // `known` never holds, and reported 86 imported modules as orphans (ADEV-810).
+      const target = resolveImportSpecifier(spec, file, known)
       if (!target || target === file) continue
       importedBy.set(target, [...(importedBy.get(target) ?? []), file])
     }

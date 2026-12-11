@@ -3,6 +3,7 @@ import { globSync } from 'glob'
 // AWTD-1397: Babel's parser, not TypeScript's compiler API, which TypeScript 7 no longer exports.
 import { parse } from '@babel/parser'
 import { V1_ROUTE_FAMILY_COVERAGE } from '../tests/fixtures/v1-route-coverage'
+import { toPosixPath } from './lib/posix-path'
 
 const riskDomains = {
   auth: ['lib/api-auth-wrapper.ts', 'tests/lib/api-auth-wrapper.test.ts'],
@@ -27,7 +28,7 @@ if (missing.length > 0) {
 // suites walk in parallel (AWTD-1397, ADEV-311).
 const extraDir = process.env.RISK_CONTROLS_EXTRA_TEST_DIR
 const testFiles = [
-  ...globSync(['tests/**/*.{test,spec}.{ts,tsx}', 'e2e/**/*.spec.ts'], { nodir: true }),
+  ...globSync(['tests/**/*.{test,spec}.{ts,tsx}', 'e2e/**/*.spec.ts'], { nodir: true }).map((file) => toPosixPath(file)),
   ...(extraDir ? globSync('*.{test,spec}.{ts,tsx}', { nodir: true, cwd: extraDir, absolute: true }) : []),
 ]
 type Node = { type: string; start?: number | null; loc?: { start: { line: number } } | null } & Record<string, unknown>
@@ -108,8 +109,9 @@ if (indefiniteSkips.length > 0) {
   )
 }
 
-const v1Routes = globSync('app/api/v1/**/route.ts', { nodir: true })
-const v1Tests = globSync('tests/api/v1-*.test.ts', { nodir: true })
+// Posix, so `split('/')` below finds the family on Windows too (ADEV-810).
+const v1Routes = globSync('app/api/v1/**/route.ts', { nodir: true }).map((file) => toPosixPath(file))
+const v1Tests = globSync('tests/api/v1-*.test.ts', { nodir: true }).map((file) => toPosixPath(file))
 if (v1Routes.length === 0 || v1Tests.length === 0) {
   throw new Error('The v1 route/test census is unexpectedly empty')
 }
