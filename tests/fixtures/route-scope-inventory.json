@@ -152,6 +152,7 @@
   "users/me/connections/[kind]/[id]/route.ts": "all:user:write",
   "users/me/connections/route.ts": "all:user:read",
   "users/me/default-due-time/route.ts": "all:user:read,user:write",
+  "users/me/apns-tokens/route.ts": "all:user:write",
   "users/me/delete/route.ts": "all:user:write",
   "users/me/export/route.ts": "all:user:read",
   "users/me/my-tasks-preferences/route.ts": "all:user:read,user:write",
