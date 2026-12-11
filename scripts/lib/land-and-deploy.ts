@@ -738,9 +738,15 @@ export function agentMayComplete(task: { repeating?: string | null; closedReason
   return Boolean(task.closedReason) || (task.repeating != null && task.repeating !== 'never')
 }
 
+/** A `blocks` entry: the v1 task sends the blocked task's id (ADEV-827); the object form is still read. */
+export type BlockedTaskRef = string | { id?: string | null; completed?: boolean }
+
 /** Open tasks waiting on `task`: remove it as their blocker and the server wakes them. */
-export function blockedTasksToWake(task: { blocks?: Array<{ id: string; completed?: boolean }> }): string[] {
-  return (task.blocks ?? []).filter(blocked => !blocked.completed).map(blocked => blocked.id)
+export function blockedTasksToWake(task: { blocks?: BlockedTaskRef[] }): string[] {
+  return (task.blocks ?? []).flatMap(blocked => {
+    if (typeof blocked === 'string') return blocked ? [blocked] : []
+    return blocked && !blocked.completed && blocked.id ? [blocked.id] : []
+  })
 }
 
 /** The run news, for the list chat. One place, so the wording cannot drift. */
