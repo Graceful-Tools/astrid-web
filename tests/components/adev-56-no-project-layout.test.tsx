@@ -138,7 +138,7 @@ describe('completing a task that is not yours asks first (ADEV-56)', () => {
     expect(onToggleComplete).toHaveBeenCalledTimes(1)
   })
 
-  it('the options sheet\'s Complete asks for an unassigned task, and says nobody owns it', () => {
+  it('the options sheet says nobody owns an unassigned task before it is completed', () => {
     const onToggleComplete = vi.fn()
     render(
       <PriorityAssigneePicker
@@ -154,11 +154,10 @@ describe('completing a task that is not yours asks first (ADEV-56)', () => {
       />,
     )
 
-    // Since ADEV-71 the sheet opens on the question itself: it says nobody owns
-    // the task before anything is pressed, and Cancel completes nothing.
+    // Since ADEV-71 the sheet is the question itself: it says nobody owns the
+    // task before anything is pressed, and opening it completes nothing. Since
+    // ADEV-823 the line sits inside the "Mark as done" row.
     expect(screen.getByText('tasks.confirmCompleteUnassigned')).toBeTruthy()
-
-    fireEvent.click(screen.getByTestId('task-options-complete-cancel'))
     expect(onToggleComplete).not.toHaveBeenCalled()
   })
 

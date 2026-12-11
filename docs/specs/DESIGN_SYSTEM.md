@@ -8,6 +8,8 @@ astrid-core. Web reads its theme colours and priority colours from the vendored 
 other clients adopt through the tasks on their boards; what each still differs on is the
 register in astrid-core's
 [`design/README.md`](https://github.com/Graceful-Tools/astrid-core/blob/main/design/README.md).
+Where web itself still differs from iOS, row by row and with what each becomes, is
+[`UI_CONVERGENCE_AUDIT_2026-12.md`](./UI_CONVERGENCE_AUDIT_2026-12.md) (ADEV-824).
 
 > The ask, in Jon's words (2026-11-10): *"Use the iOS and Mac app as the basis and define a
 > design system that helps drive the design consistency similar to how the astrid-core

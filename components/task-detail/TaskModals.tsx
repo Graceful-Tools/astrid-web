@@ -4,7 +4,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { fillMessage } from "@/components/shared/RichMessage"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Trash2, Copy, Share2, Lock, Check, Link as LinkIcon } from "lucide-react"
+import { Trash2, Copy, Share, Lock, Check, Link as LinkIcon } from "lucide-react"
 import type { Task, TaskList } from "@/types/task"
 
 interface TaskModalsProps {
@@ -232,7 +232,7 @@ export function TaskModals({
           <div className="bg-theme-surface rounded-lg p-6 max-w-md mx-4 shadow-xl" data-testid="task-share-dialog" onClick={(e) => e.stopPropagation()}>
             <div className="mb-4">
               <h3 className="text-lg font-semibold theme-text-primary mb-2 flex items-center">
-                <Share2 className="w-5 h-5 mr-2" />
+                <Share className="w-5 h-5 mr-2" />
                 {t('tasks.modals.shareTitle')}
               </h3>
 
