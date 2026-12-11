@@ -11,6 +11,12 @@ import {
   bumpKind,
   parseBumps,
   dependabotVerdict,
+  dependabotVerdictFor,
+  dependabotGhToken,
+  autoMergeWorkflowLands,
+  dependabotTaskOnClose,
+  shipPassNeeded,
+  nextChainDepth,
   dependabotTaskTitle,
   findDependabotTask,
   dependabotTaskRef,
@@ -119,6 +125,98 @@ describe('dependabotVerdict (ADEV-482)', () => {
   })
 })
 
+describe('astrid-web Dependabot PRs (ADEV-813)', () => {
+  const WEB = 'Graceful-Tools/astrid-web'
+  const actionsBump = pr({
+    number: 1261,
+    title: 'Bump actions/setup-node from 7.1.0 to 7.2.0',
+    body: 'Bumps [actions/setup-node](https://github.com/actions/setup-node) from 7.1.0 to 7.2.0.',
+    headRefName: 'dependabot/github_actions/actions/setup-node-7.2.0',
+    files: [{ path: '.github/workflows/agent-ship.yml' }],
+  })
+  const globMajor = pr({
+    number: 1264,
+    title: 'Bump glob from 14.0.6 to 15.0.0',
+    body: 'Bumps [glob](https://github.com/isaacs/node-glob) from 14.0.6 to 15.0.0.',
+    headRefName: 'dependabot/npm_and_yarn/glob-15.0.0',
+    files: [{ path: 'package.json' }, { path: 'package-lock.json' }],
+  })
+
+  it('leaves a green minor/patch to dependabot-auto-merge.yml, so the two never race', () => {
+    expect(dependabotVerdictFor(WEB, pr()).action).toBe('ignore')
+    expect(dependabotVerdictFor('Graceful-Tools/astrid-windows', pr())).toEqual({ action: 'land' })
+  })
+
+  it('still asks a person for a web major (#1264) or an Actions bump (#1261), and sends a red one to fix', () => {
+    expect(dependabotVerdictFor(WEB, globMajor).action).toBe('person')
+    expect(dependabotVerdictFor(WEB, actionsBump).action).toBe('person')
+    expect(dependabotVerdictFor(WEB, pr({ checks: [{ name: 'unit', bucket: 'fail' }] })).action).toBe('fix')
+  })
+
+  it('leaves a web 0.x minor to dependabot-auto-merge.yml, which merges it, instead of racing it with a card', () => {
+    const zeroMinor = pr({
+      title: 'Bump left-pad from 0.32.2 to 0.33.0',
+      body: 'Bumps [left-pad](https://github.com/x/left-pad) from 0.32.2 to 0.33.0.',
+      headRefName: 'dependabot/npm_and_yarn/left-pad-0.33.0',
+    })
+    expect(dependabotVerdict(zeroMinor).action).toBe('person')
+    expect(autoMergeWorkflowLands(zeroMinor)).toBe(true)
+    expect(dependabotVerdictFor(WEB, zeroMinor).action).toBe('ignore')
+    expect(dependabotVerdictFor('Graceful-Tools/astrid-windows', zeroMinor).action).toBe('person')
+    expect(autoMergeWorkflowLands(globMajor)).toBe(false)
+    expect(autoMergeWorkflowLands(actionsBump)).toBe(false)
+  })
+
+  it('moves a merged PR\'s task to Testing for a person, and completes only a closed one', () => {
+    expect(dependabotTaskOnClose('MERGED')).toBe('testing')
+    expect(dependabotTaskOnClose('CLOSED')).toBe('complete')
+  })
+
+  it('asks for another ship pass only when a web update landed, since the job token starts no deploy', () => {
+    expect(shipPassNeeded(['Graceful-Tools/astrid-web#1264'])).toBe(true)
+    expect(shipPassNeeded(['Graceful-Tools/astrid-windows#36'])).toBe(false)
+    expect(shipPassNeeded([])).toBe(false)
+  })
+
+  // Task fc64d051 (ADEV-813), the security review's note: the deploy pass this step starts must
+  // continue the run's chain, not begin a new one at 0, or CHAIN_LIMIT never binds a chain that
+  // passes through here.
+  it('task fc64d051: the deploy pass continues the chain depth and stops at the chain limit', () => {
+    const dispatch = (inputs: unknown) => JSON.stringify({ inputs })
+    expect(nextChainDepth(dispatch({ dry_run: 'false', chain_depth: '4' }))).toBe(5)
+    expect(nextChainDepth(dispatch({ chain_depth: 7 }))).toBe(8)
+    expect(nextChainDepth(JSON.stringify({ check_suite: {} }))).toBe(1)
+    expect(nextChainDepth(undefined)).toBe(1)
+    expect(nextChainDepth(dispatch({ chain_depth: '29' }))).toBe(30)
+    expect(nextChainDepth(dispatch({ chain_depth: '30' }))).toBeNull()
+    expect(nextChainDepth(dispatch({ chain_depth: 'x' }))).toBeNull()
+    expect(nextChainDepth('not json')).toBeNull()
+  })
+
+  it('task fc64d051: the script passes nextChainDepth, never a literal chain_depth=0 (source shape)', () => {
+    const script = readFileSync(join(process.cwd(), 'scripts/land-dependabot.ts'), 'utf8')
+    expect(script).not.toContain("'chain_depth=0'")
+    expect(script).toContain('nextChainDepth(')
+  })
+
+  it('the script moves merged tasks to Testing and starts the deploy pass (source shape)', () => {
+    const script = readFileSync(join(process.cwd(), 'scripts/land-dependabot.ts'), 'utf8')
+    expect(script).toContain('dependabotTaskOnClose(state)')
+    expect(script).toContain('shipPassNeeded(landed)')
+    expect(script).not.toMatch(/landed \$\{ref\} \(\$\{pr\.headRefOid\}\)\.`\)\n\s*if \(await api\.complete/)
+  })
+
+  it('uses the job token for web, the lander token for a web workflow change, the sibling token elsewhere', () => {
+    const env = { GH_TOKEN: 'job', ASTRID_SIBLING_GH_TOKEN: 'sibling', ASTRID_LANDER_GH_TOKEN: 'lander' }
+    expect(dependabotGhToken(WEB, env)).toBe('job')
+    expect(dependabotGhToken(WEB, env, globMajor)).toBe('job')
+    expect(dependabotGhToken(WEB, env, actionsBump)).toBe('lander')
+    expect(dependabotGhToken(WEB, { GH_TOKEN: 'job' }, actionsBump)).toBeNull()
+    expect(dependabotGhToken('Graceful-Tools/astrid-ios', env, actionsBump)).toBe('sibling')
+    expect(dependabotGhToken('Graceful-Tools/astrid-ios', { GH_TOKEN: 'job' })).toBeNull()
+  })
+})
+
 describe('one board task per PR (ADEV-482)', () => {
   it('finds the open task by its title key, not a completed one or another repo\'s', () => {
     const title = dependabotTaskTitle('Graceful-Tools/astrid-windows', { number: 36, title: 'Bump X' })
@@ -143,6 +241,11 @@ describe('astrid-android agent handoffs land from the ship run (ADEV-482)', () =
     expect(workflow).toContain('--merge-repo "Graceful-Tools/astrid-vscode=${ASTRID_CODE_LIST_ID}"')
     expect(workflow).toContain('--merge-repo "Graceful-Tools/astrid-android=${ASTRID_ANDROID_LIST_ID}"')
     expect(workflow).toContain('scripts/land-dependabot.ts')
+  })
+
+  it('ADEV-813: web Dependabot majors and Actions bumps reach the lander too', () => {
+    const step = workflow.slice(workflow.indexOf('npx tsx scripts/land-dependabot.ts'))
+    expect(step.slice(0, step.indexOf('\n            "${FLAGS[@]}"'))).toContain('--repo Graceful-Tools/astrid-web')
   })
 
   it('an Android task completes with words that fit Android, not core', () => {

@@ -173,14 +173,17 @@ jobs:
           done
       # ADEV-482: land green minor/patch Dependabot updates in the sibling repos; file a task for a
       # red one and an Astrid merge card for a major or workflow one (scripts/land-dependabot.ts).
+      # ADEV-813: astrid-web too, for what dependabot-auto-merge.yml never lands (majors, workflow
+      # changes, red ones); its minor/patch updates stay with that workflow.
       # Best effort: a failure here never fails the web landing above.
-      - name: Land sibling-repo Dependabot updates
+      - name: Land Dependabot updates
         continue-on-error: true
         run: |
           FLAGS=()
           if [ "${DRY_RUN}" = true ]; then FLAGS+=(--dry-run); fi
           npx tsx scripts/land-dependabot.ts --list-id "${ASTRID_WEB_LIST_ID}" \
             --repo Graceful-Tools/astrid-windows --repo Graceful-Tools/astrid-ios --repo Graceful-Tools/astrid-core \
+            --repo Graceful-Tools/astrid-web \
             "${FLAGS[@]}" 2>&1 | tee -a .agent-output/ship.log
       # ADEV-265: start the next run now instead of waiting for a tick that may be hours away.
       # `more`: this run landed a PR and more green ones remain (set only after progress, so a

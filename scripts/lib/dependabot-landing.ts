@@ -13,8 +13,11 @@
  * - **fix**: a check failed. The bot files a Ready task so an agent repairs or closes it.
  * - **wait**: checks are still running, or GitHub has not computed mergeability yet.
  *
+ * astrid-web runs through here too (ADEV-813), for what its auto-merge workflow does not land; see
+ * `dependabotVerdictFor`.
+ *
  * Every PR the bot cannot land by itself gets ONE board task, found again by its title prefix
- * (`dependabotTaskTitle`), and completed when the PR merges or closes.
+ * (`dependabotTaskTitle`); it moves to Testing when the PR merges and is completed when it closes.
  */
 
 export const DEPENDABOT_LOGINS = new Set(['app/dependabot', 'dependabot[bot]', 'dependabot'])
@@ -117,7 +120,7 @@ export function dependabotVerdict(pr: DependabotPullRequest): DependabotVerdict 
   const files = pr.files ?? []
   const reasons: string[] = []
   if (files.length === 0 || files.length >= 100) reasons.push('its changed files could not all be read')
-  if (files.some(file => file.path.startsWith('.github/'))) reasons.push('it changes a workflow under .github/')
+  if (changesWorkflow(pr)) reasons.push('it changes a workflow under .github/')
   const bumps = parseBumps(pr)
   if (bumps.length === 0) reasons.push('the bot could not read its version change')
   for (const bump of bumps) {
@@ -132,6 +135,102 @@ export function dependabotVerdict(pr: DependabotPullRequest): DependabotVerdict 
       : { action: 'wait', why: `merge state ${pr.mergeStateStatus ?? 'unknown'}` }
   }
   return { action: 'land' }
+}
+
+/**
+ * ADEV-813: repos whose own `dependabot-auto-merge.yml` merges every update Dependabot itself
+ * does not call major. The ship bot leaves those to it, so the two never race on one PR, and
+ * takes only what that workflow never lands: majors, workflow changes (the built-in token cannot
+ * merge `.github/`) and red updates. Before this, web majors and Actions bumps had no path at all
+ * (#1261, #1263, #1264 sat green from 2026-12-07).
+ *
+ * A 0.x minor (0.32 → 0.33) is the one place the two policies differ: `bumpKind` calls it major,
+ * but Dependabot's metadata says `semver-minor`, so web's workflow auto-merges it. The ship bot
+ * defers to that workflow here rather than post a merge card the workflow would race past.
+ */
+export const AUTO_MERGED_REPOS = new Set(['Graceful-Tools/astrid-web'])
+
+const leadingNumber = (version: string) => VERSION.exec(version.trim())?.[1].split('.')[0]
+
+/** Whether `dependabot-auto-merge.yml` lands this PR on its own: no workflow change, no major in Dependabot's sense. */
+export function autoMergeWorkflowLands(pr: DependabotPullRequest): boolean {
+  const files = pr.files ?? []
+  const bumps = parseBumps(pr)
+  return files.length > 0 && files.length < 100 && !changesWorkflow(pr) && bumps.length > 0 &&
+    bumps.every(bump => bump.kind !== 'unknown' && leadingNumber(bump.from) === leadingNumber(bump.to))
+}
+
+/** `dependabotVerdict`, minus what the repo's own auto-merge workflow already lands. */
+export function dependabotVerdictFor(repo: string, pr: DependabotPullRequest): DependabotVerdict {
+  const outcome = dependabotVerdict(pr)
+  const landable = outcome.action === 'land' || outcome.action === 'person'
+  if (landable && AUTO_MERGED_REPOS.has(repo) && autoMergeWorkflowLands(pr)) {
+    return { action: 'ignore', why: 'dependabot-auto-merge.yml lands it' }
+  }
+  return outcome
+}
+
+/**
+ * ADEV-813: what happens to a `[dependabot]` task once its PR is no longer open. Merged is work
+ * on `main`, so it moves to Testing and a person completes it (ADEV-783); closed unmerged is a
+ * task closed as not done, which the bot may complete itself.
+ */
+export function dependabotTaskOnClose(state: string): 'testing' | 'complete' {
+  return state.toUpperCase() === 'MERGED' ? 'testing' : 'complete'
+}
+
+/**
+ * ADEV-813: whether this run must ask for another ship pass. The Dependabot step runs after the
+ * pass that reconciles production, and a merge made with the job token starts no workflow, so a
+ * web PR landed here would otherwise wait for an unrelated run or the cron to deploy.
+ */
+export function shipPassNeeded(landedRefs: string[]): boolean {
+  return landedRefs.some(ref => [...AUTO_MERGED_REPOS].some(repo => ref.startsWith(`${repo}#`)))
+}
+
+/** agent-ship.yml's CHAIN_LIMIT (ADEV-265): how many runs in a row one chain may make. */
+export const SHIP_CHAIN_LIMIT = 30
+
+/**
+ * The `chain_depth` for the deploy pass `shipPassNeeded` asks for (task fc64d051). It continues
+ * this run's chain, read from the event payload at GITHUB_EVENT_PATH, rather than starting a new
+ * one at 0, so CHAIN_LIMIT binds a chain that passes through here as it does the chaining step.
+ * A run with no `chain_depth` input (a CI event, the cron) is depth 0. `null` means do not
+ * dispatch: the chain is at its limit, or the depth is unreadable, which the workflow also refuses.
+ */
+export function nextChainDepth(eventJson: string | undefined, limit = SHIP_CHAIN_LIMIT): number | null {
+  let raw: unknown = 0
+  if (eventJson) {
+    try {
+      raw = (JSON.parse(eventJson) as { inputs?: { chain_depth?: unknown } })?.inputs?.chain_depth ?? 0
+    } catch {
+      return null
+    }
+  }
+  const depth = typeof raw === 'number' ? raw : /^\d+$/.test(String(raw)) ? Number(raw) : NaN
+  if (!Number.isInteger(depth) || depth < 0 || depth >= limit) return null
+  return depth + 1
+}
+
+function changesWorkflow(pr: Pick<DependabotPullRequest, 'files'>): boolean {
+  return (pr.files ?? []).some(file => file.path.startsWith('.github/'))
+}
+
+/**
+ * ADEV-813: which token the `gh` calls for `repo` use, or null when the run holds none that can.
+ * astrid-web is the ship run's own repo: the job token (`GH_TOKEN`) reads and merges there, but
+ * only the workflow lander token may merge a `.github/` change. The sibling repos use the sibling
+ * token, which is not minted for astrid-web. Pass `pr` to ask for the token that merges it.
+ */
+export function dependabotGhToken(
+  repo: string,
+  env: Record<string, string | undefined>,
+  pr?: Pick<DependabotPullRequest, 'files'>,
+): string | null {
+  if (repo === 'Graceful-Tools/astrid-web') {
+    return (pr && changesWorkflow(pr) ? env.ASTRID_LANDER_GH_TOKEN : env.GH_TOKEN) || null
+  }
+  return env.ASTRID_SIBLING_GH_TOKEN || null
 }
 
 /** The title prefix that finds a PR's board task again. `repo` is `owner/name`. */

@@ -4,9 +4,9 @@
  * shell, so the spawn failed with ENOENT (or ran nothing and returned empty stdout).
  *
  * `tsxCommand` runs tsx through the running Node binary and tsx's own CLI entry instead, which
- * needs no shim and no shell on any platform. The second test keeps the five call sites on it.
+ * needs no shim and no shell on any platform. tests/rules/no-bare-npx-spawn-adev-815.test.ts
+ * keeps every test on it (a source scan lives in tests/rules/, outside the ADEV-296 ratchet).
  */
-import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { runTsxSync, tsxCommand } from '../helpers/tsx-spawn'
@@ -27,15 +27,4 @@ describe('tsxCommand (ADEV-815)', () => {
     expect(res.status).toBe(0)
     expect(res.stdout).toContain('adev-815 2')
   }, 30_000)
-
-  it.each([
-    'tests/scripts/check-model-sync-strict.test.ts',
-    'tests/scripts/check-test-clock-adev-543.test.ts',
-    'tests/scripts/check-test-risk-controls.test.ts',
-    'tests/scripts/check-unimported-well-known.test.ts',
-    'tests/scripts/fixall-machine-lock.test.ts',
-  ])('%s does not spawn a bare npx', (file) => {
-    const source = readFileSync(path.resolve(file), 'utf8')
-    expect(source).not.toMatch(/(execFileSync|spawnSync|execFile|spawn)\(\s*['"]npx['"]/)
-  })
 })
