@@ -10,7 +10,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Users, Plus, MoreVertical, Mail, UserCheck, UserMinus, Crown, Shield, User as UserIcon, Eye, X } from "lucide-react"
+import { Users, Plus, MoreHorizontal, Mail, UserCheck, UserMinus, Crown, Shield, User as UserIcon, Eye, X } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { UserLink } from "@/components/user-link"
 import type { TaskList, User } from "@/types/task"
@@ -607,7 +607,7 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="sm" className="theme-text-muted hover:theme-text-primary p-1">
-                        <MoreVertical className="w-3 h-3" />
+                        <MoreHorizontal className="w-3 h-3" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="z-above-modal" onCloseAutoFocus={handleMenuCloseAutoFocus}>

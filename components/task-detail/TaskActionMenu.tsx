@@ -12,7 +12,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Copy, Share2, Trash2, Bug, MoreVertical, Ban, RotateCcw, Columns3, Ticket } from "lucide-react"
+import { Copy, Share, Trash2, Bug, MoreHorizontal, Ban, RotateCcw, Columns3, Ticket } from "lucide-react"
 import type { Task, User } from "../../types/task"
 import { canUserManageList } from "@/lib/list-permissions"
 import { isCanceled } from "@/lib/closed-reason"
@@ -110,7 +110,7 @@ export function TaskActionMenu({
           // could only reach it by class.
           aria-label={t('tasks.detail.taskActions')}
         >
-          <MoreVertical className="w-5 h-5" />
+          <MoreHorizontal className="w-5 h-5" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
@@ -119,7 +119,7 @@ export function TaskActionMenu({
           {t('actions.copy')}
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onShare}>
-          <Share2 className="w-4 h-4 mr-2" />
+          <Share className="w-4 h-4 mr-2" />
           {t('actions.share')}
         </DropdownMenuItem>
         {copyIdentifier.canCopy && !hideCopyIdentifier && (
