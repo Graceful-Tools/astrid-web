@@ -16,6 +16,7 @@ import {
   autoMergeWorkflowLands,
   dependabotTaskOnClose,
   shipPassNeeded,
+  nextChainDepth,
   dependabotTaskTitle,
   findDependabotTask,
   dependabotTaskRef,
@@ -175,6 +176,27 @@ describe('astrid-web Dependabot PRs (ADEV-813)', () => {
     expect(shipPassNeeded(['Graceful-Tools/astrid-web#1264'])).toBe(true)
     expect(shipPassNeeded(['Graceful-Tools/astrid-windows#36'])).toBe(false)
     expect(shipPassNeeded([])).toBe(false)
+  })
+
+  // Task fc64d051 (ADEV-813), the security review's note: the deploy pass this step starts must
+  // continue the run's chain, not begin a new one at 0, or CHAIN_LIMIT never binds a chain that
+  // passes through here.
+  it('task fc64d051: the deploy pass continues the chain depth and stops at the chain limit', () => {
+    const dispatch = (inputs: unknown) => JSON.stringify({ inputs })
+    expect(nextChainDepth(dispatch({ dry_run: 'false', chain_depth: '4' }))).toBe(5)
+    expect(nextChainDepth(dispatch({ chain_depth: 7 }))).toBe(8)
+    expect(nextChainDepth(JSON.stringify({ check_suite: {} }))).toBe(1)
+    expect(nextChainDepth(undefined)).toBe(1)
+    expect(nextChainDepth(dispatch({ chain_depth: '29' }))).toBe(30)
+    expect(nextChainDepth(dispatch({ chain_depth: '30' }))).toBeNull()
+    expect(nextChainDepth(dispatch({ chain_depth: 'x' }))).toBeNull()
+    expect(nextChainDepth('not json')).toBeNull()
+  })
+
+  it('task fc64d051: the script passes nextChainDepth, never a literal chain_depth=0 (source shape)', () => {
+    const script = readFileSync(join(process.cwd(), 'scripts/land-dependabot.ts'), 'utf8')
+    expect(script).not.toContain("'chain_depth=0'")
+    expect(script).toContain('nextChainDepth(')
   })
 
   it('the script moves merged tasks to Testing and starts the deploy pass (source shape)', () => {

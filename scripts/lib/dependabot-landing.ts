@@ -188,6 +188,30 @@ export function shipPassNeeded(landedRefs: string[]): boolean {
   return landedRefs.some(ref => [...AUTO_MERGED_REPOS].some(repo => ref.startsWith(`${repo}#`)))
 }
 
+/** agent-ship.yml's CHAIN_LIMIT (ADEV-265): how many runs in a row one chain may make. */
+export const SHIP_CHAIN_LIMIT = 30
+
+/**
+ * The `chain_depth` for the deploy pass `shipPassNeeded` asks for (task fc64d051). It continues
+ * this run's chain, read from the event payload at GITHUB_EVENT_PATH, rather than starting a new
+ * one at 0, so CHAIN_LIMIT binds a chain that passes through here as it does the chaining step.
+ * A run with no `chain_depth` input (a CI event, the cron) is depth 0. `null` means do not
+ * dispatch: the chain is at its limit, or the depth is unreadable, which the workflow also refuses.
+ */
+export function nextChainDepth(eventJson: string | undefined, limit = SHIP_CHAIN_LIMIT): number | null {
+  let raw: unknown = 0
+  if (eventJson) {
+    try {
+      raw = (JSON.parse(eventJson) as { inputs?: { chain_depth?: unknown } })?.inputs?.chain_depth ?? 0
+    } catch {
+      return null
+    }
+  }
+  const depth = typeof raw === 'number' ? raw : /^\d+$/.test(String(raw)) ? Number(raw) : NaN
+  if (!Number.isInteger(depth) || depth < 0 || depth >= limit) return null
+  return depth + 1
+}
+
 function changesWorkflow(pr: Pick<DependabotPullRequest, 'files'>): boolean {
   return (pr.files ?? []).some(file => file.path.startsWith('.github/'))
 }

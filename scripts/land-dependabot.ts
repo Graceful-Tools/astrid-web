@@ -26,6 +26,7 @@
  */
 
 import { execFileSync } from 'child_process'
+import { existsSync, readFileSync } from 'fs'
 import { loadScriptEnv } from './lib/load-env'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { boardTasksUrl } from './lib/board-read-url'
@@ -41,6 +42,7 @@ import {
   dependabotVerdictFor,
   findDependabotTask,
   shipPassNeeded,
+  nextChainDepth,
   type DependabotPullRequest,
 } from './lib/dependabot-landing'
 
@@ -320,13 +322,20 @@ async function main() {
 
   // ADEV-813: this step runs after the pass that deploys, and a job-token merge starts no
   // workflow, so ask for one more pass to deploy what landed on astrid-web just now.
+  // Task fc64d051: that pass continues this run's chain, so CHAIN_LIMIT still bounds it.
   if (shipPassNeeded(landed) && !options.dryRun) {
-    try {
-      gh(['workflow', 'run', 'agent-ship.yml', '--repo', 'Graceful-Tools/astrid-web', '--ref', 'main',
-        '-f', 'dry_run=false', '-f', 'chain_depth=0'], dependabotGhToken('Graceful-Tools/astrid-web', process.env))
-      log('  started another ship pass to deploy the astrid-web update')
-    } catch (error) {
-      log(`  ⚠️  could not start another ship pass: ${(error as Error).message.split('\n')[0]}`)
+    const eventPath = process.env.GITHUB_EVENT_PATH
+    const depth = nextChainDepth(eventPath && existsSync(eventPath) ? readFileSync(eventPath, 'utf8') : undefined)
+    if (depth === null) {
+      log('  ⚠️  not starting another ship pass: the chain is at its limit, or its depth is unreadable; the next tick deploys the astrid-web update')
+    } else {
+      try {
+        gh(['workflow', 'run', 'agent-ship.yml', '--repo', 'Graceful-Tools/astrid-web', '--ref', 'main',
+          '-f', 'dry_run=false', '-f', `chain_depth=${depth}`], dependabotGhToken('Graceful-Tools/astrid-web', process.env))
+        log(`  started another ship pass (chain depth ${depth}) to deploy the astrid-web update`)
+      } catch (error) {
+        log(`  ⚠️  could not start another ship pass: ${(error as Error).message.split('\n')[0]}`)
+      }
     }
   }
 
