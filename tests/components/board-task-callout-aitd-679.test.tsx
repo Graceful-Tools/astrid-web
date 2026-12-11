@@ -44,7 +44,15 @@ beforeEach(() => {
     return rect(boxes.get(key) ?? { left: 0, top: 0, width: 0, height: 0 })
   })
   boxes.set('callout', { left: 0, top: 0, width: 420, height: 0 })
+  // The callout's layout width (offsetWidth), which a transform does not change. jsdom has no
+  // layout, so it comes from the same table, under its own key (ADEV-826).
+  layoutWidth = 420
+  vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockImplementation(function (this: HTMLElement) {
+    return this.hasAttribute('data-board-task-callout') ? layoutWidth : 0
+  })
 })
+
+let layoutWidth = 420
 
 afterEach(() => {
   vi.restoreAllMocks()
@@ -91,6 +99,20 @@ describe('BoardTaskCallout (AITD-679)', () => {
     // The card's middle is 332; the callout starts at 8.
     expect(arrow).toEqual({ side: 'left', offset: 324 })
     expect(callout.className).toMatch(/\btask-panel-callout\b/)
+  })
+
+  it('ADEV-826: measured mid-reveal, a left callout still ends an arrow reach short of the card', () => {
+    // Jon (iPad, board, panel left of a Done card): the arrow sat on the card's complete box.
+    // The reveal scales the panel from 0.92 about its right edge, so its on-screen box is 8%
+    // narrower while it plays. Measuring that box placed the panel as if it were narrower and its
+    // real right edge ran into the card. The placement must use the layout width.
+    const card = mountBoard({ left: 1000, top: 300, width: 320, height: 64 })
+    boxes.set('callout', { left: 0, top: 0, width: 420 * 0.92, height: 0 })
+    const { callout } = renderCallout(card)
+
+    expect(callout.getAttribute('data-callout-side')).toBe('left')
+    // Right edge (left + layout width 420) is one arrow reach short of the card's left edge.
+    expect(callout.style.left).toBe(`${1000 - CALLOUT_ARROW_REACH - 420}px`)
   })
 
   it('opens on the RIGHT of a card in a left-hand column', () => {
