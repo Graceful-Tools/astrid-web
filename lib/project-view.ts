@@ -113,6 +113,32 @@ export function askProjectView(input: ProjectViewInput): ProjectViewAnswer | nul
   return answer as ProjectViewAnswer | null
 }
 
+/**
+ * The flat list while core cannot answer (ADEV-822): every open task of the project's lists, once,
+ * in the order given, with the lists it is in as chips, the project's lists first in their order.
+ * Only the given lists are named, so a list the viewer cannot see never is.
+ *
+ * Without it the list view drew nothing until the browser door loaded, and nothing at all where it
+ * never does: an empty page under the project's header (Jon's screenshot on ADEV-822). Core's
+ * answer replaces it as soon as the door is there.
+ */
+export function projectViewFallback(rowIds: readonly string[], lists: readonly TaskList[], tasks: readonly Task[]): ProjectViewGroup[] {
+  const rank = new Map(rowIds.map((id, index) => [id, index]))
+  const visible = new Set(lists.map(list => list.id))
+  const group: ProjectViewGroup = { listId: null, taskIds: [], columns: [], chips: {} }
+  for (const task of tasks) {
+    const ids = (task.lists ?? []).map(list => list?.id).filter((id): id is string => Boolean(id))
+    if (task.completed || !ids.some(id => rank.has(id))) continue
+    group.taskIds.push(task.id)
+    group.chips[task.id] = ids
+      .filter(id => visible.has(id))
+      .map((id, index) => ({ id, order: rank.get(id) ?? rowIds.length + index }))
+      .sort((a, b) => a.order - b.order)
+      .map(entry => entry.id)
+  }
+  return [group]
+}
+
 /** Where a task added in the project view goes (spec rule 7); null when core cannot answer. */
 export function askNewTaskListId(input: {
   projectId: string

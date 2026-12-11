@@ -1874,7 +1874,6 @@
     "boardAddList": "목록 추가",
     "defaultList": "기본 목록",
     "makeDefaultList": "{name}을(를) 기본 목록으로 설정",
-    "newTaskGoesTo": "새 작업은 {name}에 추가됩니다",
     "filterAllLists": "모든 목록",
     "viewSwitch": "프로젝트 보기",
     "boardSettings": "프로젝트 설정",

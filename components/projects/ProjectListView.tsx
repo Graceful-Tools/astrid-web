@@ -5,21 +5,22 @@
  * sorted by List — a section per list. astrid-core decides which tasks, in what order, in which
  * section and which list chips each row carries (lib/project-view.ts); this draws them.
  *
- * Every row carries the chips core names (every list the viewer can see, the project's first,
- * a section's own list left out) and the status pill the list shows for a board's task. The
- * composer says where a new task will go and lets the person pick another list.
+ * It is the list view, not a look-alike (ADEV-822, Jon: "Projects should be the same as a list
+ * view"): each row is the list's own `TaskRow` and the composer is the list's own `AddTaskInput`,
+ * placed where a list places it. The one difference is that a row names every list it is in, since
+ * no list is the view's own; a section, being its list, leaves that one out as a list does.
  */
 import React from "react"
 import { Star } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { TaskRowContent } from "@/components/task-row-content"
-import { taskBoardStatus } from "@/lib/task-board-status"
+import { AddTaskInput } from "@/components/add-task-input"
+import { TaskRow } from "@/components/TaskManager/MainContent/TaskRow"
+import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
 import { useTranslations } from "@/lib/i18n/client"
 import type { ProjectViewGroup } from "@/lib/project-view"
 import type { ProjectBoardColumn } from "@/lib/project-status"
 import type { ClickModifiers } from "@/lib/selection"
+import type { TaskDragCapability } from "@/lib/touch-drag-sort"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import type { Task, TaskList, User } from "@/types/task"
 
@@ -28,131 +29,147 @@ interface ProjectListViewProps {
   groups: ProjectViewGroup[]
   tasks: Task[]
   lists: TaskList[]
-  /** The project's lists, in the order its rows have them: what a new task may go to. */
-  rows: TaskList[]
   columns: ProjectBoardColumn[]
   currentUser?: User | null
   selectedTaskId?: string | null
   defaultListId: string | null
   /** Where core says a task added with no group goes. */
   newTaskListId: string | null
+  /** Phone width: the add-task box sits at the foot, as it does on a list. */
+  isOneColumn?: boolean
   onSetDefaultList?: (listId: string) => void
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   onUpdateTask: (task: Task) => void
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
 }
 
+// The project has no hand-arranged order (spec rule 6), so its rows are never dragged to reorder.
+const NO_DRAG: TaskDragCapability = { touchDrag: false, html5Drag: false }
+const noop = () => {}
+const registerNothing = () => noop
+const noPlaceholder = () => null
+
 export function ProjectListView({
   projectId,
   groups,
   tasks,
   lists,
-  rows,
   columns,
   currentUser,
   selectedTaskId,
   defaultListId,
   newTaskListId,
+  isOneColumn = false,
   onSetDefaultList,
   onOpenTask,
   onUpdateTask,
   onCreateTask,
 }: ProjectListViewProps) {
-  const { t } = useTranslations()
   const byId = React.useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks])
   const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
-  const [title, setTitle] = React.useState("")
-  // The person's pick in the composer; none = where core says a task goes.
-  const [picked, setPicked] = React.useState<string | null>(null)
-  const target = picked ?? newTaskListId
-  const targetList = target ? listsById.get(target) : undefined
-  const board = React.useMemo(() => ({ projectId, columns }), [projectId, columns])
+  const [draft, setDraft] = React.useState("")
+  const taskMeasurementsRef = React.useRef(new Map<string, number>())
+  const board = React.useMemo(() => ({ projectId, lists, columns }), [projectId, lists, columns])
   const statusSource = React.useMemo(() => ({ lists, board }), [lists, board])
+  const session = React.useMemo(() => ({ user: currentUser ?? undefined }), [currentUser])
 
-  const submit = async (event: React.FormEvent) => {
-    event.preventDefault()
-    const text = title.trim()
-    if (!text) return
-    setTitle("")
-    await onCreateTask(text, target ? { listIds: [target] } : undefined)
-  }
+  const controller = useTaskRowController({
+    selectedTaskId: selectedTaskId ?? "",
+    activeDragTaskId: null,
+    dragTargetTaskId: null,
+    dragTargetPosition: null,
+    manualSortActive: false,
+    manualSortPreviewActive: false,
+    effectiveSession: session,
+    // TaskRow hands over the click as a third argument, as it does to the list's handler.
+    handleTaskClick: React.useCallback(async (taskId: string, anchor?: HTMLElement, event?: React.MouseEvent) => {
+      onOpenTask?.(taskId, anchor, event ? { shiftKey: event.shiftKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey } as ClickModifiers : undefined)
+    }, [onOpenTask]) as (taskId: string, anchor?: HTMLElement) => Promise<void>,
+    handleToggleTaskComplete: React.useCallback(async (taskId: string) => {
+      const task = byId.get(taskId)
+      if (task) onUpdateTask({ ...task, completed: !task.completed })
+    }, [byId, onUpdateTask]),
+    handleCopyTask: React.useCallback(async () => {}, []),
+    handleTaskDragStart: noop,
+    handleTaskDragHover: noop,
+    handleTaskDragLeaveTask: noop,
+    handleTaskDragEnd: noop,
+    handleUpdateTask: onUpdateTask,
+  })
+
+  const composer = (
+    <div data-testid="project-list-composer" className={isOneColumn ? undefined : "px-4 py-5 theme-border border-b"}>
+      <AddTaskInput
+        variant={isOneColumn ? "footer" : "inline"}
+        selectedListId={newTaskListId ?? ""}
+        availableLists={lists}
+        quickTaskInput={draft}
+        setQuickTaskInput={setDraft}
+        onKeyDown={noop}
+        isSessionReady
+        currentUser={currentUser ?? undefined}
+        className="w-full"
+        onCreateTask={(title, options) => onCreateTask(title, { ...options, ...(newTaskListId ? { listIds: [newTaskListId] } : {}) })}
+      />
+    </div>
+  )
 
   const renderRow = (taskId: string, group: ProjectViewGroup) => {
     const task = byId.get(taskId)
     if (!task) return null
     // The chips are core's: its lists in its order, not the task's own order.
-    const chipIds = group.chips[taskId] ?? []
-    const chipLists = chipIds.map(id => listsById.get(id)).filter((list): list is TaskList => Boolean(list))
-    const shown = { ...task, lists: chipLists } as Task
+    const chipLists = (group.chips[taskId] ?? []).map(id => listsById.get(id)).filter((list): list is TaskList => Boolean(list))
     return (
-      <li
-        key={task.id}
-        data-testid={`project-list-row-${task.id}`}
-        className={`flex cursor-pointer items-start gap-3 border-b theme-border px-4 py-2 ${selectedTaskId === task.id ? "theme-bg-secondary" : ""}`}
-        onClick={event => onOpenTask?.(task.id, event.currentTarget, { shiftKey: event.shiftKey, metaKey: event.metaKey, ctrlKey: event.ctrlKey } as ClickModifiers)}
-      >
-        <TaskRowContent
-          task={shown}
-          currentUserId={currentUser?.id}
-          isSelected={selectedTaskId === task.id}
-          onBoard
+      <div key={task.id} data-testid={`project-list-row-${task.id}`}>
+        <TaskRow
+          task={{ ...task, lists: chipLists } as Task}
+          isSubtask={!!task.parentTaskId}
+          controller={controller}
+          isMobile={isOneColumn}
+          isTouchManualSort={false}
+          dragCapability={NO_DRAG}
+          draggingTaskMetrics={null}
+          registerTaskRow={registerNothing}
+          taskMeasurementsRef={taskMeasurementsRef}
+          renderManualPlaceholderRow={noPlaceholder}
+          setDraggingTaskMetrics={noop}
+          startMobileDrag={noop}
+          board={board}
+          boardStatusSource={statusSource}
           currentListId={group.listId}
-          boardStatus={taskBoardStatus({ ...task, lists: task.lists }, statusSource)}
-          onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
-          onCopyPublic={() => {}}
         />
-      </li>
+      </div>
     )
   }
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="project-list-view">
-      <div className="min-h-0 flex-1 overflow-y-auto">
-        {groups.map(group => {
-          const list = group.listId ? listsById.get(group.listId) : undefined
-          return (
-            <section key={group.listId ?? "flat"} data-testid={`project-list-section-${group.listId ?? "flat"}`}>
-              {list && (
-                <header className="flex items-center justify-between gap-2 border-b theme-border theme-bg-secondary px-4 py-1.5">
-                  <h3 className="truncate text-sm font-semibold">{list.name}</h3>
-                  {onSetDefaultList && (
-                    <DefaultListMark
-                      name={list.name}
-                      isDefault={defaultListId === list.id}
-                      onSelect={() => onSetDefaultList(list.id)}
-                    />
-                  )}
-                </header>
-              )}
-              <ul>{group.taskIds.map(id => renderRow(id, group))}</ul>
-            </section>
-          )
-        })}
+      {!isOneColumn && composer}
+      <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide task-list-container">
+        <div className={isOneColumn ? "px-2 pb-60 pt-2" : "p-4"}>
+          {groups.map(group => {
+            const list = group.listId ? listsById.get(group.listId) : undefined
+            return (
+              <section key={group.listId ?? "flat"} className="mb-4" data-testid={`project-list-section-${group.listId ?? "flat"}`}>
+                {list && (
+                  <header className="mb-2 flex items-center justify-between gap-2 px-1">
+                    <h3 className="truncate text-sm font-semibold theme-text-secondary">{list.name}</h3>
+                    {onSetDefaultList && (
+                      <DefaultListMark
+                        name={list.name}
+                        isDefault={defaultListId === list.id}
+                        onSelect={() => onSetDefaultList(list.id)}
+                      />
+                    )}
+                  </header>
+                )}
+                <div className="space-y-2.5">{group.taskIds.map(id => renderRow(id, group))}</div>
+              </section>
+            )
+          })}
+        </div>
       </div>
-      <form onSubmit={submit} className="flex items-center gap-2 border-t theme-border px-4 py-2" data-testid="project-list-composer">
-        <Input
-          value={title}
-          onChange={event => setTitle(event.target.value)}
-          placeholder={t("tasks.addTask")}
-          aria-label={t("tasks.addTask")}
-          data-testid="project-list-composer-input"
-          className="h-8 flex-1 text-sm"
-        />
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button type="button" variant="outline" size="sm" data-testid="project-list-composer-list">
-              {targetList ? t("projectMode.newTaskGoesTo", { name: targetList.name }) : t("projectMode.filterAllLists")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
-            {rows.map(row => (
-              <DropdownMenuItem key={row.id} data-testid={`project-list-composer-pick-${row.id}`} onSelect={() => setPicked(row.id)}>
-                {row.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </form>
+      {isOneColumn && composer}
     </div>
   )
 }

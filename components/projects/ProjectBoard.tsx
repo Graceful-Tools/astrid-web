@@ -38,6 +38,7 @@ import {
   NO_SAVED_VIEW,
   PROJECT_LIST_SORT,
   projectViewCoreReady,
+  projectViewFallback,
   subscribeProjectViewCore,
 } from "@/lib/project-view"
 import { BoardCard } from "@/components/board-card"
@@ -198,7 +199,11 @@ export function ProjectBoard({
   const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
   // Sorted by List the board is the lane board; any other sort is one board for the project.
   const flatGroup = mode === "board" && sortBy !== PROJECT_LIST_SORT && answer && !answer.grouped ? answer.groups[0] : undefined
-  const showList = mode === "list" && answer
+  // The list view draws before core can answer, and where it never does (ADEV-822): it was blank.
+  const listGroups = React.useMemo(
+    () => (mode !== "list" ? null : answer?.groups ?? projectViewFallback(rowIds, lists, viewTasks)),
+    [mode, answer, rowIds, lists, viewTasks],
+  )
   const candidates = React.useMemo(() => boardRowCandidates(lists, rowIds), [lists, rowIds])
 
   // One list on the board: the gear is that list's settings. Several: the group dialog (ADEV-477).
@@ -438,14 +443,14 @@ export function ProjectBoard({
         <p role="alert" className="px-4 pt-2 text-xs text-danger">{t("projectMode.boardSaveFailed")}</p>
       )}
 
-      {showList && answer && (
+      {listGroups && (
         <ProjectListView
           projectId={projectId}
-          groups={answer.groups}
+          groups={listGroups}
           tasks={allTasks}
           lists={lists}
-          rows={rows}
           columns={columns}
+          isOneColumn={isOneColumn}
           currentUser={currentUser}
           selectedTaskId={selectedTaskId}
           defaultListId={defaultListId}

@@ -141,11 +141,10 @@ describe('the project view (ADEV-710)', () => {
   it('adds a task to the default list, and to the one list the view is filtered to (ADEV-710)', async () => {
     api.apiGet.mockResolvedValue(jsonResponse({ listIds: null, view: { viewMode: 'list', sortBy: 'list' } }))
     const first = renderBoard()
-    const input = await screen.findByTestId('project-list-composer-input')
-    expect(screen.getByTestId('project-list-composer-list')).toHaveTextContent('Web')
+    const input = await composerInput()
     fireEvent.change(input, { target: { value: 'Ship it' } })
-    fireEvent.submit(input.closest('form')!)
-    await waitFor(() => expect(first.onCreateTask).toHaveBeenCalledWith('Ship it', { listIds: ['web'] }))
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(first.onCreateTask).toHaveBeenCalledWith('Ship it', expect.objectContaining({ listIds: ['web'] })))
   })
 
   it('a view filtered to one list sends a new task there (ADEV-710)', async () => {
@@ -153,12 +152,52 @@ describe('the project view (ADEV-710)', () => {
       jsonResponse({ listIds: null, view: { viewMode: 'list', sortBy: 'list', filterInLists: 'list:ios' } }),
     )
     const { onCreateTask } = renderBoard()
-    const input = await screen.findByTestId('project-list-composer-input')
-    await waitFor(() => expect(screen.getByTestId('project-list-composer-list')).toHaveTextContent('iOS'))
+    const input = await composerInput()
     // Filtered to iOS: a task only in Web is gone, and the new task goes to iOS.
-    expect(screen.queryByTestId('project-list-row-a')).toBeNull()
+    await waitFor(() => expect(screen.queryByTestId('project-list-row-a')).toBeNull())
     fireEvent.change(input, { target: { value: 'Fix sync' } })
-    fireEvent.submit(input.closest('form')!)
-    await waitFor(() => expect(onCreateTask).toHaveBeenCalledWith('Fix sync', { listIds: ['ios'] }))
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(onCreateTask).toHaveBeenCalledWith('Fix sync', expect.objectContaining({ listIds: ['ios'] })))
+  })
+})
+
+/** The project's add-task box: the list's own one (ADEV-822). */
+async function composerInput(): Promise<HTMLElement> {
+  const composer = await screen.findByTestId('project-list-composer')
+  return within(composer).getByRole('textbox')
+}
+
+describe('the project list view is the list view (ADEV-822)', () => {
+  it('draws each task as the list draws its rows, with every list it is in (ADEV-822)', async () => {
+    api.apiGet.mockResolvedValue(jsonResponse({ listIds: null, view: { viewMode: 'list', sortBy: 'priority' } }))
+    renderBoard()
+    const row = await screen.findByTestId('project-list-row-b')
+    // The list's own row (TaskRow): its card, not a bespoke one.
+    expect(row.querySelector('[data-task-id="b"].task-row')).not.toBeNull()
+    // Flat, no list is the view's own, so the row names both of its lists.
+    expect(row).toHaveTextContent('Web')
+    expect(row).toHaveTextContent('iOS')
+  })
+
+  it('adds tasks with the list\'s own add-task box, no separate list picker (ADEV-822)', async () => {
+    api.apiGet.mockResolvedValue(jsonResponse({ listIds: null, view: { viewMode: 'list', sortBy: 'priority' } }))
+    const { onCreateTask } = renderBoard()
+    const input = await composerInput()
+    expect(input.tagName).toBe('TEXTAREA')
+    expect(screen.queryByTestId('project-list-composer-list')).toBeNull()
+    fireEvent.change(input, { target: { value: 'Ship it' } })
+    fireEvent.keyDown(input, { key: 'Enter' })
+    await waitFor(() => expect(onCreateTask).toHaveBeenCalledWith('Ship it', expect.objectContaining({ listIds: ['web'] })))
+  })
+
+  it('is never blank while astrid-core cannot answer: the project\'s tasks still show (ADEV-822)', async () => {
+    setProjectViewCore(null)
+    api.apiGet.mockResolvedValue(jsonResponse({ listIds: null, view: { viewMode: 'list', sortBy: 'priority' } }))
+    renderBoard()
+    expect(await screen.findByTestId('project-list-row-a')).toBeInTheDocument()
+    expect(screen.getByTestId('project-list-row-b')).toHaveTextContent('iOS')
+    expect(screen.getByTestId('project-list-row-c')).toBeInTheDocument()
+    expect(screen.getAllByTestId(/^project-list-row-b$/)).toHaveLength(1)
+    expect(await composerInput()).toBeInTheDocument()
   })
 })

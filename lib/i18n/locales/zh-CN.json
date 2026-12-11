@@ -1874,7 +1874,6 @@
     "boardAddList": "添加列表",
     "defaultList": "默认列表",
     "makeDefaultList": "将{name}设为默认列表",
-    "newTaskGoesTo": "新任务将添加到{name}",
     "filterAllLists": "所有列表",
     "viewSwitch": "项目视图",
     "boardSettings": "项目设置",
