@@ -595,7 +595,7 @@ export function MainContent({
                 if (!currentList) return null
 
                 return (
-                  <div className={`flex items-center justify-start gap-4 ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
+                  <div className={`desktop-list-header-row flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
                     <ListHeaderSidebarToggle />
                     <ListHeaderImage
                       list={currentList}
@@ -613,7 +613,7 @@ export function MainContent({
                               if (e.key === "Enter") handleSaveListName()
                               if (e.key === "Escape") setEditingListName(false)
                             }}
-                            className="theme-input theme-text-primary text-2xl font-semibold tracking-tight text-left max-w-md"
+                            className="desktop-list-title theme-input theme-text-primary tracking-tight text-left max-w-md"
                             autoFocus
                           />
                           <Button size="sm" onClick={handleSaveListName} className="bg-brand hover:bg-brand-hover text-brand-foreground">
@@ -625,7 +625,7 @@ export function MainContent({
                           </Button>
                         </div>
                       ) : (
-                        <h1 className={`text-2xl font-semibold tracking-tight theme-text-primary mb-1 text-left line-clamp-2 wrap-break-word ${!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? 'cursor-pointer hover:theme-text-secondary' : ''}`}
+                        <h1 className={`desktop-list-title tracking-tight theme-text-primary mb-1 text-left line-clamp-2 wrap-break-word ${!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? 'cursor-pointer hover:theme-text-secondary' : ''}`}
                             onClick={!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? () => handleEditListName(currentList) : undefined}>
                           {newFilterState.filters.search.trim() ? t('search.resultsTitle') : currentList.name}
                         </h1>
@@ -661,10 +661,10 @@ export function MainContent({
 
             {/* Default view titles for system lists */}
             {isSystemListId(selectedListId) && (
-              <div className={`flex items-center justify-start space-x-4 ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
-                <ListHeaderSidebarToggle />
+              <div className={`desktop-list-header-row flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
+                <ListHeaderSidebarToggle /><span className="list-header-picture" aria-hidden="true" />
                 <div className="text-left flex-1 min-w-0">
-                  <h1 className="text-2xl font-semibold tracking-tight theme-text-primary mb-1 truncate">{getSelectedListInfo().name}</h1>
+                  <h1 className="desktop-list-title tracking-tight theme-text-primary mb-1 truncate">{getSelectedListInfo().name}</h1>
                   <p className="theme-text-muted text-sm truncate">{getSelectedListInfo().description}</p>
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">

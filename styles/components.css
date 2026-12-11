@@ -208,12 +208,12 @@ html, body {
   @apply px-4 py-2.5 flex items-center justify-between border-b;
 }
 
-/* Mobile Floating Header */
+/* Mobile Floating Header: iOS's floating card, radius.lg, inset 8 (ADEV-842 L11). */
 .app-header-mobile-floating {
   @apply fixed top-0 left-0 right-0 z-50;
-  margin: 8px;
+  margin: var(--astrid-space-8);
   margin-bottom: 0;
-  border-radius: 12px;
+  border-radius: var(--astrid-radius-lg);
   box-shadow: var(--astrid-shadow-sm);
   border: none;
   /* Override border-b from base app-header */
@@ -252,6 +252,71 @@ html, body {
  */
 .app-body-with-floating-header {
   padding-top: var(--mobile-floating-header-height, 64px);
+}
+
+/* The phone list header's title: iOS's headline, 17/600 (ADEV-842 L11). */
+.list-header-title {
+  font-size: var(--astrid-type-comfortable-headline-size);
+  font-weight: var(--astrid-type-comfortable-headline-weight);
+}
+
+/* The phone header's leading slot is a row's leading control column (DS39): the card's padding
+   is the row's, so one leading control wide, past the row's hairline, centres the menu glyph over
+   the checkboxes. The 44 hit target overflows the column evenly on both sides. */
+.list-header-leading {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--astrid-size-comfortable-leading-control);
+  margin-left: var(--hairline-width);
+}
+
+/* The desktop list header lines up with the rows below (ADEV-842 L12, DS39, the Windows answer):
+   inset past a row's hairline and padding, so the picture fills the leading control's column and
+   the title starts at the text column, one row gap on. */
+.desktop-list-header-row {
+  padding-left: calc(var(--hairline-width) + var(--astrid-layout-compact-row-padding-x));
+  column-gap: var(--astrid-layout-compact-row-gap);
+}
+
+.list-header-picture {
+  flex: none;
+  width: var(--astrid-size-comfortable-leading-control);
+  height: var(--astrid-size-comfortable-leading-control);
+  border-radius: var(--astrid-radius-md);
+  object-fit: cover;
+}
+
+.desktop-list-title {
+  font-size: var(--astrid-type-comfortable-title3-size);
+  font-weight: var(--astrid-type-comfortable-title3-weight);
+}
+
+/* The quick-add field is an input (ADEV-842 L13): input-bg, a hairline in input-border, radius.md,
+   12 down and 13 across, the padding of iOS's QuickAddTaskView field. */
+.quick-add-field {
+  background-color: rgb(var(--astrid-input-bg));
+  border: var(--hairline-width) solid rgb(var(--astrid-input-border));
+  border-radius: var(--astrid-radius-md);
+  padding: var(--astrid-space-12) calc(var(--astrid-space-12) + var(--astrid-space-2) / 2);
+}
+
+/* The empty list (ADEV-842 L17, iOS AstridSpeechBubble): the art and the bubble centred on each
+   other, 12 apart; the art at the density's empty-art token. */
+.empty-state-row {
+  display: flex;
+  align-items: center;
+  gap: var(--astrid-space-12);
+}
+
+.empty-state-art {
+  flex: none;
+  width: var(--empty-art);
+}
+
+.empty-state-bubble {
+  padding: var(--empty-bubble-padding);
 }
 
 

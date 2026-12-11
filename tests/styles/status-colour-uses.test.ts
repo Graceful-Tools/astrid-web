@@ -85,14 +85,15 @@ describe('AWTD-1575: what the conversion made fainter', () => {
     resolveRgb(/rgba\(var\(--((?:astrid|theme)-[a-z0-9-]+)\)/.exec(ruleFor(css, name))![1], scope)
   const over = (top: Rgb, under: Rgb, alpha: number) => top.map((channel, at) => Math.round(channel * alpha + under[at] * (1 - alpha))) as Rgb
 
-  it('quick add: the placeholder on the tertiary field is muted text, as gray-500 on gray-100 was', async () => {
+  // The field is the input fill since ADEV-842 L13 (`.quick-add-field`, styles/components.css).
+  it('quick add: the placeholder on the input field is muted text, as gray-500 on gray-100 was', async () => {
     const source = read('components', 'quick-add.tsx')
-    const field = /bg-theme-tertiary\s+text-theme-primary\s+(placeholder:[a-z-]+)/.exec(source)?.[1]
+    const field = /quick-add-field[^"]*?text-theme-primary\s+(placeholder:[a-z-]+)/.exec(source)?.[1]
     expect(field).toBe('placeholder:text-theme-muted')
-    const css = await compileClasses(['bg-theme-tertiary', 'text-theme-muted', 'text-theme-placeholder'])
+    const css = await compileClasses(['text-theme-muted', 'text-theme-placeholder'])
     for (const theme of THEME_NAMES) {
       const scope = themeScope(theme)
-      const ratio = contrast(colourOf(css, 'text-theme-muted', scope), colourOf(css, 'bg-theme-tertiary', scope))
+      const ratio = contrast(colourOf(css, 'text-theme-muted', scope), resolveRgb('astrid-input-bg', scope))
       // main drew 4.39:1 in Light and 4.06:1 in Dark; the placeholder token is 2.31:1 in Light.
       expect(ratio, `${theme}: ${ratio.toFixed(2)}:1`).toBeGreaterThanOrEqual(4)
     }

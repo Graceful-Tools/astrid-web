@@ -3,13 +3,16 @@
 import { getListImageUrl, getConsistentDefaultImage } from "@/lib/default-images"
 import type { TaskList } from "@/types/task"
 
-/** The list header's 64px image. */
+/**
+ * The list header's picture, one leading control square, in the column the rows draw their
+ * checkboxes in (DS39, ADEV-842 L12; it was 64 px and pushed the title 144 px in).
+ */
 export function ListHeaderImage({ list, onPick }: { list: TaskList; onPick?: () => void }) {
   return (
     <img
       src={getListImageUrl(list)}
       alt={list.name}
-      className={`w-16 h-16 rounded-xl object-cover shrink-0 ${onPick ? 'cursor-pointer hover:opacity-80 transition-opacity' : ''}`}
+      className={`list-header-picture ${onPick ? 'cursor-pointer hover:opacity-80 transition-opacity' : ''}`}
       onClick={onPick}
       title={onPick ? "Click to change image" : list.name}
       onError={(e) => {

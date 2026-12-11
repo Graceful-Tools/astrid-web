@@ -20,9 +20,9 @@ interface AstridEmptyStateProps {
   characterSrc?: string | null
   /** Laid over the frame's top-right corner once the frame is showing (Doing's gear, Waiting's hourglass). */
   badge?: React.ReactNode
-  /** The art's width. A board column passes its token size (register DS36); elsewhere a third. */
+  /** The art's width: the density's empty-art token (register DS36, ADEV-842 L17). */
   artClassName?: string
-  /** The bubble's padding, 16 unless a board column passes its density's. */
+  /** The bubble's padding: the density's, 16 on touch and 12 with a pointer. */
   bubblePaddingClassName?: string
 }
 
@@ -40,8 +40,8 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
   message: messageOverride,
   characterSrc,
   badge,
-  artClassName = 'w-1/3',
-  bubblePaddingClassName = 'p-4',
+  artClassName = 'empty-state-art',
+  bubblePaddingClassName = 'empty-state-bubble',
 }) => {
   const { t } = useTranslations()
   const [loadedCharacterSrc, setLoadedCharacterSrc] = useState<string | null>(null)
@@ -102,9 +102,9 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
       'flex flex-col items-center justify-center py-12 px-4',
       className
     )}>
-      {/* Astrid with Speech Bubble - matching push notification style */}
-      <div className="flex items-start space-x-4 max-w-lg w-full animate-in fade-in slide-in-from-bottom-2 duration-panel">
-        {/* Astrid Icon - 1/3 of width, matching popover */}
+      {/* Astrid beside the speech bubble, centred on each other, 12 apart (iOS AstridSpeechBubble, ADEV-842 L17) */}
+      <div className="empty-state-row max-w-lg w-full animate-in fade-in slide-in-from-bottom-2 duration-panel">
+        {/* The art at the density's empty-art token, 160 on touch and 96 with a pointer */}
         <div className={cn('shrink-0', artClassName)}>
           <div className="relative">
             <img
@@ -125,16 +125,6 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
               {message}
             </p>
           </div>
-        </div>
-      </div>
-
-      {/* Subtle hint arrow pointing down to input (mobile only) */}
-      <div className="mt-8 animate-in fade-in duration-panel delay-300 md:hidden">
-        <div className="flex flex-col items-center gap-1 theme-text-muted opacity-40">
-          <div className="text-xs font-medium">{t("emptyState.addTaskHint")}</div>
-          <svg width="16" height="20" viewBox="0 0 16 20" fill="none" className="animate-bounce">
-            <path d="M8 0L8 18M8 18L1 11M8 18L15 11" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-          </svg>
         </div>
       </div>
     </div>
