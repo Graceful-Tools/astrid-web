@@ -12,7 +12,9 @@ import {
   tagsToCheck,
 } from '../../scripts/lib/image-tag-published'
 
-const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
+// LF-normalised: a Windows checkout with core.autocrlf has CRLF files, and the
+// `on:` block regex below then matched nothing (ADEV-816, task ff990d64).
+const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8').replace(/\r\n/g, '\n')
 
 describe('ADEV-126 image-tag-published helpers', () => {
   it('reads the tag SELF_HOSTING.md documents', () => {

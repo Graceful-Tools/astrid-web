@@ -15,9 +15,10 @@
  * The authoritative machine-enforced version is the ESLint `no-restricted-syntax`
  * block in eslint.config.mjs; this script is the human-readable rollup.
  */
-import { execSync } from "node:child_process"
-import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { spawnSync } from "node:child_process"
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join, sep } from "node:path"
 
 interface Rule {
   id: string
@@ -266,30 +267,74 @@ function search(rule: Rule): string[] {
   // fixture tree, and grep exits non-zero on a missing path.
   const present = rule.globs.filter((g) => existsSync(join(root, g)))
   if (present.length === 0) return []
-  const dirs = present.map((g) => `'${g}'`).join(" ")
   const excludeArgs = [
     // Installed dependencies are not our code and git ignores them; a nested
     // packages/*/node_modules once turned this gate red (AWTD-1495).
-    "--exclude-dir='node_modules'",
-    ...rule.exclude.map((e) => `--exclude='${e}'`),
-    ...(rule.excludeDirs ?? []).map((d) => `--exclude-dir='${d}'`),
-  ].join(" ")
-  // POSIX grep (always on PATH, unlike rg). -r recursive, -E ERE, -n line #s.
-  // Drop lines the rule considers out of scope (e.g. comments) before counting.
-  // Patterns are SINGLE-quoted for the shell: hardcoded-jsx-copy has to match a
-  // literal double quote (placeholder="…"), and inside double quotes that ended
-  // the argument early and silently matched nothing — a rule reporting a
-  // confident zero. No pattern here contains a single quote.
-  const rejectFilter = rule.reject ? ` | grep -Ev '${rule.reject}'` : ""
+    "--exclude-dir=node_modules",
+    ...rule.exclude.map((e) => `--exclude=${e}`),
+    ...(rule.excludeDirs ?? []).map((d) => `--exclude-dir=${d}`),
+  ]
   // -I skips binaries, which an all-files scan of public/ is mostly made of.
-  const fileArgs = rule.allFiles ? "-I" : "--include='*.ts' --include='*.tsx'"
-  const cmd = `{ grep -rEn ${fileArgs} --exclude='*.test.*' --exclude='*.spec.*' ${excludeArgs} -e '${rule.pattern}' ${dirs}${rejectFilter} ; } || true`
-  try {
-    const out = execSync(cmd, { encoding: "utf8", cwd: root })
-    return out.split("\n").filter(Boolean)
-  } catch {
-    return []
+  const fileArgs = rule.allFiles ? ["-I"] : ["--include=*.ts", "--include=*.tsx"]
+  // POSIX grep (always on PATH, unlike rg). -r recursive, -E ERE, -n line #s.
+  //
+  // Spawned with an argv and NO shell. Two silent zeros came from the shell:
+  // a pattern with a double quote once ended its argument early and matched
+  // nothing (task d818849d), and on Windows execSync's shell is cmd.exe, which
+  // cannot parse `{ …; } || true` at all — every rule "found nothing" and the
+  // gate passed on every Windows machine (ADEV-816, task ff990d64). An argv has
+  // no quoting to get wrong on any platform.
+  //
+  // The patterns go through a FILE (-f), not the argv: Git for Windows' grep is
+  // an MSYS program that re-parses its command line and eats backslashes, so
+  // `admins(\?)?\.some\(` arrived as `admins(?)?.some(` — a syntax error — and
+  // every other `\.` quietly widened to "any character".
+  const lines = grep([
+    "-rEn",
+    ...fileArgs,
+    "--exclude=*.test.*",
+    "--exclude=*.spec.*",
+    ...excludeArgs,
+    "-f",
+    patternFile(rule.pattern),
+    ...present,
+  ])
+  // Drop lines the rule considers out of scope (e.g. comments) before counting.
+  return rule.reject ? grep(["-Ev", "-f", patternFile(rule.reject)], lines.join("\n") + "\n") : lines
+}
+
+const patternDir = mkdtempSync(join(tmpdir(), "check-reuse-"))
+process.on("exit", () => rmSync(patternDir, { recursive: true, force: true }))
+let patternCount = 0
+
+/** Write one ERE to its own file, for `grep -f`. */
+function patternFile(pattern: string): string {
+  const file = join(patternDir, `${patternCount++}.ere`)
+  writeFileSync(file, pattern + "\n")
+  // Forward slashes, for the same MSYS argv parsing; Windows accepts them too.
+  return file.split(sep).join("/")
+}
+
+/**
+ * Run grep and return its matching lines. Exit 1 is grep's "no match"; anything
+ * worse — grep missing from PATH, a bad pattern — throws, because a scan that
+ * could not run must never read as a scan that found nothing.
+ */
+function grep(args: string[], input?: string): string[] {
+  if (input !== undefined && input.trim() === "") return []
+  const result = spawnSync("grep", args, {
+    encoding: "utf8",
+    cwd: root,
+    input,
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  if (result.error) {
+    throw new Error(`check:reuse could not run grep (${result.error.message}); it needs POSIX grep on PATH`)
   }
+  if (result.status !== 0 && result.status !== 1) {
+    throw new Error(`check:reuse: grep exited ${result.status}: ${result.stderr.trim()}`)
+  }
+  return result.stdout.split(/\r?\n/).filter(Boolean)
 }
 
 let total = 0

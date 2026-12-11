@@ -11,7 +11,7 @@
  * planted, and separately against a clean tree, and must distinguish them.
  */
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { execFileSync } from 'node:child_process'
+import { execTsxSync } from '../helpers/tsx-spawn'
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -61,9 +61,9 @@ const VIOLATIONS: Record<string, { path: string; content: string }> = {
 }
 
 function run(root: string): Record<string, string[]> {
-  const out = execFileSync(
-    'npx',
-    ['tsx', join(process.cwd(), 'scripts/check-reuse.ts'), '--json', '--root', root],
+  // Not a bare `npx`: that ENOENTs on Windows (ADEV-816, task ff990d64).
+  const out = execTsxSync(
+    [join(process.cwd(), 'scripts/check-reuse.ts'), '--json', '--root', root],
     { encoding: 'utf8', cwd: process.cwd() }
   )
   return JSON.parse(out).findings

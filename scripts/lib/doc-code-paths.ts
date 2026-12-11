@@ -189,8 +189,16 @@ export function findGitIgnoredCodePaths(root: string): BrokenCodePath[] {
 
   // runGit separates git answering from git never starting, so a machine too
   // loaded to fork no longer arrives here as `exit null` (task cea0ddf5).
-  const result = runGit(root, ['check-ignore', '--stdin'], {
-    input: cited.map(c => c.path).join('\n'),
+  //
+  // -v so each answer names the pattern that matched, -z so that is parseable.
+  // A CRLF checkout of .gitignore (core.autocrlf on Windows) turns every blank
+  // line into a bare `\r`, which git reads as an EMPTY pattern — and an empty
+  // pattern matches the empty basename of any path ending in `/`, so every
+  // directory citation (`archive/`, `lib/`) came back "ignored" (ADEV-816, task
+  // ff990d64). A blank pattern ignores nothing; neither does a `!` negation,
+  // which -v prints as well.
+  const result = runGit(root, ['check-ignore', '-v', '-z', '--stdin'], {
+    input: cited.map(c => c.path).join('\0') + '\0',
   })
   if (!result.ok) {
     // 1 is check-ignore's normal "nothing matched".
@@ -202,8 +210,23 @@ export function findGitIgnoredCodePaths(root: string): BrokenCodePath[] {
   }
   const stdout = result.stdout
 
-  const ignored = new Set(stdout.split('\n').filter(Boolean))
+  const ignored = ignoredByCheckIgnore(stdout)
   return cited.filter(c => ignored.has(c.path))
+}
+
+/**
+ * The paths `git check-ignore -v -z` really reports as ignored: its output is
+ * `source NUL line NUL pattern NUL path NUL` per match. Exported for its test.
+ */
+export function ignoredByCheckIgnore(verboseZOutput: string): Set<string> {
+  const fields = verboseZOutput.split('\0')
+  const ignored = new Set<string>()
+  for (let i = 0; i + 3 < fields.length; i += 4) {
+    const pattern = fields[i + 2]
+    if (pattern.trim() === '' || pattern.startsWith('!')) continue
+    ignored.add(fields[i + 3])
+  }
+  return ignored
 }
 
 export interface BrokenCodePath extends CodePathReference {
