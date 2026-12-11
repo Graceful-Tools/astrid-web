@@ -115,7 +115,10 @@ export function BoardTaskCallout({ taskId, anchor, onClose, paneProps, closing =
     const anchorRect = card ? toRect(card.getBoundingClientRect()) : { left: viewport.left, top: viewport.top, width: 0, height: 0 }
     // The callout's width with its arrow: the rule places the box it is given against the card,
     // so the arrow's reach goes in with it and the tip, not the panel, touches the card (AITD-679).
-    const width = callout.getBoundingClientRect().width + CALLOUT_ARROW_REACH
+    // The LAYOUT width, not the on-screen box: the reveal scales the panel from 0.92 about the edge
+    // facing the card, and a measure during it placed a left-hand panel 8% too far right, the arrow
+    // landing on the card's complete box (ADEV-826).
+    const width = callout.offsetWidth + CALLOUT_ARROW_REACH
     // As tall as the board allows, like the row pane: the arrow, not the box, follows the card.
     const height = Math.max(0, viewport.height - 2 * CALLOUT_GUTTER)
     if (!sideRef.current || sideRef.current.key !== taskId || sideRef.current.anchor !== anchor) {
