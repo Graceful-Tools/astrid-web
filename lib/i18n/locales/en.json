@@ -1874,7 +1874,6 @@
     "boardAddList": "Add list",
     "defaultList": "Default list",
     "makeDefaultList": "Make {name} the default list",
-    "newTaskGoesTo": "New tasks go to {name}",
     "filterAllLists": "All lists",
     "viewSwitch": "Project view",
     "boardSettings": "Project settings",
