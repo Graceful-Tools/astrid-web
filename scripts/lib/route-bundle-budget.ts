@@ -38,8 +38,13 @@ export const NOISE_KIB = 1
  * the task view's first load (lib/parse-task-input.ts, loaded when a task is created), which paid
  * for bulk selection and returned ~2 KiB. Heaviest route `/[locale]/lists/[listId]` measured
  * 362.2 KiB locally (main was 364.5); rounded up plus NOISE_KIB.
+ *
+ * 2026-12-12 (ADEV-847): main sat at exactly 364.0 KiB on CI, so a PR adding a few bytes to the
+ * list header failed. The Agent Instructions dialog's body (Radix Dialog, its scroll lock and
+ * focus trap) now loads through next/dynamic on first open. `/[locale]/lists/[listId]` went
+ * 363.3 → 361.0 KiB locally; rounded up plus NOISE_KIB.
  */
-export const CEILING_KIB = 364
+export const CEILING_KIB = 363
 
 export interface RouteBundleStat {
   route: string

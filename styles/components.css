@@ -288,6 +288,23 @@ html, body {
   column-gap: var(--astrid-layout-compact-row-gap);
 }
 
+/* The collapsed sidebar's reopen toggle (ADEV-847): its own line above the header row, as iPad's
+   sidebar button sits in the toolbar above the title, so the row's picture and title never move.
+   Inset like the row, the glyph centres in the leading control's column, over the checkboxes. */
+.list-header-sidebar-toggle {
+  display: flex;
+  padding-left: calc(var(--hairline-width) + var(--row-padding-x));
+  margin-bottom: var(--astrid-space-8);
+}
+
+.list-header-sidebar-toggle-column {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--astrid-size-comfortable-leading-control);
+}
+
 .list-header-picture {
   flex: none;
   width: var(--astrid-size-comfortable-leading-control);

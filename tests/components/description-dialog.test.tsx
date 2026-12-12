@@ -57,7 +57,8 @@ describe('DescriptionDialog (Stage 21 / task 5aad267a)', () => {
   it('opens in view mode showing the list name and description', async () => {
     const { ref } = renderDialog()
     act(() => ref.current!.open('Hello world'))
-    expect(screen.getByText('List Description')).toBeInTheDocument()
+    // The dialog body is next/dynamic too (ADEV-847: Radix Dialog off the first load)
+    expect(await screen.findByText('List Description')).toBeInTheDocument()
     expect(screen.getByText(/Engineering/)).toBeInTheDocument()
     // View mode renders markdown, not a textarea
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
@@ -65,12 +66,12 @@ describe('DescriptionDialog (Stage 21 / task 5aad267a)', () => {
     expect(await screen.findByText('Hello world')).toBeInTheDocument()
   })
 
-  it('toggles between view and edit modes', () => {
+  it('toggles between view and edit modes', async () => {
     const { ref } = renderDialog()
     act(() => ref.current!.open('Hello world'))
 
     // Enter edit mode → textarea appears, seeded from the list description
-    fireEvent.click(screen.getByRole('button', { name: /Edit/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Edit/ }))
     const textarea = screen.getByRole('textbox') as HTMLTextAreaElement
     expect(textarea.value).toBe('Initial instructions')
 
@@ -88,7 +89,7 @@ describe('DescriptionDialog (Stage 21 / task 5aad267a)', () => {
     const { ref, onListUpdate, setTempListDescription } = renderDialog()
     act(() => ref.current!.open('Initial instructions'))
 
-    fireEvent.click(screen.getByRole('button', { name: /Edit/ }))
+    fireEvent.click(await screen.findByRole('button', { name: /Edit/ }))
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'New instructions' } })
     fireEvent.click(screen.getByRole('button', { name: /Save/ }))
 
@@ -100,9 +101,10 @@ describe('DescriptionDialog (Stage 21 / task 5aad267a)', () => {
     )
   })
 
-  it('hides the edit toggle when the user cannot edit settings', () => {
+  it('hides the edit toggle when the user cannot edit settings', async () => {
     const { ref } = renderDialog({ canEditSettings: false })
     act(() => ref.current!.open('Read only'))
+    expect(await screen.findByText('List Description')).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /Edit/ })).not.toBeInTheDocument()
   })
 })

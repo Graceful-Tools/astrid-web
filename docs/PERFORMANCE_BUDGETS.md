@@ -592,6 +592,15 @@ view through `next/dynamic` and warms that chunk after hydration. Pinned by
 | `/[locale]/list/[id]` | 388.3 KiB | 359.8 KiB |
 | `/[locale]` | 387.8 KiB | 359.3 KiB |
 | `/[locale]/settings/*` (TaskManager shell) | 387.5 KiB | 359.0 KiB |
+
+**Radix Dialog, off the first load (2026-12-12, ADEV-847).** Main measured the list route at
+exactly 364.0 KiB on CI against the 364 KiB ceiling, so a list-header PR adding a few bytes
+failed. The same closed Agent Instructions dialog still imported Radix Dialog statically, and
+with it `react-remove-scroll`, the focus trap and `aria-hidden` (~11 KiB gzipped). The dialog
+body (`DescriptionDialogBody.tsx`) now loads through `next/dynamic` on first open, and is
+warmed after hydration with the markdown chunk. `/[locale]/lists/[listId]` went 363.3 → 361.0
+KiB locally, and the ceiling came down to 363 KiB. Pinned by
+`tests/rules/list-route-dialog-is-not-first-load-adev-847.test.ts`.
 Any route that grows past it fails predeploy and the E2E workflow. The check prints when
 the ceiling can come down; lower it, and update this table, whenever it does. It also
 reports how many routes are over the 250 KiB target, which stays the budget.

@@ -133,15 +133,19 @@ export function ListSortFiltersButton({ onOpen, filtersOn = false, ...visibility
 
 /**
  * The hamburger that reopens a collapsed desktop sidebar (ADEV-487). The rail is
- * zero-width, so it lives in the list header, in a checkbox-wide gutter so it
- * centres over the task checkboxes below.
+ * zero-width, so it lives above the list header, on its own line as iPad's
+ * sidebar button sits in the toolbar above the title (ADEV-847). Inside the
+ * header row it pushed the picture and title off the row columns. The line is
+ * inset like the row, so the glyph centres over the task checkboxes below.
  */
 export function ListHeaderSidebarToggle() {
   const [collapsed, toggle] = useSidebarCollapsed()
   if (!collapsed) return null
   return (
-    <div className="flex w-8 shrink-0 items-center justify-center" data-testid="list-header-sidebar-toggle">
-      <SidebarToggleButton collapsed onToggle={toggle} />
+    <div className="list-header-sidebar-toggle" data-testid="list-header-sidebar-toggle">
+      <div className="list-header-sidebar-toggle-column">
+        <SidebarToggleButton collapsed onToggle={toggle} />
+      </div>
     </div>
   )
 }
