@@ -1,4 +1,5 @@
 import { agentEmail } from '@/lib/brand/agent-emails'
+import { isMergeCardOptionOneReply } from '@/lib/merge-card-reply'
 import { FIXALL_HARNESS_MAILBOXES, isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 
 export interface CloudHandoffTask {
@@ -171,8 +172,6 @@ export function mergeApprovalRequestComment(input: { prNumber: number; headSha: 
   ].join('\n')
 }
 
-const OPTION_ONE = /^\s*1\s*[\u2014\u2013-]/
-
 /**
  * ADEV-482: has the board's owner approved landing this PR at this exact head, from Astrid? Jon,
  * 2026-11-29: "I want to be able to work on Astrid. Not go to GitHub!"
@@ -268,7 +267,7 @@ const ownerTappedAfter = (task: CloudHandoffTask, comments: CloudHandoffComment[
     commentTime(comment) > commentTime(card) &&
     Boolean(comment.authorId) && owners.has(comment.authorId!) &&
     comment.author != null && comment.author.isAIAgent !== true &&
-    OPTION_ONE.test(comment.content ?? ''))
+    isMergeCardOptionOneReply(comment.content))
 }
 
 /**

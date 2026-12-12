@@ -63,6 +63,7 @@ import { getGitHubApp, githubAppConfigured } from '@/lib/github/app'
 import { ANY_AGENT_MAILBOX, WAKE_EVENT_TYPE } from '@/lib/agent-wake-event'
 import { CLOUD_CAPABILITIES, withinCapabilities } from '@/lib/agent-queue-spill'
 import { carriesHandoffMarker } from '@/lib/agent-task-claim'
+import { isMergeCardOptionOneReply } from '@/lib/merge-card-reply'
 
 const log = createLogger('agent-wake')
 
@@ -349,7 +350,6 @@ async function wakeForAgentComment(args: {
 }
 
 const MERGE_CARD_LINE = /^MERGE-APPROVAL-REQUEST:\s+#\d+\s+[0-9a-f]{40}\s*$/m
-const OPTION_ONE = /^\s*1\s*[\u2014\u2013-]/
 
 /**
  * ADEV-725: finished work waits in Doing until agent-ship.yml runs, and GitHub throttles its
@@ -363,7 +363,7 @@ function shipNudge(
   task: { comments: Array<{ content: string | null; author: { isAIAgent: boolean } | null }> },
 ): boolean {
   if (carriesHandoffMarker(content)) return true
-  if (commenter.isAIAgent || !OPTION_ONE.test(content)) return false
+  if (commenter.isAIAgent || !isMergeCardOptionOneReply(content)) return false
   return task.comments.some(comment => comment.author?.isAIAgent && MERGE_CARD_LINE.test(comment.content ?? ''))
 }
 
