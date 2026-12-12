@@ -105,6 +105,8 @@ export function ProjectStatusBoard({
   const scrollRef = React.useRef<HTMLDivElement | null>(null)
   const longPressTimerRef = React.useRef<number | null>(null)
   const touchDragRef = React.useRef<{ taskId: string; columnIndex: number; active: boolean } | null>(null)
+  // The column a phone's long-press drag would drop on, so it draws as targeted (ADEV-838 B12).
+  const [touchTargetIndex, setTouchTargetIndex] = React.useState<number | null>(null)
   const suppressClickTaskIdRef = React.useRef<string | null>(null)
 
   React.useEffect(() => {
@@ -256,6 +258,7 @@ export function ProjectStatusBoard({
     touchDragRef.current = { taskId, columnIndex, active: false }
     longPressTimerRef.current = window.setTimeout(() => {
       touchDragRef.current = { taskId, columnIndex, active: true }
+      setTouchTargetIndex(columnIndex)
       suppressClickTaskIdRef.current = taskId
       target.setPointerCapture(pointerId)
     }, 280)
@@ -275,10 +278,12 @@ export function ProjectStatusBoard({
     if (event.clientX < edgeSize && drag.columnIndex > 0) {
       const nextIndex = drag.columnIndex - 1
       touchDragRef.current = { ...drag, columnIndex: nextIndex }
+      setTouchTargetIndex(nextIndex)
       scrollToColumn(nextIndex)
     } else if (event.clientX > viewportWidth - edgeSize && drag.columnIndex < columns.length - 1) {
       const nextIndex = drag.columnIndex + 1
       touchDragRef.current = { ...drag, columnIndex: nextIndex }
+      setTouchTargetIndex(nextIndex)
       scrollToColumn(nextIndex)
     }
   }
@@ -287,6 +292,7 @@ export function ProjectStatusBoard({
     clearLongPress()
     const drag = touchDragRef.current
     touchDragRef.current = null
+    setTouchTargetIndex(null)
     if (!drag?.active) return
 
     const targetColumn = columns[drag.columnIndex]
@@ -368,6 +374,7 @@ export function ProjectStatusBoard({
               doneSince={doneSince}
               onDoneSinceChange={setDoneSince}
               onDrop={(event) => handleDrop(event, column)}
+              isTouchDragTarget={touchTargetIndex === columnIndex}
               quickAdd={{
                 listId: defaultDomainList?.id,
                 lists,
