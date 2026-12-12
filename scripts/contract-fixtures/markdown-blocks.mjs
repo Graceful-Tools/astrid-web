@@ -241,9 +241,8 @@ function inline(node, style, out) {
     case 'A': {
       const href = node.getAttribute('href')
       // A pill is drawn as one, not merely linked to the same page: `[home](/lists/x)` is an
-      // ordinary link to a list, styled as a link. A pill carries `md-ref` (lib/markdown.ts
-      // REFERENCE_CLASS, ADEV-837); before that it was the only anchor with `rounded`.
-      const pill = href && /\b(md-ref|rounded)\b/.test(node.getAttribute('class') ?? '') &&
+      // ordinary link to a list, styled as a link.
+      const pill = href && /\brounded\b/.test(node.getAttribute('class') ?? '') &&
         PILLS.find(([prefix]) => href.startsWith(prefix))
       if (pill) {
         const [prefix, reference, sigil] = pill

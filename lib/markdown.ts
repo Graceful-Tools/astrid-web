@@ -34,18 +34,8 @@ function escapeHtml(text: string): string {
     .replace(/'/g, '&#039;')
 }
 
-/**
- * Anchor styling for links that leave the app, and the reference chips, in the
- * theme's inks rather than fixed blue/green/amber (ADEV-837 C6, register DS25).
- * The classes live in styles/components.css and read `--astrid-*` tokens.
- */
-export const EXTERNAL_LINK_CLASS = 'md-link'
-export const REFERENCE_CLASS = {
-  mention: 'md-ref md-ref-mention',
-  list: 'md-ref md-ref-list',
-  task: 'md-ref md-ref-task',
-  identifier: 'md-ref-identifier',
-} as const
+/** Anchor styling for links that leave the app. */
+const EXTERNAL_LINK_CLASS = 'text-blue-600 dark:text-blue-400 hover:underline'
 
 /**
  * Private-use codepoints standing in for an Astrid reference while `marked`
@@ -74,19 +64,19 @@ const REFERENCE_RULES: Array<{
     // @[Name](userId) — links to the user profile
     pattern: /@\[([^\]]+)\]\(([^)]+)\)/g,
     render: (name, userId) =>
-      `<a href="/u/${encodeURIComponent(userId)}" class="${REFERENCE_CLASS.mention}">@${escapeHtml(name)}</a>`,
+      `<a href="/u/${encodeURIComponent(userId)}" class="bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline">@${escapeHtml(name)}</a>`,
   },
   {
     // #[ListName](listId) — links to the list view
     pattern: /#\[([^\]]+)\]\(([^)]+)\)/g,
     render: (name, listId) =>
-      `<a href="/lists/${encodeURIComponent(listId)}" class="${REFERENCE_CLASS.list}">#${escapeHtml(name)}</a>`,
+      `<a href="/lists/${encodeURIComponent(listId)}" class="bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-1 rounded font-medium no-underline hover:underline">#${escapeHtml(name)}</a>`,
   },
   {
     // ![TaskTitle](taskId) — links to the task detail
     pattern: /!\[([^\]]+)\]\(([^)]+)\)/g,
     render: (title, taskId) =>
-      `<a href="/?task=${encodeURIComponent(taskId)}" class="${REFERENCE_CLASS.task}">!${escapeHtml(title)}</a>`,
+      `<a href="/?task=${encodeURIComponent(taskId)}" class="bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-1 rounded font-medium no-underline hover:underline">!${escapeHtml(title)}</a>`,
   },
 ]
 
@@ -406,7 +396,7 @@ export function renderMarkdownWithLinks(
   const withSentinels = options?.identifiers
     ? replaceIdentifierLinks(extracted.text, options.identifiers, link => {
         rendered.push(
-          `<a href="${link.href}" class="${REFERENCE_CLASS.identifier}">${escapeHtml(link.match)}</a>`
+          `<a href="${link.href}" class="font-mono text-amber-700 dark:text-amber-300 no-underline hover:underline">${escapeHtml(link.match)}</a>`
         )
         typed.push(link.match)
         return `${REF_OPEN}${rendered.length - 1}${REF_CLOSE}`
