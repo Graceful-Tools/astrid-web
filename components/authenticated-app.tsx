@@ -5,6 +5,7 @@ import { TaskManager } from "@/components/TaskManager"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { offlineDB } from "@/lib/offline-db"
+import { applyIPadKeyboardViewport } from "@/lib/ipad-keyboard-viewport"
 import { useListPermissionsState } from "@/hooks/useBrowserCoreRules"
 import dynamic from "next/dynamic"
 
@@ -52,6 +53,10 @@ export function AuthenticatedApp({
 
     clearIndexedDBOnLoad()
   }, []) // Run once on mount
+
+  useEffect(() => {
+    applyIPadKeyboardViewport()
+  }, [])
 
   useEffect(() => {
     if (status === "unauthenticated") {
