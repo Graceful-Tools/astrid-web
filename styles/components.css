@@ -692,9 +692,8 @@ html, body {
     /* What is left of the row's padding after the wall and the well (ADEV-838 DS35, iOS
        BoardColumnGeometry.cardLeadingPadding), so a card's control sits a row's padding in from
        the column's edge, where the list's checkboxes sit, and not 23 in. */
-    --board-card-leading-padding: max(
-      0px,
-      calc(var(--row-padding-x) - var(--board-column-wall) - var(--board-column-body-padding-x))
+    --board-card-leading-padding: calc(
+      var(--row-padding-x) - var(--board-column-wall) - var(--board-column-body-padding-x)
     );
     --empty-art: var(--astrid-layout-comfortable-empty-art);
     --empty-bubble-padding: var(--astrid-space-16);

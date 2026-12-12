@@ -172,7 +172,7 @@ describe("ADEV-838 B2: a board card has no min height and no press scale", () =>
 describe("ADEV-838 DS35: the card's leading inset is iOS's", () => {
   it("is what is left of the row's padding after the wall and the well, on touch", () => {
     expect(css).toMatch(
-      /--board-card-leading-padding:\s*max\(\s*0px,\s*calc\(var\(--row-padding-x\) - var\(--board-column-wall\) - var\(--board-column-body-padding-x\)\)\s*\)/,
+      /--board-card-leading-padding:\s*calc\(\s*var\(--row-padding-x\) - var\(--board-column-wall\) - var\(--board-column-body-padding-x\)\s*\)/,
     )
     expect(rule(".board-card")).toMatch(/padding-left:\s*var\(--board-card-leading-padding\)/)
     // The header's text column moves with it.
