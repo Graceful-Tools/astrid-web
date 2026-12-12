@@ -172,6 +172,15 @@ export function mergeApprovalRequestComment(input: { prNumber: number; headSha: 
 }
 
 const OPTION_ONE = /^\s*1\s*[\u2014\u2013-]/
+/** ADEV-866: option 1's label, the words an owner types instead of tapping: "Land it", "1", "1 Land it". */
+const OPTION_ONE_TYPED = /^(?:1[\s.):]*)?(?:land it)?$/i
+
+/** The card tap ("1 \u2014 Land it") or an owner's typed reply that is just option 1's label. */
+const isOptionOneReply = (content: string) => {
+  if (OPTION_ONE.test(content)) return true
+  const words = content.trim().replace(/[\s.!,;:)]+$/, '').replace(/\s+/g, ' ')
+  return words !== '' && OPTION_ONE_TYPED.test(words)
+}
 
 /**
  * ADEV-482: has the board's owner approved landing this PR at this exact head, from Astrid? Jon,
@@ -268,7 +277,7 @@ const ownerTappedAfter = (task: CloudHandoffTask, comments: CloudHandoffComment[
     commentTime(comment) > commentTime(card) &&
     Boolean(comment.authorId) && owners.has(comment.authorId!) &&
     comment.author != null && comment.author.isAIAgent !== true &&
-    OPTION_ONE.test(comment.content ?? ''))
+    isOptionOneReply(comment.content ?? ''))
 }
 
 /**
