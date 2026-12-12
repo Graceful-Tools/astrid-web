@@ -187,9 +187,10 @@ describe("ADEV-838 DS34: never more than five columns abreast", () => {
     )
   })
 
-  it("re-vendors the wall core has had since ADEV-806", () => {
+  it("ADEV-867: re-vendors core's board without side walls and a 4px well padding (iOS ADEV-864)", () => {
     const tokens = readFileSync(join(process.cwd(), "packages/astrid-design/astrid-tokens.css"), "utf8")
-    expect(tokens).toMatch(/--astrid-layout-comfortable-board-column-wall:\s*5px/)
+    expect(tokens).toMatch(/--astrid-layout-comfortable-board-column-wall:\s*0(px)?\s*;/)
+    expect(tokens).toMatch(/--astrid-layout-comfortable-board-column-body-padding-x:\s*4px/)
   })
 })
 
