@@ -704,9 +704,18 @@ describe('ADEV-26: parallel cloud workers', () => {
     expect(wf.jobs.run.needs).toBe('plan')
     expect(wf.jobs.run.strategy).toEqual({ 'fail-fast': false, matrix: { slot: '${{ fromJSON(needs.plan.outputs.slots) }}' } })
     expect(wf.jobs.run.concurrency).toEqual({
-      group: "agent-run-${{ (inputs.harness || 'claude-code') }}-slot-${{ matrix.slot }}", 'cancel-in-progress': false })
+      group: "agent-run-${{ (inputs.harness || 'claude-code') }}-worker-${{ matrix.slot }}", 'cancel-in-progress': false })
     // The note that explains why: GitHub keeps one pending run per concurrency group.
     expect(read(AGENT_RUN)).toMatch(/keeps only ONE pending run per\s+# concurrency group/)
+  })
+
+  it('ADEV-854: the slot groups are not the ones a ghost run held from 2026-12-10', () => {
+    // Run 48584795446 sat in `waiting` on the agent environment with no pending approval, and
+    // GitHub refused cancel, force-cancel, reject and delete. It kept every
+    // agent-run-<harness>-slot-<n> group, so each later worker queued behind it and was replaced
+    // by the next wake. A new group name is the only way past a run GitHub will not end.
+    expect(workflow().jobs.run.concurrency.group).not.toMatch(/-slot-\$\{\{ matrix\.slot \}\}$/)
+    expect(read(AGENT_RUN)).toMatch(/ADEV-854/)
   })
 
   it('ADEV-26: per-worker claims file and artifacts never collide', () => {

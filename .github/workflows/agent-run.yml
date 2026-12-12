@@ -135,9 +135,12 @@ jobs:
       fail-fast: false
       matrix:
         slot: ${{ fromJSON(needs.plan.outputs.slots) }}
-    # One group per slot (see the note above `permissions`).
+    # One group per slot (see the note above `permissions`). Named -worker-, not
+    # -slot-, since ADEV-854: a run stuck in `waiting` from 2026-12-10, which GitHub
+    # would neither cancel nor delete, held every -slot- group, and each later
+    # worker queued behind it until the next wake replaced it.
     concurrency:
-      group: agent-run-${{ (inputs.harness || 'claude-code') }}-slot-${{ matrix.slot }}
+      group: agent-run-${{ (inputs.harness || 'claude-code') }}-worker-${{ matrix.slot }}
       cancel-in-progress: false
     runs-on: ubuntu-26.04
     permissions:

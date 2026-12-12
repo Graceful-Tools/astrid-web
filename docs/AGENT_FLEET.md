@@ -226,7 +226,8 @@ share the `claude` mailbox; atomic claims are what keep two of them off one task
   back the old single worker. A dry run is always one worker.
 - **Shape.** `agent-run.yml`'s `plan` job turns N into slots, and the `run` job is a matrix
   over them (`fail-fast: false`), one concurrency group per slot
-  (`agent-run-<harness>-slot-<n>`). GitHub keeps one pending job per group, so a wake waits
+  (`agent-run-<harness>-worker-<n>`; renamed from `-slot-<n>` when a run GitHub would not end held
+  those groups, ADEV-854). GitHub keeps one pending job per group, so a wake waits
   only while its slot is busy, and a newer wake replaces it then (it reads the same live
   queue). With the old single group, every wake during a run was queued behind the whole
   run or cancelled.
