@@ -12,7 +12,7 @@
  */
 import fs from 'fs'
 import path from 'path'
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render } from '@testing-library/react'
 import { MessageBubble, messageInitials } from '@/components/shared/MessageBubble'
 import { formatMessageTimestamp } from '@/lib/i18n/date-format'
@@ -21,9 +21,19 @@ const base = { id: 'm1', isOwnMessage: false, createdAt: new Date('2026-09-26T12
 
 describe('ADEV-837 C7: formatMessageTimestamp follows iOS', () => {
   const now = new Date(2026, 11, 11, 18, 0)
+  // Pin the clock, so "today" and "this year" are 2026-12-11 on any day the suite runs.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(now)
+  })
+  afterEach(() => vi.useRealTimers())
 
   it('shows the time alone today', () => {
     expect(formatMessageTimestamp(new Date(2026, 11, 11, 4, 24), 'en', now)).toBe('4:24 AM')
+  })
+
+  it('measures today against the clock by default', () => {
+    expect(formatMessageTimestamp(new Date(2026, 11, 11, 9, 5), 'en')).toBe('9:05 AM')
   })
 
   it('shows the day and time earlier this year', () => {
