@@ -8,8 +8,9 @@ import { ratingLabels } from '@/lib/comment-formats'
 import { useTranslations } from '@/lib/i18n/client'
 import { useTradeoffGridViewer } from '@/components/shared/TradeoffGridViewer'
 import type { IdentifierLinkContext } from '@/lib/task-identifier-links'
-import { FileText } from 'lucide-react'
-import { formatDateAtTime } from '@/lib/i18n/date-format'
+import { getInitials } from '@/components/ui/profile-image'
+import { FileText, Sparkles } from 'lucide-react'
+import { formatDateAtTime, formatMessageTimestamp } from '@/lib/i18n/date-format'
 
 export interface MessageBubbleAuthor {
   id: string
@@ -57,10 +58,10 @@ export interface MessageBubbleProps {
   onClick?: () => void
 }
 
-function getInitial(author?: MessageBubbleAuthor | null): string {
+/** The avatar's initials, as task rows draw them (ADEV-837 C4, register DS38). */
+export function messageInitials(author?: MessageBubbleAuthor | null): string {
   if (!author) return 'S'
-  const display = author.name || author.email || '?'
-  return display.charAt(0).toUpperCase()
+  return getInitials(author.name || author.email)
 }
 
 function getDisplayName(
@@ -127,12 +128,13 @@ export const MessageBubble = React.memo(function MessageBubble({
         {/* Avatar */}
         <Avatar className="h-8 w-8 shrink-0">
           <AvatarImage src={author?.image || undefined} />
-          <AvatarFallback>{getInitial(author)}</AvatarFallback>
+          <AvatarFallback className="chat-avatar-initials">{messageInitials(author)}</AvatarFallback>
         </Avatar>
 
-        {/* Bubble */}
+        {/* Bubble: an agent's in agent-bubble, whoever sent it (ADEV-837 C5, register DS28) */}
         <div
-          className={`chat-bubble ${isOwnMessage ? 'chat-bubble-mine' : 'chat-bubble-other'} ${isOptimistic ? 'opacity-60' : ''}`}
+          data-agent={isAgent ? '' : undefined}
+          className={`chat-bubble ${isAgent ? 'chat-bubble-agent' : isOwnMessage ? 'chat-bubble-mine' : 'chat-bubble-other'} ${isOptimistic ? 'opacity-60' : ''}`}
         >
           {/* Attachments */}
           {attachments && attachments.length > 0 && (
@@ -187,7 +189,8 @@ export const MessageBubble = React.memo(function MessageBubble({
               // Without it headings and lists parse correctly and then render
               // at body size with no bullets — the markup is right and the
               // reader sees no difference (task 0a54e46f).
-              className="prose prose-sm max-w-none text-sm theme-text-secondary"
+              // Body text at type.comfortable.body in text-primary, as iOS (ADEV-837 C1).
+              className="prose prose-sm max-w-none chat-bubble-text"
               onClick={gridViewer.onClick}
               onKeyDown={gridViewer.onKeyDown}
               dangerouslySetInnerHTML={{
@@ -200,9 +203,10 @@ export const MessageBubble = React.memo(function MessageBubble({
 
       {/* Meta: "Author · time" below bubble */}
       <div className={`chat-bubble-meta theme-text-muted ${isOwnMessage ? 'pr-10' : 'pl-10'}`}>
-        <span>{getDisplayName(t, author, isOwnMessage)}</span>
+        {isAgent && <Sparkles aria-hidden className="chat-bubble-agent-badge" data-testid="agent-badge" />}
+        <span className={isAgent ? 'chat-bubble-agent-name' : 'chat-bubble-author'}>{getDisplayName(t, author, isOwnMessage)}</span>
         <span>·</span>
-        <span>{formatDateAtTime(timestamp, locale, t)}</span>
+        <span>{formatMessageTimestamp(timestamp, locale)}</span>
       </div>
 
       {/* Actions slot */}

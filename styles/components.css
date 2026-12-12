@@ -872,15 +872,102 @@ html, body {
   /* max-w-full: the row sits in an items-start column flex, so it is sized to
      its content — without a cap, .chat-bubble's 85% resolves against the
      overflowing content width instead of the panel (task 61a21152). */
-  @apply flex max-w-full items-end gap-2;
+  /* The avatar centres on the bubble, as iOS (ADEV-837 C4). */
+  @apply flex max-w-full items-center gap-2;
 }
 
 .chat-bubble-row-mine {
   @apply flex-row-reverse;
 }
 
+/* The task details title at row-title, 19 medium, as iOS (ADEV-837 D4). */
+.task-detail-title {
+  font-size: var(--astrid-type-comfortable-row-title-size);
+  font-weight: var(--astrid-type-comfortable-row-title-weight);
+}
+
+/* The description spans the pane, between dividers, with no icon column (ADEV-837 D3). */
+.task-detail-description {
+  @apply py-3;
+  border-top: 1px solid rgb(var(--astrid-border));
+  border-bottom: 1px solid rgb(var(--astrid-border));
+}
+
+/* Comment and chat text at type.comfortable.body in text-primary (ADEV-837 C1). */
+.chat-bubble-text {
+  font-size: var(--astrid-type-comfortable-body-size);
+  font-weight: var(--astrid-type-comfortable-body-weight);
+  color: rgb(var(--astrid-text-primary));
+}
+
+/* Initials on the accent, semibold, as task rows draw them (ADEV-837 C4, register DS38). */
+.chat-avatar-initials {
+  @apply text-xs font-semibold;
+  background-color: rgb(var(--astrid-accent));
+  color: rgb(var(--astrid-accent-text));
+}
+
+/* An agent's message: agent-bubble, its name in agent-ink with the sparkles badge
+   (ADEV-837 C5, register DS28; iOS ChatMessageBubble.swift). Declared after the
+   theme files' mine/other fills so it wins in every theme. */
+.chat-bubble.chat-bubble-agent {
+  background-color: rgb(var(--astrid-agent-bubble));
+}
+
+.chat-bubble-agent-name {
+  @apply font-medium;
+  color: rgb(var(--astrid-agent-ink));
+}
+
+.chat-bubble-author {
+  @apply font-medium;
+}
+
+.chat-bubble-agent-badge {
+  @apply w-2.5 h-2.5 shrink-0;
+  color: rgb(var(--astrid-agent-ink));
+}
+
 .chat-bubble-meta {
   @apply text-xs mt-1 flex items-center gap-1;
+}
+
+/* Rendered markdown's links and reference chips in the theme's inks, not fixed
+   blue/green/amber (ADEV-837 C6, register DS25; class names in lib/markdown.ts).
+   People and links in the accent ink, lists in the success ink, tasks in the
+   warning ink, each chip on its own wash. */
+.md-link {
+  color: rgb(var(--astrid-accent-ink));
+}
+
+.md-link:hover,
+.md-ref:hover,
+.md-ref-identifier:hover {
+  @apply underline;
+}
+
+.md-ref {
+  @apply px-1 rounded font-medium no-underline;
+}
+
+.md-ref-mention {
+  color: rgb(var(--astrid-accent-ink));
+  background-color: rgba(var(--astrid-accent), var(--theme-wash-opacity));
+}
+
+.md-ref-list {
+  color: rgb(var(--astrid-success-ink));
+  background-color: rgba(var(--astrid-success), var(--theme-wash-opacity));
+}
+
+.md-ref-task {
+  color: rgb(var(--astrid-warning-ink));
+  background-color: rgba(var(--astrid-warning), var(--theme-wash-opacity));
+}
+
+.md-ref-identifier {
+  @apply font-mono no-underline;
+  color: rgb(var(--astrid-warning-ink));
 }
 
 .chat-input-bar {

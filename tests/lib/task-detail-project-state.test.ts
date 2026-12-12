@@ -135,6 +135,16 @@ describe('the board-state row is placed after the field-order contract (task 522
     )
   })
 
+  it('ADEV-837 D1: attachments, then subtasks, then comments, as iOS', () => {
+    const pane = readFileSync(join(process.cwd(), 'components/task-detail.tsx'), 'utf8')
+    const activity = pane.indexOf('<TaskActivitySection')
+    const subtasks = pane.indexOf('<TaskDetailSubtasksSection')
+    const comments = pane.indexOf('<CommentSection')
+    expect(activity).toBeGreaterThan(-1)
+    expect(activity).toBeLessThan(subtasks)
+    expect(subtasks).toBeLessThan(comments)
+  })
+
   it('precedes Description, matching the iOS layout', () => {
     expect(positionOf('<TaskDetailBoardStateRow')).toBeLessThan(
       positionOf('<TaskDetailDescriptionRow'),

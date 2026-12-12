@@ -153,12 +153,13 @@ export function TaskHeader({
                   el.style.height = el.scrollHeight + 'px'
                 }
               }}
-              className="text-base py-1 px-2 rounded flex-1 bg-transparent border-none outline-hidden resize-none overflow-hidden theme-text-primary"
+              // The title at row-title (19 medium), as iOS (ADEV-837 D4).
+              className="task-detail-title py-1 px-2 rounded flex-1 bg-transparent border-none outline-hidden resize-none overflow-hidden theme-text-primary"
               rows={1}
             />
           ) : (
             <span
-              className={`text-base ${readOnly ? '' : 'cursor-pointer hover:theme-bg-hover'} py-1 rounded flex-1 min-w-0 wrap-break-word wrap-anywhere px-2 ${
+              className={`task-detail-title ${readOnly ? '' : 'cursor-pointer hover:theme-bg-hover'} py-1 rounded flex-1 min-w-0 wrap-break-word wrap-anywhere px-2 ${
                 task.completed ? "line-through theme-text-muted" : "theme-text-primary"
               }`}
               data-testid="task-detail-title"
@@ -186,7 +187,8 @@ export function TaskHeader({
                 aria-label={t(fullScreen ? 'tasks.detail.exitFullScreen' : 'tasks.tradeoffGrid.fullScreen')}
                 title={t(fullScreen ? 'tasks.detail.exitFullScreen' : 'tasks.tradeoffGrid.fullScreen')}
               >
-                {fullScreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
+                {/* Mirrored to iOS's diagonal, top-left to bottom-right (ADEV-837 D7). */}
+                {fullScreen ? <Minimize2 className="w-4 h-4 -scale-x-100" /> : <Maximize2 className="w-4 h-4 -scale-x-100" />}
               </Button>
             )}
             <TaskActionMenu
