@@ -17,6 +17,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getTaskUrl } from '@/lib/base-url'
 import { READY_STATUS_ROLE } from '@/lib/task-status'
+import { TESTING_STATUS_ROLE } from '@/lib/board-presets'
 import {
   agentEmail,
   agentMailboxFromEmail,
@@ -312,10 +313,12 @@ function queuedStatusFilter(requireReady: boolean) {
  *     parked: Waiting, Doing, or a project's own state.
  */
 function heldByStatusFilter(requireReady: boolean) {
+  // Testing is left out (ADEV-852): landed work waits there for a person to move it to Done, which
+  // is not a hold to fix. Counting it told the loop "3 tasks are not in Ready" about exactly those.
   if (requireReady) {
-    return { OR: [{ statusRole: null }, { statusRole: { not: READY_STATUS_ROLE } }] }
+    return { OR: [{ statusRole: null }, { statusRole: { notIn: [READY_STATUS_ROLE, TESTING_STATUS_ROLE] } }] }
   }
-  return { statusRole: { not: null } }
+  return { statusRole: { not: null, notIn: [TESTING_STATUS_ROLE] } }
 }
 
 /**
