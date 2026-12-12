@@ -20,7 +20,7 @@ import type { ProjectBoardColumn } from '@/lib/project-status'
 
 export type BoardColumnSymbolName = 'ideas' | 'ready' | 'doing' | 'waiting' | 'results' | 'testing' | 'done'
 
-type Column = Pick<ProjectBoardColumn, 'id' | 'kind' | 'name'>
+type Column = Pick<ProjectBoardColumn, 'id' | 'kind'> & Partial<Pick<ProjectBoardColumn, 'name'>>
 type RunJson = (request: string) => string
 
 const SYMBOLS: readonly BoardColumnSymbolName[] = ['ideas', 'ready', 'doing', 'waiting', 'results', 'testing', 'done']
