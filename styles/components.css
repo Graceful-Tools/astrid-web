@@ -162,6 +162,8 @@
   --board-card-gap: var(--astrid-layout-compact-board-card-gap);
   --board-card-padding-x: var(--astrid-layout-compact-board-card-padding-x);
   --board-card-padding-y: var(--astrid-layout-compact-board-card-padding-y);
+  /* A card's leading padding (ADEV-838 DS35). Compact has no wall, so it is the card's padding. */
+  --board-card-leading-padding: var(--board-card-padding-x);
   --empty-art: var(--astrid-layout-compact-empty-art);
   --empty-bubble-padding: var(--astrid-space-12);
   --empty-column-min-height: auto;
@@ -418,7 +420,9 @@ html, body {
 
 /* Columns share the board, none narrower than the token (DS34). */
 .board-column-shared {
-  min-width: var(--board-column-min-width);
+  /* ...and never more than five abreast (ADEV-838 DS34): a sixth column scrolls in rather than
+     squeezing all of them. Four gaps sit between five columns. */
+  min-width: max(var(--board-column-min-width), calc((100% - 4 * var(--board-column-gap)) / 5));
 }
 
 .board-row {
@@ -437,8 +441,14 @@ html, body {
 .board-column-header-aligned {
   padding-left: calc(
     var(--board-column-wall) + var(--board-column-body-padding-x) + var(--hairline-width) +
-      var(--board-card-padding-x)
+      var(--board-card-leading-padding)
   );
+}
+
+/* A column's name is iOS's headline, in the primary ink (ADEV-838 B3). */
+.board-column-title {
+  font-size: var(--astrid-type-comfortable-headline-size);
+  font-weight: var(--astrid-type-comfortable-headline-weight);
 }
 
 /* The add field lines up with the cards (ADEV-497, iOS BoardColumnGeometry): its bar takes the
@@ -452,7 +462,7 @@ html, body {
 
 .board-column-quick-add .quick-add {
   border-width: var(--hairline-width);
-  padding-left: var(--board-card-padding-x);
+  padding-left: var(--board-card-leading-padding);
 }
 
 .board-column-header-lead {
@@ -519,6 +529,43 @@ html, body {
    .task-row so the card's padding wins. */
 .board-card {
   padding: var(--board-card-padding-y) var(--board-card-padding-x);
+  padding-left: var(--board-card-leading-padding);
+  /* A card is as tall as its content, with no press scale: iOS's card has neither (ADEV-838 B2). */
+  min-height: 0;
+}
+
+/* After the row's :active rules, the touch one included, so a card never shrinks under a press. */
+.board-card:active {
+  transform: none;
+}
+
+/* An empty column centres its message in the well (ADEV-838 B12, iOS appendSlot). */
+.board-column-cards-empty {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+.board-column-cards-empty > .board-column-empty {
+  flex: 1;
+}
+
+/* The Done-since trigger's chevron and the menu's check (ADEV-838 B7, iOS DoneSinceMenu). */
+.board-done-since-chevron {
+  width: var(--astrid-space-12);
+  height: var(--astrid-space-12);
+}
+
+.board-done-since-check {
+  display: inline-flex;
+  flex: none;
+  width: var(--astrid-space-16);
+  margin-right: var(--astrid-space-8);
+}
+
+.board-done-since-check svg {
+  width: var(--astrid-space-16);
+  height: var(--astrid-space-16);
 }
 
 /* An empty column: the art at the token's size, not a share of the width (DS36). */
@@ -611,8 +658,19 @@ html, body {
   padding: var(--empty-bubble-padding);
 }
 
+/* No shadow under a column's bubble: iOS's sits flat in the well (ADEV-838 B12). */
+.board-column-empty .board-empty-bubble {
+  box-shadow: none;
+}
+
 .board-column-empty {
   min-height: var(--empty-column-min-height);
+}
+
+/* A card dragged over an empty column hides its message (ADEV-838 B12, iOS isTargeted). Hidden,
+   not unmounted: the node stays under the pointer, so the drag keeps its drop target. */
+.board-column[data-drag-target] .board-column-empty {
+  opacity: 0;
 }
 
 .task-row-selected {
@@ -650,6 +708,12 @@ html, body {
     --board-card-gap: var(--astrid-layout-comfortable-board-card-gap);
     --board-card-padding-x: var(--astrid-layout-comfortable-board-card-padding-x);
     --board-card-padding-y: var(--astrid-layout-comfortable-board-card-padding-y);
+    /* What is left of the row's padding after the wall and the well (ADEV-838 DS35, iOS
+       BoardColumnGeometry.cardLeadingPadding), so a card's control sits a row's padding in from
+       the column's edge, where the list's checkboxes sit, and not 23 in. */
+    --board-card-leading-padding: calc(
+      var(--row-padding-x) - var(--board-column-wall) - var(--board-column-body-padding-x)
+    );
     --empty-art: var(--astrid-layout-comfortable-empty-art);
     --empty-bubble-padding: var(--astrid-space-16);
     --empty-column-min-height: var(--astrid-layout-comfortable-empty-column-min-height);

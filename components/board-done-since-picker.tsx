@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import { Check, ChevronDown } from "lucide-react"
 import { Calendar } from "@/components/ui/calendar"
 import {
   DropdownMenu,
@@ -21,6 +22,15 @@ import {
   parseDoneSinceDay,
   type DoneSince,
 } from "@/lib/board-done-since"
+
+/** The current choice's check, in a slot every item keeps so the labels line up (ADEV-838 B7). */
+function ChoiceCheck({ shown }: { shown: boolean }) {
+  return (
+    <span className="board-done-since-check" aria-hidden="true">
+      {shown ? <Check data-testid="board-done-since-current" /> : null}
+    </span>
+  )
+}
 
 /**
  * The Done column's count with its period, inline with the name: "15 ✓ This
@@ -54,6 +64,8 @@ export function BoardDoneSincePicker({ count, since, onChange }: {
             >
               <span data-testid="board-done-since-count">{count}</span>
               <span aria-hidden="true">✓ {period}</span>
+              {/* It opens a menu, so it says so, as iOS's chevron.down does (ADEV-838 B7). */}
+              <ChevronDown aria-hidden="true" className="board-done-since-chevron" data-testid="board-done-since-chevron" />
             </button>
           </DropdownMenuTrigger>
         </PopoverAnchor>
@@ -63,17 +75,34 @@ export function BoardDoneSincePicker({ count, since, onChange }: {
             <DropdownMenuItem
               key={preset.kind}
               data-testid={`board-done-since-${preset.kind}`}
+              // The check is decorative; the role says which choice is current (ADEV-838 B7).
+              role="menuitemradio"
+              aria-checked={since.kind === preset.kind}
               onSelect={() => onChange(preset)}
             >
+              <ChoiceCheck shown={since.kind === preset.kind} />
               {t(formatDoneSinceLabelKey(preset))}
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem data-testid="board-done-since-pick-date" onSelect={() => setCalendarOpen(true)}>
-            {t("board.doneSince.pickDate")}
+          <DropdownMenuItem
+            data-testid="board-done-since-pick-date"
+            role="menuitemradio"
+            aria-checked={since.kind === "date"}
+            onSelect={() => setCalendarOpen(true)}
+          >
+            {/* A picked day names itself, checked, as iOS's menu does. */}
+            <ChoiceCheck shown={since.kind === "date"} />
+            {since.kind === "date" ? period : t("board.doneSince.pickDate")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem data-testid="board-done-since-all_time" onSelect={() => onChange({ kind: "all_time" })}>
+          <DropdownMenuItem
+            data-testid="board-done-since-all_time"
+            role="menuitemradio"
+            aria-checked={since.kind === "all_time"}
+            onSelect={() => onChange({ kind: "all_time" })}
+          >
+            <ChoiceCheck shown={since.kind === "all_time"} />
             {t("board.doneSince.allTime")}
           </DropdownMenuItem>
         </DropdownMenuContent>

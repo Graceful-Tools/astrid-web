@@ -33,6 +33,28 @@
  */
 
 import { READY_STATUS_ROLE } from '@/lib/task-status'
+import { TESTING_STATUS_ROLE } from '@/lib/board-presets'
+
+/**
+ * Has this blocker stopped holding its dependents up (ADEV-852)?
+ *
+ * Done, or in Testing. Since ADEV-783 landed work sits in Testing until a person moves it to Done,
+ * and the work a dependent needed is on `main` by then. Waiting for Done kept follow-ups waiting a
+ * build cycle, and kept ADEV-846 in Waiting behind a blocker that had already landed.
+ *
+ * Every place that hands the Waiting rules a blocker's `completed` reads it through this, so the
+ * rules see one answer. Unknown blockers (null) still block, as a hidden blocker does.
+ */
+export function isBlockerCleared(
+  blocker: { completed?: boolean | null; statusRole?: string | null } | null | undefined,
+): boolean {
+  if (!blocker) return false
+  if (blocker.completed) return true
+  return (blocker.statusRole ?? '').trim().toLowerCase() === TESTING_STATUS_ROLE
+}
+
+/** The blocker fields `isBlockerCleared` reads, as a Prisma select. */
+export const BLOCKER_CLEARED_SELECT = { completed: true, statusRole: true } as const
 
 export interface DependencyCycleInput {
   /** The task that would be held up. */

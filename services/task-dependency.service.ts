@@ -29,6 +29,8 @@ import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { recordTaskEvents, type TaskEventInput } from '@/lib/task-events'
 import {
+  BLOCKER_CLEARED_SELECT,
+  isBlockerCleared,
   reachableTaskIds,
   shouldDemoteOnBlockerAdded,
   shouldReblockOnBlockerReopened,
@@ -283,9 +285,10 @@ async function waitingStateOf(taskId: string) {
   if (!task) return null
   const rows = await prisma.taskDependency.findMany({
     where: { blockedTaskId: taskId },
-    select: { blockingTaskId: true, blockingTask: { select: { completed: true } } },
+    select: { blockingTaskId: true, blockingTask: { select: BLOCKER_CLEARED_SELECT } },
   })
-  const blockers: WaitingBlocker[] = rows.map(row => ({ id: row.blockingTaskId, completed: Boolean(row.blockingTask?.completed) }))
+  // `completed` here means cleared: done, or in Testing (ADEV-852).
+  const blockers: WaitingBlocker[] = rows.map(row => ({ id: row.blockingTaskId, completed: isBlockerCleared(row.blockingTask) }))
   return { task, blockers }
 }
 
@@ -471,7 +474,7 @@ export async function checkBlockerCandidate(args: {
       reason: 'dependency_cycle',
     }
   }
-  return { ok: true, completed: Boolean(blockerAccess.task.completed) }
+  return { ok: true, completed: isBlockerCleared(blockerAccess.task) }
 }
 
 /**
@@ -519,7 +522,7 @@ export async function removeBlocker(args: {
 
   // Whether the removed blocker was open; the rest is read AFTER the delete, so two removals racing
   // each see the other's (the authoritative blockers), with this one put back to be removed.
-  const removedBlocker = await prisma.task.findUnique({ where: { id: blockingTaskId }, select: { completed: true } })
+  const removedBlocker = await prisma.task.findUnique({ where: { id: blockingTaskId }, select: BLOCKER_CLEARED_SELECT })
   const removed = await prisma.taskDependency.deleteMany({
     where: { blockedTaskId: taskId, blockingTaskId },
   })
@@ -536,7 +539,7 @@ export async function removeBlocker(args: {
     if (after) {
       await applyWaitingWrite({
         taskId,
-        blockers: [...after.blockers, { id: blockingTaskId, completed: Boolean(removedBlocker?.completed) }],
+        blockers: [...after.blockers, { id: blockingTaskId, completed: isBlockerCleared(removedBlocker) }],
         change: { removeBlockerIds: [blockingTaskId] },
         kind: 'unblocked',
         actorId: userId,
