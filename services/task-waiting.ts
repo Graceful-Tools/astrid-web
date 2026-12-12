@@ -38,6 +38,7 @@ import {
   WAITING_NEEDS_CONDITION_USER_MESSAGE,
 } from '@/lib/waiting-enforcement'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
+import { BLOCKER_CLEARED_SELECT, isBlockerCleared } from '@/lib/task-dependencies'
 import { attachBlocker, checkBlockerCandidate } from '@/services/task-dependency.service'
 
 const log = createLogger('services.task-waiting')
@@ -65,9 +66,10 @@ export interface WaitingRequest {
 export async function loadWaitingBlockers(taskId: string): Promise<WaitingBlocker[]> {
   const rows = await prisma.taskDependency.findMany({
     where: { blockedTaskId: taskId },
-    select: { blockingTaskId: true, blockingTask: { select: { completed: true } } },
+    select: { blockingTaskId: true, blockingTask: { select: BLOCKER_CLEARED_SELECT } },
   })
-  return rows.map(row => ({ id: row.blockingTaskId, completed: Boolean(row.blockingTask?.completed) }))
+  // `completed` here means cleared: done, or in Testing (ADEV-852).
+  return rows.map(row => ({ id: row.blockingTaskId, completed: isBlockerCleared(row.blockingTask) }))
 }
 
 function time(value: unknown): number | null {

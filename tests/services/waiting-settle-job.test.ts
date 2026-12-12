@@ -70,6 +70,17 @@ describe('planTask', () => {
     expect(plan('held')).toEqual({})
     expect(planTask({ ...rows.tasks.find(t => t.id === 'deploying'), awaitingDeploy: true }, NOW, 'enforce')).toEqual({ backfill: 'toDoing' })
   })
+
+  it('ADEV-852: a blocker in Testing counts as cleared, so its dependent wakes', async () => {
+    const { planTask } = await import('@/services/waiting-settle-job')
+    const blockedBy = (statusRole: string | null, completed = false) => [
+      { blockingTaskId: 'b', blockingTask: { completed, statusRole } },
+    ]
+    // Landed work sits in Testing until a person moves it to Done (ADEV-783).
+    expect(planTask(task('t', { blockedBy: blockedBy('testing') }), NOW, 'lenient').settle?.settlement.action).toBe('wakeToReady')
+    // Doing is still open work: the dependent stays held.
+    expect(planTask(task('t', { blockedBy: blockedBy('doing') }), NOW, 'lenient')).toEqual({})
+  })
 })
 
 describe('runWaitingSettleJob', () => {
