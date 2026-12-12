@@ -307,6 +307,8 @@ class DataSyncManagerClass {
         // first page as the whole answer (task 641a7615, decision 1B).
         const paged = await fetchAllPages<Task>('/api/v1/tasks', 'tasks', {
           init: { credentials: 'include' },
+          // Same options as the task manager's reconcile walk, so the two share one download.
+          alsoCollect: 'deletedIds',
         })
 
         {

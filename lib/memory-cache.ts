@@ -56,8 +56,10 @@ export class MemoryCache<T> {
       return undefined
     }
 
-    // Update access time for LRU
+    // Update access time for LRU: re-insert so the Map's first key stays the least recent
     entry.accessedAt = Date.now()
+    this.cache.delete(key)
+    this.cache.set(key, entry)
 
     return entry.value
   }
@@ -73,6 +75,7 @@ export class MemoryCache<T> {
       this.evictLRU()
     }
 
+    this.cache.delete(key) // re-set moves it to the recent end
     this.cache.set(key, {
       value,
       expiresAt: now + (ttl ?? this.defaultTTL),
@@ -216,17 +219,10 @@ export class MemoryCache<T> {
    * Evict least recently used item
    */
   private evictLRU(): void {
-    let oldestKey: string | null = null
-    let oldestAccess = Infinity
+    // Insertion order is recency order (get and set re-insert), so the first key is the oldest: O(1)
+    const oldestKey = this.cache.keys().next().value
 
-    for (const [key, entry] of this.cache) {
-      if (entry.accessedAt < oldestAccess) {
-        oldestAccess = entry.accessedAt
-        oldestKey = key
-      }
-    }
-
-    if (oldestKey) {
+    if (oldestKey !== undefined) {
       this.cache.delete(oldestKey)
 
       if (process.env.NODE_ENV === 'development') {
@@ -288,6 +284,8 @@ export class CollectionCache<T> {
     }
 
     entry.accessedAt = Date.now()
+    this.cache.delete(key)
+    this.cache.set(key, entry)
     return entry.items
   }
 
@@ -301,6 +299,7 @@ export class CollectionCache<T> {
       this.evictLRU()
     }
 
+    this.cache.delete(key)
     this.cache.set(key, {
       items,
       expiresAt: now + (ttl ?? this.defaultTTL),
@@ -442,17 +441,9 @@ export class CollectionCache<T> {
    * Evict least recently used collection
    */
   private evictLRU(): void {
-    let oldestKey: string | null = null
-    let oldestAccess = Infinity
+    const oldestKey = this.cache.keys().next().value
 
-    for (const [key, entry] of this.cache) {
-      if (entry.accessedAt < oldestAccess) {
-        oldestAccess = entry.accessedAt
-        oldestKey = key
-      }
-    }
-
-    if (oldestKey) {
+    if (oldestKey !== undefined) {
       this.cache.delete(oldestKey)
     }
   }

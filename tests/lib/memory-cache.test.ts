@@ -276,3 +276,44 @@ describe('Cache Constants', () => {
     expect(CACHE_SIZES.USERS).toBe(200)
   })
 })
+
+describe('MemoryCache eviction cost (ADEV-863)', () => {
+  it('evicts the least recently used key, a get counts as a use', () => {
+    const c = new MemoryCache<number>({ maxSize: 3, defaultTTL: 1000, name: 'lru' })
+    c.set('a', 1)
+    c.set('b', 2)
+    c.set('c', 3)
+    c.get('a')
+    c.set('d', 4)
+    expect(c.has('b')).toBe(false)
+    expect(c.has('a')).toBe(true)
+  })
+
+  it('does not scan the cache on every set once full', () => {
+    const maxSize = 2000
+    const c = new MemoryCache<number>({ maxSize, defaultTTL: 60_000, name: 'cost' })
+    for (let i = 0; i < maxSize; i++) c.set(`k${i}`, i)
+
+    let visited = 0
+    const original = Map.prototype[Symbol.iterator]
+    const spy = vi.spyOn(Map.prototype, Symbol.iterator).mockImplementation(function (this: Map<unknown, unknown>) {
+      const it = original.call(this)
+      return {
+        next: () => {
+          visited++
+          return it.next()
+        },
+        [Symbol.iterator]() {
+          return this
+        },
+      } as never
+    })
+    try {
+      for (let i = maxSize; i < maxSize * 2; i++) c.set(`k${i}`, i)
+    } finally {
+      spy.mockRestore()
+    }
+    // The scan visited maxSize entries per set (4,000,000). Eviction by order visits none.
+    expect(visited).toBeLessThan(maxSize * 10)
+  })
+})
