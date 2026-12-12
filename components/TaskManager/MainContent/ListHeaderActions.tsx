@@ -55,10 +55,14 @@ export function canUseListControls({ list, currentUserId, isViewingFromFeatured 
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
 const iconButton = "theme-text-muted hover:theme-text-primary h-8 w-8 p-0"
 
-/** The list's own settings — shared with everyone who can see the list. */
-export function ListSettingsButton({ onOpen, ...visibility }: ListControlsVisibility & { onOpen: () => void }) {
+/**
+ * The list's own settings — shared with everyone who can see the list. A project's header uses the
+ * same gear with its own label (ADEV-832).
+ */
+export function ListSettingsButton({ onOpen, label, testId, ...visibility }: ListControlsVisibility & { onOpen: () => void; label?: string; testId?: string }) {
   const { t } = useTranslations()
   if (!canUseListControls(visibility)) return null
+  const name = label ?? t('listSettings.adminSettings')
   return (
     <Button
       variant="ghost"
@@ -70,8 +74,9 @@ export function ListSettingsButton({ onOpen, ...visibility }: ListControlsVisibi
       onMouseDown={stop}
       className={iconButton}
       data-settings-button="true"
-      aria-label={t('listSettings.adminSettings')}
-      title={t('listSettings.adminSettings')}
+      data-testid={testId}
+      aria-label={name}
+      title={name}
     >
       <Settings className="w-4 h-4" />
     </Button>

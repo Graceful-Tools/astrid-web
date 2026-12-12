@@ -115,7 +115,8 @@ describe('the project view (ADEV-710)', () => {
     renderBoard()
     // Wide screens open on the lane board: board sorted by List.
     expect(await screen.findByTestId('project-board-row-web')).toBeInTheDocument()
-    fireEvent.click(within(screen.getByTestId('project-view-switch')).getByTitle('List'))
+    // The list header's own toggle since ADEV-832.
+    fireEvent.click(within(screen.getByTestId('header-list-board-toggle')).getByTitle('List'))
     expect(await screen.findByTestId('project-list-view')).toBeInTheDocument()
     expect(api.apiPut).toHaveBeenCalledWith('/api/v1/projects/p1/board-rows', { viewMode: 'list' })
   })
