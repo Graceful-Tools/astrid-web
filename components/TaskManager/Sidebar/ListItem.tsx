@@ -3,6 +3,8 @@
 import React from "react"
 import { Button } from "@/components/ui/button"
 import { Globe, Users, Settings } from "lucide-react"
+import { Pill } from "@/components/ui/pill"
+import { SidebarIconColumn } from "./SidebarIconColumn"
 import { getListImageUrl, getConsistentDefaultImage } from "@/lib/default-images"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { PROJECT_BOARD_LIST_DRAG_TYPE } from "@/lib/project-board-list-drag"
@@ -95,8 +97,8 @@ export function ListItem({
           isMobile ? 'mobile-list-item text-left' : ''
         } ${
           selectedListId === list.id
-          ? "bg-theme-selected text-theme-selected font-medium"
-          : "theme-text-secondary hover:theme-text-primary hover:theme-bg-hover"
+          ? "bg-theme-selected"
+          : "hover:theme-bg-hover"
         } ${
           isDropTarget
             ? "ring-2 ring-brand ring-offset-2 ring-offset-transparent bg-brand/15"
@@ -118,19 +120,29 @@ export function ListItem({
       >
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center space-x-2 min-w-0 flex-1 overflow-hidden">
-            <img
-              src={getListImageUrl(list)}
-              alt={list.name}
-              className="w-5 h-5 rounded-full object-cover shrink-0"
-              onError={(e) => {
-                const target = e.currentTarget as HTMLImageElement
-                const defaultImage = getConsistentDefaultImage(list.id).filename
-                if (target.src !== defaultImage) {
-                  target.src = defaultImage
-                }
-              }}
-            />
-            <span className="truncate text-left w-full">{list.name}</span>
+            <SidebarIconColumn>
+              {list.imageUrl || list.coverImageUrl ? (
+                <img
+                  src={getListImageUrl(list)}
+                  alt=""
+                  className="w-3 h-3 rounded-full object-cover shrink-0"
+                  onError={(e) => {
+                    const target = e.currentTarget as HTMLImageElement
+                    const defaultImage = getConsistentDefaultImage(list.id).filename
+                    if (target.src !== defaultImage) {
+                      target.src = defaultImage
+                    }
+                  }}
+                />
+              ) : (
+                <span
+                  data-testid="sidebar-list-dot"
+                  className="w-3 h-3 rounded-full shrink-0"
+                  style={{ background: list.color || "rgb(var(--astrid-accent))" }}
+                />
+              )}
+            </SidebarIconColumn>
+            <span className="truncate text-left w-full text-theme-primary">{list.name}</span>
           </div>
           <div className="flex items-center space-x-2 shrink-0">
             {/* Privacy/sharing indicator - positioned to the right of the list name */}
@@ -143,9 +155,7 @@ export function ListItem({
                 ) : null}
               </div>
             )}
-            <span className="text-caption2 theme-count-bg theme-text-secondary px-2 py-1 rounded-full">
-              {taskCount}
-            </span>
+            <Pill>{taskCount}</Pill>
             {isMobile && onSettingsClick && (
               <div
                 role="button"

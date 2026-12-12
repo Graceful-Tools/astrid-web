@@ -77,8 +77,8 @@ describe('Sidebar ListItem icons and count (ADEV-64)', () => {
     expect(container.querySelector('svg.text-brand')).not.toBeNull()
     expect(container.querySelector('svg.text-success')).toBeNull()
     const pill = screen.getByText('3')
-    expect(pill.className).toContain('rounded-full')
-    expect(pill.className).toContain('theme-text-secondary')
+    // ADEV-836: DS37's capsule (tertiary surface, secondary text), shared with the board.
+    expect(pill.className).toContain('board-header-badge')
     expect(pill.className).not.toContain('theme-text-primary')
   })
 

@@ -5,7 +5,10 @@ import { BRAND } from '@/lib/brand/config'
 import React, { useRef } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Plus, ExternalLink, Settings, Search } from "lucide-react"
+import { Plus, ExternalLink, Settings, Search, ListFilter } from "lucide-react"
+import { Pill } from "@/components/ui/pill"
+import { getInitials } from "@/components/ui/profile-image"
+import { SidebarIconColumn } from "./SidebarIconColumn"
 import Image from "next/image"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
 import { SidebarToggleButton } from "./SidebarToggleButton"
@@ -19,6 +22,9 @@ import { isListAdminOrOwner } from "@/lib/list-member-utils"
 import { canUserEditTasks } from "@/lib/list-permissions"
 import { isDomainList } from "@/lib/list-flavors"
 import type { TaskList } from "@/types/task"
+
+// iOS's section header: caption1, secondary, upper case (ADEV-836 S6).
+const SECTION_HEADER = "text-caption1 text-theme-secondary uppercase tracking-wide"
 
 // Only people with Project Mode see it (AWTD-1660), so it is not first-load JS.
 const ProjectsSection = dynamic(() => import("./ProjectsSection").then(m => m.ProjectsSection), { ssr: false })
@@ -185,6 +191,18 @@ export function LeftSidebar({
     }
   }
 
+  // iOS's profile entry: the avatar opens Account, the gear opens the settings hub (ADEV-836 S7).
+  const handleAccountClick = () => {
+    if (onNavigateSettings) {
+      onNavigateSettings('account')
+    } else {
+      router.push('/settings/account')
+    }
+    if (showHamburgerMenu) {
+      setShowMobileSidebar(false)
+    }
+  }
+
   const handleSearchClick = () => {
     onSelectSearch?.()
     if (showHamburgerMenu) {
@@ -300,22 +318,26 @@ export function LeftSidebar({
                 isMobile ? 'mobile-list-item text-left' : ''
               } ${
                 effectiveSelectedListId === "my-tasks"
-                  ? "bg-brand text-brand-foreground! hover:bg-brand-hover hover:text-brand-foreground!"
-                  : "theme-text-secondary hover:theme-text-primary hover:theme-bg-hover"
+                  ? "bg-theme-selected"
+                  : "hover:theme-bg-hover"
               }`}
               onClick={() => handleListClick("my-tasks")}
             >
               <div className="flex items-center justify-between w-full">
-                <span>{t("navigation.myTasks")}</span>
-                <span className="text-xs theme-count-bg theme-text-primary px-2 py-1 rounded">
-                  {getFixedListTaskCountMemo("my-tasks")}
-                </span>
+                <div className="flex items-center min-w-0">
+                  <SidebarIconColumn>
+                    <span data-testid="my-tasks-dot" className="w-3 h-3 rounded-full bg-brand" />
+                  </SidebarIconColumn>
+                  <span className="text-theme-primary">{t("navigation.myTasks")}</span>
+                  <ListFilter className="w-3.5 h-3.5 ml-2 text-theme-secondary" aria-hidden />
+                </div>
+                <Pill>{getFixedListTaskCountMemo("my-tasks")}</Pill>
               </div>
             </Button>
 
             {/* Favorites */}
             {lists.some(list => list.isFavorite) && (
-              <div className="text-caption2 font-medium opacity-50 tracking-wide pt-3 pb-1 px-2">
+              <div className={`${SECTION_HEADER} pt-3 pb-1 px-2`}>
                 {t("navigation.favorites")}
               </div>
             )}
@@ -371,7 +393,7 @@ export function LeftSidebar({
 
         {/* Lists */}
         <div className="p-3 mt-4">
-          <div className="text-caption2 font-medium opacity-50 tracking-wide mb-2 px-2">
+          <div className={`${SECTION_HEADER} mb-2 px-2`}>
             {t("navigation.lists")}
           </div>
           <div className="space-y-1">
@@ -435,7 +457,7 @@ export function LeftSidebar({
         {/* Public Shared Lists */}
         {collaborativePublicLists && collaborativePublicLists.length > 0 && (
           <div className="p-3 mt-4">
-            <div className="text-caption2 font-medium opacity-50 tracking-wide mb-2 px-2">
+            <div className={`${SECTION_HEADER} mb-2 px-2`}>
               {t("navigation.publicSharedLists")}
             </div>
             <div className="space-y-1">
@@ -476,7 +498,7 @@ export function LeftSidebar({
         {/* Public Lists */}
         {suggestedPublicLists && suggestedPublicLists.length > 0 && (
           <div className="p-3 mt-4">
-            <div className="text-caption2 font-medium opacity-50 tracking-wide mb-2 px-2">
+            <div className={`${SECTION_HEADER} mb-2 px-2`}>
               {t("navigation.publicLists")}
             </div>
             <div className="space-y-1">
@@ -519,24 +541,35 @@ export function LeftSidebar({
 
       {/* Fixed Footer — Settings with user avatar */}
       <div className="border-t border-[rgb(var(--theme-border))] shrink-0">
-        <Button
-          variant="ghost"
-          onClick={handleSettingsClick}
-          className={`w-full p-3 h-auto justify-start ${
-            activeView === 'settings'
-              ? "bg-brand text-brand-foreground! hover:bg-brand-hover hover:text-brand-foreground!"
-              : "theme-text-secondary hover:theme-text-primary hover:theme-bg-hover"
-          }`}
-        >
-          <div className="flex items-center space-x-3 w-full">
-            <Avatar className="w-7 h-7 rounded-lg shrink-0">
-              <AvatarImage src={effectiveSession.user.image || "/placeholder.svg"} />
-              <AvatarFallback className="text-xs">{effectiveSession.user.name?.charAt(0) || "U"}</AvatarFallback>
-            </Avatar>
-            <span className="truncate text-sm font-medium flex-1 text-left">{effectiveSession.user.name}</span>
-            <Settings className="w-4 h-4 shrink-0 opacity-60" />
-          </div>
-        </Button>
+        <div className="flex items-center gap-1 p-3">
+          <Button
+            variant="ghost"
+            onClick={handleAccountClick}
+            className={`flex-1 min-w-0 h-auto p-1 justify-start ${
+              activeView === 'settings' ? "bg-theme-selected" : "hover:theme-bg-hover"
+            }`}
+          >
+            <div className="flex items-center space-x-3 w-full min-w-0">
+              <Avatar className="w-10 h-10 rounded-full shrink-0">
+                <AvatarImage src={effectiveSession.user.image || undefined} />
+                <AvatarFallback className="text-sm font-semibold">
+                  {getInitials(effectiveSession.user.name || effectiveSession.user.email)}
+                </AvatarFallback>
+              </Avatar>
+              <span className="truncate text-sm font-medium flex-1 text-left text-theme-primary">{effectiveSession.user.name}</span>
+            </div>
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            data-testid="sidebar-gear"
+            aria-label={t("userMenu.settings")}
+            onClick={handleSettingsClick}
+            className="shrink-0 text-theme-secondary hover:theme-bg-hover"
+          >
+            <Settings className="w-4 h-4" />
+          </Button>
+        </div>
       </div>
     </div>
   )
