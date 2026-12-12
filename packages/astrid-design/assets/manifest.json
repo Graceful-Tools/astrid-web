@@ -85,6 +85,12 @@
       "sha256": "5795ab1a4a9fa9475781f2cb94594098f3c053c7bf3dd8fb8a7479633d668dad"
     },
     {
+      "file": "board-state/board-state-testing.svg",
+      "name": "board-state-testing",
+      "owner": "Astrid. The board column header symbols, drawn for astrid-ios (ADEV-483, ADEV-511; testing ADEV-817/ADEV-818, an arrow forking two ways) on a 24-unit canvas: line art stroked in currentColor (the theme's muted ink). The colour and movement are drawn over the art by each client, not in it (DS40): Ready's bottom light filled in `success` with a glow, a `warning` glow behind Ideas' bulb and a lit filament inside it, Waiting's sand falling in the ink, Doing's gear turning.",
+      "sha256": "b53ff1d3f30f3ed83dd236d6aa11754ccf9813bf9c0fb6857d26420ff903b4a2"
+    },
+    {
       "file": "board-state/board-state-results.svg",
       "name": "board-state-results",
       "owner": "Astrid. The board column header symbols, drawn for astrid-ios (ADEV-483, ADEV-511) on a 24-unit canvas: line art stroked in currentColor (the theme's muted ink). The colour and movement are drawn over the art by each client, not in it (DS40): Ready's bottom light filled in `success` with a glow, a `warning` glow behind Ideas' bulb and a lit filament inside it, Waiting's sand falling in the ink, Doing's gear turning.",

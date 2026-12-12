@@ -647,6 +647,7 @@ has a name below.
 | Warning | `text-warning`; `bg-warning-subtle`, `bg-warning`, `text-warning-foreground`, `border-warning` | `warning-ink`; `warning` |
 | Info | `text-info`; `bg-info-subtle`, `bg-info`, `text-info-foreground`, `border-info` | `info-ink`; `info` |
 | Overdue | `text-overdue` | `overdue` |
+| A switch's thumb, white in every theme | `bg-control-thumb` | `control-thumb` |
 | Behind an agent's message | `bg-agent-bubble` | `agent-bubble` |
 | An agent's name, icon or badge; its dot or border | `text-agent`; `bg-agent`, `border-agent` | `agent-ink`; `agent` |
 | A category's icon or short label; the tile behind it; a dot, border or gradient stop | `text-category-red` … `text-category-pink`; `bg-category-red-subtle` … `bg-category-pink-subtle`; `bg-category-red` … `bg-category-pink`, `border-category-red` … `border-category-pink`, `from-category-blue`; a gradient stop under white text `to-category-purple-ink` | `category-<hue>-ink`; `category-<hue>` |
