@@ -5,14 +5,19 @@ import { BRAND } from '@/lib/brand/config'
 import React, { useRef } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Plus, ExternalLink, Settings, Search } from "lucide-react"
+import { Plus, ExternalLink, Settings, Search, ListFilter } from "lucide-react"
 import Image from "next/image"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
 import { SidebarToggleButton } from "./SidebarToggleButton"
 import { NotificationBell } from "@/components/notification-bell"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "@/lib/i18n/client"
-import { ListItem } from "./ListItem"
+import { ListItem, SidebarIconColumn } from "./ListItem"
+import { Pill } from "@/components/ui/pill"
+import { getInitials } from "@/components/ui/profile-image"
+
+/** A sidebar section header: caption1, secondary, upper case, as iOS's (ADEV-836 S6). */
+const SECTION_HEADER = "text-caption1 text-theme-secondary uppercase tracking-wide"
 import dynamic from "next/dynamic"
 import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected-project"
 import { isListAdminOrOwner } from "@/lib/list-member-utils"
@@ -299,17 +304,25 @@ export function LeftSidebar({
               className={`w-full justify-start ${
                 isMobile ? 'mobile-list-item text-left' : ''
               } ${
+                // Selected like every row, not a brand fill (ADEV-836 S4).
                 effectiveSelectedListId === "my-tasks"
-                  ? "bg-brand text-brand-foreground! hover:bg-brand-hover hover:text-brand-foreground!"
-                  : "theme-text-secondary hover:theme-text-primary hover:theme-bg-hover"
+                  ? "bg-theme-selected"
+                  : "hover:theme-bg-hover"
               }`}
               onClick={() => handleListClick("my-tasks")}
             >
+              {/* iOS's myTasksRow: accent dot in the logo column, name, muted filter glyph, count (ADEV-836 S5). */}
               <div className="flex items-center justify-between w-full">
-                <span>{t("navigation.myTasks")}</span>
-                <span className="text-xs theme-count-bg theme-text-primary px-2 py-1 rounded">
-                  {getFixedListTaskCountMemo("my-tasks")}
-                </span>
+                <div className="flex items-center space-x-2 min-w-0">
+                  <SidebarIconColumn>
+                    <span className="w-3 h-3 rounded-full bg-brand" aria-hidden="true" />
+                  </SidebarIconColumn>
+                  <span className="text-theme-primary">{t("navigation.myTasks")}</span>
+                </div>
+                <div className="flex items-center space-x-2 shrink-0">
+                  <ListFilter className="w-3.5 h-3.5 text-theme-muted" aria-hidden="true" />
+                  <Pill>{getFixedListTaskCountMemo("my-tasks")}</Pill>
+                </div>
               </div>
             </Button>
 

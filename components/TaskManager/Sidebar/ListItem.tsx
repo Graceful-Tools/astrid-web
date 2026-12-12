@@ -2,11 +2,25 @@
 
 import React from "react"
 import { Button } from "@/components/ui/button"
+import { Pill } from "@/components/ui/pill"
 import { Globe, Users, Settings } from "lucide-react"
 import { getListImageUrl, getConsistentDefaultImage } from "@/lib/default-images"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { PROJECT_BOARD_LIST_DRAG_TYPE } from "@/lib/project-board-list-drag"
 import type { TaskList } from "@/types/task"
+
+/**
+ * The sidebar's icon column: as wide as the brand header's 28 px logo, so every row's
+ * dot sits under the logo and every name starts under the wordmark (iOS
+ * `SidebarBrandHeader.logoSize`, AITD-502; ADEV-836 S1/S5).
+ */
+export function SidebarIconColumn({ children }: { children: React.ReactNode }) {
+  return (
+    <span data-sidebar-icon-column="true" className="w-7 shrink-0 flex items-center justify-center">
+      {children}
+    </span>
+  )
+}
 
 interface ListItemProps {
   list: TaskList
@@ -94,9 +108,10 @@ export function ListItem({
         className={`relative w-full justify-start overflow-visible ${
           isMobile ? 'mobile-list-item text-left' : ''
         } ${
+          // The name is primary and keeps its weight; only the fill marks the selection (ADEV-836 S2).
           selectedListId === list.id
-          ? "bg-theme-selected text-theme-selected font-medium"
-          : "theme-text-secondary hover:theme-text-primary hover:theme-bg-hover"
+          ? "bg-theme-selected"
+          : "hover:theme-bg-hover"
         } ${
           isDropTarget
             ? "ring-2 ring-brand ring-offset-2 ring-offset-transparent bg-brand/15"
@@ -118,19 +133,22 @@ export function ListItem({
       >
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center space-x-2 min-w-0 flex-1 overflow-hidden">
-            <img
-              src={getListImageUrl(list)}
-              alt={list.name}
-              className="w-5 h-5 rounded-full object-cover shrink-0"
-              onError={(e) => {
-                const target = e.currentTarget as HTMLImageElement
-                const defaultImage = getConsistentDefaultImage(list.id).filename
-                if (target.src !== defaultImage) {
-                  target.src = defaultImage
-                }
-              }}
-            />
-            <span className="truncate text-left w-full">{list.name}</span>
+            {/* A 12 px picture centred in the brand logo's column, as iOS's ListRowView (ADEV-836 S1). */}
+            <SidebarIconColumn>
+              <img
+                src={getListImageUrl(list)}
+                alt={list.name}
+                className="w-3 h-3 rounded-full object-cover"
+                onError={(e) => {
+                  const target = e.currentTarget as HTMLImageElement
+                  const defaultImage = getConsistentDefaultImage(list.id).filename
+                  if (target.src !== defaultImage) {
+                    target.src = defaultImage
+                  }
+                }}
+              />
+            </SidebarIconColumn>
+            <span className="truncate text-left w-full text-theme-primary">{list.name}</span>
           </div>
           <div className="flex items-center space-x-2 shrink-0">
             {/* Privacy/sharing indicator - positioned to the right of the list name */}
@@ -143,9 +161,7 @@ export function ListItem({
                 ) : null}
               </div>
             )}
-            <span className="text-caption2 theme-count-bg theme-text-secondary px-2 py-1 rounded-full">
-              {taskCount}
-            </span>
+            <Pill>{taskCount}</Pill>
             {isMobile && onSettingsClick && (
               <div
                 role="button"
