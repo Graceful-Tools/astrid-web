@@ -69,6 +69,25 @@ export function formatDateAtTime(date: Date, locale: string | null | undefined, 
   return phrase && phrase !== 'time.dateAtTime' ? phrase : `${day} at ${time}`
 }
 
+/**
+ * A comment's or chat message's time, as iOS draws it (ADEV-837, audit row C7;
+ * iOS `CommentSectionViewEnhanced.formatCommentDate`): the time alone today
+ * ("4:24 AM"), the day and time this year ("Nov 11, 4:24 AM"), and the year
+ * as well before that ("Nov 11, 2025, 4:24 AM").
+ */
+export function formatMessageTimestamp(date: Date, locale?: string | null, now: Date = new Date()): string {
+  const sameYear = date.getFullYear() === now.getFullYear()
+  const sameDay = sameYear && date.getMonth() === now.getMonth() && date.getDate() === now.getDate()
+  if (sameDay) return formatClockTime(date, locale)
+  return date.toLocaleString(intlLocale(locale), {
+    ...(sameYear ? {} : { year: 'numeric' as const }),
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+}
+
 /** A long date for a picker button: "November 14, 2026" / "14. November 2026". */
 export function formatLongDate(date: Date, locale?: string | null): string {
   return date.toLocaleDateString(intlLocale(locale), { dateStyle: 'long' })

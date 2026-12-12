@@ -1353,10 +1353,16 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
           onInviteUser={handleInviteUser}
         />
 
-        {/* Subtasks, between the fields and the activity — where iPhone, iPad
-         *  and Mac put them, and what web's pane was missing entirely
-         *  (AWTD-1227). Renders nothing on a task with no children that cannot
-         *  take one, which is almost every task. */}
+        {/* Activity: attachments + timer (Stage 22 sub-view), then subtasks, then comments: iOS's order (ADEV-837 D1) */}
+        <TaskActivitySection
+          task={task}
+          showTimer={showTimer} setShowTimer={setShowTimer}
+          onUpdate={onUpdate}
+          readOnly={readOnly}
+        />
+
+        {/* Subtasks, where iPhone, iPad and Mac put them (AWTD-1227). Renders
+         *  nothing on a task with no children that cannot take one. */}
         <TaskDetailSubtasksSection
           subtasks={subtasks}
           onToggleComplete={onToggleSubtaskComplete}
@@ -1365,14 +1371,6 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
           currentUserId={currentUser.id}
         />
         {completion.dialog}
-
-        {/* Activity: attachments + timer (Stage 22 sub-view) */}
-        <TaskActivitySection
-          task={task}
-          showTimer={showTimer} setShowTimer={setShowTimer}
-          onUpdate={onUpdate}
-          readOnly={readOnly}
-        />
 
         {/* Comments Section (chat bubbles only - input bar is outside scroll area) */}
         {!shouldHideTaskComments(task) && (

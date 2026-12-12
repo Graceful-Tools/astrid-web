@@ -13,8 +13,7 @@
  * moved with the markup.
  */
 import { useMemo, useState } from "react"
-import { FileText as FileTextIcon, Maximize2, Table2 } from "lucide-react"
-import { TaskFieldRow } from "./TaskFieldRow"
+import { Maximize2, Table2 } from "lucide-react"
 import { TaskDescriptionReader } from "./TaskDescriptionReader"
 import { DecisionGridEditor } from "./DecisionGridEditor"
 import { editableDecision } from "@/lib/decision-grid"
@@ -71,7 +70,8 @@ export function TaskDetailDescriptionRow({
   const identifiers = useIdentifierLinkContext((task.lists ?? []).map(list => list.id))
 
   return (
-    <TaskFieldRow label={t('tasks.taskDescription')} icon={<FileTextIcon className="w-4 h-4" />} align="start">
+    // Full width with no icon column, a divider above and under, as iOS (ADEV-837 D3).
+    <section aria-label={t('tasks.taskDescription')} className="task-detail-description" data-testid="task-detail-description">
       {editingDescription ? (
         <div ref={descriptionRef}>
           <textarea
@@ -180,6 +180,6 @@ export function TaskDetailDescriptionRow({
         />
       )}
       {gridViewer.dialog}
-    </TaskFieldRow>
+    </section>
   )
 }
