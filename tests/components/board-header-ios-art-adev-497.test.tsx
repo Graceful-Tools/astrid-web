@@ -97,7 +97,8 @@ describe("the board's add field lines up with the cards (ADEV-497)", () => {
     const control = css.match(/\.board-column-quick-add \.quick-add\s*\{([^}]*)\}/)?.[1] ?? ""
     // The surface keeps one border, as wide as the card's, and then the card's padding.
     expect(control).toMatch(/border-width:\s*var\(--hairline-width\)/)
-    expect(control).toMatch(/padding-left:\s*var\(--board-card-padding-x\)/)
+    // The card's leading padding, trimmed on touch since ADEV-838 (DS35).
+    expect(control).toMatch(/padding-left:\s*var\(--board-card-leading-padding\)/)
     // ...which overrides the themes' quick-add border only because components.css loads after them.
     const layout = readFileSync(join(process.cwd(), "app/[locale]/layout.tsx"), "utf8")
     expect(layout.indexOf("styles/components.css")).toBeGreaterThan(layout.indexOf("styles/themes/ocean-theme.css"))

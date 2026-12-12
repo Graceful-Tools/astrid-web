@@ -25,7 +25,8 @@ interface BoardColumnQuickAddProps {
 export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCreateTask, testId }: BoardColumnQuickAddProps) {
   const [draft, setDraft] = React.useState("")
   return (
-    <div className="shrink-0 border-t theme-border py-2 board-column-quick-add" data-testid={testId}>
+    // No divider above the bar: iOS draws none (ADEV-838 B1).
+    <div className="shrink-0 py-2 board-column-quick-add" data-testid={testId}>
       <AddTaskInput
         variant="inline"
         selectedListId={listId ?? ""}

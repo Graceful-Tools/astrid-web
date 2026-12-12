@@ -363,7 +363,8 @@ describe('buildAgentQueue — saying which condition is unmet', () => {
     // Explicitly including NULL is the point: every task in the reported
     // failure had statusRole: null, and a filter that missed them would report
     // "nothing is assigned" for the exact case the count explains.
-    expect(where.OR).toEqual([{ statusRole: null }, { statusRole: { not: 'ready' } }])
+    // ADEV-852: Testing is left out too. Landed work waits there for a person, as it should.
+    expect(where.OR).toEqual([{ statusRole: null }, { statusRole: { notIn: ['ready', 'testing'] } }])
     expect(where.lists.some.id).toBe('list-9')
     expect(JSON.stringify(where.lists)).toContain('user-1')
   })
@@ -684,7 +685,8 @@ describe('buildAgentQueue — requireReady', () => {
 
     const where = mockPrisma.task.count.mock.calls[0][0].where
     expect(where.OR).toBeUndefined()
-    expect(where.statusRole).toEqual({ not: null })
+    // ADEV-852: a task in Testing is waiting for a person, not held from the agent.
+    expect(where.statusRole).toEqual({ not: null, notIn: ['testing'] })
   })
 
   it('does not tell a caller who already passed requireReady:false to set Ready', async () => {

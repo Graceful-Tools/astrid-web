@@ -51,3 +51,11 @@ export const designTokens = resolved
  * which reads the same token as a custom property.
  */
 export const LEADING_CONTROL_SIZE = resolved.size.comfortable['leading-control']
+
+/**
+ * The gap between two board cards, in px, for the windowed column that spaces its rows by number
+ * (ADEV-838 B10): comfortable on touch, compact with a pointer, as `--board-card-gap` decides.
+ */
+export function boardCardGap(coarsePointer: boolean): number {
+  return resolved.layout[coarsePointer ? 'comfortable' : 'compact']['board-card-gap']
+}
