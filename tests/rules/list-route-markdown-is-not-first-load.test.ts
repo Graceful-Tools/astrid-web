@@ -27,6 +27,7 @@ function staticallyImports(source: string, specifier: string): boolean {
 describe('bundle ceiling: the closed description dialog does not load marked/DOMPurify', () => {
   const files = [
     'components/TaskManager/MainContent/DescriptionDialog.tsx',
+    'components/TaskManager/MainContent/DescriptionDialogBody.tsx',
     'components/TaskManager/MainContent/MainContent.tsx',
   ]
 
@@ -34,8 +35,10 @@ describe('bundle ceiling: the closed description dialog does not load marked/DOM
     expect(staticallyImports(read(file), '@/lib/markdown')).toBe(false)
   })
 
-  it('DescriptionDialog loads the rendered view through next/dynamic', () => {
-    const dialog = read('components/TaskManager/MainContent/DescriptionDialog.tsx')
+  // The dialog body is itself loaded on demand since ADEV-847, so the renderer's
+  // dynamic import lives there.
+  it('the description dialog loads the rendered view through next/dynamic', () => {
+    const dialog = read('components/TaskManager/MainContent/DescriptionDialogBody.tsx')
     expect(dialog).toMatch(/import\(["']\.\/DescriptionMarkdown["']\)/)
     expect(staticallyImports(dialog, './DescriptionMarkdown')).toBe(false)
   })
