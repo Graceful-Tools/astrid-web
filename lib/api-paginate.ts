@@ -47,10 +47,39 @@ export interface FetchAllPagesResult<T> {
 const DEFAULT_PAGE_SIZE = 1000
 const DEFAULT_MAX_PAGES = 50
 
-export async function fetchAllPages<T = unknown>(
+/**
+ * Walks already on the wire, by request. On load, DataSyncManager's full sync and the task
+ * manager's reconcile both read `/api/v1/tasks` end to end, so a 6,000-task account downloaded
+ * every page twice (ADEV-863). A second identical walk started while the first is in flight
+ * shares it. Only the default `fetch` shares: an injected `fetchImpl` is a test's own. `init` is
+ * not part of the key: both callers are same-origin reads that differ only in spelling out
+ * `credentials: 'include'`.
+ */
+const inFlightWalks = new Map<string, Promise<FetchAllPagesResult<unknown>>>()
+
+export function fetchAllPages<T = unknown>(
   url: string,
   itemsKey: string,
   options: FetchAllPagesOptions = {},
+): Promise<FetchAllPagesResult<T>> {
+  if (options.fetchImpl) return walkPages<T>(url, itemsKey, options)
+
+  const key = JSON.stringify([url, itemsKey, options.pageSize, options.maxPages, options.alsoCollect])
+  let walk = inFlightWalks.get(key) as Promise<FetchAllPagesResult<T>> | undefined
+  if (!walk) {
+    walk = walkPages<T>(url, itemsKey, options)
+    inFlightWalks.set(key, walk)
+    const release = () => { inFlightWalks.delete(key) }
+    walk.then(release, release)
+  }
+  // Each caller gets its own arrays: they filter and merge, and must not see each other's edits.
+  return walk.then(r => ({ ...r, items: [...r.items], collected: [...r.collected] }))
+}
+
+async function walkPages<T>(
+  url: string,
+  itemsKey: string,
+  options: FetchAllPagesOptions,
 ): Promise<FetchAllPagesResult<T>> {
   const {
     pageSize = DEFAULT_PAGE_SIZE,

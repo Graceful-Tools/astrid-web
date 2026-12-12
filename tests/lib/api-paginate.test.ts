@@ -154,3 +154,25 @@ describe('fetchAllPages (task 641a7615)', () => {
     expect(result.collected).toEqual(['d1', 'd2'])
   })
 })
+
+describe('fetchAllPages in-flight sharing (ADEV-863)', () => {
+  it('downloads the pages once for two concurrent identical walks', async () => {
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(
+      async () => page([task(1)], 1, 0, 1000) as unknown as Response,
+    )
+    try {
+      const [a, b] = await Promise.all([
+        fetchAllPages('/api/v1/tasks', 'tasks', { init: { credentials: 'include' }, alsoCollect: 'deletedIds' }),
+        fetchAllPages('/api/v1/tasks', 'tasks', { alsoCollect: 'deletedIds' }),
+      ])
+      expect(fetchSpy).toHaveBeenCalledTimes(1)
+      expect(a.items).toEqual(b.items)
+      expect(a.items).not.toBe(b.items)
+
+      await fetchAllPages('/api/v1/tasks', 'tasks', { alsoCollect: 'deletedIds' })
+      expect(fetchSpy).toHaveBeenCalledTimes(2) // a finished walk is not a cache
+    } finally {
+      fetchSpy.mockRestore()
+    }
+  })
+})
