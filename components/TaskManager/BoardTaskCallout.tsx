@@ -125,9 +125,16 @@ export function BoardTaskCallout({ taskId, anchor, onClose, paneProps, closing =
       sideRef.current = { key: taskId, anchor, side: pickCalloutSide(anchorRect, viewport) }
     }
     const placed = placeCalloutOnSide(anchorRect, viewport, width, height, sideRef.current.side)
+    // The rule places the box on screen, but `top` is written in the fixed box's own coordinates.
+    // They differ while the iPad keyboard is up: iOS scrolls the document to reveal the focused
+    // field and draws a fixed box that much higher, so a callout placed at 8 was drawn at -414 and
+    // vanished (ADEV-825). Take out whatever lies between the used `top` and where it is drawn.
+    // Vertical only: the reveal's scaleX moves the box's left edge, never its top.
+    const drawnOffset = callout.getBoundingClientRect().top - (parseFloat(getComputedStyle(callout).top) || 0)
     // Back to the panel's own box: the arrow's reach sits on the card side of it.
     const next = {
       ...placed,
+      top: placed.top - drawnOffset,
       left: placed.side === "right" ? placed.left + CALLOUT_ARROW_REACH : placed.left,
       width: placed.width - CALLOUT_ARROW_REACH,
     }
