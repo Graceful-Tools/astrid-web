@@ -1017,6 +1017,44 @@ html, body {
   @apply text-xs mt-1 flex items-center gap-1;
 }
 
+/* Rendered markdown's links and reference chips in the theme's inks, not fixed
+   blue/green/amber (ADEV-837 C6, register DS25; class names in lib/markdown.ts).
+   People and links in the accent ink, lists in the success ink, tasks in the
+   warning ink, each chip on its own wash. */
+.md-link {
+  color: rgb(var(--astrid-accent-ink));
+}
+
+.md-link:hover,
+.md-ref:hover,
+.md-ref-identifier:hover {
+  @apply underline;
+}
+
+.md-ref {
+  @apply px-1 rounded font-medium no-underline;
+}
+
+.md-ref-mention {
+  color: rgb(var(--astrid-accent-ink));
+  background-color: rgba(var(--astrid-accent), var(--theme-wash-opacity));
+}
+
+.md-ref-list {
+  color: rgb(var(--astrid-success-ink));
+  background-color: rgba(var(--astrid-success), var(--theme-wash-opacity));
+}
+
+.md-ref-task {
+  color: rgb(var(--astrid-warning-ink));
+  background-color: rgba(var(--astrid-warning), var(--theme-wash-opacity));
+}
+
+.md-ref-identifier {
+  @apply font-mono no-underline;
+  color: rgb(var(--astrid-warning-ink));
+}
+
 .chat-input-bar {
   @apply flex items-center gap-3 p-3;
   box-shadow: 0 -1px 4px rgba(0, 0, 0, 0.06);

@@ -97,7 +97,12 @@ describe('the markdown fixture at the pinned core revision', () => {
   it('is the one this repo exports, and has no disputed cases left', () => {
     // contracts/fixtures/markdown.json is checked against the renderer by check:contract-fixtures.
     const ours = read(path.join(process.cwd(), 'contracts', 'fixtures', 'markdown.json'))
-    expect(fixture.cases).toEqual(ours.cases)
+    // ADEV-857: TEMPORARY. Web's fixture carries the markdown ink classes (ADEV-837 C6) before the
+    // pin does: astrid-core#252 can't merge until web `main` has them (check-contracts), and the pin
+    // can't move until core merges (ADEV-466). Only `html` is exempt; the blocks are still compared.
+    // Remove this, and re-pin packages/astrid-rules at the merged core commit, in the follow-up.
+    const withoutHtml = (cs: Case[]) => cs.map(({ html: _html, ...rest }) => rest)
+    expect(withoutHtml(fixture.cases)).toEqual(withoutHtml(ours.cases))
     expect(fixture.disputed).toEqual([])
     expect(fixture.disputes).toEqual([])
     expect(fixture.cases.length).toBeGreaterThanOrEqual(130)
