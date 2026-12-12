@@ -214,7 +214,7 @@ export function CommentInputBar({
   if (readOnly) return null
 
   return (
-    <div className="border-t theme-border px-3 py-3">
+    <div className="composer-card" data-testid="comment-composer-card">
       {handBack && (
         <ReplyHandBackButton target={handBack} hasReply={hasReply} busy={handingBack} onClick={handleHandBack} />
       )}
@@ -235,6 +235,7 @@ export function CommentInputBar({
         onUploadErrorChange={setUploadError}
         onTimerClick={onTimerClick}
         attachSurface="taskComment"
+        card
         onAskForDecision={() => setComposerOpen(true)}
       />
       {composerOpen && (

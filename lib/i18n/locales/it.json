@@ -110,6 +110,7 @@
     "comments": "Commenti",
     "attachments": "Allegati",
     "subtasks": "Attività secondarie",
+    "parentTask": "Attività principale",
     "tags": "Tag",
     "completed": "Fatto",
     "incomplete": "Da fare",

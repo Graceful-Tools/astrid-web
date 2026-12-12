@@ -110,6 +110,7 @@
     "comments": "评论",
     "attachments": "附件",
     "subtasks": "子任务",
+    "parentTask": "父任务",
     "tags": "标签",
     "completed": "已完成",
     "incomplete": "待办",

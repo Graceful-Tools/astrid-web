@@ -110,6 +110,7 @@
     "comments": "Комментарии",
     "attachments": "Вложения",
     "subtasks": "Подзадачи",
+    "parentTask": "Родительская задача",
     "tags": "Теги",
     "completed": "Сделано",
     "incomplete": "К выполнению",

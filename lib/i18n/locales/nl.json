@@ -110,6 +110,7 @@
     "comments": "Reacties",
     "attachments": "Bijlagen",
     "subtasks": "Subtaken",
+    "parentTask": "Hoofdtaak",
     "tags": "Tags",
     "completed": "Gedaan",
     "incomplete": "Te doen",

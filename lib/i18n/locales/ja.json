@@ -110,6 +110,7 @@
     "comments": "コメント",
     "attachments": "添付ファイル",
     "subtasks": "サブタスク",
+    "parentTask": "親タスク",
     "tags": "タグ",
     "completed": "完了",
     "incomplete": "やること",

@@ -24,6 +24,7 @@ import { TaskModals } from "./task-detail/TaskModals"
 import { TaskHeader } from "./task-detail/TaskHeader"
 import { TaskActivitySection } from "./task-detail/TaskActivitySection"
 import { TaskDetailSubtasksSection } from "./task-detail/TaskDetailSubtasksSection"
+import { TaskDetailParentRow } from "./task-detail/TaskDetailParentRow"
 import type { Task, Comment, User, TaskList } from "../types/task"
 import { Calendar as CalendarIcon, Paperclip, MessageSquare, Lock, Unlock, Check, X, Upload, Image as ImageIcon, FileText, Reply, Send, Copy, Link as LinkIcon } from "lucide-react"
 import { shouldHideTaskPriority, shouldHideTaskWhen, shouldHideTaskComments } from "@/lib/public-list-utils"
@@ -1361,8 +1362,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
           readOnly={readOnly}
         />
 
-        {/* Subtasks, where iPhone, iPad and Mac put them (AWTD-1227). Renders
-         *  nothing on a task with no children that cannot take one. */}
+        <TaskDetailParentRow task={task} tasks={availableTasks} />
         <TaskDetailSubtasksSection
           subtasks={subtasks}
           onToggleComplete={onToggleSubtaskComplete}

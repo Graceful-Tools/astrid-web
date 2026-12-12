@@ -1046,6 +1046,26 @@ html, body {
   max-height: 120px;
 }
 
+/* The task comment composer as iOS draws it (ADEV-849 C8): a floating card,
+ * a bordered field at body size, and a bare send glyph. */
+.composer-card {
+  margin: 0 var(--astrid-space-12) var(--astrid-space-12);
+  padding: var(--astrid-space-8);
+  @apply border;
+  border-color: rgb(var(--astrid-border));
+  border-radius: var(--astrid-radius-xl);
+  background: rgb(var(--astrid-bg-primary));
+  box-shadow: var(--astrid-shadow-lg);
+}
+
+.composer-field {
+  font-size: var(--astrid-type-comfortable-body-size);
+  font-weight: var(--astrid-type-comfortable-body-weight);
+  @apply border;
+  border-color: rgb(var(--astrid-border));
+  background: transparent;
+}
+
 /* Form Components */
 .form-group {
   @apply space-y-2;

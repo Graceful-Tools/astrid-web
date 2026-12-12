@@ -110,6 +110,7 @@
     "comments": "Comments",
     "attachments": "Attachments",
     "subtasks": "Subtasks",
+    "parentTask": "Parent task",
     "tags": "Tags",
     "completed": "Done",
     "incomplete": "To-do",
