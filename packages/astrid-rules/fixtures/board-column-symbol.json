@@ -105,6 +105,75 @@
         "kind": "boardColumnSymbol"
       },
       "rule": "boardColumnSymbol"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "testing"
+      },
+      "name": "testing/by-name",
+      "request": {
+        "columnKind": "status",
+        "id": "custom-1a2b",
+        "kind": "boardColumnSymbol",
+        "name": "QA"
+      },
+      "rule": "boardColumnSymbol"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "testing"
+      },
+      "name": "testing/a-then-b",
+      "request": {
+        "columnKind": "status",
+        "id": "custom-3c4d",
+        "kind": "boardColumnSymbol",
+        "name": "A/B tests"
+      },
+      "rule": "boardColumnSymbol"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "testing"
+      },
+      "name": "testing/by-role",
+      "request": {
+        "columnKind": "status",
+        "id": "testing",
+        "kind": "boardColumnSymbol"
+      },
+      "rule": "boardColumnSymbol"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": null
+      },
+      "name": "custom/other-name-has-none",
+      "request": {
+        "columnKind": "status",
+        "id": "custom-5e6f",
+        "kind": "boardColumnSymbol",
+        "name": "Review"
+      },
+      "rule": "boardColumnSymbol"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": "ready"
+      },
+      "name": "ready/name-does-not-matter",
+      "request": {
+        "columnKind": "status",
+        "id": "ready",
+        "kind": "boardColumnSymbol",
+        "name": "Testing"
+      },
+      "rule": "boardColumnSymbol"
     }
   ],
   "door": "astrid_rules::rules::run_json — the WebAssembly build's runJson. Send `request`, expect `answer`.",
