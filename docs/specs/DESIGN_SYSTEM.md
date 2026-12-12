@@ -368,7 +368,7 @@ The numbers are `layout.<density>.board-*`:
 | Column width | share the board, none under `board-column-min-width` 300, at most five abreast | share the board, none under 250 |
 | Between columns | `board-column-gap` 16 | 12, inside a `board-padding` 16 inset |
 | Header padding | 12 across, 12 above, 8 below | 10 across, 10 above, 8 below |
-| Body padding | 6 across, 8 down, inside a 6 `board-column-wall` each side | 10 across, none down |
+| Body padding | 4 across, 8 down, no side walls (`board-column-wall` 0 since ADEV-864) | 10 across, none down |
 | Between cards | `board-card-gap` 6 | 8 |
 | Radius | `board-column-radius` 12 | 8 |
 
