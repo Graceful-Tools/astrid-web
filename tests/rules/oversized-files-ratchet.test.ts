@@ -64,7 +64,7 @@ const BUDGETS: Record<string, number> = {
   // which more than paid for the callout's arrow.
   // 1463 → 1456: ADEV-71 gave the status picker's Done and the subtasks their
   // confirmation (six lines), paid for by thirteen imports nothing here used.
-  'components/task-detail.tsx': 1456,
+  'components/task-detail.tsx': 1454,
   'lib/ai-orchestrator.ts': 1547,
   // 1205 → 1199: AWTD-1227 needed four more props on the task-detail pane, and
   // this file renders that pane TWICE — desktop and mobile — with a dozen

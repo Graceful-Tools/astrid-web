@@ -21,7 +21,7 @@ import { TaskDetailPriorityRow } from "./TaskDetailPriorityRow"
 import { TaskProjectFieldsSection } from "./TaskProjectFieldsSection"
 import { TimePicker, formatConciseTime } from "@/components/ui/time-picker"
 import { useMobileKeyboard } from "@/hooks/shared/useMobileKeyboard"
-import { Calendar as CalendarIcon, User as UserIcon } from "lucide-react"
+import { Calendar as CalendarIcon, CircleUser as UserIcon } from "lucide-react" // iOS person.crop.circle (ADEV-837 D7)
 import { format } from "date-fns"
 import { formatDateForDisplay } from "@/lib/date-utils"
 import { allDayInstantForLocalDay, taskCalendarDay } from "@/lib/date-comparison"
