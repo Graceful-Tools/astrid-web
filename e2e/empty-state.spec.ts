@@ -76,12 +76,12 @@ test.describe('Empty list state (AWTD-1419)', () => {
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 375, height: 667 } })
 
-    test('the empty state points down to the add-task bar', async ({ page, request }) => {
+    test('the empty state is the art and bubble alone, with no add-task arrow (ADEV-842 L17)', async ({ page, request }) => {
       const list = await freshList(request, 'Empty phone')
       await gotoWithRetry(page, `/lists/${list.id}`)
       await expect(emptyState(page)).toContainText(PERSONAL)
-      // The hint is md:hidden — phones only.
-      await expect(emptyState(page).getByText('Add task', { exact: true })).toBeVisible()
+      // iOS draws no bouncing hint over the add-task bar, so neither does the web.
+      await expect(emptyState(page).getByText('Add task', { exact: true })).toHaveCount(0)
     })
   })
 })

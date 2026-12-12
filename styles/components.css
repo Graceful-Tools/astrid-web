@@ -281,9 +281,10 @@ html, body {
 
 /* The desktop list header lines up with the rows below (ADEV-842 L12, DS39, the Windows answer):
    inset past a row's hairline and padding, so the picture fills the leading control's column and
-   the title starts at the text column, one row gap on. */
+   the title starts at the text column, one row gap on. The row's own density-aware padding, so a
+   comfortable (touch) row and its header move together. */
 .desktop-list-header-row {
-  padding-left: calc(var(--hairline-width) + var(--astrid-layout-compact-row-padding-x));
+  padding-left: calc(var(--hairline-width) + var(--row-padding-x));
   column-gap: var(--astrid-layout-compact-row-gap);
 }
 
@@ -310,11 +311,13 @@ html, body {
 }
 
 /* The empty list (ADEV-842 L17, iOS AstridSpeechBubble): the art and the bubble centred on each
-   other, 12 apart; the art at the density's empty-art token. */
+   other, 12 apart; the art at the density's empty-art token. The art never shrinks, so on a 320 px
+   phone the bubble is what gives: it may shrink below its longest word and wrap inside it. */
 .empty-state-row {
   display: flex;
   align-items: center;
   gap: var(--astrid-space-12);
+  overflow-wrap: anywhere;
 }
 
 .empty-state-art {
@@ -323,6 +326,7 @@ html, body {
 }
 
 .empty-state-bubble {
+  min-width: 0;
   padding: var(--empty-bubble-padding);
 }
 

@@ -113,8 +113,13 @@ describe('ADEV-842 L12/DS39: the desktop list picture sits in the leading contro
 
   it('insets the header row to where a row draws its control, then the row gap', () => {
     const decls = rule('.desktop-list-header-row')
-    expect(decls).toContain('var(--astrid-layout-compact-row-padding-x)')
+    // the row's own density-aware padding, so a comfortable (touch, 3-column) row and its header
+    // move together; a fixed compact value left the header 4 px short there (PR #1327 review)
+    expect(decls).toContain('var(--row-padding-x)')
+    expect(decls).not.toContain('var(--astrid-layout-compact-row-padding-x)')
     expect(decls).toContain('var(--astrid-layout-compact-row-gap)')
+    expect(rule(':root')).toContain('--row-padding-x: var(--astrid-layout-compact-row-padding-x)')
+    expect(css).toContain('--row-padding-x: var(--astrid-layout-comfortable-row-padding-x)')
   })
 
   it('reads the desktop title from title3', () => {
@@ -195,6 +200,11 @@ describe('ADEV-842 L17: the empty list is the art at its token size, centred, no
     const decls = rule('.empty-state-row')
     expect(decls).toMatch(/align-items:\s*center/)
     expect(decls).toContain('var(--astrid-space-12)')
+  })
+
+  it('lets the bubble wrap long words beside the fixed art on a 320 px phone', () => {
+    expect(rule('.empty-state-row')).toMatch(/overflow-wrap:\s*anywhere/)
+    expect(rule('.empty-state-bubble')).toMatch(/min-width:\s*0/)
   })
 
   it("pads the bubble at its density's token", () => {
