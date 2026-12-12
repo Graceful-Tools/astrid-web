@@ -111,6 +111,6 @@ export const detail = (page: Page) => page.locator('[data-task-detail-panel]')
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-/** A list's sidebar entry, named "<name> <name> <task count>" (its image's alt, then its label). */
+/** A list's sidebar entry, named "<name> <task count>" (its picture is decorative, ADEV-836). */
 export const sidebarList = (page: Page, name: string) =>
-  page.getByRole('button', { name: new RegExp(`^${escapeRegex(name)} ${escapeRegex(name)}( \\d+)?$`) })
+  page.getByRole('button', { name: new RegExp(`^${escapeRegex(name)}( \\d+)?$`) })

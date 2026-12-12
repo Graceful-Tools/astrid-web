@@ -167,6 +167,11 @@
   --empty-art: var(--astrid-layout-compact-empty-art);
   --empty-bubble-padding: var(--astrid-space-12);
   --empty-column-min-height: auto;
+  /* A board card's leading control and the gap after it, and the column header's symbol slot that
+     must line up with them (ADEV-850, audit B14): the Mac's 17 + 8 with a pointer, the 34 + 12 of
+     the phone and iPad on touch. Lists keep the comfortable pair in both. */
+  --board-leading-control: var(--astrid-size-compact-leading-control);
+  --board-leading-gap: var(--astrid-space-8);
 }
 
 @media (min-resolution: 2dppx) {
@@ -461,7 +466,7 @@ html, body {
 }
 
 .board-column-header-lead {
-  column-gap: var(--astrid-layout-comfortable-row-gap);
+  column-gap: var(--board-leading-gap);
 }
 
 .board-column-symbol-slot {
@@ -469,7 +474,21 @@ html, body {
   align-items: center;
   justify-content: center;
   flex: none;
-  width: var(--astrid-size-comfortable-leading-control);
+  width: var(--board-leading-control);
+}
+
+/* A card's leading control (checkbox, mark, repeat frame) is the board's slot wide, and the title
+   follows one board gap on; the row's own `space-x-3` and the 34 tailwind steps are for lists. */
+.board-card .w-leading-control {
+  width: var(--board-leading-control);
+}
+
+.board-card .h-leading-control {
+  height: var(--board-leading-control);
+}
+
+.board-card.task-row.task-card > :first-child + * {
+  margin-left: var(--board-leading-gap);
 }
 
 .board-column-symbol {
@@ -698,6 +717,8 @@ html, body {
     --empty-art: var(--astrid-layout-comfortable-empty-art);
     --empty-bubble-padding: var(--astrid-space-16);
     --empty-column-min-height: var(--astrid-layout-comfortable-empty-column-min-height);
+    --board-leading-control: var(--astrid-size-comfortable-leading-control);
+    --board-leading-gap: var(--astrid-layout-comfortable-row-gap);
   }
 
   /* Comfortable is a frame and a well (DS34): the column is the card surface,
