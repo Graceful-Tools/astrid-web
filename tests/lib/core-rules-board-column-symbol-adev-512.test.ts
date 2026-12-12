@@ -20,7 +20,7 @@ import {
 
 interface Case {
   name: string
-  request: { kind: string; id: string; columnKind: 'inbox' | 'status' | 'done' }
+  request: { kind: string; id: string; columnKind: 'inbox' | 'status' | 'done'; name?: string }
   answer: { ok: true; value: string | null }
 }
 
@@ -31,7 +31,7 @@ const fixture = JSON.parse(
 glue.initSync({ module: readFileSync(join(process.cwd(), 'packages/astrid-rules/web/astrid_rules_wasm_bg.wasm')) })
 
 const ask = (runJson: (r: string) => string, c: Case) =>
-  JSON.parse(runJson(JSON.stringify({ kind: 'boardColumnSymbol', id: c.request.id, columnKind: c.request.columnKind })))
+  JSON.parse(runJson(JSON.stringify({ kind: 'boardColumnSymbol', id: c.request.id, columnKind: c.request.columnKind, name: c.request.name })))
 
 afterEach(() => {
   setBoardColumnSymbolCore(null)
@@ -61,7 +61,7 @@ describe('both committed builds answer the fixture themselves, with no fallback 
     })
     expect(door).not.toBeNull()
     const c = fixture.cases[0]
-    expect(boardColumnSymbol({ id: c.request.id, kind: c.request.columnKind })).toBe(c.answer.value)
+    expect(boardColumnSymbol({ id: c.request.id, kind: c.request.columnKind, name: c.request.name })).toBe(c.answer.value)
     expect(runJson).toHaveBeenCalledWith(expect.stringContaining('"boardColumnSymbol"'))
   })
 })
@@ -74,13 +74,13 @@ describe('boardColumnSymbol is asked of astrid-core (ADEV-512)', () => {
   it.each(fixture.cases.map((c) => [c.name, c] as const))('core answers %s as recorded', (_name, c) => {
     const asked = vi.fn((request: string) => glue.runJson(request))
     setBoardColumnSymbolCore(asked)
-    const column = { id: c.request.id, kind: c.request.columnKind }
+    const column = { id: c.request.id, kind: c.request.columnKind, name: c.request.name }
     expect(boardColumnSymbol(column)).toBe(c.answer.value)
     expect(asked).toHaveBeenCalledTimes(1)
   })
 
   it.each(fixture.cases.map((c) => [c.name, c] as const))('the fallback answers %s the same way', (_name, c) => {
-    const column = { id: c.request.id, kind: c.request.columnKind }
+    const column = { id: c.request.id, kind: c.request.columnKind, name: c.request.name }
     expect(boardColumnSymbolFallback(column)).toBe(c.answer.value)
   })
 
@@ -90,8 +90,22 @@ describe('boardColumnSymbol is asked of astrid-core (ADEV-512)', () => {
       asked.push(JSON.parse(request))
       return JSON.stringify({ ok: true, value: 'waiting' })
     })
-    expect(boardColumnSymbol({ id: 'ready', kind: 'status' })).toBe('waiting')
-    expect(asked).toEqual([{ kind: 'boardColumnSymbol', id: 'ready', columnKind: 'status' }])
+    expect(boardColumnSymbol({ id: 'ready', kind: 'status', name: 'Ready' })).toBe('waiting')
+    expect(asked).toEqual([{ kind: 'boardColumnSymbol', id: 'ready', columnKind: 'status', name: 'Ready' }])
+  })
+
+  it('a rename is asked again: the name is part of the cache key (ADEV-818)', () => {
+    const asked = vi.fn((request: string) => glue.runJson(request))
+    setBoardColumnSymbolCore(asked)
+    expect(boardColumnSymbol({ id: 'c1', kind: 'status', name: 'Backlog' })).toBeNull()
+    expect(boardColumnSymbol({ id: 'c1', kind: 'status', name: 'QA' })).toBe('testing')
+    expect(asked).toHaveBeenCalledTimes(2)
+  })
+
+  it('the fixture carries the testing cases (ADEV-818)', () => {
+    expect(fixture.cases.map((c) => c.name)).toEqual(
+      expect.arrayContaining(['testing/by-name', 'testing/a-then-b', 'testing/by-role', 'custom/other-name-has-none', 'ready/name-does-not-matter']),
+    )
   })
 
   it('falls back to its table when no door can answer', () => {

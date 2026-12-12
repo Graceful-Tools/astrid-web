@@ -72,6 +72,16 @@ function Glyph({ name }: { name: BoardColumnSymbolName }) {
           <path d="M15 11.7h3.7a2.9 2.9 0 0 1 0 5.8H15z" />
         </g>
       )
+    case "testing":
+      return (
+        <g {...STROKE}>
+          <path d="M12 20.5V14" />
+          <path d="M12 14c0-4-5.5-4.5-5.5-9.5" />
+          <path d="M12 14c0-4 5.5-4.5 5.5-9.5" />
+          <path d="M4 7l2.5-2.5L9 7" />
+          <path d="M15 7l2.5-2.5L20 7" />
+        </g>
+      )
     case "done":
       return (
         <g {...STROKE}>

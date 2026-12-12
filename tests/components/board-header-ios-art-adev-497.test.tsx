@@ -20,7 +20,7 @@ vi.mock("@/components/add-task-input", () => ({
 
 import { BoardColumnQuickAdd } from "@/components/board-column-quick-add"
 
-const SYMBOLS: BoardColumnSymbolName[] = ["ideas", "ready", "doing", "waiting", "results", "done"]
+const SYMBOLS: BoardColumnSymbolName[] = ["ideas", "ready", "doing", "waiting", "results", "testing", "done"]
 
 /**
  * ADEV-512: the shared drawing, vendored from astrid-core `design/assets/board-state/` at the pinned
