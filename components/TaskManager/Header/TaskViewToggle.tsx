@@ -1,7 +1,8 @@
 "use client"
 
-import React from "react"
+import React, { useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { KanbanSquare, ListChecks, MessageCircle } from "lucide-react"
 import { getHeaderViewToggle, nextHeaderSegment, type HeaderToggleSegment } from "@/lib/header-view-toggle"
 import { useTranslations } from "@/lib/i18n/client"
@@ -33,6 +34,16 @@ const segmentMeta: Record<HeaderToggleSegment, { labelKey: string; showKey: stri
   messages: { labelKey: 'viewRotator.messages', showKey: 'viewRotator.showMessages', Icon: MessageCircle },
 }
 
+const COARSE = '(pointer: coarse)'
+
+const isCoarseNow = () => typeof window !== 'undefined' && !!window.matchMedia?.(COARSE)?.matches
+
+function subscribeCoarse(notify: () => void) {
+  const mql = typeof window !== 'undefined' ? window.matchMedia?.(COARSE) : undefined
+  mql?.addEventListener?.('change', notify)
+  return () => mql?.removeEventListener?.('change', notify)
+}
+
 export function TaskViewToggle({
   isOneColumn,
   hasProjectBoard,
@@ -47,6 +58,7 @@ export function TaskViewToggle({
   compact = false,
 }: TaskViewToggleProps) {
   const { t } = useTranslations()
+  const isTouch = useSyncExternalStore(subscribeCoarse, isCoarseNow, () => false)
   const headerToggle = getHeaderViewToggle({
     isOneColumn,
     hasProjectBoard,
@@ -74,9 +86,10 @@ export function TaskViewToggle({
 
   if (headerToggle.segments.length === 0) return null
 
-  // One column: the iPhone's view rotator — a single icon showing the view the
-  // next tap opens, stepping list → messages → board (AWTD-1183).
-  if (headerToggle.unified) {
+  // The iPhone's view rotator: a single icon showing the view the next tap
+  // opens, stepping list → messages → board (AWTD-1183). A touch screen of any
+  // width draws it (ADEV-850, audit B13: the iPad's rotator).
+  const renderRotator = (className?: string) => {
     const current = headerToggle.segments.find(isSegmentActive) ?? 'list'
     const next = nextHeaderSegment(headerToggle.segments, current)
     const { Icon, showKey } = segmentMeta[next]
@@ -86,7 +99,7 @@ export function TaskViewToggle({
         size="sm"
         variant="ghost"
         onClick={() => handleSegmentClick(next)}
-        className="p-2 min-w-hit-target min-h-hit-target"
+        className={cn('p-2 min-w-hit-target min-h-hit-target', className)}
         aria-label={t(showKey)}
         title={t(showKey)}
         data-testid="header-view-rotator"
@@ -98,9 +111,15 @@ export function TaskViewToggle({
     )
   }
 
-  // Wider layouts: the legacy 2-button List/Board control. Skip when there
-  // is no board (single segment isn't a toggle).
+  // One column: the rotator alone.
+  if (headerToggle.unified) return renderRotator()
+
+  // Wider layouts: the labelled List/Board control on a pointer desktop (the
+  // Mac's picker), the rotator on touch (ADEV-850, B13). Skip when there is no
+  // board (single segment isn't a toggle).
   if (headerToggle.segments.length < 2) return null
+
+  if (isTouch) return renderRotator()
 
   return (
     <div

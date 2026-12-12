@@ -7,7 +7,7 @@
  */
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup } from '@testing-library/react'
 import { TaskViewToggle } from '@/components/TaskManager/Header/TaskViewToggle'
 
 vi.mock('@/lib/i18n/client', () => ({ useTranslations: () => ({ t: (k: string) => k }) }))
@@ -89,10 +89,25 @@ describe('one-column header view rotator (AWTD-1183)', () => {
     expect(onTaskViewModeChange).not.toHaveBeenCalled()
   })
 
-  it('leaves the wider List/Board control alone', () => {
-    renderToggle({ isOneColumn: false })
-    expect(screen.getByTestId('header-list-board-toggle')).toBeInTheDocument()
-    expect(screen.queryByTestId('header-view-rotator')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(2)
+  it('draws the wider List/Board control for a pointer and the rotator for touch (ADEV-850, B13)', () => {
+    const original = window.matchMedia
+    try {
+      renderToggle({ isOneColumn: false })
+      expect(screen.getByTestId('header-list-board-toggle')).toBeInTheDocument()
+      expect(screen.queryByTestId('header-view-rotator')).not.toBeInTheDocument()
+      cleanup()
+
+      window.matchMedia = ((query: string) => ({
+        matches: query === '(pointer: coarse)',
+        media: query,
+        addEventListener: () => {},
+        removeEventListener: () => {},
+      })) as unknown as typeof window.matchMedia
+      renderToggle({ isOneColumn: false })
+      expect(screen.queryByTestId('header-list-board-toggle')).not.toBeInTheDocument()
+      expect(screen.getByTestId('header-view-rotator')).toHaveAttribute('data-next', 'board')
+    } finally {
+      window.matchMedia = original
+    }
   })
 })
