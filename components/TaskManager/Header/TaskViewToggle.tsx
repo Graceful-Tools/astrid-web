@@ -1,6 +1,6 @@
 "use client"
 
-import React from "react"
+import React, { useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { KanbanSquare, ListChecks, MessageCircle } from "lucide-react"
@@ -34,6 +34,16 @@ const segmentMeta: Record<HeaderToggleSegment, { labelKey: string; showKey: stri
   messages: { labelKey: 'viewRotator.messages', showKey: 'viewRotator.showMessages', Icon: MessageCircle },
 }
 
+const COARSE = '(pointer: coarse)'
+
+const isCoarseNow = () => typeof window !== 'undefined' && !!window.matchMedia?.(COARSE)?.matches
+
+function subscribeCoarse(notify: () => void) {
+  const mql = typeof window !== 'undefined' ? window.matchMedia?.(COARSE) : undefined
+  mql?.addEventListener?.('change', notify)
+  return () => mql?.removeEventListener?.('change', notify)
+}
+
 export function TaskViewToggle({
   isOneColumn,
   hasProjectBoard,
@@ -48,6 +58,7 @@ export function TaskViewToggle({
   compact = false,
 }: TaskViewToggleProps) {
   const { t } = useTranslations()
+  const isTouch = useSyncExternalStore(subscribeCoarse, isCoarseNow, () => false)
   const headerToggle = getHeaderViewToggle({
     isOneColumn,
     hasProjectBoard,
@@ -108,11 +119,11 @@ export function TaskViewToggle({
   // board (single segment isn't a toggle).
   if (headerToggle.segments.length < 2) return null
 
+  if (isTouch) return renderRotator()
+
   return (
-    <>
-    {renderRotator('hidden [@media(pointer:coarse)]:inline-flex')}
     <div
-      className="flex rounded-md border theme-border theme-bg-secondary p-0.5 [@media(pointer:coarse)]:hidden"
+      className="flex rounded-md border theme-border theme-bg-secondary p-0.5"
       data-testid="header-list-board-toggle"
     >
       {headerToggle.segments.map((segment) => {
@@ -137,6 +148,5 @@ export function TaskViewToggle({
         )
       })}
     </div>
-    </>
   )
 }
