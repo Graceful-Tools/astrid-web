@@ -16,11 +16,11 @@ import { ListDefaultViewContext } from "@/hooks/list-default-view-context"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { SelectItem } from "@/components/ui/select"
 import {
   COMPLETION_FILTER_OPTIONS,
   DUE_DATE_FILTER_OPTIONS,
-  FILTER_TRIGGER_CLASS,
+  FilterRow,
   FilterSelectItems,
   PRIORITY_FILTER_OPTIONS,
   SORT_BY_OPTIONS,
@@ -69,33 +69,6 @@ const REPEATING_FILTER_ITEMS = [
   ["yearly", "text-category-orange", "repeating.yearly"],
   ["custom", "text-category-pink", "repeating.custom"],
 ] as const
-
-/** A label on the left, its dropdown on the right — the one row shape every filter uses. */
-function FilterRow({
-  label,
-  value,
-  onChange,
-  testId,
-  children,
-}: {
-  label: string
-  value: string
-  onChange: (value: string) => void
-  testId?: string
-  children: React.ReactNode
-}) {
-  return (
-    <div className="flex items-center justify-between gap-3" data-testid={testId}>
-      <Label className="text-sm theme-text-secondary">{label}</Label>
-      <Select value={value} onValueChange={onChange}>
-        <SelectTrigger className={FILTER_TRIGGER_CLASS} aria-label={label}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className="z-above-modal">{children}</SelectContent>
-      </Select>
-    </div>
-  )
-}
 
 function MemberItem({ member }: { member: User }) {
   return (

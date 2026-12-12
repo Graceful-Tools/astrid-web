@@ -26,7 +26,9 @@
  * remainder keys means 25 strings across twelve locales and is its own task.
  */
 
-import { SelectItem } from "@/components/ui/select"
+import React from "react"
+import { Label } from "@/components/ui/label"
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { priorityTextClass } from "@/lib/design/priority"
 import { useTranslations } from "@/lib/i18n/client"
 import { MY_TASKS_DUE_DATE_VALUES, MY_TASKS_SORT_VALUES } from "@/lib/my-tasks-preferences"
@@ -58,6 +60,36 @@ export function visibleOptions(options: readonly FilterOption[], policyStated: b
  * overflows clips beside the chevron rather than squeezing it.
  */
 export const FILTER_TRIGGER_CLASS = "w-48 theme-input gap-2 [&>span]:min-w-0 [&>span]:truncate [&>span]:text-left [&>svg]:shrink-0"
+
+/**
+ * A label on the left, its dropdown on the right: the one row shape every Sort & Filters control
+ * uses, a list's and a project's (ADEV-832).
+ */
+export function FilterRow({
+  label,
+  value,
+  onChange,
+  testId,
+  children,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  testId?: string
+  children: React.ReactNode
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3" data-testid={testId}>
+      <Label className="text-sm theme-text-secondary">{label}</Label>
+      <Select value={value} onValueChange={onChange}>
+        <SelectTrigger className={FILTER_TRIGGER_CLASS} aria-label={label}>
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent className="z-above-modal">{children}</SelectContent>
+      </Select>
+    </div>
+  )
+}
 
 /**
  * How the list is ordered. Mirrors `TaskList.sortBy`: the orders every client reads (lib/task-sort.ts).

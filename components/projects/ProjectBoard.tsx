@@ -28,10 +28,11 @@
  * components/TaskManager/lazy-panels.tsx, so none of this is first-load JS.
  */
 import React from "react"
-import { KanbanSquare, ListChecks, Plus, Settings, X } from "lucide-react"
+import { Plus, X } from "lucide-react"
 import { ProjectListView, DefaultListMark } from "@/components/projects/ProjectListView"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { SORT_BY_OPTIONS } from "@/components/list-settings/filter-options"
+import { ProjectSortAndFiltersPopover } from "@/components/projects/ProjectSortAndFiltersPopover"
+import { ListSettingsButton, ListSortFiltersButton, ListViewToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
+import { inListsFilterListId } from "@/lib/in-lists-filter"
 import {
   askNewTaskListId,
   askProjectView,
@@ -149,6 +150,7 @@ export function ProjectBoard({
   const columns = React.useMemo(() => getProjectBoardColumns(customStates), [customStates])
   const { listIds, view = NO_SAVED_VIEW, loaded, saveFailed, save, saveView } = useProjectBoardRows(projectId)
   const [groupOpen, setGroupOpen] = React.useState(false)
+  const [sortFiltersOpen, setSortFiltersOpen] = React.useState(false)
   const [settingsListId, setSettingsListId] = React.useState<string | null>(null)
   // The same fields as Settings → Projects: the colour comes from the loaded project.
   const loadedProject = useLoadedProjects().find(project => project.id === projectId)
@@ -188,6 +190,8 @@ export function ProjectBoard({
   )
   const mode = view.viewMode ?? answer?.viewMode ?? (wide ? "board" : "list")
   const sortBy = view.sortBy ?? answer?.sortBy ?? (wide ? PROJECT_LIST_SORT : null)
+  // The view's own "in lists" pick: one of the project's lists, or none (spec rule 4).
+  const projectListFilter = inListsFilterListId(view.filterInLists) ? view.filterInLists ?? null : null
   const defaultListId = view.defaultListId ?? answer?.defaultListId ?? rows[0]?.id ?? null
   const newTaskListId = React.useMemo(
     () => (coreReady
@@ -311,65 +315,27 @@ export function ProjectBoard({
     >
       {/* No project-name heading: TaskManagerHeader already names the project (ADEV-63). */}
       <div className="flex flex-wrap items-center justify-end gap-3 border-b theme-border px-4 py-3">
+        {/* The list header's own controls (ADEV-832): its List/Board toggle, its funnel, its gear. */}
         <div className="flex shrink-0 items-center gap-2" data-testid="project-view-controls">
-        <div className="flex rounded-md border theme-border theme-bg-secondary p-0.5" role="group" aria-label={t("projectMode.viewSwitch")} data-testid="project-view-switch">
-          {([["list", ListChecks, t("lists.list")], ["board", KanbanSquare, t("viewRotator.board")]] as const).map(([segment, Icon, label]) => (
-            <Button
-              key={segment}
-              type="button"
-              size="sm"
-              variant={mode === segment ? "default" : "ghost"}
-              className="h-8 gap-1.5 px-2.5"
-              aria-pressed={mode === segment}
-              title={label}
-              data-segment={segment}
-              onClick={() => { if (mode !== segment) void saveView({ viewMode: segment }) }}
-            >
-              <Icon className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">{label}</span>
-            </Button>
-          ))}
-        </div>
-        <Select value={sortBy ?? "auto"} onValueChange={value => void saveView({ sortBy: value })}>
-          <SelectTrigger className="h-8 w-auto gap-1 text-sm" aria-label={t("listSettings.sortBy")} data-testid="project-view-sort">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {/* List is a sort only here: it groups the project by its lists (ADEV-710). */}
-            <SelectItem value={PROJECT_LIST_SORT}>{t("lists.list")}</SelectItem>
-            {SORT_BY_OPTIONS.filter(option => !option.requiresPolicy).map(option => (
-              <SelectItem key={option.value} value={option.value}>{option.labelKey ? t(option.labelKey) : option.label}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-        <Select
-          value={view.filterInLists?.startsWith("list:") ? view.filterInLists : "all"}
-          onValueChange={value => void saveView({ filterInLists: value === "all" ? null : value })}
-        >
-          <SelectTrigger className="h-8 w-auto gap-1 text-sm" aria-label={t("projectMode.filterAllLists")} data-testid="project-view-list-filter">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">{t("projectMode.filterAllLists")}</SelectItem>
-            {rows.map(row => (
-              <SelectItem key={row.id} value={`list:${row.id}`}>{row.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          <ListViewToggle
+            hasProjectBoard
+            taskViewMode={mode}
+            onTaskViewModeChange={segment => { if (mode !== segment) void saveView({ viewMode: segment }) }}
+            isSearching={false}
+          />
+          <ListSortFiltersButton filtersOn={Boolean(projectListFilter)} onOpen={() => setSortFiltersOpen(true)} />
+          {canEditSettings && (
+            <ListSettingsButton
+              list={null}
+              label={t("projectMode.boardSettings")}
+              testId="project-board-settings"
+              onOpen={openGear}
+            />
+          )}
         </div>
         <div className="flex shrink-0 items-center gap-2">
         {canEditSettings && (
           <>
-            <Button
-              variant="outline"
-              size="sm"
-              aria-label={t("projectMode.boardSettings")}
-              title={t("projectMode.boardSettings")}
-              data-testid="project-board-settings"
-              onClick={openGear}
-            >
-              <Settings className="h-4 w-4" aria-hidden="true" />
-            </Button>
             <ProjectGroupDialog
               projectId={projectId}
               projectName={loadedProject?.name ?? projectName}
@@ -657,6 +623,17 @@ export function ProjectBoard({
         />
       )}
       {completion.dialog}
+      {sortFiltersOpen && (
+        <ProjectSortAndFiltersPopover
+          open
+          onOpenChange={setSortFiltersOpen}
+          sortBy={sortBy ?? "auto"}
+          onSortByChange={value => void saveView({ sortBy: value })}
+          filterInLists={projectListFilter}
+          onFilterInListsChange={value => void saveView({ filterInLists: value })}
+          projectLists={rows}
+        />
+      )}
       {listSettings && settingsList && currentUser && (
         <ListSettingsPopover
           key={`project-list-settings-${settingsList.id}`}
