@@ -179,7 +179,7 @@ export function TaskManagerHeader({
         const parts = fullText.split(/(!!!|!!|!|○)/)
 
         return (
-          <span className="text-base font-medium tracking-tight truncate inline-block max-w-full">
+          <span className="list-header-title tracking-tight truncate inline-block max-w-full">
             {parts.map((part, index) => {
               // Check if this part is priority marks
               if (part === '!!!') {
@@ -198,9 +198,9 @@ export function TaskManagerHeader({
       }
     }
 
-    // Default rendering without colors
+    // Default rendering without colors. iOS's headline, 17/600 (ADEV-842 L11).
     return (
-      <span className="text-base font-medium tracking-tight truncate inline-block max-w-full">
+      <span className="list-header-title tracking-tight truncate inline-block max-w-full">
         {fullText}
       </span>
     )
@@ -351,15 +351,16 @@ export function TaskManagerHeader({
     <div ref={headerRef} className={headerClasses}>
       {(
         // Mobile/Narrow Desktop List View: Unified flex layout with hamburger menu
-        <div className="flex items-center justify-between w-full max-w-full min-h-hit-target">
-          {/* Left: Hamburger button with large tap target, aligned with task checkboxes.
-              The hamburger stays put across mobile list / task / chat panes. */}
-          <div className="shrink-0">
+        <div className="flex items-center justify-between gap-row-gap w-full max-w-full min-h-hit-target">
+          {/* Left: Hamburger button with large tap target, centred over the task checkboxes
+              in a leading-control column (DS39, ADEV-842). The hamburger stays put across
+              mobile list / task / chat panes. */}
+          <div className="list-header-leading">
             <Button
               variant="ghost"
               size="sm"
               onClick={toggleMobileSidebar}
-              className="pl-1.5 pr-1 py-3 min-w-hit-target min-h-hit-target"
+              className="shrink-0 p-0 min-w-hit-target min-h-hit-target"
               data-hamburger-button
               onDragEnter={(event) => {
                 if (!isTaskDragActive) return

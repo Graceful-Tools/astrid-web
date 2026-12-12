@@ -325,18 +325,16 @@ export function QuickAdd({
                   className="w-leading-control h-leading-control"
                 />
               ) : (
-                // Other user: Show avatar with priority border
-                <div
-                  className="w-leading-control h-leading-control rounded-lg flex items-center justify-center"
-                  style={{ border: `2px solid ${priorityColor}` }}
+                // Other user: their face fills the square, priority border, as the rows draw it (ADEV-842 L15)
+                <Avatar
+                  className="w-leading-control h-leading-control rounded-lg border-2"
+                  style={{ borderColor: priorityColor }}
                 >
-                  <Avatar className="w-6 h-6">
-                    <AvatarImage src={selectedAssignee.image || undefined} alt={selectedAssignee.name || t('tasks.assignee')} />
-                    <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                      {getInitials(selectedAssignee.name, selectedAssignee.email)}
-                    </AvatarFallback>
-                  </Avatar>
-                </div>
+                  <AvatarImage src={selectedAssignee.image || undefined} alt={selectedAssignee.name || t('tasks.assignee')} />
+                  <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-lg">
+                    {getInitials(selectedAssignee.name, selectedAssignee.email)}
+                  </AvatarFallback>
+                </Avatar>
               )}
             </button>
 
@@ -348,8 +346,7 @@ export function QuickAdd({
                 value={quickTaskInput}
                 onChange={(e) => setQuickTaskInput(e.target.value)}
                 onKeyDown={handleKeyDown}
-                className="w-full px-3 py-2 text-base rounded-lg resize-none overflow-hidden
-                  bg-theme-tertiary
+                className="quick-add-field w-full text-base resize-none overflow-hidden
                   text-theme-primary
                   placeholder:text-theme-muted
                   focus:outline-hidden focus:ring-2 focus:ring-brand focus:bg-theme-surface
