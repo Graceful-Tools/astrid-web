@@ -110,6 +110,7 @@
     "comments": "評論",
     "attachments": "附件",
     "subtasks": "子任務",
+    "parentTask": "父任務",
     "tags": "標籤",
     "completed": "已完成",
     "incomplete": "待辦",

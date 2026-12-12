@@ -121,6 +121,8 @@ export interface RichTextInputProps {
   accept?: string
   /** Whether the input is currently submitting */
   isSending?: boolean
+  /** Task detail composer: a bordered field at body size and a bare send glyph, as iOS (ADEV-849 C8) */
+  card?: boolean
 }
 
 // ─── Component ────────────────────────────────────────────────────
@@ -149,6 +151,7 @@ export const RichTextInput = React.memo(function RichTextInput({
   className = '',
   accept = 'image/*,video/*,.pdf,.doc,.docx,.txt,.zip',
   isSending = false,
+  card = false,
 }: RichTextInputProps) {
   const { t } = useTranslations()
   // The latest `t` for callbacks: it is a new function every render, and listing it would re-create them.
@@ -483,7 +486,7 @@ export const RichTextInput = React.memo(function RichTextInput({
             <div
               ref={backdropRef}
               aria-hidden
-              className="absolute inset-0 rounded-xl px-3 py-2 text-sm leading-5 whitespace-pre-wrap wrap-break-word overflow-hidden pointer-events-none composer-input-max"
+              className={`absolute inset-0 rounded-xl px-3 py-2 ${card ? 'composer-field border-transparent' : 'text-sm'} leading-5 whitespace-pre-wrap wrap-break-word overflow-hidden pointer-events-none composer-input-max`}
               dangerouslySetInnerHTML={{ __html: highlightHtml }}
             />
           )}
@@ -499,7 +502,9 @@ export const RichTextInput = React.memo(function RichTextInput({
             disabled={disabled}
             rows={1}
             spellCheck={!showOverlay}
-            className={`w-full resize-none rounded-xl px-3 py-2 text-sm leading-5 h-9 theme-bg-secondary border-0 outline-hidden focus:ring-1 focus:ring-brand scrollbar-hide composer-input-max caret-current ${
+            className={`w-full resize-none rounded-xl px-3 py-2 leading-5 h-9 outline-hidden focus:ring-1 focus:ring-brand scrollbar-hide composer-input-max caret-current ${
+              card ? 'composer-field' : 'text-sm theme-bg-secondary border-0'
+            } ${
               showOverlay ? 'text-transparent' : 'theme-text-primary'
             }`}
           />
@@ -515,6 +520,16 @@ export const RichTextInput = React.memo(function RichTextInput({
               title={t("richTextInput.timer")}
             >
               <Timer className="w-4 h-4" />
+            </button>
+          ) : card ? (
+            <button
+              onClick={onSend}
+              disabled={!canSend}
+              className="shrink-0 h-9 w-9 flex items-center justify-center rounded-full text-brand hover:text-brand-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              title={t("actions.send")}
+              aria-label={t("actions.send")}
+            >
+              <Send className="w-5 h-5" />
             </button>
           ) : (
             <button

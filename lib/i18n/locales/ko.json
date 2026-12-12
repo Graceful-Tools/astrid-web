@@ -110,6 +110,7 @@
     "comments": "댓글",
     "attachments": "첨부 파일",
     "subtasks": "하위 작업",
+    "parentTask": "상위 작업",
     "tags": "태그",
     "completed": "완료",
     "incomplete": "할 일",

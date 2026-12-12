@@ -110,6 +110,7 @@
     "comments": "Comentários",
     "attachments": "Anexos",
     "subtasks": "Subtarefas",
+    "parentTask": "Tarefa principal",
     "tags": "Tags",
     "completed": "Concluída",
     "incomplete": "A fazer",
