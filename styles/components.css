@@ -648,6 +648,12 @@ html, body {
   min-height: var(--empty-column-min-height);
 }
 
+/* A card dragged over an empty column hides its message (ADEV-838 B12, iOS isTargeted). Hidden,
+   not unmounted: the node stays under the pointer, so the drag keeps its drop target. */
+.board-column[data-drag-target] .board-column-empty {
+  opacity: 0;
+}
+
 .task-row-selected {
   /* A crisp accent-blue border, as the Mac app draws it (AWTD-1084). An inset
      outline rather than a wider border, so selecting a row does not shift it;

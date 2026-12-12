@@ -99,13 +99,41 @@ describe("ADEV-838 B12: the empty column", () => {
   it("hides the message while a card is dragged over the column, and brings it back after", () => {
     renderColumn()
     const column = screen.getByTestId("column")
+    const message = screen.getByTestId("empty-state")
     fireEvent.dragEnter(column)
-    expect(screen.queryByTestId("empty-state")).toBeNull()
+    expect(column.getAttribute("data-drag-target")).toBe("true")
     fireEvent.dragLeave(column)
-    expect(screen.getByTestId("empty-state")).toBeTruthy()
+    expect(column.hasAttribute("data-drag-target")).toBe(false)
     fireEvent.dragEnter(column)
     fireEvent.drop(column)
+    expect(column.hasAttribute("data-drag-target")).toBe(false)
+    // The same node throughout: unmounting it under the pointer lost Chromium's drop (e2e, Waiting).
+    expect(screen.getByTestId("empty-state")).toBe(message)
+    expect(rule(".board-column[data-drag-target] .board-column-empty")).toMatch(/opacity:\s*0/)
+  })
+
+  it("keeps the message mounted while targeted, so the drop still lands", () => {
+    renderColumn()
+    const column = screen.getByTestId("column")
+    fireEvent.dragEnter(screen.getByTestId("empty-state"))
     expect(screen.getByTestId("empty-state")).toBeTruthy()
+    expect(column.getAttribute("data-drag-target")).toBe("true")
+  })
+
+  it("is targeted by a phone's long-press drag, which fires no native drag events", () => {
+    const { rerender } = renderColumn(READY, { isTouchDragTarget: true })
+    expect(screen.getByTestId("column").getAttribute("data-drag-target")).toBe("true")
+    rerender(
+      <BoardColumn
+        column={READY}
+        tasks={[]}
+        renderCard={() => null}
+        testId="column"
+        onDrop={() => {}}
+        isTouchDragTarget={false}
+      />,
+    )
+    expect(screen.getByTestId("column").hasAttribute("data-drag-target")).toBe(false)
   })
 })
 
@@ -118,6 +146,17 @@ describe("ADEV-838 B7: the Done-since trigger", () => {
     const current = screen.getAllByTestId("board-done-since-current")
     expect(current).toHaveLength(1)
     expect(screen.getByTestId("board-done-since-all_time").contains(current[0])).toBe(true)
+  })
+
+  it("tells assistive technology which choice is current", () => {
+    render(<BoardDoneSincePicker count={3} since={{ kind: "all_time" }} onChange={() => {}} />)
+    fireEvent.keyDown(screen.getByTestId("board-done-since-trigger"), { key: "Enter" })
+    const allTime = screen.getByTestId("board-done-since-all_time")
+    expect(allTime.getAttribute("role")).toBe("menuitemradio")
+    expect(allTime.getAttribute("aria-checked")).toBe("true")
+    const pickDate = screen.getByTestId("board-done-since-pick-date")
+    expect(pickDate.getAttribute("role")).toBe("menuitemradio")
+    expect(pickDate.getAttribute("aria-checked")).toBe("false")
   })
 })
 

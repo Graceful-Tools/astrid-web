@@ -103,6 +103,8 @@ interface BoardColumnProps {
   onDoneSinceChange?: (next: DoneSince) => void
   onDrop: (event: React.DragEvent<HTMLDivElement>) => void
   onDragOver?: (event: React.DragEvent<HTMLDivElement>) => void
+  /** A phone's long-press drag is over this column; it fires no native drag events (ADEV-838 B12). */
+  isTouchDragTarget?: boolean
   /** The quick-add bar's target; Done never has one. */
   quickAdd?: {
     listId: string | undefined
@@ -129,6 +131,7 @@ export function BoardColumn({
   onDoneSinceChange,
   onDrop,
   onDragOver,
+  isTouchDragTarget = false,
   quickAdd,
 }: BoardColumnProps) {
   const { t } = useTranslations()
@@ -159,7 +162,7 @@ export function BoardColumn({
       data-testid={testId}
       data-column-index={columnIndex}
       data-column-kind={column.kind}
-      data-drag-target={isDragTarget ? "true" : undefined}
+      data-drag-target={isDragTarget || isTouchDragTarget ? "true" : undefined}
       // No outline, header divider or add-field divider: iOS draws none (ADEV-838 B1).
       className={`board-column flex h-full snap-start min-h-0 flex-col theme-bg-secondary ${
         isOneColumn ? "w-full shrink-0" : "board-column-shared flex-1"
@@ -210,7 +213,10 @@ export function BoardColumn({
         className={bodyClassName}
         testId={bodyTestId}
         renderCard={renderCard}
-        emptyState={isDragTarget ? null : (
+        // Kept mounted while targeted and hidden by CSS ([data-drag-target]): unmounting the node
+        // under the pointer on dragenter made Chromium drop the drag's target, so a drop with no
+        // further move never fired (ADEV-838, e2e project-status-board into Waiting).
+        emptyState={(
           <AstridEmptyState
             listType="default"
             listName={list?.name}

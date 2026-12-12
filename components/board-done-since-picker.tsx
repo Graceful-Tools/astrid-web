@@ -75,6 +75,9 @@ export function BoardDoneSincePicker({ count, since, onChange }: {
             <DropdownMenuItem
               key={preset.kind}
               data-testid={`board-done-since-${preset.kind}`}
+              // The check is decorative; the role says which choice is current (ADEV-838 B7).
+              role="menuitemradio"
+              aria-checked={since.kind === preset.kind}
               onSelect={() => onChange(preset)}
             >
               <ChoiceCheck shown={since.kind === preset.kind} />
@@ -82,13 +85,23 @@ export function BoardDoneSincePicker({ count, since, onChange }: {
             </DropdownMenuItem>
           ))}
           <DropdownMenuSeparator />
-          <DropdownMenuItem data-testid="board-done-since-pick-date" onSelect={() => setCalendarOpen(true)}>
+          <DropdownMenuItem
+            data-testid="board-done-since-pick-date"
+            role="menuitemradio"
+            aria-checked={since.kind === "date"}
+            onSelect={() => setCalendarOpen(true)}
+          >
             {/* A picked day names itself, checked, as iOS's menu does. */}
             <ChoiceCheck shown={since.kind === "date"} />
             {since.kind === "date" ? period : t("board.doneSince.pickDate")}
           </DropdownMenuItem>
           <DropdownMenuSeparator />
-          <DropdownMenuItem data-testid="board-done-since-all_time" onSelect={() => onChange({ kind: "all_time" })}>
+          <DropdownMenuItem
+            data-testid="board-done-since-all_time"
+            role="menuitemradio"
+            aria-checked={since.kind === "all_time"}
+            onSelect={() => onChange({ kind: "all_time" })}
+          >
             <ChoiceCheck shown={since.kind === "all_time"} />
             {t("board.doneSince.allTime")}
           </DropdownMenuItem>
