@@ -25,6 +25,7 @@
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE, WAITING_STATUS_ROLE } from '@/lib/task-status'
+import { BLOCKER_CLEARED_SELECT, isBlockerCleared } from '@/lib/task-dependencies'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { hasWaitCondition, waitingSettle, type SettleAction, type Settlement } from '@/lib/waiting-rules'
 import { backfillModeFrom, nativeEnforcementFrom, settleModeFrom, type JobMode, type NativeEnforcement } from '@/lib/waiting-enforcement'
@@ -78,7 +79,7 @@ interface Candidate {
   completed: boolean
   /** The holder a handoff remembered (AWTD-1686, R8): a wake gives the task back to them. */
   handoffReturnAssigneeId?: string | null
-  blockedBy: Array<{ blockingTaskId: string; blockingTask: { completed: boolean } | null }>
+  blockedBy: Array<{ blockingTaskId: string; blockingTask: { completed: boolean; statusRole?: string | null } | null }>
   /** Its latest marker comment is a current AWAITING-DEPLOY (lib/ready-queue-scope.ts). */
   awaitingDeploy?: boolean
 }
@@ -92,7 +93,8 @@ export function planTask(
   now: Date,
   nativeEnforcement: NativeEnforcement,
 ): { settle?: { settlement: Settlement; heldForBackfill: boolean }; backfill?: BackfillAction } {
-  const blockers = task.blockedBy.map(row => ({ id: row.blockingTaskId, completed: Boolean(row.blockingTask?.completed) }))
+  // `completed` here means cleared: done, or in Testing (ADEV-852).
+  const blockers = task.blockedBy.map(row => ({ id: row.blockingTaskId, completed: isBlockerCleared(row.blockingTask) }))
   const plan: ReturnType<typeof planTask> = {}
   // Awaiting its own deploy (R6): Doing, assignee kept. The settle never touches it — waking it to
   // Ready or resolving it to Inbox would hand finished work back to the queue.
@@ -214,7 +216,7 @@ export async function runWaitingSettleJob(args: {
         assigneeId: true,
         completed: true,
         handoffReturnAssigneeId: true,
-        blockedBy: { select: { blockingTaskId: true, blockingTask: { select: { completed: true } } } },
+        blockedBy: { select: { blockingTaskId: true, blockingTask: { select: BLOCKER_CLEARED_SELECT } } },
       },
       orderBy: { id: 'asc' },
       take: PAGE,

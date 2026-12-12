@@ -39,6 +39,7 @@ import type { TaskEventInput, TaskEventKind } from '@/lib/task-events'
 import { rescheduleRemindersForUpdate } from '@/lib/reminder-scheduling'
 import { remindersNeedRescheduling, type ReminderTaskFields } from '@/lib/reminder-reschedule-rule'
 import { invalidateUserStats } from '@/lib/user-stats'
+import { isBlockerCleared } from '@/lib/task-dependencies'
 
 const log = createLogger('services.task-update-deferred-effects')
 
@@ -94,9 +95,12 @@ export function planTaskUpdatedJob(args: {
 
   // A blocker's completion decides other tasks' lanes, in BOTH directions:
   // completing unblocks its dependents, reopening re-blocks the ones still in
-  // Ready (AWTD-1002).
-  if (existingTask.completed !== task.completed) {
-    payload.dependents = { blockerCompleted: !!task.completed }
+  // Ready (AWTD-1002). Reaching Testing clears it as completing does (ADEV-852), so Testing → Done
+  // changes nothing for its dependents.
+  const clearedBefore = isBlockerCleared(existingTask)
+  const clearedAfter = isBlockerCleared(task)
+  if (clearedBefore !== clearedAfter) {
+    payload.dependents = { blockerCompleted: clearedAfter }
     hasWork = true
   }
 
