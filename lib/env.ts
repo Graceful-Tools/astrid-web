@@ -217,6 +217,7 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'GITHUB_REPOSITORY', scope: 'tooling', description: 'Actions owner/repo; claim-next lists its open PRs to skip tasks already in one (ADEV-310).' },
   { name: 'GITHUB_RUN_ID', scope: 'tooling', description: 'Actions run id; excludes the current run when restoring retained worker state.' },
   { name: 'GITHUB_STEP_SUMMARY', scope: 'tooling', description: 'Actions job-summary file; check-playwright-flaky appends the flaky-test table (ADEV-298).' },
+  { name: 'GITHUB_EVENT_PATH', scope: 'tooling', description: 'Actions event payload file; land-dependabot reads the ship chain depth from it so a follow-up pass stays under CHAIN_LIMIT.' },
   { name: 'GITHUB_OUTPUT', scope: 'tooling', description: 'Actions step-output file; land-and-deploy sets more=true so agent-ship chains another run (ADEV-265).' },
   { name: 'RUNNER_TEMP', scope: 'tooling', description: 'Actions temporary directory for downloading validated cloud wake-state artifacts.' },
   { name: 'GITHUB_SYNC_CLIENT_ID', scope: 'optional', description: 'OAuth app (scope: repo) for two-way GitHub Issues sync — separate from the GitHub App.' },

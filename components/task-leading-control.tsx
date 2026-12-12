@@ -3,6 +3,7 @@
 import React from "react"
 
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { getInitials } from "@/components/ui/profile-image"
 import { TaskCheckbox } from "@/components/task-checkbox"
 import { useTranslations } from "@/lib/i18n/client"
 import {
@@ -187,8 +188,9 @@ function AssigneePhoto({
   return (
     <Avatar className={className} style={style}>
       <AvatarImage src={assignee?.image || undefined} />
-      <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-lg">
-        {assignee?.name?.slice(0, 2) || assignee?.email?.slice(0, 2) || '?'}
+      {/* Initials in semibold, not the name's first two letters (ADEV-835, register DS38). */}
+      <AvatarFallback className="text-xs font-semibold bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-lg">
+        {getInitials(assignee?.name || assignee?.email)}
       </AvatarFallback>
     </Avatar>
   )

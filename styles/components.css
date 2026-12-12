@@ -140,6 +140,13 @@
      density setting; the input decides, as it does for the radii above. */
   --row-min-height: var(--astrid-layout-compact-row-min-height);
 
+  /* A row's title and padding, as iOS draws them (ADEV-835, audit ADEV-824
+     L1 and L4): type.<density>.row-title and layout.<density>.row-padding-*. */
+  --row-title-size: var(--astrid-type-compact-row-title-size);
+  --row-title-weight: var(--astrid-type-compact-row-title-weight);
+  --row-padding-x: var(--astrid-layout-compact-row-padding-x);
+  --row-padding-y: var(--astrid-layout-compact-row-padding-y);
+
   /* The board (astrid-core register DS34-DS36, docs/specs/DESIGN_SYSTEM.md →
      Board column, Board card, Empty column), compact with a pointer and
      comfortable on touch. Compact is one surface, so it has no wall. */
@@ -333,8 +340,9 @@ html, body {
 .task-card {
   @apply border;
   border-radius: var(--row-radius);
-  box-shadow: var(--astrid-shadow-sm);
+  /* No shadow: iOS draws a row with its hairline only (ADEV-835, audit L5). */
   min-height: var(--row-min-height);
+  padding: var(--row-padding-y) var(--row-padding-x);
   /* The selection border, switched off. .task-row-selected only turns its
      style on — see there for why (AWTD-1085). */
   outline: var(--selection-outline-width) none var(--selection-outline-color);
@@ -587,6 +595,10 @@ html, body {
     --board-column-radius: var(--astrid-layout-comfortable-board-column-radius);
     --detail-panel-radius: var(--astrid-layout-comfortable-detail-panel-radius);
     --row-min-height: var(--astrid-layout-comfortable-row-min-height);
+    --row-title-size: var(--astrid-type-comfortable-row-title-size);
+    --row-title-weight: var(--astrid-type-comfortable-row-title-weight);
+    --row-padding-x: var(--astrid-layout-comfortable-row-padding-x);
+    --row-padding-y: var(--astrid-layout-comfortable-row-padding-y);
     --board-column-min-width: var(--astrid-layout-comfortable-board-column-min-width);
     --board-column-gap: var(--astrid-layout-comfortable-board-column-gap);
     --board-column-wall: var(--astrid-layout-comfortable-board-column-wall);
@@ -650,6 +662,8 @@ html, body {
 .task-title {
   @apply flex-1 min-w-0 break-words;
   overflow-wrap: anywhere;
+  font-size: var(--row-title-size);
+  font-weight: var(--row-title-weight);
 }
 
 .task-title-completed {
@@ -978,7 +992,8 @@ html, body {
 }
 
 .mobile-task-item {
-  @apply p-4 transition-colors active:bg-gray-50 dark:active:bg-gray-800;
+  /* Padding comes from .task-card's row-padding tokens (ADEV-835). */
+  @apply transition-colors active:bg-gray-50 dark:active:bg-gray-800;
 }
 
 .mobile-task-list-container {

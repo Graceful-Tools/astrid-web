@@ -46,10 +46,10 @@ describe('BoardStatePicker (ADEV-158)', () => {
 })
 
 describe('MarkDoneQuickSetRow (ADEV-158)', () => {
-  const base = { priority: 0, completed: false, onToggleComplete: vi.fn(), onCancel: vi.fn() }
+  const base = { priority: 0, completed: false, onToggleComplete: vi.fn() }
 
   it("your own task: one row on the secondary surface with the checkbox", () => {
-    render(<MarkDoneQuickSetRow {...base} asksBeforeCompleting={false} />)
+    render(<MarkDoneQuickSetRow {...base} />)
 
     const row = screen.getByTestId('task-options-complete')
     expect(row.className).toContain('bg-secondary')
@@ -57,15 +57,14 @@ describe('MarkDoneQuickSetRow (ADEV-158)', () => {
     expect(screen.getByTestId('task-options-complete-icon')).toBeTruthy()
   })
 
-  it("someone else's task: one muted line and no title", () => {
-    render(
-      <MarkDoneQuickSetRow {...base} asksBeforeCompleting holderLine="Assigned to Sam" />,
-    )
+  it("someone else's task: the same row with one muted line and no title (ADEV-823)", () => {
+    render(<MarkDoneQuickSetRow {...base} note="Assigned to Sam" />)
 
     const line = screen.getByTestId('task-options-complete-holder')
     expect(line).toHaveTextContent('Assigned to Sam')
     expect(line.className).toContain('text-theme-muted')
     expect(screen.queryByText('tasks.confirmCompleteTitle')).toBeNull()
-    expect(screen.queryByTestId('task-options-complete-icon')).toBeNull()
+    expect(screen.getByTestId('task-options-complete-icon')).toBeTruthy()
+    expect(screen.getByTestId('task-options-complete')).toContainElement(line)
   })
 })

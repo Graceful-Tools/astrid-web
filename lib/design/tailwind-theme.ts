@@ -255,6 +255,8 @@ export const semanticColors = {
   warning: status('warning'),
   info: status('info'),
   overdue: token('astrid-overdue'),
+  /** A switch's thumb: white in every theme, as on iOS (astrid-core `control-thumb`, register DS42). */
+  'control-thumb': token('astrid-control-thumb'),
   /** `bg-agent-bubble` behind an agent's message; `border-agent` and a dot are the agent's fill. As text, `inkColors.agent`. */
   agent: { DEFAULT: token('astrid-agent'), bubble: token('astrid-agent-bubble') },
   /**
@@ -338,6 +340,7 @@ export const THEME_VOCABULARY: string[] = [
     `border-${name}`,
   ]),
   'text-overdue',
+  'bg-control-thumb',
   'bg-agent-bubble',
   'text-agent',
   'bg-agent',

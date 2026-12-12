@@ -43,7 +43,7 @@ describe('TaskLeadingControl (task 2bb1b196)', () => {
   it('renders the assignee mark, not a checkbox, when the task is someone else\'s', () => {
     renderControl({ assigneeId: 'other', assignee: { name: 'Ada Lovelace' } })
 
-    expect(screen.getByText('Ad')).toBeInTheDocument()
+    expect(screen.getByText('AL')).toBeInTheDocument()
     expect(screen.queryByTestId('task-checkbox-art')).not.toBeInTheDocument()
   })
 
@@ -82,7 +82,7 @@ describe('TaskLeadingControl (task 2bb1b196)', () => {
   it('ADEV-425: draws initials on the accent fill in accent-text (core DS38)', () => {
     renderControl({ assigneeId: 'other', assignee: { name: 'Ada Lovelace' } })
 
-    const initials = screen.getByText('Ad')
+    const initials = screen.getByText('AL')
     expect(initials.className).toContain('bg-[rgb(var(--theme-accent))]')
     expect(initials.className).toContain('text-[rgb(var(--theme-accent-text))]')
     expect(initials.className).not.toContain('bg-theme-active')
