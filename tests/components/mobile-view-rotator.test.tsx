@@ -89,10 +89,12 @@ describe('one-column header view rotator (AWTD-1183)', () => {
     expect(onTaskViewModeChange).not.toHaveBeenCalled()
   })
 
-  it('leaves the wider List/Board control alone', () => {
+  it('draws the wider List/Board control for a pointer and the rotator for touch (ADEV-850, B13)', () => {
     renderToggle({ isOneColumn: false })
-    expect(screen.getByTestId('header-list-board-toggle')).toBeInTheDocument()
-    expect(screen.queryByTestId('header-view-rotator')).not.toBeInTheDocument()
-    expect(screen.getAllByRole('button')).toHaveLength(2)
+    const toggle = screen.getByTestId('header-list-board-toggle')
+    expect(toggle.className).toContain('[@media(pointer:coarse)]:hidden')
+    const rotator = screen.getByTestId('header-view-rotator')
+    expect(rotator.className).toContain('[@media(pointer:coarse)]:inline-flex')
+    expect(rotator).toHaveAttribute('data-next', 'board')
   })
 })
