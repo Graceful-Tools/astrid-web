@@ -31,7 +31,7 @@ import React from "react"
 import { Plus, X } from "lucide-react"
 import { ProjectListView, DefaultListMark } from "@/components/projects/ProjectListView"
 import { ProjectSortAndFiltersPopover } from "@/components/projects/ProjectSortAndFiltersPopover"
-import { ListSettingsButton, ListSortFiltersButton, ListViewToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
+import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ProjectHeaderSidebarToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
 import { setProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { inListsFilterListId } from "@/lib/in-lists-filter"
 import {
@@ -329,6 +329,8 @@ export function ProjectBoard({
     >
       {/* No project-name heading: TaskManagerHeader already names the project (ADEV-63). */}
       <div className="flex flex-wrap items-center justify-end gap-3 border-b theme-border px-4 py-3">
+        {/* Reopens a hidden sidebar; the drawer's header has its own hamburger (ADEV-904). */}
+        {!headerHasControls && <ProjectHeaderSidebarToggle />}
         {/* The list header's own controls (ADEV-832): its List/Board toggle, its funnel, its gear. */}
         <div className="flex shrink-0 items-center gap-2" data-testid="project-view-controls">
           <ListViewToggle
