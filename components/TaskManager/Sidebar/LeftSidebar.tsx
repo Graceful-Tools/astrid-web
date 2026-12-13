@@ -466,6 +466,7 @@ export function LeftSidebar({
               hidden={publicSharedHidden}
               onToggle={togglePublicShared}
               testId="sidebar-public-shared-lists-toggle"
+              typographyClassName={SECTION_HEADER}
             />
             {!publicSharedHidden && (<>
             <div className="space-y-1">
@@ -512,6 +513,7 @@ export function LeftSidebar({
               hidden={publicListsHidden}
               onToggle={togglePublicLists}
               testId="sidebar-public-lists-toggle"
+              typographyClassName={SECTION_HEADER}
             />
             {!publicListsHidden && (<>
             <div className="space-y-1">

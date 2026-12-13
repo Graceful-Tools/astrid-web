@@ -9,18 +9,20 @@ interface SidebarSectionHeaderProps {
   hidden: boolean
   onToggle: () => void
   testId: string
+  /** The sidebar's section-heading type style, so every heading reads alike. */
+  typographyClassName: string
 }
 
 /**
  * A sidebar section heading that hides and shows its rows (ADEV-889; core D79).
  * The whole heading row is the hit target, with the same chevron as a project section.
  */
-export function SidebarSectionHeader({ title, hidden, onToggle, testId }: SidebarSectionHeaderProps) {
+export function SidebarSectionHeader({ title, hidden, onToggle, testId, typographyClassName }: SidebarSectionHeaderProps) {
   const { t } = useTranslations()
   return (
     <button
       type="button"
-      className="mb-2 flex w-full items-center justify-between gap-1 px-2 text-left text-caption1 text-theme-secondary uppercase tracking-wide hover:theme-text-primary"
+      className={`${typographyClassName} mb-2 flex w-full items-center justify-between gap-1 px-2 text-left hover:theme-text-primary`}
       aria-expanded={!hidden}
       aria-label={t(hidden ? "navigation.showSection" : "navigation.hideSection", { name: title })}
       data-testid={testId}
