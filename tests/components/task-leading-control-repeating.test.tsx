@@ -90,10 +90,10 @@ describe('TaskLeadingControl repeating marks match iOS (AWTD-1579)', () => {
     renderControl({ ...other, repeating: true })
 
     const mark = screen.getByTestId('repeat-frame-mark')
-    expect(mark).toHaveClass('repeat-frame-mark', 'rounded-lg', 'overflow-hidden')
+    expect(mark).toHaveClass('repeat-frame-mark', 'rounded-[24%]', 'overflow-hidden')
     const avatar = screen.getByText('AL').parentElement!
     expect(mark).toContainElement(avatar)
-    expect(avatar).toHaveClass('h-full', 'w-full', 'rounded-lg')
+    expect(avatar).toHaveClass('h-full', 'w-full', 'rounded-[24%]')
     expect(avatar).not.toHaveClass('h-5')
     expect(avatar).not.toHaveClass('rounded-full')
   })
@@ -129,10 +129,17 @@ describe('TaskLeadingControl repeating marks match iOS (AWTD-1579)', () => {
     expect(frame.querySelector('.border-2')).toBeNull()
   })
 
+  it('ADEV-896: the "U" mark has a proportional radius, so the 17px board mark is not a circle', () => {
+    renderControl({ assigneeId: null })
+    const mark = screen.getByText(en.tasks.unassignedMark).parentElement!
+    expect(mark).toHaveClass('rounded-[24%]')
+    expect(mark).not.toHaveClass('rounded-lg')
+  })
+
   it('AWTD-1579: a one-off keeps the plain priority square', () => {
     renderControl(other)
     const avatar = screen.getByText('AL').parentElement!
-    expect(avatar).toHaveClass('w-leading-control', 'h-leading-control', 'rounded-lg', 'border-2')
+    expect(avatar).toHaveClass('w-leading-control', 'h-leading-control', 'rounded-[24%]', 'border-2')
     expect(screen.queryByTestId('repeat-frame-arrows')).not.toBeInTheDocument()
   })
 
