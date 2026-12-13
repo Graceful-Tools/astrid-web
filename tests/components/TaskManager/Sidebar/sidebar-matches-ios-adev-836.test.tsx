@@ -61,7 +61,7 @@ describe('ADEV-836 sidebar matches iOS', () => {
     const block = sidebarSource.slice(sidebarSource.indexOf('{/* My Tasks */}'), sidebarSource.indexOf('{/* Favorites */}'))
     expect(block).not.toContain('text-brand-foreground')
     expect(block).toContain('bg-theme-selected')
-    expect(block).toContain('ListFilter')
+    expect(block).not.toContain('ListFilter') // ADEV-907
     expect(block).toContain('my-tasks-dot')
     expect(block).toContain('<Pill')
   })

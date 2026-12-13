@@ -53,16 +53,16 @@ beforeEach(() => {
 describe('collapsible desktop sidebar (AWTD-1163)', () => {
   it('ADEV-487: collapses to a zero-width rail; the list header hamburger expands it again', () => {
     render(<><LeftSidebar {...props} /><ListHeaderSidebarToggle /></>)
-    expect(screen.getByText(/search/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
     expect(screen.queryByTestId('list-header-sidebar-toggle')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide sidebar' }))
-    expect(screen.queryByText(/search/i)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Search' })).toBeNull()
     expect(screen.getByTestId('sidebar-rail').className).toContain('w-0')
     expect(screen.getByTestId('sidebar-rail')).toBeEmptyDOMElement()
 
     fireEvent.click(screen.getByRole('button', { name: 'Show sidebar' }))
-    expect(screen.getByText(/search/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Search' })).toBeInTheDocument()
   })
 
   it('remembers the choice in this browser', () => {
