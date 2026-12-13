@@ -187,9 +187,13 @@ export function SecureAttachmentViewer({
         )}
       </div>
 
-      {/* Full Screen Modal - Optimized for iPad */}
+      {/* Full Screen Modal - Optimized for iPad. role="dialog" keeps the task panel outside-click
+          handler (TaskManagerView) from closing the task when this portaled overlay is dismissed (ADEV-883). */}
       {isModalOpen && typeof window !== 'undefined' && createPortal((
         <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={displayName}
           className="fixed inset-0 bg-black/75 flex items-center justify-center z-modal"
           onClick={() => setIsModalOpen(false)}
           onKeyDown={handleKeyDown}
