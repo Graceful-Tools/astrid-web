@@ -4,7 +4,7 @@ import { SettingsSecondPane } from "./TaskManager/SettingsSecondPane"
 import { CopyListButton } from "./TaskManager/CopyListButton"
 import { SkipToContentLink } from "./TaskManager/SkipToContentLink"
 import React, { memo } from "react"
-import { useLoadedProjects } from "@/hooks/use-loaded-projects"
+import { useAddListInProject } from "@/hooks/use-add-list-in-project"
 import { taskDetailPaneProps } from "./TaskManager/task-detail-pane-props"
 import { LazyBoardTaskCallout as BoardTaskCallout } from "./TaskManager/lazy-panels"
 import { TaskManagerHeader } from "./TaskManager/Header/TaskManagerHeader"
@@ -450,18 +450,7 @@ const TaskManagerView = memo(function TaskManagerView({
   hasProjectBoard,
 }: TaskManagerViewModel) {
   const [taskViewMode, setTaskViewMode] = React.useState<'list' | 'board'>('list')
-  // Add list inside a project opens the same modal as All Lists, with "Shared with" pre-filled
-  // to the project's members (ADEV-895); the created list joins the project.
-  const loadedProjects = useLoadedProjects()
-  const [addListProject, setAddListProject] = React.useState<{ id: string; memberEmails: string[] } | null>(null)
-  const openAddListInProject = (projectId: string) => {
-    const project = loadedProjects.find(candidate => candidate.id === projectId)
-    const me = effectiveSession?.user?.email?.toLowerCase()
-    const emails = [project?.owner?.email, ...(project?.members ?? []).map(member => member.user?.email)]
-      .filter((email): email is string => Boolean(email) && email?.toLowerCase() !== me)
-    setAddListProject({ id: projectId, memberEmails: Array.from(new Set(emails)) })
-    setShowAddListModal(true)
-  }
+  const { openAddListInProject, addListModalProps } = useAddListInProject(effectiveSession?.user?.email, setShowAddListModal, handleCreateList)
   // An open project board (AWTD-1660) lays the page out as a board too.
   const projectBoardOpen = Boolean(useSelectedProjectId())
   const isBoardMode = (hasProjectBoard && taskViewMode === 'board') || projectBoardOpen
@@ -1067,12 +1056,7 @@ const TaskManagerView = memo(function TaskManagerView({
 
       {/* Modals */}
       {showAddListModal && (
-        <LazyAddListModal
-          onClose={() => { setShowAddListModal(false); setAddListProject(null) }}
-          onCreateList={listData => handleCreateList(addListProject ? { ...listData, projectId: addListProject.id } : listData)}
-          initialMemberEmails={addListProject?.memberEmails}
-          currentUser={effectiveSession?.user}
-        />
+        <LazyAddListModal {...addListModalProps} currentUser={effectiveSession?.user} />
       )}
 
       {showPublicBrowser && (
