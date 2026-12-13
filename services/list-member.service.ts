@@ -31,6 +31,7 @@ import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import type { SseEventType } from '@/lib/sse-event-types'
+import { recordDeletion } from '@/lib/deletion-log'
 import { getListMemberIds } from '@/lib/list-member-utils'
 import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
 
@@ -267,6 +268,12 @@ export async function announceListMemberRemoved(args: {
 }): Promise<void> {
   const { list, member, actor } = args
   const recipients = audience(list)
+
+  // A delta sync carries no removal for a list the person can still read (a
+  // public list), so tell their clients it is gone (ADEV-902, ADEV-899). The
+  // audience is the removed person alone: nobody else lost the list. Never
+  // throws (recordDeletion swallows its own failures).
+  await recordDeletion('list', list.id, [member.id])
 
   await invalidateForMembershipChange(list, member.id)
 
