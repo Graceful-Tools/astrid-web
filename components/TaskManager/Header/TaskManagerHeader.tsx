@@ -8,6 +8,7 @@ import { ChatToggle } from "@/components/chat/ChatToggle"
 import { useTranslations } from "@/lib/i18n/client"
 import { isSystemListId } from "@/lib/list-permissions"
 import { useSelectedProjectName } from "@/hooks/use-selected-project"
+import { useProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { useMyTasksPreferences } from "@/hooks/useMyTasksPreferences"
 import { getMyTasksFilterText, getPriorityColorClass } from "@/lib/task-manager-utils"
 import { getMobileHeaderMode } from "@/lib/mobile-header-mode"
@@ -112,6 +113,8 @@ export function TaskManagerHeader({
   // A project board open (AWTD-1675): the header names the project, not the
   // list that was last selected underneath it.
   const projectName = useSelectedProjectName()
+  // The open project's own funnel and gear (ADEV-905); null until a board registers them.
+  const projectActions = useProjectHeaderActions()
 
   // Check if user can access settings for the selected list
   const selectedList = lists.find(list => list.id === selectedListId)
@@ -432,7 +435,38 @@ export function TaskManagerHeader({
             {/* Sort & Filters, beside the gear (AWTD-1356). A system list's single
                 button IS the funnel — its settings popover is a filter panel — so
                 this second one would be a duplicate there. */}
-            {activeView === 'list' && selectedListId && canAccessSettings && setShowSortFiltersFor
+            {projectName && projectActions && activeView === 'list' && (
+              <>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={(e) => { e.stopPropagation(); projectActions.openSortFilters() }}
+                  onMouseDown={(e) => e.stopPropagation()}
+                  className="p-2"
+                  data-sort-filters-button="true"
+                  aria-label={t('listSettings.sortAndFilters')}
+                  title={t('listSettings.sortAndFilters')}
+                >
+                  <Filter className={projectActions.filtersOn ? "w-5 h-5 text-primary" : "w-5 h-5"} />
+                </Button>
+                {projectActions.openSettings && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={(e) => { e.stopPropagation(); projectActions.openSettings?.() }}
+                    onMouseDown={(e) => e.stopPropagation()}
+                    className="p-2"
+                    data-settings-button="true"
+                    aria-label={t('projectMode.boardSettings')}
+                    title={t('projectMode.boardSettings')}
+                  >
+                    <Settings className="w-5 h-5" />
+                  </Button>
+                )}
+              </>
+            )}
+
+            {!projectName && activeView === 'list' && selectedListId && canAccessSettings && setShowSortFiltersFor
               && !isSystemListId(selectedListId) && (
               <Button
                 variant="ghost"
@@ -451,7 +485,7 @@ export function TaskManagerHeader({
               </Button>
             )}
 
-            {activeView === 'list' && selectedListId && canAccessSettings && (
+            {!projectName && activeView === 'list' && selectedListId && canAccessSettings && (
               <Button
                 variant="ghost"
                 size="sm"
