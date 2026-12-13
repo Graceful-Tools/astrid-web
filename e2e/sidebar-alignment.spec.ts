@@ -48,7 +48,7 @@ test.describe('Sidebar alignment (ADEV-893)', () => {
       // Left: every icon column starts at the same x, as does the logo.
       const columns = sidebar.getByTestId('sidebar-icon-column')
       const count = await columns.count()
-      expect(count).toBeGreaterThanOrEqual(2) // My Tasks, Add list (ADEV-907 removed the Search row)
+      expect(count).toBeGreaterThanOrEqual(1) // My Tasks; Search (ADEV-907) and Add list (ADEV-908) left the icon column
       const lefts: number[] = []
       for (let i = 0; i < count; i++) {
         if (await columns.nth(i).isVisible()) lefts.push(await edge(columns.nth(i), 'left'))
