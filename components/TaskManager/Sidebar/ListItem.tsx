@@ -2,9 +2,9 @@
 
 import React from "react"
 import { Button } from "@/components/ui/button"
-import { Globe, Users, Settings } from "lucide-react"
+import { Globe, Users } from "lucide-react"
 import { Pill } from "@/components/ui/pill"
-import { SidebarIconColumn, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
+import { SidebarIconColumn, SidebarCountSlot, SidebarTrailingIconSlot, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
 import { getListImageUrl, getConsistentDefaultImage } from "@/lib/default-images"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { PROJECT_BOARD_LIST_DRAG_TYPE } from "@/lib/project-board-list-drag"
@@ -20,7 +20,6 @@ interface ListItemProps {
   onTaskDragEnter?: (shiftKey: boolean) => void
   onTaskDragLeave?: () => void
   onTaskDragOver?: (shiftKey: boolean, listId: string) => void
-  onSettingsClick?: (listId: string) => void
   droppable?: boolean
   isDragActive?: boolean
   isDropTarget?: boolean
@@ -39,7 +38,6 @@ export function ListItem({
   onTaskDragEnter,
   onTaskDragLeave,
   onTaskDragOver,
-  onSettingsClick,
   droppable = false,
   isDragActive = false,
   isDropTarget = false,
@@ -147,32 +145,15 @@ export function ListItem({
           <div className="flex items-center space-x-2 shrink-0">
             {/* Privacy/sharing indicator - positioned to the right of the list name */}
             {(privacy === 'PUBLIC' || hasAdditionalMembers) && (
-              <div className="w-4 flex items-center justify-center">
+              <SidebarTrailingIconSlot>
                 {privacy === 'PUBLIC' ? (
                   <Globe className="w-4 h-4 text-brand" />
-                ) : hasAdditionalMembers ? (
+                ) : (
                   <Users className="w-4 h-4 text-success" />
-                ) : null}
-              </div>
+                )}
+              </SidebarTrailingIconSlot>
             )}
-            <Pill>{taskCount}</Pill>
-            {isMobile && onSettingsClick && (
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onSettingsClick(list.id)
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') { e.stopPropagation(); onSettingsClick(list.id) }
-                }}
-                className="p-1 rounded hover:bg-white/20 transition-colors cursor-pointer"
-                aria-label={`Settings for ${list.name}`}
-              >
-                <Settings className="w-3.5 h-3.5" />
-              </div>
-            )}
+            <SidebarCountSlot><Pill>{taskCount}</Pill></SidebarCountSlot>
           </div>
         </div>
       </Button>

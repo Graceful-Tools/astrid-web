@@ -6,6 +6,16 @@ export const SIDEBAR_SECTION_HEADER = "text-caption1 font-medium text-theme-seco
 /** Rows and the brand header share one left edge (20 px) and one right edge (ADEV-893). */
 export const SIDEBAR_ROW_PADDING = "px-2"
 
+/** Every row's task count sits in this slot, right-aligned, so counts and a section's chevron share one right edge (ADEV-893). */
+export function SidebarCountSlot({ children }: { children: React.ReactNode }) {
+  return <span className="w-8 shrink-0 flex items-center justify-end">{children}</span>
+}
+
+/** The second-from-right icon (shared/public marker, a project's +) sits in this slot: one column on every row (ADEV-893). */
+export function SidebarTrailingIconSlot({ children }: { children: React.ReactNode }) {
+  return <span className="w-4 shrink-0 flex items-center justify-center">{children}</span>
+}
+
 /** The sidebar's fixed icon column, as wide as the 28 px logo, so names line up on every row (ADEV-836, iOS ListRowView). */
 export function SidebarIconColumn({ children }: { children: React.ReactNode }) {
   return (
