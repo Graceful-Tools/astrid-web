@@ -30,6 +30,7 @@ import type { TaskList } from "@/types/task"
 import { ListItem } from "./ListItem"
 import { ListProjectMenu } from "./ListProjectMenu"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { SIDEBAR_SECTION_HEADER } from "./SidebarIconColumn"
 import { SidebarContextMenu } from "./SidebarContextMenu"
 
 interface ProjectsSectionProps {
@@ -186,7 +187,7 @@ function ProjectSection({
       <SidebarContextMenu
         items={menuItems}
         data-testid={`sidebar-project-${project.id}-header`}
-        className={`flex items-center gap-1 rounded-md pt-3 pb-1 pl-2 ${
+        className={`flex items-center gap-1 rounded-md pt-3 pb-1 pl-2 pr-4${
           dropActive ? "ring-2 ring-brand bg-brand/15" : ""
         }`}
         onDragOver={event => {
@@ -200,8 +201,8 @@ function ProjectSection({
       >
         <button
           type="button"
-          className={`min-w-0 flex-1 truncate text-left text-caption2 font-medium tracking-wide transition-opacity duration-fast ${
-            isSelected ? "theme-text-primary" : "opacity-50 hover:opacity-80"
+          className={`min-w-0 flex-1 truncate text-left ${SIDEBAR_SECTION_HEADER} transition-opacity duration-fast ${
+            isSelected ? "text-theme-primary" : "opacity-70 hover:opacity-100"
           }`}
           aria-current={isSelected ? "page" : undefined}
           aria-label={t("projectMode.openBoard", { name })}

@@ -69,7 +69,11 @@ describe('ADEV-836 sidebar matches iOS', () => {
   it('S6: section headers are upper-case caption1, secondary', () => {
     expect(sidebarSource).not.toContain('text-caption2 font-medium opacity-50')
     expect(sidebarSource.match(/\$\{SECTION_HEADER\}|SECTION_HEADER/g)!.length).toBeGreaterThanOrEqual(5)
-    expect(sidebarSource).toContain('text-caption1 text-theme-secondary uppercase')
+    // One shared constant, so project names wear it too (ADEV-893).
+    expect(readFileSync(join(process.cwd(), 'components/TaskManager/Sidebar/SidebarIconColumn.tsx'), 'utf8'))
+      .toContain('text-caption1 font-medium text-theme-secondary uppercase')
+    expect(readFileSync(join(process.cwd(), 'components/TaskManager/Sidebar/ProjectsSection.tsx'), 'utf8'))
+      .toContain('SIDEBAR_SECTION_HEADER')
   })
 
   it('S7: the account bar is a 40 circle with initials and a separate gear', () => {

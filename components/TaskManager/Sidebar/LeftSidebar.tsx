@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Plus, ExternalLink, Settings, Search, ListFilter } from "lucide-react"
 import { Pill } from "@/components/ui/pill"
 import { getInitials } from "@/components/ui/profile-image"
-import { SidebarIconColumn } from "./SidebarIconColumn"
+import { SidebarIconColumn, SIDEBAR_SECTION_HEADER, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
 import Image from "next/image"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
 import { SidebarToggleButton } from "./SidebarToggleButton"
@@ -23,8 +23,7 @@ import { canUserEditTasks } from "@/lib/list-permissions"
 import { isDomainList } from "@/lib/list-flavors"
 import type { TaskList } from "@/types/task"
 
-// iOS's section header: caption1, secondary, upper case (ADEV-836 S6).
-const SECTION_HEADER = "text-caption1 text-theme-secondary uppercase tracking-wide"
+const SECTION_HEADER = SIDEBAR_SECTION_HEADER
 
 // Only people with Project Mode see it (AWTD-1660), so it is not first-load JS.
 const ProjectsSection = dynamic(() => import("./ProjectsSection").then(m => m.ProjectsSection), { ssr: false })
@@ -241,7 +240,7 @@ export function LeftSidebar({
       {/* Scrollable Navigation */}
       <div ref={navigationRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-hide sidebar-navigation">
         {/* Astrid brand header */}
-        <div className="px-3 pt-3 flex items-center justify-between gap-2">
+        <div className="pl-5 pr-3.5 pt-3 flex items-center justify-between gap-2">
           <button
             type="button"
             className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity min-w-0"
@@ -296,7 +295,7 @@ export function LeftSidebar({
             {/* Search */}
             <Button
               variant="ghost"
-              className={`w-full justify-start ${
+              className={`w-full justify-start ${SIDEBAR_ROW_PADDING} ${
                 isMobile ? 'mobile-list-item text-left' : ''
               } ${
                 activeView === 'search'
@@ -305,8 +304,8 @@ export function LeftSidebar({
               }`}
               onClick={handleSearchClick}
             >
-              <div className="flex items-center w-full">
-                <Search className="w-4 h-4 mr-2" />
+              <div className="flex items-center gap-2 w-full">
+                <SidebarIconColumn><Search className="w-4 h-4" /></SidebarIconColumn>
                 <span>{t("search.placeholder") || "Search"}</span>
               </div>
             </Button>
@@ -314,7 +313,7 @@ export function LeftSidebar({
             {/* My Tasks */}
             <Button
               variant="ghost"
-              className={`w-full justify-start ${
+              className={`w-full justify-start ${SIDEBAR_ROW_PADDING} ${
                 isMobile ? 'mobile-list-item text-left' : ''
               } ${
                 effectiveSelectedListId === "my-tasks"
@@ -324,12 +323,12 @@ export function LeftSidebar({
               onClick={() => handleListClick("my-tasks")}
             >
               <div className="flex items-center justify-between w-full">
-                <div className="flex items-center min-w-0">
+                <div className="flex items-center gap-2 min-w-0">
                   <SidebarIconColumn>
                     <span data-testid="my-tasks-dot" className="w-3 h-3 rounded-full bg-brand" />
                   </SidebarIconColumn>
                   <span className="text-theme-primary">{t("navigation.myTasks")}</span>
-                  <ListFilter className="w-3.5 h-3.5 ml-2 text-theme-secondary" aria-hidden />
+                  <ListFilter className="w-3.5 h-3.5 text-theme-secondary" aria-hidden />
                 </div>
                 <Pill>{getFixedListTaskCountMemo("my-tasks")}</Pill>
               </div>
@@ -399,10 +398,10 @@ export function LeftSidebar({
           <div className="space-y-1">
             <Button
               variant="ghost"
-              className="w-full justify-start theme-text-secondary hover:theme-text-primary hover:theme-bg-hover"
+              className={`w-full justify-start ${SIDEBAR_ROW_PADDING} theme-text-secondary hover:theme-text-primary hover:theme-bg-hover`}
               onClick={handleAddListClick}
             >
-              <Plus className="w-4 h-4 mr-2" />
+              <SidebarIconColumn><Plus className="w-4 h-4" /></SidebarIconColumn>
               {t("navigation.addList")}
             </Button>
 
@@ -541,7 +540,7 @@ export function LeftSidebar({
 
       {/* Fixed Footer — Settings with user avatar */}
       <div className="border-t border-[rgb(var(--theme-border))] shrink-0">
-        <div className="flex items-center gap-1 p-3">
+        <div className="flex items-center gap-1 py-3 pl-4 pr-3">
           <Button
             variant="ghost"
             onClick={handleAccountClick}
@@ -565,7 +564,7 @@ export function LeftSidebar({
             data-testid="sidebar-gear"
             aria-label={t("userMenu.settings")}
             onClick={handleSettingsClick}
-            className="shrink-0 text-theme-secondary hover:theme-bg-hover"
+            className="h-8 w-8 shrink-0 text-theme-secondary hover:theme-bg-hover"
           >
             <Settings className="w-4 h-4" />
           </Button>
