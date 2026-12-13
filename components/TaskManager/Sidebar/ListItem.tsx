@@ -4,7 +4,7 @@ import React from "react"
 import { Button } from "@/components/ui/button"
 import { Globe, Users, Settings } from "lucide-react"
 import { Pill } from "@/components/ui/pill"
-import { SidebarIconColumn } from "./SidebarIconColumn"
+import { SidebarIconColumn, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
 import { getListImageUrl, getConsistentDefaultImage } from "@/lib/default-images"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { PROJECT_BOARD_LIST_DRAG_TYPE } from "@/lib/project-board-list-drag"
@@ -93,7 +93,7 @@ export function ListItem({
     >
       <Button
         variant="ghost"
-        className={`relative w-full justify-start overflow-visible ${
+        className={`relative w-full justify-start overflow-visible ${SIDEBAR_ROW_PADDING} ${
           isMobile ? 'mobile-list-item text-left' : ''
         } ${
           selectedListId === list.id
@@ -147,11 +147,11 @@ export function ListItem({
           <div className="flex items-center space-x-2 shrink-0">
             {/* Privacy/sharing indicator - positioned to the right of the list name */}
             {(privacy === 'PUBLIC' || hasAdditionalMembers) && (
-              <div>
+              <div className="w-4 flex items-center justify-center">
                 {privacy === 'PUBLIC' ? (
-                  <Globe className="w-3 h-3 text-brand" />
+                  <Globe className="w-4 h-4 text-brand" />
                 ) : hasAdditionalMembers ? (
-                  <Users className="w-3 h-3 text-success" />
+                  <Users className="w-4 h-4 text-success" />
                 ) : null}
               </div>
             )}
