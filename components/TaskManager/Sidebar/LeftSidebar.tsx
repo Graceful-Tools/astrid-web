@@ -16,11 +16,14 @@ import { NotificationBell } from "@/components/notification-bell"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "@/lib/i18n/client"
 import { ListItem } from "./ListItem"
+import { SidebarSectionHeader } from "./SidebarSectionHeader"
+import { useSidebarSectionHidden } from "@/hooks/task-manager/useSidebarSectionHidden"
 import dynamic from "next/dynamic"
 import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected-project"
 import { isListAdminOrOwner } from "@/lib/list-member-utils"
 import { canUserEditTasks } from "@/lib/list-permissions"
 import { isDomainList } from "@/lib/list-flavors"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import type { TaskList } from "@/types/task"
 
 // iOS's section header: caption1, secondary, upper case (ADEV-836 S6).
@@ -89,7 +92,7 @@ interface LeftSidebarProps {
   onTaskDragLeave: (listId: string) => void
   onTaskDragOver: (shiftKey: boolean, listId: string) => void
   /** Make a new list inside a project and open it (AWTD-1703). */
-  onCreateListInProject?: (name: string, projectId: string) => Promise<void> | void
+  onCreateListInProject?: (projectId: string) => void
   /** Move a list into a project, or out with null: a row's menu or a header drop (ADEV-61). */
   onMoveListToProject?: (listId: string, projectId: string | null) => Promise<void> | void
   /** A project deleted from its sidebar header (ADEV-61). */
@@ -133,6 +136,8 @@ export function LeftSidebar({
 }: LeftSidebarProps) {
   const router = useRouter()
   const { t } = useTranslations()
+  // Off for everyone is an admin switch (ADEV-884): no public sections, and nothing opens the browser.
+  const publicListsEnabled = useFeatureFlags().isEnabled('public_lists')
   const navigationRef = useRef<HTMLDivElement>(null)
   const currentUser = effectiveSession?.user
   // Project board open (AWTD-1660): no list is highlighted, and lists can be
@@ -212,6 +217,8 @@ export function LeftSidebar({
 
   // Desktop only: the mobile / 2-column drawer has its own hamburger (AWTD-1163).
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
+  const [publicSharedHidden, togglePublicShared] = useSidebarSectionHidden("publicSharedLists")
+  const [publicListsHidden, togglePublicLists] = useSidebarSectionHidden("publicLists")
   if (!showHamburgerMenu && collapsed) {
     // Zero width: the list header carries the hamburger that reopens it (ADEV-487).
     return <div className="w-0 shrink-0" data-testid="sidebar-rail" />
@@ -455,11 +462,16 @@ export function LeftSidebar({
         </div>
 
         {/* Public Shared Lists */}
-        {collaborativePublicLists && collaborativePublicLists.length > 0 && (
+        {publicListsEnabled && collaborativePublicLists && collaborativePublicLists.length > 0 && (
           <div className="p-3 mt-4">
-            <div className={`${SECTION_HEADER} mb-2 px-2`}>
-              {t("navigation.publicSharedLists")}
-            </div>
+            <SidebarSectionHeader
+              title={t("navigation.publicSharedLists")}
+              hidden={publicSharedHidden}
+              onToggle={togglePublicShared}
+              testId="sidebar-public-shared-lists-toggle"
+              typographyClassName={SECTION_HEADER}
+            />
+            {!publicSharedHidden && (<>
             <div className="space-y-1">
               {/* Show max 2 collaborative lists that user doesn't already own/admin */}
               {collaborativePublicLists
@@ -476,7 +488,7 @@ export function LeftSidebar({
                   list={list}
                   selectedListId={effectiveSelectedListId}
                   isMobile={isMobile}
-                  taskCount={(list as any)._count?.tasks || 0}
+                  taskCount={list.taskCount ?? 0}
                   onClick={(listId) => handleListClick(listId, true)}
                   onSettingsClick={setShowSettingsPopover || undefined}
                 />
@@ -492,15 +504,21 @@ export function LeftSidebar({
                 {t("navigation.seeAllCollaborative")}
               </button>
             )}
+            </>)}
           </div>
         )}
 
         {/* Public Lists */}
-        {suggestedPublicLists && suggestedPublicLists.length > 0 && (
+        {publicListsEnabled && suggestedPublicLists && suggestedPublicLists.length > 0 && (
           <div className="p-3 mt-4">
-            <div className={`${SECTION_HEADER} mb-2 px-2`}>
-              {t("navigation.publicLists")}
-            </div>
+            <SidebarSectionHeader
+              title={t("navigation.publicLists")}
+              hidden={publicListsHidden}
+              onToggle={togglePublicLists}
+              testId="sidebar-public-lists-toggle"
+              typographyClassName={SECTION_HEADER}
+            />
+            {!publicListsHidden && (<>
             <div className="space-y-1">
               {/* Show max 2 suggested lists that user doesn't already own/admin */}
               {suggestedPublicLists
@@ -517,7 +535,7 @@ export function LeftSidebar({
                   list={list}
                   selectedListId={effectiveSelectedListId}
                   isMobile={isMobile}
-                  taskCount={(list as any)._count?.tasks || 0}
+                  taskCount={list.taskCount ?? 0}
                   onClick={(listId) => handleListClick(listId, true)}
                   onSettingsClick={setShowSettingsPopover || undefined}
                 />
@@ -533,6 +551,7 @@ export function LeftSidebar({
                 {t("navigation.seeAllSuggested")}
               </button>
             )}
+            </>)}
 
             <div className="pb-16"></div>
           </div>

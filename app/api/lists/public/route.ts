@@ -5,6 +5,7 @@ import { getPopularPublicLists, searchPublicLists, getRecentPublicLists } from "
 import { RedisCache } from "@/lib/redis"
 import { getUserInstallationIds } from "@/lib/public-list-org-access"
 import { orgScopeCacheKey } from "@/lib/public-list-org-scope"
+import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('lists.public')
@@ -19,6 +20,11 @@ export async function GET(request: NextRequest) {
         { error: "Authentication required" },
         { status: 401 }
       )
+    }
+
+    // Public lists off for everyone (ADEV-884).
+    if (!(await arePublicListsEnabled(session.user.id))) {
+      return NextResponse.json({ success: true, lists: [], count: 0 })
     }
 
     const { searchParams } = new URL(request.url)

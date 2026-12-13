@@ -14,6 +14,8 @@
     "addList": "添加清单",
     "publicSharedLists": "公开共享清单",
     "publicLists": "公开清单",
+    "showSection": "显示{name}",
+    "hideSection": "隐藏{name}",
     "seeAllCollaborative": "查看所有协作列表 →",
     "seeAllSuggested": "查看所有推荐列表 →",
     "skipToContent": "跳到内容",

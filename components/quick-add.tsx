@@ -307,7 +307,7 @@ export function QuickAdd({
               {selectedAssignee === null ? (
                 // Unassigned: Rounded rectangle with "U" (matches task checkbox style)
                 <div
-                  className="w-leading-control h-leading-control rounded-lg flex items-center justify-center border-2"
+                  className="w-leading-control h-leading-control rounded-[24%] flex items-center justify-center border-2"
                   style={{ borderColor: priorityColor }}
                 >
                   <span
@@ -327,11 +327,11 @@ export function QuickAdd({
               ) : (
                 // Other user: their face fills the square, priority border, as the rows draw it (ADEV-842 L15)
                 <Avatar
-                  className="w-leading-control h-leading-control rounded-lg border-2"
+                  className="w-leading-control h-leading-control rounded-[24%] border-2"
                   style={{ borderColor: priorityColor }}
                 >
                   <AvatarImage src={selectedAssignee.image || undefined} alt={selectedAssignee.name || t('tasks.assignee')} />
-                  <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-lg">
+                  <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-[24%]">
                     {getInitials(selectedAssignee.name, selectedAssignee.email)}
                   </AvatarFallback>
                 </Avatar>

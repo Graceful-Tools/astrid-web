@@ -141,7 +141,7 @@ export function SecureAttachmentViewer({
         )}
       </div>
 
-      <div className="absolute inset-0 bg-black bg-opacity-0 group-hover:bg-opacity-30 rounded-lg transition-colors flex items-center justify-center">
+      <div className="absolute inset-0 bg-black/0 group-hover:bg-black/30 rounded-lg transition-colors flex items-center justify-center">
         <ZoomIn className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
       </div>
     </div>
@@ -190,7 +190,7 @@ export function SecureAttachmentViewer({
       {/* Full Screen Modal - Optimized for iPad */}
       {isModalOpen && typeof window !== 'undefined' && createPortal((
         <div
-          className="fixed inset-0 bg-black bg-opacity-75 flex items-center justify-center z-modal"
+          className="fixed inset-0 bg-black/75 flex items-center justify-center z-modal"
           onClick={() => setIsModalOpen(false)}
           onKeyDown={handleKeyDown}
           tabIndex={-1}

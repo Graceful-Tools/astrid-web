@@ -2,8 +2,8 @@
 
 /**
  * The Estimate button, and the estimate it brings (ADEV-280, spec: docs/specs/GOALS_GUARDRAILS_SIGNALS.md
- * → Surfaces). On an idea card (`compact`) it is a small button whose card opens in a popover; on task
- * detail the card sits under the button. One button, and a picker only when the deployment offers more
+ * → Surfaces). On an idea card (`compact`) it draws only when an estimate exists, as its label and a
+ * "Show" button whose card opens in a popover (ADEV-898); on task detail the card sits under the button. One button, and a picker only when the deployment offers more
  * than one estimator. With no key for the built-in estimator it says how to add one.
  *
  * Draws nothing outside Project Mode, when the capability is off or refused, or when the project states no
@@ -94,10 +94,11 @@ export function EstimateControl({ taskId, projectId, compact = false, canEdit = 
     }
   }, [taskId, projectId])
 
-  // The detail view shows the standing estimate as soon as it is there; a card waits to be opened.
+  // Both views read the standing estimate as soon as the control can draw. A card draws only an
+  // estimate that exists (ADEV-898); asking for one is done in task details.
   React.useEffect(() => {
-    if (!compact && projectMode && estimators?.length) void loadLatest()
-  }, [compact, projectMode, estimators, loadLatest])
+    if (projectMode && estimators?.length) void loadLatest()
+  }, [projectMode, estimators, loadLatest])
 
   if (!projectMode || !projectId || !estimators || !project) return null
   if (project.goals.length === 0 && project.guardrails.length === 0) return null
@@ -130,7 +131,10 @@ export function EstimateControl({ taskId, projectId, compact = false, canEdit = 
     }
   }
 
-  const asking = canEdit && estimators.length > 0
+  // An idea card with no estimate draws nothing: no button, no "Show" (ADEV-898).
+  if (compact && !latest) return null
+
+  const asking = canEdit && !compact && estimators.length > 0
   const label = busy ? t("projectMode.estimate.busy") : latest ? t("projectMode.estimate.again") : t("projectMode.estimate.button")
 
   const controls = (

@@ -68,6 +68,12 @@ describe('/api/lists - List Defaults', () => {
   })
 
   describe('POST /api/lists', () => {
+    it('ADEV-894: a new list is saved sorted Auto', async () => {
+      mockPrisma.taskList.create.mockResolvedValue({ id: 'l1', name: 'Plain', owner: { id: 'test-user-id' }, _count: { tasks: 0 } } as any)
+      await POST(createMockRequest('POST', { name: 'Plain' }))
+      expect(mockPrisma.taskList.create.mock.calls[0]?.[0]).toMatchObject({ data: { sortBy: 'auto' } })
+    })
+
     it('creates a list with all default settings including due date', async () => {
       const listData = {
         name: 'Test List',
@@ -137,6 +143,7 @@ describe('/api/lists - List Defaults', () => {
           listType: 'regular',
           ownerId: mockSession.user.id,
           projectId: null,
+          sortBy: 'auto',
           // admins/members are now added via separate ListMember.create calls
           defaultAssigneeId: listData.defaultAssigneeId,
           defaultPriority: listData.defaultPriority,

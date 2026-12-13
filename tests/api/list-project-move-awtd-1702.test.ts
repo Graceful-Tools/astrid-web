@@ -139,6 +139,11 @@ describe('POST /api/v1/lists projectId (AWTD-1702)', () => {
     expect(mockPrisma.taskList.create).not.toHaveBeenCalled()
   })
 
+  it('ADEV-894: a new list is saved sorted Auto, never left for a client to read as Manual', async () => {
+    await post({ name: 'Plain' })
+    expect(mockPrisma.taskList.create.mock.calls[0]?.[0]).toMatchObject({ data: { sortBy: 'auto' } })
+  })
+
   it('does not gate or look up a project when no projectId is sent', async () => {
     await post({ name: 'Plain' })
     expect(projectModeGate).not.toHaveBeenCalled()

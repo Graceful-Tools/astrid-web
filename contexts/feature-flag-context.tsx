@@ -8,10 +8,10 @@ import type { FeatureKey } from '@/lib/feature-flags'
 
 type EffectiveFeatures = Record<FeatureKey, boolean>
 type Cache = { version: number; features: EffectiveFeatures; updatedAt: number; etag?: string }
-// Every key defaults to false, so a client that has not yet loaded flags draws
+// Every key defaults to false except public_lists, which is on until an admin turns it off (ADEV-884), so a client that has not yet loaded flags draws
 // no gated UI. Record<FeatureKey, boolean> makes adding a key to FEATURE_KEYS a
 // compile error here rather than a silently-missing default.
-const DEFAULTS: EffectiveFeatures = { google_tasks: false, project_mode: false, task_cost: false, goal_signals: false }
+const DEFAULTS: EffectiveFeatures = { google_tasks: false, project_mode: false, task_cost: false, goal_signals: false, public_lists: true }
 interface FeatureFlagContextValue { isEnabled: (key: FeatureKey) => boolean }
 const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (_key: FeatureKey) => false })
 // The SSE subscription, loaded after hydration so the SSE manager is not first-load JS (AWTD-1604).
@@ -85,7 +85,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
     if (version > (cacheRef.current?.version ?? 0)) void refresh(true)
   }, [refresh])
 
-  const value = useMemo(() => ({ isEnabled: (key: FeatureKey) => features[key] ?? false }), [features])
+  const value = useMemo(() => ({ isEnabled: (key: FeatureKey) => features[key] ?? DEFAULTS[key] }), [features])
   return (
     <FeatureFlagContext.Provider value={value}>
       {userId && <FeatureFlagSSEListener onVersion={onFlagsVersion} />}

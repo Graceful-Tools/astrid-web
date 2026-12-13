@@ -75,6 +75,9 @@ export interface TaskList {
   updatedAt: Date
   description?: string
   tasks?: Task[]
+  // Incomplete tasks the caller can see. GET /api/v1/public/lists sends this
+  // (its _count holds only listMembers), so the sidebar reads it (ADEV-887).
+  taskCount?: number
   
   // Favorites system
   isFavorite?: boolean

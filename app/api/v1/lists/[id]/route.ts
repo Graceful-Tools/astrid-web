@@ -23,8 +23,9 @@ import { authorizeProjectListMove, collectProjectMemberUserIds } from '@/lib/pro
 import { RedisCache } from '@/lib/redis'
 import { createLogger } from '@/lib/logger'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
-import { canUserManageList, canUserSetListDefaultView, listReadByIdWhere } from "@/lib/list-permissions"
+import { canUserManageList, canUserSetListDefaultView, listReadByIdWhere, listVisibilityWhere } from "@/lib/list-permissions"
 import { getUserInstallationIds } from "@/lib/public-list-org-access"
+import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
 import { normalizeAgentEnabledConfig } from "@/lib/resolve-default-agent"
 import { shapeV1List, V1_LIST_READ_INCLUDE } from "@/lib/lists/v1-list-shape"
@@ -61,8 +62,16 @@ export const GET = withAuth<RouteContext>(
   async (_req, auth, { params }) => {
     const { id } = await params
 
+    // Public lists off (ADEV-884): a non-member gets the same 404 as a list that is
+    // not there. Owners and members still read their own list.
+    const publicReadable = await arePublicListsEnabled(auth.userId)
     const list = await prisma.taskList.findFirst({
-      where: { id, ...listReadByIdWhere(auth.userId, await getUserInstallationIds(auth.userId)) },
+      where: {
+        id,
+        ...(publicReadable
+          ? listReadByIdWhere(auth.userId, await getUserInstallationIds(auth.userId))
+          : listVisibilityWhere(auth.userId, { includePublic: false })),
+      },
       include: V1_LIST_READ_INCLUDE,
     })
 

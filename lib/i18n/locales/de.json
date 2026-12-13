@@ -14,6 +14,8 @@
     "addList": "Liste hinzufügen",
     "publicSharedLists": "Öffentliche geteilte Listen",
     "publicLists": "Öffentliche Listen",
+    "showSection": "{name} anzeigen",
+    "hideSection": "{name} ausblenden",
     "seeAllCollaborative": "Alle kollaborativen Listen anzeigen →",
     "seeAllSuggested": "Alle vorgeschlagenen Listen anzeigen →",
     "skipToContent": "Zum Inhalt springen",
