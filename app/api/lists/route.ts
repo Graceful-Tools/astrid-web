@@ -4,6 +4,7 @@ import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-
 import { prisma } from "@/lib/prisma"
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { listVisibilityWhere } from "@/lib/list-permissions"
+import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import type { CreateListData } from "@/types"
 import { RedisCache } from "@/lib/redis"
 import { broadcastListEvent } from "@/lib/lists/v1-list-shape"
@@ -48,7 +49,10 @@ export async function GET(request: NextRequest) {
     // Build base where clause.
     // Includes project-derived visibility (task 6c20d125) — a project member
     // can see every list in the project without a ListMember row.
-    const baseWhere = listVisibilityWhere(session.user.id, { includePublic: true })
+    const baseWhere = listVisibilityWhere(session.user.id, {
+      includePublic: true,
+      publicWhere: await getVisiblePublicWhere(session.user.id),
+    })
 
     // Add incremental filter if provided
     const where = updatedSince

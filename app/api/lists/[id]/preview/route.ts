@@ -25,7 +25,7 @@ export async function GET(
 
     log.info(`👀 Previewing public list ${listId} for user ${session.user.id}`)
 
-    const listPreview = await getPublicListPreview(listId)
+    const listPreview = await getPublicListPreview(listId, session.user.id)
 
     if (!listPreview) {
       return NextResponse.json(

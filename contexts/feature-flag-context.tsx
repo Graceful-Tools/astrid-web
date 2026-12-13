@@ -13,7 +13,7 @@ type Cache = { version: number; features: EffectiveFeatures; updatedAt: number; 
 // compile error here rather than a silently-missing default.
 const DEFAULTS: EffectiveFeatures = { google_tasks: false, project_mode: false, task_cost: false, goal_signals: false, public_lists: true }
 interface FeatureFlagContextValue { isEnabled: (key: FeatureKey) => boolean }
-const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (_key: FeatureKey) => false })
+const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (key: FeatureKey) => DEFAULTS[key] })
 // The SSE subscription, loaded after hydration so the SSE manager is not first-load JS (AWTD-1604).
 // Mounted only while signed in, exactly when the subscription used to be enabled.
 const FeatureFlagSSEListener = dynamic(() => import('./feature-flag-sse-listener').then(m => m.FeatureFlagSSEListener), { ssr: false })

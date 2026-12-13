@@ -234,6 +234,13 @@ export function listVisibilityWhere(
      * branches, as `getUserRoleInList` raises them (AWTD-1644).
      */
     excludeViewers?: boolean
+    /**
+     * With `includePublic`: the caller's PUBLIC clause (`getVisiblePublicWhere`), which narrows
+     * the branch to lists outside any organization or inside the caller's (ADEV-886). Omitted,
+     * every public list matches, as before: callers that read public lists pass it. Built by
+     * the caller so this module, which reaches client bundles, stays free of the clause code.
+     */
+    publicWhere?: Record<string, unknown>
   }
 ) {
   // The ways a list is DIRECTLY the viewer's: owned, shared with them, or in a
@@ -289,7 +296,9 @@ export function listVisibilityWhere(
   // `includePublic` is explicit at every call site rather than defaulted: the
   // web list route has always returned PUBLIC lists and the v1 route never has,
   // and quietly changing either would alter what iOS syncs.
-  if (options.includePublic) clauses.push({ privacy: "PUBLIC" as const })
+  if (options.includePublic) {
+    clauses.push(options.publicWhere ?? { privacy: "PUBLIC" as const })
+  }
 
   return { OR: clauses }
 }
@@ -310,8 +319,8 @@ export function listVisibilityWhere(
  * the audience a public list exists for. READ only: PUT and DELETE keep their
  * owner/admin gates. Same shape as the task-level fix in 92e582c6.
  */
-export function listReadByIdWhere(userId: string) {
-  return listVisibilityWhere(userId, { includePublic: true })
+export function listReadByIdWhere(userId: string, publicWhere?: Record<string, unknown>) {
+  return listVisibilityWhere(userId, { includePublic: true, publicWhere })
 }
 
 /**

@@ -18,6 +18,7 @@ import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
     taskList: {
       findMany: vi.fn(),
       findFirst: vi.fn(),

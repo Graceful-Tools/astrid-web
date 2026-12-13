@@ -36,6 +36,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findMany: taskFindMany, count: taskCount },
     taskList: { findMany: listFindMany },
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 

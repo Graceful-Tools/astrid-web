@@ -144,10 +144,10 @@ export async function getPublicLists(
     }
 
     if (sortBy === 'recent') {
-      publicLists = await getRecentPublicLists(limit)
+      publicLists = await getRecentPublicLists(limit, { viewerId: mcpToken.userId })
     } else {
       // Default to popular
-      publicLists = await getPopularPublicLists(limit)
+      publicLists = await getPopularPublicLists(limit, { viewerId: mcpToken.userId })
     }
 
     return {

@@ -40,6 +40,7 @@ vi.mock('next-auth', () => ({ getServerSession: vi.fn() }))
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
     taskList: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn(), create: vi.fn(), count: vi.fn() },
     listMember: { deleteMany: vi.fn(), create: vi.fn(), findMany: vi.fn() },
     task: { findMany: vi.fn(), updateMany: vi.fn(), groupBy: vi.fn() },

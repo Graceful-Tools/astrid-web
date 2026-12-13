@@ -24,6 +24,7 @@ import { RedisCache } from '@/lib/redis'
 import { createLogger } from '@/lib/logger'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
 import { canUserManageList, canUserSetListDefaultView, listReadByIdWhere, listVisibilityWhere } from "@/lib/list-permissions"
+import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
 import { normalizeAgentEnabledConfig } from "@/lib/resolve-default-agent"
@@ -67,7 +68,9 @@ export const GET = withAuth<RouteContext>(
     const list = await prisma.taskList.findFirst({
       where: {
         id,
-        ...(publicReadable ? listReadByIdWhere(auth.userId) : listVisibilityWhere(auth.userId, { includePublic: false })),
+        ...(publicReadable
+          ? listReadByIdWhere(auth.userId, await getVisiblePublicWhere(auth.userId))
+          : listVisibilityWhere(auth.userId, { includePublic: false })),
       },
       include: V1_LIST_READ_INCLUDE,
     })

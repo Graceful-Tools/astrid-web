@@ -10,6 +10,7 @@ vi.mock('@/lib/prisma', () => ({
       delete: vi.fn(),
     },
     project: { findUnique: vi.fn() },
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
     secureFile: {
       findUnique: vi.fn(),
       updateMany: vi.fn(),

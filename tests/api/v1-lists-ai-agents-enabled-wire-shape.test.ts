@@ -29,6 +29,7 @@ vi.mock('@/lib/prisma', () => ({
     $transaction: vi.fn(),
     taskList: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     user: { findMany: vi.fn() },
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
     task: { groupBy: vi.fn(), findMany: vi.fn(), count: vi.fn() },
     listActivity: { create: vi.fn() },
     activityLog: { create: vi.fn() },

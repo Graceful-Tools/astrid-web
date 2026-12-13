@@ -15,6 +15,8 @@ import { publicUserSelect } from '@/lib/user-select'
 import { parseLimit, parseOffset } from '@/lib/pagination'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
+import { getUserInstallationIds } from '@/lib/public-list-org-access'
+import { visiblePublicListWhere } from '@/lib/public-list-org-scope'
 import { createLogger } from '@/lib/logger'
 import { arePublicListsEnabled } from '@/lib/feature-flags'
 
@@ -40,16 +42,18 @@ export const GET = withAuth(
         })
       }
 
+      // An organization's public lists are its members' only (ADEV-886).
+      const publicWhere = visiblePublicListWhere(await getUserInstallationIds(auth.userId))
       const tasks = await prisma.task.findMany({
         where: {
           isPrivate: false,
-          lists: { some: { privacy: 'PUBLIC' } },
+          lists: { some: publicWhere },
         },
         include: {
           assignee: { select: publicUserSelect },
           creator: { select: publicUserSelect },
           lists: {
-            where: { privacy: 'PUBLIC' },
+            where: publicWhere,
             include: { owner: { select: publicUserSelect } },
           },
         },

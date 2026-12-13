@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { GET, POST } from '@/app/api/lists/route'
 import { mockPrisma } from '../setup'
+import { visiblePublicListWhere } from '@/lib/public-list-org-scope'
 
 // Mock Redis more explicitly for this test file
 vi.mock('@/lib/redis', () => ({
@@ -370,7 +371,8 @@ describe('/api/lists - List Defaults', () => {
                 },
               },
             },
-            { privacy: "PUBLIC" }
+            // PUBLIC, narrowed to lists outside any organization (ADEV-886)
+            visiblePublicListWhere([])
           ],
         },
         include: {
