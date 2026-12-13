@@ -695,6 +695,37 @@ export function tasksProductionServes(input: {
   return input.awaiting.filter(task => input.contains(task.sha, servingSha))
 }
 
+/** A merged PR as `gh pr list --state merged --json headRefName,headRefOid,mergeCommit` reports it (mergeCommit flattened to its oid). */
+export interface MergedPullRequest {
+  headRefName: string
+  headRefOid: string
+  mergeCommit: string | null
+}
+
+/**
+ * ADEV-875: a run whose PR merged mid-run posts a marker sha (a re-merge on the old branch)
+ * that never reaches `main`. When the marker is not on `main` but the task's PR has merged and
+ * its head is an ancestor of `main`, the PR's merge commit stands in for it.
+ * The branch must end in the task id (`.../ADEV-838` or `.../ADEV-838-slug`), never a longer number.
+ */
+export function markerShaOnMain(input: {
+  sha: string
+  identifier?: string | null
+  mergedPrs: MergedPullRequest[]
+  contains: (commit: string, tip: string) => boolean
+}): string {
+  if (!input.identifier || input.contains(input.sha, 'origin/main')) return input.sha
+  const key = `/${input.identifier.toLowerCase()}`
+  const pr = input.mergedPrs.find(candidate => {
+    const branch = candidate.headRefName.toLowerCase()
+    const at = branch.lastIndexOf(key)
+    if (at < 0 || !candidate.mergeCommit) return false
+    const rest = branch.slice(at + key.length)
+    return (rest === '' || rest.startsWith('-')) && input.contains(candidate.headRefOid, 'origin/main')
+  })
+  return pr?.mergeCommit ?? input.sha
+}
+
 /** The first words of the report that production serves a task (ADEV-783). */
 export const LIVE_REPORT_PREFIX = '🚀 Live in production at'
 

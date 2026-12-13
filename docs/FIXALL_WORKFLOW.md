@@ -92,6 +92,12 @@ things change:
   The task stays **incomplete** until the ship workflow has deployed it and
   `verify-deployed-sha.sh` agrees.
 
+  **Before you post `AWAITING-DEPLOY:`, check whether the task's PR already merged** (ADEV-875):
+  `git fetch origin main`, then `git merge-base --is-ancestor <your head> origin/main`. If the
+  PR merged mid-run, post the merge commit on `origin/main` as the marker, not your branch head
+  (a re-merge on the old branch never reaches `main`). `land-and-deploy.ts` also falls back to
+  the merged PR's merge commit when a marker is not on `main`.
+
   Include the full board identifier in `<task-key>` (for example,
   `agent/claude-code/AWTD-1410-reply-routing`). GitHub's built-in Copilot controls
   its own branch name; preserve its native PR mapping rather than renaming it to

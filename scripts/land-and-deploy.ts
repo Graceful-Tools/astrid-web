@@ -102,6 +102,8 @@ import {
   pendingMigrations,
   summary,
   tasksProductionServes,
+  markerShaOnMain,
+  type MergedPullRequest,
   taskIdsInBranch,
   automaticDeployHold,
   gatePlan,
@@ -304,6 +306,25 @@ interface BoardTask {
   assignee?: { email?: string | null } | null
 }
 
+let mergedPrsCache: MergedPullRequest[] | null = null
+/** Recently merged PRs, read once per run; empty when gh cannot answer. */
+function mergedPullRequests(): MergedPullRequest[] {
+  if (mergedPrsCache) return mergedPrsCache
+  try {
+    const listed = JSON.parse(
+      run('gh', ['pr', 'list', '--state', 'merged', '--limit', '100', '--json', 'headRefName,headRefOid,mergeCommit']),
+    ) as Array<{ headRefName: string; headRefOid: string; mergeCommit?: { oid?: string } | null }>
+    mergedPrsCache = listed.map(pr => ({
+      headRefName: pr.headRefName,
+      headRefOid: pr.headRefOid,
+      mergeCommit: pr.mergeCommit?.oid ?? null,
+    }))
+  } catch {
+    mergedPrsCache = []
+  }
+  return mergedPrsCache
+}
+
 /** The board's tasks in the awaiting-deploy lane with a current `AWAITING-DEPLOY: <sha>`, or null when the board could not be read. */
 async function readAwaitingDeploy(listId: string) {
   const tokenResponse = await fetch(`${API}/api/v1/oauth/token`, {
@@ -351,7 +372,16 @@ async function readAwaitingDeploy(listId: string) {
     // Only a CURRENT handoff: a task reopened after completion, released, or claimed
     // again for a redo still carries its old marker, and production already serves it.
     if (!isAwaitingDeploy(comments)) continue
-    const sha = parseBlockedConditions(comments).awaitingDeploy
+    const marked = parseBlockedConditions(comments).awaitingDeploy
+    // ADEV-875: a marker that never reached main falls back to its merged PR's merge commit.
+    const sha = marked
+      ? markerShaOnMain({
+          sha: marked,
+          identifier: task.identifier,
+          mergedPrs: mergedPullRequests(),
+          contains: (commit, tip) => succeeds('git', ['merge-base', '--is-ancestor', commit, tip], 30_000),
+        })
+      : null
     if (sha) {
       awaiting.push({
         id: task.id, identifier: task.identifier, sha, statusRole: task.statusRole,
