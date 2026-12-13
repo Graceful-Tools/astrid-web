@@ -88,7 +88,7 @@ export const ChatInput = React.memo(function ChatInput({
   const uploadContext: Record<string, string> | undefined = listId ? { listId } : channelId ? { channelId } : undefined
 
   return (
-    <div className="border-t theme-border px-3 py-3">
+    <div className="composer-card quick-add" data-testid="chat-composer-card">
       <RichTextInput
         value={text}
         onChange={setText}
@@ -105,6 +105,7 @@ export const ChatInput = React.memo(function ChatInput({
         onAttachedFilesChange={setAttachedFiles}
         uploadError={uploadError}
         onUploadErrorChange={setUploadError}
+        card
         placeholder={t('chat.inputPlaceholder')}
         disabled={disabled}
         isSending={isSending}
