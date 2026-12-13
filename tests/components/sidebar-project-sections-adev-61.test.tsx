@@ -150,16 +150,12 @@ describe('the project header menu (ADEV-61)', () => {
     expect(screen.queryByRole('menu')).toBeNull()
   })
 
-  it('New List in Project… opens the name field for that project', async () => {
+  it('New List in Project… opens the shared add-list modal for that project (ADEV-895)', async () => {
     const props = renderSection()
     fireEvent.contextMenu(await screen.findByTestId('sidebar-project-beta-header'))
     fireEvent.click(await screen.findByText('New list in project…'))
-    const input = await screen.findByTestId('sidebar-project-beta-new-list-name')
-    fireEvent.change(input, { target: { value: 'Backlog' } })
-    await act(async () => {
-      fireEvent.submit(input.closest('form')!)
-    })
-    expect(props.onCreateListInProject).toHaveBeenCalledWith('Backlog', 'beta')
+    expect(props.onCreateListInProject).toHaveBeenCalledWith('beta')
+    expect(screen.queryByTestId('sidebar-project-beta-new-list-name')).toBeNull()
   })
 
   it('Delete Project… asks first, then deletes and reports the detached lists', async () => {

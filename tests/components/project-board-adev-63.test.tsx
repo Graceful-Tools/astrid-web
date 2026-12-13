@@ -106,9 +106,8 @@ describe('ADEV-63 project board', () => {
     expect(button).not.toBeDisabled()
     await userEvent.click(button)
     await userEvent.click(await screen.findByTestId('project-board-new-list'))
-    const name = await screen.findByTestId('project-board-new-list-name')
-    fireEvent.change(name, { target: { value: 'Backend' } })
-    fireEvent.submit(name.closest('form')!)
-    expect(onCreateListInProject).toHaveBeenCalledWith('Backend', 'p1')
+    // ADEV-895: it opens the shared add-list modal for the project, no inline name field.
+    expect(onCreateListInProject).toHaveBeenCalledWith('p1')
+    expect(screen.queryByTestId('project-board-new-list-name')).toBeNull()
   })
 })

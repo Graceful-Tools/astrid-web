@@ -50,7 +50,6 @@ import { filterDoneSince } from "@/lib/board-done-since"
 import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { ProjectGroupDialog } from "@/components/projects/ProjectGroupDialog"
 import dynamic from "next/dynamic"
 
@@ -105,7 +104,7 @@ export interface ProjectBoardProps {
   onUpdateTask: (task: Task) => void
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
   /** Offered only where the person may create a list in this project (the sidebar's rule). */
-  onCreateListInProject?: (name: string, projectId: string) => Promise<void> | void
+  onCreateListInProject?: (projectId: string) => void
   /** Opens a card's details as a list row does, anchored to the card (AITD-679). */
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   /** The task whose details are open, so its card reads as selected. */
@@ -155,7 +154,6 @@ export function ProjectBoard({
   // The same fields as Settings → Projects: the colour comes from the loaded project.
   const loadedProject = useLoadedProjects().find(project => project.id === projectId)
   const [isListDragOver, setIsListDragOver] = React.useState(false)
-  const [newListName, setNewListName] = React.useState<string | null>(null)
   const [optionsTaskId, setOptionsTaskId] = React.useState<string | null>(null)
 
   const rows = React.useMemo(() => resolveBoardRows(listIds, projectId, lists), [listIds, projectId, lists])
@@ -223,12 +221,12 @@ export function ProjectBoard({
   }
   const removeRow = (listId: string) => void save(removeBoardRow(rowIds, listId))
 
-  const createdListRef = React.useRef<{ name: string; known: Set<string> } | null>(null)
+  const createdListRef = React.useRef<{ known: Set<string> } | null>(null)
   React.useEffect(() => {
     const created = createdListRef.current
     if (!created || !loaded) return
     const fresh = lists.find(
-      list => list.projectId === projectId && list.name === created.name && !created.known.has(list.id),
+      list => list.projectId === projectId && !created.known.has(list.id),
     )
     if (!fresh) return
     createdListRef.current = null
@@ -367,7 +365,12 @@ export function ProjectBoard({
               </DropdownMenuItem>
             ))}
             {onCreateListInProject && (
-              <DropdownMenuItem data-testid="project-board-new-list" onSelect={() => setNewListName("")}>
+              <DropdownMenuItem data-testid="project-board-new-list" onSelect={() => {
+                // The shared add-list modal makes it. The new list is a row once it arrives (ADEV-530):
+                // with rows already saved, a list that is not among them stays off the board it was made on.
+                createdListRef.current = { known: new Set(lists.map(existing => existing.id)) }
+                onCreateListInProject(projectId)
+              }}>
                 {t("projectMode.boardNewList")}
               </DropdownMenuItem>
             )}
@@ -375,35 +378,6 @@ export function ProjectBoard({
         </DropdownMenu>
         </div>
       </div>
-
-      {newListName !== null && onCreateListInProject && (
-        <form
-          className="border-b theme-border px-4 py-2"
-          onSubmit={event => {
-            event.preventDefault()
-            const name = newListName.trim()
-            if (!name) return
-            setNewListName(null)
-            // The new list is a row once it arrives (ADEV-530): with rows already saved, a list
-            // that is not among them stays off the board it was made on.
-            createdListRef.current = { name, known: new Set(lists.map(existing => existing.id)) }
-            void onCreateListInProject(name, projectId)
-          }}
-        >
-          <Input
-            autoFocus
-            value={newListName}
-            onChange={event => setNewListName(event.target.value)}
-            onKeyDown={event => {
-              if (event.key === "Escape") setNewListName(null)
-            }}
-            placeholder={t("projectMode.newListName")}
-            aria-label={t("projectMode.boardNewList")}
-            data-testid="project-board-new-list-name"
-            className="h-8 text-sm"
-          />
-        </form>
-      )}
 
       {saveFailed && (
         <p role="alert" className="px-4 pt-2 text-xs text-danger">{t("projectMode.boardSaveFailed")}</p>

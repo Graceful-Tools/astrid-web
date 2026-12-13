@@ -89,7 +89,7 @@ interface LeftSidebarProps {
   onTaskDragLeave: (listId: string) => void
   onTaskDragOver: (shiftKey: boolean, listId: string) => void
   /** Make a new list inside a project and open it (AWTD-1703). */
-  onCreateListInProject?: (name: string, projectId: string) => Promise<void> | void
+  onCreateListInProject?: (projectId: string) => void
   /** Move a list into a project, or out with null: a row's menu or a header drop (ADEV-61). */
   onMoveListToProject?: (listId: string, projectId: string | null) => Promise<void> | void
   /** A project deleted from its sidebar header (ADEV-61). */
