@@ -257,10 +257,7 @@ describe('ProjectBoard rows (AWTD-1660)', () => {
 
     fireEvent.pointerDown(screen.getByTestId('project-board-add-list'), { button: 0, ctrlKey: false })
     fireEvent.click(await screen.findByTestId('project-board-new-list'))
-    const nameField = screen.getByTestId('project-board-new-list-name')
-    fireEvent.change(nameField, { target: { value: 'Fresh' } })
-    fireEvent.submit(nameField.closest('form')!)
-    await waitFor(() => expect(onCreateListInProject).toHaveBeenCalledWith('Fresh', 'p1'))
+    await waitFor(() => expect(onCreateListInProject).toHaveBeenCalledWith('p1'))
 
     // The server answers with the new list on the next load of lists.
     view.rerender(<ProjectBoard {...props} lists={[...lists, list('fresh', 'Fresh', { projectId: 'p1' })]} />)

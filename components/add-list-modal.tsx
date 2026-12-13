@@ -21,16 +21,18 @@ interface AddListModalProps {
     memberEmails: string[]
   }) => void
   currentUser: User
+  /** "Shared with" starts with these people, e.g. a project's members (ADEV-895). */
+  initialMemberEmails?: string[]
 }
 
-export function AddListModal({ onClose, onCreateList, currentUser }: AddListModalProps) {
+export function AddListModal({ onClose, onCreateList, currentUser, initialMemberEmails }: AddListModalProps) {
   const { t } = useTranslations()
   // GitHub Projects brands: a board can also be an org project (AWTD-1302).
   const [pickingGithubProject, setPickingGithubProject] = useState(false)
   const [listName, setListName] = useState("")
   const [description, setDescription] = useState("")
   const [memberInput, setMemberInput] = useState("")
-  const [memberEmails, setMemberEmails] = useState<string[]>([])
+  const [memberEmails, setMemberEmails] = useState<string[]>(initialMemberEmails ?? [])
   const [isCreating, setIsCreating] = useState(false)
 
   const handleAddMember = () => {

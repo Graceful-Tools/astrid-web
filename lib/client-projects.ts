@@ -17,7 +17,9 @@ export interface ClientProject {
   keyAliases?: Array<{ key: string }> | null
   /** Who may move a list in or out, and create in it (AWTD-1703, lib/list-project-moves.ts). */
   ownerId?: string | null
-  members?: Array<{ userId: string; role?: string | null }> | null
+  /** Present on the owner and members the server returns, for pre-filling "Shared with" (ADEV-895). */
+  owner?: { email?: string | null } | null
+  members?: Array<{ userId: string; role?: string | null; user?: { email?: string | null } | null }> | null
   customStates?: unknown
   lists?: Array<{ id: string }> | null
 }

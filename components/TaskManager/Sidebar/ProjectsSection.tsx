@@ -15,7 +15,6 @@
 import React from "react"
 import { ChevronRight, Plus, Trash2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
 import { apiCall, refusalReason } from "@/lib/api"
 import { removeLoadedProject, type ClientProject } from "@/lib/client-projects"
@@ -42,7 +41,8 @@ interface ProjectsSectionProps {
   getTaskCountForList: (listId: string) => number
   /** Whose standing decides which projects offer "New list in project" (AWTD-1703). */
   currentUserId?: string
-  onCreateListInProject?: (name: string, projectId: string) => Promise<void> | void
+  /** Opens the shared add-list modal for this project (ADEV-895). */
+  onCreateListInProject?: (projectId: string) => void
   /** Move a list into a project, or out of its project with null (ADEV-61). */
   onMoveListToProject?: (listId: string, projectId: string | null) => Promise<void> | void
   /** A project was deleted; its lists stay, outside any project (ADEV-61). */
@@ -108,8 +108,6 @@ function ProjectSection({
 }: ProjectSectionProps) {
   const { t } = useTranslations()
   const [hidden, toggleHidden] = useSidebarProjectHidden(project.id)
-  const [creating, setCreating] = React.useState(false)
-  const [newListName, setNewListName] = React.useState("")
   const [deleting, setDeleting] = React.useState(false)
   const [deleteBusy, setDeleteBusy] = React.useState(false)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
@@ -118,18 +116,7 @@ function ProjectSection({
   const mayDelete = Boolean(currentUserId) && mayDeleteProject(currentUserId ?? "", project)
   const isSelected = selectedProjectId === project.id
 
-  const startCreating = () => {
-    setNewListName("")
-    setCreating(true)
-  }
-
-  const submitNewList = async () => {
-    const trimmed = newListName.trim()
-    if (!trimmed || !onCreateListInProject) return
-    setCreating(false)
-    setNewListName("")
-    await onCreateListInProject(trimmed, project.id)
-  }
+  const startCreating = () => onCreateListInProject?.(project.id)
 
   const confirmDelete = async () => {
     setDeleteBusy(true)
@@ -218,7 +205,7 @@ function ProjectSection({
             aria-label={t("projectMode.newListInProject")}
             title={t("projectMode.newListInProject")}
             data-testid={`sidebar-project-${project.id}-new-list`}
-            onClick={() => (creating ? setCreating(false) : startCreating())}
+            onClick={startCreating}
           >
             <Plus className="h-4 w-4" />
           </Button>
@@ -235,28 +222,6 @@ function ProjectSection({
           <ChevronRight className={`h-4 w-4 transition-transform duration-fast ${hidden ? "" : "rotate-90"}`} />
         </Button>
       </SidebarContextMenu>
-      {creating && (
-        <form
-          className="mt-1"
-          onSubmit={event => {
-            event.preventDefault()
-            void submitNewList()
-          }}
-        >
-          <Input
-            autoFocus
-            value={newListName}
-            onChange={event => setNewListName(event.target.value)}
-            onKeyDown={event => {
-              if (event.key === "Escape") setCreating(false)
-            }}
-            placeholder={t("projectMode.newListName")}
-            aria-label={t("projectMode.newListInProject")}
-            data-testid={`sidebar-project-${project.id}-new-list-name`}
-            className="h-8 text-sm"
-          />
-        </form>
-      )}
       {!hidden && projectLists.length > 0 && (
         <div className="space-y-1" data-testid={`sidebar-project-${project.id}-lists`}>
           {projectLists.map(list => (
