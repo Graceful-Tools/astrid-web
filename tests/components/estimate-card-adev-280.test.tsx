@@ -227,7 +227,7 @@ describe('EstimateControl (ADEV-280)', () => {
     expect(screen.getByTestId('estimate-button')).toHaveTextContent('Estimate again')
   })
 
-  it('on an idea card, reads nothing until opened and never lets a click reach the card', async () => {
+  it('on an idea card with an estimate, shows it and never lets a click reach the card', async () => {
     serve({ latest: estimate() })
     const onCard = vi.fn()
     render(
@@ -236,10 +236,17 @@ describe('EstimateControl (ADEV-280)', () => {
       </div>,
     )
     const show = await screen.findByTestId('estimate-show')
-    expect(api.apiGet).not.toHaveBeenCalledWith(expect.stringContaining('/estimates'))
     fireEvent.click(show)
     expect(await screen.findByTestId('estimate-card')).toBeInTheDocument()
-    fireEvent.click(screen.getByTestId('estimate-button'))
     expect(onCard).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-898: an idea card without an estimate draws no Estimate button', async () => {
+    serve({ latest: null })
+    render(<EstimateControl taskId="t1" projectId="p1" compact />)
+    await waitFor(() => expect(api.apiGet).toHaveBeenCalledWith(expect.stringContaining('/estimates')))
+    expect(screen.queryByTestId('estimate-compact')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('estimate-button')).not.toBeInTheDocument()
+    expect(screen.queryByTestId('estimate-show')).not.toBeInTheDocument()
   })
 })
