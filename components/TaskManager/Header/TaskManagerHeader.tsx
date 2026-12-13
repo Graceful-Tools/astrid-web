@@ -8,6 +8,8 @@ import { ChatToggle } from "@/components/chat/ChatToggle"
 import { useTranslations } from "@/lib/i18n/client"
 import { isSystemListId } from "@/lib/list-permissions"
 import { useSelectedProjectName } from "@/hooks/use-selected-project"
+import { ListSettingsButton, ListSortFiltersButton } from "@/components/TaskManager/MainContent/ListHeaderActions"
+import { useProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { useMyTasksPreferences } from "@/hooks/useMyTasksPreferences"
 import { getMyTasksFilterText, getPriorityColorClass } from "@/lib/task-manager-utils"
 import { getMobileHeaderMode } from "@/lib/mobile-header-mode"
@@ -112,6 +114,8 @@ export function TaskManagerHeader({
   // A project board open (AWTD-1675): the header names the project, not the
   // list that was last selected underneath it.
   const projectName = useSelectedProjectName()
+  // The open project's own funnel and gear (ADEV-905); null until a board registers them.
+  const projectActions = useProjectHeaderActions()
 
   // Check if user can access settings for the selected list
   const selectedList = lists.find(list => list.id === selectedListId)
@@ -432,7 +436,16 @@ export function TaskManagerHeader({
             {/* Sort & Filters, beside the gear (AWTD-1356). A system list's single
                 button IS the funnel — its settings popover is a filter panel — so
                 this second one would be a duplicate there. */}
-            {activeView === 'list' && selectedListId && canAccessSettings && setShowSortFiltersFor
+            {projectName && projectActions && activeView === 'list' && (
+              <>
+                <ListSortFiltersButton filtersOn={projectActions.filtersOn} onOpen={projectActions.openSortFilters} />
+                {projectActions.openSettings && (
+                  <ListSettingsButton list={null} label={t('projectMode.boardSettings')} onOpen={projectActions.openSettings} />
+                )}
+              </>
+            )}
+
+            {!projectName && activeView === 'list' && selectedListId && canAccessSettings && setShowSortFiltersFor
               && !isSystemListId(selectedListId) && (
               <Button
                 variant="ghost"
@@ -451,7 +464,7 @@ export function TaskManagerHeader({
               </Button>
             )}
 
-            {activeView === 'list' && selectedListId && canAccessSettings && (
+            {!projectName && activeView === 'list' && selectedListId && canAccessSettings && (
               <Button
                 variant="ghost"
                 size="sm"

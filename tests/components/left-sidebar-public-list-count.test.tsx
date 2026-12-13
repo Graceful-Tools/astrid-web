@@ -10,6 +10,9 @@ import { render, screen } from '@testing-library/react'
 vi.mock('@/contexts/feature-flag-context', () => ({ useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'public_lists' }) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
 
+// The public sections sit behind the public_lists flag (ADEV-884); this test is about what they show.
+vi.mock('@/contexts/feature-flag-context', () => ({ useFeatureFlags: () => ({ isEnabled: () => true }) }))
+
 import { LeftSidebar } from '@/components/TaskManager/Sidebar/LeftSidebar'
 
 const owner = { id: 'owner', name: 'Owner', email: 'o@example.com' }

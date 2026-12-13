@@ -32,6 +32,7 @@ import { Plus, X } from "lucide-react"
 import { ProjectListView, DefaultListMark } from "@/components/projects/ProjectListView"
 import { ProjectSortAndFiltersPopover } from "@/components/projects/ProjectSortAndFiltersPopover"
 import { ListSettingsButton, ListSortFiltersButton, ListViewToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
+import { setProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { inListsFilterListId } from "@/lib/in-lists-filter"
 import {
   askNewTaskListId,
@@ -111,6 +112,8 @@ export interface ProjectBoardProps {
   selectedTaskId?: string | null
   /** Phone width: the columns become a snap carousel, one at a time (ADEV-4). */
   isOneColumn?: boolean
+  /** The top header is showing and carries the funnel and gear for this project (ADEV-905). */
+  headerHasControls?: boolean
   /** The Sort & Filters set on the view, applied to every row (ADEV-145, ADEV-156). */
   liveFilters?: BoardLiveFilters & { sortBy?: string }
   /**
@@ -140,6 +143,7 @@ export function ProjectBoard({
   onOpenTask,
   selectedTaskId = null,
   isOneColumn = false,
+  headerHasControls = false,
   liveFilters,
   listSettings,
 }: ProjectBoardProps) {
@@ -214,6 +218,18 @@ export function ProjectBoard({
     if (listSettings && rows.length === 1) setSettingsListId(rows[0].id)
     else setGroupOpen(true)
   }
+
+  // The top header's funnel and gear act on this project, not on the list left selected beneath it (ADEV-905).
+  React.useEffect(() => {
+    if (!headerHasControls) return
+    setProjectHeaderActions({
+      openSortFilters: () => setSortFiltersOpen(true),
+      openSettings: canEditSettings ? openGear : undefined,
+      filtersOn: Boolean(projectListFilter),
+    })
+    return () => setProjectHeaderActions(null)
+    // openGear closes over rows/listSettings, so the latest one is re-registered on every render.
+  })
 
   const addRow = (listId: string) => {
     if (!lists.some(list => list.id === listId)) return
@@ -321,8 +337,8 @@ export function ProjectBoard({
             onTaskViewModeChange={segment => { if (mode !== segment) void saveView({ viewMode: segment }) }}
             isSearching={false}
           />
-          <ListSortFiltersButton filtersOn={Boolean(projectListFilter)} onOpen={() => setSortFiltersOpen(true)} />
-          {canEditSettings && (
+          {!headerHasControls && <ListSortFiltersButton filtersOn={Boolean(projectListFilter)} onOpen={() => setSortFiltersOpen(true)} />}
+          {canEditSettings && !headerHasControls && (
             <ListSettingsButton
               list={null}
               label={t("projectMode.boardSettings")}

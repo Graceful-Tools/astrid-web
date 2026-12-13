@@ -12,6 +12,9 @@ import { render, screen, fireEvent } from '@testing-library/react'
 vi.mock('@/contexts/feature-flag-context', () => ({ useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'public_lists' }) }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }))
 
+// The public sections sit behind the public_lists flag (ADEV-884); this test is about collapsing them.
+vi.mock('@/contexts/feature-flag-context', () => ({ useFeatureFlags: () => ({ isEnabled: () => true }) }))
+
 import { LeftSidebar } from '@/components/TaskManager/Sidebar/LeftSidebar'
 
 const publicList = (id: string, name: string) =>
