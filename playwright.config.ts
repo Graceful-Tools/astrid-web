@@ -32,6 +32,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'mobile-board-swipe',
   'mobile-pull-to-refresh',
   'sidebar-settings',
+  'sidebar-alignment',
   'lists',
   'tasks',
   'empty-state',
