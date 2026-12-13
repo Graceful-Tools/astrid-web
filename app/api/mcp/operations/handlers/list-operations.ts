@@ -14,6 +14,7 @@ import {
   splitListViewPreferences,
 } from "@/lib/list-view-preferences"
 import { createLogger } from '@/lib/logger'
+import { arePublicListsEnabled } from '@/lib/feature-flags'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
 import {
   createListWithImageOwnership,
@@ -136,6 +137,11 @@ export async function getPublicLists(
 
   try {
     let publicLists
+
+    // Public lists off for everyone (ADEV-884).
+    if (!(await arePublicListsEnabled(mcpToken.userId))) {
+      return { success: true, lists: [], count: 0 }
+    }
 
     if (sortBy === 'recent') {
       publicLists = await getRecentPublicLists(limit)

@@ -23,6 +23,7 @@ import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected
 import { isListAdminOrOwner } from "@/lib/list-member-utils"
 import { canUserEditTasks } from "@/lib/list-permissions"
 import { isDomainList } from "@/lib/list-flavors"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import type { TaskList } from "@/types/task"
 
 // iOS's section header: caption1, secondary, upper case (ADEV-836 S6).
@@ -135,6 +136,8 @@ export function LeftSidebar({
 }: LeftSidebarProps) {
   const router = useRouter()
   const { t } = useTranslations()
+  // Off for everyone is an admin switch (ADEV-884): no public sections, and nothing opens the browser.
+  const publicListsEnabled = useFeatureFlags().isEnabled('public_lists')
   const navigationRef = useRef<HTMLDivElement>(null)
   const currentUser = effectiveSession?.user
   // Project board open (AWTD-1660): no list is highlighted, and lists can be
@@ -459,7 +462,7 @@ export function LeftSidebar({
         </div>
 
         {/* Public Shared Lists */}
-        {collaborativePublicLists && collaborativePublicLists.length > 0 && (
+        {publicListsEnabled && collaborativePublicLists && collaborativePublicLists.length > 0 && (
           <div className="p-3 mt-4">
             <SidebarSectionHeader
               title={t("navigation.publicSharedLists")}
@@ -506,7 +509,7 @@ export function LeftSidebar({
         )}
 
         {/* Public Lists */}
-        {suggestedPublicLists && suggestedPublicLists.length > 0 && (
+        {publicListsEnabled && suggestedPublicLists && suggestedPublicLists.length > 0 && (
           <div className="p-3 mt-4">
             <SidebarSectionHeader
               title={t("navigation.publicLists")}

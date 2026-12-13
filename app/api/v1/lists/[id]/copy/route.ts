@@ -9,6 +9,7 @@ import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { copyListWithTasks } from '@/lib/copy-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { arePublicListsEnabled } from '@/lib/feature-flags'
 import { hasExplicitListRole, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
 
 type RouteContext = {
@@ -67,9 +68,15 @@ export const POST = withAuth<RouteContext>(
     }
 
     // Check if list is public or user has access
+    const isMember = hasExplicitListRole({ id: auth.userId }, sourceList as never)
+
+    // Public lists off for everyone (ADEV-884): copying from the public browser is
+    // refused. A member still copies their own list.
+    if (sourceList.privacy === 'PUBLIC' && !isMember && !(await arePublicListsEnabled(auth.userId))) {
+      return NextResponse.json({ error: 'List not found' }, { status: 404 })
+    }
+
     if (sourceList.privacy !== 'PUBLIC') {
-      // Check if user is owner or member
-      const isMember = hasExplicitListRole({ id: auth.userId }, sourceList as never)
 
       if (!isMember) {
         return NextResponse.json(
