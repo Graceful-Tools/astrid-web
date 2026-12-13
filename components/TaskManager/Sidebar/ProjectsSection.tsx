@@ -174,7 +174,7 @@ function ProjectSection({
       <SidebarContextMenu
         items={menuItems}
         data-testid={`sidebar-project-${project.id}-header`}
-        className={`flex items-center gap-1 rounded-md pt-3 pb-1 pl-2 pr-4${
+        className={`flex items-center gap-2 rounded-md pt-3 pb-1 px-2 ${
           dropActive ? "ring-2 ring-brand bg-brand/15" : ""
         }`}
         onDragOver={event => {
@@ -202,7 +202,7 @@ function ProjectSection({
           <Button
             variant="ghost"
             size="sm"
-            className="h-6 w-6 shrink-0 p-0 theme-text-muted hover:theme-text-primary"
+            className="h-6 w-6 -mx-1 shrink-0 p-0 theme-text-muted hover:theme-text-primary"
             aria-label={t("projectMode.newListInProject")}
             title={t("projectMode.newListInProject")}
             data-testid={`sidebar-project-${project.id}-new-list`}
@@ -214,7 +214,7 @@ function ProjectSection({
         <Button
           variant="ghost"
           size="sm"
-          className="h-6 w-6 shrink-0 p-0 theme-text-muted hover:theme-text-primary"
+          className="h-6 w-8 shrink-0 justify-end p-0 theme-text-muted hover:theme-text-primary"
           aria-expanded={!hidden}
           aria-label={t(hidden ? "projectMode.showLists" : "projectMode.hideLists", { name })}
           data-testid={`sidebar-project-${project.id}-toggle`}
