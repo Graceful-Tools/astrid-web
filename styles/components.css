@@ -1224,7 +1224,8 @@ html, body {
 }
 
 .mobile-list-item {
-  @apply p-3 rounded-lg;
+  /* px-2 matches the sidebar row padding, so mobile rows share the desktop left edge (ADEV-893) */
+  @apply px-2 py-3 rounded-lg;
   /* iOS-style touch feedback */
   transition: transform var(--astrid-motion-press-duration) var(--astrid-motion-press-ease),
               background-color var(--astrid-motion-fast-duration) var(--astrid-motion-fast-ease);

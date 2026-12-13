@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Plus, ExternalLink, Settings, Search, ListFilter } from "lucide-react"
 import { Pill } from "@/components/ui/pill"
 import { getInitials } from "@/components/ui/profile-image"
-import { SidebarIconColumn, SIDEBAR_SECTION_HEADER, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
+import { SidebarIconColumn, SidebarCountSlot, SIDEBAR_SECTION_HEADER, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
 import Image from "next/image"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
 import { SidebarToggleButton } from "./SidebarToggleButton"
@@ -116,7 +116,6 @@ export function LeftSidebar({
   setShowMobileSidebar,
   setShowAddListModal,
   setShowPublicBrowser,
-  setShowSettingsPopover,
   onNavigateSettings,
   onLogoClick,
   activeView = 'list',
@@ -337,7 +336,7 @@ export function LeftSidebar({
                   <span className="text-theme-primary">{t("navigation.myTasks")}</span>
                   <ListFilter className="w-3.5 h-3.5 text-theme-secondary" aria-hidden />
                 </div>
-                <Pill>{getFixedListTaskCountMemo("my-tasks")}</Pill>
+                <SidebarCountSlot><Pill>{getFixedListTaskCountMemo("my-tasks")}</Pill></SidebarCountSlot>
               </div>
             </Button>
 
@@ -367,7 +366,6 @@ export function LeftSidebar({
                     isMobile={isMobile}
                     taskCount={list.isVirtual ? getSavedFilterTaskCountMemo(list) : getTaskCountForListMemo(list.id)}
                     onClick={handleListClick}
-                    onSettingsClick={setShowSettingsPopover || undefined}
                     droppable={canDropOnList(list)}
                     isDragActive={isTaskDragActive}
                     isDropTarget={dragOverListId === list.id}
@@ -444,7 +442,6 @@ export function LeftSidebar({
                     isMobile={isMobile}
                     taskCount={list.isVirtual ? getSavedFilterTaskCountMemo(list) : getTaskCountForListMemo(list.id)}
                     onClick={handleListClick}
-                    onSettingsClick={setShowSettingsPopover || undefined}
                     droppable={canDropOnList(list)}
                     isDragActive={isTaskDragActive}
                     isDropTarget={dragOverListId === list.id}
@@ -489,7 +486,6 @@ export function LeftSidebar({
                   isMobile={isMobile}
                   taskCount={list.taskCount ?? 0}
                   onClick={(listId) => handleListClick(listId, true)}
-                  onSettingsClick={setShowSettingsPopover || undefined}
                 />
               ))}
             </div>
@@ -536,7 +532,6 @@ export function LeftSidebar({
                   isMobile={isMobile}
                   taskCount={list.taskCount ?? 0}
                   onClick={(listId) => handleListClick(listId, true)}
-                  onSettingsClick={setShowSettingsPopover || undefined}
                 />
               ))}
             </div>
