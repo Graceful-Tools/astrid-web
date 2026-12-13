@@ -4,6 +4,7 @@ import { SettingsSecondPane } from "./TaskManager/SettingsSecondPane"
 import { CopyListButton } from "./TaskManager/CopyListButton"
 import { SkipToContentLink } from "./TaskManager/SkipToContentLink"
 import React, { memo } from "react"
+import { useAddListInProject } from "@/hooks/use-add-list-in-project"
 import { taskDetailPaneProps } from "./TaskManager/task-detail-pane-props"
 import { LazyBoardTaskCallout as BoardTaskCallout } from "./TaskManager/lazy-panels"
 import { TaskManagerHeader } from "./TaskManager/Header/TaskManagerHeader"
@@ -449,6 +450,7 @@ const TaskManagerView = memo(function TaskManagerView({
   hasProjectBoard,
 }: TaskManagerViewModel) {
   const [taskViewMode, setTaskViewMode] = React.useState<'list' | 'board'>('list')
+  const { openAddListInProject, addListModalProps } = useAddListInProject(effectiveSession?.user?.email, setShowAddListModal, handleCreateList)
   // An open project board (AWTD-1660) lays the page out as a board too.
   const projectBoardOpen = Boolean(useSelectedProjectId())
   const isBoardMode = (hasProjectBoard && taskViewMode === 'board') || projectBoardOpen
@@ -706,7 +708,7 @@ const TaskManagerView = memo(function TaskManagerView({
     onLogoClick: loadData, activeView, onSelectSearch, sidebarSwipeToDismiss,
     isTaskDragActive: Boolean(activeDragTaskId), dragOverListId, isShiftDrag,
     onTaskDropOnList: handleTaskDropOnList, onTaskDragEnter: handleListDragEnter,
-    onTaskDragLeave: handleListDragLeave, onCreateListInProject: (name, projectId) => handleCreateList({ name, description: '', memberEmails: [], projectId }),
+    onTaskDragLeave: handleListDragLeave, onCreateListInProject: openAddListInProject,
     onTaskDragOver: (shiftKey, listId) => handleListDragOver(listId, shiftKey),
     onMoveListToProject: moveListToProject, onProjectDeleted: handleProjectBoardRemoved
   }
@@ -798,7 +800,7 @@ const TaskManagerView = memo(function TaskManagerView({
             />
           </div>
         ) : projectBoardOpen && !isSearchActive ? (
-          <LazyProjectBoardHost lists={lists} tasks={tasks} currentUser={effectiveSession?.user as User | undefined} onUpdateTask={handleUpdateTask} onCreateTask={handleQuickCreateTask} onOpenTask={handleTaskClick} onCreateListInProject={(name, projectId) => handleCreateList({ name, description: '', memberEmails: [], projectId })} selectedTaskId={selectedTaskId} isOneColumn={columnCount === 1} filterState={newFilterState} listSettings={{ availableUsers, canEditList: canEditListSettingsMemo, onUpdate: handleUpdateList, onDelete: handleDeleteList, onLeave: handleLeaveList, onStatusesChanged: loadData }} />
+          <LazyProjectBoardHost lists={lists} tasks={tasks} currentUser={effectiveSession?.user as User | undefined} onUpdateTask={handleUpdateTask} onCreateTask={handleQuickCreateTask} onOpenTask={handleTaskClick} onCreateListInProject={openAddListInProject} selectedTaskId={selectedTaskId} isOneColumn={columnCount === 1} filterState={newFilterState} listSettings={{ availableUsers, canEditList: canEditListSettingsMemo, onUpdate: handleUpdateList, onDelete: handleDeleteList, onLeave: handleLeaveList, onStatusesChanged: loadData }} />
         ) : (
           <MainContent
             isMobile={isMobile}
@@ -1054,11 +1056,7 @@ const TaskManagerView = memo(function TaskManagerView({
 
       {/* Modals */}
       {showAddListModal && (
-        <LazyAddListModal
-          onClose={() => setShowAddListModal(false)}
-          onCreateList={handleCreateList}
-          currentUser={effectiveSession?.user}
-        />
+        <LazyAddListModal {...addListModalProps} currentUser={effectiveSession?.user} />
       )}
 
       {showPublicBrowser && (

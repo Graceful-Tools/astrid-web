@@ -10,6 +10,7 @@ import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { getTaskCountInclude, getMultipleListTaskCounts } from '@/lib/task-count-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { arePublicListsEnabled } from '@/lib/feature-flags'
 
 /**
  * GET /api/v1/public/lists
@@ -27,6 +28,14 @@ export const GET = withAuth(
     // Math.min(NaN, 100) is NaN, so the old cap never rescued a non-numeric
     // limit — it reached Prisma's take. (Task e0613ae5.)
     const limit = parseLimit(searchParams.get('limit'), { fallback: 50, max: 100 })
+
+    // Public lists off for everyone (ADEV-884): the feed is empty, not an error.
+    if (!(await arePublicListsEnabled(auth.userId))) {
+      return NextResponse.json({
+        lists: [],
+        meta: { apiVersion: 'v1', authSource: auth.source, count: 0, sortBy },
+      })
+    }
 
     // Build query for public lists
     const whereClause: any = {

@@ -3,6 +3,7 @@ import { parseLimit } from "@/lib/pagination"
 import { getUnifiedSession } from "@/lib/session-utils"
 import { getPopularPublicLists, searchPublicLists, getRecentPublicLists } from "@/lib/copy-utils"
 import { RedisCache } from "@/lib/redis"
+import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('lists.public')
@@ -17,6 +18,11 @@ export async function GET(request: NextRequest) {
         { error: "Authentication required" },
         { status: 401 }
       )
+    }
+
+    // Public lists off for everyone (ADEV-884).
+    if (!(await arePublicListsEnabled(session.user.id))) {
+      return NextResponse.json({ success: true, lists: [], count: 0 })
     }
 
     const { searchParams } = new URL(request.url)

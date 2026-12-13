@@ -54,15 +54,10 @@ describe('New list in project (AWTD-1703)', () => {
     expect(screen.queryByTestId('sidebar-project-viewer-new-list')).toBeNull()
   })
 
-  it('creates the named list in that project (AWTD-1703)', async () => {
+  it('asks for a new list in that project, through the shared modal (AWTD-1703, ADEV-895)', async () => {
     const create = renderSection()
     fireEvent.click(await screen.findByTestId('sidebar-project-member-new-list'))
-    const input = screen.getByTestId('sidebar-project-member-new-list-name')
-    fireEvent.change(input, { target: { value: '  Backlog  ' } })
-    await act(async () => {
-      fireEvent.submit(input.closest('form')!)
-    })
-    await waitFor(() => expect(create).toHaveBeenCalledWith('Backlog', 'member'))
+    expect(create).toHaveBeenCalledWith('member')
     expect(screen.queryByTestId('sidebar-project-member-new-list-name')).toBeNull()
   })
 })

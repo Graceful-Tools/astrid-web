@@ -16,6 +16,7 @@ import { parseLimit, parseOffset } from '@/lib/pagination'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { arePublicListsEnabled } from '@/lib/feature-flags'
 
 const log = createLogger('v1.public.tasks')
 
@@ -30,6 +31,14 @@ export const GET = withAuth(
       // parseLimit already handles that everywhere else (task 49dcf609).
       const take = parseLimit(searchParams.get('limit'), { fallback: 100, max: 200 })
       const skip = parseOffset(searchParams.get('offset'))
+
+      // Public lists off for everyone (ADEV-884): the feed is empty, not an error.
+      if (!(await arePublicListsEnabled(auth.userId))) {
+        return NextResponse.json({
+          tasks: [],
+          meta: { apiVersion: 'v1' as const, authSource: auth.source, count: 0, limit: take, offset: skip },
+        })
+      }
 
       const tasks = await prisma.task.findMany({
         where: {
