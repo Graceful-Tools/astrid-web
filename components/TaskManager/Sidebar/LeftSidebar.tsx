@@ -215,7 +215,8 @@ export function LeftSidebar({
 
   // Desktop only: the mobile / 2-column drawer has its own hamburger (AWTD-1163).
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
-  const [publicSharedHidden, togglePublicShared] = useSidebarSectionHidden("publicSharedLists")
+  const [listsHidden, toggleLists] = useSidebarSectionHidden("lists")
+  const [publicSharedHidden,togglePublicShared] = useSidebarSectionHidden("publicSharedLists")
   const [publicListsHidden, togglePublicLists] = useSidebarSectionHidden("publicLists")
   if (!showHamburgerMenu && collapsed) {
     // Zero width: the list header carries the hamburger that reopens it (ADEV-487).
@@ -397,19 +398,27 @@ export function LeftSidebar({
 
         {/* Lists */}
         <div className="p-3 mt-4">
-          <div className={`${SECTION_HEADER} mb-2 px-2`}>
-            {t("navigation.lists")}
-          </div>
+          <SidebarSectionHeader
+            title={t("navigation.lists")}
+            hidden={listsHidden}
+            onToggle={toggleLists}
+            testId="sidebar-lists-toggle"
+            typographyClassName={SECTION_HEADER}
+            action={
+              <Button
+                size="sm"
+                className="mr-1 h-5 w-5 shrink-0 rounded-md bg-brand p-0 text-brand-foreground hover:bg-brand-hover"
+                aria-label={t("navigation.addList")}
+                title={t("navigation.addList")}
+                data-testid="sidebar-add-list"
+                onClick={handleAddListClick}
+              >
+                <Plus className="h-3.5 w-3.5" />
+              </Button>
+            }
+          />
+          {!listsHidden && (
           <div className="space-y-1">
-            <Button
-              variant="ghost"
-              className={`w-full justify-start ${SIDEBAR_ROW_PADDING} theme-text-secondary hover:theme-text-primary hover:theme-bg-hover`}
-              onClick={handleAddListClick}
-            >
-              <SidebarIconColumn><Plus className="w-4 h-4" /></SidebarIconColumn>
-              {t("navigation.addList")}
-            </Button>
-
             {/* Lists */}
             {lists
               .filter(list => !list.isFavorite)
@@ -455,6 +464,7 @@ export function LeftSidebar({
                 </ListProjectMenu>
               ))}
           </div>
+          )}
         </div>
 
         {/* Public Shared Lists */}
