@@ -24,7 +24,7 @@ import { RedisCache } from '@/lib/redis'
 import { createLogger } from '@/lib/logger'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
 import { canUserManageList, canUserSetListDefaultView, listReadByIdWhere, listVisibilityWhere } from "@/lib/list-permissions"
-import { getUserInstallationIds } from "@/lib/public-list-org-access"
+import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
 import { normalizeAgentEnabledConfig } from "@/lib/resolve-default-agent"
@@ -69,7 +69,7 @@ export const GET = withAuth<RouteContext>(
       where: {
         id,
         ...(publicReadable
-          ? listReadByIdWhere(auth.userId, await getUserInstallationIds(auth.userId))
+          ? listReadByIdWhere(auth.userId, await getVisiblePublicWhere(auth.userId))
           : listVisibilityWhere(auth.userId, { includePublic: false })),
       },
       include: V1_LIST_READ_INCLUDE,

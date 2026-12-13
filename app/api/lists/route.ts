@@ -4,7 +4,7 @@ import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-
 import { prisma } from "@/lib/prisma"
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { listVisibilityWhere } from "@/lib/list-permissions"
-import { getUserInstallationIds } from "@/lib/public-list-org-access"
+import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import type { CreateListData } from "@/types"
 import { RedisCache } from "@/lib/redis"
 import { broadcastListEvent } from "@/lib/lists/v1-list-shape"
@@ -51,7 +51,7 @@ export async function GET(request: NextRequest) {
     // can see every list in the project without a ListMember row.
     const baseWhere = listVisibilityWhere(session.user.id, {
       includePublic: true,
-      publicInstallationIds: await getUserInstallationIds(session.user.id),
+      publicWhere: await getVisiblePublicWhere(session.user.id),
     })
 
     // Add incremental filter if provided

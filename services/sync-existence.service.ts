@@ -11,14 +11,14 @@
 import { prisma } from '@/lib/prisma'
 import { taskReadAccessWhere } from '@/lib/api-auth-middleware'
 import { listReadByIdWhere } from '@/lib/list-permissions'
-import { getUserInstallationIds } from '@/lib/public-list-org-access'
+import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 
 export async function findReadableIds(
   userId: string,
   ids: { taskIds: string[]; listIds: string[] }
 ): Promise<{ taskIds: string[]; listIds: string[] }> {
   // The same organization scope GET /api/v1/lists/:id applies to a public list (ADEV-886).
-  const installationIds = ids.listIds.length > 0 ? await getUserInstallationIds(userId) : []
+  const publicWhere = ids.listIds.length > 0 ? await getVisiblePublicWhere(userId) : undefined
   const [tasks, lists] = await Promise.all([
     ids.taskIds.length > 0
       ? prisma.task.findMany({
@@ -28,7 +28,7 @@ export async function findReadableIds(
       : [],
     ids.listIds.length > 0
       ? prisma.taskList.findMany({
-          where: { id: { in: ids.listIds }, ...listReadByIdWhere(userId, installationIds) },
+          where: { id: { in: ids.listIds }, ...listReadByIdWhere(userId, publicWhere) },
           select: { id: true },
         })
       : [],

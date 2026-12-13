@@ -4,6 +4,10 @@ import { NextRequest } from 'next/server'
 
 const enabled = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/feature-flags', () => ({ arePublicListsEnabled: enabled }))
+vi.mock('@/lib/public-list-org-access', () => ({
+  getUserInstallationIds: vi.fn(async () => []),
+  getVisiblePublicWhere: vi.fn(async () => ({ privacy: 'PUBLIC' })),
+}))
 vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: vi.fn(async () => ({ user: { id: 'u1' } })) }))
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {}
