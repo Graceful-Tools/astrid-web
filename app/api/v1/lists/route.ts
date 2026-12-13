@@ -283,6 +283,8 @@ export const POST = withAuth(
             privacy: body.privacy || 'PRIVATE',
             ownerId: auth.userId,
             projectId,
+            // Saved, not left null: a client that reads a missing sort as Manual (ADEV-894).
+            sortBy: 'auto',
             defaultAssigneeId: body.defaultAssigneeId,
             defaultPriority: body.defaultPriority,
             defaultRepeating: body.defaultRepeating,
