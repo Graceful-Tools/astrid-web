@@ -32,7 +32,8 @@ import { createLogger } from '@/lib/logger'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import type { SseEventType } from '@/lib/sse-event-types'
 import { getListMemberIds } from '@/lib/list-member-utils'
-import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
+import { recordDeletion } from '@/lib/deletion-log'
+import { invalidateMemberCache,invalidateMemberCaches } from '@/lib/list-member-operations'
 
 const log = createLogger('services.list-member')
 
@@ -267,6 +268,11 @@ export async function announceListMemberRemoved(args: {
 }): Promise<void> {
   const { list, member, actor } = args
   const recipients = audience(list)
+
+  // A delta list sync reports this list as deleted for the person who left, so
+  // a client drops it at once instead of keeping a public list it can still
+  // read until the next full pass (ADEV-902). Never throws.
+  await recordDeletion('list', list.id, [member.id])
 
   await invalidateForMembershipChange(list, member.id)
 
