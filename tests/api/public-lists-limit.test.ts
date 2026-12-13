@@ -56,7 +56,10 @@ vi.mock('@/lib/redis', () => ({
 }))
 
 vi.mock('@/lib/prisma', () => ({
-  prisma: { taskList: { findMany: vi.fn(async () => []) } },
+  prisma: {
+    taskList: { findMany: vi.fn(async () => []) },
+    gitHubInstallationAccess: { findMany: vi.fn(async () => []) },
+  },
 }))
 
 import { GET as legacyGET } from '@/app/api/lists/public/route'

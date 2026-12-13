@@ -10,6 +10,8 @@ import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { getTaskCountInclude, getMultipleListTaskCounts } from '@/lib/task-count-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { getUserInstallationIds } from '@/lib/public-list-org-access'
+import { visiblePublicListWhere } from '@/lib/public-list-org-scope'
 
 /**
  * GET /api/v1/public/lists
@@ -29,13 +31,12 @@ export const GET = withAuth(
     const limit = parseLimit(searchParams.get('limit'), { fallback: 50, max: 100 })
 
     // Build query for public lists
-    const whereClause: any = {
-      privacy: 'PUBLIC',
-    }
+    // Public to everyone, except an organization's lists, which are its members' only (ADEV-886).
+    const whereClause: any = visiblePublicListWhere(await getUserInstallationIds(auth.userId))
 
     // Exclude lists the user owns or is admin of (to avoid duplicates)
     if (auth.userId) {
-      whereClause.AND = [
+      whereClause.AND.push(
         { ownerId: { not: auth.userId } },
         {
           NOT: {
@@ -47,7 +48,7 @@ export const GET = withAuth(
             }
           }
         }
-      ]
+      )
     }
 
     // Determine sort order

@@ -4,6 +4,8 @@ import { createTasksInBulk, type BulkTaskInput } from "@/services/task-bulk-crea
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { getTaskCountInclude, getMultipleListTaskCounts } from "@/lib/task-count-utils"
 import { canAccessList } from "@/lib/list-member-utils"
+import { getUserInstallationIds } from "@/lib/public-list-org-access"
+import { publicListOrgWhere, canSeePublicList } from "@/lib/public-list-org-scope"
 import type { TaskList, Task } from "@/types/task"
 import { createLogger } from '@/lib/logger'
 import { copyStoredObject, deleteObject } from '@/lib/secure-storage'
@@ -236,6 +238,20 @@ export async function copyListWithTasks(
   options: CopyListOptions
 ): Promise<CopyListResult> {
   try {
+    // A public list inside an organization is copyable by its members only (ADEV-886). The
+    // owner keeps their own list; the caller's routes already gate non-public ones.
+    const gate = await prisma.taskList.findFirst({
+      where: { id: listId },
+      select: { privacy: true, ownerId: true, project: { select: { githubInstallationId: true } } },
+    })
+    if (
+      gate?.privacy === 'PUBLIC' &&
+      gate.ownerId !== options.newOwnerId &&
+      !canSeePublicList(gate, await getUserInstallationIds(options.newOwnerId))
+    ) {
+      return { success: false, error: 'List not found' }
+    }
+
     // Increment copy count for the original list (only if it's PUBLIC)
     await prisma.taskList.updateMany({
       where: {
@@ -396,7 +412,7 @@ export async function copyListWithTasks(
  */
 export async function getPopularPublicLists(
   limit: number = 10,
-  options?: { ownerId?: string | null }
+  options?: { ownerId?: string | null, viewerId?: string | null }
 ) {
   try {
     const where: any = {
@@ -407,6 +423,10 @@ export async function getPopularPublicLists(
     if (options?.ownerId) {
       where.ownerId = options.ownerId
     }
+
+    // An organization's public list is shared within it only (ADEV-886). No viewer means
+    // no organizations, so the narrowest answer rather than every list.
+    where.AND = [publicListOrgWhere(await getUserInstallationIds(options?.viewerId))]
 
     const publicLists = await prisma.taskList.findMany({
       where,
@@ -460,7 +480,7 @@ export async function getPopularPublicLists(
  */
 export async function getRecentPublicLists(
   limit: number = 10,
-  options?: { ownerId?: string | null }
+  options?: { ownerId?: string | null, viewerId?: string | null }
 ) {
   try {
     const where: any = {
@@ -471,6 +491,10 @@ export async function getRecentPublicLists(
     if (options?.ownerId) {
       where.ownerId = options.ownerId
     }
+
+    // An organization's public list is shared within it only (ADEV-886). No viewer means
+    // no organizations, so the narrowest answer rather than every list.
+    where.AND = [publicListOrgWhere(await getUserInstallationIds(options?.viewerId))]
 
     const publicLists = await prisma.taskList.findMany({
       where,
@@ -522,7 +546,7 @@ export async function getRecentPublicLists(
 export async function searchPublicLists(
   query: string,
   limit: number = 20,
-  options?: { sortBy?: string | null, ownerId?: string | null }
+  options?: { sortBy?: string | null, ownerId?: string | null, viewerId?: string | null }
 ) {
   try {
     const where: any = {
@@ -534,6 +558,10 @@ export async function searchPublicLists(
     if (options?.ownerId) {
       where.ownerId = options.ownerId
     }
+
+    // An organization's public list is shared within it only (ADEV-886). No viewer means
+    // no organizations, so the narrowest answer rather than every list.
+    where.AND = [publicListOrgWhere(await getUserInstallationIds(options?.viewerId))]
 
     // Add search conditions
     where.OR = [
@@ -618,12 +646,13 @@ export async function searchPublicLists(
 /**
  * Get detailed preview of a public list including sample tasks
  */
-export async function getPublicListPreview(listId: string) {
+export async function getPublicListPreview(listId: string, viewerId?: string | null) {
   try {
-    const list = await prisma.taskList.findUnique({
+    const list = await prisma.taskList.findFirst({
       where: {
         id: listId,
-        privacy: "PUBLIC"
+        privacy: "PUBLIC",
+        AND: [publicListOrgWhere(await getUserInstallationIds(viewerId))],
       },
       include: {
         owner: {

@@ -13,6 +13,7 @@ import { AnalyticsPlatform } from '@/lib/analytics-events'
 import { broadcastToUsers } from "@/lib/sse-utils"
 import { createLogger } from '@/lib/logger'
 import { listVisibilityWhere } from '@/lib/list-permissions'
+import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import {
   resolveMCPActor,
   getListMemberIdsByListId,
@@ -30,7 +31,10 @@ export async function getListTasks(accessToken: string, listId: string, userId: 
     where: {
       id: listId,
       // PUBLIC included: this lookup has always let anyone read a public list.
-      ...listVisibilityWhere(mcpToken.userId, { includePublic: true })
+      ...listVisibilityWhere(mcpToken.userId, {
+        includePublic: true,
+        publicInstallationIds: await getUserInstallationIds(mcpToken.userId),
+      })
     }
   })
 

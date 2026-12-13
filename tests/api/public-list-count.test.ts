@@ -18,6 +18,7 @@ vi.mock('next-auth', () => ({
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
     taskList: {
       findMany: vi.fn(),
     },
@@ -104,7 +105,7 @@ describe('Public List Task Count Accuracy', () => {
     expect(data.lists[1]._count.tasks).toBe(2)
 
     // Verify getPopularPublicLists was called (default behavior)
-    expect(getPopularPublicLists).toHaveBeenCalledWith(10, { ownerId: null })
+    expect(getPopularPublicLists).toHaveBeenCalledWith(10, { ownerId: null, viewerId: 'test-user-123' })
   })
 
   it('should handle search queries correctly with accurate task counts', async () => {
@@ -137,7 +138,7 @@ describe('Public List Task Count Accuracy', () => {
     expect(response.status).toBe(200)
     expect(data.lists).toHaveLength(1)
     expect(data.lists[0]._count.tasks).toBe(5)
-    expect(searchPublicLists).toHaveBeenCalledWith('development', 10, { sortBy: 'popular', ownerId: null })
+    expect(searchPublicLists).toHaveBeenCalledWith('development', 10, { sortBy: 'popular', ownerId: null, viewerId: 'test-user-123' })
   })
 
   it('should handle recent lists sorting with accurate task counts', async () => {
@@ -170,7 +171,7 @@ describe('Public List Task Count Accuracy', () => {
     expect(response.status).toBe(200)
     expect(data.lists).toHaveLength(1)
     expect(data.lists[0]._count.tasks).toBe(7)
-    expect(getRecentPublicLists).toHaveBeenCalledWith(5, { ownerId: null })
+    expect(getRecentPublicLists).toHaveBeenCalledWith(5, { ownerId: null, viewerId: 'test-user-123' })
   })
 
   it('should filter by owner correctly', async () => {
@@ -181,7 +182,7 @@ describe('Public List Task Count Accuracy', () => {
     const response = await GET(request)
 
     expect(response.status).toBe(200)
-    expect(getPopularPublicLists).toHaveBeenCalledWith(10, { ownerId: 'specific-owner' })
+    expect(getPopularPublicLists).toHaveBeenCalledWith(10, { ownerId: 'specific-owner', viewerId: 'test-user-123' })
   })
 
   it('should handle authentication errors', async () => {
@@ -413,6 +414,6 @@ describe('Task Count Utilities Integration', () => {
     // Verify that the count only includes incomplete tasks (not completed ones)
     // If the list had 5 total tasks (3 incomplete, 2 completed), this should be 3
     expect(data.lists[0]._count.tasks).toBe(3)
-    expect(getPopularPublicLists).toHaveBeenCalledWith(10, { ownerId: null })
+    expect(getPopularPublicLists).toHaveBeenCalledWith(10, { ownerId: null, viewerId: 'test-user-123' })
   })
 })

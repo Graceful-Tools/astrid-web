@@ -31,7 +31,9 @@ vi.mock('@/lib/api-auth-wrapper', () => ({
 }))
 
 const findMany = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({ prisma: { taskList: { findMany } } }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: { taskList: { findMany }, gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) } },
+}))
 
 vi.mock('@/lib/task-count-utils', () => ({
   getTaskCountInclude: () => ({}),

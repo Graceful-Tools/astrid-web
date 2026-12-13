@@ -40,6 +40,7 @@ vi.mock('@/lib/prisma', () => {
     where.userId?.in ? where.userId.in.includes(row.userId) : row.userId === where.userId
   return {
     prisma: {
+      gitHubInstallationAccess: { findMany: vi.fn(async () => []) },
       taskList: {
         findUnique: vi.fn(async () => listRow()),
         findFirst: vi.fn(async ({ where }: any) => {

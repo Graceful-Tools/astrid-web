@@ -17,6 +17,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findMany: taskFindMany, count: vi.fn() },
     taskList: { findMany: vi.fn().mockResolvedValue([]) },
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 vi.mock('@/lib/task-identifier', () => ({ canonicalizeIdentifier: vi.fn().mockResolvedValue(null) }))

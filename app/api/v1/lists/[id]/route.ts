@@ -24,6 +24,7 @@ import { RedisCache } from '@/lib/redis'
 import { createLogger } from '@/lib/logger'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
 import { canUserManageList, canUserSetListDefaultView, listReadByIdWhere } from "@/lib/list-permissions"
+import { getUserInstallationIds } from "@/lib/public-list-org-access"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
 import { normalizeAgentEnabledConfig } from "@/lib/resolve-default-agent"
 import { shapeV1List, V1_LIST_READ_INCLUDE } from "@/lib/lists/v1-list-shape"
@@ -61,7 +62,7 @@ export const GET = withAuth<RouteContext>(
     const { id } = await params
 
     const list = await prisma.taskList.findFirst({
-      where: { id, ...listReadByIdWhere(auth.userId) },
+      where: { id, ...listReadByIdWhere(auth.userId, await getUserInstallationIds(auth.userId)) },
       include: V1_LIST_READ_INCLUDE,
     })
 

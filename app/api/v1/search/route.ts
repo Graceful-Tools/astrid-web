@@ -34,6 +34,7 @@ import { prisma } from '@/lib/prisma'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
 import { listVisibilityWhere } from '@/lib/list-permissions'
+import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canonicalizeIdentifier } from '@/lib/task-identifier'
 import { partialIdentifierWhere } from '@/lib/task-identifier-core'
 import {
@@ -85,7 +86,10 @@ export const GET = withAuth(
     }
 
     // The visibility floor. Every branch below narrows this; nothing widens it.
-    const visibleListWhere = listVisibilityWhere(auth.userId, { includePublic: true })
+    const visibleListWhere = listVisibilityWhere(auth.userId, {
+      includePublic: true,
+      publicInstallationIds: await getUserInstallationIds(auth.userId),
+    })
     const visibility = {
       OR: [
         { creatorId: auth.userId },

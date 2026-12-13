@@ -3,6 +3,8 @@ import { parseLimit } from "@/lib/pagination"
 import { getUnifiedSession } from "@/lib/session-utils"
 import { getPopularPublicLists, searchPublicLists, getRecentPublicLists } from "@/lib/copy-utils"
 import { RedisCache } from "@/lib/redis"
+import { getUserInstallationIds } from "@/lib/public-list-org-access"
+import { orgScopeCacheKey } from "@/lib/public-list-org-scope"
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('lists.public')
@@ -29,7 +31,9 @@ export async function GET(request: NextRequest) {
     const ownerId = searchParams.get("ownerId")
 
     // Generate cache key based on query parameters
-    const cacheKey = `public_lists:${sortBy}:${limit}:${query || 'none'}:${ownerId || 'all'}`
+    // Keyed by the caller's organizations: one organization's page is never served to another.
+    const orgScope = orgScopeCacheKey(await getUserInstallationIds(session.user.id))
+    const cacheKey = `public_lists:${orgScope}:${sortBy}:${limit}:${query || 'none'}:${ownerId || 'all'}`
 
     let publicLists
 
@@ -38,7 +42,7 @@ export async function GET(request: NextRequest) {
       log.info(`🔍 Searching public lists for: "${query}"`)
       publicLists = await RedisCache.getOrSet(
         cacheKey,
-        () => searchPublicLists(query, limit, { sortBy, ownerId }),
+        () => searchPublicLists(query, limit, { sortBy, ownerId, viewerId: session.user.id }),
         120 // 2 minutes
       )
     } else if (sortBy === "recent") {
@@ -46,7 +50,7 @@ export async function GET(request: NextRequest) {
       log.info(`📋 Fetching ${limit} recent public lists`)
       publicLists = await RedisCache.getOrSet(
         cacheKey,
-        () => getRecentPublicLists(limit, { ownerId }),
+        () => getRecentPublicLists(limit, { ownerId, viewerId: session.user.id }),
         60 // 1 minute
       )
     } else {
@@ -54,7 +58,7 @@ export async function GET(request: NextRequest) {
       log.info(`📋 Fetching ${limit} popular public lists`)
       publicLists = await RedisCache.getOrSet(
         cacheKey,
-        () => getPopularPublicLists(limit, { ownerId }),
+        () => getPopularPublicLists(limit, { ownerId, viewerId: session.user.id }),
         300 // 5 minutes
       )
     }

@@ -26,6 +26,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     taskList: { findFirst: vi.fn(), findUnique: vi.fn(), delete: vi.fn() },
     user: { findUnique: vi.fn() },
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 
@@ -86,6 +87,9 @@ function matches(row: ListRow, cond: Record<string, unknown>): boolean {
   return Object.entries(cond).every(([key, value]) => {
     if (key === 'id') return row.id === value
     if (key === 'OR') return (value as Record<string, unknown>[]).some(c => matches(row, c))
+    if (key === 'AND') return (value as Record<string, unknown>[]).every(c => matches(row, c))
+    // ADEV-886: none of these fixtures is in a project, so none is in an organization.
+    if (key === 'projectId') return value === null
     if (key === 'ownerId') return row.ownerId === value
     if (key === 'privacy') return row.privacy === value
     // The project, status-list and label branches the index shares (AWTD-1519).

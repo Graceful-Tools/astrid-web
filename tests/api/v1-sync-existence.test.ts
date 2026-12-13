@@ -15,6 +15,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findMany: vi.fn(), findFirst: vi.fn() },
     taskList: { findMany: vi.fn(), findFirst: vi.fn() },
+    gitHubInstallationAccess: { findMany: vi.fn().mockResolvedValue([]) },
   },
 }))
 
@@ -62,8 +63,9 @@ const mockAuth = vi.mocked(authenticateAPI)
 const ME = 'user-me'
 const OTHER = 'user-other'
 
-type ProjectRow = { ownerId: string; members: { userId: string }[]; lists: ListRow[] }
+type ProjectRow = { ownerId: string; members: { userId: string }[]; lists: ListRow[]; githubInstallationId?: number | null }
 type ListRow = {
+  projectId?: string | null
   id: string; ownerId: string; privacy: string; listMembers: { userId: string; role?: string }[]
   // The fields the project and label branches of the visibility clause read (AWTD-1519).
   listType: string; remoteNodeId: string | null; project: ProjectRow | null; tasks: TaskRow[]; isVirtual: boolean
@@ -72,7 +74,9 @@ type TaskRow = { id: string; creatorId: string; assigneeId: string | null; lists
 
 const list = (row: Pick<ListRow, 'id' | 'ownerId' | 'privacy' | 'listMembers'> & Partial<ListRow>): ListRow =>
   ({
-    listType: 'regular', remoteNodeId: null, project: null, tasks: [], isVirtual: false, ...row,
+    listType: 'regular', remoteNodeId: null, project: null, projectId: null, tasks: [], isVirtual: false, ...row,
+    // ADEV-886: the organization a project belongs to; none of these fixtures is in one.
+    ...(row.project ? { project: { githubInstallationId: null, ...row.project } } : {}),
     // The write clause reads the seat's role (AWTD-1644); a plain seat is a member.
     listMembers: row.listMembers.map(m => ({ role: 'member', ...m })),
   })
