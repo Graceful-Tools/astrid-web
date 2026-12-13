@@ -214,7 +214,7 @@ export function CommentInputBar({
   if (readOnly) return null
 
   return (
-    <div className="composer-card" data-testid="comment-composer-card">
+    <div className="composer-card quick-add" data-testid="comment-composer-card">
       {handBack && (
         <ReplyHandBackButton target={handBack} hasReply={hasReply} busy={handingBack} onClick={handleHandBack} />
       )}

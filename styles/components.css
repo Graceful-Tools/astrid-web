@@ -1113,7 +1113,6 @@ html, body {
   @apply border;
   border-color: rgb(var(--astrid-border));
   border-radius: var(--astrid-radius-xl);
-  background: rgb(var(--astrid-bg-primary));
   box-shadow: var(--astrid-shadow-lg);
 }
 
@@ -1121,8 +1120,9 @@ html, body {
   font-size: var(--astrid-type-comfortable-body-size);
   font-weight: var(--astrid-type-comfortable-body-weight);
   @apply border;
-  border-color: rgb(var(--astrid-border));
-  background: transparent;
+  /* The add-task field's own input chrome (ADEV-882), so the comment and message fields match it. */
+  border-color: rgb(var(--astrid-input-border));
+  background-color: rgb(var(--astrid-input-bg));
 }
 
 /* Form Components */
