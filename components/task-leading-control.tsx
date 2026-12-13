@@ -84,7 +84,7 @@ interface TaskLeadingControlProps {
  */
 const LIVENESS_LABEL_KEY = { live: 'tasks.agentLive', lapsed: 'tasks.agentLapsed' } as const
 
-const SQUARE_CLASS = "w-leading-control h-leading-control rounded-lg border-2 flex items-center justify-center"
+const SQUARE_CLASS = "w-leading-control h-leading-control rounded-[24%] border-2 flex items-center justify-center"
 
 /**
  * The repeat arrows as the BORDER of a photo or "U" mark (AWTD-1571).
@@ -108,7 +108,7 @@ function RepeatFrame({ priority, children }: { priority: number; children: React
     <div data-testid="repeat-frame" className="relative flex h-leading-control w-leading-control items-center justify-center">
       <div
         data-testid="repeat-frame-mark"
-        className="repeat-frame-mark flex items-center justify-center overflow-hidden rounded-lg"
+        className="repeat-frame-mark flex items-center justify-center overflow-hidden rounded-[24%]"
       >
         {children}
       </div>
@@ -121,7 +121,7 @@ function RepeatFrame({ priority, children }: { priority: number; children: React
  * The geometry of the arrows, in the 32-unit box of the leading control. The
  * shares are iOS's `RepeatFrameGeometry` (headLength 0.16, headHalfWidth 0.13 of
  * the control); the corner and the 2px line are the plain square's own
- * (`rounded-lg`, `border-2`), drawn inside the edge as that border is.
+ * (`rounded-[24%]`, `border-2`), drawn inside the edge as that border is.
  */
 const ARROWS_BOX = 32
 const ARROWS_LINE = 2
@@ -189,7 +189,7 @@ function AssigneePhoto({
     <Avatar className={className} style={style}>
       <AvatarImage src={assignee?.image || undefined} />
       {/* Initials in semibold, not the name's first two letters (ADEV-835, register DS38). */}
-      <AvatarFallback className="text-xs font-semibold bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-lg">
+      <AvatarFallback className="text-xs font-semibold bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-[24%]">
         {getInitials(assignee?.name || assignee?.email)}
       </AvatarFallback>
     </Avatar>
@@ -290,15 +290,15 @@ export function TaskLeadingControl({
             title={liveness ? t(LIVENESS_LABEL_KEY[liveness]) : undefined}
             className={
               liveness === 'live'
-                ? 'rounded-lg ring-2 ring-success'
+                ? 'rounded-[24%] ring-2 ring-success'
                 : liveness === 'lapsed'
-                  ? 'rounded-lg opacity-disabled'
+                  ? 'rounded-[24%] opacity-disabled'
                   : undefined
             }
           >
             {repeating ? (
               <RepeatFrame priority={priority}>
-                <AssigneePhoto assignee={assignee} className="h-full w-full rounded-lg" />
+                <AssigneePhoto assignee={assignee} className="h-full w-full rounded-[24%]" />
               </RepeatFrame>
             ) : (
               <AssigneePhoto assignee={assignee} className={SQUARE_CLASS} style={{ borderColor }} />
