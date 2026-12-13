@@ -58,6 +58,23 @@ describe('RichTextInput attach menu (ADEV-747, ADEV-757)', () => {
     expect(items.map(el => el.textContent)).toEqual(['Ask for a decision', 'Attach file'])
   })
 
+  it('ADEV-871: on a touch device the paperclip opens the picker directly and the decision has its own button', () => {
+    const original = window.matchMedia
+    window.matchMedia = ((q: string) => ({
+      matches: q === '(pointer: coarse)', media: q, addEventListener: vi.fn(), removeEventListener: vi.fn(),
+    })) as unknown as typeof window.matchMedia
+    try {
+      const onAskForDecision = vi.fn()
+      renderInput({ attachSurface: 'taskComment', onAskForDecision })
+      expect(screen.queryByTestId('attach-menu')).toBeNull()
+      expect(screen.getByTestId('attach-file')).toBeTruthy()
+      fireEvent.click(screen.getByTestId('ask-for-decision'))
+      expect(onAskForDecision).toHaveBeenCalledTimes(1)
+    } finally {
+      window.matchMedia = original
+    }
+  })
+
   it('draws no decision entry in list chat, where the core has none', () => {
     renderInput({ attachSurface: 'listChat', onAskForDecision: vi.fn() })
     expect(screen.queryByTestId('attach-menu')).toBeNull()

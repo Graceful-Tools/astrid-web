@@ -161,6 +161,16 @@ export const RichTextInput = React.memo(function RichTextInput({
   const backdropRef = useRef<HTMLDivElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
+  // Touch devices get the system attach sheet directly, with no menu of ours in front (ADEV-871).
+  const [coarsePointer, setCoarsePointer] = useState(false)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const query = window.matchMedia('(pointer: coarse)')
+    const sync = () => setCoarsePointer(query.matches)
+    sync()
+    query.addEventListener?.('change', sync)
+    return () => query.removeEventListener?.('change', sync)
+  }, [])
   const [uploading, setUploading] = useState(false)
 
   const {
@@ -447,11 +457,27 @@ export const RichTextInput = React.memo(function RichTextInput({
               const entries = (commentAttachMenu(attachSurface) ?? []).filter(
                 entry => entry.id === 'file' || (entry.id === 'decision' && onAskForDecision),
               )
-              if (!entries.some(entry => entry.id !== 'file')) {
+              const decisionEntry = entries.find(entry => entry.id === 'decision')
+              if (!decisionEntry) {
                 return (
                   <button onClick={() => fileInputRef.current?.click()} disabled={attachDisabled} className={buttonClass} title={title}>
                     {icon}
                   </button>
+                )
+              }
+              // ADEV-871: on a touch device the paperclip opens the system's own sheet straight away;
+              // our dropdown would stack a second menu in front of it, so the decision gets its own button.
+              if (coarsePointer) {
+                const decisionLabel = t(decisionEntry.labelKey)
+                return (
+                  <>
+                    <button onClick={() => fileInputRef.current?.click()} disabled={attachDisabled} className={buttonClass} title={title} aria-label={title} data-testid="attach-file">
+                      {icon}
+                    </button>
+                    <button type="button" onClick={onAskForDecision} disabled={disabled} className={buttonClass} title={decisionLabel} aria-label={decisionLabel} data-testid="ask-for-decision">
+                      <ListTodo className="w-5 h-5" />
+                    </button>
+                  </>
                 )
               }
               return (
