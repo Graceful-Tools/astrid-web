@@ -16,6 +16,8 @@ import { NotificationBell } from "@/components/notification-bell"
 import { useRouter } from "next/navigation"
 import { useTranslations } from "@/lib/i18n/client"
 import { ListItem } from "./ListItem"
+import { SidebarSectionHeader } from "./SidebarSectionHeader"
+import { useSidebarSectionHidden } from "@/hooks/task-manager/useSidebarSectionHidden"
 import dynamic from "next/dynamic"
 import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected-project"
 import { isListAdminOrOwner } from "@/lib/list-member-utils"
@@ -212,6 +214,8 @@ export function LeftSidebar({
 
   // Desktop only: the mobile / 2-column drawer has its own hamburger (AWTD-1163).
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
+  const [publicSharedHidden, togglePublicShared] = useSidebarSectionHidden("publicSharedLists")
+  const [publicListsHidden, togglePublicLists] = useSidebarSectionHidden("publicLists")
   if (!showHamburgerMenu && collapsed) {
     // Zero width: the list header carries the hamburger that reopens it (ADEV-487).
     return <div className="w-0 shrink-0" data-testid="sidebar-rail" />
@@ -457,9 +461,13 @@ export function LeftSidebar({
         {/* Public Shared Lists */}
         {collaborativePublicLists && collaborativePublicLists.length > 0 && (
           <div className="p-3 mt-4">
-            <div className={`${SECTION_HEADER} mb-2 px-2`}>
-              {t("navigation.publicSharedLists")}
-            </div>
+            <SidebarSectionHeader
+              title={t("navigation.publicSharedLists")}
+              hidden={publicSharedHidden}
+              onToggle={togglePublicShared}
+              testId="sidebar-public-shared-lists-toggle"
+            />
+            {!publicSharedHidden && (<>
             <div className="space-y-1">
               {/* Show max 2 collaborative lists that user doesn't already own/admin */}
               {collaborativePublicLists
@@ -492,15 +500,20 @@ export function LeftSidebar({
                 {t("navigation.seeAllCollaborative")}
               </button>
             )}
+            </>)}
           </div>
         )}
 
         {/* Public Lists */}
         {suggestedPublicLists && suggestedPublicLists.length > 0 && (
           <div className="p-3 mt-4">
-            <div className={`${SECTION_HEADER} mb-2 px-2`}>
-              {t("navigation.publicLists")}
-            </div>
+            <SidebarSectionHeader
+              title={t("navigation.publicLists")}
+              hidden={publicListsHidden}
+              onToggle={togglePublicLists}
+              testId="sidebar-public-lists-toggle"
+            />
+            {!publicListsHidden && (<>
             <div className="space-y-1">
               {/* Show max 2 suggested lists that user doesn't already own/admin */}
               {suggestedPublicLists
@@ -533,6 +546,7 @@ export function LeftSidebar({
                 {t("navigation.seeAllSuggested")}
               </button>
             )}
+            </>)}
 
             <div className="pb-16"></div>
           </div>

@@ -14,6 +14,8 @@
     "addList": "목록 추가",
     "publicSharedLists": "공개 공유 목록",
     "publicLists": "공개 목록",
+    "showSection": "{name} 표시",
+    "hideSection": "{name} 숨기기",
     "seeAllCollaborative": "모든 협업 목록 보기 →",
     "seeAllSuggested": "모든 추천 목록 보기 →",
     "skipToContent": "본문으로 건너뛰기",
