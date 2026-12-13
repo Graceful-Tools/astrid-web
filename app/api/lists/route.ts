@@ -224,6 +224,8 @@ export async function POST(request: NextRequest) {
       ownerId: session.user.id,
       projectId: data.projectId || null,
       listType: data.listType || "regular",
+      // Saved, not left null: a client that reads a missing sort as Manual (ADEV-894).
+      sortBy: "auto",
       // The four TaskList.status* fields are not seeded: AWTD-853 retired them.
     }
 
