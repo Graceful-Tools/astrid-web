@@ -8,6 +8,7 @@ import { ChatToggle } from "@/components/chat/ChatToggle"
 import { useTranslations } from "@/lib/i18n/client"
 import { isSystemListId } from "@/lib/list-permissions"
 import { useSelectedProjectName } from "@/hooks/use-selected-project"
+import { ListSettingsButton, ListSortFiltersButton } from "@/components/TaskManager/MainContent/ListHeaderActions"
 import { useProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { useMyTasksPreferences } from "@/hooks/useMyTasksPreferences"
 import { getMyTasksFilterText, getPriorityColorClass } from "@/lib/task-manager-utils"
@@ -437,31 +438,9 @@ export function TaskManagerHeader({
                 this second one would be a duplicate there. */}
             {projectName && projectActions && activeView === 'list' && (
               <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={(e) => { e.stopPropagation(); projectActions.openSortFilters() }}
-                  onMouseDown={(e) => e.stopPropagation()}
-                  className="p-2"
-                  data-sort-filters-button="true"
-                  aria-label={t('listSettings.sortAndFilters')}
-                  title={t('listSettings.sortAndFilters')}
-                >
-                  <Filter className={projectActions.filtersOn ? "w-5 h-5 text-primary" : "w-5 h-5"} />
-                </Button>
+                <ListSortFiltersButton filtersOn={projectActions.filtersOn} onOpen={projectActions.openSortFilters} />
                 {projectActions.openSettings && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={(e) => { e.stopPropagation(); projectActions.openSettings?.() }}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    className="p-2"
-                    data-settings-button="true"
-                    aria-label={t('projectMode.boardSettings')}
-                    title={t('projectMode.boardSettings')}
-                  >
-                    <Settings className="w-5 h-5" />
-                  </Button>
+                  <ListSettingsButton list={null} label={t('projectMode.boardSettings')} onOpen={projectActions.openSettings} />
                 )}
               </>
             )}
