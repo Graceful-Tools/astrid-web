@@ -22,13 +22,13 @@ export function SidebarSectionHeader({ title, hidden, onToggle, testId, typograp
   return (
     <button
       type="button"
-      className={`${typographyClassName} mb-2 flex w-full items-center justify-between gap-1 px-2 text-left hover:theme-text-primary`}
+      className={`${typographyClassName} mb-2 flex w-full items-center justify-between px-2 text-left`}
       aria-expanded={!hidden}
       aria-label={t(hidden ? "navigation.showSection" : "navigation.hideSection", { name: title })}
       data-testid={testId}
       onClick={onToggle}
     >
-      <span className="min-w-0 truncate">{title}</span>
+      <span>{title}</span>
       <ChevronRight
         aria-hidden="true"
         className={`h-4 w-4 shrink-0 transition-transform duration-fast ${hidden ? "" : "rotate-90"}`}
