@@ -51,6 +51,24 @@ describe('personApprovedMerge (ADEV-482)', () => {
   })
 })
 
+describe('personApprovedMerge typed replies (ADEV-866)', () => {
+  it("accepts an owner's typed option-1 label, ignoring case, spacing and trailing punctuation", () => {
+    for (const text of ['Land it', ' land it. ', 'LAND IT!', '1', '1 Land it', '1. Land it']) {
+      expect(approved([card(), reply(text)]), text).toBe(true)
+    }
+  })
+
+  it('does not accept other text, and keeps the owner, agent and card checks', () => {
+    for (const text of ['Not yet', 'land it later', '2', 'Land it after lunch', '']) {
+      expect(approved([card(), reply(text)]), text).toBe(false)
+    }
+    expect(approved([card(), reply('Land it', undefined, agent, true)])).toBe(false)
+    expect(approved([card(), reply('Land it', undefined, 'member-2')])).toBe(false)
+    expect(approved([reply('Land it', '2026-11-30T00:59:00Z'), card()])).toBe(false)
+    expect(approved([card(), reply('Land it')], 'e'.repeat(40))).toBe(false)
+  })
+})
+
 describe('the ship bot honours the approval (ADEV-482)', () => {
   const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
     number: 1142, headRefName: 'agent/claude-code/ADEV-482', headRefOid: head, body: RUNNER_PR_MARKER,
