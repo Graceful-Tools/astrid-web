@@ -2,8 +2,16 @@ import { createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { isProjectModeAllowlisted } from '@/lib/project-mode-allowlist'
 
-export const FEATURE_KEYS = ['google_tasks', 'project_mode', 'task_cost', 'goal_signals'] as const
+export const FEATURE_KEYS = ['google_tasks', 'project_mode', 'task_cost', 'goal_signals', 'public_lists'] as const
 export type FeatureKey = typeof FEATURE_KEYS[number]
+
+/**
+ * Keys that are ON when no row exists (ADEV-884). Every other key is a grant, so a
+ * missing row means off; public lists are a long-shipped feature that an admin
+ * REMOVES, so a missing row (an unmigrated database, a cold test) must not turn
+ * them off for everyone. Turning them off is an explicit row: OFF, or enabled=false.
+ */
+export const DEFAULT_ON_FEATURE_KEYS: readonly FeatureKey[] = ['public_lists']
 export type RolloutMode = 'OFF' | 'ALL' | 'PERCENTAGE' | 'SELECTED_USERS'
 export type Treatment = 'INCLUDE' | 'EXCLUDE'
 
@@ -71,6 +79,12 @@ export function invalidateFeatureFlagCache(): void {
   cache = null
 }
 
+function evaluateKey(flags: EvaluatedFeatureFlag[], key: FeatureKey, userId: string): boolean {
+  const flag = flags.find(item => item.key === key) ?? null
+  if (!flag && DEFAULT_ON_FEATURE_KEYS.includes(key)) return true
+  return evaluateFeatureFlag(flag, userId)
+}
+
 export async function getEffectiveFeatures(userId: string): Promise<{
   version: number
   features: Record<FeatureKey, boolean>
@@ -78,7 +92,7 @@ export async function getEffectiveFeatures(userId: string): Promise<{
   const loaded = await loadFlags()
   const features = Object.fromEntries(FEATURE_KEYS.map(key => [
     key,
-    evaluateFeatureFlag(loaded.flags.find(flag => flag.key === key) ?? null, userId),
+    evaluateKey(loaded.flags, key, userId),
   ])) as Record<FeatureKey, boolean>
   if (!features.project_mode) features.project_mode = await projectModeAllowlisted(userId)
   return { version: loaded.version, features }
@@ -101,4 +115,17 @@ async function projectModeAllowlisted(userId: string): Promise<boolean> {
 
 export async function isFeatureEnabled(key: FeatureKey, userId: string): Promise<boolean> {
   return (await getEffectiveFeatures(userId)).features[key]
+}
+
+/**
+ * Are public lists on for this caller (ADEV-884)? Off hides the public browser and
+ * feeds. It never takes a list from its owner or members: they keep their access.
+ * Fails open: a flag lookup that throws leaves public lists as they were.
+ */
+export async function arePublicListsEnabled(userId: string): Promise<boolean> {
+  try {
+    return await isFeatureEnabled('public_lists', userId)
+  } catch {
+    return true
+  }
 }
