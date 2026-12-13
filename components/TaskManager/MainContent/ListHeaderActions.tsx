@@ -150,6 +150,21 @@ export function ListHeaderSidebarToggle() {
   )
 }
 
+/**
+ * The same hamburger for a project's view (ADEV-904). A project renders ProjectBoard, not
+ * MainContent, so it never had the line above; hiding the sidebar on a project left no way to
+ * open it again. Here it leads the project's control row, which has no row columns to keep.
+ */
+export function ProjectHeaderSidebarToggle() {
+  const [collapsed, toggle] = useSidebarCollapsed()
+  if (!collapsed) return null
+  return (
+    <div className="mr-auto flex shrink-0 items-center" data-testid="project-header-sidebar-toggle">
+      <SidebarToggleButton collapsed onToggle={toggle} />
+    </div>
+  )
+}
+
 /** Reopens the hidden messages pane, right of the settings gear (ADEV-487). Board only. */
 export function ListHeaderChatToggle({ boardMode }: { boardMode: boolean }) {
   const [hidden, toggle] = useChatPaneCollapsed()
