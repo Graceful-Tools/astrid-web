@@ -484,7 +484,7 @@ export function LeftSidebar({
                   list={list}
                   selectedListId={effectiveSelectedListId}
                   isMobile={isMobile}
-                  taskCount={(list as any)._count?.tasks || 0}
+                  taskCount={list.taskCount ?? 0}
                   onClick={(listId) => handleListClick(listId, true)}
                   onSettingsClick={setShowSettingsPopover || undefined}
                 />
@@ -530,7 +530,7 @@ export function LeftSidebar({
                   list={list}
                   selectedListId={effectiveSelectedListId}
                   isMobile={isMobile}
-                  taskCount={(list as any)._count?.tasks || 0}
+                  taskCount={list.taskCount ?? 0}
                   onClick={(listId) => handleListClick(listId, true)}
                   onSettingsClick={setShowSettingsPopover || undefined}
                 />
