@@ -387,7 +387,7 @@ export function LeftSidebar({
             action={
               <Button
                 size="sm"
-                className="mr-1 h-5 w-5 shrink-0 rounded-md bg-brand p-0 text-brand-foreground hover:bg-brand-hover"
+                className="h-5 w-5 shrink-0 rounded-md bg-brand p-0 text-brand-foreground hover:bg-brand-hover"
                 aria-label={t("navigation.addList")}
                 title={t("navigation.addList")}
                 data-testid="sidebar-add-list"

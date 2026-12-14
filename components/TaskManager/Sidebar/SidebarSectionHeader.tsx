@@ -3,6 +3,7 @@
 import type { ReactNode } from "react"
 import { ChevronRight } from "lucide-react"
 import { useTranslations } from "@/lib/i18n/client"
+import { SidebarTrailingIconSlot } from "./SidebarIconColumn"
 
 interface SidebarSectionHeaderProps {
   /** Section title, already translated. */
@@ -12,7 +13,7 @@ interface SidebarSectionHeaderProps {
   testId: string
   /** The sidebar's section-heading type style, so every heading reads alike. */
   typographyClassName: string
-  /** A control between the title and the chevron, such as the Lists "+" (ADEV-908). */
+  /** A control between the title and the chevron, such as the Lists "+" (ADEV-908). It sits in the trailing icon column, over the shared/public marker and a project's "+" (ADEV-909). */
   action?: ReactNode
 }
 
@@ -34,10 +35,14 @@ export function SidebarSectionHeader({ title, hidden, onToggle, testId, typograp
       >
         {title}
       </button>
-      {action}
+      {action && (
+        <span className="mr-2 flex shrink-0">
+          <SidebarTrailingIconSlot>{action}</SidebarTrailingIconSlot>
+        </span>
+      )}
       <button
         type="button"
-        className={`${typographyClassName} flex h-6 w-6 shrink-0 items-center justify-end`}
+        className={`${typographyClassName} flex h-6 w-8 shrink-0 items-center justify-end`}
         aria-expanded={!hidden}
         aria-label={label}
         data-testid={testId}
