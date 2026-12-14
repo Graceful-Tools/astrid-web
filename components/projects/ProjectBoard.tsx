@@ -28,7 +28,7 @@
  * components/TaskManager/lazy-panels.tsx, so none of this is first-load JS.
  */
 import React from "react"
-import { Plus, X } from "lucide-react"
+import { X } from "lucide-react"
 import { ProjectListView, DefaultListMark } from "@/components/projects/ProjectListView"
 import { ProjectSortAndFiltersPopover } from "@/components/projects/ProjectSortAndFiltersPopover"
 import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ProjectHeaderSidebarToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
@@ -64,12 +64,6 @@ import { updateLoadedProject } from "@/lib/client-projects"
 import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
 import { PriorityAssigneePicker } from "@/components/priority-assignee-picker"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
 import { isSomeoneElsesTask } from "@/lib/task-leading-control"
 import { useTranslations } from "@/lib/i18n/client"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
@@ -82,7 +76,6 @@ import {
 } from "@/lib/project-status"
 import {
   addBoardRow,
-  boardRowCandidates,
   boardRowTextColor,
   buildSwimlanes,
   PROJECT_BOARD_LIST_DRAG_TYPE,
@@ -104,8 +97,6 @@ export interface ProjectBoardProps {
   currentUser?: User | null
   onUpdateTask: (task: Task) => void
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
-  /** Offered only where the person may create a list in this project (the sidebar's rule). */
-  onCreateListInProject?: (projectId: string) => void
   /** Opens a card's details as a list row does, anchored to the card (AITD-679). */
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   /** The task whose details are open, so its card reads as selected. */
@@ -139,7 +130,6 @@ export function ProjectBoard({
   currentUser,
   onUpdateTask,
   onCreateTask,
-  onCreateListInProject,
   onOpenTask,
   selectedTaskId = null,
   isOneColumn = false,
@@ -210,7 +200,6 @@ export function ProjectBoard({
     () => (mode !== "list" ? null : answer?.groups ?? projectViewFallback(rowIds, lists, viewTasks)),
     [mode, answer, rowIds, lists, viewTasks],
   )
-  const candidates = React.useMemo(() => boardRowCandidates(lists, rowIds), [lists, rowIds])
 
   // One list on the board: the gear is that list's settings. Several: the group dialog (ADEV-477).
   const settingsList = settingsListId ? lists.find(list => list.id === settingsListId) : undefined
@@ -236,19 +225,6 @@ export function ProjectBoard({
     void save(addBoardRow(rowIds, listId))
   }
   const removeRow = (listId: string) => void save(removeBoardRow(rowIds, listId))
-
-  const createdListRef = React.useRef<{ known: Set<string> } | null>(null)
-  React.useEffect(() => {
-    const created = createdListRef.current
-    if (!created || !loaded) return
-    const fresh = lists.find(
-      list => list.projectId === projectId && !created.known.has(list.id),
-    )
-    if (!fresh) return
-    createdListRef.current = null
-    if (!rowIds.includes(fresh.id)) void save(addBoardRow(rowIds, fresh.id))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [lists, loaded])
 
   // A drop or the sheet's state: Done asks first when the task is not yours,
   // and nothing moves until the answer (ADEV-71).
@@ -364,36 +340,6 @@ export function ProjectBoard({
             />
           </>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              data-testid="project-board-add-list"
-              disabled={candidates.length === 0 && !onCreateListInProject}
-            >
-              <Plus className="mr-1 h-4 w-4" aria-hidden="true" />
-              {t("projectMode.boardAddList")}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-80 overflow-y-auto">
-            {candidates.map(list => (
-              <DropdownMenuItem key={list.id} onSelect={() => addRow(list.id)}>
-                {list.name}
-              </DropdownMenuItem>
-            ))}
-            {onCreateListInProject && (
-              <DropdownMenuItem data-testid="project-board-new-list" onSelect={() => {
-                // The shared add-list modal makes it. The new list is a row once it arrives (ADEV-530):
-                // with rows already saved, a list that is not among them stays off the board it was made on.
-                createdListRef.current = { known: new Set(lists.map(existing => existing.id)) }
-                onCreateListInProject(projectId)
-              }}>
-                {t("projectMode.boardNewList")}
-              </DropdownMenuItem>
-            )}
-          </DropdownMenuContent>
-        </DropdownMenu>
         </div>
       </div>
 

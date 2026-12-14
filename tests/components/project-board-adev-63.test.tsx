@@ -92,22 +92,9 @@ describe('ADEV-63 project board', () => {
     expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
   })
 
-  it('ADEV-63: Add list is disabled when no row can be added', async () => {
+  it('ADEV-911: the project view has no Add list button; lists are added from the sidebar', async () => {
     renderBoard()
-    const button = await screen.findByTestId('project-board-add-list')
-    expect(button).toBeDisabled()
-  })
-
-  it('ADEV-63: Add list offers New List… when the person may create one', async () => {
-    api.apiGet.mockResolvedValue({ ok: true, json: async () => ({ listIds: [] }) } as Response)
-    const onCreateListInProject = vi.fn()
-    renderBoard({ onCreateListInProject })
-    const button = await screen.findByTestId('project-board-add-list')
-    expect(button).not.toBeDisabled()
-    await userEvent.click(button)
-    await userEvent.click(await screen.findByTestId('project-board-new-list'))
-    // ADEV-895: it opens the shared add-list modal for the project, no inline name field.
-    expect(onCreateListInProject).toHaveBeenCalledWith('p1')
-    expect(screen.queryByTestId('project-board-new-list-name')).toBeNull()
+    await screen.findByTestId('project-board-row-web')
+    expect(screen.queryByTestId('project-board-add-list')).toBeNull()
   })
 })
