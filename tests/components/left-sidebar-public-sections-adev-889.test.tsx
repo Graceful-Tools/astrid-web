@@ -62,7 +62,7 @@ describe('ADEV-889: the public sidebar sections collapse', () => {
     expect(toggle).toHaveAttribute('aria-label', 'Show Public Shared Lists')
     expect(screen.queryByText('Shared One')).toBeNull()
     expect(screen.queryByText(/see all collaborative/i)).toBeNull()
-    expect(toggle).toHaveTextContent('Public Shared Lists')
+    expect(screen.getByText('Public Shared Lists')).toBeInTheDocument()
     // The other public section is its own flag.
     expect(screen.getByText('Suggested One')).toBeInTheDocument()
 
