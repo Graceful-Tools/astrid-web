@@ -134,8 +134,8 @@ test.describe('Core task journeys (AWTD-1339)', () => {
     const needle = `Findable ${Date.now()}`
     await seedTask(request, list.id, needle)
     await gotoWithRetry(page, '/')
-    // The sidebar entry opens the search field.
-    await page.getByText('Search for tasks and users').first().click()
+    // The sidebar header's search button opens the search field (ADEV-907 removed the nav row).
+    await page.getByRole('button', { name: 'Search', exact: true }).first().click()
     const search = page.getByPlaceholder('Search tasks and users...').first()
     await search.fill(needle)
     await expect(page.locator('[data-task-id]').filter({ hasText: needle }).first()).toBeVisible()

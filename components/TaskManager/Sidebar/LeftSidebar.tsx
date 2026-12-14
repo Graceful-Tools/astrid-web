@@ -5,7 +5,7 @@ import { BRAND } from '@/lib/brand/config'
 import React, { useRef } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
-import { Plus, ExternalLink, Settings, Search, ListFilter } from "lucide-react"
+import { Plus, ExternalLink, Settings, Search } from "lucide-react"
 import { Pill } from "@/components/ui/pill"
 import { getInitials } from "@/components/ui/profile-image"
 import { SidebarIconColumn, SidebarCountSlot, SIDEBAR_SECTION_HEADER, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
@@ -266,10 +266,9 @@ export function LeftSidebar({
           </button>
           {/* Search, inline at the far right of the brand header (AWTD-1180).
            *  Jon: "(a) but add search icon inline on far right. Logo left
-           *  header with Astrid / brand logo on top left." The Search ROW below
-           *  stays — (a) IS that row — so this is an additional way in, for
-           *  reaching search without reading the nav. Same handler, so the two
-           *  cannot drift to different destinations. */}
+           *  header with Astrid / brand logo on top left." ADEV-907: this icon
+           *  is now the only way in; the "Search for tasks and users" nav row
+           *  was removed as redundant. */}
           <div className="flex items-center gap-1 shrink-0">
             {/* Notifications beside search (AWTD-1357). The list header that
              *  used to hold the bell renders nothing on desktop, so there was
@@ -299,24 +298,6 @@ export function LeftSidebar({
 
         <div className="p-3">
           <div className="space-y-1">
-            {/* Search */}
-            <Button
-              variant="ghost"
-              className={`w-full justify-start ${SIDEBAR_ROW_PADDING} ${
-                isMobile ? 'mobile-list-item text-left' : ''
-              } ${
-                activeView === 'search'
-                  ? "bg-brand text-brand-foreground! hover:bg-brand-hover hover:text-brand-foreground!"
-                  : "theme-text-secondary hover:theme-text-primary hover:theme-bg-hover"
-              }`}
-              onClick={handleSearchClick}
-            >
-              <div className="flex items-center gap-2 w-full">
-                <SidebarIconColumn><Search className="w-4 h-4" /></SidebarIconColumn>
-                <span>{t("search.placeholder") || "Search"}</span>
-              </div>
-            </Button>
-
             {/* My Tasks */}
             <Button
               variant="ghost"
@@ -335,7 +316,6 @@ export function LeftSidebar({
                     <span data-testid="my-tasks-dot" className="w-3 h-3 rounded-full bg-brand" />
                   </SidebarIconColumn>
                   <span className="text-theme-primary">{t("navigation.myTasks")}</span>
-                  <ListFilter className="w-3.5 h-3.5 text-theme-secondary" aria-hidden />
                 </div>
                 <SidebarCountSlot><Pill>{getFixedListTaskCountMemo("my-tasks")}</Pill></SidebarCountSlot>
               </div>

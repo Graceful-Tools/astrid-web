@@ -54,10 +54,8 @@ describe('sidebar brand header', () => {
     fireEvent.click(icon)
     expect(onSelectSearch).toHaveBeenCalledTimes(1)
 
-    // The nav row stays: the icon is an addition, not a replacement.
-    const row = screen.getByText('Search for tasks and users').closest('button') as HTMLElement
-    fireEvent.click(row)
-    expect(onSelectSearch).toHaveBeenCalledTimes(2)
+    // ADEV-907: the duplicate nav row is gone; the header icon is the only way in.
+    expect(screen.queryByText('Search for tasks and users')).toBeNull()
   })
 
   it('keeps the logo left, then the bell, then search (AWTD-1180, AWTD-1357)', () => {
