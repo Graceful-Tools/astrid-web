@@ -47,12 +47,12 @@ const LAYOUT = {
   modal: {
     overlay: "items-center justify-center",
     card: DIALOG_NEAR_FULLSCREEN,
-    body: "flex-1 min-h-0 overflow-y-auto",
+    body: "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y",
   },
   sheet: {
     overlay: "items-end justify-center md:items-center",
     card: "w-full max-h-[85vh] rounded-t-xl rounded-b-none md:max-w-md md:mx-4 md:rounded-lg",
-    body: "flex-1 min-h-0 overflow-y-auto",
+    body: "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y",
   },
 } as const
 
@@ -101,7 +101,7 @@ export function SettingsModalShell({
       aria-modal="true"
     >
       <Card
-        className={`theme-bg-primary theme-border p-0 shadow-lg flex flex-col relative z-modal-card ${layout.card}`}
+        className={`theme-bg-primary theme-border p-0 shadow-lg flex flex-col overflow-hidden relative z-modal-card ${layout.card}`}
         data-testid="settings-modal-card"
         onClick={e => e.stopPropagation()}
       >
