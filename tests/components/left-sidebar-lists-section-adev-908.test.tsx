@@ -67,4 +67,13 @@ describe('ADEV-908: the Lists section', () => {
     fireEvent.click(add)
     expect(props.setShowAddListModal).toHaveBeenCalledWith(true)
   })
+
+  it('ADEV-909: the Lists "+" sits in the trailing icon column, with the chevron on the count slot width', () => {
+    render(<LeftSidebar {...props} />)
+    // w-4 column + mr-2 puts its centre 48px from the right edge, like a row's shared/public icon and a project's "+".
+    const slot = screen.getByTestId('sidebar-add-list').parentElement!
+    expect(slot).toHaveClass('w-4', 'justify-center')
+    expect(slot.parentElement).toHaveClass('mr-2')
+    expect(screen.getByTestId('sidebar-lists-toggle')).toHaveClass('w-8')
+  })
 })
