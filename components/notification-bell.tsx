@@ -2,7 +2,7 @@
 
 import { useTranslations } from "@/lib/i18n/client"
 import React from "react"
-import Link from "next/link"
+import { useRouter } from "next/navigation"
 import { Bell, CheckCheck, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -64,6 +64,7 @@ type NotificationBellProps = {
 
 export function NotificationBell({ align = "end", className, iconClassName }: NotificationBellProps = {}) {
   const { t } = useTranslations()
+  const router = useRouter()
   const [open, setOpen] = React.useState(false)
   const [loading, setLoading] = React.useState(false)
   const [notifications, setNotifications] = React.useState<NotificationItem[]>([])
@@ -183,9 +184,20 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
                     )}
                   >
                     {href ? (
-                      <Link href={href} onClick={() => setOpen(false)} className="block px-3 py-3 hover:bg-muted">
+                      // A plain <a> routed by hand, not next/link: the bell is in every page's first
+                      // load, and next/link put 14 routes over the bundle ceiling (ADEV-917).
+                      <a
+                        href={href}
+                        onClick={event => {
+                          if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
+                          event.preventDefault()
+                          setOpen(false)
+                          router.push(href)
+                        }}
+                        className="block px-3 py-3 hover:bg-muted"
+                      >
                         {row}
-                      </Link>
+                      </a>
                     ) : (
                       <div className="px-3 py-3">{row}</div>
                     )}

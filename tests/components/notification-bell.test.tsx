@@ -4,6 +4,9 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NotificationBell } from "@/components/notification-bell"
 
+const push = vi.fn()
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
+
 const notificationResponse = {
   notifications: [
     {
@@ -82,5 +85,11 @@ describe('NotificationBell', () => {
 
     const link = await screen.findByRole('link', { name: /Ship the thing/ })
     expect(link).toHaveAttribute('href', '/t/AST-1')
+
+    // A tap routes in-app and closes the popover (no next/link: it is in every first load).
+    push.mockReset()
+    await user.click(link)
+    expect(push).toHaveBeenCalledWith('/t/AST-1')
+    await waitFor(() => expect(screen.queryByRole('link', { name: /Ship the thing/ })).toBeNull())
   })
 })
