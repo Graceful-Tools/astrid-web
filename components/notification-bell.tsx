@@ -2,6 +2,7 @@
 
 import { useTranslations } from "@/lib/i18n/client"
 import React from "react"
+import Link from "next/link"
 import { Bell, CheckCheck, Loader2 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
@@ -35,6 +36,12 @@ type NotificationItem = {
 type NotificationResponse = {
   notifications: NotificationItem[]
   unreadCount: number
+}
+
+/** Where tapping a notification goes: the task it is about (ADEV-917). `/t/KEY-N` picks the task's list. */
+function notificationTaskHref(task: NotificationItem["task"]): string | null {
+  if (!task) return null
+  return task.identifier ? `/t/${encodeURIComponent(task.identifier)}` : `/?task=${encodeURIComponent(task.id)}`
 }
 
 function formatCreatedAt(value: string): string {
@@ -150,14 +157,9 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
             </div>
           ) : (
             <ul className="divide-y">
-              {notifications.map(notification => (
-                <li
-                  key={notification.id}
-                  className={cn(
-                    "px-3 py-3 text-sm",
-                    notification.readAt ? "bg-background" : "bg-muted/40"
-                  )}
-                >
+              {notifications.map(notification => {
+                const href = notificationTaskHref(notification.task)
+                const row = (
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-medium">{t(NOTIFICATION_KIND_KEYS[notification.kind])}</div>
@@ -171,8 +173,25 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
                       {formatCreatedAt(notification.createdAt)}
                     </div>
                   </div>
-                </li>
-              ))}
+                )
+                return (
+                  <li
+                    key={notification.id}
+                    className={cn(
+                      "text-sm",
+                      notification.readAt ? "bg-background" : "bg-muted/40"
+                    )}
+                  >
+                    {href ? (
+                      <Link href={href} onClick={() => setOpen(false)} className="block px-3 py-3 hover:bg-muted">
+                        {row}
+                      </Link>
+                    ) : (
+                      <div className="px-3 py-3">{row}</div>
+                    )}
+                  </li>
+                )
+              })}
             </ul>
           )}
         </div>

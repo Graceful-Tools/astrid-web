@@ -67,4 +67,20 @@ describe('NotificationBell', () => {
       expect.objectContaining({ method: 'PUT' })
     ))
   })
+
+  it('links a notification to its task (ADEV-917)', async () => {
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => notificationResponse,
+    }) as Response)
+
+    const user = userEvent.setup()
+    render(<NotificationBell />)
+    await waitFor(() => expect(screen.getByTitle('Notifications')).toHaveTextContent('1'))
+    await user.click(screen.getByTitle('Notifications'))
+
+    const link = await screen.findByRole('link', { name: /Ship the thing/ })
+    expect(link).toHaveAttribute('href', '/t/AST-1')
+  })
 })

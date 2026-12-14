@@ -256,7 +256,7 @@ export class ReminderService {
       data: {
         taskId: task.id,
         action: 'task_reminder',
-        url: `/tasks/${task.id}`,
+        url: `/?task=${task.id}`,
         // The service worker cannot ask "Complete this task?", so it completes
         // only what this says is the recipient's own and opens the rest (ADEV-71).
         completesWithoutAsking: !completionNeedsConfirmation({ assigneeId: task.assigneeId, currentUserId: reminder.userId }),
