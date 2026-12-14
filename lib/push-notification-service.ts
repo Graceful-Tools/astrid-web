@@ -210,7 +210,7 @@ export class PushNotificationService {
       data: {
         taskId,
         action: 'task_reminder',
-        url: `/tasks/${taskId}`,
+        url: `/?task=${taskId}`,
       },
       icon: brandIconUrl({ kind: 'icon', size: 192 }),
       badge: brandIconUrl({ kind: 'icon', size: 72 }),
@@ -301,7 +301,7 @@ export class PushNotificationService {
         taskId,
         commentId: data.commentId,
         action: 'comment',
-        url: `/tasks/${taskId}#comment-${data.commentId}`,
+        url: `/?task=${taskId}`,
       },
       icon: brandIconUrl({ kind: 'icon', size: 192 }),
       badge: brandIconUrl({ kind: 'icon', size: 72 }),
