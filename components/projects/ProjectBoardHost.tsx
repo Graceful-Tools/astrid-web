@@ -26,7 +26,6 @@ interface ProjectBoardHostProps {
   onUpdateTask: (task: Task) => void
   onCreateTask: ProjectBoardProps["onCreateTask"]
   onOpenTask?: ProjectBoardProps["onOpenTask"]
-  onCreateListInProject?: ProjectBoardProps["onCreateListInProject"]
   selectedTaskId?: string | null
   isOneColumn?: boolean
   /** The top header is showing and carries the project's funnel and gear (ADEV-905). */
@@ -37,7 +36,7 @@ interface ProjectBoardHostProps {
   listSettings?: ProjectBoardProps["listSettings"]
 }
 
-export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCreateTask, onOpenTask, onCreateListInProject, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
+export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCreateTask, onOpenTask, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
   const projectId = useSelectedProjectId()
   const enabled = useProjectMode()
   const projects = useLoadedProjects()
@@ -48,8 +47,6 @@ export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCr
   }, [projectId, project, projects])
 
   if (!project) return null
-  // The core's rule for where this person may create a list, as the sidebar uses.
-  const mayCreateList = listProjectMoves(currentUser?.id ?? "", null, projects).creatableIn.includes(project.id)
   return (
     <ProjectBoard
       key={project.id}
@@ -62,7 +59,6 @@ export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCr
       onUpdateTask={onUpdateTask}
       onCreateTask={onCreateTask}
       onOpenTask={onOpenTask}
-      onCreateListInProject={mayCreateList ? onCreateListInProject : undefined}
       selectedTaskId={selectedTaskId}
       isOneColumn={isOneColumn}
       headerHasControls={headerHasControls}
