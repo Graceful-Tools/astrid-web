@@ -281,6 +281,10 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   `quality-gates` is the last line (ADEV-379). Locally, run `npm run predeploy`; it already runs
   `npm run check:reuse` and `npm run check:design` (the design ratchet: no count rises; lower a budget when
   your change lowers its count).
+- **UI changes run the bundle check and fix the e2e specs (ADEV-918).** When the diff touches
+  `components/` or `app/`, run `npm run build:next && npm run check:bundle` before pushing, and
+  grep `e2e/` for the selectors, testids and copy the change removes or renames; update those specs
+  in the same PR. Three PRs went red on `authenticated-critical` after handoff (#1363, #1364, #1368).
 - **A red predeploy files its own Astrid task.** If it was your own mid-refactor breakage,
   close that task with a one-line explanation rather than leaving a false alarm on the board.
 - **If a task is blocked by something outside the repo**, say what unblocks it
