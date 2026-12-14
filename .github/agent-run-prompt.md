@@ -46,6 +46,8 @@ Use the configured `astrid` MCP server. Every comment/update names your own
 mailbox as `agent`. If MCP is unavailable, fail explicitly rather than silently
 running without task communication.
 
+**Before you push a UI change (ADEV-918).** If the diff touches `components/` or `app/`, run `npm run build:next && npm run check:bundle` first, and grep `e2e/` for every selector, testid and piece of copy the change removes or renames, updating those specs in the same PR. Red `authenticated-critical` after handoff costs a full extra loop.
+
 For finished implementation, run `npm run predeploy`, push your branch and open
 the PR using the repository template. Write the body to
 `.agent-output/pr-body-<task-key>.md` first (for example `.agent-output/pr-body-AWTD-1410.md`;
