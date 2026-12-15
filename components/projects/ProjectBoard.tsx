@@ -215,6 +215,8 @@ export function ProjectBoard({
       openSortFilters: () => setSortFiltersOpen(true),
       openSettings: canEditSettings ? openGear : undefined,
       filtersOn: Boolean(projectListFilter),
+      viewMode: mode,
+      onViewModeChange: segment => { if (mode !== segment) void saveView({ viewMode: segment }) },
     })
     return () => setProjectHeaderActions(null)
     // openGear closes over rows/listSettings, so the latest one is re-registered on every render.
@@ -304,9 +306,11 @@ export function ProjectBoard({
       }}
     >
       {/* No project-name heading: TaskManagerHeader already names the project (ADEV-63). */}
+      {/* With the top header showing, it carries every control and this row would be empty (ADEV-911). */}
+      {!headerHasControls && (
       <div className="flex flex-wrap items-center justify-end gap-3 border-b theme-border px-4 py-3">
         {/* Reopens a hidden sidebar; the drawer's header has its own hamburger (ADEV-904). */}
-        {!headerHasControls && <ProjectHeaderSidebarToggle />}
+        <ProjectHeaderSidebarToggle />
         {/* The list header's own controls (ADEV-832): its List/Board toggle, its funnel, its gear. */}
         <div className="flex shrink-0 items-center gap-2" data-testid="project-view-controls">
           <ListViewToggle
@@ -315,8 +319,8 @@ export function ProjectBoard({
             onTaskViewModeChange={segment => { if (mode !== segment) void saveView({ viewMode: segment }) }}
             isSearching={false}
           />
-          {!headerHasControls && <ListSortFiltersButton filtersOn={Boolean(projectListFilter)} onOpen={() => setSortFiltersOpen(true)} />}
-          {canEditSettings && !headerHasControls && (
+          <ListSortFiltersButton filtersOn={Boolean(projectListFilter)} onOpen={() => setSortFiltersOpen(true)} />
+          {canEditSettings && (
             <ListSettingsButton
               list={null}
               label={t("projectMode.boardSettings")}
@@ -325,23 +329,20 @@ export function ProjectBoard({
             />
           )}
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-        {canEditSettings && (
-          <>
-            <ProjectGroupDialog
-              projectId={projectId}
-              projectName={loadedProject?.name ?? projectName}
-              projectColor={loadedProject?.color ?? DEFAULT_LIST_COLOR}
-              project={loadedProject}
-              onSaved={changes => updateLoadedProject(projectId, changes)}
-              onOpenList={listSettings ? list => { setGroupOpen(false); setSettingsListId(list.id) } : undefined}
-              open={groupOpen}
-              onOpenChange={setGroupOpen}
-            />
-          </>
-        )}
-        </div>
       </div>
+      )}
+      {canEditSettings && (
+        <ProjectGroupDialog
+          projectId={projectId}
+          projectName={loadedProject?.name ?? projectName}
+          projectColor={loadedProject?.color ?? DEFAULT_LIST_COLOR}
+          project={loadedProject}
+          onSaved={changes => updateLoadedProject(projectId, changes)}
+          onOpenList={listSettings ? list => { setGroupOpen(false); setSettingsListId(list.id) } : undefined}
+          open={groupOpen}
+          onOpenChange={setGroupOpen}
+        />
+      )}
 
       {saveFailed && (
         <p role="alert" className="px-4 pt-2 text-xs text-danger">{t("projectMode.boardSaveFailed")}</p>

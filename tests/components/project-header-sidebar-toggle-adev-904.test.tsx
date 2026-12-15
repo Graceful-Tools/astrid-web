@@ -102,7 +102,9 @@ describe('ADEV-904: a project view can reopen a collapsed sidebar', () => {
   it('leaves it to the mobile header, which has its own hamburger', async () => {
     act(() => setSidebarCollapsed(true))
     renderBoard({ headerHasControls: true })
-    await screen.findByTestId('project-view-controls')
+    await screen.findByTestId('project-board')
+    // ADEV-911: the top header carries the controls, so there is no second row at all.
+    expect(screen.queryByTestId('project-view-controls')).toBeNull()
     expect(screen.queryByRole('button', { name: 'Show sidebar' })).toBeNull()
   })
 })
