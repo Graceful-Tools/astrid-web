@@ -8,7 +8,7 @@ import { ChatToggle } from "@/components/chat/ChatToggle"
 import { useTranslations } from "@/lib/i18n/client"
 import { isSystemListId } from "@/lib/list-permissions"
 import { useSelectedProjectName } from "@/hooks/use-selected-project"
-import { ListSettingsButton, ListSortFiltersButton } from "@/components/TaskManager/MainContent/ListHeaderActions"
+import { ListSettingsButton, ListSortFiltersButton, ListViewToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
 import { useProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { useMyTasksPreferences } from "@/hooks/useMyTasksPreferences"
 import { getMyTasksFilterText, getPriorityColorClass } from "@/lib/task-manager-utils"
@@ -438,6 +438,7 @@ export function TaskManagerHeader({
                 this second one would be a duplicate there. */}
             {projectName && projectActions && activeView === 'list' && (
               <>
+                <ListViewToggle hasProjectBoard taskViewMode={projectActions.viewMode} onTaskViewModeChange={projectActions.onViewModeChange} isSearching={false} />
                 <ListSortFiltersButton filtersOn={projectActions.filtersOn} onOpen={projectActions.openSortFilters} />
                 {projectActions.openSettings && (
                   <ListSettingsButton list={null} label={t('projectMode.boardSettings')} onOpen={projectActions.openSettings} />
