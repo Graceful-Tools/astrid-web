@@ -601,6 +601,16 @@ body (`DescriptionDialogBody.tsx`) now loads through `next/dynamic` on first ope
 warmed after hydration with the markdown chunk. `/[locale]/lists/[listId]` went 363.3 → 361.0
 KiB locally, and the ceiling came down to 363 KiB. Pinned by
 `tests/rules/list-route-dialog-is-not-first-load-adev-847.test.ts`.
+
+**Radix Popover, off the first load (2026-12-15, ADEV-911).** The #1370 minor-and-patch bump
+took main to 364.1 KiB on CI against the 363 KiB ceiling, so every PR failed. The sidebar's
+notification bell, closed on every TaskManager route, imported Radix Popover statically, and
+with it floating-ui's positioning, the focus scope and the scroll lock. The popover and its list
+(`components/notification-bell-popover.tsx`) now load with `import()`, warmed after hydration
+or on the first tap. The bell button and its unread count stay eager. `MainContent.tsx` also
+imported the popover without using it. `/[locale]/lists/[listId]` went 364.1 → 337.8 KiB
+locally (every shell route moved by about 26 KiB), and the ceiling came down to 339 KiB. Pinned
+by `tests/rules/shell-popover-is-not-first-load-adev-911.test.ts`.
 Any route that grows past it fails predeploy and the E2E workflow. The check prints when
 the ceiling can come down; lower it, and update this table, whenever it does. It also
 reports how many routes are over the 250 KiB target, which stays the budget.

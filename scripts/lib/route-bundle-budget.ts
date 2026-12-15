@@ -43,8 +43,14 @@ export const NOISE_KIB = 1
  * list header failed. The Agent Instructions dialog's body (Radix Dialog, its scroll lock and
  * focus trap) now loads through next/dynamic on first open. `/[locale]/lists/[listId]` went
  * 363.3 → 361.0 KiB locally; rounded up plus NOISE_KIB.
+ *
+ * 2026-12-15 (ADEV-911): the #1370 minor-and-patch bump took main to 364.1 KiB on CI. The sidebar's
+ * notification bell imported Radix Popover statically, which put Popover, its floating-ui
+ * positioning, focus scope and scroll lock in every TaskManager route. The bell's popover now loads
+ * with import() after hydration. `/[locale]/lists/[listId]` went 364.1 → 337.8 KiB locally; rounded
+ * up plus NOISE_KIB.
  */
-export const CEILING_KIB = 363
+export const CEILING_KIB = 339
 
 export interface RouteBundleStat {
   route: string
