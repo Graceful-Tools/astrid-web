@@ -3,7 +3,7 @@ import { PANEL_MOTION_MS } from "@/lib/design/motion-tokens"
 import { useSwipe } from "@/hooks/use-swipe"
 import { useSwipeToDismiss } from "@/hooks/use-swipe-to-dismiss"
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh"
-import { shouldHandleMobileListSwipe } from "@/hooks/use-mobile-list-swipe-gate"
+import { shouldHandleMobileListSwipe, shouldSwipeLeftToTask } from "@/hooks/use-mobile-list-swipe-gate"
 import {
   getLayoutType,
   shouldShowHamburgerMenu,
@@ -18,9 +18,11 @@ import {
 interface UseTaskManagerLayoutProps {
   onRefresh?: () => Promise<void>
   onSearchClear?: () => void
+  // Read at swipe time: the controller that owns the selection is built after this hook
+  hasSelectedTask?: () => boolean
 }
 
-export function useTaskManagerLayout({ onRefresh, onSearchClear }: UseTaskManagerLayoutProps) {
+export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask }: UseTaskManagerLayoutProps) {
   // Layout state — initialize from actual window size to avoid hydration mismatch
   const [layoutType, setLayoutType] = useState<LayoutType>(() => getLayoutType())
   const [isMobile, setIsMobile] = useState(() => is1ColumnView(getLayoutType()))
@@ -177,7 +179,10 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear }: UseTaskManage
   // Swipe handlers for mobile navigation
   const swipeHandlers = useSwipe({
     onSwipeLeft: () => {
-      if (shouldHandleMobileListSwipe({ isMobile, mobileView, showMobileSidebar, isBoardMode })) {
+      if (shouldSwipeLeftToTask({
+        isMobile, mobileView, showMobileSidebar, isBoardMode,
+        hasSelectedTask: hasSelectedTask?.() ?? false,
+      })) {
         setMobileView('task')
       }
     },

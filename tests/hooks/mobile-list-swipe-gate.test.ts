@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shouldHandleMobileListSwipe } from '@/hooks/use-mobile-list-swipe-gate'
+import { shouldHandleMobileListSwipe, shouldSwipeLeftToTask } from '@/hooks/use-mobile-list-swipe-gate'
 
 const base = {
   isMobile: true,
@@ -27,5 +27,15 @@ describe('shouldHandleMobileListSwipe', () => {
 
   it('blocks the body swipe on desktop', () => {
     expect(shouldHandleMobileListSwipe({ ...base, isMobile: false })).toBe(false)
+  })
+})
+
+describe('shouldSwipeLeftToTask (ADEV-923)', () => {
+  it('does not slide the list away when no task is selected', () => {
+    expect(shouldSwipeLeftToTask({ ...base, hasSelectedTask: false })).toBe(false)
+  })
+
+  it('opens the selected task from the list view', () => {
+    expect(shouldSwipeLeftToTask({ ...base, hasSelectedTask: true })).toBe(true)
   })
 })
