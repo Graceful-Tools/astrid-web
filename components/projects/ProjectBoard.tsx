@@ -369,7 +369,7 @@ export function ProjectBoard({
 
       {mode === "board" && (
       <div
-        className={`flex-1 min-h-0 overflow-auto p-4 pt-0 ${isOneColumn ? "snap-x snap-mandatory scroll-px-4 overscroll-x-contain" : ""}`}
+        className={`flex-1 min-h-0 overflow-auto p-4 pt-0 ${isOneColumn ? "snap-both snap-mandatory scroll-px-4 overscroll-contain" : ""}`}
         data-testid="project-board-scroller"
         data-board-callout-viewport
       >
@@ -440,9 +440,10 @@ export function ProjectBoard({
             {t("projectMode.boardEmpty")}
           </div>
         ) : (
-          <div className={`${isOneColumn ? "flex" : "inline-flex min-w-full"} flex-col gap-3`}>
+          <div className={`${isOneColumn ? "flex h-full" : "inline-flex min-w-full"} flex-col gap-3`}>
             {lanes.map(lane => (
-              <div key={lane.list.id} className="flex flex-col gap-2" data-testid={`project-board-row-${lane.list.id}`}>
+              // On a phone each row is one screen tall and snaps, as on iPad (ADEV-922).
+              <div key={lane.list.id} className={`flex flex-col gap-2 ${isOneColumn ? "h-full shrink-0 snap-start" : ""}`} data-testid={`project-board-row-${lane.list.id}`}>
                 {/* One row per list: a header strip, then the list's own board (ADEV-63). */}
                 {!isOneColumn && (
                   <div
@@ -453,7 +454,7 @@ export function ProjectBoard({
                     {rowLabel(lane)}
                   </div>
                 )}
-                <div className="board-row flex" role="row">
+                <div className={`board-row flex ${isOneColumn ? "min-h-0 flex-1" : ""}`} role="row">
                 {columns.map(column => {
                   const cell = lane.cells[column.id] ?? []
                   // The period filters the cards as well as the count (ADEV-133).
@@ -470,7 +471,7 @@ export function ProjectBoard({
                       testId={`project-board-cell-${lane.list.id}-${column.id}`}
                       headerTestId={`project-board-cell-header-${lane.list.id}-${column.id}`}
                       /* Fixed height, about 3–4 cards: the cards scroll inside it (ADEV-63). */
-                      bodyClassName="board-column-body h-64 shrink-0 overflow-y-auto scrollbar-hide"
+                      bodyClassName={isOneColumn ? "board-column-body min-h-0 flex-1 overflow-y-auto scrollbar-hide" : "board-column-body h-64 shrink-0 overflow-y-auto scrollbar-hide"}
                       bodyTestId={`project-board-cell-body-${lane.list.id}-${column.id}`}
                       doneSince={doneSince}
                       onDoneSinceChange={setDoneSince}
