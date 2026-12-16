@@ -106,7 +106,14 @@ describe('ADEV-4 project board design', () => {
     await screen.findByTestId('project-board-row-web')
 
     const scroller = screen.getByTestId('project-board-scroller')
-    expect(classesOf(scroller)).toEqual(expect.arrayContaining(['snap-x', 'snap-mandatory', 'scroll-px-4', 'overscroll-x-contain']))
+    expect(classesOf(scroller)).toEqual(expect.arrayContaining(['snap-both', 'snap-mandatory', 'scroll-px-4', 'overscroll-contain']))
+
+    // ADEV-922: each row is one screen tall and snaps, so a vertical swipe moves a row at a time.
+    const row = screen.getByTestId('project-board-row-web')
+    expect(classesOf(row)).toEqual(expect.arrayContaining(['h-full', 'snap-start', 'shrink-0']))
+    const body = screen.getByTestId('project-board-cell-web-doing').querySelector('[data-testid^="project-board-cell-body-"]') as HTMLElement
+    expect(classesOf(body)).toEqual(expect.arrayContaining(['flex-1', 'overflow-y-auto']))
+    expect(classesOf(body)).not.toContain('h-64')
 
     const snappers = [
       screen.getByTestId('project-board-cell-web-doing'),
