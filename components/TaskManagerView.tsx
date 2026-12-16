@@ -34,6 +34,7 @@ import {
 } from "./TaskManager/lazy-panels"
 import { didEnterBoardMode } from "@/lib/board-mode-transition"
 import type { Task, TaskList, User } from "@/types/task"
+import { showMobileFooterAddTask } from "@/lib/mobile-footer-add-task"
 import type { LayoutType } from "@/lib/layout-detection"
 import { isMobilePhoneDevice } from "@/lib/layout-detection"
 import { bodyClearsFloatingHeader } from "@/lib/task-area-position-classes"
@@ -1001,9 +1002,8 @@ const TaskManagerView = memo(function TaskManagerView({
           </div>
         )
       })()}
-
-      {/* Enhanced Fixed Mobile Add Task at Bottom — hidden when chat is active or sidebar is open */}
-      {isMobile && mobileView === 'list' && !isSettingsActive && activePanel !== 'chat' && taskViewMode !== 'board' && !showMobileSidebar && (() => {
+      {/* Fixed mobile Add Task footer — hidden in chat, sidebar and board modes */}
+      {showMobileFooterAddTask({ isMobile, mobileView, isSettingsActive, isChatActive: activePanel === 'chat', isBoardMode, showMobileSidebar }) && (() => {
         const selectedList = lists.find(list => list.id === selectedListId)
         const isPublicList = selectedList?.privacy === 'PUBLIC'
         const isCollaborative = selectedList?.publicListType === 'collaborative'
