@@ -106,7 +106,12 @@ describe('ADEV-4 project board design', () => {
     await screen.findByTestId('project-board-row-web')
 
     const scroller = screen.getByTestId('project-board-scroller')
-    expect(classesOf(scroller)).toEqual(expect.arrayContaining(['snap-both', 'snap-mandatory', 'scroll-px-4', 'overscroll-contain']))
+    expect(classesOf(scroller)).toEqual(expect.arrayContaining(['snap-y', 'snap-mandatory', 'overflow-y-auto', 'overflow-x-hidden', 'overscroll-contain']))
+
+    // ADEV-924: the board scrolls only vertically; each row scrolls sideways by itself.
+    expect(classesOf(scroller)).not.toContain('snap-both')
+    expect(classesOf(screen.getByTestId('project-board-row-web').querySelector('.board-row') as HTMLElement))
+      .toEqual(expect.arrayContaining(['snap-x', 'snap-mandatory', 'overflow-x-auto', 'overflow-y-hidden']))
 
     // ADEV-922: each row is one screen tall and snaps, so a vertical swipe moves a row at a time.
     const row = screen.getByTestId('project-board-row-web')

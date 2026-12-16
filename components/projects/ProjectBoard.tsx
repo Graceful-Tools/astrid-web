@@ -121,6 +121,10 @@ export interface ProjectBoardProps {
   }
 }
 
+// On a phone each row scrolls sideways on its own and the board scrolls only up and down,
+// so a swipe moves along one axis and never drifts on the other (ADEV-924).
+const ONE_COLUMN_ROW_SCROLL = "snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
+
 export function ProjectBoard({
   projectId,
   projectName,
@@ -369,13 +373,13 @@ export function ProjectBoard({
 
       {mode === "board" && (
       <div
-        className={`flex-1 min-h-0 overflow-auto p-4 pt-0 ${isOneColumn ? "snap-both snap-mandatory scroll-px-4 overscroll-contain" : ""}`}
+        className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "overflow-auto"}`}
         data-testid="project-board-scroller"
         data-board-callout-viewport
       >
         {flatGroup ? (
           <div className={`${isOneColumn ? "flex" : "inline-flex min-w-full"} flex-col gap-3`} data-testid="project-board-flat">
-            <div className="board-row flex" role="row">
+            <div className={`board-row flex ${isOneColumn ? ONE_COLUMN_ROW_SCROLL : ""}`} role="row">
               {columns.map(column => {
                 const cell = (flatGroup.columns.find(candidate => candidate.id === column.id)?.taskIds ?? [])
                   .map(id => tasksById.get(id))
@@ -454,7 +458,7 @@ export function ProjectBoard({
                     {rowLabel(lane)}
                   </div>
                 )}
-                <div className={`board-row flex ${isOneColumn ? "min-h-0 flex-1" : ""}`} role="row">
+                <div className={`board-row flex ${isOneColumn ? `min-h-0 flex-1 ${ONE_COLUMN_ROW_SCROLL}` : ""}`} role="row">
                 {columns.map(column => {
                   const cell = lane.cells[column.id] ?? []
                   // The period filters the cards as well as the count (ADEV-133).
