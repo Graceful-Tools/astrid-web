@@ -56,7 +56,9 @@ export function TaskManager({
   const searchClearRef = React.useRef<(() => void) | null>(null)
 
   // UI layout and responsive behavior
+  const selectedTaskIdRef = React.useRef<string | null>(null)
   const layout = useTaskManagerLayout({
+    hasSelectedTask: () => Boolean(selectedTaskIdRef.current),
     onRefresh: async () => {
       if (loadDataRef.current) {
         await loadDataRef.current()
@@ -190,6 +192,7 @@ export function TaskManager({
     closeTaskDetail,
     handleQuickCreateTask
   } = controller
+  selectedTaskIdRef.current = selectedTaskId ?? null
 
   // Close task details when modals open (TaskManagerV2 specific logic)
   React.useEffect(() => {

@@ -8,6 +8,17 @@ export interface MobileListSwipeGateState {
 }
 
 /**
+ * Swiping left on the list opens the task detail panel, which slides the list away.
+ * With no task selected the panel is empty and the list is stranded shifted left
+ * (ADEV-923), so only a selected task can be swiped to.
+ */
+export function shouldSwipeLeftToTask(
+  state: MobileListSwipeGateState & { hasSelectedTask: boolean }
+): boolean {
+  return state.hasSelectedTask && shouldHandleMobileListSwipe(state)
+}
+
+/**
  * Decide whether the body-level horizontal swipe on the task manager should
  * fire mobile navigation (open sidebar on swipe-right, switch to task view
  * on swipe-left).
