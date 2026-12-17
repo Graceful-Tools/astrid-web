@@ -281,8 +281,8 @@ describe('desktop list header controls (AWTD-1167, AWTD-1168)', () => {
     for (const label of toggle.querySelectorAll('button span')) {
       expect(label.className).toBe('sr-only')
     }
-    // Still named for screen readers.
-    expect(screen.getByRole('button', { name: /board/i })).toBeInTheDocument()
+    // Still named for screen readers: the picker is a dropdown named for the current view (ADEV-928).
+    expect(screen.getByRole('button', { name: /list/i })).toBe(toggle)
   })
 
   it('the board view keeps the header: toggle back to the list, and sort & filters', () => {

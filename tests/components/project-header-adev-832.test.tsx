@@ -12,6 +12,7 @@
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Task, TaskList } from '@/types/task'
 
 vi.mock('@/contexts/feature-flag-context', () => ({
@@ -149,7 +150,8 @@ describe('the project header is the list header (ADEV-832)', () => {
   it('switches list and board with the list\'s toggle and saves the choice (ADEV-832)', async () => {
     renderBoard()
     await screen.findByTestId('project-board-row-web')
-    fireEvent.click(within(screen.getByTestId('header-list-board-toggle')).getByTitle('List'))
+    await userEvent.click(screen.getByTestId('header-list-board-toggle'))
+    await userEvent.click(await screen.findByTestId('header-view-option-list'))
     expect(await screen.findByTestId('project-list-view')).toBeInTheDocument()
     expect(api.apiPut).toHaveBeenCalledWith('/api/v1/projects/p1/board-rows', { viewMode: 'list' })
   })

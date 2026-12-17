@@ -432,6 +432,13 @@ variants (ADEV-928). **Chips** show every state at once, for the one-tap quick c
 rest, for the task details row, so a board with many columns never wraps into a wall of chips.
 Both use the same chip class and labels.
 
+### View picker (List / Board / Messages)
+
+On a pointer desktop the header's view switch is one dropdown (ADEV-928, as on iOS): the
+current view's icon and name with a chevron, opening a radio menu of the views. Touch and one
+column keep the single-icon rotator. `TaskViewToggle` draws the trigger and loads the menu
+(`ViewPickerMenu`) lazily to stay inside the route bundle budget.
+
 ### Empty column
 
 The one empty state, iOS's `AstridSpeechBubble` (register DS36):
