@@ -9,6 +9,14 @@
  * `ProjectStateQuickPicker`: 12 pt text, 12/8 padding, and a selected chip that
  * is a wash of the accent. This is that, so a change to the chip is made once.
  */
+import { ChevronDown } from "lucide-react"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 import { boardColumnBlurb, boardColumnLabel } from "@/lib/board-column-labels"
 import { useTranslations } from "@/lib/i18n/client"
 
@@ -21,6 +29,13 @@ interface BoardStatePickerProps {
   ariaLabelledBy?: string
   /** Prefix for each chip's `data-testid` (`<prefix>-<column id>`). */
   testIdPrefix?: string
+  /**
+   * `chips` (default) shows every state at once, for the one-tap quick changer.
+   * `dropdown` shows the current state and opens a menu of the rest, for the task
+   * details row, where a board with many columns would wrap into a wall of chips
+   * (ADEV-928, matching iOS).
+   */
+  variant?: "chips" | "dropdown"
 }
 
 export function boardStateChipClass(isSelected: boolean): string {
@@ -38,8 +53,42 @@ export function BoardStatePicker({
   ariaLabel,
   ariaLabelledBy,
   testIdPrefix,
+  variant = "chips",
 }: BoardStatePickerProps) {
   const { t } = useTranslations()
+  if (variant === "dropdown") {
+    const current = columns.find(column => column.id === selectedColumnId)
+    return (
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <button
+            type="button"
+            data-testid={testIdPrefix ? `${testIdPrefix}-trigger` : undefined}
+            aria-label={ariaLabel}
+            aria-labelledby={ariaLabelledBy}
+            className={`${boardStateChipClass(true)} inline-flex items-center gap-1`}
+          >
+            {current ? boardColumnLabel(current, t) : ""}
+            <ChevronDown className="w-3 h-3" aria-hidden="true" />
+          </button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="start">
+          <DropdownMenuRadioGroup value={selectedColumnId ?? ""} onValueChange={onSelect}>
+            {columns.map(column => (
+              <DropdownMenuRadioItem
+                key={column.id}
+                value={column.id}
+                data-testid={testIdPrefix ? `${testIdPrefix}-${column.id}` : undefined}
+                title={boardColumnBlurb(column, t) || undefined}
+              >
+                {boardColumnLabel(column, t)}
+              </DropdownMenuRadioItem>
+            ))}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    )
+  }
   return (
     <div
       className="flex flex-wrap gap-2"

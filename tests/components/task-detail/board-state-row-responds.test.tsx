@@ -59,14 +59,19 @@ describe('the board-state row responds in list view (AWTD-1253)', () => {
       />,
     )
 
-  it('renders its chips — list view is what the report is about', () => {
+  const openMenu = () => userEvent.click(screen.getByTestId('task-detail-board-state-trigger'))
+
+  it('renders a dropdown trigger, closed until opened (ADEV-928)', async () => {
     renderRow()
-    expect(screen.getByRole('group', { name: 'tasks.boardState' })).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'tasks.boardState' })).toBeTruthy()
+    expect(screen.queryByTestId('task-detail-board-state-ready')).toBeNull()
+    await openMenu()
     expect(screen.getByTestId('task-detail-board-state-ready')).toBeTruthy()
   })
 
-  it('hands a move to onUpdate when a chip is clicked', async () => {
+  it('hands a move to onUpdate when a state is chosen', async () => {
     renderRow()
+    await openMenu()
     await userEvent.click(screen.getByTestId('task-detail-board-state-ready'))
 
     expect(onUpdate).toHaveBeenCalledTimes(1)
@@ -75,16 +80,16 @@ describe('the board-state row responds in list view (AWTD-1253)', () => {
     expect(updated.completed).toBe(false)
   })
 
-  it('keeps the task on its list rather than dropping memberships', () => {
+  it('keeps the task on its list rather than dropping memberships', async () => {
     // resolveProjectColumnMove strips the stale `listType: 'status'` membership
     // and returns the ids to keep. Mapping those back through availableLists is
     // the row's job, and getting it wrong would silently remove the task from
     // the board it was just filed on.
     renderRow()
-    return userEvent.click(screen.getByTestId('task-detail-board-state-ready')).then(() => {
-      const updated = onUpdate.mock.calls[0][0] as Task
-      expect((updated.lists ?? []).map(list => list.id)).toContain('board')
-    })
+    await openMenu()
+    await userEvent.click(screen.getByTestId('task-detail-board-state-ready'))
+    const updated = onUpdate.mock.calls[0][0] as Task
+    expect((updated.lists ?? []).map(list => list.id)).toContain('board')
   })
 
   it('renders nothing for a read-only viewer', () => {
@@ -103,33 +108,32 @@ describe('the board-state row responds in list view (AWTD-1253)', () => {
 describe('the click is REFLECTED, which is what "unresponsive" means to a user (AWTD-1253)', () => {
   const onUpdate = vi.fn()
 
-  it('marks the chip for the task’s current role as pressed', () => {
-    // The write can succeed and still look dead: the pane re-renders from the
-    // updated task, so if the role does not map back to a chip, nothing
-    // highlights and the buttons read as unresponsive.
+  const renderWith = (statusRole: string) =>
     render(
       <TaskDetailBoardStateRow
-        task={task({ statusRole: 'ready' } as Partial<Task>)}
+        task={task({ statusRole } as Partial<Task>)}
         availableLists={[projectList]}
         readOnly={false}
         onUpdate={onUpdate}
       />,
     )
-    const ready = screen.getByTestId('task-detail-board-state-ready')
-    expect(ready.getAttribute('aria-pressed')).toBe('true')
+
+  it('shows the task’s current state on the trigger and checks it in the menu', async () => {
+    // The write can succeed and still look dead: the pane re-renders from the
+    // updated task, so if the role does not map back to a state, nothing shows
+    // it and the control reads as unresponsive.
+    renderWith('ready')
+    const trigger = screen.getByTestId('task-detail-board-state-trigger')
+    expect(trigger.textContent).toContain('Ready')
+    await userEvent.click(trigger)
+    expect(screen.getByTestId('task-detail-board-state-ready').getAttribute('aria-checked')).toBe('true')
   })
 
-  it('and does not leave Inbox pressed once a role is set', () => {
-    render(
-      <TaskDetailBoardStateRow
-        task={task({ statusRole: 'doing' } as Partial<Task>)}
-        availableLists={[projectList]}
-        readOnly={false}
-        onUpdate={onUpdate}
-      />,
-    )
-    expect(screen.getByTestId('task-detail-board-state-doing').getAttribute('aria-pressed')).toBe('true')
+  it('and does not leave Inbox checked once a role is set', async () => {
+    renderWith('doing')
+    await userEvent.click(screen.getByTestId('task-detail-board-state-trigger'))
+    expect(screen.getByTestId('task-detail-board-state-doing').getAttribute('aria-checked')).toBe('true')
     const inbox = screen.queryByTestId('task-detail-board-state-inbox')
-    if (inbox) expect(inbox.getAttribute('aria-pressed')).toBe('false')
+    if (inbox) expect(inbox.getAttribute('aria-checked')).toBe('false')
   })
 })
