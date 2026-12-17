@@ -424,6 +424,14 @@ ADEV-158). On iOS it is the last row; on web it sits between the board state and
   saying whose it is, and the tap is the confirmation. On web the row becomes that muted line
   above Cancel and Complete; Complete is the confirmation.
 
+### Board state picker
+
+`components/board-state-picker.tsx` (iOS `ProjectStateQuickPicker`, ADEV-158) has two
+variants (ADEV-928). **Chips** show every state at once, for the one-tap quick changer.
+**Dropdown** shows the current state on a chip with a chevron and opens a radio menu of the
+rest, for the task details row, so a board with many columns never wraps into a wall of chips.
+Both use the same chip class and labels.
+
 ### Empty column
 
 The one empty state, iOS's `AstridSpeechBubble` (register DS36):
