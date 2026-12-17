@@ -373,7 +373,7 @@ export function ProjectBoard({
 
       {mode === "board" && (
       <div
-        className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "overflow-auto"}`}
+        className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "snap-both snap-proximity scroll-px-4 overflow-auto"}`}
         data-testid="project-board-scroller"
         data-board-callout-viewport
       >
@@ -447,7 +447,7 @@ export function ProjectBoard({
           <div className={`${isOneColumn ? "flex h-full" : "inline-flex min-w-full"} flex-col gap-3`}>
             {lanes.map(lane => (
               // On a phone each row is one screen tall and snaps, as on iPad (ADEV-922).
-              <div key={lane.list.id} className={`flex flex-col gap-2 ${isOneColumn ? "h-full shrink-0 snap-start" : ""}`} data-testid={`project-board-row-${lane.list.id}`}>
+              <div key={lane.list.id} className={`flex flex-col gap-2 snap-start ${isOneColumn ? "h-full shrink-0" : ""}`} data-testid={`project-board-row-${lane.list.id}`}>
                 {/* One row per list: a header strip, then the list's own board (ADEV-63). */}
                 {!isOneColumn && (
                   <div
