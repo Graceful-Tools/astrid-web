@@ -1,9 +1,9 @@
 "use client"
 
-import React, { useSyncExternalStore } from "react"
+import React, { lazy, Suspense, useSyncExternalStore } from "react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { KanbanSquare, ListChecks, MessageCircle } from "lucide-react"
+import { ChevronDown, KanbanSquare, ListChecks, MessageCircle } from "lucide-react"
 import { getHeaderViewToggle, nextHeaderSegment, type HeaderToggleSegment } from "@/lib/header-view-toggle"
 import { useTranslations } from "@/lib/i18n/client"
 
@@ -27,6 +27,12 @@ interface TaskViewToggleProps {
   /** Smaller segments, for the 3-column list header where the list's name needs the width (AWTD-1155). */
   compact?: boolean
 }
+
+// The menu loads on demand (bundle budget); the trigger doubles as the Suspense fallback, so nothing shifts.
+const loadViewPickerMenu = () => import("./ViewPickerMenu")
+const ViewPickerMenu = lazy(loadViewPickerMenu)
+// Start the download now, so a click on the trigger never lands on the placeholder.
+if (typeof window !== 'undefined') void loadViewPickerMenu()
 
 const segmentMeta: Record<HeaderToggleSegment, { labelKey: string; showKey: string; Icon: typeof ListChecks }> = {
   list: { labelKey: 'lists.list', showKey: 'viewRotator.showList', Icon: ListChecks },
@@ -121,32 +127,34 @@ export function TaskViewToggle({
 
   if (isTouch) return renderRotator()
 
-  return (
-    <div
-      className="flex rounded-md border theme-border theme-bg-secondary p-0.5"
+  // The pointer desktop's picker is a dropdown: the current view and a chevron,
+  // opening List / Board / Messages (ADEV-928, as on iOS). It was a row of segments.
+  const currentSegment = headerToggle.segments.find(isSegmentActive) ?? 'list'
+  const { Icon: CurrentIcon, labelKey: currentLabelKey } = segmentMeta[currentSegment]
+  const currentLabel = t(currentLabelKey)
+  const trigger = (
+    <Button
+      type="button"
+      size="sm"
+      variant="ghost"
+      className={cn('rounded-md border theme-border theme-bg-secondary', compact ? 'h-7 gap-1 px-1.5' : 'h-8 gap-1.5 px-2.5')}
+      title={currentLabel}
       data-testid="header-list-board-toggle"
+      data-current={currentSegment}
     >
-      {headerToggle.segments.map((segment) => {
-        const { labelKey, Icon } = segmentMeta[segment]
-        const label = t(labelKey)
-        const active = isSegmentActive(segment)
-        return (
-          <Button
-            key={segment}
-            type="button"
-            size="sm"
-            variant={active ? 'default' : 'ghost'}
-            onClick={() => handleSegmentClick(segment)}
-            className={compact ? 'h-7 gap-1 px-1.5' : 'h-8 gap-1.5 px-2.5'}
-            aria-pressed={active}
-            title={label}
-            data-segment={segment}
-          >
-            <Icon className="h-4 w-4" aria-hidden="true" />
-            <span className={labelClassName}>{label}</span>
-          </Button>
-        )
-      })}
-    </div>
+      <CurrentIcon className="h-4 w-4" aria-hidden="true" />
+      <span className={labelClassName}>{currentLabel}</span>
+      <ChevronDown className="h-3 w-3" aria-hidden="true" />
+    </Button>
+  )
+  return (
+    <Suspense fallback={trigger}>
+      <ViewPickerMenu
+        trigger={trigger}
+        current={currentSegment}
+        items={headerToggle.segments.map((segment) => ({ segment, label: t(segmentMeta[segment].labelKey), Icon: segmentMeta[segment].Icon }))}
+        onSelect={(value) => handleSegmentClick(value as HeaderToggleSegment)}
+      />
+    </Suspense>
   )
 }

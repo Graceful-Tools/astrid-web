@@ -40,7 +40,8 @@ test.describe('Project status board', () => {
 
     await gotoWithRetry(page, `/lists/${list.id}`)
     // Scoped: an unscoped "Board" also matches lists and cards named Board.
-    await page.getByTestId('header-list-board-toggle').getByRole('button', { name: 'Board' }).click()
+    await page.getByTestId('header-list-board-toggle').click()
+    await page.getByTestId('header-view-option-board').click()
 
     const board = page.getByTestId('project-status-board')
     await expect(board).toBeVisible()
@@ -128,7 +129,8 @@ test.describe('Project status board', () => {
     })
 
     await gotoWithRetry(page, `/lists/${list.id}`)
-    await page.getByTestId('header-list-board-toggle').getByRole('button', { name: 'Board' }).click()
+    await page.getByTestId('header-list-board-toggle').click()
+    await page.getByTestId('header-view-option-board').click()
     const board = page.getByTestId('project-status-board')
     const card = board.getByTestId(`status-card-${task.id}`)
     await expect(card).toBeVisible()

@@ -7,7 +7,8 @@
  */
 import React from 'react'
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen, fireEvent, cleanup } from '@testing-library/react'
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { TaskViewToggle } from '@/components/TaskManager/Header/TaskViewToggle'
 
 vi.mock('@/lib/i18n/client', () => ({ useTranslations: () => ({ t: (k: string) => k }) }))
@@ -109,5 +110,21 @@ describe('one-column header view rotator (AWTD-1183)', () => {
     } finally {
       window.matchMedia = original
     }
+  })
+})
+
+describe('desktop view picker is a dropdown (ADEV-928)', () => {
+  it('shows the current view, and choosing Board from the menu switches to it', async () => {
+    const { onTaskViewModeChange } = renderToggle({ isOneColumn: false, chatAvailable: false })
+    // The menu is a lazy chunk; let it resolve so the click lands on the real trigger.
+    await act(async () => {
+      await import('@/components/TaskManager/Header/ViewPickerMenu')
+    })
+    const trigger = screen.getByTestId('header-list-board-toggle')
+    expect(trigger).toHaveAttribute('data-current', 'list')
+    expect(screen.queryByTestId('header-view-option-board')).not.toBeInTheDocument()
+    await userEvent.click(trigger)
+    await userEvent.click(await screen.findByTestId('header-view-option-board'))
+    expect(onTaskViewModeChange).toHaveBeenCalledWith('board')
   })
 })
