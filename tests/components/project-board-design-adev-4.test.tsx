@@ -138,6 +138,11 @@ describe('ADEV-4 project board design', () => {
     renderBoard(false)
     await screen.findByTestId('project-board-row-web')
     expect(classesOf(screen.getByTestId('project-board-scroller'))).not.toContain('snap-mandatory')
+    // ADEV-924: a touch tablet snaps to a column and a row; a mouse (pointer:fine) does not.
+    const scroller = classesOf(screen.getByTestId('project-board-scroller'))
+    expect(scroller).toContain('[@media(pointer:coarse)]:snap-both')
+    expect(scroller).toContain('[@media(pointer:coarse)]:snap-mandatory')
+    expect(classesOf(screen.getByTestId('project-board-row-web'))).toContain('snap-start')
     expect(screen.getAllByRole('rowheader')).toHaveLength(2)
   })
 })
