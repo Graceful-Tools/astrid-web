@@ -18,6 +18,7 @@ import { TaskFieldRow } from "@/components/task-detail/TaskFieldRow"
 import { PriorityRowIcon } from "@/components/task-detail/TaskDetailPriorityRow"
 import { QuickAddListMenu } from "@/components/quick-add-list-menu"
 import type { QuickAddListPicker } from "@/lib/quick-add"
+import { apiGet } from "@/lib/api"
 
 interface PriorityAssigneePickerProps {
   isOpen: boolean
@@ -182,7 +183,7 @@ export function PriorityAssigneePicker({
     if (taskId) params.append('taskId', taskId)
     if (listKey) params.append('listIds', listKey)
 
-    fetch(`/api/v1/users/search?${params.toString()}`)
+    apiGet(`/api/v1/users/search?${params.toString()}`)
       .then(res => res.json())
       .then(data => {
         if (!current) return
