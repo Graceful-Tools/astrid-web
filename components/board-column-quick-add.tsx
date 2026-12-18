@@ -38,8 +38,15 @@ export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCrea
         onKeyDown={() => {}}
         isSessionReady
         placeholderKey="tasks.board.addTaskPlaceholder"
+        // A list picked in the sheet (ADEV-930) lands the task there, in no column:
+        // the column's status role belongs to the board's own list.
         onCreateTask={(title, options) =>
-          onCreateTask(title, { ...options, ...resolveProjectColumnCreate(column, listId) })
+          onCreateTask(
+            title,
+            options?.listIds
+              ? options
+              : { ...options, ...resolveProjectColumnCreate(column, listId) },
+          )
         }
       />
     </div>

@@ -194,6 +194,7 @@
     "dropTasksHere": "여기에 작업 놓기",
     "noOneAssigned": "담당자 없음",
     "selectPriorityOrAssignee": "우선순위 또는 담당자 선택",
+    "addToList": "목록",
     "saveNewTask": "새 작업 저장",
     "detail": {
       "backToList": "목록으로 돌아가기",

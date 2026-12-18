@@ -194,6 +194,7 @@
     "dropTasksHere": "Déposez des tâches ici",
     "noOneAssigned": "Personne d'assigné",
     "selectPriorityOrAssignee": "Sélectionner la priorité ou l'assigné",
+    "addToList": "Liste",
     "saveNewTask": "Enregistrer la nouvelle tâche",
     "detail": {
       "backToList": "Retour à la liste",

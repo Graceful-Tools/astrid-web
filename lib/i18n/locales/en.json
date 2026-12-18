@@ -194,6 +194,7 @@
     "dropTasksHere": "Drop tasks here",
     "noOneAssigned": "No one assigned",
     "selectPriorityOrAssignee": "Select priority or assignee",
+    "addToList": "List",
     "saveNewTask": "Save New Task",
     "detail": {
       "backToList": "Back to list",

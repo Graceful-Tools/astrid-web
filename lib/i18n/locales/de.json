@@ -194,6 +194,7 @@
     "dropTasksHere": "Aufgaben hier ablegen",
     "noOneAssigned": "Niemand zugewiesen",
     "selectPriorityOrAssignee": "Priorität oder Zugewiesenen auswählen",
+    "addToList": "Liste",
     "saveNewTask": "Neue Aufgabe speichern",
     "detail": {
       "backToList": "Zurück zur Liste",

@@ -194,6 +194,7 @@
     "dropTasksHere": "Solte tarefas aqui",
     "noOneAssigned": "Ninguém atribuído",
     "selectPriorityOrAssignee": "Selecionar prioridade ou responsável",
+    "addToList": "Lista",
     "saveNewTask": "Salvar nova tarefa",
     "detail": {
       "backToList": "Voltar para a lista",

@@ -109,7 +109,7 @@ export function ProjectListView({
         isSessionReady
         currentUser={currentUser ?? undefined}
         className="w-full"
-        onCreateTask={(title, options) => onCreateTask(title, { ...options, ...(newTaskListId ? { listIds: [newTaskListId] } : {}) })}
+        onCreateTask={(title, options) => onCreateTask(title, { ...(newTaskListId ? { listIds: [newTaskListId] } : {}), ...options })}
       />
     </div>
   )

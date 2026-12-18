@@ -47,7 +47,7 @@ interface QuickAddProps {
   currentUser?: User
   quickTaskInput: string
   setQuickTaskInput: (value: string) => void
-  onCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean }) => Promise<string | null>
+  onCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[] }) => Promise<string | null>
   onKeyDown: (e: React.KeyboardEvent) => void
   isSessionReady: boolean
   className?: string
@@ -80,6 +80,12 @@ export function QuickAdd({
   const [selectedPriority, setSelectedPriority] = useState<number>(0)
   const [selectedAssignee, setSelectedAssignee] = useState<User | null>(null)
   const [activeHashtagIndex, setActiveHashtagIndex] = useState(0)
+  // The list row of the picker sheet (ADEV-930). Follows the list being viewed
+  // until the user picks another, and starts over when the view changes.
+  const [chosenListId, setChosenListId] = useState(selectedListId === 'my-tasks' ? '' : selectedListId)
+  useEffect(() => {
+    setChosenListId(selectedListId === 'my-tasks' ? '' : selectedListId)
+  }, [selectedListId])
   const [containerWidth, setContainerWidth] = useState<number | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const cardRef = useRef<HTMLDivElement>(null)
@@ -183,6 +189,9 @@ export function QuickAdd({
     textareaRef.current?.focus()
   }, [quickTaskInput, setQuickTaskInput])
 
+  const viewedListId = selectedListId === 'my-tasks' ? '' : selectedListId
+  const pickedOtherList = chosenListId !== '' && chosenListId !== viewedListId
+
   // Handle task creation
   const handleCreateTask = useCallback(async (navigateToDetail: boolean = false) => {
     if (!quickTaskInput.trim() || !isSessionReady || isCreating) return
@@ -192,7 +201,10 @@ export function QuickAdd({
       await onCreateTask(quickTaskInput.trim(), {
         priority: selectedPriority,
         assigneeId: selectedAssignee?.id || null,
-        navigateToDetail
+        navigateToDetail,
+        // Only a deliberate pick: otherwise the caller's own list rules (a
+        // #hashtag in the title, a board column) stay in charge.
+        ...(pickedOtherList ? { listIds: [chosenListId] } : {}),
       })
       setQuickTaskInput("")
       // Reset to list defaults after creation
@@ -204,7 +216,7 @@ export function QuickAdd({
     } finally {
       setIsCreating(false)
     }
-  }, [quickTaskInput, isSessionReady, isCreating, onCreateTask, setQuickTaskInput, selectedPriority, selectedAssignee, selectedList])
+  }, [quickTaskInput, isSessionReady, isCreating, onCreateTask, setQuickTaskInput, selectedPriority, selectedAssignee, selectedList, pickedOtherList, chosenListId])
 
   // Handle keyboard
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -432,7 +444,10 @@ export function QuickAdd({
         selectedAssignee={selectedAssignee}
         availableUsers={availableUsers}
         currentUser={currentUser}
-        listIds={selectedListId && selectedListId !== 'my-tasks' ? [selectedListId] : undefined}
+        listIds={chosenListId ? [chosenListId] : undefined}
+        lists={availableLists}
+        selectedListId={chosenListId}
+        onListSelect={setChosenListId}
       />
     </>
   )

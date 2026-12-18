@@ -194,6 +194,7 @@
     "dropTasksHere": "ここにタスクをドロップ",
     "noOneAssigned": "担当者なし",
     "selectPriorityOrAssignee": "優先度または担当者を選択",
+    "addToList": "リスト",
     "saveNewTask": "新しいタスクを保存",
     "detail": {
       "backToList": "リストに戻る",

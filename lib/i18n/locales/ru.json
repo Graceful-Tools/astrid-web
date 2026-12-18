@@ -194,6 +194,7 @@
     "dropTasksHere": "Перетащите задачи сюда",
     "noOneAssigned": "Никто не назначен",
     "selectPriorityOrAssignee": "Выбрать приоритет или исполнителя",
+    "addToList": "Список",
     "saveNewTask": "Сохранить новую задачу",
     "detail": {
       "backToList": "Назад к списку",

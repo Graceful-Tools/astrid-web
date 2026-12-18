@@ -39,7 +39,7 @@ export interface AddTaskInputProps {
   setQuickTaskInput: (value: string) => void
   onCreateTask: (
     title: string,
-    options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean },
+    options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[] },
   ) => Promise<string | null>
   onKeyDown: (e: React.KeyboardEvent) => void
   isSessionReady: boolean

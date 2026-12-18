@@ -81,6 +81,15 @@ interface PriorityAssigneePickerProps {
    * with nobody on it. Absent means no × — quick add has no task to unassign.
    */
   unassign?: { task: Task; apply: (cleared: Task) => void }
+  /**
+   * Quick add's list row, the first row of the iOS sheet (ADEV-930): which list
+   * the new task goes to. Offered only with `onListSelect`; a task that already
+   * exists moves lists elsewhere, so every other caller leaves it out.
+   */
+  lists?: readonly { id: string; name: string; color?: string | null }[]
+  /** The chosen list's id, or "" when the task joins no list (My Tasks). */
+  selectedListId?: string
+  onListSelect?: (listId: string) => void
 }
 
 // Colours come from the design tokens (lib/design/priority.ts): one per
@@ -111,6 +120,9 @@ export function PriorityAssigneePicker({
   onToggleComplete,
   unassign,
   repeating = false,
+  lists,
+  selectedListId,
+  onListSelect,
 }: PriorityAssigneePickerProps) {
   const { t } = useTranslations()
   const [tempPriority, setTempPriority] = useState(selectedPriority)
@@ -331,6 +343,35 @@ export function PriorityAssigneePicker({
           <div className="flex justify-center pt-3 pb-2">
             <div className="w-10 h-1 rounded-full bg-theme-active" />
           </div>
+
+          {/* List row — quick add only, as the first row on iOS (ADEV-930). */}
+          {lists && lists.length > 0 && onListSelect && (
+            <>
+              <div className="px-4 pb-4">
+                <label
+                  htmlFor="quick-add-list-select"
+                  className="text-sm font-medium text-theme-muted mb-3 block"
+                >
+                  {t('tasks.addToList')}
+                </label>
+                <select
+                  id="quick-add-list-select"
+                  value={selectedListId ?? ''}
+                  onChange={(event) => onListSelect(event.target.value)}
+                  className="w-full h-11 rounded-xl bg-theme-hover px-3 text-base text-theme-primary focus:outline-hidden focus:ring-2 focus:ring-brand"
+                >
+                  {!lists.some(list => list.id === (selectedListId ?? '')) && (
+                    <option value="">{t('tasks.addToList')}</option>
+                  )}
+                  {lists.map(list => (
+                    <option key={list.id} value={list.id}>{list.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="h-px bg-theme-active" />
+              <div className="pt-4" />
+            </>
+          )}
 
           {/* Priority Section */}
           <div className="px-4 pb-4">

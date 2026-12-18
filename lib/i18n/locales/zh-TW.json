@@ -194,6 +194,7 @@
     "dropTasksHere": "將任務拖放到此處",
     "noOneAssigned": "未指派給任何人",
     "selectPriorityOrAssignee": "選擇優先順序或負責人",
+    "addToList": "清單",
     "saveNewTask": "儲存新任務",
     "detail": {
       "backToList": "返回列表",
