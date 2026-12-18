@@ -19,6 +19,8 @@ import { PriorityRowIcon } from "@/components/task-detail/TaskDetailPriorityRow"
 import { QuickAddListMenu } from "@/components/quick-add-list-menu"
 import type { QuickAddListPicker } from "@/lib/quick-add"
 import { apiGet } from "@/lib/api"
+import { PRIORITY_GLYPHS } from "@/lib/priority-glyph"
+import { getInitials } from "@/components/ui/profile-image"
 
 interface PriorityAssigneePickerProps {
   isOpen: boolean
@@ -99,12 +101,7 @@ interface PriorityAssigneePickerProps {
 
 // Colours come from the design tokens (lib/design/priority.ts): one per
 // priority, the same the row's leading control draws.
-const PRIORITY_OPTIONS = [
-  { value: 0, label: '○' },
-  { value: 1, label: '!' },
-  { value: 2, label: '!!' },
-  { value: 3, label: '!!!' },
-] as const
+const PRIORITY_OPTIONS = PRIORITY_GLYPHS.map((label, value) => ({ value, label }))
 
 export function PriorityAssigneePicker({
   isOpen,
@@ -247,14 +244,6 @@ export function PriorityAssigneePicker({
     onSelect(tempPriority, user)
   }, [onSelect, tempPriority])
 
-  // Get initials for avatar fallback
-  const getInitials = (name?: string | null, email?: string) => {
-    if (name) {
-      return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    }
-    return email?.charAt(0).toUpperCase() || '?'
-  }
-
   // Use fetched users (list members + AI agents) if available, fallback to availableUsers
   const allUsers = React.useMemo(() => {
     // If we have fetched users from API, use those (they're list-specific)
@@ -380,7 +369,7 @@ export function PriorityAssigneePicker({
               <Avatar className="w-9 h-9 grayscale">
                 <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
                 <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                  {getInitials(user.name, user.email)}
+                  {getInitials(user.name || user.email)}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 text-left min-w-0">
@@ -411,7 +400,7 @@ export function PriorityAssigneePicker({
             <Avatar className="w-9 h-9">
               <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
               <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                {getInitials(user.name, user.email)}
+                {getInitials(user.name || user.email)}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1 text-left min-w-0">

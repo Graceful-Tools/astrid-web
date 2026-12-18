@@ -1,6 +1,7 @@
 import { Button } from "./button"
 import { Label } from "./label"
 import { priorityFillClass, priorityOutlineClass } from "@/lib/design/priority"
+import { PRIORITY_GLYPHS } from "@/lib/priority-glyph"
 
 interface PriorityPickerProps {
   value: number
@@ -22,58 +23,22 @@ interface PriorityPickerProps {
 export function PriorityPicker({ value, onChange, disabled = false }: PriorityPickerProps) {
   return (
     <div className="flex space-x-2 mt-1 col-span-2">
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => onChange(0)}
-        className={`w-10 h-10 flex items-center justify-center ${
-          value === 0 
-            ? `${priorityFillClass(0)} hover:brightness-90 active:brightness-90 text-white! hover:text-white! active:text-white!` 
-            : `bg-transparent ${priorityOutlineClass(0)} hover:bg-theme-hover`
-        }`}
-      >
-        <span>○</span>
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => onChange(1)}
-        className={`w-10 h-10 flex items-center justify-center ${
-          value === 1 
-            ? `${priorityFillClass(1)} hover:brightness-90 active:brightness-90 text-white! hover:text-white! active:text-white!` 
-            : `bg-transparent ${priorityOutlineClass(1)} hover:bg-theme-hover`
-        }`}
-      >
-        <span>!</span>
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => onChange(2)}
-        className={`w-10 h-10 flex items-center justify-center ${
-          value === 2 
-            ? `${priorityFillClass(2)} hover:brightness-90 active:brightness-90 text-white! hover:text-white! active:text-white!` 
-            : `bg-transparent ${priorityOutlineClass(2)} hover:bg-theme-hover`
-        }`}
-      >
-        <span>!!</span>
-      </Button>
-      <Button
-        size="sm"
-        variant="outline"
-        disabled={disabled}
-        onClick={() => onChange(3)}
-        className={`w-10 h-10 flex items-center justify-center ${
-          value === 3 
-            ? `${priorityFillClass(3)} hover:brightness-90 active:brightness-90 text-white! hover:text-white! active:text-white!` 
-            : `bg-transparent ${priorityOutlineClass(3)} hover:bg-theme-hover`
-        }`}
-      >
-        <span>!!!</span>
-      </Button>
+      {PRIORITY_GLYPHS.map((glyph, priority) => (
+        <Button
+          key={priority}
+          size="sm"
+          variant="outline"
+          disabled={disabled}
+          onClick={() => onChange(priority)}
+          className={`w-10 h-10 flex items-center justify-center ${
+            value === priority
+              ? `${priorityFillClass(priority)} hover:brightness-90 active:brightness-90 text-white! hover:text-white! active:text-white!`
+              : `bg-transparent ${priorityOutlineClass(priority)} hover:bg-theme-hover`
+          }`}
+        >
+          <span>{glyph}</span>
+        </Button>
+      ))}
     </div>
   )
 }
