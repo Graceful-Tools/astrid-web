@@ -41,7 +41,7 @@ export interface AddTaskInputProps {
     title: string,
     options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean },
   ) => Promise<string | null>
-  onKeyDown: (e: React.KeyboardEvent) => void
+  onKeyDown?: (e: React.KeyboardEvent) => void
   isSessionReady: boolean
   className?: string
 

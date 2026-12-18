@@ -124,7 +124,7 @@ function main() {
     }
     // Imported only by its own test. Usually dead — components/task-form.tsx
     // looked alive for exactly this reason — but NOT always: a specification
-    // module (lib/api-contracts/legacy-ios-shapes.ts, lib/task-detail-field-order.ts)
+    // module (lib/api-contracts/legacy-ios-shapes.ts)
     // exists so a test can assert a cross-platform contract, and its value IS
     // the test. So this is reported, never fatal; the judgement is a person's.
     if (importers.every((i) => i.startsWith('tests/') || i.startsWith('e2e/'))) {

@@ -9,7 +9,7 @@ import {
   LazyProjectStatusBoard,
 } from "@/components/TaskManager/lazy-panels"
 import { useLayoutType } from "@/hooks/use-layout-type"
-import { AddTaskInput } from "../../add-task-input"
+import { TaskComposer } from "../../TaskComposer"
 import { getDeviceType, isMobilePhoneDevice, isTouchDevice } from "@/lib/layout-detection"
 import { taskDragCapability } from "@/lib/touch-drag-sort"
 import { PROMOTE_DROP_TARGET_ID } from "@/lib/subtask-promotion"
@@ -141,8 +141,6 @@ interface MainContentProps {
   handleEditListDescription: (list: TaskList) => void
   handleSaveListDescription: () => Promise<void>
   handleLeaveList: (list: TaskList, isOwnerLeaving?: boolean) => Promise<void>
-  handleQuickTaskKeyDown: (e: React.KeyboardEvent) => void
-  handleAddTaskButtonClick: () => void
   handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: import("@/lib/selection").ClickModifiers) => Promise<void>
   handleUpdateTask: (task: Task) => void
   handleToggleTaskComplete: (taskId: string) => Promise<void>
@@ -231,8 +229,6 @@ export function MainContent({
   handleEditListDescription,
   handleSaveListDescription,
   handleLeaveList,
-  handleQuickTaskKeyDown,
-  handleAddTaskButtonClick,
   handleTaskClick,
   handleUpdateTask,
   handleToggleTaskComplete,
@@ -488,68 +484,23 @@ export function MainContent({
   // Shared by the 3-column header block and the dedicated 2-column row so both
   // desktop layouts get task creation. Commit bdb5f40 hid the whole 3-col header
   // block in 2-column to de-dupe the list title, which also removed this input.
-  const renderAddTaskInput = () => {
-    const selectedList = lists.find(list => list.id === selectedListId) ?? (listMetadata?.id === selectedListId ? listMetadata : undefined)
-    const isPublicList = selectedList?.privacy === 'PUBLIC'
-    const isCollaborative = selectedList?.publicListType === 'collaborative'
-    // Trust the single permission source instead of re-deriving owner/admin from
-    // raw list fields (docs/CODE_REUSE_AND_CONSISTENCY.md). canEditListSettingsMemo
-    // is owner-or-admin across all member sources (listMembers + legacy admins),
-    // so an admin-via-members on a public list correctly gets task creation
-    // rather than the Copy-List button.
-    const isUserOwnerOrAdmin = selectedList ? canEditListSettingsMemo(selectedList) : false
-
-    // For collaborative lists, always show task creation (even when viewing from featured)
-    if (isCollaborative || isUserOwnerOrAdmin) {
-      return (
-        <div>
-          <AddTaskInput
-            variant="inline"
-            layoutType={layoutType}
-            selectedListId={selectedListId}
-            availableLists={lists}
-            quickTaskInput={quickTaskInput}
-            setQuickTaskInput={setQuickTaskInput}
-            onCreateTask={handleQuickCreateTask}
-            onKeyDown={handleQuickTaskKeyDown}
-            availableUsers={availableUsers}
-            currentUser={effectiveSession?.user}
-            isSessionReady={isSessionReady}
-            className="w-full"
-          />
-        </div>
-      )
-    }
-
-    // For featured lists OR copy-only public lists (not owner/admin), show Copy List button
-    if (isViewingFromFeatured || (isPublicList && !isUserOwnerOrAdmin)) {
-      return (
-        <div>
-          <CopyListButton onCopy={() => selectedList && handleCopyList(selectedList.id)} />
-        </div>
-      )
-    }
-
-    // Default: show task creation
-    return (
-      <div>
-        <AddTaskInput
-            variant="inline"
-          layoutType={layoutType}
-          selectedListId={selectedListId}
-          availableLists={lists}
-          quickTaskInput={quickTaskInput}
-          setQuickTaskInput={setQuickTaskInput}
-          onCreateTask={handleQuickCreateTask}
-          onKeyDown={handleQuickTaskKeyDown}
-          availableUsers={availableUsers}
-          currentUser={effectiveSession?.user}
-          isSessionReady={isSessionReady}
-          className="w-full"
-        />
-      </div>
-    )
-  }
+  // The composer decides whether this person adds here or only copies the list (ADEV-946).
+  const renderAddTaskInput = () => (
+    <TaskComposer
+      context={{ surface: 'list', listId: selectedListId }}
+      variant="inline"
+      layoutType={layoutType}
+      lists={lists}
+      listMetadata={listMetadata}
+      currentUser={effectiveSession?.user}
+      draft={{ value: quickTaskInput, set: setQuickTaskInput }}
+      onCreateTask={handleQuickCreateTask}
+      isSessionReady={isSessionReady}
+      isViewingFromFeatured={isViewingFromFeatured}
+      onCopyList={handleCopyList}
+      className="w-full"
+    />
+  )
 
   return (
     <>

@@ -89,7 +89,7 @@ const BUDGETS: Record<string, number> = {
   // 1129 → 1128: AITD-679 renders a board card's details as a callout. The
   // render site is five lines; the two pane sites' unused canEdit lookups and
   // MainContent's board-only delete/local-update props paid for it.
-  'components/TaskManagerView.tsx': 1092,
+  'components/TaskManagerView.tsx': 1049,
   // 1125 → 1115: the list header's two buttons moved to ListHeaderActions
   // when Sort & Filters gained its own control (task aa4e7eb0).
   // 1115 → 1100: the board-row context memos moved to useBoardRowContext (AWTD-1025).
@@ -105,7 +105,7 @@ const BUDGETS: Record<string, number> = {
   // 996 → 990: the board no longer renders TaskDetail itself (AITD-679), so its
   // delete and local-update props stopped passing through here.
   // ADEV-911: an unused Radix Popover import removed.
-  'components/TaskManager/MainContent/MainContent.tsx': 983,
+  'components/TaskManager/MainContent/MainContent.tsx': 934,
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
   // through the comment service (spec §5.2 step 4).

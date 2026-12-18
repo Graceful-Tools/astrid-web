@@ -212,24 +212,6 @@ export function TaskManager({
     editingListDescription
   ])
 
-  // Create mobile task handlers that use the modals quickTaskInput state
-  const handleQuickTaskKeyDown = React.useCallback((e: React.KeyboardEvent) => {
-    if (e.key === 'Enter' && !e.shiftKey && quickTaskInput.trim()) {
-      e.preventDefault()
-      handleQuickCreateTask(quickTaskInput.trim()).then(() => {
-        setQuickTaskInput("")
-      })
-    }
-  }, [quickTaskInput, handleQuickCreateTask, setQuickTaskInput])
-
-  const handleAddTaskButtonClick = React.useCallback(() => {
-    if (quickTaskInput.trim()) {
-      handleQuickCreateTask(quickTaskInput.trim()).then(() => {
-        setQuickTaskInput("")
-      })
-    }
-  }, [quickTaskInput, handleQuickCreateTask, setQuickTaskInput])
-
   // Handler to close task details when list settings is opened
   const handleShowSettingsPopover = React.useCallback((listId: string | null) => {
     // Close task detail pane when opening list settings
@@ -464,8 +446,6 @@ export function TaskManager({
       handleUpdateList={controller.handleUpdateList}
       handleToggleListFavorite={controller.handleToggleListFavorite}
       handleLeaveList={handleLeaveListWithDialog}
-      handleQuickTaskKeyDown={handleQuickTaskKeyDown}
-      handleAddTaskButtonClick={handleAddTaskButtonClick}
 
       handleListImageClick={controller.handleListImageClick}
 

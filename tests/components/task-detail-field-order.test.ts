@@ -8,7 +8,7 @@
  * Before this, web rendered When → Created by → Priority → Assignee → Lists,
  * and iOS and Mac each had Priority first and Who second. The SAME wrong order
  * written out three times, which is the argument for stating it once
- * (lib/task-detail-field-order.ts, mirroring TaskDetailFieldOrder.swift).
+ * (astrid-core's `detailLayout` rule, ADEV-951; the TypeScript copy is gone).
  *
  * Pinned at the source, the way iOS pins its inline SwiftUI rows: TaskFieldEditors
  * renders its rows in JSX with no order array to assert against at runtime, and
@@ -19,8 +19,19 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
-import { TASK_DETAIL_LIST_MODE_ORDER } from '@/lib/task-detail-field-order'
+import { loadCoreRules } from '@/lib/core-rules/wasm'
 import { PRIORITY_ROW_GLYPH, priorityGlyph } from '@/lib/priority-glyph'
+
+/** The order core's `detailLayout` rule answers, top to bottom under the title. */
+function coreFieldOrder(): string[] {
+  const core = loadCoreRules()
+  expect(core, 'the vendored astrid-core build did not load').not.toBeNull()
+  const answer = JSON.parse(core!.runJson(JSON.stringify({ kind: 'detailLayout' })))
+  expect(answer.ok, JSON.stringify(answer)).toBe(true)
+  return answer.value.fieldOrder
+}
+
+const TASK_DETAIL_LIST_MODE_ORDER = coreFieldOrder()
 
 const src = readFileSync(
   join(process.cwd(), 'components/task-detail/TaskFieldEditors.tsx'),
@@ -76,7 +87,7 @@ function rowPosition(label: string): number {
 }
 
 describe('list-mode task detail field order (task 4dd640d9)', () => {
-  it('states the order once, as Who → Date → Priority → Lists', () => {
+  it('asks core for the order: Who → Date → Priority → Lists', () => {
     expect(TASK_DETAIL_LIST_MODE_ORDER).toEqual(['assignee', 'when', 'priority', 'lists'])
   })
 

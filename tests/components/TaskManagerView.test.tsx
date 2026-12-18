@@ -196,8 +196,6 @@ describe('TaskManagerView', () => {
     selectedListForImagePicker: null,
 
     // Mobile quick task handlers
-    handleQuickTaskKeyDown: vi.fn(),
-    handleAddTaskButtonClick: vi.fn(),
 
     // Keyboard shortcuts
     handleSelectNextTask: vi.fn(),

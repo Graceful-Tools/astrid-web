@@ -53,7 +53,7 @@ interface TaskActionMenuProps {
    * This menu is rendered by every display mode, which is why the control
    * lives here rather than in a fifth field row: the rows under the title are
    * a cross-platform contract (Who, Date, Priority, Lists — see
-   * lib/task-detail-field-order.ts) that this must not renegotiate.
+   * core's detailLayout rule) that this must not renegotiate.
    *
    * Optional, so call sites that predate it compile and render unchanged. The
    * caller maps the column id through resolveColumnMove, which is what knows
