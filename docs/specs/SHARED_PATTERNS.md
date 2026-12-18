@@ -114,7 +114,7 @@ Each row names the pattern, what is wrong, and the task that fixes it. **C** row
 
 | # | Today | Becomes | Task |
 |---|---|---|---|
-| A7 | The browser build answers 34 of 81 rules. Web has no caller for `quickAddDefaults`, `leadingPicker`, `listChips`, `detailLayout`, `nesting`, `projectViewDrop`, `listDefaultPicks`, `shortcut`, `sidebar`, `copyOnly`, and keeps TypeScript copies (`lib/task-leading-control.ts`, `lib/list-flavors`, `lib/task-detail-field-order.ts`, `lib/subtask-nesting.ts`, `lib/task-board-status.ts`, `lib/project-status.ts`, `lib/waiting-rules.ts`) | The browser build answers them; web asks and deletes the copies, one rule per PR | **C2** ADEV-944, then **W5** ADEV-951 |
+| A7 | The browser build answers 34 of 81 rules. Web has no caller for `quickAddDefaults`, `leadingPicker`, `listChips`, `detailLayout`, `nesting`, `projectViewDrop`, `listDefaultPicks`, `shortcut`, `sidebar`, `copyOnly`, and keeps TypeScript copies (`lib/task-leading-control.ts`, `lib/list-flavors`, `lib/subtask-nesting.ts`, `lib/task-board-status.ts`, `lib/project-status.ts`, `lib/waiting-rules.ts`) | The browser build answers them; web asks and deletes the copies, one rule per PR | **C2** ADEV-944, then **W5** ADEV-951 |
 
 ### D. List and project surfaces: rows, cards, boards, header, empty, loading
 

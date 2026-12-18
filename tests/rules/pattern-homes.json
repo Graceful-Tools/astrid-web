@@ -18,12 +18,11 @@
   ],
   "coreRuleShadows": {
     "description": "TypeScript files that re-decide a rule astrid-core answers",
-    "budget": 9,
+    "budget": 8,
     "files": [
       "lib/waiting-rules.ts",
       "lib/task-leading-control.ts",
       "lib/list-flavors.ts",
-      "lib/task-detail-field-order.ts",
       "lib/subtask-nesting.ts",
       "lib/task-board-status.ts",
       "lib/project-status.ts",
