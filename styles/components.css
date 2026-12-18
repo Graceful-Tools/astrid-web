@@ -172,6 +172,30 @@
      the phone and iPad on touch. Lists keep the comfortable pair in both. */
   --board-leading-control: var(--astrid-size-compact-leading-control);
   --board-leading-gap: var(--astrid-space-8);
+  /* The header's icon controls and the pickers (ADEV-952, core's header-control-* and picker-*
+     tokens; their values are not yet checked against iOS). */
+  --header-control-size: var(--astrid-layout-compact-header-control-size);
+  --header-control-gap: var(--astrid-layout-compact-header-control-gap);
+  --picker-row-min-height: var(--astrid-layout-compact-picker-row-min-height);
+  --picker-row-gap: var(--astrid-layout-compact-picker-row-gap);
+  --picker-sheet-radius: var(--astrid-layout-compact-picker-sheet-radius);
+}
+
+/* A header icon control (the funnel, the gear, the sidebar toggle): the density's square. */
+.header-control {
+  width: var(--header-control-size);
+  height: var(--header-control-size);
+}
+
+/* A picker's row and sheet at the density's tokens (the sheet is all four corners from `sm`). */
+.picker-row {
+  min-height: var(--picker-row-min-height);
+  gap: var(--picker-row-gap);
+}
+
+.picker-sheet {
+  border-top-left-radius: var(--picker-sheet-radius);
+  border-top-right-radius: var(--picker-sheet-radius);
 }
 
 @media (min-resolution: 2dppx) {
@@ -719,6 +743,11 @@ html, body {
     --empty-column-min-height: var(--astrid-layout-comfortable-empty-column-min-height);
     --board-leading-control: var(--astrid-size-comfortable-leading-control);
     --board-leading-gap: var(--astrid-layout-comfortable-row-gap);
+    --header-control-size: var(--astrid-layout-comfortable-header-control-size);
+    --header-control-gap: var(--astrid-layout-comfortable-header-control-gap);
+    --picker-row-min-height: var(--astrid-layout-comfortable-picker-row-min-height);
+    --picker-row-gap: var(--astrid-layout-comfortable-picker-row-gap);
+    --picker-sheet-radius: var(--astrid-layout-comfortable-picker-sheet-radius);
   }
 
   /* Comfortable is a frame and a well (DS34): the column is the card surface,

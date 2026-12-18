@@ -24,6 +24,7 @@ import type { ClickModifiers } from "@/lib/selection"
 import type { TaskDragCapability } from "@/lib/touch-drag-sort"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import type { Task, TaskList, User } from "@/types/task"
+import { ProjectEmptyState } from "./ProjectEmptyState"
 
 interface ProjectListViewProps {
   projectId: string
@@ -176,6 +177,12 @@ export function ProjectListView({
               </section>
             )
           })}
+          {groups.every(group => group.taskIds.length === 0) && (
+            // A project with no tasks said nothing; the words are core's `emptyState` rule (ADEV-952).
+            <div data-testid="project-list-empty">
+              <ProjectEmptyState listCount={lists.length} />
+            </div>
+          )}
         </div>
       </div>
       {isOneColumn && composer}
