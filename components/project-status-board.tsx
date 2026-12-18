@@ -27,6 +27,8 @@ import { PriorityAssigneePicker } from "@/components/priority-assignee-picker"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import { isSomeoneElsesTask } from "@/lib/task-leading-control"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
+import { useQuickAddListPicker } from "@/hooks/use-quick-add-list-picker"
+import { defaultBoardRowListIds } from "@/lib/project-board-rows"
 import { useProjectFields } from "@/hooks/use-project-fields"
 import { useProjectFieldValues } from "@/hooks/use-project-field-values"
 import type { ClickModifiers } from "@/lib/selection"
@@ -193,13 +195,25 @@ export function ProjectStatusBoard({
     return sortTasksForList(applyBoardLiveFilters(trimmed, liveFilters), liveFilters?.sortBy || sortBy, manualOrder)
   }, [allTasks, lists, projectId, selectedList, fieldFilter, fieldValues, liveFilters])
 
-  if (!projectId || columns.length === 0) {
-    return null
-  }
-
   const defaultDomainList = selectedList?.projectId === projectId && selectedList.listType !== "status"
     ? selectedList
     : lists.find(list => list.projectId === projectId && list.listType !== "status")
+  const projectListIds = React.useMemo(
+    () => (projectId ? defaultBoardRowListIds(projectId, lists) : []),
+    [projectId, lists],
+  )
+  // The quick-add sheet's List row (ADEV-930): the same rule as the project's flat board.
+  const { listId: quickAddListId, listPicker } = useQuickAddListPicker({
+    projectId,
+    lists,
+    savedListIds: null,
+    rowIds: projectListIds,
+    defaultListId: defaultDomainList?.id ?? null,
+  })
+
+  if (!projectId || columns.length === 0) {
+    return null
+  }
 
   const scrollToColumn = (index: number) => {
     const nextIndex = Math.max(0, Math.min(columns.length - 1, index))
@@ -376,7 +390,8 @@ export function ProjectStatusBoard({
               onDrop={(event) => handleDrop(event, column)}
               isTouchDragTarget={touchTargetIndex === columnIndex}
               quickAdd={{
-                listId: defaultDomainList?.id,
+                listId: quickAddListId ?? undefined,
+                listPicker,
                 lists,
                 currentUser,
                 onCreateTask,
