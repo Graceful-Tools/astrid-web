@@ -114,8 +114,6 @@ export function makeMainContentProps(overrides: Partial<MainContentTestProps> = 
     handleEditListDescription: vi.fn(),
     handleSaveListDescription: vi.fn(asyncNoop),
     handleLeaveList: vi.fn(asyncNoop),
-    handleQuickTaskKeyDown: vi.fn(),
-    handleAddTaskButtonClick: vi.fn(),
     handleTaskClick: vi.fn(asyncNoop),
     handleUpdateTask: vi.fn(),
     handleToggleTaskComplete: vi.fn(asyncNoop),

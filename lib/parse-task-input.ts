@@ -153,6 +153,9 @@ export function parseTaskInput(input: string, selectedListId: string, effectiveS
     // Find matching lists by name (case-insensitive, fuzzy match)
     const realLists = lists.filter(list => !list.isVirtual)
     for (const hashtagName of hashtagNames) {
+      // The same spellings as `listNameMatchesHashtag(…, 'exact')` in lib/quick-add.ts, which
+      // tests/lib/task-composer-adev-946.test.ts holds this to. Not imported: sharing the module
+      // with this lazy chunk added ~1 KiB to every route's first load (check:bundle ratchet).
       const matchingList = realLists.find(list =>
         list.name.toLowerCase().replace(/\s+/g, '-') === hashtagName ||
         list.name.toLowerCase().replace(/\s+/g, '_') === hashtagName ||

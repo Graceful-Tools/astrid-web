@@ -131,8 +131,6 @@ const baseProps: any = {
   handleEditListDescription: vi.fn(),
   handleSaveListDescription: vi.fn(),
   handleLeaveList: vi.fn(),
-  handleQuickTaskKeyDown: vi.fn(),
-  handleAddTaskButtonClick: vi.fn(),
   handleTaskClick: vi.fn(),
   handleUpdateTask: vi.fn(),
   handleLocalUpdateTask: vi.fn(),

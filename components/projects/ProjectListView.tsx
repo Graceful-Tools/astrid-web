@@ -13,7 +13,7 @@
 import React from "react"
 import { Star } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { AddTaskInput } from "@/components/add-task-input"
+import { TaskComposer } from "@/components/TaskComposer"
 import { TaskRow } from "@/components/TaskManager/MainContent/TaskRow"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
 import { useTranslations } from "@/lib/i18n/client"
@@ -71,7 +71,6 @@ export function ProjectListView({
 }: ProjectListViewProps) {
   const byId = React.useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks])
   const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
-  const [draft, setDraft] = React.useState("")
   const taskMeasurementsRef = React.useRef(new Map<string, number>())
   const board = React.useMemo(() => ({ projectId, lists, columns }), [projectId, lists, columns])
   const statusSource = React.useMemo(() => ({ lists, board }), [lists, board])
@@ -103,18 +102,14 @@ export function ProjectListView({
 
   const composer = (
     <div data-testid="project-list-composer" className={isOneColumn ? undefined : "px-4 py-5 theme-border border-b"}>
-      <AddTaskInput
+      <TaskComposer
+        context={{ surface: "project", projectId, listId: newTaskListId ?? undefined }}
         variant={isOneColumn ? "footer" : "inline"}
-        selectedListId={newTaskListId ?? ""}
-        availableLists={lists}
+        lists={lists}
         listPicker={listPicker}
-        quickTaskInput={draft}
-        setQuickTaskInput={setDraft}
-        onKeyDown={noop}
-        isSessionReady
-        currentUser={currentUser ?? undefined}
+        currentUser={currentUser}
         className="w-full"
-        onCreateTask={(title, options) => onCreateTask(title, { ...options, ...(newTaskListId ? { listIds: [newTaskListId] } : {}) })}
+        onCreateTask={onCreateTask}
       />
     </div>
   )
