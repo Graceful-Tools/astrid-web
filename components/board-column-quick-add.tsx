@@ -21,19 +21,28 @@ interface BoardColumnQuickAddProps {
   currentUser?: User | null
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
   listPicker?: QuickAddListPicker
+  /**
+   * A lane starts on its own list and the pick is this composer's alone (ADEV-930): the shared
+   * pick belongs to the flat board, where every column files into one list.
+   */
+  pickInColumn?: boolean
   testId?: string
 }
 
-export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCreateTask, listPicker, testId }: BoardColumnQuickAddProps) {
+export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCreateTask, listPicker, pickInColumn, testId }: BoardColumnQuickAddProps) {
   const [draft, setDraft] = React.useState("")
+  const [laneListId, setLaneListId] = React.useState<string | null>(null)
+  const pickedHere = pickInColumn && laneListId && listPicker?.choices.some(list => list.id === laneListId) ? laneListId : null
+  const targetListId = pickedHere ?? listId
+  const picker = pickInColumn && listPicker ? { choices: listPicker.choices, onPick: setLaneListId } : listPicker
   return (
     // No divider above the bar: iOS draws none (ADEV-838 B1).
     <div className="shrink-0 py-2 board-column-quick-add" data-testid={testId}>
       <AddTaskInput
         variant="inline"
-        selectedListId={listId ?? ""}
+        selectedListId={targetListId ?? ""}
         availableLists={lists}
-        listPicker={listPicker}
+        listPicker={picker}
         availableUsers={[]}
         currentUser={currentUser ?? undefined}
         quickTaskInput={draft}
@@ -42,7 +51,7 @@ export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCrea
         isSessionReady
         placeholderKey="tasks.board.addTaskPlaceholder"
         onCreateTask={(title, options) =>
-          onCreateTask(title, { ...options, ...resolveProjectColumnCreate(column, listId) })
+          onCreateTask(title, { ...options, ...resolveProjectColumnCreate(column, targetListId) })
         }
       />
     </div>

@@ -114,6 +114,8 @@ interface BoardColumnProps {
     onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
     /** The sheet's List row (ADEV-930): a project's flat board only; a lane is its list. */
     listPicker?: QuickAddListPicker
+    /** The pick is this column's own (a lane). */
+    pickInColumn?: boolean
     testId?: string
   }
 }
@@ -241,6 +243,7 @@ export function BoardColumn({
           currentUser={quickAdd.currentUser}
           onCreateTask={quickAdd.onCreateTask}
           listPicker={quickAdd.listPicker}
+          pickInColumn={quickAdd.pickInColumn}
           testId={quickAdd.testId}
         />
       )}

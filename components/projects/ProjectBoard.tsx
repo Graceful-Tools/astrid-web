@@ -510,6 +510,8 @@ export function ProjectBoard({
                         lists,
                         currentUser,
                         onCreateTask,
+                        listPicker,
+                        pickInColumn: true,
                         testId: `project-board-add-${lane.list.id}-${column.id}`,
                       }}
                       renderCard={(task) => (
