@@ -132,6 +132,10 @@
       "comment": "コメントを書く..."
     },
     "addTaskPlaceholder": "タスクを追加...",
+    "addNewTask": "新しいタスクを追加",
+    "addTaskShort": "タスクを追加",
+    "addTaskToCurrentList": "このリストにタスクを追加",
+    "addTaskToList": "{list}にタスクを追加",
     "quickAdd": "クイック追加...",
     "wontDo": "対応しない",
     "reopen": "再開",

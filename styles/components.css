@@ -325,13 +325,14 @@ html, body {
   font-weight: var(--astrid-type-comfortable-title3-weight);
 }
 
-/* The quick-add field is an input (ADEV-842 L13): input-bg, a hairline in input-border, radius.md,
-   12 down and 13 across, the padding of iOS's QuickAddTaskView field. */
+/* The quick-add field is an input (ADEV-842 L13): input-bg, a hairline in input-border, the radius
+   and the padding of iOS's QuickAddTaskView field. The last three are the core's composer tokens
+   (ADEV-950; layout.comfortable.composer-field-*), not values written here. */
 .quick-add-field {
   background-color: rgb(var(--astrid-input-bg));
-  border: var(--hairline-width) solid rgb(var(--astrid-input-border));
-  border-radius: var(--astrid-radius-md);
-  padding: var(--astrid-space-12) calc(var(--astrid-space-12) + var(--astrid-space-2) / 2);
+  border: var(--astrid-layout-comfortable-composer-field-border-width) solid rgb(var(--astrid-input-border));
+  border-radius: var(--astrid-layout-comfortable-composer-field-radius);
+  padding: var(--astrid-layout-comfortable-composer-field-padding-y) var(--astrid-layout-comfortable-composer-field-padding-x);
 }
 
 /* The empty list (ADEV-842 L17, iOS AstridSpeechBubble): the art and the bubble centred on each

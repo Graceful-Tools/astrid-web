@@ -132,6 +132,10 @@
       "comment": "Scrivi un commento..."
     },
     "addTaskPlaceholder": "Aggiungi un'attività...",
+    "addNewTask": "Aggiungi una nuova attività",
+    "addTaskShort": "Aggiungi attività",
+    "addTaskToCurrentList": "Aggiungi un'attività a questo elenco",
+    "addTaskToList": "Aggiungi un'attività a {list}",
     "quickAdd": "Aggiunta rapida...",
     "wontDo": "Non verrà fatto",
     "reopen": "Riapri",

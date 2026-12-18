@@ -1,6 +1,5 @@
 import type { Task, TaskList } from '@/types/task'
 import { unwrapTask } from '@/lib/v1-response'
-import { parseRelativeDate } from '@/lib/date-utils'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('task-creation-utils')
@@ -31,63 +30,6 @@ export interface TaskCreationDependencies {
   toast: any
   apiPost: any
   refreshLists: () => Promise<void>
-}
-
-export function applyListDefaults(taskData: TaskCreationData, targetList: TaskList | null, selectedListId: string): TaskCreationData {
-  // First, determine the due date from defaults
-  let dueDateTime = taskData.dueDateTime ?? (
-    selectedListId === "today"
-      ? parseRelativeDate("today")
-      : (targetList?.defaultDueDate && targetList.defaultDueDate !== "none"
-          ? parseRelativeDate(targetList.defaultDueDate)
-          : undefined)
-  )
-
-  // Determine if this should be an all-day task
-  let isAllDay = taskData.isAllDay ?? (targetList?.defaultDueTime === null)
-
-  // Apply defaultDueTime if the task doesn't already have a due date with time
-  // This ensures that list defaults for time are applied to new tasks
-  if (!taskData.dueDateTime && targetList?.defaultDueTime !== undefined) {
-    // If no date exists yet but we have a default time, create today's date
-    if (!dueDateTime) {
-      dueDateTime = new Date()
-      dueDateTime.setHours(0, 0, 0, 0) // Start at midnight
-    }
-
-    // Convert dueDateTime to Date if it's a string
-    const dateToModify = typeof dueDateTime === 'string' ? new Date(dueDateTime) : new Date(dueDateTime)
-
-    // Apply the default time
-    if (targetList.defaultDueTime !== null) {
-      // Specific time (HH:MM format)
-      const [hours, minutes] = targetList.defaultDueTime.split(':').map(Number)
-      if (!isNaN(hours) && !isNaN(minutes)) {
-        dateToModify.setHours(hours, minutes, 0, 0)
-        isAllDay = false
-      }
-    } else {
-      // null means "all day" - ensure midnight
-      dateToModify.setHours(0, 0, 0, 0)
-      isAllDay = true
-    }
-
-    dueDateTime = dateToModify
-  }
-
-  const result = {
-    ...taskData,
-    priority: taskData.priority ?? targetList?.defaultPriority ?? 0,
-    repeating: taskData.repeating ?? targetList?.defaultRepeating ?? "never",
-    isPrivate: taskData.isPrivate ?? targetList?.defaultIsPrivate ?? true,
-    dueDateTime,
-    isAllDay,
-    assigneeId: taskData.assigneeId !== undefined ? taskData.assigneeId : (
-      targetList?.defaultAssigneeId === "unassigned" ? null : targetList?.defaultAssigneeId
-    ),
-  }
-
-  return result
 }
 
 export function createTempTask(

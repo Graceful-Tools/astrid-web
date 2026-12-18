@@ -132,6 +132,10 @@
       "comment": "Schrijf een opmerking..."
     },
     "addTaskPlaceholder": "Taak toevoegen...",
+    "addNewTask": "Nieuwe taak toevoegen",
+    "addTaskShort": "Taak toevoegen",
+    "addTaskToCurrentList": "Taak aan deze lijst toevoegen",
+    "addTaskToList": "Taak toevoegen aan {list}",
     "quickAdd": "Snel toevoegen...",
     "wontDo": "Doen we niet",
     "reopen": "Heropenen",

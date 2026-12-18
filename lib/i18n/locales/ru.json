@@ -132,6 +132,10 @@
       "comment": "Написать комментарий..."
     },
     "addTaskPlaceholder": "Добавить задачу...",
+    "addNewTask": "Добавить новую задачу",
+    "addTaskShort": "Добавить задачу",
+    "addTaskToCurrentList": "Добавить задачу в этот список",
+    "addTaskToList": "Добавить задачу в {list}",
     "quickAdd": "Быстрое добавление...",
     "wontDo": "Не будет сделано",
     "reopen": "Открыть снова",

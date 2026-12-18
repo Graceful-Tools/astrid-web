@@ -132,6 +132,10 @@
       "comment": "寫留言..."
     },
     "addTaskPlaceholder": "新增工作...",
+    "addNewTask": "新增任務",
+    "addTaskShort": "新增任務",
+    "addTaskToCurrentList": "新增任務到此清單",
+    "addTaskToList": "新增任務到 {list}",
     "quickAdd": "快速新增...",
     "wontDo": "不做",
     "reopen": "重新開啟",

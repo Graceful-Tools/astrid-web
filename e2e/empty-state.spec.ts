@@ -27,7 +27,7 @@ test.describe('Empty list state (AWTD-1419)', () => {
     await expect(emptyState(page)).toContainText(PERSONAL)
 
     const title = `First task ${Date.now()}`
-    const quickAdd = page.getByPlaceholder('Add a task...').first()
+    const quickAdd = page.getByPlaceholder(/^Add (a )?task/i).first()
     await quickAdd.fill(title)
     await quickAdd.press('Enter')
     await expect(row(page, title)).toHaveCount(1)
