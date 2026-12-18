@@ -36,7 +36,7 @@ test.describe('Realtime across two sessions (ADEV-297)', () => {
       // The owner adds a task with quick add.
       await gotoWithRetry(page, `/lists/${list.id}`)
       const title = `Added live ${Date.now()}`
-      const quickAdd = page.getByPlaceholder('Add a task...').first()
+      const quickAdd = page.getByPlaceholder(/^Add (a )?task/i).first()
       await quickAdd.fill(title)
       await quickAdd.press('Enter')
       await expect(row(page, title)).toHaveCount(1)

@@ -82,7 +82,7 @@ test.describe('List sharing (AWTD-1405)', () => {
 
       // ...but the UI offers no way to change it: no quick add, no completion,
       // and the title does not open for editing.
-      await expect(viewerPage.getByPlaceholder('Add a task...')).toHaveCount(0)
+      await expect(viewerPage.getByPlaceholder(/^Add (a )?task/i)).toHaveCount(0)
       await expect(row.getByRole('checkbox', { name: 'Mark complete' })).toHaveCount(0)
       await row.click()
       await viewerPage.getByTestId('task-detail-title').click()

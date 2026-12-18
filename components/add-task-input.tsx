@@ -26,7 +26,7 @@
 
 import type { TaskList, User } from "../types/task"
 import { QuickAdd } from "./quick-add"
-import type { LayoutType, QuickAddListPicker } from "@/lib/quick-add"
+import type { LayoutType, QuickAddListPicker, QuickAddPlaceholder } from "@/lib/quick-add"
 
 export type AddTaskInputVariant = "inline" | "footer"
 export type { LayoutType }
@@ -47,8 +47,8 @@ export interface AddTaskInputProps {
 
   /** inline only — picks the contextual placeholder. */
   layoutType?: LayoutType
-  /** Overrides the contextual placeholder (a board column's "Add a task", ADEV-63). */
-  placeholderKey?: string
+  /** The prompt core's composer chose for this surface (ADEV-950). */
+  placeholder?: QuickAddPlaceholder
   /** Powers the assignee picker. */
   availableUsers?: User[]
   currentUser?: User

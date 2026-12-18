@@ -108,21 +108,12 @@ export function applyHashtagSelection(value: string, listName: string): string {
   return `${value.substring(0, match.start)}#${dashed(listName)} `
 }
 
+/**
+ * The quick-add prompt is core's (`composer`'s `placeholder`, ADEV-950): a catalog key and, where
+ * it names the list, its `list` parameter. Core's answer replaced the one prompt web drew
+ * everywhere (AWTD-1164), so web and iOS read the same words.
+ */
 export interface QuickAddPlaceholder {
   key: string
   params?: Record<string, string>
-}
-
-/**
- * The quick-add prompt: "Add a task..." — the same in every placement and
- * layout, as on Mac and iOS (AWTD-1164). It used to vary by layout ("Add task
- * to <list>..." in 3-column), which was longer, inconsistent, and logic no
- * other surface shared. The arguments stay so callers need not change.
- */
-export function quickAddPlaceholder(_where: {
-  placement: QuickAddPlacement
-  layoutType?: LayoutType
-  listName?: string
-}): QuickAddPlaceholder {
-  return { key: 'tasks.addTaskPlaceholder' }
 }
