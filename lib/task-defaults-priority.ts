@@ -1,28 +1,5 @@
 import { parseRelativeDate } from '@/lib/date-utils'
-import type { TaskList, User } from '@/types/task'
-
-/**
- * What the add-task bar SHOWS before anything is typed (ADEV-946): the list's default priority and
- * assignee, so the checkbox on the left matches what a create will send. It sits beside
- * `applyTaskDefaultsWithPriority`, which decides the rest of what a create writes; the bar always
- * sends these two explicitly, so the write never second-guesses what the bar displayed.
- */
-export function composerDefaultsForDisplay(
-  list: TaskList | undefined,
-  currentUser: User | undefined | null,
-  users: User[],
-  selectedListId?: string,
-): { priority: number; assignee: User | null } {
-  // "My Tasks" defaults the assignee to the person looking at it.
-  if (selectedListId === 'my-tasks') return { priority: 0, assignee: currentUser ?? null }
-  if (!list) return { priority: 0, assignee: null }
-
-  const id = list.defaultAssigneeId
-  const assignee = list.defaultAssignee ?? (id
-    ? [currentUser, ...users, ...(list.members ?? []), ...(list.admins ?? []), list.owner].find(u => u?.id === id)
-    : null)
-  return { priority: list.defaultPriority || 0, assignee: assignee ?? null }
-}
+import type { TaskList } from '@/types/task'
 
 /**
  * Convert My Tasks filter date values to actual dates

@@ -6,7 +6,7 @@ import { describe, it, expect } from 'vitest'
 import { composerAccess } from '@/lib/task-composer'
 import { listNameMatchesHashtag, filterListsForHashtag } from '@/lib/quick-add'
 import { parseTaskInput } from '@/lib/parse-task-input'
-import { composerDefaultsForDisplay } from '@/lib/task-defaults-priority'
+import { composerDefaultsForDisplay } from '@/lib/task-composer'
 import type { TaskList, User } from '@/types/task'
 
 const me = { id: 'me' } as User

@@ -28,9 +28,8 @@ export type ComposerAccess = 'compose' | 'copy' | 'none'
  * (id only) are left out; the picker fetches the rest.
  */
 export function composerMembers(lists: TaskList[], listId: string | undefined): User[] {
-  const scope = listId ? lists.filter(list => list.id === listId) : lists
   const byId = new Map<string, User>()
-  for (const list of scope) {
+  for (const list of listId ? lists.filter(candidate => candidate.id === listId) : lists) {
     for (const member of getAllListMembers(list)) {
       if (!member.email || byId.has(member.id)) continue
       byId.set(member.id, { id: member.id, name: member.name, email: member.email, image: member.image } as User)
@@ -57,11 +56,33 @@ export function composerAccess(input: {
   const { surface, list, user, isViewingFromFeatured } = input
   // No list, or no signed-in person yet (the session is still loading), is not a refusal.
   if (!list || !user?.id) return 'compose'
-  const me = { id: user.id }
 
   if (surface === 'list') {
-    if (list.publicListType === 'collaborative' || canUserManageList(me, list as never)) return 'compose'
-    return isViewingFromFeatured || list.privacy === 'PUBLIC' ? 'copy' : 'compose'
+    const adds = list.publicListType === 'collaborative' || canUserManageList(user, list as never)
+    return !adds && (isViewingFromFeatured || list.privacy === 'PUBLIC') ? 'copy' : 'compose'
   }
-  return canUserEditTasks(me, list as never) ? 'compose' : 'none'
+  return canUserEditTasks(user, list as never) ? 'compose' : 'none'
+}
+
+/**
+ * What the add-task bar SHOWS before anything is typed: the list's default priority and
+ * assignee, so the checkbox on the left matches what a create will send. The write side is
+ * `applyTaskDefaultsWithPriority` (lib/task-defaults-priority.ts, which pulls in date parsing, so
+ * the bar's first load must not import it); the bar always sends these two explicitly, so the
+ * write never second-guesses what the bar displayed.
+ */
+export function composerDefaultsForDisplay(
+  list: TaskList | undefined,
+  currentUser: User | undefined | null,
+  users: User[],
+  selectedListId?: string,
+): { priority: number; assignee: User | null } {
+  // "My Tasks" defaults the assignee to the person looking at it.
+  if (selectedListId === 'my-tasks') return { priority: 0, assignee: currentUser ?? null }
+  if (!list) return { priority: 0, assignee: null }
+
+  const id = list.defaultAssigneeId
+  const assignee = list.defaultAssignee
+    ?? (id && [currentUser, ...users, ...(list.members ?? []), ...(list.admins ?? []), list.owner].find(u => u?.id === id))
+  return { priority: list.defaultPriority || 0, assignee: assignee || null }
 }

@@ -55,20 +55,21 @@ export function TaskComposer({
   onCopyList,
 }: TaskComposerProps) {
   const [ownDraft, setOwnDraft] = React.useState("")
-  const value = draft?.value ?? ownDraft
-  const setValue = draft?.set ?? setOwnDraft
+  const { value, set: setValue } = draft ?? { value: ownDraft, set: setOwnDraft }
 
   const listId = context.listId
-  const list = [...lists, listMetadata].find(candidate => candidate?.id === listId) ?? undefined
+  const list = lists.find(candidate => candidate.id === listId) ?? (listMetadata?.id === listId ? listMetadata ?? undefined : undefined)
   const users = React.useMemo(() => composerMembers(lists, listId), [lists, listId])
   const access = composerAccess({ surface: context.surface, list, user: currentUser, isViewingFromFeatured })
 
-  const isColumn = Boolean(context.column)
-  const create = (title: string, options?: CreateTaskOptions) => {
-    if (context.surface === "list") return onCreateTask(title, options)
-    if (context.column) return onCreateTask(title, { ...options, ...resolveProjectColumnCreate(context.column, listId) })
-    return onCreateTask(title, { ...options, ...(listId ? { listIds: [listId] } : {}) })
-  }
+  const { column } = context
+  const create = (title: string, options?: CreateTaskOptions) =>
+    onCreateTask(
+      title,
+      context.surface === "list"
+        ? options
+        : { ...options, ...(column ? resolveProjectColumnCreate(column, listId) : listId ? { listIds: [listId] } : {}) },
+    )
 
   if (access === "none") return null
   if (access === "copy") {
@@ -93,7 +94,7 @@ export function TaskComposer({
         setQuickTaskInput={setValue}
         onCreateTask={create}
         isSessionReady={isSessionReady}
-        placeholderKey={isColumn ? "tasks.board.addTaskPlaceholder" : undefined}
+        placeholderKey={column ? "tasks.board.addTaskPlaceholder" : undefined}
         className={className}
       />
     </div>

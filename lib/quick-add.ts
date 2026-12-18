@@ -82,8 +82,9 @@ export function listNameMatchesHashtag(
 ): boolean {
   const name = listName.toLowerCase()
   const needle = tag.toLowerCase()
-  const spellings = [name, name.replace(/\s+/g, '-'), name.replace(/\s+/g, '_'), name.replace(/\s+/g, '')]
-  return spellings.some(spelling => (mode === 'exact' ? spelling === needle : spelling.includes(needle)))
+  return [name, ...['-', '_', ''].map(joiner => name.replace(/\s+/g, joiner))].some(
+    spelling => (mode === 'exact' ? spelling === needle : spelling.includes(needle)),
+  )
 }
 
 export function filterListsForHashtag(
