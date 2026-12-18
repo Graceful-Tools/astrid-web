@@ -3,7 +3,8 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from "next/link"
-import { Check, CircleUser, List as ListIcon } from "lucide-react"
+import { Calendar as CalendarIcon, Check, CircleUser, List as ListIcon } from "lucide-react"
+import { allDayInstantForLocalDay, taskCalendarDay } from "@/lib/date-comparison"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import type { Task, User } from '@/types/task'
 import { isCodingAgent } from "@/lib/ai-agent-utils"
@@ -95,6 +96,9 @@ interface PriorityAssigneePickerProps {
   layout?: 'task' | 'quickAdd'
   /** quickAdd only: the List row, in a project with more than one list. Picking keeps the sheet open. */
   listRow?: QuickAddListPicker & { selectedListId: string }
+  /** quickAdd only: the Due row (ADEV-960), an all-day date. Both props, or no row. */
+  dueDate?: Date | null
+  onDueDateChange?: (due: Date | null) => void
 }
 
 // Colours come from the design tokens (lib/design/priority.ts): one per
@@ -105,6 +109,12 @@ const PRIORITY_OPTIONS = [
   { value: 2, label: '!!' },
   { value: 3, label: '!!!' },
 ] as const
+
+/** `YYYY-MM-DD` of a local calendar day, the value an `<input type="date">` takes. */
+function localDayValue(day: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
+}
 
 export function PriorityAssigneePicker({
   isOpen,
@@ -127,6 +137,8 @@ export function PriorityAssigneePicker({
   repeating = false,
   layout = 'task',
   listRow,
+  dueDate,
+  onDueDateChange,
 }: PriorityAssigneePickerProps) {
   const { t } = useTranslations()
   const [tempPriority, setTempPriority] = useState(selectedPriority)
@@ -453,6 +465,37 @@ export function PriorityAssigneePicker({
       <TaskFieldRow label={t('tasks.priority')} icon={<PriorityRowIcon />}>
         {priorityButtons}
       </TaskFieldRow>
+      {onDueDateChange && (
+        <>
+          <div className="h-px bg-theme-active" />
+          <TaskFieldRow label={t('tasks.dueDate')} icon={<CalendarIcon className="w-4 h-4" />}>
+            <div className="flex items-center gap-2">
+              <input
+                type="date"
+                data-testid="quick-add-due-date"
+                aria-label={t('tasks.dueDate')}
+                className="h-9 rounded-lg border theme-border bg-transparent px-2 text-sm text-theme-primary"
+                value={dueDate ? localDayValue(taskCalendarDay(dueDate, true)) : ''}
+                onChange={(event) => {
+                  const picked = event.target.value // YYYY-MM-DD, '' when cleared
+                  if (!picked) return onDueDateChange(null)
+                  const [year, month, day] = picked.split('-').map(Number)
+                  onDueDateChange(allDayInstantForLocalDay(new Date(year, month - 1, day)))
+                }}
+              />
+              {dueDate && (
+                <button
+                  type="button"
+                  onClick={() => onDueDateChange(null)}
+                  className="text-xs text-brand hover:underline"
+                >
+                  {t('actions.clear')}
+                </button>
+              )}
+            </div>
+          </TaskFieldRow>
+        </>
+      )}
     </div>
   )
 

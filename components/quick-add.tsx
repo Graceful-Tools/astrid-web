@@ -49,7 +49,7 @@ interface QuickAddProps {
   currentUser?: User
   quickTaskInput: string
   setQuickTaskInput: (value: string) => void
-  onCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean }) => Promise<string | null>
+  onCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; dueDateTime?: Date | null }) => Promise<string | null>
   /** Keys the bar does not claim itself (it owns Enter and the `#list` dropdown). */
   onKeyDown?: (e: React.KeyboardEvent) => void
   isSessionReady: boolean
@@ -85,6 +85,7 @@ export function QuickAdd({
   const [showPicker, setShowPicker] = useState(false)
   const [selectedPriority, setSelectedPriority] = useState<number>(0)
   const [selectedAssignee, setSelectedAssignee] = useState<User | null>(null)
+  const [selectedDue, setSelectedDue] = useState<Date | null>(null)
   const [activeHashtagIndex, setActiveHashtagIndex] = useState(0)
   const [containerWidth, setContainerWidth] = useState<number | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -163,9 +164,11 @@ export function QuickAdd({
       await onCreateTask(quickTaskInput.trim(), {
         priority: selectedPriority,
         assigneeId: selectedAssignee?.id || null,
-        navigateToDetail
+        navigateToDetail,
+        dueDateTime: selectedDue,
       })
       setQuickTaskInput("")
+      setSelectedDue(null)
       // Reset to list defaults after creation
       if (selectedList) {
         setSelectedPriority(selectedList.defaultPriority || 0)
@@ -175,7 +178,7 @@ export function QuickAdd({
     } finally {
       setIsCreating(false)
     }
-  }, [quickTaskInput, isSessionReady, isCreating, onCreateTask, setQuickTaskInput, selectedPriority, selectedAssignee, selectedList])
+  }, [quickTaskInput, isSessionReady, isCreating, onCreateTask, setQuickTaskInput, selectedPriority, selectedAssignee, selectedDue, selectedList])
 
   // Handle keyboard
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -405,6 +408,8 @@ export function QuickAdd({
         currentUser={currentUser}
         listIds={selectedListId && selectedListId !== 'my-tasks' ? [selectedListId] : undefined}
         layout="quickAdd"
+        dueDate={selectedDue}
+        onDueDateChange={setSelectedDue}
         listRow={listPicker ? { ...listPicker, selectedListId } : undefined}
       />
     </>

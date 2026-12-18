@@ -22,6 +22,8 @@ export interface CreateTaskOptions {
    * row; absent for every other caller, so nothing else changes shape.
    */
   parentTaskId?: string | null
+  /** The quick-add sheet's Due row (ADEV-960): an all-day date that wins over the title's. */
+  dueDateTime?: Date | null
 }
 
 /**

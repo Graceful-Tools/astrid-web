@@ -191,7 +191,7 @@ export interface TaskManagerViewModel {
     taskTitle: string,
     options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[]; statusRole?: string; parentTaskId?: string | null },
   ) => Promise<string | null>
-  handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[] }) => Promise<string | null>
+  handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[]; dueDateTime?: Date | null }) => Promise<string | null>
   handleCreateNewTask: () => void
   handleCreateList: (listData: { name: string; description: string; memberEmails: string[]; projectId?: string }) => Promise<void>
   handleCopyList: (listId: string) => Promise<void>
