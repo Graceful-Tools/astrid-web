@@ -5,7 +5,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
-  prisma: { apnsDeviceToken: { upsert: vi.fn(), updateMany: vi.fn() } },
+  prisma: { apnsDeviceToken: { upsert: vi.fn(), updateMany: vi.fn() }, $transaction: vi.fn() },
 }))
 
 vi.mock('@/lib/api-auth-middleware', () => {
@@ -33,6 +33,7 @@ const token = 'AB'.repeat(32)
 
 beforeEach(() => {
   vi.clearAllMocks()
+  mockPrisma.$transaction.mockImplementation((async (ops: Promise<unknown>[]) => Promise.all(ops)) as never)
   vi.mocked(authenticateAPI).mockResolvedValue({ userId: 'u1', source: 'session', scopes: ['*'], clientId: null } as never)
 })
 
@@ -44,6 +45,18 @@ describe('POST /api/v1/users/me/apns-tokens (ADEV-798)', () => {
     const arg = mockPrisma.apnsDeviceToken.upsert.mock.calls[0][0]
     expect(arg.where).toEqual({ userId_token: { userId: 'u1', token: token.toLowerCase() } })
     expect(arg.update).toMatchObject({ isActive: true, environment: 'sandbox' })
+  })
+
+  it('ADEV-929: deactivates other users\' rows for the same token with the upsert', async () => {
+    mockPrisma.apnsDeviceToken.updateMany.mockResolvedValue({ count: 1 } as never)
+    mockPrisma.apnsDeviceToken.upsert.mockResolvedValue({ id: 'a1' } as never)
+    const res = await POST(req('POST', { token, environment: 'sandbox' }))
+    expect(res.status).toBe(200)
+    expect(mockPrisma.apnsDeviceToken.updateMany).toHaveBeenCalledWith({
+      where: { token: token.toLowerCase(), userId: { not: 'u1' }, isActive: true },
+      data: { isActive: false },
+    })
+    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
   })
 
   it('rejects a non-hex token', async () => {
