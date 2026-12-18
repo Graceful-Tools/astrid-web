@@ -43,6 +43,7 @@ interface ProjectListViewProps {
   onSetDefaultList?: (listId: string) => void
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   onUpdateTask: (task: Task) => void
+  onCopyTask?: (taskId: string, targetListId?: string, includeComments?: boolean) => Promise<void>
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
 }
 
@@ -67,6 +68,7 @@ export function ProjectListView({
   onSetDefaultList,
   onOpenTask,
   onUpdateTask,
+  onCopyTask,
   onCreateTask,
 }: ProjectListViewProps) {
   const byId = React.useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks])
@@ -93,7 +95,9 @@ export function ProjectListView({
       const task = byId.get(taskId)
       if (task) onUpdateTask({ ...task, completed: !task.completed })
     }, [byId, onUpdateTask]),
-    handleCopyTask: React.useCallback(async () => {}, []),
+    handleCopyTask: React.useCallback(async (taskId: string, targetListId?: string, includeComments?: boolean) => {
+      await onCopyTask?.(taskId, targetListId, includeComments)
+    }, [onCopyTask]),
     handleTaskDragStart: noop,
     handleTaskDragHover: noop,
     handleTaskDragLeaveTask: noop,
