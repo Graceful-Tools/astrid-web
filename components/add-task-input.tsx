@@ -26,7 +26,7 @@
 
 import type { TaskList, User } from "../types/task"
 import { QuickAdd } from "./quick-add"
-import type { LayoutType } from "@/lib/quick-add"
+import type { LayoutType, QuickAddListPicker } from "@/lib/quick-add"
 
 export type AddTaskInputVariant = "inline" | "footer"
 export type { LayoutType }
@@ -52,6 +52,8 @@ export interface AddTaskInputProps {
   /** Powers the assignee picker. */
   availableUsers?: User[]
   currentUser?: User
+  /** The sheet's List row, in a project view (ADEV-930). */
+  listPicker?: QuickAddListPicker
 }
 
 export function AddTaskInput({

@@ -15,6 +15,17 @@ import type { TaskList } from '@/types/task'
 import { orderListsForPicker } from '@/lib/status-lists'
 
 export type QuickAddPlacement = 'inline' | 'fixed-bottom'
+
+/**
+ * The quick-add sheet's List row (ADEV-930; iOS ADEV-927 is the design, astrid-core CONTRACTS D78
+ * the rule): offered only in a project with more than one list, and never in a lane, which is the
+ * list. `choices` come from core's `projectViewNewTask`; a pick holds while the view is open and
+ * the new task takes that list's defaults.
+ */
+export interface QuickAddListPicker {
+  choices: TaskList[]
+  onPick: (listId: string) => void
+}
 export type LayoutType = '1-column' | '2-column' | '3-column'
 
 /**

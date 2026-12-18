@@ -18,6 +18,7 @@ import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
 import { boardColumnBlurb, boardColumnEmptyKey, boardColumnLabel } from "@/lib/board-column-labels"
 import { EMPATHY_MARKER_BOX, empathyBoardArt } from "@/lib/empathy-art/board"
 import { useTranslations } from "@/lib/i18n/client"
+import type { QuickAddListPicker } from "@/lib/quick-add"
 import type { DoneSince } from "@/lib/board-done-since"
 import type { ProjectBoardColumn } from "@/lib/project-status"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
@@ -111,6 +112,8 @@ interface BoardColumnProps {
     lists: TaskList[]
     currentUser?: User | null
     onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
+    /** The sheet's List row (ADEV-930): a project's flat board only; a lane is its list. */
+    listPicker?: QuickAddListPicker
     testId?: string
   }
 }
@@ -237,6 +240,7 @@ export function BoardColumn({
           column={column}
           currentUser={quickAdd.currentUser}
           onCreateTask={quickAdd.onCreateTask}
+          listPicker={quickAdd.listPicker}
           testId={quickAdd.testId}
         />
       )}

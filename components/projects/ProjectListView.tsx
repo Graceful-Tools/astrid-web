@@ -17,6 +17,7 @@ import { AddTaskInput } from "@/components/add-task-input"
 import { TaskRow } from "@/components/TaskManager/MainContent/TaskRow"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
 import { useTranslations } from "@/lib/i18n/client"
+import type { QuickAddListPicker } from "@/lib/quick-add"
 import type { ProjectViewGroup } from "@/lib/project-view"
 import type { ProjectBoardColumn } from "@/lib/project-status"
 import type { ClickModifiers } from "@/lib/selection"
@@ -35,6 +36,8 @@ interface ProjectListViewProps {
   defaultListId: string | null
   /** Where core says a task added with no group goes. */
   newTaskListId: string | null
+  /** The quick-add sheet's List row (ADEV-930); absent for a project with one list. */
+  listPicker?: QuickAddListPicker
   /** Phone width: the add-task box sits at the foot, as it does on a list. */
   isOneColumn?: boolean
   onSetDefaultList?: (listId: string) => void
@@ -59,6 +62,7 @@ export function ProjectListView({
   selectedTaskId,
   defaultListId,
   newTaskListId,
+  listPicker,
   isOneColumn = false,
   onSetDefaultList,
   onOpenTask,
@@ -103,6 +107,7 @@ export function ProjectListView({
         variant={isOneColumn ? "footer" : "inline"}
         selectedListId={newTaskListId ?? ""}
         availableLists={lists}
+        listPicker={listPicker}
         quickTaskInput={draft}
         setQuickTaskInput={setDraft}
         onKeyDown={noop}

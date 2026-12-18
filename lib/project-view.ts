@@ -139,23 +139,47 @@ export function projectViewFallback(rowIds: readonly string[], lists: readonly T
   return [group]
 }
 
-/** Where a task added in the project view goes (spec rule 7); null when core cannot answer. */
-export function askNewTaskListId(input: {
+/**
+ * Where a task added in the project view goes (spec rule 7), and the quick-add sheet's List row
+ * (ADEV-930, core `project_view::new_task`; iOS ADEV-927 is the design): `choices` are the
+ * project's lists in row order, `offersPicker` whether the row is drawn, `listId` the list the
+ * task joins — the person's pick while it is one of the choices, never over a group.
+ */
+export interface ProjectNewTask {
+  listId: string | null
+  choices: string[]
+  offersPicker: boolean
+}
+
+/** Core's {@link ProjectNewTask}; null when core cannot answer. */
+export function askNewTask(input: {
   projectId: string
   savedListIds: string[] | null
   lists: TaskList[]
   groupListId?: string | null
+  pickedListId?: string | null
   filterInLists?: string | null
   defaultListId?: string | null
-}): string | null {
+}): ProjectNewTask | null {
   const answer = ask({
     kind: 'projectViewNewTask',
     projectId: input.projectId,
     savedListIds: input.savedListIds,
     lists: input.lists,
     groupListId: input.groupListId ?? null,
+    pickedListId: input.pickedListId ?? null,
     filterInLists: input.filterInLists ?? null,
     defaultListId: input.defaultListId ?? null,
-  }) as { listId?: string | null } | null
-  return answer?.listId ?? null
+  }) as Partial<ProjectNewTask> | null
+  if (!answer) return null
+  return { listId: answer.listId ?? null, choices: answer.choices ?? [], offersPicker: answer.offersPicker ?? false }
+}
+
+/**
+ * Before the door has loaded: the default list, and the project's lists as the choices. A pick is
+ * honoured only while it is one of them, as core does.
+ */
+export function newTaskFallback(rowIds: readonly string[], pickedListId: string | null, defaultListId: string | null): ProjectNewTask {
+  const listId = pickedListId && rowIds.includes(pickedListId) ? pickedListId : defaultListId
+  return { listId, choices: [...rowIds], offersPicker: rowIds.length > 1 }
 }
