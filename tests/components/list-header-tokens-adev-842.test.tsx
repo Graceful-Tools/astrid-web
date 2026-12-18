@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { render, screen } from '@testing-library/react'
 import { buildTaskList } from '../fixtures/domain'
 import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
+import * as composer from '@/lib/core-rules/composer-adapter'
 import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 import { AddTaskInput } from '@/components/add-task-input'
 import type { AddTaskInputProps } from '@/components/add-task-input'
@@ -173,7 +174,7 @@ describe('ADEV-842 L13/L15: the quick-add field and its assignee face', () => {
   it("fills the 34 square with someone else's face, as the rows do", () => {
     // What a new task starts as is core's `quickAddDefaults` (ADEV-950), so the door has to be there.
     const core = loadCoreRulesFrom(join(process.cwd(), 'packages', 'astrid-rules'))
-    resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: kind => kind === 'quickAddDefaults' })
+    resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: kind => kind === 'quickAddDefaults' }, { composer })
     const ada = { id: 'u-ada', name: 'Ada Lovelace', email: 'ada@example.com', image: null }
     const list = buildTaskList({ id: 'list-1', name: 'Groceries', defaultAssigneeId: ada.id, defaultAssignee: ada as never })
     render(<AddTaskInput {...base} availableLists={[list]} availableUsers={[ada as never]} currentUser={{ id: 'me', name: 'Me', email: 'me@example.com' } as never} />)

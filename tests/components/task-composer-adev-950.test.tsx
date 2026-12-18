@@ -10,6 +10,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { buildTaskList } from '../fixtures/domain'
 import { TaskComposer } from '@/components/TaskComposer'
 import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
+import * as composer from '@/lib/core-rules/composer-adapter'
 import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 import type { TaskList, User } from '@/types/task'
 
@@ -18,10 +19,10 @@ const me = { id: 'me', name: 'Me', email: 'me@example.com' } as User
 const list = (over: Partial<TaskList>) => buildTaskList({ id: 'l1', name: 'Groceries', ownerId: 'owner', ...over })
 
 beforeEach(() => {
-  resetBrowserCoreRulesForTests({
-    runJson: core.runJson,
-    answers: kind => kind === 'composer' || kind === 'quickAddDefaults',
-  })
+  resetBrowserCoreRulesForTests(
+    { runJson: core.runJson, answers: kind => kind === 'composer' || kind === 'quickAddDefaults' },
+    { composer },
+  )
 })
 afterEach(() => resetBrowserCoreRulesForTests())
 

@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
+import * as composer from '@/lib/core-rules/composer-adapter'
 import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 import { askComposer, askNewTaskDefaults, type CoreComposer } from '@/lib/composer-core'
 import { buildTaskList } from '../fixtures/domain'
@@ -49,7 +50,7 @@ describe('ADEV-950 the core answers every case of composer.json', () => {
 })
 
 describe('ADEV-950 askComposer, as the composer asks it', () => {
-  beforeEach(() => resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: kind => kind === 'composer' || kind === 'quickAddDefaults' }))
+  beforeEach(() => resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: kind => kind === 'composer' || kind === 'quickAddDefaults' }, { composer }))
   afterEach(() => resetBrowserCoreRulesForTests())
 
   // The web surfaces: a list the way web holds it is what core reads from the fixture's own.
@@ -75,7 +76,7 @@ describe('ADEV-950 askComposer, as the composer asks it', () => {
   })
 
   it('is null when the build predates the rule', () => {
-    resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: () => false })
+    resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: () => false }, { composer })
     expect(askComposer({ surface: 'list', userId: 'me', widthClass: 'regular' })).toBeNull()
   })
 
@@ -87,7 +88,7 @@ describe('ADEV-950 askComposer, as the composer asks it', () => {
 })
 
 describe('ADEV-950 askNewTaskDefaults, what the bar shows before anything is typed', () => {
-  beforeEach(() => resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: kind => kind === 'quickAddDefaults' }))
+  beforeEach(() => resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: kind => kind === 'quickAddDefaults' }, { composer }))
   afterEach(() => resetBrowserCoreRulesForTests())
 
   it('takes the list default priority and assignee', () => {
