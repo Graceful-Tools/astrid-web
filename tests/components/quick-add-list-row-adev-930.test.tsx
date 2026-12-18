@@ -18,6 +18,8 @@ vi.mock('@/lib/i18n/client', () => ({
   useTranslations: () => ({ t: (key: string) => key }),
 }))
 
+vi.mock('@/components/ui/select', () => import('../helpers/native-select'))
+
 global.fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ users: [] }) }) as never
 
 const web = { id: 'web', name: 'Astrid Web To-do', color: '#ef4444' } as TaskList
@@ -71,7 +73,7 @@ describe('ADEV-930: the quick-add sheet', () => {
     const { onClose } = openQuickAdd({ choices: [web, ios], selectedListId: 'web', onPick })
     const menu = screen.getByTestId('quick-add-list-menu') as HTMLSelectElement
     expect(menu.value).toBe('web')
-    expect(screen.getAllByText('Astrid Web To-do').some(el => el.tagName === 'SPAN')).toBe(true)
+    expect([...menu.options].map(option => option.value).filter(Boolean)).toEqual(['web', 'ios'])
     fireEvent.change(menu, { target: { value: 'ios' } })
     expect(onPick).toHaveBeenCalledWith('ios')
     expect(onClose).not.toHaveBeenCalled()
