@@ -44,9 +44,11 @@ describe('ADEV-934: the Who row follows the picked list', () => {
     const { rerender } = render(sheet(['a']))
     expect(pending.a).toBeTruthy()
     rerender(sheet(['b']))
-    await act(async () => pending.a([person('ann', 'Ann from A')]))
+    // B's request starts on its own, without waiting for A's.
     expect(pending.b).toBeTruthy()
     await act(async () => pending.b([person('bob', 'Bob from B')]))
+    // A answers late, after B: it must not overwrite B's people.
+    await act(async () => pending.a([person('ann', 'Ann from A')]))
     expect(screen.queryByText('Ann from A')).toBeNull()
     expect(screen.getByText('Bob from B')).toBeTruthy()
   })
