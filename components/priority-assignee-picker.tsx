@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from "next/link"
-import { Check } from "lucide-react"
+import { Check, CircleUser, List as ListIcon } from "lucide-react"
 import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import type { Task, User } from '@/types/task'
 import { isCodingAgent } from "@/lib/ai-agent-utils"
@@ -14,6 +14,10 @@ import { BoardStatePicker } from "@/components/board-state-picker"
 import { MarkDoneQuickSetRow } from "@/components/mark-done-quick-set-row"
 import { useTranslations } from "@/lib/i18n/client"
 import { UnassignButton } from "@/components/unassign-button"
+import { TaskFieldRow } from "@/components/task-detail/TaskFieldRow"
+import { PriorityRowIcon } from "@/components/task-detail/TaskDetailPriorityRow"
+import { QuickAddListMenu } from "@/components/quick-add-list-menu"
+import type { QuickAddListPicker } from "@/lib/quick-add"
 
 interface PriorityAssigneePickerProps {
   isOpen: boolean
@@ -81,6 +85,15 @@ interface PriorityAssigneePickerProps {
    * with nobody on it. Absent means no × — quick add has no task to unassign.
    */
   unassign?: { task: Task; apply: (cleared: Task) => void }
+  /**
+   * `quickAdd` is the sheet a composer opens for a task that does not exist yet (ADEV-930, iOS
+   * ADEV-927 is the design, astrid-core CONTRACTS D78): rows List, Who, Priority, each drawn as the
+   * task details draw that field — its mark on the left, the choices to the right. The default
+   * `task` layout is the sheet a task row opens.
+   */
+  layout?: 'task' | 'quickAdd'
+  /** quickAdd only: the List row, in a project with more than one list. Picking keeps the sheet open. */
+  listRow?: QuickAddListPicker & { selectedListId: string }
 }
 
 // Colours come from the design tokens (lib/design/priority.ts): one per
@@ -111,6 +124,8 @@ export function PriorityAssigneePicker({
   onToggleComplete,
   unassign,
   repeating = false,
+  layout = 'task',
+  listRow,
 }: PriorityAssigneePickerProps) {
   const { t } = useTranslations()
   const [tempPriority, setTempPriority] = useState(selectedPriority)
@@ -119,6 +134,11 @@ export function PriorityAssigneePicker({
   const [fetchedUsers, setFetchedUsers] = useState<(User & { isAIAgent?: boolean })[]>([])
   const [isLoadingUsers, setIsLoadingUsers] = useState(false)
   const [hasFetched, setHasFetched] = useState(false)
+  // A List row pick changes whose members are offered, so the fetch is per list.
+  const listKey = listIds?.join(',') ?? ''
+  useEffect(() => {
+    setHasFetched(false)
+  }, [listKey])
   /**
    * Completing a task that is not yours asks first (AWTD-877, widened to
    * unassigned tasks by ADEV-56). Jon: "show confirmation before completing a
@@ -292,6 +312,149 @@ export function PriorityAssigneePicker({
    */
   const stopLeaking = (event: React.MouseEvent) => event.stopPropagation()
 
+  const priorityButtons = (
+    <div className="flex gap-3">
+      {PRIORITY_OPTIONS.map((option) => {
+        const isSelected = tempPriority === option.value
+        return (
+          <button
+            key={option.value}
+            type="button"
+            onClick={() => handlePrioritySelect(option.value)}
+            /* A rounded SQUARE, not a stretched bar (task 8599e136).
+               `flex-1` made each option as wide as a quarter of the
+               screen; a priority chip carries one or three characters
+               and reads better as a fixed square. */
+            className={`h-12 w-12 rounded-xl flex items-center justify-center font-medium text-lg transition-all duration-fast active:scale-95 ${
+              isSelected
+                ? `${priorityFillClass(option.value)} text-white`
+                : `bg-transparent border-2 ${priorityOutlineClass(option.value)}`
+            }`}
+            aria-label={t('tasks.priorityLevel', { level: String(option.value) })}
+            aria-pressed={isSelected}
+          >
+            {option.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  const assigneeList = (
+    <div className={layout === 'quickAdd' ? 'max-h-[45vh] overflow-y-auto space-y-1' : 'max-h-48 overflow-y-auto -mx-4 px-4 space-y-1'}>
+      {/* Unassigned option */}
+      <button
+        type="button"
+        onClick={() => handleAssigneeSelect(null)}
+        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+          tempAssignee === null
+            ? 'bg-theme-selected'
+            : 'hover:bg-theme-hover'
+        }`}
+      >
+        <div className="w-9 h-9 rounded-lg border-2 border-theme-strong flex items-center justify-center">
+          <span className="text-theme-muted text-sm font-medium">{t('tasks.unassignedMark')}</span>
+        </div>
+        <div className="flex-1 text-left">
+          <div className="text-sm font-medium text-theme-primary">{t('tasks.unassigned')}</div>
+          <div className="text-xs text-theme-muted">{t('tasks.noOneAssigned')}</div>
+        </div>
+        {tempAssignee === null && (
+          <Check className="w-5 h-5 text-brand shrink-0" />
+        )}
+      </button>
+
+      {/* User list */}
+      {sortedUsers.map((user) => {
+        const isSelected = tempAssignee?.id === user.id
+        const isCurrentUser = user.id === currentUser?.id
+        const isAIAgent = (user as User & { isAIAgent?: boolean }).isAIAgent
+        // ADEV-414: an agent with no connection cannot be given tasks.
+        if ((user as User & { isConnected?: boolean }).isConnected === false) {
+          return (
+            <div
+              key={user.id}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg opacity-80"
+            >
+              <Avatar className="w-9 h-9 grayscale">
+                <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
+                <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
+                  {getInitials(user.name, user.email)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="flex-1 text-left min-w-0">
+                <div className="text-sm font-medium text-theme-muted truncate">
+                  {user.name || user.email}
+                </div>
+                <div className="text-xs text-theme-muted truncate">
+                  {t('settingsPages.aiAgents.hub.notConnected')}
+                </div>
+              </div>
+              <Link href="/settings/agents-connections" className="text-xs text-brand hover:underline shrink-0">
+                {t('tasks.agentConnectToUse')}
+              </Link>
+            </div>
+          )
+        }
+        return (
+          <button
+            key={user.id}
+            type="button"
+            onClick={() => handleAssigneeSelect(user)}
+            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+              isSelected
+                ? 'bg-theme-selected'
+                : 'hover:bg-theme-hover'
+            }`}
+          >
+            <Avatar className="w-9 h-9">
+              <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
+              <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
+                {getInitials(user.name, user.email)}
+              </AvatarFallback>
+            </Avatar>
+            <div className="flex-1 text-left min-w-0">
+              <div className="text-sm font-medium text-theme-primary truncate">
+                {user.name || user.email}
+              </div>
+              <div className="text-xs text-theme-muted truncate">
+                {isAIAgent ? t('profilePage.aiAgent') : isCurrentUser ? t('tasks.assigneeYou') : user.email}
+              </div>
+            </div>
+            {isSelected && (
+              <Check className="w-5 h-5 text-brand shrink-0" />
+            )}
+          </button>
+        )
+      })}
+    </div>
+  )
+
+  const quickAddRows = (
+    <div className="space-y-4 px-4 pb-4">
+      {listRow && listRow.choices.length > 1 && (
+        <>
+          <TaskFieldRow label={t('lists.list')} icon={<ListIcon className="w-4 h-4" />}>
+            <QuickAddListMenu
+              choices={listRow.choices}
+              selectedListId={listRow.selectedListId}
+              onPick={listRow.onPick}
+              label={t('lists.list')}
+            />
+          </TaskFieldRow>
+          <div className="h-px bg-theme-active" />
+        </>
+      )}
+      <TaskFieldRow label={t('tasks.assignee')} icon={<CircleUser className="w-4 h-4" />} align="start">
+        {assigneeList}
+      </TaskFieldRow>
+      <div className="h-px bg-theme-active" />
+      <TaskFieldRow label={t('tasks.priority')} icon={<PriorityRowIcon />}>
+        {priorityButtons}
+      </TaskFieldRow>
+    </div>
+  )
+
   const sheet = (
     <>
       {/* Backdrop */}
@@ -332,188 +495,82 @@ export function PriorityAssigneePicker({
             <div className="w-10 h-1 rounded-full bg-theme-active" />
           </div>
 
-          {/* Priority Section */}
-          <div className="px-4 pb-4">
-            <h3 className="text-sm font-medium text-theme-muted mb-3">{t('tasks.priority')}</h3>
-            <div className="flex gap-3">
-              {PRIORITY_OPTIONS.map((option) => {
-                const isSelected = tempPriority === option.value
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    onClick={() => handlePrioritySelect(option.value)}
-                    /* A rounded SQUARE, not a stretched bar (task 8599e136).
-                       `flex-1` made each option as wide as a quarter of the
-                       screen; a priority chip carries one or three characters
-                       and reads better as a fixed square. */
-                    className={`h-12 w-12 rounded-xl flex items-center justify-center font-medium text-lg transition-all duration-fast active:scale-95 ${
-                      isSelected
-                        ? `${priorityFillClass(option.value)} text-white`
-                        : `bg-transparent border-2 ${priorityOutlineClass(option.value)}`
-                    }`}
-                    aria-label={t('tasks.priorityLevel', { level: String(option.value) })}
-                    aria-pressed={isSelected}
+          {layout === 'quickAdd' ? quickAddRows : (
+          <>
+            {/* Priority Section */}
+            <div className="px-4 pb-4">
+              <h3 className="text-sm font-medium text-theme-muted mb-3">{t('tasks.priority')}</h3>
+              {priorityButtons}
+            </div>
+
+            {/* Divider */}
+            <div className="h-px bg-theme-active" />
+
+            {/* Board State Section — only when the caller has a task to move. */}
+            {statusColumns && statusColumns.length > 0 && onStatusSelect && (
+              <>
+                <div className="px-4 py-4">
+                  <h3
+                    className="text-sm font-medium text-theme-muted mb-3"
+                    id="task-options-board-state"
                   >
-                    {option.label}
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          {/* Divider */}
-          <div className="h-px bg-theme-active" />
-
-          {/* Board State Section — only when the caller has a task to move. */}
-          {statusColumns && statusColumns.length > 0 && onStatusSelect && (
-            <>
-              <div className="px-4 py-4">
-                <h3
-                  className="text-sm font-medium text-theme-muted mb-3"
-                  id="task-options-board-state"
-                >
-                  {t('tasks.boardState')}
-                </h3>
-                <BoardStatePicker
-                  columns={statusColumns}
-                  selectedColumnId={selectedColumnId}
-                  onSelect={onStatusSelect}
-                  ariaLabelledBy="task-options-board-state"
-                />
-              </div>
-              <div className="h-px bg-theme-active" />
-            </>
-          )}
-
-          {/* Complete / reopen — the route to completion for a task on a
-              board, unassigned, or assigned to somebody else. For a task that
-              is not yours it is the confirmation itself (ADEV-71): the same
-              row, saying whose it is (ADEV-823). */}
-          {onToggleComplete && (
-            <>
-              <div className="px-4 py-4">
-                <MarkDoneQuickSetRow
-                  priority={tempPriority}
-                  completed={Boolean(completed)}
-                  repeating={repeating}
-                  note={
-                    !asksBeforeCompleting
-                      ? undefined
-                      : holderId
-                        ? t('tasks.confirmCompleteAssigned', { name: completionAssigneeLabel(holderId, selectedAssignee) ?? '' })
-                        : t('tasks.confirmCompleteUnassigned')
-                  }
-                  onToggleComplete={onToggleComplete}
-                />
-              </div>
-              <div className="h-px bg-theme-active" />
-            </>
-          )}
-
-          {/* Assignee Section */}
-          <div className="px-4 py-4">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-medium text-theme-muted">{t('tasks.assignee')}</h3>
-              {unassign && (
-                <UnassignButton
-                  task={unassign.task}
-                  onUnassign={cleared => {
-                    setTempAssignee(null)
-                    unassign.apply(cleared)
-                    onClose()
-                  }}
-                />
-              )}
-            </div>
-            <div className="max-h-48 overflow-y-auto -mx-4 px-4 space-y-1">
-              {/* Unassigned option */}
-              <button
-                type="button"
-                onClick={() => handleAssigneeSelect(null)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
-                  tempAssignee === null
-                    ? 'bg-theme-selected'
-                    : 'hover:bg-theme-hover'
-                }`}
-              >
-                <div className="w-9 h-9 rounded-lg border-2 border-theme-strong flex items-center justify-center">
-                  <span className="text-theme-muted text-sm font-medium">{t('tasks.unassignedMark')}</span>
+                    {t('tasks.boardState')}
+                  </h3>
+                  <BoardStatePicker
+                    columns={statusColumns}
+                    selectedColumnId={selectedColumnId}
+                    onSelect={onStatusSelect}
+                    ariaLabelledBy="task-options-board-state"
+                  />
                 </div>
-                <div className="flex-1 text-left">
-                  <div className="text-sm font-medium text-theme-primary">{t('tasks.unassigned')}</div>
-                  <div className="text-xs text-theme-muted">{t('tasks.noOneAssigned')}</div>
+                <div className="h-px bg-theme-active" />
+              </>
+            )}
+
+            {/* Complete / reopen — the route to completion for a task on a
+                board, unassigned, or assigned to somebody else. For a task that
+                is not yours it is the confirmation itself (ADEV-71): the same
+                row, saying whose it is (ADEV-823). */}
+            {onToggleComplete && (
+              <>
+                <div className="px-4 py-4">
+                  <MarkDoneQuickSetRow
+                    priority={tempPriority}
+                    completed={Boolean(completed)}
+                    repeating={repeating}
+                    note={
+                      !asksBeforeCompleting
+                        ? undefined
+                        : holderId
+                          ? t('tasks.confirmCompleteAssigned', { name: completionAssigneeLabel(holderId, selectedAssignee) ?? '' })
+                          : t('tasks.confirmCompleteUnassigned')
+                    }
+                    onToggleComplete={onToggleComplete}
+                  />
                 </div>
-                {tempAssignee === null && (
-                  <Check className="w-5 h-5 text-brand shrink-0" />
+                <div className="h-px bg-theme-active" />
+              </>
+            )}
+
+            {/* Assignee Section */}
+            <div className="px-4 py-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-medium text-theme-muted">{t('tasks.assignee')}</h3>
+                {unassign && (
+                  <UnassignButton
+                    task={unassign.task}
+                    onUnassign={cleared => {
+                      setTempAssignee(null)
+                      unassign.apply(cleared)
+                      onClose()
+                    }}
+                  />
                 )}
-              </button>
-
-              {/* User list */}
-              {sortedUsers.map((user) => {
-                const isSelected = tempAssignee?.id === user.id
-                const isCurrentUser = user.id === currentUser?.id
-                const isAIAgent = (user as User & { isAIAgent?: boolean }).isAIAgent
-                // ADEV-414: an agent with no connection cannot be given tasks.
-                if ((user as User & { isConnected?: boolean }).isConnected === false) {
-                  return (
-                    <div
-                      key={user.id}
-                      className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg opacity-80"
-                    >
-                      <Avatar className="w-9 h-9 grayscale">
-                        <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
-                        <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                          {getInitials(user.name, user.email)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div className="flex-1 text-left min-w-0">
-                        <div className="text-sm font-medium text-theme-muted truncate">
-                          {user.name || user.email}
-                        </div>
-                        <div className="text-xs text-theme-muted truncate">
-                          {t('settingsPages.aiAgents.hub.notConnected')}
-                        </div>
-                      </div>
-                      <Link href="/settings/agents-connections" className="text-xs text-brand hover:underline shrink-0">
-                        {t('tasks.agentConnectToUse')}
-                      </Link>
-                    </div>
-                  )
-                }
-                return (
-                  <button
-                    key={user.id}
-                    type="button"
-                    onClick={() => handleAssigneeSelect(user)}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
-                      isSelected
-                        ? 'bg-theme-selected'
-                        : 'hover:bg-theme-hover'
-                    }`}
-                  >
-                    <Avatar className="w-9 h-9">
-                      <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
-                      <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                        {getInitials(user.name, user.email)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="flex-1 text-left min-w-0">
-                      <div className="text-sm font-medium text-theme-primary truncate">
-                        {user.name || user.email}
-                      </div>
-                      <div className="text-xs text-theme-muted truncate">
-                        {isAIAgent ? t('profilePage.aiAgent') : isCurrentUser ? t('tasks.assigneeYou') : user.email}
-                      </div>
-                    </div>
-                    {isSelected && (
-                      <Check className="w-5 h-5 text-brand shrink-0" />
-                    )}
-                  </button>
-                )
-              })}
+              </div>
+              {assigneeList}
             </div>
-          </div>
+          </>
+          )}
 
           {/* Bottom safe area for iOS */}
           <div className="h-safe-area-inset-bottom pb-6" />

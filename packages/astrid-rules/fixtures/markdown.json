@@ -2308,7 +2308,7 @@
       "text": "see [the docs](https://example.com/docs)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>see <a href=\"https://example.com/docs\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">the docs</a></p>\n",
+      "html": "<p>see <a href=\"https://example.com/docs\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">the docs</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2340,7 +2340,7 @@
       "text": "[write](mailto:a@example.com)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"mailto:a@example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">write</a></p>\n",
+      "html": "<p><a href=\"mailto:a@example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">write</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2409,7 +2409,7 @@
       "text": "[site](http://www.example.com/a)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"https://www.example.com/a\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">site</a></p>\n",
+      "html": "<p><a href=\"https://www.example.com/a\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">site</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2455,7 +2455,7 @@
       "text": "[local](http://localhost:3000/x)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"http://localhost:3000/x\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">local</a></p>\n",
+      "html": "<p><a href=\"http://localhost:3000/x\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">local</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2478,7 +2478,7 @@
       "text": "[**bold link**](https://example.com)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\"><strong>bold link</strong></a></p>\n",
+      "html": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\"><strong>bold link</strong></a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2501,7 +2501,7 @@
       "text": "<https://example.com/a>",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"https://example.com/a\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">https://example.com/a</a></p>\n",
+      "html": "<p><a href=\"https://example.com/a\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">https://example.com/a</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2524,7 +2524,7 @@
       "text": "go to https://example.com/path?q=1 now",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>go to <a href=\"https://example.com/path?q=1\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">https://example.com/path?q=1</a> now</p>\n",
+      "html": "<p>go to <a href=\"https://example.com/path?q=1\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">https://example.com/path?q=1</a> now</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2565,7 +2565,7 @@
       "text": "http://example.com",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"http://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">http://example.com</a></p>\n",
+      "html": "<p><a href=\"http://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">http://example.com</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2588,7 +2588,7 @@
       "text": "visit www.example.com today",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>visit <a href=\"https://www.example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">www.example.com</a> today</p>\n",
+      "html": "<p>visit <a href=\"https://www.example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">www.example.com</a> today</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2629,7 +2629,7 @@
       "text": "http://www.example.com/x",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"https://www.example.com/x\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">http://www.example.com/x</a></p>\n",
+      "html": "<p><a href=\"https://www.example.com/x\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">http://www.example.com/x</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2652,7 +2652,7 @@
       "text": "See https://example.com.",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>See <a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">https://example.com</a>.</p>\n",
+      "html": "<p>See <a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">https://example.com</a>.</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2693,7 +2693,7 @@
       "text": "https://example.com, then",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">https://example.com</a>, then</p>\n",
+      "html": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">https://example.com</a>, then</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2725,7 +2725,7 @@
       "text": "(https://example.com/a)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>(<a href=\"https://example.com/a\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">https://example.com/a</a>)</p>\n",
+      "html": "<p>(<a href=\"https://example.com/a\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">https://example.com/a</a>)</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2766,7 +2766,7 @@
       "text": "https://en.wikipedia.org/wiki/Foo_(bar)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"https://en.wikipedia.org/wiki/Foo_(bar)\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">https://en.wikipedia.org/wiki/Foo_(bar)</a></p>\n",
+      "html": "<p><a href=\"https://en.wikipedia.org/wiki/Foo_(bar)\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">https://en.wikipedia.org/wiki/Foo_(bar)</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2789,7 +2789,7 @@
       "text": "mail jon@example.com please",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>mail <a href=\"mailto:jon@example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">jon@example.com</a> please</p>\n",
+      "html": "<p>mail <a href=\"mailto:jon@example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">jon@example.com</a> please</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2853,7 +2853,7 @@
       "text": "Ask @[Jon Paris](user-1) about it",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>Ask <a href=\"/u/user-1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@Jon Paris</a> about it</p>\n",
+      "html": "<p>Ask <a href=\"/u/user-1\" class=\"md-ref md-ref-mention\">@Jon Paris</a> about it</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2891,7 +2891,7 @@
       "text": "Filed in #[Groceries](list-1)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>Filed in <a href=\"/lists/list-1\" class=\"bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-1 rounded font-medium no-underline hover:underline\">#Groceries</a></p>\n",
+      "html": "<p>Filed in <a href=\"/lists/list-1\" class=\"md-ref md-ref-list\">#Groceries</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2920,7 +2920,7 @@
       "text": "Blocked by ![Buy milk](task-1)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>Blocked by <a href=\"/?task=task-1\" class=\"bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-1 rounded font-medium no-underline hover:underline\">!Buy milk</a></p>\n",
+      "html": "<p>Blocked by <a href=\"/?task=task-1\" class=\"md-ref md-ref-task\">!Buy milk</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2949,7 +2949,7 @@
       "text": "@[Ann](u1) #[Home](l1) ![Fix sink](t1)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/u/u1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@Ann</a> <a href=\"/lists/l1\" class=\"bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-1 rounded font-medium no-underline hover:underline\">#Home</a> <a href=\"/?task=t1\" class=\"bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-1 rounded font-medium no-underline hover:underline\">!Fix sink</a></p>\n",
+      "html": "<p><a href=\"/u/u1\" class=\"md-ref md-ref-mention\">@Ann</a> <a href=\"/lists/l1\" class=\"md-ref md-ref-list\">#Home</a> <a href=\"/?task=t1\" class=\"md-ref md-ref-task\">!Fix sink</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -2999,7 +2999,7 @@
       "text": "**ask @[Ann](u1)**",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><strong>ask <a href=\"/u/u1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@Ann</a></strong></p>\n",
+      "html": "<p><strong>ask <a href=\"/u/u1\" class=\"md-ref md-ref-mention\">@Ann</a></strong></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3065,7 +3065,7 @@
       "text": "@[*Ann*](u1)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/u/u1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@*Ann*</a></p>\n",
+      "html": "<p><a href=\"/u/u1\" class=\"md-ref md-ref-mention\">@*Ann*</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3085,7 +3085,7 @@
       "text": "![Plan](a b/c)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/?task=a%20b%2Fc\" class=\"bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-1 rounded font-medium no-underline hover:underline\">!Plan</a></p>\n",
+      "html": "<p><a href=\"/?task=a%20b%2Fc\" class=\"md-ref md-ref-task\">!Plan</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3105,7 +3105,7 @@
       "text": "@[Ann](u1) [docs](https://example.com)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/u/u1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@Ann</a> <a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">docs</a></p>\n",
+      "html": "<p><a href=\"/u/u1\" class=\"md-ref md-ref-mention\">@Ann</a> <a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">docs</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3143,7 +3143,7 @@
       "text": "@[Ann](u1)\nsecond line",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/u/u1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@Ann</a><br>second line</p>\n",
+      "html": "<p><a href=\"/u/u1\" class=\"md-ref md-ref-mention\">@Ann</a><br>second line</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3198,7 +3198,7 @@
       "text": "a@[b](c)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p>a<a href=\"/u/c\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@b</a></p>\n",
+      "html": "<p>a<a href=\"/u/c\" class=\"md-ref md-ref-mention\">@b</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3519,7 +3519,7 @@
       "text": "[x](https://example.com \"a\\\" onmouseover=\\\"alert(1)\")",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">x</a></p>\n",
+      "html": "<p><a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">x</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3697,7 +3697,7 @@
       "text": "@[x\" onmouseover=\"alert(1)](u1)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/u/u1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@x\" onmouseover=\"alert(1)</a></p>\n",
+      "html": "<p><a href=\"/u/u1\" class=\"md-ref md-ref-mention\">@x\" onmouseover=\"alert(1)</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3717,7 +3717,7 @@
       "text": "@[Ann](u1\" onclick=\"alert(1))",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/u/u1%22%20onclick%3D%22alert(1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@Ann</a>)</p>\n",
+      "html": "<p><a href=\"/u/u1%22%20onclick%3D%22alert(1\" class=\"md-ref md-ref-mention\">@Ann</a>)</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3746,7 +3746,7 @@
       "text": "![Plan](javascript:alert(1))",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/?task=javascript%3Aalert(1\" class=\"bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-1 rounded font-medium no-underline hover:underline\">!Plan</a>)</p>\n",
+      "html": "<p><a href=\"/?task=javascript%3Aalert(1\" class=\"md-ref md-ref-task\">!Plan</a>)</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -3775,7 +3775,7 @@
       "text": "#[<script>alert(1)</script>](l1)",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<p><a href=\"/lists/l1\" class=\"bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-1 rounded font-medium no-underline hover:underline\">#&lt;script&gt;alert(1)&lt;/script&gt;</a></p>\n",
+      "html": "<p><a href=\"/lists/l1\" class=\"md-ref md-ref-list\">#&lt;script&gt;alert(1)&lt;/script&gt;</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -4606,7 +4606,7 @@
       "text": "| Option | Cost |\n|---|---|\n| One | + **cheap** and `fast` |\n| Two | - see [docs](https://example.com) |",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<div class=\"tradeoff\"><span class=\"tradeoff-expand\" role=\"button\" tabindex=\"0\" data-tradeoff-expand=\"\">⤢ Full screen</span><div class=\"tradeoff-scroll\"><table role=\"table\" class=\"tradeoff-grid tradeoff-even tradeoff-cols-1\"><thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\">Option</th><th role=\"columnheader\"><span class=\"tradeoff-col\">A</span> Cost</th></tr></thead><tbody role=\"rowgroup\"><tr role=\"row\"><td role=\"rowheader\">1. One</td><td role=\"cell\" class=\"tradeoff-good\"><span class=\"sr-only\">Good. </span><strong>cheap</strong> and <code>fast</code></td></tr><tr role=\"row\"><td role=\"rowheader\">2. Two</td><td role=\"cell\" class=\"tradeoff-poor\"><span class=\"sr-only\">Poor. </span>see <a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"text-blue-600 dark:text-blue-400 hover:underline\">docs</a></td></tr></tbody></table></div><p class=\"tradeoff-key\"><span class=\"tradeoff-key-item\"><span class=\"tradeoff-swatch tradeoff-poor\"></span>Poor</span><span class=\"tradeoff-key-item\"><span class=\"tradeoff-swatch tradeoff-good\"></span>Good</span></p></div>",
+      "html": "<div class=\"tradeoff\"><span class=\"tradeoff-expand\" role=\"button\" tabindex=\"0\" data-tradeoff-expand=\"\">⤢ Full screen</span><div class=\"tradeoff-scroll\"><table role=\"table\" class=\"tradeoff-grid tradeoff-even tradeoff-cols-1\"><thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\">Option</th><th role=\"columnheader\"><span class=\"tradeoff-col\">A</span> Cost</th></tr></thead><tbody role=\"rowgroup\"><tr role=\"row\"><td role=\"rowheader\">1. One</td><td role=\"cell\" class=\"tradeoff-good\"><span class=\"sr-only\">Good. </span><strong>cheap</strong> and <code>fast</code></td></tr><tr role=\"row\"><td role=\"rowheader\">2. Two</td><td role=\"cell\" class=\"tradeoff-poor\"><span class=\"sr-only\">Poor. </span>see <a href=\"https://example.com\" target=\"_blank\" rel=\"noopener noreferrer\" class=\"md-link\">docs</a></td></tr></tbody></table></div><p class=\"tradeoff-key\"><span class=\"tradeoff-key-item\"><span class=\"tradeoff-swatch tradeoff-poor\"></span>Poor</span><span class=\"tradeoff-key-item\"><span class=\"tradeoff-swatch tradeoff-good\"></span>Good</span></p></div>",
       "blocks": [
         {
           "kind": "tradeoffGrid",
@@ -4737,7 +4737,7 @@
       "text": "| Option | Who |\n|---|---|\n| One | + ask @[Ann](u1) |\n| Two | ~ #[Home](l1) |",
       "origin": "https://astrid.cc",
       "context": null,
-      "html": "<div class=\"tradeoff\"><span class=\"tradeoff-expand\" role=\"button\" tabindex=\"0\" data-tradeoff-expand=\"\">⤢ Full screen</span><div class=\"tradeoff-scroll\"><table role=\"table\" class=\"tradeoff-grid tradeoff-even tradeoff-cols-1\"><thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\">Option</th><th role=\"columnheader\"><span class=\"tradeoff-col\">A</span> Who</th></tr></thead><tbody role=\"rowgroup\"><tr role=\"row\"><td role=\"rowheader\">1. One</td><td role=\"cell\" class=\"tradeoff-good\"><span class=\"sr-only\">Good. </span>ask <a href=\"/u/u1\" class=\"bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300 px-1 rounded font-medium no-underline hover:underline\">@Ann</a></td></tr><tr role=\"row\"><td role=\"rowheader\">2. Two</td><td role=\"cell\" class=\"tradeoff-mixed\"><span class=\"sr-only\">Mixed. </span><a href=\"/lists/l1\" class=\"bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 px-1 rounded font-medium no-underline hover:underline\">#Home</a></td></tr></tbody></table></div><p class=\"tradeoff-key\"><span class=\"tradeoff-key-item\"><span class=\"tradeoff-swatch tradeoff-mixed\"></span>Mixed</span><span class=\"tradeoff-key-item\"><span class=\"tradeoff-swatch tradeoff-good\"></span>Good</span></p></div>",
+      "html": "<div class=\"tradeoff\"><span class=\"tradeoff-expand\" role=\"button\" tabindex=\"0\" data-tradeoff-expand=\"\">⤢ Full screen</span><div class=\"tradeoff-scroll\"><table role=\"table\" class=\"tradeoff-grid tradeoff-even tradeoff-cols-1\"><thead role=\"rowgroup\"><tr role=\"row\"><th role=\"columnheader\">Option</th><th role=\"columnheader\"><span class=\"tradeoff-col\">A</span> Who</th></tr></thead><tbody role=\"rowgroup\"><tr role=\"row\"><td role=\"rowheader\">1. One</td><td role=\"cell\" class=\"tradeoff-good\"><span class=\"sr-only\">Good. </span>ask <a href=\"/u/u1\" class=\"md-ref md-ref-mention\">@Ann</a></td></tr><tr role=\"row\"><td role=\"rowheader\">2. Two</td><td role=\"cell\" class=\"tradeoff-mixed\"><span class=\"sr-only\">Mixed. </span><a href=\"/lists/l1\" class=\"md-ref md-ref-list\">#Home</a></td></tr></tbody></table></div><p class=\"tradeoff-key\"><span class=\"tradeoff-key-item\"><span class=\"tradeoff-swatch tradeoff-mixed\"></span>Mixed</span><span class=\"tradeoff-key-item\"><span class=\"tradeoff-swatch tradeoff-good\"></span>Good</span></p></div>",
       "blocks": [
         {
           "kind": "tradeoffGrid",
@@ -5724,7 +5724,7 @@
           "OPS-9"
         ]
       },
-      "html": "<p>Fixed by <a href=\"/t/AWTD-12\" class=\"font-mono text-amber-700 dark:text-amber-300 no-underline hover:underline\">AWTD-12</a> and <a href=\"/t/AWTD-4\" class=\"font-mono text-amber-700 dark:text-amber-300 no-underline hover:underline\">#4</a>; see <a href=\"/t/OPS-3\" class=\"font-mono text-amber-700 dark:text-amber-300 no-underline hover:underline\">OPS-3</a></p>\n",
+      "html": "<p>Fixed by <a href=\"/t/AWTD-12\" class=\"md-ref-identifier\">AWTD-12</a> and <a href=\"/t/AWTD-4\" class=\"md-ref-identifier\">#4</a>; see <a href=\"/t/OPS-3\" class=\"md-ref-identifier\">OPS-3</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -5801,7 +5801,7 @@
           "OPS-9"
         ]
       },
-      "html": "<p>OPS-9 is hidden, <a href=\"/t/OPS-8\" class=\"font-mono text-amber-700 dark:text-amber-300 no-underline hover:underline\">OPS-8</a> is not</p>\n",
+      "html": "<p>OPS-9 is hidden, <a href=\"/t/OPS-8\" class=\"md-ref-identifier\">OPS-8</a> is not</p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -5883,7 +5883,7 @@
           "OPS-9"
         ]
       },
-      "html": "<p><a href=\"/?task=t1\" class=\"bg-amber-100 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 px-1 rounded font-medium no-underline hover:underline\">!Follow up AWTD-12</a></p>\n",
+      "html": "<p><a href=\"/?task=t1\" class=\"md-ref md-ref-task\">!Follow up AWTD-12</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",
@@ -5990,7 +5990,7 @@
           "OPS-9"
         ]
       },
-      "html": "<p>Fixed by <a href=\"/t/AWTD-12\" class=\"font-mono text-amber-700 dark:text-amber-300 no-underline hover:underline\">AWTD-12</a></p>\n",
+      "html": "<p>Fixed by <a href=\"/t/AWTD-12\" class=\"md-ref-identifier\">AWTD-12</a></p>\n",
       "blocks": [
         {
           "kind": "paragraph",

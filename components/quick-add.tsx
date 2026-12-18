@@ -38,6 +38,7 @@ import {
   shouldShowAddTaskLabel,
   type LayoutType,
   type QuickAddPlacement,
+  type QuickAddListPicker,
 } from '@/lib/quick-add'
 
 interface QuickAddProps {
@@ -57,6 +58,8 @@ interface QuickAddProps {
   layoutType?: LayoutType
   /** Overrides the contextual placeholder, e.g. a board column's "Add a task" (ADEV-63). */
   placeholderKey?: string
+  /** The sheet's List row, in a project view (ADEV-930). Picking moves `selectedListId`. */
+  listPicker?: QuickAddListPicker
 }
 
 export function QuickAdd({
@@ -73,6 +76,7 @@ export function QuickAdd({
   placement = "fixed-bottom",
   layoutType,
   placeholderKey,
+  listPicker,
 }: QuickAddProps) {
   const { t } = useTranslations()
   const [isCreating, setIsCreating] = useState(false)
@@ -433,6 +437,8 @@ export function QuickAdd({
         availableUsers={availableUsers}
         currentUser={currentUser}
         listIds={selectedListId && selectedListId !== 'my-tasks' ? [selectedListId] : undefined}
+        layout="quickAdd"
+        listRow={listPicker ? { ...listPicker, selectedListId } : undefined}
       />
     </>
   )
