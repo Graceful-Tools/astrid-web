@@ -69,10 +69,14 @@ describe('ADEV-930: the quick-add sheet', () => {
   it('shows the list the task goes to, and a pick reports the list and keeps the sheet open', () => {
     const onPick = vi.fn()
     const { onClose } = openQuickAdd({ choices: [web, ios], selectedListId: 'web', onPick })
-    const menu = screen.getByTestId('quick-add-list-menu') as HTMLSelectElement
-    expect(menu.value).toBe('web')
-    expect(screen.getAllByText('Astrid Web To-do').some(el => el.tagName === 'SPAN')).toBe(true)
-    fireEvent.change(menu, { target: { value: 'ios' } })
+    const menu = screen.getByTestId('quick-add-list-menu')
+    expect(menu.textContent).toContain('Astrid Web To-do')
+    // Radix needs these in jsdom.
+    Element.prototype.hasPointerCapture ??= () => false
+    Element.prototype.scrollIntoView ??= () => {}
+    menu.focus()
+    fireEvent.keyDown(menu, { key: 'ArrowDown' })
+    fireEvent.click(screen.getByRole('option', { name: 'Astrid iOS To-do' }))
     expect(onPick).toHaveBeenCalledWith('ios')
     expect(onClose).not.toHaveBeenCalled()
   })
