@@ -852,7 +852,8 @@
     "default": "Riempiamo \"{listName}\"! Aggiungi la tua prima attività per iniziare.",
     "defaultNoName": "È ora di organizzarsi! Aggiungi la tua prima attività per iniziare.",
     "addTaskHint": "Aggiungi compito",
-    "noLists": "Ancora nessuna lista. Crea la tua prima lista per iniziare!"
+    "noLists": "Ancora nessuna lista. Crea la tua prima lista per iniziare!",
+    "project": "Ancora niente in questo progetto! Aggiungi un'attività per avviarlo."
   },
   "common": {
     "complete": "Completa",

@@ -30,6 +30,15 @@ export const LazyPriorityAssigneePicker = dynamic(
   { ssr: false, loading: () => null },
 )
 
+/**
+ * What an empty list says (ADEV-952). It draws only when a list has no tasks, so its words and
+ * astrid-core's `emptyState` fail-safe stay out of the first load, which is at its ceiling.
+ */
+export const LazyListEmptyState = dynamic(
+  () => import("./MainContent/ListEmptyState").then(module => module.ListEmptyState),
+  { loading: () => null },
+)
+
 const loadTaskDetail = () => import("../task-detail")
 const TaskDetailPanel = dynamic(
   () => loadTaskDetail().then(module => module.TaskDetail),

@@ -53,7 +53,7 @@ export function canUseListControls({ list, currentUserId, isViewingFromFeatured 
 // stopPropagation on the handlers: the header row is itself clickable, and
 // without it opening a panel also triggers the row.
 const stop = (e: { stopPropagation: () => void }) => e.stopPropagation()
-const iconButton = "theme-text-muted hover:theme-text-primary h-8 w-8 p-0"
+const iconButton = "theme-text-muted hover:theme-text-primary header-control p-0"
 
 /**
  * The list's own settings — shared with everyone who can see the list. A project's header uses the

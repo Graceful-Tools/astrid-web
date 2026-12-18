@@ -852,7 +852,8 @@
     "default": "Vamos preencher \"{listName}\"! Adicione sua primeira tarefa para começar.",
     "defaultNoName": "Hora de se organizar! Adicione sua primeira tarefa para começar.",
     "addTaskHint": "Adicionar Tarefa",
-    "noLists": "Ainda não há listas. Crie sua primeira lista para começar!"
+    "noLists": "Ainda não há listas. Crie sua primeira lista para começar!",
+    "project": "Ainda não há nada neste projeto! Adicione uma tarefa para começar."
   },
   "common": {
     "complete": "Concluir",

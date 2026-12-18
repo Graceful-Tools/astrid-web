@@ -4,6 +4,7 @@ import React from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
+  LazyListEmptyState,
   LazyListSettingsHost,
   LazyProjectStatusBoard,
 } from "@/components/TaskManager/lazy-panels"
@@ -17,7 +18,7 @@ import { TaskRow } from "./TaskRow"
 import { VirtualizedTaskList } from "./VirtualizedTaskList"
 import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
-import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
+import { surfaceHeaderShows } from "@/lib/surface-header"
 import { taskAreaPositionClasses } from '@/lib/task-area-position-classes'
 import { listHeaderBottomMarginClass, listTitleRowBottomMarginClass } from '@/lib/list-header-spacing'
 import { useBoardRowContext } from "@/hooks/task-manager/useBoardRowContext"
@@ -471,6 +472,14 @@ export function MainContent({
     boardRowContext, boardStatusSource,
   ])
 
+  // The named list's header controls, from core's `surfaceHeader` rule (ADEV-952).
+  const listHeaderShows = (list: TaskList, id: 'funnel' | 'gear') => surfaceHeaderShows({
+    surface: 'list',
+    canManage: canEditListSettingsMemo(list),
+    public: list.privacy === 'PUBLIC',
+    featured: isViewingFromFeatured,
+  }, id)
+
   // Add-task input (or Copy-List button for read-only public/featured lists; a followed public list is listMetadata, AWTD-1405).
   // Shared by the 3-column header block and the dedicated 2-column row so both
   // desktop layouts get task creation. Commit bdb5f40 hid the whole 3-col header
@@ -600,8 +609,9 @@ export function MainContent({
                     {/* View toggle, sort & filters, settings, reopen-chat — compact (AWTD-1155, AWTD-1356, ADEV-487) */}
                     <div className="flex items-center gap-0.5 shrink-0">
                       <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
-                      <ListSortFiltersButton filtersOn={newFilterState.hasActiveFilters} list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />
-                      <ListSettingsButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSettingsPopover(selectedListId)} />
+                      {/* Which of these the list's header shows is core's `surfaceHeader` rule (ADEV-952) */}
+                      {listHeaderShows(currentList, 'funnel') &&<ListSortFiltersButton filtersOn={newFilterState.hasActiveFilters} list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />}
+                      {listHeaderShows(currentList, 'gear') &&<ListSettingsButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSettingsPopover(selectedListId)} />}
                       <ListHeaderChatToggle boardMode={Boolean(hasProjectBoard && taskViewMode === 'board')} />
                     </div>
                   </div>
@@ -619,8 +629,8 @@ export function MainContent({
                 </div>
                 <div className="flex items-center gap-0.5 shrink-0">
                   <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
-                  {/* System list: the funnel opens the fixed settings popover, its filter panel (AWTD-1356) */}
-                  <ListSortFiltersButton onOpen={() => setShowSettingsPopover(selectedListId)} />
+                  {/* System list: the funnel is sort and filters (core's `surfaceHeader` says so, ADEV-952); the fixed popover is that panel (AWTD-1356) */}
+                  {surfaceHeaderShows({ surface: 'systemList' }, 'funnel') &&<ListSortFiltersButton onOpen={() => setShowSettingsPopover(selectedListId)} />}
                   <ListHeaderChatToggle boardMode={Boolean(hasProjectBoard && taskViewMode === 'board')} />
                 </div>
               </div>
@@ -725,26 +735,14 @@ export function MainContent({
             {pullToRefresh.isRefreshing && isMobile ? (
               <div className="w-full" />
             ) : (() => {
-              // Determine list type for contextual empty state message
+              // What it says is astrid-core's `emptyState` rule (ADEV-952), in ListEmptyState
               const currentList = lists.find(list => list.id === selectedListId)
-              const isPublicList = currentList?.privacy === 'PUBLIC'
-              const isSharedList = currentList && getAllListMembers(currentList).length > 1
-
-              let listType: 'personal' | 'shared' | 'today' | 'my-tasks' | 'public' | 'assigned' | 'not-in-list' | 'default' = 'default'
-
-              if (selectedListId === 'today') listType = 'today'
-              else if (selectedListId === 'my-tasks') listType = 'my-tasks'
-              else if (selectedListId === 'assigned') listType = 'assigned'
-              else if (selectedListId === 'not-in-list') listType = 'not-in-list'
-              else if (selectedListId === 'public') listType = 'public'
-              else if (isPublicList) listType = 'public'
-              else if (isSharedList) listType = 'shared'
-              else if (currentList) listType = 'personal'
-
               return (
-                <AstridEmptyState
-                  listType={listType}
+                <LazyListEmptyState
+                  selectedListId={selectedListId}
                   listName={currentList?.name}
+                  isPublic={currentList?.privacy === 'PUBLIC'}
+                  memberCount={currentList ? Math.max(1, getAllListMembers(currentList).length) : 0}
                   isViewingFromFeatured={isViewingFromFeatured}
                 />
               )

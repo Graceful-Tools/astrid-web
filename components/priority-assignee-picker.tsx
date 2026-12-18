@@ -347,7 +347,7 @@ export function PriorityAssigneePicker({
       <button
         type="button"
         onClick={() => handleAssigneeSelect(null)}
-        className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+        className={`picker-row w-full flex items-center px-3 rounded-lg transition-colors ${
           tempAssignee === null
             ? 'bg-theme-selected'
             : 'hover:bg-theme-hover'
@@ -375,7 +375,7 @@ export function PriorityAssigneePicker({
           return (
             <div
               key={user.id}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg opacity-80"
+              className="picker-row w-full flex items-center px-3 rounded-lg opacity-80"
             >
               <Avatar className="w-9 h-9 grayscale">
                 <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
@@ -402,7 +402,7 @@ export function PriorityAssigneePicker({
             key={user.id}
             type="button"
             onClick={() => handleAssigneeSelect(user)}
-            className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg transition-colors ${
+            className={`picker-row w-full flex items-center px-3 rounded-lg transition-colors ${
               isSelected
                 ? 'bg-theme-selected'
                 : 'hover:bg-theme-hover'
@@ -490,7 +490,7 @@ export function PriorityAssigneePicker({
         } max-h-[85vh]`}
         onClick={stopLeaking}
       >
-        <div className="flex max-h-[85vh] flex-col overflow-y-auto rounded-t-2xl bg-theme-surface shadow-xl sm:rounded-2xl sm:mb-4">
+        <div className="flex max-h-[85vh] flex-col overflow-y-auto picker-sheet sm:rounded-[var(--picker-sheet-radius)] bg-theme-surface shadow-xl sm:mb-4">
           {/* Handle */}
           <div className="flex justify-center pt-3 pb-2">
             <div className="w-10 h-1 rounded-full bg-theme-active" />
