@@ -7,7 +7,7 @@
  * Due row after Priority. Picking a day reports an all-day instant; clearing reports null.
  */
 
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { PriorityAssigneePicker } from '@/components/priority-assignee-picker'
 
@@ -34,6 +34,12 @@ function open(dueDate: Date | null, onDueDateChange?: (due: Date | null) => void
 }
 
 describe('ADEV-960: the quick-add Due row', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-01T12:00:00.000Z'))
+  })
+  afterEach(() => vi.useRealTimers())
+
   it('is absent when the caller offers no due handler', () => {
     open(null)
     expect(screen.queryByTestId('quick-add-due-date')).toBeNull()
