@@ -856,7 +856,8 @@
     "default": "Let's fill up \"{listName}\"! Add your first task to get started.",
     "defaultNoName": "Time to get organized! Add your first task to get started.",
     "addTaskHint": "Add task",
-    "noLists": "No lists yet. Create your first list to get started!"
+    "noLists": "No lists yet. Create your first list to get started!",
+    "project": "Nothing in this project yet! Add a task to get it going."
   },
   "common": {
     "complete": "Complete",

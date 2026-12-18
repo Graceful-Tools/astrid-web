@@ -856,7 +856,8 @@
     "default": "¡Llenemos \"{listName}\"! Agrega tu primera tarea para comenzar.",
     "defaultNoName": "¡Hora de organizarse! Agrega tu primera tarea para comenzar.",
     "addTaskHint": "Agregar tarea",
-    "noLists": "Aún no hay listas. ¡Crea tu primera lista para comenzar!"
+    "noLists": "Aún no hay listas. ¡Crea tu primera lista para comenzar!",
+    "project": "¡Aún no hay nada en este proyecto! Agrega una tarea para ponerlo en marcha."
   },
   "common": {
     "complete": "Completar",

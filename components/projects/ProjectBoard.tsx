@@ -86,6 +86,7 @@ import {
 import type { ClickModifiers } from "@/lib/selection"
 import { useCarriedColumnMove } from "@/hooks/task-manager/useCarriedColumnMove"
 import type { Task, TaskList, User } from "@/types/task"
+import { ProjectEmptyState } from "./ProjectEmptyState"
 
 export interface ProjectBoardProps {
   projectId: string
@@ -452,8 +453,10 @@ export function ProjectBoard({
             </div>
           </div>
         ) : loaded && lanes.length === 0 ? (
-          <div className="flex min-h-28 items-center justify-center rounded-md border border-dashed theme-border px-3 text-center text-sm theme-text-muted">
-            {t("projectMode.boardEmpty")}
+          // The words and the art are core's `emptyState` rule, the list's own (ADEV-952); the hint stays beneath.
+          <div data-testid="project-board-empty">
+            <ProjectEmptyState listCount={0} />
+            <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
           </div>
         ) : (
           <div className={`${isOneColumn ? "flex h-full" : "inline-flex min-w-full"} flex-col gap-3`}>

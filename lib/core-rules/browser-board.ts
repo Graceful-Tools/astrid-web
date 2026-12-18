@@ -15,6 +15,8 @@ import { setBoardCore } from '@/lib/board-core-hook'
 import { setBoardColumnSymbolCore } from '@/lib/board-column-symbol'
 import { setListSettingsCore } from '@/lib/list-settings-layout'
 import { setProjectViewCore } from '@/lib/project-view'
+import { setSurfaceHeaderCore } from '@/lib/surface-header'
+import { setEmptyStateCore } from '@/lib/empty-state-rule'
 import { createLogger } from '@/lib/logger'
 import { createBoardCore } from './board-decider'
 
@@ -30,6 +32,9 @@ export function installBrowserBoard(door: {
   if (door.answers('projectView') && door.answers('projectViewNewTask')) {
     setProjectViewCore((request) => door.runJson(request))
   }
+  // The header's controls and what an empty list says (ADEV-952): asked of the door directly.
+  if (door.answers('surfaceHeader')) setSurfaceHeaderCore((request) => door.runJson(request))
+  if (door.answers('emptyState')) setEmptyStateCore((request) => door.runJson(request))
   if (!door.answers('board')) return false
   const log = createLogger('core-rules-browser')
   const hook = createBoardCore(

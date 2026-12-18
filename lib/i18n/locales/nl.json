@@ -856,7 +856,8 @@
     "default": "Laten we \"{listName}\" vullen! Voeg je eerste taak toe om te beginnen.",
     "defaultNoName": "Tijd om georganiseerd te worden! Voeg je eerste taak toe om te beginnen.",
     "addTaskHint": "Taak toevoegen",
-    "noLists": "Nog geen lijsten. Maak je eerste lijst om te beginnen!"
+    "noLists": "Nog geen lijsten. Maak je eerste lijst om te beginnen!",
+    "project": "Nog niets in dit project! Voeg een taak toe om te beginnen."
   },
   "common": {
     "complete": "Voltooien",

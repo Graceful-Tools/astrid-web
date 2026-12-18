@@ -617,9 +617,28 @@ Web's page is the first implementation and is not the reference for these:
 - **Not yet in the spec's shape on web:** the catalog's Test step is present, but "Something
   else" is drawn as a card in section 2 rather than a footer entry in Connect and Add.
 
+### Header controls and pickers (ADEV-952)
+
+From core's `layout.<density>.header-control-*` and `picker-*` tokens (ADEV-945), compact with a
+pointer and comfortable on touch. Their values are not yet checked against iOS (core's
+CONTRACTS.md says so); a change arrives from core, never here.
+
+| Token | Compact | Comfortable | Read by |
+|---|---|---|---|
+| `header-control-size` | 32 | 44 | `.header-control`: the funnel, the gear and the sidebar toggle |
+| `header-control-gap` | 4 | 8 | the header's control row |
+| `picker-row-min-height` | 28 | 44 | `.picker-row`: a row in the priority and assignee picker |
+| `picker-row-gap` | 8 | 12 | `.picker-row`: the gap between a row's icon and its words |
+| `picker-sheet-radius` | 10 | 16 | `.picker-sheet`: the bottom sheet's top corners, all four from `sm` |
+
+Which header controls show, in what order, and what each opens is core's `surfaceHeader` rule
+(`lib/surface-header.ts`); what an empty list or project says is its `emptyState` rule
+(`lib/empty-state-rule.ts`). Both replay core's fixtures in
+`tests/lib/core-rules-surface-header-adev-952.test.ts`.
+
 ### Still to write
 
-Task row, sidebar row, comment bubble, pickers. Each lands with the web-only surfaces it
+Task row, sidebar row, comment bubble. Each lands with the web-only surfaces it
 needs (register DS9).
 
 ## Palette classes to theme classes
