@@ -132,13 +132,15 @@ export function PriorityAssigneePicker({
   const [tempAssignee, setTempAssignee] = useState<User | null>(selectedAssignee)
   const [isClosing, setIsClosing] = useState(false)
   const [fetchedUsers, setFetchedUsers] = useState<(User & { isAIAgent?: boolean })[]>([])
-  const [isLoadingUsers, setIsLoadingUsers] = useState(false)
-  const [hasFetched, setHasFetched] = useState(false)
-  // A List row pick changes whose members are offered, so the fetch is per list.
+  /**
+   * The request whose answer `fetchedUsers` holds. A List row pick changes whose members are
+   * offered, so the fetch is per task and list; an answer for a list no longer picked is dropped
+   * (ADEV-934).
+   */
+  const [fetchedKey, setFetchedKey] = useState<string | null>(null)
   const listKey = listIds?.join(',') ?? ''
-  useEffect(() => {
-    setHasFetched(false)
-  }, [listKey])
+  const fetchKey = `${taskId ?? ''}|${listKey}`
+  const hasFetched = fetchedKey === fetchKey
   /**
    * Completing a task that is not yours asks first (AWTD-877, widened to
    * unassigned tasks by ADEV-56). Jon: "show confirmation before completing a
@@ -169,31 +171,29 @@ export function PriorityAssigneePicker({
     completed,
   })
 
-  // Fetch list members and AI agents when picker opens
-  useEffect(() => {
-    if (isOpen && !hasFetched && !isLoadingUsers) {
-      setIsLoadingUsers(true)
-      const params = new URLSearchParams({ q: '', includeAIAgents: 'true' })
-      if (taskId) params.append('taskId', taskId)
-      if (listIds && listIds.length > 0) params.append('listIds', listIds.join(','))
-
-      fetch(`/api/v1/users/search?${params.toString()}`)
-        .then(res => res.json())
-        .then(data => {
-          setFetchedUsers(data.users || [])
-          setHasFetched(true)
-        })
-        .catch(err => console.error('Failed to fetch users:', err))
-        .finally(() => setIsLoadingUsers(false))
-    }
-  }, [isOpen, taskId, listIds, hasFetched, isLoadingUsers])
-
-  // Reset fetch state when picker closes
+  // Fetch list members and AI agents when the picker opens, and again when the list changes.
   useEffect(() => {
     if (!isOpen) {
-      setHasFetched(false)
+      setFetchedKey(null)
+      return
     }
-  }, [isOpen])
+    let current = true
+    const params = new URLSearchParams({ q: '', includeAIAgents: 'true' })
+    if (taskId) params.append('taskId', taskId)
+    if (listKey) params.append('listIds', listKey)
+
+    fetch(`/api/v1/users/search?${params.toString()}`)
+      .then(res => res.json())
+      .then(data => {
+        if (!current) return
+        setFetchedUsers(data.users || [])
+        setFetchedKey(fetchKey)
+      })
+      .catch(err => console.error('Failed to fetch users:', err))
+    return () => {
+      current = false
+    }
+  }, [isOpen, taskId, listKey, fetchKey])
 
   // Sync temp state when picker opens
   useEffect(() => {
