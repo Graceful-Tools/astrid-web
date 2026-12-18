@@ -32,11 +32,10 @@ import { X } from "lucide-react"
 import { ProjectListView, DefaultListMark } from "@/components/projects/ProjectListView"
 import { ProjectSortAndFiltersPopover } from "@/components/projects/ProjectSortAndFiltersPopover"
 import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ProjectHeaderSidebarToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
+import { useQuickAddListPicker } from "@/hooks/use-quick-add-list-picker"
 import { setProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { inListsFilterListId } from "@/lib/in-lists-filter"
 import {
-  askNewTask,
-  newTaskFallback,
   askProjectView,
   NO_SAVED_VIEW,
   PROJECT_LIST_SORT,
@@ -87,7 +86,6 @@ import {
 import type { ClickModifiers } from "@/lib/selection"
 import { useCarriedColumnMove } from "@/hooks/task-manager/useCarriedColumnMove"
 import type { Task, TaskList, User } from "@/types/task"
-import type { QuickAddListPicker } from "@/lib/quick-add"
 
 export interface ProjectBoardProps {
   projectId: string
@@ -191,22 +189,18 @@ export function ProjectBoard({
   // The view's own "in lists" pick: one of the project's lists, or none (spec rule 4).
   const projectListFilter = inListsFilterListId(view.filterInLists) ? view.filterInLists ?? null : null
   const defaultListId = view.defaultListId ?? answer?.defaultListId ?? rows[0]?.id ?? null
-  // The quick-add sheet's List row pick (ADEV-930, iOS ADEV-927): it holds while the view is open.
-  const [pickedListId, setPickedListId] = React.useState<string | null>(null)
-  const newTask = React.useMemo(
-    () => (coreReady
-      ? askNewTask({ projectId, savedListIds: listIds, lists, pickedListId, filterInLists: filters?.inLists, defaultListId: view.defaultListId })
-      : null) ?? newTaskFallback(rowIds, pickedListId, defaultListId),
-    [coreReady, projectId, listIds, lists, pickedListId, filters?.inLists, view.defaultListId, rowIds, defaultListId],
-  )
-  const newTaskListId = newTask.listId ?? defaultListId
+  // The quick-add sheet's List row and the list a new task joins (ADEV-930, iOS ADEV-927).
+  const { listId: newTaskListId, listPicker } = useQuickAddListPicker({
+    projectId,
+    lists,
+    savedListIds: listIds,
+    rowIds,
+    filterInLists: filters?.inLists,
+    viewDefaultListId: view.defaultListId,
+    defaultListId,
+  })
   const tasksById = React.useMemo(() => new Map(allTasks.map(task => [task.id, task])), [allTasks])
   const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
-  const listPicker = React.useMemo<QuickAddListPicker | undefined>(() => {
-    if (!newTask.offersPicker) return undefined
-    const choices = newTask.choices.map(id => listsById.get(id)).filter((list): list is TaskList => Boolean(list))
-    return choices.length > 1 ? { choices, onPick: setPickedListId } : undefined
-  }, [newTask, listsById])
   // Sorted by List the board is the lane board; any other sort is one board for the project.
   const flatGroup = mode === "board" && sortBy !== PROJECT_LIST_SORT && answer && !answer.grouped ? answer.groups[0] : undefined
   // The list view draws before core can answer, and where it never does (ADEV-822): it was blank.
