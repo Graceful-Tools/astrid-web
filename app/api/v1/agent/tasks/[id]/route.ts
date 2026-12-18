@@ -10,7 +10,7 @@ import { enrichTaskForAgent, agentTaskInclude } from '@/lib/agent-protocol'
 import { prisma } from '@/lib/prisma'
 import { checkAgentRateLimit, addRateLimitHeaders, AGENT_RATE_LIMITS } from '@/lib/agent-rate-limiter'
 import { withAgentAuth } from '@/lib/api-agent-auth-wrapper'
-import { detectPlatform } from '@/lib/analytics-events'
+import { analyticsFromRequest } from '@/lib/analytics-events'
 import { updateTaskWithSideEffects, type UpdateTaskIntent } from '@/services/task.service'
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -91,7 +91,7 @@ export const PATCH = withAgentAuth<RouteContext>(
       taskId: id,
       actorId: auth.userId,
       actorType: 'agent',
-      platform: detectPlatform(req),
+      ...analyticsFromRequest(req),
       intent,
       existingTask: existing,
       include: agentTaskInclude as never,

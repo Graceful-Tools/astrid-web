@@ -10,6 +10,7 @@ import nextDynamic from 'next/dynamic'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ArrowUpIcon, ArrowDownIcon, Users, Calendar, TrendingUp } from 'lucide-react'
+import { AppVersionsCard, UnknownAgentsCard, type EventsByVersionView } from './app-versions'
 
 // recharts stays out of the first load (ADEV-522): the charts draw only once the data is in.
 const chartSkeleton = () => <div className="h-full w-full animate-pulse rounded-md bg-muted" aria-busy="true" />
@@ -100,6 +101,8 @@ interface AnalyticsData {
   stats: DailyStats[]
   summary: AnalyticsSummary | null
   eventsByPlatform?: EventsByPlatform
+  eventsByVersion?: EventsByVersionView
+  unknownUserAgents?: Array<{ userAgent: string; events: number }>
   cache?: CacheMetricsReport
   meta: {
     startDate: string
@@ -114,6 +117,9 @@ const PLATFORM_LABELS: Record<string, string> = {
   'web-iPhone': 'iPhone Web',
   'web-android': 'Android Web',
   'iOS-app': 'iOS App',
+  'mac-app': 'Mac App',
+  'windows-app': 'Windows App',
+  'android-app': 'Android App',
   'API-other': 'API',
   unknown: 'Unknown',
 }
@@ -471,6 +477,10 @@ export default function AnalyticsDashboard() {
           })()}
         </CardContent>
       </Card>
+
+      {/* Builds and the unknown remainder (ADEV-936) */}
+      <AppVersionsCard data={data.eventsByVersion} platformLabel={(p) => labelFor(PLATFORM_LABELS, p)} />
+      <UnknownAgentsCard agents={data.unknownUserAgents} />
 
       {/* Redis cache (AWTD-905) */}
       <Card className="mb-8">

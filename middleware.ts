@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server"
+import { hasApiTokenCredential } from '@/lib/api-token-headers'
 import type { NextFetchEvent, NextRequest } from "next/server"
 import createMiddleware from 'next-intl/middleware'
 import { routing } from '@/lib/i18n/routing'
@@ -49,7 +50,9 @@ function beaconLegacyHit(request: NextRequest, pathname: string, weight: number)
       weight,
       ua: request.headers.get('user-agent') || '',
       xPlatform: request.headers.get('x-platform'),
-      oauthBearer: (request.headers.get('authorization') || '').startsWith('Bearer astrid_'),
+      // Any API credential, by the same sniff the auth middleware uses: `X-OAuth-Token` callers
+      // read as unknown when this tested `Bearer` alone (ADEV-936). The token itself stays here.
+      oauthBearer: hasApiTokenCredential(request),
     }),
   }).catch(() => {})
 }

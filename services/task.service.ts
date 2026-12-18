@@ -73,14 +73,9 @@ import {
   scheduleReminders,
   type ReminderScheduleEntry,
 } from '@/lib/reminder-scheduling'
-import {
-  trackAnalyticsEvent,
-  AnalyticsEventType,
-  AnalyticsPlatform,
-  type AnalyticsPlatformValue,
-} from '@/lib/analytics-events'
+import { type AnalyticsPlatformValue, type AnalyticsClient } from '@/lib/analytics-events'
+import { trackTaskCreated, trackTaskUpdated } from '@/services/task-analytics'
 import { createLogger } from '@/lib/logger'
-import { runAfterResponse } from '@/lib/background'
 import { resolveCompletionFields, resolveCreateCompletionFields, resolveRollForwardLane, type CreateCompletionInput } from './task-completion'
 import { parseTaskDate, resolveCreateDateFields } from './task-dates'
 import { resolveStatusRoleWrite } from './task-status-role'
@@ -300,6 +295,8 @@ export async function createTaskWithSideEffects(args: {
   actorName?: string
   /** Recorded on the analytics event; MCP surfaces pass 'API-other'. */
   platform?: AnalyticsPlatformValue
+  /** The whole client (detectClient), when the surface has the request: adds the build (ADEV-936). */
+  analyticsClient?: AnalyticsClient
   /**
    * Require the assignee to hold a role on one of the task's lists (v1's rule).
    *
@@ -312,7 +309,7 @@ export async function createTaskWithSideEffects(args: {
   /** Who caused it, when not `actorId` as a person: the agent wake's loop guard (AWTD-1695). */
   wakeActor?: WakeActor
 }): Promise<CreateTaskResult> {
-  const { input, actorId, actorName, platform, requireAssigneeListMembership, wakeActor } = args
+  const { input, actorId, actorName, platform, analyticsClient, requireAssigneeListMembership, wakeActor } = args
 
   const title = typeof input.title === 'string' ? input.title.trim() : ''
   if (!title) {
@@ -546,7 +543,7 @@ export async function createTaskWithSideEffects(args: {
   // waitOnTaskId: attached now the task exists — or, if that fails and it was the only condition, Inbox.
   if (waiting.attachBlockerId) Object.assign(task, await (await import('@/services/task-waiting')).attachCreatedBlocker(task, waiting.attachBlockerId, actorId))
 
-  await runCreateSideEffects({ task, actorId, actorName, platform, connectListIds, wakeActor })
+  await runCreateSideEffects({ task, actorId, actorName, platform, analyticsClient, connectListIds, wakeActor })
 
   return { ok: true, task, idempotent: false }
 }
@@ -564,10 +561,11 @@ async function runCreateSideEffects(args: {
   actorId: string
   actorName?: string
   platform?: AnalyticsPlatformValue
+  analyticsClient?: AnalyticsClient
   connectListIds: string[]
   wakeActor?: WakeActor
 }): Promise<void> {
-  const { task, actorId, actorName, platform, connectListIds, wakeActor } = args
+  const { task, actorId, actorName, platform, analyticsClient, connectListIds, wakeActor } = args
   const anyTask = task as unknown as Record<string, any>
   const creatorName =
     actorName || anyTask.creator?.name || anyTask.creator?.email || 'Someone'
@@ -640,18 +638,7 @@ async function runCreateSideEffects(args: {
     log.error({ err }, 'Failed to invalidate task cache after creation')
   }
 
-  // Analytics lives here rather than at the surface so the MCP creators are
-  // counted too — they were invisible in TASK_CREATED before.
-  try {
-    await trackAnalyticsEvent(
-      actorId,
-      AnalyticsEventType.TASK_CREATED,
-      platform ?? AnalyticsPlatform.API_OTHER,
-      { taskId: task.id }
-    )
-  } catch (err) {
-    log.error({ err }, 'Failed to track task creation analytics')
-  }
+  await trackTaskCreated(actorId, task.id, { platform, analyticsClient })
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -773,6 +760,8 @@ export async function updateTaskWithSideEffects(args: {
   /** Distinguishes agent traffic in the activity history. */
   actorType?: 'user' | 'agent'
   platform?: AnalyticsPlatformValue
+  /** The whole client (detectClient), when the surface has the request: adds the build (ADEV-936). */
+  analyticsClient?: AnalyticsClient
   intent: UpdateTaskIntent
   /**
    * Include for the RETURNED task. Defaults to legacy's TASK_FULL_INCLUDE.
@@ -810,6 +799,7 @@ export async function updateTaskWithSideEffects(args: {
     actorName,
     actorType = 'user',
     platform,
+    analyticsClient,
     intent,
     include,
     requireAssigneeListMembership,
@@ -965,6 +955,7 @@ export async function updateTaskWithSideEffects(args: {
       actorName,
       actorType,
       platform,
+      analyticsClient,
       intent,
       requestedCompleted,
       validatedListIds,
@@ -1080,6 +1071,7 @@ export async function updateTaskWithSideEffects(args: {
     actorName,
     actorType,
     platform,
+    analyticsClient,
     intent,
     requestedCompleted,
     validatedListIds,
@@ -1109,6 +1101,7 @@ async function runUpdateSideEffects(args: {
   actorName?: string
   actorType: 'user' | 'agent'
   platform?: AnalyticsPlatformValue
+  analyticsClient?: AnalyticsClient
   intent: UpdateTaskIntent
   requestedCompleted: boolean | undefined
   validatedListIds: string[] | undefined
@@ -1124,6 +1117,7 @@ async function runUpdateSideEffects(args: {
     actorName,
     actorType,
     platform,
+    analyticsClient,
     intent,
     requestedCompleted,
     validatedListIds,
@@ -1248,19 +1242,8 @@ async function runUpdateSideEffects(args: {
     audience, viewers, actorId, actorName, actorType, legacySsePayload, originClientId,
   })
 
-  // Analytics lives here so the MCP surfaces are counted too — they were
-  // invisible in TASK_EDITED and TASK_COMPLETED before.
-  // After the response (AWTD-1462): one or two inserts nobody reads on the
-  // request's clock. Best-effort as always, so after() rather than a durable
-  // job, which would cost the very insert it saves.
-  const resolvedPlatform = platform ?? AnalyticsPlatform.API_OTHER
   const countsAsCompletion = rolledForward || (requestedCompleted === true && !existingTask.completed)
-  runAfterResponse('task-update-analytics', async () => {
-    if (countsAsCompletion) {
-      await trackAnalyticsEvent(actorId, AnalyticsEventType.TASK_COMPLETED, resolvedPlatform, { taskId: task.id })
-    }
-    await trackAnalyticsEvent(actorId, AnalyticsEventType.TASK_EDITED, resolvedPlatform, { taskId: task.id })
-  })
+  trackTaskUpdated(actorId, task.id, countsAsCompletion, { platform, analyticsClient })
 
   return stateChangeComment
 }

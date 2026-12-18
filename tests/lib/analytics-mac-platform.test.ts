@@ -73,12 +73,19 @@ describe('Mac app analytics platform (task b4591534)', () => {
 })
 
 describe('the user-agent fallback, as it actually behaves (task b4591534)', () => {
-  it('DOES NOT match the agent iOS is believed to send', () => {
-    // 'Astrid App/231' — a space, not a slash. Recorded rather than fixed:
-    // the header path already covers it, and widening the substring match is a
-    // change that should be made against a captured header rather than a guess.
+  it('matches the space form the iOS target really sends (ADEV-936)', () => {
+    // This case used to pin the gap ('Astrid App/231' has a space, not a slash) until it could be
+    // checked rather than guessed. The Xcode target names settle it: CFBundleName is
+    // $(TARGET_NAME), and the targets are "Astrid App" and "Astrid Mac". Pre-232 builds, which send
+    // no header, now count where they ran instead of in UNKNOWN.
     const result = detectPlatform(req({ 'user-agent': 'Astrid App/231 CFNetwork/1500 Darwin/24.0.0' }))
-    expect(result).not.toBe(AnalyticsPlatform.IOS_APP)
+    expect(result).toBe(AnalyticsPlatform.IOS_APP)
+  })
+
+  it('reads a headerless Mac build from its agent (ADEV-936)', () => {
+    expect(detectPlatform(req({ 'user-agent': 'Astrid Mac/231 CFNetwork/1500 Darwin/24.0.0' }))).toBe(
+      AnalyticsPlatform.MAC_APP,
+    )
   })
 
   it('does match the slash form the code was written for', () => {

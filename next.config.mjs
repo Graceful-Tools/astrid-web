@@ -61,6 +61,10 @@ const nextConfig = {
   // is empty, which reads as production.
   env: {
     NEXT_PUBLIC_VERCEL_ENV: process.env.NEXT_PUBLIC_VERCEL_ENV || process.env.VERCEL_ENV || '',
+    // This build, sent as `x-app-version` on the web client's API calls (lib/app-version-header.ts,
+    // ADEV-936). The deploy builds in Actions, where GITHUB_SHA is the commit; Vercel's own builds
+    // set VERCEL_GIT_COMMIT_SHA.
+    NEXT_PUBLIC_APP_VERSION: (process.env.VERCEL_GIT_COMMIT_SHA || process.env.GIT_COMMIT_SHA || process.env.GITHUB_SHA || '').slice(0, 7),
     ...brandColorEnv(),
   },
   turbopack: {

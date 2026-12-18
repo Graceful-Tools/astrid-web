@@ -62,8 +62,8 @@ export async function POST(request: NextRequest) {
 
     // A headers-shim carrying the forwarded signals, so detectPlatform's one
     // implementation classifies beacon hits exactly like direct ones. The
-    // authorization value is synthetic on purpose: detectPlatform only tests
-    // the `Bearer astrid_` prefix, and the beacon must not carry real tokens.
+    // authorization value is synthetic on purpose: detectPlatform only asks
+    // whether an API credential is present, and the beacon must not carry real tokens.
     const forwarded = new Headers({ 'user-agent': parsed.ua })
     if (parsed.xPlatform) forwarded.set('x-platform', parsed.xPlatform)
     if (parsed.oauthBearer) forwarded.set('authorization', 'Bearer astrid_forwarded')

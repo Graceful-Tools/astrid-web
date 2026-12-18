@@ -1556,7 +1556,10 @@ model AnalyticsEvent {
   eventType String // task_created, task_edited, task_completed, task_deleted,
   // comment_added, comment_deleted, list_added, list_edited,
   // list_deleted, settings_updated
-  platform  String // web-desktop, web-iPhone, web-android, iOS-app, API-other, unknown
+  platform  String // web-desktop, web-iPhone, web-android, iOS-app, mac-app, windows-app, android-app, API-other, unknown
+  /// The client build that sent it (`x-app-version`, or the build in a legacy Apple agent). Null
+  /// before ADEV-936 and for traffic that states none.
+  appVersion String?
   metadata  Json? // Optional additional context
   createdAt DateTime @default(now())
 

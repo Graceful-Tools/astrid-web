@@ -10,6 +10,8 @@ import { isAdmin } from '@/lib/admin-auth'
 import {
   getAnalyticsStats,
   getEventCountsByPlatform,
+  getEventCountsByVersion,
+  getUnknownUserAgents,
   ANALYTICS_PLATFORM_ORDER,
   ANALYTICS_EVENT_ORDER,
 } from '@/lib/analytics-events'
@@ -59,10 +61,13 @@ export async function GET(req: NextRequest) {
     // the Redis cache's own numbers for the SAME range (AWTD-905). Same range
     // deliberately: a hit rate summarized over a different window than the
     // traffic beside it invites exactly the wrong conclusion.
-    const [stats, eventsByPlatform, cache] = await Promise.all([
+    const [stats, eventsByPlatform, cache, eventsByVersion, unknownUserAgents] = await Promise.all([
       getAnalyticsStats(startDate, endDate),
       getEventCountsByPlatform(startDate, endDate),
       getCacheMetricsReport({ startDate, endDate }),
+      // Which builds the events came from, and who is still unknown (ADEV-936).
+      getEventCountsByVersion(startDate, endDate),
+      getUnknownUserAgents(startDate, endDate),
     ])
 
     // Calculate current metrics (most recent day with data)
@@ -116,6 +121,10 @@ export async function GET(req: NextRequest) {
         platformOrder: ANALYTICS_PLATFORM_ORDER,
         eventOrder: ANALYTICS_EVENT_ORDER,
       },
+      // Events and users per build, with each interface's share on its newest build (ADEV-936).
+      eventsByVersion,
+      // The agents behind events still counted as an unknown interface (ADEV-936).
+      unknownUserAgents,
       // Redis cache hit rate and MEAN latencies per day. Means, not
       // percentiles: the stored windows are summed durations, and no percentile
       // is recoverable from a sum (AWTD-905).
