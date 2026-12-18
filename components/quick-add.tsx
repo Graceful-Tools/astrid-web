@@ -29,7 +29,7 @@ import type { User, TaskList } from '@/types/task'
 import { useTranslations } from "@/lib/i18n/client"
 import { getPriorityColor } from "@/lib/task-leading-control"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
-import { getInitials } from '@/components/ui/profile-image'
+import { getInitials } from '@/lib/initials'
 import { CheckboxArt } from '@/components/task-checkbox-art'
 import {
   applyHashtagSelection,

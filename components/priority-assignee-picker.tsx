@@ -20,7 +20,7 @@ import { QuickAddListMenu } from "@/components/quick-add-list-menu"
 import type { QuickAddListPicker } from "@/lib/quick-add"
 import { apiGet } from "@/lib/api"
 import { PRIORITY_GLYPHS } from "@/lib/priority-glyph"
-import { getInitials } from "@/components/ui/profile-image"
+import { getInitials } from "@/lib/initials"
 
 interface PriorityAssigneePickerProps {
   isOpen: boolean
