@@ -12,6 +12,7 @@ import { AddTaskInput } from "@/components/add-task-input"
 import { resolveProjectColumnCreate, type ProjectBoardColumn } from "@/lib/project-status"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import type { TaskList, User } from "@/types/task"
+import type { QuickAddListPicker } from "@/lib/quick-add"
 
 interface BoardColumnQuickAddProps {
   listId: string | undefined
@@ -19,10 +20,11 @@ interface BoardColumnQuickAddProps {
   column: ProjectBoardColumn
   currentUser?: User | null
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
+  listPicker?: QuickAddListPicker
   testId?: string
 }
 
-export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCreateTask, testId }: BoardColumnQuickAddProps) {
+export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCreateTask, listPicker, testId }: BoardColumnQuickAddProps) {
   const [draft, setDraft] = React.useState("")
   return (
     // No divider above the bar: iOS draws none (ADEV-838 B1).
@@ -31,6 +33,7 @@ export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCrea
         variant="inline"
         selectedListId={listId ?? ""}
         availableLists={lists}
+        listPicker={listPicker}
         availableUsers={[]}
         currentUser={currentUser ?? undefined}
         quickTaskInput={draft}

@@ -27,7 +27,7 @@ import { useTranslations } from "@/lib/i18n/client"
  * value, so it must not follow the task's own priority. Same rule as
  * `PriorityGlyph.rowIcon` on iOS/Mac.
  */
-function PriorityRowIcon() {
+export function PriorityRowIcon() {
   return (
     <span aria-hidden="true" className="w-4 text-center text-xs font-bold leading-none">
       {PRIORITY_ROW_GLYPH}
