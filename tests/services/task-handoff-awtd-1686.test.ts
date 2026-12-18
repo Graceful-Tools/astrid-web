@@ -355,3 +355,15 @@ describe('ADEV-557 handoff stamp: the server says who asked', () => {
     expect((await loadRequestedFrom(['plain'], 'u-jon')).size).toBe(0)
   })
 })
+
+describe('ADEV-941 handoff keeps the client', () => {
+  it("forwards the whole analytics client to the half's create", async () => {
+    seedTask('src', { statusRole: 'doing', assigneeId: AGENT, assigneeIds: [AGENT] })
+    const { handoffTask } = await import('@/services/task-handoff.service')
+    const analyticsClient = { platform: 'iOS-app', appVersion: '263', unknownUserAgent: null }
+
+    await handoffTask({ sourceTaskId: 'src', targetListId: 'ios-board', title: 'half', actorId: AGENT, analyticsClient } as never)
+
+    expect(createTaskWithSideEffects).toHaveBeenCalledWith(expect.objectContaining({ analyticsClient }))
+  })
+})

@@ -14,6 +14,7 @@
 import type { User, Comment } from "@/types/task"
 import type { FileAttachment } from "@/hooks/task-detail/useTaskDetailState"
 import { commentDrafts, type CommentDraft } from "@/lib/comment-attachments"
+import { APP_VERSION_HEADER, webAppVersion } from "@/lib/app-version-header"
 import { unwrapComment } from "@/lib/v1-response"
 import { createLogger } from "@/lib/logger"
 
@@ -136,7 +137,11 @@ export async function postPendingComments(
     for (const { commentData, tempId } of pending) {
       const response = await fetch(`/api/v1/tasks/${taskId}/comments`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          // The build, for analytics (ADEV-941): a raw fetch skips lib/api's header.
+          ...(webAppVersion() ? { [APP_VERSION_HEADER]: webAppVersion()! } : {}),
+        },
         credentials: "include",
         body: JSON.stringify(commentData),
       })

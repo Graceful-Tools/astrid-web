@@ -21,7 +21,7 @@
  * Write access to the SOURCE is the caller's to check (the route does, as the blocker route does).
  */
 
-import type { AnalyticsPlatformValue } from '@/lib/analytics-events'
+import type { AnalyticsClient, AnalyticsPlatformValue } from '@/lib/analytics-events'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { HANDOFF_REQUEST_EVENT } from '@/lib/handoff-origin'
@@ -50,6 +50,8 @@ export interface HandoffInput {
   authorId?: string
   actorType?: 'user' | 'agent'
   platform?: AnalyticsPlatformValue
+  /** The whole client (build, unknown agent) for the half's TASK_CREATED event. */
+  analyticsClient?: AnalyticsClient
   now?: Date
 }
 
@@ -100,7 +102,7 @@ async function stampHandoffRequest(args: {
 }
 
 export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
-  const { sourceTaskId, targetListId, actorId, actorType = 'user', platform, now = new Date() } = input
+  const { sourceTaskId, targetListId, actorId, actorType = 'user', platform, analyticsClient, now = new Date() } = input
   const authorId = input.authorId ?? actorId
 
   const title = typeof input.title === 'string' ? input.title.trim() : ''
@@ -141,6 +143,7 @@ export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
     },
     actorId,
     platform,
+    analyticsClient,
     requireAssigneeListMembership: true,
     // The half's wake is the receiving agent's (AWTD-1695); the agent handing off is who caused it.
     wakeActor: { id: authorId, type: actorType },
