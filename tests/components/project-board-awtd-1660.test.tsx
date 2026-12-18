@@ -200,7 +200,7 @@ describe('ProjectBoard rows (AWTD-1660)', () => {
 
     // ADEV-63: the column's add bar is the full quick-add (a growing field, Enter adds).
     const field = within(screen.getByTestId('project-board-add-ios-doing')).getByRole('textbox')
-    expect(field).toHaveAttribute('placeholder', 'Add a task')
+    expect(field).toHaveAttribute('placeholder', 'Add a task...')
     fireEvent.change(field, { target: { value: 'Ship it' } })
     fireEvent.keyDown(field, { key: 'Enter' })
 

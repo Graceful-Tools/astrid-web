@@ -44,32 +44,40 @@ export function coreRequestFor(question: ListDecisionQuestion): { request: objec
   // and lib/list-permissions.ts refuses (ADEV-304). Counted as `skipped`.
   if (!user || !isString(user.id) || !user.id || !list) return { skip: 'no-user-or-list' }
 
-  const admins = refs(list.admins)
-  const members = refs(list.members)
-  const project = projectOf(list.project)
-
   return {
     request: {
       kind: 'listAccess',
       userId: user.id,
       taskCreatorId: question.taskCreatorId ?? null,
-      list: {
-        ownerId: list.ownerId ?? '',
-        owner: isString(list.owner?.id) ? { id: list.owner.id } : null,
-        // Absent privacy is "not public" on both sides; the core spells that PRIVATE.
-        ...(isString(list.privacy) ? { privacy: list.privacy } : {}),
-        publicListType: list.publicListType ?? null,
-        listMembers: (list.listMembers ?? []).map((member) => ({
-          userId: member.userId ?? '',
-          role: member.role ?? null,
-          user: isString(member.user?.id) ? { id: member.user.id } : null,
-        })),
-        listType: isString(list.listType) ? list.listType : null,
-        ...(admins ? { admins } : {}),
-        ...(members ? { members } : {}),
-        ...(project ? { project } : {}),
-      },
+      list: coreAccessListFor(list),
     },
+  }
+}
+
+/**
+ * A list as the core reads it for an access question: who owns it, who sits on it, how public it
+ * is. `listAccess` and the composer (ADEV-950) both take this shape.
+ */
+export function coreAccessListFor(list: ListLike) {
+  const admins = refs(list.admins)
+  const members = refs(list.members)
+  const project = projectOf(list.project)
+
+  return {
+    ownerId: list.ownerId ?? '',
+    owner: isString(list.owner?.id) ? { id: list.owner.id } : null,
+    // Absent privacy is "not public" on both sides; the core spells that PRIVATE.
+    ...(isString(list.privacy) ? { privacy: list.privacy } : {}),
+    publicListType: list.publicListType ?? null,
+    listMembers: (list.listMembers ?? []).map((member) => ({
+      userId: member.userId ?? '',
+      role: member.role ?? null,
+      user: isString(member.user?.id) ? { id: member.user.id } : null,
+    })),
+    listType: isString(list.listType) ? list.listType : null,
+    ...(admins ? { admins } : {}),
+    ...(members ? { members } : {}),
+    ...(project ? { project } : {}),
   }
 }
 

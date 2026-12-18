@@ -76,6 +76,7 @@ const importGlue = () => import('../../packages/astrid-rules/web/astrid_rules_wa
 
 type RowsCore = typeof import('./rows-core')
 type SmartParseCore = typeof import('./smart-parse-core')
+type ComposerCore = typeof import('./composer-adapter')
 
 let loaded: BrowserCoreRules | null = null
 let loading: Promise<BrowserCoreRules | null> | null = null
@@ -83,6 +84,7 @@ let loading: Promise<BrowserCoreRules | null> | null = null
 // first load nothing: it is only ever used once the door is there.
 let rowsCore: RowsCore | null = null
 let smartParseCore: SmartParseCore | null = null
+let composerCore: ComposerCore | null = null
 
 /** The saved-view rows adapter, once the door has loaded; null before. */
 export function browserRowsCore(): RowsCore | null {
@@ -92,6 +94,11 @@ export function browserRowsCore(): RowsCore | null {
 /** Quick-add's smartParse adapter, once the door has loaded; null before. */
 export function browserSmartParseCore(): SmartParseCore | null {
   return loaded ? smartParseCore : null
+}
+
+/** The add-task composer's adapter (ADEV-950), once the door has loaded; null before. */
+export function browserComposerCore(): ComposerCore | null {
+  return loaded ? composerCore : null
 }
 
 /** The loaded door, or null while it is off, loading or failed. Never throws. */
@@ -117,9 +124,10 @@ export function loadBrowserCoreRules(
       .then(async (glue) => {
         await glue.default()
         // The adapters ride in the same lazy load, so they cost the first load nothing.
-        ;[rowsCore, smartParseCore] = await Promise.all([
+        ;[rowsCore, smartParseCore, composerCore] = await Promise.all([
           import('./rows-core').catch(() => null),
           import('./smart-parse-core').catch(() => null),
+          import('./composer-adapter').catch(() => null),
         ])
         const kinds = new Set(glue.kinds())
         loaded = { runJson: (request) => glue.runJson(request), answers: (kind) => kinds.has(kind) }
@@ -151,7 +159,7 @@ export function loadBrowserCoreRules(
 /** Tests only: forget the loaded door. */
 export function resetBrowserCoreRulesForTests(
   door: BrowserCoreRules | null = null,
-  adapters: { rows?: RowsCore | null; smartParse?: SmartParseCore | null } = {},
+  adapters: { rows?: RowsCore | null; smartParse?: SmartParseCore | null; composer?: ComposerCore | null } = {},
 ): void {
   loaded = door
   loading = null
@@ -159,6 +167,7 @@ export function resetBrowserCoreRulesForTests(
   permissionsListeners.clear()
   rowsCore = adapters.rows ?? null
   smartParseCore = adapters.smartParse ?? null
+  composerCore = adapters.composer ?? null
   setListPermissionsCore(null)
   setBoardCore(null)
 }

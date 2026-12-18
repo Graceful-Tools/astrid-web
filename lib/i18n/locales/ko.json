@@ -132,6 +132,10 @@
       "comment": "댓글 작성..."
     },
     "addTaskPlaceholder": "작업 추가...",
+    "addNewTask": "새 작업 추가",
+    "addTaskShort": "작업 추가",
+    "addTaskToCurrentList": "이 목록에 작업 추가",
+    "addTaskToList": "{list}에 작업 추가",
     "quickAdd": "빠른 추가...",
     "wontDo": "하지 않음",
     "reopen": "다시 열기",

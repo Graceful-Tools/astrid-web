@@ -30,15 +30,16 @@ import { useTranslations } from "@/lib/i18n/client"
 import { getPriorityColor } from "@/lib/task-leading-control"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { CheckboxArt } from '@/components/task-checkbox-art'
-import { composerDefaultsForDisplay } from '@/lib/task-composer'
+import { askNewTaskDefaults } from '@/lib/composer-core'
+import { composerAssigneeFor } from '@/lib/task-composer'
 import {
   applyHashtagSelection,
   filterListsForHashtag,
   findHashtagQuery,
-  quickAddPlaceholder,
   shouldShowAddTaskLabel,
   type LayoutType,
   type QuickAddPlacement,
+  type QuickAddPlaceholder,
   type QuickAddListPicker,
 } from '@/lib/quick-add'
 
@@ -58,8 +59,8 @@ interface QuickAddProps {
   placement?: QuickAddPlacement
   /** Inline only — picks the contextual placeholder. */
   layoutType?: LayoutType
-  /** Overrides the contextual placeholder, e.g. a board column's "Add a task" (ADEV-63). */
-  placeholderKey?: string
+  /** The prompt core's `composer` rule chose for this surface (ADEV-950); the plain one until it answers. */
+  placeholder?: QuickAddPlaceholder
   /** The sheet's List row, in a project view (ADEV-930). Picking moves `selectedListId`. */
   listPicker?: QuickAddListPicker
 }
@@ -76,8 +77,7 @@ export function QuickAdd({
   isSessionReady,
   className = "",
   placement = "fixed-bottom",
-  layoutType,
-  placeholderKey,
+  placeholder = { key: 'tasks.addTaskPlaceholder' },
   listPicker,
 }: QuickAddProps) {
   const { t } = useTranslations()
@@ -94,13 +94,19 @@ export function QuickAdd({
   // Get contextual defaults from selected list
   const selectedList = availableLists.find(l => l.id === selectedListId)
 
+  // What a new task starts as is core's (`quickAddDefaults`, ADEV-950): the list's priority and
+  // assignee, or the viewer on My Tasks. The bar shows it so the checkbox matches what a create sends.
+  const applyDefaults = useCallback(() => {
+    if (selectedListId !== 'my-tasks' && !selectedList) return
+    const start = askNewTaskDefaults(selectedListId === 'my-tasks' ? undefined : selectedList, currentUser?.id)
+    setSelectedPriority(start?.priority ?? 0)
+    setSelectedAssignee(composerAssigneeFor(start?.assigneeId, selectedList, currentUser, availableUsers))
+  }, [selectedListId, selectedList, availableUsers, currentUser])
+
   // Initialize defaults from list when list changes
   useEffect(() => {
-    if (selectedListId !== 'my-tasks' && !selectedList) return
-    const defaults = composerDefaultsForDisplay(selectedList, currentUser, availableUsers, selectedListId)
-    setSelectedPriority(defaults.priority)
-    setSelectedAssignee(defaults.assignee)
-  }, [selectedListId, selectedList, availableUsers, currentUser])
+    applyDefaults()
+  }, [applyDefaults])
 
   // Auto-resize textarea
   const adjustTextareaHeight = useCallback(() => {
@@ -171,14 +177,14 @@ export function QuickAdd({
       setSelectedDue(null)
       // Reset to list defaults after creation
       if (selectedList) {
-        setSelectedPriority(selectedList.defaultPriority || 0)
+        setSelectedPriority(askNewTaskDefaults(selectedList, currentUser?.id)?.priority ?? 0)
       }
     } catch (error) {
       console.error('Quick-add task creation failed:', error)
     } finally {
       setIsCreating(false)
     }
-  }, [quickTaskInput, isSessionReady, isCreating, onCreateTask, setQuickTaskInput, selectedPriority, selectedAssignee, selectedDue, selectedList])
+  }, [quickTaskInput, isSessionReady, isCreating, onCreateTask, setQuickTaskInput, selectedPriority, selectedAssignee, selectedDue, selectedList, currentUser])
 
   // Handle keyboard
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -245,11 +251,6 @@ export function QuickAdd({
   const priorityColor = getPriorityColor(selectedPriority)
 
   const isFixedBottom = placement === 'fixed-bottom'
-  const placeholder = quickAddPlaceholder({
-    placement,
-    layoutType,
-    listName: selectedList?.name,
-  })
 
   return (
     <>
@@ -316,7 +317,7 @@ export function QuickAdd({
             <div className="flex-1 relative flex items-center">
               <textarea
                 ref={textareaRef}
-                placeholder={placeholderKey ? t(placeholderKey) : t(placeholder.key, placeholder.params)}
+                placeholder={t(placeholder.key, placeholder.params)}
                 value={quickTaskInput}
                 onChange={(e) => setQuickTaskInput(e.target.value)}
                 onKeyDown={handleKeyDown}

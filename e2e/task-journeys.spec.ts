@@ -50,7 +50,7 @@ test.describe('Core task journeys (AWTD-1339)', () => {
 
     // Create with quick add.
     const title = `Journey task ${Date.now()}`
-    const quickAdd = page.getByPlaceholder('Add a task...').first()
+    const quickAdd = page.getByPlaceholder(/^Add (a )?task/i).first()
     await quickAdd.fill(title)
     await quickAdd.press('Enter')
     await expect(row(page, title)).toHaveCount(1)
@@ -86,7 +86,7 @@ test.describe('Core task journeys (AWTD-1339)', () => {
     await gotoWithRetry(page, `/lists/${list.id}`)
 
     const title = `First click ${Date.now()}`
-    const quickAdd = page.getByPlaceholder('Add a task...').first()
+    const quickAdd = page.getByPlaceholder(/^Add (a )?task/i).first()
     await quickAdd.fill(title)
     const created = page.waitForResponse(
       r => new URL(r.url()).pathname === '/api/v1/tasks' && r.request().method() === 'POST'
