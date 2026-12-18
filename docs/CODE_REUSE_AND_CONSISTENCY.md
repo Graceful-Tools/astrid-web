@@ -34,6 +34,16 @@ the hand-rolled-visibility rule.
 
 - `npm run check:reuse` is strict and fails on inline owner/admin checks,
   hardcoded add-task copy, and brand literals outside their canonical homes.
+- `npm run check:pattern-homes` (run by `check:reuse`, ADEV-949) is the check that sees
+  what the lexical rules cannot. `tests/rules/pattern-homes.json` holds two registers:
+  **single-home imports** (a UI pattern's internals, such as `QuickAdd` or
+  `priority-assignee-picker`, may be imported only from its home; today's outside importers
+  are an `allowed` budget that only goes down) and **core-rule shadows** (TypeScript files that
+  still re-decide a rule astrid-core answers; the count never rises, and a new `lib/` file whose
+  header points at `crates/astrid-rules` or says "canonical in astrid-core" must call
+  `lib/core-rules/`). Both fail in the other direction too: a budget that could be lower must be
+  lowered in the same change. `tests/rules/pattern-homes-check.test.ts` holds a failing and a
+  passing fixture for each rule.
 - ESLint's `no-restricted-syntax` rules are the machine-enforced source; the
   script is the human-readable rollup.
 - ESLint's `no-restricted-imports` keeps each vendor SDK (Upstash, Vercel Blob,
