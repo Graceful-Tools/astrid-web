@@ -1,0 +1,154 @@
+# Shared patterns — what core decides, what each client builds once
+
+*Why the same fix keeps being made twice, the model that stops it, and the numbered list of what
+already follows that model and what has to change. Web and iOS first; Android and Windows follow.*
+
+**Task:** ADEV-942. Jon, 2026-12-18: *"We had to fix lots of inconsistency, which seems to indicate
+we are not yet creating the right abstractions."*
+**Snapshot:** astrid-web `main` `4e59eb20`, astrid-ios `iosdev` `75989237`, astrid-core `main`
+`3f543ae`, all 2026-12-18. Every `file:line` refers to those revisions.
+**Companion:** [`UI_CONVERGENCE_AUDIT_2026-12.md`](./UI_CONVERGENCE_AUDIT_2026-12.md) covers what a
+person *sees* differ (colours, sizes, glyphs). This document covers why the code lets things
+differ: structure, not values. The rule for new work is in
+[`FIXALL_WORKFLOW.md`](../FIXALL_WORKFLOW.md) → *Fix the pattern, not the place*.
+
+## 1. What the last five weeks show
+
+| | Commits (no merges) | Fixes that made one surface match another |
+|---|---|---|
+| astrid-web | 833 | about 45–50 |
+| astrid-ios | 387 | about 80 (45 parity fixes, 15 ports to a twin surface, 21 moves of a Swift copy into core) |
+
+The fixes cluster in a few patterns, and the same pattern was fixed on each surface in turn:
+
+- **The add-task input.** Web: "a project's quick add picks the list", then a day later "the
+  status board's quick add offers the List row". iOS: "a project's composer has no list picker",
+  reversed two days later by "a project's quick-add sheet picks the list", then the board, then the
+  Mac.
+- **A project's view is the list's view.** Web took five fixes to make the project header the list
+  header. iOS took nine to make a project's rows, board, scrolling, swipes and details behave as a
+  list's do.
+- **Boards and cards**, **the sidebar**, **task details and pickers**: the same shape.
+
+Three causes sit under all of them.
+
+1. **A shared component is not a shared pattern.** Web has one `QuickAdd` and iOS one
+   `QuickAddTaskView`, and both drifted anyway, because each call site passes its own props: its own
+   gate, its own users, its own key handler, its own idea of what happens after create. The
+   component is shared; the *decisions* are made again at every call site.
+2. **Core answers the pieces, not the whole.** Core owns the composer's parsing, defaults,
+   placement and list choices as separate rules. Nothing answers "what does the composer show and do
+   *here*", so each client assembles the pieces, per surface. For the header, the empty list and the
+   look of a picker, core has nothing at all.
+3. **Web cannot ask core in the browser for most rules.** The browser build answers 34 of core's 81
+   rules. For the rest web keeps a TypeScript copy, so web and iOS agree only while two
+   implementations are kept in step by hand.
+
+On iOS there is a fourth: the Mac compiles all of `Astrid App/` except about 120 files, and those
+120 are the screens and pickers. About 5.3k lines of views serve both apps; about 30k (iOS) and
+19.6k (Mac) are written per app.
+
+## 2. The model
+
+Three layers, each with one job. This is rule 4 of [`DESIGN_SYSTEM.md`](./DESIGN_SYSTEM.md) ("the
+core decides what, the tokens decide how") carried one level up, from a control to a whole pattern.
+
+| Layer | Decides | Lives in |
+|---|---|---|
+| **Pattern model** | *What* a pattern shows and does on a given surface: which controls, in what order, with what defaults, who may use it, what happens next | astrid-core: a rule that takes a **surface context** and returns the whole answer, with fixtures |
+| **Tokens and strings** | *How* it looks and what it says | astrid-core: `design/tokens.json`, `strings/` |
+| **One component per pattern, per platform** | Drawing the model with the platform's toolkit | Each client, once. A surface passes **where it is** (`{ surface, list or project, column }`), never **how to behave** |
+
+What this rules out:
+
+- A call site that passes a gate, a user list, a default or a handler the pattern could have worked
+  out from where it is.
+- A second component for the same pattern on another surface (project, board, Mac, share sheet).
+- A client-side copy of an answer core gives.
+
+What a platform still owns: layout for its input (a sheet on a phone, a popover on a desktop), its
+native controls, and anything in the "may add, not change" rule. A project is a different *source*
+for the list and board surfaces, not a different component tree.
+
+## 3. Already shared — keep, and copy the shape
+
+| # | Dimension | Core | Web | iOS and Mac |
+|---|---|---|---|---|
+| S1 | Colours, spacing, radius, shadow, type, motion | `design/tokens.json` | vendored, `packages/astrid-design` | vendored, `AstridTokens.swift`, hash-checked |
+| S2 | Row, board column, board card, chip and pill geometry | `layout.*`, `pill`, `state` tokens | reads them (a few literals left, see A14) | tokens exist; many literals left (A14) |
+| S3 | Shared art: checkboxes, agent marks, board-state symbols | `design/assets` | vendored | generated; iOS still draws PNGs (register DS21) |
+| S4 | Permissions: who may do what | `permissions`, `listAccess` | core only, no TypeScript rule (ADEV-304) | core through UniFFI |
+| S5 | The task row's content | `rows` → `TaskRow` | `TaskRowContent` is drawn by row and card | `TaskRowView` is the row and, with `surface: .boardCard`, the card |
+| S6 | Board columns, which cards a column holds, their order | `board`, `board_cards`, `board_rows` | `BoardCard` and `BoardColumn` are one each (ADEV-156) | one `BoardColumnView` in `PagedBoard` for lists and projects |
+| S7 | A project opened as a list of its lists' tasks | `project_view` | used by the flat project board | `ProjectViewRule` |
+| S8 | Empty board column: words and art frame | `board.empty.*`, `empathy` | `AstridEmptyState` | `BoardColumnEmptyMessage`, `AstridSpeechBubble` (both apps) |
+| S9 | Smart parsing of a typed title | `parse/smart` | asked first | `SmartTaskParser` |
+| S10 | Picker *options*: due, assignee, list, repeat, reminder | `rows/*_picks` | partly | task details, through `PickerAnswers` |
+| S11 | Task details: field order and which rows show | `detailLayout` | **copy**, see A7 | core |
+| S12 | Waiting, attention, results, questions, decisions | their rules | server through core; a TypeScript mirror remains (A7) | core (two small Swift copies, A13) |
+| S13 | Shared wording | `strings/catalog.json`, `strings/shared` | vendored | **not read**; keys kept equal by hand |
+| S14 | Pills, the Done header, the quick-changer frame, list-settings editors | — | — | one view for both apps |
+
+## 4. What changes
+
+Each row names the pattern, what is wrong, and the task that fixes it. **C** rows are astrid-core,
+**W** web, **I** iOS and Mac.
+
+### A. The add-task input
+
+| # | Today | Becomes | Task |
+|---|---|---|---|
+| A1 | Core answers placement, defaults, parsing and list choices separately; nothing answers the composer as a whole. No composer tokens | One `composer` rule: surface context in; gate, placement, placeholder, defaults, option rows, List choices and after-create out. Fixtures per surface. Composer tokens | **C1** ADEV-943 |
+| A2 | Web: six call sites of `AddTaskInput`; four different "may add" gates (two surfaces have none); board columns pass no users and a no-op key handler; defaults worked out twice; `#list` matched two ways | One `useTaskComposer(context)`; call sites pass only where they are | **W1** ADEV-946, then **W4** ADEV-950 reads core's model |
+| A3 | iOS works out a new task's defaults in Swift (`QuickAddTaskView.swift:284-320`, `:655-715`); the Mac asks core. Who options are built in Swift on both | Both ask core | **I1** ADEV-953 |
+| A4 | iOS: `QuickAddTaskView` called three ways. Mac: `MacQuickAddBar` at four sites plus `QuickEntryView`. Share extension: a third design, in hardcoded English | One composer model feeds all of them | **I4** ADEV-957 |
+
+### B. Pickers and the task-options sheet
+
+| # | Today | Becomes | Task |
+|---|---|---|---|
+| A5 | Web: quick add's sheet (`priority-assignee-picker.tsx`, 589 lines) has its own priority buttons, member fetch and List select; task details uses `PriorityPicker` and `UserPicker`. The per-task sheet is wired in four places with three gates and three column lookups | One editor per field for both; one `useTaskOptionsSheet` | **W2** ADEV-947 |
+| A6 | iOS and Mac: every field picker written twice (iOS, Mac), and a third time inside iOS quick add. Priority-to-colour written about ten times, reading the light palette | One editor per field in both apps; one `palette.priorityColor` | **I2** ADEV-954 |
+
+### C. Rules web decides again
+
+| # | Today | Becomes | Task |
+|---|---|---|---|
+| A7 | The browser build answers 34 of 81 rules. Web has no caller for `quickAddDefaults`, `leadingPicker`, `listChips`, `detailLayout`, `nesting`, `projectViewDrop`, `listDefaultPicks`, `shortcut`, `sidebar`, `copyOnly`, and keeps TypeScript copies (`lib/task-leading-control.ts`, `lib/list-flavors`, `lib/task-detail-field-order.ts`, `lib/subtask-nesting.ts`, `lib/task-board-status.ts`, `lib/project-status.ts`, `lib/waiting-rules.ts`) | The browser build answers them; web asks and deletes the copies, one rule per PR | **C2** ADEV-944, then **W5** ADEV-951 |
+
+### D. List and project surfaces: rows, cards, boards, header, empty, loading
+
+| # | Today | Becomes | Task |
+|---|---|---|---|
+| A8 | Web: the status board's cards get mobile, copy and touch-drag handlers, the project board's do not; `ProjectListView` stubs out drag, copy and virtualisation; the two boards place and sort cards by different code | One `BoardSurface` and one `TaskListSurface` that take a source (list or project) | **W3** ADEV-948 |
+| A9 | Web: the header's buttons are assembled in four places, with a module-global store to reach the project board. iOS: three header implementations | One `SurfaceHeader` per platform | **W3** ADEV-948, **I3** ADEV-955 |
+| A10 | Core has no header model: which controls a list, a system list, a project and a board show is each client's guess (on web a system list's funnel opens settings) | `surfaceHeader` rule and header tokens | **C3** ADEV-945, then **W6** ADEV-952, **I5** ADEV-958 |
+| A11 | The empty list: a Swift rule on iOS, separate `mac.empty.*` keys on the Mac, a bare text in iOS's project view, a hand-drawn box on web's project board, nothing on web's project list | `emptyState` rule in core; one empty state per platform | **C3**, **W3**, **W6**, **I5** |
+| A12 | Loading: no shared primitive; ad hoc spinners in 40+ web files, `ProgressView()` about 86 times on iOS and Mac | One `Loading` primitive on web (iOS follows when the surfaces merge) | **W3** ADEV-948 |
+| A13 | iOS and Mac: `BoardCardMeta` is called by the Mac only; the Mac card is its own struct; identical chip code in `TaskRowView` and `MacTaskRow`; the Mac has three boards and one rewrites the column. Swift copies of `asks_in_lane`, the board status and one permission check | Shared row pieces in both targets; one Mac board column; the copies ask core | **I3** ADEV-955 |
+| A14 | Literals that restate a token: `TaskRowView.swift:326,331,298-305`, `BoardColumnView` drop ring, `MacQuickAddBar.swift:171,175`; web `quick-add.tsx:300,338` | Read the token | with **I3**, **W4** |
+
+### E. Specs the design system still owes
+
+| # | Today | Becomes | Task |
+|---|---|---|---|
+| A15 | `DESIGN_SYSTEM.md` "Still to write": task row, sidebar row, comment bubble, pickers. No tokens for a picker row or sheet | Picker and task-row specs and tokens | **C3** ADEV-945, **W6** ADEV-952 |
+
+### F. Guardrails
+
+| # | Today | Becomes | Task |
+|---|---|---|---|
+| A16 | Web's `check:reuse` is lexical; it cannot see two components doing one job, or a TypeScript copy of a core rule | A register of UI patterns with one home each, and a count of core-rule copies that only goes down | **W7** ADEV-949 |
+| A17 | iOS's parity contracts were each added after that drift shipped; none compares iOS with the Mac; the share extension is not counted | A register of twin views; a PR that changes one twin without the other fails | **I6** ADEV-956 |
+| A18 | The workflow asked "which repo?" but not "which layer?" | *Fix the pattern, not the place* in `FIXALL_WORKFLOW.md` (this change) | done here |
+
+## 5. Order
+
+1. **Now, in parallel, no core change needed:** W1, W2, W3, W7 on web; I1, I2, I3, I6 on iOS. These
+   give each pattern a single home, so the core adoption that follows is one change per client.
+2. **Core:** C1 (composer), C2 (browser build), C3 (header, empty list, pickers).
+3. **Adoption, each waiting on its core task:** W4 and I4 on C1; W5 on C2; W6 and I5 on C3.
+
+Left for a later pass: comments and chat (`CommentSectionViewEnhanced` 1765 lines against
+`MacCommentThread` 583), the sidebar, settings, the rest of task details on the Mac, iOS reading
+core's string catalog (S13), and Android and Windows adopting each core model as it lands.
