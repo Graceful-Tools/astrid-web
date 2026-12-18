@@ -12,11 +12,20 @@ export interface ApnsTokenInput {
 export async function registerApnsToken(userId: string, input: ApnsTokenInput) {
   const token = input.token.toLowerCase()
   const fields = { environment: input.environment, platform: input.platform, bundleId: input.bundleId }
-  return prisma.apnsDeviceToken.upsert({
-    where: { userId_token: { userId, token } },
-    update: { ...fields, isActive: true },
-    create: { userId, token, ...fields },
-  })
+  // ADEV-929: a token is one physical install, so another user's active row for it
+  // (a sign-out whose DELETE never arrived) must stop receiving this user's pushes.
+  const [, row] = await prisma.$transaction([
+    prisma.apnsDeviceToken.updateMany({
+      where: { token, userId: { not: userId }, isActive: true },
+      data: { isActive: false },
+    }),
+    prisma.apnsDeviceToken.upsert({
+      where: { userId_token: { userId, token } },
+      update: { ...fields, isActive: true },
+      create: { userId, token, ...fields },
+    }),
+  ])
+  return row
 }
 
 /** Scoped to the caller, so one user cannot silence another's device. */
