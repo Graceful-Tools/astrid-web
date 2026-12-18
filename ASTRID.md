@@ -607,6 +607,12 @@ Distilled from recurring friction across sessions. These apply to **every** AI a
   accelerate, automate — in that order (ADEV-409, Jon).
 
 ### Code Reuse & Consistency (reuse before you write)
+- **Fix the pattern, not the place.** Before a fix or a feature that a person sees or does, name
+  the pattern (add-task input, row, card, picker, header, empty state) and every surface that shows
+  it. Fix it in astrid-core if another client would need the same answer, else in the pattern's one
+  component, and on one surface only with a stated reason. A call site passes where it is, never
+  how to behave. Rule: [docs/FIXALL_WORKFLOW.md](./docs/FIXALL_WORKFLOW.md) → *Fix the pattern, not
+  the place*; register: [docs/specs/SHARED_PATTERNS.md](./docs/specs/SHARED_PATTERNS.md).
 - **Search for an existing helper/key/component before writing new logic.** Good
   abstractions already exist and get bypassed; current policy and reproducible
   measurements live in

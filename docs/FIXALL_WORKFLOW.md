@@ -574,9 +574,15 @@ write if the task would be stranded, and reads back to prove it.
    authorises by the caller's access to the task, so a task on any board the fleet user belongs to works). To attach
    screenshots to a task from a script, including on Windows: `npx tsx scripts/upload-task-attachment.ts <task> <file...>
    [--caption "..."] [--agent <mailbox>]` (needs `comments:write`; re-running is idempotent) (ADEV-559).
-4. **Check where the fix actually lives before writing any.** If it belongs to the other repo,
-   file it there NOW (below) rather than discovering it three steps later.
+4. **Check where the fix actually lives before writing any.** Two questions: which repo, and
+   which layer. If it belongs to the other repo, file it there NOW (below) rather than
+   discovering it three steps later. If it touches anything a person sees or does, it belongs to a
+   *pattern*, and the pattern is fixed, not the one place it was reported
+   (*Fix the pattern, not the place*, below).
 5. **Post a short strategy comment** before writing code — `add_comment { taskId, content, type: "MARKDOWN" }`.
+   For anything a person sees or does it says which pattern this is, where the fix goes (core, the
+   pattern's one component, or this surface alone and why), and which other surfaces show the
+   pattern.
 6. **One branch per task**, `agent/<harness>/<KEY>-<slug>`, for example `agent/claude-code/ADEV-375-mac-hardening`.
    `<KEY>` is the identifier of **the task you claimed and will put the handoff on** — never its
    parent's, and never a uuid prefix. A client half or port split from ADEV-696 and claimed as
@@ -628,6 +634,64 @@ on one blocked task.
 
 **If the same task fails twice**, stop working it, comment with what was tried and why it
 failed, and move on.
+
+---
+
+## Fix the pattern, not the place (Jon, 2026-12-18)
+
+> *"Avoid inline point fixes and first identify whether it is better to fix cross platform and with
+> an abstraction across similar interfaces within a platform."*
+
+In five weeks about 50 web commits and 80 iOS commits made one surface match another: the add-task
+input fixed on the list, then the board, then the project, then the Mac. Each fix was correct and
+each left the next surface to drift. The findings and the patterns being moved are in
+astrid-web [`docs/specs/SHARED_PATTERNS.md`](./specs/SHARED_PATTERNS.md) (ADEV-942). This applies
+to **new work and to fixes**, in every repo.
+
+**Before writing, answer three questions in the strategy comment:**
+
+1. **Which pattern is this?** The add-task input, a task row, a board card or column, a field
+   picker, the task-options sheet, a surface header, an empty state, a sidebar row, a comment. Then
+   list **every surface that shows it**: list, board, project list, project board, saved view, task
+   details, phone and desktop, iOS and Mac, the share extension. Search for them; do not rely on the
+   one the task names.
+2. **Would another client have this bug, or need this feature?** If the answer depends on product
+   rules rather than on a toolkit (what shows, in what order, with what default, who may, what
+   happens next, what it says, what size or colour it is), it belongs in **astrid-core**: a rule
+   with fixtures, a token or a string. If core already answers it, call core and delete the local
+   copy; never fix the copy. If core does not answer it yet, the core change is its own task and the
+   client task waits on it (*astrid-core is worked by web and iOS*, below).
+3. **Is there one component for this pattern on this platform?** If yes, fix it there, and every
+   surface gets the fix. If the surfaces each have their own, or share a component but each pass it
+   different behaviour, **that is the bug**: make the one component first, then fix it once.
+
+**The order of preference**, highest first:
+
+| Fix it in | When |
+|---|---|
+| astrid-core (rule, token, string) | The answer is the product's, not the platform's |
+| The pattern's one component or hook on this platform | The answer is how this toolkit draws or wires it |
+| One surface | Only when the difference is the surface's own, and the PR says why in one line |
+
+**What a call site may pass.** *Where it is*: the surface, its list or project, its column. Not
+*how to behave*: a gate, a member list, a default, a key handler, a flag that switches a feature
+off. If a new prop teaches a shared component about one more caller, the component is taking the
+wrong input.
+
+**When the full fix is too large for this task:** make the fix in the shared place for the surface
+you were asked about, file the remaining surfaces as one task (Ready, naming each surface and
+file), and link it from the PR. Do not copy the fix to a second surface by hand; that is the step
+that creates the next parity bug. *Minimal fix* still holds: minimal means the smallest change in
+the right place, not the smallest diff at the reported line.
+
+**Signs you are about to make a point fix:** the commit subject says "also", "too", "like the
+list", "matches iOS"; you are copying lines from a sibling file; you are adding `isProject`,
+`isBoard` or `variant` to pick behaviour; you are writing in TypeScript or Swift something a core
+rule is named for.
+
+**The PR says** which pattern, which surfaces were checked, and where the fix went. When you
+review an agent PR in the landing sweep, hold one that fixes one surface of a shared pattern
+without saying why the others are unaffected.
 
 ---
 

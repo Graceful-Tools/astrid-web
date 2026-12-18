@@ -96,6 +96,8 @@ export interface ProjectBoardProps {
   allTasks: Task[]
   currentUser?: User | null
   onUpdateTask: (task: Task) => void
+  /** Copies a public task into the viewer's own list, as the list board's copy button does (ADEV-948). */
+  onCopyTask?: (taskId: string, targetListId?: string, includeComments?: boolean) => Promise<void>
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
   /** Opens a card's details as a list row does, anchored to the card (AITD-679). */
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
@@ -133,6 +135,7 @@ export function ProjectBoard({
   allTasks,
   currentUser,
   onUpdateTask,
+  onCopyTask,
   onCreateTask,
   onOpenTask,
   selectedTaskId = null,
@@ -372,6 +375,7 @@ export function ProjectBoard({
           onSetDefaultList={listId => void saveView({ defaultListId: listId })}
           onOpenTask={onOpenTask}
           onUpdateTask={onUpdateTask}
+          onCopyTask={onCopyTask}
           onCreateTask={onCreateTask}
         />
       )}
@@ -429,6 +433,8 @@ export function ProjectBoard({
                         currentListId=""
                         isSelected={selectedTaskId === task.id}
                         isDone={column.kind === "done"}
+                        isMobile={isOneColumn}
+                        onCopyPublic={() => onCopyTask?.(task.id)}
                         onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
                         selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
                         onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
@@ -514,6 +520,8 @@ export function ProjectBoard({
                           currentListId={lane.list.id}
                           isSelected={selectedTaskId === task.id}
                           isDone={column.kind === "done"}
+                          isMobile={isOneColumn}
+                          onCopyPublic={() => onCopyTask?.(task.id)}
                           onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
                           selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
                           onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
