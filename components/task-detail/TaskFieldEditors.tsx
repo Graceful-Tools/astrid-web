@@ -323,7 +323,7 @@ export function TaskFieldEditors({
     <>
       {/* FIELD ORDER: Who, Date, Priority, Lists (task 4dd640d9).
        *
-       *  Stated once in lib/task-detail-field-order.ts and pinned by
+       *  Decided by core's `detailLayout` rule and pinned by
        *  tests/components/task-detail-field-order.test.ts, mirroring
        *  TaskDetailFieldOrder.swift on iOS/Mac. Before this, all three
        *  platforms rendered Priority before Who — the same wrong order
@@ -755,7 +755,7 @@ export function TaskFieldEditors({
       {/* BOARD STATE — appended AFTER the Who/Date/Priority/Lists contract
           above, never interleaved into it (task 5221e43f). State belongs with
           WHERE the task lives, so it follows Lists; the cross-platform order in
-          lib/task-detail-field-order.ts covers those four fields only, and iOS
+          core's `detailLayout` covers those four fields only, and iOS
           appends this row in the same place for the same reason.
 
           The row decides its own visibility, from the rule iOS and Mac share. */}
