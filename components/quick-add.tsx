@@ -30,6 +30,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { getPriorityColor } from "@/lib/task-leading-control"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { CheckboxArt } from '@/components/task-checkbox-art'
+import { composerDefaultsForDisplay } from '@/lib/task-composer'
 import {
   applyHashtagSelection,
   filterListsForHashtag,
@@ -49,7 +50,8 @@ interface QuickAddProps {
   quickTaskInput: string
   setQuickTaskInput: (value: string) => void
   onCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean }) => Promise<string | null>
-  onKeyDown: (e: React.KeyboardEvent) => void
+  /** Keys the bar does not claim itself (it owns Enter and the `#list` dropdown). */
+  onKeyDown?: (e: React.KeyboardEvent) => void
   isSessionReady: boolean
   className?: string
   /** Defaults to the original 1-column bar so existing mounts are unchanged. */
@@ -93,45 +95,10 @@ export function QuickAdd({
 
   // Initialize defaults from list when list changes
   useEffect(() => {
-    // For "My Tasks", default assignee to current user
-    if (selectedListId === 'my-tasks') {
-      setSelectedPriority(0)
-      setSelectedAssignee(currentUser || null)
-      return
-    }
-
-    if (selectedList) {
-      setSelectedPriority(selectedList.defaultPriority || 0)
-
-      // Find default assignee from various sources
-      let defaultAssignee: User | null = null
-
-      if (selectedList.defaultAssignee) {
-        // Direct assignee object from list
-        defaultAssignee = selectedList.defaultAssignee
-      } else if (selectedList.defaultAssigneeId) {
-        // Check if it's the current user
-        if (currentUser && selectedList.defaultAssigneeId === currentUser.id) {
-          defaultAssignee = currentUser
-        } else if (availableUsers.length > 0) {
-          // Look up in available users
-          defaultAssignee = availableUsers.find(u => u.id === selectedList.defaultAssigneeId) || null
-        }
-
-        // Also check list members if not found
-        if (!defaultAssignee && selectedList.members) {
-          defaultAssignee = selectedList.members.find(u => u.id === selectedList.defaultAssigneeId) || null
-        }
-        if (!defaultAssignee && selectedList.admins) {
-          defaultAssignee = selectedList.admins.find(u => u.id === selectedList.defaultAssigneeId) || null
-        }
-        if (!defaultAssignee && selectedList.owner?.id === selectedList.defaultAssigneeId) {
-          defaultAssignee = selectedList.owner
-        }
-      }
-
-      setSelectedAssignee(defaultAssignee)
-    }
+    if (selectedListId !== 'my-tasks' && !selectedList) return
+    const defaults = composerDefaultsForDisplay(selectedList, currentUser, availableUsers, selectedListId)
+    setSelectedPriority(defaults.priority)
+    setSelectedAssignee(defaults.assignee)
   }, [selectedListId, selectedList, availableUsers, currentUser])
 
   // Auto-resize textarea
@@ -243,7 +210,7 @@ export function QuickAdd({
       handleCreateTask(false)
       return
     }
-    onKeyDown(e)
+    onKeyDown?.(e)
   }, [
     handleCreateTask,
     onKeyDown,

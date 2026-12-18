@@ -1,10 +1,16 @@
 "use client"
 
 import { useState, useEffect, useRef } from "react"
-import { AstridReminderPopover } from "./astrid-reminder-popover"
+import dynamic from "next/dynamic"
 import { useReminders, ActiveReminder } from "@/lib/reminder-manager"
 import { useClientReminderSync } from "@/lib/client-reminder-sync"
 import { Task, User } from "@/types/task"
+
+// Drawn only when a reminder fires, so its copy and layout are not first-load JS.
+const AstridReminderPopover = dynamic(
+  () => import("./astrid-reminder-popover").then(module => module.AstridReminderPopover),
+  { ssr: false, loading: () => null },
+)
 
 interface ReminderProviderProps {
   currentUser: User
