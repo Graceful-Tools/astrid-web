@@ -5,7 +5,7 @@ import type { CreateTaskData } from "@/types/api"
 import { RedisCache } from "@/lib/redis"
 import { placeholderUserService } from "@/lib/placeholder-user-service"
 import { logError } from "@/lib/logging/error-sanitizer"
-import { detectPlatform } from "@/lib/analytics-events"
+import { analyticsFromRequest } from "@/lib/analytics-events"
 import { createLogger } from '@/lib/logger'
 import { getUnifiedSession } from "@/lib/session-utils"
 import { createTaskWithSideEffects } from "@/services/task.service"
@@ -224,7 +224,7 @@ export async function POST(request: NextRequest) {
       input: { ...data, assigneeId },
       actorId: session.user.id,
       actorName: session.user.name || session.user.email || "Someone",
-      platform: detectPlatform(request),
+      ...analyticsFromRequest(request),
     })
 
     if (!result.ok) {

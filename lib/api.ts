@@ -1,5 +1,6 @@
 import { isOfflineMode, OfflineSyncManager } from './offline-sync'
 import { CLIENT_ID_HEADER, browserClientId } from "@/lib/realtime/client-id"
+import { APP_VERSION_HEADER, webAppVersion } from "@/lib/app-version-header"
 import { OfflineTaskOperations } from './offline-db'
 import { createLogger } from '@/lib/logger'
 import { z } from 'zod'
@@ -79,7 +80,7 @@ export function refusalReason(error: unknown): string | null {
  * The headers a request is sent with. Callers that pass their own headers get
  * exactly those (a multipart upload passes `{}` so the browser sets the
  * boundary); everyone else gets JSON. Either way the tab's client id is added,
- * so its own live stream skips the echo of this write (AWTD-1497). Same-origin
+ * so its own live stream skips the echo of this write (AWTD-1497), and the build (ADEV-936). Same-origin
  * only: cross-origin, a custom header needs a CORS preflight the API does not
  * answer.
  */
@@ -92,7 +93,13 @@ function requestHeaders(supplied: HeadersInit | undefined): Record<string, strin
         ? Object.fromEntries(new Headers(supplied).entries())
         : { ...supplied }
   if (API_BASE_URL || typeof window === "undefined") return base
-  return { ...base, [CLIENT_ID_HEADER]: browserClientId() }
+  // The build too, for analytics (ADEV-936): which deploy a tab is still running.
+  const version = webAppVersion()
+  return {
+    ...base,
+    [CLIENT_ID_HEADER]: browserClientId(),
+    ...(version ? { [APP_VERSION_HEADER]: version } : {}),
+  }
 }
 
 export const apiCall = async <TError = unknown>(

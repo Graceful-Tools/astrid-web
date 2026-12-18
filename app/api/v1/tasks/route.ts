@@ -11,7 +11,7 @@ import type { V1TaskCreateRequest } from '@/lib/api-contracts/v1-request-shapes'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { validateParentTask } from '@/lib/subtasks'
-import { detectPlatform } from '@/lib/analytics-events'
+import { analyticsFromRequest } from '@/lib/analytics-events'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createTaskWithSideEffects, type CreatedTask } from '@/services/task.service'
 import { createLogger } from '@/lib/logger'
@@ -346,7 +346,7 @@ export const POST = withAuth(
         waitOnTaskId: typeof body.waitOnTaskId === 'string' && body.waitOnTaskId ? body.waitOnTaskId : null,
       },
       actorId: auth.userId,
-      platform: detectPlatform(req),
+      ...analyticsFromRequest(req),
       // v1's own rule: an assignee must already hold a role on one of the
       // task's lists, or arbitrary users could be assigned work. Legacy cannot
       // adopt it — its assign-by-email path mints a placeholder user who has

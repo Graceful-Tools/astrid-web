@@ -9,6 +9,7 @@
 
 import { BRAND } from '@/lib/brand/config'
 import { type NextRequest } from 'next/server'
+import { extractOAuthToken, extractMCPToken } from '@/lib/api-token-headers'
 import { mcpTokenLookup } from "@/lib/mcp-token"
 import { getServerSession } from 'next-auth'
 import { authConfig } from '@/lib/auth-config'
@@ -76,74 +77,9 @@ export class ForbiddenError extends Error {
   }
 }
 
-/**
- * Extract OAuth token from request headers
- * Supports:
- * - Authorization: Bearer {token}
- * - X-OAuth-Token: {token}
- */
-function extractOAuthToken(req: NextRequest): string | null {
-  // Check Authorization header
-  const authHeader = req.headers.get('authorization')
-  if (authHeader?.toLowerCase().startsWith('bearer ')) {
-    const token = authHeader.slice(7).trim()
-    if (token.startsWith('astrid_') && !token.startsWith('astrid_mcp_')) {
-      return token
-    }
-  }
-
-  // Check X-OAuth-Token header
-  const oauthHeader = req.headers.get('x-oauth-token')
-  if (oauthHeader && oauthHeader.startsWith('astrid_')) {
-    return oauthHeader.trim()
-  }
-
-  return null
-}
-
-/**
- * Extract legacy MCP token from request headers
- * Supports:
- * - X-MCP-Access-Token: {token}
- * - Authorization: Bearer {token} (if starts with astrid_mcp_)
- */
-function extractMCPToken(req: NextRequest): string | null {
-  // Check X-MCP-Access-Token header
-  const mcpHeader = req.headers.get('x-mcp-access-token')
-  if (mcpHeader && mcpHeader.trim().length > 0) {
-    return mcpHeader.trim()
-  }
-
-  // Check Authorization header for MCP token
-  const authHeader = req.headers.get('authorization')
-  if (authHeader?.toLowerCase().startsWith('bearer ')) {
-    const token = authHeader.slice(7).trim()
-    if (token.startsWith('astrid_mcp_')) {
-      return token
-    }
-  }
-
-  return null
-}
-
-/**
- * Is this request presenting an API token rather than a browser session?
- *
- * For routes that serve BOTH a cookie-bearing browser and API clients, and so
- * cannot simply wrap themselves in `withAuth`. They need to know which scheme
- * is in play before authenticating, because a scope gate is meaningful for a
- * token and meaningless for a session — `AuthContext.scopes` is empty on the
- * session path, so checking scopes unconditionally would lock the web app out
- * of its own data.
- *
- * Exported so those routes do not each re-implement the header sniff. The one
- * that already did (`app/api/sse/route.ts`) tests only `Authorization: Bearer`
- * and is therefore blind to `X-OAuth-Token` — the same omission that made
- * secure-files unreachable for every OAuth client (AWTD-982).
- */
-export function hasApiTokenCredential(req: NextRequest): boolean {
-  return extractOAuthToken(req) !== null || extractMCPToken(req) !== null
-}
+// The header sniffs live in lib/api-token-headers.ts so analytics can read them without this
+// module's auth stack (ADEV-936). Re-exported: routes already import it from here.
+export { hasApiTokenCredential } from '@/lib/api-token-headers'
 
 /**
  * What an access token's read/write permissions mean as OAuth scopes.

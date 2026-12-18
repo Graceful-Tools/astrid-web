@@ -423,6 +423,8 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'NEXT_PUBLIC_VERCEL_ENV', scope: 'platform', description: 'VERCEL_ENV inlined for the client (next.config.mjs). Google sign-in bounces through the brand domain only when it is preview (lib/auth-host.ts).' },
   { name: 'NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA', scope: 'platform', description: 'Commit SHA exposed to the client, set by Vercel.' },
   { name: 'GIT_COMMIT_SHA', scope: 'platform', description: 'Commit SHA in non-Vercel builds.' },
+  { name: 'GITHUB_SHA', scope: 'platform', description: 'Commit SHA in a GitHub Actions build, where the production deploy builds (next.config.mjs).' },
+  { name: 'NEXT_PUBLIC_APP_VERSION', scope: 'platform', description: 'This web build\'s short commit sha, inlined by next.config.mjs and sent as x-app-version for analytics (ADEV-936).' },
   { name: '__NEXT_PRIVATE_ORIGIN', scope: 'platform', description: 'Internal Next.js value; read only as a fallback.' },
 ]
 

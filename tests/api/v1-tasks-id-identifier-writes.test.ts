@@ -51,6 +51,7 @@ vi.mock('@/lib/ai-agent-author', async (importOriginal) => ({
 vi.mock('@/lib/analytics-events', () => ({
   trackEventFromRequest: vi.fn(),
   detectPlatform: vi.fn(() => 'web'),
+  analyticsFromRequest: vi.fn(() => ({ platform: 'web' })),
   AnalyticsEventType: {},
 }))
 vi.mock('@/lib/sync/mirror-deletes', () => ({ mirrorExternalDeletesForTask: vi.fn() }))

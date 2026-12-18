@@ -3,6 +3,8 @@ import { NextRequest } from 'next/server'
 import { prisma } from './prisma'
 import { Prisma } from '@prisma/client'
 import { createLogger } from '@/lib/logger'
+import { hasApiTokenCredential } from '@/lib/api-token-headers'
+import { APP_VERSION_HEADER } from '@/lib/app-version-header'
 
 const log = createLogger('analytics-events')
 
@@ -65,7 +67,6 @@ export function detectPlatform(request: NextRequest): AnalyticsPlatformValue {
 
   const userAgent = request.headers.get('user-agent') || ''
   const xPlatform = request.headers.get('x-platform')
-  const authorization = request.headers.get('authorization') || ''
 
   // Mac native app. Header only, and deliberately so: the Mac agent is not
   // distinguishable from Safari by substring, which is exactly the trap the
@@ -87,15 +88,15 @@ export function detectPlatform(request: NextRequest): AnalyticsPlatformValue {
     return AnalyticsPlatform.ANDROID_APP
   }
 
-  // iOS native app - custom header first, then user agent.
-  //
-  // THE USER-AGENT BRANCH LIKELY NEVER FIRES. URLSession's default agent for
-  // this bundle looks like 'Astrid App/231 CFNetwork/... Darwin/...' — a SPACE
-  // where both candidates expect a slash, so neither substring is present. It
-  // is left in place because it costs nothing and would match a client that
-  // does send the slash form; the header is what actually identifies the app.
-  // Widening it to the space form should be done against a captured header
-  // rather than a guess — see tests/lib/analytics-mac-platform.ts.
+  // An Apple app that states no platform: builds before 232, which send no header. Their agent is
+  // `<target>/<build> CFNetwork/…`, `Astrid App/263` on iOS and `Astrid Mac/263` on the Mac, with
+  // a space the old `AstridApp/` substring never matched, so they landed in UNKNOWN (ADEV-936).
+  const legacyApp = xPlatform ? null : legacyAppleApp(userAgent)
+  if (legacyApp) {
+    return legacyApp.platform
+  }
+
+  // iOS native app: the header, then the slash forms of the agent.
   if (
     xPlatform === 'ios-app' ||
     userAgent.includes('AstridApp/') ||
@@ -104,13 +105,11 @@ export function detectPlatform(request: NextRequest): AnalyticsPlatformValue {
     return AnalyticsPlatform.IOS_APP
   }
 
-  // API calls via OAuth token (not web requests)
-  // OAuth tokens start with 'astrid_' and typically come from programmatic access
-  if (
-    authorization.startsWith('Bearer astrid_') &&
-    !userAgent.includes('Mozilla') &&
-    !userAgent.includes('Safari')
-  ) {
+  // API traffic: any API credential (lib/api-token-headers.ts), from something that is not a
+  // browser. This tested `Authorization: Bearer astrid_` alone, and every `X-OAuth-Token` caller
+  // (the scripts, the ship bot, the agent loops) and every MCP token fell to UNKNOWN: most of the
+  // unknown edits and comments on the admin dashboard (ADEV-936).
+  if (hasApiTokenCredential(request) && !isBrowserAgent(userAgent)) {
     return AnalyticsPlatform.API_OTHER
   }
 
@@ -125,18 +124,107 @@ export function detectPlatform(request: NextRequest): AnalyticsPlatformValue {
   }
 
   // Desktop browsers (anything with Mozilla/Safari/Chrome that's not mobile)
-  if (
-    userAgent.includes('Mozilla') ||
-    userAgent.includes('Chrome') ||
-    userAgent.includes('Safari') ||
-    userAgent.includes('Firefox') ||
-    userAgent.includes('Edge')
-  ) {
+  if (isBrowserAgent(userAgent)) {
     return AnalyticsPlatform.WEB_DESKTOP
   }
 
   // Unknown - fallback for unusual user agents
   return AnalyticsPlatform.UNKNOWN
+}
+
+/** Does this user agent belong to a browser? */
+function isBrowserAgent(userAgent: string): boolean {
+  return (
+    userAgent.includes('Mozilla') ||
+    userAgent.includes('Chrome') ||
+    userAgent.includes('Safari') ||
+    userAgent.includes('Firefox') ||
+    userAgent.includes('Edge')
+  )
+}
+
+function escapeRegExp(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+/**
+ * An Apple build identified only by the agent URLSession composes for it: `<CFBundleName>/<build>
+ * CFNetwork/… Darwin/…`. CFBundleName is the Xcode target name, so the iOS app reads `Astrid App/263
+ * CFNetwork/…` and the Mac app `Astrid Mac/263 CFNetwork/…` (astrid-ios project.pbxproj). Null for any
+ * other agent.
+ */
+const LEGACY_APPLE_APP_AGENT = new RegExp(
+  `(?:^|\\s)(?:AstridApp|${escapeRegExp(BRAND.appName)})( App| Mac)?/(\\d[\\w.]*)\\s+CFNetwork/`,
+)
+
+export function legacyAppleApp(
+  userAgent: string,
+): { platform: AnalyticsPlatformValue; build: string } | null {
+  const match = LEGACY_APPLE_APP_AGENT.exec(userAgent)
+  if (!match) return null
+  return {
+    platform: match[1] === ' Mac' ? AnalyticsPlatform.MAC_APP : AnalyticsPlatform.IOS_APP,
+    build: match[2],
+  }
+}
+
+export { APP_VERSION_HEADER }
+
+/** Longest version kept. A version is a label for a build, never free text. */
+const APP_VERSION_MAX = 40
+
+/** A stated version, trimmed and bounded, or null when it is missing or not version-shaped. */
+export function normalizeAppVersion(raw: string | null | undefined): string | null {
+  const value = raw?.trim()
+  if (!value || value.length > APP_VERSION_MAX) return null
+  return /^[\w.+()\- ]+$/.test(value) ? value : null
+}
+
+/** Which build sent this request: the stated version, else the build in a legacy Apple agent. */
+export function detectAppVersion(request: NextRequest): string | null {
+  if (!request?.headers?.get) return null
+  return (
+    normalizeAppVersion(request.headers.get(APP_VERSION_HEADER)) ??
+    legacyAppleApp(request.headers.get('user-agent') || '')?.build ??
+    null
+  )
+}
+
+/** Longest user agent kept on an UNKNOWN event, for diagnosis. */
+const UNKNOWN_AGENT_MAX = 200
+
+/**
+ * Who sent a request, as analytics records it: the interface, the build, and, only when the
+ * interface is still UNKNOWN, the user agent, so the remainder can be found and named rather than
+ * guessed at (ADEV-936). A known interface keeps no agent: it adds nothing the platform does not.
+ */
+export interface AnalyticsClient {
+  platform: AnalyticsPlatformValue
+  appVersion: string | null
+  unknownUserAgent: string | null
+}
+
+export function detectClient(request: NextRequest): AnalyticsClient {
+  const platform = detectPlatform(request)
+  const userAgent = request?.headers?.get ? request.headers.get('user-agent') : null
+  return {
+    platform,
+    appVersion: detectAppVersion(request),
+    unknownUserAgent:
+      platform === AnalyticsPlatform.UNKNOWN ? (userAgent || '(none)').slice(0, UNKNOWN_AGENT_MAX) : null,
+  }
+}
+
+/**
+ * The two task-service fields for a request: `platform` (which waiting enforcement reads too) and
+ * the whole client for the analytics event.
+ */
+export function analyticsFromRequest(request: NextRequest): {
+  platform: AnalyticsPlatformValue
+  analyticsClient: AnalyticsClient
+} {
+  const analyticsClient = detectClient(request)
+  return { platform: analyticsClient.platform, analyticsClient }
 }
 
 /**
@@ -146,16 +234,24 @@ export function detectPlatform(request: NextRequest): AnalyticsPlatformValue {
 export async function trackAnalyticsEvent(
   userId: string,
   eventType: AnalyticsEventTypeValue,
-  platform: AnalyticsPlatformValue,
+  /** The interface alone, or the whole client (detectClient) when the request is at hand. */
+  platformOrClient: AnalyticsPlatformValue | AnalyticsClient,
   metadata?: Record<string, unknown>
 ): Promise<void> {
+  const client: AnalyticsClient =
+    typeof platformOrClient === 'string'
+      ? { platform: platformOrClient, appVersion: null, unknownUserAgent: null }
+      : platformOrClient
+  const recorded =
+    client.unknownUserAgent !== null ? { ...metadata, userAgent: client.unknownUserAgent } : metadata
   try {
     await prisma.analyticsEvent.create({
       data: {
         userId,
         eventType,
-        platform,
-        metadata: metadata as Prisma.InputJsonValue | undefined,
+        platform: client.platform,
+        appVersion: client.appVersion,
+        metadata: recorded as Prisma.InputJsonValue | undefined,
       },
     })
   } catch (error) {
@@ -173,8 +269,7 @@ export async function trackEventFromRequest(
   eventType: AnalyticsEventTypeValue,
   metadata?: Record<string, unknown>
 ): Promise<void> {
-  const platform = detectPlatform(request)
-  await trackAnalyticsEvent(userId, eventType, platform, metadata)
+  await trackAnalyticsEvent(userId, eventType, detectClient(request), metadata)
 }
 
 /**
@@ -494,4 +589,148 @@ export async function getEventCountsByPlatform(
   }))
 
   return buildEventCountsByPlatform(rows)
+}
+
+export interface AppVersionRow {
+  platform: string
+  /** Null: the event predates ADEV-936, or its client states no build. */
+  appVersion: string | null
+  events: number
+  users: number
+}
+
+export interface PlatformVersionSummary {
+  platform: string
+  /** The newest build seen in the range, or null when no event carried one. */
+  latestVersion: string | null
+  users: number
+  /** Users whose events carried a build at all. */
+  usersWithVersion: number
+  /** Of those, the share whose newest build is `latestVersion`: the upgrade rate. Null with none. */
+  latestShare: number | null
+}
+
+export interface EventCountsByVersion {
+  rows: AppVersionRow[]
+  platforms: PlatformVersionSummary[]
+}
+
+/** Newest first. Numeric builds compare as numbers, shas fall back to text. */
+function compareVersionsDesc(a: string, b: string): number {
+  return b.localeCompare(a, 'en', { numeric: true })
+}
+
+/**
+ * Pure: (platform, appVersion, userId, events) groups into per-build rows and a per-platform
+ * upgrade summary. A user counts once per build they used, and towards a platform's latest share
+ * only by the newest build they used, so someone who upgraded mid-range counts as upgraded.
+ */
+export function buildEventCountsByVersion(
+  groups: Array<{ platform: string; appVersion: string | null; userId: string; events: number }>,
+): EventCountsByVersion {
+  const rowsByKey = new Map<string, AppVersionRow>()
+  const usersByPlatform = new Map<string, Set<string>>()
+  const newestByUser = new Map<string, Map<string, string>>()
+
+  for (const g of groups) {
+    const key = `${g.platform}\u0000${g.appVersion ?? ''}`
+    const row = rowsByKey.get(key) ?? { platform: g.platform, appVersion: g.appVersion, events: 0, users: 0 }
+    row.events += g.events
+    row.users += 1
+    rowsByKey.set(key, row)
+
+    if (!usersByPlatform.has(g.platform)) usersByPlatform.set(g.platform, new Set())
+    usersByPlatform.get(g.platform)!.add(g.userId)
+
+    if (g.appVersion !== null) {
+      if (!newestByUser.has(g.platform)) newestByUser.set(g.platform, new Map())
+      const newest = newestByUser.get(g.platform)!
+      const seen = newest.get(g.userId)
+      if (seen === undefined || compareVersionsDesc(g.appVersion, seen) < 0) newest.set(g.userId, g.appVersion)
+    }
+  }
+
+  const order = (p: string) => {
+    const i = ANALYTICS_PLATFORM_ORDER.indexOf(p as AnalyticsPlatformValue)
+    return i === -1 ? ANALYTICS_PLATFORM_ORDER.length : i
+  }
+  const rows = [...rowsByKey.values()].sort(
+    (a, b) =>
+      order(a.platform) - order(b.platform) ||
+      a.platform.localeCompare(b.platform) ||
+      // A stated build before "not recorded", newest first.
+      (a.appVersion === null ? 1 : 0) - (b.appVersion === null ? 1 : 0) ||
+      compareVersionsDesc(a.appVersion ?? '', b.appVersion ?? ''),
+  )
+
+  const platforms = [...usersByPlatform.keys()]
+    .sort((a, b) => order(a) - order(b) || a.localeCompare(b))
+    .map((platform): PlatformVersionSummary => {
+      const newest = newestByUser.get(platform) ?? new Map<string, string>()
+      const versions = [...new Set(newest.values())].sort(compareVersionsDesc)
+      const latestVersion = versions[0] ?? null
+      const onLatest = [...newest.values()].filter((v) => v === latestVersion).length
+      return {
+        platform,
+        latestVersion,
+        users: usersByPlatform.get(platform)!.size,
+        usersWithVersion: newest.size,
+        latestShare: newest.size > 0 ? onLatest / newest.size : null,
+      }
+    })
+
+  return { rows, platforms }
+}
+
+/** Events and users per (interface, build) over a range, with each interface's upgrade rate. */
+export async function getEventCountsByVersion(startDate: Date, endDate: Date): Promise<EventCountsByVersion> {
+  const grouped = await prisma.analyticsEvent.groupBy({
+    by: ['platform', 'appVersion', 'userId'],
+    where: { createdAt: { gte: startDate, lte: endDate } },
+    _count: { _all: true },
+  })
+  return buildEventCountsByVersion(
+    grouped.map((g) => ({ platform: g.platform, appVersion: g.appVersion, userId: g.userId, events: g._count._all })),
+  )
+}
+
+/** How many of the latest UNKNOWN events are read for their agents: enough to name the rest. */
+const UNKNOWN_AGENT_SAMPLE = 5000
+
+/**
+ * The agents behind the UNKNOWN events still being recorded, most frequent first (ADEV-936). Only
+ * events since ADEV-936 carry one; older ones read as "not recorded".
+ */
+export async function getUnknownUserAgents(
+  startDate: Date,
+  endDate: Date,
+  limit = 10,
+): Promise<Array<{ userAgent: string; events: number }>> {
+  const events = await prisma.analyticsEvent.findMany({
+    where: { platform: AnalyticsPlatform.UNKNOWN, createdAt: { gte: startDate, lte: endDate } },
+    select: { metadata: true },
+    orderBy: { createdAt: 'desc' },
+    take: UNKNOWN_AGENT_SAMPLE,
+  })
+  return tallyUnknownUserAgents(events.map((e) => e.metadata), limit)
+}
+
+/** Pure: tally the `userAgent` an UNKNOWN event's metadata carries. */
+export function tallyUnknownUserAgents(
+  metadata: unknown[],
+  limit: number,
+): Array<{ userAgent: string; events: number }> {
+  const counts = new Map<string, number>()
+  for (const m of metadata) {
+    const agent =
+      m && typeof m === 'object' && typeof (m as Record<string, unknown>).userAgent === 'string'
+        ? ((m as Record<string, unknown>).userAgent as string)
+        : null
+    const key = agent ?? '(not recorded)'
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  return [...counts.entries()]
+    .map(([userAgent, events]) => ({ userAgent, events }))
+    .sort((a, b) => b.events - a.events || a.userAgent.localeCompare(b.userAgent))
+    .slice(0, limit)
 }

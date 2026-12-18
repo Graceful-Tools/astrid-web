@@ -11,7 +11,7 @@ import { requireTaskAccess, requireTaskReadAccess, getDeprecationWarning } from 
 import { loadV1Task } from '@/lib/tasks/v1-task-shape'
 import { validateParentTask, readParentTaskIdFromBody } from '@/lib/subtasks'
 import { getListMemberIds } from '@/lib/list-member-utils'
-import { trackEventFromRequest, AnalyticsEventType, detectPlatform } from '@/lib/analytics-events'
+import { trackEventFromRequest, AnalyticsEventType, analyticsFromRequest } from '@/lib/analytics-events'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { mirrorExternalDeletesForTask } from '@/lib/sync/mirror-deletes'
 import { createLogger } from '@/lib/logger'
@@ -278,7 +278,7 @@ export const PUT = withAuth<RouteContext>(
       // An agent-bound token is an agent even when the owner's row is not
       // flagged, which is the case for every local harness today.
       actorType: actingAsAgent || auth.isAIAgent ? 'agent' : 'user',
-      platform: detectPlatform(req),
+      ...analyticsFromRequest(req),
       intent,
       include: V1_TASK_RESPONSE_INCLUDE as never,
       requireAssigneeListMembership: true,

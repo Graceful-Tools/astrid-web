@@ -26,6 +26,8 @@ vi.mock('@/lib/admin-auth', () => ({ isAdmin: (...a: unknown[]) => isAdmin(...a)
 vi.mock('@/lib/analytics-events', () => ({
   getAnalyticsStats: (...a: unknown[]) => getAnalyticsStats(...a),
   getEventCountsByPlatform: (...a: unknown[]) => getEventCountsByPlatform(...a),
+  getEventCountsByVersion: async () => ({ rows: [], platforms: [] }),
+  getUnknownUserAgents: async () => [],
   ANALYTICS_PLATFORM_ORDER: [],
   ANALYTICS_EVENT_ORDER: [],
 }))
