@@ -15,7 +15,7 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { requireTaskAccess } from '@/lib/api-auth-middleware'
-import { detectPlatform } from '@/lib/analytics-events'
+import { analyticsFromRequest } from '@/lib/analytics-events'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
 import { handoffTask } from '@/services/task-handoff.service'
@@ -55,7 +55,7 @@ export const POST = withAuth<RouteContext>(
       actorId: auth.userId,
       authorId: actor.authorId,
       actorType: actingAsAgent || auth.isAIAgent ? 'agent' : 'user',
-      platform: detectPlatform(request),
+      ...analyticsFromRequest(request),
     })
 
     if (!result.ok) {
