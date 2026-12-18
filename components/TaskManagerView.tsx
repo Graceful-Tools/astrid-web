@@ -801,7 +801,7 @@ const TaskManagerView = memo(function TaskManagerView({
             />
           </div>
         ) : projectBoardOpen && !isSearchActive ? (
-          <LazyProjectBoardHost lists={lists} tasks={tasks} currentUser={effectiveSession?.user as User | undefined} onUpdateTask={handleUpdateTask} onCreateTask={handleQuickCreateTask} onOpenTask={handleTaskClick} selectedTaskId={selectedTaskId} isOneColumn={columnCount === 1} headerHasControls={isIOSDrawer} filterState={newFilterState} listSettings={{ availableUsers, canEditList: canEditListSettingsMemo, onUpdate: handleUpdateList, onDelete: handleDeleteList, onLeave: handleLeaveList, onStatusesChanged: loadData }} />
+          <LazyProjectBoardHost lists={lists} tasks={tasks} currentUser={effectiveSession?.user as User | undefined} onUpdateTask={handleUpdateTask} onCopyTask={handleCopyTask} onCreateTask={handleQuickCreateTask} onOpenTask={handleTaskClick} selectedTaskId={selectedTaskId} isOneColumn={columnCount === 1} headerHasControls={isIOSDrawer} filterState={newFilterState} listSettings={{ availableUsers, canEditList: canEditListSettingsMemo, onUpdate: handleUpdateList, onDelete: handleDeleteList, onLeave: handleLeaveList, onStatusesChanged: loadData }} />
         ) : (
           <MainContent
             isMobile={isMobile}
