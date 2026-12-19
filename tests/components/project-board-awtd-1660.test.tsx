@@ -192,6 +192,16 @@ describe('ProjectBoard rows (AWTD-1660)', () => {
     expect(screen.getByTestId('project-board-cell-ios-__virtual_inbox__')).toHaveTextContent('Task b')
   })
 
+  it('ADEV-990: a wide row\'s list name is a sticky left column inside the row', async () => {
+    api.apiGet.mockResolvedValue(jsonResponse({ listIds: null }))
+    renderBoard()
+    const row = await screen.findByTestId('project-board-row-web')
+    const header = row.querySelector('[role="rowheader"]')
+    expect(header).not.toBeNull()
+    expect(header).toHaveClass('sticky', 'left-0')
+    expect(header?.closest('[role="row"]')).not.toBeNull()
+  })
+
   it('AWTD-1675: a cell\'s add box creates the card in that row\'s list and that column\'s status', async () => {
     api.apiGet.mockResolvedValue(jsonResponse({ listIds: ['web', 'ios'] }))
     const onCreateTask = vi.fn(async (): Promise<string | null> => 'new')
