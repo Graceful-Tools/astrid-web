@@ -426,11 +426,9 @@ ADEV-158). On iOS it is the last row; on web it sits between the board state and
 
 ### Board state picker
 
-`components/board-state-picker.tsx` (iOS `ProjectStateQuickPicker`, ADEV-158) has two
-variants (ADEV-928). **Chips** show every state at once, for the one-tap quick changer.
-**Dropdown** shows the current state on a chip with a chevron and opens a radio menu of the
-rest, for the task details row, so a board with many columns never wraps into a wall of chips.
-Both use the same chip class and labels.
+`components/board-state-picker.tsx` (iOS `ProjectStateQuickPicker`, ADEV-158) is one row of
+chips showing every state, in the quick changer and the task details row alike (ADEV-974;
+the dropdown variant from ADEV-928 is gone, because iOS shows buttons).
 
 ### View picker (List / Board / Messages)
 

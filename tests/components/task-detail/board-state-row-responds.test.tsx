@@ -59,19 +59,14 @@ describe('the board-state row responds in list view (AWTD-1253)', () => {
       />,
     )
 
-  const openMenu = () => userEvent.click(screen.getByTestId('task-detail-board-state-trigger'))
-
-  it('renders a dropdown trigger, closed until opened (ADEV-928)', async () => {
+  it('shows every state as a button, with no dropdown (ADEV-974, as iOS)', () => {
     renderRow()
-    expect(screen.getByRole('button', { name: 'tasks.boardState' })).toBeTruthy()
-    expect(screen.queryByTestId('task-detail-board-state-ready')).toBeNull()
-    await openMenu()
-    expect(screen.getByTestId('task-detail-board-state-ready')).toBeTruthy()
+    expect(screen.queryByTestId('task-detail-board-state-trigger')).toBeNull()
+    expect(screen.getByTestId('task-detail-board-state-ready').tagName).toBe('BUTTON')
   })
 
   it('hands a move to onUpdate when a state is chosen', async () => {
     renderRow()
-    await openMenu()
     await userEvent.click(screen.getByTestId('task-detail-board-state-ready'))
 
     expect(onUpdate).toHaveBeenCalledTimes(1)
@@ -86,7 +81,6 @@ describe('the board-state row responds in list view (AWTD-1253)', () => {
     // the row's job, and getting it wrong would silently remove the task from
     // the board it was just filed on.
     renderRow()
-    await openMenu()
     await userEvent.click(screen.getByTestId('task-detail-board-state-ready'))
     const updated = onUpdate.mock.calls[0][0] as Task
     expect((updated.lists ?? []).map(list => list.id)).toContain('board')
@@ -118,22 +112,18 @@ describe('the click is REFLECTED, which is what "unresponsive" means to a user (
       />,
     )
 
-  it('shows the task’s current state on the trigger and checks it in the menu', async () => {
+  it('marks the task’s current state as the pressed button', () => {
     // The write can succeed and still look dead: the pane re-renders from the
     // updated task, so if the role does not map back to a state, nothing shows
     // it and the control reads as unresponsive.
     renderWith('ready')
-    const trigger = screen.getByTestId('task-detail-board-state-trigger')
-    expect(trigger.textContent).toContain('Ready')
-    await userEvent.click(trigger)
-    expect(screen.getByTestId('task-detail-board-state-ready').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('task-detail-board-state-ready').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('and does not leave Inbox checked once a role is set', async () => {
+  it('and does not leave Inbox pressed once a role is set', () => {
     renderWith('doing')
-    await userEvent.click(screen.getByTestId('task-detail-board-state-trigger'))
-    expect(screen.getByTestId('task-detail-board-state-doing').getAttribute('aria-checked')).toBe('true')
+    expect(screen.getByTestId('task-detail-board-state-doing').getAttribute('aria-pressed')).toBe('true')
     const inbox = screen.queryByTestId('task-detail-board-state-inbox')
-    if (inbox) expect(inbox.getAttribute('aria-checked')).toBe('false')
+    if (inbox) expect(inbox.getAttribute('aria-pressed')).toBe('false')
   })
 })
