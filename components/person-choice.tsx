@@ -51,7 +51,9 @@ export function PersonChoice({ user, size, detail, badge, children }: PersonChoi
         </div>
         {connected && detail ? <div className="text-xs text-theme-muted truncate">{detail}</div> : null}
         {!connected && (
-          <div className="text-xs text-theme-muted truncate">
+          /* Menu size keeps the Connect link on this line, so it wraps rather
+             than clip the one action that fixes the row (PR #1400 review). */
+          <div className={`text-xs text-theme-muted ${sheet ? 'truncate' : ''}`}>
             {t('settingsPages.aiAgents.hub.notConnected')}
             {sheet ? null : (
               <>

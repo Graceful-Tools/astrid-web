@@ -41,6 +41,12 @@ describe('PersonChoice (ADEV-961)', () => {
     expect(onRowClick).not.toHaveBeenCalled()
   })
 
+  it('menu size never clips the line that holds the Connect link', () => {
+    render(<PersonChoice user={idleAgent} size="menu" />)
+    const line = screen.getByRole('link', { name: 'tasks.agentConnectToUse' }).parentElement
+    expect(line?.className).not.toMatch(/\btruncate\b/)
+  })
+
   it('falls back to the email when there is no name', () => {
     render(<PersonChoice user={{ id: 'x', name: null, email: 'amy@example.com' }} size="sheet" />)
     expect(screen.getByText('amy@example.com')).toBeTruthy()
