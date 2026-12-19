@@ -203,13 +203,19 @@ export function ProjectStatusBoard({
     [projectId, lists],
   )
   // The quick-add sheet's List row (ADEV-930): the same rule as the project's flat board.
-  const { listId: quickAddListId, listPicker } = useQuickAddListPicker({
+  const { listId: pickedQuickAddListId, listPicker: projectListPicker } = useQuickAddListPicker({
     projectId,
     lists,
     savedListIds: null,
     rowIds: projectListIds,
     defaultListId: defaultDomainList?.id ?? null,
   })
+  // The board shows the selected list's tasks only, so a card added here joins that list: core's
+  // answer for the whole project (or a pick of another list) put it where this board never drew
+  // it (ADEV-972).
+  const boardIsOneList = selectedList?.projectId === projectId && selectedList.listType !== "status"
+  const quickAddListId = boardIsOneList && selectedList ? selectedList.id : pickedQuickAddListId
+  const listPicker = boardIsOneList ? undefined : projectListPicker
 
   if (!projectId || columns.length === 0) {
     return null
