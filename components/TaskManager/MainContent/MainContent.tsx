@@ -144,7 +144,7 @@ interface MainContentProps {
   handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: import("@/lib/selection").ClickModifiers) => Promise<void>
   handleUpdateTask: (task: Task) => void
   handleToggleTaskComplete: (taskId: string) => Promise<void>
-  handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[] }) => Promise<string | null>
+  handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[]; dueDateTime?: Date | null }) => Promise<string | null>
   handleCreateNewTask: () => void
   handleCopyList: (listId: string) => Promise<void>
   handleCopyTask: (taskId: string, targetListId?: string, includeComments?: boolean) => Promise<void>
