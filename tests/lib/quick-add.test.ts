@@ -17,7 +17,6 @@ import {
   findHashtagQuery,
   filterListsForHashtag,
   applyHashtagSelection,
-  quickAddPlaceholder,
 } from '@/lib/quick-add'
 
 const list = (name: string, extra: Partial<TaskList> = {}): TaskList =>
@@ -86,22 +85,15 @@ describe('hashtag autocomplete helpers (task f699462a)', () => {
   })
 })
 
-describe('quickAddPlaceholder — one prompt everywhere (AWTD-1164)', () => {
-  // It used to vary by layout — "Add task to Astrid Web To-do..." in 3-column,
-  // "Add task..." in 2-column — which was longer, inconsistent, and logic
-  // nobody else shared. Every placement and layout now says the same thing.
-  it.each([
-    { placement: 'inline', layoutType: '3-column', listName: 'Groceries' },
-    { placement: 'inline', layoutType: '3-column', listName: 'My Tasks' },
-    { placement: 'inline', layoutType: '2-column', listName: 'Groceries' },
-    { placement: 'inline', layoutType: '1-column' },
-    { placement: 'fixed-bottom', listName: 'Groceries' },
-  ] as const)('%j → tasks.addTaskPlaceholder', args => {
-    expect(quickAddPlaceholder(args as never)).toEqual({ key: 'tasks.addTaskPlaceholder' })
-  })
-
-  it('reads "Add a task..." in English', async () => {
+describe('the quick-add prompt is core\'s (ADEV-950)', () => {
+  // AWTD-1164 made web say one thing everywhere; core's `composer` rule now chooses (replayed in
+  // tests/lib/core-rules-composer-adev-950.test.ts), so web holds the words for each key it can name.
+  it('holds the words for every key core\'s placeholder can answer', async () => {
     const en = (await import('@/lib/i18n/locales/en.json')).default as unknown as { tasks: Record<string, string> }
     expect(en.tasks.addTaskPlaceholder).toBe('Add a task...')
+    expect(en.tasks.addNewTask).toBe('Add a new task')
+    expect(en.tasks.addTaskShort).toBe('Add task')
+    expect(en.tasks.addTaskToCurrentList).toBe('Add a task to this list')
+    expect(en.tasks.addTaskToList).toBe('Add a task to {list}')
   })
 })

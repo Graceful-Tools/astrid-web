@@ -1,0 +1,109 @@
+/**
+ * The composer's questions to astrid-core (ADEV-950): the `composer` rule and `quickAddDefaults`.
+ * It rides in the browser door's lazy load (./browser.ts, `browserComposerCore()`), like the
+ * smart-parse adapter, so the list shape it builds costs the first load nothing. The callers are
+ * in lib/composer-core.ts.
+ */
+import type { TaskList } from '@/types/task'
+import { coreAccessListFor } from './list-permissions-decider'
+
+export type CoreComposerSurface = 'list' | 'boardColumn' | 'project' | 'projectBoardColumn' | 'share' | 'globalEntry'
+export type CoreWidthClass = 'compact' | 'regular' | 'wide'
+
+export interface ComposerRow {
+  id: 'list' | 'who' | 'priority' | 'due'
+  /** The `list` row's destinations, in core's order. */
+  choices?: { id: string; name: string; color: string }[]
+}
+
+export interface CoreComposer {
+  canAdd: boolean
+  copyOnly: boolean
+  placement: 'inline' | 'fixedBottom'
+  layout: 'oneColumn' | 'twoColumn' | 'threeColumn'
+  placeholder: { key: string; listName: string | null }
+  defaults: { listId: string | null; statusRole?: string; followsPickedList: boolean }
+  rows: ComposerRow[]
+  afterCreate: 'openTask' | 'stay'
+}
+
+export interface ComposerQuestion {
+  surface: CoreComposerSurface
+  /** The list the surface is on; absent on My Tasks and the other synthesised views. */
+  list?: TaskList
+  /** A project's lists (the destinations on offer). */
+  lists?: TaskList[]
+  statusRole?: string
+  userId?: string | null
+  widthClass: CoreWidthClass
+}
+
+type RunJson = (request: string) => string
+
+/** A list as the composer rule reads it: the access fields `listAccess` takes, plus name and colour. */
+export function composerListFor(list: TaskList) {
+  return {
+    ...coreAccessListFor(list as never),
+    id: list.id,
+    name: list.name,
+    ...(list.color ? { color: list.color } : {}),
+  }
+}
+
+function run<T>(runJson: RunJson, request: object): T | null {
+  try {
+    const reply = JSON.parse(runJson(JSON.stringify(request))) as { ok?: boolean; value?: T }
+    return reply.ok === true && reply.value ? reply.value : null
+  } catch {
+    return null
+  }
+}
+
+function isComposer(value: unknown): value is CoreComposer {
+  const answer = value as Partial<CoreComposer> | null
+  return Boolean(
+    answer &&
+      typeof answer.canAdd === 'boolean' &&
+      typeof answer.copyOnly === 'boolean' &&
+      typeof answer.placeholder?.key === 'string' &&
+      Array.isArray(answer.rows) &&
+      (answer.afterCreate === 'openTask' || answer.afterCreate === 'stay'),
+  )
+}
+
+export function askComposerThroughCore(runJson: RunJson, question: ComposerQuestion): CoreComposer | null {
+  const value = run<CoreComposer>(runJson, {
+    kind: 'composer',
+    surface: question.surface,
+    ...(question.list ? { list: composerListFor(question.list) } : {}),
+    ...(question.lists?.length ? { lists: question.lists.map(composerListFor) } : {}),
+    ...(question.statusRole ? { statusRole: question.statusRole } : {}),
+    viewer: question.userId ? { userId: question.userId } : {},
+    widthClass: question.widthClass,
+  })
+  return isComposer(value) ? value : null
+}
+
+export function askNewTaskDefaultsThroughCore(
+  runJson: RunJson,
+  list: TaskList | undefined,
+  userId: string | undefined | null,
+): { priority: number; assigneeId: string | null } | null {
+  const value = run<{ priority?: number; assigneeId?: string | null }>(runJson, {
+    kind: 'quickAddDefaults',
+    ...(list
+      ? {
+          list: {
+            id: list.id,
+            name: list.name,
+            ...(typeof list.defaultPriority === 'number' ? { defaultPriority: list.defaultPriority } : {}),
+            ...(list.defaultAssigneeId ? { defaultAssigneeId: list.defaultAssigneeId } : {}),
+          },
+        }
+      : {}),
+    ...(userId ? { userId } : {}),
+    now: new Date().toISOString(),
+  })
+  if (!value || typeof value.priority !== 'number') return null
+  return { priority: value.priority, assigneeId: value.assigneeId ?? null }
+}

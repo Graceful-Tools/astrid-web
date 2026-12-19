@@ -684,7 +684,7 @@ export function useTaskManagerController({
       const parsedValuesWithOverrides = {
         priority: options?.priority !== undefined ? options.priority : parsedTask.priority,
         assigneeId: options?.assigneeId !== undefined ? options.assigneeId : parsedTask.assigneeId,
-        dueDateTime: parsedTask.dueDateTime || undefined,
+        dueDateTime: options?.dueDateTime || parsedTask.dueDateTime || undefined,
         repeating: parsedTask.repeating,
         isPrivate: parsedTask.isPrivate,
       }
@@ -707,7 +707,7 @@ export function useTaskManagerController({
             : (navigationState.selectedListId !== "my-tasks" ? [navigationState.selectedListId] : []),
         priority: defaults.priority,
         dueDateTime: defaults.dueDateTime,
-        isAllDay: defaults.isAllDay,
+        isAllDay: options?.dueDateTime ? true : defaults.isAllDay,
         assigneeId: defaults.assigneeId,
         repeating: defaults.repeating,
         isPrivate: defaults.isPrivate,

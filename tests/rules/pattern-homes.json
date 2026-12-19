@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "patterns": [
+    {
+      "id": "composer",
+      "description": "the task composer (QuickAdd and its list menu)",
+      "internals": ["components/quick-add", "components/quick-add-list-menu"],
+      "home": ["components/add-task-input.tsx", "components/quick-add.tsx", "components/quick-add-list-menu.tsx", "components/priority-assignee-picker.tsx"],
+      "allowed": []
+    },
+    {
+      "id": "field-pickers",
+      "description": "the priority/assignee field picker",
+      "internals": ["components/priority-assignee-picker"],
+      "home": ["components/priority-assignee-picker.tsx", "components/task-detail.tsx", "components/task-detail/"],
+      "allowed": ["components/TaskManager/lazy-panels.tsx", "components/project-status-board.tsx", "components/projects/ProjectBoard.tsx"]
+    }
+  ],
+  "coreRuleShadows": {
+    "description": "TypeScript files that re-decide a rule astrid-core answers",
+    "budget": 8,
+    "files": [
+      "lib/waiting-rules.ts",
+      "lib/task-leading-control.ts",
+      "lib/list-flavors.ts",
+      "lib/subtask-nesting.ts",
+      "lib/task-board-status.ts",
+      "lib/project-status.ts",
+      "lib/parse-task-input.ts",
+      "components/keyboard-shortcuts-menu.tsx"
+    ]
+  }
+}

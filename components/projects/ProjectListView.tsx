@@ -13,7 +13,7 @@
 import React from "react"
 import { Star } from "lucide-react"
 import { Button } from "@/components/ui/button"
-import { AddTaskInput } from "@/components/add-task-input"
+import { TaskComposer } from "@/components/TaskComposer"
 import { TaskRow } from "@/components/TaskManager/MainContent/TaskRow"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
 import { useTranslations } from "@/lib/i18n/client"
@@ -24,6 +24,7 @@ import type { ClickModifiers } from "@/lib/selection"
 import type { TaskDragCapability } from "@/lib/touch-drag-sort"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import type { Task, TaskList, User } from "@/types/task"
+import { ProjectEmptyState } from "./ProjectEmptyState"
 
 interface ProjectListViewProps {
   projectId: string
@@ -43,6 +44,7 @@ interface ProjectListViewProps {
   onSetDefaultList?: (listId: string) => void
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   onUpdateTask: (task: Task) => void
+  onCopyTask?: (taskId: string, targetListId?: string, includeComments?: boolean) => Promise<void>
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
 }
 
@@ -67,11 +69,11 @@ export function ProjectListView({
   onSetDefaultList,
   onOpenTask,
   onUpdateTask,
+  onCopyTask,
   onCreateTask,
 }: ProjectListViewProps) {
   const byId = React.useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks])
   const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
-  const [draft, setDraft] = React.useState("")
   const taskMeasurementsRef = React.useRef(new Map<string, number>())
   const board = React.useMemo(() => ({ projectId, lists, columns }), [projectId, lists, columns])
   const statusSource = React.useMemo(() => ({ lists, board }), [lists, board])
@@ -93,7 +95,9 @@ export function ProjectListView({
       const task = byId.get(taskId)
       if (task) onUpdateTask({ ...task, completed: !task.completed })
     }, [byId, onUpdateTask]),
-    handleCopyTask: React.useCallback(async () => {}, []),
+    handleCopyTask: React.useCallback(async (taskId: string, targetListId?: string, includeComments?: boolean) => {
+      await onCopyTask?.(taskId, targetListId, includeComments)
+    }, [onCopyTask]),
     handleTaskDragStart: noop,
     handleTaskDragHover: noop,
     handleTaskDragLeaveTask: noop,
@@ -103,18 +107,14 @@ export function ProjectListView({
 
   const composer = (
     <div data-testid="project-list-composer" className={isOneColumn ? undefined : "px-4 py-5 theme-border border-b"}>
-      <AddTaskInput
+      <TaskComposer
+        context={{ surface: "project", projectId, listId: newTaskListId ?? undefined }}
         variant={isOneColumn ? "footer" : "inline"}
-        selectedListId={newTaskListId ?? ""}
-        availableLists={lists}
+        lists={lists}
         listPicker={listPicker}
-        quickTaskInput={draft}
-        setQuickTaskInput={setDraft}
-        onKeyDown={noop}
-        isSessionReady
-        currentUser={currentUser ?? undefined}
+        currentUser={currentUser}
         className="w-full"
-        onCreateTask={(title, options) => onCreateTask(title, { ...options, ...(newTaskListId ? { listIds: [newTaskListId] } : {}) })}
+        onCreateTask={onCreateTask}
       />
     </div>
   )
@@ -172,6 +172,12 @@ export function ProjectListView({
               </section>
             )
           })}
+          {groups.every(group => group.taskIds.length === 0) && (
+            // A project with no tasks said nothing; the words are core's `emptyState` rule (ADEV-952).
+            <div data-testid="project-list-empty">
+              <ProjectEmptyState listCount={lists.length} />
+            </div>
+          )}
         </div>
       </div>
       {isOneColumn && composer}

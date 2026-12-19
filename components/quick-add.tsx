@@ -31,14 +31,16 @@ import { getPriorityColor } from "@/lib/task-leading-control"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { getInitials } from '@/lib/initials'
 import { CheckboxArt } from '@/components/task-checkbox-art'
+import { askNewTaskDefaults } from '@/lib/composer-core'
+import { composerAssigneeFor } from '@/lib/task-composer'
 import {
   applyHashtagSelection,
   filterListsForHashtag,
   findHashtagQuery,
-  quickAddPlaceholder,
   shouldShowAddTaskLabel,
   type LayoutType,
   type QuickAddPlacement,
+  type QuickAddPlaceholder,
   type QuickAddListPicker,
 } from '@/lib/quick-add'
 
@@ -49,16 +51,17 @@ interface QuickAddProps {
   currentUser?: User
   quickTaskInput: string
   setQuickTaskInput: (value: string) => void
-  onCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean }) => Promise<string | null>
-  onKeyDown: (e: React.KeyboardEvent) => void
+  onCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; dueDateTime?: Date | null }) => Promise<string | null>
+  /** Keys the bar does not claim itself (it owns Enter and the `#list` dropdown). */
+  onKeyDown?: (e: React.KeyboardEvent) => void
   isSessionReady: boolean
   className?: string
   /** Defaults to the original 1-column bar so existing mounts are unchanged. */
   placement?: QuickAddPlacement
   /** Inline only — picks the contextual placeholder. */
   layoutType?: LayoutType
-  /** Overrides the contextual placeholder, e.g. a board column's "Add a task" (ADEV-63). */
-  placeholderKey?: string
+  /** The prompt core's `composer` rule chose for this surface (ADEV-950); the plain one until it answers. */
+  placeholder?: QuickAddPlaceholder
   /** The sheet's List row, in a project view (ADEV-930). Picking moves `selectedListId`. */
   listPicker?: QuickAddListPicker
 }
@@ -75,8 +78,7 @@ export function QuickAdd({
   isSessionReady,
   className = "",
   placement = "fixed-bottom",
-  layoutType,
-  placeholderKey,
+  placeholder = { key: 'tasks.addTaskPlaceholder' },
   listPicker,
 }: QuickAddProps) {
   const { t } = useTranslations()
@@ -84,6 +86,7 @@ export function QuickAdd({
   const [showPicker, setShowPicker] = useState(false)
   const [selectedPriority, setSelectedPriority] = useState<number>(0)
   const [selectedAssignee, setSelectedAssignee] = useState<User | null>(null)
+  const [selectedDue, setSelectedDue] = useState<Date | null>(null)
   const [activeHashtagIndex, setActiveHashtagIndex] = useState(0)
   const [containerWidth, setContainerWidth] = useState<number | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -92,48 +95,19 @@ export function QuickAdd({
   // Get contextual defaults from selected list
   const selectedList = availableLists.find(l => l.id === selectedListId)
 
+  // What a new task starts as is core's (`quickAddDefaults`, ADEV-950): the list's priority and
+  // assignee, or the viewer on My Tasks. The bar shows it so the checkbox matches what a create sends.
+  const applyDefaults = useCallback(() => {
+    if (selectedListId !== 'my-tasks' && !selectedList) return
+    const start = askNewTaskDefaults(selectedListId === 'my-tasks' ? undefined : selectedList, currentUser?.id)
+    setSelectedPriority(start?.priority ?? 0)
+    setSelectedAssignee(composerAssigneeFor(start?.assigneeId, selectedList, currentUser, availableUsers))
+  }, [selectedListId, selectedList, availableUsers, currentUser])
+
   // Initialize defaults from list when list changes
   useEffect(() => {
-    // For "My Tasks", default assignee to current user
-    if (selectedListId === 'my-tasks') {
-      setSelectedPriority(0)
-      setSelectedAssignee(currentUser || null)
-      return
-    }
-
-    if (selectedList) {
-      setSelectedPriority(selectedList.defaultPriority || 0)
-
-      // Find default assignee from various sources
-      let defaultAssignee: User | null = null
-
-      if (selectedList.defaultAssignee) {
-        // Direct assignee object from list
-        defaultAssignee = selectedList.defaultAssignee
-      } else if (selectedList.defaultAssigneeId) {
-        // Check if it's the current user
-        if (currentUser && selectedList.defaultAssigneeId === currentUser.id) {
-          defaultAssignee = currentUser
-        } else if (availableUsers.length > 0) {
-          // Look up in available users
-          defaultAssignee = availableUsers.find(u => u.id === selectedList.defaultAssigneeId) || null
-        }
-
-        // Also check list members if not found
-        if (!defaultAssignee && selectedList.members) {
-          defaultAssignee = selectedList.members.find(u => u.id === selectedList.defaultAssigneeId) || null
-        }
-        if (!defaultAssignee && selectedList.admins) {
-          defaultAssignee = selectedList.admins.find(u => u.id === selectedList.defaultAssigneeId) || null
-        }
-        if (!defaultAssignee && selectedList.owner?.id === selectedList.defaultAssigneeId) {
-          defaultAssignee = selectedList.owner
-        }
-      }
-
-      setSelectedAssignee(defaultAssignee)
-    }
-  }, [selectedListId, selectedList, availableUsers, currentUser])
+    applyDefaults()
+  }, [applyDefaults])
 
   // Auto-resize textarea
   const adjustTextareaHeight = useCallback(() => {
@@ -197,19 +171,21 @@ export function QuickAdd({
       await onCreateTask(quickTaskInput.trim(), {
         priority: selectedPriority,
         assigneeId: selectedAssignee?.id || null,
-        navigateToDetail
+        navigateToDetail,
+        dueDateTime: selectedDue,
       })
       setQuickTaskInput("")
+      setSelectedDue(null)
       // Reset to list defaults after creation
       if (selectedList) {
-        setSelectedPriority(selectedList.defaultPriority || 0)
+        setSelectedPriority(askNewTaskDefaults(selectedList, currentUser?.id)?.priority ?? 0)
       }
     } catch (error) {
       console.error('Quick-add task creation failed:', error)
     } finally {
       setIsCreating(false)
     }
-  }, [quickTaskInput, isSessionReady, isCreating, onCreateTask, setQuickTaskInput, selectedPriority, selectedAssignee, selectedList])
+  }, [quickTaskInput, isSessionReady, isCreating, onCreateTask, setQuickTaskInput, selectedPriority, selectedAssignee, selectedDue, selectedList, currentUser])
 
   // Handle keyboard
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -244,7 +220,7 @@ export function QuickAdd({
       handleCreateTask(false)
       return
     }
-    onKeyDown(e)
+    onKeyDown?.(e)
   }, [
     handleCreateTask,
     onKeyDown,
@@ -268,11 +244,6 @@ export function QuickAdd({
   const priorityColor = getPriorityColor(selectedPriority)
 
   const isFixedBottom = placement === 'fixed-bottom'
-  const placeholder = quickAddPlaceholder({
-    placement,
-    layoutType,
-    listName: selectedList?.name,
-  })
 
   return (
     <>
@@ -339,7 +310,7 @@ export function QuickAdd({
             <div className="flex-1 relative flex items-center">
               <textarea
                 ref={textareaRef}
-                placeholder={placeholderKey ? t(placeholderKey) : t(placeholder.key, placeholder.params)}
+                placeholder={t(placeholder.key, placeholder.params)}
                 value={quickTaskInput}
                 onChange={(e) => setQuickTaskInput(e.target.value)}
                 onKeyDown={handleKeyDown}
@@ -431,6 +402,8 @@ export function QuickAdd({
         currentUser={currentUser}
         listIds={selectedListId && selectedListId !== 'my-tasks' ? [selectedListId] : undefined}
         layout="quickAdd"
+        dueDate={selectedDue}
+        onDueDateChange={setSelectedDue}
         listRow={listPicker ? { ...listPicker, selectedListId } : undefined}
       />
     </>

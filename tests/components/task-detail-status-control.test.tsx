@@ -19,7 +19,7 @@
  * The fix puts the status control in the task-detail action menu, which every
  * display mode renders. That was chosen over a fifth field row because the
  * rows are a cross-platform contract Jon set explicitly — Who, Date, Priority,
- * Lists (lib/task-detail-field-order.ts) — and this must not renegotiate it.
+ * Lists (core's detailLayout rule) — and this must not renegotiate it.
  */
 
 import { describe, it, expect, vi, beforeAll, beforeEach } from 'vitest'

@@ -132,6 +132,10 @@
       "comment": "Écrire un commentaire..."
     },
     "addTaskPlaceholder": "Ajouter une tâche...",
+    "addNewTask": "Ajouter une nouvelle tâche",
+    "addTaskShort": "Ajouter une tâche",
+    "addTaskToCurrentList": "Ajouter une tâche à cette liste",
+    "addTaskToList": "Ajouter une tâche à {list}",
     "quickAdd": "Ajout rapide...",
     "wontDo": "Ne sera pas fait",
     "reopen": "Rouvrir",
@@ -852,7 +856,8 @@
     "default": "Remplissons \"{listName}\" ! Ajoutez votre première tâche pour commencer.",
     "defaultNoName": "Il est temps de s'organiser ! Ajoutez votre première tâche pour commencer.",
     "addTaskHint": "Ajouter une tâche",
-    "noLists": "Pas encore de listes. Créez votre première liste pour commencer !"
+    "noLists": "Pas encore de listes. Créez votre première liste pour commencer !",
+    "project": "Rien dans ce projet pour l'instant ! Ajoutez une tâche pour le lancer."
   },
   "common": {
     "complete": "Terminer",

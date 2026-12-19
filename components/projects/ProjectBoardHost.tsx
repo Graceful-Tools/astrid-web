@@ -24,6 +24,7 @@ interface ProjectBoardHostProps {
   tasks: Task[]
   currentUser?: User | null
   onUpdateTask: (task: Task) => void
+  onCopyTask?: ProjectBoardProps["onCopyTask"]
   onCreateTask: ProjectBoardProps["onCreateTask"]
   onOpenTask?: ProjectBoardProps["onOpenTask"]
   selectedTaskId?: string | null
@@ -36,7 +37,7 @@ interface ProjectBoardHostProps {
   listSettings?: ProjectBoardProps["listSettings"]
 }
 
-export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCreateTask, onOpenTask, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
+export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCopyTask, onCreateTask, onOpenTask, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
   const projectId = useSelectedProjectId()
   const enabled = useProjectMode()
   const projects = useLoadedProjects()
@@ -57,6 +58,7 @@ export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCr
       allTasks={tasks}
       currentUser={currentUser}
       onUpdateTask={onUpdateTask}
+      onCopyTask={onCopyTask}
       onCreateTask={onCreateTask}
       onOpenTask={onOpenTask}
       selectedTaskId={selectedTaskId}

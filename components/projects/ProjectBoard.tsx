@@ -86,6 +86,7 @@ import {
 import type { ClickModifiers } from "@/lib/selection"
 import { useCarriedColumnMove } from "@/hooks/task-manager/useCarriedColumnMove"
 import type { Task, TaskList, User } from "@/types/task"
+import { ProjectEmptyState } from "./ProjectEmptyState"
 
 export interface ProjectBoardProps {
   projectId: string
@@ -96,6 +97,8 @@ export interface ProjectBoardProps {
   allTasks: Task[]
   currentUser?: User | null
   onUpdateTask: (task: Task) => void
+  /** Copies a public task into the viewer's own list, as the list board's copy button does (ADEV-948). */
+  onCopyTask?: (taskId: string, targetListId?: string, includeComments?: boolean) => Promise<void>
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
   /** Opens a card's details as a list row does, anchored to the card (AITD-679). */
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
@@ -133,6 +136,7 @@ export function ProjectBoard({
   allTasks,
   currentUser,
   onUpdateTask,
+  onCopyTask,
   onCreateTask,
   onOpenTask,
   selectedTaskId = null,
@@ -372,6 +376,7 @@ export function ProjectBoard({
           onSetDefaultList={listId => void saveView({ defaultListId: listId })}
           onOpenTask={onOpenTask}
           onUpdateTask={onUpdateTask}
+          onCopyTask={onCopyTask}
           onCreateTask={onCreateTask}
         />
       )}
@@ -429,6 +434,8 @@ export function ProjectBoard({
                         currentListId=""
                         isSelected={selectedTaskId === task.id}
                         isDone={column.kind === "done"}
+                        isMobile={isOneColumn}
+                        onCopyPublic={() => onCopyTask?.(task.id)}
                         onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
                         selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
                         onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
@@ -446,8 +453,10 @@ export function ProjectBoard({
             </div>
           </div>
         ) : loaded && lanes.length === 0 ? (
-          <div className="flex min-h-28 items-center justify-center rounded-md border border-dashed theme-border px-3 text-center text-sm theme-text-muted">
-            {t("projectMode.boardEmpty")}
+          // The words and the art are core's `emptyState` rule, the list's own (ADEV-952); the hint stays beneath.
+          <div data-testid="project-board-empty">
+            <ProjectEmptyState listCount={0} />
+            <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
           </div>
         ) : (
           <div className={`${isOneColumn ? "flex h-full" : "inline-flex min-w-full"} flex-col gap-3`}>
@@ -514,6 +523,8 @@ export function ProjectBoard({
                           currentListId={lane.list.id}
                           isSelected={selectedTaskId === task.id}
                           isDone={column.kind === "done"}
+                          isMobile={isOneColumn}
+                          onCopyPublic={() => onCopyTask?.(task.id)}
                           onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
                           selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
                           onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}

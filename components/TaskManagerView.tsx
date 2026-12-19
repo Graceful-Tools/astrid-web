@@ -19,7 +19,7 @@ import { LoadingScreen } from "./loading-screen"
 import { useTaskPanePositionMeasure } from "@/hooks/task-manager/useTaskPanePositionMeasure"
 import { Input } from "@/components/ui/input"
 import { useKeyboardShortcuts, type KeyboardShortcutHandlers } from "@/hooks/useKeyboardShortcuts"
-import { AddTaskInput } from "./add-task-input"
+import { TaskComposer } from "./TaskComposer"
 import { ChatToggle } from "./chat/ChatToggle"
 import {
   LazyAddListModal,
@@ -191,7 +191,7 @@ export interface TaskManagerViewModel {
     taskTitle: string,
     options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[]; statusRole?: string; parentTaskId?: string | null },
   ) => Promise<string | null>
-  handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[] }) => Promise<string | null>
+  handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[]; dueDateTime?: Date | null }) => Promise<string | null>
   handleCreateNewTask: () => void
   handleCreateList: (listData: { name: string; description: string; memberEmails: string[]; projectId?: string }) => Promise<void>
   handleCopyList: (listId: string) => Promise<void>
@@ -222,8 +222,6 @@ export interface TaskManagerViewModel {
   handleTaskDropOnPromoteTarget: () => Promise<void>
 
   // Mobile quick task handlers
-  handleQuickTaskKeyDown: (e: React.KeyboardEvent) => void
-  handleAddTaskButtonClick: () => void
 
   // List image handler
   handleListImageClick: (listId: string) => void
@@ -409,8 +407,6 @@ const TaskManagerView = memo(function TaskManagerView({
   taskPanePosition,
   setTaskPanePosition,
   selectedTaskElement,
-  handleQuickTaskKeyDown,
-  handleAddTaskButtonClick,
   handleListImageClick,
   handleSelectNextTask,
   handleSelectPreviousTask,
@@ -801,7 +797,7 @@ const TaskManagerView = memo(function TaskManagerView({
             />
           </div>
         ) : projectBoardOpen && !isSearchActive ? (
-          <LazyProjectBoardHost lists={lists} tasks={tasks} currentUser={effectiveSession?.user as User | undefined} onUpdateTask={handleUpdateTask} onCreateTask={handleQuickCreateTask} onOpenTask={handleTaskClick} selectedTaskId={selectedTaskId} isOneColumn={columnCount === 1} headerHasControls={isIOSDrawer} filterState={newFilterState} listSettings={{ availableUsers, canEditList: canEditListSettingsMemo, onUpdate: handleUpdateList, onDelete: handleDeleteList, onLeave: handleLeaveList, onStatusesChanged: loadData }} />
+          <LazyProjectBoardHost lists={lists} tasks={tasks} currentUser={effectiveSession?.user as User | undefined} onUpdateTask={handleUpdateTask} onCopyTask={handleCopyTask} onCreateTask={handleQuickCreateTask} onOpenTask={handleTaskClick} selectedTaskId={selectedTaskId} isOneColumn={columnCount === 1} headerHasControls={isIOSDrawer} filterState={newFilterState} listSettings={{ availableUsers, canEditList: canEditListSettingsMemo, onUpdate: handleUpdateList, onDelete: handleDeleteList, onLeave: handleLeaveList, onStatusesChanged: loadData }} />
         ) : (
           <MainContent
             isMobile={isMobile}
@@ -850,8 +846,6 @@ const TaskManagerView = memo(function TaskManagerView({
             handleEditListDescription={handleEditListDescription}
             handleSaveListDescription={handleSaveListDescription}
             handleLeaveList={handleLeaveList}
-            handleQuickTaskKeyDown={handleQuickTaskKeyDown}
-            handleAddTaskButtonClick={handleAddTaskButtonClick}
             handleTaskClick={async (taskId: string, taskElement?: HTMLElement, modifiers?: Parameters<typeof handleTaskClick>[2]) => handleTaskClick(taskId, taskElement, modifiers)}
             handleUpdateTask={handleUpdateTask}
             handleToggleTaskComplete={handleToggleTaskComplete}
@@ -1003,56 +997,19 @@ const TaskManagerView = memo(function TaskManagerView({
         )
       })()}
       {/* Fixed mobile Add Task footer — hidden in chat, sidebar and board modes */}
-      {showMobileFooterAddTask({ isMobile, mobileView, isSettingsActive, isChatActive: activePanel === 'chat', isBoardMode, showMobileSidebar }) && (() => {
-        const selectedList = lists.find(list => list.id === selectedListId)
-        const isPublicList = selectedList?.privacy === 'PUBLIC'
-        const isCollaborative = selectedList?.publicListType === 'collaborative'
-        const isUserOwnerOrAdmin = !!effectiveSession?.user?.id &&
-          canUserManageList({ id: effectiveSession.user.id }, selectedList as never)
-
-        // For collaborative lists, always show task creation (even when viewing from featured)
-        if (isCollaborative || isUserOwnerOrAdmin) {
-          return (
-            <AddTaskInput
-              variant="footer"
-              selectedListId={selectedListId}
-              availableLists={lists}
-              availableUsers={availableUsers}
-              currentUser={effectiveSession?.user}
-              quickTaskInput={quickTaskInput}
-              setQuickTaskInput={setQuickTaskInput}
-              onCreateTask={handleQuickCreateTask}
-              onKeyDown={handleQuickTaskKeyDown}
-              isSessionReady={isSessionReady}
-            />
-          )
-        }
-
-        // For featured lists OR copy-only public lists (not owner/admin), show Copy List button
-        if (isViewingFromFeatured || (isPublicList && !isUserOwnerOrAdmin)) {
-          return (
-            <div className="fixed bottom-0 left-0 right-0 bg-theme-surface border-t border-theme-surface p-4 z-30">
-              <CopyListButton onCopy={() => selectedList && handleCopyList(selectedList.id)} />
-            </div>
-          )
-        }
-
-        // Default: show task creation
-        return (
-          <AddTaskInput
-              variant="footer"
-            selectedListId={selectedListId}
-            availableLists={lists}
-            availableUsers={availableUsers}
-            currentUser={effectiveSession?.user}
-            quickTaskInput={quickTaskInput}
-            setQuickTaskInput={setQuickTaskInput}
-            onCreateTask={handleQuickCreateTask}
-            onKeyDown={handleQuickTaskKeyDown}
-            isSessionReady={isSessionReady}
-          />
-        )
-      })()}
+      {showMobileFooterAddTask({ isMobile, mobileView, isSettingsActive, isChatActive: activePanel === 'chat', isBoardMode, showMobileSidebar }) && (
+        <TaskComposer
+          context={{ surface: 'list', listId: selectedListId }}
+          variant="footer"
+          lists={lists}
+          currentUser={effectiveSession?.user}
+          draft={{ value: quickTaskInput, set: setQuickTaskInput }}
+          onCreateTask={handleQuickCreateTask}
+          isSessionReady={isSessionReady}
+          isViewingFromFeatured={isViewingFromFeatured}
+          onCopyList={handleCopyList}
+        />
+      )}
 
       {/* Modals */}
       {showAddListModal && (

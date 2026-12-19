@@ -249,8 +249,6 @@ describe('TaskManagerView - Settings Button Behavior', () => {
     isShiftDrag: false,
 
     // Mobile handlers
-    handleQuickTaskKeyDown: vi.fn(),
-    handleAddTaskButtonClick: vi.fn(),
 
     // Image picker
     handleListImageClick: vi.fn(),

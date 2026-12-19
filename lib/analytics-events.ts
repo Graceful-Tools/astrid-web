@@ -615,9 +615,9 @@ export interface EventCountsByVersion {
   platforms: PlatformVersionSummary[]
 }
 
-/** Newest first. Numeric builds compare as numbers, shas fall back to text. */
-function compareVersionsDesc(a: string, b: string): number {
-  return b.localeCompare(a, 'en', { numeric: true })
+/** Web builds are commit shas: opaque, so their order is when each was first seen (ADEV-941). */
+function isOpaqueVersionPlatform(platform: string): boolean {
+  return platform.startsWith('web-')
 }
 
 /**
@@ -626,8 +626,33 @@ function compareVersionsDesc(a: string, b: string): number {
  * only by the newest build they used, so someone who upgraded mid-range counts as upgraded.
  */
 export function buildEventCountsByVersion(
-  groups: Array<{ platform: string; appVersion: string | null; userId: string; events: number }>,
+  groups: Array<{
+    platform: string
+    appVersion: string | null
+    userId: string
+    events: number
+    /** When the build's first event in the range was recorded; orders the opaque (web) builds. */
+    firstSeen?: Date
+  }>,
 ): EventCountsByVersion {
+  const versionKey = (platform: string, version: string) => `${platform}\u0000${version}`
+  const firstSeenByKey = new Map<string, number>()
+  for (const g of groups) {
+    if (g.appVersion === null || !g.firstSeen) continue
+    const key = versionKey(g.platform, g.appVersion)
+    const at = g.firstSeen.getTime()
+    const seen = firstSeenByKey.get(key)
+    if (seen === undefined || at < seen) firstSeenByKey.set(key, at)
+  }
+  /** Newest first. Numeric builds compare as numbers; opaque ones by first sighting, else tied. */
+  const compareVersionsDesc = (platform: string, a: string, b: string): number => {
+    if (!isOpaqueVersionPlatform(platform)) return b.localeCompare(a, 'en', { numeric: true })
+    const at = firstSeenByKey.get(versionKey(platform, a))
+    const bt = firstSeenByKey.get(versionKey(platform, b))
+    if (at === undefined || bt === undefined) return 0
+    return bt - at
+  }
+
   const rowsByKey = new Map<string, AppVersionRow>()
   const usersByPlatform = new Map<string, Set<string>>()
   const newestByUser = new Map<string, Map<string, string>>()
@@ -646,7 +671,7 @@ export function buildEventCountsByVersion(
       if (!newestByUser.has(g.platform)) newestByUser.set(g.platform, new Map())
       const newest = newestByUser.get(g.platform)!
       const seen = newest.get(g.userId)
-      if (seen === undefined || compareVersionsDesc(g.appVersion, seen) < 0) newest.set(g.userId, g.appVersion)
+      if (seen === undefined || compareVersionsDesc(g.platform, g.appVersion, seen) < 0) newest.set(g.userId, g.appVersion)
     }
   }
 
@@ -660,22 +685,28 @@ export function buildEventCountsByVersion(
       a.platform.localeCompare(b.platform) ||
       // A stated build before "not recorded", newest first.
       (a.appVersion === null ? 1 : 0) - (b.appVersion === null ? 1 : 0) ||
-      compareVersionsDesc(a.appVersion ?? '', b.appVersion ?? ''),
+      (a.appVersion !== null && b.appVersion !== null ? compareVersionsDesc(a.platform, a.appVersion, b.appVersion) : 0) ||
+      (a.appVersion ?? '').localeCompare(b.appVersion ?? ''),
   )
 
   const platforms = [...usersByPlatform.keys()]
     .sort((a, b) => order(a) - order(b) || a.localeCompare(b))
     .map((platform): PlatformVersionSummary => {
       const newest = newestByUser.get(platform) ?? new Map<string, string>()
-      const versions = [...new Set(newest.values())].sort(compareVersionsDesc)
-      const latestVersion = versions[0] ?? null
+      const versions = [...new Set(newest.values())].sort((a, b) => compareVersionsDesc(platform, a, b))
+      // Opaque builds with no sighting to order them by have no newest.
+      const unordered =
+        isOpaqueVersionPlatform(platform) &&
+        versions.length > 1 &&
+        versions.some((v) => !firstSeenByKey.has(versionKey(platform, v)))
+      const latestVersion = unordered ? null : (versions[0] ?? null)
       const onLatest = [...newest.values()].filter((v) => v === latestVersion).length
       return {
         platform,
         latestVersion,
         users: usersByPlatform.get(platform)!.size,
         usersWithVersion: newest.size,
-        latestShare: newest.size > 0 ? onLatest / newest.size : null,
+        latestShare: latestVersion !== null && newest.size > 0 ? onLatest / newest.size : null,
       }
     })
 
@@ -688,9 +719,16 @@ export async function getEventCountsByVersion(startDate: Date, endDate: Date): P
     by: ['platform', 'appVersion', 'userId'],
     where: { createdAt: { gte: startDate, lte: endDate } },
     _count: { _all: true },
+    _min: { createdAt: true },
   })
   return buildEventCountsByVersion(
-    grouped.map((g) => ({ platform: g.platform, appVersion: g.appVersion, userId: g.userId, events: g._count._all })),
+    grouped.map((g) => ({
+      platform: g.platform,
+      appVersion: g.appVersion,
+      userId: g.userId,
+      events: g._count._all,
+      firstSeen: g._min.createdAt ?? undefined,
+    })),
   )
 }
 

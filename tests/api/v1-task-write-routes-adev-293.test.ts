@@ -50,7 +50,7 @@ vi.mock('@/lib/ai-agent-author', () => ({
   validateMcpAgentSelection: vi.fn(() => null),
   resolveAgentAuthor: vi.fn(async (auth: { userId: string }) => ({ ok: true, authorId: auth.userId })),
 }))
-vi.mock('@/lib/analytics-events', () => ({ detectPlatform: vi.fn(() => 'web') }))
+vi.mock('@/lib/analytics-events', () => ({ analyticsFromRequest: vi.fn(() => ({ platform: 'web' })) }))
 
 import { POST as handoff } from '@/app/api/v1/tasks/[id]/handoff/route'
 import { POST as cost } from '@/app/api/v1/tasks/[id]/cost/route'

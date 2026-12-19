@@ -132,6 +132,10 @@
       "comment": "寫留言..."
     },
     "addTaskPlaceholder": "新增工作...",
+    "addNewTask": "新增任務",
+    "addTaskShort": "新增任務",
+    "addTaskToCurrentList": "新增任務到此清單",
+    "addTaskToList": "新增任務到 {list}",
     "quickAdd": "快速新增...",
     "wontDo": "不做",
     "reopen": "重新開啟",
@@ -852,7 +856,8 @@
     "default": "讓我們填滿「{listName}」！新增你的第一個任務開始吧。",
     "defaultNoName": "是時候整理一下了！新增你的第一個任務開始吧。",
     "addTaskHint": "添加任務",
-    "noLists": "還沒有列表。建立你的第一個列表開始吧！"
+    "noLists": "還沒有列表。建立你的第一個列表開始吧！",
+    "project": "這個專案裡還沒有任何內容！新增一個任務來開始吧。"
   },
   "common": {
     "complete": "完成",

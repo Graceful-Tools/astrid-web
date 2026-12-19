@@ -69,25 +69,35 @@ export function findHashtagQuery(value: string): HashtagQuery | null {
 
 const dashed = (name: string) => name.toLowerCase().replace(/\s+/g, '-')
 
+/**
+ * The `#list` matcher (ADEV-946). A tag names a list by its name spelled with spaces, dashes,
+ * underscores or nothing between the words. The dropdown asks `partial` (the fragment still being
+ * typed); a finished tag is `exact`, which the lazy parser (lib/parse-task-input.ts) applies with
+ * the same spellings, pinned by tests/lib/task-composer-adev-946.test.ts.
+ */
+export function listNameMatchesHashtag(
+  listName: string,
+  tag: string,
+  mode: 'exact' | 'partial',
+): boolean {
+  const name = listName.toLowerCase()
+  const needle = tag.toLowerCase()
+  return [name, ...['-', '_', ''].map(joiner => name.replace(/\s+/g, joiner))].some(
+    spelling => (mode === 'exact' ? spelling === needle : spelling.includes(needle)),
+  )
+}
+
 export function filterListsForHashtag(
   lists: TaskList[],
   query: string,
   limit = 5,
 ): TaskList[] {
-  const needle = query.toLowerCase()
   // Ordered here, not trusted from the caller: the client holds lists in heap
   // order, which puts the busiest list last (AWTD-1308).
   return orderListsForPicker(lists)
     // A virtual list ("Today", "Assigned") is a view, not somewhere a task lands.
     .filter(list => !list.isVirtual)
-    .filter(list => {
-      const name = list.name.toLowerCase()
-      return (
-        name.includes(needle) ||
-        name.replace(/\s+/g, '-').includes(needle) ||
-        name.replace(/\s+/g, '_').includes(needle)
-      )
-    })
+    .filter(list => listNameMatchesHashtag(list.name, query, 'partial'))
     .slice(0, limit)
 }
 
@@ -98,21 +108,12 @@ export function applyHashtagSelection(value: string, listName: string): string {
   return `${value.substring(0, match.start)}#${dashed(listName)} `
 }
 
+/**
+ * The quick-add prompt is core's (`composer`'s `placeholder`, ADEV-950): a catalog key and, where
+ * it names the list, its `list` parameter. Core's answer replaced the one prompt web drew
+ * everywhere (AWTD-1164), so web and iOS read the same words.
+ */
 export interface QuickAddPlaceholder {
   key: string
   params?: Record<string, string>
-}
-
-/**
- * The quick-add prompt: "Add a task..." — the same in every placement and
- * layout, as on Mac and iOS (AWTD-1164). It used to vary by layout ("Add task
- * to <list>..." in 3-column), which was longer, inconsistent, and logic no
- * other surface shared. The arguments stay so callers need not change.
- */
-export function quickAddPlaceholder(_where: {
-  placement: QuickAddPlacement
-  layoutType?: LayoutType
-  listName?: string
-}): QuickAddPlaceholder {
-  return { key: 'tasks.addTaskPlaceholder' }
 }

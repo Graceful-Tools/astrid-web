@@ -132,6 +132,10 @@
       "comment": "Kommentar schreiben..."
     },
     "addTaskPlaceholder": "Aufgabe hinzufügen...",
+    "addNewTask": "Neue Aufgabe hinzufügen",
+    "addTaskShort": "Aufgabe hinzufügen",
+    "addTaskToCurrentList": "Aufgabe zu dieser Liste hinzufügen",
+    "addTaskToList": "Aufgabe zu {list} hinzufügen",
     "quickAdd": "Schnell hinzufügen...",
     "wontDo": "Wird nicht erledigt",
     "reopen": "Wieder öffnen",
@@ -852,7 +856,8 @@
     "default": "Lass uns \"{listName}\" füllen! Füge deine erste Aufgabe hinzu, um zu starten.",
     "defaultNoName": "Zeit, sich zu organisieren! Füge deine erste Aufgabe hinzu, um zu starten.",
     "addTaskHint": "Aufgabe hinzufügen",
-    "noLists": "Noch keine Listen. Erstelle deine erste Liste, um zu starten!"
+    "noLists": "Noch keine Listen. Erstelle deine erste Liste, um zu starten!",
+    "project": "Noch nichts in diesem Projekt! Füge eine Aufgabe hinzu, um loszulegen."
   },
   "common": {
     "complete": "Abschließen",

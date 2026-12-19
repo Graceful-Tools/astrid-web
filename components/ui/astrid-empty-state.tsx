@@ -7,7 +7,9 @@ import { cn } from '@/lib/utils'
 import { useTranslations } from '@/lib/i18n/client'
 
 interface AstridEmptyStateProps {
-  listType: 'personal' | 'shared' | 'today' | 'my-tasks' | 'public' | 'assigned' | 'not-in-list' | 'default'
+  listType?: 'personal' | 'shared' | 'today' | 'my-tasks' | 'public' | 'assigned' | 'not-in-list' | 'default'
+  /** The locale key core's `emptyState` rule answered (lib/empty-state-rule.ts); it replaces the list-type message (ADEV-952). */
+  messageKey?: string
   listName?: string
   isViewingFromFeatured?: boolean
   className?: string
@@ -33,7 +35,8 @@ interface AstridEmptyStateProps {
  * Matches the push notification popover style from astrid-reminder-popover.tsx.
  */
 export const AstridEmptyState = memo<AstridEmptyStateProps>(({
-  listType,
+  listType = 'default',
+  messageKey,
   listName,
   isViewingFromFeatured = false,
   className = '',
@@ -62,37 +65,11 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
   // Get contextual message based on list type
   const getMessage = (): string => {
     if (messageOverride) return messageOverride
-    if (isViewingFromFeatured) {
-      return t("emptyState.featured")
-    }
-
-    switch (listType) {
-      case 'today':
-        return t("emptyState.today")
-
-      case 'my-tasks':
-        return t("emptyState.myTasks")
-
-      case 'assigned':
-        return t("emptyState.assigned")
-
-      case 'not-in-list':
-        return t("emptyState.notInList")
-
-      case 'shared':
-        return t("emptyState.shared")
-
-      case 'public':
-        return t("emptyState.public")
-
-      case 'personal':
-        return t("emptyState.personal")
-
-      default:
-        return listName
-          ? t("emptyState.default", { listName })
-          : t("emptyState.defaultNoName")
-    }
+    const key = messageKey
+      ?? (isViewingFromFeatured ? 'emptyState.featured'
+        : listType === 'default' ? (listName ? 'emptyState.default' : 'emptyState.defaultNoName')
+        : `emptyState.${listType.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())}`)
+    return t(key, listName ? { listName } : undefined)
   }
 
   const message = getMessage()

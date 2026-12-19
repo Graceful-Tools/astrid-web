@@ -14,6 +14,8 @@ kept here.
 | Colours, spacing, radius, type, motion | `packages/astrid-design/` (astrid-core's design tokens, vendored) | `var(--astrid-*)` in CSS; `lib/design/priority.ts` for priority; `lib/design/tokens.ts` where CSS cannot reach. Never restate a shared value. See [`specs/DESIGN_SYSTEM.md`](./specs/DESIGN_SYSTEM.md) |
 | Priority marks, avatar initials, the list colour choices (ADEV-947) | `lib/priority-glyph.ts` (`PRIORITY_GLYPHS`, `priorityGlyph`), `getInitials` in `components/ui/profile-image.tsx`, `LIST_COLOR_PALETTE` in `lib/brand/colors.ts` (a copy of the tokens' `palette.list`; importing the token JSON there grew the first-load bundle, so it is still restated) | Never write `○ ! !! !!!` out, never re-implement initials, never restate the palette hexes. Priority editing is `components/ui/priority-picker.tsx`; quick add's sheet (`priority-assignee-picker.tsx`) still has its own member fetch and List select, which ADEV-947 left to converge on the detail pickers |
 | An "are you sure?" step | `components/ui/confirm-dialog.tsx` (`ConfirmDialog`, ADEV-159) | Never hand-roll a `fixed inset-0` overlay for a confirm. It brings the focus trap, Escape and the scrim, sits above the settings modal, and returns focus to what opened it. A dialog with fields uses `components/ui/dialog.tsx`, with `ABOVE_MODAL_LAYER` when it opens over settings |
+| Adding a task (the composer, ADEV-946) | `components/TaskComposer.tsx`, rules in `lib/task-composer.ts` | A surface passes a context (`{ surface, listId, projectId?, column? }`), never users, a permission gate or a key handler. Who may add here (`composerAccess`), who the assignee picker offers (`composerMembers`), the card's list/status, and the `#list` matcher (`listNameMatchesHashtag`, `lib/quick-add.ts`) live there. The bar's default priority/assignee is `composerDefaultsForDisplay` (also in `lib/task-composer.ts`), the display half of the write-side `applyTaskDefaultsWithPriority` |
+| A UI pattern that appears on more than one surface (the add-task input, task row, board card and column, field pickers, the task-options sheet, surface header, empty state) | One component or hook per pattern; the register and the tasks moving each pattern there are in [`specs/SHARED_PATTERNS.md`](./specs/SHARED_PATTERNS.md) | A surface passes where it is (surface, list or project, column), never how to behave (a gate, a member list, a default, a handler). No second component for a project, a board or a phone. What the pattern shows and does is astrid-core's answer where core has one: call `lib/core-rules/`, never keep a TypeScript copy. A file that still generates a contract fixture (ASTRID.md → *Cross-platform contracts*) is the source, not a copy: it changes here first and is deleted only once the fixture is core-owned |
 | List settings rendering | `components/TaskManager/MainContent/ListSettingsHost.tsx` | Keep layout variants behind the shared host |
 | Cross-platform behavior | [`PRODUCT_CONTRACT.md`](./PRODUCT_CONTRACT.md) | Update the contract when permissions, shared copy, or shared interaction behavior changes |
 | API wire behavior | [`API_CONTRACT.md`](./API_CONTRACT.md) | Update the stable contract instead of documenting shapes at call sites |
@@ -35,6 +37,16 @@ the hand-rolled-visibility rule.
 
 - `npm run check:reuse` is strict and fails on inline owner/admin checks,
   hardcoded add-task copy, and brand literals outside their canonical homes.
+- `npm run check:pattern-homes` (run by `check:reuse`, ADEV-949) is the check that sees
+  what the lexical rules cannot. `tests/rules/pattern-homes.json` holds two registers:
+  **single-home imports** (a UI pattern's internals, such as `QuickAdd` or
+  `priority-assignee-picker`, may be imported only from its home; today's outside importers
+  are an `allowed` budget that only goes down) and **core-rule shadows** (TypeScript files that
+  still re-decide a rule astrid-core answers; the count never rises, and a new `lib/` file whose
+  header points at `crates/astrid-rules` or says "canonical in astrid-core" must call
+  `lib/core-rules/`). Both fail in the other direction too: a budget that could be lower must be
+  lowered in the same change. `tests/rules/pattern-homes-check.test.ts` holds a failing and a
+  passing fixture for each rule.
 - ESLint's `no-restricted-syntax` rules are the machine-enforced source; the
   script is the human-readable rollup.
 - ESLint's `no-restricted-imports` keeps each vendor SDK (Upstash, Vercel Blob,
@@ -68,6 +80,10 @@ before declaring an abstraction absent.
 ## Change checklist
 
 1. Search for an existing helper, key, component, and contract before writing.
+   For anything a person sees or does, name the pattern and list every surface that shows it
+   ([`FIXALL_WORKFLOW.md`](./FIXALL_WORKFLOW.md) → *Fix the pattern, not the place*): fix it in
+   astrid-core if another client would need the same answer, else in the pattern's one component,
+   and on one surface only with a stated reason.
 2. Add missing behavior to its canonical home rather than introducing a parallel
    implementation.
 3. Update `PRODUCT_CONTRACT.md` when behavior or copy is shared with iOS/Mac.
