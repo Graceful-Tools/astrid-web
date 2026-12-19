@@ -87,6 +87,15 @@ npm run test:e2e:report
 - Session management
 - Error handling
 
+### Surface matrix (`surface-matrix-desktop`, `-ipad`, `-phone` projects, ADEV-982)
+`surface-matrix.spec.ts` runs once per device (all Chromium, one sign-in each) over the four centre
+surfaces: a list, a list's board, a project's list view and a project's board. Per surface it checks
+one sidebar reopen control, one gear and one funnel in one row, that each add field adds to its own
+list and column and nowhere else, and that a card's checkbox completes without opening details. It also
+checks the comment-attachment viewer, the board-state chips (against core's `board.json`), the messages
+pane and touch scrolling of list and project settings. `e2e/utils/surface-matrix.ts` lists the surfaces and
+add fields; `tests/rules/surface-matrix-names-every-surface.test.ts` fails when a new add field is not named.
+
 ### Signed-in journeys (`authenticated-ui` project)
 Each step is driven through the UI and then read back from `/api/v1`, so a pass
 means the change was saved, not just drawn.

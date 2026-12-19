@@ -59,6 +59,12 @@ export const AUTHENTICATED_UI_SPECS = [
  * (PLAYWRIGHT_AUTHENTICATED=1) or by joining a project, so the PR's own CI is the first run.
  */
 export const PENDING_E2E_SPECS: Record<string, string> = {}
+/** The devices e2e/surface-matrix.spec.ts runs on, one project (and one sign-in) each. */
+export const SURFACE_MATRIX_DEVICES = [
+  ['surface-matrix-desktop', 'Desktop Chrome'],
+  ['surface-matrix-ipad', 'iPad Pro 11 landscape'],
+  ['surface-matrix-phone', 'Pixel 5'],
+] as const
 const specPattern = (names: string[]) => new RegExp(`(^|/)(${names.join('|')})\\.spec\\.ts$`)
 
 /**
@@ -161,7 +167,16 @@ export default defineConfig({
         storageState: '.auth/user.json',
       },
       testMatch: specPattern(AUTHENTICATED_UI_SPECS),
-    }] : []),
+    },
+    // One spec, three devices (ADEV-982): the surfaces that refactors keep breaking, on a tablet
+    // and a phone, where every other signed-in spec above runs on Desktop Chrome only.
+    ...SURFACE_MATRIX_DEVICES.map(([name, device]) => ({
+      name,
+      // Chromium throughout (the runner installs only that): the iPad's viewport, touch and user
+      // agent are what the layout reads, not its engine.
+      use: { ...devices[device], defaultBrowserType: 'chromium' as const, storageState: '.auth/user.json' },
+      testMatch: /surface-matrix\.spec\.ts/,
+    }))] : []),
 
     // Layout-regression matrix: each project below pins a viewport that
     // exercises one of the layouts defined in lib/layout-detection.ts.
