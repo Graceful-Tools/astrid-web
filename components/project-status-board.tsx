@@ -3,6 +3,7 @@
 import { scrollBehavior } from "@/lib/design/reduced-motion"
 import { boardPageTarget, createWheelPager } from "@/lib/board-page-scroll"
 import React from "react"
+import { useHoldBoardColumnOnFocus } from "@/hooks/use-hold-board-column-on-focus"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { BoardCard } from "@/components/board-card"
 import { BoardColumn } from "@/components/board-column"
@@ -133,6 +134,8 @@ export function ProjectStatusBoard({
     openedOnInboxRef.current = projectId
     inbox.scrollIntoView?.({ behavior: "auto", block: "nearest", inline: "start" })
   }, [isOneColumn, projectId, hasColumns])
+
+  useHoldBoardColumnOnFocus(scrollRef, isOneColumn, hasColumns)
 
   // Wide layouts page: a horizontal wheel or trackpad swipe slides to the next
   // set of columns and snaps, instead of scrolling gradually (ADEV-287).
