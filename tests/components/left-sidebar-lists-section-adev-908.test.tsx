@@ -58,14 +58,31 @@ describe('ADEV-908: the Lists section', () => {
     expect(screen.getByText('Groceries')).toBeInTheDocument()
   })
 
-  it('ADEV-908: Add List is a "+" in the heading that opens the modal, even when collapsed', () => {
+  it('ADEV-908: Add List is a "+" in the heading that opens the modal', () => {
     render(<LeftSidebar {...props} />)
     const add = screen.getByTestId('sidebar-add-list')
     expect(add).toHaveAttribute('aria-label', 'Add List')
     expect(screen.queryByText('Add List')).toBeNull()
-    fireEvent.click(screen.getByTestId('sidebar-lists-toggle'))
     fireEvent.click(add)
     expect(props.setShowAddListModal).toHaveBeenCalledWith(true)
+  })
+
+  it('ADEV-968: hiding Lists also hides Add List, like iOS', () => {
+    render(<LeftSidebar {...props} />)
+    fireEvent.click(screen.getByTestId('sidebar-lists-toggle'))
+    expect(screen.queryByTestId('sidebar-add-list')).toBeNull()
+    fireEvent.click(screen.getByTestId('sidebar-lists-toggle')) // the flag store outlives a test
+  })
+
+  it('ADEV-968: Favorites collapses like Lists and is remembered per device', () => {
+    render(<LeftSidebar {...props} lists={[{ ...props.lists[0], id: 'f1', name: 'Starred', isFavorite: true }]} />)
+    const toggle = screen.getByTestId('sidebar-favorites-toggle')
+    expect(screen.getByText('Starred')).toBeInTheDocument()
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText('Starred')).toBeNull()
+    expect(window.localStorage.getItem('astrid.sidebarSectionHidden.favorites')).toBe('1')
+    fireEvent.click(toggle) // the flag store outlives a test
   })
 
   it('ADEV-909: the Lists "+" sits in the trailing icon column, with the chevron on the count slot width', () => {

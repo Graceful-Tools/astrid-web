@@ -8,11 +8,12 @@
 
 import { createPersistedFlagStore, type PersistedFlagStore } from "./persisted-flag-store"
 
-export type SidebarSectionId = "publicSharedLists" | "publicLists" | "lists"
+export type SidebarSectionId = "publicSharedLists" | "publicLists" | "lists" | "favorites"
 
 export const SIDEBAR_SECTION_HIDDEN_KEY_PREFIX = "astrid.sidebarSectionHidden."
 
 const stores: Record<SidebarSectionId, PersistedFlagStore> = {
+  favorites: createPersistedFlagStore(SIDEBAR_SECTION_HIDDEN_KEY_PREFIX + "favorites"),
   lists: createPersistedFlagStore(SIDEBAR_SECTION_HIDDEN_KEY_PREFIX + "lists"),
   publicSharedLists: createPersistedFlagStore(SIDEBAR_SECTION_HIDDEN_KEY_PREFIX + "publicSharedLists"),
   publicLists: createPersistedFlagStore(SIDEBAR_SECTION_HIDDEN_KEY_PREFIX + "publicLists"),
