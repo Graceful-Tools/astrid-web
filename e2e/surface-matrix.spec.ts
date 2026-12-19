@@ -1,0 +1,272 @@
+/**
+ * The surfaces that refactors keep breaking, on a desktop, an iPad and a phone (ADEV-982).
+ *
+ * Every other signed-in spec runs on Desktop Chrome, and the unit tests render one component alone,
+ * so neither can see a second surface drawing the same control, or a control missing from one
+ * surface. This asserts what a person does on each centre surface, never a class name. It runs in
+ * the `surface-matrix-*` projects (playwright.config.ts), one sign-in each.
+ *
+ * The bugs it would have caught: no sidebar button on a project's header, a doubled header, a
+ * floating add field on a board, a board add bar that added to the wrong list, a settings modal that
+ * would not scroll on an iPad, and closing a comment attachment closing the task.
+ */
+import { test, expect } from '@playwright/test'
+import type { APIRequestContext, ElementHandle, Page } from '@playwright/test'
+import { freshList, seedTask, postJson, readTask, row, detail } from './utils/v1-seed'
+import { gotoWithRetry } from './utils/test-helpers'
+import { SURFACES, type Surface } from './utils/surface-matrix'
+import boardFixture from '../packages/astrid-rules/fixtures/board.json'
+
+type Seed = { surface: Surface; listId: string; projectId: string | null; taskId: string; taskTitle: string }
+
+const isProject = (surface: Surface) => surface.startsWith('project')
+const isBoard = (surface: Surface) => surface.endsWith('board')
+
+/** A list holding one task, put in a project for every surface but the plain list. */
+async function seed(request: APIRequestContext, surface: Surface): Promise<Seed> {
+  const list = await freshList(request, `Matrix ${surface}`)
+  const taskTitle = `Seed ${surface} ${Date.now()}`
+  const task = await seedTask(request, [list.id], taskTitle)
+  let projectId: string | null = null
+  if (surface !== 'list') {
+    const { project } = await postJson<{ project: { id: string } }>(request, '/api/v1/projects/from-list', { listId: list.id })
+    projectId = project.id
+  }
+  return { surface, listId: list.id, projectId, taskId: task.id, taskTitle }
+}
+
+/** List, or board: the icon toggle on a wide header, the rotator that cycles list, messages, board elsewhere. */
+async function showView(page: Page, view: 'list' | 'board') {
+  const rotator = page.getByTestId('header-view-rotator').first()
+  if (await rotator.count()) {
+    for (let step = 0; step < 3; step++) {
+      const current = await rotator.getAttribute('data-current')
+      if (current === view) break
+      await rotator.click()
+      // The click returns before the header redraws, so wait for the step to land.
+      await expect(rotator).not.toHaveAttribute('data-current', current ?? '')
+    }
+    await expect(rotator).toHaveAttribute('data-current', view)
+    return
+  }
+  await page.getByTestId('header-list-board-toggle').click()
+  await page.getByTestId(`header-view-option-${view}`).click()
+}
+
+async function open(page: Page, s: Seed) {
+  await gotoWithRetry(page, s.projectId && isProject(s.surface) ? `/?project=${s.projectId}` : `/lists/${s.listId}`)
+  // A project is drawn once the projects have loaded, so wait for the board itself.
+  if (isProject(s.surface)) await expect(page.getByTestId('project-board')).toBeVisible()
+  await expect(funnel(page)).toBeVisible()
+  if (s.surface === 'list') return
+  await showView(page, isBoard(s.surface) ? 'board' : 'list')
+}
+
+/** The column ids the surface draws an add bar for, by the test id each surface gives its bars. */
+const barId = (s: Seed, column: string) => (isProject(s.surface) ? `project-board-add-${s.listId}-${column}` : `status-add-${column}`)
+
+const sidebarToggle = (page: Page, name: 'Show sidebar' | 'Hide sidebar') => page.getByRole('button', { name, exact: true })
+const gear = (page: Page) => page.getByRole('button', { name: /^(admin settings|project settings)$/i })
+const funnel = (page: Page) => page.getByRole('button', { name: /^sort & filters$/i })
+
+for (const surface of SURFACES) {
+  test.describe(`surface: ${surface}`, () => {
+    test(`the sidebar reopens from one control, and the header has one gear and one funnel (ADEV-982)`, async ({ page, request }) => {
+      const s = await seed(request, surface)
+      await open(page, s)
+
+      // One of each, in one row, on every surface and every device.
+      await expect(gear(page)).toHaveCount(1)
+      await expect(funnel(page)).toHaveCount(1)
+      const [gearBox, funnelBox] = [await gear(page).boundingBox(), await funnel(page).boundingBox()]
+      expect(Math.abs((gearBox?.y ?? 0) - (funnelBox?.y ?? 100))).toBeLessThan(8)
+
+      // A phone has a drawer, not a collapsible rail.
+      if ((await sidebarToggle(page, 'Hide sidebar').count()) === 0) {
+        await expect(sidebarToggle(page, 'Show sidebar')).toHaveCount(0)
+        return
+      }
+      await expect(sidebarToggle(page, 'Show sidebar')).toHaveCount(0)
+      await sidebarToggle(page, 'Hide sidebar').click()
+      await expect(sidebarToggle(page, 'Hide sidebar')).toHaveCount(0)
+      await expect(sidebarToggle(page, 'Show sidebar')).toHaveCount(1)
+      await sidebarToggle(page, 'Show sidebar').click()
+      await expect(sidebarToggle(page, 'Hide sidebar')).toHaveCount(1)
+      await expect(sidebarToggle(page, 'Show sidebar')).toHaveCount(0)
+    })
+
+    test(`an add field adds to this surface's list and column, and nowhere else (ADEV-982)`, async ({ page, request }) => {
+      const s = await seed(request, surface)
+      const other = await freshList(request, `Matrix other ${surface}`)
+      await open(page, s)
+      const title = `Typed ${surface} ${Date.now()}`
+
+      if (isBoard(surface)) {
+        const field = page.getByTestId(barId(s, 'ready')).locator('textarea, input').first()
+        await field.fill(title)
+        await field.press('Enter')
+      } else {
+        const field = page.getByPlaceholder(/^Add (a )?task/i).locator('visible=true').first()
+        await field.fill(title)
+        await field.press('Enter')
+      }
+
+      await expect.poll(async () => {
+        const created = await listTitles(request, s.listId)
+        return created.includes(title)
+      }).toBe(true)
+      expect(await listTitles(request, other.id)).not.toContain(title)
+      const made = await findTask(request, s.listId, title)
+      expect(made.lists.map(l => l.id)).toEqual([s.listId])
+      if (isBoard(surface)) {
+        const column = page.getByTestId('project-status-board').or(page.getByTestId('project-board')).first()
+        await expect(column.getByText(title)).toHaveCount(1)
+      } else {
+        await expect(row(page, title)).toHaveCount(1)
+      }
+    })
+
+    test(`a task opens its details, and a card's checkbox completes without opening them (ADEV-982)`, async ({ page, request }) => {
+      const s = await seed(request, surface)
+      await open(page, s)
+
+      if (isBoard(surface)) {
+        const card = page.locator(`[data-testid$="${s.taskId}"], [data-task-id="${s.taskId}"]`).first()
+        await expect(card).toBeVisible()
+        await card.getByRole('checkbox').first().click()
+        await expect.poll(async () => (await readTask(request, s.taskId))?.completed).toBe(true)
+        await expect(detail(page)).toHaveCount(0)
+        return
+      }
+      await row(page, s.taskTitle).click()
+      await expect(detail(page)).toBeVisible()
+      await expect(page.getByTestId('task-detail-title')).toBeVisible()
+    })
+  })
+}
+
+test.describe('task details', () => {
+  // The app's service worker answers these fetches itself, out of page.route's reach.
+  test.use({ serviceWorkers: 'block' })
+
+  test('opening and closing a comment attachment leaves the details open (ADEV-883)', async ({ page, request }) => {
+    const s = await seed(request, 'list')
+    const comment = await postJson<{ comment: { id: string } }>(request, `/api/v1/tasks/${s.taskId}/comments`, { content: 'Look at this' })
+    const file = { id: 'matrix-file', originalName: 'matrix.png', mimeType: 'image/png', fileSize: 70 }
+    const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='
+    await page.route(`**/api/v1/secure-files/${file.id}?info=true`, route =>
+      route.fulfill({ json: { url: png, fileName: file.originalName, mimeType: file.mimeType, fileSize: file.fileSize, expiresIn: 0 } }))
+    // Blob storage is not there to upload to, so give the stored comment a file as the server sends
+    // one: wherever the app reads the comment from, it gets the attachment.
+    const withFile = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(withFile)
+      if (value && typeof value === 'object') {
+        const node = value as Record<string, unknown>
+        const mapped = Object.fromEntries(Object.entries(node).map(([key, child]) => [key, withFile(child)]))
+        return node.id === comment.comment.id ? { ...mapped, secureFiles: [file] } : mapped
+      }
+      return value
+    }
+    await page.route(/\/api\/v1\/tasks[/?]/, async route => {
+      if (route.request().method() !== 'GET') return route.fallback()
+      const response = await route.fetch()
+      if (!response.headers()['content-type']?.includes('json')) return route.fulfill({ response })
+      return route.fulfill({ response, json: withFile(await response.json()) })
+    })
+
+    await open(page, s)
+    await row(page, s.taskTitle).click()
+    await expect(detail(page)).toBeVisible()
+    // The comment shows in the thread and in the activity list: either opens the viewer.
+    const thumbnail = detail(page).getByAltText(file.originalName).filter({ visible: true }).first()
+    // Forced: a one-pixel test picture never settles as "stable", and the click is still a real one.
+    await thumbnail.click({ force: true })
+    const viewer = page.getByRole('dialog', { name: file.originalName })
+    await expect(viewer).toBeVisible()
+    // Dismiss it the way a person does: a tap on the backdrop, outside the picture.
+    await page.mouse.click(4, 4)
+    await expect(viewer).toHaveCount(0)
+    await expect(detail(page)).toBeVisible()
+  })
+
+  test('the board state picker shows the columns core says a board has', async ({ page, request }) => {
+    const s = await seed(request, 'project-list')
+    await open(page, s)
+    await row(page, s.taskTitle).click()
+    await expect(detail(page)).toBeVisible()
+    const expected = boardFixture.configurations[0].columns.map(column => column.id).filter(id => id !== boardFixture.virtualDoneColumnId)
+    const shown = await detail(page).locator('[data-testid^="task-detail-board-state-"]').evaluateAll(
+      chips => chips.map(chip => chip.getAttribute('data-testid')!.replace('task-detail-board-state-', '')),
+    )
+    expect([...shown].sort()).toEqual([...expected].sort())
+  })
+})
+
+test.describe('panes and settings', () => {
+  test('the messages pane hides and shows where the layout offers it (ADEV-966)', async ({ page, request }) => {
+    const s = await seed(request, 'list')
+    await open(page, s)
+    const hide = page.getByRole('button', { name: 'Hide messages', exact: true })
+    if ((await hide.count()) === 0) {
+      // A phone reaches messages by cycling the header view instead.
+      await showView(page, 'list')
+      await expect(page.getByRole('button', { name: 'Show messages', exact: true })).toHaveCount(1)
+      return
+    }
+    await hide.click()
+    await expect(hide).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Show messages', exact: true })).toHaveCount(1)
+    await page.getByRole('button', { name: 'Show messages', exact: true }).click()
+    await expect(hide).toHaveCount(1)
+  })
+
+  for (const surface of ['list', 'project-board'] as const) {
+    test(`${surface} settings scroll by touch (ADEV-982)`, async ({ page, request }) => {
+      const s = await seed(request, surface)
+      // Short enough that no settings body fits, so the body has to scroll.
+      const viewport = page.viewportSize()!
+      await page.setViewportSize({ width: viewport.width, height: 420 })
+      await open(page, s)
+      await gear(page).click()
+      const card = page.getByTestId('settings-modal-card').or(page.getByTestId('project-settings-dialog')).first()
+      await expect(card).toBeVisible()
+
+      const scroller = await card.evaluateHandle(root => {
+        const candidates = [root, ...root.querySelectorAll<HTMLElement>('*')]
+        return candidates.find(el => {
+          const overflow = getComputedStyle(el).overflowY
+          return (overflow === 'auto' || overflow === 'scroll') && el.scrollHeight > el.clientHeight + 20
+        }) ?? null
+      })
+      const element = scroller.asElement() as ElementHandle<HTMLElement> | null
+      expect(element, 'the settings body has nothing to scroll at 420px tall').not.toBeNull()
+      const box = (await element!.boundingBox())!
+      // A finger drag, as a touch screen sends it (a wheel or scrollTo would scroll a body no finger can).
+      const client = await page.context().newCDPSession(page)
+      const x = Math.round(box.x + box.width / 2)
+      const y = Math.round(box.y + box.height / 2)
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      for (let step = 1; step <= 10; step++) {
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - step * 15 }] })
+      }
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+      await expect.poll(() => element!.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
+    })
+  }
+})
+
+async function listTitles(request: APIRequestContext, listId: string): Promise<string[]> {
+  return (await listTasksOf(request, listId)).map(task => task.title)
+}
+
+async function listTasksOf(request: APIRequestContext, listId: string) {
+  const response = await request.get(`/api/v1/tasks?listId=${listId}`)
+  expect(response.ok()).toBeTruthy()
+  return ((await response.json()) as { tasks: Array<{ id: string; title: string; lists: Array<{ id: string }> }> }).tasks
+}
+
+async function findTask(request: APIRequestContext, listId: string, title: string) {
+  const task = (await listTasksOf(request, listId)).find(candidate => candidate.title === title)
+  expect(task, `no task titled ${title} in the list`).toBeTruthy()
+  return task!
+}

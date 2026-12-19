@@ -8,7 +8,7 @@ import { ChatToggle } from "@/components/chat/ChatToggle"
 import { useTranslations } from "@/lib/i18n/client"
 import { isSystemListId } from "@/lib/list-permissions"
 import { useSelectedProjectName } from "@/hooks/use-selected-project"
-import { ListSettingsButton, ListSortFiltersButton, ListViewToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
+import { ListSettingsButton, ListSortFiltersButton } from "@/components/TaskManager/MainContent/ListHeaderActions"
 import { useProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { useMyTasksPreferences } from "@/hooks/useMyTasksPreferences"
 import { getMyTasksFilterText, getPriorityColorClass } from "@/lib/task-manager-utils"
@@ -315,9 +315,13 @@ export function TaskManagerHeader({
   // a single icon stepping list → messages → board, as on iPhone (AWTD-1183);
   // on wider screens it's the legacy List/Board toggle with a separate
   // ChatToggle icon.
+  // An open project has the one view toggle too (ADEV-982): its list/board state steps the same
+  // control, so a phone shows one rotator (list → messages → board) rather than this one beside
+  // the project's own.
+  const projectHasBoardToggle = Boolean(projectName && projectActions)
   const headerToggle = getHeaderViewToggle({
     isOneColumn: isMobile,
-    hasProjectBoard,
+    hasProjectBoard: hasProjectBoard || projectHasBoardToggle,
     chatAvailable: Boolean(onToggleActivePanel),
     activeView,
     isSearching: Boolean(mobileSearchMode || (searchValue || '').trim()),
@@ -327,13 +331,13 @@ export function TaskManagerHeader({
   // hamburger header renders exactly what it used to.
   const taskViewToggleProps = {
     isOneColumn: isMobile,
-    hasProjectBoard,
+    hasProjectBoard: hasProjectBoard || projectHasBoardToggle,
     chatAvailable: Boolean(onToggleActivePanel),
     activeView,
     isSearching: Boolean(mobileSearchMode || (searchValue || '').trim()),
     activePanel,
-    taskViewMode,
-    onTaskViewModeChange,
+    taskViewMode: projectActions && projectName ? projectActions.viewMode : taskViewMode,
+    onTaskViewModeChange: projectActions && projectName ? projectActions.onViewModeChange : onTaskViewModeChange,
     onToggleActivePanel,
   }
 
@@ -431,7 +435,6 @@ export function TaskManagerHeader({
                 this second one would be a duplicate there. */}
             {projectName && projectActions && activeView === 'list' && (
               <>
-                <ListViewToggle hasProjectBoard taskViewMode={projectActions.viewMode} onTaskViewModeChange={projectActions.onViewModeChange} isSearching={false} />
                 <ListSortFiltersButton filtersOn={projectActions.filtersOn} onOpen={projectActions.openSortFilters} />
                 {projectActions.openSettings && (
                   <ListSettingsButton list={null} label={t('projectMode.boardSettings')} onOpen={projectActions.openSettings} />
