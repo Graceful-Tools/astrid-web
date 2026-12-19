@@ -84,3 +84,16 @@ describe('ADEV-836 sidebar matches iOS', () => {
     expect(footer).toContain('data-testid="sidebar-gear"')
   })
 })
+
+// ADEV-964: a list's picture was shrunk to a 12 px dot-size and read as missing.
+describe('ADEV-964 list image in the sidebar', () => {
+  it('shows the list picture at a visible size in the icon column', () => {
+    const { container } = render(
+      <ListItem list={{ ...list, imageUrl: 'https://example.com/pic.png' }} selectedListId="other" isMobile={false} taskCount={4} onClick={vi.fn()} />
+    )
+    const img = container.querySelector('img') as HTMLImageElement
+    expect(img.getAttribute('src')).toBe('https://example.com/pic.png')
+    expect(img.className).toContain('w-5')
+    expect(img.className).not.toContain('w-3')
+  })
+})
