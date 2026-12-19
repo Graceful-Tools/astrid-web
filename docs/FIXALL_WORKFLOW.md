@@ -661,6 +661,14 @@ to **new work and to fixes**, in every repo.
    with fixtures, a token or a string. If core already answers it, call core and delete the local
    copy; never fix the copy. If core does not answer it yet, the core change is its own task and the
    client task waits on it (*astrid-core is worked by web and iOS*, below).
+   **One exception, until fixture ownership moves:** a web TypeScript file that still generates a
+   contract fixture (`board.json` from `lib/project-status.ts`, `leading-control.json` from
+   `lib/task-leading-control.ts`; the table is ASTRID.md → *Cross-platform contracts*) is the
+   rule's source, not a copy. Change it in web first, regenerate the fixture in the same PR, and
+   let core follow. Delete it only after the fixture is core-owned (`CORE_OWNED` in
+   `scripts/export-contract-fixtures.ts`) and the steps in
+   [`architecture/CORE_RULES_FALLBACK_RETIREMENT.md`](./architecture/CORE_RULES_FALLBACK_RETIREMENT.md)
+   are done.
 3. **Is there one component for this pattern on this platform?** If yes, fix it there, and every
    surface gets the fix. If the surfaces each have their own, or share a component but each pass it
    different behaviour, **that is the bug**: make the one component first, then fix it once.
