@@ -215,6 +215,7 @@ export function LeftSidebar({
 
   // Desktop only: the mobile / 2-column drawer has its own hamburger (AWTD-1163).
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
+  const [favoritesHidden, toggleFavorites] = useSidebarSectionHidden("favorites")
   const [listsHidden, toggleLists] = useSidebarSectionHidden("lists")
   const [publicSharedHidden,togglePublicShared] = useSidebarSectionHidden("publicSharedLists")
   const [publicListsHidden, togglePublicLists] = useSidebarSectionHidden("publicLists")
@@ -323,11 +324,17 @@ export function LeftSidebar({
 
             {/* Favorites */}
             {lists.some(list => list.isFavorite) && (
-              <div className={`${SECTION_HEADER} pt-3 pb-1 px-2`}>
-                {t("navigation.favorites")}
+              <div className="pt-3">
+                <SidebarSectionHeader
+                  title={t("navigation.favorites")}
+                  hidden={favoritesHidden}
+                  onToggle={toggleFavorites}
+                  testId="sidebar-favorites-toggle"
+                  typographyClassName={SECTION_HEADER}
+                />
               </div>
             )}
-            {lists
+            {!favoritesHidden && lists
               .filter(list => list.isFavorite)
               .filter((list, index, self) => {
                 // Deduplicate lists by ID (keep first occurrence)
@@ -384,7 +391,7 @@ export function LeftSidebar({
             onToggle={toggleLists}
             testId="sidebar-lists-toggle"
             typographyClassName={SECTION_HEADER}
-            action={
+            action={listsHidden ? undefined : (
               <Button
                 size="sm"
                 className="h-5 w-5 shrink-0 rounded-md bg-brand p-0 text-brand-foreground hover:bg-brand-hover"
@@ -395,7 +402,7 @@ export function LeftSidebar({
               >
                 <Plus className="h-3.5 w-3.5" />
               </Button>
-            }
+            )}
           />
           {!listsHidden && (
           <div className="space-y-1">
