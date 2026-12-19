@@ -73,6 +73,29 @@ describe('core-rule shadows (ADEV-949)', () => {
   })
 })
 
+describe('surface lists (ADEV-983)', () => {
+  const mounted: PatternHomesRegister = {
+    ...register,
+    patterns: [{ ...register.patterns[0], mounts: { entry: ['components/composer'], surfaces: ['components/list.tsx'] } }],
+  }
+  const list = file('components/list.tsx', "import { C } from './composer'")
+  const doc = 'List: components/list.tsx'
+
+  it('fails a component that gains a mount the table does not name', () => {
+    const problems = run([legacy, shadow, list, file('components/new-header.tsx', "import { C } from '@/components/composer'")], mounted)
+    expect(problems.some((p) => p.includes('components/new-header.tsx') && p.includes('surface table'))).toBe(true)
+  })
+
+  it('fails a surface that stopped mounting, and one the doc does not name', () => {
+    expect(run([legacy, shadow, file('components/list.tsx', 'export {}')], mounted).join('\n')).toContain('no longer mounts')
+    expect(checkPatternHomes(mounted, [legacy, shadow, list], () => true, 'nothing here').join('\n')).toContain('does not name it')
+  })
+
+  it('passes when every mount is named', () => {
+    expect(checkPatternHomes(mounted, [legacy, shadow, list], () => true, doc)).toEqual([])
+  })
+})
+
 describe('the real register', () => {
   it('is green on this tree', () => {
     const files: SourceFile[] = []
@@ -90,6 +113,7 @@ describe('the real register', () => {
       if (existsSync(join(process.cwd(), dir))) walk(dir)
     }
     const real = JSON.parse(readFileSync(join(process.cwd(), 'tests/rules/pattern-homes.json'), 'utf8')) as PatternHomesRegister
-    expect(checkPatternHomes(real, files, (p) => existsSync(join(process.cwd(), p)))).toEqual([])
+    const doc = readFileSync(join(process.cwd(), 'docs/specs/SHARED_PATTERNS.md'), 'utf8')
+    expect(checkPatternHomes(real, files, (p) => existsSync(join(process.cwd(), p)), doc)).toEqual([])
   })
 })

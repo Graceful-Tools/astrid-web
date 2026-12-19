@@ -314,6 +314,26 @@ connected, so use Playwright against a dev server instead: render the component 
 route under `app/[locale]/`, screenshot it, and **measure the DOM** rather than trusting your
 eye. Delete the scaffolding afterwards and confirm `git status` is clean.
 
+**A task that changes anything a person sees attaches screenshots to the task before handoff
+(ADEV-983).** Predeploy and CI run no browser, so "passed predeploy" says nothing about how it looks.
+
+```bash
+npm run build:next && npm run playwright:setup:ci-auth
+npm run ui:shots -- /lists/<id> /projects/<id> --task ADEV-123 --caption "after"
+```
+
+`ui:shots` signs in against a local production build, shoots each route at phone (390), iPad
+(1024) and desktop (1440) with the sidebar open and collapsed, and attaches the PNGs with
+`scripts/upload-task-attachment.ts`. `--sidebar open|collapsed|both`, `--widths phone,ipad,desktop`
+and `--out <dir>` narrow it; without `--task` the files stay in `.agent-output/ui-shots`.
+
+- One shot per surface the pattern appears on (the table in `docs/specs/SHARED_PATTERNS.md` §4b),
+  not the one the task names. A replacement of call sites attaches **before** (run it on `main`) and
+  **after**. A fix to a fix re-shoots the original report's screenshot, not only the new symptom.
+- The handoff says which surfaces were looked at and which were not.
+- **Review holds a visible change whose task has no screenshots** (FIXALL_WORKFLOW.md → *Fix the
+  pattern, not the place* → *Looking, choosing and testing*).
+
 Two traps worth knowing: a folder starting with `_` is a Next private folder and will 404, and
 swapping files under a running dev server corrupts its HMR state — restart it rather than
 debugging the 500.
