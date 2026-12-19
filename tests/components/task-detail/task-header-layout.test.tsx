@@ -103,6 +103,25 @@ describe('TaskHeader layout (cc76307c)', () => {
   })
 })
 
+describe('long title stays bounded (ADEV-978)', () => {
+  const long = 'astrid-core: the browser build answers the shell rules web re-decides '.repeat(20)
+
+  it('caps the title height and scrolls inside it when viewing', () => {
+    renderHeader({ task: { ...task, title: long }, tempTitle: long })
+    const title = screen.getByTestId('task-detail-title')
+    expect(title.className).toContain('max-h-')
+    expect(title.className).toContain('overflow-y-auto')
+  })
+
+  it('does the same while editing, instead of clipping with overflow-hidden', () => {
+    renderHeader({ editingTitle: true, tempTitle: long })
+    const input = screen.getByTestId('task-detail-title-input')
+    expect(input.className).toContain('max-h-')
+    expect(input.className).toContain('overflow-y-auto')
+    expect(input.className).not.toContain('overflow-hidden')
+  })
+})
+
 /**
  * Task dcbbb0fa item 3 — full-screen task details.
  */
