@@ -6,6 +6,7 @@ import {
   type RecentlyCompletedWindow,
 } from '@/lib/recently-completed-window'
 import { priorityTextClass } from '@/lib/design/priority'
+import { priorityGlyph } from '@/lib/priority-glyph'
 import { isInMyTasksScope } from '@/lib/my-tasks-scope'
 import { coreDueDateWindow } from '@/lib/date-filter-utils'
 
@@ -156,15 +157,9 @@ export function getMyTasksFilterText(filters: {
     const sortedPriorities = [...filterPriority].sort((a, b) => b - a)
 
     // Convert priority numbers to symbols
-    const priorityMarks = sortedPriorities.map(p => {
-      switch (p) {
-        case 3: return '!!!'
-        case 2: return '!!'
-        case 1: return '!'
-        case 0: return '○' // Priority 0 shows as ○
-        default: return ''
-      }
-    }).filter(mark => mark !== '')
+    const priorityMarks = sortedPriorities
+      .filter(p => p >= 0 && p <= 3)
+      .map(priorityGlyph)
 
     if (priorityMarks.length > 0) {
       priorityText = `${priorityMarks.join(' ')} Only`

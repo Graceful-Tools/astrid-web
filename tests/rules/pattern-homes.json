@@ -10,10 +10,10 @@
     },
     {
       "id": "field-pickers",
-      "description": "the priority/assignee field picker",
+      "description": "the priority/assignee field picker; a task that exists opens it through components/task-options-sheet.tsx only (ADEV-947)",
       "internals": ["components/priority-assignee-picker"],
-      "home": ["components/priority-assignee-picker.tsx", "components/task-detail.tsx", "components/task-detail/"],
-      "allowed": ["components/TaskManager/lazy-panels.tsx", "components/project-status-board.tsx", "components/projects/ProjectBoard.tsx"]
+      "home": ["components/priority-assignee-picker.tsx", "components/task-options-sheet.tsx"],
+      "allowed": ["components/TaskManager/lazy-panels.tsx"]
     }
   ],
   "coreRuleShadows": {

@@ -29,6 +29,7 @@ import type { User, TaskList } from '@/types/task'
 import { useTranslations } from "@/lib/i18n/client"
 import { getPriorityColor } from "@/lib/task-leading-control"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
+import { getInitials } from '@/lib/initials'
 import { CheckboxArt } from '@/components/task-checkbox-art'
 import { askNewTaskDefaults } from '@/lib/composer-core'
 import { composerAssigneeFor } from '@/lib/task-composer'
@@ -240,14 +241,6 @@ export function QuickAdd({
     textareaRef.current?.focus()
   }, [])
 
-  // Get initials for avatar fallback
-  const getInitials = (name?: string | null, email?: string) => {
-    if (name) {
-      return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    }
-    return email?.charAt(0).toUpperCase() || '?'
-  }
-
   const priorityColor = getPriorityColor(selectedPriority)
 
   const isFixedBottom = placement === 'fixed-bottom'
@@ -307,7 +300,7 @@ export function QuickAdd({
                 >
                   <AvatarImage src={selectedAssignee.image || undefined} alt={selectedAssignee.name || t('tasks.assignee')} />
                   <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))] rounded-[24%]">
-                    {getInitials(selectedAssignee.name, selectedAssignee.email)}
+                    {getInitials(selectedAssignee.name || selectedAssignee.email)}
                   </AvatarFallback>
                 </Avatar>
               )}

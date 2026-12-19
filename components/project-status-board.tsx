@@ -23,9 +23,9 @@ import {
   getTaskProjectColumnId,
   resolveProjectColumnMove,
 } from "@/lib/project-status"
-import { PriorityAssigneePicker } from "@/components/priority-assignee-picker"
+import { TaskOptionsSheet } from "@/components/task-options-sheet"
+import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
-import { isSomeoneElsesTask } from "@/lib/task-leading-control"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
 import { useQuickAddListPicker } from "@/hooks/use-quick-add-list-picker"
 import { defaultBoardRowListIds } from "@/lib/project-board-rows"
@@ -427,10 +427,7 @@ export function ProjectStatusBoard({
                      unassigned card's "U" asks before completing in the
                      control itself (ADEV-56). */
                   onOpenOptions={
-                    isSomeoneElsesTask({
-                      assigneeId: task.assigneeId,
-                      currentUserId: currentUser?.id,
-                    })
+                    taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
                       ? () => setOptionsTaskId(task.id)
                       : undefined
                   }
@@ -459,39 +456,18 @@ export function ProjectStatusBoard({
         const task = boardTasks.find(candidate => candidate.id === optionsTaskId)
         if (!task) return null
         return (
-          <PriorityAssigneePicker
+          <TaskOptionsSheet
+            task={task}
             isOpen
             onClose={() => setOptionsTaskId(null)}
-            onSelect={(priority, assignee) => {
-              onUpdateTask({
-                ...task,
-                priority: priority as Task['priority'],
-                assigneeId: assignee?.id ?? null,
-                assignee: assignee ?? null,
-              })
-              setOptionsTaskId(null)
-            }}
-            selectedPriority={task.priority}
-            selectedAssignee={task.assignee ?? null}
-            assigneeId={task.assigneeId ?? null}
-            unassign={{ task, apply: onUpdateTask }}
-            availableUsers={[]}
-            taskId={task.id}
-            listIds={(task.lists || []).map(list => list.id)}
             currentUser={currentUser ?? undefined}
-            statusColumns={columns}
-            selectedColumnId={getTaskProjectColumnId(task, columns)}
-            onStatusSelect={columnId => {
+            boardColumns={columns}
+            onUpdateTask={onUpdateTask}
+            onMoveToColumn={columnId => {
               const column = columns.find(candidate => candidate.id === columnId)
               if (column) moveTaskToColumn(task.id, column)
-              setOptionsTaskId(null)
             }}
-            completed={Boolean(task.completed)}
-            repeating={task.repeating !== 'never'}
-            onToggleComplete={() => {
-              onUpdateTask({ ...task, completed: !task.completed })
-              setOptionsTaskId(null)
-            }}
+            onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
           />
         )
       })()}

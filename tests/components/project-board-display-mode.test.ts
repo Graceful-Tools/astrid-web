@@ -49,7 +49,8 @@ describe('the project board has no project layout any more (ADEV-56)', () => {
   it("opens the options sheet from someone else's card (AWTD-877)", () => {
     // The only route to reassign, reprioritise or complete-with-confirmation.
     // The compact-mode half of this condition went with the layout.
-    expect(src).toMatch(/onOpenOptions=\{\s*isSomeoneElsesTask\(\{/)
+    // The gate is the one every surface asks (ADEV-947); a card says only that it is a card.
+    expect(src).toMatch(/onOpenOptions=\{\s*taskOptionsSheetOpens\(\{ task, currentUserId: currentUser\?\.id, surface: 'boardCard' \}\)/)
   })
 })
 
@@ -57,8 +58,8 @@ describe("the sheet gets the board's own columns (task ffa5bbb5)", () => {
   it('passes the project columns, so custom states appear', () => {
     expect(
       src,
-      'statusColumns must come from the board\'s getProjectBoardColumns memo',
-    ).toMatch(/statusColumns=\{columns\}/)
+      'the sheet\'s columns must come from the board\'s getProjectBoardColumns memo',
+    ).toMatch(/boardColumns=\{columns\}/)
   })
 
   it('does NOT fall back to the projectless column set', () => {

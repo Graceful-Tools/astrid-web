@@ -25,6 +25,12 @@ function PanelLoadingFallback({ modal = false }: { modal?: boolean }) {
  * only on a tap (ADEV-71: the two-step completion it now carries took the list routes past the
  * initial-JS ceiling). Closed, it draws nothing, so it needs no loading fallback.
  */
+export const LazyTaskOptionsSheet = dynamic(
+  () => import("../task-options-sheet").then(module => module.TaskOptionsSheet),
+  { ssr: false, loading: () => null },
+)
+
+/** The same sheet as quick add opens it, for a task that does not exist yet. */
 export const LazyPriorityAssigneePicker = dynamic(
   () => import("../priority-assignee-picker").then(module => module.PriorityAssigneePicker),
   { ssr: false, loading: () => null },

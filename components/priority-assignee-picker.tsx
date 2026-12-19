@@ -20,6 +20,8 @@ import { PriorityRowIcon } from "@/components/task-detail/TaskDetailPriorityRow"
 import { QuickAddListMenu } from "@/components/quick-add-list-menu"
 import type { QuickAddListPicker } from "@/lib/quick-add"
 import { apiGet } from "@/lib/api"
+import { PriorityPicker } from "@/components/ui/priority-picker"
+import { getInitials } from "@/lib/initials"
 
 interface PriorityAssigneePickerProps {
   isOpen: boolean
@@ -100,15 +102,6 @@ interface PriorityAssigneePickerProps {
   dueDate?: Date | null
   onDueDateChange?: (due: Date | null) => void
 }
-
-// Colours come from the design tokens (lib/design/priority.ts): one per
-// priority, the same the row's leading control draws.
-const PRIORITY_OPTIONS = [
-  { value: 0, label: '○' },
-  { value: 1, label: '!' },
-  { value: 2, label: '!!' },
-  { value: 3, label: '!!!' },
-] as const
 
 /** `YYYY-MM-DD` of a local calendar day, the value an `<input type="date">` takes. */
 function localDayValue(day: Date): string {
@@ -259,14 +252,6 @@ export function PriorityAssigneePicker({
     onSelect(tempPriority, user)
   }, [onSelect, tempPriority])
 
-  // Get initials for avatar fallback
-  const getInitials = (name?: string | null, email?: string) => {
-    if (name) {
-      return name.split(' ').map(n => n[0]).join('').toUpperCase().slice(0, 2)
-    }
-    return email?.charAt(0).toUpperCase() || '?'
-  }
-
   // Use fetched users (list members + AI agents) if available, fallback to availableUsers
   const allUsers = React.useMemo(() => {
     // If we have fetched users from API, use those (they're list-specific)
@@ -326,31 +311,12 @@ export function PriorityAssigneePicker({
   const stopLeaking = (event: React.MouseEvent) => event.stopPropagation()
 
   const priorityButtons = (
-    <div className="flex gap-3">
-      {PRIORITY_OPTIONS.map((option) => {
-        const isSelected = tempPriority === option.value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => handlePrioritySelect(option.value)}
-            /* A rounded SQUARE, not a stretched bar (task 8599e136).
-               `flex-1` made each option as wide as a quarter of the
-               screen; a priority chip carries one or three characters
-               and reads better as a fixed square. */
-            className={`h-12 w-12 rounded-xl flex items-center justify-center font-medium text-lg transition-all duration-fast active:scale-95 ${
-              isSelected
-                ? `${priorityFillClass(option.value)} text-white`
-                : `bg-transparent border-2 ${priorityOutlineClass(option.value)}`
-            }`}
-            aria-label={t('tasks.priorityLevel', { level: String(option.value) })}
-            aria-pressed={isSelected}
-          >
-            {option.label}
-          </button>
-        )
-      })}
-    </div>
+    <PriorityPicker
+      variant="sheet"
+      value={tempPriority}
+      onChange={handlePrioritySelect}
+      choiceLabel={priority => t('tasks.priorityLevel', { level: String(priority) })}
+    />
   )
 
   const assigneeList = (
@@ -392,7 +358,7 @@ export function PriorityAssigneePicker({
               <Avatar className="w-9 h-9 grayscale">
                 <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
                 <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                  {getInitials(user.name, user.email)}
+                  {getInitials(user.name || user.email)}
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 text-left min-w-0">
@@ -423,7 +389,7 @@ export function PriorityAssigneePicker({
             <Avatar className="w-9 h-9">
               <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
               <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                {getInitials(user.name, user.email)}
+                {getInitials(user.name || user.email)}
               </AvatarFallback>
             </Avatar>
             <div className="flex-1 text-left min-w-0">
