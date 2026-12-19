@@ -1,11 +1,9 @@
 /**
  * @vitest-environment jsdom
  *
- * ADEV-847 (ADEV-842 follow-up): with the desktop sidebar collapsed, its "Show sidebar" toggle sat
- * ahead of the list picture inside `.desktop-list-header-row`, pushing the picture off the checkbox
- * column and the title off the text column. As on iPad, where the sidebar button is in the toolbar
- * above the title, the toggle now has its own line above the header row, inset like the row so its
- * glyph centres over the checkboxes, and the row's picture and title stay put either way.
+ * ADEV-965 (reverses ADEV-847): with the desktop sidebar collapsed, its "Show sidebar" toggle leads
+ * the list header row, so the list picture and title shift right to make room instead of down onto
+ * a line of their own.
  */
 import { describe, it, expect, beforeEach } from 'vitest'
 import { readFileSync } from 'node:fs'
@@ -25,14 +23,13 @@ function rule(selector: string): string {
   return match[1]
 }
 
-/** The JSX of each `.desktop-list-header-row` element, from its opening tag to its `</div>`. */
+/** The JSX of each `.desktop-list-header-row`, from its opening tag to the title column. */
 function headerRows(source: string): string[] {
   const rows: string[] = []
   let from = 0
   for (;;) {
     const start = source.indexOf('desktop-list-header-row', from)
     if (start < 0) return rows
-    // the row's leading content: everything up to the title column that follows the picture
     const end = source.indexOf('text-left flex-1 min-w-0', start)
     rows.push(source.slice(start, end < 0 ? undefined : end))
     from = start + 1
@@ -44,38 +41,29 @@ beforeEach(() => {
   act(() => setSidebarCollapsed(false))
 })
 
-describe('ADEV-847: the collapsed-sidebar toggle does not push the list header off its columns', () => {
-  it('keeps the toggle out of both desktop header rows (list and system list)', () => {
+describe('ADEV-965: the collapsed-sidebar toggle shifts the list header right, not down', () => {
+  it('leads both desktop header rows (list and system list), ahead of the picture', () => {
     const rows = headerRows(mainContent)
     expect(rows.length).toBeGreaterThanOrEqual(2)
     for (const row of rows) {
-      expect(row).not.toContain('<ListHeaderSidebarToggle')
+      expect(row).toContain('<ListHeaderSidebarToggle')
+      const picture = Math.max(row.indexOf('<ListHeaderImage'), row.indexOf('list-header-picture'))
+      expect(row.indexOf('<ListHeaderSidebarToggle')).toBeLessThan(picture)
     }
   })
 
-  it('renders the toggle once, above the header rows', () => {
-    const uses = mainContent.match(/<ListHeaderSidebarToggle\b/g) ?? []
-    expect(uses).toHaveLength(1)
-    expect(mainContent.indexOf('<ListHeaderSidebarToggle')).toBeLessThan(mainContent.indexOf('desktop-list-header-row'))
-  })
-
-  it('draws its own line only while the sidebar is collapsed', () => {
+  it('renders nothing until the sidebar is collapsed, then a flex item of the row', () => {
     const { rerender } = render(<ListHeaderSidebarToggle />)
     expect(screen.queryByTestId('list-header-sidebar-toggle')).toBeNull()
     act(() => setSidebarCollapsed(true))
     rerender(<ListHeaderSidebarToggle />)
-    const line = screen.getByTestId('list-header-sidebar-toggle')
-    expect(line.className).toContain('list-header-sidebar-toggle')
-    expect(line.className).not.toMatch(/\bw-8\b/)
+    expect(screen.getByTestId('list-header-sidebar-toggle').className).toContain('list-header-sidebar-toggle')
     expect(screen.getByRole('button', { name: 'Show sidebar' })).toBeInTheDocument()
   })
 
-  it("insets the line like the header row and centres the glyph in the leading control's column", () => {
-    const line = rule('.list-header-sidebar-toggle')
-    expect(line).toContain('padding-left: calc(var(--hairline-width) + var(--row-padding-x))')
-    expect(line).toMatch(/var\(--astrid-space-\d+\)/)
-    const column = rule('.list-header-sidebar-toggle-column')
-    expect(column).toContain('var(--astrid-size-comfortable-leading-control)')
-    expect(column).toMatch(/justify-content:\s*center/)
+  it('sits in the row without a line of its own', () => {
+    const toggle = rule('.list-header-sidebar-toggle')
+    expect(toggle).toMatch(/flex:\s*none/)
+    expect(toggle).not.toContain('margin-bottom')
   })
 })
