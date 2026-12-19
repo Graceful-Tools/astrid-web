@@ -48,7 +48,7 @@ export function DocsIndexClient({ connections }: { connections: DocsConnectionLi
           <Button
             variant="ghost"
             onClick={() => router.push('/settings/agents-connections')}
-            className="p-2 hover:bg-opacity-20"
+            className="p-2"
           >
             <ArrowLeft className="w-5 h-5 theme-text-primary" />
           </Button>

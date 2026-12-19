@@ -142,7 +142,7 @@ export default function UserProfilePage() {
           <Button
             variant="ghost"
             onClick={() => router.back()}
-            className="p-2 hover:bg-opacity-20"
+            className="p-2"
             aria-label={t('actions.back')}
           >
             <ArrowLeft className="w-5 h-5 theme-text-primary" />

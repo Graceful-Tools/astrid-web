@@ -268,7 +268,7 @@ export function PublicListsBrowser({ isOpen, onClose, onListCopied }: PublicList
   if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
       <div className={`theme-bg-primary w-full h-full flex flex-col ${
         !isMobile ? 'max-w-6xl max-h-[85vh] mx-4 rounded-lg theme-border border shadow-xl' : ''
       }`}>
