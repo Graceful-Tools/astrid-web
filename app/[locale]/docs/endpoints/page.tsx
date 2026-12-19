@@ -28,7 +28,7 @@ export default function APIEndpointsPage() {
           <Button
             variant="ghost"
             onClick={() => router.push('/docs')}
-            className="p-2 hover:bg-opacity-20"
+            className="p-2"
           >
             <ArrowLeft className="w-5 h-5 theme-text-primary" />
           </Button>
