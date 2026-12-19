@@ -14,6 +14,13 @@
       "internals": ["components/priority-assignee-picker"],
       "home": ["components/priority-assignee-picker.tsx", "components/task-options-sheet.tsx"],
       "allowed": ["components/TaskManager/lazy-panels.tsx"]
+    },
+    {
+      "id": "who-picker",
+      "description": "one person or agent in a who picker (ADEV-961); the pickers draw it, nothing else does",
+      "internals": ["components/person-choice"],
+      "home": ["components/person-choice.tsx", "components/priority-assignee-picker.tsx", "components/user-picker.tsx"],
+      "allowed": []
     }
   ],
   "coreRuleShadows": {

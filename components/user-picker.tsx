@@ -1,7 +1,6 @@
 "use client"
 
 import { useState, useEffect, useRef, useCallback } from "react"
-import Link from "next/link"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -10,6 +9,8 @@ import type { User } from "../types/task"
 import { isCodingAgent } from "@/lib/ai-agent-utils"
 import { useTranslations } from "@/lib/i18n/client"
 import { fillMessage } from "@/components/shared/RichMessage"
+import { PersonChoice } from "@/components/person-choice"
+import { assignableUsersUrl, isAssignable, type AssignableUser } from "@/lib/assignable-users"
 
 /**
  * How long to wait after the last keystroke before searching.
@@ -42,18 +43,7 @@ interface UserPickerProps {
   debounceMs?: number
 }
 
-interface SearchUser {
-  id: string
-  name: string | null
-  email: string
-  image: string | null
-  isListMember?: boolean
-  accessWarning?: string
-  isAIAgent?: boolean
-  aiAgentType?: string | null
-  /** False for an agent with no connection (ADEV-414). Absent for people. */
-  isConnected?: boolean
-}
+type SearchUser = AssignableUser & { name: string | null; image: string | null }
 
 export function UserPicker({
   selectedUser,
@@ -115,12 +105,7 @@ export function UserPicker({
       setIsSearching(true)
     }
     try {
-      const params = new URLSearchParams({ q: query })
-      if (taskId) params.append('taskId', taskId)
-      if (listIds && listIds.length > 0) params.append('listIds', listIds.join(','))
-      if (includeAIAgents) params.append('includeAIAgents', 'true')
-
-      const response = await fetch(`/api/v1/users/search?${params.toString()}`)
+      const response = await fetch(assignableUsersUrl({ query, taskId, listIds, includeAIAgents }))
       if (response.ok && isMountedRef.current) {
         const data = await response.json()
         setSearchResults(data.users || [])
@@ -188,7 +173,7 @@ export function UserPicker({
 
   const handleUserSelect = (user: SearchUser) => {
     // ADEV-414: an agent with no connection cannot be given tasks; its row links to Connect.
-    if (user.isConnected === false) return
+    if (!isAssignable(user)) return
 
     // Handle special "unassigned" option
     if (user.id === 'unassigned') {
@@ -382,43 +367,27 @@ export function UserPicker({
                     <AvatarImage src="/placeholder.svg" />
                     <AvatarFallback className="bg-theme-active text-theme-secondary">{t('tasks.unassignedMark')}</AvatarFallback>
                   </Avatar>
+                ) : null}
+                {user.id === 'unassigned' ? (
+                  <div className="flex-1 text-sm">{user.name}</div>
                 ) : (
-                  <Avatar className="w-6 h-6">
-                    <AvatarImage src={user.image || "/placeholder.svg"} />
-                    <AvatarFallback>{user.name?.charAt(0) || user.email.charAt(0)}</AvatarFallback>
-                  </Avatar>
-                )}
-                <div className="flex-1">
-                  <div className="flex items-center space-x-2">
-                    <div className="text-sm">{user.name || user.email}</div>
-                    {user.isListMember && !isCodingAgent(user) && (
+                  <PersonChoice
+                    user={user}
+                    size="menu"
+                    detail={user.name ? user.email : undefined}
+                    badge={user.isListMember && !isCodingAgent(user) ? (
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-success-subtle text-theme-primary">
                         {t('lists.member')}
                       </span>
+                    ) : undefined}
+                  >
+                    {user.accessWarning && (
+                      <div className="text-xs text-warning mt-1">
+                        ⚠️ {user.accessWarning}
+                      </div>
                     )}
-                  </div>
-                  {user.name && (
-                    <div className="text-xs text-theme-muted">{user.email}</div>
-                  )}
-                  {user.isConnected === false && (
-                    <div className="text-xs text-theme-muted">
-                      {t('settingsPages.aiAgents.hub.notConnected')}
-                      {' · '}
-                      <Link
-                        href="/settings/agents-connections"
-                        className="text-brand hover:underline"
-                        onClick={e => e.stopPropagation()}
-                      >
-                        {t('tasks.agentConnectToUse')}
-                      </Link>
-                    </div>
-                  )}
-                  {user.accessWarning && (
-                    <div className="text-xs text-warning mt-1">
-                      ⚠️ {user.accessWarning}
-                    </div>
-                  )}
-                </div>
+                  </PersonChoice>
+                )}
               </div>
             ))}
 
