@@ -30,6 +30,11 @@ export interface PatternHome {
   home: string[]
   /** Outside files that import them today. Only ever shrinks. */
   allowed: string[]
+  /**
+   * Where the pattern is mounted (ADEV-983). Files that import an `entry` module are its
+   * surfaces; each must be listed here and named in docs/specs/SHARED_PATTERNS.md.
+   */
+  mounts?: { entry: string[]; surfaces: string[] }
 }
 
 export interface ShadowRegister {
@@ -83,6 +88,15 @@ export function outsideImporters(pattern: PatternHome, files: SourceFile[]): str
     .sort()
 }
 
+/** Files that mount a pattern (import one of its entry modules), outside the entry modules themselves. */
+export function mountingFiles(mounts: NonNullable<PatternHome["mounts"]>, files: SourceFile[]): string[] {
+  const entries = new Set(mounts.entry)
+  return files
+    .filter((file) => !entries.has(file.path.replace(/\.(tsx?|jsx?)$/, "")) && importedModules(file).some((m) => entries.has(m)))
+    .map((file) => file.path)
+    .sort()
+}
+
 /** A header that points at the Rust rule it mirrors; a passing mention of astrid-core is not one. */
 const CORE_RULE_HEADER = /crates\/astrid-rules|canonical in (the )?astrid-core|decided by astrid-core/i
 const CORE_RULES_CALL = /["'](?:@\/|(?:\.\.?\/)+)(?:lib\/)?core-rules\//
@@ -118,7 +132,13 @@ export function unregisteredShadows(register: ShadowRegister, files: SourceFile[
 }
 
 /** Every problem, as a message a person can act on. Empty means green. */
-export function checkPatternHomes(register: PatternHomesRegister, files: SourceFile[], exists: (path: string) => boolean): string[] {
+export function checkPatternHomes(
+  register: PatternHomesRegister,
+  files: SourceFile[],
+  exists: (path: string) => boolean,
+  /** Text of docs/specs/SHARED_PATTERNS.md; when given, every mount must be named in it. */
+  surfacesDoc?: string,
+): string[] {
   const problems: string[] = []
 
   for (const pattern of register.patterns) {
@@ -132,6 +152,26 @@ export function checkPatternHomes(register: PatternHomesRegister, files: SourceF
     const now = new Set(importers)
     for (const path of pattern.allowed.filter((p) => !now.has(p))) {
       problems.push(`[${pattern.id}] ${path} no longer imports the internals. Remove it from "allowed" in tests/rules/pattern-homes.json: the budget only goes down.`)
+    }
+  }
+
+  for (const pattern of register.patterns) {
+    if (!pattern.mounts) continue
+    const mounted = mountingFiles(pattern.mounts, files)
+    const named = new Set(pattern.mounts.surfaces)
+    for (const path of mounted.filter((p) => !named.has(p))) {
+      problems.push(
+        `[${pattern.id}] ${path} mounts "${pattern.description}" but its surface table does not name it. Add the surface (by layout, with the component that draws it) to docs/specs/SHARED_PATTERNS.md and "mounts.surfaces" in tests/rules/pattern-homes.json.`,
+      )
+    }
+    const now = new Set(mounted)
+    for (const path of pattern.mounts.surfaces.filter((p) => !now.has(p))) {
+      problems.push(`[${pattern.id}] ${path} no longer mounts the pattern. Remove it from "mounts.surfaces" and the surface table.`)
+    }
+    if (surfacesDoc !== undefined) {
+      for (const path of pattern.mounts.surfaces.filter((p) => !surfacesDoc.includes(p))) {
+        problems.push(`[${pattern.id}] ${path} is in "mounts.surfaces" but docs/specs/SHARED_PATTERNS.md does not name it.`)
+      }
     }
   }
 

@@ -6,7 +6,16 @@
       "description": "the task composer (QuickAdd and its list menu)",
       "internals": ["components/quick-add", "components/quick-add-list-menu"],
       "home": ["components/add-task-input.tsx", "components/quick-add.tsx", "components/quick-add-list-menu.tsx", "components/priority-assignee-picker.tsx"],
-      "allowed": []
+      "allowed": [],
+      "mounts": {
+        "entry": ["components/TaskComposer"],
+        "surfaces": [
+          "components/TaskManager/MainContent/MainContent.tsx",
+          "components/TaskManagerView.tsx",
+          "components/board-column-quick-add.tsx",
+          "components/projects/ProjectListView.tsx"
+        ]
+      }
     },
     {
       "id": "field-pickers",

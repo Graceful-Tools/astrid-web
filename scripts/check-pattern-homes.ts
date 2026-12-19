@@ -29,7 +29,8 @@ const paths: string[] = []
 for (const dir of ROOTS) if (existsSync(join(root, dir))) walk(join(root, dir), paths)
 const files: SourceFile[] = paths.map((p) => ({ path: relative(root, p).split(sep).join("/"), source: readFileSync(p, "utf8") }))
 
-const problems = checkPatternHomes(register, files, (p) => existsSync(join(root, p)))
+const doc = join(root, "docs/specs/SHARED_PATTERNS.md")
+const problems = checkPatternHomes(register, files, (p) => existsSync(join(root, p)), existsSync(doc) ? readFileSync(doc, "utf8") : undefined)
 console.log("\n🏠 check:pattern-homes — one home per pattern, one decider per core rule (ADEV-949)\n")
 if (problems.length === 0) {
   console.log(`✅ ${register.patterns.length} pattern homes held; ${register.coreRuleShadows.files.length}/${register.coreRuleShadows.budget} core-rule shadows.`)

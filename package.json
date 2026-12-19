@@ -43,6 +43,7 @@
     "fleet:throughput": "tsx scripts/fleet-throughput-report.ts",
     "check:reuse": "tsx scripts/check-reuse.ts --strict && tsx scripts/check-pattern-homes.ts && npm run check:api-boundaries",
     "check:pattern-homes": "tsx scripts/check-pattern-homes.ts",
+    "ui:shots": "tsx scripts/ui-shots.ts",
     "check:api-boundaries": "tsx scripts/check-api-boundaries.ts",
     "check:brands": "vitest run tests/brands",
     "brand:launch": "tsx scripts/brand-launch.ts",

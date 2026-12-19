@@ -142,6 +142,28 @@ Each row names the pattern, what is wrong, and the task that fixes it. **C** row
 | A17 | iOS's parity contracts were each added after that drift shipped; none compares iOS with the Mac; the share extension is not counted | A register of twin views; a PR that changes one twin without the other fails | **I6** ADEV-956 |
 | A18 | The workflow asked "which repo?" but not "which layer?" | *Fix the pattern, not the place* in `FIXALL_WORKFLOW.md` (this change) | done here |
 
+## 4b. Where each pattern is mounted (ADEV-983)
+
+Work items say what to build; this says where it is drawn. Four of the regressions in §1 were a
+second surface that owned its own header or footer and was on nobody's list. One table per
+pattern: the surface, the component that draws the pattern there, and the layouts it shows on.
+`npm run check:pattern-homes` fails when a file imports a pattern's entry component and is not
+named here and in `mounts.surfaces` of `tests/rules/pattern-homes.json`. **Add the row in the
+same change that adds the mount.** A change to the pattern attaches a screenshot for every row
+(FIXALL_WEB.md → *For UI tasks: look at it*).
+
+### The add-task input (entry: `components/TaskComposer`)
+
+| Surface | Drawn by | Phone | iPad | Desktop (sidebar open / collapsed) |
+|---|---|---|---|---|
+| List, and a saved view | `components/TaskManager/MainContent/MainContent.tsx` | footer | top | top |
+| List, shell mount | `components/TaskManagerView.tsx` | footer | top | top |
+| Project list | `components/projects/ProjectListView.tsx` | footer | top | top |
+| Board column (list board and project board) | `components/board-column-quick-add.tsx` | in the column | in the column | in the column |
+| Task details | none: subtasks use their own row | — | — | — |
+
+Fill in a cell you have looked at; leave `?` for one you have not, rather than guessing.
+
 ## 5. Order
 
 1. **Now, in parallel, no core change needed:** W1, W2, W3, W7 on web; I1, I2, I3, I6 on iOS. These

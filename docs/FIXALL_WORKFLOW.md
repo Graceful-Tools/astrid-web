@@ -701,6 +701,38 @@ rule is named for.
 review an agent PR in the landing sweep, hold one that fixes one surface of a shared pattern
 without saying why the others are unaffected.
 
+### Looking, choosing and testing (ADEV-983)
+
+From the 2026-12-19 audit of bugs Jon filed by hand during the shared-patterns and iOS-convergence
+work. Three habits let regressions through. The landing sweep **holds** a PR that does any of them.
+
+1. **Look at it.** A task that changes anything a person sees attaches screenshots to the task
+   before handoff: one per surface the pattern appears on, at phone, iPad and desktop widths, with
+   the sidebar open and collapsed where a header is involved. `npm run ui:shots -- <route>...
+   --task <id>` takes and uploads them (docs/FIXALL_WEB.md → *For UI tasks: look at it*). A
+   replacement of call sites attaches before and after. The handoff says which surfaces were looked
+   at and which were not. **Hold a visible change whose task has no screenshots.** "Passed predeploy
+   and CI" is not evidence about a layout.
+2. **Name the design choice.** When a consolidation has to pick between how two surfaces behave, or
+   differs from iOS, the strategy comment names the choice with a screenshot of each option, the
+   recommended one is taken, and the handoff opens with "Chose X over Y". Rewriting a spec and its
+   test in the same change as the behaviour is a design change, never "behaviour preserved". An
+   "iOS is the reference" claim cites the iOS file or core fixture it was read from.
+3. **Test what the person does.** The regression test for a visible or interactive bug renders,
+   types, presses Enter or clicks, then asserts the outcome, on every surface that mounts the
+   pattern. A class-name or source-text assertion (`w-5`, a `role` attribute, `touch-pan-y`) alone is
+   not the RED test. Where jsdom cannot see it (size, scroll, touch, keyboard), the test goes in the
+   surface-matrix browser spec (`e2e/surface-matrix.spec.ts`, ADEV-982). A refactor that replaces
+   call sites writes that per-surface behaviour test first, against the old code, and it must pass
+   unchanged afterwards; a test edited in the same change as the behaviour proves nothing. **Hold a
+   visible or interactive fix whose only test reads source text.**
+
+Two more rules follow. **Every pattern has a surface list** (`docs/specs/SHARED_PATTERNS.md` §4b),
+and `check:pattern-homes` fails when a component gains a mount the list does not name. **A global
+change sweeps its usages:** a token, density or framework change (the Tailwind 4 migration, the 17px
+board slot) greps every use, says so in the PR, and leaves a rule test for anything that can
+silently stop working.
+
 ---
 
 ## astrid-core is worked by web and iOS, never blocked on Windows (Jon, 2026-11-15)
