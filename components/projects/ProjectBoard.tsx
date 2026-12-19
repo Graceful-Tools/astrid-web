@@ -62,16 +62,15 @@ const ListSettingsPopover = dynamic(
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { updateLoadedProject } from "@/lib/client-projects"
 import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
-import { PriorityAssigneePicker } from "@/components/priority-assignee-picker"
+import { TaskOptionsSheet } from "@/components/task-options-sheet"
+import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
-import { isSomeoneElsesTask } from "@/lib/task-leading-control"
 import { useTranslations } from "@/lib/i18n/client"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
 import { useProjectBoardRows } from "@/hooks/use-project-board-rows"
 import {
   applyProjectColumnTo,
   getProjectBoardColumns,
-  getTaskProjectColumnId,
   type ProjectBoardColumn,
 } from "@/lib/project-status"
 import {
@@ -440,7 +439,7 @@ export function ProjectBoard({
                         selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
                         onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
                         onOpenOptions={
-                          isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId: currentUser?.id })
+                          taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
                             ? () => setOptionsTaskId(task.id)
                             : undefined
                         }
@@ -529,7 +528,7 @@ export function ProjectBoard({
                           selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
                           onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
                           onOpenOptions={
-                            isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId: currentUser?.id })
+                            taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
                               ? () => setOptionsTaskId(task.id)
                               : undefined
                           }
@@ -548,39 +547,18 @@ export function ProjectBoard({
       )}
 
       {optionsTask && (
-        <PriorityAssigneePicker
+        <TaskOptionsSheet
+          task={optionsTask}
           isOpen
           onClose={() => setOptionsTaskId(null)}
-          onSelect={(priority, assignee) => {
-            onUpdateTask({
-              ...optionsTask,
-              priority: priority as Task["priority"],
-              assigneeId: assignee?.id ?? null,
-              assignee: assignee ?? null,
-            })
-            setOptionsTaskId(null)
-          }}
-          selectedPriority={optionsTask.priority}
-          selectedAssignee={optionsTask.assignee ?? null}
-          assigneeId={optionsTask.assigneeId ?? null}
-          unassign={{ task: optionsTask, apply: onUpdateTask }}
-          availableUsers={[]}
-          taskId={optionsTask.id}
-          listIds={(optionsTask.lists || []).map(list => list.id)}
           currentUser={currentUser ?? undefined}
-          statusColumns={columns}
-          selectedColumnId={getTaskProjectColumnId(optionsTask, columns)}
-          onStatusSelect={columnId => {
+          boardColumns={columns}
+          onUpdateTask={onUpdateTask}
+          onMoveToColumn={columnId => {
             const column = columns.find(candidate => candidate.id === columnId)
             if (column) moveTask(optionsTask.id, column)
-            setOptionsTaskId(null)
           }}
-          completed={Boolean(optionsTask.completed)}
-          repeating={optionsTask.repeating !== 'never'}
-          onToggleComplete={() => {
-            onUpdateTask({ ...optionsTask, completed: !optionsTask.completed })
-            setOptionsTaskId(null)
-          }}
+          onToggleComplete={() => onUpdateTask({ ...optionsTask, completed: !optionsTask.completed })}
         />
       )}
       {completion.dialog}

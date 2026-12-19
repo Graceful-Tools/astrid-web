@@ -13,10 +13,10 @@ import { useAgentTyping } from "@/hooks/use-agent-typing"
 import { Button } from "@/components/ui/button"
 import { CommentSection, CommentInputBar } from "./task-detail/CommentSection"
 import { TaskFieldEditors } from "./task-detail/TaskFieldEditors"
-import { PriorityAssigneePicker } from "./priority-assignee-picker"
+import { TaskOptionsSheet } from "./task-options-sheet"
+import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
 import { useCompletionConfirmation } from "./completion-confirmation"
-import { isSomeoneElsesTask } from "@/lib/task-leading-control"
-import { boardColumnsFor, taskColumnId } from "@/lib/task-status"
+import { boardColumnsFor } from "@/lib/task-status"
 import { taskMenuDuplicatesPaneControls } from "@/lib/task-detail-project-state"
 import { applyProjectColumnTo } from "@/lib/project-status"
 import { taskDetailPropsEqual } from "./task-detail/task-detail-props-equal"
@@ -697,7 +697,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
   // Someone else's task routes its leading control to the options sheet on
   // every surface (AWTD-877), so this panel hosts that sheet. (The removed
   // project layout, task ffa5bbb5 / ADEV-56, opened it for every task.)
-  const taskIsSomeoneElses = isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId: currentUser.id })
+  const taskIsSomeoneElses = taskOptionsSheetOpens({ task, currentUserId: currentUser.id, surface: 'taskDetail' })
   const [optionsOpen, setOptionsOpen] = useState(false)
   const statusColumns = useMemo(() => boardColumnsFor(null), [])
 
@@ -1243,32 +1243,14 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
         onToggleFullScreen={canFullScreen ? () => setFullScreen(value => !value) : undefined}
       />
       {taskIsSomeoneElses && (
-        <PriorityAssigneePicker
+        <TaskOptionsSheet
+          task={task}
           isOpen={optionsOpen}
           onClose={() => setOptionsOpen(false)}
-          onSelect={(priority, assignee) => {
-            onUpdate({ ...task, priority: priority as Task['priority'], assigneeId: assignee?.id ?? null, assignee: assignee ?? null })
-            setOptionsOpen(false)
-          }}
-          selectedPriority={task.priority}
-          selectedAssignee={task.assignee ?? null}
-          assigneeId={task.assigneeId ?? null}
-          unassign={{ task, apply: onUpdate }}
-          availableUsers={[]}
-          taskId={task.id}
-          listIds={task.lists?.map(list => list.id)}
           currentUser={currentUser}
-          statusColumns={statusColumns}
-          selectedColumnId={taskColumnId(task)}
-          onStatusSelect={columnId => {
-            applyStatusColumn(columnId)
-            setOptionsOpen(false)
-          }}
-          completed={Boolean(task.completed)} repeating={task.repeating !== 'never'}
-          onToggleComplete={() => {
-            handleToggleComplete()
-            setOptionsOpen(false)
-          }}
+          onUpdateTask={onUpdate}
+          onMoveToColumn={applyStatusColumn}
+          onToggleComplete={handleToggleComplete}
         />
       )}
 

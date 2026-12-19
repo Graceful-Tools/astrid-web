@@ -7,6 +7,7 @@
 
 import { Task } from '@prisma/client'
 import { format } from 'date-fns'
+import { PRIORITY_GLYPHS } from '@/lib/priority-glyph'
 
 // Minimal types for what we need to track state changes
 export interface MinimalAssignee {
@@ -219,18 +220,11 @@ export function detectTaskStateChanges(
  * Format priority as visual representation
  */
 function formatPriority(priority: number): string {
-  switch (priority) {
-    case 0:
-      return 'none'
-    case 1:
-      return '!'
-    case 2:
-      return '!!'
-    case 3:
-      return '!!!'
-    default:
-      return priority.toString()
-  }
+  if (priority === 0) return 'none'
+  // The app's own marks (lib/priority-glyph.ts); an unexpected value prints as itself.
+  return Number.isInteger(priority) && priority > 0 && priority < PRIORITY_GLYPHS.length
+    ? PRIORITY_GLYPHS[priority]
+    : priority.toString()
 }
 
 /**

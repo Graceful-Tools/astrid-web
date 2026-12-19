@@ -12,6 +12,7 @@ import { ListSettingsButton, ListSortFiltersButton, ListViewToggle } from "@/com
 import { useProjectHeaderActions } from "@/hooks/use-project-header-actions"
 import { useMyTasksPreferences } from "@/hooks/useMyTasksPreferences"
 import { getMyTasksFilterText, getPriorityColorClass } from "@/lib/task-manager-utils"
+import { splitPriorityMarks } from "@/lib/priority-glyph"
 import { getMobileHeaderMode } from "@/lib/mobile-header-mode"
 import { getHeaderViewToggle } from "@/lib/header-view-toggle"
 import { TaskViewToggle } from "./TaskViewToggle"
@@ -177,26 +178,18 @@ export function TaskManagerHeader({
         filterPriority: effectivePriority
       })
 
-      // If there's filter text with priority indicators (including ○ for priority 0)
-      if (filterText && (filterText.includes('!') || filterText.includes('○'))) {
-        // Split by priority marks (!!!, !!, !, ○) - order matters for regex
-        const parts = fullText.split(/(!!!|!!|!|○)/)
-
+      // The filter text carries priority marks: colour each one as its priority.
+      if (filterText && splitPriorityMarks(filterText).some(part => part.priority !== null)) {
         return (
           <span className="list-header-title tracking-tight truncate inline-block max-w-full">
-            {parts.map((part, index) => {
-              // Check if this part is priority marks
-              if (part === '!!!') {
-                return <span key={index} className={getPriorityColorClass(3)}>{part}</span>
-              } else if (part === '!!') {
-                return <span key={index} className={getPriorityColorClass(2)}>{part}</span>
-              } else if (part === '!') {
-                return <span key={index} className={getPriorityColorClass(1)}>{part}</span>
-              } else if (part === '○') {
-                return <span key={index} className={getPriorityColorClass(0)}>{part}</span>
-              }
-              return <span key={index}>{part}</span>
-            })}
+            {splitPriorityMarks(fullText).map((part, index) => (
+              <span
+                key={index}
+                className={part.priority === null ? undefined : getPriorityColorClass(part.priority)}
+              >
+                {part.text}
+              </span>
+            ))}
           </span>
         )
       }

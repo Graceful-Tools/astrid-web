@@ -33,6 +33,7 @@ import type { Task, TaskList } from '@/types/task'
 vi.mock('@/components/TaskManager/lazy-panels', async importOriginal => ({
   ...(await importOriginal<typeof import('@/components/TaskManager/lazy-panels')>()),
   LazyPriorityAssigneePicker: (await import('@/components/priority-assignee-picker')).PriorityAssigneePicker,
+  LazyTaskOptionsSheet: (await import('@/components/task-options-sheet')).TaskOptionsSheet,
 }))
 
 

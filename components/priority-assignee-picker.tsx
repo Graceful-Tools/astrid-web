@@ -20,7 +20,7 @@ import { PriorityRowIcon } from "@/components/task-detail/TaskDetailPriorityRow"
 import { QuickAddListMenu } from "@/components/quick-add-list-menu"
 import type { QuickAddListPicker } from "@/lib/quick-add"
 import { apiGet } from "@/lib/api"
-import { PRIORITY_GLYPHS } from "@/lib/priority-glyph"
+import { PriorityPicker } from "@/components/ui/priority-picker"
 import { getInitials } from "@/lib/initials"
 
 interface PriorityAssigneePickerProps {
@@ -102,10 +102,6 @@ interface PriorityAssigneePickerProps {
   dueDate?: Date | null
   onDueDateChange?: (due: Date | null) => void
 }
-
-// Colours come from the design tokens (lib/design/priority.ts): one per
-// priority, the same the row's leading control draws.
-const PRIORITY_OPTIONS = PRIORITY_GLYPHS.map((label, value) => ({ value, label }))
 
 /** `YYYY-MM-DD` of a local calendar day, the value an `<input type="date">` takes. */
 function localDayValue(day: Date): string {
@@ -315,31 +311,12 @@ export function PriorityAssigneePicker({
   const stopLeaking = (event: React.MouseEvent) => event.stopPropagation()
 
   const priorityButtons = (
-    <div className="flex gap-3">
-      {PRIORITY_OPTIONS.map((option) => {
-        const isSelected = tempPriority === option.value
-        return (
-          <button
-            key={option.value}
-            type="button"
-            onClick={() => handlePrioritySelect(option.value)}
-            /* A rounded SQUARE, not a stretched bar (task 8599e136).
-               `flex-1` made each option as wide as a quarter of the
-               screen; a priority chip carries one or three characters
-               and reads better as a fixed square. */
-            className={`h-12 w-12 rounded-xl flex items-center justify-center font-medium text-lg transition-all duration-fast active:scale-95 ${
-              isSelected
-                ? `${priorityFillClass(option.value)} text-white`
-                : `bg-transparent border-2 ${priorityOutlineClass(option.value)}`
-            }`}
-            aria-label={t('tasks.priorityLevel', { level: String(option.value) })}
-            aria-pressed={isSelected}
-          >
-            {option.label}
-          </button>
-        )
-      })}
-    </div>
+    <PriorityPicker
+      variant="sheet"
+      value={tempPriority}
+      onChange={handlePrioritySelect}
+      choiceLabel={priority => t('tasks.priorityLevel', { level: String(priority) })}
+    />
   )
 
   const assigneeList = (

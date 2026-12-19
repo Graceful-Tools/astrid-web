@@ -105,7 +105,7 @@ describe('task-detail supplies that sheet (AWTD-877)', () => {
   const src = readFileSync(join(process.cwd(), 'components/task-detail.tsx'), 'utf8')
 
   it('decides whether the task is someone else\'s', () => {
-    expect(src).toMatch(/isSomeoneElsesTask\(\{/)
+    expect(src).toMatch(/taskOptionsSheetOpens\(\{ task, currentUserId: currentUser\.id, surface: 'taskDetail' \}\)/)
   })
 
   it('opens the sheet for someone else\'s task (the compact-mode half went with ADEV-56)', () => {

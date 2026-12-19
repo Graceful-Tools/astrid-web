@@ -2,20 +2,15 @@
 
 import React from "react"
 import { TaskRowContent } from "../../task-row-content"
-import { LazyPriorityAssigneePicker as PriorityAssigneePicker } from "@/components/TaskManager/lazy-panels"
+import { LazyTaskOptionsSheet as TaskOptionsSheet } from "@/components/TaskManager/lazy-panels"
+import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import type { TaskDragCapability } from "@/lib/touch-drag-sort"
-import { boardColumnsFor, resolveColumnMove, taskColumnId } from "@/lib/task-status"
+import { boardColumnsFor, resolveColumnMove } from "@/lib/task-status"
 import {
   type BoardRowContext,
-  getTaskProjectColumnId,
   resolveProjectColumnMove,
 } from "@/lib/project-status"
-import {
-  isSomeoneElsesTask,
-  leadingControlOpensOptions,
-  taskLeadingControlKind,
-} from "@/lib/task-leading-control"
 import { taskBoardStatus, type BoardStatusSource } from "@/lib/task-board-status"
 import type { Task, TaskList } from "@/types/task"
 import { subtaskIndent } from "@/lib/design/subtask-indent"
@@ -156,23 +151,18 @@ function TaskRowImpl({
   // reprioritise and move-column. The "project" display mode used to open it
   // too (task ffa5bbb5); web removed that layout in ADEV-56.
   //
-  // The gate has to match `leadingControlOpensOptions`, because the control
+  // The gate is `taskOptionsSheetOpens`, the one every surface asks (ADEV-947).
+  // It has to agree with `leadingControlOpensOptions`, because the control
   // only opens what this renders: a mismatch is a dead avatar, not a fallback.
   //
   // The MARK is part of the gate since AWTD-919: a tap completes a checkbox and
   // nothing else, so an unassigned task's "U" opens the sheet on a plain list
   // row like everyone else's avatar already did.
   const [optionsOpen, setOptionsOpen] = React.useState(false)
-  const leadingKind = taskLeadingControlKind({
-    assigneeId: task.assigneeId,
+  const opensOptions = taskOptionsSheetOpens({
+    task,
     currentUserId,
-    completed: task.completed,
-    surface: board ? 'boardCard' : 'listRow',
-  })
-  const opensOptions = leadingControlOpensOptions({
-    onBoard: Boolean(board),
-    isSomeoneElses: isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId }),
-    kind: leadingKind,
+    surface: board ? 'boardRow' : 'listRow',
   })
 
   // Columns from the module, never a local list — status is a state on the
@@ -180,11 +170,6 @@ function TaskRowImpl({
   // row gets inbox + the user's states + done; ON a board the columns come from
   // the board itself, which is the only place its CUSTOM states exist.
   const genericColumns = React.useMemo(() => boardColumnsFor(null), [])
-  const statusColumns = board ? board.columns : genericColumns
-
-  const selectedColumnId = board
-    ? getTaskProjectColumnId(task, board.columns)
-    : taskColumnId(task)
 
   // Choosing Done completes the task, so a task that is not yours asks first
   // (ADEV-71) — held until the answer, never moved and moved back.
@@ -444,35 +429,15 @@ function TaskRowImpl({
           boardStatus={boardStatus}
         />
         {opensOptions && (
-          <PriorityAssigneePicker
+          <TaskOptionsSheet
+            task={task}
             isOpen={optionsOpen}
             onClose={() => setOptionsOpen(false)}
-            onSelect={(priority, assignee) => {
-              handleUpdateTask({
-                ...task,
-                priority: priority as Task['priority'],
-                assigneeId: assignee?.id ?? null,
-                assignee: assignee ?? null,
-              })
-              setOptionsOpen(false)
-            }}
-            selectedPriority={task.priority}
-            selectedAssignee={task.assignee ?? null}
-            assigneeId={task.assigneeId ?? null}
-            unassign={{ task, apply: handleUpdateTask }}
-            availableUsers={[]}
-            taskId={task.id}
-            listIds={(task.lists || []).map(list => list.id)}
             currentUserId={currentUserId}
-            statusColumns={statusColumns}
-            selectedColumnId={selectedColumnId}
-            onStatusSelect={applyColumn}
-            completed={Boolean(task.completed)}
-            repeating={task.repeating !== 'never'}
-            onToggleComplete={() => {
-              onToggleComplete(task.id)
-              setOptionsOpen(false)
-            }}
+            boardColumns={board?.columns}
+            onUpdateTask={handleUpdateTask}
+            onMoveToColumn={applyColumn}
+            onToggleComplete={() => onToggleComplete(task.id)}
           />
         )}
         {completion.dialog}
