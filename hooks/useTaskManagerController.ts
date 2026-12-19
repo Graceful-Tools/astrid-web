@@ -668,9 +668,9 @@ export function useTaskManagerController({
     try {
       const parsedTask = await parseTaskInputLazy(taskTitle.trim(), navigationState.selectedListId, effectiveSession, listState.lists, !smartTaskCreationEnabled)
 
-      const currentList = navigationState.selectedListId !== "my-tasks"
-        ? listState.lists.find(l => l.id === navigationState.selectedListId) || null
-        : null
+      // A board column names its list; the defaults are that list's, not the selection's.
+      const targetListId = options?.listIds?.[0] ?? navigationState.selectedListId
+      const currentList = listState.lists.find(l => l.id === targetListId) || null
 
       const hashtagLists = parsedTask.listIds
         .map(listId => listState.lists.find(l => l.id === listId))
