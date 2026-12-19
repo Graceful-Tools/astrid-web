@@ -82,7 +82,6 @@ export function TaskDetailBoardStateRow({
         onSelect={moveTo}
         ariaLabel={t('tasks.boardState')}
         testIdPrefix="task-detail-board-state"
-        variant="dropdown"
       />
     </TaskFieldRow>
   )
