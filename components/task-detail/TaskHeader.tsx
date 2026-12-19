@@ -58,6 +58,13 @@ interface TaskHeaderProps {
   onToggleFullScreen?: () => void
 }
 
+/**
+ * The header sits outside the scrolling body, so an unbounded title pushes the
+ * description, fields and comment bar out of reach (ADEV-978). Cap it at a
+ * share of the viewport; a longer title scrolls inside itself, in view and edit.
+ */
+export const TASK_TITLE_MAX_HEIGHT_CLASS = "max-h-[30dvh] overflow-y-auto"
+
 export function TaskHeader({
   task,
   onOpenOptions,
@@ -154,12 +161,12 @@ export function TaskHeader({
                 }
               }}
               // The title at row-title (19 medium), as iOS (ADEV-837 D4).
-              className="task-detail-title py-1 px-2 rounded flex-1 bg-transparent border-none outline-hidden resize-none overflow-hidden theme-text-primary"
+              className={`task-detail-title ${TASK_TITLE_MAX_HEIGHT_CLASS} py-1 px-2 rounded flex-1 bg-transparent border-none outline-hidden resize-none theme-text-primary`}
               rows={1}
             />
           ) : (
             <span
-              className={`task-detail-title ${readOnly ? '' : 'cursor-pointer hover:theme-bg-hover'} py-1 rounded flex-1 min-w-0 wrap-break-word wrap-anywhere px-2 ${
+              className={`task-detail-title ${TASK_TITLE_MAX_HEIGHT_CLASS} ${readOnly ? '' : 'cursor-pointer hover:theme-bg-hover'} py-1 rounded flex-1 min-w-0 wrap-break-word wrap-anywhere px-2 ${
                 task.completed ? "line-through theme-text-muted" : "theme-text-primary"
               }`}
               data-testid="task-detail-title"
