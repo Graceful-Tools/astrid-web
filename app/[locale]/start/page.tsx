@@ -224,7 +224,7 @@ export default function StartHerePage() {
     <div className={`${scrollShellClassName} theme-bg-primary`}>
       <div className="theme-header theme-border app-header">
         <div className="flex items-center space-x-4">
-          <Button variant="ghost" onClick={() => router.push('/docs')} className="p-2 hover:bg-opacity-20" aria-label={t('startPage.backToDocs')}>
+          <Button variant="ghost" onClick={() => router.push('/docs')} className="p-2" aria-label={t('startPage.backToDocs')}>
             <ArrowLeft className="w-5 h-5 theme-text-primary" />
           </Button>
           <div

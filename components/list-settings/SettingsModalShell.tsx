@@ -87,7 +87,7 @@ export function SettingsModalShell({
 
   return createPortal(
     <div
-      className={`fixed inset-0 bg-black bg-opacity-50 flex z-modal ${layout.overlay}`}
+      className={`fixed inset-0 bg-black/50 flex z-modal ${layout.overlay}`}
       onKeyDown={handleKeyDown}
       onMouseDown={e => { pressStartedOnOverlay.current = e.target === e.currentTarget }}
       onMouseUp={e => { pressEndedOnOverlay.current = e.target === e.currentTarget }}

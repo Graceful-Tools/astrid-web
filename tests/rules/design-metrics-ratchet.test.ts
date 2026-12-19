@@ -186,7 +186,7 @@ describe('what a count of literals could not see (ADEV-161)', () => {
   it('a scrim drawn by hand, outside the primitives', () => {
     const overlay = '<div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50" />'
     expect(count(metric('handRolledOverlays'), source(overlay))).toBe(1)
-    expect(count(metric('handRolledOverlays'), source('<div className="fixed inset-0 z-modal bg-black bg-opacity-50" />'))).toBe(1)
+    expect(count(metric('handRolledOverlays'), source('<div className="fixed inset-0 z-modal bg-black/50" />'))).toBe(1)
     expect(count(metric('handRolledOverlays'), source(overlay, 'components/ui/dialog.tsx'))).toBe(0)
     // A full-screen page background is not a scrim.
     expect(count(metric('handRolledOverlays'), source('<div className="fixed inset-0 bg-theme-primary" />'))).toBe(0)
