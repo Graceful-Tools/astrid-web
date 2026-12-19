@@ -382,7 +382,7 @@ export function ProjectBoard({
 
       {mode === "board" && (
       <div
-        className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "snap-both snap-proximity scroll-px-4 overflow-auto"}`}
+        className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "snap-both snap-proximity scroll-pl-40 scroll-pr-4 overflow-auto"}`}
         data-testid="project-board-scroller"
         data-board-callout-viewport
       >
@@ -462,17 +462,17 @@ export function ProjectBoard({
             {lanes.map(lane => (
               // On a phone each row is one screen tall and snaps, as on iPad (ADEV-922).
               <div key={lane.list.id} className={`flex flex-col gap-2 snap-start ${isOneColumn ? "h-full shrink-0" : ""}`} data-testid={`project-board-row-${lane.list.id}`}>
-                {/* One row per list: a header strip, then the list's own board (ADEV-63). */}
+                <div className={`board-row flex ${isOneColumn ? `min-h-0 flex-1 ${ONE_COLUMN_ROW_SCROLL}` : ""}`} role="row">
+                {/* Wide: the list's name sticks to the left edge while the columns scroll sideways under it (ADEV-990). */}
                 {!isOneColumn && (
                   <div
-                    className="flex items-center justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1"
+                    className="sticky left-0 z-10 flex w-32 shrink-0 flex-col items-stretch gap-1 self-stretch rounded-md border theme-border theme-bg-secondary px-2 py-2"
                     style={rowHeaderStyle(lane)}
                     role="rowheader"
                   >
                     {rowLabel(lane)}
                   </div>
                 )}
-                <div className={`board-row flex ${isOneColumn ? `min-h-0 flex-1 ${ONE_COLUMN_ROW_SCROLL}` : ""}`} role="row">
                 {columns.map(column => {
                   const cell = lane.cells[column.id] ?? []
                   // The period filters the cards as well as the count (ADEV-133).
