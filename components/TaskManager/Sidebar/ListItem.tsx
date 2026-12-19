@@ -123,7 +123,7 @@ export function ListItem({
                 <img
                   src={getListImageUrl(list)}
                   alt=""
-                  className="w-3 h-3 rounded-full object-cover shrink-0"
+                  className="w-5 h-5 rounded-full object-cover shrink-0"
                   onError={(e) => {
                     const target = e.currentTarget as HTMLImageElement
                     const defaultImage = getConsistentDefaultImage(list.id).filename
