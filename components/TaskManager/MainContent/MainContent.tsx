@@ -548,7 +548,6 @@ export function MainContent({
           <>
           {/* Centered List Header with Image and Editable Name — no bottom margin on the board, where no add-task input follows (AWTD-1264) */}
           <div className={`text-center ${listHeaderBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
-            <ListHeaderSidebarToggle />{/* its own line, so the rows keep their columns (ADEV-847) */}
             {selectedListId && !["my-tasks", "today", "not-in-list", "public", "assigned"].includes(selectedListId) && (
               (() => {
                 const currentList = lists.find(list => list.id === selectedListId) || listMetadata
@@ -556,6 +555,7 @@ export function MainContent({
 
                 return (
                   <div className={`desktop-list-header-row flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
+                    <ListHeaderSidebarToggle />{/* shifts the picture and title right, not down (ADEV-965) */}
                     <ListHeaderImage
                       list={currentList}
                       onPick={canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? () => handleListImageClick(currentList.id) : undefined}
@@ -622,7 +622,7 @@ export function MainContent({
             {/* Default view titles for system lists */}
             {isSystemListId(selectedListId) && (
               <div className={`desktop-list-header-row flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
-                <span className="list-header-picture" aria-hidden="true" />
+                <ListHeaderSidebarToggle /><span className="list-header-picture" aria-hidden="true" />
                 <div className="text-left flex-1 min-w-0">
                   <h1 className="desktop-list-title tracking-tight theme-text-primary mb-1 truncate">{getSelectedListInfo().name}</h1>
                   <p className="theme-text-muted text-sm truncate">{getSelectedListInfo().description}</p>
