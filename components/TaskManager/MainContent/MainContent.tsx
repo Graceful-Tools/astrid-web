@@ -612,7 +612,7 @@ export function MainContent({
                       {/* Which of these the list's header shows is core's `surfaceHeader` rule (ADEV-952) */}
                       {listHeaderShows(currentList, 'funnel') &&<ListSortFiltersButton filtersOn={newFilterState.hasActiveFilters} list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />}
                       {listHeaderShows(currentList, 'gear') &&<ListSettingsButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSettingsPopover(selectedListId)} />}
-                      <ListHeaderChatToggle boardMode={Boolean(hasProjectBoard && taskViewMode === 'board')} />
+                      <ListHeaderChatToggle />
                     </div>
                   </div>
                 )
@@ -631,7 +631,7 @@ export function MainContent({
                   <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
                   {/* System list: the funnel is sort and filters (core's `surfaceHeader` says so, ADEV-952); the fixed popover is that panel (AWTD-1356) */}
                   {surfaceHeaderShows({ surface: 'systemList' }, 'funnel') &&<ListSortFiltersButton onOpen={() => setShowSettingsPopover(selectedListId)} />}
-                  <ListHeaderChatToggle boardMode={Boolean(hasProjectBoard && taskViewMode === 'board')} />
+                  <ListHeaderChatToggle />
                 </div>
               </div>
             )}

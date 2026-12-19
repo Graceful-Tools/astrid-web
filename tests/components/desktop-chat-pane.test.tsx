@@ -12,8 +12,8 @@
  *   - beside the board the pane is a fixed-width column, so the board's
  *     columns get the room rather than half the window.
  *
- * AWTD-1213: hiding is for the board only. In the list layout a task's details
- * open over this column, so a collapsed one leaves them nowhere to open.
+ * ADEV-966: it hides in the list layout too (AWTD-1213 had limited it to the board);
+ * a task's details float over the list, clamped on screen (AWTD-1205).
  */
 
 import React from 'react'
@@ -40,7 +40,7 @@ beforeEach(() => {
 describe('hideable desktop messages pane (AWTD-1178)', () => {
   it('ADEV-487: collapses to a zero-width rail; the list header icon expands it again', () => {
     renderPane()
-    render(<ListHeaderChatToggle boardMode />)
+    render(<ListHeaderChatToggle />)
     expect(screen.queryByRole('button', { name: 'Show messages' })).toBeNull()
     expect(screen.getByTestId('chat')).toBeInTheDocument()
 
@@ -86,27 +86,21 @@ describe('hideable desktop messages pane (AWTD-1178)', () => {
   })
 })
 
-describe('the messages pane only hides beside the board (AWTD-1213)', () => {
-  it('offers no hide icon in the list layout', () => {
+describe('the messages pane hides in the list layout too (ADEV-966)', () => {
+  it('offers a hide icon in the list layout, and hiding unmounts the chat', () => {
     renderPane({ boardMode: false })
     expect(screen.getByTestId('chat')).toBeInTheDocument()
-    expect(screen.queryByRole('button', { name: 'Hide messages' })).toBeNull()
-  })
-
-  it('stays open in the list layout for a browser that remembered it hidden', () => {
-    act(() => setChatPaneCollapsed(true))
-    renderPane({ boardMode: false })
-    expect(screen.getByTestId('chat')).toBeInTheDocument()
-    expect(screen.queryByTestId('chat-pane-rail')).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Show messages' })).toBeNull()
-  })
-
-  it('keeps the remembered choice for the board', () => {
-    act(() => setChatPaneCollapsed(true))
-    const { unmount } = renderPane({ boardMode: false })
-    unmount()
-    expect(window.localStorage.getItem(CHAT_PANE_COLLAPSED_KEY)).toBe('1')
-    renderPane({ boardMode: true })
+    fireEvent.click(screen.getByRole('button', { name: 'Hide messages' }))
+    expect(screen.queryByTestId('chat')).toBeNull()
     expect(screen.getByTestId('chat-pane-rail')).toBeInTheDocument()
+  })
+
+  it('the list header icon brings it back from the list layout', () => {
+    act(() => setChatPaneCollapsed(true))
+    renderPane({ boardMode: false })
+    render(<ListHeaderChatToggle />)
+    expect(screen.queryByTestId('chat')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show messages' }))
+    expect(screen.getByTestId('chat')).toBeInTheDocument()
   })
 })

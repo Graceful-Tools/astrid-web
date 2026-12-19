@@ -165,10 +165,10 @@ export function ProjectHeaderSidebarToggle() {
   )
 }
 
-/** Reopens the hidden messages pane, right of the settings gear (ADEV-487). Board only. */
-export function ListHeaderChatToggle({ boardMode }: { boardMode: boolean }) {
+/** Reopens the hidden messages pane, right of the settings gear (ADEV-487), in the list layout as well as the board (ADEV-966). */
+export function ListHeaderChatToggle() {
   const [hidden, toggle] = useChatPaneCollapsed()
-  if (!boardMode || !hidden) return null
+  if (!hidden) return null
   return <ChatPaneToggleButton collapsed onToggle={toggle} />
 }
 
