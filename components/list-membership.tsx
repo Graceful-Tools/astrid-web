@@ -1,6 +1,7 @@
 "use client"
 
 import { useTranslations } from '@/lib/i18n/client'
+import { assignableUsersUrl } from "@/lib/assignable-users"
 import { BRAND } from '@/lib/brand/config'
 import { unwrapList } from '@/lib/v1-response'
 import React, { useState, useEffect } from "react"
@@ -67,7 +68,7 @@ export function ListMembership({
         }
 
         // Fetch actual AI agents from database (based on user's configured API keys)
-        const agentsResponse = await fetch('/api/v1/users/search?includeAIAgents=true')
+        const agentsResponse = await fetch(assignableUsersUrl({ includeAIAgents: true }))
         if (agentsResponse.ok) {
           const agentsData = await agentsResponse.json()
           // Filter to only AI agents

@@ -2,10 +2,8 @@
 
 import React, { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import Link from "next/link"
 import { Calendar as CalendarIcon, Check, CircleUser, List as ListIcon } from "lucide-react"
 import { allDayInstantForLocalDay, taskCalendarDay } from "@/lib/date-comparison"
-import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import type { Task, User } from '@/types/task'
 import { isCodingAgent } from "@/lib/ai-agent-utils"
 import { completionAssigneeLabel } from "@/components/completion-confirmation"
@@ -21,7 +19,8 @@ import { QuickAddListMenu } from "@/components/quick-add-list-menu"
 import type { QuickAddListPicker } from "@/lib/quick-add"
 import { apiGet } from "@/lib/api"
 import { PriorityPicker } from "@/components/ui/priority-picker"
-import { getInitials } from "@/lib/initials"
+import { PersonChoice } from "@/components/person-choice"
+import { assignableUsersUrl, isAssignable, sortAssignableUsers, type AssignableUser } from "@/lib/assignable-users"
 
 interface PriorityAssigneePickerProps {
   isOpen: boolean
@@ -184,11 +183,7 @@ export function PriorityAssigneePicker({
       return
     }
     let current = true
-    const params = new URLSearchParams({ q: '', includeAIAgents: 'true' })
-    if (taskId) params.append('taskId', taskId)
-    if (listKey) params.append('listIds', listKey)
-
-    apiGet(`/api/v1/users/search?${params.toString()}`)
+    apiGet(assignableUsersUrl({ taskId, listIds: listKey ? listKey.split(',') : null, includeAIAgents: true }))
       .then(res => res.json())
       .then(data => {
         if (!current) return
@@ -262,19 +257,8 @@ export function PriorityAssigneePicker({
     return availableUsers
   }, [hasFetched, fetchedUsers, availableUsers])
 
-  // Sort users: AI agents first, then current user, then alphabetically
-  const sortedUsers = [...allUsers].sort((a, b) => {
-    // AI agents first
-    const aIsAI = (a as User & { isAIAgent?: boolean }).isAIAgent
-    const bIsAI = (b as User & { isAIAgent?: boolean }).isAIAgent
-    if (aIsAI && !bIsAI) return -1
-    if (!aIsAI && bIsAI) return 1
-
-    // Current user next
-    if (a.id === currentUser?.id) return -1
-    if (b.id === currentUser?.id) return 1
-    return (a.name || a.email).localeCompare(b.name || b.email)
-  })
+  // Agents first, then the viewer, then by name (lib/assignable-users.ts).
+  const sortedUsers = sortAssignableUsers(allUsers as AssignableUser[], currentUser?.id) as (User & AssignableUser)[]
 
   if (!isOpen && !isClosing) return null
 
@@ -346,32 +330,11 @@ export function PriorityAssigneePicker({
       {/* User list */}
       {sortedUsers.map((user) => {
         const isSelected = tempAssignee?.id === user.id
-        const isCurrentUser = user.id === currentUser?.id
-        const isAIAgent = (user as User & { isAIAgent?: boolean }).isAIAgent
         // ADEV-414: an agent with no connection cannot be given tasks.
-        if ((user as User & { isConnected?: boolean }).isConnected === false) {
+        if (!isAssignable(user)) {
           return (
-            <div
-              key={user.id}
-              className="picker-row w-full flex items-center px-3 rounded-lg opacity-80"
-            >
-              <Avatar className="w-9 h-9 grayscale">
-                <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
-                <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                  {getInitials(user.name || user.email)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 text-left min-w-0">
-                <div className="text-sm font-medium text-theme-muted truncate">
-                  {user.name || user.email}
-                </div>
-                <div className="text-xs text-theme-muted truncate">
-                  {t('settingsPages.aiAgents.hub.notConnected')}
-                </div>
-              </div>
-              <Link href="/settings/agents-connections" className="text-xs text-brand hover:underline shrink-0">
-                {t('tasks.agentConnectToUse')}
-              </Link>
+            <div key={user.id} className="picker-row w-full flex items-center px-3 rounded-lg opacity-80">
+              <PersonChoice user={user} size="sheet" />
             </div>
           )
         }
@@ -386,20 +349,11 @@ export function PriorityAssigneePicker({
                 : 'hover:bg-theme-hover'
             }`}
           >
-            <Avatar className="w-9 h-9">
-              <AvatarImage src={user.image || undefined} alt={user.name || t('tasks.userAvatarAlt')} />
-              <AvatarFallback className="text-xs bg-[rgb(var(--theme-accent))] text-[rgb(var(--theme-accent-text))]">
-                {getInitials(user.name || user.email)}
-              </AvatarFallback>
-            </Avatar>
-            <div className="flex-1 text-left min-w-0">
-              <div className="text-sm font-medium text-theme-primary truncate">
-                {user.name || user.email}
-              </div>
-              <div className="text-xs text-theme-muted truncate">
-                {isAIAgent ? t('profilePage.aiAgent') : isCurrentUser ? t('tasks.assigneeYou') : user.email}
-              </div>
-            </div>
+            <PersonChoice
+              user={user}
+              size="sheet"
+              detail={user.isAIAgent ? t('profilePage.aiAgent') : user.id === currentUser?.id ? t('tasks.assigneeYou') : user.email}
+            />
             {isSelected && (
               <Check className="w-5 h-5 text-brand shrink-0" />
             )}
