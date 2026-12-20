@@ -75,7 +75,6 @@ import {
 } from "@/lib/project-status"
 import {
   addBoardRow,
-  boardRowTextColor,
   buildSwimlanes,
   PROJECT_BOARD_LIST_DRAG_TYPE,
   readDraggedListId,
@@ -266,7 +265,7 @@ export function ProjectBoard({
           {lane.list.imageUrl && (
             <img src={lane.list.imageUrl} alt="" className="h-6 w-6 shrink-0 rounded object-cover" />
           )}
-          <div className="min-w-0 truncate text-sm font-semibold leading-tight">{lane.list.name}</div>
+          <div className="min-w-0 break-words text-sm font-semibold leading-tight">{lane.list.name}</div>
         </div>
         <DefaultListMark
           name={lane.list.name}
@@ -276,7 +275,7 @@ export function ProjectBoard({
         <Button
           variant="ghost"
           size="sm"
-          className="h-6 w-6 shrink-0 p-0 text-current opacity-80 hover:bg-black/10 hover:opacity-100"
+          className="h-6 w-6 shrink-0 p-0 theme-text-muted"
           aria-label={t("projectMode.boardRemoveRow", { name: lane.list.name })}
           title={t("projectMode.boardRemoveRow", { name: lane.list.name })}
           data-testid={`project-board-remove-${lane.list.id}`}
@@ -286,13 +285,6 @@ export function ProjectBoard({
         </Button>
       </>
     )
-  }
-
-  // The header card is the list's colour, with text chosen for contrast on it.
-  const rowHeaderStyle = (lane: (typeof lanes)[number]): React.CSSProperties | undefined => {
-    const color = lane.list.color
-    const text = boardRowTextColor(color)
-    return text ? { backgroundColor: color, color: text, borderColor: color } : undefined
   }
 
   return (
@@ -466,8 +458,7 @@ export function ProjectBoard({
                 {/* Wide: the list's name sticks to the left edge while the columns scroll sideways under it (ADEV-990). */}
                 {!isOneColumn && (
                   <div
-                    className="sticky left-0 z-10 flex w-32 shrink-0 flex-col items-stretch gap-1 self-stretch rounded-md border theme-border theme-bg-secondary px-2 py-2"
-                    style={rowHeaderStyle(lane)}
+                    className="sticky left-0 z-10 flex w-24 shrink-0 flex-col items-stretch gap-1 self-stretch rounded-md border theme-border theme-bg-secondary px-2 py-2"
                     role="rowheader"
                   >
                     {rowLabel(lane)}
@@ -496,7 +487,7 @@ export function ProjectBoard({
                       doneSince={doneSince}
                       onDoneSinceChange={setDoneSince}
                       lead={isOneColumn ? (
-                        <div className="mb-2 flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border px-2 py-1" style={rowHeaderStyle(lane)}>
+                        <div className="mb-2 flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1">
                           {rowLabel(lane)}
                         </div>
                       ) : null}

@@ -202,6 +202,16 @@ describe('ProjectBoard rows (AWTD-1660)', () => {
     expect(header?.closest('[role="row"]')).not.toBeNull()
   })
 
+  it('ADEV-1002: the row header is narrow, wraps the name and carries no custom colour', async () => {
+    api.apiGet.mockResolvedValue(jsonResponse({ listIds: null }))
+    renderBoard()
+    const row = await screen.findByTestId('project-board-row-web')
+    const header = row.querySelector('[role="rowheader"]') as HTMLElement
+    expect(header).toHaveClass('w-24')
+    expect(header.getAttribute('style')).toBeNull()
+    expect(header.querySelector('.truncate')).toBeNull()
+  })
+
   it('AWTD-1675: a cell\'s add box creates the card in that row\'s list and that column\'s status', async () => {
     api.apiGet.mockResolvedValue(jsonResponse({ listIds: ['web', 'ios'] }))
     const onCreateTask = vi.fn(async (): Promise<string | null> => 'new')
