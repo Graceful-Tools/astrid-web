@@ -16,6 +16,15 @@ const checkboxArt = (checked: boolean): HTMLElement => {
   return art as HTMLElement
 }
 
+/**
+ * Task details opens the options sheet for every open task (ADEV-977), so a
+ * completion is the checkbox tap followed by the sheet's Mark as done.
+ */
+const completeViaSheet = async (user: ReturnType<typeof userEvent.setup>, checkbox: HTMLElement) => {
+  await user.click(checkbox)
+  await user.click(screen.getByTestId('task-options-complete'))
+}
+
 // Mock the SSE subscription hook
 vi.mock('@/hooks/use-sse-subscription', () => ({
   useSSESubscription: vi.fn()
@@ -109,7 +118,7 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
 
     // Click the checkbox (click on its parent container)
     const checkboxContainer = checkbox.parentElement!
-    await user.click(checkboxContainer)
+    await completeViaSheet(user, checkboxContainer)
 
     // Verify checkbox updates immediately (optimistically) before API call completes
     // After click, the art should be the checked one
@@ -142,7 +151,7 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
     const checkboxContainer = checkbox.parentElement!
 
     // Click the checkbox
-    await user.click(checkboxContainer)
+    await completeViaSheet(user, checkboxContainer)
 
     // Verify checkbox updates immediately
     await waitFor(() => {
@@ -182,7 +191,7 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
     // checked state can be gone before anything looks for it; the test above
     // holds the update open to see it. (The alt-text query used here matched
     // either state, so this step never checked anything.)
-    await user.click(checkboxContainer)
+    await completeViaSheet(user, checkboxContainer)
 
     // Wait for API call to fail
     await waitFor(() => {
@@ -199,7 +208,7 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
     consoleSpy.mockRestore()
   })
 
-  it('handles multiple rapid clicks correctly', async () => {
+  it('handles a slow update correctly', async () => {
     const user = userEvent.setup()
 
     // Mock API call with small delay
@@ -209,21 +218,14 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
 
     renderTaskDetail(mockTask, onUpdate)
 
-    // Find the checkbox
-    const checkbox = checkboxArt(false)
-    const checkboxContainer = checkbox.parentElement!
+    const checkboxContainer = checkboxArt(false).parentElement!
+    await completeViaSheet(user, checkboxContainer)
 
-    // Click multiple times rapidly
-    await user.click(checkboxContainer)
-    await user.click(checkboxContainer)
-    await user.click(checkboxContainer)
-
-    // Wait for all API calls to complete
     await waitFor(() => {
-      expect(onUpdate).toHaveBeenCalledTimes(3)
+      expect(onUpdate).toHaveBeenCalledTimes(1)
     })
 
-    // Final state should reflect the last click (checked -> unchecked -> checked)
+    // Final state is checked
     await waitFor(() => {
       const finalCheckbox = checkboxArt(true)
       expect(finalCheckbox).toBeInTheDocument()

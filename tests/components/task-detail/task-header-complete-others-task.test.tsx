@@ -108,8 +108,8 @@ describe('task-detail supplies that sheet (AWTD-877)', () => {
     expect(src).toMatch(/taskOptionsSheetOpens\(\{ task, currentUserId: currentUser\.id, surface: 'taskDetail' \}\)/)
   })
 
-  it('opens the sheet for someone else\'s task (the compact-mode half went with ADEV-56)', () => {
-    expect(src).toMatch(/onOpenOptions=\{taskIsSomeoneElses \?/)
-    expect(src).toMatch(/\{taskIsSomeoneElses && \(/)
+  it('opens the sheet for every open task (ADEV-977)', () => {
+    expect(src).toMatch(/onOpenOptions=\{taskOpensOptions \?/)
+    expect(src).toMatch(/\{taskOpensOptions && \(/)
   })
 })

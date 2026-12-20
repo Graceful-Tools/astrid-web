@@ -697,7 +697,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
   // Someone else's task routes its leading control to the options sheet on
   // every surface (AWTD-877), so this panel hosts that sheet. (The removed
   // project layout, task ffa5bbb5 / ADEV-56, opened it for every task.)
-  const taskIsSomeoneElses = taskOptionsSheetOpens({ task, currentUserId: currentUser.id, surface: 'taskDetail' })
+  const taskOpensOptions = taskOptionsSheetOpens({ task, currentUserId: currentUser.id, surface: 'taskDetail' })
   const [optionsOpen, setOptionsOpen] = useState(false)
   const statusColumns = useMemo(() => boardColumnsFor(null), [])
 
@@ -1220,7 +1220,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
       <TaskHeader
         task={task}
         currentUser={currentUser}
-        onOpenOptions={taskIsSomeoneElses ? () => setOptionsOpen(true) : undefined}
+        onOpenOptions={taskOpensOptions ? () => setOptionsOpen(true) : undefined}
         readOnly={readOnly}
         onClose={onClose}
         tempCompleted={tempCompleted}
@@ -1242,7 +1242,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
         fullScreen={canFullScreen ? fullScreen : undefined}
         onToggleFullScreen={canFullScreen ? () => setFullScreen(value => !value) : undefined}
       />
-      {taskIsSomeoneElses && (
+      {taskOpensOptions && (
         <TaskOptionsSheet
           task={task}
           isOpen={optionsOpen}
@@ -1250,7 +1250,13 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
           currentUser={currentUser}
           onUpdateTask={onUpdate}
           onMoveToColumn={applyStatusColumn}
-          onToggleComplete={handleToggleComplete}
+          // Not yours (unassigned included): completing asks first (ADEV-56).
+          onToggleComplete={() =>
+            completion.request(
+              { assigneeId: task.assigneeId, assignee: task.assignee, completed: tempCompleted },
+              handleToggleComplete,
+            )
+          }
         />
       )}
 
