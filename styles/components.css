@@ -1541,7 +1541,10 @@ html, body {
 
 .task-panel-desktop.task-panel-callout:has([data-fullscreen="true"]) {
   top: 0 !important;
-  height: auto !important;
+  bottom: 0 !important;
+  /* Not `auto`: the expanded panel is absolute inside this wrapper, so an auto
+   * height collapses it to nothing and the button seems to do nothing (ADEV-1011). */
+  height: 100% !important;
 }
 
 .task-panel-desktop.task-panel-callout:has([data-fullscreen="true"]) > .task-panel-arrow {
