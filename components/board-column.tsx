@@ -96,6 +96,8 @@ interface BoardColumnProps {
   /** Shown above the header: the project board names the row's list here on a phone. */
   lead?: React.ReactNode
   headerTestId?: string
+  /** Replaces the header's `min-h-18`; the project board fixes it so a row's cells line up (ADEV-999). */
+  headerSizeClassName?: string
   /** Replaces the list board's fill-the-column body, e.g. a fixed-height cell. */
   bodyClassName?: string
   bodyTestId?: string
@@ -128,6 +130,7 @@ export function BoardColumn({
   columnIndex,
   lead,
   headerTestId,
+  headerSizeClassName = "min-h-18",
   bodyClassName = "board-column-body flex-1 overflow-y-auto scrollbar-hide",
   bodyTestId,
   doneSince,
@@ -187,7 +190,7 @@ export function BoardColumn({
     >
       {lead}
       <div
-        className="flex min-h-18 shrink-0 items-start justify-between gap-2 board-column-header board-column-header-aligned"
+        className={`flex ${headerSizeClassName} shrink-0 items-start justify-between gap-2 board-column-header board-column-header-aligned`}
         data-testid={headerTestId}
       >
         <div className="flex min-w-0 items-start board-column-header-lead">

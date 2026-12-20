@@ -488,6 +488,8 @@ export function ProjectBoard({
                       isOneColumn={isOneColumn}
                       testId={`project-board-cell-${lane.list.id}-${column.id}`}
                       headerTestId={`project-board-cell-header-${lane.list.id}-${column.id}`}
+                      /* One header height across a row's columns, so a wrapped blurb cannot push its cell out of line (ADEV-999). */
+                      headerSizeClassName={isOneColumn ? undefined : "h-24"}
                       /* Fixed height, about 3–4 cards: the cards scroll inside it (ADEV-63). */
                       bodyClassName={isOneColumn ? "board-column-body min-h-0 flex-1 overflow-y-auto scrollbar-hide" : "board-column-body h-64 shrink-0 overflow-y-auto scrollbar-hide"}
                       bodyTestId={`project-board-cell-body-${lane.list.id}-${column.id}`}
