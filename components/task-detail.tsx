@@ -1211,7 +1211,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
             // inside it keeps the close animation working. (Task 52bf1efb.)
             ? 'task-panel-expanded'
             : onClose ? 'w-full' : 'task-panel'
-        } theme-panel flex flex-col ${isFullScreen ? 'h-screen' : 'h-full'}${isFullScreen ? '' : ' relative'}`}
+        } theme-panel flex flex-col h-full${isFullScreen ? '' : ' relative'}`}
         data-task-detail-panel
         data-fullscreen={isFullScreen ? 'true' : undefined}
         {...(swipeToDismiss || {})}
