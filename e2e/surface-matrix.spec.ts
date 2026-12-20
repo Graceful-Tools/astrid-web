@@ -57,7 +57,8 @@ async function open(page: Page, s: Seed) {
   await gotoWithRetry(page, s.projectId && isProject(s.surface) ? `/?project=${s.projectId}` : `/lists/${s.listId}`)
   // A project is drawn once the projects have loaded, so wait for the board itself.
   if (isProject(s.surface)) await expect(page.getByTestId('project-board')).toBeVisible()
-  await expect(funnel(page)).toBeVisible()
+  // A named list has one gear and no funnel (ADEV-997); a project still draws both.
+  await expect(isProject(s.surface) ? funnel(page) : gear(page)).toBeVisible()
   if (s.surface === 'list') return
   await showView(page, isBoard(s.surface) ? 'board' : 'list')
 }
@@ -77,9 +78,14 @@ for (const surface of SURFACES) {
 
       // One of each, in one row, on every surface and every device.
       await expect(gear(page)).toHaveCount(1)
-      await expect(funnel(page)).toHaveCount(1)
-      const [gearBox, funnelBox] = [await gear(page).boundingBox(), await funnel(page).boundingBox()]
-      expect(Math.abs((gearBox?.y ?? 0) - (funnelBox?.y ?? 100))).toBeLessThan(8)
+      if (isProject(surface)) {
+        await expect(funnel(page)).toHaveCount(1)
+        const [gearBox, funnelBox] = [await gear(page).boundingBox(), await funnel(page).boundingBox()]
+        expect(Math.abs((gearBox?.y ?? 0) - (funnelBox?.y ?? 100))).toBeLessThan(8)
+      } else {
+        // A named list has one gear and no funnel (ADEV-997).
+        await expect(funnel(page)).toHaveCount(0)
+      }
 
       // A phone has a drawer, not a collapsible rail.
       if ((await sidebarToggle(page, 'Hide sidebar').count()) === 0) {
