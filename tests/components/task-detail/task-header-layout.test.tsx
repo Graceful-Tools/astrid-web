@@ -20,6 +20,11 @@ vi.mock('@/contexts/feature-flag-context', () => ({
   useFeatureFlags: () => ({ isEnabled: () => true }),
 }))
 
+const keyboard = vi.hoisted(() => ({ visible: false }))
+vi.mock('@/hooks/shared/useMobileKeyboard', () => ({
+  useMobileKeyboard: () => ({ keyboardVisible: keyboard.visible }),
+}))
+
 import { TaskHeader } from '@/components/task-detail/TaskHeader'
 
 const user: User = { id: 'u1', email: 'u@example.com', name: 'U', createdAt: new Date() }
@@ -105,6 +110,18 @@ describe('TaskHeader layout (cc76307c)', () => {
 
 describe('long title stays bounded (ADEV-978)', () => {
   const long = 'astrid-core: the browser build answers the shell rules web re-decides '.repeat(20)
+
+  it('shrinks the cap to a few lines while the keyboard is up (ADEV-1003)', () => {
+    keyboard.visible = true
+    try {
+      renderHeader({ task: { ...task, title: long }, tempTitle: long })
+      const cls = screen.getByTestId('task-detail-title').className
+      expect(cls).toContain('max-h-19')
+      expect(cls).not.toContain('30dvh')
+    } finally {
+      keyboard.visible = false
+    }
+  })
 
   it('caps the title height and scrolls inside it when viewing', () => {
     renderHeader({ task: { ...task, title: long }, tempTitle: long })
