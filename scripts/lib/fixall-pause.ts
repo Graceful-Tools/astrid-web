@@ -193,6 +193,29 @@ export function clearPause(input: { stateDir: string }): void {
   rmSync(pausePath(input.stateDir), { force: true })
 }
 
+/** The LaunchAgents of the scheduled loops that a pause stands down. */
+export const FIXALL_LOOP_LABELS = ['cc.astrid.fixall', 'cc.astrid.fixall-mac', 'cc.astrid.fixall-web']
+
+/**
+ * Start the next run of each loaded loop now, instead of at its next :00/:30 tick
+ * (2026-12-20: a pause had skipped the 22:00 tick, and after the resume Ready waited
+ * until 22:30). `run` is `launchctl` with these arguments, true on exit 0. No `-k`:
+ * a run already going is left alone. Returns the labels kicked.
+ */
+export function kickstartLoops(input: {
+  uid: number
+  labels?: string[]
+  run: (args: string[]) => boolean
+}): string[] {
+  const kicked: string[] = []
+  for (const label of input.labels ?? FIXALL_LOOP_LABELS) {
+    const target = `gui/${input.uid}/${label}`
+    if (!input.run(['print', target])) continue
+    if (input.run(['kickstart', target])) kicked.push(label)
+  }
+  return kicked
+}
+
 /**
  * Should this scheduled tick stand down? The reason is written for the log line
  * and the board alert, so it names who, where, and how long is left.

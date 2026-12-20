@@ -10,7 +10,7 @@
  *   npm run fixall:pause                 # 2h, the default
  *   npm run fixall:pause -- 45m "xcode profiling"
  *   npm run fixall:pause -- status
- *   npm run fixall:resume
+ *   npm run fixall:resume              # also starts each loop's next run now
  *
  * The loops ask with `yield --self-pid $$`, whose EXIT CODE is the interface,
  * because the caller is a shell guard:
@@ -29,6 +29,7 @@
 import { execFileSync } from 'node:child_process'
 import {
   DEFAULT_PAUSE_MINUTES,
+  kickstartLoops,
   MAX_PAUSE_MINUTES,
   clearPause,
   defaultFixallStateDir,
@@ -88,6 +89,15 @@ function printStatus(stateDir: string, now: Date): void {
   }
 }
 
+function launchctl(args: string[]): boolean {
+  try {
+    execFileSync('launchctl', args, { stdio: 'ignore' })
+    return true
+  } catch {
+    return false
+  }
+}
+
 function main(): void {
   const stateDir = defaultFixallStateDir()
   const now = new Date()
@@ -113,6 +123,10 @@ function main(): void {
     const pause = readPause({ stateDir, now })
     clearPause({ stateDir })
     console.log(pause ? 'Resumed: the scheduled /fixall loops will run again.' : 'Nothing was paused.')
+    if (process.platform === 'darwin' && typeof process.getuid === 'function') {
+      const kicked = kickstartLoops({ uid: process.getuid(), run: launchctl })
+      if (kicked.length > 0) console.log(`  Started their next run now: ${kicked.join(', ')}.`)
+    }
     const holders = liveHolders({ stateDir, isProcessAlive })
     if (holders.length > 0) {
       console.log(
