@@ -477,12 +477,7 @@ export function CommentSection({
   // Render a comment using the shared MessageBubble component
   const renderChatBubble = (comment: any, isReply: boolean = false, parentCommentId?: string) => {
     const isCurrentUser = comment.authorId === currentUser.id
-    // The server's own rule (ADEV-1020): author, task creator, assignee, list managers.
-    const canDelete = canDeleteComment(
-      comment.authorId ?? null,
-      { creatorId: task.creatorId ?? null, assigneeId: task.assigneeId ?? null, lists: task.lists ?? [] },
-      currentUser.id,
-    )
+    const canDelete = canDeleteComment(comment.authorId ?? null, { creatorId: task.creatorId ?? null, assigneeId: task.assigneeId ?? null, lists: task.lists ?? [] }, currentUser.id) // server's rule (ADEV-1020)
     const isSystem = isSystemComment(comment)
     const isActionsVisible = showingActionsFor === comment.id
 
@@ -616,11 +611,8 @@ export function CommentSection({
                 className="flex items-center gap-1 text-xs text-danger hover:text-danger/80 transition-colors"
                 onClick={(e) => {
                   e.stopPropagation()
-                  if (isReply && parentCommentId) {
-                    handleDeleteReply(comment.id, parentCommentId)
-                  } else {
-                    handleDeleteComment(comment.id)
-                  }
+                  if (isReply && parentCommentId) handleDeleteReply(comment.id, parentCommentId)
+                  else handleDeleteComment(comment.id)
                   setShowingActionsFor(null)
                 }}
               >
