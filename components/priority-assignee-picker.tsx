@@ -2,7 +2,7 @@
 
 import React, { useCallback, useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Calendar as CalendarIcon, Check, CircleUser, List as ListIcon } from "lucide-react"
+import { Calendar as CalendarIcon, Check, ChevronRight, CircleUser, List as ListIcon } from "lucide-react"
 import { allDayInstantForLocalDay, taskCalendarDay } from "@/lib/date-comparison"
 import type { Task, User } from '@/types/task'
 import { isCodingAgent } from "@/lib/ai-agent-utils"
@@ -136,6 +136,8 @@ export function PriorityAssigneePicker({
   const [tempPriority, setTempPriority] = useState(selectedPriority)
   const [tempAssignee, setTempAssignee] = useState<User | null>(selectedAssignee)
   const [isClosing, setIsClosing] = useState(false)
+  /** The people list folds out behind the assignee row, as iOS draws it (ADEV-977). */
+  const [assigneesOpen, setAssigneesOpen] = useState(false)
   const [fetchedUsers, setFetchedUsers] = useState<(User & { isAIAgent?: boolean })[]>([])
   /**
    * The request whose answer `fetchedUsers` holds. A List row pick changes whose members are
@@ -202,6 +204,8 @@ export function PriorityAssigneePicker({
       setTempPriority(selectedPriority)
       setTempAssignee(selectedAssignee)
       setIsClosing(false)
+    } else {
+      setAssigneesOpen(false)
     }
   }, [isOpen, selectedPriority, selectedAssignee])
 
@@ -461,13 +465,49 @@ export function PriorityAssigneePicker({
 
           {layout === 'quickAdd' ? quickAddRows : (
           <>
-            {/* Priority Section */}
+            {/* Priority: no heading, as on iOS (ADEV-977). */}
+            <div className="px-4 pb-4">{priorityButtons}</div>
+
+            {/* Assignee: one row; the people list folds out behind it, the × clears. */}
             <div className="px-4 pb-4">
-              <h3 className="text-sm font-medium text-theme-muted mb-3">{t('tasks.priority')}</h3>
-              {priorityButtons}
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="assignee-row"
+                  aria-expanded={assigneesOpen}
+                  aria-label={t('tasks.assignee')}
+                  onClick={() => setAssigneesOpen(open => !open)}
+                  className="picker-row flex min-w-0 flex-1 items-center gap-3 rounded-lg bg-theme-hover px-3"
+                >
+                  {tempAssignee ? (
+                    <PersonChoice user={tempAssignee as AssignableUser} size="sheet" />
+                  ) : (
+                    <>
+                      <div className="w-9 h-9 shrink-0 rounded-lg border-2 border-theme-strong flex items-center justify-center">
+                        <span className="text-theme-muted text-sm font-medium">{t('tasks.unassignedMark')}</span>
+                      </div>
+                      <div className="flex-1 text-left text-sm font-medium text-theme-primary">{t('tasks.unassigned')}</div>
+                    </>
+                  )}
+                  <ChevronRight
+                    className={`w-5 h-5 shrink-0 text-theme-muted transition-transform ${assigneesOpen ? 'rotate-90' : ''}`}
+                    aria-hidden="true"
+                  />
+                </button>
+                {unassign && (
+                  <UnassignButton
+                    task={unassign.task}
+                    onUnassign={cleared => {
+                      setTempAssignee(null)
+                      unassign.apply(cleared)
+                      onClose()
+                    }}
+                  />
+                )}
+              </div>
+              {assigneesOpen && <div className="mt-3">{assigneeList}</div>}
             </div>
 
-            {/* Divider */}
             <div className="h-px bg-theme-active" />
 
             {/* Board State Section — only when the caller has a task to move. */}
@@ -512,27 +552,8 @@ export function PriorityAssigneePicker({
                     onToggleComplete={onToggleComplete}
                   />
                 </div>
-                <div className="h-px bg-theme-active" />
               </>
             )}
-
-            {/* Assignee Section */}
-            <div className="px-4 py-4">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-medium text-theme-muted">{t('tasks.assignee')}</h3>
-                {unassign && (
-                  <UnassignButton
-                    task={unassign.task}
-                    onUnassign={cleared => {
-                      setTempAssignee(null)
-                      unassign.apply(cleared)
-                      onClose()
-                    }}
-                  />
-                )}
-              </div>
-              {assigneeList}
-            </div>
           </>
           )}
 
