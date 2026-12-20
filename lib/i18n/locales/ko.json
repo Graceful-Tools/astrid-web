@@ -23,7 +23,9 @@
     "hideSidebar": "사이드바 숨기기",
     "showSidebar": "사이드바 표시",
     "hideMessages": "메시지 숨기기",
-    "showMessages": "메시지 표시"
+    "showMessages": "메시지 표시",
+    "fullScreen": "전체 화면",
+    "exitFullScreen": "전체 화면 종료"
   },
   "userMenu": {
     "settings": "설정",

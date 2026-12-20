@@ -23,7 +23,9 @@
     "hideSidebar": "Seitenleiste ausblenden",
     "showSidebar": "Seitenleiste einblenden",
     "hideMessages": "Nachrichten ausblenden",
-    "showMessages": "Nachrichten einblenden"
+    "showMessages": "Nachrichten einblenden",
+    "fullScreen": "Vollbild",
+    "exitFullScreen": "Vollbild beenden"
   },
   "userMenu": {
     "settings": "Einstellungen",

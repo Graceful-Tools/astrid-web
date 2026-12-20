@@ -23,7 +23,9 @@
     "hideSidebar": "Скрыть боковую панель",
     "showSidebar": "Показать боковую панель",
     "hideMessages": "Скрыть сообщения",
-    "showMessages": "Показать сообщения"
+    "showMessages": "Показать сообщения",
+    "fullScreen": "Полноэкранный режим",
+    "exitFullScreen": "Выйти из полноэкранного режима"
   },
   "userMenu": {
     "settings": "Настройки",

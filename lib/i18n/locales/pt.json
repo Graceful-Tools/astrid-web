@@ -23,7 +23,9 @@
     "hideSidebar": "Ocultar barra lateral",
     "showSidebar": "Mostrar barra lateral",
     "hideMessages": "Ocultar mensagens",
-    "showMessages": "Mostrar mensagens"
+    "showMessages": "Mostrar mensagens",
+    "fullScreen": "Tela cheia",
+    "exitFullScreen": "Sair da tela cheia"
   },
   "userMenu": {
     "settings": "Configurações",

@@ -39,9 +39,8 @@ test.describe('Project status board', () => {
     })
 
     await gotoWithRetry(page, `/lists/${list.id}`)
-    // Scoped: an unscoped "Board" also matches lists and cards named Board.
-    await page.getByTestId('header-list-board-toggle').click()
-    await page.getByTestId('header-view-option-board').click()
+    // The header's one rotator (ADEV-1009): with the messages beside the list, its next step is the board.
+    await page.getByTestId('header-view-rotator').click()
 
     const board = page.getByTestId('project-status-board')
     await expect(board).toBeVisible()
@@ -129,8 +128,7 @@ test.describe('Project status board', () => {
     })
 
     await gotoWithRetry(page, `/lists/${list.id}`)
-    await page.getByTestId('header-list-board-toggle').click()
-    await page.getByTestId('header-view-option-board').click()
+    await page.getByTestId('header-view-rotator').click()
     const board = page.getByTestId('project-status-board')
     const card = board.getByTestId(`status-card-${task.id}`)
     await expect(card).toBeVisible()
