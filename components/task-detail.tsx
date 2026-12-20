@@ -694,9 +694,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
   const canFullScreen = allowFullScreen
   const isFullScreen = canFullScreen && fullScreen
 
-  // Someone else's task routes its leading control to the options sheet on
-  // every surface (AWTD-877), so this panel hosts that sheet. (The removed
-  // project layout, task ffa5bbb5 / ADEV-56, opened it for every task.)
+  // The leading control opens the options sheet this panel hosts (AWTD-877, ADEV-56).
   const taskOpensOptions = taskOptionsSheetOpens({ task, currentUserId: currentUser.id, surface: 'taskDetail' })
   const [optionsOpen, setOptionsOpen] = useState(false)
   const statusColumns = useMemo(() => boardColumnsFor(null), [])
@@ -1250,13 +1248,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
           currentUser={currentUser}
           onUpdateTask={onUpdate}
           onMoveToColumn={applyStatusColumn}
-          // Not yours (unassigned included): completing asks first (ADEV-56).
-          onToggleComplete={() =>
-            completion.request(
-              { assigneeId: task.assigneeId, assignee: task.assignee, completed: tempCompleted },
-              handleToggleComplete,
-            )
-          }
+          onToggleComplete={() => completion.request({ assigneeId: task.assigneeId, assignee: task.assignee, completed: tempCompleted }, handleToggleComplete)}
         />
       )}
 
