@@ -27,6 +27,7 @@
 
 import { randomUUID } from 'crypto'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
+import { createLogger } from '@/lib/logger'
 import {
   FIXTURE_RESET_TASK_QUERY,
   UITEST_FIXTURE_TASKS,
@@ -43,6 +44,8 @@ export interface RawDb {
   $queryRawUnsafe<T = unknown>(query: string, ...values: unknown[]): Promise<T>
   $executeRawUnsafe(query: string, ...values: unknown[]): Promise<number>
 }
+
+const log = createLogger('uitest-run-accounts')
 
 export const UITEST_BOARD_NAME = 'UI Test Board'
 export const UITEST_SHARED_LIST_NAME = 'UI Test Shared (viewer)'
@@ -312,8 +315,23 @@ export async function findStaleUITestRuns(db: RawDb, hours: number, now: Date = 
   return [...stale].filter(runId => !live.has(runId)).sort()
 }
 
+/**
+ * Best effort (ADEV-1029): reaping runs before every mint, so one stale run that cannot be deleted
+ * (a restricting foreign key from a table the UI tests wrote to) used to fail every mint with
+ * P2010. A run that will not go is skipped, logged, and left for the next mint; the ones that went
+ * are returned.
+ */
 export async function deleteStaleUITestRuns(db: RawDb, hours: number, now: Date = new Date()): Promise<string[]> {
   const runIds = await findStaleUITestRuns(db, hours, now)
-  for (const runId of runIds) await deleteUITestRun(db, runId)
-  return runIds
+  const reaped: string[] = []
+  for (const runId of runIds) {
+    try {
+      await deleteUITestRun(db, runId)
+      reaped.push(runId)
+    } catch (error) {
+      const { code, meta } = (error ?? {}) as { code?: unknown; meta?: { code?: unknown } }
+      log.warn({ runId, errorCode: [meta?.code, code].find(c => typeof c === 'string') ?? null }, 'Could not reap stale UI-test run')
+    }
+  }
+  return reaped
 }
