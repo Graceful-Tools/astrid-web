@@ -67,6 +67,20 @@ describe('surfaceHeader (ADEV-952)', () => {
     const controls = surfaceHeaderFallback({ surface: 'systemList' })
     expect(controls.find((control) => control.id === 'funnel')?.opens).toBe('sortAndFilters')
   })
+
+  it('ADEV-1005: a named list has one gear, and no funnel, share or chat toggle (core ADEV-997)', () => {
+    const ids = (input: SurfaceHeaderInput) => surfaceHeaderFallback(input).map((control) => control.id)
+    expect(ids({ surface: 'list', canManage: true })).toEqual(['title', 'gear'])
+    expect(ids({ surface: 'list', canManage: true, view: 'board', hasBoard: true, chatPaneHidden: true }))
+      .toEqual(['title', 'viewSwitch', 'gear'])
+  })
+
+  it('ADEV-1005: full screen follows the rotator on a wide board; copy follows a featured list title', () => {
+    const ids = (input: SurfaceHeaderInput) => surfaceHeaderFallback(input).map((control) => control.id)
+    expect(ids({ surface: 'list', canManage: true, view: 'board', hasBoard: true })).toEqual(['title', 'viewSwitch', 'fullScreen', 'gear'])
+    expect(ids({ surface: 'list', canManage: true, view: 'board', hasBoard: true, width: 'compact' })).not.toContain('fullScreen')
+    expect(ids({ surface: 'list', featured: true, hasBoard: true })).toEqual(['title', 'copy'])
+  })
 })
 
 describe('emptyState (ADEV-952)', () => {

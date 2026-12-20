@@ -84,6 +84,16 @@ export function ListSettingsButton({ onOpen, label, testId, ...visibility }: Lis
 }
 
 /**
+ * A named list's one header control (core's `surfaceHeader`, ADEV-997): the gear, which turns into
+ * the funnel while filters hide tasks and then opens Sort & Filters instead of List Settings.
+ */
+export function ListHeaderGear({ filtersOn, onOpenSettings, onOpenSortFilters, ...visibility }: ListControlsVisibility & { filtersOn: boolean; onOpenSettings: () => void; onOpenSortFilters: () => void }) {
+  return filtersOn
+    ? <ListSortFiltersButton filtersOn {...visibility} onOpen={onOpenSortFilters} />
+    : <ListSettingsButton {...visibility} onOpen={onOpenSettings} />
+}
+
+/**
  * This viewer's Sort & Filters, as a header button beside the gear (AWTD-1356).
  *
  * Jon, 2026-10-26: *"We are moving it to the header"* — at every width, so the

@@ -226,38 +226,36 @@ describe('desktop list header controls (AWTD-1167, AWTD-1168)', () => {
   // columns it did not exist at all — List Settings carried the way in
   // (AWTD-1175). Both are gone: it is an ordinary header button beside the
   // gear, at every width, so there is no placement rule left to keep in step.
-  it('sort & filters sits in the header beside the gear, not on the divider line', () => {
-    const { container } = header3Col()
-
-    const titleRow = container.querySelector('h1')!.closest('.flex.items-center')!
-    const funnel = titleRow.querySelector('[data-sort-filters-button]')
-    expect(funnel).not.toBeNull()
-    expect(titleRow.querySelector('[data-settings-button]')).not.toBeNull()
-
-    // The old placement is gone, not merely moved: nothing absolutely
-    // positioned against the divider remains.
-    expect(screen.queryByTestId('list-filter-row')).toBeNull()
-    expect(funnel!.className).not.toContain('absolute')
-    expect(funnel!.className).not.toContain('-bottom-4')
-  })
-
-  it('the funnel comes before the gear, so the gear stays the rightmost control', () => {
+  // ADEV-997 (core's surfaceHeader; iOS wins): a named list has ONE gear and no funnel. While
+  // filters hide tasks the gear is the funnel and opens this viewer's Sort & Filters.
+  it('ADEV-997: a named list has one gear and no funnel while no filters hide tasks', () => {
     const { container } = header3Col()
     const titleRow = container.querySelector('h1')!.closest('.flex.items-center')!
-    const funnel = titleRow.querySelector('[data-sort-filters-button]')!
-    const gear = titleRow.querySelector('[data-settings-button]')!
-    expect(funnel.compareDocumentPosition(gear) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(titleRow.querySelector('[data-sort-filters-button]')).toBeNull()
+    expect(titleRow.querySelectorAll('[data-settings-button]')).toHaveLength(1)
   })
 
-  it('the funnel opens this viewer’s Sort & Filters, not the shared list settings', () => {
+  it('ADEV-997: the gear opens the list settings', () => {
     const setShowSettingsPopover = vi.fn()
     const setShowSortFiltersFor = vi.fn()
     header3Col({ setShowSettingsPopover, setShowSortFiltersFor })
 
+    fireEvent.click(document.querySelector('[data-settings-button]')!)
+
+    expect(setShowSettingsPopover).toHaveBeenCalledWith('list-1')
+    expect(setShowSortFiltersFor).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-997: while filters hide tasks the one gear is the funnel and opens Sort & Filters', () => {
+    const setShowSettingsPopover = vi.fn()
+    const setShowSortFiltersFor = vi.fn()
+    const newFilterState = { ...baseProps.newFilterState, hasActiveFilters: true }
+    const { container } = header3Col({ newFilterState, setShowSettingsPopover, setShowSortFiltersFor })
+    const titleRow = container.querySelector('h1')!.closest('.flex.items-center')!
+    expect(titleRow.querySelector('[data-settings-button]')).toBeNull()
+
     fireEvent.click(screen.getByRole('button', { name: /sort/i }))
 
-    // The seam task aa4e7eb0 drew still holds: sort & filters is per-user, the
-    // gear is the list as everyone sees it.
     expect(setShowSortFiltersFor).toHaveBeenCalledWith('list-1')
     expect(setShowSettingsPopover).not.toHaveBeenCalled()
   })
@@ -283,10 +281,10 @@ describe('desktop list header controls (AWTD-1167, AWTD-1168)', () => {
     expect(screen.getByRole('button', { name: /list/i })).toBe(toggle)
   })
 
-  it('the board view keeps the header: toggle back to the list, and sort & filters', () => {
+  it('the board view keeps the header: toggle back to the list, and the one gear', () => {
     header3Col({ hasProjectBoard: true, taskViewMode: 'board' })
     expect(screen.getByTestId('header-list-board-toggle')).toBeVisible()
-    expect(screen.getByRole('button', { name: /sort/i })).toBeVisible()
+    expect(document.querySelector('[data-settings-button]')).not.toBeNull()
     // Columns have their own add, so the header's input is not shown there.
     expect(screen.queryByPlaceholderText(/add a task/i)).toBeNull()
   })
