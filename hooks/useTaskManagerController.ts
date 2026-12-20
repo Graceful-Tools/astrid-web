@@ -58,7 +58,7 @@ import {
   useTaskNavigation,
   useTaskPaneState,
   useTaskSelection,
-  useTaskDragDrop, upsertCreatedTask
+  useTaskDragDrop, upsertCreatedTask, buildOptimisticTask, settleOptimisticTask, removeOptimisticTask
 } from "@/hooks/task-manager"
 
 // Import session handling
@@ -718,14 +718,14 @@ export function useTaskManagerController({
 
       const waitingFields = await (await waitingPrompt()).waitingFieldsForCreate(options?.statusRole, taskDataWithDefaults)
       if (waitingFields === null) return null
-      toast({
-        title: "Creating task...",
-        description: `"${taskTitle}" is being added`,
-        duration: 1500,
-      })
+      toast({ title: "Creating task...", description: `"${taskTitle}" is being added`, duration: 1500 })
 
       const apiTaskData = { ...mapTaskDataForApi(taskDataWithDefaults), ...waitingFields }
+      const optimistic = buildOptimisticTask({ ...taskDataWithDefaults, ...waitingFields }, effectiveSession.user, listState.lists) // on the board before the POST returns (ADEV-1008)
+      listState.setTasks(prev => [optimistic, ...prev])
+
       const created = await newTaskOperations.createTask(apiTaskData)
+      listState.setTasks(prev => created ? settleOptimisticTask(prev, optimistic.id, created) : removeOptimisticTask(prev, optimistic.id))
       if (created && options?.completed) await handleUpdateTask({ ...created, completed: true }) // create has no completed field (ADEV-1006)
       // Through the click path, so the selection and `?task=` agree (AWTD-1351).
       if (created && shouldOpenCreatedTask(options, getColumnCount())) {
