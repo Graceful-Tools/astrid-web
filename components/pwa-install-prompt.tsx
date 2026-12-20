@@ -4,6 +4,8 @@ import { useTranslations } from '@/lib/i18n/client'
 import { useState, useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { X, Download, Smartphone } from 'lucide-react'
+import { BRAND } from '@/lib/brand/config'
+import { offersNativeApp } from '@/lib/brand/smart-app-banner'
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[]
@@ -26,6 +28,9 @@ export function PWAInstallPrompt() {
       setIsInstalled(true)
       return
     }
+
+    // iPhone and iPad are offered the native app instead (ADEV-1013)
+    if (offersNativeApp(BRAND.appStoreUrl, navigator.userAgent, navigator.maxTouchPoints)) return
 
     // Listen for the beforeinstallprompt event
     const handleBeforeInstallPrompt = (e: Event) => {
