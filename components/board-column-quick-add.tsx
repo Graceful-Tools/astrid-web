@@ -25,6 +25,12 @@ interface BoardColumnQuickAddProps {
 }
 
 export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCreateTask, listPicker, testId }: BoardColumnQuickAddProps) {
+  // Done adds a completed task to the list (ADEV-1006).
+  const isDone = column.kind === "done"
+  const create = React.useCallback(
+    (title: string, options?: CreateTaskOptions) => onCreateTask(title, isDone ? { ...options, completed: true } : options),
+    [onCreateTask, isDone],
+  )
   return (
     // No divider above the bar: iOS draws none (ADEV-838 B1).
     <div className="shrink-0 py-2 board-column-quick-add" data-testid={testId}>
@@ -34,7 +40,7 @@ export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCrea
         lists={lists}
         listPicker={listPicker}
         currentUser={currentUser}
-        onCreateTask={onCreateTask}
+        onCreateTask={create}
       />
     </div>
   )

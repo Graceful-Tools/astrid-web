@@ -17,6 +17,8 @@ export interface CreateTaskOptions {
   listIds?: string[]
   /** Board column at creation — a role, resolved by the board (task eb7fce2f). */
   statusRole?: string
+  /** Born done: the board's Done column adds a task that is already completed (ADEV-1006). */
+  completed?: boolean
   /**
    * The task this one is a subtask of. Set by the detail pane's add-subtask
    * row; absent for every other caller, so nothing else changes shape.

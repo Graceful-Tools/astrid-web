@@ -192,24 +192,15 @@ describe('ProjectBoard rows (AWTD-1660)', () => {
     expect(screen.getByTestId('project-board-cell-ios-__virtual_inbox__')).toHaveTextContent('Task b')
   })
 
-  it('ADEV-990: a wide row\'s list name is a sticky left column inside the row', async () => {
+  it('ADEV-1006: a wide row\'s list name is a thin header above its columns, not a column beside them', async () => {
     api.apiGet.mockResolvedValue(jsonResponse({ listIds: null }))
     renderBoard()
     const row = await screen.findByTestId('project-board-row-web')
-    const header = row.querySelector('[role="rowheader"]')
-    expect(header).not.toBeNull()
-    expect(header).toHaveClass('sticky', 'left-0')
-    expect(header?.closest('[role="row"]')).not.toBeNull()
-  })
-
-  it('ADEV-1002: the row header is narrow, wraps the name and carries no custom colour', async () => {
-    api.apiGet.mockResolvedValue(jsonResponse({ listIds: null }))
-    renderBoard()
-    const row = await screen.findByTestId('project-board-row-web')
-    const header = row.querySelector('[role="rowheader"]') as HTMLElement
-    expect(header).toHaveClass('w-24')
+    const header = within(row).getByTestId('project-board-row-header-web')
+    expect(header).not.toHaveClass('sticky')
     expect(header.getAttribute('style')).toBeNull()
-    expect(header.querySelector('.truncate')).toBeNull()
+    expect(row.querySelector('[role="rowheader"]')).toBeNull()
+    expect(header.nextElementSibling).toHaveAttribute('role', 'row')
   })
 
   it('AWTD-1675: a cell\'s add box creates the card in that row\'s list and that column\'s status', async () => {
@@ -225,7 +216,11 @@ describe('ProjectBoard rows (AWTD-1660)', () => {
     fireEvent.keyDown(field, { key: 'Enter' })
 
     await waitFor(() => expect(onCreateTask).toHaveBeenCalledWith('Ship it', expect.objectContaining({ listIds: ['ios'], statusRole: 'doing' })))
-    expect(screen.queryByTestId('project-board-add-ios-done')).toBeNull()
+    // ADEV-1006: Done has its add box too, and what it adds is already completed.
+    const doneField = within(screen.getByTestId('project-board-add-ios-__virtual_done__')).getByRole('textbox')
+    fireEvent.change(doneField, { target: { value: 'Shipped' } })
+    fireEvent.keyDown(doneField, { key: 'Enter' })
+    await waitFor(() => expect(onCreateTask).toHaveBeenCalledWith('Shipped', expect.objectContaining({ listIds: ['ios'], completed: true })))
   })
 
   it('× on a row header removes the row and saves the choice on the server', async () => {
