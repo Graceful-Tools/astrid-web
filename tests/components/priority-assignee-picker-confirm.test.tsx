@@ -76,7 +76,8 @@ describe('completing someone else\'s task from the options sheet (AWTD-877, ADEV
     // ADEV-158: one muted line, no title above it. ADEV-823: inside the
     // "Mark as done" row, not above a Cancel / Complete pair.
     expect(screen.queryByText('tasks.confirmCompleteTitle')).toBeNull()
-    expect(screen.getByText(/Sam Smith/)).toBeTruthy()
+    // The assignee row (ADEV-977) now also shows the name, so read the note.
+    expect(screen.getByTestId('task-options-complete-holder')).toHaveTextContent(/Sam Smith/)
     expect(completeButton()).toHaveTextContent('tasks.markAsDone')
   })
 
