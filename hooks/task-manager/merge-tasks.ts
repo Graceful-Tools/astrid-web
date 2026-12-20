@@ -11,7 +11,7 @@
  * learned to report `deletedIds`.
  */
 
-import type { Task } from '@/types/task'
+import type { Task, TaskList } from '@/types/task'
 
 export interface MergeOptions {
   /** True when the request carried `updatedSince`. */
@@ -86,6 +86,71 @@ export function mergeLists<T extends { id: string }>(
  * arrive before the POST returns. Whichever lands second must replace, not
  * add — the response wins, since it is the fuller row.
  */
+export interface OptimisticTaskInput {
+  title: string
+  description?: string
+  listIds?: string[]
+  priority?: number
+  assigneeId?: string | null
+  dueDateTime?: Date | string | null
+  isAllDay?: boolean
+  repeating?: string
+  isPrivate?: boolean
+  statusRole?: string | null
+  parentTaskId?: string | null
+}
+
+/**
+ * The card a board shows while the POST is in flight (ADEV-1008). The `temp-`
+ * id is what mergeTasks keeps through a full refetch until the server has it.
+ */
+export function buildOptimisticTask(
+  input: OptimisticTaskInput,
+  creator: Task['creator'],
+  lists: TaskList[],
+): Task {
+  const now = new Date()
+  return {
+    id: `temp-${globalThis.crypto.randomUUID()}`,
+    title: input.title,
+    description: input.description ?? '',
+    priority: (input.priority || 0) as Task['priority'],
+    completed: false,
+    dueDateTime: input.dueDateTime ? new Date(input.dueDateTime) : null,
+    isAllDay: input.isAllDay ?? false,
+    assigneeId: input.assigneeId ?? null,
+    repeating: (input.repeating as Task['repeating']) || 'never',
+    repeatFrom: 'COMPLETION_DATE',
+    occurrenceCount: 0,
+    isPrivate: input.isPrivate ?? false,
+    statusRole: input.statusRole ?? null,
+    parentTaskId: input.parentTaskId ?? null,
+    lists: (input.listIds ?? [])
+      .map(id => lists.find(list => list.id === id))
+      .filter((list): list is TaskList => list !== undefined),
+    creator,
+    creatorId: creator.id,
+    createdAt: now,
+    updatedAt: now,
+    attachments: [],
+    comments: [],
+  } as Task
+}
+
+/** Replace the optimistic row with the server's task, without ever showing both. */
+export function settleOptimisticTask(prev: Task[], tempId: string, created: Task): Task[] {
+  const without = prev.filter(task => task.id !== tempId && task.id !== created.id)
+  const at = prev.findIndex(task => task.id === tempId)
+  if (at === -1) return upsertCreatedTask(prev, created)
+  // Keep the card where the optimistic row sat.
+  const before = prev.slice(0, at).filter(task => task.id !== created.id).length
+  return [...without.slice(0, before), created, ...without.slice(before)]
+}
+
+export function removeOptimisticTask(prev: Task[], tempId: string): Task[] {
+  return prev.filter(task => task.id !== tempId)
+}
+
 export function upsertCreatedTask(prev: Task[], task: Task): Task[] {
   return prev.some(existing => existing.id === task.id)
     ? prev.map(existing => (existing.id === task.id ? task : existing))

@@ -31,4 +31,4 @@ export { useTaskDetailHydration } from './useTaskDetailHydration'
 export type { UseTaskDetailHydrationProps } from './useTaskDetailHydration'
 
 // Not a hook: the create-echo upsert the controller needs (AWTD-1497).
-export { upsertCreatedTask } from './merge-tasks'
+export { upsertCreatedTask, buildOptimisticTask, settleOptimisticTask, removeOptimisticTask } from './merge-tasks'
