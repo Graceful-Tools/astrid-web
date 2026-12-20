@@ -52,9 +52,10 @@ test.describe('List Settings from the list header gear', () => {
       await dialog.getByRole('tab', { name: /^project & agents$/i }).click()
       await expect(dialog.getByTestId('list-agents-settings')).toBeVisible()
 
-      // Sort & Filters lives in the header instead.
-      await page.keyboard.press('Escape')
-      await expect(page.getByRole('button', { name: 'Sort & Filters' })).toBeVisible()
+      // Sort & Filters is not a tab: the header has one gear and no funnel on a list (ADEV-997), so the dialog links to it.
+      await dialog.getByRole('button', { name: 'Sort & Filters' }).click()
+      await expect(page.getByRole('dialog')).toHaveCount(1)
+      await expect(page.getByRole('dialog').getByRole('heading', { name: 'List Settings' })).toHaveCount(0)
     })
   }
 

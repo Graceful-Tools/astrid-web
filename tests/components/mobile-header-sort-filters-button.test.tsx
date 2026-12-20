@@ -62,36 +62,35 @@ const props = {
 const funnel = () => document.querySelector('[data-sort-filters-button]')
 const gear = () => document.querySelector('[data-settings-button]')
 
-describe('narrow list header: Sort & Filters beside the gear (AWTD-1356)', () => {
-  it('shows the funnel on a user list, where there used to be only a gear', () => {
+describe('narrow list header: one gear, no funnel (ADEV-997)', () => {
+  it('ADEV-997: a user list has one gear and no funnel while no filters hide tasks', () => {
     render(<TaskManagerHeader {...props} setShowSortFiltersFor={vi.fn()} />)
 
-    expect(funnel()).not.toBeNull()
+    expect(funnel()).toBeNull()
     expect(gear()).not.toBeNull()
   })
 
-  it('opens Sort & Filters directly, not List Settings', () => {
+  it('ADEV-997: the gear opens List Settings', () => {
     const setShowSortFiltersFor = vi.fn()
     const setShowSettingsPopover = vi.fn()
-    render(
-      <TaskManagerHeader
-        {...props}
-        setShowSortFiltersFor={setShowSortFiltersFor}
-        setShowSettingsPopover={setShowSettingsPopover}
-      />,
-    )
+    render(<TaskManagerHeader {...props} setShowSortFiltersFor={setShowSortFiltersFor} setShowSettingsPopover={setShowSettingsPopover} />)
 
-    fireEvent.click(funnel()!)
+    fireEvent.click(gear()!)
 
-    // The point of the task: it is no longer reached *through* the gear.
-    expect(setShowSortFiltersFor).toHaveBeenCalledWith('list-1')
-    expect(setShowSettingsPopover).not.toHaveBeenCalled()
+    expect(setShowSettingsPopover).toHaveBeenCalledWith('list-1')
+    expect(setShowSortFiltersFor).not.toHaveBeenCalled()
   })
 
-  it('puts the funnel before the gear, so the gear stays rightmost', () => {
-    render(<TaskManagerHeader {...props} setShowSortFiltersFor={vi.fn()} />)
+  it('ADEV-997: while filters hide tasks the one gear is the funnel and opens Sort & Filters', () => {
+    const setShowSortFiltersFor = vi.fn()
+    const setShowSettingsPopover = vi.fn()
+    render(<TaskManagerHeader {...props} filtersOn setShowSortFiltersFor={setShowSortFiltersFor} setShowSettingsPopover={setShowSettingsPopover} />)
 
-    expect(funnel()!.compareDocumentPosition(gear()!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(gear()).toBeNull()
+    fireEvent.click(funnel()!)
+
+    expect(setShowSortFiltersFor).toHaveBeenCalledWith('list-1')
+    expect(setShowSettingsPopover).not.toHaveBeenCalled()
   })
 
   it('adds no second funnel to a system list, whose one button is already one', () => {

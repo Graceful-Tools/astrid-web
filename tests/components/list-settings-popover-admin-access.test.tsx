@@ -96,6 +96,19 @@ describe('ListSettingsPopover Admin Access Control', () => {
     expect(screen.queryByRole('tab', { name: /sort & filters/i })).not.toBeInTheDocument()
   })
 
+  it('ADEV-1005: the header has no funnel on a list, so settings link to Sort & Filters', async () => {
+    const user = userEvent.setup()
+    const onOpenSortFilters = vi.fn()
+    const onOpenChange = vi.fn()
+    render(<ListSettingsPopover {...defaultProps} onOpenChange={onOpenChange} onOpenSortFilters={onOpenSortFilters} canEditSettings={true} />)
+
+    expect(screen.queryByRole('tab', { name: /sort & filters/i })).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: /sort & filters/i }))
+
+    expect(onOpenSortFilters).toHaveBeenCalledTimes(1)
+    expect(onOpenChange).toHaveBeenCalledWith(false)
+  })
+
   it('should hide Admin Settings tab for users without admin access', () => {
     render(
       <ListSettingsPopover

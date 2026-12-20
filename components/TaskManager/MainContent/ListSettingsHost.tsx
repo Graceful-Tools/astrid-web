@@ -177,6 +177,7 @@ export function ListSettingsHost(props: ListSettingsHostProps) {
           onProjectBoardRemoved={onProjectBoardRemoved as never}
           statuses={statuses as never}
           onStatusesChanged={onStatusesChanged as never}
+          onOpenSortFilters={setShowSortFiltersPopover ? () => setShowSortFiltersPopover(currentList.id) : undefined}
           onDelete={(listId: string) => {
             onListDelete(listId)
             setShowSettingsPopover(null)

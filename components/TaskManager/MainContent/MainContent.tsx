@@ -473,7 +473,7 @@ export function MainContent({
   ])
 
   // The named list's header controls, from core's `surfaceHeader` rule (ADEV-952).
-  const listHeaderShows = (list: TaskList, id: 'funnel' | 'gear') => surfaceHeaderShows({
+  const listHeaderShows = (list: TaskList, id: 'gear') => surfaceHeaderShows({
     surface: 'list',
     canManage: canEditListSettingsMemo(list),
     public: list.privacy === 'PUBLIC',
@@ -610,8 +610,10 @@ export function MainContent({
                     <div className="flex items-center gap-0.5 shrink-0">
                       <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
                       {/* Which of these the list's header shows is core's `surfaceHeader` rule (ADEV-952) */}
-                      {listHeaderShows(currentList, 'funnel') &&<ListSortFiltersButton filtersOn={newFilterState.hasActiveFilters} list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />}
-                      {listHeaderShows(currentList, 'gear') &&<ListSettingsButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSettingsPopover(selectedListId)} />}
+                      {/* One gear on a named list, no funnel (ADEV-997): while filters hide tasks it turns into the funnel and opens Sort & Filters */}
+                      {listHeaderShows(currentList, 'gear') && (newFilterState.hasActiveFilters
+                        ? <ListSortFiltersButton filtersOn list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />
+                        : <ListSettingsButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSettingsPopover(selectedListId)} />)}
                       <ListHeaderChatToggle />
                     </div>
                   </div>

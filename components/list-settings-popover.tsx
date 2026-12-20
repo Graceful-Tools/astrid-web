@@ -9,7 +9,8 @@ import { ListAdminSettings } from "./list-admin-settings"
 import type { ProjectBoardColumn } from "@/lib/project-status"
 import { ListAgentsSettings } from "./list-settings/ListAgentsSettings"
 import type { TaskList, User } from "../types/task"
-import { Lock, Unlock, Users, Settings, Bot, BarChart3, type LucideIcon } from "lucide-react"
+import { Lock, Unlock, Users, Settings, Bot, BarChart3, Filter, type LucideIcon } from "lucide-react"
+import { Button } from "@/components/ui/button"
 import { listSettingsTabs, type ListSettingsTabId } from "@/lib/list-settings-layout"
 import { ListInsightsPanel } from "./list-insights/ListInsightsPanel"
 
@@ -29,6 +30,8 @@ interface ListSettingsPopoverProps {
   statuses?: ProjectBoardColumn[]
   /** Reload lists after a status column is renamed/reordered/added. */
   onStatusesChanged?: () => void
+  /** Opens this viewer's Sort & Filters: the header has one gear and no funnel on a list (ADEV-997). */
+  onOpenSortFilters?: () => void
   open?: boolean
   onOpenChange?: (open: boolean) => void
   children: React.ReactNode
@@ -72,6 +75,7 @@ export function ListSettingsPopover({
   onProjectBoardRemoved,
   statuses = [],
   onStatusesChanged,
+  onOpenSortFilters,
   open = false,
   onOpenChange = () => {},
   children,
@@ -100,6 +104,20 @@ export function ListSettingsPopover({
           {list.privacy === "PRIVATE"
             ? <Lock className="w-4 h-4 theme-text-muted" />
             : <Unlock className="w-4 h-4 theme-text-muted" />}
+          {onOpenSortFilters && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="ml-auto theme-text-muted hover:theme-text-primary"
+              onClick={() => {
+                onOpenChange(false)
+                onOpenSortFilters()
+              }}
+            >
+              <Filter className="w-4 h-4 mr-1" />
+              {t('listSettings.sortAndFilters')}
+            </Button>
+          )}
         </>
       }
     >
