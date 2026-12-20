@@ -172,6 +172,19 @@ describe('TaskDetail — expand to full screen (task 0ea0b818)', () => {
   })
 })
 
+describe('TaskDetail full screen keeps the comment bar on screen (ADEV-1007)', () => {
+  it('sizes to its wrapper, not 100vh, so the bar is not pushed under mobile browser chrome', async () => {
+    const user = userEvent.setup()
+    const { container } = wrap(
+      <TaskDetail task={task} currentUser={mockUser} onUpdate={vi.fn()} onDelete={vi.fn()} onClose={vi.fn()} allowFullScreen />,
+    )
+    await user.click(screen.getByLabelText('Full screen'))
+    expect(panel(container).className).not.toContain('h-screen')
+    expect(panel(container).className).toContain('h-full')
+    expect(screen.getByTestId('comment-composer-card')).toBeInTheDocument()
+  })
+})
+
 describe('TaskDetail readOnly — expand to full screen (task 0ea0b818)', () => {
   // These cases were written against TaskDetailViewOnly, which was deleted when
   // the read-only pane converged onto TaskDetail (task 72cb4a13). The BEHAVIOUR

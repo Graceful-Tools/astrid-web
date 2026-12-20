@@ -138,7 +138,8 @@ describe('ADEV-4 project board design', () => {
     renderBoard(false)
     await screen.findByTestId('project-board-row-web')
     expect(classesOf(screen.getByTestId('project-board-scroller'))).not.toContain('snap-mandatory')
-    expect(screen.getAllByRole('rowheader')).toHaveLength(2)
+    expect(screen.getByTestId('project-board-row-header-web')).toBeInTheDocument()
+    expect(screen.getByTestId('project-board-row-header-ios')).toBeInTheDocument()
   })
 
   it('ADEV-924: on iPad and desktop the board still snaps to a column and a row, without trapping a mouse', async () => {

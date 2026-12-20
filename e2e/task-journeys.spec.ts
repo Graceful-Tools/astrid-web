@@ -54,6 +54,8 @@ test.describe('Core task journeys (AWTD-1339)', () => {
     await quickAdd.fill(title)
     await quickAdd.press('Enter')
     await expect(row(page, title)).toHaveCount(1)
+    // The row shows at once under a temp- id (ADEV-1008); wait for the server's.
+    await expect(row(page, title)).not.toHaveAttribute('data-task-id', /^temp-/)
     const taskId = await row(page, title).getAttribute('data-task-id')
     expect(taskId).toBeTruthy()
     await expect.poll(async () => (await readTask(request, taskId!)).title).toBe(title)
