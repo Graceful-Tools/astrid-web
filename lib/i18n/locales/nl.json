@@ -23,7 +23,9 @@
     "hideSidebar": "Zijbalk verbergen",
     "showSidebar": "Zijbalk tonen",
     "hideMessages": "Berichten verbergen",
-    "showMessages": "Berichten tonen"
+    "showMessages": "Berichten tonen",
+    "fullScreen": "Volledig scherm",
+    "exitFullScreen": "Volledig scherm sluiten"
   },
   "userMenu": {
     "settings": "Instellingen",

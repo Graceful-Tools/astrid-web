@@ -23,13 +23,16 @@
  */
 
 import { Button } from "@/components/ui/button"
-import { Filter, Settings } from "lucide-react"
+import { Copy, Filter, KanbanSquare, ListChecks, Maximize2, MessageCircle, Minimize2, Settings } from "lucide-react"
 import { canUserManageList } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
+import { surfaceHeaderControls, type SurfaceHeaderControl } from "@/lib/surface-header"
+import { nextHeaderSegment, type HeaderToggleSegment } from "@/lib/header-view-toggle"
 import { TaskViewToggle } from "../Header/TaskViewToggle"
-import { SidebarToggleButton, ChatPaneToggleButton } from "../Sidebar/SidebarToggleButton"
+import { SidebarToggleButton } from "../Sidebar/SidebarToggleButton"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
-import { useChatPaneCollapsed } from "@/hooks/task-manager/useChatPaneCollapsed"
+import { useChatPaneCollapsed, setChatPaneCollapsed } from "@/hooks/task-manager/useChatPaneCollapsed"
+import { useBoardFullScreen } from "@/hooks/task-manager/useBoardFullScreen"
 
 export interface ListControlsVisibility {
   /** The list being viewed, for the public-list visibility rule below. */
@@ -172,11 +175,100 @@ export function ProjectHeaderSidebarToggle() {
   )
 }
 
-/** Reopens the hidden messages pane, right of the settings gear (ADEV-487), in the list layout as well as the board (ADEV-966). */
-export function ListHeaderChatToggle() {
-  const [hidden, toggle] = useChatPaneCollapsed()
-  if (!hidden) return null
-  return <ChatPaneToggleButton collapsed onToggle={toggle} />
+const SEGMENT_ICON = { list: ListChecks, messages: MessageCircle, board: KanbanSquare } as const
+const SEGMENT_SHOW_KEY = { list: 'viewRotator.showList', messages: 'viewRotator.showMessages', board: 'viewRotator.showBoard' } as const
+
+export interface ListHeaderControlsProps {
+  surface: 'list' | 'systemList'
+  /** Who is looking, for core's read-only rule. */
+  access: { canManage: boolean; member?: boolean; public?: boolean; featured?: boolean }
+  hasBoard: boolean
+  /** The list's board is the view now. */
+  boardMode: boolean
+  /** A search hides the view switch and full screen, as the picker it replaces did. */
+  isSearching: boolean
+  onViewModeChange?: (mode: 'list' | 'board') => void
+  /** Props the gear and funnel need, for the list being viewed. */
+  list?: ListControlsVisibility['list']
+  currentUserId?: string | null
+  filtersOn: boolean
+  onCopy: () => void
+  onOpenSettings: () => void
+  onOpenSortFilters: () => void
+}
+
+/**
+ * The desktop list header's controls after the title, drawn by id from core's `surfaceHeader`
+ * (ADEV-952, ADEV-997, ADEV-1009): `copy`, `viewSwitch` (the one rotator, list → messages → board),
+ * `fullScreen`, `funnel` and `gear`. Which of them show, and in what order, is core's answer; the
+ * `sidebarToggle` and `title` it also names are the header row's own. A project's header is a
+ * separate mount (ProjectBoard) and is not drawn here.
+ */
+export function ListHeaderControls(props: ListHeaderControlsProps) {
+  const { t } = useTranslations()
+  const [chatPaneHidden] = useChatPaneCollapsed()
+  const [fullScreen, toggleFullScreen] = useBoardFullScreen()
+  const { surface, access, hasBoard, boardMode, isSearching, onViewModeChange } = props
+  const controls = surfaceHeaderControls({
+    surface,
+    view: boardMode ? 'board' : 'list',
+    width: 'regular',
+    canManage: access.canManage,
+    member: access.member,
+    public: access.public,
+    featured: access.featured,
+    chatPaneHidden,
+    hasBoard,
+  }).filter(control => !isSearching || (control.id !== 'viewSwitch' && control.id !== 'fullScreen'))
+  const visibility = { list: props.list, currentUserId: props.currentUserId, isViewingFromFeatured: access.featured }
+
+  const draw = (control: SurfaceHeaderControl) => {
+    switch (control.id) {
+      case 'copy':
+        return (
+          <Button key="copy" variant="ghost" size="sm" onClick={(e) => { stop(e); props.onCopy() }} onMouseDown={stop} className={iconButton}
+            data-testid="list-header-copy" aria-label={t('lists.copyList')} title={t('lists.copyList')}>
+            <Copy className="w-4 h-4" />
+          </Button>
+        )
+      case 'viewSwitch': {
+        // list → messages → board; messages only while the pane is hidden, board only with a board.
+        const segments: HeaderToggleSegment[] = ['list', ...(chatPaneHidden ? ['messages' as const] : []), ...(hasBoard ? ['board' as const] : [])]
+        const current: HeaderToggleSegment = boardMode ? 'board' : 'list'
+        const next = nextHeaderSegment(segments, current)
+        const Icon = SEGMENT_ICON[next]
+        return (
+          <Button key="viewSwitch" type="button" size="sm" variant="ghost" className={iconButton} data-testid="header-view-rotator"
+            data-current={current} data-next={next} aria-label={t(SEGMENT_SHOW_KEY[next])} title={t(SEGMENT_SHOW_KEY[next])}
+            onClick={(e) => {
+              stop(e)
+              if (next === 'messages') setChatPaneCollapsed(false)
+              else onViewModeChange?.(next)
+            }} onMouseDown={stop}>
+            <Icon className="w-4 h-4" aria-hidden="true" />
+          </Button>
+        )
+      }
+      case 'fullScreen': {
+        const label = fullScreen ? t('navigation.exitFullScreen') : t('navigation.fullScreen')
+        const Icon = fullScreen ? Minimize2 : Maximize2
+        return (
+          <Button key="fullScreen" type="button" size="sm" variant="ghost" className={iconButton} data-testid="list-header-full-screen"
+            aria-label={label} title={label} aria-pressed={fullScreen} onClick={(e) => { stop(e); toggleFullScreen() }} onMouseDown={stop}>
+            <Icon className="w-4 h-4" aria-hidden="true" />
+          </Button>
+        )
+      }
+      case 'funnel':
+        return <ListSortFiltersButton key="funnel" filtersOn={props.filtersOn} onOpen={props.onOpenSortFilters} />
+      case 'gear':
+        return <ListHeaderGear key="gear" filtersOn={props.filtersOn} {...visibility} onOpenSettings={props.onOpenSettings} onOpenSortFilters={props.onOpenSortFilters} />
+      default:
+        return null
+    }
+  }
+
+  return <div className="header-control-row flex items-center shrink-0">{controls.map(draw)}</div>
 }
 
 /** List / Board, icons only — always, not just below a width (AWTD-1167). */

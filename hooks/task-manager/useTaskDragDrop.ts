@@ -4,6 +4,7 @@ import { apiPost, apiPut } from "@/lib/api"
 import { useToast } from "@/hooks/use-toast"
 import type { Task, TaskList } from "@/types/task"
 import { completeManualOrder } from "@/lib/task-sort"
+import { isInMyTasksScope } from "@/lib/my-tasks-scope"
 import { resolvePromotion, shouldShowPromoteTarget } from "@/lib/subtask-promotion"
 
 // Type for task operations hook return value
@@ -157,8 +158,7 @@ export function useTaskDragDrop({
 
         const belongsToManualOrder = (task: Task) => {
           if (isMyTasksList) {
-            if (!userId) return false
-            return task.assigneeId === userId || (task.assigneeId === null && task.creatorId === userId)
+            return isInMyTasksScope(task, userId)
           }
           return task.lists ? task.lists.some(taskList => taskList && taskList.id === listId) : false
         }
@@ -340,10 +340,7 @@ export function useTaskDragDrop({
       if (!userId) {
         return false
       }
-      listTasks = tasks.filter(task =>
-        task.assigneeId === userId ||
-        (task.assigneeId === null && task.creatorId === userId)
-      )
+      listTasks = tasks.filter(task => isInMyTasksScope(task, userId))
     } else {
       listTasks = tasks.filter(task =>
         task.lists && task.lists.some(taskList => taskList && taskList.id === listId)

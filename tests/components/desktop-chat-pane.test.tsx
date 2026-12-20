@@ -21,11 +21,17 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 
 import { DesktopChatPane } from '@/components/TaskManager/DesktopChatPane'
-import { ListHeaderChatToggle } from '@/components/TaskManager/MainContent/ListHeaderActions'
+import { ListHeaderControls } from '@/components/TaskManager/MainContent/ListHeaderActions'
 import { CHAT_PANE_COLLAPSED_KEY, setChatPaneCollapsed } from '@/hooks/task-manager/useChatPaneCollapsed'
 import { SIDEBAR_COLLAPSED_KEY } from '@/hooks/task-manager/useSidebarCollapsed'
 
-const renderPane = (props: Partial<React.ComponentProps<typeof DesktopChatPane>> = {}) =>
+// The header's one control that reopens a hidden pane: the view rotator's messages step (ADEV-1009).
+const MessagesRotator = () => (
+  <ListHeaderControls surface="systemList" access={{ canManage: true }} hasBoard={false} boardMode={false} isSearching={false}
+    filtersOn={false} onCopy={vi.fn()} onOpenSettings={vi.fn()} onOpenSortFilters={vi.fn()} />
+)
+
+const renderPane =(props: Partial<React.ComponentProps<typeof DesktopChatPane>> = {}) =>
   render(
     <DesktopChatPane boardMode dimmed={false} onDismissOverlay={vi.fn()} {...props}>
       <div data-testid="chat">chat</div>
@@ -40,7 +46,7 @@ beforeEach(() => {
 describe('hideable desktop messages pane (AWTD-1178)', () => {
   it('ADEV-487: collapses to a zero-width rail; the list header icon expands it again', () => {
     renderPane()
-    render(<ListHeaderChatToggle />)
+    render(<MessagesRotator />)
     expect(screen.queryByRole('button', { name: 'Show messages' })).toBeNull()
     expect(screen.getByTestId('chat')).toBeInTheDocument()
 
@@ -98,7 +104,7 @@ describe('the messages pane hides in the list layout too (ADEV-966)', () => {
   it('the list header icon brings it back from the list layout', () => {
     act(() => setChatPaneCollapsed(true))
     renderPane({ boardMode: false })
-    render(<ListHeaderChatToggle />)
+    render(<MessagesRotator />)
     expect(screen.queryByTestId('chat')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Show messages' }))
     expect(screen.getByTestId('chat')).toBeInTheDocument()

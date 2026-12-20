@@ -7,6 +7,7 @@ import { BRAND } from "@/lib/brand/config"
 import { SettingsProvider } from "@/contexts/settings-context"
 // SSEProvider removed - now using centralized SSE Manager
 import { PWAInstallPrompt } from "@/components/pwa-install-prompt"
+import { SmartAppBanner } from "@/components/smart-app-banner"
 // Stays eager so it hears an `offline` that fires before any deferred chunk arrives; it
 // loads the offline queue itself, on demand (AWTD-1604).
 import { PWAStatus } from "@/components/pwa-status"
@@ -53,6 +54,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             {/* One editing session for the whole app (task 7b60c7c5): opening
                 any editor commits and closes the active one, wherever it lives. */}
             <EditingSessionProvider>
+              <SmartAppBanner />
               <PWARegistration />
               <PWAStatus />
               {children}

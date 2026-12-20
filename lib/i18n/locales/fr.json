@@ -23,7 +23,9 @@
     "hideSidebar": "Masquer la barre latérale",
     "showSidebar": "Afficher la barre latérale",
     "hideMessages": "Masquer les messages",
-    "showMessages": "Afficher les messages"
+    "showMessages": "Afficher les messages",
+    "fullScreen": "Plein écran",
+    "exitFullScreen": "Quitter le plein écran"
   },
   "userMenu": {
     "settings": "Paramètres",

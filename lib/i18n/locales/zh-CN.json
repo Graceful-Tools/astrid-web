@@ -23,7 +23,9 @@
     "hideSidebar": "隐藏侧边栏",
     "showSidebar": "显示侧边栏",
     "hideMessages": "隐藏消息",
-    "showMessages": "显示消息"
+    "showMessages": "显示消息",
+    "fullScreen": "全屏",
+    "exitFullScreen": "退出全屏"
   },
   "userMenu": {
     "settings": "设置",

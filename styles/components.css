@@ -187,6 +187,11 @@
   height: var(--header-control-size);
 }
 
+/* The header's row of controls, spaced by the density's gap (ADEV-1009: 16 comfortable, 8 compact). */
+.header-control-row {
+  gap: var(--header-control-gap);
+}
+
 /* A picker's row and sheet at the density's tokens (the sheet is all four corners from `sm`). */
 .picker-row {
   min-height: var(--picker-row-min-height);

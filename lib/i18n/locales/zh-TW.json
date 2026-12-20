@@ -23,7 +23,9 @@
     "hideSidebar": "隱藏側邊欄",
     "showSidebar": "顯示側邊欄",
     "hideMessages": "隱藏訊息",
-    "showMessages": "顯示訊息"
+    "showMessages": "顯示訊息",
+    "fullScreen": "全螢幕",
+    "exitFullScreen": "結束全螢幕"
   },
   "userMenu": {
     "settings": "設置",

@@ -2,6 +2,7 @@
 
 import React from "react"
 import { useChatPaneCollapsed } from "@/hooks/task-manager/useChatPaneCollapsed"
+import { useBoardFullScreen } from "@/hooks/task-manager/useBoardFullScreen"
 import { ChatPaneToggleButton } from "./Sidebar/SidebarToggleButton"
 
 interface DesktopChatPaneProps {
@@ -23,7 +24,10 @@ interface DesktopChatPaneProps {
  * need this column to open in.
  */
 export function DesktopChatPane({ boardMode, dimmed, onDismissOverlay, children }: DesktopChatPaneProps) {
-  const [hidden, toggleCollapsed] = useChatPaneCollapsed()
+  const [collapsed, toggleCollapsed] = useChatPaneCollapsed()
+  const [fullScreen] = useBoardFullScreen()
+  // Full screen drops the pane beside a board (ADEV-1009); the header's control brings it back.
+  const hidden = collapsed || (fullScreen && boardMode)
 
   if (hidden) {
     // Zero width: the list header carries the icon that reopens it (ADEV-487).

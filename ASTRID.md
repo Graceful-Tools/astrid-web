@@ -606,6 +606,23 @@ Distilled from recurring friction across sessions. These apply to **every** AI a
   it costs per run, and whether it was proven by hand first. Question, delete, simplify,
   accelerate, automate — in that order (ADEV-409, Jon).
 
+### One fix, every client (Jon, 2026-12-20, ADEV-1014)
+- **Behaviour lives in astrid-core; clients draw it.** What a surface shows, its order, what a
+  tap does, a picker's choices, motion and timing is a core model, token or fixture. Client code
+  that decides it is a copy: move it, don't fix it in place.
+- **Each device family has one reference client**: phone (`compact`) the iPhone app; tablet
+  (`regular`) the iPad app; desktop (`wide`) the Mac app. Phone and tablet web, Android and Windows
+  copy their family's reference. VS Code stays the stated exception (editor colours).
+- **Triage every bug for every client.** The strategy comment says whether the cause is in core, in a
+  client's copy, or platform-only, and what you found on the other clients. Core and copy causes are
+  fixed in core with a fixture; other clients re-pin in their own Waiting tasks.
+- **Exceptions are entries in astrid-core
+  [the exceptions register](https://github.com/Graceful-Tools/astrid-core/blob/main/design/EXCEPTIONS.md)**, with the platform reason and who
+  agreed ("easier on web" is not one). A PR with client-only behaviour and no entry is held.
+- **"Done" for a visible change includes matching the reference app**, shown by screenshots of both.
+
+Full rule: [docs/FIXALL_WORKFLOW.md → One fix, every client](./docs/FIXALL_WORKFLOW.md).
+
 ### Code Reuse & Consistency (reuse before you write)
 - **Fix the pattern, not the place.** Before a fix or a feature that a person sees or does, name
   the pattern (add-task input, row, card, picker, header, empty state) and every surface that shows
