@@ -18,7 +18,6 @@ import { TaskRow } from "./TaskRow"
 import { VirtualizedTaskList } from "./VirtualizedTaskList"
 import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
-import { surfaceHeaderShows } from "@/lib/surface-header"
 import { taskAreaPositionClasses } from '@/lib/task-area-position-classes'
 import { listHeaderBottomMarginClass, listTitleRowBottomMarginClass } from '@/lib/list-header-spacing'
 import { useBoardRowContext } from "@/hooks/task-manager/useBoardRowContext"
@@ -37,7 +36,8 @@ import type { Task, TaskList } from "@/types/task"
 import { canUserManageList, isSystemListId } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
 import { CopyListButton } from "../CopyListButton"
-import { ListHeaderGear, ListSortFiltersButton, ListViewToggle, ListHeaderSidebarToggle, ListHeaderChatToggle } from "./ListHeaderActions"
+import { ListHeaderControls, ListHeaderSidebarToggle } from "./ListHeaderActions"
+import { hasExplicitListRole } from "@/lib/list-permissions"
 import { ListDescriptionBlock } from "./ListDescriptionBlock"
 import type { ColumnCount } from "@/lib/layout-detection"
 
@@ -472,13 +472,15 @@ export function MainContent({
     boardRowContext, boardStatusSource,
   ])
 
-  // The named list's header controls, from core's `surfaceHeader` rule (ADEV-952).
-  const listHeaderShows = (list: TaskList, id: 'gear') => surfaceHeaderShows({
-    surface: 'list',
-    canManage: canEditListSettingsMemo(list),
-    public: list.privacy === 'PUBLIC',
-    featured: isViewingFromFeatured,
-  }, id)
+  // What both desktop headers pass the controls beside their own surface (ADEV-1009).
+  const currentUserId = effectiveSession?.user?.id
+  const headerControlProps = {
+    currentUserId,
+    hasBoard: Boolean(is3Column && hasProjectBoard),
+    boardMode: Boolean(hasProjectBoard && taskViewMode === 'board'),
+    isSearching: Boolean(newFilterState.filters.search.trim()),
+    onViewModeChange: onTaskViewModeChange,
+  }
 
   // Add-task input (or Copy-List button for read-only public/featured lists; a followed public list is listMetadata, AWTD-1405).
   // Shared by the 3-column header block and the dedicated 2-column row so both
@@ -606,14 +608,11 @@ export function MainContent({
                       />
                     </div>
 
-                    {/* View toggle, sort & filters, settings, reopen-chat — compact (AWTD-1155, AWTD-1356, ADEV-487) */}
-                    <div className="flex items-center gap-0.5 shrink-0">
-                      <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
-                      {/* Which of these the list's header shows is core's `surfaceHeader` rule (ADEV-952) */}
-                      {/* One gear on a named list, no funnel (ADEV-997): while filters hide tasks it turns into the funnel and opens Sort & Filters */}
-                      {listHeaderShows(currentList, 'gear') && <ListHeaderGear filtersOn={newFilterState.hasActiveFilters} list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpenSettings={() => setShowSettingsPopover(selectedListId)} onOpenSortFilters={() => setShowSortFiltersFor(selectedListId)} />}
-                      <ListHeaderChatToggle />
-                    </div>
+                    {/* Which controls, in what order, is core's `surfaceHeader` (ADEV-952, ADEV-997, ADEV-1009); a named list has one gear that turns into the funnel while filters hide tasks */}
+                    <ListHeaderControls surface="list" {...headerControlProps} list={currentList as never}
+                      access={{ canManage: canEditListSettingsMemo(currentList), member: Boolean(currentUserId) && hasExplicitListRole({ id: currentUserId! }, currentList as never), public: currentList.privacy === 'PUBLIC', featured: isViewingFromFeatured }}
+                      filtersOn={newFilterState.hasActiveFilters} onCopy={() => void handleCopyList(currentList.id)}
+                      onOpenSettings={() => setShowSettingsPopover(selectedListId)} onOpenSortFilters={() => setShowSortFiltersFor(selectedListId)} />
                   </div>
                 )
               })()
@@ -627,12 +626,9 @@ export function MainContent({
                   <h1 className="desktop-list-title tracking-tight theme-text-primary mb-1 truncate">{getSelectedListInfo().name}</h1>
                   <p className="theme-text-muted text-sm truncate">{getSelectedListInfo().description}</p>
                 </div>
-                <div className="flex items-center gap-0.5 shrink-0">
-                  <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
-                  {/* System list: the funnel is sort and filters (core's `surfaceHeader` says so, ADEV-952); the fixed popover is that panel (AWTD-1356) */}
-                  {surfaceHeaderShows({ surface: 'systemList' }, 'funnel') &&<ListSortFiltersButton onOpen={() => setShowSettingsPopover(selectedListId)} />}
-                  <ListHeaderChatToggle />
-                </div>
+                {/* System list: the funnel is sort and filters (core's `surfaceHeader` says so, ADEV-952); the fixed popover is that panel (AWTD-1356) */}
+                <ListHeaderControls surface="systemList" {...headerControlProps} access={{ canManage: true }} filtersOn={false} onCopy={() => {}}
+                  onOpenSettings={() => setShowSettingsPopover(selectedListId)} onOpenSortFilters={() => setShowSettingsPopover(selectedListId)} />
               </div>
             )}
           </div>

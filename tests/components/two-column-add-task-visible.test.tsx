@@ -271,19 +271,16 @@ describe('desktop list header controls (AWTD-1167, AWTD-1168)', () => {
     expect(setShowSettingsPopover).toHaveBeenCalledWith('today')
   })
 
-  it('the List / Board toggle shows icons only, at every width', () => {
+  it('the view switch is one icon-only rotator, named for the view it opens (ADEV-1009)', () => {
     header3Col({ hasProjectBoard: true })
-    const toggle = screen.getByTestId('header-list-board-toggle')
-    for (const label of toggle.querySelectorAll('button span')) {
-      expect(label.className).toBe('sr-only')
-    }
-    // Still named for screen readers: the picker is a dropdown named for the current view (ADEV-928).
-    expect(screen.getByRole('button', { name: /list/i })).toBe(toggle)
+    const rotator = screen.getByTestId('header-view-rotator')
+    expect(rotator.textContent).toBe('')
+    expect(screen.getByRole('button', { name: /show board/i })).toBe(rotator)
   })
 
-  it('the board view keeps the header: toggle back to the list, and the one gear', () => {
+  it('the board view keeps the header: rotate back to the list, and the one gear', () => {
     header3Col({ hasProjectBoard: true, taskViewMode: 'board' })
-    expect(screen.getByTestId('header-list-board-toggle')).toBeVisible()
+    expect(screen.getByRole('button', { name: /show list/i })).toBeVisible()
     expect(document.querySelector('[data-settings-button]')).not.toBeNull()
     // Columns have their own add, so the header's input is not shown there.
     expect(screen.queryByPlaceholderText(/add a task/i)).toBeNull()

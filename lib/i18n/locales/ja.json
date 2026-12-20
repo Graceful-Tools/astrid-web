@@ -23,7 +23,9 @@
     "hideSidebar": "サイドバーを隠す",
     "showSidebar": "サイドバーを表示",
     "hideMessages": "メッセージを隠す",
-    "showMessages": "メッセージを表示"
+    "showMessages": "メッセージを表示",
+    "fullScreen": "全画面表示",
+    "exitFullScreen": "全画面表示を終了"
   },
   "userMenu": {
     "settings": "設定",

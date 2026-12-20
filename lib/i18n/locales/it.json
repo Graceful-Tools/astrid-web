@@ -23,7 +23,9 @@
     "hideSidebar": "Nascondi barra laterale",
     "showSidebar": "Mostra barra laterale",
     "hideMessages": "Nascondi messaggi",
-    "showMessages": "Mostra messaggi"
+    "showMessages": "Mostra messaggi",
+    "fullScreen": "Schermo intero",
+    "exitFullScreen": "Esci da schermo intero"
   },
   "userMenu": {
     "settings": "Impostazioni",

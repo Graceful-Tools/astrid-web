@@ -23,7 +23,9 @@
     "hideSidebar": "Hide sidebar",
     "showSidebar": "Show sidebar",
     "hideMessages": "Hide messages",
-    "showMessages": "Show messages"
+    "showMessages": "Show messages",
+    "fullScreen": "Full screen",
+    "exitFullScreen": "Exit full screen"
   },
   "userMenu": {
     "settings": "Settings",
