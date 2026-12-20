@@ -37,7 +37,7 @@ import type { Task, TaskList } from "@/types/task"
 import { canUserManageList, isSystemListId } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
 import { CopyListButton } from "../CopyListButton"
-import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ListHeaderSidebarToggle, ListHeaderChatToggle } from "./ListHeaderActions"
+import { ListHeaderGear, ListSortFiltersButton, ListViewToggle, ListHeaderSidebarToggle, ListHeaderChatToggle } from "./ListHeaderActions"
 import { ListDescriptionBlock } from "./ListDescriptionBlock"
 import type { ColumnCount } from "@/lib/layout-detection"
 
@@ -611,9 +611,7 @@ export function MainContent({
                       <ListViewToggle hasProjectBoard={Boolean(is3Column && hasProjectBoard)} taskViewMode={taskViewMode} onTaskViewModeChange={onTaskViewModeChange} isSearching={Boolean(newFilterState.filters.search.trim())} />
                       {/* Which of these the list's header shows is core's `surfaceHeader` rule (ADEV-952) */}
                       {/* One gear on a named list, no funnel (ADEV-997): while filters hide tasks it turns into the funnel and opens Sort & Filters */}
-                      {listHeaderShows(currentList, 'gear') && (newFilterState.hasActiveFilters
-                        ? <ListSortFiltersButton filtersOn list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSortFiltersFor(selectedListId)} />
-                        : <ListSettingsButton list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpen={() => setShowSettingsPopover(selectedListId)} />)}
+                      {listHeaderShows(currentList, 'gear') && <ListHeaderGear filtersOn={newFilterState.hasActiveFilters} list={currentList as never} currentUserId={effectiveSession?.user?.id} isViewingFromFeatured={isViewingFromFeatured} onOpenSettings={() => setShowSettingsPopover(selectedListId)} onOpenSortFilters={() => setShowSortFiltersFor(selectedListId)} />}
                       <ListHeaderChatToggle />
                     </div>
                   </div>
