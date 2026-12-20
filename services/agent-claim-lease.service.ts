@@ -17,6 +17,7 @@ import { prisma } from '@/lib/prisma'
 import { CLAIM_ORIGIN_CLEARED } from '@/lib/tasks/v1-task-working'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
 import { decideExpiredLease, expiredLeaseComment, hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
+import { wakeAgentsForTaskWrite } from '@/lib/agent-wake'
 import { escalationComment, leaseExpiriesWithoutProgress } from '@/lib/task-attention'
 import { ATTENTION_TARGET_SELECT, attentionTargetFor, escalatedAssigneeIds, recordEscalation } from '@/services/task-attention.service'
 
@@ -156,7 +157,15 @@ export async function expireAgentClaimLeases(options: { now?: Date; limit?: numb
       })
       return true
     })
-    if (released) report.released += 1
+    if (released) {
+      report.released += 1
+      // ADEV-1026: a returned task is runnable again; wake a run now rather than wait for a schedule
+      // GitHub may drop. No actor: nobody wrote this, so no mailbox is spared the wake.
+      await wakeAgentsForTaskWrite({
+        before: { id: task.id, statusRole: DOING_STATUS_ROLE, completed: false, assigneeId: task.claimHolderId },
+        after: { id: task.id, statusRole: READY_STATUS_ROLE, completed: false, assigneeId: release.assigneeId },
+      })
+    }
   }
 
   return report
