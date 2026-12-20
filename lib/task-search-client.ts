@@ -5,6 +5,7 @@
  * the two cannot find different tasks (AWTD-1002, AWTD-1017).
  */
 import { apiGet } from '@/lib/api'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/touch-timing'
 
 export interface TaskSearchHit {
   id: string
@@ -16,7 +17,7 @@ export interface TaskSearchHit {
 
 /** Below this the picker shows local suggestions instead of searching. */
 export const MIN_TASK_SEARCH_LENGTH = 2
-export const TASK_SEARCH_DEBOUNCE_MS = 200
+export const TASK_SEARCH_DEBOUNCE_MS = SEARCH_DEBOUNCE_MS
 
 export async function searchTasks(query: string): Promise<TaskSearchHit[]> {
   const response = await apiGet(`/api/v1/search?q=${encodeURIComponent(query)}`)

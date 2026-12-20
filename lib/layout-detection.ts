@@ -194,10 +194,11 @@ export function getKeyboardDetectionThreshold(): number {
 
 /**
  * Check if auto-focus should be prevented on current device
- * Touch devices generally need user gesture to trigger focus properly
+ * iOS only (ADEV-1020, W12): Safari needs a user gesture to raise the keyboard.
+ * A narrow touch window elsewhere (Android, a touch laptop) focuses fine.
  */
 export function shouldPreventAutoFocus(): boolean {
-  return needsMobileFormHandling()
+  return needsIOSFormHandling()
 }
 
 /**

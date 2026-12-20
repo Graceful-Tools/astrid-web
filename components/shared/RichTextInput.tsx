@@ -10,6 +10,7 @@ import { uploadCommentFile } from '@/lib/comment-file-upload'
 import { commentAttachMenu, type CommentAttachSurface } from '@/lib/comment-attach-menu'
 import { useTranslations } from '@/lib/i18n/client'
 import { fillMessage } from '@/components/shared/RichMessage'
+import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import {
   MAX_COMMENT_ATTACHMENTS,
   addAttachment,
@@ -162,15 +163,7 @@ export const RichTextInput = React.memo(function RichTextInput({
   const dropdownRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
   // Touch devices get the system attach sheet directly, with no menu of ours in front (ADEV-871).
-  const [coarsePointer, setCoarsePointer] = useState(false)
-  useEffect(() => {
-    if (typeof window === 'undefined' || !window.matchMedia) return
-    const query = window.matchMedia('(pointer: coarse)')
-    const sync = () => setCoarsePointer(query.matches)
-    sync()
-    query.addEventListener?.('change', sync)
-    return () => query.removeEventListener?.('change', sync)
-  }, [])
+  const coarsePointer = useCoarsePointer()
   const [uploading, setUploading] = useState(false)
 
   const {

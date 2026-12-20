@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { apiGet } from '@/lib/api'
+import { SEARCH_DEBOUNCE_MS } from '@/lib/touch-timing'
 
-const SEARCH_DEBOUNCE_MS = 300
 const SEARCH_PAGE_SIZE = 100
 
 interface SearchTask {

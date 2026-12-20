@@ -1001,7 +1001,9 @@ const TaskManagerView = memo(function TaskManagerView({
         <TaskComposer
           context={{ surface: 'list', listId: selectedListId }}
           variant="footer"
+          layoutType={`${columnCount}-column`}
           lists={lists}
+          listMetadata={publicLists.find(list => list.id === selectedListId) ?? null}
           currentUser={effectiveSession?.user}
           draft={{ value: quickTaskInput, set: setQuickTaskInput }}
           onCreateTask={handleQuickCreateTask}

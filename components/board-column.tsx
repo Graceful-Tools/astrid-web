@@ -25,10 +25,7 @@ import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options
 import type { Task, TaskList, User } from "@/types/task"
 import { boardCardGap } from "@/lib/design/tokens"
 
-/** Touch is the comfortable density, as `@media (pointer: coarse)` decides it in components.css. */
-function prefersCoarsePointer(): boolean {
-  return typeof window !== "undefined" && !!window.matchMedia?.("(pointer: coarse)").matches
-}
+import { useCoarsePointer } from "@/hooks/use-coarse-pointer"
 
 // Only a column past the virtualize threshold needs the windowing primitive, so it loads on
 // demand rather than joining the list route's first load through the board (ADEV-156).
@@ -58,6 +55,8 @@ function BoardColumnBody({
 }) {
   const scrollRef = React.useRef<HTMLDivElement | null>(null)
   const virtualize = shouldVirtualizeTaskList(tasks.length, false)
+  // Touch is the comfortable density, as `@media (pointer: coarse)` decides it in components.css.
+  const coarsePointer = useCoarsePointer()
 
   return (
     <div ref={scrollRef} className={className} data-testid={testId}>
@@ -68,7 +67,7 @@ function BoardColumnBody({
           renderRow={renderCard}
           estimateSize={64}
           // The density's board-card-gap, as the unwindowed column's CSS gap (ADEV-838 B10).
-          gap={boardCardGap(prefersCoarsePointer())}
+          gap={boardCardGap(coarsePointer)}
           testId="virtualized-board-column"
         />
       ) : (

@@ -28,6 +28,7 @@ import { useSharedEditingSession } from "@/hooks/use-editing-session"
 import type { Task, User } from "@/types/task"
 import type { FileAttachment } from "@/hooks/task-detail/useTaskDetailState"
 import { hasExplicitListRole } from "@/lib/list-permissions"
+import { canDeleteComment } from "@/lib/comment-permissions"
 import { apiDelete, apiPut } from '@/lib/api'
 import { useIdentifierLinkContext } from '@/hooks/use-identifier-link-context'
 import type { V1CommentUpdateRequest } from '@/lib/api-contracts/v1-request-shapes'
@@ -476,6 +477,12 @@ export function CommentSection({
   // Render a comment using the shared MessageBubble component
   const renderChatBubble = (comment: any, isReply: boolean = false, parentCommentId?: string) => {
     const isCurrentUser = comment.authorId === currentUser.id
+    // The server's own rule (ADEV-1020): author, task creator, assignee, list managers.
+    const canDelete = canDeleteComment(
+      comment.authorId ?? null,
+      { creatorId: task.creatorId ?? null, assigneeId: task.assigneeId ?? null, lists: task.lists ?? [] },
+      currentUser.id,
+    )
     const isSystem = isSystemComment(comment)
     const isActionsVisible = showingActionsFor === comment.id
 
@@ -604,7 +611,7 @@ export function CommentSection({
                 <span>{t('common.edit')}</span>
               </button>
             )}
-            {isCurrentUser && (
+            {canDelete && (
               <button
                 className="flex items-center gap-1 text-xs text-danger hover:text-danger/80 transition-colors"
                 onClick={(e) => {
