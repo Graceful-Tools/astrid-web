@@ -616,7 +616,8 @@ Distilled from recurring friction across sessions. These apply to **every** AI a
 - **Triage every bug for every client.** The strategy comment says whether the cause is in core, in a
   client's copy, or platform-only, and what you found on the other clients. Core and copy causes are
   fixed in core with a fixture; other clients re-pin in their own Waiting tasks.
-- **Exceptions are entries in astrid-core `design/EXCEPTIONS.md`**, with the platform reason and who
+- **Exceptions are entries in astrid-core
+  [the exceptions register](https://github.com/Graceful-Tools/astrid-core/blob/main/design/EXCEPTIONS.md)**, with the platform reason and who
   agreed ("easier on web" is not one). A PR with client-only behaviour and no entry is held.
 - **"Done" for a visible change includes matching the reference app**, shown by screenshots of both.
 
