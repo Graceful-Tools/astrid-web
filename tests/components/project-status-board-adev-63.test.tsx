@@ -42,11 +42,11 @@ describe('ADEV-63 list board columns', () => {
     expect(queryByText('Drop tasks here')).toBeNull()
   })
 
-  it('ADEV-63: the add bar is the full quick-add, and Done has none', () => {
-    const { getByTestId, queryByTestId } = board()
+  it('ADEV-63: the add bar is the full quick-add, and Done has one too (ADEV-1006)', () => {
+    const { getByTestId } = board()
     const add = getByTestId('status-add-__virtual_inbox__')
     expect(within(add).getByRole('textbox').getAttribute('placeholder')).toBe('Add a task...')
     expect(within(add).getByRole('button', { name: /priority|assignee/i })).toBeTruthy()
-    expect(queryByTestId('status-add-__virtual_done__')).toBeNull()
+    expect(getByTestId('status-add-__virtual_done__')).toBeTruthy()
   })
 })

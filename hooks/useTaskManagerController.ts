@@ -726,7 +726,7 @@ export function useTaskManagerController({
 
       const apiTaskData = { ...mapTaskDataForApi(taskDataWithDefaults), ...waitingFields }
       const created = await newTaskOperations.createTask(apiTaskData)
-
+      if (created && options?.completed) await handleUpdateTask({ ...created, completed: true }) // create has no completed field (ADEV-1006)
       // Through the click path, so the selection and `?task=` agree (AWTD-1351).
       if (created && shouldOpenCreatedTask(options, getColumnCount())) {
         handleTaskClick(created.id)
@@ -746,7 +746,7 @@ export function useTaskManagerController({
     } finally {
       setIsCreatingTask(false)
     }
-  }, [effectiveSession, navigationState.selectedListId, listState.lists, newTaskOperations, toast, isCreatingTask, myTasksPreferences.filters.priority, myTasksPreferences.filters.dueDate, smartTaskCreationEnabled, handleTaskClick])
+  }, [effectiveSession, navigationState.selectedListId, listState.lists, newTaskOperations, toast, isCreatingTask, myTasksPreferences.filters.priority, myTasksPreferences.filters.dueDate, smartTaskCreationEnabled, handleTaskClick, handleUpdateTask])
 
   const handleQuickCreateTask = useCallback(async (title: string, options?: CreateTaskOptions): Promise<string | null> => {
     try {

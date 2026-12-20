@@ -108,7 +108,7 @@ interface BoardColumnProps {
   onDragOver?: (event: React.DragEvent<HTMLDivElement>) => void
   /** A phone's long-press drag is over this column; it fires no native drag events (ADEV-838 B12). */
   isTouchDragTarget?: boolean
-  /** The quick-add bar's target; Done never has one. */
+  /** The quick-add bar's target; Done's adds a completed task (ADEV-1006). */
   quickAdd?: {
     listId: string | undefined
     lists: TaskList[]
@@ -236,7 +236,7 @@ export function BoardColumn({
         )}
       />
 
-      {isDoneColumn || !quickAdd ? null : (
+      {!quickAdd ? null : (
         <BoardColumnQuickAdd
           listId={quickAdd.listId}
           lists={quickAdd.lists}
