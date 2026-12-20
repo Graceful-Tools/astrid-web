@@ -30,6 +30,8 @@ import {
   readPause,
   clearPause,
   shouldYield,
+  kickstartLoops,
+  FIXALL_LOOP_LABELS,
   MAX_PAUSE_MINUTES,
   DEFAULT_PAUSE_MINUTES,
   type YieldVerdict,
@@ -158,5 +160,44 @@ describe('what a scheduled tick decides', () => {
   it('runs once that pause has expired, without anyone resuming it', () => {
     writePause({ stateDir: dir, minutes: 60, who: 'jon', reason: 'xcode', now: NOW })
     expect(ask([], new Date(NOW.getTime() + 61 * 60_000)).yield).toBe(false)
+  })
+})
+
+/**
+ * Resuming starts the loops' next run at once (Jon, 2026-12-20). A resume used to clear
+ * the pause and nothing more, so the loop sat idle until its next :00/:30 tick: on
+ * 2026-12-19 the 22:00 tick had been skipped by the pause and Ready waited until 22:30.
+ */
+describe('kickstartLoops', () => {
+  it('kicks every loop that is loaded, and only those', () => {
+    const calls: string[][] = []
+    const loaded = new Set(['gui/501/cc.astrid.fixall', 'gui/501/cc.astrid.fixall-mac'])
+    const kicked = kickstartLoops({
+      uid: 501,
+      run: args => {
+        calls.push(args)
+        return args[0] === 'print' ? loaded.has(args[1]) : true
+      },
+    })
+    expect(kicked).toEqual(['cc.astrid.fixall', 'cc.astrid.fixall-mac'])
+    expect(calls.filter(c => c[0] === 'kickstart')).toEqual([
+      ['kickstart', 'gui/501/cc.astrid.fixall'],
+      ['kickstart', 'gui/501/cc.astrid.fixall-mac'],
+    ])
+  })
+
+  it('never passes -k, so a run already going is left alone', () => {
+    const calls: string[][] = []
+    kickstartLoops({ uid: 501, run: args => (calls.push(args), true) })
+    expect(calls.some(c => c.includes('-k'))).toBe(false)
+  })
+
+  it('covers the iOS, Mac and web loops', () => {
+    expect(FIXALL_LOOP_LABELS).toEqual(['cc.astrid.fixall', 'cc.astrid.fixall-mac', 'cc.astrid.fixall-web'])
+  })
+
+  it('reports nothing kicked when a kickstart fails', () => {
+    const kicked = kickstartLoops({ uid: 501, run: args => args[0] === 'print' })
+    expect(kicked).toEqual([])
   })
 })
