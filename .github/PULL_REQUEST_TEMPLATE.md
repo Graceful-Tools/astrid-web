@@ -42,6 +42,7 @@ If API changes, have you:
 - [ ] I have commented my code where necessary
 - [ ] I have updated documentation as needed
 - [ ] My changes generate no new warnings
+- [ ] No client-only behaviour, or it has an entry in astrid-core `design/EXCEPTIONS.md` (ADEV-1014)
 - [ ] Any dependent changes have been merged
 
 ## Related Issues

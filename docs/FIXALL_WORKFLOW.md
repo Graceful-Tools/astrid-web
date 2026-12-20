@@ -735,6 +735,53 @@ silently stop working.
 
 ---
 
+## One fix, every client — behaviour lives in core (Jon, 2026-12-20, ADEV-1014)
+
+> *"If I see a bug in the iOS app and I say fix it, if the bug exists on the web app it would be
+> fixed automatically, the same way as Android, etc. Exceptions should really be exceptions; right
+> now they are too frequent, so I'm having to think about all the interfaces independently.
+> Everybody should be at the same quality as the iOS user experience."*
+
+This sharpens *Fix the pattern, not the place* above. The same rule is in astrid-ios,
+astrid-android and astrid-windows agent docs, in astrid-core `docs/CONTRACTS.md`, and its register
+is astrid-core `design/EXCEPTIONS.md`.
+
+1. **Device families and their reference.** Core's width classes name them. Each family has one
+   reference client; every other client in it copies the reference.
+
+   | Family (core width class) | Reference | Copies it |
+   |---|---|---|
+   | Phone (`compact`) | **iPhone app** | phone web, Android phone |
+   | Tablet (`regular`) | **iPad app** | tablet web, Android tablet |
+   | Desktop (`wide`, compact density) | **Mac app** | desktop web, Windows |
+
+   Desktop web, Mac and Windows look and work substantially the same. VS Code stays the existing
+   stated exception (editor colours).
+2. **Behaviour lives in core.** What a surface shows, in what order, what a tap or gesture does,
+   which choices a picker offers, motion and timing: a core model, token or fixture. A client only
+   draws what core answers and maps it to native widgets. Client code that decides any of this is a
+   copy, and a copy is a bug to move, not a place to fix.
+3. **A bug reported on any client is triaged for every client.** The first question in the strategy
+   comment: is the cause **in core**, **in a client's copy of shared behaviour**, or **truly
+   platform-only** (a WebKit quirk, a Windows API)? The first two are fixed in core with a fixture
+   that reproduces the report; each other client re-pins in its own task, Waiting on the core one
+   (*astrid-core is worked by web and iOS*, below). Check the other families' clients for the same
+   symptom, using the parity check where it exists ("Mac: side-by-side parity check of the iPhone
+   and iPad apps against mobile web"), and say what you found. Only a platform-only cause is fixed
+   in one repo, and the strategy comment still says whether the other clients have their own
+   version of it.
+4. **Exceptions are recorded, not improvised.** A client that differs from its family reference on
+   purpose has an entry in astrid-core's exceptions register,
+   [`design/EXCEPTIONS.md`](https://github.com/Graceful-Tools/astrid-core/blob/main/design/EXCEPTIONS.md)
+   (or a fixture): what differs, which client, why the platform forces it, who agreed. A new entry
+   needs a reason the platform cannot do the reference behaviour; "easier on web" is not one.
+   **Hold a PR that adds client-only behaviour without an entry** (the landing sweep and every PR
+   review). Jon decides contested ones by Decision card.
+5. **Quality bar.** "Done" for a visible change in a family includes matching its reference app,
+   shown by screenshots of both (*Looking, choosing and testing*, above).
+
+---
+
 ## astrid-core is worked by web and iOS, never blocked on Windows (Jon, 2026-11-15)
 
 > *"Let's have Astrid web and iOS both take over core tasks, so we wait less on Windows. Windows
