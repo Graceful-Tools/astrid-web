@@ -51,7 +51,7 @@ export const tokenFontSizes = {
  * `duration-200`. `spring` is a duration only; CSS has no damping, and the
  * curve that stands in for it is `--motion-spring-ease` in styles/components.css.
  */
-export const MOTION_NAMES = ['hover', 'press', 'fast', 'medium', 'spring', 'panel', 'drawer'] as const
+export const MOTION_NAMES = ['hover', 'press', 'fast', 'medium', 'spring', 'panel', 'drawer', 'typing-dot'] as const
 
 const MOTION_WITH_CURVE = MOTION_NAMES.filter((name) => name !== 'spring')
 

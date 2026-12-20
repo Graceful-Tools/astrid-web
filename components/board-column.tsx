@@ -23,7 +23,7 @@ import type { DoneSince } from "@/lib/board-done-since"
 import type { ProjectBoardColumn } from "@/lib/project-status"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import type { Task, TaskList, User } from "@/types/task"
-import { boardCardGap } from "@/lib/design/tokens"
+import { boardCardGap } from "@/lib/design/layout-tokens"
 
 import { useCoarsePointer } from "@/hooks/use-coarse-pointer"
 

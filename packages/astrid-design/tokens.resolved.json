@@ -6,6 +6,18 @@
     "accent-ink-dark": "#60A5FA",
     "accent-text": "#FFFFFF"
   },
+  "gesture": {
+    "drawer-close-distance": 100,
+    "drawer-close-predicted": 200,
+    "drawer-drag-min-distance": 10,
+    "edge-commit-velocity": 300,
+    "edge-zone": 20,
+    "keyboard-dismiss-drag": 10,
+    "long-press-ms": 500,
+    "swipe-commit-distance": 80,
+    "swipe-commit-predicted": 200,
+    "swipe-min-distance": 20
+  },
   "layout": {
     "comfortable": {
       "board-card-gap": 6,
@@ -39,7 +51,7 @@
       "detail-panel-radius": 16,
       "empty-art": 160,
       "empty-column-min-height": 260,
-      "header-control-gap": 8,
+      "header-control-gap": 16,
       "header-control-size": 44,
       "picker-row-gap": 12,
       "picker-row-min-height": 44,
@@ -68,11 +80,16 @@
       "board-padding": 16,
       "chip-padding-x": 7,
       "chip-padding-y": 2,
+      "composer-assignee-scale": 1.0,
+      "composer-field-border-width": 0.5,
+      "composer-field-padding-x": 12,
+      "composer-field-padding-y": 9,
+      "composer-field-radius": 8,
       "detail-icon-column": 29,
       "detail-panel-min-width": 380,
       "detail-panel-radius": 14,
       "empty-art": 96,
-      "header-control-gap": 4,
+      "header-control-gap": 8,
       "header-control-size": 32,
       "picker-row-gap": 8,
       "picker-row-min-height": 28,
@@ -104,6 +121,10 @@
     "tradeoff-swatch": 10
   },
   "motion": {
+    "banner-spring": {
+      "damping": 1,
+      "ms": 300
+    },
     "drawer": {
       "ease": "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
       "ms": 300
@@ -139,6 +160,10 @@
     "spring": {
       "damping": 0.85,
       "ms": 280
+    },
+    "typing-dot": {
+      "ease": "ease-in-out",
+      "ms": 400
     }
   },
   "palette": {
@@ -244,10 +269,16 @@
     "complete-pop-scale": 1.28,
     "completed-mark-opacity": 0.5,
     "disabled-opacity": 0.5,
+    "drawer-content-desaturate": 0.5,
+    "drawer-content-dim": 0.3,
+    "drawer-content-inert-progress": 0.95,
+    "drawer-content-shadow-opacity": 0.3,
     "drawer-sidebar-opacity": 0.8,
+    "drawer-sidebar-rise": 20,
     "drawer-sidebar-scale": 0.95,
     "drawer-width-fraction": 0.85,
     "press-scale": 0.98,
+    "quick-add-sheet-detent": 0.75,
     "selection-outline-opacity": 0.55,
     "subtask-max-depth": 4
   },
@@ -512,6 +543,11 @@
         "warning-ink": "#92400E"
       }
     }
+  },
+  "timing": {
+    "banner-dismiss-ms": 5000,
+    "comment-bar-settle-ms": 150,
+    "typing-dot-stagger-ms": 150
   },
   "type": {
     "comfortable": {
