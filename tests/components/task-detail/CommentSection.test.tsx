@@ -429,6 +429,7 @@ describe('CommentSection', () => {
       const otherUser: User = buildUser({ id: 'user-2', email: 'other@test.com', name: 'Other User', image: null })
       const taskWithOtherComment = {
         ...mockTask,
+        creatorId: 'user-3',
         comments: [{
           ...mockTask.comments![0],
           id: 'comment-2',
@@ -442,6 +443,34 @@ describe('CommentSection', () => {
       expect(screen.getByText('Copy')).toBeInTheDocument()
       expect(screen.getByText('Reply')).toBeInTheDocument()
       expect(screen.queryByText('Delete')).not.toBeInTheDocument()
+    })
+
+    // ADEV-1020 (W7): the server lets the task's creator, its assignee and list
+    // managers delete any comment (lib/comment-permissions.ts); the menu offered
+    // Delete to the author only.
+    describe('ADEV-1020: Delete follows canDeleteComment', () => {
+      const otherUser: User = buildUser({ id: 'user-2', email: 'other@test.com', name: 'Other User', image: null })
+      const withOtherComment = (overrides: Partial<Task>): Task => ({
+        ...mockTask,
+        ...overrides,
+        comments: [{ ...mockTask.comments![0], id: 'comment-2', author: otherUser, authorId: 'user-2' }],
+      })
+
+      it("offers Delete to the task creator on someone else's comment", () => {
+        render(<CommentSection {...defaultProps} task={withOtherComment({ creatorId: 'user-1' })} showingActionsFor="comment-2" />)
+        expect(screen.getByText('Delete')).toBeInTheDocument()
+        expect(screen.queryByText('Edit')).not.toBeInTheDocument()
+      })
+
+      it("offers Delete to the task assignee on someone else's comment", () => {
+        render(<CommentSection {...defaultProps} task={withOtherComment({ creatorId: 'user-3', assigneeId: 'user-1' })} showingActionsFor="comment-2" />)
+        expect(screen.getByText('Delete')).toBeInTheDocument()
+      })
+
+      it('withholds Delete from a bystander', () => {
+        render(<CommentSection {...defaultProps} task={withOtherComment({ creatorId: 'user-3', assigneeId: 'user-4' })} showingActionsFor="comment-2" />)
+        expect(screen.queryByText('Delete')).not.toBeInTheDocument()
+      })
     })
 
     it('should not show Reply for nested replies', () => {

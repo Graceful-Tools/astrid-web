@@ -2,6 +2,7 @@
 
 import { scrollBehavior } from "@/lib/design/reduced-motion"
 import { boardPageTarget, createWheelPager } from "@/lib/board-page-scroll"
+import { LONG_PRESS_MS } from "@/lib/touch-timing"
 import React from "react"
 import { useHoldBoardColumnOnFocus } from "@/hooks/use-hold-board-column-on-focus"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
@@ -284,7 +285,7 @@ export function ProjectStatusBoard({
       setTouchTargetIndex(columnIndex)
       suppressClickTaskIdRef.current = taskId
       target.setPointerCapture(pointerId)
-    }, 280)
+    }, LONG_PRESS_MS)
   }
 
   const handlePointerMove = (event: React.PointerEvent<HTMLElement>) => {

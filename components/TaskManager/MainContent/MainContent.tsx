@@ -10,7 +10,7 @@ import {
 } from "@/components/TaskManager/lazy-panels"
 import { useLayoutType } from "@/hooks/use-layout-type"
 import { TaskComposer } from "../../TaskComposer"
-import { getDeviceType, isMobilePhoneDevice, isTouchDevice } from "@/lib/layout-detection"
+import { getDeviceType, isIPadDevice, isMobilePhoneDevice, isTouchDevice } from "@/lib/layout-detection"
 import { taskDragCapability } from "@/lib/touch-drag-sort"
 import { PROMOTE_DROP_TARGET_ID } from "@/lib/subtask-promotion"
 import { useMobileDragSort } from "@/hooks/use-mobile-drag-sort"
@@ -523,10 +523,7 @@ export function MainContent({
       style={{
         // Mobile: offset for floating header (header height + margin)
         top: isMobile ? '0px' : undefined,
-        marginRight: !isMobile && typeof window !== 'undefined' && (
-          /iPad/.test(window.navigator.userAgent) ||
-          (navigator.maxTouchPoints > 1 && /Macintosh/.test(navigator.userAgent))
-        ) ? '16px' : undefined,
+        marginRight: !isMobile && isIPadDevice() ? '16px' : undefined,
         // Parallax effect: slight shift and scale when task detail is open
         ...(isMobile && {
           transform: isShowingTaskDetail

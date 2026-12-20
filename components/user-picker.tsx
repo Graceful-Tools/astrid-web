@@ -11,6 +11,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { fillMessage } from "@/components/shared/RichMessage"
 import { PersonChoice } from "@/components/person-choice"
 import { assignableUsersUrl, isAssignable, type AssignableUser } from "@/lib/assignable-users"
+import { SEARCH_DEBOUNCE_MS } from "@/lib/touch-timing"
 
 /**
  * How long to wait after the last keystroke before searching.
@@ -21,11 +22,9 @@ import { assignableUsersUrl, isAssignable, type AssignableUser } from "@/lib/ass
  * waitFor's 1000ms default, leaving ~700ms of scheduler slack that a full
  * parallel suite run can consume.
  *
- * Deliberately NOT shared with useTaskSearch's identical constant: user search
- * and task search being 300ms each is a coincidence today, not a contract, and
- * one knob for both would couple two unrelated tuning decisions.
+ * Shared with task search (lib/touch-timing.ts, ADEV-1020): the same keystroke
+ * wait on every search field.
  */
-const SEARCH_DEBOUNCE_MS = 300
 
 interface UserPickerProps {
   selectedUser?: User | null

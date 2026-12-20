@@ -1,6 +1,7 @@
 "use client"
 
-import React, { lazy, Suspense, useSyncExternalStore } from "react"
+import React, { lazy, Suspense } from "react"
+import { useCoarsePointer } from "@/hooks/use-coarse-pointer"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { ChevronDown, KanbanSquare, ListChecks, MessageCircle } from "lucide-react"
@@ -40,16 +41,6 @@ const segmentMeta: Record<HeaderToggleSegment, { labelKey: string; showKey: stri
   messages: { labelKey: 'viewRotator.messages', showKey: 'viewRotator.showMessages', Icon: MessageCircle },
 }
 
-const COARSE = '(pointer: coarse)'
-
-const isCoarseNow = () => typeof window !== 'undefined' && !!window.matchMedia?.(COARSE)?.matches
-
-function subscribeCoarse(notify: () => void) {
-  const mql = typeof window !== 'undefined' ? window.matchMedia?.(COARSE) : undefined
-  mql?.addEventListener?.('change', notify)
-  return () => mql?.removeEventListener?.('change', notify)
-}
-
 export function TaskViewToggle({
   isOneColumn,
   hasProjectBoard,
@@ -64,7 +55,7 @@ export function TaskViewToggle({
   compact = false,
 }: TaskViewToggleProps) {
   const { t } = useTranslations()
-  const isTouch = useSyncExternalStore(subscribeCoarse, isCoarseNow, () => false)
+  const isTouch = useCoarsePointer()
   const headerToggle = getHeaderViewToggle({
     isOneColumn,
     hasProjectBoard,

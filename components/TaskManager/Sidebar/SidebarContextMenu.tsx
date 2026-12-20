@@ -8,8 +8,8 @@
  */
 import React from "react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
+import { LONG_PRESS_MS } from "@/lib/touch-timing"
 
-const LONG_PRESS_MS = 500
 /** A finger that drifts further than this is scrolling, not pressing. */
 const MOVE_TOLERANCE_PX = 10
 
