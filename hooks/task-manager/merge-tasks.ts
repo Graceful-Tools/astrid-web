@@ -106,10 +106,11 @@ export interface OptimisticTaskInput {
  */
 export function buildOptimisticTask(
   input: OptimisticTaskInput,
-  creator: Task['creator'],
+  user: { id: string; name?: string | null; email?: string | null; image?: string | null },
   lists: TaskList[],
 ): Task {
   const now = new Date()
+  const creator = { id: user.id, name: user.name ?? null, email: user.email ?? '', image: user.image ?? undefined } as Task['creator']
   return {
     id: `temp-${globalThis.crypto.randomUUID()}`,
     title: input.title,

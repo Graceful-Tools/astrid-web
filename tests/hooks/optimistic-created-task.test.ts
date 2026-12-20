@@ -14,13 +14,12 @@ import {
 import type { Task } from '@/types/task'
 
 const t = (id: string, title = id) => ({ id, title }) as unknown as Task
-const creator = { id: 'u1', name: 'Jon', email: 'j@x.co', createdAt: new Date() }
 
 describe('optimistic created task (ADEV-1008)', () => {
   it('builds a temp- row carrying the title, lists and board column', () => {
     const task = buildOptimisticTask(
       { title: 'Ship it', listIds: ['l1'], priority: 2, statusRole: 'ready', assigneeId: 'u1' },
-      creator,
+      { id: 'u1', name: 'Jon', email: 'j@x.co' },
       [{ id: 'l1', name: 'Board' } as never],
     )
     expect(task.id.startsWith('temp-')).toBe(true)

@@ -82,6 +82,14 @@ describe('/api/internal/uitest-runs (ADEV-390)', () => {
     expect(claims?.email).toBe('uitest+r1@example.test')
   })
 
+  it('ADEV-994: a failed mint answers 500 naming the stage and database code, not the message', async () => {
+    mintMock.mockRejectedValue(Object.assign(new Error('password authentication failed for user "x"'), { code: '28P01' }))
+    const res = await POST(post({ runId: 'r1' }))
+    expect(res.status).toBe(500)
+    const json = await res.json()
+    expect(json).toEqual({ error: 'Mint failed', stage: 'database', errorCode: '28P01' })
+  })
+
   it('deletes a run', async () => {
     const res = await DELETE(del('r1'))
     expect(res.status).toBe(200)

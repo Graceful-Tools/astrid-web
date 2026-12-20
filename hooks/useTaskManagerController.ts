@@ -718,31 +718,15 @@ export function useTaskManagerController({
 
       const waitingFields = await (await waitingPrompt()).waitingFieldsForCreate(options?.statusRole, taskDataWithDefaults)
       if (waitingFields === null) return null
-      toast({
-        title: "Creating task...",
-        description: `"${taskTitle}" is being added`,
-        duration: 1500,
-      })
+      toast({ title: "Creating task...", description: `"${taskTitle}" is being added`, duration: 1500 })
 
       const apiTaskData = { ...mapTaskDataForApi(taskDataWithDefaults), ...waitingFields }
-      // The card is on the board before the POST returns (ADEV-1008).
-      const optimistic = buildOptimisticTask(
-        { ...taskDataWithDefaults, ...waitingFields },
-        {
-          id: effectiveSession.user.id,
-          name: effectiveSession.user.name ?? null,
-          email: effectiveSession.user.email ?? '',
-          image: effectiveSession.user.image ?? undefined,
-        } as Task['creator'],
-        listState.lists,
-      )
+      const optimistic = buildOptimisticTask({ ...taskDataWithDefaults, ...waitingFields }, effectiveSession.user, listState.lists) // on the board before the POST returns (ADEV-1008)
       listState.setTasks(prev => [optimistic, ...prev])
 
       const created = await newTaskOperations.createTask(apiTaskData)
-      listState.setTasks(prev =>
-        created ? settleOptimisticTask(prev, optimistic.id, created) : removeOptimisticTask(prev, optimistic.id),
-      )
-
+      listState.setTasks(prev => created ? settleOptimisticTask(prev, optimistic.id, created) : removeOptimisticTask(prev, optimistic.id))
+      if (created && options?.completed) await handleUpdateTask({ ...created, completed: true }) // create has no completed field (ADEV-1006)
       // Through the click path, so the selection and `?task=` agree (AWTD-1351).
       if (created && shouldOpenCreatedTask(options, getColumnCount())) {
         handleTaskClick(created.id)
@@ -762,7 +746,7 @@ export function useTaskManagerController({
     } finally {
       setIsCreatingTask(false)
     }
-  }, [effectiveSession, navigationState.selectedListId, listState.lists, newTaskOperations, toast, isCreatingTask, myTasksPreferences.filters.priority, myTasksPreferences.filters.dueDate, smartTaskCreationEnabled, handleTaskClick])
+  }, [effectiveSession, navigationState.selectedListId, listState.lists, newTaskOperations, toast, isCreatingTask, myTasksPreferences.filters.priority, myTasksPreferences.filters.dueDate, smartTaskCreationEnabled, handleTaskClick, handleUpdateTask])
 
   const handleQuickCreateTask = useCallback(async (title: string, options?: CreateTaskOptions): Promise<string | null> => {
     try {

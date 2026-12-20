@@ -47,9 +47,24 @@ export async function POST(request: NextRequest) {
   const nextAuthSecret = process.env.NEXTAUTH_SECRET
   if (!nextAuthSecret) return NextResponse.json({ error: 'Server cannot mint sessions' }, { status: 503 })
 
-  const { fixtures, reaped } = await mintRunInAppDatabase(runId)
-  const { cookie, exp } = await mintUITestSessionCookie(
-    { id: fixtures.user.id, email: fixtures.user.email, name: `UI Test ${runId}` }, nextAuthSecret)
+  // ADEV-994: an uncaught throw here was a bare 500 the caller could not tell apart. Name the
+  // stage and a database error code (never the message, which can carry connection details).
+  let stage: 'database' | 'session' = 'database'
+  let minted: Awaited<ReturnType<typeof mintRunInAppDatabase>>
+  let session: Awaited<ReturnType<typeof mintUITestSessionCookie>>
+  try {
+    minted = await mintRunInAppDatabase(runId)
+    stage = 'session'
+    session = await mintUITestSessionCookie(
+      { id: minted.fixtures.user.id, email: minted.fixtures.user.email, name: `UI Test ${runId}` }, nextAuthSecret)
+  } catch (error) {
+    const code = (error as { code?: unknown; meta?: { code?: unknown } } | null)
+    const errorCode = [code?.meta?.code, code?.code].find((c): c is string => typeof c === 'string') ?? null
+    log.error({ runId, stage, errorCode, error }, 'UI-test mint failed')
+    return NextResponse.json({ error: 'Mint failed', stage, errorCode }, { status: 500 })
+  }
+  const { fixtures, reaped } = minted
+  const { cookie, exp } = session
   log.info({ runId, reaped: reaped.length }, 'Minted UI-test run')
   return NextResponse.json({ cookie, expires: new Date(exp * 1000).toISOString(), fixtures, reaped })
 }
