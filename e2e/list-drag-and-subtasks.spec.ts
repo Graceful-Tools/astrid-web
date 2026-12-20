@@ -96,6 +96,7 @@ test.describe('Manual sort and subtasks, desktop pointer (ADEV-297)', () => {
     await add.press('Enter')
 
     await expect(row(page, childTitle)).toHaveCount(1)
+    await expect(row(page, childTitle)).not.toHaveAttribute('data-task-id', /^temp-/) // ADEV-1008
     const childId = (await row(page, childTitle).getAttribute('data-task-id'))!
     await expect.poll(async () => (await readTask(request, childId))?.title).toBe(childTitle)
     await expect.poll(() => parentOf(request, childId)).toBe(parent.id)
