@@ -9,6 +9,7 @@
 import React from "react"
 import dynamic from "next/dynamic"
 import { useTranslations } from "@/lib/i18n/client"
+import { AUTOSAVE_DEBOUNCE_MS } from "@/lib/touch-timing"
 import { cn } from "@/lib/utils"
 import { JudgingSourcesRow } from "@/components/projects/JudgingSourcesRow"
 import { ProjectGoalsEditor, withoutDraftIds } from "@/components/projects/ProjectGoalsEditor"
@@ -31,7 +32,6 @@ const BoardRowsSection = dynamic(
   { ssr: false },
 )
 
-const SAVE_DELAY_MS = 1000
 
 type SaveState = "saving" | "saved" | "failed"
 
@@ -149,7 +149,7 @@ export function ListAgentsSettings({
               typed.current = next
               dirty.current = true
               clearTimeout(timer.current)
-              timer.current = setTimeout(() => void flush(), SAVE_DELAY_MS)
+              timer.current = setTimeout(() => void flush(), AUTOSAVE_DEBOUNCE_MS)
             }}
           />
           <div className="space-y-2 border-t theme-border pt-3" data-testid="list-agents-judged">

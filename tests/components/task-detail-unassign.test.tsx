@@ -33,6 +33,7 @@ vi.mock('@/lib/layout-detection', () => ({
   getFocusProtectionThreshold: vi.fn(() => 300),
   needsMobileFormHandling: vi.fn(() => false),
   isMobileDevice: vi.fn(() => false),
+  isCoarsePointer: vi.fn(() => false),
   is1ColumnView: vi.fn(() => false)
 }))
 

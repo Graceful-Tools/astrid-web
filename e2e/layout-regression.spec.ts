@@ -7,13 +7,13 @@ import { gotoWithRetry } from './utils/test-helpers'
  * Each playwright project pins a viewport that maps to one of the layout
  * types in lib/layout-detection.ts:
  *
- *   project name            → expected layout
+ *   project name            → expected layout (width alone: core's size class, ADEV-1021)
  *   ─────────────────────────────────────────
- *   chromium                → computer-3-column   (1280x720, no iPad UA)
- *   computer-2-column       → computer-2-column   (1000x900)
- *   computer-1-column       → computer-1-column   (800x900)
- *   tablet-3-column         → tablet-3-column     (iPad Pro 11 landscape)
- *   tablet-2-column         → tablet-2-column     (iPad Mini portrait)
+ *   chromium                → computer-3-column   (1280x720, wide)
+ *   computer-2-column       → tablet-2-column     (1000x900, regular)
+ *   computer-1-column       → mobile-1-column     (700x900, compact)
+ *   tablet-3-column         → computer-3-column   (iPad Pro 11 landscape, 1194, wide)
+ *   tablet-2-column         → tablet-2-column     (iPad Mini portrait, 768, regular)
  *   Mobile Chrome           → mobile-1-column     (Pixel 5)
  *
  * The tests below run unauthenticated against routes that exercise the
@@ -38,11 +38,11 @@ function expectedFor(projectName: string): ExpectedLayout {
     case 'chromium':
       return { device: 'computer', columns: 3 }
     case 'computer-2-column':
-      return { device: 'computer', columns: 2 }
+      return { device: 'tablet', columns: 2 }
     case 'computer-1-column':
-      return { device: 'computer', columns: 1 }
+      return { device: 'mobile', columns: 1 }
     case 'tablet-3-column':
-      return { device: 'tablet', columns: 3 }
+      return { device: 'computer', columns: 3 }
     case 'tablet-2-column':
       return { device: 'tablet', columns: 2 }
     case 'Mobile Chrome':
@@ -58,23 +58,14 @@ function expectedFor(projectName: string): ExpectedLayout {
 // refactor still lets this test run and report.
 async function detectLayout(page: Page): Promise<{ device: string; columns: number; layout: string }> {
   return await page.evaluate(() => {
-    const ua = window.navigator.userAgent
     const width = window.innerWidth
-    const isMobile = ua.includes('Mobile') || ua.includes('Android') || /iPhone|iPod/.test(ua)
-    const isIPad =
-      /iPad/.test(ua) ||
-      ((navigator.maxTouchPoints || 0) > 1 && /Macintosh/.test(ua))
 
-    // Mirror the order of lib/layout-detection.ts:getLayoutType — iPad must
-    // win over mobile because iPad UAs include "Mobile/...".
+    // Mirror lib/layout-detection.ts:getLayoutType — core's size class, from the width alone
+    // (compact under 744, wide from 1100). The user agent decides nothing (ADEV-1021).
     let layout: string
-    if (isIPad && width >= 1100) layout = 'tablet-3-column'
-    else if (isIPad) layout = 'tablet-2-column'
-    else if (isMobile && width < 910) layout = 'mobile-1-column'
-    else if (!isMobile && width < 910) layout = 'computer-1-column'
-    else if (!isMobile && width >= 910 && width < 1100) layout = 'computer-2-column'
-    else if (!isMobile && width >= 1100) layout = 'computer-3-column'
-    else layout = 'computer-2-column'
+    if (width >= 1100) layout = 'computer-3-column'
+    else if (width >= 744) layout = 'tablet-2-column'
+    else layout = 'mobile-1-column'
 
     const device = layout.split('-')[0]
     const columns = parseInt(layout.split('-')[1], 10)

@@ -32,6 +32,7 @@ import {
 } from '@/lib/agent-skill/loop-recipes'
 import { connectionCatalog } from '@/lib/connections/catalog'
 import { useState } from 'react'
+import { COPY_FEEDBACK_MS } from '@/lib/touch-timing'
 import { Button } from '@/components/ui/button'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { ACTIONS_SECRET_NAMES, AgentCredentialsCard } from '@/components/agent-credentials-card'
@@ -119,7 +120,7 @@ export function CopyBlock({
     try {
       await navigator.clipboard.writeText(code)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setTimeout(() => setCopied(false), COPY_FEEDBACK_MS)
     } catch {
       toast.error(t('common.unableToCopy'))
     }

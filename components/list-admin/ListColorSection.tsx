@@ -5,6 +5,7 @@ import { Check } from "lucide-react"
 import { apiPut } from "@/lib/api"
 import { unwrapList } from "@/lib/v1-response"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE, isListColor } from "@/lib/brand/colors"
+import { AUTOSAVE_DEBOUNCE_MS } from "@/lib/touch-timing"
 import { Label } from "@/components/ui/label"
 import { useTranslations } from "@/lib/i18n/client"
 import type { TaskList } from "@/types/task"
@@ -26,7 +27,6 @@ interface ListColorSectionProps {
  * `color` is sent, so a colour change cannot race an unrelated field. The
  * custom picker fires on every drag step, so it saves once the drag settles.
  */
-const CUSTOM_SAVE_DELAY_MS = 400
 /** The custom picker's swatch: a wheel of the palette itself. */
 const CUSTOM_SWATCH_GRADIENT = `conic-gradient(${[...LIST_COLOR_PALETTE, LIST_COLOR_PALETTE[0]].join(', ')})`
 
@@ -68,7 +68,7 @@ export function ListColorSection({ list, canEditSettings, onUpdate }: ListColorS
   const previewCustom = (next: string) => {
     setColor(next)
     if (pendingCustom.current) clearTimeout(pendingCustom.current)
-    pendingCustom.current = setTimeout(() => { void save(next) }, CUSTOM_SAVE_DELAY_MS)
+    pendingCustom.current = setTimeout(() => { void save(next) }, AUTOSAVE_DEBOUNCE_MS)
   }
 
   const current = color.toLowerCase()

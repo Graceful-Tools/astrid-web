@@ -105,7 +105,7 @@ const BUDGETS: Record<string, number> = {
   // 996 → 990: the board no longer renders TaskDetail itself (AITD-679), so its
   // delete and local-update props stopped passing through here.
   // ADEV-911: an unused Radix Popover import removed.
-  'components/TaskManager/MainContent/MainContent.tsx': 927,
+  'components/TaskManager/MainContent/MainContent.tsx': 915,
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
   // through the comment service (spec §5.2 step 4).
@@ -223,7 +223,7 @@ const BUDGETS: Record<string, number> = {
   // components/oauth-scope-group-dialog.tsx.
   // 773 → 769: ADEV-439 moved the rotate button and its overlap picker out to
   // components/oauth-rotate-secret-dialog.tsx.
-  'components/oauth-app-manager.tsx': 769,
+  'components/oauth-app-manager.tsx': 768,
   // 801 → 791: AWTD-808 moved this off its own Resend client onto the shared
   // transport. Locking the gain in, which is what the slack check is for.
   // 791 → 790: AWTD-1073 escaped the HTML templates and dropped a duplicate

@@ -13,7 +13,7 @@ import { Label } from "@/components/ui/label"
 import { SecureAttachmentViewer } from "@/components/secure-attachment-viewer"
 import { Paperclip, Send, X, Image as ImageIcon, FileText, Loader2, RefreshCw, Copy, Reply, Trash2, Pencil } from "lucide-react"
 import { format } from "date-fns"
-import { isMobileDevice } from "@/lib/layout-detection"
+import { isCoarsePointer } from "@/lib/layout-detection"
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh"
 import { RichTextInput } from "@/components/shared/RichTextInput"
 import { MessageBubble } from "@/components/shared/MessageBubble"
@@ -196,7 +196,7 @@ export function CommentSection({
     threshold: 60,
     maxDistance: 120,
     onRefresh: onRefreshComments,
-    disabled: !isMobileDevice() || !onRefreshComments
+    disabled: !isCoarsePointer() || !onRefreshComments
   })
 
   // Bind the comments container to the pull-to-refresh hook
@@ -643,7 +643,7 @@ export function CommentSection({
           </button>
         )}
         {/* Desktop refresh button */}
-        {!isMobileDevice() && onRefreshComments && (
+        {!isCoarsePointer() && onRefreshComments && (
           <button
             onClick={handleDesktopRefresh}
             disabled={isRefreshingDesktop}
@@ -657,7 +657,7 @@ export function CommentSection({
       </div>
 
       {/* Pull-to-refresh indicator */}
-      {isMobileDevice() && (isPulling || isRefreshing) && (
+      {isCoarsePointer() && (isPulling || isRefreshing) && (
         <div
           className="flex items-center justify-center py-2 transition-opacity duration-medium"
           style={{

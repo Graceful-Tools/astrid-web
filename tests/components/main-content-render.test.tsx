@@ -21,9 +21,9 @@ vi.mock('@/lib/layout-detection', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/layout-detection')>()
   return {
     ...actual,
-    isMobilePhoneDevice: () => device.phone,
+    isCoarsePointer: () => device.phone || device.tablet,
     isTouchDevice: () => device.touch,
-    getDeviceType: () => (device.tablet ? 'tablet' : device.phone ? 'phone' : 'desktop'),
+    getColumnCount: () => (device.tablet ? 2 : 1),
   }
 })
 
@@ -48,12 +48,12 @@ describe('MainContent drag wiring', () => {
   })
 
   it('gives a touch tablet BOTH native draggable and the grabber, so it is not mistaken for a phone', () => {
-    // isMobilePhoneDevice() is true on an iPad in some user agents, so the
-    // layout signal is what tells them apart.
+    // A finger on a window wide enough for two panes (the regular size class) is not the
+    // phone's compact layout, so the width is what tells them apart (ADEV-1021).
     device.tablet = true
     device.touch = true
     const { container } = render(
-      <MainContent {...makeMainContentProps({ isMobile: true, manualSortActive: true })} />,
+      <MainContent {...makeMainContentProps({ isMobile: false, manualSortActive: true })} />,
     )
     expect(rowOf(container).getAttribute('draggable'), 'a trackpad on a tablet still drags').toBe('true')
     expect(rowOf(container).querySelector(GRABBER), 'a finger on a tablet has something to grab').not.toBeNull()

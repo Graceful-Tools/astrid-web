@@ -11,7 +11,7 @@ import {
   is2ColumnView,
   is3ColumnView,
   getColumnCount,
-  isMobileDevice,
+  isCoarsePointer,
   type LayoutType
 } from "@/lib/layout-detection"
 
@@ -194,7 +194,7 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
     }
   }, {
     threshold: 50,
-    trackTouch: isMobileDevice() && !isBoardMode
+    trackTouch: isCoarsePointer() && !isBoardMode
   })
 
   // Swipe-to-dismiss handlers for mobile sidebar
@@ -207,7 +207,7 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
   }, {
     direction: 'left',
     threshold: 60,
-    trackTouch: isMobileDevice() && showMobileSidebar
+    trackTouch: isCoarsePointer() && showMobileSidebar
   })
 
   // Swipe-to-dismiss handlers for task detail panel (right swipe only)
@@ -231,7 +231,7 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
     }
   }, {
     threshold: 50,
-    trackTouch: isMobileDevice() && mobileView === 'task'
+    trackTouch: isCoarsePointer() && mobileView === 'task'
   })
 
   // Pull-to-refresh functionality. The board has its own scroll container

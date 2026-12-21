@@ -10,7 +10,7 @@ vi.mock('@/lib/layout-detection', () => ({
   is2ColumnView: vi.fn(() => false),
   is3ColumnView: vi.fn(() => false),
   getColumnCount: vi.fn(() => 1),
-  isMobileDevice: vi.fn(() => true),
+  isCoarsePointer: vi.fn(() => true),
 }))
 
 // Mock the hooks

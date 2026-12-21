@@ -14,6 +14,7 @@ import type { Task, User } from '@/types/task'
 
 vi.mock('@/lib/layout-detection', () => ({
   isMobileDevice: vi.fn(() => false),
+  isCoarsePointer: vi.fn(() => false),
   isIPadDevice: vi.fn(() => false),
   is1ColumnView: vi.fn(() => false),
 }))

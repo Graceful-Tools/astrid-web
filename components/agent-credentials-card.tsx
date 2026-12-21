@@ -12,6 +12,7 @@
  */
 
 import { useState } from 'react'
+import { COPY_FEEDBACK_MS } from '@/lib/touch-timing'
 import Link from 'next/link'
 import { KeyRound, Loader2 } from 'lucide-react'
 import { toast } from '@/hooks/use-toast'
@@ -50,7 +51,7 @@ export function AgentCredentialsCard({
   const copy = async (text: string, field: string) => {
     await copyCredential(text)
     setCopiedField(field)
-    setTimeout(() => setCopiedField(null), 2000)
+    setTimeout(() => setCopiedField(null), COPY_FEEDBACK_MS)
   }
 
   const create = async () => {

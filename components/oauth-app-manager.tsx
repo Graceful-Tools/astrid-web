@@ -2,6 +2,7 @@
 
 import { BRAND } from '@/lib/brand/config'
 import { useState, useEffect } from 'react'
+import { COPY_FEEDBACK_MS } from '@/lib/touch-timing'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -218,9 +219,6 @@ export function OAuthAppManager() {
       // Try modern clipboard API first
       if (navigator.clipboard && navigator.clipboard.writeText) {
         await navigator.clipboard.writeText(text)
-        setCopiedField(field)
-        setTimeout(() => setCopiedField(null), 2000)
-        toast.success(t('common.copiedToClipboard'))
       } else {
         // Fallback for localhost/non-HTTPS
         const textArea = document.createElement('textarea')
@@ -231,10 +229,10 @@ export function OAuthAppManager() {
         textArea.select()
         document.execCommand('copy')
         document.body.removeChild(textArea)
-        setCopiedField(field)
-        setTimeout(() => setCopiedField(null), 2000)
-        toast.success(t('common.copiedToClipboard'))
       }
+      setCopiedField(field)
+      setTimeout(() => setCopiedField(null), COPY_FEEDBACK_MS)
+      toast.success(t('common.copiedToClipboard'))
     } catch (err) {
       console.error('Failed to copy:', err)
       toast.error(t('settingsPages.apiAccess.apps.errors.copyFailed'))

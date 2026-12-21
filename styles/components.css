@@ -413,8 +413,11 @@ html, body {
               box-shadow var(--astrid-motion-hover-duration) var(--astrid-motion-hover-ease);
 }
 
+/* Compact size class: one pixel under --astrid-layout-size-class-regular-min-width (744px). A media
+   query cannot read a custom property, so tests/styles/size-class-adev-1021.test.ts holds the literal
+   to the token. */
 /* Mobile: Stronger touch feedback, on the same press timing */
-@media (max-width: 768px) {
+@media (max-width: 743px) {
   .task-card:active {
     transform: scale(0.95);
   }
@@ -1551,7 +1554,7 @@ html, body {
   display: none;
 }
 
-/* For 3-column layouts with visible sidebar */
+/* For 3-column layouts with visible sidebar: the wide size class (--astrid-layout-size-class-wide-min-width) */
 @media (min-width: 1100px) {
   .task-panel-desktop {
     width: clamp(
@@ -1578,7 +1581,7 @@ html, body {
 }
 
 /* Mobile-specific textarea styling to fix iOS blue screen issue */
-@media (max-width: 768px) {
+@media (max-width: 743px) {
   .task-panel-mobile textarea {
     /* Prevent iOS zoom and blue overlay issues */
     font-size: 16px !important; /* Prevents iOS zoom */
