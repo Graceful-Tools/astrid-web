@@ -9,6 +9,7 @@
 import { gesture } from '@/packages/astrid-design/tokens.resolved.json'
 
 export const GESTURE = {
+  contextMenuPressMs: gesture['context-menu-press-ms'],
   drawerCloseDistance: gesture['drawer-close-distance'],
   drawerClosePredicted: gesture['drawer-close-predicted'],
   drawerDragMinDistance: gesture['drawer-drag-min-distance'],
@@ -16,6 +17,9 @@ export const GESTURE = {
   edgeZone: gesture['edge-zone'],
   keyboardDismissDrag: gesture['keyboard-dismiss-drag'],
   longPressMs: gesture['long-press-ms'],
+  longPressSlop: gesture['long-press-slop'],
+  navPopCommitFraction: gesture['nav-pop-commit-fraction'],
+  sheetDismissFraction: gesture['sheet-dismiss-fraction'],
   swipeCommitDistance: gesture['swipe-commit-distance'],
   swipeCommitPredicted: gesture['swipe-commit-predicted'],
   swipeMinDistance: gesture['swipe-min-distance'],

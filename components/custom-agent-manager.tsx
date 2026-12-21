@@ -4,6 +4,7 @@ import { BRAND } from '@/lib/brand/config'
 import { useTranslations } from '@/lib/i18n/client'
 import { ApiError, apiCall, apiDelete, apiGet, apiPost } from '@/lib/api'
 import { useState, useEffect, useRef } from "react"
+import { COPY_FEEDBACK_MS } from "@/lib/touch-timing"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -141,7 +142,7 @@ export function CustomAgentManager() {
   const copyToClipboard = async (text: string, field: string) => {
     await copyCredential(text)
     setCopiedField(field)
-    setTimeout(() => setCopiedField(null), 2000)
+    setTimeout(() => setCopiedField(null), COPY_FEEDBACK_MS)
   }
 
   const handlePhotoClick = (agentId: string) => {

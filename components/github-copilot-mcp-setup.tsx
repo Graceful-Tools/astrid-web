@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { COPY_FEEDBACK_MS } from "@/lib/touch-timing"
 import { AlertCircle, Check, Copy, ExternalLink, Loader2 } from "lucide-react"
 import { Github } from "@/components/ui/brand-icons"
 import { toast } from '@/hooks/use-toast'
@@ -80,7 +81,7 @@ export function GitHubCopilotMcpSetup({ origin }: { origin?: string }) {
     try {
       await navigator.clipboard.writeText(value)
       setCopiedField(field)
-      setTimeout(() => setCopiedField(null), 2000)
+      setTimeout(() => setCopiedField(null), COPY_FEEDBACK_MS)
     } catch {
       toast.error(t("common.unableToCopy"))
     }

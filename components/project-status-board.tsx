@@ -2,7 +2,7 @@
 
 import { scrollBehavior } from "@/lib/design/reduced-motion"
 import { boardPageTarget, createWheelPager } from "@/lib/board-page-scroll"
-import { LONG_PRESS_MS } from "@/lib/touch-timing"
+import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@/lib/touch-timing"
 import React from "react"
 import { useHoldBoardColumnOnFocus } from "@/hooks/use-hold-board-column-on-focus"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
@@ -109,6 +109,7 @@ export function ProjectStatusBoard({
   const scrollRef = React.useRef<HTMLDivElement | null>(null)
   const longPressTimerRef = React.useRef<number | null>(null)
   const touchDragRef = React.useRef<{ taskId: string; columnIndex: number; active: boolean } | null>(null)
+  const pressStartRef = React.useRef<{ x: number; y: number } | null>(null)
   // The column a phone's long-press drag would drop on, so it draws as targeted (ADEV-838 B12).
   const [touchTargetIndex, setTouchTargetIndex] = React.useState<number | null>(null)
   const suppressClickTaskIdRef = React.useRef<string | null>(null)
@@ -280,6 +281,7 @@ export function ProjectStatusBoard({
     const target = event.currentTarget
     const pointerId = event.pointerId
     touchDragRef.current = { taskId, columnIndex, active: false }
+    pressStartRef.current = { x: event.clientX, y: event.clientY }
     longPressTimerRef.current = window.setTimeout(() => {
       touchDragRef.current = { taskId, columnIndex, active: true }
       setTouchTargetIndex(columnIndex)
@@ -293,6 +295,12 @@ export function ProjectStatusBoard({
     if (!drag) return
 
     if (!drag.active) {
+      // A finger that drifts past the slop is scrolling, not pressing (gesture.long-press-slop).
+      const start = pressStartRef.current
+      if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_SLOP_PX) {
+        clearLongPress()
+        touchDragRef.current = null
+      }
       return
     }
 

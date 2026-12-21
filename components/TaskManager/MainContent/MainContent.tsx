@@ -10,7 +10,7 @@ import {
 } from "@/components/TaskManager/lazy-panels"
 import { useLayoutType } from "@/hooks/use-layout-type"
 import { TaskComposer } from "../../TaskComposer"
-import { getDeviceType, isIPadDevice, isMobilePhoneDevice, isTouchDevice } from "@/lib/layout-detection"
+import { getColumnCount, isCoarsePointer, isIPadDevice, isTouchDevice } from "@/lib/layout-detection"
 import { taskDragCapability } from "@/lib/touch-drag-sort"
 import { PROMOTE_DROP_TARGET_ID } from "@/lib/subtask-promotion"
 import { useMobileDragSort } from "@/hooks/use-mobile-drag-sort"
@@ -185,7 +185,6 @@ interface MainContentProps {
 export function MainContent({
   isMobile,
   mobileView,
-  isMobileTaskDetailClosing,
   columnCount,
   selectedListId,
   lists,
@@ -277,7 +276,7 @@ export function MainContent({
   const taskListContainerRef = React.useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null)
   const savedScrollPositionRef = React.useRef<number>(0)
-  const isTouchManualSort = React.useMemo(() => isMobile && isMobilePhoneDevice(), [isMobile])
+  const isTouchManualSort = React.useMemo(() => isMobile && isCoarsePointer(), [isMobile])
   /*
    * Which drag mechanisms this device can actually drive (see
    * lib/touch-drag-sort.ts). A tablet gets BOTH: the finger needs the touch
@@ -288,11 +287,11 @@ export function MainContent({
     () =>
       taskDragCapability({
         isMobileLayout: Boolean(isMobile),
-        hasPhoneUserAgent: isMobilePhoneDevice(),
-        // No argument: getDeviceType resolves the layout itself. The
-        // useLayoutType() value is a DIFFERENT LayoutType union from this
-        // module's, so passing it through would be a coincidence of names.
-        isTablet: getDeviceType() === 'tablet',
+        hasPhoneUserAgent: isCoarsePointer(),
+        // Regular or wide: a finger on a window that fits two panes. No argument:
+        // getColumnCount resolves the layout itself. The useLayoutType() value is a
+        // DIFFERENT LayoutType union from this module's.
+        isTablet: getColumnCount() >= 2,
         hasTouch: isTouchDevice(),
       }),
     [isMobile, layoutType],
@@ -396,9 +395,6 @@ export function MainContent({
       )}
     </div>
   ), [isMobile])
-
-  // Calculate parallax state for mobile transitions
-  const isShowingTaskDetail = isMobile && mobileView === 'task' && !isMobileTaskDetailClosing
 
   // Get the current list for dialog context
   const currentListForDialog = lists.find(l => l.id === selectedListId)
@@ -524,14 +520,6 @@ export function MainContent({
         // Mobile: offset for floating header (header height + margin)
         top: isMobile ? '0px' : undefined,
         marginRight: !isMobile && isIPadDevice() ? '16px' : undefined,
-        // Parallax effect: slight shift and scale when task detail is open
-        ...(isMobile && {
-          transform: isShowingTaskDetail
-            ? 'translateX(-15%) scale(0.95)'  // Parallax: subtle shift left + scale down
-            : 'translateX(0) scale(1)',        // Normal: centered and full size
-          opacity: isShowingTaskDetail ? 0.7 : 1,
-          transformOrigin: 'left center',
-        }),
       }}>
         <div
           className={`relative px-4 py-5 theme-border border-b ${is3Column ? 'block' : 'hidden'}`}
