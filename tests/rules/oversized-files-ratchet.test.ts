@@ -223,7 +223,7 @@ const BUDGETS: Record<string, number> = {
   // components/oauth-scope-group-dialog.tsx.
   // 773 → 769: ADEV-439 moved the rotate button and its overlap picker out to
   // components/oauth-rotate-secret-dialog.tsx.
-  'components/oauth-app-manager.tsx': 768,
+  'components/oauth-app-manager.tsx': 767,
   // 801 → 791: AWTD-808 moved this off its own Resend client onto the shared
   // transport. Locking the gain in, which is what the slack check is for.
   // 791 → 790: AWTD-1073 escaped the HTML templates and dropped a duplicate
