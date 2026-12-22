@@ -42,7 +42,17 @@
             }
           ],
           "myTasks": null,
-          "projects": null
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
+          "projects": null,
+          "publicLists": null,
+          "publicSharedLists": null
         }
       },
       "name": "mode-off/no-section-whatever-projects-exist",
@@ -137,7 +147,17 @@
             }
           ],
           "myTasks": null,
-          "projects": null
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
+          "projects": null,
+          "publicLists": null,
+          "publicSharedLists": null
         }
       },
       "name": "mode-on/no-projects-draws-no-section",
@@ -232,6 +252,14 @@
             }
           ],
           "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
           "projects": [
             {
               "color": "#ef4444",
@@ -281,7 +309,9 @@
               "lists": [],
               "name": "Someday"
             }
-          ]
+          ],
+          "publicLists": null,
+          "publicSharedLists": null
         }
       },
       "name": "projects/every-visible-project-by-name-each-with-its-own-lists",
@@ -378,6 +408,14 @@
             }
           ],
           "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
           "projects": [
             {
               "color": "#3b82f6",
@@ -385,7 +423,9 @@
               "lists": [],
               "name": "Someday"
             }
-          ]
+          ],
+          "publicLists": null,
+          "publicSharedLists": null
         }
       },
       "name": "projects/a-project-with-no-lists-is-still-a-row",
@@ -424,6 +464,14 @@
             }
           ],
           "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
           "projects": [
             {
               "color": "#ef4444",
@@ -455,7 +503,9 @@
               "lists": [],
               "name": "Someday"
             }
-          ]
+          ],
+          "publicLists": null,
+          "publicSharedLists": null
         }
       },
       "name": "lists/a-list-claimed-by-two-projects-sits-under-its-own-projectId-once",
@@ -547,6 +597,14 @@
             }
           ],
           "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
           "projects": [
             {
               "color": "#3b82f6",
@@ -572,7 +630,9 @@
               ],
               "name": "Astrid"
             }
-          ]
+          ],
+          "publicLists": null,
+          "publicSharedLists": null
         }
       },
       "name": "favorites/a-favourite-in-a-project-is-in-favorites-and-under-the-project",
@@ -672,6 +732,14 @@
             }
           ],
           "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
           "projects": [
             {
               "color": "#ef4444",
@@ -721,7 +789,9 @@
               "lists": [],
               "name": "Someday"
             }
-          ]
+          ],
+          "publicLists": null,
+          "publicSharedLists": null
         }
       },
       "name": "lists/the-lists-section-keeps-project-lists-and-columns-labels-stay-out",
@@ -820,6 +890,14 @@
             }
           ],
           "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
           "projects": [
             {
               "color": "#3b82f6",
@@ -834,7 +912,9 @@
               ],
               "name": "Astrid"
             }
-          ]
+          ],
+          "publicLists": null,
+          "publicSharedLists": null
         }
       },
       "name": "badges/lists-under-a-project-carry-their-badge",
@@ -857,6 +937,269 @@
             "name": "Astrid"
           }
         ]
+      },
+      "rule": "sidebar_projects"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "favorites": [
+            {
+              "favoriteOrder": 0,
+              "id": "starred",
+              "isFavorite": true,
+              "name": "Roadmap",
+              "projectId": "astrid"
+            }
+          ],
+          "lists": [
+            {
+              "id": "api",
+              "name": "api",
+              "projectId": "astrid"
+            },
+            {
+              "id": "secret",
+              "name": "Elsewhere",
+              "projectId": "unseen"
+            },
+            {
+              "id": "garden",
+              "name": "Garden",
+              "projectId": "home"
+            },
+            {
+              "id": "groceries",
+              "name": "Groceries"
+            },
+            {
+              "id": "web",
+              "name": "Web",
+              "projectId": "astrid"
+            }
+          ],
+          "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
+          "projects": null,
+          "publicLists": null,
+          "publicSharedLists": null
+        }
+      },
+      "name": "order/the-sections-top-to-bottom-are-named-on-the-wire",
+      "request": {
+        "kind": "sidebar",
+        "lists": [
+          {
+            "id": "web",
+            "name": "Web",
+            "projectId": "astrid"
+          },
+          {
+            "id": "api",
+            "name": "api",
+            "projectId": "astrid"
+          },
+          {
+            "favoriteOrder": 0,
+            "id": "starred",
+            "isFavorite": true,
+            "name": "Roadmap",
+            "projectId": "astrid"
+          },
+          {
+            "id": "doing",
+            "listType": "status",
+            "name": "Doing",
+            "projectId": "astrid"
+          },
+          {
+            "id": "bug",
+            "listType": "label",
+            "name": "Bug",
+            "projectId": "astrid"
+          },
+          {
+            "id": "garden",
+            "name": "Garden",
+            "projectId": "home"
+          },
+          {
+            "id": "secret",
+            "name": "Elsewhere",
+            "projectId": "unseen"
+          },
+          {
+            "id": "groceries",
+            "name": "Groceries"
+          }
+        ],
+        "projects": null
+      },
+      "rule": "sidebar_projects"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "favorites": [],
+          "lists": [],
+          "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
+          "projects": null,
+          "publicLists": {
+            "lists": [
+              {
+                "id": "s1",
+                "name": "S1",
+                "ownerId": "other",
+                "privacy": "PUBLIC"
+              },
+              {
+                "id": "s2",
+                "name": "S2",
+                "ownerId": "other",
+                "privacy": "PUBLIC"
+              }
+            ],
+            "seeAll": false,
+            "total": 2
+          },
+          "publicSharedLists": {
+            "lists": [
+              {
+                "id": "a",
+                "name": "A",
+                "ownerId": "other",
+                "privacy": "PUBLIC"
+              },
+              {
+                "id": "b",
+                "name": "B",
+                "ownerId": "other",
+                "privacy": "PUBLIC"
+              }
+            ],
+            "seeAll": true,
+            "total": 3
+          }
+        }
+      },
+      "name": "public/each-public-section-shows-two-and-says-there-are-more-adev-1042",
+      "request": {
+        "kind": "sidebar",
+        "lists": [],
+        "publicLists": [
+          {
+            "id": "s1",
+            "name": "S1",
+            "ownerId": "other",
+            "privacy": "PUBLIC"
+          },
+          {
+            "id": "s2",
+            "name": "S2",
+            "ownerId": "other",
+            "privacy": "PUBLIC"
+          }
+        ],
+        "publicSharedLists": [
+          {
+            "id": "a",
+            "name": "A",
+            "ownerId": "other",
+            "privacy": "PUBLIC"
+          },
+          {
+            "id": "mine",
+            "name": "Mine",
+            "ownerId": "me",
+            "privacy": "PUBLIC"
+          },
+          {
+            "id": "b",
+            "name": "B",
+            "ownerId": "other",
+            "privacy": "PUBLIC"
+          },
+          {
+            "id": "c",
+            "name": "C",
+            "ownerId": "other",
+            "privacy": "PUBLIC"
+          }
+        ],
+        "viewerId": "me"
+      },
+      "rule": "sidebar_projects"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "favorites": [],
+          "lists": [
+            {
+              "id": "mine",
+              "name": "Mine",
+              "ownerId": "me",
+              "privacy": "PUBLIC"
+            },
+            {
+              "id": "plain",
+              "name": "Plain"
+            }
+          ],
+          "myTasks": null,
+          "order": [
+            "myTasks",
+            "favorites",
+            "projects",
+            "lists",
+            "publicSharedLists",
+            "publicLists"
+          ],
+          "projects": null,
+          "publicLists": null,
+          "publicSharedLists": null
+        }
+      },
+      "name": "public/lists-keep-a-public-list-only-when-the-reader-manages-it-adev-1042",
+      "request": {
+        "kind": "sidebar",
+        "lists": [
+          {
+            "id": "mine",
+            "name": "Mine",
+            "ownerId": "me",
+            "privacy": "PUBLIC"
+          },
+          {
+            "id": "theirs",
+            "name": "Theirs",
+            "ownerId": "other",
+            "privacy": "PUBLIC"
+          },
+          {
+            "id": "plain",
+            "name": "Plain"
+          }
+        ],
+        "viewerId": "me"
       },
       "rule": "sidebar_projects"
     }
