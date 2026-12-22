@@ -1631,14 +1631,16 @@ html, body {
   .task-panel-mobile.task-panel-mobile-open {
     transform: translateX(0) !important;
     -webkit-transform: translateX(0) !important;
-    transition: transform var(--astrid-motion-panel-duration) var(--astrid-motion-panel-ease) !important;
+    /* core's nav push */
+    transition: transform calc(var(--astrid-timing-nav-push-ms) * 1ms) var(--astrid-motion-panel-ease) !important;
   }
 
   /* Enable closing animation on mobile - slide out to the right */
   .task-panel-mobile.task-panel-mobile-closing {
     transform: translateX(100%) !important;
     -webkit-transform: translateX(100%) !important;
-    transition: transform var(--astrid-motion-panel-duration) var(--astrid-motion-panel-ease) !important;
+    /* core's nav pop */
+    transition: transform calc(var(--astrid-timing-nav-pop-ms) * 1ms) var(--astrid-motion-panel-ease) !important;
   }
   
   /* Ensure scrollable areas work properly on mobile */

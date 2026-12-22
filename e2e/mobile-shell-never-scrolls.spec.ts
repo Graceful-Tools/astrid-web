@@ -83,3 +83,44 @@ test.describe('Mobile: the app shell never scrolls the floating header away', ()
     expect(after.headerLeft).toBe(open.headerLeft)
   })
 })
+
+// ADEV-1090: core's Headers contract (docs/CONTRACTS.md) says no large title
+// collapses on scroll. The floating header stays pinned above the rows at its
+// own size on a tablet as on a phone, while the rows scroll beneath it.
+test.describe('Tablet: the floating header neither scrolls away nor collapses (ADEV-1090)', () => {
+  test.use({ viewport: { width: 820, height: 1180 } })
+
+  test('scrolling the rows leaves the header where it was, at the same size', async ({ page, request }) => {
+    const list = await createJson<ApiList>(request, '/api/lists', {
+      name: `Tablet header ${Date.now()}`,
+      description: '',
+      privacy: 'PRIVATE',
+    })
+    for (let i = 0; i < 40; i += 1) {
+      await createJson(request, '/api/tasks', {
+        title: `Tablet row ${i}`,
+        description: '',
+        listIds: [list.id],
+        priority: 0,
+        repeating: 'never',
+      })
+    }
+    await gotoWithRetry(page, `/lists/${list.id}`)
+    await expect(page.getByText('Tablet row 39').first()).toBeAttached()
+
+    const measure = () =>
+      page.evaluate(`(() => {
+        const r = document.querySelector('.app-header').getBoundingClientRect()
+        const rows = document.querySelector('.task-list-container')
+        return { top: r.top, height: r.height, rowsScroll: rows ? rows.scrollTop : -1 }
+      })()`) as Promise<{ top: number; height: number; rowsScroll: number }>
+
+    const before = await measure()
+    await page.evaluate(`document.querySelector('.task-list-container').scrollTop = 600`)
+    const after = await measure()
+
+    expect(after.rowsScroll).toBeGreaterThan(0)
+    expect(after.top).toBe(before.top)
+    expect(after.height).toBe(before.height)
+  })
+})
