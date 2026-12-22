@@ -36,8 +36,8 @@ vi.mock('@/lib/i18n/client', () => ({ useTranslations: () => ({ t: (k: string) =
 
 /** The two fixed layers the sheet renders: the panel and the backdrop. */
 function sheetLayers() {
-  const sheet = document.querySelector('.fixed.inset-x-0.bottom-0.z-50')
-  const backdrop = document.querySelector('.fixed.inset-0.z-40')
+  const sheet = document.querySelector('[data-testid="priority-assignee-sheet"]')
+  const backdrop = document.querySelector('[data-testid="priority-assignee-sheet-backdrop"]')
   return { sheet, backdrop }
 }
 
@@ -136,8 +136,9 @@ describe('the options bottom sheet escapes transformed ancestors (mobile board/p
     )
 
     const { sheet, backdrop } = sheetLayers()
-    expect(sheet?.parentElement).toBe(document.body)
-    expect(backdrop?.parentElement).toBe(document.body)
+    // Both layers sit in one fixed root that is itself a child of <body> (BottomSheet).
+    expect(sheet?.parentElement).toBe(backdrop?.parentElement)
+    expect(sheet?.parentElement?.parentElement).toBe(document.body)
   })
 
   it('still renders nothing when closed', () => {

@@ -15,6 +15,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { PriorityAssigneePicker } from '@/components/priority-assignee-picker'
+import { SHEET } from '@/lib/design/sheet-tokens'
 
 vi.mock('@/lib/i18n/client', () => ({
   useTranslations: () => ({
@@ -75,7 +76,7 @@ describe('ADEV-823: "Mark as done" is the same row as "Mark as to-do"', () => {
     fireEvent.click(screen.getByTestId('task-options-complete'))
 
     expect(onToggleComplete).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1) // the sheet itself, no second dialog
   })
 
   it('your own task has no holder note', () => {
@@ -101,7 +102,7 @@ describe('ADEV-823: "Mark as done" is the same row as "Mark as to-do"', () => {
       openSheet({ onClose, onToggleComplete })
 
       fireEvent.keyDown(document, { key: 'Escape' })
-      vi.advanceTimersByTime(250)
+      vi.advanceTimersByTime(SHEET.presentMs + 50)
 
       expect(onClose).toHaveBeenCalledTimes(1)
       expect(onToggleComplete).not.toHaveBeenCalled()

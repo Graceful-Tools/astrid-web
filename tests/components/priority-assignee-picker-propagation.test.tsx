@@ -54,8 +54,8 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-const sheet = () => document.querySelector('.fixed.inset-x-0.bottom-0.z-50') as HTMLElement
-const backdrop = () => document.querySelector('.fixed.inset-0.z-40') as HTMLElement
+const sheet = () => document.querySelector('[data-testid="priority-assignee-sheet"]') as HTMLElement
+const backdrop = () => document.querySelector('[data-testid="priority-assignee-sheet-backdrop"]') as HTMLElement
 
 describe('taps inside the options sheet do not reach the row', () => {
   it('does not open the task when a priority chip is tapped', () => {
@@ -103,7 +103,7 @@ describe('taps inside the options sheet do not reach the row', () => {
     fireEvent.click(backdrop())
     // handleClose animates out before calling onClose, so assert the intent:
     // the backdrop handler ran rather than being swallowed.
-    expect(backdrop().className).toContain('opacity-0')
+    expect(backdrop().style.opacity).toBe('0')
   })
 
   it('still reports the chosen priority to its own handler', () => {

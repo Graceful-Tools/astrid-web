@@ -226,6 +226,36 @@ test.describe('panes and settings', () => {
     await expect(hide).toHaveCount(1)
   })
 
+  // The one bottom sheet (ADEV-1088): Sort & Filters on a project is a sheet on every device.
+  test('a sheet opens with a translucent backdrop, drags down to dismiss and closes on a backdrop tap (ADEV-1088)', async ({ page, request }) => {
+    const s = await seed(request, 'project-board')
+    await open(page, s)
+    const sheetCard = page.getByTestId('settings-modal-card')
+    const backdrop = page.getByTestId('settings-modal-card-backdrop')
+
+    await funnel(page).click()
+    await expect(sheetCard).toBeVisible()
+    const dim = Number(await backdrop.evaluate(el => getComputedStyle(el).opacity))
+    expect(dim, 'the backdrop must be visibly translucent, not solid or absent').toBeGreaterThan(0)
+    expect(dim).toBeLessThan(0.5)
+
+    // Drag the handle down past half the sheet's height.
+    const handle = page.getByTestId('settings-modal-card-handle')
+    const hb = (await handle.boundingBox())!
+    const height = (await sheetCard.boundingBox())!.height
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(hb.x + hb.width / 2, hb.y + hb.height / 2 + height * 0.7, { steps: 8 })
+    await page.mouse.up()
+    await expect(sheetCard).toHaveCount(0)
+
+    // And a tap on the backdrop, above the sheet.
+    await funnel(page).click()
+    await expect(sheetCard).toBeVisible()
+    await page.mouse.click(5, 5)
+    await expect(sheetCard).toHaveCount(0)
+  })
+
   for (const surface of ['list', 'project-board'] as const) {
     test(`${surface} settings scroll by touch (ADEV-982)`, async ({ page, request }) => {
       const s = await seed(request, surface)
