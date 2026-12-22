@@ -4,7 +4,9 @@ import React from "react"
 import { useTranslations } from "@/lib/i18n/client"
 import { GESTURE } from "@/lib/design/gesture-tokens"
 import { touchOwner } from "@/lib/gestures/swipe-owner"
-import type { RowSwipeActions } from "@/lib/row-swipe"
+import { askRowSwipe, type RowSwipeActions } from "@/lib/row-swipe"
+import { canUserEditTask } from "@/lib/list-permissions"
+import type { Task } from "@/types/task"
 
 /**
  * The one swipe a task row has (ADEV-1089), mounted INSIDE the row it moves.
@@ -167,4 +169,24 @@ export function RowSwipeLayer({ actions, onPerform }: { actions: RowSwipeActions
       )}
     </span>
   )
+}
+
+/**
+ * A task row's swipe. The answer and the permission check live here so they stay out of the list
+ * route's first load. The app shell holds its skeleton until the door has loaded
+ * (lib/core-rules/browser.ts), so by the time a row renders the answer is there.
+ */
+export function TaskRowSwipe({ task, viewer, onDelete }: {
+  task: Task
+  viewer: Parameters<typeof canUserEditTask>[0] | undefined
+  onDelete: (taskId: string) => void | Promise<void>
+}) {
+  const list = task.lists?.[0]
+  const canEdit = list ? (viewer ? canUserEditTask(viewer, task, list) : false) : true
+  const actions = React.useMemo(() => {
+    const offered = askRowSwipe({ id: task.id, canEdit }, 'list')
+    return offered?.trailing.length ? offered : null
+  }, [task.id, canEdit])
+  const perform = React.useCallback(() => { void onDelete(task.id) }, [onDelete, task.id])
+  return actions ? <RowSwipeLayer actions={actions} onPerform={perform} /> : null
 }

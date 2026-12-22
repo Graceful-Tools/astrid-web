@@ -60,8 +60,8 @@ export const LazyVirtualizedTaskList = dynamic(
  * A task row's swipe (ADEV-1089). It draws nothing until a row is dragged, and only a touch device
  * has one, so the gesture code stays out of the list route's first load. Mounted inside the row it moves.
  */
-export const LazyRowSwipeLayer = dynamic(
-  () => import("./MainContent/RowSwipeLayer").then(module => module.RowSwipeLayer),
+export const LazyTaskRowSwipe = dynamic(
+  () => import("./MainContent/RowSwipeLayer").then(module => module.TaskRowSwipe),
   { ssr: false, loading: () => null },
 )
 
