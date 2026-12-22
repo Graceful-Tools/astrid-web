@@ -134,6 +134,7 @@ export function TaskDetailSubtasksSection({
             }}
             onBlur={() => void submit()}
             disabled={saving}
+            enterKeyHint="done"
             placeholder={t("tasks.subtaskSection.addPlaceholder")}
             aria-label={t("tasks.subtaskSection.add")}
             className="flex-1 bg-transparent border-none outline-hidden text-sm theme-text-primary placeholder:theme-text-muted"
