@@ -366,6 +366,7 @@ export function TaskManagerHeader({
               size="sm"
               onClick={toggleMobileSidebar}
               className="shrink-0 p-0 min-w-hit-target min-h-hit-target"
+              aria-label={t("navigation.openMenu")}
               data-hamburger-button
               onDragEnter={(event) => {
                 if (!isTaskDragActive) return
