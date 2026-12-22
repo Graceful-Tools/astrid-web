@@ -144,7 +144,9 @@ export function ListItem({
           </div>
           <div className="flex items-center space-x-2 shrink-0">
             {/* Privacy/sharing indicator - positioned to the right of the list name */}
-            {(privacy === 'PUBLIC' || hasAdditionalMembers) && (
+            {/* The phone and tablet app marks a shared list with nothing (ADEV-1112 item 6); a public
+             *  list keeps its globe, which the app does show. */}
+            {(privacy === 'PUBLIC' || (hasAdditionalMembers && !isMobile)) && (
               <SidebarTrailingIconSlot>
                 {privacy === 'PUBLIC' ? (
                   <Globe className="w-4 h-4 text-brand" />

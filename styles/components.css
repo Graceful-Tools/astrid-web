@@ -1362,11 +1362,32 @@ html, body {
   @apply w-80 border-r flex flex-col h-full relative translate-x-0;
 }
 
+/* The drawer's width: most of a phone, half of a tablet held upright, as the iPad app does it
+   (ADEV-1112 item 7). 744px is --astrid-layout-size-class-regular-min-width; a media query cannot
+   read a custom property (see the compact-size-class note above). */
+:root {
+  --drawer-width: min(85vw, 320px);
+}
+
+@media (min-width: 744px) {
+  :root {
+    --drawer-width: 50vw;
+  }
+}
+
+/* Section titles read "Lists" on phone and tablet, as in the app, and keep their capitals on the
+   wide layout (ADEV-1112 item 5). 1100px is --astrid-layout-size-class-wide-min-width. */
+@media (min-width: 1100px) {
+  .sidebar-section-title {
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+  }
+}
+
 /* iOS-style drawer: sidebar is fixed underneath, content slides to reveal it */
 .app-sidebar-mobile {
   @apply fixed left-0 top-0 z-10 flex flex-col;
-  width: 85vw;
-  max-width: 320px;
+  width: var(--drawer-width);
   height: 100vh;
   height: 100dvh;
   /* Sidebar starts slightly offset/scaled and animates to full */
@@ -1395,7 +1416,7 @@ html, body {
 }
 
 .ios-drawer-content-open {
-  transform: translateX(min(85vw, 320px));
+  transform: translateX(var(--drawer-width));
   /* Shadow on the left edge when the drawer is open: the panel shadow token */
   box-shadow: var(--astrid-shadow-panel);
 }
@@ -1419,7 +1440,7 @@ html, body {
 
 .ios-drawer-overlay-visible {
   /* Matches .ios-drawer-content-open's transform. */
-  transform: translateX(min(85vw, 320px));
+  transform: translateX(var(--drawer-width));
   opacity: 0.3;
   pointer-events: auto;
   /* Opening: opacity is not listed, so the tint is there on the next frame

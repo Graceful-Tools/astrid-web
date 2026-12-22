@@ -1,7 +1,7 @@
 import React from "react"
 
 /** iOS's section header: caption1, secondary, upper case (ADEV-836 S6). Every sidebar heading, project names included, wears it (ADEV-893). */
-export const SIDEBAR_SECTION_HEADER = "text-caption1 font-medium text-theme-secondary uppercase tracking-wide"
+export const SIDEBAR_SECTION_HEADER = "text-caption1 font-medium text-theme-secondary sidebar-section-title"
 
 /** Rows and the brand header share one left edge (20 px) and one right edge (ADEV-893). */
 export const SIDEBAR_ROW_PADDING = "px-2"
