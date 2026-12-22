@@ -11,6 +11,7 @@ import { commentAttachMenu, type CommentAttachSurface } from '@/lib/comment-atta
 import { useTranslations } from '@/lib/i18n/client'
 import { fillMessage } from '@/components/shared/RichMessage'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
+import { useKeyboardDismissDrag } from '@/hooks/shared/useKeyboardDismissDrag'
 import {
   MAX_COMMENT_ATTACHMENTS,
   addAttachment,
@@ -159,6 +160,7 @@ export const RichTextInput = React.memo(function RichTextInput({
   const tRef = useRef(t)
   useEffect(() => { tRef.current = t })
   const textareaRef = useRef<HTMLTextAreaElement>(null)
+  const dismissDrag = useKeyboardDismissDrag()
   const backdropRef = useRef<HTMLDivElement>(null)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -519,6 +521,8 @@ export const RichTextInput = React.memo(function RichTextInput({
             onScroll={syncScroll}
             placeholder={placeholder ?? t("richTextInput.placeholder")}
             disabled={disabled}
+            enterKeyHint="send"
+            {...dismissDrag}
             rows={1}
             spellCheck={!showOverlay}
             className={`w-full resize-none rounded-xl px-3 py-2 leading-5 h-9 outline-hidden focus:ring-1 focus:ring-brand scrollbar-hide composer-input-max caret-current ${
