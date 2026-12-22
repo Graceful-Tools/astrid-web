@@ -611,6 +611,15 @@ or on the first tap. The bell button and its unread count stay eager. `MainConte
 imported the popover without using it. `/[locale]/lists/[listId]` went 364.1 → 337.8 KiB
 locally (every shell route moved by about 26 KiB), and the ceiling came down to 339 KiB. Pinned
 by `tests/rules/shell-popover-is-not-first-load-adev-911.test.ts`.
+
+**The windowed task list, off the first load (2026-12-22, ADEV-1082).** The #1439 minor-and-patch
+bump took main to 340.2 KiB on CI against the 339 KiB ceiling, so every PR failed. All of the
+growth was `@tanstack/react-virtual` 3.14.34 → 3.15.4 (+1.2 KiB gzipped, its iOS touch-gesture
+handling). `MainContent.tsx` imported `VirtualizedTaskList` statically although it draws only past
+the 150-task virtualize threshold; the board column already loaded it on demand (ADEV-156). Both
+now use `LazyVirtualizedTaskList` in `lazy-panels.tsx`. `/[locale]/lists/[listId]` went 339.5 →
+326.3 KiB locally, and the ceiling came down to 328 KiB. Pinned by
+`tests/rules/list-route-virtualizer-is-not-first-load-adev-1082.test.ts`.
 Any route that grows past it fails predeploy and the E2E workflow. The check prints when
 the ceiling can come down; lower it, and update this table, whenever it does. It also
 reports how many routes are over the 250 KiB target, which stays the budget.
