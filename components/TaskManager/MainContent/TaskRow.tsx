@@ -2,10 +2,12 @@
 
 import React from "react"
 import { TaskRowContent } from "../../task-row-content"
-import { LazyTaskOptionsSheet as TaskOptionsSheet } from "@/components/TaskManager/lazy-panels"
+import { LazyRowSwipeLayer, LazyTaskOptionsSheet as TaskOptionsSheet } from "@/components/TaskManager/lazy-panels"
 import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import type { TaskDragCapability } from "@/lib/touch-drag-sort"
+import { canUserEditTask } from "@/lib/list-permissions"
+import { askRowSwipe } from "@/lib/row-swipe"
 import { boardColumnsFor, resolveColumnMove } from "@/lib/task-status"
 import {
   type BoardRowContext,
@@ -45,7 +47,10 @@ export type TaskRowControllerSlice = Pick<
   | 'handleTaskDragLeaveTask'
   | 'handleTaskDragEnd'
   | 'handleUpdateTask'
->
+> & {
+  /** What a full swipe on the row performs. Absent, the row has no swipe (ADEV-1089). */
+  handleDeleteTask?: (taskId: string) => void | Promise<void>
+}
 
 export interface TaskRowProps {
   task: Task
@@ -141,9 +146,28 @@ function TaskRowImpl({
     handleTaskDragLeaveTask: onDragLeaveTask,
     handleTaskDragEnd: onDragEnd,
     handleUpdateTask,
+    handleDeleteTask,
   } = controller
   const currentUserId = effectiveSession?.user?.id
   const isDragging = activeDragTaskId === task.id
+
+  // The row's one swipe is core's `rowSwipe` answer (ADEV-1089): a trailing Delete where the viewer
+  // may edit the task. The touch layouts only (`isMobile`); a desktop pointer has no touch to start it.
+  const swipeList = task.lists?.[0]
+  const viewer = effectiveSession?.user
+  const canEditRow = swipeList ? (viewer ? canUserEditTask(viewer, task, swipeList) : false) : true
+  // The app shell holds its skeleton until the door has loaded (lib/core-rules/browser.ts), so by
+  // the time a row renders the answer is there and need not be asked again on every render.
+  const swipeActions = React.useMemo(
+    () => {
+      const offered = isMobile && handleDeleteTask ? askRowSwipe({ id: task.id, canEdit: canEditRow }, 'list') : null
+      return offered?.trailing.length ? offered : null
+    },
+    [isMobile, handleDeleteTask, task.id, canEditRow],
+  )
+  const performSwipe = React.useCallback(() => {
+    void handleDeleteTask?.(task.id)
+  }, [handleDeleteTask, task.id])
 
   // A row on a BOARD opens this sheet rather than completing the task (task
   // 036ef139), and so does SOMEONE ELSE'S task (AWTD-877) — on a plain list row
@@ -416,6 +440,7 @@ function TaskRowImpl({
             <span>Drag to move • Hold Shift to add without removing</span>
           </div>
         )}
+        {swipeActions && <LazyRowSwipeLayer actions={swipeActions} onPerform={performSwipe} />}
         <TaskRowContent
           task={task}
           currentUserId={currentUserId}
