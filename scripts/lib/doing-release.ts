@@ -138,7 +138,8 @@ export function hasLiveClaimLease(task: Pick<DoingTask, 'claimHolderId' | 'claim
 export function isOwnLiveClaim(task: Pick<DoingTask, 'working'>, ownSession: string | null | undefined): boolean {
   const session = (task.working?.session ?? '').trim()
   const own = (ownSession ?? '').trim()
-  return !!session && !!own && session === own
+  // Only a cloud run's label is unique across machines; "pid 811" can repeat on another host.
+  return !!session && !!own && session === own && /^run \d+/.test(own)
 }
 
 /**

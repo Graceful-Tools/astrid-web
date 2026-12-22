@@ -39,6 +39,10 @@ describe('ADEV-1094: a run releases its own claim even while the lease is live',
     expect(isOwnLiveClaim(leased(own), null)).toBe(false)
   })
 
+  it('ADEV-1094: a local "pid N" label is never ownership, another machine may use it', () => {
+    expect(isOwnLiveClaim(leased('pid 811'), 'pid 811')).toBe(false)
+  })
+
   it('ADEV-1094: the end-of-run release does not keep its own live claim', () => {
     expect(keepsLiveClaim(leased(own), now, { mode: 'claims', ownSession: own })).toBe(false)
   })
