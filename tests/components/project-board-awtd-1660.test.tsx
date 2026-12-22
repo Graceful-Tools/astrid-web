@@ -15,9 +15,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import type { Task, TaskList } from '@/types/task'
 
-const flags = vi.hoisted(() => ({ projectMode: true }))
+const flags = vi.hoisted(() => ({ projectMode: true, ready: true }))
 vi.mock('@/contexts/feature-flag-context', () => ({
-  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_mode' && flags.projectMode }),
+  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_mode' && flags.projectMode, ready: flags.ready }),
 }))
 
 const capabilities = vi.hoisted(() => ({ projectMode: true }))
@@ -98,6 +98,7 @@ function jsonResponse(body: unknown) {
 
 beforeEach(() => {
   flags.projectMode = true
+  flags.ready = true
   capabilities.projectMode = true
   api.apiGet.mockReset()
   api.apiPut.mockReset()
@@ -298,6 +299,26 @@ describe('ProjectBoardHost gating (AWTD-1660)', () => {
     setSelectedProjectId('p1')
     renderHost()
     // The board no longer repeats the project name (ADEV-63); the header names it.
+    expect(await screen.findByTestId('project-board')).toBeInTheDocument()
+  })
+
+  it('keeps the selection while the flags have not loaded, then draws the board (ADEV-1084)', async () => {
+    // Projects landed first; project_mode still reads false because the flags are not in yet.
+    flags.projectMode = false
+    flags.ready = false
+    setSelectedProjectId('p1')
+    const { rerender } = renderHost()
+    await act(async () => {})
+    const { useSelectedProjectId } = await import('@/hooks/use-selected-project')
+    let seen: string | null = 'unset'
+    function Probe() { seen = useSelectedProjectId(); return null }
+    render(<Probe />)
+    expect(seen).toBe('p1')
+    expect(screen.queryByTestId('project-board')).toBeNull()
+
+    flags.projectMode = true
+    flags.ready = true
+    rerender(<ProjectBoardHost lists={lists} tasks={[]} onUpdateTask={vi.fn()} onCreateTask={vi.fn(async () => null)} />)
     expect(await screen.findByTestId('project-board')).toBeInTheDocument()
   })
 

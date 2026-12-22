@@ -14,6 +14,7 @@ import React from "react"
 import { ProjectBoard, type ProjectBoardProps } from "@/components/projects/ProjectBoard"
 import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected-project"
 import { useProjectMode } from "@/hooks/use-project-mode"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { listProjectMoves, mayAdministerProject } from "@/lib/list-project-moves"
 import { peekLoadedProjects } from "@/lib/client-projects"
@@ -40,12 +41,14 @@ interface ProjectBoardHostProps {
 export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCopyTask, onCreateTask, onOpenTask, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
   const projectId = useSelectedProjectId()
   const enabled = useProjectMode()
+  // Flags read false until they load, so a project is not "missing" before then (ADEV-1084).
+  const flagsReady = useFeatureFlags().ready !== false
   const projects = useLoadedProjects()
   const project = projectId && enabled ? projects.find(candidate => candidate.id === projectId) : undefined
 
   React.useEffect(() => {
-    if (projectId && !project && peekLoadedProjects() !== null) setSelectedProjectId(null)
-  }, [projectId, project, projects])
+    if (projectId && !project && flagsReady && peekLoadedProjects() !== null) setSelectedProjectId(null)
+  }, [projectId, project, projects, flagsReady])
 
   if (!project) return null
   return (

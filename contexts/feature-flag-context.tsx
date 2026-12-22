@@ -12,8 +12,9 @@ type Cache = { version: number; features: EffectiveFeatures; updatedAt: number; 
 // no gated UI. Record<FeatureKey, boolean> makes adding a key to FEATURE_KEYS a
 // compile error here rather than a silently-missing default.
 const DEFAULTS: EffectiveFeatures = { google_tasks: false, project_mode: false, task_cost: false, goal_signals: false, public_lists: true }
-interface FeatureFlagContextValue { isEnabled: (key: FeatureKey) => boolean }
-const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (key: FeatureKey) => DEFAULTS[key] })
+// `ready` is false until this person's flags are known (cache read or first fetch settled); until then every gated key reads as its default (ADEV-1084).
+interface FeatureFlagContextValue { isEnabled: (key: FeatureKey) => boolean; ready?: boolean }
+const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (key: FeatureKey) => DEFAULTS[key], ready: true })
 // The SSE subscription, loaded after hydration so the SSE manager is not first-load JS (AWTD-1604).
 // Mounted only while signed in, exactly when the subscription used to be enabled.
 const FeatureFlagSSEListener = dynamic(() => import('./feature-flag-sse-listener').then(m => m.FeatureFlagSSEListener), { ssr: false })
@@ -31,6 +32,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
   const { data: session } = useSession()
   const userId = session?.user?.id
   const [features, setFeatures] = useState<EffectiveFeatures>(DEFAULTS)
+  const [ready, setReady] = useState(false)
   const cacheRef = useRef<Cache | null>(null)
   const inFlight = useRef<Promise<void> | null>(null)
   const refreshEligible = useRef(false)
@@ -56,18 +58,19 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
         setFeatures(next.features)
         localStorage.setItem(`astrid.featureFlags.${userId}`, JSON.stringify(next))
       }
-    }).catch(() => {}).finally(() => { inFlight.current = null })
+    }).catch(() => {}).finally(() => { inFlight.current = null; setReady(true) })
     return inFlight.current
   }, [userId])
 
   useEffect(() => {
-    if (!userId) { setFeatures(DEFAULTS); cacheRef.current = null; refreshEligible.current = false; return }
+    if (!userId) { setFeatures(DEFAULTS); setReady(false); cacheRef.current = null; refreshEligible.current = false; return }
     const cacheKey = `astrid.featureFlags.${userId}`
     const launchKey = 'astrid.featureFlags.launchCount'
     let cached: Cache | null = null
     try { cached = JSON.parse(localStorage.getItem(cacheKey) ?? 'null') } catch { cached = null }
     cacheRef.current = cached
     setFeatures(cached?.features ?? DEFAULTS)
+    if (cached) setReady(true)
     const launchCount = Number(localStorage.getItem(launchKey) ?? '0')
     const policy = featureRefreshPolicy({ launchCount, cacheUpdatedAt: cached?.updatedAt ?? null, now: Date.now() })
     refreshEligible.current = launchCount > 0 || cached === null
@@ -85,7 +88,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
     if (version > (cacheRef.current?.version ?? 0)) void refresh(true)
   }, [refresh])
 
-  const value = useMemo(() => ({ isEnabled: (key: FeatureKey) => features[key] ?? DEFAULTS[key] }), [features])
+  const value = useMemo(() => ({ isEnabled: (key: FeatureKey) => features[key] ?? DEFAULTS[key], ready }), [features, ready])
   return (
     <FeatureFlagContext.Provider value={value}>
       {userId && <FeatureFlagSSEListener onVersion={onFlagsVersion} />}
