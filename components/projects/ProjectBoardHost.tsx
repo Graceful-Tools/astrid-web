@@ -47,8 +47,10 @@ export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCo
   const project = projectId && enabled ? projects.find(candidate => candidate.id === projectId) : undefined
 
   React.useEffect(() => {
-    if (projectId && !project && flagsReady && peekLoadedProjects() !== null) setSelectedProjectId(null)
-  }, [projectId, project, projects, flagsReady])
+    // Ask the cache, not `projects`: that state trails a read another caller finished before this effect ran (ADEV-1084).
+    const loaded = peekLoadedProjects()
+    if (projectId && !project && flagsReady && loaded !== null && (!enabled || !loaded.some(candidate => candidate.id === projectId))) setSelectedProjectId(null)
+  }, [projectId, project, projects, flagsReady, enabled])
 
   if (!project) return null
   return (

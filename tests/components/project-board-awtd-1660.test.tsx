@@ -332,6 +332,15 @@ describe('ProjectBoardHost gating (AWTD-1660)', () => {
     expect(await screen.findByTestId('project-board')).toBeInTheDocument()
   })
 
+  it('ADEV-1084: projects that land between the first render and its effects do not close the selection', async () => {
+    const client = await import('@/lib/client-projects')
+    // The first render sees no projects; by the time effects run another caller has loaded them.
+    vi.mocked(client.peekLoadedProjects).mockReturnValueOnce(null)
+    setSelectedProjectId('p1')
+    renderHost()
+    expect(await screen.findByTestId('project-board')).toBeInTheDocument()
+  })
+
   it('a project that is not one of theirs closes the selection', async () => {
     setSelectedProjectId('someone-elses')
     const { container } = renderHost()
