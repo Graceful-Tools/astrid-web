@@ -15,7 +15,7 @@
 import * as React from "react"
 import { createPortal } from "react-dom"
 import { GESTURE } from "@/lib/design/gesture-tokens"
-import { SHEET } from "@/lib/design/sheet-tokens"
+import { SHEET } from "@/lib/design/motion-tokens"
 
 export interface BottomSheetProps {
   open: boolean
