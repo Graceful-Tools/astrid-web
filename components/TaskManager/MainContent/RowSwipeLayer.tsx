@@ -145,15 +145,14 @@ export function RowSwipeLayer({ actions, onPerform }: { actions: RowSwipeActions
 
   return (
     <span ref={holder} className="contents">
-      {trailing && (
-        // Beside the row's trailing edge, so it travels with the row and shows in the gap the row leaves.
+      {trailing && revealed && (
+        // Only in the DOM while revealed: at rest a box past the right edge widens the scrollable area
+        // and its label reads as row text. Beside the row's trailing edge, so it travels with the row.
         <button
           type="button"
           data-testid="row-swipe-action"
           data-row-swipe-action={trailing.action}
           aria-label={t(trailing.labelKey)}
-          tabIndex={revealed ? 0 : -1}
-          aria-hidden={revealed ? undefined : true}
           onClick={(event) => {
             // It sits inside the row, so its tap must not also open the task.
             event.stopPropagation()
@@ -161,7 +160,7 @@ export function RowSwipeLayer({ actions, onPerform }: { actions: RowSwipeActions
             live.current.onPerform(trailing.action)
           }}
           className="absolute inset-y-0 left-full flex items-center justify-center bg-danger text-danger-foreground text-sm font-medium"
-          style={{ width: GESTURE.swipeCommitDistance, visibility: revealed ? "visible" : "hidden" }}
+          style={{ width: GESTURE.swipeCommitDistance }}
         >
           {t(trailing.labelKey)}
         </button>
