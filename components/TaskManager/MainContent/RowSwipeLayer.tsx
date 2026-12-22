@@ -48,6 +48,7 @@ export function RowSwipeLayer({ actions, onPerform }: { actions: RowSwipeActions
     let swallowClick = false
     let last: { x: number; t: number } | null = null
     let velocity = 0
+    let inset = 0
 
     const move = (next: number, dragging: boolean) => {
       offset = next
@@ -63,7 +64,10 @@ export function RowSwipeLayer({ actions, onPerform }: { actions: RowSwipeActions
     const onStart = (event: TouchEvent) => {
       const touch = event.touches[0]
       if (!touch || event.touches.length > 1 || touchOwner(event.target, row) !== null) return
-      origin = { x: touch.clientX, y: touch.clientY, from: row.dataset.swipeOpen === "true" ? -GESTURE.swipeCommitDistance : 0 }
+      // The row sits inside a padded list, so resting open also clears that inset, or the action's
+      // trailing edge would be cut off by the screen.
+      if (!row.dataset.swipeOpen) inset = Math.max(0, (row.parentElement?.getBoundingClientRect().right ?? 0) - row.getBoundingClientRect().right)
+      origin = { x: touch.clientX, y: touch.clientY, from: row.dataset.swipeOpen === "true" ? -(GESTURE.swipeCommitDistance + inset) : 0 }
       last = { x: touch.clientX, t: Date.now() }
       axis = null
       velocity = 0
@@ -102,7 +106,7 @@ export function RowSwipeLayer({ actions, onPerform }: { actions: RowSwipeActions
         move(0, false)
         perform(action.action)
       } else if (!cancelled && distance >= GESTURE.swipeMinDistance) {
-        move(-GESTURE.swipeCommitDistance, false)
+        move(-(GESTURE.swipeCommitDistance + inset), false)
       } else {
         move(0, false)
       }

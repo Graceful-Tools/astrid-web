@@ -27,6 +27,8 @@ async function touch(page: Page, from: Point, to: Point, options: { release?: bo
 }
 
 async function centre(locator: Locator): Promise<Point & { width: number }> {
+  // The swipe layer loads on demand and claims the vertical pan once it is there.
+  await expect(locator).toHaveCSS('touch-action', 'pan-y')
   const box = await locator.boundingBox()
   expect(box, 'row should have a box').toBeTruthy()
   return { x: box!.x + box!.width / 2, y: box!.y + box!.height / 2, width: box!.width }
@@ -57,6 +59,9 @@ test.describe('Task row swipe on a phone (ADEV-1089)', () => {
     const action = page.getByTestId('row-swipe-action')
     await expect(action).toBeVisible()
     await expect(row(page, task.title)).toHaveAttribute('data-swipe-open', 'true')
+    // The "look at it" evidence (docs/FIXALL_WEB.md); the run's agent attaches it to the task.
+    await page.waitForTimeout(600) // let the row finish settling
+    await page.screenshot({ path: '.agent-output/ui-shots/row-swipe-revealed-phone.png' })
     // Nothing was deleted by revealing.
     expect((await listTasks(request, list.id)).some((t) => t.id === task.id)).toBe(true)
 
