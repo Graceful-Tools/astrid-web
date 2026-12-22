@@ -27,6 +27,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { LazyPriorityAssigneePicker as PriorityAssigneePicker } from "@/components/TaskManager/lazy-panels"
 import type { User, TaskList } from '@/types/task'
 import { useTranslations } from "@/lib/i18n/client"
+import { returnClosesKeyboard } from "@/lib/keyboard-rules"
+import { useKeyboardDismissDrag } from "@/hooks/shared/useKeyboardDismissDrag"
 import { getPriorityColor } from "@/lib/task-leading-control"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { getInitials } from '@/lib/initials'
@@ -141,6 +143,8 @@ export function QuickAdd({
     return () => observer.disconnect()
   }, [placement])
 
+  const dismissDrag = useKeyboardDismissDrag()
+
   const showAddTaskLabel = shouldShowAddTaskLabel(placement, containerWidth)
 
   // Hashtag autocomplete is derived from the input rather than mirrored into
@@ -217,12 +221,18 @@ export function QuickAdd({
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
+      // Return on an empty field closes the keyboard; with text it adds and keeps it up (ADEV-1092)
+      if (returnClosesKeyboard(quickTaskInput)) {
+        textareaRef.current?.blur()
+        return
+      }
       handleCreateTask(false)
       return
     }
     onKeyDown?.(e)
   }, [
     handleCreateTask,
+    quickTaskInput,
     onKeyDown,
     showHashtagSuggestions,
     hashtagSuggestions,
@@ -319,7 +329,11 @@ export function QuickAdd({
                   placeholder:text-theme-muted
                   focus:outline-hidden focus:ring-2 focus:ring-brand focus:bg-theme-surface
                   transition-all duration-medium min-h-9 composer-input-max leading-[1.4]"
-                disabled={!isSessionReady || isCreating}
+                // readOnly while creating: a disabled field drops focus and the keyboard with it (ADEV-1092)
+                disabled={!isSessionReady}
+                readOnly={isCreating}
+                enterKeyHint="send"
+                {...dismissDrag}
                 autoComplete="off"
                 autoCapitalize="sentences"
                 autoCorrect="on"
