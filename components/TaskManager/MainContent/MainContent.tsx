@@ -7,6 +7,7 @@ import {
   LazyListEmptyState,
   LazyListSettingsHost,
   LazyProjectStatusBoard,
+  LazyVirtualizedTaskList,
 } from "@/components/TaskManager/lazy-panels"
 import { useLayoutType } from "@/hooks/use-layout-type"
 import { TaskComposer } from "../../TaskComposer"
@@ -15,7 +16,6 @@ import { taskDragCapability } from "@/lib/touch-drag-sort"
 import { PROMOTE_DROP_TARGET_ID } from "@/lib/subtask-promotion"
 import { useMobileDragSort } from "@/hooks/use-mobile-drag-sort"
 import { TaskRow } from "./TaskRow"
-import { VirtualizedTaskList } from "./VirtualizedTaskList"
 import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
 import { taskAreaPositionClasses } from '@/lib/task-area-position-classes'
@@ -821,7 +821,7 @@ export function MainContent({
                   </div>
                 )}
                 {shouldVirtualizeTaskList(finalFilteredTasks.length, manualSortActive) ? (
-                  <VirtualizedTaskList
+                  <LazyVirtualizedTaskList
                     tasks={finalFilteredTasks}
                     scrollElementRef={scrollContainerRef}
                     renderRow={renderTaskRow}
