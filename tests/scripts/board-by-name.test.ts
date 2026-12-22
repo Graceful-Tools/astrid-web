@@ -37,6 +37,14 @@ describe('AWTD-1267 board lookup by name', () => {
     expect(findBoardList(LISTS, 'ios')).toEqual(LISTS[1])
   })
 
+  it('ADEV-1083: a board renamed without "Astrid " is still found', () => {
+    const renamed = { id: 'web-id', name: 'Web To-do' }
+    expect(findBoardList({ lists: [renamed, LISTS[1]] }, 'web')).toEqual(renamed)
+    // The full name wins over a short one, whichever comes first.
+    expect(findBoardList([{ id: 'other', name: 'Web To-do' }, LISTS[0]], 'web')).toEqual(LISTS[0])
+    expect(() => findBoardList([renamed, { id: 'dup', name: 'Web To-do' }], 'web')).toThrow('Multiple lists named "Web To-do"')
+  })
+
   it('fails LOUDLY when the board is not on the account — never an empty board', () => {
     expect(() => findBoardList({ lists: LISTS }, 'android')).toThrow(
       'No list named "Astrid Android To-do" found',

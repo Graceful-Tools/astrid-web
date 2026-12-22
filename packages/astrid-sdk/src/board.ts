@@ -6,6 +6,10 @@
  * returning an empty board, which reads exactly like "nothing to do" — so the
  * loops name their board and look the id up on every run, and a name that is
  * not on the account is an error, never an empty result.
+ *
+ * "Astrid " is optional (ADEV-1083): Jon renamed the web board to "Web To-do"
+ * and every `--board web` / `--spill-board web` call failed, which stopped the
+ * Windows loop at its queue check. The full name still wins when both exist.
  */
 
 export const BOARDS = ['web', 'ios', 'windows', 'android'] as const
@@ -23,13 +27,15 @@ type BoardList = { id: string; name?: string }
 /** Pick the board out of a `GET /api/v1/lists` body, or throw. */
 export function findBoardList(listsBody: unknown, board: Board): BoardList {
   const name = BOARD_LIST_NAMES[board]
-  const lists = (listsBody as { lists?: unknown })?.lists ?? listsBody
-  const matches = (Array.isArray(lists) ? lists : []).filter(
-    (list: { name?: string }) => list?.name === name,
-  ) as BoardList[]
-  if (matches.length > 1) throw new Error(`Multiple lists named "${name}" found — pass an explicit --list id.`)
+  const shortName = name.replace(/^Astrid /, '')
+  const body = (listsBody as { lists?: unknown })?.lists ?? listsBody
+  const lists = (Array.isArray(body) ? body : []) as BoardList[]
+  const named = (wanted: string) => lists.filter(list => list?.name === wanted)
+  const full = named(name)
+  const matches = full.length ? full : named(shortName)
+  if (matches.length > 1) throw new Error(`Multiple lists named "${matches[0].name}" found — pass an explicit --list id.`)
   const found = matches[0]
-  if (!found) throw new Error(`No list named "${name}" found — refusing to run unscoped.`)
+  if (!found) throw new Error(`No list named "${name}" found (nor "${shortName}") — refusing to run unscoped.`)
   return found
 }
 
