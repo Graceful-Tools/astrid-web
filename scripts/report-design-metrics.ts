@@ -260,8 +260,9 @@ export const METRICS: Metric[] = [
     instead: 'var(--astrid-motion-*) in CSS, duration-fast ease-fast and the like in a class (docs/specs/DESIGN_SYSTEM.md → Motion on web)',
     roots: [...UI, 'styles'],
     extensions: ['.tsx', '.css'],
-    // duration-[var(--astrid-motion-…)] is the token, not a literal.
-    pattern: /\bduration-(?:\d+|\[(?!var\()[^\]]+\])|(?<![\w.#-])\d*\.?\d+m?s\b(?=[\s;,)"'`])/g,
+    // duration-[var(--astrid-motion-…)] is the token, not a literal. `* 1ms` is the unit of a
+    // unitless `--astrid-timing-*-ms` token (calc(var(--astrid-timing-nav-push-ms) * 1ms)).
+    pattern: /\bduration-(?:\d+|\[(?!var\()[^\]]+\])|(?<![\w.#-])(?<!\*\s*)\d*\.?\d+m?s\b(?=[\s;,)"'`])/g,
   },
   {
     id: 'hardcodedCopy',
