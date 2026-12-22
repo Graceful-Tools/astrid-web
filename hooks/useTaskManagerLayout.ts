@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import { PANEL_MOTION_MS } from "@/lib/design/motion-tokens"
+import { NAV_POP_MS } from "@/lib/design/motion-tokens"
+import { GESTURE } from "@/lib/design/gesture-tokens"
+import { isBrowserOwnedEdgeBack } from "@/lib/gestures/browser-edge-back"
 import { useSwipe } from "@/hooks/use-swipe"
 import { useSwipeToDismiss } from "@/hooks/use-swipe-to-dismiss"
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh"
@@ -148,8 +150,8 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
         setJustReturnedFromTaskDetail(true)
         setIsMobileTaskDetailClosing(false)
         setTimeout(() => setJustReturnedFromTaskDetail(false), 500)
-        // As long as .task-panel-mobile takes to slide out: the panel motion token.
-      }, PANEL_MOTION_MS)
+        // As long as .task-panel-mobile takes to slide out: core's nav-pop timing.
+      }, NAV_POP_MS)
     } else if (mobileView === 'chat') {
       setMobileView('list')
     }
@@ -231,6 +233,10 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
     }
   }, {
     threshold: 50,
+    // Core's iOS pop: from the edge, half the width or a fast flick commits. Where Safari owns the
+    // edge (its own back gesture) the zone is off, so the two never fight.
+    edgeZone: isBrowserOwnedEdgeBack() ? 0 : GESTURE.edgeZone,
+    edgeCommit: { fraction: GESTURE.navPopCommitFraction, velocity: GESTURE.edgeCommitVelocity },
     trackTouch: isCoarsePointer() && mobileView === 'task'
   })
 
