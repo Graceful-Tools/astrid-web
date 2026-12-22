@@ -127,7 +127,7 @@ async function wakeCapReached(taskId: string, at: Date): Promise<boolean> {
  * the task's hourly cap is dropped and recorded once (`agent_wake_capped`) per window instead.
  * A coalesced duplicate records nothing: it is the same wake.
  */
-async function requestAgentWake(wake: Omit<AgentWakePayload, 'eventAt'>, actor: WakeActor | null): Promise<void> {
+export async function requestAgentWake(wake: Omit<AgentWakePayload, 'eventAt'>, actor: WakeActor | null): Promise<void> {
   const at = new Date()
   const actorType = actor?.type ?? 'system'
   const record = (kind: 'agent_wake' | 'agent_wake_capped') =>
@@ -190,6 +190,12 @@ async function pollingMailbox(
   // Only polling: a webhook or api agent is already told by its notifier, and
   // `off` means nothing should start it.
   return (await getAgentExecutionMode(ownerId, email)) === 'polling' ? mailbox : null
+}
+
+/** The ids of the boards enrolled for wakes (ASTRID_AGENT_WAKE=on and named in ASTRID_AGENT_WAKE_LISTS). */
+export function enrolledListIds(): string[] {
+  if (process.env.ASTRID_AGENT_WAKE !== 'on') return []
+  return (process.env.ASTRID_AGENT_WAKE_LISTS || '').split(',').map(entry => entry.split('=')[0].trim()).filter(Boolean)
 }
 
 function enrolledLists<T extends WakeList>(lists: T[] | null | undefined): T[] {

@@ -79,8 +79,9 @@ export interface AgentWakePayload {
    * `agent-question` (another agent asked the holder) and `agent-answer` (the asker's answer).
    * `ship` (ADEV-725): a handoff marker or an owner's "1 — Land it" on a merge card. The run it
    * starts finds nothing to claim; its completion runs agent-ship.yml, which lands the handoff.
+   * `stalled` (ADEV-1096): Ready work waited 30 minutes with no agent run; the cron's one wake.
    */
-  reason: 'ready' | 'assigned' | 'reply' | 'handback-reply' | 'unblocked' | 'agent-question' | 'agent-answer' | 'ship'
+  reason: 'ready' | 'assigned' | 'reply' | 'handback-reply' | 'unblocked' | 'agent-question' | 'agent-answer' | 'ship' | 'stalled'
   /** When the event happened, so a run can report its wake latency. */
   eventAt: string
 }
