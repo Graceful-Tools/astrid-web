@@ -11,7 +11,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
 import { designTokens } from '@/lib/design/tokens'
-import { PANEL_MOTION_MS } from '@/lib/design/motion-tokens'
+import { NAV_POP_MS, NAV_PUSH_MS, PANEL_MOTION_MS } from '@/lib/design/motion-tokens'
 import { MOTION_NAMES } from '@/lib/design/tailwind-theme'
 import { METRICS, withoutComments } from '@/scripts/report-design-metrics'
 
@@ -67,7 +67,13 @@ describe('stylesheets animate with the motion tokens (AWTD-1574)', () => {
     expect(read('styles', 'components.css')).toContain(
       'transition: transform var(--astrid-motion-panel-duration) var(--astrid-motion-panel-ease);',
     )
-    expect(read('hooks', 'useTaskManagerLayout.ts')).toContain('}, PANEL_MOTION_MS)')
+    // ADEV-1087: the phone's push and pop run on core's nav timings, and the code waits for the pop.
+    const css = read('styles', 'components.css')
+    expect(css).toMatch(/task-panel-mobile-open \{[^}]*calc\(var\(--astrid-timing-nav-push-ms\) \* 1ms\)/)
+    expect(css).toMatch(/task-panel-mobile-closing \{[^}]*calc\(var\(--astrid-timing-nav-pop-ms\) \* 1ms\)/)
+    expect(read('hooks', 'useTaskManagerLayout.ts')).toContain('}, NAV_POP_MS)')
+    expect(NAV_POP_MS).toBe(designTokens.timing['nav-pop-ms'])
+    expect(NAV_PUSH_MS).toBe(designTokens.timing['nav-push-ms'])
     expect(PANEL_MOTION_MS).toBe(designTokens.motion.panel.ms)
   })
 })
