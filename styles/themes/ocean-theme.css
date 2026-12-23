@@ -179,9 +179,9 @@
   border: 1px solid rgba(var(--theme-bg-primary), 0.4);
 }
 
-/* Mobile sidebar: White to contrast with cyan content */
+/* Phone and tablet sidebar: the page's cyan under white cards, as in the apps (ADEV-1116) */
 .ocean .app-sidebar-mobile {
-  background-color: rgba(var(--astrid-surface), 0.95);
+  background-color: rgb(var(--theme-bg-primary));
 }
 
 /* Selected task card: the surface, solid, with the accent outline — as iOS

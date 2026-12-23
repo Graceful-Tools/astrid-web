@@ -132,6 +132,9 @@ export function ListItem({
                     }
                   }}
                 />
+              ) : isMobile ? (
+                // The apps draw the default list picture here, never a dot (iOS ListImageView, ADEV-1116).
+                <img src={getListImageUrl(list)} alt="" className="w-3 h-3 rounded-xs object-cover shrink-0" />
               ) : (
                 <span
                   data-testid="sidebar-list-dot"

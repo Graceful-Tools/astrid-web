@@ -6,6 +6,9 @@ export const SIDEBAR_SECTION_HEADER = "text-caption1 font-medium text-theme-seco
 /** Rows and the brand header share one left edge (20 px) and one right edge (ADEV-893). */
 export const SIDEBAR_ROW_PADDING = "px-2"
 
+/** The rows of one section. In the phone and tablet drawer each is a card on the page colour, as in the apps: `.app-sidebar-mobile .sidebar-group` (ADEV-1116). */
+export const SIDEBAR_GROUP = "sidebar-group space-y-1"
+
 /** Every row's task count sits in this slot, right-aligned, so counts and a section's chevron share one right edge (ADEV-893). */
 export function SidebarCountSlot({ children }: { children: React.ReactNode }) {
   return <span className="w-8 shrink-0 flex items-center justify-end">{children}</span>
