@@ -23,7 +23,7 @@
  */
 
 import { Button } from "@/components/ui/button"
-import { Copy, Filter, KanbanSquare, ListChecks, Maximize2, MessageCircle, Minimize2, Settings } from "lucide-react"
+import { Copy, Filter, KanbanSquare, ListChecks, MessageCircle, Settings } from "lucide-react"
 import { canUserManageList } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
 import { surfaceHeaderControls, type SurfaceHeaderControl } from "@/lib/surface-header"
@@ -32,7 +32,6 @@ import { TaskViewToggle } from "../Header/TaskViewToggle"
 import { SidebarToggleButton } from "../Sidebar/SidebarToggleButton"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
 import { useChatPaneCollapsed, setChatPaneCollapsed } from "@/hooks/task-manager/useChatPaneCollapsed"
-import { useBoardFullScreen } from "@/hooks/task-manager/useBoardFullScreen"
 
 export interface ListControlsVisibility {
   /** The list being viewed, for the public-list visibility rule below. */
@@ -212,14 +211,13 @@ export interface ListHeaderControlsProps {
 /**
  * The desktop list header's controls after the title, drawn by id from core's `surfaceHeader`
  * (ADEV-952, ADEV-997, ADEV-1009): `copy`, `viewSwitch` (the one rotator, list → messages → board),
- * `fullScreen`, `funnel` and `gear`. Which of them show, and in what order, is core's answer; the
+ * `funnel` and `gear`. Which of them show, and in what order, is core's answer; the
  * `sidebarToggle` and `title` it also names are the header row's own. A project's header is a
  * separate mount (ProjectBoard) and is not drawn here.
  */
 export function ListHeaderControls(props: ListHeaderControlsProps) {
   const { t } = useTranslations()
   const [chatPaneHidden] = useChatPaneCollapsed()
-  const [fullScreen, toggleFullScreen] = useBoardFullScreen()
   const { surface, access, hasBoard, boardMode, isSearching, onViewModeChange } = props
   const controls = surfaceHeaderControls({
     surface,
@@ -231,7 +229,7 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
     featured: access.featured,
     chatPaneHidden,
     hasBoard,
-  }).filter(control => !isSearching || (control.id !== 'viewSwitch' && control.id !== 'fullScreen'))
+  }).filter(control => !isSearching || control.id !== 'viewSwitch')
     // Messages are not a view (ADEV-1160): core still offers the switch while the pane is hidden,
     // but the rotator only steps between list and board, so with no board it has nothing to switch.
     .filter(control => control.id !== 'viewSwitch' || hasBoard)
@@ -259,16 +257,6 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
               stop(e)
               if (next !== 'messages') onViewModeChange?.(next)
             }} onMouseDown={stop}>
-            <Icon className="w-4 h-4" aria-hidden="true" />
-          </Button>
-        )
-      }
-      case 'fullScreen': {
-        const label = fullScreen ? t('navigation.exitFullScreen') : t('navigation.fullScreen')
-        const Icon = fullScreen ? Minimize2 : Maximize2
-        return (
-          <Button key="fullScreen" type="button" size="sm" variant="ghost" className={iconButton} data-testid="list-header-full-screen"
-            aria-label={label} title={label} aria-pressed={fullScreen} onClick={(e) => { stop(e); toggleFullScreen() }} onMouseDown={stop}>
             <Icon className="w-4 h-4" aria-hidden="true" />
           </Button>
         )

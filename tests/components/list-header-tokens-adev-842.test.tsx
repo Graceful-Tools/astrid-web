@@ -99,6 +99,12 @@ describe('ADEV-842 L11: the phone list header is the floating card with a headli
     expect(decls).toContain('var(--astrid-size-comfortable-leading-control)')
     expect(decls).toMatch(/justify-content:\s*center/)
   })
+
+  it('ADEV-1169: a bar header (tablet) clears the row padding and sizes to the density', () => {
+    const decls = rule('.list-header-leading-bar')
+    expect(decls).toContain('var(--row-padding-x)')
+    expect(decls).toContain('var(--board-leading-control)')
+  })
 })
 
 describe('ADEV-842 L12/DS39: the desktop list picture sits in the leading control column', () => {

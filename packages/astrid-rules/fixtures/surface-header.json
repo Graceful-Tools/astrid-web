@@ -136,16 +136,12 @@
             "opens": "view"
           },
           {
-            "id": "fullScreen",
-            "opens": "fullScreen"
-          },
-          {
             "id": "gear",
             "opens": "listSettings"
           }
         ]
       },
-      "name": "list/wide-board-beside-its-messages-has-full-screen",
+      "name": "list/wide-board-has-the-lists-header-no-full-screen",
       "request": {
         "canManage": true,
         "hasBoard": true,
@@ -176,7 +172,7 @@
           }
         ]
       },
-      "name": "list/narrow-board-has-no-full-screen",
+      "name": "list/narrow-board-has-the-toggle-and-the-rotator",
       "request": {
         "canManage": true,
         "chatPaneHidden": true,
@@ -442,10 +438,6 @@
             "opens": "view"
           },
           {
-            "id": "fullScreen",
-            "opens": "fullScreen"
-          },
-          {
             "id": "funnel",
             "opens": "sortAndFilters"
           },
@@ -455,7 +447,7 @@
           }
         ]
       },
-      "name": "project/a-wide-board-adds-full-screen-and-keeps-its-funnel",
+      "name": "project/a-wide-board-has-the-projects-header-no-full-screen",
       "request": {
         "canManage": true,
         "kind": "surfaceHeader",

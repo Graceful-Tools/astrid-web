@@ -75,10 +75,10 @@ describe('surfaceHeader (ADEV-952)', () => {
       .toEqual(['title', 'viewSwitch', 'gear'])
   })
 
-  it('ADEV-1005: full screen follows the rotator on a wide board; copy follows a featured list title', () => {
+  it('ADEV-1162: a board has no full-screen control; copy follows a featured list title', () => {
     const ids = (input: SurfaceHeaderInput) => surfaceHeaderFallback(input).map((control) => control.id)
-    expect(ids({ surface: 'list', canManage: true, view: 'board', hasBoard: true })).toEqual(['title', 'viewSwitch', 'fullScreen', 'gear'])
-    expect(ids({ surface: 'list', canManage: true, view: 'board', hasBoard: true, width: 'compact' })).not.toContain('fullScreen')
+    expect(ids({ surface: 'list', canManage: true, view: 'board', hasBoard: true })).toEqual(['title', 'viewSwitch', 'gear'])
+    expect(ids({ surface: 'project', canManage: true, view: 'board' })).not.toContain('fullScreen')
     expect(ids({ surface: 'list', featured: true, hasBoard: true })).toEqual(['title', 'copy'])
   })
 })
