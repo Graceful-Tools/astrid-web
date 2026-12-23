@@ -162,7 +162,7 @@ export function BoardColumn({
       data-column-kind={column.kind}
       data-drag-target={isDragTarget || isTouchDragTarget ? "true" : undefined}
       // No outline, header divider or add-field divider: iOS draws none (ADEV-838 B1).
-      className={`board-column flex h-full snap-start min-h-0 flex-col theme-bg-secondary ${
+      className={`board-column flex h-full snap-start min-h-0 flex-col ${
         isOneColumn ? "w-full shrink-0" : "board-column-shared flex-1"
       }`}
       onDragEnter={() => {
