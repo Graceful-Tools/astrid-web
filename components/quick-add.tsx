@@ -327,7 +327,7 @@ export function QuickAdd({
                 className="quick-add-field w-full text-base resize-none overflow-hidden
                   text-theme-primary
                   placeholder:text-theme-muted
-                  focus:outline-hidden focus:ring-2 focus:ring-brand focus:bg-theme-surface
+                  focus:outline-hidden [@media(hover:hover)]:focus:ring-2 [@media(hover:hover)]:focus:ring-brand
                   transition-all duration-medium min-h-9 composer-input-max leading-[1.4]"
                 // readOnly while creating: a disabled field drops focus and the keyboard with it (ADEV-1092)
                 disabled={!isSessionReady}
@@ -391,14 +391,14 @@ export function QuickAdd({
             <Button
               onClick={() => handleCreateTask(true)}
               disabled={!isSessionReady || !quickTaskInput.trim() || isCreating}
-              className={`shrink-0 h-9 rounded-lg bg-brand hover:bg-brand-hover
+              className={`shrink-0 h-9 rounded-full bg-brand hover:bg-brand-hover
                 text-brand-foreground disabled:opacity-disabled disabled:cursor-not-allowed
                 transition-all duration-press ease-press active:scale-95 ${
                   showAddTaskLabel ? 'px-4 gap-1 whitespace-nowrap' : 'w-9 p-0'
                 }`}
               aria-label={t('tasks.addTask')}
             >
-              <Plus className="w-5 h-5" />
+              <Plus className="w-5 h-5" strokeWidth={3} />
               {showAddTaskLabel && t('tasks.addTask')}
             </Button>
           </div>
