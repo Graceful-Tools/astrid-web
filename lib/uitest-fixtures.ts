@@ -25,7 +25,7 @@ export const UITEST_LIST_NAME = 'UI Test List'
 
 export interface UITestFixtureTask {
   title: string
-  /** 1 = low … 4 = highest, matching the app's Priority raw values. */
+  /** 0 = none … 3 = highest, the scale every client draws (ADEV-1124). */
   priority: number
   completed: boolean
 }
@@ -45,7 +45,7 @@ export const UITEST_FIXTURE_TASKS: readonly UITestFixtureTask[] = [
   { title: 'UITEST Fixture — open task 1', priority: 2, completed: false },
   { title: 'UITEST Fixture — open task 2', priority: 3, completed: false },
   { title: 'UITEST Fixture — open task 3', priority: 1, completed: false },
-  { title: 'UITEST Fixture — high priority', priority: 4, completed: false },
+  { title: 'UITEST Fixture — high priority', priority: 3, completed: false },
   { title: 'UITEST Fixture — already done', priority: 1, completed: true },
 ]
 

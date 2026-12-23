@@ -1,5 +1,6 @@
 /* Light Theme Variables */
 .light {
+  color-scheme: light;
   /* Background colors */
   --theme-bg-primary: var(--astrid-bg-primary);
   --theme-bg-secondary: var(--astrid-bg-secondary);
