@@ -2914,7 +2914,8 @@
   },
   "chat": {
     "inputPlaceholder": "给列表发消息...",
-    "empty": "还没有消息。开始对话吧！",
+    "empty": "还没有消息",
+    "emptyHint": "开始对话吧！",
     "loadFailed": "加载聊天失败",
     "openChat": "打开聊天",
     "showTasks": "显示任务",

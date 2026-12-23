@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useBoardFitsBesideChat } from './useBoardFitsBesideChat'
 
 /**
  * Which surface fills the main content column.
@@ -31,6 +32,8 @@ export interface TaskManagerLayoutRouterInput {
   hasSelectedTask: boolean
   isTaskPaneClosing: boolean
   isMobileTaskDetailClosing: boolean
+  /** Every board column fits at its minimum beside the panel (ADEV-1174). Measured from the window when omitted. */
+  boardFitsBesideChat?: boolean
 }
 
 /**
@@ -89,7 +92,11 @@ export function useTaskManagerLayoutRouter(
     hasSelectedTask,
     isTaskPaneClosing,
     isMobileTaskDetailClosing,
+    boardFitsBesideChat: boardFitsOverride,
   } = input
+  // Measured here so the view stays as small as it is; a test passes it in.
+  const measuredBoardFits = useBoardFitsBesideChat()
+  const boardFitsBesideChat = boardFitsOverride ?? measuredBoardFits
 
   return useMemo(() => {
     // The board takes the phone's drawer-and-swap layout only ON the phone.
@@ -106,7 +113,8 @@ export function useTaskManagerLayoutRouter(
       isIOSDrawer,
       mainSurface,
       showSettingsSecondPane: isSettingsActive && (is3Column || is2Column),
-      showDesktopChatPanel: (is3Column || is2Column) && hasUser && !isSettingsActive,
+      showDesktopChatPanel:
+        (is3Column || is2Column) && hasUser && !isSettingsActive && (!isBoardMode || boardFitsBesideChat),
       showDesktopSettingsDetailPane:
         !is1Column && (Boolean(settingsSubPage) || isSettingsPaneClosing) && isSettingsActive,
       showDesktopTaskPane:
@@ -150,5 +158,6 @@ export function useTaskManagerLayoutRouter(
     hasSelectedTask,
     isTaskPaneClosing,
     isMobileTaskDetailClosing,
+    boardFitsBesideChat,
   ])
 }

@@ -15,6 +15,8 @@ interface AstridEmptyStateProps {
   className?: string
   /** Overrides the list-type message, e.g. a board column's own (ADEV-85). */
   message?: string
+  /** A second, quieter line under the message (the message panel's "Start the conversation!"). */
+  hint?: string
   /**
    * A richer picture of the character to show instead, once it has loaded: a board column's
    * empathy frame (ADEV-144). Until then, and if it fails, the brand icon stays.
@@ -41,6 +43,7 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
   isViewingFromFeatured = false,
   className = '',
   message: messageOverride,
+  hint,
   characterSrc,
   badge,
   artClassName = 'empty-state-art',
@@ -101,6 +104,7 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
             <p className="text-base font-semibold theme-text-primary leading-relaxed">
               {message}
             </p>
+            {hint && <p className="mt-1 text-sm theme-text-muted" data-testid="empty-state-hint">{hint}</p>}
           </div>
         </div>
       </div>

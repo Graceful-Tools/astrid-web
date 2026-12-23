@@ -2914,7 +2914,8 @@
   },
   "chat": {
     "inputPlaceholder": "Messaggio alla lista...",
-    "empty": "Ancora nessun messaggio. Inizia la conversazione!",
+    "empty": "Ancora nessun messaggio",
+    "emptyHint": "Inizia la conversazione!",
     "loadFailed": "Impossibile caricare la chat",
     "openChat": "Apri chat",
     "showTasks": "Mostra attività",

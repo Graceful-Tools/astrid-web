@@ -2914,7 +2914,8 @@
   },
   "chat": {
     "inputPlaceholder": "목록에 메시지 보내기...",
-    "empty": "아직 메시지가 없습니다. 대화를 시작해 보세요!",
+    "empty": "아직 메시지가 없습니다",
+    "emptyHint": "대화를 시작해 보세요!",
     "loadFailed": "채팅을 불러오지 못했습니다",
     "openChat": "채팅 열기",
     "showTasks": "작업 보기",
