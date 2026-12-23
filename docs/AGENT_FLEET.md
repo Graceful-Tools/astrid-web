@@ -428,7 +428,9 @@ simulators timed out booting. Three rules follow:
 - **The landing sweep runs no web build here.** It lands with `npm run fixall:land-reviewed:remote
   -- <n>`, which is `fixall:land-reviewed` without `--gate`. The production workflow's own
   `quality-gates` job gates the exact merged ref on GitHub and refuses a red one, so no held PR
-  needs this Mac's gate. `fixall:land-reviewed` (with the local gate) stays for an interactive
+  needs this Mac's gate. (`deploy-production` is `needs: [quality-gates, database-migration]`,
+  and `land-and-deploy.ts` always dispatches with `skip_tests=false`; a test pins both.)
+  `fixall:land-reviewed` (with the local gate) stays for an interactive
   session that wants the answer before the pipeline.
 - **`LONG-RUN` and `[mac]` / NEEDS-MAC work is the Mac's only real web work.** A `LONG-RUN` task
   that is only a long web gate belongs on a cloud run, so do not label it `LONG-RUN` for that.

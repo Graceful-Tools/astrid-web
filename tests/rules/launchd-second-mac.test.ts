@@ -67,4 +67,13 @@ describe('ADEV-1144 the Mac loop stays off a busy CI machine', () => {
     expect(pkg['fixall:land-reviewed:remote']).not.toContain('--gate')
     expect(pkg['fixall:land-reviewed']).toContain('--gate')
   })
+
+  it('dropping the local gate is safe: the deploy workflow gates the merged ref itself (ADEV-1144)', () => {
+    const wf = read('.github/workflows/production-deployment.yml')
+    // deploy-production only runs once quality-gates passed (or skip_tests is set)...
+    expect(wf).toMatch(/needs: \[quality-gates, database-migration\]/)
+    expect(wf).toContain("needs.quality-gates.outputs.quality-passed == 'true' || inputs.skip_tests")
+    // ...and the lander always dispatches with skip_tests=false.
+    expect(read('scripts/land-and-deploy.ts')).toContain("'skip_tests=false'")
+  })
 })
