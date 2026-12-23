@@ -192,11 +192,12 @@ export function BoardColumn({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               {/* iOS's headline in the primary ink: a column name is content (ADEV-838 B3). */}
-              <span className="board-column-title truncate theme-text-primary" data-testid="board-column-title">
+              <span className="board-column-title truncate theme-text-primary" data-testid="board-column-title" title={blurb || undefined}>
                 {boardColumnLabel(column, t)}
               </span>
             </div>
-            {blurb ? <p className="mt-1 line-clamp-2 text-xs theme-text-secondary">{blurb}</p> : null}
+            {/* Phone and tablet only: on desktop it is the title's tooltip, as on the Mac (ADEV-1128). */}
+            {blurb ? <p className="board-column-blurb mt-1 line-clamp-2 text-xs theme-text-secondary">{blurb}</p> : null}
           </div>
         </div>
         {isDoneColumn && doneSince && onDoneSinceChange ? (
@@ -221,7 +222,7 @@ export function BoardColumn({
             message={t(boardColumnEmptyKey(column))}
             characterSrc={art?.marker?.bareSrc ?? art?.src}
             badge={art?.marker ? <EmpathyMarker kind={art.marker.kind} sprites={art.marker.sprites} box={EMPATHY_MARKER_BOX} /> : undefined}
-            className="board-column-empty py-4"
+            className="board-column-empty px-0 py-4"
             artClassName="board-empty-art"
             bubblePaddingClassName="board-empty-bubble"
           />

@@ -378,7 +378,8 @@ The numbers are `layout.<density>.board-*`:
   frame. Compact is one surface.
 - **The header** is the column's name in `headline` and its count on the trailing edge
   (the header badge, below). Under it, the column's description, muted, two lines at
-  most, on every column but Done.
+  most, on every column but Done. In a wide window with a mouse it is the title's tooltip
+  instead, as on the Mac, and the header is one line (ADEV-1128).
 - **Done's header** is the Done-since control in place of the count: the header badge
   reading "15 ✓ This week" with a chevron. The badge is the button; it opens the period
   menu (Jon, 2026-11-20).
