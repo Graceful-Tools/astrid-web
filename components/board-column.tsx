@@ -13,7 +13,7 @@ import { BoardColumnQuickAdd } from "@/components/board-column-quick-add"
 import { BoardColumnSymbol, EmpathyMarker } from "@/components/board-column-symbol"
 import { boardColumnSymbol } from "@/lib/board-column-symbol"
 import { BoardDoneSincePicker } from "@/components/board-done-since-picker"
-import dynamic from "next/dynamic"
+import { LazyVirtualizedTaskList as VirtualizedTaskList } from "@/components/TaskManager/lazy-panels"
 import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
 import { boardColumnBlurb, boardColumnEmptyKey, boardColumnLabel } from "@/lib/board-column-labels"
 import { EMPATHY_MARKER_BOX, empathyBoardArt } from "@/lib/empathy-art/board"
@@ -26,13 +26,6 @@ import type { Task, TaskList, User } from "@/types/task"
 import { boardCardGap } from "@/lib/design/layout-tokens"
 
 import { useCoarsePointer } from "@/hooks/use-coarse-pointer"
-
-// Only a column past the virtualize threshold needs the windowing primitive, so it loads on
-// demand rather than joining the list route's first load through the board (ADEV-156).
-const VirtualizedTaskList = dynamic(
-  () => import("@/components/TaskManager/MainContent/VirtualizedTaskList").then(module => module.VirtualizedTaskList),
-  { ssr: false, loading: () => null },
-)
 
 /**
  * Scrollable body for a single board column (task a48b2d24). Each column owns

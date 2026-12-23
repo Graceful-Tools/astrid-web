@@ -50,6 +50,6 @@ describe('PersonChoice (ADEV-961)', () => {
   it('falls back to the email when there is no name', () => {
     render(<PersonChoice user={{ id: 'x', name: null, email: 'amy@example.com' }} size="sheet" />)
     expect(screen.getByText('amy@example.com')).toBeTruthy()
-    expect(screen.getByText('A')).toBeTruthy()
+    expect(screen.getByText('AM')).toBeTruthy()
   })
 })

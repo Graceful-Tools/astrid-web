@@ -49,8 +49,14 @@ export const NOISE_KIB = 1
  * positioning, focus scope and scroll lock in every TaskManager route. The bell's popover now loads
  * with import() after hydration. `/[locale]/lists/[listId]` went 364.1 → 337.8 KiB locally; rounded
  * up plus NOISE_KIB.
+ *
+ * 2026-12-22 (ADEV-1082): the #1439 minor-and-patch bump (react-virtual 3.14.34 → 3.15.4, +1.2 KiB)
+ * took main to 340.2 KiB on CI. MainContent imported VirtualizedTaskList statically although it
+ * draws only past 150 tasks; it now loads through lazy-panels' LazyVirtualizedTaskList, as the board
+ * column already did. `/[locale]/lists/[listId]` went 339.5 → 326.3 KiB locally; rounded up plus
+ * NOISE_KIB.
  */
-export const CEILING_KIB = 339
+export const CEILING_KIB = 328
 
 export interface RouteBundleStat {
   route: string

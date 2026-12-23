@@ -7,6 +7,7 @@ import {
   LazyListEmptyState,
   LazyListSettingsHost,
   LazyProjectStatusBoard,
+  LazyVirtualizedTaskList,
 } from "@/components/TaskManager/lazy-panels"
 import { useLayoutType } from "@/hooks/use-layout-type"
 import { TaskComposer } from "../../TaskComposer"
@@ -15,7 +16,6 @@ import { taskDragCapability } from "@/lib/touch-drag-sort"
 import { PROMOTE_DROP_TARGET_ID } from "@/lib/subtask-promotion"
 import { useMobileDragSort } from "@/hooks/use-mobile-drag-sort"
 import { TaskRow } from "./TaskRow"
-import { VirtualizedTaskList } from "./VirtualizedTaskList"
 import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
 import { taskAreaPositionClasses } from '@/lib/task-area-position-classes'
@@ -142,7 +142,7 @@ interface MainContentProps {
   handleSaveListDescription: () => Promise<void>
   handleLeaveList: (list: TaskList, isOwnerLeaving?: boolean) => Promise<void>
   handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: import("@/lib/selection").ClickModifiers) => Promise<void>
-  handleUpdateTask: (task: Task) => void
+  handleUpdateTask: (task: Task) => void; handleDeleteTask?: (taskId: string) => void | Promise<void>
   handleToggleTaskComplete: (taskId: string) => Promise<void>
   handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[]; dueDateTime?: Date | null }) => Promise<string | null>
   handleCreateNewTask: () => void
@@ -229,7 +229,7 @@ export function MainContent({
   handleSaveListDescription,
   handleLeaveList,
   handleTaskClick,
-  handleUpdateTask,
+  handleUpdateTask, handleDeleteTask,
   handleToggleTaskComplete,
   handleQuickCreateTask,
   handleCreateNewTask,
@@ -421,7 +421,7 @@ export function MainContent({
     handleTaskDragHover,
     handleTaskDragLeaveTask,
     handleTaskDragEnd,
-    handleUpdateTask,
+    handleUpdateTask, handleDeleteTask,
   })
 
   const { board: boardRowContext, statusSource: boardStatusSource } = useBoardRowContext(lists, selectedListId)
@@ -821,7 +821,7 @@ export function MainContent({
                   </div>
                 )}
                 {shouldVirtualizeTaskList(finalFilteredTasks.length, manualSortActive) ? (
-                  <VirtualizedTaskList
+                  <LazyVirtualizedTaskList
                     tasks={finalFilteredTasks}
                     scrollElementRef={scrollContainerRef}
                     renderRow={renderTaskRow}

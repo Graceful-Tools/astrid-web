@@ -205,7 +205,7 @@
     "@tanstack/react-virtual": "^3.15.4",
     "@upstash/redis": "^1.41.1",
     "@vercel/analytics": "^2.0.1",
-    "@vercel/blob": "^2.9.0",
+    "@vercel/blob": "^3.0.0",
     "@vercel/otel": "^2.3.0",
     "@vercel/speed-insights": "^2.1.1",
     "aws4fetch": "1.0.20",

@@ -30,6 +30,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'panel-animations',
   'mobile-board-column-centring',
   'mobile-board-swipe',
+  'mobile-row-swipe',
   'mobile-pull-to-refresh',
   'sidebar-settings',
   'sidebar-alignment',
