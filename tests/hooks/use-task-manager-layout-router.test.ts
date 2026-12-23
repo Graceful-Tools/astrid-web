@@ -30,6 +30,8 @@ const BASE: TaskManagerLayoutRouterInput = {
   hasSelectedTask: false,
   isTaskPaneClosing: false,
   isMobileTaskDetailClosing: false,
+  // jsdom is 1024 wide; the measured answer is ADEV-1174's own tests' business.
+  boardFitsBesideChat: true,
 }
 
 // The 1-column phone layout, which AWTD-1178 must leave exactly as it was.
@@ -202,5 +204,20 @@ describe('useTaskManagerLayoutRouter (Stage 19 / task b8a5ba21)', () => {
       const d = decide({ isMobile: true, is3Column: false, is1Column: true, isSettingsActive: true, settingsSubPage: 'profile' })
       expect(d.showMobileSettingsDetailPane).toBe(true)
     })
+  })
+})
+
+describe('ADEV-1174: the message panel on a board that needs the room', () => {
+  const run = (over: Partial<TaskManagerLayoutRouterInput>) =>
+    renderHook(() => useTaskManagerLayoutRouter({ ...BASE, ...over })).result.current
+
+  it('hides the panel beside a board whose columns do not fit', () => {
+    expect(run({ isBoardMode: true, boardFitsBesideChat: false }).showDesktopChatPanel).toBe(false)
+  })
+  it('keeps the panel beside a board that fits', () => {
+    expect(run({ isBoardMode: true, boardFitsBesideChat: true }).showDesktopChatPanel).toBe(true)
+  })
+  it('keeps the panel in the list layout whatever the board says', () => {
+    expect(run({ isBoardMode: false, boardFitsBesideChat: false }).showDesktopChatPanel).toBe(true)
   })
 })

@@ -13,7 +13,8 @@ import { OUTSIDER_EMAIL, addMember, detail, freshList, listTasks, row, seat } fr
  * which a test cannot pin. The copy is the en locale's emptyState.* keys.
  */
 
-const emptyState = (page: Page) => page.getByTestId('empty-state')
+// Scoped to the task area: the message panel (ADEV-1174) shows its own Astrid empty state.
+const emptyState = (page: Page) => page.locator('#task_list_area').getByTestId('empty-state')
 
 const PERSONAL = 'Ready to capture your thoughts? Tap add a task to create your first task!'
 

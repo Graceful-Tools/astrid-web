@@ -5,6 +5,7 @@ import React, { useRef, useEffect, useCallback } from 'react'
 import { ChatMessageBubble } from './ChatMessageBubble'
 import { TypingIndicator } from './TypingIndicator'
 import { Loader2 } from 'lucide-react'
+import { AstridEmptyState } from '@/components/ui/astrid-empty-state'
 import type { ChatMessage } from '@/types/chat'
 import type { IdentifierLinkContext } from '@/lib/task-identifier-links'
 
@@ -108,7 +109,7 @@ export const ChatMessageList = React.memo(function ChatMessageList({
       {/* Empty state */}
       {messages.length === 0 && !isLoading && (
         <div className="flex items-center justify-center h-full">
-          <p className="text-sm theme-text-muted">{t('chat.empty')}</p>
+          <AstridEmptyState message={t('chat.empty')} hint={t('chat.emptyHint')} />
         </div>
       )}
 
