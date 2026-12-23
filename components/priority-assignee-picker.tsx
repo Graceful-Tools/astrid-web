@@ -2,8 +2,9 @@
 
 import React, { useCallback, useEffect, useState } from 'react'
 import { BottomSheet } from '@/components/ui/bottom-sheet'
-import { Calendar as CalendarIcon, Check, ChevronRight, CircleUser, List as ListIcon } from "lucide-react"
+import { Calendar as CalendarIcon, Check, ChevronRight, CircleUser, List as ListIcon, UserX } from "lucide-react"
 import { allDayInstantForLocalDay, taskCalendarDay } from "@/lib/date-comparison"
+import { formatDateForDisplay } from "@/lib/date-utils"
 import type { Task, User } from '@/types/task'
 import { isCodingAgent } from "@/lib/ai-agent-utils"
 import { completionAssigneeLabel } from "@/components/completion-confirmation"
@@ -108,6 +109,25 @@ function localDayValue(day: Date): string {
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
 
+/** A person row in the sheet: the chosen one is outlined in the accent, as the apps draw it (ADEV-1127). */
+function assigneeRowClass(selected: boolean): string {
+  return `picker-row w-full flex items-center px-3 rounded-lg border-2 transition-colors ${
+    selected ? 'border-brand bg-theme-surface' : 'border-transparent hover:bg-theme-hover'
+  }`
+}
+
+/** Nobody assigned: a crossed-out person in a circle, the apps' mark (ADEV-1127). */
+function UnassignedMark() {
+  return (
+    <div
+      data-testid="unassigned-icon"
+      className="w-9 h-9 shrink-0 rounded-full border-2 border-theme-strong flex items-center justify-center text-theme-muted"
+    >
+      <UserX className="w-4 h-4" aria-hidden="true" />
+    </div>
+  )
+}
+
 export function PriorityAssigneePicker({
   isOpen,
   onClose,
@@ -132,7 +152,7 @@ export function PriorityAssigneePicker({
   dueDate,
   onDueDateChange,
 }: PriorityAssigneePickerProps) {
-  const { t } = useTranslations()
+  const { t, locale } = useTranslations()
   const [tempPriority, setTempPriority] = useState(selectedPriority)
   const [tempAssignee, setTempAssignee] = useState<User | null>(selectedAssignee)
   /** The people list folds out behind the assignee row, as iOS draws it (ADEV-977). */
@@ -249,18 +269,11 @@ export function PriorityAssigneePicker({
       <button
         type="button"
         onClick={() => handleAssigneeSelect(null)}
-        className={`picker-row w-full flex items-center px-3 rounded-lg transition-colors ${
-          tempAssignee === null
-            ? 'bg-theme-selected'
-            : 'hover:bg-theme-hover'
-        }`}
+        className={assigneeRowClass(tempAssignee === null)}
       >
-        <div className="w-9 h-9 rounded-lg border-2 border-theme-strong flex items-center justify-center">
-          <span className="text-theme-muted text-sm font-medium">{t('tasks.unassignedMark')}</span>
-        </div>
+        <UnassignedMark />
         <div className="flex-1 text-left">
           <div className="text-sm font-medium text-theme-primary">{t('tasks.unassigned')}</div>
-          <div className="text-xs text-theme-muted">{t('tasks.noOneAssigned')}</div>
         </div>
         {tempAssignee === null && (
           <Check className="w-5 h-5 text-brand shrink-0" />
@@ -283,11 +296,7 @@ export function PriorityAssigneePicker({
             key={user.id}
             type="button"
             onClick={() => handleAssigneeSelect(user)}
-            className={`picker-row w-full flex items-center px-3 rounded-lg transition-colors ${
-              isSelected
-                ? 'bg-theme-selected'
-                : 'hover:bg-theme-hover'
-            }`}
+            className={assigneeRowClass(isSelected)}
           >
             <PersonChoice
               user={user}
@@ -330,19 +339,34 @@ export function PriorityAssigneePicker({
           <div className="h-px bg-theme-active" />
           <TaskFieldRow label={t('tasks.dueDate')} icon={<CalendarIcon className="w-4 h-4" />}>
             <div className="flex items-center gap-2">
-              <input
-                type="date"
-                data-testid="quick-add-due-date"
-                aria-label={t('tasks.dueDate')}
-                className="h-9 rounded-lg border theme-border bg-transparent px-2 text-sm text-theme-primary"
-                value={dueDate ? localDayValue(taskCalendarDay(dueDate, true)) : ''}
-                onChange={(event) => {
-                  const picked = event.target.value // YYYY-MM-DD, '' when cleared
-                  if (!picked) return onDueDateChange(null)
-                  const [year, month, day] = picked.split('-').map(Number)
-                  onDueDateChange(allDayInstantForLocalDay(new Date(year, month - 1, day)))
-                }}
-              />
+              {/* The browser's own empty date box says nothing, so the field is drawn here and the
+                  real input lies over it, invisible, to take the tap and the keyboard. */}
+              <div className="relative min-w-0 flex-1 focus-within:ring-2 focus-within:ring-brand rounded-lg">
+                <div
+                  data-testid="quick-add-due-date-display"
+                  className={`w-full h-11 rounded-lg border theme-border px-3 flex items-center text-sm ${
+                    dueDate ? 'text-theme-primary' : 'text-theme-muted'
+                  }`}
+                >
+                  {formatDateForDisplay(dueDate ?? null, true, { locale, t })}
+                </div>
+                <input
+                  type="date"
+                  data-testid="quick-add-due-date"
+                  aria-label={t('tasks.dueDate')}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  value={dueDate ? localDayValue(taskCalendarDay(dueDate, true)) : ''}
+                  onClick={(event) => {
+                    try { event.currentTarget.showPicker?.() } catch { /* not allowed here: the field still takes typing */ }
+                  }}
+                  onChange={(event) => {
+                    const picked = event.target.value // YYYY-MM-DD, '' when cleared
+                    if (!picked) return onDueDateChange(null)
+                    const [year, month, day] = picked.split('-').map(Number)
+                    onDueDateChange(allDayInstantForLocalDay(new Date(year, month - 1, day)))
+                  }}
+                />
+              </div>
               {dueDate && (
                 <button
                   type="button"
@@ -383,9 +407,7 @@ export function PriorityAssigneePicker({
                     <PersonChoice user={tempAssignee as AssignableUser} size="sheet" />
                   ) : (
                     <>
-                      <div className="w-9 h-9 shrink-0 rounded-lg border-2 border-theme-strong flex items-center justify-center">
-                        <span className="text-theme-muted text-sm font-medium">{t('tasks.unassignedMark')}</span>
-                      </div>
+                      <UnassignedMark />
                       <div className="flex-1 text-left text-sm font-medium text-theme-primary">{t('tasks.unassigned')}</div>
                     </>
                   )}
