@@ -334,6 +334,19 @@ and `--out <dir>` narrow it; without `--task` the files stay in `.agent-output/u
 - **Review holds a visible change whose task has no screenshots** (FIXALL_WORKFLOW.md → *Fix the
   pattern, not the place* → *Looking, choosing and testing*).
 
+**Inputs meet a real keyboard before handoff (ADEV-984).** A change to an input, a composer, a
+scroller with snap points, the viewport meta or a fixed footer runs `npm run keyboard:check` in
+astrid-ios, on a Mac, before it is handed off. It loads the web app (production by default;
+`-- --url <preview>` for a preview deploy) in the iOS app's Debug-only WKWebView on an iPad and an
+iPhone simulator, signed in as a minted per-run account. For each input (list quick add, board
+column add bar, comment composer, message composer, task title in details) it taps the field,
+waits for the software keyboard and types. It checks that the field stays inside the page's visual
+viewport, that the same list or column still shows, and that the text arrived. Screenshots land in
+the result bundles, and the run ends with one `RESULT:` line naming any input that failed. Desktop
+browsers and Playwright device emulation have no software keyboard, so they cannot stand in for
+it. A cloud runner has no simulator, so it writes `NEEDS-MAC: keyboard:check` in its handoff
+instead of skipping the check silently.
+
 **On a Mac, look at it beside the app too (ADEV-1018).** From an astrid-ios checkout,
 `npm run parity:check -- --screens list,board --url <preview or local server>` captures the same
 screen in the iPhone, iPad and Mac apps and on web, and writes app | web | difference pictures with
