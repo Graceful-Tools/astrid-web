@@ -256,6 +256,42 @@ test.describe('panes and settings', () => {
     await expect(sheetCard).toHaveCount(0)
   })
 
+  // Quick add's sheet holds a field. A keyboard shrinks the viewport under it, and neither that nor
+  // the focus may close the sheet, push it off screen or lose what was typed (ADEV-1088).
+  test('typing in a field inside a sheet survives the keyboard, and the task gets the value (ADEV-1088)', async ({ page, request }) => {
+    const s = await seed(request, 'list')
+    await open(page, s)
+    const viewport = page.viewportSize()!
+    const title = `Sheet typed ${Date.now()}`
+    const composer = page.getByPlaceholder(/^Add (a )?task/i).locator('visible=true').first()
+    await composer.fill(title)
+    await page.getByRole('button', { name: 'Select priority or assignee', exact: true }).locator('visible=true').first().click()
+    const sheetCard = page.getByTestId('priority-assignee-sheet')
+    await expect(sheetCard).toBeVisible()
+
+    const field = page.getByTestId('quick-add-due-date')
+    await field.focus()
+    await page.setViewportSize({ width: viewport.width, height: 420 })
+    await expect(field).toBeFocused()
+    await field.fill('2031-03-14')
+    await expect(field).toHaveValue('2031-03-14')
+    await expect(field).toBeInViewport()
+    // Polled: the sheet may still be sliding in.
+    await expect.poll(async () => {
+      const box = (await sheetCard.boundingBox())!
+      return box.y >= 0 && box.y + box.height <= 420
+    }).toBe(true)
+
+    await page.setViewportSize(viewport)
+    await page.mouse.click(5, 5)
+    await expect(sheetCard).toHaveCount(0)
+    await expect(composer).toHaveValue(title)
+    await composer.press('Enter')
+    await expect.poll(async () => (await listTasksOf(request, s.listId)).some(task => task.title === title)).toBe(true)
+    const made = await findTask(request, s.listId, title)
+    expect((await readTask(request, made.id))?.dueDateTime).toContain('2031-03-14')
+  })
+
   for (const surface of ['list', 'project-board'] as const) {
     test(`${surface} settings scroll by touch (ADEV-982)`, async ({ page, request }) => {
       const s = await seed(request, surface)

@@ -6,7 +6,7 @@
  * Its own module, so a route that does not use a gesture does not ship them
  * (./motion-tokens.ts is in the first load of the list route, which sits at its bundle ceiling).
  */
-import { gesture } from '@/packages/astrid-design/tokens.resolved.json'
+import { gesture } from '@/packages/astrid-design/tokens.client.json'
 
 export const GESTURE = {
   contextMenuPressMs: gesture['context-menu-press-ms'],

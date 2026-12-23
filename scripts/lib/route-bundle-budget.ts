@@ -55,8 +55,12 @@ export const NOISE_KIB = 1
  * draws only past 150 tasks; it now loads through lazy-panels' LazyVirtualizedTaskList, as the board
  * column already did. `/[locale]/lists/[listId]` went 339.5 → 326.3 KiB locally; rounded up plus
  * NOISE_KIB.
+ *
+ * 2026-12-23 (ADEV-1088): every route shipped tokens.resolved.json whole, theme colours and all, for
+ * a few durations and distances. Client code now reads tokens.client.json. `/[locale]/lists/[listId]`
+ * went 326.7 → 323.9 KiB locally; CI measured the branch at 328.5 before it.
  */
-export const CEILING_KIB = 328
+export const CEILING_KIB = 327
 
 export interface RouteBundleStat {
   route: string

@@ -15,6 +15,7 @@
 #   REVISION               the astrid-core commit the files were copied from
 #   astrid-tokens.css      CSS custom properties (--astrid-*), imported by app/[locale]/layout.tsx
 #   tokens.resolved.json   the same values as data, for lib/design and the tests
+#   tokens.client.json     the groups of it that client code reads (scripts/gen-client-tokens.mjs)
 #   checkbox-art.json      the checkbox's shapes as data, drawn by components/task-checkbox-art.tsx
 #   assets/                astrid-core's design/assets: manifest.json and every file it lists (the
 #                          checkbox SVGs, the agent marks), hash-checked by tests/styles/design-assets.test.ts
@@ -41,6 +42,7 @@ rev="$(git -C "$core" rev-parse --verify "$rev^{commit}")"
 mkdir -p "$pkg"
 git -C "$core" show "$rev:design/generated/web/astrid-tokens.css" >"$pkg/astrid-tokens.css"
 git -C "$core" show "$rev:design/generated/tokens.resolved.json" >"$pkg/tokens.resolved.json"
+node "$web/scripts/gen-client-tokens.mjs"
 git -C "$core" show "$rev:design/generated/web/checkbox-art.json" >"$pkg/checkbox-art.json"
 
 # The shared art: the manifest, then each file it lists. Replaced whole, so a file astrid-core

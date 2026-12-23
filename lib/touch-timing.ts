@@ -2,7 +2,7 @@
  * Timings every web surface shares (ADEV-1020, W5 and W14), read from astrid-core's `gesture.*` and
  * `timing.*` tokens (ADEV-1021). The values are iOS's; web restates none of them.
  */
-import { gesture, timing } from '@/packages/astrid-design/tokens.resolved.json'
+import { gesture, timing } from '@/packages/astrid-design/tokens.client.json'
 
 // Property reads, not the GESTURE / TIMING objects: those carry every token, and this module is in
 // the first load of most routes (scripts/check-route-bundle-budget.ts).
