@@ -1382,14 +1382,6 @@ html, body {
   }
 }
 
-/* Section titles read "Lists" on phone and tablet, as in the app, and keep their capitals on the
-   wide layout (ADEV-1112 item 5). 1100px is --astrid-layout-size-class-wide-min-width. */
-@media (min-width: 1100px) {
-  .sidebar-section-title {
-    text-transform: uppercase;
-    letter-spacing: 0.025em;
-  }
-}
 
 /* iOS-style drawer: sidebar is fixed underneath, content slides to reveal it */
 .app-sidebar-mobile {
