@@ -5,7 +5,7 @@ import { TaskManager } from "@/components/TaskManager"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { offlineDB } from "@/lib/offline-db"
-import { applyIPadKeyboardViewport } from "@/lib/ipad-keyboard-viewport"
+import { applyIPadKeyboardViewport, trackIPadKeyboardInset } from "@/lib/ipad-keyboard-viewport"
 import { useListPermissionsState } from "@/hooks/useBrowserCoreRules"
 import dynamic from "next/dynamic"
 
@@ -56,6 +56,8 @@ export function AuthenticatedApp({
 
   useEffect(() => {
     applyIPadKeyboardViewport()
+    // The shell shrinks to what the keyboard leaves, so the page never scrolls (ADEV-1177).
+    return trackIPadKeyboardInset() ?? undefined
   }, [])
 
   useEffect(() => {
