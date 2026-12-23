@@ -153,12 +153,12 @@ export class AstridClient {
    * no repeated list-member rows. A caller that needs a description reads `getTask`.
    * `meta.total` above `limit` means the page truncated; say so.
    */
-  async getBoardTasks(query: { listId: string; limit: number }): Promise<{ tasks: AstridTask[]; meta?: { total?: number } }> {
+  async getBoardTasks(query: { listId: string; limit: number; includeDescription?: boolean }): Promise<{ tasks: AstridTask[]; meta?: { total?: number } }> {
     const params = new URLSearchParams({
       listId: query.listId,
       completed: 'false',
       leanListMembers: '1',
-      omit: 'description',
+      ...(query.includeDescription ? {} : { omit: 'description' }),
       limit: String(query.limit),
     })
     const body = await this.request<{ tasks?: AstridTask[]; meta?: { total?: number } }>(`/api/v1/tasks?${params}`)

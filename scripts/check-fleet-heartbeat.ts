@@ -20,7 +20,7 @@ import {
   type BoardTask,
   type Roster,
   lastQueueCheckAt,
-  openStallTask,
+  findOpenStallTask,
   planWorker,
   stallTaskFields,
   waitingSince,
@@ -67,12 +67,14 @@ async function main() {
   for (const worker of FLEET_WORKERS) {
     try {
       const listId = findBoardList(listsBody, worker.board).id
-      const { tasks, meta } = await client.getBoardTasks({ listId, limit: OPEN_TASK_LIMIT })
+      // The description carries the `NEEDS:` line that withholds work from this worker (ADEV-1166).
+      const { tasks, meta } = await client.getBoardTasks({ listId, limit: OPEN_TASK_LIMIT, includeDescription: true })
       if ((meta?.total ?? 0) > OPEN_TASK_LIMIT) throw new Error(`${meta?.total} open tasks, more than the ${OPEN_TASK_LIMIT} read; not deciding on a partial board`)
       const rosterResponse = await fetch(`${origin}/api/v1/lists/${encodeURIComponent(listId)}/agents`, { headers })
       if (!rosterResponse.ok) throw new Error(`reading the agent roster failed: HTTP ${rosterResponse.status}`)
       const roster = ((await rosterResponse.json()) as { roster?: Roster }).roster ?? { agents: [] }
-      const open = openStallTask(homeTasks, worker)
+      // Home first, then the worker's own board: someone may have moved the task there (ADEV-1166).
+      const open = findOpenStallTask(homeTasks, tasks, worker)
       // When the stall began; updatedAt (the last hourly update) if the lean list omits createdAt.
       const filedAt = typeof open?.createdAt === 'string' ? open.createdAt : open?.updatedAt ?? null
       const filed = open ? { id: open.id, createdAt: filedAt } : null
