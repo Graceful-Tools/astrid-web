@@ -451,11 +451,6 @@ html, body {
   background-color: rgb(var(--astrid-board-column-bg));
 }
 
-/* Core's chat-panel-bg (ADEV-1143): white in light and ocean, slate in dark. */
-.chat-panel-messages {
-  background-color: rgb(var(--astrid-chat-panel-bg));
-}
-
 /* Columns share the board, none narrower than the token (DS34). */
 .board-column-shared {
   /* ...and never more than five abreast (ADEV-838 DS34): a sixth column scrolls in rather than
@@ -1630,6 +1625,18 @@ html, body {
       calc(100vw - var(--sidebar-width) - var(--task-list-width) - 60px),
       var(--task-panel-max-width)
     );
+  }
+
+  /* Desktop message panel, as the Mac app draws it: core's chat-panel-bg (ADEV-1143), white in
+     light and ocean, slate in dark. Phone and tablet leave it on the page, as the iPhone and iPad
+     apps do. An iPad on its side is this wide too, so the pointer tells them apart (ADEV-1152). */
+  @media (pointer: fine) {
+    .chat-panel-messages {
+      background-color: rgb(var(--astrid-chat-panel-bg));
+      /* Ocean's white bubbles would vanish on white: the accent tint instead. */
+      --chat-panel-bubble-mine: var(--theme-accent), 0.15;
+      --chat-panel-bubble-other: var(--theme-accent), 0.08;
+    }
   }
 }
 
