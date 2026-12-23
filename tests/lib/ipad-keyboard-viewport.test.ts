@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyIPadKeyboardViewport } from '@/lib/ipad-keyboard-viewport'
+import { applyIPadKeyboardViewport, keyboardInsetFor, trackIPadKeyboardInset } from '@/lib/ipad-keyboard-viewport'
 
 const IPAD_UA = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
@@ -32,5 +32,34 @@ describe('ADEV-859 iPad keyboard overlays the page', () => {
     setViewportMeta('width=device-width, interactive-widget=resizes-content')
     expect(applyIPadKeyboardViewport()).toBe(false)
     expect(content()).toContain('resizes-content')
+  })
+})
+
+describe('ADEV-1177 iPad keyboard inset shrinks the shell instead of scrolling the page', () => {
+  afterEach(() => vi.restoreAllMocks())
+
+  it('is the part of the layout viewport the visual viewport no longer covers', () => {
+    expect(keyboardInsetFor(1180, { height: 1180, offsetTop: 0 })).toBe(0)
+    expect(keyboardInsetFor(1180, { height: 800, offsetTop: 0 })).toBe(380)
+    expect(keyboardInsetFor(1180, { height: 800, offsetTop: 380 })).toBe(0)
+  })
+
+  it('publishes --keyboard-inset and returns the page to the top', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPAD_UA)
+    const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 1180, configurable: true })
+    Object.defineProperty(window, 'scrollY', { value: 120, configurable: true })
+    const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const stop = trackIPadKeyboardInset()!
+    expect(document.documentElement.style.getPropertyValue('--keyboard-inset')).toBe('380px')
+    expect(scrollTo).toHaveBeenCalledWith(0, 0)
+    stop()
+    expect(document.documentElement.style.getPropertyValue('--keyboard-inset')).toBe('')
+  })
+
+  it('does nothing on an iPhone', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_UA)
+    expect(trackIPadKeyboardInset()).toBeNull()
   })
 })
