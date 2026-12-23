@@ -14,6 +14,8 @@ const step = workflow.slice(workflow.indexOf('- name: Install Chromium for e2e')
 describe('agent-run installs Chromium through a broken package server (ADEV-1094)', () => {
   it('ADEV-1094: drops the runner image\'s Microsoft apt source before apt runs', () => {
     expect(step).toContain('packages\\.microsoft\\.com')
+    // ADEV-1137: without this, a missing cleanup (indexOf -1) still passes the order check below.
+    expect(step).toContain('sudo rm -f')
     expect(step.indexOf('sudo rm -f')).toBeLessThan(step.indexOf('playwright install --with-deps chromium'))
   })
 
