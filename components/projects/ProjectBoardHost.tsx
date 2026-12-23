@@ -13,6 +13,7 @@
 import React from "react"
 import { ProjectBoard, type ProjectBoardProps } from "@/components/projects/ProjectBoard"
 import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected-project"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import { useProjectMode } from "@/hooks/use-project-mode"
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { listProjectMoves, mayAdministerProject } from "@/lib/list-project-moves"
@@ -41,12 +42,16 @@ interface ProjectBoardHostProps {
 export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCopyTask, onDeleteTask, onCreateTask, onOpenTask, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
   const projectId = useSelectedProjectId()
   const enabled = useProjectMode()
+  // Flags read as off until they load; closing on that default would drop a board the person may open (ADEV-1084).
+  const { isReady: flagsReady } = useFeatureFlags()
   const projects = useLoadedProjects()
   const project = projectId && enabled ? projects.find(candidate => candidate.id === projectId) : undefined
 
   React.useEffect(() => {
-    if (projectId && !project && peekLoadedProjects() !== null) setSelectedProjectId(null)
-  }, [projectId, project, projects])
+    // Ask the cache, not `projects`: that state trails a read another caller finished before this effect ran (ADEV-1084).
+    const loaded = peekLoadedProjects()
+    if (projectId && !project && flagsReady && loaded !== null && (!enabled || !loaded.some(candidate => candidate.id === projectId))) setSelectedProjectId(null)
+  }, [projectId, project, projects, flagsReady, enabled])
 
   if (!project) return null
   return (
