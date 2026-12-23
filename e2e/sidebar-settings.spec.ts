@@ -66,7 +66,8 @@ test.describe('Sidebar navigation', () => {
   test('the settings footer opens Settings', async ({ page }) => {
     const sidebar = await openSidebar(page, VIEWPORTS.desktop)
     await sidebar.getByRole('button', { name: /Playwright Owner/ }).click()
-    await expect(page.getByRole('heading', { name: 'Settings' })).toBeVisible()
+    // The page title is the header's, shown once; the hub is its grouped sections (ADEV-1134).
+    await expect(page.locator('[data-settings-hub]')).toBeVisible()
   })
 
   test('the search button opens search', async ({ page }) => {
