@@ -355,6 +355,13 @@ html, body {
   padding: var(--astrid-layout-comfortable-composer-field-padding-y) var(--astrid-layout-comfortable-composer-field-padding-x);
 }
 
+/* Ocean (ADEV-1126): the app's field is white on the ocean card, in the list bar, the board
+   column's bar and the message composer alike. */
+.ocean .quick-add-field,
+.ocean .composer-field {
+  background-color: rgb(var(--astrid-surface));
+}
+
 /* The empty list (ADEV-842 L17, iOS AstridSpeechBubble): the art and the bubble centred on each
    other, 12 apart; the art at the density's empty-art token. The art never shrinks, so on a 320 px
    phone the bubble is what gives: it may shrink below its longest word and wrap inside it. */
@@ -413,8 +420,11 @@ html, body {
               box-shadow var(--astrid-motion-hover-duration) var(--astrid-motion-hover-ease);
 }
 
+/* Compact size class: one pixel under --astrid-layout-size-class-regular-min-width (744px). A media
+   query cannot read a custom property, so tests/styles/size-class-adev-1021.test.ts holds the literal
+   to the token. */
 /* Mobile: Stronger touch feedback, on the same press timing */
-@media (max-width: 768px) {
+@media (max-width: 743px) {
   .task-card:active {
     transform: scale(0.95);
   }
@@ -437,6 +447,8 @@ html, body {
 
 .board-column {
   border-radius: var(--board-column-radius);
+  /* Core's board-column-bg (ADEV-1143): ocean draws light cyan columns. */
+  background-color: rgb(var(--astrid-board-column-bg));
 }
 
 /* Columns share the board, none narrower than the token (DS34). */
@@ -682,6 +694,14 @@ html, body {
 /* No shadow under a column's bubble: iOS's sits flat in the well (ADEV-838 B12). */
 .board-column-empty .board-empty-bubble {
   box-shadow: none;
+}
+
+/* With a pointer the art and a 250 column leave the words under 100: they take the size of the
+   card titles beside them, so two or three fit on a line (ADEV-1128). */
+@media (pointer: fine) {
+  .board-column-empty .board-empty-bubble p {
+    font-size: var(--astrid-type-compact-row-title-size);
+  }
 }
 
 .board-column-empty {
@@ -1359,11 +1379,24 @@ html, body {
   @apply w-80 border-r flex flex-col h-full relative translate-x-0;
 }
 
+/* The drawer's width: most of a phone, half of a tablet held upright, as the iPad app does it
+   (ADEV-1112 item 7). 744px is --astrid-layout-size-class-regular-min-width; a media query cannot
+   read a custom property (see the compact-size-class note above). */
+:root {
+  --drawer-width: min(85vw, 320px);
+}
+
+@media (min-width: 744px) {
+  :root {
+    --drawer-width: 50vw;
+  }
+}
+
+
 /* iOS-style drawer: sidebar is fixed underneath, content slides to reveal it */
 .app-sidebar-mobile {
   @apply fixed left-0 top-0 z-10 flex flex-col;
-  width: 85vw;
-  max-width: 320px;
+  width: var(--drawer-width);
   height: 100vh;
   height: 100dvh;
   /* Sidebar starts slightly offset/scaled and animates to full */
@@ -1378,10 +1411,50 @@ html, body {
   opacity: 1;
 }
 
+/* Phone and tablet: the page colour, with the brand header, each section's rows and the account bar
+   as cards on it, as the iPhone and iPad apps draw them (ADEV-1116). The cards keep the desktop
+   sidebar's columns, so every icon and count still lines up. */
+.app-sidebar-mobile .sidebar-brand,
+.app-sidebar-mobile .sidebar-group {
+  background-color: rgb(var(--astrid-surface));
+  border-radius: var(--astrid-radius-xl);
+}
+
+.app-sidebar-mobile .sidebar-brand {
+  margin: var(--astrid-space-12) var(--astrid-space-12) 0;
+  padding: var(--astrid-space-8);
+}
+
+.app-sidebar-mobile .sidebar-group > * + * {
+  position: relative;
+}
+
+/* The line between two rows starts under the names, past the 28px icon column. */
+.app-sidebar-mobile .sidebar-group > * + *::before {
+  content: "";
+  position: absolute;
+  top: calc(-1 * var(--astrid-space-2));
+  left: calc(var(--astrid-space-8) + 28px + var(--astrid-space-8));
+  right: var(--astrid-space-8);
+  height: 1px;
+  background-color: rgb(var(--astrid-surface-border));
+  pointer-events: none;
+}
+
+.app-sidebar-mobile .sidebar-account {
+  margin: 0 var(--astrid-space-12) var(--astrid-space-8);
+  border-top: 0;
+  border-radius: var(--astrid-radius-xl);
+  background-color: rgba(var(--astrid-surface), 0.4);
+}
+
 /* Content wrapper that slides right to reveal sidebar */
 .ios-drawer-content {
   @apply relative z-20;
-  transition: transform var(--ios-drawer-duration) var(--ios-drawer-ease);
+  /* Closing: colour and strength come back in step with the slide. */
+  transition: transform var(--ios-drawer-duration) var(--ios-drawer-ease),
+              opacity var(--ios-drawer-duration) var(--ios-drawer-ease),
+              filter var(--ios-drawer-duration) var(--ios-drawer-ease);
   /* Solid background to cover sidebar when closed: the page's, in every theme */
   background-color: rgb(var(--theme-bg-primary));
   /* Create containing block for fixed-position header so it moves with the drawer */
@@ -1392,35 +1465,36 @@ html, body {
 }
 
 .ios-drawer-content-open {
-  transform: translateX(min(85vw, 320px));
+  transform: translateX(var(--drawer-width));
+  /* The content fades and loses colour by core's tokens, as in the apps; nothing black is laid
+     over it (ADEV-1116). At once on opening (ADEV-809): only the slide is eased. */
+  opacity: calc(1 - var(--astrid-state-drawer-content-dim));
+  filter: saturate(calc(1 - var(--astrid-state-drawer-content-desaturate)));
+  transition: transform var(--ios-drawer-duration) var(--ios-drawer-ease);
   /* Shadow on the left edge when the drawer is open: the panel shadow token */
   box-shadow: var(--astrid-shadow-panel);
 }
 
-/* The tint over the content while the drawer is open. It covers the content
-   area only, never the sidebar.
+/* The clear tap guard over the content while the drawer is open; the content fades itself
+   (ADEV-1116). It covers the content area only, never the sidebar.
    ADEV-809: it travels WITH the content — pinned at the content's left edge and
    slid by the same distance, duration and curve — so it can appear at once.
    AWTD-1379 had to delay it by the whole slide because it was pinned at the
    drawer's FINAL edge, where it hung as a grey rectangle over content that had
    not moved yet; moving with the content it is never anywhere but on top of it. */
 .ios-drawer-overlay {
-  @apply fixed top-0 bottom-0 right-0 z-30 bg-black pointer-events-none;
+  @apply fixed top-0 bottom-0 right-0 z-30 pointer-events-none;
   left: 0;
   transform: translateX(0);
-  opacity: 0;
-  /* Closing: slides back with the content and fades out in step, no delay. */
-  transition: transform var(--ios-drawer-duration) var(--ios-drawer-ease),
-              opacity var(--ios-drawer-duration) var(--ios-drawer-ease);
+  /* Closing: slides back with the content. */
+  transition: transform var(--ios-drawer-duration) var(--ios-drawer-ease);
 }
 
 .ios-drawer-overlay-visible {
   /* Matches .ios-drawer-content-open's transform. */
-  transform: translateX(min(85vw, 320px));
-  opacity: 0.3;
+  transform: translateX(var(--drawer-width));
   pointer-events: auto;
-  /* Opening: opacity is not listed, so the tint is there on the next frame
-     (ADEV-809). pointer-events takes the drawer's whole duration and switches
+  /* Opening: pointer-events takes the drawer's whole duration and switches
      at the end (step-end), so a tap is caught only once the panel lands.
      `transition-behavior: allow-discrete` lets pointer-events transition; where
      a browser does not support it the guard is simply tappable at once. */
@@ -1551,7 +1625,7 @@ html, body {
   display: none;
 }
 
-/* For 3-column layouts with visible sidebar */
+/* For 3-column layouts with visible sidebar: the wide size class (--astrid-layout-size-class-wide-min-width) */
 @media (min-width: 1100px) {
   .task-panel-desktop {
     width: clamp(
@@ -1559,6 +1633,31 @@ html, body {
       calc(100vw - var(--sidebar-width) - var(--task-list-width) - 60px),
       var(--task-panel-max-width)
     );
+  }
+
+  /* Desktop message panel, as the Mac app draws it: core's chat-panel-bg (ADEV-1143), white in
+     light and ocean, slate in dark. Phone and tablet leave it on the page, as the iPhone and iPad
+     apps do. An iPad on its side is this wide too, so the pointer tells them apart (ADEV-1152). */
+  @media (pointer: fine) {
+    .chat-panel-messages {
+      background-color: rgb(var(--astrid-chat-panel-bg));
+      /* Ocean's white bubbles would vanish on white: the accent tint instead. */
+      --chat-panel-bubble-mine: var(--theme-accent), 0.15;
+      --chat-panel-bubble-other: var(--theme-accent), 0.08;
+    }
+
+    /* A column's description is its title's tooltip here, as on the Mac (ADEV-1128). Every header is
+       then one line, and one height, so a project board's row still lines up (ADEV-999). */
+    .board-column-blurb {
+      display: none;
+    }
+
+    .board-column-header {
+      min-height: 0;
+      height: calc(
+        var(--board-column-header-padding-top) + var(--astrid-space-24) + var(--board-column-header-padding-bottom)
+      );
+    }
   }
 }
 
@@ -1578,7 +1677,7 @@ html, body {
 }
 
 /* Mobile-specific textarea styling to fix iOS blue screen issue */
-@media (max-width: 768px) {
+@media (max-width: 743px) {
   .task-panel-mobile textarea {
     /* Prevent iOS zoom and blue overlay issues */
     font-size: 16px !important; /* Prevents iOS zoom */
@@ -1628,14 +1727,16 @@ html, body {
   .task-panel-mobile.task-panel-mobile-open {
     transform: translateX(0) !important;
     -webkit-transform: translateX(0) !important;
-    transition: transform var(--astrid-motion-panel-duration) var(--astrid-motion-panel-ease) !important;
+    /* core's nav push */
+    transition: transform calc(var(--astrid-timing-nav-push-ms) * 1ms) var(--astrid-motion-panel-ease) !important;
   }
 
   /* Enable closing animation on mobile - slide out to the right */
   .task-panel-mobile.task-panel-mobile-closing {
     transform: translateX(100%) !important;
     -webkit-transform: translateX(100%) !important;
-    transition: transform var(--astrid-motion-panel-duration) var(--astrid-motion-panel-ease) !important;
+    /* core's nav pop */
+    transition: transform calc(var(--astrid-timing-nav-pop-ms) * 1ms) var(--astrid-motion-panel-ease) !important;
   }
   
   /* Ensure scrollable areas work properly on mobile */

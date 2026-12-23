@@ -156,7 +156,7 @@ describe('TaskManagerView - Settings Button Behavior', () => {
     taskManagerRef: { current: null },
 
     // Layout data (2-column desktop with task open)
-    layoutType: 'computer-2-column' as const,
+    layoutType: 'tablet-2-column' as const,
     columnCount: 2 as const,
     is1Column: false,
     is2Column: true,

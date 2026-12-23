@@ -8,7 +8,7 @@ import type { Task, User } from '@/types/task'
 
 // Mock dependencies
 vi.mock('@/lib/layout-detection', () => ({
-  isMobileDevice: vi.fn(() => false),
+  isCoarsePointer: vi.fn(() => false),
 }))
 
 vi.mock('@/lib/utils', () => ({
@@ -41,7 +41,7 @@ describe('CommentSection - Pull to Refresh', () => {
     vi.clearAllMocks()
 
     // Get the mocked isMobileDevice function
-    isMobileDeviceMock = vi.mocked(await import('@/lib/layout-detection')).isMobileDevice
+    isMobileDeviceMock = vi.mocked(await import('@/lib/layout-detection')).isCoarsePointer
 
     mockCurrentUser = {
       id: 'user-1',

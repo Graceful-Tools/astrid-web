@@ -21,6 +21,7 @@ import {
   X
 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
+import { sizeClassForWidth } from "@/lib/design/layout-tokens"
 
 interface PublicList {
   id: string
@@ -78,7 +79,7 @@ export function PublicListsBrowser({ isOpen, onClose, onListCopied }: PublicList
   // Detect mobile layout
   useEffect(() => {
     const checkMobile = () => {
-      setIsMobile(window.innerWidth < 768)
+      setIsMobile(sizeClassForWidth(window.innerWidth) === 'compact')
     }
 
     checkMobile()

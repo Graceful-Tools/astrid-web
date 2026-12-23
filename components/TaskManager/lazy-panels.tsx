@@ -45,6 +45,26 @@ export const LazyListEmptyState = dynamic(
   { loading: () => null },
 )
 
+/**
+ * The windowed task list. Only a list or board column past the virtualize threshold (150 tasks)
+ * draws it, so its windowing library stays out of the first load. The board column loaded it on
+ * demand since ADEV-156; the list still imported it, and a react-virtual bump took the list
+ * routes past the initial-JS ceiling (ADEV-1082).
+ */
+export const LazyVirtualizedTaskList = dynamic(
+  () => import("./MainContent/VirtualizedTaskList").then(module => module.VirtualizedTaskList),
+  { ssr: false, loading: () => null },
+)
+
+/**
+ * A task row's swipe (ADEV-1089). It draws nothing until a row is dragged, and only a touch device
+ * has one, so the gesture code stays out of the list route's first load. Mounted inside the row it moves.
+ */
+export const LazyTaskRowSwipe = dynamic(
+  () => import("./MainContent/RowSwipeLayer").then(module => module.TaskRowSwipe),
+  { ssr: false, loading: () => null },
+)
+
 const loadTaskDetail = () => import("../task-detail")
 const TaskDetailPanel = dynamic(
   () => loadTaskDetail().then(module => module.TaskDetail),

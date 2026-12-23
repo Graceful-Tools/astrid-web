@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react"
-import { PANEL_MOTION_MS } from "@/lib/design/motion-tokens"
+import { NAV_POP_MS } from "@/lib/design/motion-tokens"
+import { GESTURE } from "@/lib/design/gesture-tokens"
+import { isBrowserOwnedEdgeBack } from "@/lib/gestures/browser-edge-back"
 import { useSwipe } from "@/hooks/use-swipe"
 import { useSwipeToDismiss } from "@/hooks/use-swipe-to-dismiss"
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh"
@@ -11,7 +13,7 @@ import {
   is2ColumnView,
   is3ColumnView,
   getColumnCount,
-  isMobileDevice,
+  isCoarsePointer,
   type LayoutType
 } from "@/lib/layout-detection"
 
@@ -148,8 +150,8 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
         setJustReturnedFromTaskDetail(true)
         setIsMobileTaskDetailClosing(false)
         setTimeout(() => setJustReturnedFromTaskDetail(false), 500)
-        // As long as .task-panel-mobile takes to slide out: the panel motion token.
-      }, PANEL_MOTION_MS)
+        // As long as .task-panel-mobile takes to slide out: core's nav-pop timing.
+      }, NAV_POP_MS)
     } else if (mobileView === 'chat') {
       setMobileView('list')
     }
@@ -194,7 +196,7 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
     }
   }, {
     threshold: 50,
-    trackTouch: isMobileDevice() && !isBoardMode
+    trackTouch: isCoarsePointer() && !isBoardMode
   })
 
   // Swipe-to-dismiss handlers for mobile sidebar
@@ -207,7 +209,7 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
   }, {
     direction: 'left',
     threshold: 60,
-    trackTouch: isMobileDevice() && showMobileSidebar
+    trackTouch: isCoarsePointer() && showMobileSidebar
   })
 
   // Swipe-to-dismiss handlers for task detail panel (right swipe only)
@@ -231,7 +233,11 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
     }
   }, {
     threshold: 50,
-    trackTouch: isMobileDevice() && mobileView === 'task'
+    // Core's iOS pop: from the edge, half the width or a fast flick commits. Where Safari owns the
+    // edge (its own back gesture) the zone is off, so the two never fight.
+    edgeZone: isBrowserOwnedEdgeBack() ? 0 : GESTURE.edgeZone,
+    edgeCommit: { fraction: GESTURE.navPopCommitFraction, velocity: GESTURE.edgeCommitVelocity },
+    trackTouch: isCoarsePointer() && mobileView === 'task'
   })
 
   // Pull-to-refresh functionality. The board has its own scroll container

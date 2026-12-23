@@ -22,6 +22,7 @@
 'use client'
 
 import { useState } from 'react'
+import { COPY_FEEDBACK_MS } from '@/lib/touch-timing'
 
 export interface TaskShareLink {
   showShareModal: boolean
@@ -84,7 +85,7 @@ export function useTaskShareLink(taskId: string): TaskShareLink {
       try {
         await navigator.clipboard.writeText(shareUrl)
         setShareUrlCopied(true)
-        setTimeout(() => setShareUrlCopied(false), 2000)
+        setTimeout(() => setShareUrlCopied(false), COPY_FEEDBACK_MS)
       } catch (error) {
         console.error('Failed to copy URL:', error)
       }

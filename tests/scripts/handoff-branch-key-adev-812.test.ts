@@ -41,7 +41,7 @@ const holders = mergeHandoffHolders(CORE_REPO, [
 
 describe('ADEV-812: the ship bot says which task holds a held PR\'s handoff', () => {
   it('ADEV-812: finds the board tasks whose newest handoff is an AWAITING-MERGE on this repo', () => {
-    expect(holders).toEqual([{ identifier: 'ADEV-797', repo: CORE_REPO, number: 237 }])
+    expect(holders).toMatchObject([{ identifier: 'ADEV-797', repo: CORE_REPO, number: 237 }])
   })
 
   it('ADEV-812: a branch named for the parent says the handoff is on the child', () => {

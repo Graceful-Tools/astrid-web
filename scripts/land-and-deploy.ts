@@ -70,8 +70,9 @@ import {
   type MergeHandoffHolder,
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
+import { foreignDeployMarker, recoveryBranchFor, stuckHandoffComment, stuckHandoffKind } from './lib/stuck-handoff'
 import { baseRedNote, coreReworkReason, neverStarted, reworkComment, reworkReason } from './lib/pr-rework'
-import { readBaseRedChecks, readPrChecks, type PrCheck } from './lib/land-and-deploy'
+import { readBaseRedChecks, readPrChecks, rereadForMerger, type PrCheck } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
 import { boardTasksUrl } from './lib/board-read-url'
 import { loadScriptEnv } from './lib/load-env'
@@ -431,8 +432,32 @@ async function completeDeployedTasks(listId: string): Promise<string[]> {
     // An unknown commit (not fetched, squash-merged away) is "not yet", never "yes".
     contains: (commit, tip) => succeeds('git', ['merge-base', '--is-ancestor', commit, tip], 30_000),
   })
+  const foreign: string[] = []
   for (const task of awaiting.filter(t => !done.includes(t))) {
-    log(`  ${task.identifier ?? task.id} awaits its deploy: production does not serve ${task.sha.slice(0, 8)} yet`)
+    const name = task.identifier ?? task.id
+    // ADEV-1131: an astrid-core commit in an AWAITING-DEPLOY line is never served by production.
+    // Once it is on core's main the work has landed: report it and move the task to Testing.
+    const inWeb = succeeds('git', ['cat-file', '-e', `${task.sha}^{commit}`], 30_000)
+    if (!inWeb && !task.reported) {
+      let status: string | null = null
+      try {
+        status = ghCore(['api', `repos/${CORE_REPO}/compare/main...${task.sha}`, '--jq', '.status']).trim() || null
+      } catch {
+        // Not a core commit either (or the lookup failed): it stays a plain wait.
+      }
+      if (foreignDeployMarker({ inWeb, coreCompareStatus: status })) {
+        if (options.dryRun) log(`  would move ${name} to Testing — ${task.sha.slice(0, 8)} is on ${CORE_REPO} main`)
+        else {
+          const attributed = await attributedApi(board, task, name)
+          await attributed.comment(task, `${LIVE_REPORT_PREFIX} astrid-core main: \`${task.sha.slice(0, 8)}\` is an ${CORE_REPO} commit, so production never serves it. The work has landed there. Moving to Testing.`)
+          await attributed.moveToTesting(task)
+          log(`  moved ${name} to Testing — ${task.sha.slice(0, 8)} is on ${CORE_REPO} main`)
+        }
+        foreign.push(name)
+        continue
+      }
+    }
+    log(`  ${name} awaits its deploy: production does not serve ${task.sha.slice(0, 8)} yet`)
   }
 
   // ADEV-783: report once and leave the task in Testing; a person moves it to Done.
@@ -581,6 +606,10 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
       }
     }
 
+    // ADEV-1155: a workflow change merges with the lander token, so read its state with that token.
+    resolved = rereadForMerger(resolved, canMergeWorkflows && changesWorkflowFiles(pr.files).length > 0, () =>
+      JSON.parse(run('gh', ['pr', 'view', String(pr.number), '--json', 'mergeable,mergeStateStatus,reviewDecision'], 120_000, mergeEnv(pr.files))))
+
     const patches = needsWorkflowPatches(pr.files) ? readPatches(args => run('gh', args), '{owner}/{repo}', pr.number) : undefined
     const checks = readPrChecks(args => run('gh', args), [String(pr.number)])
     // ADEV-773: a check red on main too is not this PR's fault; it is held, not sent back.
@@ -631,6 +660,24 @@ async function astridAuth(): Promise<{ token: string; auth: Record<string, strin
 }
 
 /**
+ * ADEV-1131: the send-back comment. A reason waiting cannot clear (stuckHandoffKind) gets its own
+ * words, and a marker naming a commit the PR never got names the recovery branch holding it.
+ */
+function handbackComment(input: { number: number; branch: string; headSha: string; reason: string; repo?: string }): string {
+  if (!stuckHandoffKind(input.reason)) return reworkComment(input)
+  const marked = /marker sha ([0-9a-f]{7,40}) names/.exec(input.reason)?.[1]
+  let recoveryBranch: string | null = null
+  if (marked) {
+    try {
+      recoveryBranch = recoveryBranchFor(run('git', ['branch', '-r', '--contains', marked], 30_000).split('\n'))
+    } catch {
+      // The commit is not in this checkout: name no recovery branch.
+    }
+  }
+  return stuckHandoffComment({ ...input, why: input.reason, recoveryBranch })
+}
+
+/**
  * ADEV-200: finished agent work whose PR cannot land (it conflicts with main, or its checks
  * finished red) goes back to its agent: a comment naming the PR, branch, head and reason,
  * then Doing → Ready with the assignee kept. Before this, such a PR was held back on every
@@ -639,7 +686,10 @@ async function astridAuth(): Promise<{ token: string; auth: Record<string, strin
  */
 async function sendBackForRework(prs: PullRequestSummary[]): Promise<string[]> {
   const due = prs.flatMap(pr => {
-    const reason = reworkReason(pr)
+    // ADEV-1131: a hold that waiting cannot clear (the marker names another commit) goes back too.
+    const stuck = pr.cloudHandoffValid !== true && pr.handoffCurrent === true && !pr.isDraft &&
+      pr.headRefName.startsWith('agent/') && stuckHandoffKind(pr.cloudHandoffWhy) ? pr.cloudHandoffWhy ?? null : null
+    const reason = reworkReason(pr) ?? stuck
     return reason && pr.handoffTask ? [{ pr, reason, task: pr.handoffTask }] : []
   })
   if (!due.length) return []
@@ -663,7 +713,7 @@ async function sendBackForRework(prs: PullRequestSummary[]): Promise<string[]> {
     const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), authorId)
     // Comment first: it supersedes the AWAITING-DEPLOY marker, and a task that moved with
     // no word on why is the worse failure.
-    await api.comment(task, reworkComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason }))
+    await api.comment(task, handbackComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason }))
     await api.setStatus(task, 'ready')
     log(`  sent ${name} back to Ready — #${pr.number}: ${reason}`)
     sent.push(name)
@@ -711,7 +761,7 @@ async function sendBackCore(input: {
   const authorId = await resolveAgentAuthorId({ mailbox, accessToken: session.token, warn: log })
   const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), authorId)
   const target = { id: task.id, identifier: task.identifier }
-  await api.comment(target, reworkComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason, repo }))
+  await api.comment(target, handbackComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason, repo }))
   await api.setStatus(target, 'ready')
   log(`  sent ${name} back to Ready — ${repo}#${pr.number}: ${reason}`)
   return true
@@ -785,12 +835,22 @@ async function landAndCompleteCore(
       return []
     }
   })()
+  // ADEV-1131: a branch that names another task than the one holding its handoff can never land.
+  // The holder is told once: the send-back comment supersedes its AWAITING-MERGE marker.
+  const queueStuckHolder = (pr: CorePullRequest, why: string | null, heldBy: MergeHandoffHolder[]) => {
+    if (stuckHandoffKind(why) !== 'branch-key') return
+    const holder = heldBy.find(h => h.repo.toLowerCase() === repo.toLowerCase() && h.number === pr.number)
+    if (!holder?.id || coreRework.some(row => row.task.id === holder.id)) return
+    coreRework.push({ pr, reason: why!, task: { id: holder.id, identifier: holder.identifier, assignee: holder.assignee } })
+  }
   for (const pr of listed) {
     const identifier = AGENT_BRANCH.exec(pr.headRefName)?.[2]
     if (!identifier || pr.baseRefName !== 'main') {
       // ADEV-812: an agent-looking branch the bot cannot read (a uuid prefix) says what is wrong with it.
       if (pr.headRefName.startsWith('agent/') && !routineCorePullRequest(pr)) {
-        pr.cloudHandoffWhy = coreHandoffHoldReason({ repo, pr, listId: listIds, holders: await holders() })
+        const heldBy = await holders()
+        pr.cloudHandoffWhy = coreHandoffHoldReason({ repo, pr, listId: listIds, holders: heldBy })
+        queueStuckHolder(pr, pr.cloudHandoffWhy, heldBy)
       }
       // ADEV-482: a fixtures-only or CONSUMERS-only PR needs its checks read like a handoff's.
       // Only on astrid-core: another repo's non-agent PR is never landed from here.
@@ -841,6 +901,10 @@ async function landAndCompleteCore(
     await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files,
       canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase())
     const valid = coreHandoffEligible({ repo, pr, listId: listIds, task, comments })
+    if (!valid) {
+      const heldBy = await holders()
+      queueStuckHolder(pr, coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, holders: heldBy }), heldBy)
+    }
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
       ...pr, cloudHandoffValid: valid,
@@ -856,6 +920,11 @@ async function landAndCompleteCore(
           // Still UNKNOWN: the decision treats that as a wait.
         }
       }
+      // ADEV-1155: core's workflow PRs merge with the lander token; read their state with it too.
+      const landerRead = canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase() && changesWorkflowFiles(pr.files).length > 0
+      resolved = rereadForMerger(resolved, landerRead, () => JSON.parse(execFileSync('gh',
+        ['pr', 'view', String(pr.number), '--repo', repo, '--json', 'mergeable,mergeStateStatus,reviewDecision'],
+        { cwd: options.repo, encoding: 'utf8', timeout: 120_000, env: mergeEnv(pr.files) })))
       resolved.checks = readPrChecks(gh, [String(pr.number), '--repo', repo])
       resolved.checks = markUnacquired(gh, [String(pr.number), '--repo', repo], resolved.checks)
       resolved.redOnBase = readBaseRedChecks(gh, resolved.checks, repo)

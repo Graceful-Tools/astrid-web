@@ -21,6 +21,7 @@
     "skipToContent": "Aller au contenu",
     "goHome": "Aller à l'accueil",
     "hideSidebar": "Masquer la barre latérale",
+    "openMenu": "Ouvrir le menu",
     "showSidebar": "Afficher la barre latérale",
     "hideMessages": "Masquer les messages",
     "showMessages": "Afficher les messages",
@@ -294,7 +295,7 @@
       "completedOn": "Terminée le {date}",
       "completedPill": "✓ le {date}",
       "attentionLabel": "A besoin de vous",
-      "attentionAgentStalled": "L’agent s’est arrêté sans terminer · {age}",
+      "attentionAgentStalled": "L’agent a laissé la tâche inachevée",
       "attentionAgentWakeCapped": "Les agents se réveillaient mutuellement · {age}",
       "attentionAgentQuestion": "Nouvelle question",
       "attentionWaitingOnYou": "En attente de vous · {age}",
@@ -564,6 +565,7 @@
   "time": {
     "today": "Aujourd'hui",
     "tomorrow": "Demain",
+    "inThreeDays": "Dans 3 jours",
     "yesterday": "Hier",
     "thisWeek": "Cette semaine",
     "nextWeek": "Semaine prochaine",
@@ -1843,7 +1845,11 @@
     "hub": {
       "helpDescription": "Guides de dépannage et contact avec l’assistance",
       "refreshDescription": "Vider le cache et recharger des données à jour",
-      "signOutDescription": "Se déconnecter de votre compte"
+      "signOutDescription": "Se déconnecter de votre compte",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

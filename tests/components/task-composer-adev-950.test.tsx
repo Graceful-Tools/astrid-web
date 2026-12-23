@@ -31,13 +31,13 @@ const bar = () => screen.queryByRole('textbox')
 describe('ADEV-950 the gate is core\'s', () => {
   it('offers the bar on a list the person owns', () => {
     const owned = list({ ownerId: 'me' })
-    render(<TaskComposer context={{ surface: 'list', listId: owned.id }} variant="inline" lists={[owned]} currentUser={me} onCreateTask={vi.fn()} />)
+    render(<TaskComposer context={{ surface: 'list', listId: owned.id }} layoutType="3-column" lists={[owned]} currentUser={me} onCreateTask={vi.fn()} />)
     expect(bar()).toBeTruthy()
   })
 
   it('offers Copy List, not the bar, on a read-only public list', () => {
     const pub = list({ privacy: 'PUBLIC', publicListType: 'read_only' })
-    render(<TaskComposer context={{ surface: 'list', listId: pub.id }} variant="inline" lists={[pub]} currentUser={me} onCreateTask={vi.fn()} />)
+    render(<TaskComposer context={{ surface: 'list', listId: pub.id }} layoutType="3-column" lists={[pub]} currentUser={me} onCreateTask={vi.fn()} />)
     expect(bar()).toBeNull()
     expect(screen.getByText('Copy List')).toBeTruthy()
   })
@@ -45,41 +45,64 @@ describe('ADEV-950 the gate is core\'s', () => {
   it('a board column on a read-only public list offers nothing (RED before ADEV-946: it always drew the bar)', () => {
     const pub = list({ privacy: 'PUBLIC', publicListType: 'read_only' })
     const { container } = render(
-      <TaskComposer context={{ surface: 'boardColumn', listId: pub.id, column: { kind: 'status', id: 'doing' } as never }} variant="inline" lists={[pub]} currentUser={me} onCreateTask={vi.fn()} />,
+      <TaskComposer context={{ surface: 'boardColumn', listId: pub.id, column: { kind: 'status', id: 'doing' } as never }} lists={[pub]} currentUser={me} onCreateTask={vi.fn()} />,
     )
     expect(container).toBeEmptyDOMElement()
   })
 
   it('a surface with no known list (My Tasks) still composes: the server is the authority', () => {
-    render(<TaskComposer context={{ surface: 'list', listId: 'my-tasks' }} variant="inline" lists={[]} currentUser={me} onCreateTask={vi.fn()} />)
+    render(<TaskComposer context={{ surface: 'list', listId: 'my-tasks' }} layoutType="3-column" lists={[]} currentUser={me} onCreateTask={vi.fn()} />)
     expect(bar()).toBeTruthy()
   })
 
   it('draws the plain bar before the door has loaded', () => {
     resetBrowserCoreRulesForTests(null)
     const pub = list({ privacy: 'PUBLIC', publicListType: 'read_only' })
-    render(<TaskComposer context={{ surface: 'list', listId: pub.id }} variant="inline" lists={[pub]} currentUser={me} onCreateTask={vi.fn()} />)
+    render(<TaskComposer context={{ surface: 'list', listId: pub.id }} lists={[pub]} currentUser={me} onCreateTask={vi.fn()} />)
     expect(bar()?.getAttribute('placeholder')).toBe('Add a task...')
   })
 })
 
 describe('ADEV-950 the prompt is core\'s', () => {
   const owned = list({ ownerId: 'me', name: 'Work' })
-  const placeholder = (variant: 'inline' | 'footer', layoutType?: '2-column' | '3-column') => {
-    render(<TaskComposer context={{ surface: 'list', listId: owned.id }} variant={variant} layoutType={layoutType} lists={[owned]} currentUser={me} onCreateTask={vi.fn()} />)
+  const placeholder = (layoutType: '1-column' | '2-column' | '3-column', slot?: 'top' | 'bottom') => {
+    render(<TaskComposer context={{ surface: 'list', listId: owned.id }} slot={slot} layoutType={layoutType} lists={[owned]} currentUser={me} onCreateTask={vi.fn()} />)
     return bar()?.getAttribute('placeholder')
   }
 
   it('the phone\'s bar says "Add a task..."', () => {
-    expect(placeholder('footer')).toBe('Add a task...')
+    expect(placeholder('1-column')).toBe('Add a task...')
   })
 
-  it('a two-column list says "Add task"', () => {
-    expect(placeholder('inline', '2-column')).toBe('Add task')
+  it('a tablet list says "Add a task..." (ADEV-1157: it stands at the foot of the column)', () => {
+    expect(placeholder('2-column', 'bottom')).toBe('Add a task...')
   })
 
   it('a three-column list names the list', () => {
-    expect(placeholder('inline', '3-column')).toBe('Add a task to Work')
+    expect(placeholder('3-column')).toBe('Add a task to Work')
+  })
+})
+
+describe('ADEV-1157 the place is core\'s', () => {
+  const owned = list({ ownerId: 'me', name: 'Work' })
+  const mount = (layoutType: '1-column' | '2-column' | '3-column', slot: 'top' | 'bottom') =>
+    render(<TaskComposer context={{ surface: 'list', listId: owned.id }} slot={slot} layoutType={layoutType} lists={[owned]} currentUser={me} onCreateTask={vi.fn()} />)
+
+  it('a tablet list draws in the bottom slot, in the flow, and not in the top one', () => {
+    const top = mount('2-column', 'top')
+    expect(top.container).toBeEmptyDOMElement()
+    top.unmount()
+    const { container } = mount('2-column', 'bottom')
+    expect(bar()).toBeTruthy()
+    expect(container.querySelector('.fixed')).toBeNull()
+  })
+
+  it('a desktop list stays on top and the phone stays pinned', () => {
+    const bottom = mount('3-column', 'bottom')
+    expect(bottom.container).toBeEmptyDOMElement()
+    bottom.unmount()
+    mount('3-column', 'top')
+    expect(bar()).toBeTruthy()
   })
 })
 
@@ -91,7 +114,7 @@ describe('ADEV-950 what follows a create is core\'s', () => {
     render(
       <TaskComposer
         context={{ surface, listId: 'a', ...(surface === 'boardColumn' ? { column: { kind: 'status', id: 'doing' } as never } : {}) }}
-        variant="inline"
+        layoutType="3-column"
         lists={lists}
         currentUser={me}
         onCreateTask={onCreateTask}

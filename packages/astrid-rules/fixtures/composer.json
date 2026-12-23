@@ -15,10 +15,10 @@
           },
           "layout": "twoColumn",
           "placeholder": {
-            "key": "tasks.addTaskShort",
+            "key": "tasks.addTaskPlaceholder",
             "listName": null
           },
-          "placement": "inline",
+          "placement": "columnFooter",
           "rows": [
             {
               "id": "who"
@@ -156,10 +156,10 @@
           },
           "layout": "twoColumn",
           "placeholder": {
-            "key": "tasks.addTaskShort",
+            "key": "tasks.addTaskPlaceholder",
             "listName": null
           },
-          "placement": "inline",
+          "placement": "columnFooter",
           "rows": [
             {
               "id": "who"
@@ -197,10 +197,10 @@
           },
           "layout": "twoColumn",
           "placeholder": {
-            "key": "tasks.addTaskShort",
+            "key": "tasks.addTaskPlaceholder",
             "listName": null
           },
-          "placement": "inline",
+          "placement": "columnFooter",
           "rows": []
         }
       },
@@ -234,10 +234,10 @@
           },
           "layout": "twoColumn",
           "placeholder": {
-            "key": "tasks.addTaskShort",
+            "key": "tasks.addTaskPlaceholder",
             "listName": null
           },
-          "placement": "inline",
+          "placement": "columnFooter",
           "rows": []
         }
       },
@@ -317,10 +317,10 @@
           },
           "layout": "twoColumn",
           "placeholder": {
-            "key": "tasks.addTaskShort",
+            "key": "tasks.addTaskPlaceholder",
             "listName": null
           },
-          "placement": "inline",
+          "placement": "columnFooter",
           "rows": [
             {
               "choices": [
@@ -387,10 +387,10 @@
           },
           "layout": "twoColumn",
           "placeholder": {
-            "key": "tasks.addTaskShort",
+            "key": "tasks.addTaskPlaceholder",
             "listName": null
           },
-          "placement": "inline",
+          "placement": "columnFooter",
           "rows": [
             {
               "id": "who"
@@ -436,10 +436,10 @@
           },
           "layout": "twoColumn",
           "placeholder": {
-            "key": "tasks.addTaskShort",
+            "key": "tasks.addTaskPlaceholder",
             "listName": null
           },
-          "placement": "inline",
+          "placement": "columnFooter",
           "rows": [
             {
               "id": "who"

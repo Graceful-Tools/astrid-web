@@ -15,9 +15,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import type { Task, TaskList } from '@/types/task'
 
-const flags = vi.hoisted(() => ({ projectMode: true }))
+const flags = vi.hoisted(() => ({ projectMode: true, ready: true }))
 vi.mock('@/contexts/feature-flag-context', () => ({
-  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_mode' && flags.projectMode }),
+  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_mode' && flags.projectMode, isReady: flags.ready }),
 }))
 
 const capabilities = vi.hoisted(() => ({ projectMode: true }))
@@ -312,6 +312,33 @@ describe('ProjectBoardHost gating (AWTD-1660)', () => {
     function Probe() { seen = useSelectedProjectId(); return null }
     render(<Probe />)
     expect(seen).toBeNull()
+  })
+
+  it('ADEV-1084: keeps the selection while the flags have not loaded, then draws the board', async () => {
+    flags.projectMode = false
+    flags.ready = false
+    setSelectedProjectId('p1')
+    const view = renderHost()
+    await act(async () => {})
+    // Projects are in, flags are not: the board must not be given up on yet.
+    const { useSelectedProjectId } = await import('@/hooks/use-selected-project')
+    let seen: string | null = 'unset'
+    function Probe() { seen = useSelectedProjectId(); return null }
+    render(<Probe />)
+    expect(seen).toBe('p1')
+    flags.projectMode = true
+    flags.ready = true
+    view.rerender(<ProjectBoardHost lists={lists} tasks={[]} onUpdateTask={vi.fn()} onCreateTask={vi.fn(async () => null)} />)
+    expect(await screen.findByTestId('project-board')).toBeInTheDocument()
+  })
+
+  it('ADEV-1084: projects that land between the first render and its effects do not close the selection', async () => {
+    const client = await import('@/lib/client-projects')
+    // The first render sees no projects; by the time effects run another caller has loaded them.
+    vi.mocked(client.peekLoadedProjects).mockReturnValueOnce(null)
+    setSelectedProjectId('p1')
+    renderHost()
+    expect(await screen.findByTestId('project-board')).toBeInTheDocument()
   })
 
   it('a project that is not one of theirs closes the selection', async () => {

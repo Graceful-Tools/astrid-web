@@ -1,5 +1,6 @@
 /* Light Theme Variables */
 .light {
+  color-scheme: light;
   /* Background colors */
   --theme-bg-primary: var(--astrid-bg-primary);
   --theme-bg-secondary: var(--astrid-bg-secondary);
@@ -202,11 +203,9 @@
   border-top: 1px solid rgba(var(--theme-border), 0.8);
 }
 
-/* Mobile sidebar: Glass material */
+/* Phone and tablet sidebar: the page colour, as in the apps (ADEV-1116) */
 .light .app-sidebar-mobile {
-  background-color: rgba(var(--theme-bg-tertiary), 0.9);
-  backdrop-filter: blur(24px);
-  -webkit-backdrop-filter: blur(24px);
+  background-color: rgb(var(--theme-bg-primary));
 }
 
 /* List badges: Translucent on glass */

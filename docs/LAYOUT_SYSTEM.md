@@ -6,6 +6,23 @@ This document describes the unified layout detection system used throughout the 
 
 The layout system provides consistent device and viewport-based UI adaptations across all components. It replaces the previous ad-hoc mobile/desktop detection with a clear, unified approach.
 
+## One size-class definition (ADEV-1021, ADEV-1033)
+
+**The width alone picks the layout, and the thresholds are core's** (`layout.size-class-regular-min-width`
+744 and `-wide-min-width` 1100, read through `lib/design/layout-tokens.ts`). The user agent never does.
+So there are three layout types: `mobile-1-column` (compact), `tablet-2-column` (regular) and
+`computer-3-column` (wide). The older per-device names in the sections below (`computer-1-column`,
+`computer-2-column`, `tablet-3-column`) and the 910 px breakpoint are gone; read each as the size
+class it matches.
+
+**Touch gestures and pull-to-refresh go by the pointer**, not the layout and not the user agent:
+`isCoarsePointer()` (`@media (pointer: coarse)`). A narrowed desktop window gets the compact layout
+and no phone gestures; a desktop-width iPad gets the wide layout and its gestures.
+
+A media query cannot read a custom property, so `styles/components.css` writes the literals
+(`max-width: 743px`, `min-width: 1100px`); `tests/lib/size-class-and-timing-adev-1033.test.ts` holds
+them to the tokens.
+
 ## Layout Types
 
 ### Mobile Devices
@@ -45,12 +62,9 @@ The layout system provides consistent device and viewport-based UI adaptations a
 
 | Layout Type | Width Range | Device Examples |
 |-------------|-------------|-----------------|
-| mobile-1-column | < 910px | iPhone, Android phones |
-| tablet-2-column | < 1100px | iPad portrait |
-| tablet-3-column | ≥ 1100px | iPad landscape |
-| computer-1-column | < 910px | Narrow desktop window |
-| computer-2-column | 910-1100px | Standard desktop |
-| computer-3-column | ≥ 1100px | Wide desktop |
+| mobile-1-column | < 744px | iPhone, Android phones, a narrow desktop window |
+| tablet-2-column | 744-1099px | iPad portrait, a medium desktop window |
+| computer-3-column | ≥ 1100px | iPad landscape, a wide desktop window |
 
 ## Key Behaviors by Layout
 

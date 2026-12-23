@@ -23,6 +23,9 @@ interface SwipeOptions {
   // use edgeThreshold instead of threshold for easier back navigation
   edgeZone?: number
   edgeThreshold?: number
+  // Core's pop rule for an edge swipe back: commit past `fraction` of the screen width, or at
+  // `velocity` px/s. When set it replaces edgeThreshold for rightward edge swipes.
+  edgeCommit?: { fraction: number; velocity: number }
 }
 
 export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
@@ -32,11 +35,13 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     trackTouch = true,
     edgeZone = 20,
     edgeThreshold = 30,
+    edgeCommit,
   } = options
 
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   const touchEndRef = useRef<{ x: number; y: number } | null>(null)
   const isEdgeSwipeRef = useRef(false)
+  const touchStartTimeRef = useRef(0)
 
   const onTouchStart = useCallback((e: React.TouchEvent) => {
     if (!trackTouch) return
@@ -57,6 +62,7 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     }
     // Detect if swipe started from left edge (iOS-style edge swipe)
     isEdgeSwipeRef.current = isEdge
+    touchStartTimeRef.current = e.timeStamp
   }, [trackTouch, edgeZone])
 
   const onTouchMove = useCallback((e: React.TouchEvent) => {
@@ -107,12 +113,17 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     const absDeltaY = Math.abs(deltaY)
 
     // Use lower threshold for edge swipes (iOS-style back gesture)
-    const effectiveThreshold = isEdgeSwipeRef.current && deltaX > 0 ? edgeThreshold : threshold
+    const isEdgeBack = isEdgeSwipeRef.current && deltaX > 0
+    const effectiveThreshold = isEdgeBack ? edgeThreshold : threshold
+    const elapsedSec = Math.max((e.timeStamp - touchStartTimeRef.current) / 1000, 0.001)
+    const edgeCommitted = isEdgeBack && edgeCommit
+      ? deltaX >= edgeCommit.fraction * window.innerWidth || deltaX / elapsedSec >= edgeCommit.velocity
+      : null
 
     let swipeDetected = false
 
     // Determine if this is a horizontal or vertical swipe
-    if (absDeltaX > absDeltaY && absDeltaX > effectiveThreshold) {
+    if (absDeltaX > absDeltaY && (edgeCommitted ?? absDeltaX > effectiveThreshold)) {
       // Horizontal swipe
       swipeDetected = true
       if (deltaX > 0) {
@@ -143,7 +154,7 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     touchStartRef.current = null
     touchEndRef.current = null
     isEdgeSwipeRef.current = false
-  }, [trackTouch, threshold, edgeThreshold, handlers])
+  }, [trackTouch, threshold, edgeThreshold, edgeCommit, handlers])
 
   // Safari fires touchcancel instead of touchend when it takes over a gesture. Without this the
   // drag feedback is stranded part-way and the stale start point survives (ADEV-746).

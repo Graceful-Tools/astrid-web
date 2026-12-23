@@ -8,10 +8,7 @@
  */
 import React from "react"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { LONG_PRESS_MS } from "@/lib/touch-timing"
-
-/** A finger that drifts further than this is scrolling, not pressing. */
-const MOVE_TOLERANCE_PX = 10
+import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@/lib/touch-timing"
 
 type Point = { x: number; y: number }
 
@@ -56,7 +53,7 @@ export function SidebarContextMenu({ items, children, ...rest }: SidebarContextM
       }}
       onPointerMove={event => {
         const start = pressStart.current
-        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > MOVE_TOLERANCE_PX) cancelPress()
+        if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > LONG_PRESS_SLOP_PX) cancelPress()
       }}
       onPointerUp={cancelPress}
       onPointerCancel={cancelPress}

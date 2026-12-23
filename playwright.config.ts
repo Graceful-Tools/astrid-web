@@ -30,6 +30,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'panel-animations',
   'mobile-board-column-centring',
   'mobile-board-swipe',
+  'mobile-row-swipe',
   'mobile-pull-to-refresh',
   'sidebar-settings',
   'sidebar-alignment',
@@ -183,7 +184,7 @@ export default defineConfig({
     // computer-3-column is covered by the chromium project above.
     {
       name: 'computer-1-column',
-      use: { ...devices['Desktop Chrome'], viewport: { width: 800, height: 900 } },
+      use: { ...devices['Desktop Chrome'], viewport: { width: 700, height: 900 } },
       testMatch: /layout-regression\.spec\.ts/,
     },
     {

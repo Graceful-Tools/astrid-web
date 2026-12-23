@@ -158,15 +158,21 @@ describe("ADEV-1009: the list header draws core's surfaceHeader by id", () => {
     expect(onTaskViewModeChange).toHaveBeenCalledWith('board')
   })
 
-  it('with the messages hidden the rotator steps list -> messages and a tap shows the pane', () => {
+  it('ADEV-1160: with the messages hidden their own icon shows them, and the rotator stays list/board', () => {
     act(() => setChatPaneCollapsed(true))
     render(<MainContent {...props({ hasProjectBoard: false })} />)
-    const rotator = screen.getByTestId('header-view-rotator')
-    expect(rotator.getAttribute('data-next')).toBe('messages')
-    // The separate "show messages" icon is gone: the rotator is the one control.
-    expect(screen.getAllByRole('button', { name: /show messages/i })).toEqual([rotator])
-    fireEvent.click(rotator)
+    expect(screen.queryByTestId('header-view-rotator')).toBeNull()
+    const show = screen.getByTestId('header-show-messages')
+    expect(screen.getAllByRole('button', { name: /show messages/i })).toEqual([show])
+    fireEvent.click(show)
     expect(localStorage.getItem('astrid.chatPaneCollapsed')).toBe('0')
+  })
+
+  it('ADEV-1160: on a board with the messages hidden the rotator opens the list, not messages', () => {
+    act(() => setChatPaneCollapsed(true))
+    render(<MainContent {...props({ taskViewMode: 'board' })} />)
+    expect(screen.getByTestId('header-view-rotator').getAttribute('data-next')).toBe('list')
+    expect(screen.getByTestId('header-show-messages')).toBeTruthy()
   })
 
   it('a list with no board and its messages beside it has no rotator', () => {

@@ -21,6 +21,7 @@
     "skipToContent": "본문으로 건너뛰기",
     "goHome": "홈으로 이동",
     "hideSidebar": "사이드바 숨기기",
+    "openMenu": "메뉴 열기",
     "showSidebar": "사이드바 표시",
     "hideMessages": "메시지 숨기기",
     "showMessages": "메시지 표시",
@@ -294,7 +295,7 @@
       "completedOn": "{date}에 완료",
       "completedPill": "✓ {date}",
       "attentionLabel": "확인이 필요함",
-      "attentionAgentStalled": "에이전트가 완료하지 못하고 멈춤 · {age}",
+      "attentionAgentStalled": "에이전트가 작업을 끝내지 못함",
       "attentionAgentWakeCapped": "에이전트들이 서로를 계속 깨움 · {age}",
       "attentionAgentQuestion": "새 질문",
       "attentionWaitingOnYou": "회원님을 기다리는 중 · {age}",
@@ -564,6 +565,7 @@
   "time": {
     "today": "오늘",
     "tomorrow": "내일",
+    "inThreeDays": "3일 후",
     "yesterday": "어제",
     "thisWeek": "이번 주",
     "nextWeek": "다음 주",
@@ -1843,7 +1845,11 @@
     "hub": {
       "helpDescription": "문제 해결 가이드 및 지원팀 문의",
       "refreshDescription": "캐시를 지우고 최신 데이터를 다시 불러오기",
-      "signOutDescription": "계정에서 로그아웃"
+      "signOutDescription": "계정에서 로그아웃",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

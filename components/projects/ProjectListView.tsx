@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button"
 import { TaskComposer } from "@/components/TaskComposer"
 import { TaskRow } from "@/components/TaskManager/MainContent/TaskRow"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
+import { useLayoutType } from "@/hooks/use-layout-type"
 import { useTranslations } from "@/lib/i18n/client"
 import type { QuickAddListPicker } from "@/lib/quick-add"
 import type { ProjectViewGroup } from "@/lib/project-view"
@@ -45,6 +46,8 @@ interface ProjectListViewProps {
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   onUpdateTask: (task: Task) => void
   onCopyTask?: (taskId: string, targetListId?: string, includeComments?: boolean) => Promise<void>
+  /** What a full swipe on a row performs (ADEV-1089); absent, the rows have no swipe. */
+  onDeleteTask?: (taskId: string) => void | Promise<void>
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
 }
 
@@ -70,6 +73,7 @@ export function ProjectListView({
   onOpenTask,
   onUpdateTask,
   onCopyTask,
+  onDeleteTask,
   onCreateTask,
 }: ProjectListViewProps) {
   const byId = React.useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks])
@@ -103,20 +107,25 @@ export function ProjectListView({
     handleTaskDragLeaveTask: noop,
     handleTaskDragEnd: noop,
     handleUpdateTask: onUpdateTask,
+    handleDeleteTask: onDeleteTask,
   })
 
-  const composer = (
-    <div data-testid="project-list-composer" className={isOneColumn ? undefined : "px-4 py-5 theme-border border-b"}>
-      <TaskComposer
-        context={{ surface: "project", projectId, listId: newTaskListId ?? undefined }}
-        variant={isOneColumn ? "footer" : "inline"}
-        lists={lists}
-        listPicker={listPicker}
-        currentUser={currentUser}
-        className="w-full"
-        onCreateTask={onCreateTask}
-      />
-    </div>
+  // Where the bar stands is core's `placement` (ADEV-1157): a tablet's `columnFooter` is below the list.
+  const viewportLayout = useLayoutType()
+  const layoutType = isOneColumn ? "1-column" : viewportLayout === "1-column" ? "2-column" : viewportLayout
+  const composer = (slot: "top" | "bottom") => (
+    <TaskComposer
+      context={{ surface: "project", projectId, listId: newTaskListId ?? undefined }}
+      slot={slot}
+      rowTestId="project-list-composer"
+      rowClassName={isOneColumn ? undefined : "px-4 py-5 theme-border border-b"}
+      layoutType={layoutType}
+      lists={lists}
+      listPicker={listPicker}
+      currentUser={currentUser}
+      className="w-full"
+      onCreateTask={onCreateTask}
+    />
   )
 
   const renderRow = (taskId: string, group: ProjectViewGroup) => {
@@ -149,7 +158,7 @@ export function ProjectListView({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="project-list-view">
-      {!isOneColumn && composer}
+      {!isOneColumn && composer("top")}
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide task-list-container">
         <div className={isOneColumn ? "px-2 pb-60 pt-2" : "p-4"}>
           {groups.map(group => {
@@ -180,7 +189,7 @@ export function ProjectListView({
           )}
         </div>
       </div>
-      {isOneColumn && composer}
+      {isOneColumn ? composer("top") : composer("bottom")}
     </div>
   )
 }

@@ -21,6 +21,7 @@
     "skipToContent": "跳到内容",
     "goHome": "返回首页",
     "hideSidebar": "隐藏侧边栏",
+    "openMenu": "打开菜单",
     "showSidebar": "显示侧边栏",
     "hideMessages": "隐藏消息",
     "showMessages": "显示消息",
@@ -294,7 +295,7 @@
       "completedOn": "完成于 {date}",
       "completedPill": "✓ {date}",
       "attentionLabel": "需要你处理",
-      "attentionAgentStalled": "代理未完成就停止了 · {age}",
+      "attentionAgentStalled": "代理未完成任务",
       "attentionAgentWakeCapped": "代理不断互相唤醒 · {age}",
       "attentionAgentQuestion": "新问题",
       "attentionWaitingOnYou": "等待您处理 · {age}",
@@ -564,6 +565,7 @@
   "time": {
     "today": "今天",
     "tomorrow": "明天",
+    "inThreeDays": "3天后",
     "yesterday": "昨天",
     "thisWeek": "本周",
     "nextWeek": "下周",
@@ -1843,7 +1845,11 @@
     "hub": {
       "helpDescription": "故障排查指南与联系支持",
       "refreshDescription": "清除缓存并重新加载最新数据",
-      "signOutDescription": "退出你的账户"
+      "signOutDescription": "退出你的账户",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

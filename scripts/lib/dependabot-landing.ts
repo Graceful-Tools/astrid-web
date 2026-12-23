@@ -233,6 +233,32 @@ export function dependabotGhToken(
   return env.ASTRID_SIBLING_GH_TOKEN || null
 }
 
+/**
+ * ADEV-1129: `mergeStateStatus` depends on who asks. The job token cannot merge a `.github/`
+ * change, so GitHub answers BLOCKED for it where the lander token's read is CLEAN (#1437 sat
+ * "approved but BLOCKED" through every ship run). True when the token that merges `pr` is not the
+ * one that listed it, so the state must be re-read with the merging token before deciding.
+ */
+export function mergeTokenDiffersFromRead(
+  repo: string,
+  env: Record<string, string | undefined>,
+  pr: Pick<DependabotPullRequest, 'files'>,
+): boolean {
+  const mergeToken = dependabotGhToken(repo, env, pr)
+  return mergeToken !== null && mergeToken !== dependabotGhToken(repo, env)
+}
+
+/**
+ * ADEV-1129: where an approved PR's task waits until the ship bot can land it. A worker can only
+ * release a task it cannot act on, and two releases hand it to Jon, so it is the board owner's, in
+ * Doing: the claim never offers it (it is assigned to a person, and not Ready, so the merge-card
+ * return leaves it alone), and the owner's tap still counts for the landing check.
+ */
+export function approvedWaitHandover(task: { lists?: Array<{ ownerId?: string | null }> }): { assigneeId: string; statusRole: 'doing' } | null {
+  const owner = (task.lists ?? []).map(list => list.ownerId).find((id): id is string => Boolean(id))
+  return owner ? { assigneeId: owner, statusRole: 'doing' } : null
+}
+
 /** The title prefix that finds a PR's board task again. `repo` is `owner/name`. */
 export function dependabotTaskKey(repo: string, number: number): string {
   return `[dependabot] ${repo.split('/').pop()}#${number}:`

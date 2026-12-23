@@ -21,6 +21,7 @@
     "skipToContent": "Перейти к содержимому",
     "goHome": "На главную",
     "hideSidebar": "Скрыть боковую панель",
+    "openMenu": "Открыть меню",
     "showSidebar": "Показать боковую панель",
     "hideMessages": "Скрыть сообщения",
     "showMessages": "Показать сообщения",
@@ -294,7 +295,7 @@
       "completedOn": "Выполнено {date}",
       "completedPill": "✓ {date}",
       "attentionLabel": "Нужно ваше участие",
-      "attentionAgentStalled": "Агент остановился, не закончив · {age}",
+      "attentionAgentStalled": "Агент не завершил задачу",
       "attentionAgentWakeCapped": "Агенты будили друг друга · {age}",
       "attentionAgentQuestion": "Новый вопрос",
       "attentionWaitingOnYou": "Ждёт вас · {age}",
@@ -564,6 +565,7 @@
   "time": {
     "today": "Сегодня",
     "tomorrow": "Завтра",
+    "inThreeDays": "Через 3 дня",
     "yesterday": "Вчера",
     "thisWeek": "На этой неделе",
     "nextWeek": "На следующей неделе",
@@ -1843,7 +1845,11 @@
     "hub": {
       "helpDescription": "Руководства по устранению неполадок и связь с поддержкой",
       "refreshDescription": "Очистить кэш и загрузить свежие данные",
-      "signOutDescription": "Выйти из своей учётной записи"
+      "signOutDescription": "Выйти из своей учётной записи",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

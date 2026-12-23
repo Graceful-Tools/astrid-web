@@ -148,6 +148,13 @@ last queue check and the likely fix, and updates that task while the stall lasts
 completes itself once the worker claims again. A board with no eligible Ready work is idle and
 never alerts. Rules: `scripts/lib/fleet-heartbeat.ts`.
 
+**Ready work with no run for 30 minutes sends one wake (ADEV-1096).** The five-minute
+waiting-settle cron (not a GitHub schedule) checks each wake-enrolled board: Ready tasks a cloud run
+can take (`[core]` and NEEDS-MAC work excluded) that have waited 30 minutes with no queue check or
+claim on the board get ONE `astrid-wake` (mailbox `any`, reason `stalled`). If no run starts within
+10 more minutes it files ONE "Worker stalled: Cloud (agent-run.yml)" task. A later run ends the
+episode. Rules and tests: `services/stalled-ready-wake.service.ts`.
+
 **Unattended machines push as the Astrid Agent Coder app, not a person (ADEV-563, Jon 2026-12-05).**
 The second Mac and the PC hold the coder app's key in the OS keystore (Keychain item
 `astrid-agent-coder-key`, Credential Manager entry of the same name, plus `astrid-agent-coder-app-id`),
@@ -407,6 +414,15 @@ It takes the same working-tree lock as every session (`scripts/fixall-session.ts
 Mac awake with `caffeinate -w <claude pid>`. `cc.astrid.user-feedback` (the daily intake,
 `npm run feedback:pull`) moved into the same setup. The old general loop,
 `cc.astrid.fixall-web`, is `install-default: skip`, so `install.sh` cannot bring it back.
+
+**No web build on this Mac for a landing sweep (ADEV-1144).** The Mac also runs iOS CI, and on
+2026-12-23 a loop's `npm run predeploy` beside a CI job took it to load 75 on 8 cores. The
+sweep lands through `agent-ship.yml`, whose GitHub-hosted runners run the gates; the loop's
+prompt forbids `predeploy` / `build:next` for it. Only `[mac]` / `needs-mac` and `LONG-RUN`
+work, which a cloud run cannot do, may build here. The loop also **skips its tick**
+(`RESULT: SKIPPED — a GitHub Actions job (Runner.Worker) is running`) while a Runner.Worker
+process exists (`scripts/lib/runner-busy.sh`, covered by `tests/rules/launchd-second-mac.test.ts`).
+The script keeps one `cleanup` trap for the machine lock, the tree lock and the heartbeat.
 
 **Landing goes through the GitHub ship workflow, not local production credentials.** This Mac's
 `.env.local` is **dev-only**: no `DATABASE_URL_DIRECT`, no Vercel token, no production keys. A

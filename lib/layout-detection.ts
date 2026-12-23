@@ -5,13 +5,19 @@
  * used throughout the application to determine optimal UI layouts.
  */
 
+import { sizeClassForWidth, type SizeClass } from '@/lib/design/layout-tokens'
+
+/** One per size class (core's `layout.size-class`): width decides it, never the user agent. */
 export type LayoutType =
-  | 'mobile-1-column'    // iPhone/Android phone
-  | 'tablet-2-column'    // iPad portrait
-  | 'tablet-3-column'    // iPad landscape
-  | 'computer-1-column'  // Desktop narrow window
-  | 'computer-2-column'  // Desktop medium window
-  | 'computer-3-column'  // Desktop wide window
+  | 'mobile-1-column'    // compact: under the regular threshold
+  | 'tablet-2-column'    // regular: from the regular threshold up to the wide one
+  | 'computer-3-column'  // wide: from the wide threshold up
+
+const LAYOUT_TYPE_BY_SIZE_CLASS: Record<SizeClass, LayoutType> = {
+  compact: 'mobile-1-column',
+  regular: 'tablet-2-column',
+  wide: 'computer-3-column',
+}
 
 export type DeviceType = 'mobile' | 'tablet' | 'computer'
 export type ColumnCount = 1 | 2 | 3
@@ -27,6 +33,17 @@ export function isMobileDevice(): boolean {
     window.navigator.userAgent.includes('Android') ||
     /iPhone|iPod/.test(window.navigator.userAgent)
   )
+}
+
+/**
+ * Whether the primary pointer is a finger, as `@media (pointer: coarse)` decides it. Touch
+ * gestures (swipe back, pull-to-refresh, touch drag) go by this, never by the user agent or the
+ * width (ADEV-1021, EXCEPTIONS.md W1): a narrowed desktop window has the compact layout and no
+ * finger, and a desktop-width iPad has a finger and the wide layout.
+ */
+export function isCoarsePointer(): boolean {
+  if (typeof window === 'undefined') return false
+  return window.matchMedia?.('(pointer: coarse)').matches === true
 }
 
 /**
@@ -48,36 +65,14 @@ export function getWindowWidth(): number {
   return typeof window !== 'undefined' ? window.innerWidth : 1200
 }
 
-/**
- * Determine the current layout type based on device and window size.
- *
- * Order matters: iPad must be checked BEFORE mobile, because every iPad
- * Safari user agent contains the substring "Mobile/..." (Apple's convention),
- * which makes isMobileDevice() match. If we let the mobile branch run first,
- * iPad-portrait users land in mobile-1-column even though they should see
- * tablet-2-column.
- */
+/** The layout a window of this width shows (ADEV-1021): core's size class, nothing else. */
+export function layoutTypeForWidth(width: number): LayoutType {
+  return LAYOUT_TYPE_BY_SIZE_CLASS[sizeClassForWidth(width)]
+}
+
+/** The current layout type, from the window width alone. */
 export function getLayoutType(): LayoutType {
-  const width = getWindowWidth()
-  const isMobile = isMobileDevice()
-  const isIPad = isIPadDevice()
-
-  if (isIPad && width >= 1100) {
-    return 'tablet-3-column'
-  } else if (isIPad) {
-    return 'tablet-2-column'
-  } else if (isMobile && width < 910) {
-    return 'mobile-1-column'
-  } else if (!isMobile && width < 910) {
-    return 'computer-1-column'
-  } else if (!isMobile && width >= 910 && width < 1100) {
-    return 'computer-2-column'
-  } else if (!isMobile && width >= 1100) {
-    return 'computer-3-column'
-  }
-
-  // Fallback
-  return 'computer-2-column'
+  return layoutTypeForWidth(getWindowWidth())
 }
 
 /**
@@ -128,10 +123,7 @@ export function is3ColumnView(layoutType?: LayoutType): boolean {
  */
 export function shouldShowHamburgerMenu(layoutType?: LayoutType): boolean {
   const layout = layoutType || getLayoutType()
-  return layout === 'mobile-1-column' ||
-         layout === 'computer-1-column' ||
-         layout === 'computer-2-column' ||
-         layout === 'tablet-2-column'
+  return layout !== 'computer-3-column'
 }
 
 // ===== MOBILE FORM INTERACTION HELPERS =====

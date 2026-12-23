@@ -9,6 +9,7 @@
 
 import { BRAND } from '@/lib/brand/config'
 import { useEffect, useRef, useState } from "react"
+import { COPY_FEEDBACK_MS } from "@/lib/touch-timing"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { OAuthAppManager } from "@/components/oauth-app-manager"
@@ -70,7 +71,7 @@ function OpenApiIntegration() {
       await navigator.clipboard.writeText(value)
       setCopiedField(field)
       toast.success(t("common.copiedToClipboard"))
-      setTimeout(() => setCopiedField(null), 2000)
+      setTimeout(() => setCopiedField(null), COPY_FEEDBACK_MS)
     } catch (error) {
       console.error("Failed to copy", error)
       toast.error(t("common.unableToCopy"))

@@ -62,6 +62,15 @@ describe('the fixture set', () => {
     expect(new Set(UITEST_FIXTURE_TASKS.map(t => t.priority)).size).toBeGreaterThan(1)
   })
 
+  // ADEV-1124: "high priority" was seeded as 4, which no client has; both drew the "no priority" box.
+  it('ADEV-1124: seeds only priorities on the 0–3 scale', () => {
+    for (const task of UITEST_FIXTURE_TASKS) {
+      expect(Number.isInteger(task.priority)).toBe(true)
+      expect(task.priority).toBeGreaterThanOrEqual(0)
+      expect(task.priority).toBeLessThanOrEqual(3)
+    }
+  })
+
   // If one of these ever appears on a real board, the seeder was pointed somewhere it should
   // not have been — that has to be recognisable without checking ids.
   it('uses obviously synthetic titles', () => {

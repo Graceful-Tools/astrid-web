@@ -2,6 +2,7 @@
 
 import { BRAND } from '@/lib/brand/config'
 import { useState, useEffect, useCallback } from "react"
+import { COPY_FEEDBACK_MS } from "@/lib/touch-timing"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -205,7 +206,7 @@ export function WebhookSettingsManager() {
     if (newSecret) {
       await navigator.clipboard.writeText(newSecret)
       setCopied(true)
-      setTimeout(() => setCopied(false), 2000)
+      setTimeout(() => setCopied(false), COPY_FEEDBACK_MS)
     }
   }
 

@@ -7,15 +7,15 @@ import {
   LazyListEmptyState,
   LazyListSettingsHost,
   LazyProjectStatusBoard,
+  LazyVirtualizedTaskList,
 } from "@/components/TaskManager/lazy-panels"
 import { useLayoutType } from "@/hooks/use-layout-type"
 import { TaskComposer } from "../../TaskComposer"
-import { getDeviceType, isIPadDevice, isMobilePhoneDevice, isTouchDevice } from "@/lib/layout-detection"
+import { getColumnCount, isCoarsePointer, isIPadDevice, isTouchDevice } from "@/lib/layout-detection"
 import { taskDragCapability } from "@/lib/touch-drag-sort"
 import { PROMOTE_DROP_TARGET_ID } from "@/lib/subtask-promotion"
 import { useMobileDragSort } from "@/hooks/use-mobile-drag-sort"
 import { TaskRow } from "./TaskRow"
-import { VirtualizedTaskList } from "./VirtualizedTaskList"
 import { shouldVirtualizeTaskList } from "@/lib/virtualize-task-list"
 import { useTaskRowController } from "@/hooks/task-manager/useTaskRowController"
 import { taskAreaPositionClasses } from '@/lib/task-area-position-classes'
@@ -142,7 +142,7 @@ interface MainContentProps {
   handleSaveListDescription: () => Promise<void>
   handleLeaveList: (list: TaskList, isOwnerLeaving?: boolean) => Promise<void>
   handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: import("@/lib/selection").ClickModifiers) => Promise<void>
-  handleUpdateTask: (task: Task) => void
+  handleUpdateTask: (task: Task) => void; handleDeleteTask?: (taskId: string) => void | Promise<void>
   handleToggleTaskComplete: (taskId: string) => Promise<void>
   handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[]; dueDateTime?: Date | null }) => Promise<string | null>
   handleCreateNewTask: () => void
@@ -185,7 +185,6 @@ interface MainContentProps {
 export function MainContent({
   isMobile,
   mobileView,
-  isMobileTaskDetailClosing,
   columnCount,
   selectedListId,
   lists,
@@ -230,7 +229,7 @@ export function MainContent({
   handleSaveListDescription,
   handleLeaveList,
   handleTaskClick,
-  handleUpdateTask,
+  handleUpdateTask, handleDeleteTask,
   handleToggleTaskComplete,
   handleQuickCreateTask,
   handleCreateNewTask,
@@ -277,7 +276,7 @@ export function MainContent({
   const taskListContainerRef = React.useRef<HTMLDivElement | null>(null)
   const scrollContainerRef = React.useRef<HTMLDivElement | null>(null)
   const savedScrollPositionRef = React.useRef<number>(0)
-  const isTouchManualSort = React.useMemo(() => isMobile && isMobilePhoneDevice(), [isMobile])
+  const isTouchManualSort = React.useMemo(() => isMobile && isCoarsePointer(), [isMobile])
   /*
    * Which drag mechanisms this device can actually drive (see
    * lib/touch-drag-sort.ts). A tablet gets BOTH: the finger needs the touch
@@ -288,11 +287,11 @@ export function MainContent({
     () =>
       taskDragCapability({
         isMobileLayout: Boolean(isMobile),
-        hasPhoneUserAgent: isMobilePhoneDevice(),
-        // No argument: getDeviceType resolves the layout itself. The
-        // useLayoutType() value is a DIFFERENT LayoutType union from this
-        // module's, so passing it through would be a coincidence of names.
-        isTablet: getDeviceType() === 'tablet',
+        hasPhoneUserAgent: isCoarsePointer(),
+        // Regular or wide: a finger on a window that fits two panes. No argument:
+        // getColumnCount resolves the layout itself. The useLayoutType() value is a
+        // DIFFERENT LayoutType union from this module's.
+        isTablet: getColumnCount() >= 2,
         hasTouch: isTouchDevice(),
       }),
     [isMobile, layoutType],
@@ -397,9 +396,6 @@ export function MainContent({
     </div>
   ), [isMobile])
 
-  // Calculate parallax state for mobile transitions
-  const isShowingTaskDetail = isMobile && mobileView === 'task' && !isMobileTaskDetailClosing
-
   // Get the current list for dialog context
   const currentListForDialog = lists.find(l => l.id === selectedListId)
 
@@ -425,7 +421,7 @@ export function MainContent({
     handleTaskDragHover,
     handleTaskDragLeaveTask,
     handleTaskDragEnd,
-    handleUpdateTask,
+    handleUpdateTask, handleDeleteTask,
   })
 
   const { board: boardRowContext, statusSource: boardStatusSource } = useBoardRowContext(lists, selectedListId)
@@ -487,10 +483,12 @@ export function MainContent({
   // desktop layouts get task creation. Commit bdb5f40 hid the whole 3-col header
   // block in 2-column to de-dupe the list title, which also removed this input.
   // The composer decides whether this person adds here or only copies the list (ADEV-946).
-  const renderAddTaskInput = () => (
+  // Core's `placement` picks the slot (ADEV-1157): the tablet's `columnFooter` is below the scroll area.
+  const renderAddTaskInput = (slot: 'top' | 'bottom' = 'top', rowClassName?: string) => (
     <TaskComposer
       context={{ surface: 'list', listId: selectedListId }}
-      variant="inline"
+      slot={slot}
+      rowClassName={rowClassName}
       layoutType={layoutType}
       lists={lists}
       listMetadata={listMetadata}
@@ -524,14 +522,6 @@ export function MainContent({
         // Mobile: offset for floating header (header height + margin)
         top: isMobile ? '0px' : undefined,
         marginRight: !isMobile && isIPadDevice() ? '16px' : undefined,
-        // Parallax effect: slight shift and scale when task detail is open
-        ...(isMobile && {
-          transform: isShowingTaskDetail
-            ? 'translateX(-15%) scale(0.95)'  // Parallax: subtle shift left + scale down
-            : 'translateX(0) scale(1)',        // Normal: centered and full size
-          opacity: isShowingTaskDetail ? 0.7 : 1,
-          transformOrigin: 'left center',
-        }),
       }}>
         <div
           className={`relative px-4 py-5 theme-border border-b ${is3Column ? 'block' : 'hidden'}`}
@@ -686,11 +676,8 @@ export function MainContent({
             2-column (its list title/gear are shown by TaskManagerHeader), which
             also hid task creation — TaskManagerHeader has no add-task input.
             Render it here so 2-column can add tasks. */}
-        {is2Column && !isSearchActive && !(hasProjectBoard && taskViewMode === 'board') && (
-          <div className="px-4 py-5 theme-border border-b">
-            {renderAddTaskInput()}
-          </div>
-        )}
+        {is2Column && !isSearchActive && !(hasProjectBoard && taskViewMode === 'board') &&
+          renderAddTaskInput('top', 'px-4 py-5 theme-border border-b')}
 
         {recentlyChangedList && !(isMobile && mobileView === 'list') ? (
           // Show blank task rows during list transitions using expected count
@@ -833,7 +820,7 @@ export function MainContent({
                   </div>
                 )}
                 {shouldVirtualizeTaskList(finalFilteredTasks.length, manualSortActive) ? (
-                  <VirtualizedTaskList
+                  <LazyVirtualizedTaskList
                     tasks={finalFilteredTasks}
                     scrollElementRef={scrollContainerRef}
                     renderRow={renderTaskRow}
@@ -883,6 +870,7 @@ export function MainContent({
             </div>
           </div>
         )}
+        {is2Column && !isSearchActive && !(hasProjectBoard && taskViewMode === 'board') && renderAddTaskInput('bottom')}
       </div>
 
       {/* List settings — the host for every layout but 3-column (see above). */}

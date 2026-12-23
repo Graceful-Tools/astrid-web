@@ -66,12 +66,14 @@ describe('ADEV-836 sidebar matches iOS', () => {
     expect(block).toContain('<Pill')
   })
 
-  it('S6: section headers are upper-case caption1, secondary', () => {
+  it('S6: section headers are caption1, secondary, as written at every size class, as the Mac is (ADEV-1139)', () => {
+    const css = readFileSync(join(process.cwd(), 'styles/components.css'), 'utf8')
+    expect(css).not.toMatch(/\.sidebar-section-title\s*\{[^}]*text-transform/)
     expect(sidebarSource).not.toContain('text-caption2 font-medium opacity-50')
     expect(sidebarSource.match(/\$\{SECTION_HEADER\}|SECTION_HEADER/g)!.length).toBeGreaterThanOrEqual(5)
     // One shared constant, so project names wear it too (ADEV-893).
     expect(readFileSync(join(process.cwd(), 'components/TaskManager/Sidebar/SidebarIconColumn.tsx'), 'utf8'))
-      .toContain('text-caption1 font-medium text-theme-secondary uppercase')
+      .toContain('text-caption1 font-medium text-theme-secondary sidebar-section-title')
     expect(readFileSync(join(process.cwd(), 'components/TaskManager/Sidebar/ProjectsSection.tsx'), 'utf8'))
       .toContain('SIDEBAR_SECTION_HEADER')
   })
@@ -82,6 +84,17 @@ describe('ADEV-836 sidebar matches iOS', () => {
     expect(footer).toContain('w-10 h-10 rounded-full')
     expect(sidebarSource).toContain("onNavigateSettings('account')")
     expect(footer).toContain('data-testid="sidebar-gear"')
+  })
+})
+
+describe('ADEV-1112 item 6: shared-list mark', () => {
+  const shared = { ...list, listMembers: [{ userId: 'a', role: 'member' }, { userId: 'b', role: 'member' }] } as never
+  it('is drawn on the wide layout and not on phone or tablet', () => {
+    const wide = render(<ListItem list={shared} selectedListId="x" isMobile={false} taskCount={1} onClick={vi.fn()} />)
+    const wideIcons = wide.container.querySelectorAll('svg').length
+    wide.unmount()
+    const compact = render(<ListItem list={shared} selectedListId="x" isMobile taskCount={1} onClick={vi.fn()} />)
+    expect(compact.container.querySelectorAll('svg').length).toBeLessThan(wideIcons)
   })
 })
 

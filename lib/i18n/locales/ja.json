@@ -21,6 +21,7 @@
     "skipToContent": "コンテンツへスキップ",
     "goHome": "ホームへ移動",
     "hideSidebar": "サイドバーを隠す",
+    "openMenu": "メニューを開く",
     "showSidebar": "サイドバーを表示",
     "hideMessages": "メッセージを隠す",
     "showMessages": "メッセージを表示",
@@ -294,7 +295,7 @@
       "completedOn": "{date}に完了",
       "completedPill": "✓ {date}",
       "attentionLabel": "あなたの対応が必要",
-      "attentionAgentStalled": "エージェントが完了せずに停止 · {age}",
+      "attentionAgentStalled": "エージェントがタスクを未完了のまま終了",
       "attentionAgentWakeCapped": "エージェント同士が起こし合っていました · {age}",
       "attentionAgentQuestion": "新しい質問",
       "attentionWaitingOnYou": "あなたを待っています · {age}",
@@ -564,6 +565,7 @@
   "time": {
     "today": "今日",
     "tomorrow": "明日",
+    "inThreeDays": "3日後",
     "yesterday": "昨日",
     "thisWeek": "今週",
     "nextWeek": "来週",
@@ -1843,7 +1845,11 @@
     "hub": {
       "helpDescription": "トラブルシューティングガイドとサポートへの問い合わせ",
       "refreshDescription": "キャッシュを消去して最新のデータを読み込み直す",
-      "signOutDescription": "アカウントからサインアウトする"
+      "signOutDescription": "アカウントからサインアウトする",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

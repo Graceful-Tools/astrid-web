@@ -132,6 +132,9 @@ export function ListItem({
                     }
                   }}
                 />
+              ) : isMobile ? (
+                // The apps draw the default list picture here, never a dot (iOS ListImageView, ADEV-1116).
+                <img src={getListImageUrl(list)} alt="" className="w-3 h-3 rounded-xs object-cover shrink-0" />
               ) : (
                 <span
                   data-testid="sidebar-list-dot"
@@ -144,7 +147,9 @@ export function ListItem({
           </div>
           <div className="flex items-center space-x-2 shrink-0">
             {/* Privacy/sharing indicator - positioned to the right of the list name */}
-            {(privacy === 'PUBLIC' || hasAdditionalMembers) && (
+            {/* The phone and tablet app marks a shared list with nothing (ADEV-1112 item 6); a public
+             *  list keeps its globe, which the app does show. */}
+            {(privacy === 'PUBLIC' || (hasAdditionalMembers && !isMobile)) && (
               <SidebarTrailingIconSlot>
                 {privacy === 'PUBLIC' ? (
                   <Globe className="w-4 h-4 text-brand" />

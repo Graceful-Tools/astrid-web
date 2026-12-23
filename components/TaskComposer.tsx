@@ -5,8 +5,12 @@
  * decides the rest: who the assignee picker offers, whether this person may add here at all, what
  * the card joins, and the keys.
  *
- *   <TaskComposer context={{ surface: 'list', listId }} variant="inline" ... />
- *   <TaskComposer context={{ surface: 'boardColumn', listId, column }} variant="inline" ... />
+ *   <TaskComposer context={{ surface: 'list', listId }} layoutType="2-column" ... />
+ *   <TaskComposer context={{ surface: 'boardColumn', listId, column }} ... />
+ *
+ * Where the bar sits is core's `placement` (ADEV-1157), not the caller's: a surface mounts the
+ * composer once per place it could stand (`slot` "top" above the list, "bottom" below its column)
+ * and the one core names draws; the other renders nothing.
  *
  * What it shows and does there is astrid-core's `composer` rule (ADEV-943), asked through
  * lib/composer-core.ts (ADEV-950): the gate, placement, placeholder, which list the new task's
@@ -20,7 +24,7 @@ import React from "react"
 import { AddTaskInput, type AddTaskInputVariant } from "@/components/add-task-input"
 import { CopyListButton } from "@/components/TaskManager/CopyListButton"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
-import { askComposer, type CoreWidthClass } from "@/lib/composer-core"
+import { askComposer, type CoreComposer, type CoreWidthClass } from "@/lib/composer-core"
 import { resolveProjectColumnCreate } from "@/lib/project-column-create"
 import type { LayoutType, QuickAddListPicker } from "@/lib/quick-add"
 import { composerMembers, type TaskComposerContext } from "@/lib/task-composer"
@@ -28,7 +32,11 @@ import type { TaskList, User } from "@/types/task"
 
 export interface TaskComposerProps {
   context: TaskComposerContext
-  variant: AddTaskInputVariant
+  /** Which of the surface's places this mount is: the composer draws only when core puts the bar here. */
+  slot?: "top" | "bottom"
+  /** The row the bar stands in when it draws in the top slot (the bottom slot's row is the composer's own). */
+  rowClassName?: string
+  rowTestId?: string
   lists: TaskList[]
   currentUser?: User | null
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
@@ -45,15 +53,23 @@ export interface TaskComposerProps {
   onCopyList?: (listId: string) => void
 }
 
-/** How much room the surface has: the footer is the phone's bar, the wide column is the 3-column layout's. */
-function widthClassOf(variant: AddTaskInputVariant, layoutType: LayoutType | undefined): CoreWidthClass {
-  if (variant === "footer") return "compact"
+/** How much room the surface has: compact is the phone, wide the 3-column layout, regular the tablet. */
+function widthClassOf(layoutType: LayoutType | undefined): CoreWidthClass {
+  if (layoutType === "1-column") return "compact"
   return layoutType === "3-column" ? "wide" : "regular"
+}
+
+/** Core's placement, or the plain one until the door has answered. */
+function variantOf(answer: CoreComposer | null, widthClass: CoreWidthClass): AddTaskInputVariant {
+  const placement = answer?.placement ?? (widthClass === "compact" ? "fixedBottom" : "inline")
+  return placement === "fixedBottom" ? "footer" : placement === "columnFooter" ? "columnFooter" : "inline"
 }
 
 export function TaskComposer({
   context,
-  variant,
+  slot = "top",
+  rowClassName,
+  rowTestId,
   lists,
   currentUser,
   onCreateTask,
@@ -78,14 +94,16 @@ export function TaskComposer({
   // A project's destinations are the lists its List row offers; with one list there is no row.
   const destinations = onOneList ? undefined : listPicker?.choices ?? (list ? [list] : [])
   const statusRole = column ? resolveProjectColumnCreate(column, listId).statusRole : undefined
+  const widthClass = widthClassOf(layoutType)
   const answer = askComposer({
     surface,
     list: onOneList ? list : undefined,
     lists: destinations,
     statusRole,
     userId: currentUser?.id,
-    widthClass: widthClassOf(variant, layoutType),
+    widthClass,
   })
+  const variant = variantOf(answer, widthClass)
 
   // No answer yet, nobody signed in yet, or no list to gate on (My Tasks, a view not loaded) is
   // not a refusal: the server is the authority.
@@ -110,9 +128,14 @@ export function TaskComposer({
   }
 
   if (access === "none") return null
+  if ((variant === "columnFooter") !== (slot === "bottom")) return null
+  const row = variant === "columnFooter" ? "px-4 py-3 theme-border border-t" : rowClassName
   if (access === "copy") {
     return (
-      <div className={variant === "footer" ? "fixed bottom-0 left-0 right-0 bg-theme-surface border-t border-theme-surface p-4 z-30" : undefined}>
+      <div
+        data-testid={rowTestId}
+        className={variant === "footer" ? "fixed bottom-0 left-0 right-0 bg-theme-surface border-t border-theme-surface p-4 z-30" : row}
+      >
         <CopyListButton onCopy={() => list && onCopyList?.(list.id)} />
       </div>
     )
@@ -126,7 +149,7 @@ export function TaskComposer({
   const pickable = answer ? (listRow && offered ? { ...listPicker!, choices: offered } : undefined) : listPicker
 
   return (
-    <div>
+    <div data-testid={rowTestId} className={row}>
       <AddTaskInput
         variant={variant}
         layoutType={layoutType}

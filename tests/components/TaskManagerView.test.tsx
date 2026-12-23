@@ -360,7 +360,7 @@ describe('TaskManagerView', () => {
           is1Column
           is2Column={false}
           is3Column={false}
-          layoutType="computer-1-column"
+          layoutType="mobile-1-column"
           showHotkeyMenu={false}
         />,
       )

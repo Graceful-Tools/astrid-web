@@ -32,6 +32,8 @@ export interface TaskRowControllerInput {
   handleTaskDragLeaveTask: (taskId: string) => void
   handleTaskDragEnd: () => void
   handleUpdateTask: (task: Task) => Promise<void> | void
+  /** Absent on a surface that cannot delete from a row: its rows then have no swipe (ADEV-1089). */
+  handleDeleteTask?: (taskId: string) => Promise<void> | void
 }
 
 export function useTaskRowController({
@@ -50,6 +52,7 @@ export function useTaskRowController({
   handleTaskDragLeaveTask,
   handleTaskDragEnd,
   handleUpdateTask,
+  handleDeleteTask,
 }: TaskRowControllerInput): TaskRowControllerSlice {
   // Annotated, not asserted. `as TaskRowControllerSlice` succeeds whenever the
   // target is merely assignable to the source, so a field added to the slice
@@ -75,6 +78,7 @@ export function useTaskRowController({
     handleUpdateTask: async (updated: Task) => {
       await handleUpdateTask(updated)
     },
+    handleDeleteTask,
   }), [
     selectedTaskId,
     activeDragTaskId,
@@ -91,5 +95,6 @@ export function useTaskRowController({
     handleTaskDragLeaveTask,
     handleTaskDragEnd,
     handleUpdateTask,
+    handleDeleteTask,
   ])
 }

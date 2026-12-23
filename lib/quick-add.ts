@@ -14,7 +14,8 @@
 import type { TaskList } from '@/types/task'
 import { orderListsForPicker } from '@/lib/status-lists'
 
-export type QuickAddPlacement = 'inline' | 'fixed-bottom'
+/** `column-footer` is core's `columnFooter` (ADEV-1157): at the foot of the list's own column, in the flow. */
+export type QuickAddPlacement = 'inline' | 'fixed-bottom' | 'column-footer'
 
 /**
  * The quick-add sheet's List row (ADEV-930; iOS ADEV-927 is the design, astrid-core CONTRACTS D78
@@ -44,7 +45,7 @@ export function shouldShowAddTaskLabel(
   placement: QuickAddPlacement,
   containerWidth: number | null,
 ): boolean {
-  if (placement !== 'inline') return false
+  if (placement === 'fixed-bottom') return false
   if (containerWidth === null) return false
   return containerWidth >= ADD_TASK_LABEL_MIN_WIDTH
 }

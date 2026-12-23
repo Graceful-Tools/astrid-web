@@ -44,7 +44,7 @@ import {
   needsScrollIntoViewHandling,
   getFocusProtectionThreshold,
   needsMobileFormHandling,
-  isMobileDevice
+  isCoarsePointer
 } from "@/lib/layout-detection"
 
 // Stable event type arrays to prevent re-subscriptions
@@ -1046,7 +1046,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
   const pullToRefresh = usePullToRefresh({
     threshold: 60,
     onRefresh: handleRefreshComments,
-    disabled: !isMobileDevice()
+    disabled: !isCoarsePointer()
   })
 
   // Combined callback ref for scroll area (pullToRefresh + auto-scroll)
@@ -1262,7 +1262,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
         onTouchEnd={pullToRefresh.onTouchEnd}
       >
         {/* Pull-to-refresh indicator */}
-        {isMobileDevice() && (pullToRefresh.isPulling || pullToRefresh.isRefreshing) && (
+        {isCoarsePointer() && (pullToRefresh.isPulling || pullToRefresh.isRefreshing) && (
           <div
             className="absolute top-0 left-0 right-0 flex items-center justify-center z-20"
             style={{

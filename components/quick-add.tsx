@@ -12,6 +12,7 @@
  *
  *   placement="fixed-bottom"  pinned over the list, 1-column (the original)
  *   placement="inline"        in the flow above the list, 2- and 3-column
+ *   placement="column-footer" in the flow below the list's own column (a tablet, ADEV-1157)
  *
  * The only rendering difference the placements earn is the create button: in a
  * column wide enough for the words it grows a label, because there the space
@@ -27,6 +28,8 @@ import { Avatar, AvatarImage, AvatarFallback } from "@/components/ui/avatar"
 import { LazyPriorityAssigneePicker as PriorityAssigneePicker } from "@/components/TaskManager/lazy-panels"
 import type { User, TaskList } from '@/types/task'
 import { useTranslations } from "@/lib/i18n/client"
+import { returnClosesKeyboard } from "@/lib/keyboard-rules"
+import { useKeyboardDismissDrag } from "@/hooks/shared/useKeyboardDismissDrag"
 import { getPriorityColor } from "@/lib/task-leading-control"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { getInitials } from '@/lib/initials'
@@ -128,7 +131,7 @@ export function QuickAdd({
   // be roomier than a 2-column one on a laptop. Measure the card itself.
   useEffect(() => {
     const card = cardRef.current
-    if (placement !== 'inline' || !card) return
+    if (placement === 'fixed-bottom' || !card) return
     if (typeof ResizeObserver === 'undefined') {
       setContainerWidth(card.getBoundingClientRect().width)
       return
@@ -140,6 +143,8 @@ export function QuickAdd({
     observer.observe(card)
     return () => observer.disconnect()
   }, [placement])
+
+  const dismissDrag = useKeyboardDismissDrag()
 
   const showAddTaskLabel = shouldShowAddTaskLabel(placement, containerWidth)
 
@@ -217,12 +222,18 @@ export function QuickAdd({
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
+      // Return on an empty field closes the keyboard; with text it adds and keeps it up (ADEV-1092)
+      if (returnClosesKeyboard(quickTaskInput)) {
+        textareaRef.current?.blur()
+        return
+      }
       handleCreateTask(false)
       return
     }
     onKeyDown?.(e)
   }, [
     handleCreateTask,
+    quickTaskInput,
     onKeyDown,
     showHashtagSuggestions,
     hashtagSuggestions,
@@ -244,6 +255,8 @@ export function QuickAdd({
   const priorityColor = getPriorityColor(selectedPriority)
 
   const isFixedBottom = placement === 'fixed-bottom'
+  // A bar at the foot of the screen or of its column opens its suggestions upward (core CONTRACTS, composer placement).
+  const opensUpward = placement !== 'inline'
 
   return (
     <>
@@ -317,9 +330,13 @@ export function QuickAdd({
                 className="quick-add-field w-full text-base resize-none overflow-hidden
                   text-theme-primary
                   placeholder:text-theme-muted
-                  focus:outline-hidden focus:ring-2 focus:ring-brand focus:bg-theme-surface
+                  focus:outline-hidden [@media(hover:hover)]:focus:ring-2 [@media(hover:hover)]:focus:ring-brand
                   transition-all duration-medium min-h-9 composer-input-max leading-[1.4]"
-                disabled={!isSessionReady || isCreating}
+                // readOnly while creating: a disabled field drops focus and the keyboard with it (ADEV-1092)
+                disabled={!isSessionReady}
+                readOnly={isCreating}
+                enterKeyHint="send"
+                {...dismissDrag}
                 autoComplete="off"
                 autoCapitalize="sentences"
                 autoCorrect="on"
@@ -338,7 +355,7 @@ export function QuickAdd({
               {showHashtagSuggestions && (
                 <div
                   className={`absolute z-50 w-full theme-bg-primary theme-border border rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                    isFixedBottom ? 'bottom-full mb-1' : 'top-full mt-1'
+                    opensUpward ? 'bottom-full mb-1' : 'top-full mt-1'
                   }`}
                 >
                   {hashtagSuggestions.map((list, index) => {
@@ -377,14 +394,14 @@ export function QuickAdd({
             <Button
               onClick={() => handleCreateTask(true)}
               disabled={!isSessionReady || !quickTaskInput.trim() || isCreating}
-              className={`shrink-0 h-9 rounded-lg bg-brand hover:bg-brand-hover
+              className={`shrink-0 h-9 rounded-full bg-brand hover:bg-brand-hover
                 text-brand-foreground disabled:opacity-disabled disabled:cursor-not-allowed
                 transition-all duration-press ease-press active:scale-95 ${
                   showAddTaskLabel ? 'px-4 gap-1 whitespace-nowrap' : 'w-9 p-0'
                 }`}
               aria-label={t('tasks.addTask')}
             >
-              <Plus className="w-5 h-5" />
+              <Plus className="w-5 h-5" strokeWidth={3} />
               {showAddTaskLabel && t('tasks.addTask')}
             </Button>
           </div>

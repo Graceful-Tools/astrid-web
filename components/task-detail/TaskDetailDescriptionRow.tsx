@@ -19,6 +19,7 @@ import { DecisionGridEditor } from "./DecisionGridEditor"
 import { editableDecision } from "@/lib/decision-grid"
 import type { DescriptionReaderEntry } from "@/lib/description-reader"
 import { useTranslations } from "@/lib/i18n/client"
+import { SIZE_CLASS_REGULAR_MIN_WIDTH } from "@/lib/design/layout-tokens"
 import { useTradeoffGridViewer } from "@/components/shared/TradeoffGridViewer"
 import { renderMarkdownWithLinks } from "@/lib/markdown"
 import { ratingLabels } from "@/lib/comment-formats"
@@ -39,9 +40,9 @@ interface TaskDetailDescriptionRowProps {
   handleCancelDescription: () => void
 }
 
-/** Narrow viewport = the mobile layout (Tailwind `md` breakpoint). */
+/** Compact size class = the mobile layout (core's `layout.size-class-regular-min-width`, ADEV-1021). */
 const isNarrowViewport = () =>
-  typeof window !== 'undefined' && window.matchMedia?.('(max-width: 767px)').matches === true
+  typeof window !== 'undefined' && window.matchMedia?.(`(max-width: ${SIZE_CLASS_REGULAR_MIN_WIDTH - 1}px)`).matches === true
 
 export function TaskDetailDescriptionRow({
   task,

@@ -89,7 +89,7 @@ const BUDGETS: Record<string, number> = {
   // 1129 → 1128: AITD-679 renders a board card's details as a callout. The
   // render site is five lines; the two pane sites' unused canEdit lookups and
   // MainContent's board-only delete/local-update props paid for it.
-  'components/TaskManagerView.tsx': 1049,
+  'components/TaskManagerView.tsx': 1048,
   // 1125 → 1115: the list header's two buttons moved to ListHeaderActions
   // when Sort & Filters gained its own control (task aa4e7eb0).
   // 1115 → 1100: the board-row context memos moved to useBoardRowContext (AWTD-1025).
@@ -105,7 +105,7 @@ const BUDGETS: Record<string, number> = {
   // 996 → 990: the board no longer renders TaskDetail itself (AITD-679), so its
   // delete and local-update props stopped passing through here.
   // ADEV-911: an unused Radix Popover import removed.
-  'components/TaskManager/MainContent/MainContent.tsx': 927,
+  'components/TaskManager/MainContent/MainContent.tsx': 915,
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
   // through the comment service (spec §5.2 step 4).
@@ -182,7 +182,7 @@ const BUDGETS: Record<string, number> = {
   // is smaller than before the feature once more.
   // 895 → 828: the custom-repeat summary went to custom-repeating-summary.ts when
   // it was translated (AWTD-1575) — as sentences per language it no longer fit here.
-  'components/task-detail/TaskFieldEditors.tsx': 800,
+  'components/task-detail/TaskFieldEditors.tsx': 781,
   'components/oauth-api-tester.tsx': 973,
   // 957 → 688: AWTD-871 needed to add a `requireReady` parameter to the
   // get_agent_queue schema, which pushed this over. The 280-line
@@ -223,7 +223,7 @@ const BUDGETS: Record<string, number> = {
   // components/oauth-scope-group-dialog.tsx.
   // 773 → 769: ADEV-439 moved the rotate button and its overlap picker out to
   // components/oauth-rotate-secret-dialog.tsx.
-  'components/oauth-app-manager.tsx': 769,
+  'components/oauth-app-manager.tsx': 767,
   // 801 → 791: AWTD-808 moved this off its own Resend client onto the shared
   // transport. Locking the gain in, which is what the slack check is for.
   // 791 → 790: AWTD-1073 escaped the HTML templates and dropped a duplicate

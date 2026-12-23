@@ -1,0 +1,204 @@
+{
+  "gesture": {
+    "context-menu-press-ms": 400,
+    "drawer-close-distance": 100,
+    "drawer-close-predicted": 200,
+    "drawer-drag-min-distance": 10,
+    "edge-commit-velocity": 300,
+    "edge-zone": 20,
+    "keyboard-dismiss-drag": 10,
+    "long-press-ms": 500,
+    "long-press-slop": 10,
+    "nav-pop-commit-fraction": 0.5,
+    "sheet-dismiss-fraction": 0.5,
+    "swipe-commit-distance": 80,
+    "swipe-commit-predicted": 200,
+    "swipe-min-distance": 20
+  },
+  "layout": {
+    "comfortable": {
+      "board-card-gap": 6,
+      "board-card-padding-x": 10,
+      "board-card-padding-y": 12,
+      "board-card-radius": 8,
+      "board-column-body-padding-x": 4,
+      "board-column-body-padding-y": 8,
+      "board-column-divider-width": 0,
+      "board-column-gap": 16,
+      "board-column-header-padding-bottom": 8,
+      "board-column-header-padding-top": 12,
+      "board-column-header-padding-x": 12,
+      "board-column-min-width": 300,
+      "board-column-radius": 12,
+      "board-column-symbol": 24,
+      "board-column-wall": 0,
+      "board-drop-ring": 3,
+      "board-padding": 8,
+      "chip-border-width": 1,
+      "chip-padding-x": 10,
+      "chip-padding-y": 4,
+      "chip-radius": 12,
+      "composer-assignee-scale": 1,
+      "composer-field-border-width": 1,
+      "composer-field-padding-x": 13,
+      "composer-field-padding-y": 12,
+      "composer-field-radius": 8,
+      "detail-icon-column": 62,
+      "detail-label-column": 80,
+      "detail-panel-radius": 16,
+      "empty-art": 160,
+      "empty-column-min-height": 260,
+      "header-control-gap": 16,
+      "header-control-size": 44,
+      "picker-row-gap": 12,
+      "picker-row-min-height": 44,
+      "picker-sheet-radius": 16,
+      "row-gap": 12,
+      "row-meta-gap": 6,
+      "row-min-height": 76,
+      "row-padding-x": 16,
+      "row-padding-y": 14,
+      "row-radius": 8,
+      "subtask-indent": 16
+    },
+    "compact": {
+      "board-card-gap": 8,
+      "board-card-padding-x": 8,
+      "board-card-padding-y": 8,
+      "board-card-radius": 6,
+      "board-column-body-padding-x": 10,
+      "board-column-body-padding-y": 0,
+      "board-column-gap": 12,
+      "board-column-header-padding-bottom": 8,
+      "board-column-header-padding-top": 10,
+      "board-column-header-padding-x": 10,
+      "board-column-min-width": 250,
+      "board-column-radius": 8,
+      "board-padding": 16,
+      "chip-padding-x": 7,
+      "chip-padding-y": 2,
+      "composer-assignee-scale": 1,
+      "composer-field-border-width": 0.5,
+      "composer-field-padding-x": 12,
+      "composer-field-padding-y": 9,
+      "composer-field-radius": 8,
+      "detail-icon-column": 29,
+      "detail-panel-min-width": 380,
+      "detail-panel-radius": 14,
+      "empty-art": 96,
+      "header-control-gap": 8,
+      "header-control-size": 32,
+      "picker-row-gap": 8,
+      "picker-row-min-height": 28,
+      "picker-sheet-radius": 10,
+      "row-gap": 12,
+      "row-meta-gap": 4,
+      "row-min-height": 52,
+      "row-padding-x": 12,
+      "row-padding-y": 9,
+      "row-radius": 8,
+      "sidebar-min-width": 240,
+      "subtask-indent": 16
+    },
+    "size-class-regular-min-width": 744,
+    "size-class-wide-min-width": 1100,
+    "three-column-breakpoint": 1100,
+    "toast-inset": 16,
+    "toast-max-width": 520,
+    "toast-padding-x": 14,
+    "toast-padding-y": 10,
+    "toast-radius": 10
+  },
+  "motion": {
+    "banner-spring": {
+      "damping": 1,
+      "ms": 300
+    },
+    "drawer": {
+      "ease": "cubic-bezier(0.25, 0.46, 0.45, 0.94)",
+      "ms": 300
+    },
+    "drawer-spring": {
+      "damping": 0.85,
+      "ms": 250
+    },
+    "fast": {
+      "ease": "ease-out",
+      "ms": 150
+    },
+    "hover": {
+      "ease": "ease-out",
+      "ms": 100
+    },
+    "medium": {
+      "ease": "ease-in-out",
+      "ms": 220
+    },
+    "panel": {
+      "ease": "ease-out",
+      "ms": 300
+    },
+    "panel-spring": {
+      "damping": 0.85,
+      "ms": 340
+    },
+    "press": {
+      "ease": "ease-in-out",
+      "ms": 100
+    },
+    "spring": {
+      "damping": 0.85,
+      "ms": 280
+    },
+    "typing-dot": {
+      "ease": "ease-in-out",
+      "ms": 400
+    }
+  },
+  "size": {
+    "comfortable": {
+      "hit-target": 44,
+      "leading-control": 34,
+      "selection-outline": 2.5
+    },
+    "compact": {
+      "leading-control": 17,
+      "leading-control-detail": 19,
+      "selection-outline": 1.5
+    },
+    "hairline": 0.5,
+    "repeat-frame-inner-scale": 1,
+    "repeat-frame-scale": 1
+  },
+  "state": {
+    "complete-pop-scale": 1.28,
+    "completed-mark-opacity": 0.5,
+    "disabled-opacity": 0.5,
+    "drawer-content-desaturate": 0.5,
+    "drawer-content-dim": 0.3,
+    "drawer-content-inert-progress": 0.95,
+    "drawer-content-shadow-opacity": 0.3,
+    "drawer-sidebar-opacity": 0.8,
+    "drawer-sidebar-rise": 20,
+    "drawer-sidebar-scale": 0.95,
+    "drawer-width-fraction": 0.85,
+    "press-scale": 0.98,
+    "quick-add-sheet-detent": 0.75,
+    "selection-outline-opacity": 0.55,
+    "sheet-backdrop-dim": 0.2,
+    "subtask-max-depth": 4
+  },
+  "timing": {
+    "autosave-debounce-ms": 300,
+    "banner-dismiss-ms": 5000,
+    "comment-bar-settle-ms": 150,
+    "copy-feedback-ms": 2000,
+    "mention-filter-debounce-ms": 100,
+    "nav-pop-ms": 290,
+    "nav-push-ms": 400,
+    "saved-feedback-ms": 1000,
+    "search-debounce-ms": 300,
+    "sheet-present-ms": 350,
+    "typing-dot-stagger-ms": 150
+  }
+}

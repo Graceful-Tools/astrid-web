@@ -55,7 +55,7 @@ const BASE = {
 
 /** The positioned sheet wrapper — the element carrying the width constraint. */
 function sheet(root: HTMLElement) {
-  return root.querySelector('[class*="fixed"][class*="bottom-0"]') as HTMLElement
+  return root.querySelector('[data-testid="priority-assignee-sheet"]') as HTMLElement
 }
 
 beforeEach(() => vi.clearAllMocks())
@@ -114,12 +114,12 @@ describe('there is room for the assignee list (task 8599e136)', () => {
   it('allows more height than the old 50vh', () => {
     const { baseElement } = render(<PriorityAssigneePicker {...BASE} />)
     const el = sheet(baseElement)
-    // A class since AWTD-1616 (it was an inline style): max-h-[85vh].
-    const maxHeight = /\bmax-h-\[(\d+)vh\]/.exec(el.className)?.[1] ?? ''
+    // Core's sheet detent (ADEV-1088), applied by BottomSheet as a dvh max-height.
+    const maxHeight = /^([\d.]+)dvh$/.exec(el.style.maxHeight)?.[1] ?? ''
 
-    expect(maxHeight).toMatch(/^\d+$/)
+    expect(maxHeight).toMatch(/^[\d.]+$/)
     expect(
-      Number.parseInt(maxHeight, 10),
+      Number.parseFloat(maxHeight),
       'the sheet is still short enough to crowd the assignee list',
     ).toBeGreaterThan(50)
   })

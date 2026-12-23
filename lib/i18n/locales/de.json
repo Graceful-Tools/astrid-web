@@ -21,6 +21,7 @@
     "skipToContent": "Zum Inhalt springen",
     "goHome": "Zur Startseite",
     "hideSidebar": "Seitenleiste ausblenden",
+    "openMenu": "Menü öffnen",
     "showSidebar": "Seitenleiste einblenden",
     "hideMessages": "Nachrichten ausblenden",
     "showMessages": "Nachrichten einblenden",
@@ -294,7 +295,7 @@
       "completedOn": "Erledigt am {date}",
       "completedPill": "✓ am {date}",
       "attentionLabel": "Braucht dich",
-      "attentionAgentStalled": "Agent hat ohne Abschluss aufgehört · {age}",
+      "attentionAgentStalled": "Agent hat die Aufgabe nicht abgeschlossen",
       "attentionAgentWakeCapped": "Agenten haben sich gegenseitig geweckt · {age}",
       "attentionAgentQuestion": "Neue Frage",
       "attentionWaitingOnYou": "Wartet auf dich · {age}",
@@ -564,6 +565,7 @@
   "time": {
     "today": "Heute",
     "tomorrow": "Morgen",
+    "inThreeDays": "In 3 Tagen",
     "yesterday": "Gestern",
     "thisWeek": "Diese Woche",
     "nextWeek": "Nächste Woche",
@@ -1843,7 +1845,11 @@
     "hub": {
       "helpDescription": "Anleitungen zur Fehlerbehebung und Kontakt zum Support",
       "refreshDescription": "Cache leeren und aktuelle Daten neu laden",
-      "signOutDescription": "Von deinem Konto abmelden"
+      "signOutDescription": "Von deinem Konto abmelden",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {
