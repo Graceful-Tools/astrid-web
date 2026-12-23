@@ -447,6 +447,13 @@ html, body {
 
 .board-column {
   border-radius: var(--board-column-radius);
+  /* Core's board-column-bg (ADEV-1143): ocean draws light cyan columns. */
+  background-color: rgb(var(--astrid-board-column-bg));
+}
+
+/* Core's chat-panel-bg (ADEV-1143): white in light and ocean, slate in dark. */
+.chat-panel-messages {
+  background-color: rgb(var(--astrid-chat-panel-bg));
 }
 
 /* Columns share the board, none narrower than the token (DS34). */
