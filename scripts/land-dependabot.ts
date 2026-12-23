@@ -36,6 +36,8 @@ import {
   dependabotTaskDescription,
   dependabotTaskRef,
   dependabotGhToken,
+  mergeTokenDiffersFromRead,
+  approvedWaitHandover,
   dependabotTaskOnClose,
   dependabotTaskTitle,
   dependabotVerdict,
@@ -251,8 +253,24 @@ async function main() {
       const full = (await taskResponse.json()).task
       const comments = (await commentsResponse.json()).comments ?? []
       if (personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid!, task: full, comments })) {
-        if (pr.mergeStateStatus !== 'CLEAN') {
-          log(`  ${ref} is approved but its merge state is ${pr.mergeStateStatus}`)
+        // ADEV-1129: judge it with the token that will merge it; the listing token reads BLOCKED
+        // for a .github/ change it could not merge. Anything not CLEAN there still waits.
+        let mergeState = pr.mergeStateStatus
+        if (mergeTokenDiffersFromRead(repo, process.env, pr)) {
+          try {
+            mergeState = (JSON.parse(gh(['pr', 'view', String(pr.number), '--repo', repo, '--json', 'mergeStateStatus'],
+              dependabotGhToken(repo, process.env, pr))) as { mergeStateStatus?: string }).mergeStateStatus
+          } catch { /* unreadable: keep the listing's answer */ }
+        }
+        if (mergeState !== 'CLEAN') {
+          log(`  ${ref} is approved but its merge state is ${mergeState}`)
+          // Keep it where no cloud worker claims it while it waits for the ship bot.
+          const wait = approvedWaitHandover(full ?? {})
+          if (canWrite && wait && full?.assignee?.id !== wait.assigneeId) {
+            await fetch(`${API}/api/v1/tasks/${task.id}`, {
+              method: 'PUT', headers: { ...auth, 'Content-Type': 'application/json' }, body: JSON.stringify(wait),
+            })
+          }
         } else if (merge(repo, pr)) {
           landedHere++
           await api.comment(task, `✅ Approved in Astrid; the ship bot landed ${ref} (${pr.headRefOid}).`)
