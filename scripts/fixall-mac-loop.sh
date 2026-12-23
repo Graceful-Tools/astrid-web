@@ -52,6 +52,13 @@ export GIT_CONFIG_KEY_0=credential.helper GIT_CONFIG_VALUE_0=""
 export GIT_CONFIG_KEY_1=credential.https://github.com.helper
 export GIT_CONFIG_VALUE_1="!$TSX $REPO/scripts/agent-gh-token.ts --git-credential"
 
+# ADEV-1144: this Mac also runs iOS CI. Skip the tick while a GitHub Actions job is running here,
+# before any lock is taken, so a build never lands beside a simulator job.
+if CI_REASON=$(sh scripts/mac-ci-busy.sh); then
+  echo "RESULT: SKIPPED — $CI_REASON"
+  exit 0
+fi
+
 # One unattended run per machine (ADEV-450), taken before any queue is read.
 # Exit 2 is another scheduled run on this host, which is a healthy skip.
 "$TSX" scripts/fixall-session.ts acquire --machine --pid $$ --harness claude-code
@@ -63,7 +70,8 @@ elif [ "$MACHINE_STATUS" -ne 0 ]; then
   echo "RESULT: FAILED — could not take the machine lock (exit $MACHINE_STATUS)"
   exit 1
 fi
-trap '"$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1' EXIT INT TERM
+RELEASE_MACHINE='"$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1'
+trap "$RELEASE_MACHINE" EXIT INT TERM
 
 # One session per working tree. Exit 2 is a busy tree, which is a healthy skip.
 "$TSX" scripts/fixall-session.ts acquire --pid $$ --harness claude-code --scheduled
@@ -75,13 +83,14 @@ elif [ "$LOCK_STATUS" -ne 0 ]; then
   echo "RESULT: FAILED — could not take the working-tree lock (exit $LOCK_STATUS)"
   exit 1
 fi
-trap '"$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1; "$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1' EXIT INT TERM
+
+trap "$RELEASE_MACHINE; \"\$TSX\" scripts/fixall-session.ts release --pid \$\$ >/dev/null 2>&1" EXIT INT TERM
 
 # This script holds the lock; the agent must not try to acquire it again.
 export ASTRID_FIXALL_LOCK_HELD=1
 
 PROMPT="/fixall — NARROW MAC RUN. Do only these four things, in this order, and nothing else:
-1. The landing sweep (docs/FIXALL_WORKFLOW.md → Doing must not be a dead end): npm run fixall:held, then review and land only PRs that already carry a passing agent-security-review check, through the GitHub ship workflow. Never use local production credentials.
+1. The landing sweep (docs/FIXALL_WORKFLOW.md → Doing must not be a dead end): npm run fixall:held, then review and land only PRs that already carry a passing agent-security-review check, with npm run fixall:land-reviewed:remote -- <n> (no local gate: the ship workflow gates the merged sha on GitHub). Never run npm run predeploy or build:next on this Mac, and never use local production credentials.
 2. Ready tasks titled [mac] or carrying a NEEDS-MAC: comment on the Astrid Web To-do board.
 3. Ready tasks flagged LONG-RUN.
 4. Cloud runs' handbacks asking for a production fact: answer them on the task.
@@ -97,7 +106,9 @@ export ASTRID_FIXALL_CLAIMS_FILE="$CLAIMS_FILE"
 "$TSX" scripts/heartbeat-held-claims.ts --agent "$ASTRID_AGENT_MAILBOX" \
   --list a623f322-4c3c-49b5-8a94-d2d9f00c82ba --until-pid $$ --claims-file "$CLAIMS_FILE" &
 HEARTBEAT_PID=$!
-trap 'kill "$HEARTBEAT_PID" 2>/dev/null; rm -f "$CLAIMS_FILE"; "$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1' EXIT INT TERM
+# ONE trap for everything: a later `trap` replaces an earlier one, and this third one used to
+# drop `release --machine`, leaving the lock to the dead-pid check.
+trap 'kill "$HEARTBEAT_PID" 2>/dev/null; rm -f "$CLAIMS_FILE"; "$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1; "$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1' EXIT INT TERM
 
 BUDGET_ARGS=()
 [ -n "$MAX_USD" ] && BUDGET_ARGS=(--max-budget-usd "$MAX_USD")

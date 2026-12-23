@@ -421,6 +421,25 @@ production fact it is asked for comes from the deploy workflow's output or `/api
 The intake job's keys (`APPLE_ASC_*`, `ASTRID_FEEDBACK_LIST_ID`, `ANTHROPIC_API_KEY`) are the
 only extra it holds.
 
+**Keep web builds off the CI Mac (ADEV-1144).** This Mac runs iOS CI, and on 2026-12-23 it was at
+load 75 on 8 cores with the loop inside `npm run predeploy` beside a CI job and a session;
+simulators timed out booting. Three rules follow:
+
+- **The landing sweep runs no web build here.** It lands with `npm run fixall:land-reviewed:remote
+  -- <n>`, which is `fixall:land-reviewed` without `--gate`. The production workflow's own
+  `quality-gates` job gates the exact merged ref on GitHub and refuses a red one, so no held PR
+  needs this Mac's gate. `fixall:land-reviewed` (with the local gate) stays for an interactive
+  session that wants the answer before the pipeline.
+- **`LONG-RUN` and `[mac]` / NEEDS-MAC work is the Mac's only real web work.** A `LONG-RUN` task
+  that is only a long web gate belongs on a cloud run, so do not label it `LONG-RUN` for that.
+- **The loop skips its tick while a GitHub Actions job is running on the machine.**
+  `scripts/mac-ci-busy.sh` looks for `Runner.Worker` before any lock is taken, and the tick ends
+  with `RESULT: SKIPPED — a GitHub Actions job (Runner.Worker) is running on this machine`.
+  `tests/rules/launchd-second-mac.test.ts` covers it.
+
+The loop's traps are one chain: the machine lock's trap is replaced by a combined one, and the
+final trap releases both locks, so the lock no longer depends on the dead-pid check to clear.
+
 ### Setup (a person does this once, on the second Mac)
 
 ```bash

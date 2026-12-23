@@ -1045,7 +1045,9 @@ it takes Ready work**:
    (Copilot's land here) and the diff. Read all of it.
 3. Land it when the diff does what its task says and nothing else, and no review comment is
    unanswered: `npm run fixall:land-reviewed -- <n>`. That merges exactly that PR, pinned to its
-   head, gates the merged `main` and deploys it. A workflow change that loosens a gate, widens a
+   head, gates the merged `main` and deploys it. The unattended Mac loop uses
+   `npm run fixall:land-reviewed:remote -- <n>` instead, with no local gate: the deploy
+   workflow's `quality-gates` job gates the merged ref on GitHub (ADEV-1144). A workflow change that loosens a gate, widens a
    token's permissions, or touches `agent-ship.yml` or `production-deployment.yml` is not landed
    by an agent. Put the merge approval card on its task instead (below).
 

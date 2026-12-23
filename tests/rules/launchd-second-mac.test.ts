@@ -4,6 +4,7 @@
  */
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
+import { spawnSync } from 'child_process'
 import { join } from 'path'
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), 'utf8')
@@ -31,5 +32,39 @@ describe('ADEV-377 second Mac launchd setup', () => {
     expect(s).toMatch(/NEEDS-MAC/)
     expect(s).toMatch(/LONG-RUN/)
     expect(s).toMatch(/production fact/)
+  })
+})
+
+describe('ADEV-1144 the Mac loop stays off a busy CI machine', () => {
+  const busy = join(process.cwd(), 'scripts/mac-ci-busy.sh')
+  const run = (pgrep: string) =>
+    spawnSync('sh', [busy], { env: { ...process.env, FIXALL_CI_PGREP: pgrep }, encoding: 'utf8' })
+
+  it('reports busy (exit 0) while a Runner.Worker is running', () => {
+    const r = run('true')
+    expect(r.status).toBe(0)
+    expect(r.stdout).toMatch(/Runner\.Worker/)
+  })
+
+  it('reports free (exit 1) when none is', () => {
+    expect(run('false').status).toBe(1)
+  })
+
+  it('the loop skips with a RESULT: SKIPPED line before it takes any lock', () => {
+    const s = read('scripts/fixall-mac-loop.sh')
+    const check = s.indexOf('scripts/mac-ci-busy.sh')
+    expect(check).toBeGreaterThan(-1)
+    expect(s.slice(check, check + 200)).toMatch(/RESULT: SKIPPED/)
+    expect(check).toBeLessThan(s.indexOf('acquire --machine'))
+  })
+
+  it('the last trap releases the machine lock too, and the sweep lands with no local gate', () => {
+    const s = read('scripts/fixall-mac-loop.sh')
+    const traps = s.split('\n').filter(l => /^trap /.test(l))
+    expect(traps[traps.length - 1]).toContain('release --machine')
+    expect(s).toContain('fixall:land-reviewed:remote')
+    const pkg = JSON.parse(read('package.json')).scripts
+    expect(pkg['fixall:land-reviewed:remote']).not.toContain('--gate')
+    expect(pkg['fixall:land-reviewed']).toContain('--gate')
   })
 })
