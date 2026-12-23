@@ -2,7 +2,7 @@
 
 import React from "react"
 import { TaskRowContent } from "../../task-row-content"
-import { LazyTaskOptionsSheet as TaskOptionsSheet } from "@/components/TaskManager/lazy-panels"
+import { LazyTaskRowSwipe, LazyTaskOptionsSheet as TaskOptionsSheet } from "@/components/TaskManager/lazy-panels"
 import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
 import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import type { TaskDragCapability } from "@/lib/touch-drag-sort"
@@ -45,7 +45,10 @@ export type TaskRowControllerSlice = Pick<
   | 'handleTaskDragLeaveTask'
   | 'handleTaskDragEnd'
   | 'handleUpdateTask'
->
+> & {
+  /** What a full swipe on the row performs. Absent, the row has no swipe (ADEV-1089). */
+  handleDeleteTask?: (taskId: string) => void | Promise<void>
+}
 
 export interface TaskRowProps {
   task: Task
@@ -141,6 +144,7 @@ function TaskRowImpl({
     handleTaskDragLeaveTask: onDragLeaveTask,
     handleTaskDragEnd: onDragEnd,
     handleUpdateTask,
+    handleDeleteTask,
   } = controller
   const currentUserId = effectiveSession?.user?.id
   const isDragging = activeDragTaskId === task.id
@@ -415,6 +419,10 @@ function TaskRowImpl({
             <span className="inline-flex h-2 w-2 rounded-full bg-success" />
             <span>Drag to move • Hold Shift to add without removing</span>
           </div>
+        )}
+        {/* Core's `rowSwipe` answer is asked in the lazy chunk; touch layouts only (ADEV-1089). */}
+        {isMobile && handleDeleteTask && (
+          <LazyTaskRowSwipe task={task} viewer={effectiveSession?.user} onDelete={handleDeleteTask} />
         )}
         <TaskRowContent
           task={task}

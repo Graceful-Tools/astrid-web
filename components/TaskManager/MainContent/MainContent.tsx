@@ -142,7 +142,7 @@ interface MainContentProps {
   handleSaveListDescription: () => Promise<void>
   handleLeaveList: (list: TaskList, isOwnerLeaving?: boolean) => Promise<void>
   handleTaskClick: (taskId: string, taskElement?: HTMLElement, modifiers?: import("@/lib/selection").ClickModifiers) => Promise<void>
-  handleUpdateTask: (task: Task) => void
+  handleUpdateTask: (task: Task) => void; handleDeleteTask?: (taskId: string) => void | Promise<void>
   handleToggleTaskComplete: (taskId: string) => Promise<void>
   handleQuickCreateTask: (title: string, options?: { priority?: number; assigneeId?: string | null; navigateToDetail?: boolean; listIds?: string[]; dueDateTime?: Date | null }) => Promise<string | null>
   handleCreateNewTask: () => void
@@ -229,7 +229,7 @@ export function MainContent({
   handleSaveListDescription,
   handleLeaveList,
   handleTaskClick,
-  handleUpdateTask,
+  handleUpdateTask, handleDeleteTask,
   handleToggleTaskComplete,
   handleQuickCreateTask,
   handleCreateNewTask,
@@ -421,7 +421,7 @@ export function MainContent({
     handleTaskDragHover,
     handleTaskDragLeaveTask,
     handleTaskDragEnd,
-    handleUpdateTask,
+    handleUpdateTask, handleDeleteTask,
   })
 
   const { board: boardRowContext, statusSource: boardStatusSource } = useBoardRowContext(lists, selectedListId)
