@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "Troubleshooting guides and contact support",
       "refreshDescription": "Clear cache and reload fresh data",
-      "signOutDescription": "Sign out of your account"
+      "signOutDescription": "Sign out of your account",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

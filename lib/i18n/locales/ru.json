@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "Руководства по устранению неполадок и связь с поддержкой",
       "refreshDescription": "Очистить кэш и загрузить свежие данные",
-      "signOutDescription": "Выйти из своей учётной записи"
+      "signOutDescription": "Выйти из своей учётной записи",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

@@ -1,12 +1,10 @@
 "use client"
 
 import { useState } from "react"
-import { Card, CardContent } from "@/components/ui/card"
 import { useTranslations } from "@/lib/i18n/client"
 import { useToast } from "@/hooks/use-toast"
 import { useProjectMode } from "@/hooks/use-project-mode"
 import { signOut } from "next-auth/react"
-import { BRAND } from "@/lib/brand/config"
 import {
   User,
   Bell,
@@ -17,12 +15,19 @@ import {
   Users,
   FolderKanban,
   HelpCircle,
-  RefreshCw,
-  LogOut
+  RefreshCw
 } from "lucide-react"
 
 interface SettingsHubProps {
   onNavigate: (page: string) => void
+}
+
+type HubRow = {
+  icon: typeof User
+  title: string
+  description?: string
+  page: string
+  color: string
 }
 
 export default function SettingsHub({ onNavigate }: SettingsHubProps) {
@@ -57,133 +62,107 @@ export default function SettingsHub({ onNavigate }: SettingsHubProps) {
     }
   }
 
-  const settingsCategories = [
+  // One rounded card per section, as the apps draw Settings (ADEV-1134). Only the
+  // profile row carries a second line. The page title is the header's, never repeated here.
+  const sections: { key: string; title?: string; rows: HubRow[] }[] = [
     {
-      icon: User,
-      title: t("settingsPages.accountAccess.title"),
-      description: t("settingsPages.accountAccess.description"),
-      page: "account",
-      color: "text-brand"
+      key: "profile",
+      rows: [{
+        icon: User,
+        title: t("settingsPages.accountAccess.title"),
+        description: t("settingsPages.accountAccess.description"),
+        page: "account",
+        color: "text-brand"
+      }]
     },
     {
-      icon: Bell,
-      title: t("settingsPages.remindersNotifications.title"),
-      description: t("settingsPages.remindersNotifications.description"),
-      page: "reminders",
-      color: "text-category-orange"
+      key: "features",
+      title: t("settingsPages.hub.sectionFeatures"),
+      rows: [
+        { icon: Bell, title: t("settingsPages.remindersNotifications.title"), page: "reminders", color: "text-category-orange" },
+        ...(projectMode
+          ? [{ icon: FolderKanban, title: t("projectMode.projectsHeading"), page: "projects", color: "text-brand" }]
+          : [])
+      ]
     },
     {
-      icon: Brain,
-      title: t("settingsPages.agentsConnections.title"),
-      description: t("settingsPages.agentsConnections.hubDescription", { appName: BRAND.appName }),
-      page: "agents-connections",
-      color: "text-agent"
+      key: "exploratory",
+      title: t("settingsPages.hub.sectionExploratory"),
+      rows: [
+        { icon: Brain, title: t("settingsPages.agentsConnections.title"), page: "agents-connections", color: "text-agent" }
+      ]
     },
     {
-      icon: Users,
-      title: t("settingsPages.contacts.title"),
-      description: t("settingsPages.contacts.description"),
-      page: "contacts",
-      color: "text-category-teal"
-    },
-    ...(projectMode
-      ? [{
-          icon: FolderKanban,
-          title: t("projectMode.projectsHeading"),
-          description: t("projectMode.settingsTitle"),
-          page: "projects",
-          color: "text-brand"
-        }]
-      : []),
-    {
-      icon: Palette,
-      title: t("settingsPages.appearance.title"),
-      description: t("settingsPages.appearance.description"),
-      page: "appearance",
-      color: "text-category-pink"
+      key: "preferences",
+      title: t("settingsPages.hub.sectionPreferences"),
+      rows: [
+        { icon: Palette, title: t("settingsPages.appearance.title"), page: "appearance", color: "text-category-pink" },
+        { icon: Users, title: t("settingsPages.contacts.title"), page: "contacts", color: "text-category-teal" }
+      ]
     },
     {
-      icon: Bug,
-      title: t("settingsPages.debug.title"),
-      description: t("settingsPages.debug.description"),
-      page: "debug",
-      color: "text-category-green"
-    },
-    {
-      icon: HelpCircle,
-      title: t("settingsPages.pageTitles.help"),
-      description: t("settingsPages.hub.helpDescription"),
-      page: "help",
-      color: "text-info"
-    },
-    {
-      icon: RefreshCw,
-      title: t("userMenu.refreshData"),
-      description: t("settingsPages.hub.refreshDescription"),
-      page: "_refresh",
-      color: "text-category-green"
-    },
-    {
-      icon: LogOut,
-      title: t("userMenu.signOut"),
-      description: t("settingsPages.hub.signOutDescription"),
-      page: "_signout",
-      color: "text-danger"
+      key: "support",
+      title: t("settingsPages.hub.sectionSupport"),
+      rows: [
+        { icon: HelpCircle, title: t("settingsPages.pageTitles.help"), page: "help", color: "text-info" },
+        { icon: Bug, title: t("settingsPages.debug.title"), page: "debug", color: "text-category-green" },
+        { icon: RefreshCw, title: t("userMenu.refreshData"), page: "_refresh", color: "text-category-green" }
+      ]
     }
   ]
 
-  return (
-    <div className="p-2 sm:p-4">
-      <div className="space-y-4 sm:space-y-6">
-        {/* Settings Page Header */}
-        <div className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-linear-to-br from-category-blue to-category-purple rounded-lg flex items-center justify-center">
-            <div className="w-4 h-4 bg-white rounded-sm"></div>
-          </div>
-          <div>
-            <h1 className="text-2xl font-bold theme-text-primary">{t("settings.settings")}</h1>
-            <p className="theme-text-muted">{t("settingsPages.manageAccount")}</p>
-          </div>
-        </div>
+  const handleRow = (page: string) => {
+    if (page === "_refresh") {
+      if (!refreshingData) handleRefreshData()
+    } else {
+      onNavigate(page)
+    }
+  }
 
-        {/* Settings Categories Grid */}
-        <div className="grid gap-4">
-          {settingsCategories.map((category) => {
-            const IconComponent = category.icon
-            return (
-              <Card
-                key={category.page}
-                data-settings-page={category.page}
-                className="theme-bg-secondary theme-border cursor-pointer hover:scale-[1.02] transition-transform"
-                onClick={() => {
-                  if (category.page === '_refresh') {
-                    handleRefreshData()
-                  } else if (category.page === '_signout') {
-                    handleSignOut()
-                  } else {
-                    onNavigate(category.page)
-                  }
-                }}
-              >
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
-                      <div className="p-2 theme-bg-tertiary rounded-lg">
-                        <IconComponent className={`w-6 h-6 ${category.color}`} />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold theme-text-primary">{category.title}</h3>
-                        <p className="text-sm theme-text-muted">{category.description}</p>
-                      </div>
-                    </div>
-                    <ChevronRight className="w-5 h-5 theme-text-muted" />
-                  </div>
-                </CardContent>
-              </Card>
-            )
-          })}
-        </div>
-      </div>
+  return (
+    <div className="w-full p-2 sm:p-4 space-y-4" data-settings-hub>
+      {sections.map((section) => (
+        <section key={section.key} data-settings-section={section.key}>
+          {section.title && (
+            <h2 className="px-4 pb-1 text-xs font-medium uppercase theme-text-muted">{section.title}</h2>
+          )}
+          <div className="theme-bg-secondary theme-border border rounded-xl overflow-hidden">
+            {section.rows.map((row, index) => {
+              const IconComponent = row.icon
+              return (
+                <button
+                  key={row.page}
+                  type="button"
+                  data-settings-page={row.page}
+                  className={`flex w-full items-center gap-3 px-4 py-3 text-left min-h-hit-target ${index > 0 ? "border-t theme-border" : ""}`}
+                  onClick={() => handleRow(row.page)}
+                >
+                  <span className="w-6 flex justify-center shrink-0">
+                    <IconComponent className={`w-5 h-5 ${row.color}`} />
+                  </span>
+                  <span className="flex-1 min-w-0">
+                    <span className="block theme-text-primary">{row.title}</span>
+                    {row.description && (
+                      <span className="block text-xs theme-text-muted">{row.description}</span>
+                    )}
+                  </span>
+                  <ChevronRight className="w-4 h-4 theme-text-muted shrink-0" />
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+
+      <button
+        type="button"
+        data-settings-page="_signout"
+        disabled={isSigningOut}
+        className="theme-bg-secondary theme-border border rounded-xl w-full px-4 py-3 text-center text-danger min-h-hit-target"
+        onClick={handleSignOut}
+      >
+        {t("userMenu.signOut")}
+      </button>
     </div>
   )
 }

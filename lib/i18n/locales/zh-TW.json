@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "疑難排解指南與聯絡支援",
       "refreshDescription": "清除快取並重新載入最新資料",
-      "signOutDescription": "登出你的帳戶"
+      "signOutDescription": "登出你的帳戶",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

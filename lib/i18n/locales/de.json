@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "Anleitungen zur Fehlerbehebung und Kontakt zum Support",
       "refreshDescription": "Cache leeren und aktuelle Daten neu laden",
-      "signOutDescription": "Von deinem Konto abmelden"
+      "signOutDescription": "Von deinem Konto abmelden",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "故障排查指南与联系支持",
       "refreshDescription": "清除缓存并重新加载最新数据",
-      "signOutDescription": "退出你的账户"
+      "signOutDescription": "退出你的账户",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

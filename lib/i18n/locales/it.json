@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "Guide alla risoluzione dei problemi e contatto con il supporto",
       "refreshDescription": "Svuota la cache e ricarica dati aggiornati",
-      "signOutDescription": "Esci dal tuo account"
+      "signOutDescription": "Esci dal tuo account",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

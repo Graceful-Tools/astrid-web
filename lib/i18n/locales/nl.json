@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "Handleidingen voor probleemoplossing en contact met support",
       "refreshDescription": "Cache wissen en actuele gegevens opnieuw laden",
-      "signOutDescription": "Afmelden bij je account"
+      "signOutDescription": "Afmelden bij je account",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

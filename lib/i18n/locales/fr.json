@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "Guides de dépannage et contact avec l’assistance",
       "refreshDescription": "Vider le cache et recharger des données à jour",
-      "signOutDescription": "Se déconnecter de votre compte"
+      "signOutDescription": "Se déconnecter de votre compte",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {
