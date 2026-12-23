@@ -48,8 +48,14 @@ describe('ADEV-1127: quick add options sheet', () => {
   })
 
   it('shows the chosen day in the same field', () => {
-    open(null, [], new Date('2031-03-14T00:00:00.000Z'))
-    expect(screen.getByTestId('quick-add-due-date-display').textContent).not.toBe('No due date')
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2031-03-01T12:00:00.000Z'))
+    try {
+      open(null, [], new Date('2031-03-14T00:00:00.000Z'))
+      expect(screen.getByTestId('quick-add-due-date-display').textContent).not.toBe('No due date')
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it('spreads the priority buttons across the row', () => {
