@@ -415,6 +415,15 @@ Mac awake with `caffeinate -w <claude pid>`. `cc.astrid.user-feedback` (the dail
 `npm run feedback:pull`) moved into the same setup. The old general loop,
 `cc.astrid.fixall-web`, is `install-default: skip`, so `install.sh` cannot bring it back.
 
+**No web build on this Mac for a landing sweep (ADEV-1144).** The Mac also runs iOS CI, and on
+2026-12-23 a loop's `npm run predeploy` beside a CI job took it to load 75 on 8 cores. The
+sweep lands through `agent-ship.yml`, whose GitHub-hosted runners run the gates; the loop's
+prompt forbids `predeploy` / `build:next` for it. Only `[mac]` / `needs-mac` and `LONG-RUN`
+work, which a cloud run cannot do, may build here. The loop also **skips its tick**
+(`RESULT: SKIPPED — a GitHub Actions job (Runner.Worker) is running`) while a Runner.Worker
+process exists (`scripts/lib/runner-busy.sh`, covered by `tests/rules/launchd-second-mac.test.ts`).
+The script keeps one `cleanup` trap for the machine lock, the tree lock and the heartbeat.
+
 **Landing goes through the GitHub ship workflow, not local production credentials.** This Mac's
 `.env.local` is **dev-only**: no `DATABASE_URL_DIRECT`, no Vercel token, no production keys. A
 production fact it is asked for comes from the deploy workflow's output or `/api/health`.
