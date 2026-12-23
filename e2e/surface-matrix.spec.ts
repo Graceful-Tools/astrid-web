@@ -394,3 +394,36 @@ async function findTask(request: APIRequestContext, listId: string, title: strin
   expect(task, `no task titled ${title} in the list`).toBeTruthy()
   return task!
 }
+
+test.describe('the phone add bar', () => {
+  for (const theme of ['ocean', 'light', 'dark']) {
+    test(`no task shows through or below it in ${theme} (ADEV-1175)`, async ({ page, request }, testInfo) => {
+      test.skip(testInfo.project.name !== 'surface-matrix-phone', 'only the phone pins the bar over the list')
+      const list = await freshList(request, 'Matrix add bar')
+      await Promise.all(Array.from({ length: 14 }, (_, i) => seedTask(request, [list.id], `Behind the bar ${i}`)))
+      await gotoWithRetry(page, `/lists/${list.id}`)
+      await expect(row(page, 'Behind the bar 0')).toHaveCount(1)
+      await page.evaluate(name => {
+        document.documentElement.classList.remove('ocean', 'light', 'dark')
+        document.documentElement.classList.add(name)
+      }, theme)
+      const bar = page.locator('.quick-add').first()
+      await expect(bar).toBeInViewport()
+
+      // The same pixels with and without the rows behind: nothing of a row may reach the eye.
+      // Hiding keeps the layout, so only what shows through can differ. Left of the bar's rounded
+      // corner is excluded; from its middle to the foot of the screen nothing may show.
+      const box = (await bar.boundingBox())!
+      const viewport = page.viewportSize()!
+      const clip = { x: 0, y: box.y + box.height / 2, width: viewport.width, height: viewport.height - box.y - box.height / 2 }
+      const inside = { x: box.x + 16, y: box.y + 2, width: box.width - 32, height: box.height - 4 }
+      const shoot = (area: typeof clip) => page.screenshot({ clip: area, animations: 'disabled', caret: 'hide' })
+      const withRows = [await shoot(inside), await shoot(clip)]
+      await page.addStyleTag({ content: '.task-card { visibility: hidden !important } .task-card * { visibility: hidden !important }' })
+      const without = [await shoot(inside), await shoot(clip)]
+      await testInfo.attach('add bar', { body: withRows[1], contentType: 'image/png' })
+      expect(withRows[0].equals(without[0]), 'a task shows through the bar').toBe(true)
+      expect(withRows[1].equals(without[1]), 'a task shows below the bar').toBe(true)
+    })
+  }
+})

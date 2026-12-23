@@ -158,6 +158,11 @@
   border: 1px solid rgba(var(--theme-bg-primary), 0.3);
 }
 
+/* Pinned over the list, the same colour is solid: rows scroll behind it (ADEV-1175) */
+.ocean .quick-add-dock .quick-add {
+  background-color: color-mix(in srgb, rgb(var(--astrid-surface)) 80%, rgb(var(--theme-bg-primary)));
+}
+
 /* Comment input bar: Match quick add styling */
 .ocean .chat-input-bar {
   background-color: rgba(var(--astrid-surface), 0.8);

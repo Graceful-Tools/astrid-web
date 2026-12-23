@@ -264,7 +264,7 @@ export function QuickAdd({
           container's px-2); inline sits in the flow above the list, so it takes
           its width from the column and needs no positioning of its own. */}
       <div
-        className={isFixedBottom ? `fixed z-30 ${className}` : className}
+        className={isFixedBottom ? `quick-add-dock fixed z-30 ${className}` : className}
         style={isFixedBottom ? {
           left: 'max(0.5rem, env(safe-area-inset-left, 0.5rem))',
           right: 'max(0.5rem, env(safe-area-inset-right, 0.5rem))',
