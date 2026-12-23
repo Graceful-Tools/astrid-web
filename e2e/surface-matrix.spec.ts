@@ -132,16 +132,20 @@ for (const surface of SURFACES) {
       }
     })
 
-    test(`a task opens its details, and a card's checkbox completes without opening them (ADEV-982)`, async ({ page, request }) => {
+    test(`a task opens its details, and a card completes in two taps without opening them (ADEV-982, ADEV-977)`, async ({ page, request }) => {
       const s = await seed(request, surface)
       await open(page, s)
 
       if (isBoard(surface)) {
         const card = page.locator(`[data-testid$="${s.taskId}"], [data-task-id="${s.taskId}"]`).first()
         await expect(card).toBeVisible()
-        // A board card's mark opens the sheet, your own face included: tap 1 opens it, tap 2 completes (ADEV-977).
-        await card.getByRole('button', { name: 'Task options', exact: true }).click()
-        await page.getByText('Mark as done').first().click()
+        // Tap 1: a card's mark ("U" or a face) opens the options sheet and completes nothing.
+        await card.getByRole('button', { name: /^(Unassigned|Task options)$/ }).first().click()
+        const markDone = page.getByTestId('task-options-complete')
+        await expect(markDone).toBeVisible()
+        expect((await readTask(request, s.taskId))?.completed).toBe(false)
+        // Tap 2: Mark as done completes it, and nothing asks again.
+        await markDone.click()
         await expect.poll(async () => (await readTask(request, s.taskId))?.completed).toBe(true)
         await expect(detail(page)).toHaveCount(0)
         return
@@ -195,6 +199,30 @@ test.describe('task details', () => {
     await page.mouse.click(4, 4)
     await expect(viewer).toHaveCount(0)
     await expect(detail(page)).toBeVisible()
+  })
+
+  test('your own checkbox completes in one tap, and "U" in two with no dialog (ADEV-977)', async ({ page, request }) => {
+    const session = (await (await request.get('/api/auth/session')).json()) as { user: { id: string } }
+    const list = await freshList(request, 'Matrix taps')
+    const mine = await seedTask(request, [list.id], `Mine ${Date.now()}`, { assigneeId: session.user.id })
+    const nobodys = await seedTask(request, [list.id], `Nobodys ${Date.now()}`, { assigneeId: null })
+    await gotoWithRetry(page, `/lists/${list.id}`)
+
+    await row(page, mine.title).click()
+    await expect(detail(page)).toBeVisible()
+    await detail(page).getByRole('checkbox', { name: 'Mark complete' }).first().click()
+    await expect.poll(async () => (await readTask(request, mine.id))?.completed).toBe(true)
+    await expect(page.getByTestId('task-options-complete')).toHaveCount(0)
+
+    await gotoWithRetry(page, `/lists/${list.id}`)
+    await row(page, nobodys.title).click()
+    await expect(detail(page)).toBeVisible()
+    await detail(page).getByRole('button', { name: 'Unassigned', exact: true }).first().click()
+    const markDone = page.getByTestId('task-options-complete')
+    await expect(markDone).toBeVisible()
+    expect((await readTask(request, nobodys.id))?.completed).toBe(false)
+    await markDone.click()
+    await expect.poll(async () => (await readTask(request, nobodys.id))?.completed).toBe(true)
   })
 
   test('the board state picker shows the columns core says a board has', async ({ page, request }) => {
