@@ -21,7 +21,7 @@ import { TaskDetailPriorityRow } from "./TaskDetailPriorityRow"
 import { TaskProjectFieldsSection } from "./TaskProjectFieldsSection"
 import { TimePicker, formatConciseTime } from "@/components/ui/time-picker"
 import { useMobileKeyboard } from "@/hooks/shared/useMobileKeyboard"
-import { Calendar as CalendarIcon, CircleUser as UserIcon } from "lucide-react" // iOS person.crop.circle (ADEV-837 D7)
+import { Calendar as CalendarIcon, Check as CheckIcon, CircleUser as UserIcon } from "lucide-react" // iOS person.crop.circle (ADEV-837 D7)
 import { format } from "date-fns"
 import { formatDateForDisplay } from "@/lib/date-utils"
 import { allDayInstantForLocalDay, taskCalendarDay } from "@/lib/date-comparison"
@@ -439,44 +439,37 @@ export function TaskFieldEditors({
                 {tempWhen ? (locale && locale !== 'en' ? tempWhen.toLocaleDateString(locale, { dateStyle: 'long' }) : format(tempWhen, "PPP")) : t('tasks.detail.selectDate')}
               </Button>
             </PopoverTrigger>
-            <PopoverContent className="w-auto p-0 max-h-(--radix-popover-content-available-height) overflow-y-auto" /* scroll: "No date" stays reachable on short viewports (ADEV-664) */>
-              <div className="p-3 border-b border-theme-surface">
-                <div className="grid grid-cols-3 gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const today = new Date()
-                      handleSaveWhen(today)
-                    }}
-                    className="text-sm"
-                  >
-                    {t('time.today')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const tomorrow = new Date()
-                      tomorrow.setDate(tomorrow.getDate() + 1)
-                      handleSaveWhen(tomorrow)
-                    }}
-                    className="text-sm"
-                  >
-                    {t('time.tomorrow')}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      const nextWeek = new Date()
-                      nextWeek.setDate(nextWeek.getDate() + 7)
-                      handleSaveWhen(nextWeek)
-                    }}
-                    className="text-sm"
-                  >
-                    {t('tasks.detail.nextWeek')}
-                  </Button>
+            <PopoverContent
+              collisionPadding={12} /* keep clear of the screen edge on phones and iPad landscape (ADEV-1148) */
+              className="w-auto p-0 max-h-(--radix-popover-content-available-height) overflow-y-auto" /* scroll: "No due date" stays reachable on short viewports (ADEV-664) */
+            >
+              <div className="p-3 border-b border-theme-surface flex flex-col gap-2">
+                {/* Clearing comes first, in red, ticked when there is no date (iOS parity, ADEV-1148) */}
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => handleSaveWhen(undefined)}
+                  className="text-sm justify-between text-danger hover:text-danger"
+                >
+                  {t('tasks.noDueDate')}
+                  {!tempWhen && <CheckIcon className="h-4 w-4" aria-hidden />}
+                </Button>
+                <div className="grid grid-cols-2 gap-2">
+                  {([['time.today', 0], ['time.tomorrow', 1], ['time.inThreeDays', 3], ['time.nextWeek', 7]] as const).map(([key, days]) => (
+                    <Button
+                      key={key}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const date = new Date()
+                        date.setDate(date.getDate() + days)
+                        handleSaveWhen(date)
+                      }}
+                      className="text-sm"
+                    >
+                      {t(key)}
+                    </Button>
+                  ))}
                 </div>
               </div>
               <Calendar
@@ -485,18 +478,6 @@ export function TaskFieldEditors({
                 onSelect={handleSaveWhen}
                 autoFocus
               />
-              <div className="p-3 border-t border-theme-surface flex justify-between">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    handleSaveWhen(undefined)
-                  }}
-                  className="text-sm"
-                >
-                  {t('time.noDate')}
-                </Button>
-              </div>
             </PopoverContent>
           </Popover>
         ) : (

@@ -565,6 +565,7 @@
   "time": {
     "today": "Сегодня",
     "tomorrow": "Завтра",
+    "inThreeDays": "Через 3 дня",
     "yesterday": "Вчера",
     "thisWeek": "На этой неделе",
     "nextWeek": "На следующей неделе",

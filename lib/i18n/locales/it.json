@@ -565,6 +565,7 @@
   "time": {
     "today": "Oggi",
     "tomorrow": "Domani",
+    "inThreeDays": "Fra 3 giorni",
     "yesterday": "Ieri",
     "thisWeek": "Questa settimana",
     "nextWeek": "Prossima settimana",

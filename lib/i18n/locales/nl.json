@@ -565,6 +565,7 @@
   "time": {
     "today": "Vandaag",
     "tomorrow": "Morgen",
+    "inThreeDays": "Over 3 dagen",
     "yesterday": "Gisteren",
     "thisWeek": "Deze week",
     "nextWeek": "Volgende week",

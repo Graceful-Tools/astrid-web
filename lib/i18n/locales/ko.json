@@ -565,6 +565,7 @@
   "time": {
     "today": "오늘",
     "tomorrow": "내일",
+    "inThreeDays": "3일 후",
     "yesterday": "어제",
     "thisWeek": "이번 주",
     "nextWeek": "다음 주",
