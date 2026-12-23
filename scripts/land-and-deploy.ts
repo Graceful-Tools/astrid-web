@@ -72,7 +72,7 @@ import {
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
 import { foreignDeployMarker, recoveryBranchFor, stuckHandoffComment, stuckHandoffKind } from './lib/stuck-handoff'
 import { baseRedNote, coreReworkReason, neverStarted, reworkComment, reworkReason } from './lib/pr-rework'
-import { readBaseRedChecks, readPrChecks, type PrCheck } from './lib/land-and-deploy'
+import { readBaseRedChecks, readPrChecks, rereadForMerger, type PrCheck } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
 import { boardTasksUrl } from './lib/board-read-url'
 import { loadScriptEnv } from './lib/load-env'
@@ -606,6 +606,10 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
       }
     }
 
+    // ADEV-1155: a workflow change merges with the lander token, so read its state with that token.
+    resolved = rereadForMerger(resolved, canMergeWorkflows && changesWorkflowFiles(pr.files).length > 0, () =>
+      JSON.parse(run('gh', ['pr', 'view', String(pr.number), '--json', 'mergeable,mergeStateStatus,reviewDecision'], 120_000, mergeEnv(pr.files))))
+
     const patches = needsWorkflowPatches(pr.files) ? readPatches(args => run('gh', args), '{owner}/{repo}', pr.number) : undefined
     const checks = readPrChecks(args => run('gh', args), [String(pr.number)])
     // ADEV-773: a check red on main too is not this PR's fault; it is held, not sent back.
@@ -916,6 +920,11 @@ async function landAndCompleteCore(
           // Still UNKNOWN: the decision treats that as a wait.
         }
       }
+      // ADEV-1155: core's workflow PRs merge with the lander token; read their state with it too.
+      const landerRead = canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase() && changesWorkflowFiles(pr.files).length > 0
+      resolved = rereadForMerger(resolved, landerRead, () => JSON.parse(execFileSync('gh',
+        ['pr', 'view', String(pr.number), '--repo', repo, '--json', 'mergeable,mergeStateStatus,reviewDecision'],
+        { cwd: options.repo, encoding: 'utf8', timeout: 120_000, env: mergeEnv(pr.files) })))
       resolved.checks = readPrChecks(gh, [String(pr.number), '--repo', repo])
       resolved.checks = markUnacquired(gh, [String(pr.number), '--repo', repo], resolved.checks)
       resolved.redOnBase = readBaseRedChecks(gh, resolved.checks, repo)
