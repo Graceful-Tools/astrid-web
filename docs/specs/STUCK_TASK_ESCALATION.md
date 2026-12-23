@@ -81,7 +81,7 @@ still draws nothing, and a reason a newer server adds is ignored by an older cli
 
 | Reason | Web key (`tasks.board.*`) | iOS key (`board.card.*`) | English |
 |---|---|---|---|
-| `agent_stalled` | `attentionAgentStalled` | `attention_agent_stalled` | Agent stopped without finishing · {age} |
+| `agent_stalled` | `attentionAgentStalled` | `attention_agent_stalled` | Agent left task unfinished (a light grey pill, dark amber text, no icon, no age, same in every theme) |
 | `agent_wake_capped` | `attentionAgentWakeCapped` | `attention_agent_wake_capped` | Agents kept waking each other · {age} |
 | (accessibility prefix) | `attentionLabel` | `attention_label` | Needs you |
 
