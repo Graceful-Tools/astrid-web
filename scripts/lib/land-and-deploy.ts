@@ -68,6 +68,26 @@ export interface PullRequestSummary {
 }
 
 /**
+ * ADEV-1155: `mergeStateStatus` depends on who asks. The job token cannot merge a `.github/workflows/`
+ * change, so GitHub answers BLOCKED for it where the lander token's read is CLEAN. When the token that
+ * merges `pr` is not the one that listed it (`mergerDiffers`), judge it by the merging token's read.
+ * An unreadable re-read keeps the listing's answer; a state that is still not CLEAN stays held.
+ */
+export function rereadForMerger<T extends { mergeable?: string; mergeStateStatus?: string }>(
+  pr: T,
+  mergerDiffers: boolean,
+  readAsMerger: () => { mergeable?: string; mergeStateStatus?: string },
+): T {
+  if (!mergerDiffers) return pr
+  try {
+    const { mergeable, mergeStateStatus } = readAsMerger()
+    return { ...pr, mergeable: mergeable ?? pr.mergeable, mergeStateStatus: mergeStateStatus ?? pr.mergeStateStatus }
+  } catch {
+    return pr
+  }
+}
+
+/**
  * Paths an agent PR may not land by itself (ADEV-42). `.github/` holds the
  * workflows (CI, the production deploy, this ship bot) and the composite
  * actions they run. Once the cloud token has the Workflows permission an agent
