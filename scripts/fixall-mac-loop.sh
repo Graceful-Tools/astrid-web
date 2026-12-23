@@ -37,6 +37,13 @@ cd "$REPO" || { echo "RESULT: FAILED — cannot enter $REPO"; exit 1; }
 [ -x "$TSX" ] || { echo "RESULT: FAILED — no tsx at $TSX (run npm ci)"; exit 1; }
 [ -x "$CLAUDE" ] || { echo "RESULT: FAILED — no claude CLI at $CLAUDE (set CLAUDE_BIN)"; exit 1; }
 
+# ADEV-1144: this Mac runs iOS CI. Add no load while a GitHub Actions job (Runner.Worker) runs.
+. "$REPO/scripts/lib/runner-busy.sh"
+if runner_worker_busy; then
+  echo "RESULT: SKIPPED — a GitHub Actions job (Runner.Worker) is running on this machine"
+  exit 0
+fi
+
 # ADEV-563: this unattended loop pushes as the Astrid Agent Coder app, never as a person. It gets
 # its own `gh` config directory (so a person's `gh auth` is never read), a 1-hour app token as
 # GH_TOKEN, and a git credential helper that mints on demand, so `git push` and `gh pr create`
@@ -63,7 +70,16 @@ elif [ "$MACHINE_STATUS" -ne 0 ]; then
   echo "RESULT: FAILED — could not take the machine lock (exit $MACHINE_STATUS)"
   exit 1
 fi
-trap '"$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1' EXIT INT TERM
+HEARTBEAT_PID=""
+CLAIMS_FILE=""
+# One trap for the whole run: a later `trap` replaces an earlier one, so every release lives here.
+cleanup() {
+  [ -n "$HEARTBEAT_PID" ] && kill "$HEARTBEAT_PID" 2>/dev/null
+  [ -n "$CLAIMS_FILE" ] && rm -f "$CLAIMS_FILE"
+  "$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1
+  "$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1
+}
+trap cleanup EXIT INT TERM
 
 # One session per working tree. Exit 2 is a busy tree, which is a healthy skip.
 "$TSX" scripts/fixall-session.ts acquire --pid $$ --harness claude-code --scheduled
@@ -75,13 +91,12 @@ elif [ "$LOCK_STATUS" -ne 0 ]; then
   echo "RESULT: FAILED — could not take the working-tree lock (exit $LOCK_STATUS)"
   exit 1
 fi
-trap '"$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1; "$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1' EXIT INT TERM
 
 # This script holds the lock; the agent must not try to acquire it again.
 export ASTRID_FIXALL_LOCK_HELD=1
 
 PROMPT="/fixall — NARROW MAC RUN. Do only these four things, in this order, and nothing else:
-1. The landing sweep (docs/FIXALL_WORKFLOW.md → Doing must not be a dead end): npm run fixall:held, then review and land only PRs that already carry a passing agent-security-review check, through the GitHub ship workflow. Never use local production credentials.
+1. The landing sweep (docs/FIXALL_WORKFLOW.md → Doing must not be a dead end): npm run fixall:held, then review and land only PRs that already carry a passing agent-security-review check, through the GitHub ship workflow, whose GitHub-hosted runners run the gates. Do not run npm run predeploy or build:next on this Mac for it. Never use local production credentials.
 2. Ready tasks titled [mac] or carrying a NEEDS-MAC: comment on the Astrid Web To-do board.
 3. Ready tasks flagged LONG-RUN.
 4. Cloud runs' handbacks asking for a production fact: answer them on the task.
@@ -97,7 +112,6 @@ export ASTRID_FIXALL_CLAIMS_FILE="$CLAIMS_FILE"
 "$TSX" scripts/heartbeat-held-claims.ts --agent "$ASTRID_AGENT_MAILBOX" \
   --list a623f322-4c3c-49b5-8a94-d2d9f00c82ba --until-pid $$ --claims-file "$CLAIMS_FILE" &
 HEARTBEAT_PID=$!
-trap 'kill "$HEARTBEAT_PID" 2>/dev/null; rm -f "$CLAIMS_FILE"; "$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1' EXIT INT TERM
 
 BUDGET_ARGS=()
 [ -n "$MAX_USD" ] && BUDGET_ARGS=(--max-budget-usd "$MAX_USD")
