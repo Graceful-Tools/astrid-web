@@ -355,6 +355,13 @@ html, body {
   padding: var(--astrid-layout-comfortable-composer-field-padding-y) var(--astrid-layout-comfortable-composer-field-padding-x);
 }
 
+/* Ocean (ADEV-1126): the app's field is white on the ocean card, in the list bar, the board
+   column's bar and the message composer alike. */
+.ocean .quick-add-field,
+.ocean .composer-field {
+  background-color: rgb(var(--astrid-surface));
+}
+
 /* The empty list (ADEV-842 L17, iOS AstridSpeechBubble): the art and the bubble centred on each
    other, 12 apart; the art at the density's empty-art token. The art never shrinks, so on a 320 px
    phone the bubble is what gives: it may shrink below its longest word and wrap inside it. */
