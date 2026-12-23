@@ -37,6 +37,13 @@ describe('ADEV-1155: merge state is read with the token that will merge', () => 
     expect(decision.skipped[0]?.why).toBe('merge state BLOCKED')
   })
 
+  it('ADEV-1155: a lander read that skips a required review is not trusted', () => {
+    for (const reviewDecision of ['REVIEW_REQUIRED', 'CHANGES_REQUESTED']) {
+      const reread = rereadForMerger(workflowPr, true, () => ({ mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', reviewDecision }))
+      expect(landablePullRequests([reread], { canMergeWorkflows: true }).land).toEqual([])
+    }
+  })
+
   it('ADEV-1155: no re-read when the merging token is the reading one; an unreadable re-read keeps the listing', () => {
     let calls = 0
     expect(rereadForMerger(workflowPr, false, () => { calls++; return { mergeStateStatus: 'CLEAN' } })).toBe(workflowPr)

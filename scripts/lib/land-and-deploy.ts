@@ -72,15 +72,18 @@ export interface PullRequestSummary {
  * change, so GitHub answers BLOCKED for it where the lander token's read is CLEAN. When the token that
  * merges `pr` is not the one that listed it (`mergerDiffers`), judge it by the merging token's read.
  * An unreadable re-read keeps the listing's answer; a state that is still not CLEAN stays held.
+ * BLOCKED can also mean branch protection (required reviews) that a bypass-capable lander token
+ * reads past, so a re-read that reports REVIEW_REQUIRED or CHANGES_REQUESTED is never trusted.
  */
 export function rereadForMerger<T extends { mergeable?: string; mergeStateStatus?: string }>(
   pr: T,
   mergerDiffers: boolean,
-  readAsMerger: () => { mergeable?: string; mergeStateStatus?: string },
+  readAsMerger: () => { mergeable?: string; mergeStateStatus?: string; reviewDecision?: string | null },
 ): T {
   if (!mergerDiffers) return pr
   try {
-    const { mergeable, mergeStateStatus } = readAsMerger()
+    const { mergeable, mergeStateStatus, reviewDecision } = readAsMerger()
+    if (reviewDecision === 'REVIEW_REQUIRED' || reviewDecision === 'CHANGES_REQUESTED') return pr
     return { ...pr, mergeable: mergeable ?? pr.mergeable, mergeStateStatus: mergeStateStatus ?? pr.mergeStateStatus }
   } catch {
     return pr
