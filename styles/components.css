@@ -315,6 +315,14 @@ html, body {
   margin-left: var(--hairline-width);
 }
 
+/* A tablet or narrow desktop draws the header as a full-width bar (not the phone's inset card),
+   over a list inset by p-4 (the bar's own px-4), so the column also clears the row's padding and
+   is the density's leading control wide, as the checkbox under it (ADEV-1169). */
+.list-header-leading-bar {
+  width: var(--board-leading-control);
+  margin-left: calc(var(--hairline-width) + var(--row-padding-x));
+}
+
 /* The desktop list header lines up with the rows below (ADEV-842 L12, DS39, the Windows answer):
    inset past a row's hairline and padding, so the picture fills the leading control's column and
    the title starts at the text column, one row gap on. The row's own density-aware padding, so a

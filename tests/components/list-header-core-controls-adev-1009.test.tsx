@@ -1,7 +1,7 @@
 /**
  * ADEV-1009 (ADEV-997 remainder): the desktop list header draws what core's `surfaceHeader`
  * answers, by id — one view rotator (list -> messages -> board) in place of the List/Board picker
- * and the separate "show messages" icon, a full-screen control on a board beside the messages,
+ * and the separate "show messages" icon (the board's full-screen control went in ADEV-1162),
  * `copy` after the title of a featured list, and the density's control gap.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
@@ -9,7 +9,6 @@ import { render, screen, fireEvent, act } from '@testing-library/react'
 import { buildTask, buildUser, buildTaskList } from '../fixtures/domain'
 import { MainContent } from '@/components/TaskManager/MainContent/MainContent'
 import { setChatPaneCollapsed } from '@/hooks/task-manager/useChatPaneCollapsed'
-import { setBoardFullScreen } from '@/hooks/task-manager/useBoardFullScreen'
 import type { Task, TaskList, User } from '@/types/task'
 
 const mockUser: User = buildUser({ id: 'user-1', email: 'test@example.com', name: 'Test User', image: null, createdAt: new Date() })
@@ -144,7 +143,6 @@ describe("ADEV-1009: the list header draws core's surfaceHeader by id", () => {
     vi.clearAllMocks()
     act(() => {
       setChatPaneCollapsed(false)
-      setBoardFullScreen(false)
     })
   })
 
@@ -180,12 +178,12 @@ describe("ADEV-1009: the list header draws core's surfaceHeader by id", () => {
     expect(screen.queryByTestId('header-view-rotator')).toBeNull()
   })
 
-  it('a board with its messages beside it has a full-screen control that toggles', () => {
+  it('ADEV-1162: a board has no full-screen control, and a stored full-screen flag is ignored', () => {
+    localStorage.setItem('astrid.boardFullScreen', '1')
     render(<MainContent {...props({ taskViewMode: 'board' })} />)
-    fireEvent.click(screen.getByRole('button', { name: /^full screen$/i }))
-    expect(localStorage.getItem('astrid.boardFullScreen')).toBe('1')
-    fireEvent.click(screen.getByRole('button', { name: /^exit full screen$/i }))
-    expect(localStorage.getItem('astrid.boardFullScreen')).toBe('0')
+    expect(screen.queryByRole('button', { name: /full screen/i })).toBeNull()
+    expect(screen.queryByTestId('list-header-full-screen')).toBeNull()
+    localStorage.removeItem('astrid.boardFullScreen')
   })
 
   it('the list view has no full-screen control', () => {

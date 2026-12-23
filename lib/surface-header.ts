@@ -13,8 +13,8 @@
  */
 
 export type SurfaceHeaderSurface = 'list' | 'systemList' | 'savedView' | 'project'
-export type SurfaceHeaderControlId = 'sidebarToggle' | 'title' | 'copy' | 'viewSwitch' | 'fullScreen' | 'funnel' | 'gear'
-export type SurfaceHeaderOpens = 'sidebar' | 'copyList' | 'view' | 'fullScreen' | 'sortAndFilters' | 'listSettings' | 'projectSettings'
+export type SurfaceHeaderControlId = 'sidebarToggle' | 'title' | 'copy' | 'viewSwitch' | 'funnel' | 'gear'
+export type SurfaceHeaderOpens = 'sidebar' | 'copyList' | 'view' | 'sortAndFilters' | 'listSettings' | 'projectSettings'
 
 export interface SurfaceHeaderInput {
   surface: SurfaceHeaderSurface
@@ -50,13 +50,11 @@ export function surfaceHeaderFallback(input: SurfaceHeaderInput): SurfaceHeaderC
   const switches = project
     || (list && !input.featured && Boolean(input.hasBoard || input.chatPaneHidden))
     || (surface === 'systemList' && Boolean(input.chatPaneHidden))
-  const fullScreenBoard = project || (list && !input.featured && Boolean(input.hasBoard) && !input.chatPaneHidden)
   return [
     (input.width === 'compact' || input.sidebarCollapsed) && control('sidebarToggle', 'sidebar'),
     control('title'),
     list && input.featured && control('copy', 'copyList'),
     switches && control('viewSwitch', 'view'),
-    input.view === 'board' && input.width !== 'compact' && fullScreenBoard && control('fullScreen', 'fullScreen'),
     !list && !(project && readOnly) && control('funnel', 'sortAndFilters'),
     list && !readOnly && control('gear', 'listSettings'),
     project && !readOnly && input.projectModeOffered !== false && control('gear', 'projectSettings'),

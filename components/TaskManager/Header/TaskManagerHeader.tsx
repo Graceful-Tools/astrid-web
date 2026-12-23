@@ -360,7 +360,7 @@ export function TaskManagerHeader({
           {/* Left: Hamburger button with large tap target, centred over the task checkboxes
               in a leading-control column (DS39, ADEV-842). The hamburger stays put across
               mobile list / task / chat panes. */}
-          <div className="list-header-leading">
+          <div className={isFloating ? "list-header-leading" : "list-header-leading list-header-leading-bar"}>
             <Button
               variant="ghost"
               size="sm"
