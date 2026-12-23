@@ -8,6 +8,7 @@
  *
  *   <AddTaskInput variant="inline" ... />   in the flow above the list (2- and 3-column)
  *   <AddTaskInput variant="footer" ... />   pinned to the bottom of the 1-column view
+ *   <AddTaskInput variant="columnFooter" /> in the flow at the foot of the list's own column (ADEV-1157)
  *
  * Both variants now render the SAME control (components/quick-add.tsx) in two
  * placements. Task 5fac84e8 collapsed the seam to one component and one prop but
@@ -28,7 +29,7 @@ import type { TaskList, User } from "../types/task"
 import { QuickAdd } from "./quick-add"
 import type { LayoutType, QuickAddListPicker, QuickAddPlaceholder } from "@/lib/quick-add"
 
-export type AddTaskInputVariant = "inline" | "footer"
+export type AddTaskInputVariant = "inline" | "footer" | "columnFooter"
 export type { LayoutType }
 
 export interface AddTaskInputProps {
@@ -66,7 +67,7 @@ export function AddTaskInput({
   return (
     <QuickAdd
       {...shared}
-      placement={variant === "footer" ? "fixed-bottom" : "inline"}
+      placement={variant === "footer" ? "fixed-bottom" : variant === "columnFooter" ? "column-footer" : "inline"}
       layoutType={variant === "footer" ? undefined : layoutType ?? "1-column"}
       availableUsers={availableUsers ?? []}
       currentUser={currentUser}

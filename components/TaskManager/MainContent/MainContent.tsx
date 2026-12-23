@@ -483,10 +483,12 @@ export function MainContent({
   // desktop layouts get task creation. Commit bdb5f40 hid the whole 3-col header
   // block in 2-column to de-dupe the list title, which also removed this input.
   // The composer decides whether this person adds here or only copies the list (ADEV-946).
-  const renderAddTaskInput = () => (
+  // Core's `placement` picks the slot (ADEV-1157): the tablet's `columnFooter` is below the scroll area.
+  const renderAddTaskInput = (slot: 'top' | 'bottom' = 'top', rowClassName?: string) => (
     <TaskComposer
       context={{ surface: 'list', listId: selectedListId }}
-      variant="inline"
+      slot={slot}
+      rowClassName={rowClassName}
       layoutType={layoutType}
       lists={lists}
       listMetadata={listMetadata}
@@ -674,11 +676,8 @@ export function MainContent({
             2-column (its list title/gear are shown by TaskManagerHeader), which
             also hid task creation — TaskManagerHeader has no add-task input.
             Render it here so 2-column can add tasks. */}
-        {is2Column && !isSearchActive && !(hasProjectBoard && taskViewMode === 'board') && (
-          <div className="px-4 py-5 theme-border border-b">
-            {renderAddTaskInput()}
-          </div>
-        )}
+        {is2Column && !isSearchActive && !(hasProjectBoard && taskViewMode === 'board') &&
+          renderAddTaskInput('top', 'px-4 py-5 theme-border border-b')}
 
         {recentlyChangedList && !(isMobile && mobileView === 'list') ? (
           // Show blank task rows during list transitions using expected count
@@ -871,6 +870,7 @@ export function MainContent({
             </div>
           </div>
         )}
+        {is2Column && !isSearchActive && !(hasProjectBoard && taskViewMode === 'board') && renderAddTaskInput('bottom')}
       </div>
 
       {/* List settings — the host for every layout but 3-column (see above). */}

@@ -12,6 +12,7 @@
  *
  *   placement="fixed-bottom"  pinned over the list, 1-column (the original)
  *   placement="inline"        in the flow above the list, 2- and 3-column
+ *   placement="column-footer" in the flow below the list's own column (a tablet, ADEV-1157)
  *
  * The only rendering difference the placements earn is the create button: in a
  * column wide enough for the words it grows a label, because there the space
@@ -130,7 +131,7 @@ export function QuickAdd({
   // be roomier than a 2-column one on a laptop. Measure the card itself.
   useEffect(() => {
     const card = cardRef.current
-    if (placement !== 'inline' || !card) return
+    if (placement === 'fixed-bottom' || !card) return
     if (typeof ResizeObserver === 'undefined') {
       setContainerWidth(card.getBoundingClientRect().width)
       return
@@ -254,6 +255,8 @@ export function QuickAdd({
   const priorityColor = getPriorityColor(selectedPriority)
 
   const isFixedBottom = placement === 'fixed-bottom'
+  // A bar at the foot of the screen or of its column opens its suggestions upward (core CONTRACTS, composer placement).
+  const opensUpward = placement !== 'inline'
 
   return (
     <>
@@ -352,7 +355,7 @@ export function QuickAdd({
               {showHashtagSuggestions && (
                 <div
                   className={`absolute z-50 w-full theme-bg-primary theme-border border rounded-lg shadow-lg max-h-60 overflow-y-auto ${
-                    isFixedBottom ? 'bottom-full mb-1' : 'top-full mt-1'
+                    opensUpward ? 'bottom-full mb-1' : 'top-full mt-1'
                   }`}
                 >
                   {hashtagSuggestions.map((list, index) => {
