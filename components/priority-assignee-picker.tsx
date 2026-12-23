@@ -1,9 +1,10 @@
 "use client"
 
 import React, { useCallback, useEffect, useState } from 'react'
-import { createPortal } from 'react-dom'
-import { Calendar as CalendarIcon, Check, ChevronRight, CircleUser, List as ListIcon } from "lucide-react"
+import { BottomSheet } from '@/components/ui/bottom-sheet'
+import { Calendar as CalendarIcon, Check, ChevronRight, CircleUser, List as ListIcon, UserX } from "lucide-react"
 import { allDayInstantForLocalDay, taskCalendarDay } from "@/lib/date-comparison"
+import { formatDateForDisplay } from "@/lib/date-utils"
 import type { Task, User } from '@/types/task'
 import { isCodingAgent } from "@/lib/ai-agent-utils"
 import { completionAssigneeLabel } from "@/components/completion-confirmation"
@@ -108,6 +109,25 @@ function localDayValue(day: Date): string {
   return `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`
 }
 
+/** A person row in the sheet: the chosen one is outlined in the accent, as the apps draw it (ADEV-1127). */
+function assigneeRowClass(selected: boolean): string {
+  return `picker-row w-full flex items-center px-3 rounded-lg border-2 transition-colors ${
+    selected ? 'border-brand bg-theme-surface' : 'border-transparent hover:bg-theme-hover'
+  }`
+}
+
+/** Nobody assigned: a crossed-out person in a circle, the apps' mark (ADEV-1127). */
+function UnassignedMark() {
+  return (
+    <div
+      data-testid="unassigned-icon"
+      className="w-9 h-9 shrink-0 rounded-full border-2 border-theme-strong flex items-center justify-center text-theme-muted"
+    >
+      <UserX className="w-4 h-4" aria-hidden="true" />
+    </div>
+  )
+}
+
 export function PriorityAssigneePicker({
   isOpen,
   onClose,
@@ -132,10 +152,9 @@ export function PriorityAssigneePicker({
   dueDate,
   onDueDateChange,
 }: PriorityAssigneePickerProps) {
-  const { t } = useTranslations()
+  const { t, locale } = useTranslations()
   const [tempPriority, setTempPriority] = useState(selectedPriority)
   const [tempAssignee, setTempAssignee] = useState<User | null>(selectedAssignee)
-  const [isClosing, setIsClosing] = useState(false)
   /** The people list folds out behind the assignee row, as iOS draws it (ADEV-977). */
   const [assigneesOpen, setAssigneesOpen] = useState(false)
   const [fetchedUsers, setFetchedUsers] = useState<(User & { isAIAgent?: boolean })[]>([])
@@ -203,41 +222,10 @@ export function PriorityAssigneePicker({
     if (isOpen) {
       setTempPriority(selectedPriority)
       setTempAssignee(selectedAssignee)
-      setIsClosing(false)
     } else {
       setAssigneesOpen(false)
     }
   }, [isOpen, selectedPriority, selectedAssignee])
-
-  // Handle close with animation
-  const handleClose = useCallback(() => {
-    setIsClosing(true)
-    setTimeout(() => {
-      onClose()
-      setIsClosing(false)
-    }, 200)
-  }, [onClose])
-
-  /*
-   * Escape dismisses (PR #1321 review, ADEV-823). The backdrop is aria-hidden
-   * and not focusable, and once the Cancel button left the "Mark as done" row
-   * nothing else in the sheet closed it from a keyboard.
-   */
-  useEffect(() => {
-    if (!isOpen || isClosing) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') handleClose()
-    }
-    document.addEventListener('keydown', onKeyDown)
-    return () => document.removeEventListener('keydown', onKeyDown)
-  }, [isOpen, isClosing, handleClose])
-
-  // Handle backdrop click
-  const handleBackdropClick = useCallback((e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) {
-      handleClose()
-    }
-  }, [handleClose])
 
   // Handle priority selection - immediately apply and close
   const handlePrioritySelect = useCallback((priority: number) => {
@@ -264,40 +252,8 @@ export function PriorityAssigneePicker({
   // Agents first, then the viewer, then by name (lib/assignable-users.ts).
   const sortedUsers = sortAssignableUsers(allUsers as AssignableUser[], currentUser?.id) as (User & AssignableUser)[]
 
-  if (!isOpen && !isClosing) return null
-
-  /*
-   * PORTALLED TO document.body, and it has to be (Jon, 2026-08-18: the sheet
-   * "appears from wherever the list row is").
-   *
-   * `position: fixed` is resolved against the nearest ancestor that
-   * establishes a containing block, and on mobile this sheet is always inside
-   * one: `.task-card` carries `will-change: transform` (styles/components.css)
-   * and MainContent's mobile task-area wrapper carries the task-detail
-   * parallax `transform`, which it applies even at rest as
-   * `translateX(0) scale(1)`. So `fixed inset-x-0 bottom-0` pinned the sheet to
-   * the ROW, and the full-screen backdrop covered one card. Measured on a
-   * 390x664 viewport: sheet at y=158, backdrop 360x62.
-   *
-   * No styling escapes a transformed ancestor — the element has to leave the
-   * subtree. Same pattern as attachment-viewer and list-settings-popover.
-   */
-  /*
-   * The sheet is a React child of the row that opened it, and that row's
-   * onClick opens task details — so every tap inside the sheet did
-   * two things (task 465e71e6).
-   *
-   * PORTALLING DID NOT FIX IT. React propagates events through the REACT tree,
-   * not the DOM tree, so a sheet living under <body> still delivers its clicks
-   * to the row's handler. The escape has to be explicit.
-   *
-   * Stopped at the two portal roots rather than on each control: an unhandled
-   * gap in the middle of the sheet is invisible until someone taps exactly
-   * there. The sheet's own handlers still run — this stops the event LEAVING,
-   * it does not stop it arriving.
-   */
-  const stopLeaking = (event: React.MouseEvent) => event.stopPropagation()
-
+  // The portal to document.body and the click containment (Jon, 2026-08-18; task 465e71e6)
+  // live in BottomSheet.
   const priorityButtons = (
     <PriorityPicker
       variant="sheet"
@@ -313,18 +269,11 @@ export function PriorityAssigneePicker({
       <button
         type="button"
         onClick={() => handleAssigneeSelect(null)}
-        className={`picker-row w-full flex items-center px-3 rounded-lg transition-colors ${
-          tempAssignee === null
-            ? 'bg-theme-selected'
-            : 'hover:bg-theme-hover'
-        }`}
+        className={assigneeRowClass(tempAssignee === null)}
       >
-        <div className="w-9 h-9 rounded-lg border-2 border-theme-strong flex items-center justify-center">
-          <span className="text-theme-muted text-sm font-medium">{t('tasks.unassignedMark')}</span>
-        </div>
+        <UnassignedMark />
         <div className="flex-1 text-left">
           <div className="text-sm font-medium text-theme-primary">{t('tasks.unassigned')}</div>
-          <div className="text-xs text-theme-muted">{t('tasks.noOneAssigned')}</div>
         </div>
         {tempAssignee === null && (
           <Check className="w-5 h-5 text-brand shrink-0" />
@@ -347,11 +296,7 @@ export function PriorityAssigneePicker({
             key={user.id}
             type="button"
             onClick={() => handleAssigneeSelect(user)}
-            className={`picker-row w-full flex items-center px-3 rounded-lg transition-colors ${
-              isSelected
-                ? 'bg-theme-selected'
-                : 'hover:bg-theme-hover'
-            }`}
+            className={assigneeRowClass(isSelected)}
           >
             <PersonChoice
               user={user}
@@ -394,19 +339,34 @@ export function PriorityAssigneePicker({
           <div className="h-px bg-theme-active" />
           <TaskFieldRow label={t('tasks.dueDate')} icon={<CalendarIcon className="w-4 h-4" />}>
             <div className="flex items-center gap-2">
-              <input
-                type="date"
-                data-testid="quick-add-due-date"
-                aria-label={t('tasks.dueDate')}
-                className="h-9 rounded-lg border theme-border bg-transparent px-2 text-sm text-theme-primary"
-                value={dueDate ? localDayValue(taskCalendarDay(dueDate, true)) : ''}
-                onChange={(event) => {
-                  const picked = event.target.value // YYYY-MM-DD, '' when cleared
-                  if (!picked) return onDueDateChange(null)
-                  const [year, month, day] = picked.split('-').map(Number)
-                  onDueDateChange(allDayInstantForLocalDay(new Date(year, month - 1, day)))
-                }}
-              />
+              {/* The browser's own empty date box says nothing, so the field is drawn here and the
+                  real input lies over it, invisible, to take the tap and the keyboard. */}
+              <div className="relative min-w-0 flex-1 focus-within:ring-2 focus-within:ring-brand rounded-lg">
+                <div
+                  data-testid="quick-add-due-date-display"
+                  className={`w-full h-11 rounded-lg border theme-border px-3 flex items-center text-sm ${
+                    dueDate ? 'text-theme-primary' : 'text-theme-muted'
+                  }`}
+                >
+                  {formatDateForDisplay(dueDate ?? null, true, { locale, t })}
+                </div>
+                <input
+                  type="date"
+                  data-testid="quick-add-due-date"
+                  aria-label={t('tasks.dueDate')}
+                  className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                  value={dueDate ? localDayValue(taskCalendarDay(dueDate, true)) : ''}
+                  onClick={(event) => {
+                    try { event.currentTarget.showPicker?.() } catch { /* not allowed here: the field still takes typing */ }
+                  }}
+                  onChange={(event) => {
+                    const picked = event.target.value // YYYY-MM-DD, '' when cleared
+                    if (!picked) return onDueDateChange(null)
+                    const [year, month, day] = picked.split('-').map(Number)
+                    onDueDateChange(allDayInstantForLocalDay(new Date(year, month - 1, day)))
+                  }}
+                />
+              </div>
               {dueDate && (
                 <button
                   type="button"
@@ -424,44 +384,8 @@ export function PriorityAssigneePicker({
   )
 
   const sheet = (
-    <>
-      {/* Backdrop */}
-      <div
-        className={`fixed inset-0 bg-black z-40 transition-opacity duration-medium ${
-          isClosing ? 'opacity-0' : 'opacity-30'
-        }`}
-        onClick={(event) => {
-          // Dismiss, but do not also hand the tap to the row underneath.
-          stopLeaking(event)
-          handleBackdropClick(event)
-        }}
-        aria-hidden="true"
-      />
-
-      {/* Bottom Sheet */}
-      <div
-        /*
-         * NOT FULL WIDTH (task 8599e136). `inset-x-0` stretched this sheet edge
-         * to edge on every screen, which on a desktop window is a very wide
-         * strip holding four small controls. It is capped and centred now;
-         * `inset-x-0` stays so it still fills a phone, where full width IS the
-         * right answer for a bottom sheet.
-         *
-         * TALLER, because the height was the reason the assignee list was
-         * cramped: 50vh had to hold priority, board state, complete/reopen AND
-         * a scrolling list of people. 85vh gives the list room; the inner
-         * container scrolls rather than the sheet growing past the viewport.
-         */
-        className={`fixed inset-x-0 bottom-0 z-50 mx-auto w-full max-w-md transform transition-transform duration-medium ease-medium ${
-          isClosing ? 'translate-y-full' : 'translate-y-0'
-        } max-h-[85vh]`}
-        onClick={stopLeaking}
-      >
-        <div className="flex max-h-[85vh] flex-col overflow-y-auto picker-sheet sm:rounded-[var(--picker-sheet-radius)] bg-theme-surface shadow-xl sm:mb-4">
-          {/* Handle */}
-          <div className="flex justify-center pt-3 pb-2">
-            <div className="w-10 h-1 rounded-full bg-theme-active" />
-          </div>
+    <BottomSheet open={isOpen} onClose={onClose} testId="priority-assignee-sheet">
+      <div>
 
           {layout === 'quickAdd' ? quickAddRows : (
           <>
@@ -483,9 +407,7 @@ export function PriorityAssigneePicker({
                     <PersonChoice user={tempAssignee as AssignableUser} size="sheet" />
                   ) : (
                     <>
-                      <div className="w-9 h-9 shrink-0 rounded-lg border-2 border-theme-strong flex items-center justify-center">
-                        <span className="text-theme-muted text-sm font-medium">{t('tasks.unassignedMark')}</span>
-                      </div>
+                      <UnassignedMark />
                       <div className="flex-1 text-left text-sm font-medium text-theme-primary">{t('tasks.unassigned')}</div>
                     </>
                   )}
@@ -557,17 +479,11 @@ export function PriorityAssigneePicker({
           </>
           )}
 
-          {/* Bottom safe area for iOS */}
-          <div className="h-safe-area-inset-bottom pb-6" />
-        </div>
       </div>
-    </>
+    </BottomSheet>
   )
 
-  // No document during SSR; the sheet only ever opens from a tap anyway.
-  if (typeof window === 'undefined') return null
-
-  return createPortal(sheet, document.body)
+  return sheet
 }
 
 export default PriorityAssigneePicker

@@ -13,6 +13,8 @@ import {
   dependabotVerdict,
   dependabotVerdictFor,
   dependabotGhToken,
+  mergeTokenDiffersFromRead,
+  approvedWaitHandover,
   autoMergeWorkflowLands,
   dependabotTaskOnClose,
   shipPassNeeded,
@@ -214,6 +216,26 @@ describe('astrid-web Dependabot PRs (ADEV-813)', () => {
     expect(dependabotGhToken(WEB, { GH_TOKEN: 'job' }, actionsBump)).toBeNull()
     expect(dependabotGhToken('Graceful-Tools/astrid-ios', env, actionsBump)).toBe('sibling')
     expect(dependabotGhToken('Graceful-Tools/astrid-ios', { GH_TOKEN: 'job' })).toBeNull()
+  })
+
+  it('ADEV-1129: re-reads an approved PR\'s merge state when the merging token is not the listing token (#1437)', () => {
+    const env = { GH_TOKEN: 'job', ASTRID_LANDER_GH_TOKEN: 'lander' }
+    expect(mergeTokenDiffersFromRead(WEB, env, actionsBump)).toBe(true)
+    expect(mergeTokenDiffersFromRead(WEB, env, globMajor)).toBe(false)
+    expect(mergeTokenDiffersFromRead('Graceful-Tools/astrid-ios', { ASTRID_SIBLING_GH_TOKEN: 's' }, actionsBump)).toBe(false)
+    expect(mergeTokenDiffersFromRead(WEB, { GH_TOKEN: 'job' }, actionsBump)).toBe(false)
+  })
+
+  it('ADEV-1129: an approved PR still waiting is held by the board owner in Doing, out of every worker queue', () => {
+    expect(approvedWaitHandover({ lists: [{ ownerId: 'jon' }] })).toEqual({ assigneeId: 'jon', statusRole: 'doing' })
+    expect(approvedWaitHandover({ lists: [] })).toBeNull()
+  })
+
+  it('ADEV-1129: the script decides on the merging token\'s state and keeps --match-head-commit (source shape)', () => {
+    const script = readFileSync(join(process.cwd(), 'scripts/land-dependabot.ts'), 'utf8')
+    expect(script).toContain('mergeTokenDiffersFromRead(')
+    expect(script).toContain('approvedWaitHandover(')
+    expect(script).toContain("'--match-head-commit'")
   })
 })
 

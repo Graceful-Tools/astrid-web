@@ -38,7 +38,7 @@ export function PriorityPicker({
 }: PriorityPickerProps) {
   if (variant === 'sheet') {
     return (
-      <div className="flex gap-3">
+      <div className="flex justify-between gap-3">
         {PRIORITY_GLYPHS.map((glyph, priority) => {
           const isSelected = value === priority
           return (

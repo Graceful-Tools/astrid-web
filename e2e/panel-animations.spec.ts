@@ -84,6 +84,57 @@ test.describe('Task detail panel arrow + slide animation', () => {
   })
 })
 
+// ADEV-1087: list → task pushes in on core's nav-push timing and a swipe from the left edge pops it
+// on nav-pop. A touch context, so the edge swipe is tracked (it follows `(pointer: coarse)`).
+test.describe('Phone and tablet navigation push and pop (ADEV-1087)', () => {
+  test.use({ hasTouch: true, isMobile: true })
+
+  // A tablet (820px, two columns) keeps the list beside a pane, so it has no full-screen push to pop.
+  test('tablet: a task opens in the pane beside the list and closes again', async ({ page, request }) => {
+    await page.setViewportSize({ width: 820, height: 1180 })
+    const { listId, title } = await seededList(request)
+    await gotoWithRetry(page, `/lists/${listId}`)
+
+    await row(page, title).click()
+    await expect(page.locator('.task-panel-desktop')).toBeVisible()
+    await expect(page.locator('.task-panel-mobile')).toHaveCount(0)
+    await row(page, title).click()
+    await expect(page.locator('.task-panel-desktop')).toHaveCount(0)
+  })
+
+  for (const { name, viewport } of [{ name: 'phone', viewport: MOBILE_VIEWPORT }]) {
+    test(`${name}: a task pushes in, and an edge swipe pops it back to the list`, async ({ page, request }) => {
+      await page.setViewportSize(viewport)
+      const { listId, title } = await seededList(request)
+      await gotoWithRetry(page, `/lists/${listId}`)
+
+      await row(page, title).click()
+      const panel = page.locator('.task-panel-mobile')
+      await expect(panel).toBeVisible()
+      await expect(panel).toHaveClass(/task-panel-mobile-open/)
+      // nav-push-ms = 400, nav-pop-ms = 290 (packages/astrid-design/tokens.resolved.json)
+      await expect.poll(() => panel.evaluate((el) => getComputedStyle(el).transitionDuration)).toBe('0.4s')
+
+      // From the left edge, past half the width: the pop rule.
+      await page.evaluate(`(() => {
+        const target = document.querySelector('.task-panel-mobile [data-task-detail-panel]');
+        const fire = (type, x) => {
+          const touch = new Touch({ identifier: 1, target, clientX: x, clientY: 300 });
+          target.dispatchEvent(new TouchEvent(type, {
+            bubbles: true, cancelable: true,
+            touches: type === 'touchend' ? [] : [touch], changedTouches: [touch],
+          }));
+        };
+        fire('touchstart', 4);
+        fire('touchmove', window.innerWidth * 0.7);
+        fire('touchend', window.innerWidth * 0.7);
+      })()`)
+      await expect(panel).toHaveCount(0)
+      await expect(row(page, title)).toBeVisible()
+    })
+  }
+})
+
 test.describe('Settings detail panel arrow + slide animation', () => {
   test('desktop: a settings page opens with its arrow, and closing it again animates out', async ({ page }) => {
     await page.setViewportSize(DESKTOP_VIEWPORT)

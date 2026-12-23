@@ -40,6 +40,20 @@ export function BoardAttentionLine({ task, currentUserId }: { task: AttentionTas
       </span>
     )
   }
+  if (attention.reason === "agent_stalled") {
+    // Light grey with dark amber text, no icon, the same in every theme so it reads on dark ones
+    // (ADEV-1118, matching the Apple apps' board.card.attention_agent_stalled). The `light` class
+    // makes the pill answer as Light, as `dark` does for a surface dark in every theme.
+    return (
+      <span
+        className="light inline-flex items-center rounded-full bg-theme-secondary px-2 py-0.5 text-xs font-medium text-warning"
+        data-testid="board-attention-line"
+        data-attention-reason={attention.reason}
+      >
+        {t(COPY_KEY.agent_stalled)}
+      </span>
+    )
+  }
   return (
     <span
       className="flex items-center gap-1 text-xs text-warning"

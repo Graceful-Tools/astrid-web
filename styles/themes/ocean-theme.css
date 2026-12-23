@@ -1,5 +1,6 @@
 /* Ocean Theme Variables - Light theme with cyan background */
 .ocean {
+  color-scheme: light;
   /* Background colors - Cyan ocean background (#88DCF8) */
   --theme-bg-primary: var(--astrid-bg-primary);
   --theme-bg-secondary: var(--astrid-bg-secondary);

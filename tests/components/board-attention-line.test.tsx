@@ -9,12 +9,16 @@ import { BoardAttentionLine } from '@/components/board-attention-line'
 const hourAgo = new Date(Date.now() - 3 * 3_600_000)
 
 describe('BoardAttentionLine (stuck task escalation)', () => {
-  it('names the reason and how long ago on an escalated Inbox card', () => {
+  it('ADEV-1118: a stalled agent is a short light grey pill with no age and no icon, the same in every theme', () => {
     render(<BoardAttentionLine task={{ completed: false, statusRole: null, attentionReason: 'agent_stalled', attentionAt: hourAgo }} />)
-    const line = screen.getByTestId('board-attention-line')
-    expect(line.getAttribute('data-attention-reason')).toBe('agent_stalled')
-    expect(line.textContent).toContain('Agent stopped without finishing · 3h')
-    expect(line.textContent).toContain('Needs you')
+    const pill = screen.getByTestId('board-attention-line')
+    expect(pill.getAttribute('data-attention-reason')).toBe('agent_stalled')
+    expect(pill.textContent).toBe('Agent left task unfinished')
+    expect(pill.querySelector('svg')).toBeNull()
+    expect(pill.className).toContain('rounded-full')
+    expect(pill.className.split(' ')).toContain('light')
+    expect(pill.className).toContain('bg-theme-secondary')
+    expect(pill.className).not.toContain('dark:')
   })
 
   it('drops the separator when the row carries no time', () => {

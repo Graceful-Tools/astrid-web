@@ -434,14 +434,15 @@ describe('ADEV-26: a live claim lease is never released', () => {
 
   it('ADEV-26: the release script checks the lease before any release, in both modes', () => {
     const source = readFileSync('scripts/release-stuck-doing.ts', 'utf8')
-    const leaseCheck = source.indexOf('hasLiveClaimLease(task, now)')
+    const leaseCheck = source.indexOf('keepsLiveClaim(task, now, { mode, ownSession })')
     expect(leaseCheck).toBeGreaterThan(-1)
     // Before the awaiting-handoff skips, the idle test, the occurrence park and the release itself.
     for (const later of ['isAbandonedClaim({', 'parkFinishedOccurrence({', 'releaseDoingClaim({']) {
       expect(source.indexOf(later), later).toBeGreaterThan(leaseCheck)
     }
-    // Not scoped to one mode: a claims-file release must not take a task another holder leased either.
-    expect(source).toMatch(/\n    if \(hasLiveClaimLease\(task, now\)\) \{/)
+    // Not scoped to one mode: a claims-file release must not take a task another holder leased
+    // either; only its own lease is let go (ADEV-1094, keepsLiveClaim).
+    expect(source).toMatch(/\n    if \(keepsLiveClaim\(task, now, \{ mode, ownSession \}\)\) \{/)
   })
 })
 

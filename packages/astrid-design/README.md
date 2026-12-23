@@ -16,6 +16,7 @@ scripts/sync-design-tokens.sh --rev <astrid-core sha>
 |---|---|
 | `astrid-tokens.css` | CSS custom properties (`--astrid-*`), imported by `app/[locale]/layout.tsx` before the theme stylesheets |
 | `tokens.resolved.json` | the same values as data, read by `lib/design/tokens.ts` |
+| `tokens.client.json` | the groups of it that client code reads as numbers, written by `scripts/gen-client-tokens.mjs` in the sync. A JSON module ships whole, so client code never imports `tokens.resolved.json` (ADEV-1088) |
 | `checkbox-art.json` | the checkbox's shapes as data (layers `box`, `repeat`, `check`), drawn inline by `components/task-checkbox-art.tsx` |
 | `assets/` | astrid-core's `design/assets`: `manifest.json` (each file's sha256 and owner), the four checkbox SVGs and the agent marks. `public/images/ai-agents/*.svg` must hash to the same marks |
 | `REVISION` | the astrid-core commit all of them were copied from |
