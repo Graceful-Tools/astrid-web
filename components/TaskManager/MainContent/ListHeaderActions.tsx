@@ -178,6 +178,18 @@ export function ProjectHeaderSidebarToggle() {
 const SEGMENT_ICON = { list: ListChecks, messages: MessageCircle, board: KanbanSquare } as const
 const SEGMENT_SHOW_KEY = { list: 'viewRotator.showList', messages: 'viewRotator.showMessages', board: 'viewRotator.showBoard' } as const
 
+/** The closed messages pane's icon, last in the header row so it sits at the right edge, as on the iPad (ADEV-1160). */
+function ShowMessagesButton() {
+  const { t } = useTranslations()
+  return (
+    <Button type="button" size="sm" variant="ghost" className={iconButton} data-testid="header-show-messages"
+      aria-label={t('navigation.showMessages')} title={t('navigation.showMessages')}
+      onClick={(e) => { stop(e); setChatPaneCollapsed(false) }} onMouseDown={stop}>
+      <MessageCircle className="w-4 h-4" aria-hidden="true" />
+    </Button>
+  )
+}
+
 export interface ListHeaderControlsProps {
   surface: 'list' | 'systemList'
   /** Who is looking, for core's read-only rule. */
@@ -220,6 +232,9 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
     chatPaneHidden,
     hasBoard,
   }).filter(control => !isSearching || (control.id !== 'viewSwitch' && control.id !== 'fullScreen'))
+    // Messages are not a view (ADEV-1160): core still offers the switch while the pane is hidden,
+    // but the rotator only steps between list and board, so with no board it has nothing to switch.
+    .filter(control => control.id !== 'viewSwitch' || hasBoard)
   const visibility = { list: props.list, currentUserId: props.currentUserId, isViewingFromFeatured: access.featured }
 
   const draw = (control: SurfaceHeaderControl) => {
@@ -232,8 +247,8 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
           </Button>
         )
       case 'viewSwitch': {
-        // list → messages → board; messages only while the pane is hidden, board only with a board.
-        const segments: HeaderToggleSegment[] = ['list', ...(chatPaneHidden ? ['messages' as const] : []), ...(hasBoard ? ['board' as const] : [])]
+        // List and board. The hidden messages pane has its own icon at the right edge (ADEV-1160).
+        const segments: HeaderToggleSegment[] = ['list', 'board']
         const current: HeaderToggleSegment = boardMode ? 'board' : 'list'
         const next = nextHeaderSegment(segments, current)
         const Icon = SEGMENT_ICON[next]
@@ -242,8 +257,7 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
             data-current={current} data-next={next} aria-label={t(SEGMENT_SHOW_KEY[next])} title={t(SEGMENT_SHOW_KEY[next])}
             onClick={(e) => {
               stop(e)
-              if (next === 'messages') setChatPaneCollapsed(false)
-              else onViewModeChange?.(next)
+              if (next !== 'messages') onViewModeChange?.(next)
             }} onMouseDown={stop}>
             <Icon className="w-4 h-4" aria-hidden="true" />
           </Button>
@@ -268,7 +282,12 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
     }
   }
 
-  return <div className="header-control-row flex items-center shrink-0">{controls.map(draw)}</div>
+  return (
+    <div className="header-control-row flex items-center shrink-0">
+      {controls.map(draw)}
+      {chatPaneHidden && !isSearching && <ShowMessagesButton />}
+    </div>
+  )
 }
 
 /** List / Board, icons only — always, not just below a width (AWTD-1167). */
