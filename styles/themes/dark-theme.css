@@ -1,5 +1,6 @@
 /* Dark Theme Variables */
 .dark {
+  color-scheme: dark;
   /* Background colors */
   --theme-bg-primary: var(--astrid-bg-primary);
   --theme-bg-secondary: var(--astrid-bg-secondary);
