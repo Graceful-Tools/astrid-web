@@ -45,7 +45,7 @@ import {
   isAwaitingDeploy,
   isAwaitingMerge,
   isFinishedOccurrence,
-  hasLiveClaimLease,
+  keepsLiveClaim,
   isOrphanedDoing,
   parkFinishedOccurrence,
   isReleasableClaim,
@@ -57,6 +57,7 @@ import { agentEmail } from '@/lib/brand/agent-emails'
 import { FIXALL_CLAIM_MAILBOXES } from '@/lib/fixall-claim'
 import { DOING_STATUS_ROLE } from '@/lib/task-status'
 import { handbackWrite } from './lib/handback'
+import { deriveWorkerIdentity } from '../packages/astrid-sdk/src/worker-identity'
 
 loadScriptEnv()
 
@@ -210,6 +211,7 @@ async function main() {
     }
   }
 
+  const ownSession = deriveWorkerIdentity().session
   let released = 0
   for (const { id, mode } of candidates) {
     const task = await getTask(id)
@@ -217,8 +219,9 @@ async function main() {
     // takes it too (AWTD-1409); a run's own claims are always assigned.
     const releasable = task && (isReleasableClaim(task, email) || (mode === 'stale' && isOrphanedDoing(task)))
     if (!task || !releasable) continue
-    // ADEV-26: a live lease is a runner heartbeating this task now, whoever's mailbox it is.
-    if (hasLiveClaimLease(task, now)) {
+    // ADEV-26: a live lease is a runner heartbeating this task now, whoever's mailbox it is,
+    // unless it is this run's own claim and the run is over (ADEV-1094).
+    if (keepsLiveClaim(task, now, { mode, ownSession })) {
       console.log(`  RELEASE: ${task.identifier ?? task.id} kept — its claim lease is live until ${task.claimLeaseExpiresAt}`)
       continue
     }

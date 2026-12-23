@@ -97,6 +97,8 @@ export interface ProjectBoardProps {
   onUpdateTask: (task: Task) => void
   /** Copies a public task into the viewer's own list, as the list board's copy button does (ADEV-948). */
   onCopyTask?: (taskId: string, targetListId?: string, includeComments?: boolean) => Promise<void>
+  /** Delete from a project list row's swipe (ADEV-1089). Board cards have no swipe: core's `rowSwipe` says so. */
+  onDeleteTask?: (taskId: string) => void | Promise<void>
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
   /** Opens a card's details as a list row does, anchored to the card (AITD-679). */
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
@@ -135,6 +137,7 @@ export function ProjectBoard({
   currentUser,
   onUpdateTask,
   onCopyTask,
+  onDeleteTask,
   onCreateTask,
   onOpenTask,
   selectedTaskId = null,
@@ -368,6 +371,7 @@ export function ProjectBoard({
           onOpenTask={onOpenTask}
           onUpdateTask={onUpdateTask}
           onCopyTask={onCopyTask}
+          onDeleteTask={onDeleteTask}
           onCreateTask={onCreateTask}
         />
       )}

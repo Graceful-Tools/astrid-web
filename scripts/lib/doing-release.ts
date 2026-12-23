@@ -78,6 +78,8 @@ export interface DoingTask {
   /** The claim lease (AWTD-1688): who holds it, and until when. Null on a `/claim-fixall` claim. */
   claimHolderId?: string | null
   claimLeaseExpiresAt?: string | null
+  /** Who is working it (ADEV-733 `working` on the v1 task); `session` is e.g. "run 123 · slot 2". */
+  working?: { session?: string | null } | null
 }
 
 export interface ReleaseComment extends TimestampedComment {
@@ -126,6 +128,32 @@ export function hasLiveClaimLease(task: Pick<DoingTask, 'claimHolderId' | 'claim
   if (!(task.claimHolderId ?? '').trim() || !task.claimLeaseExpiresAt) return false
   const expires = new Date(task.claimLeaseExpiresAt).getTime()
   return Number.isNaN(expires) || expires > now.getTime()
+}
+
+/**
+ * ADEV-1094: the claim this very session took. A cloud worker that died in setup released
+ * nothing, because the live lease it found was its own; the task sat in Doing until the lease
+ * lapsed. The claim's session ("run <id> · slot <n>") names the worker that took it.
+ */
+export function isOwnLiveClaim(task: Pick<DoingTask, 'working'>, ownSession: string | null | undefined): boolean {
+  const session = (task.working?.session ?? '').trim()
+  const own = (ownSession ?? '').trim()
+  // Only a cloud run's label is unique across machines; "pid 811" can repeat on another host.
+  return !!session && !!own && session === own && /^run \d+/.test(own)
+}
+
+/**
+ * Whether a release must leave this task alone because someone holds a live lease on it (ADEV-26).
+ * A run's end-of-run release ('claims') may still release the lease it holds itself (ADEV-1094);
+ * the stale sweep never moves a live lease.
+ */
+export function keepsLiveClaim(
+  task: Pick<DoingTask, 'claimHolderId' | 'claimLeaseExpiresAt' | 'working'>,
+  now: Date,
+  opts: { mode: 'claims' | 'stale'; ownSession: string | null | undefined },
+): boolean {
+  if (!hasLiveClaimLease(task, now)) return false
+  return !(opts.mode === 'claims' && isOwnLiveClaim(task, opts.ownSession))
 }
 
 /**

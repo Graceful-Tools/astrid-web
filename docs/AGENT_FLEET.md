@@ -148,6 +148,13 @@ last queue check and the likely fix, and updates that task while the stall lasts
 completes itself once the worker claims again. A board with no eligible Ready work is idle and
 never alerts. Rules: `scripts/lib/fleet-heartbeat.ts`.
 
+**Ready work with no run for 30 minutes sends one wake (ADEV-1096).** The five-minute
+waiting-settle cron (not a GitHub schedule) checks each wake-enrolled board: Ready tasks a cloud run
+can take (`[core]` and NEEDS-MAC work excluded) that have waited 30 minutes with no queue check or
+claim on the board get ONE `astrid-wake` (mailbox `any`, reason `stalled`). If no run starts within
+10 more minutes it files ONE "Worker stalled: Cloud (agent-run.yml)" task. A later run ends the
+episode. Rules and tests: `services/stalled-ready-wake.service.ts`.
+
 **Unattended machines push as the Astrid Agent Coder app, not a person (ADEV-563, Jon 2026-12-05).**
 The second Mac and the PC hold the coder app's key in the OS keystore (Keychain item
 `astrid-agent-coder-key`, Credential Manager entry of the same name, plus `astrid-agent-coder-app-id`),
