@@ -139,7 +139,9 @@ for (const surface of SURFACES) {
       if (isBoard(surface)) {
         const card = page.locator(`[data-testid$="${s.taskId}"], [data-task-id="${s.taskId}"]`).first()
         await expect(card).toBeVisible()
-        await card.getByRole('checkbox').first().click()
+        // A board card's mark opens the sheet, your own face included: tap 1 opens it, tap 2 completes (ADEV-977).
+        await card.getByRole('button', { name: 'Task options', exact: true }).click()
+        await page.getByText('Mark as done').first().click()
         await expect.poll(async () => (await readTask(request, s.taskId))?.completed).toBe(true)
         await expect(detail(page)).toHaveCount(0)
         return

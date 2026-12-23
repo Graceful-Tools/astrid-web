@@ -236,13 +236,18 @@ export function ProjectStatusBoard({
   const moveTaskToColumn = (taskId: string, column: ProjectBoardColumn, { fromSheet = false } = {}) => {
     const task = boardTasks.find(candidate => candidate.id === taskId)
     if (!task) return
+    // The sheet is the confirmation and acts on the one task it shows, never on the
+    // rest of a selection (ADEV-977).
+    if (fromSheet) {
+      applyMove(task, column)
+      return
+    }
     // Dragging one of several selected cards carries the rest (ADEV-705).
     if (carriedMove(taskId, column, picked => applyMove(picked, column))) return
     // A drop or a touch drag onto Done asks when the task is someone else's
-    // (ADEV-71); the sheet is already the confirmation (ADEV-977). Nothing
-    // moves until the answer: a cancelled drop leaves the card in its column.
-    if (fromSheet) applyMove(task, column)
-    else completion.requestColumnMove(task, column, () => applyMove(task, column))
+    // (ADEV-71). Nothing moves until the answer: a cancelled drop leaves the
+    // card in its column.
+    completion.requestColumnMove(task, column, () => applyMove(task, column))
   }
 
   const applyMove = (task: Task, column: ProjectBoardColumn) => {
