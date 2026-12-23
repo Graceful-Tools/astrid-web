@@ -295,7 +295,7 @@
       "completedOn": "Terminée le {date}",
       "completedPill": "✓ le {date}",
       "attentionLabel": "A besoin de vous",
-      "attentionAgentStalled": "L’agent s’est arrêté sans terminer · {age}",
+      "attentionAgentStalled": "L’agent a laissé la tâche inachevée",
       "attentionAgentWakeCapped": "Les agents se réveillaient mutuellement · {age}",
       "attentionAgentQuestion": "Nouvelle question",
       "attentionWaitingOnYou": "En attente de vous · {age}",

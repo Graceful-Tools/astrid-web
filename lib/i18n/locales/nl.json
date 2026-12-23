@@ -295,7 +295,7 @@
       "completedOn": "Voltooid op {date}",
       "completedPill": "✓ op {date}",
       "attentionLabel": "Heeft je nodig",
-      "attentionAgentStalled": "Agent stopte zonder af te ronden · {age}",
+      "attentionAgentStalled": "Agent liet de taak onafgemaakt",
       "attentionAgentWakeCapped": "Agents bleven elkaar wekken · {age}",
       "attentionAgentQuestion": "Nieuwe vraag",
       "attentionWaitingOnYou": "Wacht op jou · {age}",

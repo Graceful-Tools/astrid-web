@@ -295,7 +295,7 @@
       "completedOn": "Выполнено {date}",
       "completedPill": "✓ {date}",
       "attentionLabel": "Нужно ваше участие",
-      "attentionAgentStalled": "Агент остановился, не закончив · {age}",
+      "attentionAgentStalled": "Агент не завершил задачу",
       "attentionAgentWakeCapped": "Агенты будили друг друга · {age}",
       "attentionAgentQuestion": "Новый вопрос",
       "attentionWaitingOnYou": "Ждёт вас · {age}",
