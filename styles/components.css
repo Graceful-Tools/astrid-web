@@ -696,6 +696,14 @@ html, body {
   box-shadow: none;
 }
 
+/* With a pointer the art and a 250 column leave the words under 100: they take the size of the
+   card titles beside them, so two or three fit on a line (ADEV-1128). */
+@media (pointer: fine) {
+  .board-column-empty .board-empty-bubble p {
+    font-size: var(--astrid-type-compact-row-title-size);
+  }
+}
+
 .board-column-empty {
   min-height: var(--empty-column-min-height);
 }
@@ -1636,6 +1644,19 @@ html, body {
       /* Ocean's white bubbles would vanish on white: the accent tint instead. */
       --chat-panel-bubble-mine: var(--theme-accent), 0.15;
       --chat-panel-bubble-other: var(--theme-accent), 0.08;
+    }
+
+    /* A column's description is its title's tooltip here, as on the Mac (ADEV-1128). Every header is
+       then one line, and one height, so a project board's row still lines up (ADEV-999). */
+    .board-column-blurb {
+      display: none;
+    }
+
+    .board-column-header {
+      min-height: 0;
+      height: calc(
+        var(--board-column-header-padding-top) + var(--astrid-space-24) + var(--board-column-header-padding-bottom)
+      );
     }
   }
 }
