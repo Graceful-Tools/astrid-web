@@ -287,7 +287,9 @@ describe('user edits must STILL reach the server (task da325f65)', () => {
 
     const leading = screen.getByRole('button', { name: /unassigned/i })
     fireEvent.click(leading)
-    // An unassigned task is not yours, so completing it asks first (ADEV-56).
+    // The tap opens the options sheet for every task (ADEV-977); its Complete
+    // button asks first because an unassigned task is not yours (ADEV-56).
+    fireEvent.click(screen.getByTestId('task-options-complete'))
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /complete/i }))
 
     expect(

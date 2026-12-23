@@ -14,7 +14,8 @@
  * The rules:
  * - A worker is stalled when its board's oldest eligible Ready task has waited more than
  *   STALL_HOURS and nothing has claimed or renewed a claim on that board since STALL_HOURS ago.
- * - Eligible means what a loop would take: Ready, due, and unassigned or assigned to an agent.
+ * - Eligible means what a loop would take: Ready, due, unassigned or assigned to an agent, and
+ *   within the worker's capabilities (a `NEEDS:` it lacks is withheld by the queue; ADEV-1166).
  *   No eligible Ready work is idle, never stalled.
  * - A claim is a claim heartbeat: the board's agent roster (`lastHeartbeatAt`, recorded on every
  *   claim and lease renewal) or a Doing task's `claimHeartbeatAt`. A queue check alone is not
@@ -31,6 +32,7 @@
  */
 import { hasReadyStatus, isDueToStart } from '@/lib/ready-queue-scope'
 import { AGENT_EXPECTED_INTERVAL_SECONDS, AGENT_MISSED_INTERVALS_BEFORE_QUIET } from '@/lib/agent-presence'
+import { CLOUD_CAPABILITIES, missingCapabilities, normalizeCapabilities, parseTaskNeeds } from '@/lib/task-needs'
 import type { Board } from '../../packages/astrid-sdk/src/board'
 
 export const STALL_HOURS = 6
@@ -41,12 +43,18 @@ export type FleetWorker = {
   machine: string
   /** The likely fixes, most likely first. Each is one line. */
   fix: string[]
+  /**
+   * What the worker's loop passes as `--capabilities` (ADEV-726). Tasks needing more are not its
+   * work. Absent means the loop names none, so nothing is withheld (ADEV-1166).
+   */
+  capabilities?: readonly string[]
 }
 
 export const FLEET_WORKERS: readonly FleetWorker[] = [
   {
     board: 'web',
     machine: 'Cloud (agent-run.yml)',
+    capabilities: CLOUD_CAPABILITIES,
     fix: [
       'Open the latest `agent-run.yml` runs in astrid-web Actions: a red "Check the Claude Code token" step means the token needs renewing (there is usually a renewal task already).',
       'If no run has started for hours, check that the workflow is enabled and the schedule has not been paused.',
@@ -55,6 +63,7 @@ export const FLEET_WORKERS: readonly FleetWorker[] = [
   {
     board: 'ios',
     machine: 'Second Mac (cc.astrid.fixall)',
+    // Its launcher lives in astrid-ios, which this repo cannot read: unstated rather than guessed.
     fix: [
       'On the second Mac: `npm run fixall:status` in astrid-ios. A held tree lock or a dirty tree stops every tick.',
       'Read `~/Library/Logs/astrid-fixall.log` for the last ticks\' RESULT lines; `launchctl kickstart -k gui/$(id -u)/cc.astrid.fixall` restarts the job.',
@@ -64,6 +73,8 @@ export const FLEET_WORKERS: readonly FleetWorker[] = [
   {
     board: 'windows',
     machine: 'Windows PC',
+    // `android` too when its toolchain is present; counting those tasks only risks a late alarm.
+    capabilities: ['windows', 'node', 'cargo'],
     fix: [
       'On the Windows PC: in Task Scheduler, check that `Astrid fixall (Windows board)` is enabled and read its last run result.',
       'Read the loop\'s log in astrid-windows for the last tick; `scripts/install-fixall-task.ps1` there re-registers the task, and docs/AUTOMATION.md covers restarting it.',
@@ -80,6 +91,8 @@ export type BoardTask = {
   id: string
   identifier?: string | null
   title?: string | null
+  /** Carries the `NEEDS:` line; the board read must ask for it (`includeDescription`). */
+  description?: string | null
   statusRole?: string | null
   completed?: boolean | null
   assigneeId?: string | null
@@ -109,10 +122,17 @@ function assignedToAgent(task: BoardTask): boolean {
   return task.assignee?.isAIAgent === true || (task.assigneeId ?? '').startsWith('ai-agent-')
 }
 
-/** Ready, due, and unassigned or an agent's: the work a loop would take. */
-export function eligibleReady(tasks: BoardTask[], now: Date): BoardTask[] {
+/**
+ * Ready, due, unassigned or an agent's, and within the worker's capabilities: the work a loop
+ * would take. The agent queue withholds a task whose `NEEDS:` the caller lacks (ADEV-726), so a
+ * board holding only such a task is idle to the loop and must be idle here (ADEV-1166). A worker
+ * with no stated capabilities is not narrowed, as with an older loop.
+ */
+export function eligibleReady(tasks: BoardTask[], now: Date, capabilities?: readonly string[]): BoardTask[] {
+  const have = capabilities?.length ? normalizeCapabilities(capabilities) : null
   return tasks.filter(task =>
-    hasReadyStatus(task) && isDueToStart(task, now) && (!task.assigneeId || assignedToAgent(task)))
+    hasReadyStatus(task) && isDueToStart(task, now) && (!task.assigneeId || assignedToAgent(task)) &&
+    (!have || missingCapabilities(parseTaskNeeds(task), have).length === 0))
 }
 
 /**
@@ -124,9 +144,9 @@ export function waitingSince(task: BoardTask, now: Date): Date {
 }
 
 /** The eligible Ready task that has waited longest, or null when the board is idle. */
-export function oldestEligibleReady(tasks: BoardTask[], now: Date): BoardTask | null {
+export function oldestEligibleReady(tasks: BoardTask[], now: Date, capabilities?: readonly string[]): BoardTask | null {
   let oldest: BoardTask | null = null
-  for (const task of eligibleReady(tasks, now)) {
+  for (const task of eligibleReady(tasks, now, capabilities)) {
     if (!oldest || waitingSince(task, now).getTime() < waitingSince(oldest, now).getTime()) oldest = task
   }
   return oldest
@@ -150,6 +170,18 @@ export function openStallTask<T extends { title?: string | null; completed?: boo
   return tasks.find(task => !task.completed && task.title === title) ?? null
 }
 
+/**
+ * The open stall task wherever it lives: the home board, or the worker's own board when someone
+ * moved it there (ADEV-1166). Searching only home filed a second task for ADEV-1081.
+ */
+export function findOpenStallTask<T extends { title?: string | null; completed?: boolean | null }>(
+  homeTasks: T[],
+  workerTasks: T[],
+  worker: FleetWorker,
+): T | null {
+  return openStallTask(homeTasks, worker) ?? openStallTask(workerTasks, worker)
+}
+
 export type WorkerPlan =
   | { action: 'none'; reason: string }
   | { action: 'file' | 'update'; oldest: BoardTask; eligibleCount: number; lastClaim: Date | null }
@@ -169,11 +201,11 @@ export function planWorker(input: {
   if (open && lastClaim && filedAt && lastClaim.getTime() > filedAt.getTime()) return { action: 'complete', lastClaim }
 
   const limit = now.getTime() - STALL_HOURS * HOUR_MS
-  const oldest = oldestEligibleReady(tasks, now)
+  const oldest = oldestEligibleReady(tasks, now, input.worker.capabilities)
   if (!oldest) return { action: 'none', reason: 'idle: no eligible Ready work' }
   if (waitingSince(oldest, now).getTime() > limit) return { action: 'none', reason: `oldest Ready work has waited under ${STALL_HOURS}h` }
   if (lastClaim && lastClaim.getTime() > limit) return { action: 'none', reason: `claimed within ${STALL_HOURS}h` }
-  return { action: open ? 'update' : 'file', oldest, eligibleCount: eligibleReady(tasks, now).length, lastClaim }
+  return { action: open ? 'update' : 'file', oldest, eligibleCount: eligibleReady(tasks, now, input.worker.capabilities).length, lastClaim }
 }
 
 function stamp(when: Date | null): string {

@@ -224,4 +224,13 @@ describe('AstridClient.getBoardTasks (ADEV-83)', () => {
       listId: 'list-1', completed: 'false', leanListMembers: '1', omit: 'description', limit: '500',
     })
   })
+
+  it('ADEV-1166: includeDescription keeps the description, where the NEEDS line lives', async () => {
+    const { AstridClient } = await import('./client.js')
+    const fetchImpl = fakeFetch({ status: 200, body: { tasks: [] } })
+    const client = new AstridClient({ origin: 'https://astrid.test', auth: { token: 't' }, fetch: fetchImpl })
+    await client.getBoardTasks({ listId: 'list-1', limit: 500, includeDescription: true })
+    const url = new URL(String(fetchImpl.mock.calls[0][0]))
+    expect(url.searchParams.has('omit')).toBe(false)
+  })
 })
