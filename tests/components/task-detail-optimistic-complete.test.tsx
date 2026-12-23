@@ -16,15 +16,6 @@ const checkboxArt = (checked: boolean): HTMLElement => {
   return art as HTMLElement
 }
 
-/**
- * Task details opens the options sheet for every open task (ADEV-977), so a
- * completion is the checkbox tap followed by the sheet's Mark as done.
- */
-const completeViaSheet = async (user: ReturnType<typeof userEvent.setup>, checkbox: HTMLElement) => {
-  await user.click(checkbox)
-  await user.click(screen.getByTestId('task-options-complete'))
-}
-
 // Mock the SSE subscription hook
 vi.mock('@/hooks/use-sse-subscription', () => ({
   useSSESubscription: vi.fn()
@@ -118,7 +109,7 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
 
     // Click the checkbox (click on its parent container)
     const checkboxContainer = checkbox.parentElement!
-    await completeViaSheet(user, checkboxContainer)
+    await user.click(checkboxContainer)
 
     // Verify checkbox updates immediately (optimistically) before API call completes
     // After click, the art should be the checked one
@@ -151,7 +142,7 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
     const checkboxContainer = checkbox.parentElement!
 
     // Click the checkbox
-    await completeViaSheet(user, checkboxContainer)
+    await user.click(checkboxContainer)
 
     // Verify checkbox updates immediately
     await waitFor(() => {
@@ -191,7 +182,7 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
     // checked state can be gone before anything looks for it; the test above
     // holds the update open to see it. (The alt-text query used here matched
     // either state, so this step never checked anything.)
-    await completeViaSheet(user, checkboxContainer)
+    await user.click(checkboxContainer)
 
     // Wait for API call to fail
     await waitFor(() => {
@@ -219,7 +210,7 @@ describe('TaskDetail Optimistic Checkbox Update', () => {
     renderTaskDetail(mockTask, onUpdate)
 
     const checkboxContainer = checkboxArt(false).parentElement!
-    await completeViaSheet(user, checkboxContainer)
+    await user.click(checkboxContainer)
 
     await waitFor(() => {
       expect(onUpdate).toHaveBeenCalledTimes(1)

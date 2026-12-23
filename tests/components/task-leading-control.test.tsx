@@ -47,29 +47,24 @@ describe('TaskLeadingControl (task 2bb1b196)', () => {
     expect(screen.queryByTestId('task-checkbox-art')).not.toBeInTheDocument()
   })
 
-  it('completes the task when the "U" mark is clicked, once the ADEV-56 confirmation is accepted', async () => {
-    // With no options sheet wired, the "U" completes directly — but a task
-    // nobody owns is not yours, so it asks first (ADEV-56).
+  it('opens the options sheet when the "U" mark is clicked, and never completes on that tap (ADEV-977)', async () => {
     const user = userEvent.setup()
-    const { onToggleComplete } = renderControl({ assigneeId: null })
+    const onOpenOptions = vi.fn()
+    const { onToggleComplete } = renderControl({ assigneeId: null, onOpenOptions })
 
     await user.click(screen.getByText('U'))
+    expect(onOpenOptions).toHaveBeenCalledTimes(1)
     expect(onToggleComplete).not.toHaveBeenCalled()
-    expect(screen.getByText(en.tasks.confirmCompleteUnassigned)).toBeInTheDocument()
-
-    await user.click(screen.getByRole('button', { name: en.common.complete }))
-    expect(onToggleComplete).toHaveBeenCalledTimes(1)
   })
 
-  it('reaches the same confirmation from the keyboard, so the "U" mark is not mouse-only', async () => {
+  it('opens the sheet from the keyboard too, so the "U" mark is not mouse-only', async () => {
     const user = userEvent.setup()
-    const { onToggleComplete } = renderControl({ assigneeId: null })
+    const onOpenOptions = vi.fn()
+    renderControl({ assigneeId: null, onOpenOptions })
 
     await user.tab()
     await user.keyboard('{Enter}')
-    await user.click(screen.getByRole('button', { name: en.common.complete }))
-
-    expect(onToggleComplete).toHaveBeenCalledTimes(1)
+    expect(onOpenOptions).toHaveBeenCalledTimes(1)
   })
 
   it('uses the checkbox for a completed unassigned task so its done state stays legible', () => {

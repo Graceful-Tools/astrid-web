@@ -35,11 +35,13 @@ type OptionsTask = Pick<Task, 'assigneeId' | 'completed'>
  * Does the leading control open the options sheet here, rather than complete
  * the task?
  *
- * - A row asks `leadingControlOpensOptions`: any mark that is not a checkbox,
- *   any row of a board, and anyone else's task (036ef139, AWTD-877, AWTD-919).
- * - A board card opens it for SOMEONE ELSE'S task only. Your own completes on
- *   the tap, and an unassigned one asks first in the control itself (ADEV-56).
- * - Task details opens it for every open task (ADEV-977).
+ * Every surface asks `leadingControlOpensOptions`, the rule iOS and core share:
+ *
+ * - A list row and task details complete your own checkbox in ONE tap. "U" and
+ *   anyone else's face open the sheet, whose Mark as done is the second tap.
+ * - Everything on a board opens it, your own face included (036ef139, ADEV-457).
+ *
+ * Jon, 2026-12-23 (ADEV-977). Nothing asks again on top of the sheet.
  */
 export function taskOptionsSheetOpens({
   task,
@@ -51,13 +53,7 @@ export function taskOptionsSheetOpens({
   surface: TaskOptionsSurface
 }): boolean {
   const isSomeoneElses = isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId })
-  // Task details opens it for every OPEN task, yours and nobody's included, so
-  // one sheet answers every tap on the checkbox there (ADEV-977). Reopening a
-  // completed task of yours or nobody's stays one tap.
-  if (surface === 'taskDetail') return isSomeoneElses || !task.completed
-  if (surface === 'boardCard') return isSomeoneElses
-
-  const onBoard = surface === 'boardRow'
+  const onBoard = surface === 'boardRow' || surface === 'boardCard'
   return leadingControlOpensOptions({
     onBoard,
     isSomeoneElses,

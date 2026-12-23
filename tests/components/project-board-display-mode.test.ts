@@ -71,6 +71,6 @@ describe("the sheet gets the board's own columns (task ffa5bbb5)", () => {
   it('moves through the same function drag-and-drop uses', () => {
     // Two paths interpreting "done" differently is exactly the drift
     // lib/task-status.ts was written to prevent.
-    expect(src).toMatch(/moveTaskToColumn\(task\.id, column\)/)
+    expect(src).toMatch(/moveTaskToColumn\(task\.id, column, \{ fromSheet: true \}\)/)
   })
 })

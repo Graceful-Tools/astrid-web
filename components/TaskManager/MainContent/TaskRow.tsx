@@ -4,7 +4,6 @@ import React from "react"
 import { TaskRowContent } from "../../task-row-content"
 import { LazyTaskRowSwipe, LazyTaskOptionsSheet as TaskOptionsSheet } from "@/components/TaskManager/lazy-panels"
 import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
-import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import type { TaskDragCapability } from "@/lib/touch-drag-sort"
 import { boardColumnsFor, resolveColumnMove } from "@/lib/task-status"
 import {
@@ -175,10 +174,8 @@ function TaskRowImpl({
   // the board itself, which is the only place its CUSTOM states exist.
   const genericColumns = React.useMemo(() => boardColumnsFor(null), [])
 
-  // Choosing Done completes the task, so a task that is not yours asks first
-  // (ADEV-71) — held until the answer, never moved and moved back.
-  const completion = useCompletionConfirmation(currentUserId)
-  const { requestColumnMove } = completion
+  // Reached only from the sheet, so choosing Done is already the second tap and
+  // completes without asking again (ADEV-977).
   const applyColumn = React.useCallback(
     (columnId: string) => {
       setOptionsOpen(false)
@@ -189,28 +186,24 @@ function TaskRowImpl({
         // The board's own move function, so a state set from the row and a
         // card dragged into a column cannot mean different things — including
         // the stale status membership it strips.
-        requestColumnMove(task, column, () => {
-          const move = resolveProjectColumnMove(task, column, board.lists)
-          const listById = new Map(board.lists.map(entry => [entry.id, entry]))
-          const nextLists = move.listIds
-            .map(listId => listById.get(listId))
-            .filter((entry): entry is TaskList => Boolean(entry))
-          handleUpdateTask({
-            ...task,
-            completed: move.completed,
-            lists: nextLists,
-            statusRole: move.statusRole,
-          } as Task)
-        })
+        const move = resolveProjectColumnMove(task, column, board.lists)
+        const listById = new Map(board.lists.map(entry => [entry.id, entry]))
+        const nextLists = move.listIds
+          .map(listId => listById.get(listId))
+          .filter((entry): entry is TaskList => Boolean(entry))
+        handleUpdateTask({
+          ...task,
+          completed: move.completed,
+          lists: nextLists,
+          statusRole: move.statusRole,
+        } as Task)
         return
       }
 
-      requestColumnMove(task, genericColumns.find(candidate => candidate.id === columnId), () => {
-        const move = resolveColumnMove(task, columnId)
-        handleUpdateTask({ ...task, statusRole: move.statusRole, completed: move.completed })
-      })
+      const move = resolveColumnMove(task, columnId)
+      handleUpdateTask({ ...task, statusRole: move.statusRole, completed: move.completed })
     },
-    [task, handleUpdateTask, board, genericColumns, requestColumnMove],
+    [task, handleUpdateTask, board],
   )
   // The board column as a coloured pill — this is a LIST row (AWTD-1582).
   const boardStatus = React.useMemo(
@@ -450,7 +443,6 @@ function TaskRowImpl({
             onToggleComplete={() => onToggleComplete(task.id)}
           />
         )}
-        {completion.dialog}
         {dragCapability.touchDrag && manualSortActive && (
           <div
             className="absolute bottom-0.5 left-1/2 z-30 flex -translate-x-1/2 items-end justify-center"

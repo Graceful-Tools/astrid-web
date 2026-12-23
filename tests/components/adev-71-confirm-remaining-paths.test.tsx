@@ -20,7 +20,11 @@
  * Plus the wrinkle in the sheet: it judged by the `assignee` OBJECT, so your
  * own task whose `assignee` had not loaded asked as though it were nobody's.
  *
- * Every path routes through `useCompletionConfirmation` and the one rule,
+ * ADEV-977 (Jon, 2026-12-23) reversed two parts: the options sheet is itself the
+ * question, so nothing asks on top of it (path 3), and an unassigned task never
+ * gets the dialog. Someone else's still does where no sheet opens (1, 2 and 4).
+ *
+ * Those paths route through `useCompletionConfirmation` and the one rule,
  * `completionNeedsConfirmation`. Reopening never asks; your own task never asks.
  */
 
@@ -119,14 +123,17 @@ describe('ADEV-71 path 1: a subtask checkbox in task details', () => {
     expect(onToggleComplete).toHaveBeenCalledWith('sub-1')
   })
 
-  it('asks for an unassigned subtask, and cancel completes nothing', () => {
+  it("cancel completes nothing, and an unassigned subtask never asks (ADEV-977)", () => {
     const onToggleComplete = vi.fn()
-    render(<TaskDetailSubtasksSection subtasks={[child(null)]} currentUserId={ME} onToggleComplete={onToggleComplete} />)
-
+    const { rerender } = render(<TaskDetailSubtasksSection subtasks={[child(THEM)]} currentUserId={ME} onToggleComplete={onToggleComplete} />)
     fireEvent.click(screen.getByRole('checkbox', { name: 'Order washer' }))
-    expect(screen.getByText('tasks.confirmCompleteUnassigned')).toBeTruthy()
     cancel()
     expect(onToggleComplete).not.toHaveBeenCalled()
+
+    rerender(<TaskDetailSubtasksSection subtasks={[child(null)]} currentUserId={ME} onToggleComplete={onToggleComplete} />)
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Order washer' }))
+    expect(confirmTitle()).toBeNull()
+    expect(onToggleComplete).toHaveBeenCalledWith('sub-1')
   })
 
   it('completes your own subtask at once, and reopens any subtask at once', () => {
@@ -152,10 +159,10 @@ describe('ADEV-71 path 2: Complete on an in-app reminder', () => {
   const reminderTask = (assigneeId: string | null) =>
     ({ id: 'task-r', title: 'Call the plumber', completed: false, priority: 0, repeating: 'never', assigneeId, lists: [] }) as unknown as Task
 
-  it('asks before completing an unassigned task from its reminder', () => {
+  it('asks before completing someone else\'s task from its reminder', () => {
     const onComplete = vi.fn()
     const onDismiss = vi.fn()
-    render(<AstridReminderPopover task={reminderTask(null)} currentUser={me} onComplete={onComplete} onSnooze={vi.fn()} onDismiss={onDismiss} />)
+    render(<AstridReminderPopover task={reminderTask(THEM)} currentUser={me} onComplete={onComplete} onSnooze={vi.fn()} onDismiss={onDismiss} />)
 
     fireEvent.click(screen.getByRole('button', { name: /reminders\.ui\.complete/ }))
     expect(onComplete).not.toHaveBeenCalled()
@@ -222,26 +229,16 @@ describe('ADEV-71 path 3: choosing Done in a status picker', () => {
     fireEvent.click(within(group).getByRole('button', { name: 'Done' }))
   }
 
-  it('a list row: Done on an unassigned task asks, and cancel moves nothing', () => {
-    const controller = makeController()
-    const { container } = renderRow(boardTask(), controller)
+  it('a list row: Done in the sheet completes at once, the sheet was the question (ADEV-977)', () => {
+    for (const assigneeId of [null, THEM]) {
+      const controller = makeController()
+      const { container, unmount } = renderRow(boardTask({ assigneeId }), controller)
 
-    chooseDoneFromTheRow(container)
-    expect(controller.handleUpdateTask).not.toHaveBeenCalled()
-    expect(confirmTitle()).toBeTruthy()
-
-    cancel()
-    expect(controller.handleUpdateTask).not.toHaveBeenCalled()
-  })
-
-  it('a list row: Done on an unassigned task completes once accepted', () => {
-    const controller = makeController()
-    const { container } = renderRow(boardTask(), controller)
-
-    chooseDoneFromTheRow(container)
-    accept()
-    const updated = (controller.handleUpdateTask as Mock).mock.calls[0][0]
-    expect(updated.completed).toBe(true)
+      chooseDoneFromTheRow(container)
+      expect(confirmTitle()).toBeNull()
+      expect((controller.handleUpdateTask as Mock).mock.calls[0][0].completed).toBe(true)
+      unmount()
+    }
   })
 
   it('a list row: a non-Done column never asks', () => {
@@ -254,7 +251,7 @@ describe('ADEV-71 path 3: choosing Done in a status picker', () => {
     expect(confirmTitle()).toBeNull()
   })
 
-  it("the list board's sheet: Done on someone else's card asks first", () => {
+  it("the list board's sheet: Done on someone else's card completes at once (ADEV-977)", () => {
     const onUpdateTask = vi.fn()
     const task = boardTask({ assigneeId: THEM, assignee: { id: THEM, name: 'Sam' } as never })
     render(
@@ -273,8 +270,8 @@ describe('ADEV-71 path 3: choosing Done in a status picker', () => {
     fireEvent.click(within(screen.getByTestId('status-card-task-1')).getByRole('button', { name: 'tasks.taskOptions' }))
     fireEvent.click(within(screen.getByRole('group', { name: 'tasks.boardState' })).getByRole('button', { name: 'Done' }))
 
-    expect(onUpdateTask).not.toHaveBeenCalled()
-    expect(screen.getByText('tasks.confirmCompleteAssigned Sam')).toBeTruthy()
+    expect(confirmTitle()).toBeNull()
+    expect(onUpdateTask).toHaveBeenCalledWith(expect.objectContaining({ completed: true }))
   })
 })
 
@@ -295,8 +292,8 @@ describe('ADEV-71 path 4: dragging a card onto Done', () => {
   const dropOn = (testId: string, taskId = 'task-1') =>
     fireEvent.drop(screen.getByTestId(testId), { dataTransfer: { types: ['text/plain'], getData: () => taskId } })
 
-  it('list board: dropping an unassigned card on Done asks; cancel leaves it in its column', () => {
-    const onUpdateTask = renderStatusBoard(boardTask())
+  it('list board: dropping someone else\'s card on Done asks; cancel leaves it in its column', () => {
+    const onUpdateTask = renderStatusBoard(boardTask({ assigneeId: THEM }))
 
     dropOn('status-column-done')
     expect(confirmTitle()).toBeTruthy()
@@ -308,7 +305,7 @@ describe('ADEV-71 path 4: dragging a card onto Done', () => {
   })
 
   it('list board: accepting completes the dragged card', () => {
-    const onUpdateTask = renderStatusBoard(boardTask())
+    const onUpdateTask = renderStatusBoard(boardTask({ assigneeId: THEM }))
 
     dropOn('status-column-done')
     accept()
@@ -317,6 +314,13 @@ describe('ADEV-71 path 4: dragging a card onto Done', () => {
 
   it('list board: your own card goes to Done without asking; other columns never ask', () => {
     const onUpdateTask = renderStatusBoard(boardTask({ assigneeId: ME }))
+    dropOn('status-column-done')
+    expect(confirmTitle()).toBeNull()
+    expect(onUpdateTask).toHaveBeenCalledWith(expect.objectContaining({ completed: true }))
+  })
+
+  it('list board: an unassigned card dropped on Done completes without a dialog (ADEV-977)', () => {
+    const onUpdateTask = renderStatusBoard(boardTask())
     dropOn('status-column-done')
     expect(confirmTitle()).toBeNull()
     expect(onUpdateTask).toHaveBeenCalledWith(expect.objectContaining({ completed: true }))

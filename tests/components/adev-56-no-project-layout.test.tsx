@@ -117,9 +117,9 @@ describe('the leading control is always the list layout on web (ADEV-56)', () =>
 })
 
 describe('completing a task that is not yours asks first (ADEV-56)', () => {
-  it('an unassigned mark with no sheet to open asks rather than completing', () => {
+  it('an unassigned mark with no sheet to open is inert, never a completion (ADEV-977)', () => {
     const onToggleComplete = vi.fn()
-    const { container } = render(
+    render(
       <TaskLeadingControl
         assigneeId={null}
         currentUserId={ME}
@@ -129,13 +129,9 @@ describe('completing a task that is not yours asks first (ADEV-56)', () => {
       />,
     )
 
-    tapTheControl(container)
-
+    fireEvent.click(screen.getByText('tasks.unassignedMark'))
     expect(onToggleComplete).not.toHaveBeenCalled()
-    expect(screen.getByText('tasks.confirmCompleteUnassigned')).toBeTruthy()
-
-    fireEvent.click(screen.getByRole('button', { name: 'common.complete' }))
-    expect(onToggleComplete).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText('tasks.confirmCompleteTitle')).toBeNull()
   })
 
   it('the options sheet says nobody owns an unassigned task before it is completed', () => {

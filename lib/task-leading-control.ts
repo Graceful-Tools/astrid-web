@@ -178,11 +178,12 @@ export function leadingControlOpensOptions({
  *   nothing away from anyone.
  *
  * Where you are standing does not enter into it (task 43bcc76c's three-
- * coordinate version was the bug). The completion surfaces all ask this one
- * function: the leading control's direct tap and the options sheet's Complete
- * button through `useCompletionConfirmation`
- * (components/completion-confirmation.tsx), and the complete-task keyboard
- * shortcut in hooks/useTaskManagerController.ts.
+ * coordinate version was the bug).
+ *
+ * HOW it asks is the surface's (ADEV-977, Jon 2026-12-23): the options sheet says
+ * whose task it is in its "Mark as done" row, and that tap completes. A dialog
+ * (`useCompletionConfirmation`) is only for someone else's task where no sheet
+ * opens. An unassigned task never gets a dialog.
  */
 export function completionNeedsConfirmation({
   assigneeId,

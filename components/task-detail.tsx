@@ -15,7 +15,6 @@ import { CommentSection, CommentInputBar } from "./task-detail/CommentSection"
 import { TaskFieldEditors } from "./task-detail/TaskFieldEditors"
 import { TaskOptionsSheet } from "./task-options-sheet"
 import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
-import { useCompletionConfirmation } from "./completion-confirmation"
 import { boardColumnsFor } from "@/lib/task-status"
 import { taskMenuDuplicatesPaneControls } from "@/lib/task-detail-project-state"
 import { applyProjectColumnTo } from "@/lib/project-status"
@@ -701,10 +700,8 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
 
   // AWTD-1252 and AWTD-1253; both rules are stated at their source.
   const menuDuplicates = taskMenuDuplicatesPaneControls({ task, availableLists, readOnly })
-  // Done from the header menu or the sheet completes: not yours, it asks (ADEV-71).
-  const completion = useCompletionConfirmation(currentUser.id)
-  const applyStatusColumn = (columnId: string) => completion.requestColumnMove(task, statusColumns.find(column => column.id === columnId),
-    () => applyProjectColumnTo(task, columnId, statusColumns, availableLists, onUpdate))
+  // From the header menu or the sheet, both opened on purpose: neither asks again (ADEV-977).
+  const applyStatusColumn = (columnId: string) => applyProjectColumnTo(task, columnId, statusColumns, availableLists, onUpdate)
 
   const handleToggleComplete = async () => {
     const newCompleted = !tempCompleted
@@ -1248,7 +1245,7 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
           currentUser={currentUser}
           onUpdateTask={onUpdate}
           onMoveToColumn={applyStatusColumn}
-          onToggleComplete={() => completion.request({ assigneeId: task.assigneeId, assignee: task.assignee, completed: tempCompleted }, handleToggleComplete)}
+          onToggleComplete={handleToggleComplete}
         />
       )}
 
@@ -1350,7 +1347,6 @@ function TaskDetailComponent({ task, currentUser, availableLists = [], available
           readOnly={readOnly}
           currentUserId={currentUser.id}
         />
-        {completion.dialog}
 
         {/* Comments Section (chat bubbles only - input bar is outside scroll area) */}
         {!shouldHideTaskComments(task) && (

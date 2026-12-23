@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { buildTask, buildUser } from '../fixtures/domain'
 import { row } from '../fixtures/prisma-rows'
 import { buildTaskList } from '../fixtures/domain'
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, act } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TaskDetail } from '@/components/task-detail'
 
@@ -287,10 +287,9 @@ describe('user edits must STILL reach the server (task da325f65)', () => {
 
     const leading = screen.getByRole('button', { name: /unassigned/i })
     fireEvent.click(leading)
-    // The tap opens the options sheet for every task (ADEV-977); its Complete
-    // button asks first because an unassigned task is not yours (ADEV-56).
+    // "U" opens the options sheet; its Mark as done is the second tap, and
+    // nothing asks again after it (ADEV-977).
     fireEvent.click(screen.getByTestId('task-options-complete'))
-    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: /complete/i }))
 
     expect(
       onUpdate,

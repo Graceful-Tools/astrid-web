@@ -13,7 +13,6 @@ import {
   taskLeadingControlKind,
 } from "@/lib/task-leading-control"
 import type { AgentClaimLiveness } from "@/lib/agent-claim-liveness"
-import { useCompletionConfirmation } from "@/components/completion-confirmation"
 
 /**
  * The leading control on a task — one component for all three answers to
@@ -34,19 +33,15 @@ import { useCompletionConfirmation } from "@/components/completion-confirmation"
  * confirm-on-tap in details (task 43bcc76c), so one task behaved three ways
  * depending on where you met it — and the row, being the safe one, also
  * withheld reassign, reprioritise and move-column. The popover carries all of
- * those, cannot finish anyone's work by accident, and asks before completing.
- * The confirmation moved with the tap: it lives on the sheet's Complete button
- * now (components/completion-confirmation.tsx), not here.
+ * those and cannot finish anyone's work by accident. Its "Mark as done" row IS
+ * the confirmation: it says whose task it is, and one tap on it completes.
  *
  * There is no PROJECT layout on web any more (ADEV-56); the control no longer
  * takes a display mode.
  *
- * A DIRECT COMPLETION OF A TASK THAT IS NOT YOURS ASKS (ADEV-56). With a sheet
- * to open, an unassigned or someone else's task opens it and the sheet's
- * Complete button asks. A call site that passes no `onOpenOptions` leaves the
- * unassigned "U" completing on a tap, so that path asks here, through the same
- * `useCompletionConfirmation` the sheet uses. Your own checkbox stays one tap,
- * and reopening never asks.
+ * ONE TAP OR TWO (ADEV-977). A checkbox completes in one tap. Any other mark
+ * ("U", a face, your own face on a board) takes two: the sheet, then Mark as
+ * done. No dialog follows either.
  */
 interface TaskLeadingControlProps {
   assigneeId?: string | null
@@ -63,13 +58,10 @@ interface TaskLeadingControlProps {
    * Open the options popover — used when `leadingControlOpensOptions` says the
    * tap opens it (a board, someone else's task, an unassigned "U").
    *
-   * Optional so a call site that has not been given a popover yet degrades to
-   * completing (behind the ADEV-56 confirmation when the task is not yours)
-   * rather than becoming a control that does nothing.
+   * Without it a checkbox still completes, and "U" and a photo are inert: only
+   * a checkbox may finish a task on a tap.
    */
   onOpenOptions?: () => void
-  /** Open the sheet on every tap of an open task, whoever owns it (task details, ADEV-977). */
-  alwaysOpensOptions?: boolean
   /**
    * Is this task's list part of a project board (task 036ef139)?
    *
@@ -208,7 +200,6 @@ export function TaskLeadingControl({
   liveness = null,
   onToggleComplete,
   onOpenOptions,
-  alwaysOpensOptions = false,
   onBoard = false,
 }: TaskLeadingControlProps) {
   const { t } = useTranslations()
@@ -230,26 +221,18 @@ export function TaskLeadingControl({
     surface: onBoard ? 'boardCard' : 'listRow',
   })
   const opensOptions =
-    (leadingControlOpensOptions({ onBoard, isSomeoneElses, kind }) || (alwaysOpensOptions && !completed)) &&
-    Boolean(onOpenOptions)
-  // Completing directly still asks when the task is not yours (ADEV-56).
-  const completion = useCompletionConfirmation(currentUserId)
-  const completeDirectly = () =>
-    completion.request({ assigneeId, assignee, completed }, onToggleComplete)
-  const activate = opensOptions ? onOpenOptions! : completeDirectly
+    leadingControlOpensOptions({ onBoard, isSomeoneElses, kind }) && Boolean(onOpenOptions)
+  const activate = opensOptions ? onOpenOptions! : onToggleComplete
 
   if (kind === 'checkbox') {
     return (
-      <>
-        <TaskCheckbox
-          checked={completed}
-          onToggle={activate}
-          completes={!opensOptions}
-          priority={priority as 0 | 1 | 2 | 3}
-          repeating={repeating}
-        />
-        {completion.dialog}
-      </>
+      <TaskCheckbox
+        checked={completed}
+        onToggle={activate}
+        completes={!opensOptions}
+        priority={priority as 0 | 1 | 2 | 3}
+        repeating={repeating}
+      />
     )
   }
 
@@ -319,32 +302,37 @@ export function TaskLeadingControl({
       {t('tasks.unassignedMark')}
     </span>
   )
+  // "U" is not a checkbox, so it never completes on a tap: with no sheet to
+  // open it is inert, like the photo above (AWTD-919, ADEV-977).
   return (
-    <>
-      <div
-        className="relative p-2 -m-2 cursor-pointer flex items-center justify-center self-center"
-        role="button"
-        tabIndex={0}
-        aria-label={t('tasks.unassigned')}
-        onClick={(e) => {
-          e.stopPropagation()
-          activate()
-        }}
-        onKeyDown={(e) => {
-          if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            e.stopPropagation()
-            activate()
+    <div
+      className={`relative p-2 -m-2 flex items-center justify-center self-center${
+        opensOptions ? ' cursor-pointer' : ''
+      }`}
+      {...(opensOptions
+        ? {
+            role: 'button' as const,
+            tabIndex: 0,
+            'aria-label': t('tasks.unassigned'),
+            onClick: (e: React.MouseEvent) => {
+              e.stopPropagation()
+              activate()
+            },
+            onKeyDown: (e: React.KeyboardEvent) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                e.stopPropagation()
+                activate()
+              }
+            },
           }
-        }}
-      >
-        {repeating ? (
-          <RepeatFrame priority={priority}>{unassignedMark}</RepeatFrame>
-        ) : (
-          <div className={SQUARE_CLASS} style={{ borderColor }}>{unassignedMark}</div>
-        )}
-      </div>
-      {completion.dialog}
-    </>
+        : {})}
+    >
+      {repeating ? (
+        <RepeatFrame priority={priority}>{unassignedMark}</RepeatFrame>
+      ) : (
+        <div className={SQUARE_CLASS} style={{ borderColor }}>{unassignedMark}</div>
+      )}
+    </div>
   )
 }
