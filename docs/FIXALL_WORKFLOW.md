@@ -384,8 +384,9 @@ to use them:
   simply arrives in the queue.
 - **A dated Ready task is moved to Waiting** by the server until its date (the date is its
   condition).
-- **Waiting on a person is not Waiting.** It is the **Inbox** (no status), assigned to that
-  person (*A human reply resumes an explicit handback*, below). The server puts a task there
+- **Waiting on a person to answer is not Waiting.** It is the **Inbox** (no status), assigned to that
+  person (*A human reply resumes an explicit handback*, below). A person who must *act* gets a
+  new action task and the original waits on it (*A person must act*, below). The server puts a task there
   itself when it keeps failing: a second expired lease in a row, or agents hitting the wake cap
   ([Stuck task escalation](./specs/STUCK_TASK_ESCALATION.md)).
 - **Finished work awaiting its release stays in Doing** — web with `AWAITING-DEPLOY: <sha>`
@@ -435,7 +436,8 @@ a quiet run and a finished one are different things.
 | **a date** | the task's own due date, in the future |
 | **another task** | a real **blocker** — `TaskDependency` (AWTD-1002), set in the app, by MCP `add_blocker { taskId, blockingTaskId }`, by `POST /api/v1/tasks/:id/blockers` (identifiers like `AWTD-1007` accepted), or in the same write as the move |
 | **an external event** (a dependency release, a vendor fix, a client rollout) | **a recheck date.** Explain the event in a comment; the date is the machine condition. When the server wakes the task to Ready, the run re-verifies the event: met → work it; not met → move it back to Waiting with the next recheck date |
-| **a person** | not Waiting — hand it back to the Inbox (below) |
+| **a person to act** (push a branch, change a setting, add a credential) | an **action task** for them, and the original Waiting on it (*A person must act: file them a short task*, below) |
+| **a person to answer** | not Waiting — hand it back to the Inbox (below) |
 
 `BLOCKED-BY:` and `BLOCKED-ON:` comment lines are no longer conditions: the server reads only
 the due date and the blocker rows. A task that is waiting on nothing the server can see is not
@@ -518,8 +520,11 @@ machine that runs the Claude loop, so a *Copilot* handback was recorded as Claud
 
 **Blocked → name what unblocks it.** Who can lift the block decides where the task goes:
 
-- **Only a person can lift it** (a high-risk decision or an account credential, per
-  *Autonomy* above; a low-risk product choice is not this, so decide it and record it):
+- **Only a person can lift it by doing something** (push a branch, change a setting, add a
+  credential): **file them a short action task and block this one on it** (*A person must act*,
+  below). Do not hand the original back; its comment history gets long.
+- **Only a person can lift it by deciding** (a high-risk decision, per *Autonomy* above; a
+  low-risk product choice is not this, so decide it and record it):
   **hand it back** — Inbox, assigned to them, with the question on the task (*A human reply
   resumes an explicit handback*, below). One call does both:
 
@@ -1119,7 +1124,32 @@ condition, or hand it back.
 
 ## After every task, re-check the queue AND the inbox
 
+### A person must act: file them a short task and block the original on it
+
+When a task needs a person to **do** something (push a branch, change a setting, add a
+credential), do not hand the original back and repeat the step in its thread (ADEV-1172: four
+hand-backs of one step on one long thread). Instead:
+
+1. **Check first** that no open task already asks for the same step; if one does, block on it.
+2. **Create a new task** on the same board with MCP `create_task`, assigned to that person, in
+   the **Inbox** (no status). The title is the action. The description holds only the steps, what
+   to do if they fail, and one line on why it needs them.
+3. **Block the original on it and move it to Waiting**, in one call. Completing the new task
+   wakes the original:
+
+   ```bash
+   npx tsx scripts/set-task-status.ts <taskId> Waiting --blocked-by <new task> --agent <mailbox>
+   ```
+
+4. **Leave one short comment on the original** that links the new task.
+
+**A question stays where it is.** A plain question (a Decision card) is not an action: it stays on
+the original task with `AGENT-HANDBACK: <mailbox>`, because resume detection reads that marker on
+that task (`lib/agent-handback.ts`). Use the new pattern for actions only.
+
 ### A human reply resumes an explicit handback
+
+This section is for **questions**. For something a person must *do*, file an action task (above).
 
 Waiting on a person to act on a task is not Waiting: it is the **Inbox** (no status),
 **assigned to that person** — astrid-core's `handBack`. When asking a person a question, end the
