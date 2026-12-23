@@ -334,6 +334,15 @@ and `--out <dir>` narrow it; without `--task` the files stay in `.agent-output/u
 - **Review holds a visible change whose task has no screenshots** (FIXALL_WORKFLOW.md → *Fix the
   pattern, not the place* → *Looking, choosing and testing*).
 
+**On a Mac, look at it beside the app too (ADEV-1018).** From an astrid-ios checkout,
+`npm run parity:check -- --screens list,board --url <preview or local server>` captures the same
+screen in the iPhone, iPad and Mac apps and on web, and writes app | web | difference pictures with
+a match score. Any difference `summary.md` does not list as agreed is a finding: fix it or name it
+in the handoff. A cloud run has no Mac, so it says the apps were not compared. The Mac loop runs the
+full set against production every night, and files a task titled "The app or web changed on
+<screen>: fewer pixels match" when a score falls. That says something changed, not which side or
+whether it is worse. If your change was meant to move web, say so on its task.
+
 Two traps worth knowing: a folder starting with `_` is a Next private folder and will 404, and
 swapping files under a running dev server corrupts its HMR state — restart it rather than
 debugging the 500.
