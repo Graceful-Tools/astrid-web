@@ -164,7 +164,7 @@ describe('the released-version table (AWTD-920)', () => {
    */
   it('answers iOS with the released store version and a verified store link', () => {
     expect(appVersionFor('ios')).toEqual({
-      latestVersion: '1.9.3',
+      latestVersion: '1.9.6',
       updateUrl: 'https://apps.apple.com/us/app/astrid-tasks/id6755752694',
     })
   })
