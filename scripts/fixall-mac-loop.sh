@@ -70,8 +70,7 @@ elif [ "$MACHINE_STATUS" -ne 0 ]; then
   echo "RESULT: FAILED — could not take the machine lock (exit $MACHINE_STATUS)"
   exit 1
 fi
-RELEASE_MACHINE='"$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1'
-trap "$RELEASE_MACHINE" EXIT INT TERM
+trap '"$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1' EXIT INT TERM
 
 # One session per working tree. Exit 2 is a busy tree, which is a healthy skip.
 "$TSX" scripts/fixall-session.ts acquire --pid $$ --harness claude-code --scheduled
@@ -84,7 +83,7 @@ elif [ "$LOCK_STATUS" -ne 0 ]; then
   exit 1
 fi
 
-trap "$RELEASE_MACHINE; \"\$TSX\" scripts/fixall-session.ts release --pid \$\$ >/dev/null 2>&1" EXIT INT TERM
+trap '"$TSX" scripts/fixall-session.ts release --machine --pid $$ >/dev/null 2>&1; "$TSX" scripts/fixall-session.ts release --pid $$ >/dev/null 2>&1' EXIT INT TERM
 
 # This script holds the lock; the agent must not try to acquire it again.
 export ASTRID_FIXALL_LOCK_HELD=1
