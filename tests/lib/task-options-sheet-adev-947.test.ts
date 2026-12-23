@@ -25,10 +25,15 @@ describe('taskOptionsSheetOpens (ADEV-947)', () => {
     }
   })
 
-  it('your own task completes on a plain row, a board card and in details', () => {
+  it('your own task completes on a plain row and a board card', () => {
     expect(opens(mine, 'listRow')).toBe(false)
     expect(opens(mine, 'boardCard')).toBe(false)
-    expect(opens(mine, 'taskDetail')).toBe(false)
+  })
+
+  it('details opens the sheet for every open task, yours and nobody\'s included (ADEV-977)', () => {
+    expect(opens(mine, 'taskDetail')).toBe(true)
+    expect(opens(nobodys, 'taskDetail')).toBe(true)
+    expect(opens({ assigneeId: ME, completed: true }, 'taskDetail')).toBe(false)
   })
 
   it('every row of a board opens the sheet, your own included (036ef139)', () => {
@@ -36,10 +41,9 @@ describe('taskOptionsSheetOpens (ADEV-947)', () => {
     expect(opens(nobodys, 'boardRow')).toBe(true)
   })
 
-  it('an unassigned task opens the sheet on a plain row (AWTD-919), and asks in the control on a card and in details (ADEV-56)', () => {
+  it('an unassigned task opens the sheet on a plain row (AWTD-919), and asks in the control on a card (ADEV-56)', () => {
     expect(opens(nobodys, 'listRow')).toBe(true)
     expect(opens(nobodys, 'boardCard')).toBe(false)
-    expect(opens(nobodys, 'taskDetail')).toBe(false)
   })
 
   it('a completed unassigned row is a checkbox again, so one tap reopens it', () => {

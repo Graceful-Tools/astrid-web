@@ -68,6 +68,8 @@ interface TaskLeadingControlProps {
    * rather than becoming a control that does nothing.
    */
   onOpenOptions?: () => void
+  /** Open the sheet on every tap of an open task, whoever owns it (task details, ADEV-977). */
+  alwaysOpensOptions?: boolean
   /**
    * Is this task's list part of a project board (task 036ef139)?
    *
@@ -206,6 +208,7 @@ export function TaskLeadingControl({
   liveness = null,
   onToggleComplete,
   onOpenOptions,
+  alwaysOpensOptions = false,
   onBoard = false,
 }: TaskLeadingControlProps) {
   const { t } = useTranslations()
@@ -227,7 +230,8 @@ export function TaskLeadingControl({
     surface: onBoard ? 'boardCard' : 'listRow',
   })
   const opensOptions =
-    leadingControlOpensOptions({ onBoard, isSomeoneElses, kind }) && Boolean(onOpenOptions)
+    (leadingControlOpensOptions({ onBoard, isSomeoneElses, kind }) || (alwaysOpensOptions && !completed)) &&
+    Boolean(onOpenOptions)
   // Completing directly still asks when the task is not yours (ADEV-56).
   const completion = useCompletionConfirmation(currentUserId)
   const completeDirectly = () =>

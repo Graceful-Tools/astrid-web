@@ -37,9 +37,9 @@ type OptionsTask = Pick<Task, 'assigneeId' | 'completed'>
  *
  * - A row asks `leadingControlOpensOptions`: any mark that is not a checkbox,
  *   any row of a board, and anyone else's task (036ef139, AWTD-877, AWTD-919).
- * - A board card and task details open it for SOMEONE ELSE'S task only. Your
- *   own completes on the tap, and an unassigned one asks first in the control
- *   itself (ADEV-56).
+ * - A board card opens it for SOMEONE ELSE'S task only. Your own completes on
+ *   the tap, and an unassigned one asks first in the control itself (ADEV-56).
+ * - Task details opens it for every open task (ADEV-977).
  */
 export function taskOptionsSheetOpens({
   task,
@@ -51,7 +51,11 @@ export function taskOptionsSheetOpens({
   surface: TaskOptionsSurface
 }): boolean {
   const isSomeoneElses = isSomeoneElsesTask({ assigneeId: task.assigneeId, currentUserId })
-  if (surface === 'boardCard' || surface === 'taskDetail') return isSomeoneElses
+  // Task details opens it for every OPEN task, yours and nobody's included, so
+  // one sheet answers every tap on the checkbox there (ADEV-977). Reopening a
+  // completed task of yours or nobody's stays one tap.
+  if (surface === 'taskDetail') return isSomeoneElses || !task.completed
+  if (surface === 'boardCard') return isSomeoneElses
 
   const onBoard = surface === 'boardRow'
   return leadingControlOpensOptions({
