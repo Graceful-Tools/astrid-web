@@ -1,10 +1,13 @@
 import React from "react"
 
-/** iOS's section header: caption1, secondary, upper case (ADEV-836 S6). Every sidebar heading, project names included, wears it (ADEV-893). */
+/** iOS's section header: caption1, secondary, as written at every size, as the Mac is (ADEV-836 S6, ADEV-1139). Every sidebar heading, project names included, wears it (ADEV-893). */
 export const SIDEBAR_SECTION_HEADER = "text-caption1 font-medium text-theme-secondary sidebar-section-title"
 
 /** Rows and the brand header share one left edge (20 px) and one right edge (ADEV-893). */
 export const SIDEBAR_ROW_PADDING = "px-2"
+
+/** The rows of one section. In the phone and tablet drawer each is a card on the page colour, as in the apps: `.app-sidebar-mobile .sidebar-group` (ADEV-1116). */
+export const SIDEBAR_GROUP = "sidebar-group space-y-1"
 
 /** Every row's task count sits in this slot, right-aligned, so counts and a section's chevron share one right edge (ADEV-893). */
 export function SidebarCountSlot({ children }: { children: React.ReactNode }) {

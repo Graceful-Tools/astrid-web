@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button"
 import { Plus, ExternalLink, Settings, Search } from "lucide-react"
 import { Pill } from "@/components/ui/pill"
 import { getInitials } from "@/components/ui/profile-image"
-import { SidebarIconColumn, SidebarCountSlot, SIDEBAR_SECTION_HEADER, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
+import { SidebarIconColumn, SidebarCountSlot, SIDEBAR_GROUP, SIDEBAR_SECTION_HEADER, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
 import Image from "next/image"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
 import { SidebarToggleButton } from "./SidebarToggleButton"
@@ -99,7 +99,7 @@ interface LeftSidebarProps {
 }
 
 export function LeftSidebar({
-  isMobile,
+  isMobile: isPhone,
   showHamburgerMenu,
   showMobileSidebar,
   sidebarRef,
@@ -132,6 +132,9 @@ export function LeftSidebar({
   onMoveListToProject,
   onProjectDeleted
 }: LeftSidebarProps) {
+  // Phone and tablet both show the drawer and copy the iPhone and iPad apps; the desktop sidebar
+  // copies the Mac app. The phone flag alone left the tablet with desktop rows (ADEV-1116).
+  const isMobile = isPhone || showHamburgerMenu
   const router = useRouter()
   const { t } = useTranslations()
   // Off for everyone is an admin switch (ADEV-884): no public sections, and nothing opens the browser.
@@ -248,7 +251,7 @@ export function LeftSidebar({
       {/* Scrollable Navigation */}
       <div ref={navigationRef} className="flex-1 min-h-0 overflow-y-auto scrollbar-hide sidebar-navigation">
         {/* Astrid brand header */}
-        <div className="pl-5 pr-3.5 pt-3 flex items-center justify-between gap-2">
+        <div className="sidebar-brand pl-5 pr-3.5 pt-3 flex items-center justify-between gap-2">
           <button
             type="button"
             className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity min-w-0"
@@ -300,6 +303,7 @@ export function LeftSidebar({
         <div className="p-3">
           <div className="space-y-1">
             {/* My Tasks */}
+            <div className={SIDEBAR_GROUP}>
             <Button
               variant="ghost"
               className={`w-full justify-start ${SIDEBAR_ROW_PADDING} ${
@@ -321,6 +325,7 @@ export function LeftSidebar({
                 <SidebarCountSlot><Pill>{getFixedListTaskCountMemo("my-tasks")}</Pill></SidebarCountSlot>
               </div>
             </Button>
+            </div>
 
             {/* Favorites */}
             {lists.some(list => list.isFavorite) && (
@@ -334,7 +339,9 @@ export function LeftSidebar({
                 />
               </div>
             )}
-            {!favoritesHidden && lists
+            {!favoritesHidden && lists.some(list => list.isFavorite) && (
+            <div className={SIDEBAR_GROUP}>
+            {lists
               .filter(list => list.isFavorite)
               .filter((list, index, self) => {
                 // Deduplicate lists by ID (keep first occurrence)
@@ -366,6 +373,8 @@ export function LeftSidebar({
                   />
                 </ListProjectMenu>
               ))}
+            </div>
+            )}
           </div>
         </div>
 
@@ -391,7 +400,7 @@ export function LeftSidebar({
             onToggle={toggleLists}
             testId="sidebar-lists-toggle"
             typographyClassName={SECTION_HEADER}
-            action={listsHidden ? undefined : (
+            action={listsHidden || isMobile ? undefined : (
               <Button
                 size="sm"
                 className="h-5 w-5 shrink-0 rounded-md bg-brand p-0 text-brand-foreground hover:bg-brand-hover"
@@ -405,7 +414,25 @@ export function LeftSidebar({
             )}
           />
           {!listsHidden && (
-          <div className="space-y-1">
+          <div className={SIDEBAR_GROUP}>
+            {/* The app's first row of Lists; the desktop has the "+" in the heading (ADEV-1116). */}
+            {isMobile && (
+              <Button
+                variant="ghost"
+                className={`w-full justify-start ${SIDEBAR_ROW_PADDING} mobile-list-item text-left hover:theme-bg-hover`}
+                data-testid="sidebar-add-list"
+                onClick={handleAddListClick}
+              >
+                <span className="flex items-center gap-2 min-w-0">
+                  <SidebarIconColumn>
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand text-brand-foreground">
+                      <Plus aria-hidden="true" className="h-3 w-3" />
+                    </span>
+                  </SidebarIconColumn>
+                  <span className="truncate text-brand">{t("navigation.addList")}</span>
+                </span>
+              </Button>
+            )}
             {/* Lists */}
             {lists
               .filter(list => !list.isFavorite)
@@ -465,7 +492,7 @@ export function LeftSidebar({
               typographyClassName={SECTION_HEADER}
             />
             {!publicSharedHidden && (<>
-            <div className="space-y-1">
+            <div className={SIDEBAR_GROUP}>
               {/* Show max 2 collaborative lists that user doesn't already own/admin */}
               {collaborativePublicLists
                 .filter(list => {
@@ -511,7 +538,7 @@ export function LeftSidebar({
               typographyClassName={SECTION_HEADER}
             />
             {!publicListsHidden && (<>
-            <div className="space-y-1">
+            <div className={SIDEBAR_GROUP}>
               {/* Show max 2 suggested lists that user doesn't already own/admin */}
               {suggestedPublicLists
                 .filter(list => {
@@ -550,7 +577,7 @@ export function LeftSidebar({
       </div>
 
       {/* Fixed Footer — Settings with user avatar */}
-      <div className="border-t border-[rgb(var(--theme-border))] shrink-0">
+      <div className="sidebar-account border-t border-[rgb(var(--theme-border))] shrink-0">
         <div className="flex items-center gap-1 py-3 pl-4 pr-3">
           <Button
             variant="ghost"

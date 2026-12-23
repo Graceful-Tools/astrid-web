@@ -29,7 +29,7 @@ import type { TaskList } from "@/types/task"
 import { ListItem } from "./ListItem"
 import { ListProjectMenu } from "./ListProjectMenu"
 import { ConfirmDialog } from "@/components/ui/confirm-dialog"
-import { SIDEBAR_SECTION_HEADER } from "./SidebarIconColumn"
+import { SIDEBAR_GROUP, SIDEBAR_SECTION_HEADER } from "./SidebarIconColumn"
 import { SidebarContextMenu } from "./SidebarContextMenu"
 
 interface ProjectsSectionProps {
@@ -189,7 +189,8 @@ function ProjectSection({
         <button
           type="button"
           className={`min-w-0 flex-1 truncate text-left ${SIDEBAR_SECTION_HEADER} transition-opacity duration-fast ${
-            isSelected ? "text-theme-primary" : "opacity-70 hover:opacity-100"
+            // Full strength on the drawer's page colour, like every other heading there (ADEV-1116).
+            isSelected ? "text-theme-primary" : isMobile ? "" : "opacity-70 hover:opacity-100"
           }`}
           aria-current={isSelected ? "page" : undefined}
           aria-label={t("projectMode.openBoard", { name })}
@@ -224,7 +225,7 @@ function ProjectSection({
         </Button>
       </SidebarContextMenu>
       {!hidden && projectLists.length > 0 && (
-        <div className="space-y-1" data-testid={`sidebar-project-${project.id}-lists`}>
+        <div className={SIDEBAR_GROUP} data-testid={`sidebar-project-${project.id}-lists`}>
           {projectLists.map(list => (
             <ListProjectMenu
               key={list.id}

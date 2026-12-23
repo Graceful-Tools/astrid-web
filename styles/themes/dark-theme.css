@@ -196,9 +196,9 @@
   border-top: 1px solid rgb(var(--theme-bg-tertiary));
 }
 
-/* Mobile sidebar: Slightly lighter dark for contrast */
+/* Phone and tablet sidebar: the page colour under lighter cards, as in the apps (ADEV-1116) */
 .dark .app-sidebar-mobile {
-  background-color: rgb(var(--astrid-surface));
+  background-color: rgb(var(--theme-bg-primary));
 }
 
 /* List badges on Dark: Subtle dark surface */
