@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "문제 해결 가이드 및 지원팀 문의",
       "refreshDescription": "캐시를 지우고 최신 데이터를 다시 불러오기",
-      "signOutDescription": "계정에서 로그아웃"
+      "signOutDescription": "계정에서 로그아웃",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

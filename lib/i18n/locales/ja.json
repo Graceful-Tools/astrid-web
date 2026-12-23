@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "トラブルシューティングガイドとサポートへの問い合わせ",
       "refreshDescription": "キャッシュを消去して最新のデータを読み込み直す",
-      "signOutDescription": "アカウントからサインアウトする"
+      "signOutDescription": "アカウントからサインアウトする",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {

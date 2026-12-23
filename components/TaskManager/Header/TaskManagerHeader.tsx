@@ -3,7 +3,7 @@
 import React from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Search, Menu, Settings, Filter } from "lucide-react"
+import { Search, Menu, Settings, Filter, ArrowLeft } from "lucide-react"
 import { ChatToggle } from "@/components/chat/ChatToggle"
 import { useTranslations } from "@/lib/i18n/client"
 import { isSystemListId } from "@/lib/list-permissions"
@@ -364,10 +364,11 @@ export function TaskManagerHeader({
             <Button
               variant="ghost"
               size="sm"
-              onClick={toggleMobileSidebar}
+              onClick={activeView === 'settings' ? () => (settingsPage && settingsPage !== 'hub' ? onNavigateSettings?.('hub') : onExitSettings?.()) : toggleMobileSidebar}
               className="shrink-0 p-0 min-w-hit-target min-h-hit-target"
-              aria-label={t("navigation.openMenu")}
-              data-hamburger-button
+              aria-label={activeView === 'settings' ? t("actions.back") : t("navigation.openMenu")}
+              data-hamburger-button={activeView === 'settings' ? undefined : true}
+              data-settings-back={activeView === 'settings' ? true : undefined}
               onDragEnter={(event) => {
                 if (!isTaskDragActive) return
                 event.preventDefault()
@@ -384,16 +385,17 @@ export function TaskManagerHeader({
                 }
               }}
             >
-              <Menu className="w-5 h-5" />
+              {activeView === 'settings' ? <ArrowLeft className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
             </Button>
           </div>
 
           {/* Center: List name, Settings title, or Search input */}
           <div className="flex-1 min-w-0 overflow-hidden flex items-center">
             {activeView === 'settings' ? (
-              // Settings mode: Show "Settings" title
-              <div className="flex items-center justify-start overflow-hidden w-full h-full">
-                <span className="text-base font-medium tracking-tight truncate">{t("settings.settings")}</span>
+              // Settings mode: gear + title, as the apps' floating header (ADEV-1134)
+              <div className="flex items-center justify-start gap-2 overflow-hidden w-full h-full">
+                <Settings className="w-5 h-5 shrink-0" aria-hidden="true" />
+                {renderSettingsTitle()}
               </div>
             ) : isSearchActive ? (
               // Search mode: search input in header for mobile, title for desktop

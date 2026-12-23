@@ -1844,7 +1844,11 @@
     "hub": {
       "helpDescription": "Guías de solución de problemas y contacto con soporte",
       "refreshDescription": "Borrar la caché y volver a cargar datos actualizados",
-      "signOutDescription": "Cerrar la sesión de tu cuenta"
+      "signOutDescription": "Cerrar la sesión de tu cuenta",
+      "sectionFeatures": "Features",
+      "sectionExploratory": "Exploratory features",
+      "sectionPreferences": "Preferences",
+      "sectionSupport": "Support"
     }
   },
   "projectMode": {
