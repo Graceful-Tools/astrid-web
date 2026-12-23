@@ -86,7 +86,7 @@ test.describe('Task detail edits (AWTD-1419)', () => {
     await expect(when).toHaveText('Tomorrow')
 
     await when.click()
-    await page.getByRole('button', { name: 'No date', exact: true }).click()
+    await page.getByRole('button', { name: 'No due date', exact: true }).click()
     await expect.poll(async () => (await readTask(request, task.id))?.dueDateTime).toBeNull()
     await expect(when).toHaveText('No date')
   })
