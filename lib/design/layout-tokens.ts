@@ -1,9 +1,9 @@
 /**
- * The layout values a client component needs as numbers. Its own module, reading only `layout`
- * and `size`, for the reason ./motion-tokens.ts gives: importing `designTokens` from ./tokens
- * ships every theme's colours in the first load (scripts/check-route-bundle-budget.ts).
+ * The layout values a client component needs as numbers. Read from tokens.client.json, for
+ * the reason ./motion-tokens.ts gives: importing `designTokens` from ./tokens ships every
+ * theme's colours in the first load (scripts/check-route-bundle-budget.ts).
  */
-import { layout, size } from '@/packages/astrid-design/tokens.resolved.json'
+import { layout, size } from '@/packages/astrid-design/tokens.client.json'
 
 /**
  * The one size-class definition (ADEV-1021, EXCEPTIONS.md W1): compact below

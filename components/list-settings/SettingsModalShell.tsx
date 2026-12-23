@@ -22,6 +22,7 @@ import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { DIALOG_NEAR_FULLSCREEN } from "@/components/ui/dialog"
+import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { X } from "lucide-react"
 
 export interface SettingsModalShellProps {
@@ -82,6 +83,29 @@ export function SettingsModalShell({
   // common ancestor either way), so mouseup is recorded too.
   const pressStartedOnOverlay = useRef(false)
   const pressEndedOnOverlay = useRef(false)
+
+  if (variant === "sheet") {
+    // The one bottom sheet (ADEV-1088): detents, backdrop, drag to dismiss and Escape are its.
+    return (
+      <BottomSheet open={open} onClose={() => onOpenChange(false)} testId="settings-modal-card" className="overflow-hidden">
+        <div className="border-b theme-border p-4">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">{header}</div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => onOpenChange(false)}
+              className="theme-text-muted hover:theme-text-primary p-1"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </div>
+          {subtitle}
+        </div>
+        <div className={layout.body}>{children}</div>
+      </BottomSheet>
+    )
+  }
 
   if (!mounted || !open || typeof document === "undefined") return null
 

@@ -11,7 +11,8 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { SHEET } from '@/lib/design/sheet-tokens'
 import { buildTaskList, buildUser } from '../fixtures/domain'
 import { ListSortAndFiltersPopover } from '@/components/list-sort-and-filters-popover'
 import type { TaskList, User } from '@/types/task'
@@ -98,18 +99,22 @@ describe('ListSortAndFiltersPopover (task aa4e7eb0)', () => {
     // element rather than a document listener, so it only fires once focus is
     // inside the modal — pre-existing behaviour of all three popovers, not
     // something this control changed.
-    const { onOpenChange } = renderPopover()
-    const overlay = screen.getByRole('dialog')
+    // Now the one BottomSheet (ADEV-1088): Escape is a document listener, a tap on its backdrop
+    // dismisses, and both close after the sheet's present time.
+    vi.useFakeTimers()
+    try {
+      const { onOpenChange } = renderPopover()
 
-    fireEvent.keyDown(overlay, { key: 'Escape' })
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+      fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
+      act(() => void vi.advanceTimersByTime(SHEET.presentMs + 1))
+      expect(onOpenChange).toHaveBeenCalledWith(false)
 
-    onOpenChange.mockClear()
-    // A whole press on the overlay: since AWTD-1595 a click only dismisses
-    // when the press also STARTED there.
-    fireEvent.mouseDown(overlay)
-    fireEvent.mouseUp(overlay)
-    fireEvent.click(overlay)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+      onOpenChange.mockClear()
+      fireEvent.click(screen.getByTestId('settings-modal-card-backdrop'))
+      act(() => void vi.advanceTimersByTime(SHEET.presentMs + 1))
+      expect(onOpenChange).toHaveBeenCalledWith(false)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 })

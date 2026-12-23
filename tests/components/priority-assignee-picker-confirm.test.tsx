@@ -88,7 +88,7 @@ describe('completing someone else\'s task from the options sheet (AWTD-877, ADEV
     fireEvent.click(completeButton())
 
     expect(onToggleComplete).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getAllByRole('dialog')).toHaveLength(1) // the sheet itself, no second dialog
   })
 
   it('opening the sheet completes nothing; there is no separate Cancel (ADEV-823)', () => {
