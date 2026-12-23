@@ -83,11 +83,12 @@ describe('iOS drawer tap guard (AWTD-1379)', () => {
   it('tints at once when the drawer opens — no delay, no fade-in (ADEV-809)', () => {
     // Jon (ADEV-809): "overlay should be instant". It used to wait out the whole
     // slide and then fade in over the same duration again: 600ms before the tint
-    // was fully there. The -visible rule's transition no longer names opacity, so
-    // adding the class paints 0.3 on the next frame.
-    const visible = ruleBody('.ios-drawer-overlay-visible')
-    expect(visible).toMatch(/opacity:\s*0\.3/)
-    expect(visible).not.toMatch(/opacity\s+var\(/)
+    // was fully there. The content fades itself since ADEV-1116, and the open rule's
+    // transition names only the slide, so the fade is there on the next frame.
+    const open = ruleBody('.ios-drawer-content-open')
+    expect(open).toMatch(/opacity:\s*calc\(1 - var\(--astrid-state-drawer-content-dim\)\)/)
+    expect(open).toMatch(/transition:\s*transform/)
+    expect(open).not.toMatch(/(opacity|filter)\s+var\(/)
   })
 
   it('travels with the content, so an instant tint is never drawn over content that has not moved (ADEV-809, AWTD-1379)', () => {
@@ -111,8 +112,7 @@ describe('iOS drawer tap guard (AWTD-1379)', () => {
   })
 
   it('fades out with the panel on close, with no delay', () => {
-    const base = ruleBody('.ios-drawer-overlay')
-    expect(base).toMatch(/opacity:\s*0;/)
+    const base = ruleBody('.ios-drawer-content')
     expect(base).toMatch(/opacity var\(--ios-drawer-duration\) var\(--ios-drawer-ease\)/)
     expect(base).not.toMatch(/transition-delay/)
   })
