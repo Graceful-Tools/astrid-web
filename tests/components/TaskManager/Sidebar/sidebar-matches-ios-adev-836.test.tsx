@@ -66,7 +66,9 @@ describe('ADEV-836 sidebar matches iOS', () => {
     expect(block).toContain('<Pill')
   })
 
-  it('S6: section headers are caption1, secondary, upper-case only at the wide size class (ADEV-1112 item 5)', () => {
+  it('S6: section headers are caption1, secondary, as written at every size class, as the Mac is (ADEV-1139)', () => {
+    const css = readFileSync(join(process.cwd(), 'styles/components.css'), 'utf8')
+    expect(css).not.toMatch(/\.sidebar-section-title\s*\{[^}]*text-transform/)
     expect(sidebarSource).not.toContain('text-caption2 font-medium opacity-50')
     expect(sidebarSource.match(/\$\{SECTION_HEADER\}|SECTION_HEADER/g)!.length).toBeGreaterThanOrEqual(5)
     // One shared constant, so project names wear it too (ADEV-893).
