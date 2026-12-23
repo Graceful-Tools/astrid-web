@@ -36,7 +36,6 @@ export function BoardColumnQuickAdd({ listId, lists, column, currentUser, onCrea
     <div className="shrink-0 py-2 board-column-quick-add" data-testid={testId}>
       <TaskComposer
         context={{ surface: "projectBoardColumn", listId, column }}
-        variant="inline"
         lists={lists}
         listPicker={listPicker}
         currentUser={currentUser}

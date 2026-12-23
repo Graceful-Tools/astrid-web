@@ -19,7 +19,7 @@ export interface ComposerRow {
 export interface CoreComposer {
   canAdd: boolean
   copyOnly: boolean
-  placement: 'inline' | 'fixedBottom'
+  placement: 'inline' | 'fixedBottom' | 'columnFooter'
   layout: 'oneColumn' | 'twoColumn' | 'threeColumn'
   placeholder: { key: string; listName: string | null }
   defaults: { listId: string | null; statusRole?: string; followsPickedList: boolean }

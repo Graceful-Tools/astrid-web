@@ -50,9 +50,9 @@ describe('ADEV-1020 W20: one coarse-pointer subscription', () => {
 describe('ADEV-1020 W3: the phone footer composer carries the list it posts to', () => {
   it('passes layoutType and listMetadata like the inline composer', () => {
     const src = read('components/TaskManagerView.tsx')
-    const at = src.indexOf('variant="footer"')
+    const at = src.indexOf('showMobileFooterAddTask({ isMobile')
     expect(at).toBeGreaterThan(0)
-    const mount = src.slice(at, at + 400)
+    const mount = src.slice(at, at + 700)
     expect(mount).toContain('layoutType=')
     expect(mount).toContain('listMetadata=')
   })

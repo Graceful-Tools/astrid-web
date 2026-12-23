@@ -1000,7 +1000,6 @@ const TaskManagerView = memo(function TaskManagerView({
       {showMobileFooterAddTask({ isMobile, mobileView, isSettingsActive, isChatActive: activePanel === 'chat', isBoardMode, showMobileSidebar }) && (
         <TaskComposer
           context={{ surface: 'list', listId: selectedListId }}
-          variant="footer"
           lists={lists} layoutType={`${columnCount}-column`} listMetadata={publicLists.find(list => list.id === selectedListId) ?? null}
           currentUser={effectiveSession?.user}
           draft={{ value: quickTaskInput, set: setQuickTaskInput }}
