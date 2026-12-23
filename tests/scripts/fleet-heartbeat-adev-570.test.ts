@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   FLEET_WORKERS,
   STALL_HOURS,
+  findOpenStallTask,
   lastClaimAt,
   oldestEligibleReady,
   openStallTask,
@@ -117,6 +118,30 @@ describe('ADEV-570 fleet heartbeat', () => {
     // Still stalled (the last claim predates the task): keep it open.
     const stale = planWorker({ worker: MAC, tasks: [], roster: { agents: [{ lastHeartbeatAt: hoursAgo(30) }] }, open, now: NOW })
     expect(stale.action).toBe('none')
+  })
+
+  it('ADEV-1166: work the loop is not allowed to take is not waiting work', () => {
+    const WINDOWS = FLEET_WORKERS.find(w => w.board === 'windows')!
+    const roster = { agents: [{ lastHeartbeatAt: hoursAgo(10) }] }
+    const withheld = ready({ id: 'interactive', description: 'Do it.\nNEEDS: interactive', updatedAt: hoursAgo(30) })
+    expect(planWorker({ worker: WINDOWS, tasks: [withheld], roster, open: null, now: NOW })).toMatchObject({ action: 'none' })
+    const ordinary = ready({ id: 'plain', description: 'No needs here', updatedAt: hoursAgo(30) })
+    expect(planWorker({ worker: WINDOWS, tasks: [withheld, ordinary], roster, open: null, now: NOW }).action).toBe('file')
+    // A need the worker has is not withheld.
+    const windowsTask = ready({ id: 'win', description: 'NEEDS: windows', updatedAt: hoursAgo(30) })
+    expect(planWorker({ worker: WINDOWS, tasks: [windowsTask], roster, open: null, now: NOW }).action).toBe('file')
+  })
+
+  it('ADEV-1166: a stall task on the worker\'s own board is found, updated and completed', () => {
+    const roster = { agents: [{ lastHeartbeatAt: hoursAgo(30) }] }
+    const open = { id: 's1', title: stallTitle(MAC), completed: false, createdAt: hoursAgo(2) }
+    const homeTasks: Array<{ id: string; title: string; completed: boolean }> = []
+    const own = [open, ready()]
+    const found = findOpenStallTask(homeTasks, own, MAC)
+    expect(found?.id).toBe('s1')
+    expect(planWorker({ worker: MAC, tasks: own, roster, open: found, now: NOW }).action).toBe('update')
+    const back = planWorker({ worker: MAC, tasks: own, roster: { agents: [{ lastHeartbeatAt: hoursAgo(1) }] }, open: found, now: NOW })
+    expect(back.action).toBe('complete')
   })
 
   it('ADEV-570: finds only an open task for this machine', () => {
