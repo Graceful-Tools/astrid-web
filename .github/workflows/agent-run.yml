@@ -556,7 +556,18 @@ jobs:
       # database; migrating it again here failed with P3005 (AWTD-1410).
       - name: Install Chromium for e2e
         if: ${{ !inputs.dry_run && steps.take.outputs.go == 'true' }}
-        run: npx playwright install --with-deps chromium
+        # ADEV-1094: on 2026-12-20 apt got 403 from packages.microsoft.com ("no longer signed") and
+        # this step killed both workers. That third-party source is the runner image's, not ours:
+        # drop it before apt runs. If system deps still will not install, the browser alone is
+        # enough for most specs, so the worker goes on instead of dying in setup.
+        run: |
+          for f in $(grep -lsE 'packages\.microsoft\.com' /etc/apt/sources.list.d/* || true); do
+            sudo rm -f "$f"
+          done
+          if ! npx playwright install --with-deps chromium; then
+            echo "::warning::playwright install --with-deps failed (a package server?); installing Chromium without system deps"
+            npx playwright install chromium
+          fi
 
       - name: Run Claude Code
         id: claude
