@@ -42,6 +42,11 @@ interface UserSearchResult {
 // Which agents exist is configuration; see lib/ai/assignable-agents.ts. Task 97208a72.
 const AI_AGENT_EMAILS = getAssignableAgentEmails()
 
+// Agents are a small configured set, never paged: a cap here silently dropped
+// the ones past it (ADEV-1147). Ordered so the picker's list is stable.
+const AGENT_ORDER = [{ name: 'asc' as const }, { id: 'asc' as const }]
+const MAX_PEOPLE = 10
+
 export const dynamic = 'force-dynamic'
 
 export const GET = withAuth(
@@ -127,7 +132,7 @@ export const GET = withAuth(
               ],
             },
             select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true },
-            take: 5,
+            orderBy: AGENT_ORDER,
           })
         }
       }
@@ -169,7 +174,7 @@ export const GET = withAuth(
               ],
             },
             select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true },
-            take: 5,
+            orderBy: AGENT_ORDER,
           })
         }
       }
@@ -198,7 +203,7 @@ export const GET = withAuth(
             ],
           },
           select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true },
-          take: 10,
+          orderBy: AGENT_ORDER,
         })
         const have = new Set(aiAgents.map(a => a.id))
         aiAgents = [...aiAgents, ...unconnected.filter(a => !have.has(a.id))]
@@ -221,7 +226,9 @@ export const GET = withAuth(
         seen.add(currentUser.id); allUsers.push(currentUser)
       }
 
-      const usersWithMetadata = allUsers.slice(0, 10).map(user => {
+      // Only people are capped; every agent stays in the answer (ADEV-1147).
+      const agentCount = allUsers.filter(u => u.isAIAgent).length
+      const usersWithMetadata = allUsers.slice(0, agentCount + MAX_PEOPLE).map(user => {
         const isListMember = listMembers.some(m => m.id === user.id)
         const isAnyAIAgent = !!user.isAIAgent
         // An agent row seeded without an image still shows its brand icon (ADEV-55).
