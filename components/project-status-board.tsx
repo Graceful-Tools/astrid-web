@@ -233,15 +233,16 @@ export function ProjectStatusBoard({
     column?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest", inline: "center" })
   }
 
-  const moveTaskToColumn = (taskId: string, column: ProjectBoardColumn) => {
+  const moveTaskToColumn = (taskId: string, column: ProjectBoardColumn, { fromSheet = false } = {}) => {
     const task = boardTasks.find(candidate => candidate.id === taskId)
     if (!task) return
     // Dragging one of several selected cards carries the rest (ADEV-705).
     if (carriedMove(taskId, column, picked => applyMove(picked, column))) return
-    // Every move lands here — a drop, a touch drag, the sheet's state — so Done
-    // asks once for all of them when the task is not yours (ADEV-71). Nothing
+    // A drop or a touch drag onto Done asks when the task is someone else's
+    // (ADEV-71); the sheet is already the confirmation (ADEV-977). Nothing
     // moves until the answer: a cancelled drop leaves the card in its column.
-    completion.requestColumnMove(task, column, () => applyMove(task, column))
+    if (fromSheet) applyMove(task, column)
+    else completion.requestColumnMove(task, column, () => applyMove(task, column))
   }
 
   const applyMove = (task: Task, column: ProjectBoardColumn) => {
@@ -439,11 +440,7 @@ export function ProjectStatusBoard({
                     suppressClickTaskIdRef.current = null
                     return true
                   }}
-                  /* Someone else's card opens the sheet (AWTD-877) —
-                     it is the only route to reassign, reprioritise or
-                     move it, and to a completion that asks first. An
-                     unassigned card's "U" asks before completing in the
-                     control itself (ADEV-56). */
+                  /* Every card opens the sheet, as on iOS (ADEV-977). */
                   onOpenOptions={
                     taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
                       ? () => setOptionsTaskId(task.id)
@@ -457,8 +454,8 @@ export function ProjectStatusBoard({
         </div>
       </div>
 
-      {/* The leading control on someone else's card opens this instead of
-          completing the task (AWTD-877; the project layout that also opened
+      {/* The leading control on a card opens this instead of completing the
+          task (AWTD-877, ADEV-977; the project layout that also opened
           it, task ffa5bbb5, left web in ADEV-56).
 
           THE BOARD PASSES ITS OWN COLUMNS, which is the whole reason this is
@@ -483,7 +480,7 @@ export function ProjectStatusBoard({
             onUpdateTask={onUpdateTask}
             onMoveToColumn={columnId => {
               const column = columns.find(candidate => candidate.id === columnId)
-              if (column) moveTaskToColumn(task.id, column)
+              if (column) moveTaskToColumn(task.id, column, { fromSheet: true })
             }}
             onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
           />

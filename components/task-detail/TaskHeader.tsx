@@ -147,7 +147,6 @@ export function TaskHeader({
             repeating={task.repeating !== 'never'}
             onToggleComplete={onToggleComplete}
             onOpenOptions={onOpenOptions}
-            alwaysOpensOptions
           />
           )}
           {editingTitle ? (

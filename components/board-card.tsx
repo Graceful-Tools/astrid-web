@@ -35,7 +35,7 @@ interface BoardCardProps {
   selectionScope?: { columnIds: readonly string[]; visibleIds: readonly string[] }
   onToggleComplete: () => void
   onCopyPublic?: () => void | Promise<void>
-  /** Set only for someone else's card: opens the options sheet (AWTD-877). */
+  /** Opens the options sheet: what a tap on any card's mark does (ADEV-977). */
   onOpenOptions?: () => void
   onPointerDown?: (event: React.PointerEvent<HTMLElement>) => void
   onPointerMove?: (event: React.PointerEvent<HTMLElement>) => void
@@ -140,6 +140,7 @@ export function BoardCard({
           )
         }
         onOpenOptions={onOpenOptions}
+        onBoard
       />
     </div>
   )

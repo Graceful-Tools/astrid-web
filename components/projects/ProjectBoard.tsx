@@ -241,15 +241,18 @@ export function ProjectBoard({
   }
   const removeRow = (listId: string) => void save(removeBoardRow(rowIds, listId))
 
-  // A drop or the sheet's state: Done asks first when the task is not yours,
-  // and nothing moves until the answer (ADEV-71).
+  // A drop on Done asks first when the task is someone else's, and nothing
+  // moves until the answer (ADEV-71). The sheet's Done does not (ADEV-977).
   const completion = useCompletionConfirmation(currentUser?.id)
   const carriedMove = useCarriedColumnMove({ tasks: allTasks, lists, currentUser })
-  const moveTask = (taskId: string, column: ProjectBoardColumn) => {
+  const moveTask = (taskId: string, column: ProjectBoardColumn, { fromSheet = false } = {}) => {
     const task = allTasks.find(candidate => candidate.id === taskId)
     // Dragging one of several selected cards carries the rest (ADEV-705).
     if (task && carriedMove(taskId, column, picked => applyProjectColumnTo(picked, column.id, columns, lists, onUpdateTask))) return
-    if (task) completion.requestColumnMove(task, column, () => applyProjectColumnTo(task, column.id, columns, lists, onUpdateTask))
+    if (!task) return
+    const apply = () => applyProjectColumnTo(task, column.id, columns, lists, onUpdateTask)
+    if (fromSheet) apply()
+    else completion.requestColumnMove(task, column, apply)
   }
 
   const optionsTask = optionsTaskId ? allTasks.find(candidate => candidate.id === optionsTaskId) : undefined
@@ -553,7 +556,7 @@ export function ProjectBoard({
           onUpdateTask={onUpdateTask}
           onMoveToColumn={columnId => {
             const column = columns.find(candidate => candidate.id === columnId)
-            if (column) moveTask(optionsTask.id, column)
+            if (column) moveTask(optionsTask.id, column, { fromSheet: true })
           }}
           onToggleComplete={() => onUpdateTask({ ...optionsTask, completed: !optionsTask.completed })}
         />

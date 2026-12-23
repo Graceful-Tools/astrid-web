@@ -108,7 +108,7 @@ describe('task-detail supplies that sheet (AWTD-877)', () => {
     expect(src).toMatch(/taskOptionsSheetOpens\(\{ task, currentUserId: currentUser\.id, surface: 'taskDetail' \}\)/)
   })
 
-  it('opens the sheet for every open task (ADEV-977)', () => {
+  it('hosts the sheet behind the shared gate', () => {
     expect(src).toMatch(/onOpenOptions=\{taskOpensOptions \?/)
     expect(src).toMatch(/\{taskOpensOptions && \(/)
   })
