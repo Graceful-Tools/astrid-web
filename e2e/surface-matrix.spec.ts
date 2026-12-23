@@ -292,6 +292,28 @@ test.describe('panes and settings', () => {
     expect((await readTask(request, made.id))?.dueDateTime).toContain('2031-03-14')
   })
 
+  for (const surface of ['list', 'project-list'] as const) {
+    test(`${surface} header menu sits over the task checkboxes, before and after first load (ADEV-1169)`, async ({ page, request }) => {
+      const s = await seed(request, surface)
+      await open(page, s)
+      const hamburger = page.locator('[data-hamburger-button]').first()
+      const checkbox = row(page, s.taskTitle).locator('.w-leading-control').first()
+      await expect(checkbox).toBeVisible()
+      // A wide layout has the sidebar and no hamburger in the header; only the bar layouts draw one.
+      test.skip((await hamburger.count()) === 0, 'this layout has no header menu')
+      await expect(hamburger).toBeVisible()
+      const centre = async (locator: typeof hamburger) => {
+        const box = (await locator.boundingBox())!
+        return box.x + box.width / 2
+      }
+      const before = (await centre(hamburger)) - (await centre(checkbox))
+      await page.waitForTimeout(2500)
+      const after = (await centre(hamburger)) - (await centre(checkbox))
+      expect(Math.abs(before), `hamburger is ${before}px off the checkboxes at first paint`).toBeLessThanOrEqual(1)
+      expect(Math.abs(after), `hamburger is ${after}px off the checkboxes once settled`).toBeLessThanOrEqual(1)
+    })
+  }
+
   for (const surface of ['list', 'project-board'] as const) {
     test(`${surface} settings scroll by touch (ADEV-982)`, async ({ page, request }) => {
       const s = await seed(request, surface)
