@@ -195,7 +195,9 @@ export function coreHandoffEligible(input: {
 
 /** A board task whose newest handoff is an AWAITING-MERGE marker, and the PR that marker names. */
 export interface MergeHandoffHolder {
+  id?: string
   identifier?: string | null
+  assignee?: { email?: string | null } | null
   repo: string
   number: number
 }
@@ -203,13 +205,13 @@ export interface MergeHandoffHolder {
 /** The board tasks whose newest handoff is an AWAITING-MERGE on `repo`. */
 export function mergeHandoffHolders(
   repo: string,
-  tasks: Array<{ task: { identifier?: string | null }; comments: CloudHandoffComment[] }>,
+  tasks: Array<{ task: { id?: string; identifier?: string | null; assignee?: { email?: string | null } | null }; comments: CloudHandoffComment[] }>,
 ): MergeHandoffHolder[] {
   const holders: MergeHandoffHolder[] = []
   for (const { task, comments } of tasks) {
     const handoff = latestHandoff(comments)
     if (handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase()) {
-      holders.push({ identifier: task.identifier, repo: handoff.repo, number: handoff.number })
+      holders.push({ id: task.id, identifier: task.identifier, assignee: task.assignee, repo: handoff.repo, number: handoff.number })
     }
   }
   return holders
