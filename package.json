@@ -276,7 +276,7 @@
     "@humanfs/node": ">=0.16.8",
     "bn.js": ">=5.2.3",
     "deepmerge-ts": "^8.0.2",
-    "hono": "^4.13.11",
+    "hono": "^4.13.26",
     "postcss": "$postcss",
     "postcss-selector-parser": ">=6.1.3",
     "sharp": ">=0.35.5",
