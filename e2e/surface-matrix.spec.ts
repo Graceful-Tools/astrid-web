@@ -151,6 +151,12 @@ for (const surface of SURFACES) {
   })
 }
 
+test('dbg1084', async ({ page, request }) => {
+  page.on('console', m => { if (m.text().includes('ADEV1084')) console.log('BROWSER', m.text()) })
+  const s = await seed(request, 'project-list')
+  try { await open(page, s) } catch (e) { console.log('FAILED', s.projectId, page.url()); throw e }
+})
+
 test.describe('task details', () => {
   // The app's service worker answers these fetches itself, out of page.route's reach.
   test.use({ serviceWorkers: 'block' })

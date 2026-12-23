@@ -13,6 +13,7 @@
 import React from "react"
 import { ProjectBoard, type ProjectBoardProps } from "@/components/projects/ProjectBoard"
 import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected-project"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import { useProjectMode } from "@/hooks/use-project-mode"
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { listProjectMoves, mayAdministerProject } from "@/lib/list-project-moves"
@@ -41,12 +42,18 @@ interface ProjectBoardHostProps {
 export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCopyTask, onDeleteTask, onCreateTask, onOpenTask, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
   const projectId = useSelectedProjectId()
   const enabled = useProjectMode()
+  // Until the flags are read, project_mode is off because it is unknown; closing the selection then lost the board (ADEV-1084).
+  const { loaded: flagsLoaded = true } = useFeatureFlags()
   const projects = useLoadedProjects()
   const project = projectId && enabled ? projects.find(candidate => candidate.id === projectId) : undefined
 
   React.useEffect(() => {
-    if (projectId && !project && peekLoadedProjects() !== null) setSelectedProjectId(null)
-  }, [projectId, project, projects])
+    if (!projectId || project || !flagsLoaded) return
+    // Ask the shared cache, not `projects`: that hook state trails the cache by a render, and a project
+    // the cache already holds was closed in that gap, so the board never drew (ADEV-1084).
+    const loaded = peekLoadedProjects()
+    if (loaded !== null && (!enabled || !loaded.some(candidate => candidate.id === projectId))) setSelectedProjectId(null)
+  }, [projectId, project, projects, flagsLoaded, enabled])
 
   if (!project) return null
   return (

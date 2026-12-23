@@ -18,6 +18,7 @@ let selected: string | null | undefined
 function read(): string | null {
   if (selected === undefined) {
     selected = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get(PARAM)
+    if (typeof window !== 'undefined') console.log('ADEV1084-DBG first read', window.location.href, selected)
   }
   return selected
 }
@@ -29,6 +30,7 @@ function subscribe(listener: () => void) {
 
 export function setSelectedProjectId(projectId: string | null) {
   if (read() === projectId) return
+  if (projectId === null) console.log('ADEV1084-DBG close', new Error().stack)
   selected = projectId
   if (typeof window !== 'undefined') {
     if (projectId) {

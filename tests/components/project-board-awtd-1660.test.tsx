@@ -15,9 +15,9 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react'
 import type { Task, TaskList } from '@/types/task'
 
-const flags = vi.hoisted(() => ({ projectMode: true }))
+const flags = vi.hoisted(() => ({ projectMode: true, loaded: true }))
 vi.mock('@/contexts/feature-flag-context', () => ({
-  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_mode' && flags.projectMode }),
+  useFeatureFlags: () => ({ isEnabled: (key: string) => key === 'project_mode' && flags.projectMode, loaded: flags.loaded }),
 }))
 
 const capabilities = vi.hoisted(() => ({ projectMode: true }))
@@ -312,6 +312,40 @@ describe('ProjectBoardHost gating (AWTD-1660)', () => {
     function Probe() { seen = useSelectedProjectId(); return null }
     render(<Probe />)
     expect(seen).toBeNull()
+  })
+
+  it('keeps the selection while the flags are still loading, then draws the board (ADEV-1084)', async () => {
+    flags.projectMode = false
+    flags.loaded = false
+    setSelectedProjectId('p1')
+    const view = renderHost()
+    await act(async () => {})
+    const { useSelectedProjectId } = await import('@/hooks/use-selected-project')
+    let seen: string | null = 'unset'
+    function Probe() { seen = useSelectedProjectId(); return null }
+    render(<Probe />)
+    expect(seen).toBe('p1')
+    flags.projectMode = true
+    flags.loaded = true
+    view.rerender(<ProjectBoardHost lists={lists} tasks={[]} onUpdateTask={vi.fn()} onCreateTask={vi.fn(async () => null)} />)
+    expect(await screen.findByTestId('project-board')).toBeInTheDocument()
+  })
+
+  it('keeps a project the shared cache already holds while the hook state trails it (ADEV-1084)', async () => {
+    flags.projectMode = true
+    flags.loaded = true
+    const client = await import('@/lib/client-projects')
+    // The host mounts before the cache is filled, so its own copy starts empty and never hears the fill.
+    vi.mocked(client.peekLoadedProjects).mockReturnValueOnce(null)
+    vi.mocked(client.loadProjectsOnce).mockReturnValueOnce(new Promise(() => {}))
+    setSelectedProjectId('p1')
+    renderHost()
+    await act(async () => {})
+    const { useSelectedProjectId } = await import('@/hooks/use-selected-project')
+    let seen: string | null = 'unset'
+    function Probe() { seen = useSelectedProjectId(); return null }
+    render(<Probe />)
+    expect(seen).toBe('p1')
   })
 
   it('a project that is not one of theirs closes the selection', async () => {
