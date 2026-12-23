@@ -3,8 +3,8 @@ import React from "react"
 /** iOS's section header: caption1, secondary, as written at every size, as the Mac is (ADEV-836 S6, ADEV-1139). Every sidebar heading, project names included, wears it (ADEV-893). */
 export const SIDEBAR_SECTION_HEADER = "text-caption1 font-medium text-theme-secondary sidebar-section-title"
 
-/** Rows and the brand header share one left edge (20 px) and one right edge (ADEV-893). */
-export const SIDEBAR_ROW_PADDING = "px-2"
+/** Rows and the brand header share one left edge (20 px) and one right edge (ADEV-893). `sidebar-row` is the Mac's row height on a desktop with a mouse (ADEV-1158). */
+export const SIDEBAR_ROW_PADDING = "sidebar-row px-2"
 
 /** The rows of one section. In the phone and tablet drawer each is a card on the page colour, as in the apps: `.app-sidebar-mobile .sidebar-group` (ADEV-1116). */
 export const SIDEBAR_GROUP = "sidebar-group space-y-1"

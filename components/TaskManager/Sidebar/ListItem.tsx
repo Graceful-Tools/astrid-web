@@ -132,15 +132,10 @@ export function ListItem({
                     }
                   }}
                 />
-              ) : isMobile ? (
-                // The apps draw the default list picture here, never a dot (iOS ListImageView, ADEV-1116).
-                <img src={getListImageUrl(list)} alt="" className="w-3 h-3 rounded-xs object-cover shrink-0" />
               ) : (
-                <span
-                  data-testid="sidebar-list-dot"
-                  className="w-3 h-3 rounded-full shrink-0"
-                  style={{ background: list.color || "rgb(var(--astrid-accent))" }}
-                />
+                // The apps draw the default list picture here, never a dot: 12 on iOS (ListImageView,
+                // ADEV-1116), 16 on the Mac (MacListIcon, ADEV-1158).
+                <img src={getListImageUrl(list)} alt="" className={`${isMobile ? 'w-3 h-3' : 'w-4 h-4'} rounded-xs object-cover shrink-0`} />
               )}
             </SidebarIconColumn>
             <span className="truncate text-left w-full text-theme-primary">{list.name}</span>

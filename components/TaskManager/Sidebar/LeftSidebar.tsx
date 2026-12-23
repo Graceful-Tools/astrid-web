@@ -393,46 +393,32 @@ export function LeftSidebar({
         />
 
         {/* Lists */}
-        <div className="p-3 mt-4">
+        <div className="sidebar-section p-3 mt-4">
           <SidebarSectionHeader
             title={t("navigation.lists")}
             hidden={listsHidden}
             onToggle={toggleLists}
             testId="sidebar-lists-toggle"
             typographyClassName={SECTION_HEADER}
-            action={listsHidden || isMobile ? undefined : (
-              <Button
-                size="sm"
-                className="h-5 w-5 shrink-0 rounded-md bg-brand p-0 text-brand-foreground hover:bg-brand-hover"
-                aria-label={t("navigation.addList")}
-                title={t("navigation.addList")}
-                data-testid="sidebar-add-list"
-                onClick={handleAddListClick}
-              >
-                <Plus className="h-3.5 w-3.5" />
-              </Button>
-            )}
           />
           {!listsHidden && (
           <div className={SIDEBAR_GROUP}>
-            {/* The app's first row of Lists; the desktop has the "+" in the heading (ADEV-1116). */}
-            {isMobile && (
-              <Button
-                variant="ghost"
-                className={`w-full justify-start ${SIDEBAR_ROW_PADDING} mobile-list-item text-left hover:theme-bg-hover`}
-                data-testid="sidebar-add-list"
-                onClick={handleAddListClick}
-              >
-                <span className="flex items-center gap-2 min-w-0">
-                  <SidebarIconColumn>
-                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand text-brand-foreground">
-                      <Plus aria-hidden="true" className="h-3 w-3" />
-                    </span>
-                  </SidebarIconColumn>
-                  <span className="truncate text-brand">{t("navigation.addList")}</span>
-                </span>
-              </Button>
-            )}
+            {/* The first row of Lists, as in the iPhone, iPad and Mac apps (ADEV-1116, ADEV-1158). */}
+            <Button
+              variant="ghost"
+              className={`w-full justify-start ${SIDEBAR_ROW_PADDING} ${isMobile ? 'mobile-list-item' : ''} text-left hover:theme-bg-hover`}
+              data-testid="sidebar-add-list"
+              onClick={handleAddListClick}
+            >
+              <span className="flex items-center gap-2 min-w-0">
+                <SidebarIconColumn>
+                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand text-brand-foreground">
+                    <Plus aria-hidden="true" className="h-3 w-3" />
+                  </span>
+                </SidebarIconColumn>
+                <span className="truncate text-brand">{t("navigation.addList")}</span>
+              </span>
+            </Button>
             {/* Lists */}
             {lists
               .filter(list => !list.isFavorite)
@@ -483,7 +469,7 @@ export function LeftSidebar({
 
         {/* Public Shared Lists */}
         {publicListsEnabled && collaborativePublicLists && collaborativePublicLists.length > 0 && (
-          <div className="p-3 mt-4">
+          <div className="sidebar-section p-3 mt-4">
             <SidebarSectionHeader
               title={t("navigation.publicSharedLists")}
               hidden={publicSharedHidden}
@@ -529,7 +515,7 @@ export function LeftSidebar({
 
         {/* Public Lists */}
         {publicListsEnabled && suggestedPublicLists && suggestedPublicLists.length > 0 && (
-          <div className="p-3 mt-4">
+          <div className="sidebar-section p-3 mt-4">
             <SidebarSectionHeader
               title={t("navigation.publicLists")}
               hidden={publicListsHidden}
