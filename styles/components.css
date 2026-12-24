@@ -151,15 +151,14 @@
   --row-padding-x: var(--astrid-layout-compact-row-padding-x);
   --row-padding-y: var(--astrid-layout-compact-row-padding-y);
 
-  /* A list or label chip on a row, and the gap above the meta line (astrid-core register DS43,
-     ADEV-1204): the Mac's with a pointer (7 and 2, no outline; core has no compact radius, so
-     web keeps its 4), the phone's and iPad's on touch. The 12-character name cut is web's own. */
-  --row-chip-padding-x: var(--astrid-layout-compact-chip-padding-x);
-  --row-chip-padding-y: var(--astrid-layout-compact-chip-padding-y);
-  --row-chip-radius: 0.25rem;
-  --row-chip-border-width: 0;
-  --row-chip-size: var(--astrid-type-compact-row-meta-size);
+  /* A row's list and label chips and the gap above them (ADEV-1204, astrid-core DS43). Compact has
+     no outline and no radius token: it keeps web's 4px corner, as the Mac draws it. */
   --row-meta-gap: var(--astrid-layout-compact-row-meta-gap);
+  --chip-padding-x: var(--astrid-layout-compact-chip-padding-x);
+  --chip-padding-y: var(--astrid-layout-compact-chip-padding-y);
+  --chip-radius: 0.25rem;
+  --chip-border-width: 0;
+  --chip-size: var(--astrid-type-compact-row-meta-size);
 
   /* The board (astrid-core register DS34-DS36, docs/specs/DESIGN_SYSTEM.md →
      Board column, Board card, Empty column), compact with a pointer and
@@ -835,12 +834,12 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
     --empty-message-size: var(--astrid-type-comfortable-headline-size);
     --row-padding-x: var(--astrid-layout-comfortable-row-padding-x);
     --row-padding-y: var(--astrid-layout-comfortable-row-padding-y);
-    --row-chip-padding-x: var(--astrid-layout-comfortable-chip-padding-x);
-    --row-chip-padding-y: var(--astrid-layout-comfortable-chip-padding-y);
-    --row-chip-radius: var(--astrid-layout-comfortable-chip-radius);
-    --row-chip-border-width: var(--astrid-layout-comfortable-chip-border-width);
-    --row-chip-size: var(--astrid-type-comfortable-row-meta-size);
     --row-meta-gap: var(--astrid-layout-comfortable-row-meta-gap);
+    --chip-padding-x: var(--astrid-layout-comfortable-chip-padding-x);
+    --chip-padding-y: var(--astrid-layout-comfortable-chip-padding-y);
+    --chip-radius: var(--astrid-layout-comfortable-chip-radius);
+    --chip-border-width: var(--astrid-layout-comfortable-chip-border-width);
+    --chip-size: var(--astrid-type-comfortable-row-meta-size);
     --board-column-min-width: var(--astrid-layout-comfortable-board-column-min-width);
     --board-column-gap: var(--astrid-layout-comfortable-board-column-gap);
     --board-column-wall: var(--astrid-layout-comfortable-board-column-wall);
@@ -927,18 +926,18 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   line-height: 1.3;
 }
 
-/* A list or label chip on a row; the outline colour is `theme-border` on the element. */
-.task-row-chip {
-  padding: var(--row-chip-padding-y) var(--row-chip-padding-x);
-  border-radius: var(--row-chip-radius);
-  border-width: var(--row-chip-border-width);
-  border-style: solid;
-  font-size: var(--row-chip-size);
-  line-height: 1.3;
+.row-meta-line {
+  margin-top: var(--row-meta-gap);
 }
 
-.task-row-meta {
-  margin-top: var(--row-meta-gap);
+/* The list and label chip: the density's padding, corner, outline and size (ADEV-1204, DS43).
+   The outline's colour is `theme-border`. */
+.row-chip {
+  padding: var(--chip-padding-y) var(--chip-padding-x);
+  border-radius: var(--chip-radius);
+  border-width: var(--chip-border-width);
+  border-style: solid;
+  font-size: var(--chip-size);
 }
 
 .task-title-completed {

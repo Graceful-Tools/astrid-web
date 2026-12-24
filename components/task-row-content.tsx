@@ -116,7 +116,7 @@ export function TaskRowContent({
         {belowTitle}
 
         {(identifier || inlineStatus || (task.dueDateTime && !shouldHideTaskWhen(task)) || boardStatusName || domainLists.length > 0 || labels.length > 0) && (
-          <div className="task-row-meta flex flex-wrap items-center gap-x-2 gap-y-1">
+          <div className="row-meta-line flex flex-wrap items-center gap-x-2 gap-y-1">
             {identifier && (
               <span className="text-xs font-mono theme-text-muted shrink-0">{identifier}</span>
             )}
@@ -143,7 +143,7 @@ export function TaskRowContent({
                 <div
                   key={label.id}
                   data-testid="task-row-label-chip"
-                  className="task-row-chip flex items-center gap-1 theme-bg-secondary theme-border"
+                  className="row-chip flex items-center gap-1 theme-bg-secondary theme-border"
                 >
                   <Tag aria-hidden className="w-3 h-3 shrink-0" style={{ color: label.color }} />
                   <span className="theme-text-secondary whitespace-nowrap">{chipLabelText(label.name)}</span>
@@ -153,7 +153,7 @@ export function TaskRowContent({
                 <div
                   key={list.id}
                   data-testid="task-row-list-chip"
-                  className="task-row-chip flex items-center gap-1 theme-bg-secondary theme-border"
+                  className="row-chip flex items-center gap-1 theme-bg-secondary theme-border"
                 >
                   <ListGlyph list={list} className="w-3 h-3 shrink-0" />
                   <span className="theme-text-secondary whitespace-nowrap">{chipLabelText(list.name)}</span>
