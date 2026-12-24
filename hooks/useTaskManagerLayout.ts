@@ -40,7 +40,9 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
 
   // Mobile task detail animation state
   const [isMobileTaskDetailClosing, setIsMobileTaskDetailClosing] = useState(false)
-  const [isMobileTaskDetailOpen, setIsMobileTaskDetailOpen] = useState(false)
+  // Open from the render that shows the panel: the stylesheet's @starting-style slides it in, so
+  // there is no frame to wait for and no second render of the task manager (ADEV-1213).
+  const isMobileTaskDetailOpen = mobileView === 'task' && !isMobileTaskDetailClosing
 
   // Swipe-to-dismiss drag state for real-time feedback
   const [taskDetailDragOffset, setTaskDetailDragOffset] = useState(0)
@@ -122,20 +124,6 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
     }
   }, [showMobileSidebar, showHamburgerMenu])
 
-  // Trigger slide-in animation when task detail opens
-  useEffect(() => {
-    if (mobileView === 'task') {
-      // Wait one frame for the element to render at initial position, then animate in
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          setIsMobileTaskDetailOpen(true)
-        })
-      })
-    } else {
-      setIsMobileTaskDetailOpen(false)
-    }
-  }, [mobileView])
-
   // Mobile navigation handlers
   const toggleMobileSidebar = useCallback(() => {
     setShowMobileSidebar(prev => !prev)
@@ -143,7 +131,6 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
 
   const handleMobileBack = useCallback(() => {
     if (mobileView === 'task') {
-      setIsMobileTaskDetailOpen(false) // Reset for next time
       setIsMobileTaskDetailClosing(true)
       setTimeout(() => {
         setMobileView('list')
