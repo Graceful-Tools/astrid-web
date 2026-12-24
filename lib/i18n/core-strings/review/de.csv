@@ -27,7 +27,6 @@ reminderSettings.quietStart,conflict,Start,Beginn,Starten ‖ Beginn,mac.timer_s
 repeating.editor.sameDate,differ,Same date every month,Jeden Monat am selben Datum,Gleiches Datum jeden Monat,repeating.same_date_monthly,
 repeating.editor.sameWeekday,differ,Same weekday and week of month,Gleicher Wochentag und gleiche Woche im Monat,Gleicher Wochentag und Woche im Monat,repeating.same_weekday_monthly,
 richTextInput.taskDone,conflict,Done,Erledigt,Fertig ‖ Erledigt,actions.done board.status.done done reminders.triage.done,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,"Agenten, die du über OAuth + REST + SSE betreibst","Agenten, die du über OAuth + REST + SSE betreibst ‖ Eigene KI-Agenten verbinden",settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.customAgents.credentials.done,conflict,Done,Fertig,Fertig ‖ Erledigt,actions.done board.status.done done reminders.triage.done,
 settingsPages.customAgents.register.hint,differ,"Choose a name for your agent (e.g., buddy, helper, dev-bot)","Wähle einen Namen für deinen Agenten (z. B. buddy, helper, dev-bot)","Wähle einen Namen für deinen Agenten (z.B. buddy, helper, dev-bot)",settings.openclaw.agent_name_hint,
 settingsPages.deleteAccount.willRemove,differ,Deleting your account will permanently remove:,Das Löschen deines Kontos wird dauerhaft entfernen:,Das Löschen deines Kontos entfernt dauerhaft:,settings.account.delete_remove_list_header,

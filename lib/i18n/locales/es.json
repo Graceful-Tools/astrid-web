@@ -969,7 +969,6 @@
       },
       "yourAgents": {
         "title": "Tus agentes",
-        "description": "Elige quién ejecuta cada agente. {astridRuns} necesita la clave de API de ese proveedor. {selfRuns} usa la herramienta de programación que ya pagas: sondeo nativo del harness, un agente personalizado o un servidor de webhooks que tú alojas.",
         "astridRuns": "{appName} lo ejecuta",
         "selfRuns": "Lo ejecuto yo"
       },
@@ -1005,11 +1004,11 @@
         "keyEncrypted": "Cifrada en reposo y usada solo en el servidor.",
         "loadFailed": "No se pudo cargar la configuración de agentes",
         "saveFailed": "No se pudo guardar",
-        "apiModeDescription": "{appName} ejecuta este agente en el servidor: funciona desde tu teléfono y no necesita nada encendido en casa.",
-        "pollingModeDescription": "Tu propia instalación de {agent} hace el trabajo. Conéctala una vez, luego asigna una tarea a este agente y márcala como {ready}: el bucle la recoge.",
-        "offModeDescription": "Este agente queda apartado: no aparece en los selectores de responsable y {appName} nunca lo ejecuta. Tus ajustes y claves guardados se conservan: elige otro modo para recuperarlo tal como estaba.",
+        "apiModeDescription": "{appName} hace el trabajo en la nube.",
+        "pollingModeDescription": "Tu propia app de {agent} recoge las tareas que marcas como {ready}.",
+        "offModeDescription": "Oculto al asignar tareas. Tu configuración se conserva.",
         "webhookModeDescription": "Un receptor de webhooks que tú operas puede recibir el trabajo de este agente en cuanto aparece. El {sdk} es un ejecutor de agentes (cola, reclamar, liberar) y un cliente REST tipado, no un receptor de webhooks. Este modo requiere tu propio receptor de webhooks; los ajustes de abajo configuran la entrega. Si prefieres una configuración guiada con MCP y la skill de cola, elige {nativeHarness} y sigue las recetas de {agentLoops}.",
-        "customAgentsDescription": "Agentes que tú operas mediante OAuth + REST + SSE"
+        "customAgentsDescription": "Agentes que creas y ejecutas tú."
       },
       "runtime": {
         "stepConnect": "Conectar",
@@ -1092,35 +1091,20 @@
         "eventCommentCreated": "Un usuario comentó en una tarea de IA"
       },
       "astrid": {
-        "noModel": "Añade una clave de API o registra un agente personalizado abajo para impulsar a {appName}.",
+        "noModel": "Para que {appName} funcione, deja que ejecute un agente de arriba o añade un agente personalizado.",
         "poweredBy": "Con tecnología de {service}",
-        "chooseModelHint": "Elige el modelo que impulsa a {appName} en Mis Tareas y en tus listas privadas.",
-        "description": "Elige un modelo para impulsar a {appName}. Menciona a {mention} en cualquier chat o comentario para pedir ayuda. {appName} puede leer las tareas de tus listas, responder mensajes y completar tareas antes de su fecha de vencimiento."
-      },
-      "tip": {
-        "title": "Consejo: controla el comportamiento de los agentes por lista",
-        "body": "La {description} de cada lista se usa como instrucciones para los agentes de IA que trabajan en las tareas de esa lista. Escribe markdown en la descripción de tu lista para indicar a los agentes cómo gestionar las tareas, como en un brief de proyecto.",
-        "where": "Configura el repositorio, el agente predeterminado y el bucle de cada lista en Configuración de lista → Ajustes de administrador → Agente de IA; edita las instrucciones en Descripción."
+        "chooseModelHint": "Elige el modelo que impulsa a {appName} en Mis Tareas y en tus listas privadas."
       }
     },
     "apiAccess": {
       "title": "Acceso API",
       "description": "Aplicaciones OAuth e integraciones API",
-      "clientGuide": {
-        "title": "¿Necesitas un cliente aquí?",
-        "dcrNote": "No: si tu asistente admite OAuth (VS Code / Copilot, ChatGPT u otro cliente MCP), se registra solo cuando te conectas al endpoint MCP alojado. No hay que crear nada aquí.",
-        "manualNote": "Sí: crea un cliente abajo solo para integraciones de servidor que usan un secreto fijo: scripts, el servidor MCP stdio o configuraciones con cabeceras propias que usan el grant client_credentials.",
-        "question": "¿Necesitas un cliente aquí?",
-        "registersItself": "No: si tu asistente es compatible con OAuth (VS Code / Copilot, ChatGPT u otro cliente MCP), se registra automáticamente cuando te conectas al endpoint MCP alojado. No hay nada que crear aquí.",
-        "manualOnly": "Sí: crea un cliente abajo solo para integraciones de servidor que usan un secreto estático: scripts, el servidor MCP stdio o configuraciones con encabezados personalizados que usan la concesión client_credentials."
-      },
       "apps": {
         "loading": "Cargando aplicaciones OAuth...",
         "testNow": "Probar la API ahora",
-        "subtitle": "Gestiona el acceso a la API de tus aplicaciones",
+        "subtitle": "La mayoría de las herramientas no la necesitan. Prueba primero con Añadir.",
         "newApp": "Nueva app",
-        "empty": "Aún no hay aplicaciones OAuth",
-        "createFirst": "Crea tu primera app",
+        "empty": "Aún no hay apps",
         "grantTypes": "Tipos de concesión",
         "redirectUris": "URI de redirección",
         "testTitle": "Probar aplicación OAuth",
@@ -1136,7 +1120,7 @@
         "editTitle": "Editar aplicación OAuth",
         "editDescription": "Actualiza las URL de redirección u otros metadatos que requieran tus integraciones.",
         "selectToEdit": "Selecciona una app OAuth para editar.",
-        "heading": "Aplicaciones OAuth",
+        "heading": "Tus apps",
         "test": "Probar",
         "regenerate": "Regenerar",
         "followsGroup": "sigue a {group}",
@@ -1478,13 +1462,11 @@
         "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "description": "Crea un cliente OAuth para autenticar tu GPT con {appName}",
         "redirectUri": "URI de Redirección",
         "scopes": "Permisos"
       },
       "step2": {
-        "badge": "Paso 2",
-        "title": "Configura Tu GPT",
+        "title": "Custom GPT",
         "manifestUrl": "URL del Manifiesto del Plugin",
         "openapiSpec": "Especificación OpenAPI",
         "authUrl": "URL de Autorización",
@@ -1593,7 +1575,6 @@
         "description": "Crea apps OAuth a mano, prueba la API y conecta asistentes que hablen OpenAPI.",
         "openTester": "Abrir probador de API",
         "apiDocs": "Documentación de la API",
-        "integrationGuide": "Guía de integración",
         "copyField": "Copiar {label}"
       },
       "github": {
@@ -1674,89 +1655,81 @@
       }
     },
     "agentsConnections": {
-      "title": "Agents & Connections",
-      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "title": "Agentes y conexiones",
       "hubDescription": "Agents, and what can access {appName} or be accessed by it",
-      "connected": "Connected",
-      "notConnected": "Not connected",
-      "lastSeen": "Last seen {date}",
-      "neverSeen": "Never seen",
+      "connected": "Conectado",
+      "notConnected": "Sin conexión",
+      "lastSeen": "Visto por última vez: {date}",
       "sections": {
         "agents": {
-          "title": "Agents",
-          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+          "title": "Agentes"
         },
         "canAccessApp": {
-          "title": "Can access {appName}",
-          "description": "Tools that act as you. Revoke any of them here."
+          "title": "Puede acceder a {appName}"
         },
         "appCanAccess": {
-          "title": "{appName} can access",
-          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+          "title": "{appName} puede acceder a"
         }
       },
       "providerKeys": {
         "title": "Provider keys",
         "empty": "No provider keys stored.",
         "usedBy": "Used by {agent}",
-        "manage": "Manage"
+        "manage": "Gestionar"
       },
       "syncServices": {
         "title": "Task sync",
-        "connect": "Connect",
-        "connected": "Connected",
-        "notConnected": "Not connected",
+        "connect": "Conectar",
+        "connected": "Conectado",
+        "notConnected": "Sin conexión",
         "usedByOne": "Used by 1 list",
         "usedByMany": "Used by {count} lists",
         "notUsed": "Not used by any list"
       },
       "somethingElse": {
-        "title": "Something else",
-        "description": "A script, a server, a custom agent or your own app."
+        "title": "Otra cosa",
+        "description": "Un script, un servidor, un agente personalizado o tu propia app."
       },
       "flows": {
-        "connect": "Connect",
-        "manage": "Manage",
-        "change": "Change how it connects",
-        "showSteps": "Show setup steps",
-        "turnOff": "Turn off",
+        "connect": "Conectar",
+        "manage": "Gestionar",
+        "showSteps": "Ver pasos de configuración",
         "webhookManage": "This agent receives work at a webhook server you host.",
-        "done": "Done",
+        "done": "Listo",
         "back": "Back",
-        "test": "Test",
-        "snippet": "Paste this",
+        "test": "Probar",
+        "snippet": "Pega esto",
         "showCommands": "Show skill and schedule commands",
         "openGithub": "Go to GitHub",
         "connectAgent": {
-          "title": "Connect {agent}",
-          "description": "{agent} works as {address}. Who runs it?",
-          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
-          "astridDescription": "{appName} does the work with a key you give it.",
-          "noSteps": "No setup steps are available for {agent} here.",
-          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
-          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+          "title": "Conectar {agent}",
+          "noSteps": "No hay pasos de configuración para {agent} aquí."
         },
         "add": {
-          "button": "Add",
-          "connect": "Connect {name}",
-          "titleInbound": "Add a tool that can access {appName}",
-          "titleOutbound": "Add a service {appName} can access",
+          "button": "Añadir",
+          "connect": "Conectar {name}",
+          "titleInbound": "Añadir una herramienta que puede acceder a {appName}",
+          "titleOutbound": "Añadir un servicio al que {appName} puede acceder",
           "descriptionInbound": "Pick the tool you want to connect to {appName}.",
           "descriptionOutbound": "Pick the service you want {appName} to use.",
-          "searchPlaceholder": "Search tools",
-          "empty": "Nothing matches. Try \"Something else\".",
+          "searchPlaceholder": "Buscar herramientas",
+          "empty": "Nada coincide. Prueba “Otra cosa”.",
           "oauthApp": {
-            "title": "Your own app (OAuth app)",
-            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+            "title": "Tu propia app (app OAuth)",
+            "description": "Crea una app OAuth a mano con sus propias direcciones de redirección y permisos."
           }
         },
         "worksAs": {
-          "title": "Does {name} work as you or as an agent?",
-          "me": "Works as me",
-          "meDescription": "It can do what you can do, and its actions show as yours.",
-          "agent": "Works as {address}",
-          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+          "title": "¿{name} funciona como tú o como un agente?",
+          "me": "Funciona como yo",
+          "meDescription": "Puede hacer lo que tú puedes hacer y sus acciones aparecen como tuyas.",
+          "agent": "Funciona como {address}",
+          "agentDescription": "Sus acciones aparecen como este agente y la conexión se archiva en el agente."
         }
+      },
+      "api": {
+        "title": "API",
+        "description": "Para tus propios scripts y apps."
       }
     },
     "openInNewTab": "Abrir en una pestaña nueva",

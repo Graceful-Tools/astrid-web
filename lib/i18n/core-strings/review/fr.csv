@@ -26,7 +26,6 @@ reminders.social.multiple,differ,These people are counting on you!,Ces personnes
 reminderSettings.quietStart,conflict,Start,Début,Démarrer ‖ Début,mac.timer_start settings.reminders.start,
 repeating.editor.repeatOnDays,differ,Repeat on these days,Répéter ces jours-ci,Répéter ces jours,repeating.repeat_on_days,
 repeating.editor.sameWeekday,differ,Same weekday and week of month,Même jour de la semaine et même semaine du mois,Même jour de la semaine et semaine du mois,repeating.same_weekday_monthly,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,Agents que vous exploitez via OAuth + REST + SSE,Agents que vous exploitez via OAuth + REST + SSE ‖ Connectez vos propres agents IA,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.customAgents.register.hint,differ,"Choose a name for your agent (e.g., buddy, helper, dev-bot)","Choisissez un nom pour votre agent (par ex. buddy, helper, dev-bot)","Choisissez un nom pour votre agent (ex. buddy, helper, dev-bot)",settings.openclaw.agent_name_hint,
 settingsPages.customAgents.remove.action,conflict,Remove Agent,Supprimer l’agent,Retirer l'agent ‖ Supprimer l'Agent,lists.remove_ai_agent settings.openclaw.delete_agent,
 settingsPages.customAgents.remove.title,conflict,Remove Agent,Supprimer l’agent,Retirer l'agent ‖ Supprimer l'Agent,lists.remove_ai_agent settings.openclaw.delete_agent,

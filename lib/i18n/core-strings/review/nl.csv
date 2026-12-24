@@ -27,7 +27,6 @@ profilePage.loadFailed,differ,Failed to load user profile,Gebruikersprofiel kon 
 repeating.editor.sameDate,differ,Same date every month,Elke maand op dezelfde datum,Dezelfde datum elke maand,repeating.same_date_monthly,
 richTextInput.taskDone,conflict,Done,Voltooid,Klaar ‖ Gedaan,actions.done board.status.done done reminders.triage.done,
 search.placeholder,differ,Search for tasks and users,Zoek taken en gebruikers,Zoeken naar taken en gebruikers,search.placeholder,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,Agents die je zelf beheert via OAuth + REST + SSE,Agents die je zelf beheert via OAuth + REST + SSE ‖ Verbind je eigen AI-agents,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.aiAgents.title,conflict,AI Agents,AI en Agents,AI-agenten ‖ AI-agents,lists.ai_agents settings.agents.title,
 settingsPages.appearancePage.subtasks.underParent,differ,Inside parent task only,Alleen binnen de bovenliggende taak,Alleen in de hoofdtaak,settings.subtasks.under_parent,
 settingsPages.customAgents.credentials.description,differ,Save these credentials now. The client secret will not be shown again.,Sla deze gegevens nu op. Het clientgeheim wordt niet opnieuw getoond.,Sla deze inloggegevens nu op. Het client secret wordt niet meer getoond.,settings.openclaw.credentials_warning,

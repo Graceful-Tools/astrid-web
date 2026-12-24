@@ -27,7 +27,7 @@ import { OAuthScopeGroupDialog } from '@/components/oauth-scope-group-dialog'
 import { OAuthClientEditDialog } from '@/components/oauth-client-edit-dialog'
 import { OAuthRotateSecretButton } from '@/components/oauth-rotate-secret-dialog'
 import { rotateRequestBody } from '@/lib/oauth/secret-overlap-options'
-import { OAuthClientGuide, GRANT_TYPE_OPTIONS } from '@/components/oauth-client-guide'
+import { GRANT_TYPE_OPTIONS } from '@/components/oauth-client-guide'
 import type { GrantType } from '@/types/oauth'
 import { toast } from '@/hooks/use-toast'
 
@@ -376,28 +376,18 @@ export function OAuthAppManager() {
       {/* Header */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h2 className="text-2xl font-bold theme-text-primary">{t('settingsPages.apiAccess.apps.heading')}</h2>
-          <p className="theme-text-muted">{t('settingsPages.apiAccess.apps.subtitle')}</p>
+          <h4 className="font-medium theme-text-primary">{t('settingsPages.apiAccess.apps.heading')}</h4>
+          <p className="text-xs theme-text-muted">{t('settingsPages.apiAccess.apps.subtitle')}</p>
         </div>
-        <Button onClick={() => setCreateDialogOpen(true)}>
+        <Button size="sm" onClick={() => setCreateDialogOpen(true)}>
           <Plus className="w-4 h-4 mr-2" />
           {t('settingsPages.apiAccess.apps.newApp')}
         </Button>
       </div>
 
-      <OAuthClientGuide />
-
       {/* Client List */}
       {clients.length === 0 ? (
-        <Card>
-          <CardContent className="pt-6 text-center">
-            <p className="theme-text-muted mb-4">{t('settingsPages.apiAccess.apps.empty')}</p>
-            <Button onClick={() => setCreateDialogOpen(true)}>
-              <Plus className="w-4 h-4 mr-2" />
-              {t('settingsPages.apiAccess.apps.createFirst')}
-            </Button>
-          </CardContent>
-        </Card>
+        <p className="text-sm theme-text-muted">{t('settingsPages.apiAccess.apps.empty')}</p>
       ) : (
         <div className="grid gap-4">
           {clients.map(client => (

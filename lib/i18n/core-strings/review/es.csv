@@ -31,7 +31,6 @@ repeating.editor.repeatOnDays,differ,Repeat on these days,Repetir estos días,Re
 repeating.editor.sameDate,differ,Same date every month,El mismo día de cada mes,Misma fecha cada mes,repeating.same_date_monthly,
 repeating.editor.sameWeekday,differ,Same weekday and week of month,El mismo día de la semana y semana del mes,Mismo día de la semana y semana del mes,repeating.same_weekday_monthly,
 richTextInput.taskDone,conflict,Done,Hecha,Listo ‖ Hecho,actions.done board.status.done done reminders.triage.done,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,Agentes que tú operas mediante OAuth + REST + SSE,Agentes que tú operas mediante OAuth + REST + SSE ‖ Conecta tus propios agentes de IA,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.aiAgents.hub.testKey,conflict,Test,Probar,Probar ‖ Prueba,settings.agents.test_key settings.reminders.test,
 settingsPages.aiAgents.runtime.stepTest,conflict,Test,Probar,Probar ‖ Prueba,settings.agents.test_key settings.reminders.test,
 settingsPages.apiAccess.apps.test,conflict,Test,Probar,Probar ‖ Prueba,settings.agents.test_key settings.reminders.test,

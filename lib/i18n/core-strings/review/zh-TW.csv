@@ -48,7 +48,6 @@ richTextInput.taskDone,conflict,Done,已完成,完成 ‖ 已完成,actions.done
 search.open,conflict,Search,搜尋,搜索 ‖ 搜尋,actions.search navigation.search,
 search.placeholder,differ,Search for tasks and users,搜尋任務和使用者,搜索任務和用戶,search.placeholder,
 settings.account,conflict,Account,帳戶,帳號 ‖ 帳戶,account sync.account,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,你透過 OAuth + REST + SSE 營運的代理,你透過 OAuth + REST + SSE 營運的代理 ‖ 連接您自己的 AI 代理,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.apiAccess.apps.aiAgentPreset,conflict,AI Agent,AI 代理,AI 代理 ‖ AI助理,lists.ai_agent.section picker.ai_agent profile.ai_agent,
 settingsPages.appearancePage.subtasks.underParent,differ,Inside parent task only,僅在父任務內,僅在父任務中顯示,settings.subtasks.under_parent,
 settingsPages.connections.actsAsYou,conflict,You,您,您 ‖ 你,assignee.you profile.you,

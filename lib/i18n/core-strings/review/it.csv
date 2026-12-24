@@ -35,7 +35,6 @@ reminderSettings.push.statusEnabled,conflict,Enabled,Attivato,Attivo ‖ Attivat
 reminderSettings.quietStart,conflict,Start,Inizio,Avvia ‖ Inizio,mac.timer_start settings.reminders.start,
 richTextInput.taskDone,conflict,Done,Completata,Fatto ‖ Fine,actions.done board.status.done done reminders.triage.done,
 search.placeholder,differ,Search for tasks and users,Cerca attività e utenti,Cerca compiti e utenti,search.placeholder,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,Agenti gestiti da te tramite OAuth + REST + SSE,Agenti gestiti da te tramite OAuth + REST + SSE ‖ Connetti i tuoi agenti IA,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.aiAgents.webhook.enabledLabel,conflict,Enabled,Attivato,Attivo ‖ Attivato,mac.enabled settings.agents.webhook.enabled,
 settingsPages.appearancePage.subtasks.underParent,differ,Inside parent task only,Solo nell'attività principale,Solo nell’attività principale,settings.subtasks.under_parent,
 settingsPages.contacts.dangerZone,conflict,Danger Zone,Zona Pericolosa,Zona pericolosa ‖ Zona di pericolo,list.danger_zone messages.danger_zone settings.account.danger_zone,

@@ -37,7 +37,6 @@ repeating.editor.never,conflict,Never,永不,从不 ‖ 永不,lists.never never
 repeating.editor.repeatOnDays,differ,Repeat on these days,在这些日子重复,在以下日期重复,repeating.repeat_on_days,
 richTextInput.taskDone,conflict,Done,已完成,完成 ‖ 已完成,actions.done board.status.done done reminders.triage.done,
 settings.account,conflict,Account,账户,账号 ‖ 账户,account sync.account,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,你通过 OAuth + REST + SSE 运营的智能体,你通过 OAuth + REST + SSE 运营的智能体 ‖ 连接您自己的 AI 代理,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.aiAgents.title,conflict,AI Agents,AI与助手,AI 代理 ‖ AI 智能体,lists.ai_agents settings.agents.title,
 settingsPages.apiAccess.apps.aiAgentPreset,conflict,AI Agent,AI 智能体,AI 代理 ‖ AI助手,lists.ai_agent.section picker.ai_agent profile.ai_agent,
 settingsPages.appearancePage.subtasks.underParent,differ,Inside parent task only,仅在父任务内,仅在父任务中显示,settings.subtasks.under_parent,
