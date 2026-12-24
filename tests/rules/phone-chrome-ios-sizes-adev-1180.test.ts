@@ -23,6 +23,11 @@ describe("phone web is drawn at the iPhone app's sizes (ADEV-1180)", () => {
     expect(quickAdd).toContain("bottom: 'env(safe-area-inset-bottom, 0px)'")
   })
 
+  // At exactly 50% a row's edge showed beside the bar on a 2.75x phone (surface-matrix's add bar test).
+  it("starts the cover behind the add bar above the bar's middle", () => {
+    expect(rule(".quick-add-dock::before")).toContain("top: calc(50% - var(--astrid-space-2));")
+  })
+
   it("draws the + grey while there is nothing to add", () => {
     expect(quickAdd).toContain("quick-add-submit ")
     expect(rule(".quick-add-submit:disabled")).toContain("var(--theme-text-muted)")

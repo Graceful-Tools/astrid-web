@@ -549,12 +549,13 @@ body:has(.app-container) {
 /* The phone's add bar is pinned over the list, where the iPhone app's list ends above its bar. The
    page's colour from the bar's middle to the foot of the screen hides the rows passing behind, so
    none shows in the gap under it (ADEV-1175). The sides undo the bar's own insets
-   (components/quick-add.tsx). */
+   (components/quick-add.tsx). It starts just above the middle: at 2.75 pixels a point the middle
+   falls between two pixels, and a row's edge showed beside the bar there (ADEV-1180). */
 .quick-add-dock::before {
   content: "";
   position: absolute;
   z-index: -1;
-  top: 50%;
+  top: calc(50% - var(--astrid-space-2));
   bottom: -8rem;
   left: calc(-1 * max(0.5rem, env(safe-area-inset-left, 0.5rem)));
   right: calc(-1 * max(0.5rem, env(safe-area-inset-right, 0.5rem)));
