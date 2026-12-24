@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import AgentsAndConnectionsSettings from '@/components/Settings/AgentsAndConnectionsSettings'
 import SettingsHub from '@/components/Settings/SettingsHub'
 import { renderSettingsPage } from '@/components/Settings/settings-pages'
@@ -30,9 +30,11 @@ vi.mock('@/components/Settings/GitHubConnectionCard', () => ({ GitHubConnectionC
 const connectionsMock = vi.hoisted(() => ({ rows: [] as unknown[] }))
 const keysMock = vi.hoisted(() => ({ extra: {} as Record<string, unknown> }))
 const apiCall = vi.hoisted(() => vi.fn())
+/** When set, answers the page's key-list requests, so a test can hold and reorder them. */
+const keyRequests = vi.hoisted(() => ({ answer: null as null | (() => Promise<Response>) }))
 vi.mock('@/lib/api', () => ({
   apiGet: async (url: string) =>
-    new Response(
+    url.includes('ai-credentials') && keyRequests.answer ? keyRequests.answer() : new Response(
       JSON.stringify(
         url.includes('ai-credentials')
           ? { keys: { gemini: { hasKey: true, isValid: true }, ...keysMock.extra } }
@@ -91,6 +93,7 @@ describe('Agents & Connections page (ADEV-413)', () => {
   beforeEach(() => {
     connectionsMock.rows = FIXTURE
     keysMock.extra = {}
+    keyRequests.answer = null
     apiCall.mockReset()
     mockFetches()
   })
@@ -163,6 +166,49 @@ describe('Agents & Connections page (ADEV-413)', () => {
     expect(scrolled).toEqual([geminiRow])
   })
 
+  it('ADEV-1226: a pasted Copilot key can be removed, since its row only offers GitHub sign-in', async () => {
+    keysMock.extra = { copilot: { hasKey: true } }
+    apiCall.mockImplementation(async () => {
+      keysMock.extra = {}
+      return new Response('{}')
+    })
+    render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+    await screen.findByText('Used by Gemini')
+    const copilotKey = document.querySelector('[data-provider-key="copilot"]') as HTMLElement
+
+    expect(within(copilotKey).queryByRole('button', { name: 'Manage' })).toBeNull()
+    fireEvent.click(within(copilotKey).getByRole('button', { name: 'Remove' }))
+
+    await waitFor(() => expect(document.querySelector('[data-provider-key="copilot"]')).toBeNull())
+    expect(apiCall).toHaveBeenCalledWith('/api/v1/users/me/ai-credentials', {
+      method: 'DELETE',
+      body: JSON.stringify({ serviceId: 'copilot' }),
+    })
+  })
+
+  it('ADEV-1226: an older answer does not bring a removed key back', async () => {
+    const keys = (...services: string[]) =>
+      new Response(JSON.stringify({ keys: Object.fromEntries(services.map(s => [s, { hasKey: true }])) }))
+    const pending: Array<(response: Response) => void> = []
+    keyRequests.answer = async () => keys('gemini', 'openclaw', 'copilot')
+    apiCall.mockImplementation(async () => new Response('{}'))
+    render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+    await screen.findByText('Used by Gemini')
+    const keyRow = (service: string) => document.querySelector(`[data-provider-key="${service}"]`) as HTMLElement
+
+    keyRequests.answer = () => new Promise<Response>(resolve => pending.push(resolve))
+    fireEvent.click(within(keyRow('openclaw')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(pending).toHaveLength(1))
+    fireEvent.click(within(keyRow('copilot')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(pending).toHaveLength(2))
+
+    // The second refresh answers first; the first one, from before the second removal, comes last.
+    await act(async () => pending[1](keys('gemini')))
+    await act(async () => pending[0](keys('gemini', 'copilot')))
+    expect(keyRow('gemini')).toBeInTheDocument()
+    expect(keyRow('copilot')).toBeNull()
+  })
+
   describe('ADEV-1220: a stored key with no agent row', () => {
     const keyRow = (service: string) => document.querySelector(`[data-provider-key="${service}"]`) as HTMLElement
 
@@ -171,7 +217,10 @@ describe('Agents & Connections page (ADEV-413)', () => {
     })
 
     it('can be removed, and leaves the other keys alone', async () => {
-      apiCall.mockResolvedValue(new Response('{}'))
+      apiCall.mockImplementation(async () => {
+        keysMock.extra = {}
+        return new Response('{}')
+      })
       render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
       await screen.findByText('Used by Gemini')
 

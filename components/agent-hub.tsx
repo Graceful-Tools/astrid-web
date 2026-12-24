@@ -98,9 +98,9 @@ export function agentRowKeyForConnection(connection: V1Connection): string | nul
 }
 
 /** The row whose agent runs on this provider's key, for "Used by" on a key. */
-export function agentHubRowForService(service: string): { key: string; label: string } | null {
+export function agentHubRowForService(service: string): { key: string; label: string; oauth: boolean } | null {
   const row = agentRows().find(candidate => candidate.service === service)
-  return row ? { key: row.key, label: row.label } : null
+  return row ? { key: row.key, label: row.label, oauth: row.oauth === true } : null
 }
 
 /**
@@ -229,10 +229,15 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
   const unconnectedTaskCounts = useUnconnectedAgentTaskCounts()
   const [connecting, setConnecting] = useState<string | null>(null)
 
+  // Only the newest refresh counts: an older answer would bring a removed key back (ADEV-1226).
+  const latestRefresh = useRef(0)
   const refreshCredentials = () => {
+    const refresh = ++latestRefresh.current
     fetch('/api/v1/users/me/ai-credentials')
       .then(r => r.json())
-      .then(data => setKeys(data.keys || {}))
+      .then(data => {
+        if (refresh === latestRefresh.current) setKeys(data.keys || {})
+      })
       .catch(() => {})
     fetch('/api/v1/integrations/copilot/status')
       .then(r => r.json())

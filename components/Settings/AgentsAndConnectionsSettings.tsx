@@ -128,7 +128,8 @@ interface KeyStatus {
  * once, on the row, so it is not a second place to keep in step.
  *
  * A key left behind with no agent row (an old OpenClaw gateway) has nowhere to
- * be managed, so it is removed here (ADEV-1220).
+ * be managed, so it is removed here (ADEV-1220). So is a pasted key for an agent
+ * that signs in with OAuth (Copilot): its row shows only the sign-in (ADEV-1226).
  */
 function ProviderKeys({
   onManage,
@@ -141,6 +142,7 @@ function ProviderKeys({
   const { t } = useTranslations()
   const [keys, setKeys] = useState<Record<string, KeyStatus> | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
+  const [removals, setRemovals] = useState(0)
 
   const remove = async (service: string) => {
     setRemoving(service)
@@ -154,6 +156,7 @@ function ProviderKeys({
         delete rest[service]
         return rest
       })
+      setRemovals(count => count + 1)
       toast.success(t('settingsPages.aiAgents.hub.keyRemoved', { agent: agentServiceLabel(service) }))
     } catch {
       toast.error(t('settingsPages.aiAgents.hub.keyRemoveFailed'))
@@ -163,11 +166,21 @@ function ProviderKeys({
   }
 
   useEffect(() => {
+    // A newer refresh replaces this one: an older answer would bring a removed key back.
+    let current = true
     apiGet('/api/v1/users/me/ai-credentials')
       .then(r => r.json())
-      .then(data => setKeys(data.keys || {}))
-      .catch(() => setKeys({}))
-  }, [version])
+      .then(data => {
+        if (current) setKeys(data.keys || {})
+      })
+      .catch(() => {
+        // A failed refresh keeps the list it had.
+        if (current) setKeys(known => known ?? {})
+      })
+    return () => {
+      current = false
+    }
+  }, [version, removals])
 
   if (keys === null) return <div className="h-10 theme-bg-tertiary rounded animate-pulse" />
 
@@ -194,7 +207,7 @@ function ProviderKeys({
                 </div>
               )}
             </div>
-            {row ? (
+            {row && !row.oauth ? (
               <Button variant="outline" size="sm" onClick={() => onManage(row.key)}>
                 {t('settingsPages.agentsConnections.providerKeys.manage')}
               </Button>
