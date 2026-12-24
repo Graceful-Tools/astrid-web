@@ -36,6 +36,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'sidebar-alignment',
   'lists',
   'tasks',
+  'ipad-landscape-list-editor',
   'empty-state',
   'shortcodes',
   'task-completion-deleted-list',
