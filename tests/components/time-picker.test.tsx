@@ -9,7 +9,7 @@ import { TimePicker } from '@/components/ui/time-picker'
 describe('ADEV-1188: a task\'s due time draws core\'s picks', () => {
   it('ADEV-1188: one tap opens it, All day is first, and Evening writes 18:00', async () => {
     const onChange = vi.fn()
-    render(<TimePicker dueTime onChange={onChange} value={new Date(2026, 11, 24, 9, 0)} />)
+    render(<TimePicker dueTime onChange={onChange} value="2026-12-24T09:00:00" />)
 
     fireEvent.click(screen.getByTestId('time-picker-trigger'))
 

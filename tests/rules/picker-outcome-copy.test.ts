@@ -75,8 +75,9 @@ describe('picker outcome copy (task ab01186a)', () => {
     })
 
     it('keeps the stored repeat value "never" — this is a copy change, not a data change', () => {
-      const source = read('components/task-detail/TaskFieldEditors.tsx')
-      expect(source).toMatch(/value="never"/)
+      // The rows come from core's repeatOptions now (ADEV-1188); the stored value is still "never"
+      const source = read('lib/core-rules/picker-rows.ts')
+      expect(source).toMatch(/never: 'repeating\.oneTimeOnly'/)
     })
   })
 })
