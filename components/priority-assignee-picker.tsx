@@ -21,7 +21,7 @@ import type { QuickAddListPicker } from "@/lib/quick-add"
 import { apiGet } from "@/lib/api"
 import { PriorityPicker } from "@/components/ui/priority-picker"
 import { PersonChoice } from "@/components/person-choice"
-import { assignableUsersUrl, isAssignable, sortAssignableUsers, type AssignableUser } from "@/lib/assignable-users"
+import { assignableUsersUrl, isAssignable, offerableUsers, sortAssignableUsers, type AssignableUser } from "@/lib/assignable-users"
 
 interface PriorityAssigneePickerProps {
   isOpen: boolean
@@ -250,7 +250,7 @@ export function PriorityAssigneePicker({
   }, [hasFetched, fetchedUsers, availableUsers])
 
   // Agents first, then the viewer, then by name (lib/assignable-users.ts).
-  const sortedUsers = sortAssignableUsers(allUsers as AssignableUser[], currentUser?.id) as (User & AssignableUser)[]
+  const sortedUsers = sortAssignableUsers(offerableUsers(allUsers as AssignableUser[]), currentUser?.id) as (User & AssignableUser)[]
 
   // The portal to document.body and the click containment (Jon, 2026-08-18; task 465e71e6)
   // live in BottomSheet.
