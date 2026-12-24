@@ -1,5 +1,5 @@
 /**
- * File a task on the Astrid iOS To-do board, by list NAME.
+ * File a task on the iOS To-do board, by list ID (ADEV-1217: the board's name changes).
  *
  *   npx tsx scripts/file-ios-task.ts "<title>" "<description>" [-p 0-3] [--from <taskId> --agent <mailbox>] [--dry-run]
  *
@@ -38,46 +38,21 @@ export {}
 
 import { loadScriptEnv } from './lib/load-env'
 import { agentSignature } from './lib/agent-author'
+import { FILE_IOS_TASK_USAGE, IOS_BOARD_ID, findIosBoard, parseFileIosTaskArgs } from './lib/file-ios-task-args'
 
 loadScriptEnv()
 
 const ASTRID_API_BASE = process.env.ASTRID_API_BASE || 'https://astrid.cc'
-const IOS_LIST_NAME = process.env.ASTRID_IOS_LIST_NAME || 'Astrid iOS To-do'
-
-function parseArgs() {
-  const args = process.argv.slice(2)
-  let priority = 1
-  let dryRun = false
-  let from: string | null = null
-
-  for (let i = 0; i < args.length; i++) {
-    if ((args[i] === '--priority' || args[i] === '-p') && args[i + 1]) {
-      priority = parseInt(args[i + 1], 10)
-      args.splice(i, 2)
-      i--
-    } else if (args[i] === '--agent' && args[i + 1]) {
-      // Read by agentSignature (scripts/lib/agent-author.ts); not a positional.
-      args.splice(i, 2)
-      i--
-    } else if (args[i] === '--from' && args[i + 1]) {
-      from = args[i + 1]
-      args.splice(i, 2)
-      i--
-    } else if (args[i] === '--dry-run') {
-      dryRun = true
-      args.splice(i, 1)
-      i--
-    }
-  }
-
-  return { title: args[0] || '', description: args[1] || '', priority, dryRun, from }
-}
 
 async function main() {
-  const { title, description, priority, dryRun, from } = parseArgs()
+  const { title, description, priority, dryRun, from, help } = parseFileIosTaskArgs(process.argv.slice(2))
 
+  if (help) {
+    console.log(FILE_IOS_TASK_USAGE)
+    return
+  }
   if (!title) {
-    console.error('Usage: npx tsx scripts/file-ios-task.ts "<title>" ["<description>"] [-p 0-3] [--from <taskId> --agent <mailbox>] [--dry-run]')
+    console.error(FILE_IOS_TASK_USAGE)
     process.exit(1)
   }
 
@@ -100,20 +75,16 @@ async function main() {
   const { access_token: token } = await tokenResponse.json()
   const auth = { 'X-OAuth-Token': token, 'Content-Type': 'application/json' }
 
-  // Resolve by name. If the board has been renamed, say so and write nothing —
-  // a missing board must never degrade into "filed somewhere".
+  // Resolve by id (ADEV-1217: the board was renamed, so a name lookup failed every handoff).
+  // A board the caller cannot see writes nothing — never "filed somewhere".
   const listsResponse = await fetch(`${ASTRID_API_BASE}/api/v1/lists`, { headers: auth })
-  const listsBody = await listsResponse.json()
-  const lists = listsBody.lists ?? listsBody
-  const target = (Array.isArray(lists) ? lists : []).find(
-    (list: { name?: string }) => list.name === IOS_LIST_NAME,
-  )
+  const target = findIosBoard(await listsResponse.json())
 
   if (!target) {
-    console.error(`❌ No list named "${IOS_LIST_NAME}". Nothing written.`)
-    console.error('   Available:', (Array.isArray(lists) ? lists : []).map((l: { name?: string }) => l.name).join(' | '))
+    console.error(`❌ The iOS board (${IOS_BOARD_ID}) is not visible to this account. Nothing written.`)
     process.exit(1)
   }
+  const IOS_LIST_NAME = target.name ?? 'the iOS board'
 
   // Duplicate guard: these loops re-run on a schedule.
   const existingResponse = await fetch(
