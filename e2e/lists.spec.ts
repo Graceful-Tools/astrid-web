@@ -17,7 +17,7 @@ async function openAdminSettings(page: Page) {
   // Exactly one settings dialog (AWTD-1405).
   await expect(page.getByRole('dialog')).toHaveCount(1)
   const settings = page.getByRole('dialog')
-  await settings.getByRole('tab', { name: 'Admin Settings' }).click()
+  await settings.getByRole('tab', { name: 'Admin', exact: true }).click()
   return settings
 }
 

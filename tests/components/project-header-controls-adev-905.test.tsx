@@ -46,11 +46,10 @@ describe('project header controls (ADEV-905)', () => {
   afterEach(() => setProjectHeaderActions(null))
 
   it('ADEV-905: the header funnel and gear open the project, not the list selected beneath it', () => {
-    const setShowSortFiltersFor = vi.fn()
     const setShowSettingsPopover = vi.fn()
     const openSortFilters = vi.fn()
     const openSettings = vi.fn()
-    render(<TaskManagerHeader {...props} setShowSortFiltersFor={setShowSortFiltersFor} setShowSettingsPopover={setShowSettingsPopover} />)
+    render(<TaskManagerHeader {...props} setShowSettingsPopover={setShowSettingsPopover} />)
     act(() => setProjectHeaderActions({ openSortFilters, openSettings, filtersOn: false, viewMode: 'list', onViewModeChange: vi.fn() }))
 
     fireEvent.click(funnel()!)
@@ -58,12 +57,11 @@ describe('project header controls (ADEV-905)', () => {
 
     expect(openSortFilters).toHaveBeenCalledTimes(1)
     expect(openSettings).toHaveBeenCalledTimes(1)
-    expect(setShowSortFiltersFor).not.toHaveBeenCalled()
     expect(setShowSettingsPopover).not.toHaveBeenCalled()
   })
 
   it('ADEV-905: no gear when the person cannot edit the project', () => {
-    render(<TaskManagerHeader {...props} setShowSortFiltersFor={vi.fn()} setShowSettingsPopover={vi.fn()} />)
+    render(<TaskManagerHeader {...props} setShowSettingsPopover={vi.fn()} />)
     act(() => setProjectHeaderActions({ openSortFilters: vi.fn(), filtersOn: false, viewMode: 'list', onViewModeChange: vi.fn() }))
 
     expect(funnel()).not.toBeNull()
