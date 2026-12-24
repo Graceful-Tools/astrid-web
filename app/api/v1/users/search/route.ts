@@ -13,6 +13,7 @@
  */
 
 import { openClawEmailSuffix } from '@/lib/brand/agent-emails'
+import { listMyCustomAgentUsers } from '@/lib/custom-agents/list-my-agents'
 import { resolveSearchListIds } from '@/lib/user-search-scope'
 import {
   getAssignableAgentEmails,
@@ -150,6 +151,10 @@ export const GET = withAuth(
         // the last agent surface still waiting for someone to remember.
         await ensureOfferedAgentUsers(availableEmails)
 
+        // A Custom Agent is offered only to the user who registered it. Matching the
+        // address suffix put every user's Custom Agents in everyone's picker (ADEV-1184).
+        const ownCustomAgentIds = (await listMyCustomAgentUsers(auth.userId, 'users-search')).map(a => a.id)
+
         if (availableEmails.length > 0) {
           const conds: object[] = []
           if (query && query.length >= 2) {
@@ -167,7 +172,7 @@ export const GET = withAuth(
                 {
                   OR: [
                     { email: { in: availableEmails } },
-                    { email: { endsWith: openClawEmailSuffix() } },
+                    { id: { in: ownCustomAgentIds } },
                   ],
                 },
                 ...conds,

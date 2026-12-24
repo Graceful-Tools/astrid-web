@@ -36,6 +36,7 @@ const ALLOWED: Record<string, string> = {
 
   // ── Writes that carry their own rules, announced via the member service ─
   'lib/list-leave.ts': 'the leave rule (last admin, invites); announced with announceListMemberRemoved',
+  'lib/ai/agent-list-membership.ts': 'removes an agent the owner turned Off from their own lists (ADEV-1184)',
   'lib/list-ownership-transfer.ts': 'one transaction with the owner change; announced with announceListMemberRemoved',
   'app/api/invitations/[token]/route.ts': 'membership upserted in the transaction that consumes the invitation; announced after commit',
 

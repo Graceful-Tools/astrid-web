@@ -20,6 +20,7 @@ import {
   AGENT_EXECUTION_MODES,
 } from '@/lib/ai/agent-execution-mode'
 import { agentEmail } from '@/lib/brand/agent-emails'
+import { removeAgentFromOwnedLists } from '@/lib/ai/agent-list-membership'
 import { loadAgentLastWorkedAt } from '@/services/agent-presence.service'
 import { createLogger } from '@/lib/logger'
 
@@ -82,6 +83,9 @@ export const PUT = withAuth(
 
       const mailbox = agent.trim().toLowerCase()
       const modes = await setAgentExecutionMode(auth.userId, mailbox, mode)
+
+      // Turning an agent off takes it out of this user's lists (ADEV-1184).
+      if (mode === 'off') await removeAgentFromOwnedLists(auth.userId, mailbox)
 
       return NextResponse.json({
         agents: describeAgents(modes),
