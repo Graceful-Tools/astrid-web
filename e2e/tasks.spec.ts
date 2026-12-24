@@ -75,8 +75,8 @@ test.describe('Task detail edits (AWTD-1419)', () => {
     await openTask(page, list.id, task.title)
 
     const when = detail(page).getByTestId('when-date')
-    await expect(when).toHaveText('No date')
-    await when.getByText('No date').click()
+    await expect(when).toHaveText('No due date')
+    await when.getByText('No due date').click()
     await page.getByRole('button', { name: 'Tomorrow', exact: true }).click()
 
     const tomorrow = new Date()
@@ -88,7 +88,7 @@ test.describe('Task detail edits (AWTD-1419)', () => {
     await when.click()
     await page.getByRole('button', { name: 'No due date', exact: true }).click()
     await expect.poll(async () => (await readTask(request, task.id))?.dueDateTime).toBeNull()
-    await expect(when).toHaveText('No date')
+    await expect(when).toHaveText('No due date')
   })
 
   test('assign to a list member, then unassign', async ({ page, request }) => {

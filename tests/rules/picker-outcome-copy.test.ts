@@ -55,7 +55,7 @@ describe('picker outcome copy (task ab01186a)', () => {
     it('names the outcome in English, not the mechanic', () => {
       const en = JSON.parse(fs.readFileSync(path.join(LOCALES_DIR, 'en.json'), 'utf8'))
 
-      expect(en.time.noDate).toBe('No date')
+      expect(en.time.noDate).toBe('No due date')
       expect(en.time.allDay).toBe('All day')
       expect(en.repeating.oneTimeOnly).toBe('One time only')
     })
