@@ -966,7 +966,7 @@ const TaskManagerView = memo(function TaskManagerView({
       {/* Mobile Task Pane - takes over mobile view */}
       {layout.showMobileTaskPane && selectedTask && effectiveSession?.user && (() => {
         return (
-          <div
+          <div data-task-pane
             className={`task-panel-mobile ${
               isMobileTaskDetailClosing
                 ? 'task-panel-mobile-closing'

@@ -232,6 +232,12 @@ body:has(.app-container) {
   background-color: rgb(var(--theme-bg-primary));
 }
 
+/* Phone task details cover the screen, so the areas behind the status bar and the home indicator
+   take the panel's colour, as the iPhone app draws them, not the list's (ADEV-1199). */
+body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
+  background-color: rgb(var(--astrid-panel-bg));
+}
+
 /* Layout Components */
 .app-container {
   @apply flex flex-col;
