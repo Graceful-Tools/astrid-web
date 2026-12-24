@@ -590,6 +590,10 @@
     "twoHoursBefore": "2時間前",
     "twoDaysBefore": "2日前",
     "noon": "正午",
+    "morning": "朝",
+    "afternoon": "午後",
+    "evening": "夕方",
+    "night": "夜",
     "dateAtTime": "{date} {time}"
   },
   "repeating": {

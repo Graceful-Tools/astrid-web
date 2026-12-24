@@ -590,6 +590,10 @@
     "twoHoursBefore": "2 uur eerder",
     "twoDaysBefore": "2 dagen eerder",
     "noon": "Middag",
+    "morning": "Ochtend",
+    "afternoon": "Middag",
+    "evening": "Avond",
+    "night": "Nacht",
     "dateAtTime": "{date} om {time}"
   },
   "repeating": {

@@ -6,6 +6,24 @@ import { TimePicker } from '@/components/ui/time-picker'
 // isMobileDevice() reads window.navigator.userAgent; jsdom's default UA has no
 // "Mobile"/"Android"/"iPhone" substring, so the desktop branch is selected.
 
+describe('ADEV-1188: a task\'s due time draws core\'s picks', () => {
+  it('ADEV-1188: one tap opens it, All day is first, and Evening writes 18:00', async () => {
+    const onChange = vi.fn()
+    render(<TimePicker dueTime onChange={onChange} value="2026-12-24T09:00:00" />)
+
+    fireEvent.click(screen.getByTestId('time-picker-trigger'))
+
+    const rows = await screen.findByTestId('time-picker-rows')
+    const labels = Array.from(rows.querySelectorAll('button')).map(b => b.textContent)
+    expect(labels[0]).toMatch(/all day/i)
+    expect(labels.slice(1).map(l => l?.split(' ')[0])).toEqual(['Morning', 'Afternoon', 'Evening', 'Night'])
+
+    fireEvent.click(screen.getByRole('button', { name: /^evening/i }))
+    expect(onChange.mock.calls[0][0].getHours()).toBe(18)
+    expect(onChange.mock.calls[0][0].getMinutes()).toBe(0)
+  })
+})
+
 describe('TimePicker (desktop popover)', () => {
   it('renders the trigger button with the placeholder text', () => {
     render(<TimePicker onChange={() => {}} placeholder="5pm" />)

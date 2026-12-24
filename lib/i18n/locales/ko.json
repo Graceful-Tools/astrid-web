@@ -590,6 +590,10 @@
     "twoHoursBefore": "2시간 전",
     "twoDaysBefore": "2일 전",
     "noon": "정오",
+    "morning": "아침",
+    "afternoon": "오후",
+    "evening": "저녁",
+    "night": "밤",
     "dateAtTime": "{date} {time}"
   },
   "repeating": {

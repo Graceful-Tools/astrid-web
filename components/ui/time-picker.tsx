@@ -4,8 +4,9 @@ import { useState, useEffect } from "react"
 import { formatConciseClockTime } from "@/lib/i18n/date-format"
 import { Button } from "./button"
 import { Popover, PopoverContent, PopoverTrigger } from "./popover"
-import { Clock } from "lucide-react"
+import { Check, Clock } from "lucide-react"
 import { useTranslations } from "@/lib/i18n/client"
+import { QUICK_TIMES } from "@/lib/core-rules/quick-times"
 
 interface TimePickerProps {
   value?: Date | string | null
@@ -17,10 +18,19 @@ interface TimePickerProps {
   mode?: "date" | "string" // "date" returns Date objects, "string" returns HH:MM format
   label?: string
   popoverClassName?: string // Additional className for the PopoverContent (e.g., for z-index overrides)
+  /**
+   * A task's due time (ADEV-1188): core's Morning/Afternoon/Evening/Night picks as full-width rows
+   * under a red, ticked "All day" that comes first, and any minute. Other callers (reminder
+   * settings) keep the 9am/Noon/5pm presets.
+   */
+  dueTime?: boolean
+  /** Open state, when the parent owns it (task detail's session tracks the edit). */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
 }
 
-// Generate 5-minute increment options
-const MINUTE_OPTIONS = Array.from({ length: 12 }, (_, i) => i * 5)
+// Any minute (ADEV-1188: the iPhone and iPad pick any minute, not steps of five)
+const MINUTE_OPTIONS = Array.from({ length: 60 }, (_, i) => i)
 
 // Generate hour options (1-12)
 const HOUR_OPTIONS = Array.from({ length: 12 }, (_, i) => i + 1)
@@ -35,9 +45,17 @@ export function TimePicker({
   mode = "date",
   label,
   popoverClassName = "",
+  dueTime = false,
+  open,
+  onOpenChange,
 }: TimePickerProps) {
-  const { t } = useTranslations()
-  const [isOpen, setIsOpen] = useState(false)
+  const { t, locale } = useTranslations()
+  const [ownOpen, setOwnOpen] = useState(false)
+  const isOpen = open ?? ownOpen
+  const setIsOpen = (next: boolean) => {
+    setOwnOpen(next)
+    onOpenChange?.(next)
+  }
   const [hours, setHours] = useState<number>(5)
   const [minutes, setMinutes] = useState<number>(0)
   const [period, setPeriod] = useState<"AM" | "PM">("PM")
@@ -86,8 +104,8 @@ export function TimePicker({
       else if (hour12 > 12) hour12 = hour12 - 12
 
       setHours(hour12)
-      // Round to nearest 5-minute increment
-      setMinutes(Math.round(mins / 5) * 5)
+      // Reminder settings keep five-minute steps; a due time keeps the minute it has
+      setMinutes(dueTime ? mins : Math.round(mins / 5) * 5)
       setPeriod(ampm)
     } else {
       // Default to 5pm if no value
@@ -96,7 +114,7 @@ export function TimePicker({
       setPeriod("PM")
     }
     setHasChanges(false) // Reset changes when value changes
-  }, [value])
+  }, [value, dueTime])
 
   // Reset changes when popover opens
   useEffect(() => {
@@ -151,6 +169,13 @@ export function TimePicker({
     setIsOpen(false)
   }
 
+  // Core's pick: that hour on the hour, "AM"/"PM" as the 12-hour columns hold it
+  const handleDuePick = (hour24: number) => {
+    handleTimeConfirm(hour24 % 12 === 0 ? 12 : hour24 % 12, 0, hour24 >= 12 ? "PM" : "AM")
+    setHasChanges(false)
+    setIsOpen(false)
+  }
+
   const handleSetTime = () => {
     handleTimeConfirm()
     setHasChanges(false)
@@ -180,19 +205,30 @@ export function TimePicker({
       {label && <label className="text-sm text-muted-foreground mb-1 block">{label}</label>}
       <Popover open={isOpen} onOpenChange={setIsOpen}>
         <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            className={`justify-start text-left font-normal ${
-              compact 
-                ? "h-8 px-2 text-sm" 
-                : "h-9 px-3"
-            } ${!value && "text-muted-foreground"} ${
-              mode === "string" ? "w-auto min-w-32" : ""
-            }`}
-          >
-            <Clock className="mr-2 h-4 w-4" />
-            {displayValue}
-          </Button>
+          {dueTime ? (
+            // The time itself opens the picker: one tap (ADEV-1188)
+            <button
+              type="button"
+              data-testid="time-picker-trigger"
+              className={`px-2 py-1 rounded cursor-pointer theme-surface-hover ${value ? "text-brand" : "theme-text-muted"}`}
+            >
+              {displayValue}
+            </button>
+          ) : (
+            <Button
+              variant="outline"
+              className={`justify-start text-left font-normal ${
+                compact
+                  ? "h-8 px-2 text-sm"
+                  : "h-9 px-3"
+              } ${!value && "text-muted-foreground"} ${
+                mode === "string" ? "w-auto min-w-32" : ""
+              }`}
+            >
+              <Clock className="mr-2 h-4 w-4" />
+              {displayValue}
+            </Button>
+          )}
         </PopoverTrigger>
         <PopoverContent className={`w-auto! p-0 ${popoverClassName}`} align="start">
           <style>{`
@@ -204,6 +240,36 @@ export function TimePicker({
               -ms-overflow-style: none;
             }
           `}</style>
+          {dueTime && (
+            <div className="flex flex-col gap-0.5 p-1 border-b min-w-56" data-testid="time-picker-rows">
+              {/* Clearing comes first, in red, ticked when there is no time (iOS parity, ADEV-1188) */}
+              {showAllDayOption && (
+                <button
+                  type="button"
+                  onClick={handleClear}
+                  className="flex w-full items-center justify-between rounded px-2 py-1.5 text-sm text-danger hover:bg-accent"
+                >
+                  {t('time.allDay')}
+                  {!value && <Check className="h-4 w-4" aria-hidden />}
+                </button>
+              )}
+              {QUICK_TIMES.map(({ key, hour }) => {
+                const at = new Date(2000, 0, 1, hour)
+                const chosen = !!value && (hours % 12) + (period === "PM" ? 12 : 0) === hour && minutes === 0
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    onClick={() => handleDuePick(hour)}
+                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-sm hover:bg-accent"
+                  >
+                    <span>{t(key)} <span className="text-muted-foreground">({formatConciseClockTime(at, locale).toUpperCase()})</span></span>
+                    {chosen && <Check className="h-4 w-4" aria-hidden />}
+                  </button>
+                )
+              })}
+            </div>
+          )}
           <div className="flex">
             {/* Hours */}
             <div className="border-r w-12">
@@ -277,23 +343,27 @@ export function TimePicker({
               {t("time.setTime")}
             </Button>
 
-            <div className="text-xs text-muted-foreground mb-2">{t("time.quickSelect")}</div>
-            <div className="flex space-x-1 mb-2">
-              {quickTimes.map((quickTime) => (
-                <Button
-                  key={quickTime.label}
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleQuickTime(quickTime)}
-                  className="text-xs px-2 py-1 h-auto"
-                >
-                  {quickTime.label}
-                </Button>
-              ))}
-            </div>
+            {!dueTime && (
+              <>
+                <div className="text-xs text-muted-foreground mb-2">{t("time.quickSelect")}</div>
+                <div className="flex space-x-1 mb-2">
+                  {quickTimes.map((quickTime) => (
+                    <Button
+                      key={quickTime.label}
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleQuickTime(quickTime)}
+                      className="text-xs px-2 py-1 h-auto"
+                    >
+                      {quickTime.label}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            )}
 
             {/* All Day button */}
-            {showAllDayOption && (
+            {showAllDayOption && !dueTime && (
               <Button
                 variant="ghost"
                 size="sm"

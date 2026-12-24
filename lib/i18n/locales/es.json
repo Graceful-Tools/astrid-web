@@ -590,6 +590,10 @@
     "twoHoursBefore": "2 horas antes",
     "twoDaysBefore": "2 días antes",
     "noon": "Mediodía",
+    "morning": "Mañana",
+    "afternoon": "Tarde",
+    "evening": "Noche",
+    "night": "Madrugada",
     "dateAtTime": "{date} a las {time}"
   },
   "repeating": {
