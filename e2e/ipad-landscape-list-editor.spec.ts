@@ -62,3 +62,31 @@ test('tapping the list chip on an iPad in landscape keeps the page', async ({ pa
   await expect(page.getByText(/couldn.t load/i)).toHaveCount(0)
   expect(errors).toEqual([])
 })
+
+// ADEV-1187: the effect that closes the details while the list's name is edited re-ran on every
+// render, each run rewriting the address; WebKit throws after 100 replaceState calls in 10s.
+test('editing the list title with details open rewrites the address once', async ({ page, request }) => {
+  type Counted = { __replaceCount: number }
+  await page.addInitScript(() => {
+    const w = window as unknown as Counted
+    w.__replaceCount = 0
+    const orig = history.replaceState.bind(history)
+    history.replaceState = (...args: Parameters<History['replaceState']>) => {
+      w.__replaceCount++
+      return orig(...args)
+    }
+  })
+  const list = await freshList(request, 'Title lists')
+  await seedTask(request, [list.id], 'Title task')
+  await gotoWithRetry(page, `/lists/${list.id}`)
+  await row(page, 'Title task').click()
+  await expect(page.getByTestId('task-detail-title')).toHaveText('Title task')
+  await page.evaluate(() => { (window as unknown as Counted).__replaceCount = 0 })
+
+  await page.locator('h1.desktop-list-title').first().click()
+  await expect(page.locator('input.desktop-list-title')).toBeVisible()
+  await page.waitForTimeout(1500)
+  const count = await page.evaluate(() => (window as unknown as Counted).__replaceCount)
+  expect(count, 'history.replaceState calls after tapping the title').toBeLessThanOrEqual(2)
+  await expect(page.getByText(/couldn.t load/i)).toHaveCount(0)
+})
