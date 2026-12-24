@@ -104,6 +104,15 @@ describe('GET /api/v1/users/search custom agents (ADEV-1184)', () => {
     expect(memberQuery).not.toContain('endsWith')
     expect(memberQuery).toContain('"aiAgentType":"openclaw_worker"')
   })
+
+  it('offers only the list members: no offered or "Connect to use" agents beyond it', async () => {
+    mockPrisma.taskList.findMany.mockResolvedValue([{ id: 'list-1' }] as never)
+    const res = await GET(new NextRequest('http://localhost/api/v1/users/search?listIds=list-1&includeAIAgents=true'))
+    expect(res.status).toBe(200)
+    const queries = mockPrisma.user.findMany.mock.calls.map(([args]) => JSON.stringify((args as { where: unknown }).where))
+    expect(queries.some(w => w.includes(agentEmail('claude')) && !w.includes('listMemberships'))).toBe(false)
+    expect(queries.some(w => w.includes(agentEmail('copilot')) && !w.includes('listMemberships'))).toBe(false)
+  })
 })
 
 describe('GET /api/v1/users/search isOnList (ADEV-1190)', () => {

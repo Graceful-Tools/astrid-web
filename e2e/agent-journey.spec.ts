@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { detail, freshList, postJson, row, seedTask } from './utils/v1-seed'
+import { addMember, detail, freshList, postJson, row, seedTask } from './utils/v1-seed'
 
 /**
  * Agents, through the UI (ADEV-297).
@@ -51,6 +51,8 @@ test.describe('Agents in the UI (ADEV-297)', () => {
   }) => {
     const agent = await agentUser(request)
     const list = await freshList(request, 'Agent journey')
+    // A task's picker offers the list's members only (ADEV-1184), so the agent joins the list first.
+    await addMember(request, list.id, agent.email)
     const task = await seedTask(request, [list.id], `Agent task ${Date.now()}`)
     const person = (await taskState(request, task.id)).creatorId
     // A polling agent is connected once its harness has worked this board (ADEV-437): check the queue first.
