@@ -33,11 +33,11 @@ import {
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { ListHeaderImage } from "./ListHeaderImage"
 import type { Task, TaskList } from "@/types/task"
-import { canUserManageList, isSystemListId } from "@/lib/list-permissions"
+import { isSystemListId } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
 import { CopyListButton } from "../CopyListButton"
 import { ListHeaderControls, ListHeaderSidebarToggle } from "./ListHeaderActions"
-import { hasExplicitListRole } from "@/lib/list-permissions"
+import { listHeaderAccess } from "@/lib/list-header-access"
 import { ListDescriptionBlock } from "./ListDescriptionBlock"
 import type { ColumnCount } from "@/lib/layout-detection"
 
@@ -471,7 +471,6 @@ export function MainContent({
   // What both desktop headers pass the controls beside their own surface (ADEV-1009).
   const currentUserId = effectiveSession?.user?.id
   const headerControlProps = {
-    currentUserId,
     hasBoard: Boolean(is3Column && hasProjectBoard),
     boardMode: Boolean(hasProjectBoard && taskViewMode === 'board'),
     isSearching: Boolean(newFilterState.filters.search.trim()),
@@ -596,8 +595,8 @@ export function MainContent({
                     </div>
 
                     {/* Which controls, in what order, is core's `surfaceHeader` (ADEV-952, ADEV-997, ADEV-1009); a named list has one gear, filters on or not (ADEV-1185) */}
-                    <ListHeaderControls surface="list" {...headerControlProps} list={currentList as never}
-                      access={{ canManage: canEditListSettingsMemo(currentList), member: Boolean(currentUserId) && hasExplicitListRole({ id: currentUserId! }, currentList as never), public: currentList.privacy === 'PUBLIC', featured: isViewingFromFeatured }}
+                    <ListHeaderControls surface="list" {...headerControlProps}
+                      access={listHeaderAccess(currentList, currentUserId, isViewingFromFeatured)}
                       onCopy={() => void handleCopyList(currentList.id)}
                       onOpenSettings={() => setShowSettingsPopover(selectedListId)} onOpenSortFilters={() => setShowSortFiltersFor(selectedListId)} />
                   </div>

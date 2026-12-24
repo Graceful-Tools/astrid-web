@@ -340,7 +340,6 @@ export function ProjectBoard({
           <ListSortFiltersButton filtersOn={Boolean(projectListFilter)} onOpen={() => setSortFiltersOpen(true)} />
           {hasGear && (
             <ListSettingsButton
-              list={null}
               label={t("projectMode.boardSettings")}
               testId="project-board-settings"
               onOpen={openGear}

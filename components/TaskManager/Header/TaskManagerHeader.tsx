@@ -17,7 +17,7 @@ import { getMobileHeaderMode } from "@/lib/mobile-header-mode"
 import { getHeaderViewToggle } from "@/lib/header-view-toggle"
 import { TaskViewToggle } from "./TaskViewToggle"
 import type { Task, TaskList } from "@/types/task"
-import { hasExplicitListRole } from "@/lib/list-permissions"
+import { listHeaderShowsGear } from "@/lib/list-header-access"
 
 interface TaskManagerHeaderProps {
   // Layout and responsive
@@ -31,6 +31,8 @@ interface TaskManagerHeaderProps {
   selectedListId: string
   selectedTask: Task | null
   effectiveSession: any
+  /** Browsing someone else's featured list: read-only, so no gear. */
+  isViewingFromFeatured?: boolean
 
   // Search and filter state
   mobileSearchMode: boolean
@@ -79,6 +81,7 @@ export function TaskManagerHeader({
   selectedListId,
   selectedTask,
   effectiveSession,
+  isViewingFromFeatured = false,
   mobileSearchMode,
   searchValue,
   myTasksFilterPriority,
@@ -115,24 +118,13 @@ export function TaskManagerHeader({
   // The open project's own funnel and gear (ADEV-905); null until a board registers them.
   const projectActions = useProjectHeaderActions()
 
-  // Check if user can access settings for the selected list
+  // A system list's one button is its filter panel, always there; a named list's gear is core's
+  // answer about who is looking, the same one the desktop header draws (ADEV-1196).
   const selectedList = lists.find(list => list.id === selectedListId)
-  const canAccessSettings = (() => {
-    // Fixed lists always have filter access (my-tasks, today, etc.)
-    if (["my-tasks", "today", "not-in-list", "public", "assigned"].includes(selectedListId)) {
-      return true
-    }
-    // For regular lists, check if user is owner or admin
-    if (!selectedList || !effectiveSession?.user?.id) {
-      return false
-    }
-    // Owner, admin or member — this had re-implemented getUserRoleInList inline
-    // (ownerId, owner relation, listMembers admin, legacy admins[], member).
-    // The helper covers all of those and also matches listMembers by userId, not
-    // only the loaded user relation (task e2803305).
-    return hasExplicitListRole({ id: effectiveSession.user.id }, selectedList as never)
-  })()
   const isSystemList = isSystemListId(selectedListId)
+  const userId = effectiveSession?.user?.id
+  const canAccessSettings = isSystemList
+    || Boolean(selectedList && userId && listHeaderShowsGear(selectedList, userId, isViewingFromFeatured))
 
   // Effective filter values: use props if provided (for testing), otherwise use hook
   const effectivePriority = myTasksFilterPriority ?? filters.priority
@@ -438,7 +430,7 @@ export function TaskManagerHeader({
               <>
                 <ListSortFiltersButton filtersOn={projectActions.filtersOn} onOpen={projectActions.openSortFilters} />
                 {projectActions.openSettings && (
-                  <ListSettingsButton list={null} label={t('projectMode.boardSettings')} onOpen={projectActions.openSettings} />
+                  <ListSettingsButton label={t('projectMode.boardSettings')} onOpen={projectActions.openSettings} />
                 )}
               </>
             )}

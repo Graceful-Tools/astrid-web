@@ -734,7 +734,7 @@ const TaskManagerView = memo(function TaskManagerView({
           lists={lists}
           selectedListId={selectedListId}
           selectedTask={selectedTask}
-          effectiveSession={effectiveSession}
+          effectiveSession={effectiveSession} isViewingFromFeatured={isViewingFromFeatured}
           mobileSearchMode={mobileSearchMode}
           searchValue={searchValue}
           myTasksFilterPriority={selectedListId === 'my-tasks' ? newFilterState.filters.priority : undefined}
