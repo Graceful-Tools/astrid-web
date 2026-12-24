@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import AgentsAndConnectionsSettings from '@/components/Settings/AgentsAndConnectionsSettings'
 import SettingsHub from '@/components/Settings/SettingsHub'
 import { renderSettingsPage } from '@/components/Settings/settings-pages'
@@ -28,18 +28,20 @@ vi.mock('@/components/oauth-app-manager', () => ({ OAuthAppManager: () => <div d
 vi.mock('@/components/Settings/GitHubConnectionCard', () => ({ GitHubConnectionCard: () => <div /> }))
 
 const connectionsMock = vi.hoisted(() => ({ rows: [] as unknown[] }))
+const keysMock = vi.hoisted(() => ({ extra: {} as Record<string, unknown> }))
+const apiCall = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/api', () => ({
   apiGet: async (url: string) =>
     new Response(
       JSON.stringify(
         url.includes('ai-credentials')
-          ? { keys: { gemini: { hasKey: true, isValid: true } } }
+          ? { keys: { gemini: { hasKey: true, isValid: true }, ...keysMock.extra } }
           : { connections: connectionsMock.rows }
       )
     ),
   apiPut: vi.fn(),
   apiPost: vi.fn(),
-  apiCall: vi.fn(),
+  apiCall,
   apiDelete: vi.fn(),
 }))
 
@@ -88,6 +90,8 @@ const section = (name: string) =>
 describe('Agents & Connections page (ADEV-413)', () => {
   beforeEach(() => {
     connectionsMock.rows = FIXTURE
+    keysMock.extra = {}
+    apiCall.mockReset()
     mockFetches()
   })
 
@@ -142,6 +146,58 @@ describe('Agents & Connections page (ADEV-413)', () => {
       'Used by Gemini'
     )
     expect(key).toBeInTheDocument()
+  })
+
+  it('ADEV-1220: Manage on a key shows that key, on an agent you run yourself too', async () => {
+    const scrolled: Element[] = []
+    Element.prototype.scrollIntoView = vi.fn(function (this: Element) {
+      scrolled.push(this)
+    })
+    render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+    await screen.findByText('Used by Gemini')
+    const geminiKey = document.querySelector('[data-provider-key="gemini"]') as HTMLElement
+    fireEvent.click(within(geminiKey).getByRole('button', { name: 'Manage' }))
+
+    const geminiRow = document.querySelector('[data-agent-row="gemini"]') as HTMLElement
+    expect(await within(geminiRow).findByRole('button', { name: 'Test' })).toBeInTheDocument()
+    expect(scrolled).toEqual([geminiRow])
+  })
+
+  describe('ADEV-1220: a stored key with no agent row', () => {
+    const keyRow = (service: string) => document.querySelector(`[data-provider-key="${service}"]`) as HTMLElement
+
+    beforeEach(() => {
+      keysMock.extra = { openclaw: { hasKey: true, isValid: false } }
+    })
+
+    it('can be removed, and leaves the other keys alone', async () => {
+      apiCall.mockResolvedValue(new Response('{}'))
+      render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+      await screen.findByText('Used by Gemini')
+
+      expect(within(keyRow('gemini')).queryByRole('button', { name: 'Remove' })).toBeNull()
+      fireEvent.click(within(keyRow('openclaw')).getByRole('button', { name: 'Remove' }))
+
+      await waitFor(() => expect(keyRow('openclaw')).toBeNull())
+      expect(apiCall).toHaveBeenCalledTimes(1)
+      expect(apiCall).toHaveBeenCalledWith('/api/v1/users/me/ai-credentials', {
+        method: 'DELETE',
+        body: JSON.stringify({ serviceId: 'openclaw' }),
+      })
+      expect(keyRow('gemini')).toBeInTheDocument()
+    })
+
+    it('stays listed when removing it fails', async () => {
+      apiCall.mockRejectedValue(new Error('offline'))
+      render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+      await screen.findByText('Used by Gemini')
+      const button = within(keyRow('openclaw')).getByRole('button', { name: 'Remove' })
+      fireEvent.click(button)
+
+      await waitFor(() => expect(apiCall).toHaveBeenCalled())
+      await waitFor(() => expect(button).toBeEnabled())
+      expect(keyRow('openclaw')).toBeInTheDocument()
+    })
   })
 })
 
