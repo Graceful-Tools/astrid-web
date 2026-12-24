@@ -82,14 +82,16 @@ test.describe('TimePicker — in task detail', () => {
     await gotoWithRetry(page, `/lists/${list.id}?task=${task.id}`)
     const timeRow = page.getByTestId('when-time')
     await expect(timeRow).toBeVisible()
-    await timeRow.click()
-    await timeRow.locator('button', { has: page.locator('svg.lucide-clock') }).click()
+    // One tap on the time opens the picker (ADEV-1188)
+    await timeRow.getByTestId('time-picker-trigger').click()
 
     const setTime = picker(page).getByRole('button', { name: /^set time$/i })
     await expect(setTime).toBeVisible()
     await expectUnoccluded(page, setTime)
 
-    await picker(page).getByRole('button', { name: /^9am$/i }).click()
+    // core's Morning is 9, with "All day" first
+    await expect(picker(page).getByTestId('time-picker-rows').getByRole('button').first()).toHaveText(/all day/i)
+    await picker(page).getByRole('button', { name: /^morning/i }).click()
     await expect
       .poll(async () => {
         const body = await (await request.get(`/api/v1/tasks/${task.id}`)).json()

@@ -590,6 +590,10 @@
     "twoHoursBefore": "За 2 часа",
     "twoDaysBefore": "За 2 дня",
     "noon": "Полдень",
+    "morning": "Утро",
+    "afternoon": "День",
+    "evening": "Вечер",
+    "night": "Ночь",
     "dateAtTime": "{date} в {time}"
   },
   "repeating": {

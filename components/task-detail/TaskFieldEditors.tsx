@@ -20,6 +20,7 @@ import { TaskDetailListsRow } from "./TaskDetailListsRow"
 import { TaskDetailPriorityRow } from "./TaskDetailPriorityRow"
 import { TaskProjectFieldsSection } from "./TaskProjectFieldsSection"
 import { TimePicker, formatConciseTime } from "@/components/ui/time-picker"
+import { repeatRows } from "@/lib/core-rules/picker-rows"
 import { useMobileKeyboard } from "@/hooks/shared/useMobileKeyboard"
 import { Calendar as CalendarIcon, Check as CheckIcon, CircleUser as UserIcon } from "lucide-react" // iOS person.crop.circle (ADEV-837 D7)
 import { format } from "date-fns"
@@ -495,22 +496,22 @@ export function TaskFieldEditors({
       {/* Time — only once a date exists */}
       {task.dueDateTime && (
         <div className="flex items-center gap-2 min-w-0" data-testid="when-time">
-          {editingTime ? (
-            <div className="mt-1">
-              <TimePicker
-                value={task.isAllDay ? null : tempWhen} // all-day is UTC midnight, "4pm" in LA (AWTD-1274)
-                onChange={handleSaveTime}
-              />
-            </div>
-          ) : (
-            <div
-              className={`flex items-center gap-1 px-2 py-1 rounded ${!readOnly ? 'cursor-pointer theme-surface-hover' : ''}`}
-              onClick={() => !readOnly && setEditingTime(true)}
-            >
+          {readOnly ? (
+            <div className="flex items-center gap-1 px-2 py-1 rounded">
               <span className={task.dueDateTime && !task.isAllDay ? "text-brand" : "theme-text-muted"}>
                 {task.dueDateTime && !task.isAllDay ? formatConciseTime(new Date(task.dueDateTime), locale) : t('time.allDay')}
               </span>
             </div>
+          ) : (
+            // The time is the button: one tap opens the picker (ADEV-1188)
+            <TimePicker
+              dueTime
+              open={editingTime}
+              onOpenChange={setEditingTime}
+              placeholder={t('time.allDay')}
+              value={task.isAllDay ? null : tempWhen} // all-day is UTC midnight, "4pm" in LA (AWTD-1274)
+              onChange={handleSaveTime}
+            />
           )}
         </div>
       )}
@@ -532,43 +533,30 @@ export function TaskFieldEditors({
                 onPointerDown={(e) => e.stopPropagation()}
                 onPointerUp={(e) => e.stopPropagation()}
               >
-                <Select
-                  value={tempRepeating || undefined}
-                  open={repeatingSelectOpen}
-                  onValueChange={(value) => {
-                    // Always close the dropdown first
-                    setRepeatingSelectOpen(false)
-
-                    if (value === 'custom') {
-                      setTempRepeating(value)
-                    } else {
-                      handleSaveRepeating(value as Task["repeating"])
-                    }
-                  }}
-                  onOpenChange={(open) => setRepeatingSelectOpen(open)}
-                >
-                  <SelectTrigger className="theme-input">
-                    <SelectValue placeholder={t('tasks.detail.selectRepeat')} />
-                  </SelectTrigger>
-                  <SelectContent
-                    position="popper"
-                    sideOffset={4}
-                    data-task-detail-content="true"
-                    onCloseAutoFocus={(e) => {
-                      e.preventDefault()
-                      e.stopPropagation()
-                    }}
-                    onPointerDownOutside={(e) => e.stopPropagation()}
-                    onEscapeKeyDown={(e) => e.stopPropagation()}
-                  >
-                    <SelectItem value="never">{t('repeating.oneTimeOnly')}</SelectItem>
-                    <SelectItem value="daily">{t('repeating.daily')}</SelectItem>
-                    <SelectItem value="weekly">{t('repeating.weekly')}</SelectItem>
-                    <SelectItem value="monthly">{t('repeating.monthly')}</SelectItem>
-                    <SelectItem value="yearly">{t('repeating.yearly')}</SelectItem>
-                    <SelectItem value="custom">{t('repeating.custom')}</SelectItem>
-                  </SelectContent>
-                </Select>
+                {/* Full-width rows from core's repeatOptions, the chosen one tinted and ticked (ADEV-1188) */}
+                <div role="listbox" aria-label={t('tasks.detail.selectRepeat')} className="flex w-56 flex-col gap-0.5" data-testid="repeat-rows">
+                  {repeatRows(tempRepeating).map(row => (
+                    <button
+                      key={row.value}
+                      type="button"
+                      role="option"
+                      aria-selected={row.isSelected}
+                      onClick={() => {
+                        if (row.value === 'custom') {
+                          setTempRepeating(row.value)
+                        } else {
+                          handleSaveRepeating(row.value as Task["repeating"])
+                        }
+                      }}
+                      className={`flex w-full items-center justify-between rounded px-3 py-2 text-left text-sm ${
+                        row.isSelected ? 'bg-primary/10 text-primary' : 'hover:bg-accent'
+                      }`}
+                    >
+                      {t(row.key)}
+                      {row.isSelected && <CheckIcon className="h-4 w-4" aria-hidden />}
+                    </button>
+                  ))}
+                </div>
               </div>
 
               {/* Custom Repeating Editor - only for custom patterns */}

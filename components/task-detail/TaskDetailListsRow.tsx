@@ -21,7 +21,8 @@
 
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { listPickerSuggestions } from "@/lib/status-lists"
+import { listToggleRows } from "@/lib/core-rules/picker-rows"
+import { getListImageUrl } from "@/lib/default-images"
 import { isIterationList, isLabelList, isMilestoneList } from "@/lib/list-flavors"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { TaskFieldRow } from "./TaskFieldRow"
@@ -75,9 +76,7 @@ export function TaskDetailListsRow({
   setTempLists,
   listSearchTerm,
   setListSearchTerm,
-  showListSuggestions,
   setShowListSuggestions,
-  selectedSuggestionIndex,
   listSearchRef,
   listInputRef,
 }: TaskDetailListsRowProps) {
@@ -94,9 +93,6 @@ export function TaskDetailListsRow({
     setEditingLists(false)
     setListSearchTerm('')
   }
-
-  // Ordered and uncapped by the shared picker rule (AWTD-1308).
-  const getFilteredLists = () => listPickerSuggestions(availableLists, tempLists, listSearchTerm)
 
   const getListPrivacyIcon = (list: any, useWhiteColor = false) => {
     if (isMilestoneList(list)) {
@@ -126,32 +122,6 @@ export function TaskDetailListsRow({
         <div className="space-y-3">
           {/* Search input with autocomplete */}
           <div className="relative" ref={listSearchRef}>
-            {/* Selected lists as chips - INSIDE listSearchRef */}
-            {tempLists.length > 0 && (
-              <div className="flex flex-wrap gap-2 mb-2">
-                {tempLists.map((list) => (
-                  <Badge
-                    key={list.id}
-                    variant="secondary"
-                    className="flex items-center gap-1 pr-1 cursor-pointer text-white"
-                    style={{ backgroundColor: list.color }}
-                  >
-                    {getListPrivacyIcon(list, true)}
-                    {list.name}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        setTempLists(tempLists.filter((l) => l.id !== list.id))
-                      }}
-                      className="ml-1 hover:bg-black/20 rounded-full p-0.5"
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </Badge>
-                ))}
-              </div>
-            )}
-
             <input
               ref={listInputRef}
               type="text"
@@ -165,27 +135,33 @@ export function TaskDetailListsRow({
               className="w-full px-3 py-2 border rounded-md bg-theme-input border-theme-input text-theme-primary placeholder:text-theme-placeholder"
             />
 
-            {/* Suggestions dropdown */}
-            {showListSuggestions && getFilteredLists().length > 0 && (
-              <div className="absolute z-10 w-full mt-1 bg-theme-surface border border-theme-surface rounded-md shadow-lg max-h-60 overflow-auto">
-                {getFilteredLists().map((list, index) => (
-                  <div
-                    key={list.id}
-                    className={`px-3 py-2 cursor-pointer ${
-                      index === selectedSuggestionIndex ? 'bg-theme-active' : 'hover:bg-theme-hover'
-                    } flex items-center gap-2`}
-                    onClick={() => {
-                      setTempLists([...tempLists, list])
-                      setListSearchTerm('')
-                      setShowListSuggestions(false)
-                    }}
-                  >
-                    {getListPrivacyIcon(list)}
-                    <span className="text-theme-primary">{list.name}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+            {/* Every list, the task's own ticked; a tap files or unfiles (core's listPicks as toggles, ADEV-1188).
+                In the flow, not over it, so Cancel and Save stay visible below. */}
+            <div role="listbox" aria-multiselectable="true" className="mt-2 max-h-60 overflow-auto rounded-md border border-theme-surface" data-testid="list-toggles">
+              {listToggleRows(tempLists.map((l) => l.id), availableLists, listSearchTerm).map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  role="option"
+                  aria-selected={row.isSelected}
+                  onClick={() => {
+                    const list = availableLists.find((l) => l.id === row.id)
+                    if (!list) return
+                    setTempLists(row.isSelected ? tempLists.filter((l) => l.id !== row.id) : [...tempLists, list])
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left hover:bg-theme-hover"
+                >
+                  <img
+                    src={getListImageUrl(availableLists.find((l) => l.id === row.id) ?? { id: row.id })}
+                    alt=""
+                    className="h-4 w-4 shrink-0 rounded-xs object-cover ring-1"
+                    style={{ '--tw-ring-color': row.color } as React.CSSProperties}
+                  />
+                  <span className="flex-1 truncate text-theme-primary">{row.name}</span>
+                  {row.isSelected && <Check className="h-4 w-4 shrink-0" style={{ color: row.color }} aria-hidden />}
+                </button>
+              ))}
+            </div>
           </div>
 
           <div className="flex justify-end space-x-2">

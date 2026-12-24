@@ -590,6 +590,10 @@
     "twoHoursBefore": "提前2小时",
     "twoDaysBefore": "提前2天",
     "noon": "中午",
+    "morning": "早上",
+    "afternoon": "下午",
+    "evening": "傍晚",
+    "night": "晚上",
     "dateAtTime": "{date} {time}"
   },
   "repeating": {
