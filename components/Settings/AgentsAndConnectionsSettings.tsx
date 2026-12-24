@@ -14,7 +14,8 @@ import { AddConnectionDialog } from "@/components/Settings/ConnectionFlows"
 import { connectionEntry, type ConnectionDirection } from "@/lib/connections/catalog"
 import { useSearchParams } from "next/navigation"
 import { agentServiceLabel } from "@/lib/ai/agent-config"
-import { apiGet, apiPatch } from "@/lib/api"
+import { apiCall, apiGet, apiPatch } from "@/lib/api"
+import { toast } from "@/hooks/use-toast"
 import { useTranslations } from "@/lib/i18n/client"
 import { RichMessage } from "@/components/shared/RichMessage"
 import { Brain, FileText, Bot, Check, Plus } from "lucide-react"
@@ -126,17 +127,48 @@ interface KeyStatus {
  * The provider keys Astrid holds, under "Astrid can access". Each names the
  * agent it runs, and opens that agent's row to change it: the key is edited
  * once, on the row, so it is not a second place to keep in step.
+ *
+ * A key left behind with no agent row (an old OpenClaw gateway) has nowhere to
+ * be managed, so it is removed here (ADEV-1220).
  */
-function ProviderKeys({ onManage }: { onManage: (rowKey: string) => void }) {
+function ProviderKeys({
+  onManage,
+  version,
+}: {
+  onManage: (rowKey: string) => void
+  /** Changes when a key was saved or removed on an agent's row. */
+  version: number
+}) {
   const { t } = useTranslations()
   const [keys, setKeys] = useState<Record<string, KeyStatus> | null>(null)
+  const [removing, setRemoving] = useState<string | null>(null)
+
+  const remove = async (service: string) => {
+    setRemoving(service)
+    try {
+      await apiCall('/api/v1/users/me/ai-credentials', {
+        method: 'DELETE',
+        body: JSON.stringify({ serviceId: service }),
+      })
+      setKeys(current => {
+        const rest = { ...current }
+        delete rest[service]
+        return rest
+      })
+      toast.success(t('settingsPages.aiAgents.hub.keyRemoved', { agent: agentServiceLabel(service) }))
+    } catch {
+      toast.error(t('settingsPages.aiAgents.hub.keyRemoveFailed'))
+    } finally {
+      setRemoving(null)
+    }
+  }
 
   useEffect(() => {
     apiGet('/api/v1/users/me/ai-credentials')
       .then(r => r.json())
       .then(data => setKeys(data.keys || {}))
       .catch(() => setKeys({}))
-  }, [])
+  }, [version])
 
   if (keys === null) return <div className="h-10 theme-bg-tertiary rounded animate-pulse" />
 
@@ -163,9 +195,13 @@ function ProviderKeys({ onManage }: { onManage: (rowKey: string) => void }) {
                 </div>
               )}
             </div>
-            {row && (
+            {row ? (
               <Button variant="outline" size="sm" onClick={() => onManage(row.key)}>
                 {t('settingsPages.agentsConnections.providerKeys.manage')}
+              </Button>
+            ) : (
+              <Button variant="outline" size="sm" disabled={removing !== null} onClick={() => remove(service)}>
+                {t('lists.membersManager.remove')}
               </Button>
             )}
           </div>
@@ -208,6 +244,7 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
   const { t } = useTranslations()
   const source = useConnectionsSource()
   const [openRequest, setOpenRequest] = useState<{ key: string; at: number } | null>(null)
+  const [keysVersion, setKeysVersion] = useState(0)
   const [adding, setAdding] = useState<{ direction: ConnectionDirection; entryId: string | null } | null>(null)
   const [somethingElseRequest, setSomethingElseRequest] = useState<number | null>(null)
   const appName = BRAND.appName
@@ -259,7 +296,11 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
               }}
             />
           </p>
-          <AgentHubView source={source} openRequest={openRequest} />
+          <AgentHubView
+            source={source}
+            openRequest={openRequest}
+            onKeysChanged={() => setKeysVersion(v => v + 1)}
+          />
 
           {/* Astrid — default agent for private lists */}
           <div className="rounded-lg border theme-border p-3 space-y-3">
@@ -298,7 +339,10 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
             <h3 className="text-xs font-medium uppercase tracking-wide theme-text-muted">
               {t("settingsPages.agentsConnections.providerKeys.title")}
             </h3>
-            <ProviderKeys onManage={key => setOpenRequest({ key, at: Date.now() })} />
+            <ProviderKeys
+              version={keysVersion}
+              onManage={key => setOpenRequest({ key, at: Date.now() })}
+            />
           </div>
           <SyncServicesCard />
           <ConnectionsListView source={source} include={isWebhook} hideWhenEmpty />
