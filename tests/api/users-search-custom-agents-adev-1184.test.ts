@@ -28,7 +28,8 @@ vi.mock('@/lib/ai/assignable-agents', () => ({
   getAssignableAgentEmails: () => [],
   getKeyedAgentEmails: () => [],
   getOfferableAgentEmails: vi.fn(async () => [agentEmail('claude')]),
-  getNotConnectedAgentEmails: vi.fn(async () => []),
+  getNotConnectedAgentEmails: vi.fn(async () => [agentEmail('gemini'), agentEmail('copilot')]),
+  getOffAgentEmails: vi.fn(async () => [agentEmail('gemini')]),
 }))
 vi.mock('@/lib/ai/ensure-agent-user', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/ai/ensure-agent-user')>()),
@@ -62,6 +63,25 @@ beforeEach(() => {
     }
     return []
   }) as never)
+})
+
+describe('GET /api/v1/users/search Off agents (ADEV-1184)', () => {
+  it('does not re-add an Off agent as "Connect to use" and does not call agents list members', async () => {
+    mockPrisma.user.findMany.mockImplementation((async (args: { where: unknown }) => {
+      const where = JSON.stringify(args.where)
+      if (where.includes('openclaw_worker')) return []
+      if (where.includes(agentEmail('copilot'))) {
+        return [{ id: 'cop', email: agentEmail('copilot'), name: 'Copilot', image: null, isAIAgent: true, aiAgentType: 'copilot' }]
+      }
+      return []
+    }) as never)
+    const res = await GET(new NextRequest('http://localhost/api/v1/users/search?includeAIAgents=true'))
+    const body = await res.json()
+    const queries = mockPrisma.user.findMany.mock.calls.map(([args]) => JSON.stringify((args as { where: unknown }).where))
+    expect(queries.some(w => w.includes(agentEmail('gemini')))).toBe(false)
+    const cop = body.users.find((u: { id: string }) => u.id === 'cop')
+    expect(cop.isListMember).toBe(false)
+  })
 })
 
 describe('GET /api/v1/users/search custom agents (ADEV-1184)', () => {
