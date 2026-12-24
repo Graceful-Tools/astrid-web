@@ -151,7 +151,11 @@ export const GET = withAuth(
       // every agent, so this is what tells the pickers which really are on the list (ADEV-1192).
       const listAgentIds = new Set(aiAgents.map(a => a.id))
 
-      if (includeAIAgents && aiAgents.length === 0) {
+      // Scoped to a task or list, the picker offers its members only (ADEV-1184). Offering agents
+      // beyond the list is for the pickers with no list, such as adding an agent to one.
+      const listScoped = relevantListIds.length > 0
+
+      if (includeAIAgents && !listScoped) {
         const availableEmails = await getOfferableAgentEmails(auth.userId)
 
         // An agent this user may be offered but that has no User row yet is
@@ -209,7 +213,7 @@ export const GET = withAuth(
         ? new Set(await getOffAgentEmails(auth.userId))
         : new Set<string>()
       const unconnectedOffered = [...notConnectedEmails].filter(email => !offEmails.has(email))
-      if (includeAIAgents && unconnectedOffered.length > 0) {
+      if (includeAIAgents && !listScoped && unconnectedOffered.length > 0) {
         await ensureOfferedAgentUsers(unconnectedOffered)
         const unconnected = await prisma.user.findMany({
           where: {
