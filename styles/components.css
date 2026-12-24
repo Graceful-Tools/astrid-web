@@ -1644,6 +1644,14 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   bottom: calc(2.5rem + var(--keyboard-inset, 0rem));
 }
 
+/* iPad: while another field in the details panel has the keyboard, the comment bar would take
+   the little height left above the keys and push that field out of sight (ADEV-1201). */
+body.keyboard-open [data-task-detail-panel]:has(
+  [data-task-detail-scroll] :is(input, textarea, [contenteditable="true"]):focus
+) [data-testid="comment-composer-card"] {
+  display: none;
+}
+
 /* The floating details pane: the left edge is computed from the list
    (TaskManagerView, DesktopSettingsDetailPane), the right edge is fixed, and the
    width is whatever lies between them (AWTD-1616). Two classes, so it outranks
