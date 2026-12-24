@@ -40,6 +40,7 @@ vi.mock('@/lib/api-key-cache', () => ({ hasValidApiKey: vi.fn(async () => false)
 
 import { GET } from '@/app/api/v1/users/search/route'
 import { prisma } from '@/lib/prisma'
+import { getOfferableAgentEmails } from '@/lib/ai/assignable-agents'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 
 const mockPrisma = vi.mocked(prisma, true)
@@ -115,27 +116,39 @@ describe('GET /api/v1/users/search custom agents (ADEV-1184)', () => {
   })
 })
 
-describe('GET /api/v1/users/search isOnList (ADEV-1190)', () => {
-  const codexOnList = async (url: string) => {
+describe('GET /api/v1/users/search on and off a list (ADEV-1190, ADEV-1202)', () => {
+  const copilot = { id: 'cop', email: agentEmail('copilot'), name: 'Copilot', image: null, isAIAgent: true, aiAgentType: 'copilot' }
+  const search = async (url: string) => (await (await GET(new NextRequest(url))).json()).users as
+    Array<{ id: string; isOnList?: boolean }>
+
+  it('marks an agent on the list, so it stays offered even with no connection', async () => {
+    mockPrisma.taskList.findMany.mockResolvedValue([{ id: 'list-1' }] as never)
     mockPrisma.user.findMany.mockImplementation((async (args: { where: unknown }) => {
       const where = JSON.stringify(args.where)
-      return where.includes(agentEmail('copilot'))
-        ? [{ id: 'cop', email: agentEmail('copilot'), name: 'Copilot', image: null, isAIAgent: true, aiAgentType: 'copilot' }]
-        : []
+      return where.includes('"isAIAgent":true') && where.includes('listMemberships') ? [copilot] : []
     }) as never)
-    const body = await (await GET(new NextRequest(url))).json()
-    return body.users.find((u: { id: string }) => u.id === 'cop').isOnList
-  }
-
-  it('says an agent is not on the list the picker asked about', async () => {
-    mockPrisma.taskList.findMany.mockResolvedValue([{ id: 'list-1' }] as never)
-    expect(await codexOnList('http://localhost/api/v1/users/search?includeAIAgents=true&listIds=list-1')).toBe(false)
+    const users = await search('http://localhost/api/v1/users/search?includeAIAgents=true&listIds=list-1')
+    expect(users.find(u => u.id === 'cop')?.isOnList).toBe(true)
   })
 
-  it('says nothing about lists for a task on none, or on a saved filter', async () => {
-    expect(await codexOnList('http://localhost/api/v1/users/search?includeAIAgents=true')).toBeUndefined()
+  it('offers agents to a task on no list or on a saved filter, and says nothing about lists', async () => {
+    mockPrisma.user.findMany.mockImplementation((async (args: { where: unknown }) =>
+      JSON.stringify(args.where).includes(agentEmail('copilot')) ? [copilot] : []) as never)
+    const onNone = await search('http://localhost/api/v1/users/search?includeAIAgents=true')
+    expect(onNone.find(u => u.id === 'cop')).toBeDefined()
+    expect(onNone.find(u => u.id === 'cop')).not.toHaveProperty('isOnList')
+
     mockPrisma.taskList.findMany.mockImplementation((async (args: { where: { isVirtual?: boolean } }) =>
       args.where.isVirtual === false ? [] : [{ id: 'filter' }]) as never)
-    expect(await codexOnList('http://localhost/api/v1/users/search?includeAIAgents=true&listIds=filter')).toBeUndefined()
+    const onFilter = await search('http://localhost/api/v1/users/search?includeAIAgents=true&listIds=filter')
+    expect(onFilter.find(u => u.id === 'cop')).toBeDefined()
+    expect(onFilter.find(u => u.id === 'cop')).not.toHaveProperty('isOnList')
+  })
+
+  it('offers a registered Custom Agent when every built-in agent is Off (ADEV-1202)', async () => {
+    vi.mocked(getOfferableAgentEmails).mockResolvedValueOnce([])
+    await search('http://localhost/api/v1/users/search?includeAIAgents=true')
+    const queries = mockPrisma.user.findMany.mock.calls.map(([args]) => JSON.stringify((args as { where: unknown }).where))
+    expect(queries.some(w => w.includes('"id":{"in":["mine"]}'))).toBe(true)
   })
 })

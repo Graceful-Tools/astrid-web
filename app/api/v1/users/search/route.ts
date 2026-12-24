@@ -147,20 +147,14 @@ export const GET = withAuth(
         }
       }
 
-      // The agents found through the lists' own memberships. `isListMember` is true for
-      // every agent, so this is what tells the pickers which really are on the list (ADEV-1192).
-      const listAgentIds = new Set(aiAgents.map(a => a.id))
-      // Said only where there is a list to be on: a saved filter has no members, and a picker
-      // asked about no list offers the viewer's connected agents (ADEV-1190).
-      const onRealList = relevantListIds.length > 0 && (await prisma.taskList.findMany({
+      // Scoped to a task or list, the picker offers its members only (ADEV-1184). Offering agents
+      // beyond the list is for the pickers with no list, such as adding an agent to one. A saved
+      // filter counts as no list: it has no members to offer (ADEV-1202).
+      const listScoped = relevantListIds.length > 0 && (await prisma.taskList.findMany({
         where: { id: { in: relevantListIds }, isVirtual: false },
         select: { id: true },
         take: 1,
       })).length > 0
-
-      // Scoped to a task or list, the picker offers its members only (ADEV-1184). Offering agents
-      // beyond the list is for the pickers with no list, such as adding an agent to one.
-      const listScoped = relevantListIds.length > 0
 
       if (includeAIAgents && !listScoped) {
         const availableEmails = await getOfferableAgentEmails(auth.userId)
@@ -179,7 +173,7 @@ export const GET = withAuth(
         // address suffix put every user's Custom Agents in everyone's picker (ADEV-1184).
         const ownCustomAgentIds = (await listMyCustomAgentUsers(auth.userId, 'users-search')).map(a => a.id)
 
-        if (availableEmails.length > 0) {
+        if (availableEmails.length > 0 || ownCustomAgentIds.length > 0) {
           const conds: object[] = []
           if (query && query.length >= 2) {
             conds.push({
@@ -275,7 +269,8 @@ export const GET = withAuth(
           ...(isAnyAIAgent
             ? {
                 isConnected: !notConnectedEmails.has(user.email),
-                ...(onRealList ? { isOnList: listAgentIds.has(user.id) } : {}),
+                // On a list, every agent found is a member of it; elsewhere there is no list to be on.
+                ...(listScoped ? { isOnList: true } : {}),
               }
             : {}),
           isCodingAgent: isCodingAgent(user),
