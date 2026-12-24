@@ -959,7 +959,7 @@ const TaskManagerView = memo(function TaskManagerView({
           <LazySettingsDetailPanel
             page={settingsSubPage}
             onNavigate={onNavigateSettings}
-            onClose={onCloseSettingsSubPage}
+            onClose={onCloseSettingsSubPage} mobile
           />
         </div>
       )}
