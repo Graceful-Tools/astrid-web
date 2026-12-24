@@ -78,12 +78,12 @@ describe('ListSettingsPopover Admin Access Control', () => {
     )
 
     // Admin Settings tab should be visible
-    expect(screen.getByRole('tab', { name: /admin settings/i })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Admin' })).toBeInTheDocument()
 
     // Both remaining tabs. Sort & Filters is no longer one of them — it moved
     // to its own control when it became per-user (task aa4e7eb0).
     expect(screen.getByRole('tab', { name: /membership/i })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: /admin settings/i })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Admin' })).toBeInTheDocument()
   })
 
   it('does not offer Sort & Filters here — it is not the list\u2019s, it is yours', () => {
@@ -118,7 +118,7 @@ describe('ListSettingsPopover Admin Access Control', () => {
     )
 
     // Admin Settings tab should NOT be visible
-    expect(screen.queryByRole('tab', { name: /admin settings/i })).not.toBeInTheDocument()
+    expect(screen.queryByRole('tab', { name: 'Admin' })).not.toBeInTheDocument()
 
     // Membership is all that is left for a viewer who cannot edit settings,
     // now that Sort & Filters has its own control (task aa4e7eb0).
@@ -149,7 +149,7 @@ describe('ListSettingsPopover Admin Access Control', () => {
     )
 
     // Click on Admin Settings tab
-    const adminTab = screen.getByRole('tab', { name: /admin settings/i })
+    const adminTab = screen.getByRole('tab', { name: 'Admin' })
     await user.click(adminTab)
 
     // AdminSettings content should be rendered

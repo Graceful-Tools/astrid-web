@@ -48,7 +48,7 @@ const TAB_ICONS: Record<ListSettingsTabId, LucideIcon> = {
 const TAB_TITLE_KEYS: Record<ListSettingsTabId, string> = {
   members: 'lists.membership',
   insights: 'listInsights.tab',
-  admin: 'listSettings.adminSettings',
+  admin: 'listSettings.adminTab',
   projectAgents: 'listSettings.agentsTab',
 }
 

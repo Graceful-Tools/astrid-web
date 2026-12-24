@@ -16,6 +16,8 @@
  * tests/components/two-column-add-task-visible.test.tsx.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { buildTaskList } from '../fixtures/domain'
 import { row } from '../fixtures/prisma-rows'
@@ -63,40 +65,36 @@ const funnel = () => document.querySelector('[data-sort-filters-button]')
 const gear = () => document.querySelector('[data-settings-button]')
 
 describe('narrow list header: one gear, no funnel (ADEV-997)', () => {
-  it('ADEV-997: a user list has one gear and no funnel while no filters hide tasks', () => {
-    render(<TaskManagerHeader {...props} setShowSortFiltersFor={vi.fn()} />)
+  it('ADEV-997: a user list has one gear and no funnel', () => {
+    render(<TaskManagerHeader {...props} />)
 
     expect(funnel()).toBeNull()
     expect(gear()).not.toBeNull()
   })
 
   it('ADEV-997: the gear opens List Settings', () => {
-    const setShowSortFiltersFor = vi.fn()
     const setShowSettingsPopover = vi.fn()
-    render(<TaskManagerHeader {...props} setShowSortFiltersFor={setShowSortFiltersFor} setShowSettingsPopover={setShowSettingsPopover} />)
+    render(<TaskManagerHeader {...props} setShowSettingsPopover={setShowSettingsPopover} />)
 
     fireEvent.click(gear()!)
 
     expect(setShowSettingsPopover).toHaveBeenCalledWith('list-1')
-    expect(setShowSortFiltersFor).not.toHaveBeenCalled()
   })
 
-  it('ADEV-997: while filters hide tasks the one gear is the funnel and opens Sort & Filters', () => {
-    const setShowSortFiltersFor = vi.fn()
-    const setShowSettingsPopover = vi.fn()
-    render(<TaskManagerHeader {...props} filtersOn setShowSortFiltersFor={setShowSortFiltersFor} setShowSettingsPopover={setShowSettingsPopover} />)
-
-    expect(gear()).toBeNull()
-    fireEvent.click(funnel()!)
-
-    expect(setShowSortFiltersFor).toHaveBeenCalledWith('list-1')
-    expect(setShowSettingsPopover).not.toHaveBeenCalled()
+  it('ADEV-1185: the phone gear is never told about filters, so they cannot hide admin options', () => {
+    // A list saved as "Show: Incomplete" counted as filtered, and the gear became a funnel with no
+    // way to Members or Admin, even for the list's owner.
+    const read = (file: string) => readFileSync(join(process.cwd(), 'components', file), 'utf8')
+    const mount = read('TaskManagerView.tsx').match(/<TaskManagerHeader\b[\s\S]*?\n\s*\/>/)?.[0]
+    expect(mount).toContain('setShowSettingsPopover')
+    // The My Tasks title still gets its own two filters to name them; nothing says "filters are on".
+    expect(mount).not.toMatch(/filtersOn|hasActiveFilters/)
   })
 
   it('adds no second funnel to a system list, whose one button is already one', () => {
     // On my-tasks/today/etc. the single header button is itself a funnel — its
     // settings popover IS the filter panel — so a second would be a duplicate.
-    render(<TaskManagerHeader {...props} selectedListId="my-tasks" setShowSortFiltersFor={vi.fn()} />)
+    render(<TaskManagerHeader {...props} selectedListId="my-tasks" />)
 
     expect(document.querySelectorAll('[data-sort-filters-button]')).toHaveLength(0)
     expect(gear()).not.toBeNull()

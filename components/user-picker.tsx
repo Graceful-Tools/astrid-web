@@ -10,7 +10,7 @@ import { isCodingAgent } from "@/lib/ai-agent-utils"
 import { useTranslations } from "@/lib/i18n/client"
 import { fillMessage } from "@/components/shared/RichMessage"
 import { PersonChoice } from "@/components/person-choice"
-import { assignableUsersUrl, isAssignable, type AssignableUser } from "@/lib/assignable-users"
+import { assignableUsersUrl, isAssignable, offerableUsers, type AssignableUser } from "@/lib/assignable-users"
 import { SEARCH_DEBOUNCE_MS } from "@/lib/touch-timing"
 
 /**
@@ -107,7 +107,7 @@ export function UserPicker({
       const response = await fetch(assignableUsersUrl({ query, taskId, listIds, includeAIAgents }))
       if (response.ok && isMountedRef.current) {
         const data = await response.json()
-        setSearchResults(data.users || [])
+        setSearchResults(offerableUsers<AssignableUser>(data.users || []) as typeof data.users)
       }
     } catch (error) {
       console.error("Error searching users:", error)

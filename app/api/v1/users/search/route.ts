@@ -147,6 +147,10 @@ export const GET = withAuth(
         }
       }
 
+      // The agents found through the lists' own memberships. `isListMember` is true for
+      // every agent, so this is what tells the pickers which really are on the list (ADEV-1192).
+      const listAgentIds = new Set(aiAgents.map(a => a.id))
+
       if (includeAIAgents && aiAgents.length === 0) {
         const availableEmails = await getOfferableAgentEmails(auth.userId)
 
@@ -257,7 +261,9 @@ export const GET = withAuth(
           ...user,
           ...(agentMailbox ? { image: `/api/v1/agent-icon/${agentMailbox}` } : {}),
           isListMember,
-          ...(isAnyAIAgent ? { isConnected: !notConnectedEmails.has(user.email) } : {}),
+          ...(isAnyAIAgent
+            ? { isConnected: !notConnectedEmails.has(user.email), isOnList: listAgentIds.has(user.id) }
+            : {}),
           isCodingAgent: isCodingAgent(user),
         }
       })

@@ -60,6 +60,10 @@ const iconButton = "theme-text-muted hover:theme-text-primary header-control p-0
 /**
  * The list's own settings — shared with everyone who can see the list. A project's header uses the
  * same gear with its own label (ADEV-832).
+ *
+ * It depends on who is looking and never on filters: it takes no filter state (ADEV-1185). It used to
+ * become a funnel that led only to Sort & Filters, so a list saved with any filter shut its owner
+ * out of Members and Admin. List Settings links to Sort & Filters.
  */
 export function ListSettingsButton({ onOpen, label, testId, ...visibility }: ListControlsVisibility & { onOpen: () => void; label?: string; testId?: string }) {
   const { t } = useTranslations()
@@ -83,16 +87,6 @@ export function ListSettingsButton({ onOpen, label, testId, ...visibility }: Lis
       <Settings className="w-4 h-4" />
     </Button>
   )
-}
-
-/**
- * A named list's one header control (core's `surfaceHeader`, ADEV-997): the gear, which turns into
- * the funnel while filters hide tasks and then opens Sort & Filters instead of List Settings.
- */
-export function ListHeaderGear({ filtersOn, onOpenSettings, onOpenSortFilters, ...visibility }: ListControlsVisibility & { filtersOn: boolean; onOpenSettings: () => void; onOpenSortFilters: () => void }) {
-  return filtersOn
-    ? <ListSortFiltersButton filtersOn {...visibility} onOpen={onOpenSortFilters} />
-    : <ListSettingsButton {...visibility} onOpen={onOpenSettings} />
 }
 
 /**
@@ -202,7 +196,6 @@ export interface ListHeaderControlsProps {
   /** Props the gear and funnel need, for the list being viewed. */
   list?: ListControlsVisibility['list']
   currentUserId?: string | null
-  filtersOn: boolean
   onCopy: () => void
   onOpenSettings: () => void
   onOpenSortFilters: () => void
@@ -262,9 +255,9 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
         )
       }
       case 'funnel':
-        return <ListSortFiltersButton key="funnel" filtersOn={props.filtersOn} onOpen={props.onOpenSortFilters} />
+        return <ListSortFiltersButton key="funnel" onOpen={props.onOpenSortFilters} />
       case 'gear':
-        return <ListHeaderGear key="gear" filtersOn={props.filtersOn} {...visibility} onOpenSettings={props.onOpenSettings} onOpenSortFilters={props.onOpenSortFilters} />
+        return <ListSettingsButton key="gear" {...visibility} onOpen={props.onOpenSettings} />
       default:
         return null
     }
