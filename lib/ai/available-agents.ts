@@ -12,7 +12,7 @@
  * is hidden even when a key survives. See isAgentOffered.
  */
 
-import { prisma } from '@/lib/prisma'
+import { listMyCustomAgentUsers } from '@/lib/custom-agents/list-my-agents'
 import { hasValidApiKey } from '@/lib/api-key-cache'
 import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { ensureAstridAgent, ASTRID_EMAIL, ASTRID_NAME } from '@/lib/astrid-agent'
@@ -72,24 +72,17 @@ export async function listAvailableAgents(
     })
   }
 
-  if (await hasValidApiKey(userId, 'openclaw')) {
-    const openclawAgents = await prisma.user.findMany({
-      where: {
-        isAIAgent: true,
-        aiAgentType: 'openclaw_worker',
-        aiAgentConfig: { contains: userId },
-      },
-      select: { id: true, name: true, email: true, image: true },
+  // Only Custom Agents this user registered (ADEV-1184). A substring match of the
+  // user id inside aiAgentConfig, gated on an OpenClaw key, offered agents that were
+  // merely mentioned in someone's config and hid ones that bring their own runtime.
+  for (const agent of await listMyCustomAgentUsers(userId, 'available-agents')) {
+    available.push({
+      id: agent.id,
+      name: agent.name || agent.email,
+      email: agent.email,
+      image: agent.image,
+      service: 'openclaw',
     })
-    for (const agent of openclawAgents) {
-      available.push({
-        id: agent.id,
-        name: agent.name || agent.email,
-        email: agent.email,
-        image: agent.image,
-        service: 'openclaw',
-      })
-    }
   }
 
   // Astrid leads the list whenever any agent is usable at all.

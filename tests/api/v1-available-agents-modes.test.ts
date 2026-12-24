@@ -139,7 +139,8 @@ describe('serverRun filter — models that can power Astrid (Jon, 2026-09-05)', 
     hasValidApiKey.mockImplementation(async (_userId: string, service: string) => service === 'openclaw')
     const { prisma } = await import('@/lib/prisma')
     vi.mocked(prisma.user.findMany).mockResolvedValue(rows([
-      { id: 'uid-worker', name: 'Buddy', email: `buddy.oc@${BRAND.agentEmailDomain}`, image: null },
+      { id: 'uid-worker', name: 'Buddy', email: `buddy.oc@${BRAND.agentEmailDomain}`, image: null,
+        aiAgentConfig: JSON.stringify({ registeredBy: 'user-1' }) },
     ]))
 
     expect(await emailsOf('?serverRun=true')).toContain(`buddy.oc@${BRAND.agentEmailDomain}`)

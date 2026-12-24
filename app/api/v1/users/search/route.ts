@@ -12,16 +12,17 @@
  *   includeAIAgents — include AI agents the user has API keys for (My Tasks flow)
  */
 
-import { openClawEmailSuffix } from '@/lib/brand/agent-emails'
+import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
+import { getAgentExecutionModes } from '@/lib/ai/agent-execution-mode'
 import { listMyCustomAgentUsers } from '@/lib/custom-agents/list-my-agents'
 import { resolveSearchListIds } from '@/lib/user-search-scope'
 import {
   getAssignableAgentEmails,
   getNotConnectedAgentEmails,
+  getOffAgentEmails,
   getOfferableAgentEmails,
 } from '@/lib/ai/assignable-agents'
 import { ensureOfferedAgentUsers } from '@/lib/ai/ensure-agent-user'
-import { agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
@@ -106,6 +107,14 @@ export const GET = withAuth(
 
       let aiAgents: UserSearchResult[] = []
       if (relevantListIds.length > 0) {
+        // An agent the viewer turned Off is out of every picker, even as a list member
+        // (ADEV-1184). Custom Agents are matched by type, never by address suffix.
+        const modes = await getAgentExecutionModes(auth.userId)
+        const offEmails = new Set(
+          Object.entries(modes).filter(([, mode]) => mode === 'off').map(([mailbox]) => agentEmail(mailbox)),
+        )
+        if (modes.openai === 'off') offEmails.add(agentEmail('codex'))
+        const memberAgentEmails = AI_AGENT_EMAILS.filter(email => !offEmails.has(email))
         const conds: object[] = []
         if (query && query.length >= 2) {
           conds.push({
@@ -124,8 +133,8 @@ export const GET = withAuth(
                 { isAIAgent: true }, { isActive: true },
                 {
                   OR: [
-                    { email: { in: AI_AGENT_EMAILS } },
-                    { email: { endsWith: openClawEmailSuffix() } },
+                    { email: { in: memberAgentEmails } },
+                    { aiAgentType: 'openclaw_worker' },
                   ],
                 },
                 { listMemberships: { some: { listId: { in: relevantListIds } } } },
@@ -194,13 +203,19 @@ export const GET = withAuth(
       if (includeAIAgents || aiAgents.length > 0) {
         for (const email of await getNotConnectedAgentEmails(auth.userId)) notConnectedEmails.add(email)
       }
-      if (includeAIAgents && notConnectedEmails.size > 0) {
-        await ensureOfferedAgentUsers([...notConnectedEmails])
+      // An Off agent is out of every picker (ADEV-1184): "Connect to use" is for agents the
+      // user has not turned off.
+      const offEmails = includeAIAgents && notConnectedEmails.size > 0
+        ? new Set(await getOffAgentEmails(auth.userId))
+        : new Set<string>()
+      const unconnectedOffered = [...notConnectedEmails].filter(email => !offEmails.has(email))
+      if (includeAIAgents && unconnectedOffered.length > 0) {
+        await ensureOfferedAgentUsers(unconnectedOffered)
         const unconnected = await prisma.user.findMany({
           where: {
             AND: [
               { isAIAgent: true }, { isActive: true },
-              { email: { in: [...notConnectedEmails] } },
+              { email: { in: unconnectedOffered } },
               ...(query && query.length >= 2
                 ? [{
                     OR: [
@@ -245,7 +260,7 @@ export const GET = withAuth(
         return {
           ...user,
           ...(agentMailbox ? { image: `/api/v1/agent-icon/${agentMailbox}` } : {}),
-          isListMember: isListMember || isAnyAIAgent,
+          isListMember,
           ...(isAnyAIAgent
             ? { isConnected: !notConnectedEmails.has(user.email), isOnList: listAgentIds.has(user.id) }
             : {}),

@@ -110,6 +110,19 @@ export async function getOfferableAgentEmails(userId: string): Promise<string[]>
   return [...offered]
 }
 
+/**
+ * The agents this user turned Off (ADEV-1184). An Off agent is out of every picker; only
+ * an agent the user runs or has a key for but that has no connection yet is shown as
+ * "Connect to use".
+ */
+export async function getOffAgentEmails(userId: string): Promise<string[]> {
+  const modes = await getAgentExecutionModes(userId)
+  const off = Object.entries(modes).filter(([, mode]) => mode === 'off').map(([mailbox]) => agentEmail(mailbox))
+  // Codex and OpenAI are one option: off silences both identities.
+  if (modes.openai === 'off') off.push(agentEmail('codex'))
+  return off
+}
+
 /** The local part of an address on the brand's agent domain, lowercased; null for any other address. */
 function agentMailboxOf(email: string): string | null {
   const at = email.lastIndexOf('@')
