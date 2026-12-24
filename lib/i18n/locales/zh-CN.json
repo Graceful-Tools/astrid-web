@@ -1006,7 +1006,7 @@
         "saveFailed": "无法保存",
         "apiModeDescription": "{appName} 在云端完成工作。",
         "pollingModeDescription": "你自己的 {agent} 应用会处理你标记为 {ready} 的任务。",
-        "offModeDescription": "分配任务时隐藏。你的设置会保留。",
+        "offModeDescription": "从你的列表中移除，并在分配任务时隐藏。",
         "webhookModeDescription": "由你运营的 webhook 接收端可以在此智能体的工作出现时立即接收。{sdk} 是智能体运行器（队列、认领、释放）加类型化的 REST 客户端，而不是 webhook 接收端。此模式需要你自己的 webhook 接收端；下方的设置用于配置投递。如果想改用带引导的 MCP + 队列技能设置，请选择{nativeHarness}，并按照{agentLoops}中的方案操作。",
         "customAgentsDescription": "你自己创建和运行的智能体。"
       },

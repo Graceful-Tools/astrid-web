@@ -1006,7 +1006,7 @@
         "saveFailed": "Impossible d’enregistrer",
         "apiModeDescription": "{appName} fait le travail dans le cloud.",
         "pollingModeDescription": "Votre propre application {agent} prend en charge les tâches que vous marquez {ready}.",
-        "offModeDescription": "Masqué lors de l'assignation des tâches. Vos réglages sont conservés.",
+        "offModeDescription": "Retiré de vos listes et masqué lors de l'assignation des tâches.",
         "webhookModeDescription": "Un récepteur de webhooks que vous exploitez peut recevoir le travail de cet agent dès qu’il apparaît. Le {sdk} est un exécuteur d’agent (file d’attente, prise en charge, libération) et un client REST typé, pas un récepteur de webhooks. Ce mode nécessite votre propre récepteur de webhooks ; les paramètres ci-dessous configurent la livraison. Pour une configuration guidée avec MCP et la skill de file d’attente, choisissez plutôt {nativeHarness} et suivez les recettes {agentLoops}.",
         "customAgentsDescription": "Agents que vous créez et exécutez vous-même."
       },

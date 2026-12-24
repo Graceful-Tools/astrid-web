@@ -109,7 +109,7 @@ Each agent row carries one choice (ADEV-1221; it was a question inside Connect u
 |---|---|---|
 | I run it | The user's own tool does the work and reaches into Astrid by sign-in or access key | Can access Astrid, filed on the agent's row |
 | Astrid runs it | Astrid does the work with a provider key or authorization it holds | Astrid can access; the agent row names the key |
-| Off | Hidden from assignee pickers; settings and keys are kept | None |
+| Off | Removed from every list the user owns and hidden from assignee pickers; turning it back on does not re-add it; keys and settings are kept | None |
 
 Under "I run it", Connect shows that tool's steps: at most three, the last one always **Test**.
 A webhook server and a custom agent are other ways to make an "I run it" connection, reached

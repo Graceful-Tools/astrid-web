@@ -1006,7 +1006,7 @@
         "saveFailed": "保存できませんでした",
         "apiModeDescription": "{appName}がクラウドで作業します。",
         "pollingModeDescription": "自分の{agent}アプリが、{ready}にしたタスクを処理します。",
-        "offModeDescription": "タスクの割り当て時に表示されません。設定は保持されます。",
+        "offModeDescription": "リストから削除され、タスクの割り当て時に表示されません。",
         "webhookModeDescription": "あなたが運用するWebhookレシーバーで、このエージェントの作業を発生と同時に受け取れます。{sdk}はエージェントランナー（キュー、クレーム、解放）と型付きのRESTクライアントであり、Webhookレシーバーではありません。このモードには自前のWebhookレシーバーが必要で、下の設定で配信を構成します。MCPとキュースキルによるガイド付きセットアップを使う場合は、{nativeHarness}を選び、{agentLoops}のレシピに従ってください。",
         "customAgentsDescription": "自分で作成して実行するエージェント。"
       },

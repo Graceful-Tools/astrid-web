@@ -118,6 +118,58 @@ describe('AgentHub', () => {
   })
 })
 
+describe('AgentHub — overlapping saves and keyboard (ADEV-1225)', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    capabilities.integrationMcp = true
+    mockFetches(ALL_POLLING)
+  })
+
+  it('ADEV-1225: an older response does not replace a newer choice', async () => {
+    let finishGemini: (value: unknown) => void = () => {}
+    putMock.mockImplementation((_url: string, body: { agent: string; mode: string }) => {
+      if (body.agent === 'gemini') {
+        return new Promise(resolve => {
+          finishGemini = resolve
+        })
+      }
+      return Promise.resolve({
+        json: async () => ({ modes: { ...ALL_POLLING, gemini: 'off', claude: 'off' } }),
+      })
+    })
+    render(<AgentHub />)
+    const gemini = await rowFor('gemini')
+    const claude = await rowFor('claude')
+
+    choose(gemini, 'Off')
+    choose(claude, 'Off')
+    await waitFor(() => expect(within(claude).getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true'))
+
+    // Gemini's response was read before Claude's save and still says Claude is polling.
+    finishGemini({ json: async () => ({ modes: { ...ALL_POLLING, gemini: 'off' } }) })
+    await new Promise(resolve => setTimeout(resolve, 20))
+
+    expect(within(claude).getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true')
+  })
+
+  it('ADEV-1225: the choices are one Tab stop and the arrow keys move between them', async () => {
+    putMock.mockImplementation(async (_url: string, body: { agent: string; mode: string }) => ({
+      json: async () => ({ modes: { ...ALL_POLLING, [body.agent]: body.mode } }),
+    }))
+    render(<AgentHub />)
+    const row = await rowFor('gemini')
+    const radios = within(row).getAllByRole('radio')
+
+    expect(radios.map(radio => radio.getAttribute('tabindex'))).toEqual(['0', '-1', '-1'])
+
+    radios[0].focus()
+    fireEvent.keyDown(radios[0], { key: 'ArrowRight' })
+    await waitFor(() => expect(putMock).toHaveBeenCalled())
+    expect(putMock.mock.calls[0][1]).toEqual({ agent: 'gemini', mode: 'api' })
+    expect(document.activeElement).toBe(within(row).getAllByRole('radio')[1])
+  })
+})
+
 describe('AgentHub — Connect an agent (ADEV-416)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -250,7 +302,7 @@ describe('AgentHub — Manage', () => {
     render(<AgentHub />)
     fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
 
-    expect(await screen.findByText(/Hidden when you assign tasks/)).toBeInTheDocument()
+    expect(await screen.findByText(/Removed from your lists and hidden when you assign tasks/)).toBeInTheDocument()
     expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
     expect(screen.queryByPlaceholderText('sk-ant-...')).not.toBeInTheDocument()
   })

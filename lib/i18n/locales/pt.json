@@ -1006,7 +1006,7 @@
         "saveFailed": "Não foi possível salvar",
         "apiModeDescription": "{appName} faz o trabalho na nuvem.",
         "pollingModeDescription": "Seu próprio app {agent} assume as tarefas que você marca como {ready}.",
-        "offModeDescription": "Oculto ao atribuir tarefas. Suas configurações são mantidas.",
+        "offModeDescription": "Removido das suas listas e oculto ao atribuir tarefas.",
         "webhookModeDescription": "Um receptor de webhook operado por você pode receber o trabalho deste agente assim que ele aparece. O {sdk} é um executor de agentes (fila, reivindicar, liberar) e um cliente REST tipado, não um receptor de webhook. Este modo exige seu próprio receptor de webhook; as configurações abaixo definem a entrega. Para uma configuração guiada com MCP e skill de fila, escolha {nativeHarness} e siga as receitas de {agentLoops}.",
         "customAgentsDescription": "Agentes que você cria e executa."
       },

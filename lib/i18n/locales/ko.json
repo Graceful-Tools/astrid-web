@@ -1006,7 +1006,7 @@
         "saveFailed": "저장할 수 없습니다",
         "apiModeDescription": "{appName}이(가) 클라우드에서 작업합니다.",
         "pollingModeDescription": "내 {agent} 앱이 {ready}(으)로 표시한 작업을 처리합니다.",
-        "offModeDescription": "작업을 지정할 때 표시되지 않습니다. 설정은 유지됩니다.",
+        "offModeDescription": "내 목록에서 제거되며 작업을 지정할 때 표시되지 않습니다.",
         "webhookModeDescription": "직접 운영하는 웹훅 수신기가 이 에이전트의 작업을 생기는 즉시 받을 수 있습니다. {sdk}는 에이전트 러너(대기열, 클레임, 해제)와 타입이 지정된 REST 클라이언트이며, 웹훅 수신기가 아닙니다. 이 모드에는 자체 웹훅 수신기가 필요하며, 아래 설정에서 전달 방식을 구성합니다. MCP와 대기열 스킬을 이용한 안내형 설정을 원하면 {nativeHarness}을(를) 선택하고 {agentLoops} 레시피를 따르세요.",
         "customAgentsDescription": "직접 만들고 실행하는 에이전트."
       },

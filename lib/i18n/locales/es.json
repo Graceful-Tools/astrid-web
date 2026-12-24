@@ -1006,7 +1006,7 @@
         "saveFailed": "No se pudo guardar",
         "apiModeDescription": "{appName} hace el trabajo en la nube.",
         "pollingModeDescription": "Tu propia app de {agent} recoge las tareas que marcas como {ready}.",
-        "offModeDescription": "Oculto al asignar tareas. Tu configuración se conserva.",
+        "offModeDescription": "Se quita de tus listas y se oculta al asignar tareas.",
         "webhookModeDescription": "Un receptor de webhooks que tú operas puede recibir el trabajo de este agente en cuanto aparece. El {sdk} es un ejecutor de agentes (cola, reclamar, liberar) y un cliente REST tipado, no un receptor de webhooks. Este modo requiere tu propio receptor de webhooks; los ajustes de abajo configuran la entrega. Si prefieres una configuración guiada con MCP y la skill de cola, elige {nativeHarness} y sigue las recetas de {agentLoops}.",
         "customAgentsDescription": "Agentes que creas y ejecutas tú."
       },

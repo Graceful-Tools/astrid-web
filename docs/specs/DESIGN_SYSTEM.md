@@ -508,8 +508,9 @@ One row, top to bottom:
    **{appName} runs it**, **Off** (ADEV-1221). One tap stores it. An agent with no server-side
    executor shows two. Re-selecting changes nothing, so an agent on a webhook server stays on it.
 4. **One line** for the selected choice, and no other explainer: "Your own {agent} app picks up
-   tasks you mark Ready." / "{appName} does the work in the cloud." / "Hidden when you assign
-   tasks. Your settings are kept."
+   tasks you mark Ready." / "{appName} does the work in the cloud." / "Removed from your
+   lists and hidden when you assign tasks." Off also takes the agent out of every list you own, and
+   turning it back on does not re-add it (ADEV-1184, ADEV-1225); iPhone and Mac use the same words.
 5. **Last seen**: "Last seen {date}", only once it has been seen.
 6. **Tasks while not connected**, only when above zero and the agent is Not connected:
    "N tasks assigned while not connected", `warning-ink`.

@@ -1006,7 +1006,7 @@
         "saveFailed": "Could not save",
         "apiModeDescription": "{appName} does the work in the cloud.",
         "pollingModeDescription": "Your own {agent} app picks up tasks you mark {ready}.",
-        "offModeDescription": "Hidden when you assign tasks. Your settings are kept.",
+        "offModeDescription": "Removed from your lists and hidden when you assign tasks.",
         "webhookModeDescription": "A webhook receiver you operate can receive this agent's work as it appears. The {sdk} is an agent runner (queue, claim, release) and a typed REST client, not a webhook receiver. This mode requires your own webhook receiver; the settings below configure delivery. For a guided MCP + queue-skill setup instead, choose {nativeHarness} and follow the {agentLoops} recipes.",
         "customAgentsDescription": "Agents you build and run yourself."
       },

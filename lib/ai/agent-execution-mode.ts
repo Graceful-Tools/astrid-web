@@ -319,16 +319,22 @@ export async function setAgentExecutionMode(
     throw new Error(`${mailbox} runs in your own harness; it has no API mode.`)
   }
 
-  const user = await prisma.user.findUnique({
-    where: { id: userId },
-    select: { mcpSettings: true },
-  })
-  const settings = parseUserAIConfig(user?.mcpSettings, MCPSettingsSchema, 'agent-execution-mode')
-  const agentModes = { ...(settings.agentModes ?? {}), [mailbox]: mode }
+  // The whole blob is rewritten, so two overlapping saves would each start from the
+  // same read and the later write would drop the earlier one (ADEV-1225). The row
+  // lock makes the second save read what the first wrote.
+  await prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`
+    const user = await tx.user.findUnique({
+      where: { id: userId },
+      select: { mcpSettings: true },
+    })
+    const settings = parseUserAIConfig(user?.mcpSettings, MCPSettingsSchema, 'agent-execution-mode')
+    const agentModes = { ...(settings.agentModes ?? {}), [mailbox]: mode }
 
-  await prisma.user.update({
-    where: { id: userId },
-    data: { mcpSettings: JSON.stringify({ ...settings, agentModes }) },
+    await tx.user.update({
+      where: { id: userId },
+      data: { mcpSettings: JSON.stringify({ ...settings, agentModes }) },
+    })
   })
 
   return getAgentExecutionModes(userId)

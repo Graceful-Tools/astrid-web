@@ -359,6 +359,8 @@ describe('setAgentExecutionMode (task 42349da6)', () => {
       mcpSettings = data.mcpSettings
       return {}
     })
+    ;(mockPrisma as unknown as Record<string, unknown>).$transaction = (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ user: mockPrisma.user, $queryRaw: async () => [] })
   })
 
   const saved = () => JSON.parse(mcpSettings)
@@ -390,5 +392,44 @@ describe('setAgentExecutionMode (task 42349da6)', () => {
   it('rejects a mailbox that is not an agent at all', async () => {
     await expect(setAgentExecutionMode('user-1', 'nobody', 'polling')).rejects.toThrow('Unknown agent')
     expect(mockPrisma.user.update).not.toHaveBeenCalled()
+  })
+})
+
+describe('setAgentExecutionMode overlapping saves (ADEV-1225)', () => {
+  it('ADEV-1225: two quick saves for different agents both land', async () => {
+    let mcpSettings = '{}'
+    const tick = () => new Promise(resolve => setTimeout(resolve, 5))
+    const userOps = {
+      findUnique: async () => {
+        const snapshot = mcpSettings
+        await tick()
+        return { id: 'user-1', mcpSettings: snapshot }
+      },
+      update: async ({ data }: { data: { mcpSettings: string } }) => {
+        await tick()
+        mcpSettings = data.mcpSettings
+        return {}
+      },
+    }
+    // A row lock: transactions run one after another, as FOR UPDATE makes them.
+    let queue: Promise<unknown> = Promise.resolve()
+    const db = mockPrisma as unknown as Record<string, unknown>
+    const original = { user: mockPrisma.user, transaction: db.$transaction }
+    db.user = userOps
+    db.$transaction = (fn: (tx: unknown) => Promise<unknown>) => {
+      const run = queue.then(() => fn({ user: userOps, $queryRaw: async () => [] }))
+      queue = run.catch(() => undefined)
+      return run
+    }
+    try {
+      await Promise.all([
+        setAgentExecutionMode('user-1', 'gemini', 'off'),
+        setAgentExecutionMode('user-1', 'copilot', 'polling'),
+      ])
+      expect(JSON.parse(mcpSettings).agentModes).toEqual({ gemini: 'off', copilot: 'polling' })
+    } finally {
+      db.user = original.user
+      db.$transaction = original.transaction
+    }
   })
 })
