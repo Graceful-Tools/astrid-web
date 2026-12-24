@@ -15,7 +15,7 @@ async function deleteListInUi(page: Page, listId: string, name: string) {
   await gotoWithRetry(page, `/lists/${listId}`)
   await page.getByRole('button', { name: 'Admin Settings' }).click()
   const settings = page.getByRole('dialog')
-  await settings.getByRole('tab', { name: 'Admin Settings' }).click()
+  await settings.getByRole('tab', { name: 'Admin', exact: true }).click()
   await settings.getByRole('button', { name: 'Delete List' }).click()
   const confirm = page.getByTestId('list-delete-confirm')
   await expect(confirm).toContainText('All tasks in this list will remain')
