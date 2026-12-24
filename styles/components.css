@@ -151,6 +151,16 @@
   --row-padding-x: var(--astrid-layout-compact-row-padding-x);
   --row-padding-y: var(--astrid-layout-compact-row-padding-y);
 
+  /* A list or label chip on a row, and the gap above the meta line (astrid-core register DS43,
+     ADEV-1204): the Mac's with a pointer (7 and 2, no outline; core has no compact radius, so
+     web keeps its 4), the phone's and iPad's on touch. The 12-character name cut is web's own. */
+  --row-chip-padding-x: var(--astrid-layout-compact-chip-padding-x);
+  --row-chip-padding-y: var(--astrid-layout-compact-chip-padding-y);
+  --row-chip-radius: 0.25rem;
+  --row-chip-border-width: 0;
+  --row-chip-size: var(--astrid-type-compact-row-meta-size);
+  --row-meta-gap: var(--astrid-layout-compact-row-meta-gap);
+
   /* The board (astrid-core register DS34-DS36, docs/specs/DESIGN_SYSTEM.md →
      Board column, Board card, Empty column), compact with a pointer and
      comfortable on touch. Compact is one surface, so it has no wall. */
@@ -825,6 +835,12 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
     --empty-message-size: var(--astrid-type-comfortable-headline-size);
     --row-padding-x: var(--astrid-layout-comfortable-row-padding-x);
     --row-padding-y: var(--astrid-layout-comfortable-row-padding-y);
+    --row-chip-padding-x: var(--astrid-layout-comfortable-chip-padding-x);
+    --row-chip-padding-y: var(--astrid-layout-comfortable-chip-padding-y);
+    --row-chip-radius: var(--astrid-layout-comfortable-chip-radius);
+    --row-chip-border-width: var(--astrid-layout-comfortable-chip-border-width);
+    --row-chip-size: var(--astrid-type-comfortable-row-meta-size);
+    --row-meta-gap: var(--astrid-layout-comfortable-row-meta-gap);
     --board-column-min-width: var(--astrid-layout-comfortable-board-column-min-width);
     --board-column-gap: var(--astrid-layout-comfortable-board-column-gap);
     --board-column-wall: var(--astrid-layout-comfortable-board-column-wall);
@@ -909,6 +925,20 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
 .task-row-due {
   font-size: var(--row-due-size);
   line-height: 1.3;
+}
+
+/* A list or label chip on a row; the outline colour is `theme-border` on the element. */
+.task-row-chip {
+  padding: var(--row-chip-padding-y) var(--row-chip-padding-x);
+  border-radius: var(--row-chip-radius);
+  border-width: var(--row-chip-border-width);
+  border-style: solid;
+  font-size: var(--row-chip-size);
+  line-height: 1.3;
+}
+
+.task-row-meta {
+  margin-top: var(--row-meta-gap);
 }
 
 .task-title-completed {
