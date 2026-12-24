@@ -227,6 +227,8 @@ html, body {
   @apply flex flex-col;
   height: 100vh;
   height: 100dvh;
+  /* iPad: the keyboard overlays the page, so shrink the shell by its height (ADEV-1177). */
+  height: calc(100dvh - var(--keyboard-inset, 0rem));
   /* CSS custom properties for responsive layout calculations */
   --sidebar-width: 320px;
   --task-list-width: 450px; /* Wider task list for better readability */

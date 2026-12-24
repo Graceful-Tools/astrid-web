@@ -20,3 +20,33 @@ export function applyIPadKeyboardViewport(doc: Document = document): boolean {
   meta.setAttribute('content', next)
   return true
 }
+
+/** Height of the keyboard (or any overlay) covering the bottom of the layout viewport. */
+export function keyboardInsetFor(layoutHeight: number, vv: { height: number; offsetTop: number }): number {
+  return Math.max(0, Math.round(layoutHeight - vv.height - vv.offsetTop))
+}
+
+/**
+ * With the keyboard overlaying the page (above), the foot-of-column add bar sits under the keys,
+ * so iOS scrolls the whole page up to reveal it and the title bar leaves the screen (ADEV-1177).
+ * Publish the keyboard height as `--keyboard-inset` (`.app-container` shrinks by it, so only the
+ * task list gets shorter) and put the page back at the top. Returns a cleanup, or null off iPad.
+ */
+export function trackIPadKeyboardInset(win: Window = window): (() => void) | null {
+  const vv = win.visualViewport
+  if (!isIPadDevice() || !vv) return null
+  const root = win.document.documentElement
+  const update = () => {
+    const inset = keyboardInsetFor(win.innerHeight, vv)
+    root.style.setProperty('--keyboard-inset', `${inset}px`)
+    if (win.scrollY !== 0 || win.scrollX !== 0) win.scrollTo(0, 0)
+  }
+  vv.addEventListener('resize', update)
+  vv.addEventListener('scroll', update)
+  update()
+  return () => {
+    vv.removeEventListener('resize', update)
+    vv.removeEventListener('scroll', update)
+    root.style.removeProperty('--keyboard-inset')
+  }
+}
