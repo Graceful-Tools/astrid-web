@@ -2349,6 +2349,7 @@
     },
     "listSettingsTitle": "Configuración de lista",
     "listDetailsTitle": "Detalles de la lista",
+    "adminTab": "Administración",
     "agentsTab": "Proyecto y agentes",
     "agentsSharedGoals": "Estos objetivos se comparten con las otras {count} listas de este proyecto."
   },
