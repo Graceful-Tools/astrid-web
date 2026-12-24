@@ -76,6 +76,12 @@ describe('the mobile task list never hands its scroll to the app shell (AWTD-130
   })
 })
 
+describe('the mobile task list does not scroll sideways (ADEV-1207)', () => {
+  it('clips overflow-x, so the revealed swipe action (left-full of the row) cannot drag every row left', () => {
+    expect(ruleBody('.mobile-task-list-container')).toMatch(/overflow-x:\s*hidden/)
+  })
+})
+
 describe('the app shell is not a scroll container (AWTD-1306)', () => {
   // `.app-container` was `overflow-x: hidden`, which makes it a scroll container
   // (hidden still scrolls programmatically, and computes overflow-y to auto).
