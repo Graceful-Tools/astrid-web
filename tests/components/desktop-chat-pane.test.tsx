@@ -28,7 +28,7 @@ import { SIDEBAR_COLLAPSED_KEY } from '@/hooks/task-manager/useSidebarCollapsed'
 // The header's one control that reopens a hidden pane: the view rotator's messages step (ADEV-1009).
 const MessagesRotator = () => (
   <ListHeaderControls surface="systemList" access={{ canManage: true }} hasBoard={false} boardMode={false} isSearching={false}
-    filtersOn={false} onCopy={vi.fn()} onOpenSettings={vi.fn()} onOpenSortFilters={vi.fn()} />
+    onCopy={vi.fn()} onOpenSettings={vi.fn()} onOpenSortFilters={vi.fn()} />
 )
 
 const renderPane =(props: Partial<React.ComponentProps<typeof DesktopChatPane>> = {}) =>

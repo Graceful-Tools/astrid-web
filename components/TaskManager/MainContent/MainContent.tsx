@@ -598,7 +598,7 @@ export function MainContent({
                     {/* Which controls, in what order, is core's `surfaceHeader` (ADEV-952, ADEV-997, ADEV-1009); a named list has one gear, filters on or not (ADEV-1185) */}
                     <ListHeaderControls surface="list" {...headerControlProps} list={currentList as never}
                       access={{ canManage: canEditListSettingsMemo(currentList), member: Boolean(currentUserId) && hasExplicitListRole({ id: currentUserId! }, currentList as never), public: currentList.privacy === 'PUBLIC', featured: isViewingFromFeatured }}
-                      filtersOn={newFilterState.hasActiveFilters} onCopy={() => void handleCopyList(currentList.id)}
+                      onCopy={() => void handleCopyList(currentList.id)}
                       onOpenSettings={() => setShowSettingsPopover(selectedListId)} onOpenSortFilters={() => setShowSortFiltersFor(selectedListId)} />
                   </div>
                 )
@@ -614,7 +614,7 @@ export function MainContent({
                   <p className="theme-text-muted text-sm truncate">{getSelectedListInfo().description}</p>
                 </div>
                 {/* System list: the funnel is sort and filters (core's `surfaceHeader` says so, ADEV-952); the fixed popover is that panel (AWTD-1356) */}
-                <ListHeaderControls surface="systemList" {...headerControlProps} access={{ canManage: true }} filtersOn={false} onCopy={() => {}}
+                <ListHeaderControls surface="systemList" {...headerControlProps} access={{ canManage: true }} onCopy={() => {}}
                   onOpenSettings={() => setShowSettingsPopover(selectedListId)} onOpenSortFilters={() => setShowSettingsPopover(selectedListId)} />
               </div>
             )}

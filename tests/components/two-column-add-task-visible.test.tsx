@@ -254,7 +254,6 @@ describe('desktop list header controls (AWTD-1167, AWTD-1168)', () => {
     const titleRow = container.querySelector('h1')!.closest('.flex.items-center')!
     expect(titleRow.querySelector('[data-sort-filters-button]')).toBeNull()
     const gear = titleRow.querySelector('[data-settings-button]')!
-    expect(gear).toHaveAttribute('aria-description', 'Filters are on')
 
     fireEvent.click(gear)
 

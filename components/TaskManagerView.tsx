@@ -748,7 +748,6 @@ const TaskManagerView = memo(function TaskManagerView({
           handleMobileSearchKeyDown={handleMobileSearchKeyDown}
           onSearchChange={setSearchValue}
           setShowSettingsPopover={setShowSettingsPopover}
-          filtersOn={newFilterState.hasActiveFilters}
           onShowKeyboardShortcuts={handleShowHotkeyMenu}
           isTaskDragActive={Boolean(activeDragTaskId)}
           onHamburgerDragHover={handleHamburgerDragHover}

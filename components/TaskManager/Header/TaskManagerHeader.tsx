@@ -50,8 +50,6 @@ interface TaskManagerHeaderProps {
   handleMobileSearchKeyDown: (e: React.KeyboardEvent) => void
   onSearchChange: (value: string) => void
   setShowSettingsPopover: (listId: string) => void
-  /** Filters are on: said to a screen reader on the gear, which stays the gear (ADEV-1185). */
-  filtersOn?: boolean
   onShowKeyboardShortcuts: () => void
   isTaskDragActive?: boolean
   onHamburgerDragHover?: () => void
@@ -94,7 +92,6 @@ export function TaskManagerHeader({
   handleMobileSearchKeyDown,
   onSearchChange,
   setShowSettingsPopover,
-  filtersOn = false,
   onShowKeyboardShortcuts,
   isTaskDragActive = false,
   onHamburgerDragHover,
@@ -446,8 +443,8 @@ export function TaskManagerHeader({
               </>
             )}
 
-            {/* One gear on a named list, no funnel (ADEV-997). It stays the gear while filters are on, as on
-                iPhone (ADEV-1165): the funnel it became had no way to Members or Admin (ADEV-1185). */}
+            {/* One gear on a named list, no funnel (ADEV-997). Filters never change it: the header is not even
+                told about them, so they cannot hide Members or Admin (ADEV-1185). */}
             {!projectName && activeView === 'list' && selectedListId && canAccessSettings && (
               <Button
                 variant="ghost"
@@ -464,7 +461,6 @@ export function TaskManagerHeader({
                 data-settings-button="true"
                 // Icon-only, so it needs a name — the desktop gear's (AWTD-1425).
                 aria-label={isSystemList ? t('listSettings.sortAndFilters') : t('listSettings.adminSettings')}
-                aria-description={filtersOn && !isSystemList ? t('listSettings.filtersOn') : undefined}
                 title={isSystemList ? t('listSettings.sortAndFilters') : t('listSettings.adminSettings')}
               >
                 {isSystemList ? (

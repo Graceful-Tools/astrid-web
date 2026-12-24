@@ -61,11 +61,11 @@ const iconButton = "theme-text-muted hover:theme-text-primary header-control p-0
  * The list's own settings — shared with everyone who can see the list. A project's header uses the
  * same gear with its own label (ADEV-832).
  *
- * It stays the gear while filters are on, as on iPhone (ADEV-1165), and says so to a screen reader:
- * the funnel it used to become led only to Sort & Filters, so a list saved with any filter shut its
- * owner out of Members and Admin (ADEV-1185). List Settings links to Sort & Filters.
+ * It depends on who is looking and never on filters: it takes no filter state (ADEV-1185). It used to
+ * become a funnel that led only to Sort & Filters, so a list saved with any filter shut its owner
+ * out of Members and Admin. List Settings links to Sort & Filters.
  */
-export function ListSettingsButton({ onOpen, label, testId, filtersOn = false, ...visibility }: ListControlsVisibility & { onOpen: () => void; label?: string; testId?: string; filtersOn?: boolean }) {
+export function ListSettingsButton({ onOpen, label, testId, ...visibility }: ListControlsVisibility & { onOpen: () => void; label?: string; testId?: string }) {
   const { t } = useTranslations()
   if (!canUseListControls(visibility)) return null
   const name = label ?? t('listSettings.adminSettings')
@@ -82,7 +82,6 @@ export function ListSettingsButton({ onOpen, label, testId, filtersOn = false, .
       data-settings-button="true"
       data-testid={testId}
       aria-label={name}
-      aria-description={filtersOn ? t('listSettings.filtersOn') : undefined}
       title={name}
     >
       <Settings className="w-4 h-4" />
@@ -197,7 +196,6 @@ export interface ListHeaderControlsProps {
   /** Props the gear and funnel need, for the list being viewed. */
   list?: ListControlsVisibility['list']
   currentUserId?: string | null
-  filtersOn: boolean
   onCopy: () => void
   onOpenSettings: () => void
   onOpenSortFilters: () => void
@@ -257,9 +255,9 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
         )
       }
       case 'funnel':
-        return <ListSortFiltersButton key="funnel" filtersOn={props.filtersOn} onOpen={props.onOpenSortFilters} />
+        return <ListSortFiltersButton key="funnel" onOpen={props.onOpenSortFilters} />
       case 'gear':
-        return <ListSettingsButton key="gear" filtersOn={props.filtersOn} {...visibility} onOpen={props.onOpenSettings} />
+        return <ListSettingsButton key="gear" {...visibility} onOpen={props.onOpenSettings} />
       default:
         return null
     }

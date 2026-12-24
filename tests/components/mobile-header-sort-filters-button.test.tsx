@@ -16,6 +16,8 @@
  * tests/components/two-column-add-task-visible.test.tsx.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { buildTaskList } from '../fixtures/domain'
 import { row } from '../fixtures/prisma-rows'
@@ -79,17 +81,14 @@ describe('narrow list header: one gear, no funnel (ADEV-997)', () => {
     expect(setShowSettingsPopover).toHaveBeenCalledWith('list-1')
   })
 
-  it('ADEV-1185: the gear still opens List Settings while filters are on', () => {
-    // The funnel that replaced it led only to Sort & Filters, so a list saved with any filter
-    // ("Show: Incomplete" was enough) shut its owner out of Members and Admin.
-    const setShowSettingsPopover = vi.fn()
-    render(<TaskManagerHeader {...props} filtersOn setShowSettingsPopover={setShowSettingsPopover} />)
-
-    expect(funnel()).toBeNull()
-    expect(gear()).toHaveAttribute('aria-label', 'Admin Settings')
-    expect(gear()).toHaveAttribute('aria-description', 'Filters are on')
-    fireEvent.click(gear()!)
-    expect(setShowSettingsPopover).toHaveBeenCalledWith('list-1')
+  it('ADEV-1185: the phone gear is never told about filters, so they cannot hide admin options', () => {
+    // A list saved as "Show: Incomplete" counted as filtered, and the gear became a funnel with no
+    // way to Members or Admin, even for the list's owner.
+    const read = (file: string) => readFileSync(join(process.cwd(), 'components', file), 'utf8')
+    const mount = read('TaskManagerView.tsx').match(/<TaskManagerHeader\b[\s\S]*?\n\s*\/>/)?.[0]
+    expect(mount).toContain('setShowSettingsPopover')
+    // The My Tasks title still gets its own two filters to name them; nothing says "filters are on".
+    expect(mount).not.toMatch(/filtersOn|hasActiveFilters/)
   })
 
   it('adds no second funnel to a system list, whose one button is already one', () => {
