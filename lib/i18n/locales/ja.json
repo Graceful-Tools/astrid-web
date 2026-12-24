@@ -2916,7 +2916,7 @@
   "chat": {
     "inputPlaceholder": "リストにメッセージ...",
     "empty": "まだメッセージはありません",
-    "emptyHint": "会話を始めましょう！",
+    "emptyHint": "会話を始めるか、@でAIエージェントにメンションしましょう",
     "loadFailed": "チャットを読み込めませんでした",
     "openChat": "チャットを開く",
     "showTasks": "タスクを表示",

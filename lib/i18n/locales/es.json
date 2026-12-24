@@ -2916,7 +2916,7 @@
   "chat": {
     "inputPlaceholder": "Mensaje a la lista...",
     "empty": "Aún no hay mensajes",
-    "emptyHint": "¡Inicia la conversación!",
+    "emptyHint": "Inicia una conversación o menciona con @ a un agente de IA",
     "loadFailed": "No se pudo cargar el chat",
     "openChat": "Abrir chat",
     "showTasks": "Mostrar tareas",
