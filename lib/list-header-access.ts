@@ -13,10 +13,14 @@ type List = NonNullable<Parameters<typeof canEditListSettings>[0]>
 export type ListHeaderAccess = Pick<SurfaceHeaderInput, "canManage" | "member" | "public" | "featured">
 
 export function listHeaderAccess(list: List, userId?: string | null, featured = false): ListHeaderAccess {
+  const member = Boolean(userId) && hasExplicitListRole({ id: userId! }, list)
   return {
     canManage: canEditListSettings(list, userId),
-    member: Boolean(userId) && hasExplicitListRole({ id: userId! }, list),
-    public: list.privacy === "PUBLIC",
+    member,
+    // Core's word for a passer-by is "public list, no role". A private list can also be open without
+    // one (a GitHub label's list, a read-only seat), and that person is a passer-by too: only an
+    // owner, admin or member sees list settings, as on iPhone (`ListPermissions.canOpenSettings`).
+    public: list.privacy === "PUBLIC" || !member,
     featured,
   }
 }

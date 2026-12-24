@@ -20,13 +20,13 @@ vi.mock('@/hooks/useMyTasksPreferences', () => ({
 
 const noop = () => {}
 const ME = 'me'
-const listFor = (role: 'owner' | 'admin' | 'member' | null, privacy: 'PRIVATE' | 'PUBLIC') =>
+const listFor = (role: 'owner' | 'admin' | 'member' | 'viewer' | null, privacy: 'PRIVATE' | 'PUBLIC') =>
   buildTaskList({
     id: 'list-1',
     name: 'Health',
     privacy,
     ownerId: role === 'owner' ? ME : 'someone-else',
-    listMembers: role === 'admin' || role === 'member' ? [row({ userId: ME, role })] : [],
+    listMembers: role && role !== 'owner' ? [row({ userId: ME, role })] : [],
   })
 
 const gearIn = (container: HTMLElement) => Boolean(container.querySelector('[data-settings-button]'))
@@ -67,6 +67,10 @@ describe('ADEV-1196: one rule for the list gear', () => {
     ['admin of a public list', ['admin', 'PUBLIC'], false, true],
     ['member of a public list', ['member', 'PUBLIC'], false, true],
     ['passer-by on a public list', [null, 'PUBLIC'], false, false],
+    // Jon, 2026-12-24: someone who is not a member does not see list settings. A private list can be
+    // open without a role (a GitHub label's list, seen through a task that carries the label).
+    ['non-member with a private list open', [null, 'PRIVATE'], false, false],
+    ['read-only viewer of a private list', ['viewer', 'PRIVATE'], false, false],
     ['anyone browsing from Featured', ['owner', 'PUBLIC'], true, false],
   ]
 
