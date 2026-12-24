@@ -1,12 +1,12 @@
 "use client"
 
 /**
- * The desktop list header's controls, and the rule about who may see them.
+ * The desktop list header's controls. Who may see them is core's `surfaceHeader` (ADEV-1196).
  *
  * Extracted from MainContent when Sort & Filters gained its own button
  * (task aa4e7eb0) and the file went past its size budget. The oversized-files
  * ratchet asks for the next piece to come out rather than the number to go up,
- * and this is a real seam: self-contained controls with one visibility rule.
+ * and this is a real seam: self-contained controls.
  *
  * **Two buttons, because they are two different things.** The funnel is YOUR
  * view of this list — sort and filters are per-user now — and the gear is the
@@ -24,33 +24,14 @@
 
 import { Button } from "@/components/ui/button"
 import { Copy, Filter, KanbanSquare, ListChecks, MessageCircle, Settings } from "lucide-react"
-import { canUserManageList } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
 import { surfaceHeaderControls, type SurfaceHeaderControl } from "@/lib/surface-header"
+import type { ListHeaderAccess } from "@/lib/list-header-access"
 import { nextHeaderSegment, type HeaderToggleSegment } from "@/lib/header-view-toggle"
 import { TaskViewToggle } from "../Header/TaskViewToggle"
 import { SidebarToggleButton } from "../Sidebar/SidebarToggleButton"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
 import { useChatPaneCollapsed, setChatPaneCollapsed } from "@/hooks/task-manager/useChatPaneCollapsed"
-
-export interface ListControlsVisibility {
-  /** The list being viewed, for the public-list visibility rule below. */
-  list: { privacy?: string } | null | undefined
-  currentUserId?: string | null
-  /** Browsing someone else's featured list — read-only, so neither control applies. */
-  isViewingFromFeatured?: boolean
-}
-
-/**
- * Featured browsing is read-only whoever you are; a public list you do not
- * administer offers neither control to a passer-by.
- */
-export function canUseListControls({ list, currentUserId, isViewingFromFeatured }: ListControlsVisibility): boolean {
-  if (isViewingFromFeatured) return false
-  const isPublicList = list?.privacy === "PUBLIC"
-  const isUserOwnerOrAdmin = !!currentUserId && canUserManageList({ id: currentUserId }, list as never)
-  return !(isPublicList && !isUserOwnerOrAdmin)
-}
 
 // stopPropagation on the handlers: the header row is itself clickable, and
 // without it opening a panel also triggers the row.
@@ -61,13 +42,13 @@ const iconButton = "theme-text-muted hover:theme-text-primary header-control p-0
  * The list's own settings — shared with everyone who can see the list. A project's header uses the
  * same gear with its own label (ADEV-832).
  *
- * It depends on who is looking and never on filters: it takes no filter state (ADEV-1185). It used to
+ * Whether to draw it is the caller's answer from core, about who is looking (ADEV-1196), and never
+ * about filters: it takes no filter state (ADEV-1185). It used to
  * become a funnel that led only to Sort & Filters, so a list saved with any filter shut its owner
  * out of Members and Admin. List Settings links to Sort & Filters.
  */
-export function ListSettingsButton({ onOpen, label, testId, ...visibility }: ListControlsVisibility & { onOpen: () => void; label?: string; testId?: string }) {
+export function ListSettingsButton({ onOpen, label, testId }: { onOpen: () => void; label?: string; testId?: string }) {
   const { t } = useTranslations()
-  if (!canUseListControls(visibility)) return null
   const name = label ?? t('listSettings.adminSettings')
   return (
     <Button
@@ -103,12 +84,10 @@ export function ListSettingsButton({ onOpen, label, testId, ...visibility }: Lis
  * Still a separate control from the gear, and that seam has not moved: sort and
  * filters are PER-USER state (lib/list-view-preferences.ts), while List Settings
  * changes the list for everyone who can see it (task aa4e7eb0).
- *
- * System lists pass no visibility (always shown).
+
  */
-export function ListSortFiltersButton({ onOpen, filtersOn = false, ...visibility }: Partial<ListControlsVisibility> & { onOpen: () => void; filtersOn?: boolean }) {
+export function ListSortFiltersButton({ onOpen, filtersOn = false }: { onOpen: () => void; filtersOn?: boolean }) {
   const { t } = useTranslations()
-  if (visibility.list !== undefined && !canUseListControls(visibility as ListControlsVisibility)) return null
   return (
     <Button
       variant="ghost"
@@ -186,16 +165,13 @@ function ShowMessagesButton() {
 export interface ListHeaderControlsProps {
   surface: 'list' | 'systemList'
   /** Who is looking, for core's read-only rule. */
-  access: { canManage: boolean; member?: boolean; public?: boolean; featured?: boolean }
+  access: ListHeaderAccess
   hasBoard: boolean
   /** The list's board is the view now. */
   boardMode: boolean
   /** A search hides the view switch and full screen, as the picker it replaces did. */
   isSearching: boolean
   onViewModeChange?: (mode: 'list' | 'board') => void
-  /** Props the gear and funnel need, for the list being viewed. */
-  list?: ListControlsVisibility['list']
-  currentUserId?: string | null
   onCopy: () => void
   onOpenSettings: () => void
   onOpenSortFilters: () => void
@@ -226,7 +202,6 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
     // Messages are not a view (ADEV-1160): core still offers the switch while the pane is hidden,
     // but the rotator only steps between list and board, so with no board it has nothing to switch.
     .filter(control => control.id !== 'viewSwitch' || hasBoard)
-  const visibility = { list: props.list, currentUserId: props.currentUserId, isViewingFromFeatured: access.featured }
 
   const draw = (control: SurfaceHeaderControl) => {
     switch (control.id) {
@@ -257,7 +232,7 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
       case 'funnel':
         return <ListSortFiltersButton key="funnel" onOpen={props.onOpenSortFilters} />
       case 'gear':
-        return <ListSettingsButton key="gear" {...visibility} onOpen={props.onOpenSettings} />
+        return <ListSettingsButton key="gear" onOpen={props.onOpenSettings} />
       default:
         return null
     }
