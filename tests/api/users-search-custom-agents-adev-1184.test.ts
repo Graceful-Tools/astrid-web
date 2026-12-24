@@ -1,0 +1,75 @@
+/**
+ * ADEV-1184: the assignee picker offered every user's Custom Agents (matched by the
+ * address suffix), including ones the viewer never registered. Only the viewer's own
+ * Custom Agents may be offered.
+ */
+import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { NextRequest } from 'next/server'
+
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    user: { findMany: vi.fn(), findUnique: vi.fn() },
+    taskList: { findMany: vi.fn() },
+    task: { findFirst: vi.fn(), findUnique: vi.fn() },
+    session: { findUnique: vi.fn() },
+  },
+}))
+vi.mock('@/lib/api-auth-middleware', () => {
+  class UnauthorizedError extends Error {}
+  class ForbiddenError extends Error {}
+  return {
+    authenticateAPI: vi.fn(), requireScopes: vi.fn(),
+    getDeprecationWarning: vi.fn(() => null), UnauthorizedError, ForbiddenError,
+  }
+})
+vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: vi.fn() }))
+vi.mock('@/lib/ai/assignable-agents', () => ({
+  getAssignableAgentEmails: () => [],
+  getKeyedAgentEmails: () => [],
+  getOfferableAgentEmails: vi.fn(async () => ['claude@astrid.cc']),
+  getNotConnectedAgentEmails: vi.fn(async () => []),
+}))
+vi.mock('@/lib/ai/ensure-agent-user', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/lib/ai/ensure-agent-user')>()),
+  ensureOfferedAgentUsers: vi.fn(),
+}))
+vi.mock('@/lib/ai-agent-utils', () => ({ isCodingAgent: () => false }))
+vi.mock('@/lib/api-key-cache', () => ({ hasValidApiKey: vi.fn(async () => false) }))
+
+import { GET } from '@/app/api/v1/users/search/route'
+import { prisma } from '@/lib/prisma'
+import { authenticateAPI } from '@/lib/api-auth-middleware'
+
+const mockPrisma = vi.mocked(prisma, true)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  vi.mocked(authenticateAPI).mockResolvedValue({
+    userId: 'user-1', source: 'oauth', scopes: ['user:read'], isAIAgent: false,
+    user: { id: 'user-1', email: 'u@example.com', name: 'U', isAIAgent: false },
+  } as never)
+  mockPrisma.taskList.findMany.mockResolvedValue([] as never)
+  mockPrisma.user.findUnique.mockResolvedValue({ id: 'user-1', name: 'U', email: 'u@example.com', image: null } as never)
+  mockPrisma.user.findMany.mockImplementation((async (args: { where: unknown }) => {
+    const where = JSON.stringify(args.where)
+    // listMyCustomAgentUsers: only "mine" was registered by the viewer.
+    if (where.includes('openclaw_worker')) {
+      return [
+        { id: 'mine', email: 'mine@x', name: 'Mine', image: null, createdAt: null, aiAgentConfig: JSON.stringify({ registeredBy: 'user-1' }) },
+        { id: 'theirs', email: 'theirs@x', name: 'Theirs', image: null, createdAt: null, aiAgentConfig: JSON.stringify({ registeredBy: 'someone-else' }) },
+      ]
+    }
+    return []
+  }) as never)
+})
+
+describe('GET /api/v1/users/search custom agents (ADEV-1184)', () => {
+  it('offers only Custom Agents the viewer registered, never by address suffix', async () => {
+    await GET(new NextRequest('http://localhost/api/v1/users/search?includeAIAgents=true'))
+    const offerQuery = mockPrisma.user.findMany.mock.calls
+      .map(([args]) => JSON.stringify((args as { where: unknown }).where))
+      .find(w => w.includes('claude@astrid.cc'))!
+    expect(offerQuery).toContain('"id":{"in":["mine"]}')
+    expect(offerQuery).not.toContain('endsWith')
+  })
+})
