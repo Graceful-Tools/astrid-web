@@ -173,7 +173,10 @@ describe('AWTD-1601 keys that were English in every locale', () => {
     'projectMode.requestDialogBody',
     'projectMode.requestDialogSubmit',
     'projectMode.requestFailed',
-    'settingsPages.apiAccess.clientGuide.dcrNote',
+    // The page's own words, translated on iPhone long before web (ADEV-1221).
+    'settingsPages.agentsConnections.flows.add.button',
+    'settingsPages.agentsConnections.flows.connect',
+    'settingsPages.agentsConnections.notConnected',
     'settingsPages.appearancePage.theme.ocean',
     'listSettings.admin.readyStatus',
   ]

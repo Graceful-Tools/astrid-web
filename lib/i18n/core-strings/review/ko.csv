@@ -26,7 +26,6 @@ reminders.ui.overdue,conflict,Overdue,기한 지남,기한 초과 ‖ 기한 지
 reminderSettings.push.statusEnabled,conflict,Enabled,활성화됨,사용 중 ‖ 활성화됨,mac.enabled settings.agents.webhook.enabled,
 repeating.editor.repeatOnDays,differ,Repeat on these days,반복할 요일,다음 요일에 반복,repeating.repeat_on_days,
 repeating.editor.sameWeekday,differ,Same weekday and week of month,매월 같은 주의 같은 요일,매월 같은 요일과 주,repeating.same_weekday_monthly,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,OAuth + REST + SSE로 직접 운영하는 에이전트,OAuth + REST + SSE로 직접 운영하는 에이전트 ‖ 나만의 AI 에이전트 연결,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.aiAgents.webhook.enabledLabel,conflict,Enabled,사용,사용 중 ‖ 활성화됨,mac.enabled settings.agents.webhook.enabled,
 settingsPages.appearancePage.subtasks.underParent,differ,Inside parent task only,상위 작업 안에서만,상위 작업 안에만 표시,settings.subtasks.under_parent,
 settingsPages.contacts.dangerZone,conflict,Danger Zone,위험 영역,위험 구역 ‖ 위험 영역,list.danger_zone messages.danger_zone settings.account.danger_zone,

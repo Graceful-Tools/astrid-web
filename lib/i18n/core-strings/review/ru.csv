@@ -33,7 +33,6 @@ reminderSettings.quietStart,conflict,Start,Начало,Запустить ‖ �
 repeating.editor.sameDate,differ,Same date every month,То же число каждого месяца,Та же дата каждый месяц,repeating.same_date_monthly,
 repeating.editor.sameWeekday,differ,Same weekday and week of month,Тот же день недели и неделя месяца,Тот же день недели,repeating.same_weekday_monthly,
 richTextInput.taskDone,conflict,Done,Готово,Готово ‖ Сделано,actions.done board.status.done done reminders.triage.done,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,"Агенты, которыми вы управляете через OAuth + REST + SSE","Агенты, которыми вы управляете через OAuth + REST + SSE ‖ Подключите своих AI-агентов",settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.aiAgents.hub.testKey,conflict,Test,Проверить,Проверить ‖ Тест,settings.agents.test_key settings.reminders.test,
 settingsPages.aiAgents.runtime.stepTest,conflict,Test,Проверка,Проверить ‖ Тест,settings.agents.test_key settings.reminders.test,
 settingsPages.apiAccess.apps.aiAgentPreset,conflict,AI Agent,ИИ-агент,ИИ-агент ‖ AI-агент,lists.ai_agent.section picker.ai_agent profile.ai_agent,

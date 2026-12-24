@@ -4,16 +4,15 @@
  * The agents section's one list: every agent, with its mailbox, whether it is
  * Connected, and how (ADEV-413, ADEV-416).
  *
- * **Connect** on a row opens the Connect an agent flow
- * (components/Settings/ConnectionFlows.tsx), which asks the one question that
- * decides everything else — who OWNS the runtime:
+ * Each row carries the one question that decides everything else, who OWNS the
+ * runtime (ADEV-1221), the same control iPhone draws:
  *
- *   Astrid runs it → the key for THAT provider, inline. Nothing else.
- *   I run it       → that tool's steps from the connection catalog.
+ *   I run it       → Connect shows that tool's steps from the connection catalog.
+ *   Astrid runs it → the key for THAT provider, on the row.
+ *   Off            → out of the assignee pickers; settings are kept.
  *
- * **Manage** (a connected row) shows what is already set up: the key, the
- * connections that work as this agent, and a way to change or turn it off. The
- * transport picker and the per-agent setup panels this replaces are gone.
+ * Opening a row (Manage) shows what is already set up: the key and the
+ * connections that work as this agent.
  *
  * Ownership is presentation only: storage and dispatch keep the explicit
  * four-state mode (`api | polling | webhook | off`, lib/ai/agent-execution-mode.ts)
@@ -37,7 +36,6 @@ import { useUnconnectedAgentTaskCounts } from '@/hooks/use-unconnected-agent-tas
 import { RichMessage } from '@/components/shared/RichMessage'
 import { BRAND } from '@/lib/brand/config'
 import { LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
-import { CAPABILITIES } from '@/lib/brand/capabilities'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -58,7 +56,6 @@ import {
 } from '@/lib/connections/agent-row-connections'
 import type { V1Connection } from '@/lib/api-contracts/v1-ios-shapes'
 import { Bot, Check, ChevronDown, ChevronUp, Loader2 } from "lucide-react"
-import Link from 'next/link'
 import { toast } from '@/hooks/use-toast'
 import { apiPut } from '@/lib/api'
 
@@ -125,8 +122,6 @@ function isHarnessOnly(row: AgentRowConfig): boolean {
 /** Who operates the runtime. Derived from the stored mode, never stored itself. */
 type Ownership = 'astrid' | 'self' | 'off'
 
-// The first two labels are the keys the page intro names the flow's choices with,
-// so the sentence and the choice read the same in every locale.
 const OWNERSHIP_LABEL_KEY: Record<Ownership, string> = {
   astrid: 'settingsPages.aiAgents.yourAgents.astridRuns',
   self: 'settingsPages.aiAgents.yourAgents.selfRuns',
@@ -137,6 +132,55 @@ function ownershipOf(mode: Mode): Ownership {
   if (mode === 'api') return 'astrid'
   if (mode === 'off') return 'off'
   return 'self'
+}
+
+/** iPhone's order. */
+const OWNERSHIPS: readonly Ownership[] = ['self', 'astrid', 'off']
+
+/** One short line for the selected choice; the control itself says the rest. */
+const OWNERSHIP_LINE_KEY: Record<Ownership, string> = {
+  astrid: 'settingsPages.aiAgents.hub.apiModeDescription',
+  self: 'settingsPages.aiAgents.hub.pollingModeDescription',
+  off: 'settingsPages.aiAgents.hub.offModeDescription',
+}
+
+/** The three-way choice on every row: I run it, Astrid runs it, Off. */
+function OwnershipControl({
+  label,
+  options,
+  value,
+  disabled,
+  onSelect,
+}: {
+  label: string
+  options: readonly Ownership[]
+  value: Ownership
+  disabled: boolean
+  onSelect: (ownership: Ownership) => void
+}) {
+  const { t } = useTranslations()
+  return (
+    <div role="radiogroup" aria-label={label} className="flex w-full gap-1 rounded-lg theme-bg-tertiary p-1 sm:w-fit">
+      {options.map(option => (
+        <button
+          key={option}
+          type="button"
+          role="radio"
+          aria-checked={option === value}
+          disabled={disabled}
+          onClick={() => {
+            // Re-selecting changes nothing: an agent on a webhook server stays on it.
+            if (option !== value) onSelect(option)
+          }}
+          className={`min-h-9 flex-auto whitespace-nowrap rounded-md px-2 py-1 text-sm transition-colors sm:flex-none sm:px-3 ${
+            option === value ? 'theme-bg-primary font-medium theme-text-primary shadow-sm' : 'theme-text-muted'
+          }`}
+        >
+          {t(OWNERSHIP_LABEL_KEY[option])}
+        </button>
+      ))}
+    </div>
+  )
 }
 
 /** The hub with its own connections fetch, for a caller that has no shared one. */
@@ -162,7 +206,7 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
   const [savingMode, setSavingMode] = useState<string | null>(null)
   const [expanded, setExpanded] = useState<string | null>(null)
   const unconnectedTaskCounts = useUnconnectedAgentTaskCounts()
-  const [connecting, setConnecting] = useState<{ rowKey: string; stage: 'choose' | 'self' } | null>(null)
+  const [connecting, setConnecting] = useState<string | null>(null)
 
   const refreshCredentials = () => {
     fetch('/api/v1/users/me/ai-credentials')
@@ -206,10 +250,8 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
   })
   const rowFilter = (rowKey: string) => (connection: V1Connection) =>
     agentRowKeyForConnection(connection) === rowKey
-  const lastSeenLabel = (lastSeen: string | null) =>
-    lastSeen
-      ? t('settingsPages.agentsConnections.lastSeen', { date: new Date(lastSeen).toLocaleDateString() })
-      : t('settingsPages.agentsConnections.neverSeen')
+  const lastSeenLabel = (lastSeen: string) =>
+    t('settingsPages.agentsConnections.lastSeen', { date: new Date(lastSeen).toLocaleDateString() })
 
   const setMode = async (row: AgentRowConfig, mode: Mode) => {
     const previous = modes[row.modeMailbox]
@@ -236,18 +278,10 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
   }
 
   const rows = agentRows()
-  const connectingRow = connecting ? rows.find(row => row.key === connecting.rowKey) : undefined
+  const connectingRow = connecting ? rows.find(row => row.key === connecting) : undefined
 
   return (
     <div className="space-y-3">
-      {CAPABILITIES.integrationMcp && (
-        <div className="flex justify-end">
-          <Link href="/docs/loops" className="text-xs text-brand hover:underline">
-            {t('settingsPages.aiAgents.hub.guideLink')}
-          </Link>
-        </div>
-      )}
-
       {rows.map(row => {
         const mode = (modes[row.modeMailbox] as Mode) || 'polling'
         const ownership = ownershipOf(mode)
@@ -264,6 +298,8 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
             .reduce<string | null>((latest, at) => (at && (!latest || at > latest) ? at : latest), null),
         })
         const isOff = mode === 'off'
+        // A key Astrid still needs is asked for on the row, not behind Manage.
+        const showDetails = isExpanded || (mode === 'api' && !status.connected)
 
         return (
           <div
@@ -272,10 +308,10 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
             className={`border theme-border rounded-lg overflow-hidden ${isOff ? 'opacity-60' : ''}`}
           >
             <div
-              className="flex flex-wrap items-center justify-between gap-3 p-3 cursor-pointer"
+              className="flex items-center justify-between gap-3 p-3 cursor-pointer"
               onClick={() => setExpanded(isExpanded ? null : row.key)}
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-sm font-medium theme-text-primary">{row.label}</span>
                   <Badge
@@ -303,28 +339,22 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
                     )}
                   </div>
                 )}
-                <div className="text-xs theme-text-muted">
-                  {t(OWNERSHIP_LABEL_KEY[ownership])}
-                  {' · '}
-                  {lastSeenLabel(status.lastSeen)}
-                </div>
+                {status.lastSeen && (
+                  <div className="text-xs theme-text-muted">{lastSeenLabel(status.lastSeen)}</div>
+                )}
               </div>
 
-              <div className="flex items-center gap-2" onClick={e => e.stopPropagation()}>
+              <div className="flex shrink-0 items-center gap-2" onClick={e => e.stopPropagation()}>
                 {savingMode === row.key && <Loader2 className="w-4 h-4 animate-spin theme-text-muted" />}
                 {status.connected ? (
                   <Button variant="outline" size="sm" onClick={() => setExpanded(isExpanded ? null : row.key)}>
                     {t('settingsPages.agentsConnections.flows.manage')}
                   </Button>
-                ) : (
-                  <Button
-                    size="sm"
-                    data-testid="connect-agent-open"
-                    onClick={() => setConnecting({ rowKey: row.key, stage: 'choose' })}
-                  >
+                ) : ownership === 'self' ? (
+                  <Button size="sm" data-testid="connect-agent-open" onClick={() => setConnecting(row.key)}>
                     {t('settingsPages.agentsConnections.flows.connect')}
                   </Button>
-                )}
+                ) : null}
                 <button
                   type="button"
                   className="theme-text-muted"
@@ -336,44 +366,41 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
               </div>
             </div>
 
-            {isExpanded && (
+            <div className="space-y-2 px-3 pb-3">
+              <OwnershipControl
+                label={row.label}
+                options={isHarnessOnly(row) ? OWNERSHIPS.filter(option => option !== 'astrid') : OWNERSHIPS}
+                value={ownership}
+                disabled={savingMode === row.key}
+                onSelect={choice => setMode(row, choice === 'astrid' ? 'api' : choice === 'off' ? 'off' : 'polling')}
+              />
+              <p className="text-xs theme-text-muted">
+                {mode === 'webhook' ? (
+                  t('settingsPages.agentsConnections.flows.webhookManage')
+                ) : (
+                  <RichMessage
+                    message={t(OWNERSHIP_LINE_KEY[ownership])}
+                    values={{ agent: row.label, ready: <strong>{t('listSettings.admin.readyStatus')}</strong> }}
+                  />
+                )}
+              </p>
+            </div>
+
+            {showDetails && (
               <div className="border-t theme-border p-3 theme-bg-secondary space-y-3">
                 {mode === 'api' && (
-                  <>
-                    <p className="text-xs theme-text-muted">
-                      {t('settingsPages.aiAgents.hub.apiModeDescription')}
-                    </p>
-                    <ProviderKeyEditor
-                      row={{ ...row, service: row.service }}
-                      status={keyStatus}
-                      copilotConnected={copilotConnected}
-                      onChanged={refreshCredentials}
-                    />
-                  </>
-                )}
-
-                {mode === 'polling' && (
-                  <p className="text-xs theme-text-muted">
-                    <RichMessage
-                      message={t('settingsPages.aiAgents.hub.pollingModeDescription')}
-                      values={{ agent: row.label, ready: <strong>{t('listSettings.admin.readyStatus')}</strong> }}
-                    />
-                  </p>
-                )}
-
-                {mode === 'off' && (
-                  <p className="text-xs theme-text-muted">
-                    {t('settingsPages.aiAgents.hub.offModeDescription')}
-                  </p>
+                  <ProviderKeyEditor
+                    row={{ ...row, service: row.service }}
+                    status={keyStatus}
+                    copilotConnected={copilotConnected}
+                    onChanged={refreshCredentials}
+                  />
                 )}
 
                 {/* An agent already on a webhook runtime keeps its manager; new
                     webhook servers are made under "Something else". */}
                 {mode === 'webhook' && (
                   <>
-                    <p className="text-xs theme-text-muted">
-                      {t('settingsPages.agentsConnections.flows.webhookManage')}
-                    </p>
                     <AgentCredentialsCard preset="webhookServer" agent={row.pollMailbox} />
                     <WebhookSettingsManager />
                   </>
@@ -383,34 +410,11 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
                     page's "can access" section, so each is listed once. */}
                 <ConnectionsListView source={source} include={rowFilter(row.key)} hideWhenEmpty />
 
-                <div className="flex flex-wrap gap-2">
-                  {mode === 'polling' && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setConnecting({ rowKey: row.key, stage: 'self' })}
-                    >
-                      {t('settingsPages.agentsConnections.flows.showSteps')}
-                    </Button>
-                  )}
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => setConnecting({ rowKey: row.key, stage: 'choose' })}
-                  >
-                    {t('settingsPages.agentsConnections.flows.change')}
+                {mode === 'polling' && (
+                  <Button variant="outline" size="sm" onClick={() => setConnecting(row.key)}>
+                    {t('settingsPages.agentsConnections.flows.showSteps')}
                   </Button>
-                  {!isOff && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      disabled={savingMode === row.key}
-                      onClick={() => setMode(row, 'off')}
-                    >
-                      {t('settingsPages.agentsConnections.flows.turnOff')}
-                    </Button>
-                  )}
-                </div>
+                )}
               </div>
             )}
           </div>
@@ -423,29 +427,8 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
           onOpenChange={open => {
             if (!open) setConnecting(null)
           }}
-          agent={{
-            mailbox: connectingRow.pollMailbox,
-            service: connectingRow.service,
-            label: connectingRow.label,
-            keyPlaceholder: connectingRow.keyPlaceholder,
-            keyDocsUrl: connectingRow.keyDocsUrl,
-            oauth: connectingRow.oauth,
-          }}
-          harnessOnly={isHarnessOnly(connectingRow)}
-          initialStage={connecting?.stage}
-          keyStatus={keys[connectingRow.service]}
-          copilotConnected={copilotConnected}
-          onChoose={ownership => {
-            const current = ownershipOf((modes[connectingRow.modeMailbox] as Mode) || 'polling')
-            if (ownership === 'astrid') setMode(connectingRow, 'api')
-            // Entering "I run it" defaults to polling; an agent already on a
-            // webhook runtime keeps it.
-            else if (current !== 'self') setMode(connectingRow, 'polling')
-          }}
-          onKeyChanged={() => {
-            refreshCredentials()
-            source.reload()
-          }}
+          agent={{ mailbox: connectingRow.pollMailbox, label: connectingRow.label }}
+          onChanged={() => source.reload()}
         />
       )}
 
@@ -473,8 +456,7 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
             </div>
             <div className="text-xs theme-text-muted">
               {t('settingsPages.aiAgents.hub.customAgentsDescription')}
-              {' · '}
-              {lastSeenLabel(customStatus.lastSeen)}
+              {customStatus.lastSeen && <> · {lastSeenLabel(customStatus.lastSeen)}</>}
             </div>
           </div>
           <div className="flex items-center gap-2">

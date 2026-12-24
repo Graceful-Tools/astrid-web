@@ -3,11 +3,10 @@
  */
 
 /**
- * The agent list (ADEV-413) and its Connect an agent flow (ADEV-416): per row,
- * Connect asks the one question — "I run it" or "Astrid runs it" — and then
- * shows the answer: that tool's steps from the connection catalog, or the
- * provider key. Manage shows what is already set up. The transport picker and
- * the per-agent setup panels are gone.
+ * The agent list (ADEV-413, ADEV-1221): each row carries the choice "I run it",
+ * "Astrid runs it" or "Off". Connect shows that tool's steps from the connection
+ * catalog; a provider key is asked for on the row. Manage shows what is already
+ * set up. The transport picker and the per-agent setup panels are gone.
  *
  * The Codex row is the merged Codex/OpenAI option: its mode picks the live
  * identity (server-run → openai@, harness → codex@).
@@ -62,11 +61,16 @@ async function rowFor(mailbox: string): Promise<HTMLElement> {
   return address.closest('[data-agent-row]') as HTMLElement
 }
 
+const choose = (row: HTMLElement, name: string | RegExp) =>
+  fireEvent.click(within(row).getByRole('radio', { name }))
+
 describe('AgentHub', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     capabilities.integrationMcp = true
-    putMock.mockResolvedValue({ json: async () => ({ modes: {} }) })
+    putMock.mockImplementation(async (_url: string, body: { agent: string; mode: string }) => ({
+      json: async () => ({ modes: { ...ALL_POLLING, [body.agent]: body.mode } }),
+    }))
     mockFetches(ALL_POLLING)
   })
 
@@ -89,8 +93,9 @@ describe('AgentHub', () => {
     expect(await screen.findByText(`openai@${BRAND.agentEmailDomain}`)).toBeInTheDocument()
   })
 
-  it('links to the public coding-agent queue guide (AWTD-757)', async () => {
+  it('links to the public coding-agent queue guide from the setup steps (AWTD-757)', async () => {
     render(<AgentHub />)
+    fireEvent.click(within(await rowFor('claude')).getByTestId('connect-agent-open'))
 
     const guideLink = await screen.findByRole('link', { name: /Connect my coding agent guide/i })
     expect(guideLink).toHaveAttribute('href', '/docs/loops')
@@ -99,8 +104,9 @@ describe('AgentHub', () => {
   it('hides the coding-agent queue guide when MCP is disabled (AWTD-757)', async () => {
     capabilities.integrationMcp = false
     render(<AgentHub />)
+    fireEvent.click(within(await rowFor('claude')).getByTestId('connect-agent-open'))
 
-    expect(await screen.findByText(`claude@${BRAND.agentEmailDomain}`)).toBeInTheDocument()
+    expect(await screen.findByTestId('connect-agent-dialog')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: /Connect my coding agent guide/i })).not.toBeInTheDocument()
   })
 
@@ -116,7 +122,9 @@ describe('AgentHub — Connect an agent (ADEV-416)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     capabilities.integrationMcp = true
-    putMock.mockResolvedValue({ json: async () => ({ modes: {} }) })
+    putMock.mockImplementation(async (_url: string, body: { agent: string; mode: string }) => ({
+      json: async () => ({ modes: { ...ALL_POLLING, [body.agent]: body.mode } }),
+    }))
     mockFetches(ALL_POLLING)
   })
 
@@ -130,14 +138,15 @@ describe('AgentHub — Connect an agent (ADEV-416)', () => {
     expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
   })
 
-  it('asks one question: "I run it" or "Astrid runs it"', async () => {
+  it('offers "I run it", "Astrid runs it" and "Off" on the row, and asks for nothing else yet', async () => {
     render(<AgentHub />)
     const row = await rowFor('claude')
-    fireEvent.click(within(row).getByTestId('connect-agent-open'))
 
-    expect(await screen.findByTestId('connect-agent-self')).toHaveTextContent('I run it')
-    expect(screen.getByTestId('connect-agent-astrid')).toHaveTextContent('Astrid runs it')
-    // Nothing else is asked until the question is answered.
+    expect(within(row).getAllByRole('radio').map(el => el.textContent)).toEqual([
+      'I run it',
+      `${BRAND.appName} runs it`,
+      'Off',
+    ])
     expect(screen.queryByTestId('connection-steps')).not.toBeInTheDocument()
     expect(screen.queryByPlaceholderText('sk-ant-...')).not.toBeInTheDocument()
   })
@@ -146,8 +155,9 @@ describe('AgentHub — Connect an agent (ADEV-416)', () => {
     mockFetches({ ...ALL_POLLING, claude: 'api' })
     render(<AgentHub />)
     const row = await rowFor('claude')
-    fireEvent.click(within(row).getByTestId('connect-agent-open'))
-    fireEvent.click(await screen.findByTestId('connect-agent-self'))
+    putMock.mockResolvedValue({ json: async () => ({ modes: ALL_POLLING }) })
+    choose(row, 'I run it')
+    fireEvent.click(await within(row).findByTestId('connect-agent-open'))
 
     const steps = await screen.findByTestId('connection-steps')
     const items = within(steps).getAllByRole('listitem')
@@ -166,11 +176,9 @@ describe('AgentHub — Connect an agent (ADEV-416)', () => {
   it('"Astrid runs it" asks for the provider key and stores the api mode', async () => {
     render(<AgentHub />)
     const row = await rowFor('claude')
-    fireEvent.click(within(row).getByTestId('connect-agent-open'))
-    fireEvent.click(await screen.findByTestId('connect-agent-astrid'))
+    choose(row, `${BRAND.appName} runs it`)
 
     expect(await screen.findByPlaceholderText('sk-ant-...')).toBeInTheDocument()
-    expect(screen.getByTestId('connect-agent-key-note')).toHaveTextContent(/needs a key for Claude/)
     await waitFor(() =>
       expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', { agent: 'claude', mode: 'api' })
     )
@@ -180,17 +188,18 @@ describe('AgentHub — Connect an agent (ADEV-416)', () => {
     mockFetches(ALL_POLLING, { claude: { hasKey: true } })
     render(<AgentHub />)
     const row = await rowFor('claude')
-    fireEvent.click(within(row).getByTestId('connect-agent-open'))
-    fireEvent.click(await screen.findByTestId('connect-agent-astrid'))
+    choose(row, `${BRAND.appName} runs it`)
 
-    expect(await screen.findByTestId('connect-agent-key-note')).toHaveTextContent(/already under/)
+    await waitFor(() => expect(within(row).getByText('Connected')).toBeInTheDocument())
+    fireEvent.click(within(row).getAllByRole('button', { name: 'Manage' })[0])
+    expect(await within(row).findByPlaceholderText(/saved/i)).toBeInTheDocument()
+    expect(within(row).getByText('Connected')).toBeInTheDocument()
   })
 
   it("saves the merged Codex row's mode against the openai mailbox", async () => {
     render(<AgentHub />)
     const row = await rowFor('codex')
-    fireEvent.click(within(row).getByTestId('connect-agent-open'))
-    fireEvent.click(await screen.findByTestId('connect-agent-astrid'))
+    choose(row, `${BRAND.appName} runs it`)
 
     await waitFor(() =>
       expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', {
@@ -203,8 +212,7 @@ describe('AgentHub — Connect an agent (ADEV-416)', () => {
   it('offers GitHub authorization, not a key field, for Copilot under "Astrid runs it"', async () => {
     render(<AgentHub />)
     const row = await rowFor('copilot')
-    fireEvent.click(within(row).getByTestId('connect-agent-open'))
-    fireEvent.click(await screen.findByTestId('connect-agent-astrid'))
+    choose(row, `${BRAND.appName} runs it`)
 
     expect(await screen.findByRole('button', { name: /Authorize Copilot/ })).toBeInTheDocument()
     expect(screen.queryByPlaceholderText(/sk-/)).not.toBeInTheDocument()
@@ -215,7 +223,9 @@ describe('AgentHub — Manage', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     capabilities.integrationMcp = true
-    putMock.mockResolvedValue({ json: async () => ({ modes: {} }) })
+    putMock.mockImplementation(async (_url: string, body: { agent: string; mode: string }) => ({
+      json: async () => ({ modes: { ...ALL_POLLING, [body.agent]: body.mode } }),
+    }))
   })
 
   it('shows the inline key editor for a row Astrid runs', async () => {
@@ -240,7 +250,7 @@ describe('AgentHub — Manage', () => {
     render(<AgentHub />)
     fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
 
-    expect(await screen.findByText(/does not appear in assignee pickers/)).toBeInTheDocument()
+    expect(await screen.findByText(/Hidden when you assign tasks/)).toBeInTheDocument()
     expect(screen.queryByText(/claude mcp add/)).not.toBeInTheDocument()
     expect(screen.queryByPlaceholderText('sk-ant-...')).not.toBeInTheDocument()
   })
@@ -248,8 +258,7 @@ describe('AgentHub — Manage', () => {
   it('turns an agent off with the explicit off mode', async () => {
     mockFetches(ALL_POLLING)
     render(<AgentHub />)
-    fireEvent.click(await screen.findByText(`claude@${BRAND.agentEmailDomain}`))
-    fireEvent.click(await screen.findByRole('button', { name: 'Turn off' }))
+    choose(await rowFor('claude'), 'Off')
 
     await waitFor(() =>
       expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', { agent: 'claude', mode: 'off' })
@@ -301,17 +310,12 @@ describe('the Muse row, which Astrid can now run (AWTD-1053)', () => {
   it('offers "Astrid runs it", since a Meta key gives the server an executor', async () => {
     render(<AgentHub />)
     const row = await rowFor('muse')
-    fireEvent.click(within(row).getByTestId('connect-agent-open'))
 
-    expect(await screen.findByTestId('connect-agent-astrid')).toHaveTextContent(
-      new RegExp(`${BRAND.appName} runs it`)
-    )
+    expect(within(row).getByRole('radio', { name: `${BRAND.appName} runs it` })).toBeInTheDocument()
   })
 
   it('still tells a polling user their own Muse setup does the work', async () => {
     render(<AgentHub />)
-    const muse = await screen.findByText('Muse')
-    fireEvent.click(muse)
-    expect(await screen.findByText(/Your own Muse setup does the work/)).toBeTruthy()
+    expect(await rowFor('muse')).toHaveTextContent(/Your own Muse app picks up tasks/)
   })
 })

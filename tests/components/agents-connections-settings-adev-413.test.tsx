@@ -127,7 +127,7 @@ describe('Agents & Connections page (ADEV-413)', () => {
     expect(screen.queryByText('Needs setup')).toBeNull()
   })
 
-  it('keeps the developer tools reachable under "Something else", not as a top-level card', async () => {
+  it('keeps the developer tools reachable under the collapsed "API" row, not as a top-level card', async () => {
     render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
     await screen.findByText(`claude@${BRAND.agentEmailDomain}`)
 

@@ -483,6 +483,9 @@ none was needed here.
 Three sections, in this order, never reordered, merged or hidden when empty (an empty section
 shows its empty line and its Add):
 
+**No page intro and no section paragraphs** (ADEV-1221). The titles and each row's one line are the
+whole explanation; anything longer belongs in the guide.
+
 | # | Section | Holds | Section action |
 |---|---|---|---|
 | 1 | Agents | One row per agent, each with its mailbox: Astrid, Claude, Codex, Copilot, Gemini, Muse, custom | "Add a custom agent" |
@@ -501,12 +504,18 @@ One row, top to bottom:
 
 1. **Name** and the status mark, on one line.
 2. **Mailbox** (`name@domain`), `text-muted`.
-3. **How it is connected**: "You run it" or "Astrid runs it", plus the connection's name when
-   one is filed. Empty for Not connected.
-4. **Last seen**: "Last seen {date}", or "Never seen".
-5. **Tasks while not connected**, only when above zero and the agent is Not connected:
+3. **Who runs it**: the three-way choice on the row itself, in this order: **I run it**,
+   **{appName} runs it**, **Off** (ADEV-1221). One tap stores it. An agent with no server-side
+   executor shows two. Re-selecting changes nothing, so an agent on a webhook server stays on it.
+4. **One line** for the selected choice, and no other explainer: "Your own {agent} app picks up
+   tasks you mark Ready." / "{appName} does the work in the cloud." / "Hidden when you assign
+   tasks. Your settings are kept."
+5. **Last seen**: "Last seen {date}", only once it has been seen.
+6. **Tasks while not connected**, only when above zero and the agent is Not connected:
    "N tasks assigned while not connected", `warning-ink`.
-6. **One action**, trailing: **Connect** when Not connected, **Manage** when Connected.
+7. **One action**, trailing: **Connect** when the user runs it and it is Not connected, **Manage**
+   when Connected. When {appName} runs it and has no key, the key field is shown on the row
+   instead of an action. Off has none.
 
 **Status is told apart by shape as well as colour.** Connected: a filled circle with a check,
 `success`, label in `success-ink`. Not connected: an empty ring, `warning`, label in
@@ -514,9 +523,8 @@ One row, top to bottom:
 (shared string below). A Not connected row is dimmed no further than `states.disabled-opacity`
 and stays tappable.
 
-The one action opens the Connect flow (Not connected) or the Manage view (Connected): change
-how it connects, show setup steps, turn off. Tapping the row body does the same as the action;
-the action is still drawn, so the row never relies on a hidden gesture.
+Connect opens the setup steps; Manage opens what is set up (the key, the agent's connections, the
+steps again). Tapping the row body opens the same details.
 
 #### Connection row
 
@@ -533,20 +541,17 @@ action; it is not a second action.
 
 #### Connect an agent
 
-Opened from an agent row's Connect. One question, then at most three steps:
+Opened from an agent row's Connect. Who runs it is already chosen on the row, so this is only the
+steps, with a link to the full guide:
 
-1. **Who runs it?** Two choices, each with a one-line description: "I run it" (your own tool
-   does the work and reaches into Astrid by sign-in or access key) and "Astrid runs it"
-   (Astrid does the work with a key you give it; if a key is already held it says so and uses
-   it).
+1. **What it works as**: "Works as {address}".
 2. **Steps for that tool.** At most three, in order. **The last is always Test**, which runs
-   the check and shows Connected or Not connected with the reason. "Astrid runs it" is the key
-   field then Test.
+   the check and shows Connected or Not connected with the reason.
 3. A snippet to copy, where a step needs one, is shown with the step, once, with a Copy button.
    An access key is shown once and cannot be shown again.
 
-"Something else" (webhook server, custom agent) is reached from the first screen's footer,
-never as a top-level choice. The steps come from the connection catalog (rule spec §4); a
+A webhook server or a custom agent is made from Add → "Something else", never as a choice on the
+row; no client shows a transport picker. The steps come from the connection catalog (rule spec §4); a
 client does not write its own.
 
 #### Add
@@ -590,15 +595,14 @@ else", plus "MCP" once as the label on the URL to copy (rule spec §5).
 | Row layout reflowing to the width (the five agent-row lines may wrap or move the action under the text) | Every connection exactly once |
 | Platform controls: native search field, share sheet for the snippet, system copy | Status told apart by shape as well as colour |
 | Platform icons for tools (a client without the agent marks uses the name) | One question first, then at most three steps ending in Test |
-| Showing a section's rows as cards or as a grouped list | One action per row |
+| Showing a section's rows as cards or as a grouped list | One action per row, and the choice of who runs it on the row |
 
 #### Where web departs from this spec
 
 Web's page is the first implementation and is not the reference for these:
 
 - **Astrid is not an agent row.** It sits in its own card under the Agents section with a
-  model picker (`AstridAgentSelector`), and the section opens with a paragraph about "Astrid
-  runs it" and "I run it". The spec makes Astrid the first agent row; the model picker moves
+  model picker (`AstridAgentSelector`). The spec makes Astrid the first agent row; the model picker moves
   into its Manage view. Open question 1 in the rule spec (the built-in agent's name) is
   undecided.
 - **Section 3 is several cards, not one list.** GitHub, task sync services, provider keys and
@@ -606,15 +610,15 @@ Web's page is the first implementation and is not the reference for these:
   `ProviderKeys`, a connections list for webhooks). The spec is one row shape.
 - **Status is a badge**, filled green for Connected and outlined for Not connected; the shape
   difference is the fill, not a mark. The spec's check and ring is not drawn.
-- **"How it is connected" shows who runs it, not the connection.** The row does not yet name
+- **The row does not name its connection.** It does not yet name
   which connection it uses (rule spec §2, "Not yet done").
 - **Connection rows show more than the spec**: owner, status, created and expires dates, grouped
   by category, and Edit permissions and Rotate as separate buttons. The spec has the five lines
   and one Manage action.
 - **"Last seen" is a date**; the spec leaves date format to the platform.
-- **A list-instructions tip card** closes the page. It is not part of this screen.
 - **Not yet in the spec's shape on web:** the catalog's Test step is present, but "Something
-  else" is drawn as a card in section 2 rather than a footer entry in Connect and Add.
+  else" also has a collapsed **API** row in section 2 ("For your own scripts and apps.") that holds
+  the hand-made OAuth apps and the custom GPT addresses.
 
 ### Header controls and pickers (ADEV-952)
 

@@ -969,7 +969,6 @@
       },
       "yourAgents": {
         "title": "あなたのエージェント",
-        "description": "各エージェントを誰が実行するかを選びます。{astridRuns}には、そのプロバイダーのAPIキーが必要です。{selfRuns}では、すでに契約しているコーディングツールを使います（ネイティブハーネスのポーリング、カスタムエージェント、または自分でホストするWebhookサーバー）。",
         "astridRuns": "{appName}が実行",
         "selfRuns": "自分で実行"
       },
@@ -1005,11 +1004,11 @@
         "keyEncrypted": "保存時に暗号化され、サーバー側でのみ使用されます。",
         "loadFailed": "エージェント設定を読み込めませんでした",
         "saveFailed": "保存できませんでした",
-        "apiModeDescription": "{appName}がこのエージェントをサーバー側で実行します。スマートフォンから使え、自宅で何かを動かしておく必要はありません。",
-        "pollingModeDescription": "あなた自身の{agent}環境が作業を行います。一度接続したら、このエージェントにタスクを割り当てて{ready}にしてください。ループがそれを拾います。",
-        "offModeDescription": "このエージェントは無効になっています。担当者の選択肢に表示されず、{appName}が実行することもありません。保存済みの設定とキーは保持されるので、別のモードを選べば元どおりに戻せます。",
+        "apiModeDescription": "{appName}がクラウドで作業します。",
+        "pollingModeDescription": "自分の{agent}アプリが、{ready}にしたタスクを処理します。",
+        "offModeDescription": "タスクの割り当て時に表示されません。設定は保持されます。",
         "webhookModeDescription": "あなたが運用するWebhookレシーバーで、このエージェントの作業を発生と同時に受け取れます。{sdk}はエージェントランナー（キュー、クレーム、解放）と型付きのRESTクライアントであり、Webhookレシーバーではありません。このモードには自前のWebhookレシーバーが必要で、下の設定で配信を構成します。MCPとキュースキルによるガイド付きセットアップを使う場合は、{nativeHarness}を選び、{agentLoops}のレシピに従ってください。",
-        "customAgentsDescription": "OAuth + REST + SSEで自分で運用するエージェント"
+        "customAgentsDescription": "自分で作成して実行するエージェント。"
       },
       "runtime": {
         "stepConnect": "接続",
@@ -1092,35 +1091,20 @@
         "eventCommentCreated": "ユーザーがAIタスクにコメントした"
       },
       "astrid": {
-        "noModel": "{appName}を動かすには、下でAPIキーを追加するか、カスタムエージェントを登録してください。",
+        "noModel": "{appName}を動かすには、上のエージェントを{appName}に実行させるか、カスタムエージェントを追加してください。",
         "poweredBy": "{service}で動作",
-        "chooseModelHint": "マイタスクと非公開リストで{appName}を動かすモデルを選びます。",
-        "description": "{appName}を動かすモデルを選びます。チャットやコメントで{mention}とメンションすると手伝ってもらえます。{appName}はあなたのリスト全体のタスクを読み、メッセージに返信し、期限前にタスクを完了できます。"
-      },
-      "tip": {
-        "title": "ヒント: リストごとにエージェントの動作を制御",
-        "body": "各リストの{description}は、そのリストのタスクに取り組むAIエージェントへの指示として使われます。リストの説明にマークダウンで、タスクの扱い方をプロジェクト概要のように書いてください。",
-        "where": "リポジトリ、デフォルトのエージェント、リストごとのループは、リスト設定 → 管理者設定 → AIエージェントで設定します。指示は「説明」で編集します。"
+        "chooseModelHint": "マイタスクと非公開リストで{appName}を動かすモデルを選びます。"
       }
     },
     "apiAccess": {
       "title": "APIアクセス",
       "description": "OAuthアプリケーションとAPI連携",
-      "clientGuide": {
-        "title": "ここでクライアントが必要ですか？",
-        "dcrNote": "いいえ — アシスタントが OAuth に対応していれば（VS Code / Copilot、ChatGPT、その他の MCP クライアント）、ホストされた MCP エンドポイントに接続したときに自動で登録されます。ここで作成するものはありません。",
-        "manualNote": "はい — 固定シークレットを使うサーバー連携（スクリプト、stdio MCP サーバー、client_credentials グラントを使うカスタムヘッダー構成）の場合だけ、下でクライアントを作成してください。",
-        "question": "ここでクライアントを作成する必要がありますか？",
-        "registersItself": "いいえ — アシスタントが OAuth に対応している場合（VS Code / Copilot、ChatGPT、その他の MCP クライアント）、ホストされた MCP エンドポイントに接続すると自動的に登録されます。ここで作成するものはありません。",
-        "manualOnly": "はい — 静的なシークレットを使うサーバー連携（スクリプト、stdio MCP サーバー、client_credentials グラントを使うカスタムヘッダー構成）の場合にのみ、下でクライアントを作成してください。"
-      },
       "apps": {
         "loading": "OAuth アプリケーションを読み込み中...",
         "testNow": "今すぐ API をテスト",
-        "subtitle": "アプリケーションの API アクセスを管理",
+        "subtitle": "ほとんどのツールには不要です。まず「追加」をお試しください。",
         "newApp": "新しいアプリ",
-        "empty": "OAuth アプリケーションはまだありません",
-        "createFirst": "最初のアプリを作成",
+        "empty": "アプリはまだありません",
         "grantTypes": "グラントタイプ",
         "redirectUris": "リダイレクトURI",
         "testTitle": "OAuth アプリケーションをテスト",
@@ -1136,7 +1120,7 @@
         "editTitle": "OAuth アプリケーションを編集",
         "editDescription": "連携に必要なリダイレクト URL やその他のメタデータを更新します。",
         "selectToEdit": "編集する OAuth アプリを選択してください。",
-        "heading": "OAuth アプリケーション",
+        "heading": "自分のアプリ",
         "test": "テスト",
         "regenerate": "再生成",
         "followsGroup": "{group} に追従",
@@ -1478,13 +1462,11 @@
         "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "description": "GPTを{appName}で認証するためのOAuthクライアントを作成",
         "redirectUri": "リダイレクトURI",
         "scopes": "スコープ"
       },
       "step2": {
-        "badge": "ステップ2",
-        "title": "GPTを設定",
+        "title": "Custom GPT",
         "manifestUrl": "プラグインマニフェストURL",
         "openapiSpec": "OpenAPI仕様",
         "authUrl": "認証URL",
@@ -1593,7 +1575,6 @@
         "description": "OAuth アプリを手動で作成し、API をテストし、OpenAPI 対応のアシスタントを接続します。",
         "openTester": "API テスターを開く",
         "apiDocs": "APIドキュメント",
-        "integrationGuide": "連携ガイド",
         "copyField": "{label} をコピー"
       },
       "github": {
@@ -1674,89 +1655,81 @@
       }
     },
     "agentsConnections": {
-      "title": "Agents & Connections",
-      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "title": "エージェントと接続",
       "hubDescription": "Agents, and what can access {appName} or be accessed by it",
-      "connected": "Connected",
-      "notConnected": "Not connected",
-      "lastSeen": "Last seen {date}",
-      "neverSeen": "Never seen",
+      "connected": "接続済み",
+      "notConnected": "未接続",
+      "lastSeen": "最終確認: {date}",
       "sections": {
         "agents": {
-          "title": "Agents",
-          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+          "title": "エージェント"
         },
         "canAccessApp": {
-          "title": "Can access {appName}",
-          "description": "Tools that act as you. Revoke any of them here."
+          "title": "{appName}にアクセスできる"
         },
         "appCanAccess": {
-          "title": "{appName} can access",
-          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+          "title": "{appName}がアクセスできる"
         }
       },
       "providerKeys": {
         "title": "Provider keys",
         "empty": "No provider keys stored.",
         "usedBy": "Used by {agent}",
-        "manage": "Manage"
+        "manage": "管理"
       },
       "syncServices": {
         "title": "Task sync",
-        "connect": "Connect",
-        "connected": "Connected",
-        "notConnected": "Not connected",
+        "connect": "接続",
+        "connected": "接続済み",
+        "notConnected": "未接続",
         "usedByOne": "Used by 1 list",
         "usedByMany": "Used by {count} lists",
         "notUsed": "Not used by any list"
       },
       "somethingElse": {
-        "title": "Something else",
-        "description": "A script, a server, a custom agent or your own app."
+        "title": "その他",
+        "description": "スクリプト、サーバー、カスタムエージェント、または独自のアプリ。"
       },
       "flows": {
-        "connect": "Connect",
-        "manage": "Manage",
-        "change": "Change how it connects",
-        "showSteps": "Show setup steps",
-        "turnOff": "Turn off",
+        "connect": "接続",
+        "manage": "管理",
+        "showSteps": "セットアップ手順を表示",
         "webhookManage": "This agent receives work at a webhook server you host.",
-        "done": "Done",
+        "done": "完了",
         "back": "Back",
-        "test": "Test",
-        "snippet": "Paste this",
+        "test": "テスト",
+        "snippet": "これを貼り付け",
         "showCommands": "Show skill and schedule commands",
         "openGithub": "Go to GitHub",
         "connectAgent": {
-          "title": "Connect {agent}",
-          "description": "{agent} works as {address}. Who runs it?",
-          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
-          "astridDescription": "{appName} does the work with a key you give it.",
-          "noSteps": "No setup steps are available for {agent} here.",
-          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
-          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+          "title": "{agent}を接続",
+          "noSteps": "ここには{agent}のセットアップ手順がありません。"
         },
         "add": {
-          "button": "Add",
-          "connect": "Connect {name}",
-          "titleInbound": "Add a tool that can access {appName}",
-          "titleOutbound": "Add a service {appName} can access",
+          "button": "追加",
+          "connect": "{name}を接続",
+          "titleInbound": "{appName}にアクセスできるツールを追加",
+          "titleOutbound": "{appName}がアクセスできるサービスを追加",
           "descriptionInbound": "Pick the tool you want to connect to {appName}.",
           "descriptionOutbound": "Pick the service you want {appName} to use.",
-          "searchPlaceholder": "Search tools",
-          "empty": "Nothing matches. Try \"Something else\".",
+          "searchPlaceholder": "ツールを検索",
+          "empty": "一致するものがありません。「その他」をお試しください。",
           "oauthApp": {
-            "title": "Your own app (OAuth app)",
-            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+            "title": "独自のアプリ（OAuthアプリ）",
+            "description": "独自のリダイレクトアドレスと権限を持つOAuthアプリを手動で作成します。"
           }
         },
         "worksAs": {
-          "title": "Does {name} work as you or as an agent?",
-          "me": "Works as me",
-          "meDescription": "It can do what you can do, and its actions show as yours.",
-          "agent": "Works as {address}",
-          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+          "title": "{name}はあなたとして動作しますか、それともエージェントとしてですか？",
+          "me": "自分として動作",
+          "meDescription": "あなたができることを実行でき、その操作はあなたのものとして表示されます。",
+          "agent": "{address}として動作",
+          "agentDescription": "その操作はこのエージェントとして表示され、接続はエージェントに登録されます。"
         }
+      },
+      "api": {
+        "title": "API",
+        "description": "自分のスクリプトやアプリ用。"
       }
     },
     "openInNewTab": "新しいタブで開く",

@@ -14,6 +14,8 @@
  * its steps, and to its direct link (`connectionDirectLink`).
  */
 
+import Link from 'next/link'
+import { CAPABILITIES } from '@/lib/brand/capabilities'
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { ArrowLeft, Cloud, Search, Terminal, User, Bot, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -237,123 +239,54 @@ function BackButton({ onClick }: { onClick: () => void }) {
   )
 }
 
-export interface ConnectAgentTarget extends ProviderKeyTarget {
+export interface ConnectAgentTarget {
   /** The mailbox the agent's queue answers to. */
   mailbox: string
+  label: string
 }
 
-type ConnectStage = 'choose' | 'self' | 'astrid'
-
-/**
- * Connect an agent: "I run it" or "Astrid runs it". The choice is stored through
- * `onChoose` (the row's stored mode); the dialog then shows what that choice needs.
- */
+/** The setup steps for an agent the user runs. Who runs it is chosen on the row (ADEV-1221). */
 export function ConnectAgentDialog({
   open,
   onOpenChange,
   agent,
-  harnessOnly,
-  initialStage = 'choose',
-  keyStatus,
-  copilotConnected,
-  onChoose,
-  onKeyChanged,
+  onChanged,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   agent: ConnectAgentTarget
-  /** No server-side executor: "Astrid runs it" does not apply. */
-  harnessOnly: boolean
-  initialStage?: ConnectStage
-  keyStatus: KeyStatus | undefined
-  copilotConnected: boolean
-  onChoose: (ownership: 'self' | 'astrid') => void
-  onKeyChanged: () => void
+  onChanged: () => void
 }) {
   const { t } = useTranslations()
-  const [stage, setStage] = useState<ConnectStage>(initialStage)
-  useEffect(() => {
-    if (open) setStage(initialStage)
-  }, [open, initialStage])
-
   const entry = connectionForAgent(agent.mailbox)
-  const appName = BRAND.appName
-  const keyStored = agent.oauth ? copilotConnected : keyStatus?.hasKey === true
-
-  const choose = (ownership: 'self' | 'astrid') => {
-    onChoose(ownership)
-    setStage(ownership)
-  }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl" data-testid="connect-agent-dialog">
+      <DialogContent
+        className="max-h-[85vh] overflow-y-auto sm:max-w-2xl"
+        data-testid="connect-agent-dialog"
+        aria-describedby={undefined}
+      >
         <DialogHeader>
           <DialogTitle>{t(`${T}.connectAgent.title`, { agent: agent.label })}</DialogTitle>
-          <DialogDescription>
-            {t(`${T}.connectAgent.description`, { agent: agent.label, address: agentAddress(agent.mailbox) })}
-          </DialogDescription>
         </DialogHeader>
-
-        {stage === 'choose' && (
-          <div className="space-y-2">
-            <FlowChoice
-              testId="connect-agent-self"
-              icon={<Terminal className="h-5 w-5" />}
-              title={t('settingsPages.aiAgents.yourAgents.selfRuns')}
-              description={t(`${T}.connectAgent.selfDescription`, { agent: agent.label, appName })}
-              onClick={() => choose('self')}
-            />
-            {!harnessOnly && (
-              <FlowChoice
-                testId="connect-agent-astrid"
-                icon={<Cloud className="h-5 w-5" />}
-                title={t('settingsPages.aiAgents.yourAgents.astridRuns')}
-                description={t(`${T}.connectAgent.astridDescription`, { appName })}
-                onClick={() => choose('astrid')}
-              />
-            )}
-          </div>
+        {entry ? (
+          <ConnectionSteps entry={entry} mailbox={agent.mailbox} onChanged={onChanged} />
+        ) : (
+          <p className="text-sm theme-text-muted">{t(`${T}.connectAgent.noSteps`, { agent: agent.label })}</p>
         )}
-
-        {stage === 'self' && (
-          <div className="space-y-3">
-            <BackButton onClick={() => setStage('choose')} />
-            {entry ? (
-              <ConnectionSteps entry={entry} mailbox={agent.mailbox} onChanged={onKeyChanged} />
-            ) : (
-              <p className="text-sm theme-text-muted">{t(`${T}.connectAgent.noSteps`, { agent: agent.label })}</p>
-            )}
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => onOpenChange(false)}>
-                {t(`${T}.done`)}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {stage === 'astrid' && (
-          <div className="space-y-3">
-            <BackButton onClick={() => setStage('choose')} />
-            <p className="text-sm theme-text-muted" data-testid="connect-agent-key-note">
-              {t(keyStored ? `${T}.connectAgent.keyInUse` : `${T}.connectAgent.keyNeeded`, {
-                agent: agent.label,
-                appName,
-              })}
-            </p>
-            <ProviderKeyEditor
-              row={agent}
-              status={keyStatus}
-              copilotConnected={copilotConnected}
-              onChanged={onKeyChanged}
-            />
-            <div className="flex justify-end">
-              <Button size="sm" onClick={() => onOpenChange(false)}>
-                {t(`${T}.done`)}
-              </Button>
-            </div>
-          </div>
-        )}
+        <div className="flex items-center justify-between gap-3">
+          {CAPABILITIES.integrationMcp ? (
+            <Link href="/docs/loops" className="text-xs text-brand hover:underline">
+              {t('settingsPages.aiAgents.hub.guideLink')}
+            </Link>
+          ) : (
+            <span />
+          )}
+          <Button size="sm" onClick={() => onOpenChange(false)}>
+            {t(`${T}.done`)}
+          </Button>
+        </div>
       </DialogContent>
     </Dialog>
   )

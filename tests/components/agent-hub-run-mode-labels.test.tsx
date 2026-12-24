@@ -3,20 +3,15 @@
  */
 
 /**
- * AWTD-1575: the sentence above the agent list names its control —
- * "{astridRuns} needs that provider's API key. {selfRuns} uses the coding tool
- * you already pay for" — and was translated, while the control itself still
- * said "I run it". A German reader was told to pick "Ich führe ihn aus" and
- * given a button that says something else.
- *
- * The two must be one string per locale, so the control is rendered in every
- * locale and compared with what the sentence is filled with.
+ * AWTD-1575: the run-mode control once said "I run it" in English in every
+ * locale. It is rendered in each one and compared with that locale's own words.
+ * (The sentence above the list that named the control is gone: ADEV-1221.)
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { readFileSync, readdirSync } from 'node:fs'
 import { join, basename } from 'node:path'
 import React from 'react'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import { NextIntlClientProvider } from 'next-intl'
 import { AgentHub } from '@/components/agent-hub'
 import { applyBrandToMessages } from '@/lib/brand/i18n-values'
@@ -40,13 +35,13 @@ const LOCALES = readdirSync(LOCALES_DIR)
   .filter((file) => file.endsWith('.json'))
   .map((file) => basename(file, '.json'))
 
-type YourAgents = { description: string; astridRuns: string; selfRuns: string }
+type YourAgents = { astridRuns: string; selfRuns: string }
 
 function messagesFor(locale: string) {
   return applyBrandToMessages(JSON.parse(readFileSync(join(LOCALES_DIR, `${locale}.json`), 'utf8')))
 }
 
-describe('the run-mode control says what the sentence above it calls it (AWTD-1575)', () => {
+describe('the run-mode control speaks each locale (AWTD-1575)', () => {
   beforeEach(() => {
     global.fetch = vi.fn((url: string | URL | Request) => {
       const body = String(url).includes('/agent-modes')
@@ -61,17 +56,9 @@ describe('the run-mode control says what the sentence above it calls it (AWTD-15
     expect(LOCALES.length).toBeGreaterThanOrEqual(12)
   })
 
-  it('fills the sentence from the two keys the control is compared with', () => {
-    const page = readFileSync(join(process.cwd(), 'components/Settings/AgentsAndConnectionsSettings.tsx'), 'utf8')
-    expect(page).toMatch(/astridRuns:\s*<strong>\{t\("settingsPages\.aiAgents\.yourAgents\.astridRuns"\)\}<\/strong>/)
-    expect(page).toMatch(/selfRuns:\s*<strong>\{t\("settingsPages\.aiAgents\.yourAgents\.selfRuns"\)\}<\/strong>/)
-  })
-
   it.each(LOCALES)('%s', async (locale) => {
     const messages = messagesFor(locale)
     const named: YourAgents = messages.settingsPages.aiAgents.yourAgents
-    expect(named.description).toContain('{astridRuns}')
-    expect(named.description).toContain('{selfRuns}')
 
     const { unmount } = render(
       <NextIntlClientProvider locale={locale} messages={messages}>
@@ -80,11 +67,8 @@ describe('the run-mode control says what the sentence above it calls it (AWTD-15
     )
     await screen.findByText('Gemini')
 
-    // The control is the Connect an agent flow's one question (ADEV-416): open it
-    // from a row. Every row offers "I run it"; Astrid can execute Claude's too.
-    fireEvent.click(screen.getAllByTestId('connect-agent-open')[0])
-    const self = (await screen.findByTestId('connect-agent-self')).textContent ?? ''
-    const astrid = screen.getByTestId('connect-agent-astrid').textContent ?? ''
+    const row = document.querySelector('[data-agent-row="claude"]') as HTMLElement
+    const [self, astrid] = within(row).getAllByRole('radio').map(el => el.textContent ?? '')
     expect(self).toContain(named.selfRuns)
     expect(astrid).toContain(named.astridRuns)
     // Nothing on the control is left in English where the locale has its own word.

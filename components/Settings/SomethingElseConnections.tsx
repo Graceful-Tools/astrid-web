@@ -11,7 +11,6 @@ import { BRAND } from '@/lib/brand/config'
 import { useEffect, useRef, useState } from "react"
 import { COPY_FEEDBACK_MS } from "@/lib/touch-timing"
 import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
 import { OAuthAppManager } from "@/components/oauth-app-manager"
 import { useTranslations } from "@/lib/i18n/client"
 import { Check, ChevronDown, ChevronUp, Code2, Copy } from "lucide-react"
@@ -88,12 +87,8 @@ function OpenApiIntegration() {
   ]
 
   return (
-    <div className="border-t theme-border pt-4 space-y-3">
-      <div className="flex items-center space-x-2">
-        <Badge variant="outline" className="text-xs">{t("settingsPages.aiIntegrations.step2.badge")}</Badge>
-        <span className="font-medium theme-text-primary">{t("settingsPages.aiIntegrations.step2.title")}</span>
-      </div>
-      <p className="text-sm theme-text-muted">{t("settingsPages.aiIntegrations.step1.description")}</p>
+    <details className="border-t theme-border pt-4 space-y-3">
+      <summary className="cursor-pointer text-sm font-medium theme-text-primary">{t("settingsPages.aiIntegrations.step2.title")}</summary>
       <div className="grid gap-3">
         {fields.map(f => (
           <CopyField key={f.field} {...f} onCopy={copyValue} copiedField={copiedField} />
@@ -109,7 +104,7 @@ function OpenApiIntegration() {
           </Link>
         </Button>
       </div>
-    </div>
+    </details>
   )
 }
 
@@ -138,10 +133,10 @@ export function SomethingElseConnections({ openRequest }: { openRequest?: number
           <Code2 className="w-5 h-5 theme-text-muted shrink-0" />
           <div className="min-w-0">
             <div className="text-sm font-medium theme-text-primary">
-              {t("settingsPages.agentsConnections.somethingElse.title")}
+              {t("settingsPages.agentsConnections.api.title")}
             </div>
             <p className="text-xs theme-text-muted">
-              {t("settingsPages.agentsConnections.somethingElse.description")}
+              {t("settingsPages.agentsConnections.api.description")}
             </p>
           </div>
         </div>
@@ -149,15 +144,9 @@ export function SomethingElseConnections({ openRequest }: { openRequest?: number
       </button>
       {open && (
         <div className="space-y-6 border-t theme-border p-3">
-          <div className="flex flex-wrap gap-2">
-            <Link href="/docs" className="text-xs text-brand hover:underline">
-              {t("settingsPages.connections.developer.apiDocs")}
-            </Link>
-            <span className="text-xs theme-text-muted">&middot;</span>
-            <Link href="/docs" className="text-xs text-brand hover:underline">
-              {t("settingsPages.connections.developer.integrationGuide")}
-            </Link>
-          </div>
+          <Link href="/docs" className="text-xs text-brand hover:underline">
+            {t("settingsPages.connections.developer.apiDocs")}
+          </Link>
           <OAuthAppManager />
           <OpenApiIntegration />
         </div>

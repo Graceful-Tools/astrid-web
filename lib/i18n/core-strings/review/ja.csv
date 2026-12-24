@@ -28,7 +28,6 @@ profilePage.sharedWith,differ,Shared Tasks with {name},{name}さんと共有し�
 reminders.social.multiple,differ,These people are counting on you!,この人たちがあなたを頼りにしています！,みんながあなたを頼りにしています！,reminders.counting_on_you,
 repeating.editor.sameWeekday,differ,Same weekday and week of month,毎月同じ週の同じ曜日,毎月同じ曜日と週,repeating.same_weekday_monthly,
 search.placeholder,differ,Search for tasks and users,タスクとユーザーを検索,タスクやユーザーを検索,search.placeholder,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,OAuth + REST + SSEで自分で運用するエージェント,OAuth + REST + SSEで自分で運用するエージェント ‖ 独自のAIエージェントを接続,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.connections.status.active,conflict,Active,有効,有効 ‖ アクティブ,settings.agents.webhook.active settings.connections.status.active settings.openclaw.status.active,
 settingsPages.contacts.dangerZone,conflict,Danger Zone,危険ゾーン,危険ゾーン ‖ 危険な操作 ‖ 危険地帯,list.danger_zone messages.danger_zone settings.account.danger_zone,
 settingsPages.customAgents.credentials.description,differ,Save these credentials now. The client secret will not be shown again.,この認証情報を今すぐ保存してください。クライアントシークレットは二度と表示されません。,この認証情報を今すぐ保存してください。クライアントシークレットは再表示されません。,settings.openclaw.credentials_warning,

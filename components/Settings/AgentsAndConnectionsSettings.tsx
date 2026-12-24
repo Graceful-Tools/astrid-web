@@ -4,7 +4,7 @@ import { BRAND } from '@/lib/brand/config'
 import { CAPABILITIES } from '@/lib/brand/capabilities'
 import { useCallback, useEffect, useState, type ReactNode } from "react"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { AgentHubView, agentHubRowForService, agentRowKeyForConnection } from "@/components/agent-hub"
 import { ConnectionsListView, useConnectionsSource } from "@/components/connections-list"
 import { GitHubConnectionCard } from "@/components/Settings/GitHubConnectionCard"
@@ -16,8 +16,7 @@ import { useSearchParams } from "next/navigation"
 import { agentServiceLabel } from "@/lib/ai/agent-config"
 import { apiGet, apiPatch } from "@/lib/api"
 import { useTranslations } from "@/lib/i18n/client"
-import { RichMessage } from "@/components/shared/RichMessage"
-import { Brain, FileText, Bot, Check, Plus } from "lucide-react"
+import { Brain, Bot, Check, Plus } from "lucide-react"
 import Image from "next/image"
 import type { V1Connection } from "@/lib/api-contracts/v1-ios-shapes"
 
@@ -178,13 +177,11 @@ function ProviderKeys({ onManage }: { onManage: (rowKey: string) => void }) {
 function SectionCard({
   section,
   title,
-  description,
   action,
   children,
 }: {
   section: string
   title: string
-  description: string
   /** The section's one button (Add). */
   action?: ReactNode
   children: ReactNode
@@ -192,10 +189,7 @@ function SectionCard({
   return (
     <Card data-agents-connections-section={section} className="theme-bg-secondary theme-border">
       <CardHeader className="flex flex-row items-start justify-between gap-3 space-y-0">
-        <div className="space-y-1.5">
-          <CardTitle className="theme-text-primary">{title}</CardTitle>
-          <CardDescription className="theme-text-muted">{description}</CardDescription>
-        </div>
+        <CardTitle className="theme-text-primary">{title}</CardTitle>
         {action}
       </CardHeader>
       <CardContent className="space-y-4">{children}</CardContent>
@@ -239,26 +233,13 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
       <div className="max-w-sm sm:max-w-3xl mx-auto space-y-4 sm:space-y-6">
         <div className="flex flex-wrap items-center gap-3">
           <Brain className="w-8 h-8 text-agent" />
-          <div>
-            <h1 className="text-2xl font-bold theme-text-primary">{t("settingsPages.agentsConnections.title")}</h1>
-            <p className="theme-text-muted">{t("settingsPages.agentsConnections.description", { appName })}</p>
-          </div>
+          <h1 className="text-2xl font-bold theme-text-primary">{t("settingsPages.agentsConnections.title")}</h1>
         </div>
 
         <SectionCard
           section="agents"
           title={t("settingsPages.agentsConnections.sections.agents.title")}
-          description={t("settingsPages.agentsConnections.sections.agents.description")}
         >
-          <p className="text-sm theme-text-muted">
-            <RichMessage
-              message={t("settingsPages.aiAgents.yourAgents.description")}
-              values={{
-                astridRuns: <strong>{t("settingsPages.aiAgents.yourAgents.astridRuns")}</strong>,
-                selfRuns: <strong>{t("settingsPages.aiAgents.yourAgents.selfRuns")}</strong>,
-              }}
-            />
-          </p>
           <AgentHubView source={source} openRequest={openRequest} />
 
           {/* Astrid — default agent for private lists */}
@@ -267,12 +248,6 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
               <Image src={BRAND.iconSmall} alt={appName} width={24} height={24} className="rounded-full" />
               <span>{appName}</span>
             </div>
-            <p className="text-sm theme-text-muted">
-              <RichMessage
-                message={t('settingsPages.aiAgents.astrid.description')}
-                values={{ mention: <strong>@astrid</strong> }}
-              />
-            </p>
             <AstridAgentSelector />
           </div>
         </SectionCard>
@@ -280,7 +255,6 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
         <SectionCard
           section="access-astrid"
           title={t("settingsPages.agentsConnections.sections.canAccessApp.title", { appName })}
-          description={t("settingsPages.agentsConnections.sections.canAccessApp.description")}
           action={addButton('inbound')}
         >
           <ConnectionsListView source={source} include={worksAsUser} />
@@ -290,7 +264,6 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
         <SectionCard
           section="astrid-accesses"
           title={t("settingsPages.agentsConnections.sections.appCanAccess.title", { appName })}
-          description={t("settingsPages.agentsConnections.sections.appCanAccess.description", { appName })}
           action={addButton('outbound')}
         >
           {CAPABILITIES.githubConnection && <GitHubConnectionCard />}
@@ -316,26 +289,6 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
           onOpenOAuthApp={() => setSomethingElseRequest(Date.now())}
         />
 
-        {/* List Instructions Tip */}
-        <Card className="theme-bg-secondary theme-border border-dashed">
-          <CardContent className="p-4">
-            <div className="flex items-start gap-3">
-              <FileText className="w-5 h-5 text-brand mt-0.5 shrink-0" />
-              <div>
-                <h4 className="font-medium theme-text-primary text-sm">{t('settingsPages.aiAgents.tip.title')}</h4>
-                <p className="text-sm theme-text-muted mt-1">
-                  <RichMessage
-                    message={t('settingsPages.aiAgents.tip.body')}
-                    values={{ description: <strong>{t('listSettings.admin.descriptionWord')}</strong> }}
-                  />
-                </p>
-                <p className="text-xs theme-text-muted mt-2">
-                  {t('settingsPages.aiAgents.tip.where')}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
       </div>
     </div>
   )

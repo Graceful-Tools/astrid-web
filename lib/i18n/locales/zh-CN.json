@@ -969,7 +969,6 @@
       },
       "yourAgents": {
         "title": "你的智能体",
-        "description": "选择由谁运行每个智能体。{astridRuns}需要相应提供商的 API 密钥。{selfRuns}使用你已付费的编程工具：原生 harness 轮询、自定义智能体或你自己托管的 webhook 服务器。",
         "astridRuns": "由 {appName} 运行",
         "selfRuns": "由我运行"
       },
@@ -1005,11 +1004,11 @@
         "keyEncrypted": "静态加密存储，仅在服务器端使用。",
         "loadFailed": "无法加载智能体设置",
         "saveFailed": "无法保存",
-        "apiModeDescription": "{appName} 在服务器端运行此智能体——用手机就能操作，家里无需运行任何东西。",
-        "pollingModeDescription": "由你自己的 {agent} 环境来完成工作。连接一次后，把任务分配给此智能体并标记为 {ready}，循环就会接手。",
-        "offModeDescription": "此智能体已停用：它不会出现在负责人选择器中，{appName} 也不会运行它。已保存的设置和密钥都会保留——选择其他模式即可原样恢复。",
+        "apiModeDescription": "{appName} 在云端完成工作。",
+        "pollingModeDescription": "你自己的 {agent} 应用会处理你标记为 {ready} 的任务。",
+        "offModeDescription": "分配任务时隐藏。你的设置会保留。",
         "webhookModeDescription": "由你运营的 webhook 接收端可以在此智能体的工作出现时立即接收。{sdk} 是智能体运行器（队列、认领、释放）加类型化的 REST 客户端，而不是 webhook 接收端。此模式需要你自己的 webhook 接收端；下方的设置用于配置投递。如果想改用带引导的 MCP + 队列技能设置，请选择{nativeHarness}，并按照{agentLoops}中的方案操作。",
-        "customAgentsDescription": "你通过 OAuth + REST + SSE 运营的智能体"
+        "customAgentsDescription": "你自己创建和运行的智能体。"
       },
       "runtime": {
         "stepConnect": "连接",
@@ -1092,35 +1091,20 @@
         "eventCommentCreated": "用户在 AI 任务上发表了评论"
       },
       "astrid": {
-        "noModel": "在下方添加 API 密钥或注册自定义智能体，为 {appName} 提供支持。",
+        "noModel": "要让 {appName} 工作，请让它运行上方的某个智能体，或添加自定义智能体。",
         "poweredBy": "由 {service} 提供支持",
-        "chooseModelHint": "选择在“我的任务”和你的私人列表中为 {appName} 提供支持的模型。",
-        "description": "选择为 {appName} 提供支持的模型。在任意聊天或评论中提及 {mention} 即可获得帮助。{appName} 可以读取你各个列表中的任务、回复消息，并在截止日期前完成任务。"
-      },
-      "tip": {
-        "title": "提示：按列表控制智能体的行为",
-        "body": "每个列表的{description}会作为 AI 智能体处理该列表任务时的指令。在列表描述中用 markdown 写明智能体应如何处理任务——就像写项目简介一样。",
-        "where": "在 列表设置 → 管理员设置 → AI 智能体 中设置仓库、默认智能体和每个列表的循环；在“描述”中编辑指令。"
+        "chooseModelHint": "选择在“我的任务”和你的私人列表中为 {appName} 提供支持的模型。"
       }
     },
     "apiAccess": {
       "title": "API访问",
       "description": "OAuth应用程序和API集成",
-      "clientGuide": {
-        "title": "你需要在这里创建客户端吗？",
-        "dcrNote": "不需要——如果你的助手支持 OAuth（VS Code / Copilot、ChatGPT 或其他 MCP 客户端），连接托管的 MCP 端点时会自动注册。这里无需创建任何东西。",
-        "manualNote": "需要——仅当服务器集成使用固定密钥时才在下方创建客户端：脚本、stdio MCP 服务器，或使用 client_credentials 授权的自定义请求头配置。",
-        "question": "这里需要创建客户端吗？",
-        "registersItself": "不需要——如果你的助手支持 OAuth（VS Code / Copilot、ChatGPT 或其他 MCP 客户端），它会在你连接到托管的 MCP 端点时自动注册。这里无需创建任何内容。",
-        "manualOnly": "需要——仅当服务器集成使用静态密钥时才在下方创建客户端：脚本、stdio MCP 服务器，或使用 client_credentials 授权的自定义标头配置。"
-      },
       "apps": {
         "loading": "正在加载 OAuth 应用程序...",
         "testNow": "立即测试 API",
-        "subtitle": "管理应用程序的 API 访问",
+        "subtitle": "大多数工具不需要。请先尝试“添加”。",
         "newApp": "新建应用",
-        "empty": "还没有 OAuth 应用程序",
-        "createFirst": "创建你的第一个应用",
+        "empty": "还没有应用",
         "grantTypes": "授权类型",
         "redirectUris": "重定向 URI",
         "testTitle": "测试 OAuth 应用程序",
@@ -1136,7 +1120,7 @@
         "editTitle": "编辑 OAuth 应用程序",
         "editDescription": "更新集成所需的重定向 URL 或其他元数据。",
         "selectToEdit": "选择要编辑的 OAuth 应用。",
-        "heading": "OAuth 应用程序",
+        "heading": "你的应用",
         "test": "测试",
         "regenerate": "重新生成",
         "followsGroup": "跟随 {group}",
@@ -1478,13 +1462,11 @@
         "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "description": "创建OAuth客户端以在{appName}中验证你的GPT",
         "redirectUri": "重定向URI",
         "scopes": "权限范围"
       },
       "step2": {
-        "badge": "步骤2",
-        "title": "配置你的GPT",
+        "title": "Custom GPT",
         "manifestUrl": "插件清单URL",
         "openapiSpec": "OpenAPI规范",
         "authUrl": "授权URL",
@@ -1593,7 +1575,6 @@
         "description": "手动创建 OAuth 应用、测试 API，并连接支持 OpenAPI 的助手。",
         "openTester": "打开 API 测试器",
         "apiDocs": "API 文档",
-        "integrationGuide": "集成指南",
         "copyField": "复制 {label}"
       },
       "github": {
@@ -1674,89 +1655,81 @@
       }
     },
     "agentsConnections": {
-      "title": "Agents & Connections",
-      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "title": "代理与连接",
       "hubDescription": "Agents, and what can access {appName} or be accessed by it",
-      "connected": "Connected",
-      "notConnected": "Not connected",
-      "lastSeen": "Last seen {date}",
-      "neverSeen": "Never seen",
+      "connected": "已连接",
+      "notConnected": "未连接",
+      "lastSeen": "上次在线：{date}",
       "sections": {
         "agents": {
-          "title": "Agents",
-          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+          "title": "智能体"
         },
         "canAccessApp": {
-          "title": "Can access {appName}",
-          "description": "Tools that act as you. Revoke any of them here."
+          "title": "可访问 {appName}"
         },
         "appCanAccess": {
-          "title": "{appName} can access",
-          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+          "title": "{appName} 可访问"
         }
       },
       "providerKeys": {
         "title": "Provider keys",
         "empty": "No provider keys stored.",
         "usedBy": "Used by {agent}",
-        "manage": "Manage"
+        "manage": "管理"
       },
       "syncServices": {
         "title": "Task sync",
-        "connect": "Connect",
-        "connected": "Connected",
-        "notConnected": "Not connected",
+        "connect": "连接",
+        "connected": "已连接",
+        "notConnected": "未连接",
         "usedByOne": "Used by 1 list",
         "usedByMany": "Used by {count} lists",
         "notUsed": "Not used by any list"
       },
       "somethingElse": {
-        "title": "Something else",
-        "description": "A script, a server, a custom agent or your own app."
+        "title": "其他",
+        "description": "脚本、服务器、自定义代理或你自己的应用。"
       },
       "flows": {
-        "connect": "Connect",
-        "manage": "Manage",
-        "change": "Change how it connects",
-        "showSteps": "Show setup steps",
-        "turnOff": "Turn off",
+        "connect": "连接",
+        "manage": "管理",
+        "showSteps": "显示设置步骤",
         "webhookManage": "This agent receives work at a webhook server you host.",
-        "done": "Done",
+        "done": "完成",
         "back": "Back",
-        "test": "Test",
-        "snippet": "Paste this",
+        "test": "测试",
+        "snippet": "粘贴此内容",
         "showCommands": "Show skill and schedule commands",
         "openGithub": "Go to GitHub",
         "connectAgent": {
-          "title": "Connect {agent}",
-          "description": "{agent} works as {address}. Who runs it?",
-          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
-          "astridDescription": "{appName} does the work with a key you give it.",
-          "noSteps": "No setup steps are available for {agent} here.",
-          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
-          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+          "title": "连接 {agent}",
+          "noSteps": "此处没有 {agent} 的设置步骤。"
         },
         "add": {
-          "button": "Add",
-          "connect": "Connect {name}",
-          "titleInbound": "Add a tool that can access {appName}",
-          "titleOutbound": "Add a service {appName} can access",
+          "button": "添加",
+          "connect": "连接 {name}",
+          "titleInbound": "添加可访问 {appName} 的工具",
+          "titleOutbound": "添加 {appName} 可访问的服务",
           "descriptionInbound": "Pick the tool you want to connect to {appName}.",
           "descriptionOutbound": "Pick the service you want {appName} to use.",
-          "searchPlaceholder": "Search tools",
-          "empty": "Nothing matches. Try \"Something else\".",
+          "searchPlaceholder": "搜索工具",
+          "empty": "没有匹配项。试试“其他”。",
           "oauthApp": {
-            "title": "Your own app (OAuth app)",
-            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+            "title": "你自己的应用（OAuth 应用）",
+            "description": "手动创建具有自己的重定向地址和权限的 OAuth 应用。"
           }
         },
         "worksAs": {
-          "title": "Does {name} work as you or as an agent?",
-          "me": "Works as me",
-          "meDescription": "It can do what you can do, and its actions show as yours.",
-          "agent": "Works as {address}",
-          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+          "title": "{name} 以你的身份工作，还是以代理身份工作？",
+          "me": "以我的身份工作",
+          "meDescription": "它可以做你能做的事，其操作显示为你的操作。",
+          "agent": "以 {address} 的身份工作",
+          "agentDescription": "其操作显示为此代理，连接归档在该代理下。"
         }
+      },
+      "api": {
+        "title": "API",
+        "description": "用于你自己的脚本和应用。"
       }
     },
     "openInNewTab": "在新标签页中打开",

@@ -35,7 +35,6 @@ reminderSettings.enablePush,conflict,Enable Push Notifications,Ativar notificaç
 reminderSettings.quietStart,conflict,Start,Início,Iniciar ‖ Início,mac.timer_start settings.reminders.start,
 richTextInput.timer,conflict,Timer,Temporizador,Temporizador ‖ Cronômetro,tasks.timer timer,
 search.placeholder,differ,Search for tasks and users,Pesquisar tarefas e usuários,Buscar tarefas e usuários,search.placeholder,
-settingsPages.aiAgents.hub.customAgentsDescription,conflict,Agents you operate over OAuth + REST + SSE,Agentes que você opera via OAuth + REST + SSE,Agentes que você opera via OAuth + REST + SSE ‖ Conecte seus próprios agentes de IA,settings.agents.custom.subtitle settings.openclaw.subtitle,
 settingsPages.aiAgents.hub.testKey,conflict,Test,Testar,Testar ‖ Teste,settings.agents.test_key settings.reminders.test,
 settingsPages.aiAgents.runtime.stepTest,conflict,Test,Testar,Testar ‖ Teste,settings.agents.test_key settings.reminders.test,
 settingsPages.apiAccess.apps.aiAgentPreset,conflict,AI Agent,Agente de IA,Agente IA ‖ Agente de IA,lists.ai_agent.section picker.ai_agent profile.ai_agent,

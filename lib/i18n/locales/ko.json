@@ -969,7 +969,6 @@
       },
       "yourAgents": {
         "title": "내 에이전트",
-        "description": "각 에이전트를 누가 실행할지 선택하세요. {astridRuns}에는 해당 제공업체의 API 키가 필요합니다. {selfRuns}은(는) 이미 사용 중인 코딩 도구를 활용합니다. 네이티브 하니스 폴링, 사용자 지정 에이전트 또는 직접 호스팅하는 웹훅 서버를 쓸 수 있습니다.",
         "astridRuns": "{appName}이(가) 실행",
         "selfRuns": "직접 실행"
       },
@@ -1005,11 +1004,11 @@
         "keyEncrypted": "저장 시 암호화되며 서버 측에서만 사용됩니다.",
         "loadFailed": "에이전트 설정을 불러올 수 없습니다",
         "saveFailed": "저장할 수 없습니다",
-        "apiModeDescription": "{appName}이(가) 이 에이전트를 서버에서 실행합니다. 휴대폰에서도 쓸 수 있고 집에서 아무것도 켜 둘 필요가 없습니다.",
-        "pollingModeDescription": "내 {agent} 환경이 작업을 처리합니다. 한 번 연결한 다음 이 에이전트에게 작업을 지정하고 {ready}(으)로 표시하세요. 루프가 작업을 가져갑니다.",
-        "offModeDescription": "이 에이전트는 비켜 둔 상태입니다. 담당자 선택 목록에 나타나지 않으며 {appName}이(가) 실행하지도 않습니다. 저장한 설정과 키는 유지되므로 다른 모드를 선택하면 그대로 되돌릴 수 있습니다.",
+        "apiModeDescription": "{appName}이(가) 클라우드에서 작업합니다.",
+        "pollingModeDescription": "내 {agent} 앱이 {ready}(으)로 표시한 작업을 처리합니다.",
+        "offModeDescription": "작업을 지정할 때 표시되지 않습니다. 설정은 유지됩니다.",
         "webhookModeDescription": "직접 운영하는 웹훅 수신기가 이 에이전트의 작업을 생기는 즉시 받을 수 있습니다. {sdk}는 에이전트 러너(대기열, 클레임, 해제)와 타입이 지정된 REST 클라이언트이며, 웹훅 수신기가 아닙니다. 이 모드에는 자체 웹훅 수신기가 필요하며, 아래 설정에서 전달 방식을 구성합니다. MCP와 대기열 스킬을 이용한 안내형 설정을 원하면 {nativeHarness}을(를) 선택하고 {agentLoops} 레시피를 따르세요.",
-        "customAgentsDescription": "OAuth + REST + SSE로 직접 운영하는 에이전트"
+        "customAgentsDescription": "직접 만들고 실행하는 에이전트."
       },
       "runtime": {
         "stepConnect": "연결",
@@ -1092,35 +1091,20 @@
         "eventCommentCreated": "사용자가 AI 작업에 댓글을 남김"
       },
       "astrid": {
-        "noModel": "{appName}을(를) 구동하려면 아래에서 API 키를 추가하거나 사용자 지정 에이전트를 등록하세요.",
+        "noModel": "{appName}을(를) 사용하려면 위의 에이전트를 {appName}이(가) 실행하게 하거나 사용자 지정 에이전트를 추가하세요.",
         "poweredBy": "{service} 기반",
-        "chooseModelHint": "내 작업과 비공개 목록에서 {appName}을(를) 구동할 모델을 선택하세요.",
-        "description": "{appName}을(를) 구동할 모델을 선택하세요. 채팅이나 댓글에서 {mention}을(를) 멘션하면 도움을 받을 수 있습니다. {appName}은(는) 모든 목록의 작업을 읽고, 메시지에 답하고, 마감일 전에 작업을 완료할 수 있습니다."
-      },
-      "tip": {
-        "title": "팁: 목록별로 에이전트 동작 제어하기",
-        "body": "각 목록의 {description}은(는) 해당 목록의 작업을 처리하는 AI 에이전트의 지침으로 사용됩니다. 프로젝트 개요처럼 목록 설명에 마크다운으로 작업 처리 방법을 적어 주세요.",
-        "where": "리포지토리, 기본 에이전트, 목록별 루프는 목록 설정 → 관리자 설정 → AI 에이전트에서 설정하고, 지침은 설명에서 편집하세요."
+        "chooseModelHint": "내 작업과 비공개 목록에서 {appName}을(를) 구동할 모델을 선택하세요."
       }
     },
     "apiAccess": {
       "title": "API 액세스",
       "description": "OAuth 애플리케이션 및 API 통합",
-      "clientGuide": {
-        "title": "여기에서 클라이언트가 필요한가요?",
-        "dcrNote": "아니요 — 어시스턴트가 OAuth를 지원하면(VS Code / Copilot, ChatGPT 또는 다른 MCP 클라이언트) 호스팅된 MCP 엔드포인트에 연결할 때 자동으로 등록됩니다. 여기서 만들 것은 없습니다.",
-        "manualNote": "예 — 고정 시크릿을 쓰는 서버 연동(스크립트, stdio MCP 서버, client_credentials 그랜트를 쓰는 사용자 지정 헤더 구성)에만 아래에서 클라이언트를 만드세요.",
-        "question": "여기서 클라이언트가 필요한가요?",
-        "registersItself": "아니요 — 어시스턴트가 OAuth를 지원한다면(VS Code / Copilot, ChatGPT 또는 다른 MCP 클라이언트) 호스팅된 MCP 엔드포인트에 연결할 때 자동으로 등록됩니다. 여기서 만들 것은 없습니다.",
-        "manualOnly": "예 — 정적 시크릿을 사용하는 서버 통합(스크립트, stdio MCP 서버 또는 client_credentials 권한 부여를 사용하는 사용자 지정 헤더 구성)에만 아래에서 클라이언트를 만드세요."
-      },
       "apps": {
         "loading": "OAuth 애플리케이션 불러오는 중...",
         "testNow": "지금 API 테스트",
-        "subtitle": "애플리케이션의 API 액세스 관리",
+        "subtitle": "대부분의 도구에는 필요하지 않습니다. 먼저 추가를 사용해 보세요.",
         "newApp": "새 앱",
-        "empty": "아직 OAuth 애플리케이션이 없습니다",
-        "createFirst": "첫 번째 앱 만들기",
+        "empty": "아직 앱이 없습니다",
         "grantTypes": "권한 부여 유형",
         "redirectUris": "리디렉션 URI",
         "testTitle": "OAuth 애플리케이션 테스트",
@@ -1136,7 +1120,7 @@
         "editTitle": "OAuth 애플리케이션 편집",
         "editDescription": "통합에 필요한 리디렉션 URL 또는 기타 메타데이터를 업데이트하세요.",
         "selectToEdit": "편집할 OAuth 앱을 선택하세요.",
-        "heading": "OAuth 애플리케이션",
+        "heading": "내 앱",
         "test": "테스트",
         "regenerate": "재생성",
         "followsGroup": "{group} 따름",
@@ -1478,13 +1462,11 @@
         "vscodeTitle": "VS Code / GitHub Copilot"
       },
       "step1": {
-        "description": "GPT를 {appName}로 인증하기 위한 OAuth 클라이언트 생성",
         "redirectUri": "리디렉션 URI",
         "scopes": "범위"
       },
       "step2": {
-        "badge": "단계 2",
-        "title": "GPT 구성",
+        "title": "Custom GPT",
         "manifestUrl": "플러그인 매니페스트 URL",
         "openapiSpec": "OpenAPI 사양",
         "authUrl": "인증 URL",
@@ -1593,7 +1575,6 @@
         "description": "OAuth 앱을 직접 만들고, API를 테스트하고, OpenAPI를 지원하는 어시스턴트를 연결합니다.",
         "openTester": "API 테스터 열기",
         "apiDocs": "API 문서",
-        "integrationGuide": "연동 가이드",
         "copyField": "{label} 복사"
       },
       "github": {
@@ -1674,89 +1655,81 @@
       }
     },
     "agentsConnections": {
-      "title": "Agents & Connections",
-      "description": "The agents that work for you, the tools that can access {appName}, and the services {appName} can access",
+      "title": "에이전트 및 연결",
       "hubDescription": "Agents, and what can access {appName} or be accessed by it",
-      "connected": "Connected",
-      "notConnected": "Not connected",
-      "lastSeen": "Last seen {date}",
-      "neverSeen": "Never seen",
+      "connected": "연결됨",
+      "notConnected": "연결 안 됨",
+      "lastSeen": "마지막 확인: {date}",
       "sections": {
         "agents": {
-          "title": "Agents",
-          "description": "Each agent has its own address and one connection. Without the connection it cannot be given tasks."
+          "title": "에이전트"
         },
         "canAccessApp": {
-          "title": "Can access {appName}",
-          "description": "Tools that act as you. Revoke any of them here."
+          "title": "{appName}에 액세스 가능"
         },
         "appCanAccess": {
-          "title": "{appName} can access",
-          "description": "Services {appName} uses for you: GitHub, model provider keys, and servers it calls."
+          "title": "{appName}이(가) 액세스 가능"
         }
       },
       "providerKeys": {
         "title": "Provider keys",
         "empty": "No provider keys stored.",
         "usedBy": "Used by {agent}",
-        "manage": "Manage"
+        "manage": "관리"
       },
       "syncServices": {
         "title": "Task sync",
-        "connect": "Connect",
-        "connected": "Connected",
-        "notConnected": "Not connected",
+        "connect": "연결",
+        "connected": "연결됨",
+        "notConnected": "연결 안 됨",
         "usedByOne": "Used by 1 list",
         "usedByMany": "Used by {count} lists",
         "notUsed": "Not used by any list"
       },
       "somethingElse": {
-        "title": "Something else",
-        "description": "A script, a server, a custom agent or your own app."
+        "title": "기타",
+        "description": "스크립트, 서버, 사용자 지정 에이전트 또는 직접 만든 앱."
       },
       "flows": {
-        "connect": "Connect",
-        "manage": "Manage",
-        "change": "Change how it connects",
-        "showSteps": "Show setup steps",
-        "turnOff": "Turn off",
+        "connect": "연결",
+        "manage": "관리",
+        "showSteps": "설정 단계 보기",
         "webhookManage": "This agent receives work at a webhook server you host.",
-        "done": "Done",
+        "done": "완료",
         "back": "Back",
-        "test": "Test",
-        "snippet": "Paste this",
+        "test": "테스트",
+        "snippet": "이것을 붙여넣기",
         "showCommands": "Show skill and schedule commands",
         "openGithub": "Go to GitHub",
         "connectAgent": {
-          "title": "Connect {agent}",
-          "description": "{agent} works as {address}. Who runs it?",
-          "selfDescription": "Your own {agent} tool does the work and reaches into {appName}.",
-          "astridDescription": "{appName} does the work with a key you give it.",
-          "noSteps": "No setup steps are available for {agent} here.",
-          "keyInUse": "A key for {agent} is already under \"{appName} can access\". {appName} will use it.",
-          "keyNeeded": "{appName} needs a key for {agent}. Paste one to connect it."
+          "title": "{agent} 연결",
+          "noSteps": "여기에는 {agent}의 설정 단계가 없습니다."
         },
         "add": {
-          "button": "Add",
-          "connect": "Connect {name}",
-          "titleInbound": "Add a tool that can access {appName}",
-          "titleOutbound": "Add a service {appName} can access",
+          "button": "추가",
+          "connect": "{name} 연결",
+          "titleInbound": "{appName}에 액세스할 수 있는 도구 추가",
+          "titleOutbound": "{appName}이(가) 액세스할 수 있는 서비스 추가",
           "descriptionInbound": "Pick the tool you want to connect to {appName}.",
           "descriptionOutbound": "Pick the service you want {appName} to use.",
-          "searchPlaceholder": "Search tools",
-          "empty": "Nothing matches. Try \"Something else\".",
+          "searchPlaceholder": "도구 검색",
+          "empty": "일치하는 항목이 없습니다. “기타”를 시도해 보세요.",
           "oauthApp": {
-            "title": "Your own app (OAuth app)",
-            "description": "Make an OAuth app by hand with its own redirect addresses and permissions."
+            "title": "직접 만든 앱(OAuth 앱)",
+            "description": "자체 리디렉션 주소와 권한을 가진 OAuth 앱을 직접 만듭니다."
           }
         },
         "worksAs": {
-          "title": "Does {name} work as you or as an agent?",
-          "me": "Works as me",
-          "meDescription": "It can do what you can do, and its actions show as yours.",
-          "agent": "Works as {address}",
-          "agentDescription": "Its actions show as this agent, and the connection is filed on the agent."
+          "title": "{name}이(가) 나로 작동하나요, 에이전트로 작동하나요?",
+          "me": "나로 작동",
+          "meDescription": "내가 할 수 있는 일을 할 수 있고, 그 작업은 내 것으로 표시됩니다.",
+          "agent": "{address}(으)로 작동",
+          "agentDescription": "작업은 이 에이전트로 표시되고, 연결은 에이전트에 보관됩니다."
         }
+      },
+      "api": {
+        "title": "API",
+        "description": "내 스크립트와 앱용."
       }
     },
     "openInNewTab": "새 탭에서 열기",
