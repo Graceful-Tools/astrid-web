@@ -131,6 +131,14 @@ describe('ADEV-1089 row swipe gesture', () => {
     expect(screen.queryByTestId('row-swipe-action')).toBeNull()
   })
 
+  it('ADEV-1214: the revealed action is a round trash button with the label beneath, not a red rectangle', () => {
+    render(<Row actions={OFFERED} onPerform={vi.fn()} />)
+    drag(screen.getByTestId('row'), [300, 100], [300 - GESTURE.swipeMinDistance - 10, 100])
+    const action = screen.getByTestId('row-swipe-action')
+    expect(action.className).not.toContain('bg-danger')
+    expect(action.querySelector('.rounded-full.bg-danger svg')).not.toBeNull()
+  })
+
   it('claims only the vertical pan for the browser while it has an action to offer', () => {
     render(<Row actions={OFFERED} onPerform={vi.fn()} />)
     expect(screen.getByTestId('row').style.touchAction).toBe('pan-y')

@@ -1,6 +1,7 @@
 "use client"
 
 import React from "react"
+import { Trash2 } from "lucide-react"
 import { useTranslations } from "@/lib/i18n/client"
 import { GESTURE } from "@/lib/design/gesture-tokens"
 import { touchOwner } from "@/lib/gestures/swipe-owner"
@@ -161,10 +162,14 @@ export function RowSwipeLayer({ actions, onPerform }: { actions: RowSwipeActions
             control.current?.close()
             live.current.onPerform(trailing.action)
           }}
-          className="absolute inset-y-0 left-full flex items-center justify-center bg-danger text-danger-foreground text-sm font-medium"
+          className="absolute inset-y-0 left-full flex flex-col items-center justify-center gap-1 text-xs font-medium text-danger"
           style={{ width: GESTURE.swipeCommitDistance }}
         >
-          {t(trailing.labelKey)}
+          {/* The app's round trash button with its label beneath (ADEV-1214). */}
+          <span className="flex h-11 w-11 items-center justify-center rounded-full bg-danger text-danger-foreground">
+            <Trash2 className="h-5 w-5" aria-hidden="true" />
+          </span>
+          <span>{t(trailing.labelKey)}</span>
         </button>
       )}
     </span>
