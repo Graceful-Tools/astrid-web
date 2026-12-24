@@ -411,6 +411,29 @@ describe('TaskManagerView', () => {
     })
   })
 
+  describe('Project list opens on its board (ADEV-1203)', () => {
+    const phone = { columnCount: 1 as const, is1Column: true, is2Column: false, is3Column: false, layoutType: 'mobile-1-column' as const }
+    const boardCalls = (fn: ReturnType<typeof vi.fn>) => fn.mock.calls.map(c => c[0])
+
+    it('opens a project list on its board on a phone', () => {
+      const setLayoutBoardMode = vi.fn()
+      render(<TaskManagerView {...mockProps} {...phone} selectedListId="list-1" hasProjectBoard setLayoutBoardMode={setLayoutBoardMode} />)
+      expect(boardCalls(setLayoutBoardMode)).toContain(true)
+    })
+
+    it('leaves desktop on rows', () => {
+      const setLayoutBoardMode = vi.fn()
+      render(<TaskManagerView {...mockProps} selectedListId="list-1" hasProjectBoard setLayoutBoardMode={setLayoutBoardMode} />)
+      expect(boardCalls(setLayoutBoardMode)).not.toContain(true)
+    })
+
+    it('keeps task details when the link names a task', () => {
+      const setLayoutBoardMode = vi.fn()
+      render(<TaskManagerView {...mockProps} {...phone} selectedListId="list-1" selectedTaskId="t1" hasProjectBoard setLayoutBoardMode={setLayoutBoardMode} />)
+      expect(boardCalls(setLayoutBoardMode)).not.toContain(true)
+    })
+  })
+
   describe('Loading States', () => {
     it('should render loading screen when no session', () => {
       render(<TaskManagerView {...mockProps} effectiveSession={null} isMobile={false} />)

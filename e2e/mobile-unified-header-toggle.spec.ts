@@ -35,17 +35,17 @@ test.describe('Mobile 1-column header view rotator (task a1e5c0ff, AWTD-1183)', 
     await expect(rotator).toBeVisible()
     await expect(page.getByTestId('header-unified-toggle')).toHaveCount(0)
 
-    // List is the default view on a freshly-opened list.
+    // A project's list opens on its board on a phone, as in the iPhone app (ADEV-1203).
+    await expect(rotator).toHaveAttribute('data-current', 'board')
+
+    await rotator.tap()
     await expect(rotator).toHaveAttribute('data-current', 'list')
 
     await rotator.tap()
     await expect(rotator).toHaveAttribute('data-current', 'messages')
 
+    // And back around to the board.
     await rotator.tap()
     await expect(rotator).toHaveAttribute('data-current', 'board')
-
-    // And back around to the list.
-    await rotator.tap()
-    await expect(rotator).toHaveAttribute('data-current', 'list')
   })
 })

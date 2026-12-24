@@ -59,12 +59,8 @@ test.describe('Mobile board — columns rest where snap-start puts them (AWTD-13
     })
 
     await gotoWithRetry(page, `/lists/${domainList.id}`)
-    // On a phone the board is a step of the header's view rotator, list →
-    // messages → board (AWTD-1183); an unscoped "Board" button matched lists.
+    // On a phone a project's list opens on its board, as in the iPhone app (ADEV-1203).
     const rotator = page.getByTestId('header-view-rotator')
-    await rotator.tap()
-    await expect(rotator).toHaveAttribute('data-next', 'board')
-    await rotator.tap()
     await expect(rotator).toHaveAttribute('data-current', 'board')
 
     const board = page.getByTestId('project-status-board')

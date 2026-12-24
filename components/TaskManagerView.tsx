@@ -32,6 +32,7 @@ import {
   LazySettingsPanel,
   LazyTaskDetail,
 } from "./TaskManager/lazy-panels"
+import { useOpenBoardOnListChoice } from "@/hooks/task-manager/useOpenBoardOnListChoice"
 import { didEnterBoardMode } from "@/lib/board-mode-transition"
 import type { Task, TaskList, User } from "@/types/task"
 import { showMobileFooterAddTask } from "@/lib/mobile-footer-add-task"
@@ -466,11 +467,7 @@ const TaskManagerView = memo(function TaskManagerView({
     setTaskViewMode('list')
   }, [detachProjectLists])
 
-  React.useEffect(() => {
-    if (!hasProjectBoard && taskViewMode === 'board') {
-      setTaskViewMode('list')
-    }
-  }, [hasProjectBoard, taskViewMode])
+  useOpenBoardOnListChoice({ selectedListId, selectedTaskId, hasProjectBoard, isWideLayout: is3Column, taskViewMode, setTaskViewMode })
 
   // Tell the layout hook whether the board carousel owns horizontal gestures,
   // so the body-level swipe handler doesn't steal them and change the header.
