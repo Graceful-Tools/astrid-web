@@ -63,3 +63,29 @@ describe('ADEV-1177 iPad keyboard inset shrinks the shell instead of scrolling t
     expect(trackIPadKeyboardInset()).toBeNull()
   })
 })
+
+describe('ADEV-1201 focused panel field is scrolled into view once the keyboard inset lands', () => {
+  afterEach(() => {
+    vi.restoreAllMocks()
+    document.body.innerHTML = ''
+  })
+
+  it('scrolls a focused field inside the details scroll area, and only that', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPAD_UA)
+    const vv = Object.assign(new EventTarget(), { height: 800, offsetTop: 0 })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    Object.defineProperty(window, 'innerHeight', { value: 1180, configurable: true })
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    document.body.innerHTML = '<div data-task-detail-scroll><input id="in"></div><input id="out">'
+    const scrollIntoView = vi.fn()
+    HTMLElement.prototype.scrollIntoView = scrollIntoView
+    const stop = trackIPadKeyboardInset()!
+    document.getElementById('out')!.focus()
+    vv.dispatchEvent(new Event('resize'))
+    expect(scrollIntoView).not.toHaveBeenCalled()
+    document.getElementById('in')!.focus()
+    vv.dispatchEvent(new Event('resize'))
+    expect(scrollIntoView).toHaveBeenCalledTimes(1)
+    stop()
+  })
+})
