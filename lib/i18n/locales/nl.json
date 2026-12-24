@@ -2916,7 +2916,7 @@
   "chat": {
     "inputPlaceholder": "Bericht aan lijst...",
     "empty": "Nog geen berichten",
-    "emptyHint": "Begin het gesprek!",
+    "emptyHint": "Begin een gesprek of @vermeld een AI-agent",
     "loadFailed": "Chat laden mislukt",
     "openChat": "Chat openen",
     "showTasks": "Taken tonen",

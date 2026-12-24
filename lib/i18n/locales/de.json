@@ -2916,7 +2916,7 @@
   "chat": {
     "inputPlaceholder": "Nachricht an Liste...",
     "empty": "Noch keine Nachrichten",
-    "emptyHint": "Starte die Unterhaltung!",
+    "emptyHint": "Starte eine Unterhaltung oder erwähne einen KI-Agenten mit @",
     "loadFailed": "Chat konnte nicht geladen werden",
     "openChat": "Chat öffnen",
     "showTasks": "Aufgaben anzeigen",
