@@ -797,7 +797,7 @@ export function MainContent({
             >
               <div
                 ref={taskListContainerRef}
-                className={isMobile ? "space-y-2.5" : "space-y-2.5"}
+                className={isMobile ? "space-y-2" : "space-y-2.5"}
               >
                 {/* Move out of subtask (task b00a1f94). Appears only while a
                     task that HAS a parent is being dragged: a permanent strip
@@ -822,7 +822,7 @@ export function MainContent({
                 {shouldVirtualizeTaskList(finalFilteredTasks.length, manualSortActive) ? (
                   <LazyVirtualizedTaskList
                     tasks={finalFilteredTasks}
-                    scrollElementRef={scrollContainerRef}
+                    gap={isMobile ? 8 : 10} scrollElementRef={scrollContainerRef}
                     renderRow={renderTaskRow}
                   />
                 ) : (

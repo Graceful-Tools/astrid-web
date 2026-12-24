@@ -268,7 +268,7 @@ export function QuickAdd({
         style={isFixedBottom ? {
           left: 'max(0.5rem, env(safe-area-inset-left, 0.5rem))',
           right: 'max(0.5rem, env(safe-area-inset-right, 0.5rem))',
-          bottom: 'max(0.75rem, env(safe-area-inset-bottom, 0.75rem))',
+          bottom: 'env(safe-area-inset-bottom, 0px)',
         } : undefined}
       >
         <div
@@ -394,10 +394,10 @@ export function QuickAdd({
             <Button
               onClick={() => handleCreateTask(true)}
               disabled={!isSessionReady || !quickTaskInput.trim() || isCreating}
-              className={`shrink-0 h-9 rounded-full bg-brand hover:bg-brand-hover
+              className={`quick-add-submit shrink-0 h-9 rounded-full bg-brand hover:bg-brand-hover
                 text-brand-foreground disabled:opacity-disabled disabled:cursor-not-allowed
                 transition-all duration-press ease-press active:scale-95 ${
-                  showAddTaskLabel ? 'px-4 gap-1 whitespace-nowrap' : 'w-9 p-0'
+                  showAddTaskLabel ? 'px-4 gap-1 whitespace-nowrap' : 'quick-add-submit-icon w-9 p-0'
                 }`}
               aria-label={t('tasks.addTask')}
             >

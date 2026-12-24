@@ -122,7 +122,7 @@ export function TaskRowContent({
             )}
             {inlineStatus}
             {task.dueDateTime && !shouldHideTaskWhen(task) && (
-              <div className="text-xs theme-text-muted shrink-0">
+              <div className={`${onBoard ? "text-xs" : "task-row-due"} theme-text-muted shrink-0`}>
                 {formatDateForDisplay(new Date(task.dueDateTime), task.isAllDay, { locale, t })}
                 {!task.isAllDay && ` ${formatClockTime(new Date(task.dueDateTime), locale)}`}
               </div>
