@@ -38,7 +38,7 @@ import { RichMessage } from '@/components/shared/RichMessage'
 import { BRAND } from '@/lib/brand/config'
 import { LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { CAPABILITIES } from '@/lib/brand/capabilities'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { WebhookSettingsManager } from '@/components/webhook-settings-manager'
@@ -150,9 +150,11 @@ interface AgentHubViewProps {
   source: ConnectionsSource
   /** Ask the hub to open one row (a row key); a new "at" re-opens the same row. */
   openRequest?: { key: string; at: number } | null
+  /** A provider key was saved or removed on a row, for the page's own list of keys. */
+  onKeysChanged?: () => void
 }
 
-export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
+export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubViewProps) {
   const { t } = useTranslations()
   const [modes, setModes] = useState<Record<string, string>>({})
   const [keys, setKeys] = useState<Record<string, KeyStatus>>({})
@@ -191,6 +193,16 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
   useEffect(() => {
     if (openRequest) setExpanded(openRequest.key)
   }, [openRequest])
+
+  // The request comes from further down the page, so the row it opens is usually
+  // off screen (ADEV-1220). Scroll once per request, after the row has opened:
+  // another row closing above it moves it.
+  const scrolledFor = useRef<number | null>(null)
+  useEffect(() => {
+    if (!openRequest || loading || expanded !== openRequest.key || scrolledFor.current === openRequest.at) return
+    scrolledFor.current = openRequest.at
+    document.querySelector(`[data-agent-row="${openRequest.key}"]`)?.scrollIntoView?.({ block: 'start' })
+  }, [openRequest, expanded, loading])
 
   const allConnections = source.connections ?? []
   const attachedTo = (rowKey: string) =>
@@ -339,17 +351,9 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
             {isExpanded && (
               <div className="border-t theme-border p-3 theme-bg-secondary space-y-3">
                 {mode === 'api' && (
-                  <>
-                    <p className="text-xs theme-text-muted">
-                      {t('settingsPages.aiAgents.hub.apiModeDescription')}
-                    </p>
-                    <ProviderKeyEditor
-                      row={{ ...row, service: row.service }}
-                      status={keyStatus}
-                      copilotConnected={copilotConnected}
-                      onChanged={refreshCredentials}
-                    />
-                  </>
+                  <p className="text-xs theme-text-muted">
+                    {t('settingsPages.aiAgents.hub.apiModeDescription')}
+                  </p>
                 )}
 
                 {mode === 'polling' && (
@@ -377,6 +381,26 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
                     <AgentCredentialsCard preset="webhookServer" agent={row.pollMailbox} />
                     <WebhookSettingsManager />
                   </>
+                )}
+
+                {/* A saved key stays manageable whoever runs the agent (ADEV-1220). */}
+                {(mode === 'api' || (!row.oauth && keyStatus?.hasKey)) && (
+                  <div className="space-y-2">
+                    {mode !== 'api' && (
+                      <h4 className="text-xs font-medium theme-text-primary">
+                        {t('settingsPages.agentsConnections.providerKeys.title')}
+                      </h4>
+                    )}
+                    <ProviderKeyEditor
+                      row={{ ...row, service: row.service }}
+                      status={keyStatus}
+                      copilotConnected={copilotConnected}
+                      onChanged={() => {
+                        refreshCredentials()
+                        onKeysChanged?.()
+                      }}
+                    />
+                  </div>
                 )}
 
                 {/* The connections that work as this agent: filed here, not in the
@@ -444,6 +468,7 @@ export function AgentHubView({ source, openRequest }: AgentHubViewProps) {
           }}
           onKeyChanged={() => {
             refreshCredentials()
+            onKeysChanged?.()
             source.reload()
           }}
         />
