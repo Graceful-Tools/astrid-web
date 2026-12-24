@@ -51,6 +51,7 @@ import { filterDoneSince } from "@/lib/board-done-since"
 import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { Button } from "@/components/ui/button"
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ProjectGroupDialog } from "@/components/projects/ProjectGroupDialog"
 import dynamic from "next/dynamic"
 
@@ -152,6 +153,7 @@ export function ProjectBoard({
   const columns = React.useMemo(() => getProjectBoardColumns(customStates), [customStates])
   const { listIds, view = NO_SAVED_VIEW, loaded, saveFailed, save, saveView } = useProjectBoardRows(projectId)
   const [groupOpen, setGroupOpen] = React.useState(false)
+  const [listPickerOpen, setListPickerOpen] = React.useState(false)
   const [sortFiltersOpen, setSortFiltersOpen] = React.useState(false)
   const [settingsListId, setSettingsListId] = React.useState<string | null>(null)
   // The same fields as Settings → Projects: the colour comes from the loaded project.
@@ -216,8 +218,15 @@ export function ProjectBoard({
 
   // One list on the board: the gear is that list's settings. Several: the group dialog (ADEV-477).
   const settingsList = settingsListId ? lists.find(list => list.id === settingsListId) : undefined
+  // A list's owner or admin gets the gear without being the project's admin: it opens their list's
+  // settings, or a picker of the lists they run (ADEV-1185).
+  const manageableRows = listSettings ? rows.filter(row => listSettings.canEditList(row)) : []
+  const hasGear = canEditSettings || manageableRows.length > 0
   const openGear = () => {
-    if (listSettings && rows.length === 1) setSettingsListId(rows[0].id)
+    if (!canEditSettings) {
+      if (manageableRows.length === 1) setSettingsListId(manageableRows[0].id)
+      else setListPickerOpen(true)
+    } else if (listSettings && rows.length === 1) setSettingsListId(rows[0].id)
     else setGroupOpen(true)
   }
 
@@ -226,7 +235,7 @@ export function ProjectBoard({
     if (!headerHasControls) return
     setProjectHeaderActions({
       openSortFilters: () => setSortFiltersOpen(true),
-      openSettings: canEditSettings ? openGear : undefined,
+      openSettings: hasGear ? openGear : undefined,
       filtersOn: Boolean(projectListFilter),
       viewMode: mode,
       onViewModeChange: segment => { if (mode !== segment) void saveView({ viewMode: segment }) },
@@ -329,7 +338,7 @@ export function ProjectBoard({
             isSearching={false}
           />
           <ListSortFiltersButton filtersOn={Boolean(projectListFilter)} onOpen={() => setSortFiltersOpen(true)} />
-          {canEditSettings && (
+          {hasGear && (
             <ListSettingsButton
               list={null}
               label={t("projectMode.boardSettings")}
@@ -339,6 +348,28 @@ export function ProjectBoard({
           )}
         </div>
       </div>
+      )}
+      {!canEditSettings && manageableRows.length > 1 && (
+        <Dialog open={listPickerOpen} onOpenChange={setListPickerOpen}>
+          <DialogContent data-testid="project-list-picker">
+            <DialogHeader>
+              <DialogTitle>{t("projectMode.boardSettings")}</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-1">
+              {manageableRows.map(row => (
+                <Button
+                  key={row.id}
+                  type="button"
+                  variant="ghost"
+                  className="justify-start"
+                  onClick={() => { setListPickerOpen(false); setSettingsListId(row.id) }}
+                >
+                  {row.name}
+                </Button>
+              ))}
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
       {canEditSettings && (
         <ProjectGroupDialog

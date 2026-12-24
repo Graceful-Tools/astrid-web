@@ -132,6 +132,34 @@ describe('ADEV-477 the board gear', () => {
     expect(screen.getByTestId('project-settings-dialog')).toBeTruthy()
   })
 
+  // ADEV-1185: a list owner who is not the project's admin still gets the gear.
+  describe('ADEV-1185 list owner who does not administer the project', () => {
+    const asListOwner = (canEditList: (list: { id: string }) => boolean) => (
+      <ProjectBoard
+        projectId="p1"
+        projectName="Fund"
+        lists={lists as never}
+        allTasks={[]}
+        currentUser={{ id: 'owner' } as never}
+        onUpdateTask={() => {}}
+        onCreateTask={async () => null}
+        listSettings={{ ...listSettings, canEditList } as never}
+      />
+    )
+
+    it('shows the gear and opens the one list they run', async () => {
+      render(asListOwner(list => list.id === 'a'))
+      fireEvent.click(screen.getByTestId('project-board-settings'))
+      expect((await screen.findByTestId('list-settings-open')).textContent).toBe('a')
+      expect(screen.queryByTestId('project-settings-dialog')).toBeNull()
+    })
+
+    it('shows no gear when they run none of the lists', () => {
+      render(asListOwner(() => false))
+      expect(screen.queryByTestId('project-board-settings')).toBeNull()
+    })
+  })
+
   // Jon, 2026-12-02: decisions are native to tasks and comments, so the board has no Decisions button.
   it('draws no Decisions control on the board', () => {
     render(board())
