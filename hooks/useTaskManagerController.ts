@@ -449,8 +449,7 @@ export function useTaskManagerController({
   const closeTaskDetail = useCallback(() => {
     // ADEV-1187: effects re-run this every render; WebKit throws after 100 replaceState calls
     if (taskPaneState.isTaskPaneClosing) return
-    taskPaneState.closeTaskPaneAnimated()
-    const target = taskDetailPath(navigationState.selectedListId)
+    taskPaneState.closeTaskPaneAnimated(); const target = taskDetailPath(navigationState.selectedListId)
     if (selectedTaskId && window.location.pathname + window.location.search !== target) {
       window.history.replaceState(null, '', target)
     }
