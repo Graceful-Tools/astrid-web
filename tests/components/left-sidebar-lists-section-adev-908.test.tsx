@@ -58,11 +58,11 @@ describe('ADEV-908: the Lists section', () => {
     expect(screen.getByText('Groceries')).toBeInTheDocument()
   })
 
-  it('ADEV-908: Add List is a "+" in the heading that opens the modal', () => {
+  it('ADEV-908, ADEV-1158: Add List is the first row of Lists, as in the Mac app, and opens the modal', () => {
     render(<LeftSidebar {...props} />)
     const add = screen.getByTestId('sidebar-add-list')
-    expect(add).toHaveAttribute('aria-label', 'Add List')
-    expect(screen.queryByText('Add List')).toBeNull()
+    expect(add).toHaveTextContent('Add List')
+    expect(screen.getByTestId('sidebar-lists-toggle').parentElement).not.toContainElement(add)
     fireEvent.click(add)
     expect(props.setShowAddListModal).toHaveBeenCalledWith(true)
   })
@@ -83,14 +83,5 @@ describe('ADEV-908: the Lists section', () => {
     expect(screen.queryByText('Starred')).toBeNull()
     expect(window.localStorage.getItem('astrid.sidebarSectionHidden.favorites')).toBe('1')
     fireEvent.click(toggle) // the flag store outlives a test
-  })
-
-  it('ADEV-909: the Lists "+" sits in the trailing icon column, with the chevron on the count slot width', () => {
-    render(<LeftSidebar {...props} />)
-    // w-4 column + mr-2 puts its centre 48px from the right edge, like a row's shared/public icon and a project's "+".
-    const slot = screen.getByTestId('sidebar-add-list').parentElement!
-    expect(slot).toHaveClass('w-4', 'justify-center')
-    expect(slot.parentElement).toHaveClass('mr-2')
-    expect(screen.getByTestId('sidebar-lists-toggle')).toHaveClass('w-8')
   })
 })

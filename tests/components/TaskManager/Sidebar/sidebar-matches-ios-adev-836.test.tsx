@@ -33,11 +33,12 @@ const renderItem = (selectedListId: string) =>
   )
 
 describe('ADEV-836 sidebar matches iOS', () => {
-  it('S1: a list without a picture shows its colour dot in a fixed icon column', () => {
-    renderItem('other')
-    const dot = screen.getByTestId('sidebar-list-dot')
-    expect(dot.className).toContain('w-3')
-    expect(dot.parentElement?.getAttribute('data-testid')).toBe('sidebar-icon-column')
+  it('S1: a list without a picture shows its default picture (ADEV-1158) in a fixed icon column', () => {
+    const { container } = renderItem('other')
+    expect(screen.queryByTestId('sidebar-list-dot')).toBeNull()
+    const picture = container.querySelector('img')!
+    expect(picture.className).toContain('w-4')
+    expect(picture.parentElement?.getAttribute('data-testid')).toBe('sidebar-icon-column')
   })
 
   it('S2: the name is primary and keeps its weight when selected', () => {

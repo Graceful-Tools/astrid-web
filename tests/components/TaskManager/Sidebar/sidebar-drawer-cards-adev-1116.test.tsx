@@ -97,11 +97,11 @@ describe.each([['phone', true], ['tablet', false]])('ADEV-1116: the %s sidebar',
   })
 })
 
-describe('ADEV-1116: the desktop sidebar is unchanged', () => {
-  it('keeps the heading "+" and the colour dot', () => {
+describe('ADEV-1158: the desktop sidebar follows the Mac app', () => {
+  it('has an Add List row and default list pictures, no heading "+" and no colour dot', () => {
     render(<LeftSidebar {...props} showHamburgerMenu={false} />)
-    expect(screen.getByRole('button', { name: 'Add List' })).not.toHaveTextContent('Add List')
-    expect(screen.getAllByTestId('sidebar-list-dot').length).toBe(2)
+    expect(screen.getByRole('button', { name: 'Add List' })).toHaveTextContent('Add List')
+    expect(screen.queryAllByTestId('sidebar-list-dot').length).toBe(0)
   })
 })
 
