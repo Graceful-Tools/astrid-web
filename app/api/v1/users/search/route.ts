@@ -18,6 +18,7 @@ import { resolveSearchListIds } from '@/lib/user-search-scope'
 import {
   getAssignableAgentEmails,
   getNotConnectedAgentEmails,
+  getOffAgentEmails,
   getOfferableAgentEmails,
 } from '@/lib/ai/assignable-agents'
 import { ensureOfferedAgentUsers } from '@/lib/ai/ensure-agent-user'
@@ -190,13 +191,19 @@ export const GET = withAuth(
       if (includeAIAgents || aiAgents.length > 0) {
         for (const email of await getNotConnectedAgentEmails(auth.userId)) notConnectedEmails.add(email)
       }
-      if (includeAIAgents && notConnectedEmails.size > 0) {
-        await ensureOfferedAgentUsers([...notConnectedEmails])
+      // An Off agent is out of every picker (ADEV-1184): "Connect to use" is for agents the
+      // user has not turned off.
+      const offEmails = includeAIAgents && notConnectedEmails.size > 0
+        ? new Set(await getOffAgentEmails(auth.userId))
+        : new Set<string>()
+      const unconnectedOffered = [...notConnectedEmails].filter(email => !offEmails.has(email))
+      if (includeAIAgents && unconnectedOffered.length > 0) {
+        await ensureOfferedAgentUsers(unconnectedOffered)
         const unconnected = await prisma.user.findMany({
           where: {
             AND: [
               { isAIAgent: true }, { isActive: true },
-              { email: { in: [...notConnectedEmails] } },
+              { email: { in: unconnectedOffered } },
               ...(query && query.length >= 2
                 ? [{
                     OR: [
@@ -241,7 +248,7 @@ export const GET = withAuth(
         return {
           ...user,
           ...(agentMailbox ? { image: `/api/v1/agent-icon/${agentMailbox}` } : {}),
-          isListMember: isListMember || isAnyAIAgent,
+          isListMember,
           ...(isAnyAIAgent ? { isConnected: !notConnectedEmails.has(user.email) } : {}),
           isCodingAgent: isCodingAgent(user),
         }
