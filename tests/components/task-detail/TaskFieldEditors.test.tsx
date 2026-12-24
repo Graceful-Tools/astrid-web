@@ -174,7 +174,7 @@ describe('TaskFieldEditors', () => {
 
     it('should show "No date" when when is not set', () => {
       render(<TaskFieldEditors {...defaultProps} />)
-      expect(screen.getByText('No date')).toBeInTheDocument()
+      expect(screen.getByText('No due date')).toBeInTheDocument()
     })
 
     it('should show "No lists" when no lists assigned', () => {

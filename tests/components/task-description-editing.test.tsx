@@ -274,7 +274,7 @@ describe('Task Description Editing', () => {
         />
       )
 
-      expect(screen.getByText('Click to add a description...')).toBeDefined()
+      expect(screen.getByText('Add a description...')).toBeDefined()
     })
   })
 

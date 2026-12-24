@@ -686,6 +686,7 @@ export function CommentSection({
         onTouchEnd={onTouchEnd}
         className="flex-1 overflow-y-auto scrollbar-hide space-y-4 pr-2 mb-4"
       >
+        {commentEntries.length === 0 && <p className="text-sm theme-text-muted text-center py-4" data-testid="comments-empty">{t('tasks.detail.noCommentsYet')}</p>}
         {commentEntries.map((entry) => {
           if (entry.kind === 'streak') {
             return (

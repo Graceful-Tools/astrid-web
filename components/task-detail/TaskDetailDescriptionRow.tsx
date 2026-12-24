@@ -137,7 +137,7 @@ export function TaskDetailDescriptionRow({
               }}
             />
           ) : (
-            <span className="theme-text-muted italic">{t('tasks.detail.clickToAddDescription')}</span>
+            <span className="theme-text-muted">{t('tasks.detail.clickToAddDescription')}</span>
           )}
           <button
             type="button"
