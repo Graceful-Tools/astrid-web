@@ -73,4 +73,15 @@ describe('GET /api/v1/users/search custom agents (ADEV-1184)', () => {
     expect(offerQuery).toContain('"id":{"in":["mine"]}')
     expect(offerQuery).not.toContain('endsWith')
   })
+
+  it('matches list-member agents by type, never by address suffix', async () => {
+    mockPrisma.taskList.findMany.mockResolvedValue([{ id: 'list-1' }] as never)
+    await GET(new NextRequest('http://localhost/api/v1/users/search?listIds=list-1'))
+    const memberQuery = mockPrisma.user.findMany.mock.calls
+      .map(([args]) => JSON.stringify((args as { where: unknown }).where))
+      .find(w => w.includes('"isAIAgent":true') && w.includes('listMemberships'))
+    expect(memberQuery).toBeDefined()
+    expect(memberQuery).not.toContain('endsWith')
+    expect(memberQuery).toContain('"aiAgentType":"openclaw_worker"')
+  })
 })
