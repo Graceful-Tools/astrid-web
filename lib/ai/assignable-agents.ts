@@ -10,7 +10,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { hasValidApiKey } from '@/lib/api-key-cache'
-import { agentEmail, LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
+import { AGENT_MAILBOXES, agentEmail, LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { ENABLED_AGENT_MAILBOXES, getAgentConfig } from '@/lib/ai/agent-config'
 import { getAgentExecutionModes } from '@/lib/ai/agent-execution-mode'
 import { BRAND } from '@/lib/brand/config'
@@ -42,8 +42,11 @@ export function getAssignableAgentEmails(): string[] {
  * Key lookups run concurrently, matching the `Promise.all` fan-out this replaces.
  */
 export async function getKeyedAgentEmails(userId: string): Promise<string[]> {
+  // Not the generic Custom Agent: a Custom Agent is one the user registered
+  // (listMyCustomAgentUsers), and a gateway key left over from before registration
+  // offered an agent that agent settings does not show (ADEV-1190).
   const candidates = ENABLED_AGENT_MAILBOXES
-    .filter((mailbox) => mailbox !== 'astrid')
+    .filter((mailbox) => mailbox !== 'astrid' && mailbox !== AGENT_MAILBOXES.openclaw)
     .map((mailbox) => ({ email: agentEmail(mailbox), service: getAgentConfig(agentEmail(mailbox))?.service }))
 
   const keyed = await Promise.all(

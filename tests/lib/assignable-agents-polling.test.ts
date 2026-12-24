@@ -67,6 +67,12 @@ describe('getOfferableAgentEmails', () => {
     expect(offered.filter(e => e === `claude@${BRAND.agentEmailDomain}`)).toHaveLength(1)
   })
 
+  it('does not offer the generic Custom Agent for a leftover gateway key (ADEV-1190)', async () => {
+    mockHasKey.mockImplementation(async (_userId: string, service: string) => service === 'openclaw')
+
+    expect(await getOfferableAgentEmails('u1')).not.toContain(`openclaw@${BRAND.agentEmailDomain}`)
+  })
+
   it('withholds an agent explicitly set to api mode with no key to run on', async () => {
     // The user said "Astrid runs it" and gave Astrid nothing to run it with.
     // Offering that agent would recreate the assign-then-400 dead end, which

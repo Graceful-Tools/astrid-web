@@ -105,3 +105,28 @@ describe('GET /api/v1/users/search custom agents (ADEV-1184)', () => {
     expect(memberQuery).toContain('"aiAgentType":"openclaw_worker"')
   })
 })
+
+describe('GET /api/v1/users/search isOnList (ADEV-1190)', () => {
+  const codexOnList = async (url: string) => {
+    mockPrisma.user.findMany.mockImplementation((async (args: { where: unknown }) => {
+      const where = JSON.stringify(args.where)
+      return where.includes(agentEmail('copilot'))
+        ? [{ id: 'cop', email: agentEmail('copilot'), name: 'Copilot', image: null, isAIAgent: true, aiAgentType: 'copilot' }]
+        : []
+    }) as never)
+    const body = await (await GET(new NextRequest(url))).json()
+    return body.users.find((u: { id: string }) => u.id === 'cop').isOnList
+  }
+
+  it('says an agent is not on the list the picker asked about', async () => {
+    mockPrisma.taskList.findMany.mockResolvedValue([{ id: 'list-1' }] as never)
+    expect(await codexOnList('http://localhost/api/v1/users/search?includeAIAgents=true&listIds=list-1')).toBe(false)
+  })
+
+  it('says nothing about lists for a task on none, or on a saved filter', async () => {
+    expect(await codexOnList('http://localhost/api/v1/users/search?includeAIAgents=true')).toBeUndefined()
+    mockPrisma.taskList.findMany.mockImplementation((async (args: { where: { isVirtual?: boolean } }) =>
+      args.where.isVirtual === false ? [] : [{ id: 'filter' }]) as never)
+    expect(await codexOnList('http://localhost/api/v1/users/search?includeAIAgents=true&listIds=filter')).toBeUndefined()
+  })
+})
