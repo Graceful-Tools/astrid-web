@@ -40,6 +40,7 @@ vi.mock('@/lib/ai/assignable-agents', () => ({
   getKeyedAgentEmails: () => [],
   getOfferableAgentEmails: vi.fn(async () => [CLAUDE]),
   getNotConnectedAgentEmails: vi.fn(async () => [GEMINI]),
+  getOffAgentEmails: vi.fn(async () => []),
 }))
 vi.mock('@/lib/ai/ensure-agent-user', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/ai/ensure-agent-user')>()),
