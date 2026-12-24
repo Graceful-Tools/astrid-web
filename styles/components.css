@@ -1631,6 +1631,11 @@ body:has(.app-container) {
   );
   min-width: var(--task-panel-min-width);
   max-width: var(--task-panel-max-width);
+  /* iPad: the keyboard overlays the page, so lift the panel's foot (bottom-10 = 2.5rem) clear of
+     it, as .app-container does (ADEV-1177). Left at the screen's foot, a landscape panel's
+     focused field sat under the keys: iOS scrolled the page to reveal it, the shell scrolled it
+     back, and the page hung (ADEV-1187). */
+  bottom: calc(2.5rem + var(--keyboard-inset, 0rem));
 }
 
 /* The floating details pane: the left edge is computed from the list
