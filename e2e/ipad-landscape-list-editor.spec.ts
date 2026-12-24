@@ -59,6 +59,8 @@ test('tapping the list chip on an iPad in landscape keeps the page', async ({ pa
   // document to reveal the field while the shell scrolls it back to the top, forever.
   const panelBottom = await page.locator('[data-task-panel-desktop]').evaluate((el) => el.getBoundingClientRect().bottom)
   expect(panelBottom, 'details panel stays above the keyboard').toBeLessThanOrEqual(820 - 420)
+  // ADEV-1201: the comment bar steps aside so the list choices have the room.
+  await expect(page.getByTestId('comment-composer-card')).toBeHidden()
   await expect(page.getByText(/couldn.t load/i)).toHaveCount(0)
   expect(errors).toEqual([])
 })

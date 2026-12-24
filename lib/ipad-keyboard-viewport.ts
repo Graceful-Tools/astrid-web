@@ -27,6 +27,17 @@ export function keyboardInsetFor(layoutHeight: number, vv: { height: number; off
 }
 
 /**
+ * The docked details panel shrinks when the keyboard rises, after the focus-time scroll has run,
+ * so the focused field (list search, title, subtask) can end up out of sight (ADEV-1201).
+ * Scroll it back into view once the inset is known.
+ */
+function revealFocusedPanelField(doc: Document) {
+  const el = doc.activeElement as HTMLElement | null
+  if (!el || !el.closest?.('[data-task-detail-scroll]')) return
+  el.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+}
+
+/**
  * With the keyboard overlaying the page (above), the foot-of-column add bar sits under the keys,
  * so iOS scrolls the whole page up to reveal it and the title bar leaves the screen (ADEV-1177).
  * Publish the keyboard height as `--keyboard-inset` (`.app-container` shrinks by it, so only the
@@ -40,6 +51,7 @@ export function trackIPadKeyboardInset(win: Window = window): (() => void) | nul
     const inset = keyboardInsetFor(win.innerHeight, vv)
     root.style.setProperty('--keyboard-inset', `${inset}px`)
     if (win.scrollY !== 0 || win.scrollX !== 0) win.scrollTo(0, 0)
+    revealFocusedPanelField(win.document)
   }
   vv.addEventListener('resize', update)
   vv.addEventListener('scroll', update)
