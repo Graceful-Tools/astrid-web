@@ -2349,6 +2349,7 @@
     },
     "listSettingsTitle": "Lijstinstellingen",
     "listDetailsTitle": "Lijstdetails",
+    "adminTab": "Beheer",
     "agentsTab": "Project & agenten",
     "agentsSharedGoals": "Deze doelen worden gedeeld met de {count} andere lijsten in dit project."
   },

@@ -50,10 +50,6 @@ interface TaskManagerHeaderProps {
   handleMobileSearchKeyDown: (e: React.KeyboardEvent) => void
   onSearchChange: (value: string) => void
   setShowSettingsPopover: (listId: string) => void
-  /** Opens this viewer's Sort & Filters, from the funnel beside the gear (AWTD-1356). */
-  setShowSortFiltersFor?: (listId: string) => void
-  /** Filters hide tasks: a named list's one gear turns into the funnel (ADEV-997). */
-  filtersOn?: boolean
   onShowKeyboardShortcuts: () => void
   isTaskDragActive?: boolean
   onHamburgerDragHover?: () => void
@@ -96,8 +92,6 @@ export function TaskManagerHeader({
   handleMobileSearchKeyDown,
   onSearchChange,
   setShowSettingsPopover,
-  setShowSortFiltersFor,
-  filtersOn = false,
   onShowKeyboardShortcuts,
   isTaskDragActive = false,
   onHamburgerDragHover,
@@ -138,7 +132,7 @@ export function TaskManagerHeader({
     // only the loaded user relation (task e2803305).
     return hasExplicitListRole({ id: effectiveSession.user.id }, selectedList as never)
   })()
-  const funnelGear = filtersOn && !isSystemListId(selectedListId)
+  const isSystemList = isSystemListId(selectedListId)
 
   // Effective filter values: use props if provided (for testing), otherwise use hook
   const effectivePriority = myTasksFilterPriority ?? filters.priority
@@ -449,28 +443,27 @@ export function TaskManagerHeader({
               </>
             )}
 
-            {/* One gear on a named list, no funnel (ADEV-997); while filters hide tasks it is the funnel and opens Sort & Filters */}
+            {/* One gear on a named list, no funnel (ADEV-997). Filters never change it: the header is not even
+                told about them, so they cannot hide Members or Admin (ADEV-1185). */}
             {!projectName && activeView === 'list' && selectedListId && canAccessSettings && (
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={(e) => {
                   e.stopPropagation()
-                  if (funnelGear && setShowSortFiltersFor) setShowSortFiltersFor(selectedListId)
-                  else setShowSettingsPopover(selectedListId)
+                  setShowSettingsPopover(selectedListId)
                 }}
                 onMouseDown={(e) => {
                   // Prevent outside click handler from closing task panel
                   e.stopPropagation()
                 }}
                 className="p-2"
-                data-settings-button={funnelGear ? undefined : 'true'}
-                data-sort-filters-button={funnelGear && !isSystemListId(selectedListId) ? 'true' : undefined}
+                data-settings-button="true"
                 // Icon-only, so it needs a name — the desktop gear's (AWTD-1425).
-                aria-label={funnelGear || isSystemListId(selectedListId) ? t('listSettings.sortAndFilters') : t('listSettings.adminSettings')}
-                title={funnelGear || isSystemListId(selectedListId) ? t('listSettings.sortAndFilters') : t('listSettings.adminSettings')}
+                aria-label={isSystemList ? t('listSettings.sortAndFilters') : t('listSettings.adminSettings')}
+                title={isSystemList ? t('listSettings.sortAndFilters') : t('listSettings.adminSettings')}
               >
-                {funnelGear || isSystemListId(selectedListId) ? (
+                {isSystemList ? (
                   <Filter className="w-5 h-5" />
                 ) : (
                   <Settings className="w-5 h-5" />

@@ -19,6 +19,8 @@ export interface AssignableUser {
   aiAgentType?: string | null
   /** False for an agent with no connection (ADEV-414). Absent for people. */
   isConnected?: boolean
+  /** True for an agent that is a member of one of the task's lists. Absent for people (ADEV-1192). */
+  isOnList?: boolean
 }
 
 export interface AssignableUsersQuery {
@@ -47,6 +49,15 @@ export function sortAssignableUsers<T extends AssignableUser>(users: readonly T[
     if (b.id === currentUserId) return 1
     return (a.name || a.email).localeCompare(b.name || b.email)
   })
+}
+
+/**
+ * Who the picker offers (ADEV-1192, astrid-core CONTRACTS D47). People and connected agents
+ * stay. An agent with no connection stays only when it is on one of the task's lists, where it
+ * keeps its "Connect to use" row; off the list it is left out.
+ */
+export function offerableUsers<T extends AssignableUser>(users: readonly T[]): T[] {
+  return users.filter(u => !u.isAIAgent || u.isConnected !== false || u.isOnList === true)
 }
 
 /** Can a task be given to this one? An agent with no connection cannot (ADEV-414). */

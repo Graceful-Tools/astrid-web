@@ -226,9 +226,9 @@ describe('desktop list header controls (AWTD-1167, AWTD-1168)', () => {
   // columns it did not exist at all — List Settings carried the way in
   // (AWTD-1175). Both are gone: it is an ordinary header button beside the
   // gear, at every width, so there is no placement rule left to keep in step.
-  // ADEV-997 (core's surfaceHeader; iOS wins): a named list has ONE gear and no funnel. While
-  // filters hide tasks the gear is the funnel and opens this viewer's Sort & Filters.
-  it('ADEV-997: a named list has one gear and no funnel while no filters hide tasks', () => {
+  // ADEV-997 (core's surfaceHeader; iOS wins): a named list has ONE gear and no funnel, and it is
+  // the gear whether or not filters are on, as on iPhone (ADEV-1165, ADEV-1185).
+  it('ADEV-997: a named list has one gear and no funnel', () => {
     const { container } = header3Col()
     const titleRow = container.querySelector('h1')!.closest('.flex.items-center')!
     expect(titleRow.querySelector('[data-sort-filters-button]')).toBeNull()
@@ -246,18 +246,19 @@ describe('desktop list header controls (AWTD-1167, AWTD-1168)', () => {
     expect(setShowSortFiltersFor).not.toHaveBeenCalled()
   })
 
-  it('ADEV-997: while filters hide tasks the one gear is the funnel and opens Sort & Filters', () => {
+  it('ADEV-1185: the gear still opens the list settings while filters are on', () => {
     const setShowSettingsPopover = vi.fn()
     const setShowSortFiltersFor = vi.fn()
     const newFilterState = { ...baseProps.newFilterState, hasActiveFilters: true }
     const { container } = header3Col({ newFilterState, setShowSettingsPopover, setShowSortFiltersFor })
     const titleRow = container.querySelector('h1')!.closest('.flex.items-center')!
-    expect(titleRow.querySelector('[data-settings-button]')).toBeNull()
+    expect(titleRow.querySelector('[data-sort-filters-button]')).toBeNull()
+    const gear = titleRow.querySelector('[data-settings-button]')!
 
-    fireEvent.click(screen.getByRole('button', { name: /sort/i }))
+    fireEvent.click(gear)
 
-    expect(setShowSortFiltersFor).toHaveBeenCalledWith('list-1')
-    expect(setShowSettingsPopover).not.toHaveBeenCalled()
+    expect(setShowSettingsPopover).toHaveBeenCalledWith('list-1')
+    expect(setShowSortFiltersFor).not.toHaveBeenCalled()
   })
 
   it('a system list gets the same button, opening its fixed settings', () => {
