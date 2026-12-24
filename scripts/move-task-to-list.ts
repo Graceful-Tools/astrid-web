@@ -1,7 +1,7 @@
 /**
  * Move a task to a different list, by list NAME.
  *
- *   npx tsx scripts/move-task-to-list.ts <taskId> "Astrid iOS To-do"
+ *   npx tsx scripts/move-task-to-list.ts <taskId> "iOS To-do"
  *
  * Written for the `/fixall` loop, which needs to route a platform-tagged task
  * off the web board to the board whose loop can actually work it.
