@@ -19,3 +19,22 @@ export interface BoardModeTransition {
 export function didEnterBoardMode({ prevTaskViewMode, nextTaskViewMode }: BoardModeTransition): boolean {
   return nextTaskViewMode === 'board' && prevTaskViewMode !== 'board'
 }
+
+export interface BoardOnListChoiceInput {
+  /** A list was chosen and its board has not been opened for it yet. */
+  pending: boolean
+  hasProjectBoard: boolean
+  /** Desktop (3-column) keeps the view last used, like the Mac app's `contentMode`. */
+  isWideLayout: boolean
+  /** A link that names a task opens that task's details, not the board. */
+  hasSelectedTask: boolean
+}
+
+/**
+ * ADEV-1203: on a phone or tablet, choosing a list in a project opens its board, as
+ * `TaskListView.swift` does on `.onChange(of: selectedListId)`. Within the list the person
+ * can still switch freely.
+ */
+export function shouldOpenBoardOnListChoice(input: BoardOnListChoiceInput): boolean {
+  return input.pending && input.hasProjectBoard && !input.isWideLayout && !input.hasSelectedTask
+}

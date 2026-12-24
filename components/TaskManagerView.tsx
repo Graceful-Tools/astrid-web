@@ -32,6 +32,7 @@ import {
   LazySettingsPanel,
   LazyTaskDetail,
 } from "./TaskManager/lazy-panels"
+import { useOpenBoardOnListChoice } from "@/hooks/task-manager/useOpenBoardOnListChoice"
 import { didEnterBoardMode } from "@/lib/board-mode-transition"
 import type { Task, TaskList, User } from "@/types/task"
 import { showMobileFooterAddTask } from "@/lib/mobile-footer-add-task"
@@ -466,29 +467,7 @@ const TaskManagerView = memo(function TaskManagerView({
     setTaskViewMode('list')
   }, [detachProjectLists])
 
-  React.useEffect(() => {
-    if (!hasProjectBoard && taskViewMode === 'board') {
-      setTaskViewMode('list')
-    }
-  }, [hasProjectBoard, taskViewMode])
-
-  // ADEV-1203: on phone and tablet widths a chosen list that belongs to a project
-  // opens on its board (the iPhone/iPad apps' rule). Desktop keeps the last view.
-  // hasProjectBoard can arrive after the list id, so the choice stays pending
-  // until it resolves; a link naming a task keeps its task details.
-  const boardDecidedForListRef = React.useRef<string | null>(null)
-  React.useEffect(() => {
-    if (boardDecidedForListRef.current === selectedListId) return
-    if (!(is1Column || is2Column)) return
-    if (selectedTaskId) {
-      boardDecidedForListRef.current = selectedListId
-      return
-    }
-    if (hasProjectBoard) {
-      boardDecidedForListRef.current = selectedListId
-      setTaskViewMode('board')
-    }
-  }, [selectedListId, selectedTaskId, hasProjectBoard, is1Column, is2Column])
+  useOpenBoardOnListChoice({ selectedListId, selectedTaskId, hasProjectBoard, isWideLayout: is3Column, taskViewMode, setTaskViewMode })
 
   // Tell the layout hook whether the board carousel owns horizontal gestures,
   // so the body-level swipe handler doesn't steal them and change the header.
