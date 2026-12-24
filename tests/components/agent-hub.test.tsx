@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import { AgentHub, agentHubRowCount, agentHubModeMailboxes } from '@/components/agent-hub'
 import { isModeLockedToPolling, isModeSettableFor } from '@/lib/ai/agent-execution-mode'
 import { BRAND } from '@/lib/brand/config'
@@ -349,6 +349,50 @@ describe('the hub only offers modes the server accepts (task 42349da6)', () => {
     // half only. A harness-only row added later is caught by it.each again.
     expect(agentHubModeMailboxes()).toContain('muse')
     expect(isModeLockedToPolling('muse')).toBe(false)
+  })
+})
+
+describe('a provider key removed on a row (ADEV-1226)', () => {
+  it('stays gone when an older refresh answers last', async () => {
+    vi.clearAllMocks()
+    capabilities.integrationMcp = true
+    putMock.mockResolvedValue({ json: async () => ({}) })
+    mockFetches({ ...ALL_POLLING, gemini: 'api' }, { gemini: { hasKey: true } })
+    render(<AgentHub />)
+    const row = await rowFor('gemini')
+    const status = () => row.querySelector('[data-agent-status]')?.getAttribute('data-agent-status')
+    await waitFor(() => expect(status()).toBe('connected'))
+    if (!within(row).queryByRole('button', { name: 'Test' })) {
+      fireEvent.click(within(row).getByText(`gemini@${BRAND.agentEmailDomain}`))
+    }
+    await within(row).findByRole('button', { name: 'Test' })
+
+    // From here the test decides when each refresh of the keys answers.
+    const pending: Array<(keys: Record<string, { hasKey: boolean }>) => void> = []
+    const settled = global.fetch
+    global.fetch = vi.fn((url: string | URL | Request) =>
+      String(url).includes('ai-credentials')
+        ? new Promise<Response>(resolve =>
+            pending.push(keys => resolve(new Response(JSON.stringify({ keys }))))
+          )
+        : settled(url)
+    ) as typeof fetch
+
+    // Replace the key, then remove it before the first refresh has answered.
+    fireEvent.change(row.querySelector('input[type="password"]') as HTMLInputElement, { target: { value: 'new-key' } })
+    fireEvent.click(within(row).getByRole('button', { name: 'Save' }))
+    await waitFor(() => expect(pending).toHaveLength(1))
+    const trash = row.querySelector('.lucide-trash-2, .lucide-trash2')?.closest('button') as HTMLButtonElement
+    await waitFor(() => expect(trash).toBeEnabled())
+    fireEvent.click(trash)
+    await waitFor(() => expect(pending).toHaveLength(2))
+
+    await act(async () => pending[1]({}))
+    await waitFor(() => expect(status()).toBe('not-connected'))
+    await act(async () => pending[0]({ gemini: { hasKey: true } }))
+
+    expect(status()).toBe('not-connected')
+    expect(within(row).queryByRole('button', { name: 'Test' })).toBeNull()
   })
 })
 
