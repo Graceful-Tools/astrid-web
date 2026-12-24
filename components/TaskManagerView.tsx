@@ -969,7 +969,7 @@ const TaskManagerView = memo(function TaskManagerView({
                 ? 'task-panel-mobile-closing'
                 : isMobileTaskDetailOpen
                   ? 'task-panel-mobile-open'
-                  : '' // Initial state: no class = translateX(100%) from base CSS
+                  : ''
             }`}
             style={taskDetailDragOffset > 0 ? {
               // Real-time drag feedback: panel follows finger

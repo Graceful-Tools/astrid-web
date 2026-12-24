@@ -1891,6 +1891,15 @@ body.keyboard-open [data-task-detail-panel]:has(
     transition: transform calc(var(--astrid-timing-nav-push-ms) * 1ms) var(--astrid-motion-panel-ease) !important;
   }
 
+  /* Where the push starts, so the frame that draws the details is the slide's first (ADEV-1213).
+     A browser without @starting-style shows them in place. */
+  @starting-style {
+    .task-panel-mobile.task-panel-mobile-open[data-task-pane] {
+      transform: translateX(100%) !important;
+      -webkit-transform: translateX(100%) !important;
+    }
+  }
+
   /* Enable closing animation on mobile - slide out to the right */
   .task-panel-mobile.task-panel-mobile-closing {
     transform: translateX(100%) !important;
