@@ -63,40 +63,39 @@ const funnel = () => document.querySelector('[data-sort-filters-button]')
 const gear = () => document.querySelector('[data-settings-button]')
 
 describe('narrow list header: one gear, no funnel (ADEV-997)', () => {
-  it('ADEV-997: a user list has one gear and no funnel while no filters hide tasks', () => {
-    render(<TaskManagerHeader {...props} setShowSortFiltersFor={vi.fn()} />)
+  it('ADEV-997: a user list has one gear and no funnel', () => {
+    render(<TaskManagerHeader {...props} />)
 
     expect(funnel()).toBeNull()
     expect(gear()).not.toBeNull()
   })
 
   it('ADEV-997: the gear opens List Settings', () => {
-    const setShowSortFiltersFor = vi.fn()
     const setShowSettingsPopover = vi.fn()
-    render(<TaskManagerHeader {...props} setShowSortFiltersFor={setShowSortFiltersFor} setShowSettingsPopover={setShowSettingsPopover} />)
+    render(<TaskManagerHeader {...props} setShowSettingsPopover={setShowSettingsPopover} />)
 
     fireEvent.click(gear()!)
 
     expect(setShowSettingsPopover).toHaveBeenCalledWith('list-1')
-    expect(setShowSortFiltersFor).not.toHaveBeenCalled()
   })
 
-  it('ADEV-997: while filters hide tasks the one gear is the funnel and opens Sort & Filters', () => {
-    const setShowSortFiltersFor = vi.fn()
+  it('ADEV-1185: the gear still opens List Settings while filters are on', () => {
+    // The funnel that replaced it led only to Sort & Filters, so a list saved with any filter
+    // ("Show: Incomplete" was enough) shut its owner out of Members and Admin.
     const setShowSettingsPopover = vi.fn()
-    render(<TaskManagerHeader {...props} filtersOn setShowSortFiltersFor={setShowSortFiltersFor} setShowSettingsPopover={setShowSettingsPopover} />)
+    render(<TaskManagerHeader {...props} filtersOn setShowSettingsPopover={setShowSettingsPopover} />)
 
-    expect(gear()).toBeNull()
-    fireEvent.click(funnel()!)
-
-    expect(setShowSortFiltersFor).toHaveBeenCalledWith('list-1')
-    expect(setShowSettingsPopover).not.toHaveBeenCalled()
+    expect(funnel()).toBeNull()
+    expect(gear()).toHaveAttribute('aria-label', 'Admin Settings')
+    expect(gear()).toHaveAttribute('aria-description', 'Filters are on')
+    fireEvent.click(gear()!)
+    expect(setShowSettingsPopover).toHaveBeenCalledWith('list-1')
   })
 
   it('adds no second funnel to a system list, whose one button is already one', () => {
     // On my-tasks/today/etc. the single header button is itself a funnel — its
     // settings popover IS the filter panel — so a second would be a duplicate.
-    render(<TaskManagerHeader {...props} selectedListId="my-tasks" setShowSortFiltersFor={vi.fn()} />)
+    render(<TaskManagerHeader {...props} selectedListId="my-tasks" />)
 
     expect(document.querySelectorAll('[data-sort-filters-button]')).toHaveLength(0)
     expect(gear()).not.toBeNull()

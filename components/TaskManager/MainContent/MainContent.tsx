@@ -595,7 +595,7 @@ export function MainContent({
                       />
                     </div>
 
-                    {/* Which controls, in what order, is core's `surfaceHeader` (ADEV-952, ADEV-997, ADEV-1009); a named list has one gear that turns into the funnel while filters hide tasks */}
+                    {/* Which controls, in what order, is core's `surfaceHeader` (ADEV-952, ADEV-997, ADEV-1009); a named list has one gear, filters on or not (ADEV-1185) */}
                     <ListHeaderControls surface="list" {...headerControlProps} list={currentList as never}
                       access={{ canManage: canEditListSettingsMemo(currentList), member: Boolean(currentUserId) && hasExplicitListRole({ id: currentUserId! }, currentList as never), public: currentList.privacy === 'PUBLIC', featured: isViewingFromFeatured }}
                       filtersOn={newFilterState.hasActiveFilters} onCopy={() => void handleCopyList(currentList.id)}
