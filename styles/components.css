@@ -144,6 +144,10 @@
      L1 and L4): type.<density>.row-title and layout.<density>.row-padding-*. */
   --row-title-size: var(--astrid-type-compact-row-title-size);
   --row-title-weight: var(--astrid-type-compact-row-title-weight);
+  /* Wrapped lines and the due date under a title: iOS's own on touch (ADEV-1180). */
+  --row-title-leading: 1.5;
+  --row-due-size: var(--astrid-type-comfortable-caption1-size);
+  --empty-message-size: var(--astrid-type-comfortable-callout-size);
   --row-padding-x: var(--astrid-layout-compact-row-padding-x);
   --row-padding-y: var(--astrid-layout-compact-row-padding-y);
 
@@ -222,6 +226,12 @@ html, body {
   overscroll-behavior: none;
 }
 
+/* The browser paints the areas behind the status bar and the home indicator with the page's own
+   colour, so under the app it is the theme's, not the card white (ADEV-1180). */
+body:has(.app-container) {
+  background-color: rgb(var(--theme-bg-primary));
+}
+
 /* Layout Components */
 .app-container {
   @apply flex flex-col;
@@ -258,6 +268,8 @@ html, body {
   @apply fixed top-0 left-0 right-0 z-50;
   margin: var(--astrid-space-8);
   margin-bottom: 0;
+  /* 48 tall as in the app: its 44 controls and 2 each side (ADEV-1180). */
+  padding-block: var(--astrid-space-2);
   border-radius: var(--astrid-radius-lg);
   box-shadow: var(--astrid-shadow-sm);
   border: none;
@@ -292,11 +304,11 @@ html, body {
  * The height comes from the header itself at runtime — TaskManagerHeader
  * publishes its measured bottom edge as `--mobile-floating-header-height` — so
  * this does not carry a magic number that drifts the next time a control is
- * added to the header. The fallback is the header's designed height: 56px box
- * (20px from py-2.5, 36px content) plus its 8px margin.
+ * added to the header. The fallback is the header's designed height: 48px box
+ * (44px controls, 2px each side) plus its 8px margin.
  */
 .app-body-with-floating-header {
-  padding-top: var(--mobile-floating-header-height, 64px);
+  padding-top: var(--mobile-floating-header-height, 56px);
 }
 
 /* The phone list header's title: iOS's headline, 17/600 (ADEV-842 L11). */
@@ -365,6 +377,33 @@ html, body {
   padding: var(--astrid-layout-comfortable-composer-field-padding-y) var(--astrid-layout-comfortable-composer-field-padding-x);
 }
 
+/* A long list name in the prompt ends in "…" on one line. It wrapped, and the empty field is one
+   line tall, so the second was cut off (ADEV-1180). */
+.quick-add-field:placeholder-shown {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Grey until there is something to add, as in the apps (ADEV-1180). */
+.quick-add-submit:disabled {
+  background-color: rgb(var(--theme-text-muted));
+}
+
+/* On touch the round + is the apps' title2 glyph. The space round it still takes the tap. */
+@media (pointer: coarse) {
+  .quick-add-submit-icon {
+    position: relative;
+    width: var(--astrid-type-comfortable-title2-size);
+    height: var(--astrid-type-comfortable-title2-size);
+  }
+
+  .quick-add-submit-icon::after {
+    content: "";
+    position: absolute;
+    inset: calc(-1 * var(--astrid-space-8));
+  }
+}
+
 /* Ocean (ADEV-1126): the app's field is white on the ocean card, in the list bar, the board
    column's bar and the message composer alike. */
 .ocean .quick-add-field,
@@ -390,6 +429,19 @@ html, body {
 .empty-state-bubble {
   min-width: 0;
   padding: var(--empty-bubble-padding);
+}
+
+/* iOS's headline and its own line height, 22 (ADEV-1180). */
+.empty-state-message {
+  font-size: var(--empty-message-size);
+  font-weight: var(--astrid-type-comfortable-headline-weight);
+  line-height: 1.3;
+}
+
+/* The tail points at Astrid from the bubble's middle, as in the apps (ADEV-1180). */
+.empty-state-bubble > .speech-bubble-tail {
+  top: 50%;
+  transform: translateY(-50%);
 }
 
 
@@ -497,12 +549,13 @@ html, body {
 /* The phone's add bar is pinned over the list, where the iPhone app's list ends above its bar. The
    page's colour from the bar's middle to the foot of the screen hides the rows passing behind, so
    none shows in the gap under it (ADEV-1175). The sides undo the bar's own insets
-   (components/quick-add.tsx). */
+   (components/quick-add.tsx). It starts just above the middle: at 2.75 pixels a point the middle
+   falls between two pixels, and a row's edge showed beside the bar there (ADEV-1180). */
 .quick-add-dock::before {
   content: "";
   position: absolute;
   z-index: -1;
-  top: 50%;
+  top: calc(50% - var(--astrid-space-2));
   bottom: -8rem;
   left: calc(-1 * max(0.5rem, env(safe-area-inset-left, 0.5rem)));
   right: calc(-1 * max(0.5rem, env(safe-area-inset-right, 0.5rem)));
@@ -761,6 +814,9 @@ html, body {
     --row-min-height: var(--astrid-layout-comfortable-row-min-height);
     --row-title-size: var(--astrid-type-comfortable-row-title-size);
     --row-title-weight: var(--astrid-type-comfortable-row-title-weight);
+    --row-title-leading: 1.2;
+    --row-due-size: var(--astrid-type-comfortable-row-meta-size);
+    --empty-message-size: var(--astrid-type-comfortable-headline-size);
     --row-padding-x: var(--astrid-layout-comfortable-row-padding-x);
     --row-padding-y: var(--astrid-layout-comfortable-row-padding-y);
     --board-column-min-width: var(--astrid-layout-comfortable-board-column-min-width);
@@ -841,6 +897,12 @@ html, body {
   overflow-wrap: anywhere;
   font-size: var(--row-title-size);
   font-weight: var(--row-title-weight);
+  line-height: var(--row-title-leading);
+}
+
+.task-row-due {
+  font-size: var(--row-due-size);
+  line-height: 1.3;
 }
 
 .task-title-completed {

@@ -101,7 +101,7 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
         <div className="flex-1">
           <div className={cn('relative theme-bg-secondary rounded-2xl border-2 theme-border shadow-lg z-0', bubblePaddingClassName)}>
             <SpeechBubbleTail />
-            <p className="text-base font-semibold theme-text-primary leading-relaxed">
+            <p className="empty-state-message theme-text-primary">
               {message}
             </p>
             {hint && <p className="mt-1 text-sm theme-text-muted" data-testid="empty-state-hint">{hint}</p>}
