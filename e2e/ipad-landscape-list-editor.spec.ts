@@ -18,7 +18,10 @@ test.use({
 test('tapping the list chip on an iPad in landscape keeps the page', async ({ page, request }) => {
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(`pageerror: ${e.message}`))
-  page.on('console', (m) => { if (m.type() === 'error') errors.push(`console: ${m.text()}`) })
+  page.on('console', (m) => {
+    // The shared CI server rate-limits bursts (429); that is noise, not the crash.
+    if (m.type() === 'error' && !/status of 429/.test(m.text())) errors.push(`console: ${m.text()}`)
+  })
   await page.addInitScript(() => {
     const listeners: Record<string, Array<() => void>> = {}
     let keyboard = 0
