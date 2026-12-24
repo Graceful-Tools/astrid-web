@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { agentEmail } from '@/lib/brand/agent-emails'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
@@ -26,7 +27,7 @@ vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: vi.fn() }))
 vi.mock('@/lib/ai/assignable-agents', () => ({
   getAssignableAgentEmails: () => [],
   getKeyedAgentEmails: () => [],
-  getOfferableAgentEmails: vi.fn(async () => ['claude@astrid.cc']),
+  getOfferableAgentEmails: vi.fn(async () => [agentEmail('claude')]),
   getNotConnectedAgentEmails: vi.fn(async () => []),
 }))
 vi.mock('@/lib/ai/ensure-agent-user', async (importOriginal) => ({
@@ -68,7 +69,7 @@ describe('GET /api/v1/users/search custom agents (ADEV-1184)', () => {
     await GET(new NextRequest('http://localhost/api/v1/users/search?includeAIAgents=true'))
     const offerQuery = mockPrisma.user.findMany.mock.calls
       .map(([args]) => JSON.stringify((args as { where: unknown }).where))
-      .find(w => w.includes('claude@astrid.cc'))!
+      .find(w => w.includes(agentEmail('claude')))!
     expect(offerQuery).toContain('"id":{"in":["mine"]}')
     expect(offerQuery).not.toContain('endsWith')
   })
