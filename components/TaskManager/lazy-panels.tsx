@@ -121,6 +121,15 @@ const ListSettingsHost = dynamic(
 )
 
 /**
+ * Start fetching task detail now. A row calls it on pointer-down or hover, so a tap that beats the
+ * idle preload below finds the chunk already on its way instead of starting the fetch at the click
+ * (ADEV-1209: first open took 1.2 s on a phone, 2.2 s on a tablet). Safe to call repeatedly.
+ */
+export function preloadTaskDetail() {
+  void loadTaskDetail().catch(() => {})
+}
+
+/**
  * Load task detail once the app is idle, not on the first tap. Otherwise a user
  * who goes offline before opening any task cannot open one at all: the chunk is
  * fetched on demand and the service worker only caches what was fetched
@@ -128,12 +137,12 @@ const ListSettingsHost = dynamic(
  */
 export function usePreloadTaskDetail() {
   React.useEffect(() => {
-    const preload = () => void loadTaskDetail().catch(() => {})
     if (typeof window.requestIdleCallback === "function") {
-      const id = window.requestIdleCallback(preload)
+      // A timeout, because a busy first load may never be idle before the first tap (ADEV-1209).
+      const id = window.requestIdleCallback(preloadTaskDetail, { timeout: 1500 })
       return () => window.cancelIdleCallback(id)
     }
-    const id = window.setTimeout(preload, 2000)
+    const id = window.setTimeout(preloadTaskDetail, 2000)
     return () => window.clearTimeout(id)
   }, [])
 }

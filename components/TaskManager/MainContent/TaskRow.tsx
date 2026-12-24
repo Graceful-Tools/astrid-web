@@ -2,7 +2,7 @@
 
 import React from "react"
 import { TaskRowContent } from "../../task-row-content"
-import { LazyTaskRowSwipe, LazyTaskOptionsSheet as TaskOptionsSheet } from "@/components/TaskManager/lazy-panels"
+import { LazyTaskRowSwipe, LazyTaskOptionsSheet as TaskOptionsSheet, preloadTaskDetail } from "@/components/TaskManager/lazy-panels"
 import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
 import type { TaskDragCapability } from "@/lib/touch-drag-sort"
 import { boardColumnsFor, resolveColumnMove } from "@/lib/task-status"
@@ -350,6 +350,8 @@ function TaskRowImpl({
         ref={rowRef}
         data-task-id={task.id}
         className={classNames.join(' ')}
+        onPointerEnter={preloadTaskDetail}
+        onPointerDown={preloadTaskDetail}
         onClick={(e) => onTaskClick(task.id, e.currentTarget as HTMLElement, e)}
         draggable={dragCapability.html5Drag}
         onDragStart={(event) => {
