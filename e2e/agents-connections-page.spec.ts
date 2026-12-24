@@ -5,6 +5,10 @@ import { gotoWithRetry } from './utils/test-helpers'
  * Agents & Connections (ADEV-1221): who runs an agent is chosen on its row, as on
  * iPhone, and the choice is stored. Checked at phone and desktop widths, where the
  * three words must fit on the row.
+ *
+ * It uses Gemini because the choice belongs to the account, which every signed-in spec
+ * shares: agent-journey and start-here work as Claude, Codex, Copilot and Muse, so those
+ * rows are Connected (no Connect button), and turning one off here would break them there.
  */
 for (const [layout, viewport] of [
   ['desktop', { width: 1280, height: 900 }],
@@ -13,12 +17,12 @@ for (const [layout, viewport] of [
   test(`an agent's row holds the whole choice (${layout})`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await gotoWithRetry(page, '/settings/agents-connections')
-    const row = page.locator('[data-agent-row="claude"]')
+    const row = page.locator('[data-agent-row="gemini"]')
     await expect(row.getByRole('radio')).toHaveCount(3)
     // Each choice stays on one line.
     for (const option of await row.getByRole('radio').all()) expect((await option.boundingBox())!.height).toBeLessThan(48)
     await row.getByRole('radio', { name: /^Astrid runs it$/ }).click()
-    await expect(row.getByPlaceholder('sk-ant-...')).toBeVisible()
+    await expect(row.locator('input[type="password"]')).toBeVisible()
 
     const stored = page.waitForResponse(r => r.url().includes('/agent-modes') && r.request().method() === 'PUT')
     await row.getByRole('radio', { name: 'Off' }).click()
