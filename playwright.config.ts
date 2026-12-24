@@ -148,7 +148,7 @@ export default defineConfig({
     {
       name: 'Mobile Chrome',
       use: { ...devices['Pixel 5'] },
-      testMatch: /(auth|locale-navigation|layout-regression|mobile-keyboard-no-list-shift|document-pages-scroll|tradeoff-grid-even)\.spec\.ts/,
+      testMatch: /(auth|locale-navigation|layout-regression|mobile-keyboard-no-list-shift|mobile-details-slide|document-pages-scroll|tradeoff-grid-even)\.spec\.ts/,
     },
     {
       name: 'Mobile Safari',
