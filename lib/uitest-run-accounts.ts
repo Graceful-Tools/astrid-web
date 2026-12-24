@@ -14,7 +14,8 @@
  *   - a task due today at 09:00 UTC, a daily-repeating task due today, a task with one comment,
  *     and a task on no list;
  *   - a list owned by a second ephemeral user, `uitest+<run>-owner@`, on which the run's user is
- *     a VIEWER, so the permission matrix in docs/PRODUCT_CONTRACT.md can be exercised end to end.
+ *     a VIEWER, so the permission matrix in docs/PRODUCT_CONTRACT.md can be exercised end to end;
+ *   - a list with no tasks, so the parity check can compare empty states (ADEV-1018).
  *
  * WHY RAW SQL WITH NAMED COLUMNS. Same reason as scripts/uitest-account.ts: this targets the
  * DEPLOYED database, and the generated client is built from a schema that can run ahead of it. A
@@ -49,6 +50,8 @@ const log = createLogger('uitest-run-accounts')
 
 export const UITEST_BOARD_NAME = 'UI Test Board'
 export const UITEST_SHARED_LIST_NAME = 'UI Test Shared (viewer)'
+/** Sorts after the other lists, so a test that opens the first list still finds tasks. */
+export const UITEST_EMPTY_LIST_NAME = 'UI Test With No Tasks'
 
 /** A run not re-minted for this long is abandoned — its runner died — and the next mint reaps it. */
 export const UITEST_RUN_STALE_HOURS = 24
@@ -67,6 +70,8 @@ export interface UITestRunFixtures {
     board: { id: string; name: string; projectId: string }
     /** Owned by `owner`; the run's user is a member with role `viewer`. */
     shared: { id: string; name: string; role: 'viewer' }
+    /** Holds no tasks. */
+    empty: { id: string; name: string }
   }
   tasks: {
     /** The five classic fixtures, in UITEST_FIXTURE_TASKS order, on `lists.main`. */
@@ -254,6 +259,8 @@ export async function mintUITestRun(
   const sharedTitle = 'UITEST Shared — owner task'
   const sharedTaskId = await insertTask(db, { creatorId: ownerId, title: sharedTitle, listId: sharedListId })
 
+  const emptyListId = await insertList(db, userId, UITEST_EMPTY_LIST_NAME)
+
   return {
     runId,
     user: { id: userId, email },
@@ -262,6 +269,7 @@ export async function mintUITestRun(
       main: { id: mainListId, name: UITEST_LIST_NAME },
       board: { id: boardListId, name: UITEST_BOARD_NAME, projectId },
       shared: { id: sharedListId, name: UITEST_SHARED_LIST_NAME, role: 'viewer' },
+      empty: { id: emptyListId, name: UITEST_EMPTY_LIST_NAME },
     },
     tasks: {
       classic,

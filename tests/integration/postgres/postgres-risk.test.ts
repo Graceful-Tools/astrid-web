@@ -275,6 +275,11 @@ describe('per-run UI-test accounts (AWTD-1328)', () => {
       select: { role: true, list: { select: { ownerId: true } } },
     })
     expect(seat).toEqual({ role: 'viewer', list: { ownerId: run.owner.id } })
+
+    const empty = await prisma.taskList.findUniqueOrThrow({
+      where: { id: run.lists.empty.id }, select: { ownerId: true, tasks: { select: { id: true } } },
+    })
+    expect(empty).toEqual({ ownerId: run.user.id, tasks: [] })
   })
 
   it('is idempotent for the same run id: same accounts, one copy of each fixture', async () => {
@@ -287,7 +292,7 @@ describe('per-run UI-test accounts (AWTD-1328)', () => {
     expect(second.owner.id).toBe(first.owner.id)
     expect(await holdings([second.user.id, second.owner.id])).toEqual(before)
     // 5 classic + 2 board cards + due today + repeating + commented + no list + shared.
-    expect(before).toEqual({ tasks: 12, lists: 3, projects: 1, comments: 1, members: 1 })
+    expect(before).toEqual({ tasks: 12, lists: 4, projects: 1, comments: 1, members: 1 })
   })
 
   it('a mint for run A does not touch run B, and deleting A leaves nothing of A and all of B', async () => {
