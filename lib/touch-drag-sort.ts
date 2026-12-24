@@ -32,6 +32,15 @@ export interface TaskDragCapability {
   html5Drag: boolean
 }
 
+/**
+ * Whether a task row mounts the swipe-to-delete layer (ADEV-1208). Touch layouts only, and the tablet
+ * is one: the iPad app is the reference for tablet web, and it opens Delete on a left swipe. A
+ * mouse-only desktop has no finger to swipe with.
+ */
+export function taskRowSwipes({ isMobile, dragCapability }: { isMobile: boolean; dragCapability: TaskDragCapability }): boolean {
+  return isMobile || dragCapability.touchDrag
+}
+
 export function taskDragCapability({
   isMobileLayout,
   hasPhoneUserAgent,
