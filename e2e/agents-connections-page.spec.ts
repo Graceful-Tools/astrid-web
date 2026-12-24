@@ -10,6 +10,9 @@ import { gotoWithRetry } from './utils/test-helpers'
  * shares: agent-journey and start-here work as Claude, Codex, Copilot and Muse, so those
  * rows are Connected (no Connect button), and turning one off here would break them there.
  */
+// Both layouts change the same user's Gemini mode, so they must not run in parallel (ADEV-1225).
+test.describe.configure({ mode: 'serial' })
+
 for (const [layout, viewport] of [
   ['desktop', { width: 1280, height: 900 }],
   ['phone', { width: 390, height: 844 }],

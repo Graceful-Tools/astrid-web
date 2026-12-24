@@ -1006,7 +1006,7 @@
         "saveFailed": "Speichern fehlgeschlagen",
         "apiModeDescription": "{appName} erledigt die Arbeit in der Cloud.",
         "pollingModeDescription": "Deine eigene {agent}-App übernimmt Aufgaben, die du als {ready} markierst.",
-        "offModeDescription": "Wird beim Zuweisen ausgeblendet. Deine Einstellungen bleiben erhalten.",
+        "offModeDescription": "Wird aus deinen Listen entfernt und beim Zuweisen ausgeblendet.",
         "webhookModeDescription": "Ein von dir betriebener Webhook-Empfänger kann die Arbeit dieses Agenten erhalten, sobald sie anfällt. Das {sdk} ist ein Agent-Runner (Warteschlange, übernehmen, freigeben) und ein typisierter REST-Client, kein Webhook-Empfänger. Dieser Modus erfordert deinen eigenen Webhook-Empfänger; die Einstellungen unten konfigurieren die Zustellung. Für eine geführte Einrichtung mit MCP und Warteschlangen-Skill wähle stattdessen {nativeHarness} und folge den Rezepten unter {agentLoops}.",
         "customAgentsDescription": "Agenten, die du selbst erstellst und betreibst."
       },

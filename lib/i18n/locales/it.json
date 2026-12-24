@@ -1006,7 +1006,7 @@
         "saveFailed": "Impossibile salvare",
         "apiModeDescription": "{appName} fa il lavoro nel cloud.",
         "pollingModeDescription": "La tua app {agent} prende in carico le attività che contrassegni come {ready}.",
-        "offModeDescription": "Nascosto quando assegni attività. Le impostazioni vengono conservate.",
+        "offModeDescription": "Rimosso dalle tue liste e nascosto quando assegni attività.",
         "webhookModeDescription": "Un ricevitore webhook gestito da te può ricevere il lavoro di questo agente non appena compare. Il {sdk} è un runner per agenti (coda, presa in carico, rilascio) e un client REST tipizzato, non un ricevitore webhook. Questa modalità richiede un tuo ricevitore webhook; le impostazioni qui sotto configurano la consegna. Per una configurazione guidata con MCP e skill della coda, scegli invece {nativeHarness} e segui le ricette di {agentLoops}.",
         "customAgentsDescription": "Agenti che crei ed esegui tu."
       },

@@ -36,7 +36,7 @@ import { useUnconnectedAgentTaskCounts } from '@/hooks/use-unconnected-agent-tas
 import { RichMessage } from '@/components/shared/RichMessage'
 import { BRAND } from '@/lib/brand/config'
 import { LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { WebhookSettingsManager } from '@/components/webhook-settings-manager'
@@ -159,15 +159,33 @@ function OwnershipControl({
   onSelect: (ownership: Ownership) => void
 }) {
   const { t } = useTranslations()
+  const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
+  // Roving tabindex: the group is one Tab stop, and the arrow keys move within it.
+  const stop = options.includes(value) ? value : options[0]
+  const onKeyDown = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    const step = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1
+      : event.key === 'ArrowLeft' || event.key === 'ArrowUp' ? -1
+      : 0
+    if (!step) return
+    event.preventDefault()
+    const next = options[(index + step + options.length) % options.length]
+    buttons.current[next]?.focus()
+    if (next !== value) onSelect(next)
+  }
   return (
     <div role="radiogroup" aria-label={label} className="flex w-full gap-1 rounded-lg theme-bg-tertiary p-1 sm:w-fit">
-      {options.map(option => (
+      {options.map((option, index) => (
         <button
           key={option}
+          ref={node => {
+            buttons.current[option] = node
+          }}
           type="button"
           role="radio"
           aria-checked={option === value}
+          tabIndex={option === stop ? 0 : -1}
           disabled={disabled}
+          onKeyDown={event => onKeyDown(event, index)}
           onClick={() => {
             // Re-selecting changes nothing: an agent on a webhook server stays on it.
             if (option !== value) onSelect(option)
@@ -200,6 +218,7 @@ interface AgentHubViewProps {
 
 export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubViewProps) {
   const { t } = useTranslations()
+  const latestSave = useRef(0)
   const [modes, setModes] = useState<Record<string, string>>({})
   const [keys, setKeys] = useState<Record<string, KeyStatus>>({})
   const [lastWorkedAt, setLastWorkedAt] = useState<Record<string, string>>({})
@@ -267,6 +286,7 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
 
   const setMode = async (row: AgentRowConfig, mode: Mode) => {
     const previous = modes[row.modeMailbox]
+    const request = ++latestSave.current
     setSavingMode(row.key)
     setModes(prev => ({ ...prev, [row.modeMailbox]: mode }))
 
@@ -276,12 +296,13 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
         mode,
       })
       const data = await response.json()
-      setModes(data.modes || {})
+      // A newer save has started since: this answer predates it, so it must not replace it.
+      if (request === latestSave.current) setModes(data.modes || {})
     } catch (error) {
       toast.error(error instanceof Error ? error.message : t('settingsPages.aiAgents.hub.saveFailed'))
       setModes(prev => ({ ...prev, [row.modeMailbox]: previous }))
     } finally {
-      setSavingMode(null)
+      if (request === latestSave.current) setSavingMode(null)
     }
   }
 

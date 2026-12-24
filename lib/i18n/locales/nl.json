@@ -1006,7 +1006,7 @@
         "saveFailed": "Opslaan mislukt",
         "apiModeDescription": "{appName} doet het werk in de cloud.",
         "pollingModeDescription": "Je eigen {agent}-app pakt taken op die je als {ready} markeert.",
-        "offModeDescription": "Verborgen bij het toewijzen van taken. Je instellingen blijven bewaard.",
+        "offModeDescription": "Verwijderd uit je lijsten en verborgen bij het toewijzen van taken.",
         "webhookModeDescription": "Een webhook-ontvanger die je zelf beheert kan het werk van deze agent ontvangen zodra het verschijnt. De {sdk} is een agent-runner (wachtrij, claimen, vrijgeven) en een getypeerde REST-client, geen webhook-ontvanger. Deze modus vereist je eigen webhook-ontvanger; de instellingen hieronder regelen de aflevering. Kies voor een begeleide installatie met MCP en wachtrij-skill in plaats daarvan {nativeHarness} en volg de recepten van {agentLoops}.",
         "customAgentsDescription": "Agents die je zelf bouwt en uitvoert."
       },

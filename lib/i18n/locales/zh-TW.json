@@ -1006,7 +1006,7 @@
         "saveFailed": "無法儲存",
         "apiModeDescription": "{appName} 在雲端完成工作。",
         "pollingModeDescription": "你自己的 {agent} 應用程式會處理你標記為 {ready} 的任務。",
-        "offModeDescription": "指派任務時隱藏。你的設定會保留。",
+        "offModeDescription": "從你的清單中移除，並在指派任務時隱藏。",
         "webhookModeDescription": "由你營運的 webhook 接收端可以在此代理的工作出現時立即接收。{sdk} 是代理執行器（佇列、認領、釋放）加型別化的 REST 用戶端，而不是 webhook 接收端。此模式需要你自己的 webhook 接收端；下方的設定用於設定傳送。如果想改用有引導的 MCP + 佇列技能設定，請選擇{nativeHarness}，並依照{agentLoops}中的方案操作。",
         "customAgentsDescription": "你自己建立和執行的代理。"
       },
