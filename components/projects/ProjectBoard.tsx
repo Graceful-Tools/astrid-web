@@ -326,9 +326,14 @@ export function ProjectBoard({
       {/* No project-name heading: TaskManagerHeader already names the project (ADEV-63). */}
       {/* With the top header showing, it carries every control and this row would be empty (ADEV-911). */}
       {!headerHasControls && (
-      <div className="flex flex-wrap items-center justify-end gap-3 border-b theme-border px-4 py-3">
+      <div className="border-b theme-border px-4 pt-3 pb-3">
+      {/* The project's header is the list header's card, with the project's name (ADEV-1231). */}
+      <div className="desktop-list-header-row desktop-list-header-card flex items-center justify-start">
         {/* Reopens a hidden sidebar; the drawer's header has its own hamburger (ADEV-904). */}
         <ProjectHeaderSidebarToggle />
+        <div className="desktop-list-header-text flex-1 min-w-0">
+          <h1 className="desktop-list-title tracking-tight theme-text-primary truncate">{loadedProject?.name ?? projectName}</h1>
+        </div>
         {/* The list header's own controls (ADEV-832): its List/Board toggle, its funnel, its gear. */}
         <div className="flex shrink-0 items-center gap-2" data-testid="project-view-controls">
           <ListViewToggle
@@ -346,6 +351,7 @@ export function ProjectBoard({
             />
           )}
         </div>
+      </div>
       </div>
       )}
       {!canEditSettings && manageableRows.length > 1 && (
