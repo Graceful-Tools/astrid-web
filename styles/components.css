@@ -607,6 +607,29 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   padding-left: var(--board-card-leading-padding);
 }
 
+/* A phone's one column is the iPhone app's (ADEV-1238): no fill of its own, so the cards sit on the
+   page; the header and the add bar are card-coloured, the bar at the column's foot; a card has no
+   outline and is 70 tall. */
+.board-column[data-one-column] {
+  background-color: transparent;
+  border-radius: 0;
+}
+
+.board-column[data-one-column] .board-column-header {
+  background-color: rgb(var(--astrid-surface));
+  border-radius: var(--board-column-radius) var(--board-column-radius) 0 0;
+}
+
+.board-column[data-one-column] .board-column-quick-add {
+  background-color: rgb(var(--astrid-surface));
+  border-radius: 0 0 var(--board-column-radius) var(--board-column-radius);
+}
+
+.board-column[data-one-column] .board-card {
+  border-width: 0;
+  min-height: 4.375rem;
+}
+
 .board-column-header-lead {
   column-gap: var(--board-leading-gap);
 }

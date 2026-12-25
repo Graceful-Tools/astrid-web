@@ -369,7 +369,10 @@ export function ProjectStatusBoard({
       {/* Board status management lives in the list-settings "Statuses" tab. */}
       <div
         ref={scrollRef}
-        className={`flex-1 min-h-0 overflow-x-auto overflow-y-hidden scrollbar-hide px-4 pb-6 pt-4 snap-x snap-mandatory scroll-px-4 overscroll-x-contain`}
+        className={`flex-1 min-h-0 overflow-x-auto overflow-y-hidden scrollbar-hide ${
+          // The phone's column meets the page header's edges, 8 below it, and ends at the screen's foot, as the iPhone app's does.
+          isOneColumn ? "px-2 pb-2 pt-2 scroll-px-2" : "px-4 pb-6 pt-4 scroll-px-4"
+        } snap-x snap-mandatory overscroll-x-contain`}
         data-testid="project-status-board"
         data-board-callout-viewport
       >
