@@ -160,6 +160,7 @@ export function BoardColumn({
       data-testid={testId}
       data-column-index={columnIndex}
       data-column-kind={column.kind}
+      data-one-column={isOneColumn ? "true" : undefined}
       data-drag-target={isDragTarget || isTouchDragTarget ? "true" : undefined}
       // No outline, header divider or add-field divider: iOS draws none (ADEV-838 B1).
       className={`board-column flex h-full snap-start min-h-0 flex-col ${
