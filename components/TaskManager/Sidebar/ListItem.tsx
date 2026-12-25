@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Globe, Users } from "lucide-react"
 import { Pill } from "@/components/ui/pill"
 import { SidebarIconColumn, SidebarCountSlot, SidebarTrailingIconSlot, SIDEBAR_ROW_PADDING } from "./SidebarIconColumn"
-import { getListImageUrl, getConsistentDefaultImage } from "@/lib/default-images"
+import { getListImageUrl, getConsistentDefaultImage, isDefaultListImageUrl } from "@/lib/default-images"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { PROJECT_BOARD_LIST_DRAG_TYPE } from "@/lib/project-board-list-drag"
 import type { TaskList } from "@/types/task"
@@ -119,7 +119,9 @@ export function ListItem({
         <div className="flex items-center justify-between w-full">
           <div className="flex items-center space-x-2 min-w-0 flex-1 overflow-hidden">
             <SidebarIconColumn>
-              {list.imageUrl || list.coverImageUrl ? (
+              {/* A stored default icon (lists made on web) draws like no image at all (lists made on
+               *  iOS), so the same default picture never shows two shapes (ADEV-1247). */}
+              {(list.imageUrl || list.coverImageUrl) && !isDefaultListImageUrl(list.imageUrl || list.coverImageUrl) ? (
                 <img
                   src={getListImageUrl(list)}
                   alt=""
