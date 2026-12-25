@@ -554,7 +554,7 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
 /* An iPad shows three columns, as the iPad app does (ADEV-1241): on touch at a tablet's width a
    column is at least a third of the row, less the gaps, so a fourth scrolls in rather than
    squeezing the three. */
-@media (pointer: coarse) and (min-width: 744px) {
+@media (pointer: coarse) and (min-width: 46.5rem) {
   .board-column-shared {
     min-width: max(var(--board-column-min-width), calc((100% - 2 * var(--board-column-gap)) / 3));
   }

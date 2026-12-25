@@ -197,7 +197,7 @@ describe("ADEV-838 DS34: never more than five columns abreast", () => {
 describe("ADEV-1241: an iPad shows three columns", () => {
   it("keeps a shared column at least a third of the row, less the gaps, on touch at a tablet's width", () => {
     expect(css).toMatch(
-      /@media \(pointer: coarse\) and \(min-width: 744px\)\s*\{\s*\.board-column-shared\s*\{\s*min-width:\s*max\(var\(--board-column-min-width\),\s*calc\(\(100% - 2 \* var\(--board-column-gap\)\) \/ 3\)\)/,
+      /@media \(pointer: coarse\) and \(min-width: 46\.5rem\)\s*\{\s*\.board-column-shared\s*\{\s*min-width:\s*max\(var\(--board-column-min-width\),\s*calc\(\(100% - 2 \* var\(--board-column-gap\)\) \/ 3\)\)/,
     )
   })
 })
