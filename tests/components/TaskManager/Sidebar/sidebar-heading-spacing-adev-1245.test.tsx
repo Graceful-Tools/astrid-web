@@ -1,10 +1,11 @@
 /** ADEV-1245: collapsed sidebar section headings sit at one equal pitch. */
+import { vi } from "vitest"
 import { render } from "@testing-library/react"
 import { readFileSync } from "fs"
 import { join } from "path"
 import { SidebarSectionHeader } from "@/components/TaskManager/Sidebar/SidebarSectionHeader"
 
-jest.mock("@/lib/i18n/client", () => ({ useTranslations: () => ({ t: (k: string) => k }) }))
+vi.mock("@/lib/i18n/client", () => ({ useTranslations: () => ({ t: (k: string) => k }) }))
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8")
 
