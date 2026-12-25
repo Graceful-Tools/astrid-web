@@ -215,6 +215,13 @@
   background-color: rgb(var(--theme-bg-primary));
 }
 
+/* The tablet's open sidebar wears the same (ADEV-1232) */
+@media (pointer: coarse) {
+  .light .app-sidebar {
+    background-color: rgb(var(--theme-bg-primary));
+  }
+}
+
 /* List badges: Translucent on glass */
 .light .task-card .theme-bg-secondary {
   background-color: rgba(var(--astrid-surface), 0.4);
