@@ -5,7 +5,7 @@ import { isBrowserOwnedEdgeBack } from "@/lib/gestures/browser-edge-back"
 import { useSwipe } from "@/hooks/use-swipe"
 import { useSwipeToDismiss } from "@/hooks/use-swipe-to-dismiss"
 import { usePullToRefresh } from "@/hooks/use-pull-to-refresh"
-import { shouldHandleMobileListSwipe, shouldSwipeLeftToTask } from "@/hooks/use-mobile-list-swipe-gate"
+import { shouldOpenSidebarOnSwipeRight, shouldSwipeLeftToTask } from "@/hooks/use-mobile-list-swipe-gate"
 import {
   getLayoutType,
   shouldShowHamburgerMenu,
@@ -177,13 +177,15 @@ export function useTaskManagerLayout({ onRefresh, onSearchClear, hasSelectedTask
     },
     onSwipeRight: () => {
       // Only handle right swipes when in list view (not when in task view - task detail handles those)
-      if (shouldHandleMobileListSwipe({ isMobile, mobileView, showMobileSidebar, isBoardMode })) {
+      if (shouldOpenSidebarOnSwipeRight({ isMobile, mobileView, showMobileSidebar, isBoardMode })) {
         setShowMobileSidebar(true)
       }
     }
   }, {
     threshold: 50,
-    trackTouch: isCoarsePointer() && !isBoardMode
+    trackTouch: isCoarsePointer(),
+    // The board's column carousel owns the gesture except at its first column (ADEV-1228).
+    yieldAtScrollStart: isBoardMode
   })
 
   // Swipe-to-dismiss handlers for mobile sidebar
