@@ -1,6 +1,6 @@
 "use client"
 
-import { PanelLeftClose,PanelRightClose, PanelRightOpen } from "lucide-react"
+import { PanelIcon } from "@/components/ui/panel-icon"
 import { Button } from "@/components/ui/button"
 import { useTranslations } from "@/lib/i18n/client"
 
@@ -9,7 +9,7 @@ interface PaneToggleButtonProps {
   onToggle: () => void
 }
 
-function PaneToggleButton({ collapsed, onToggle, label, Icon }: PaneToggleButtonProps & { label: string; Icon: typeof PanelLeftClose }) {
+function PaneToggleButton({ collapsed, onToggle, label, side }: PaneToggleButtonProps & { label: string; side: "left" | "right" }) {
   return (
     <Button
       variant="ghost"
@@ -20,12 +20,12 @@ function PaneToggleButton({ collapsed, onToggle, label, Icon }: PaneToggleButton
       title={label}
       aria-expanded={!collapsed}
     >
-      <Icon className="w-4 h-4" />
+      <PanelIcon side={side} className="w-4 h-4" />
     </Button>
   )
 }
 
-/** The desktop sidebar's open/close icon, the left mirror of the messages pane's (AWTD-1163, ADEV-1242). */
+/** The desktop sidebar's open/close icon, as on Mac (AWTD-1163). */
 export function SidebarToggleButton({ collapsed, onToggle }: PaneToggleButtonProps) {
   const { t } = useTranslations()
   return (
@@ -33,7 +33,7 @@ export function SidebarToggleButton({ collapsed, onToggle }: PaneToggleButtonPro
       collapsed={collapsed}
       onToggle={onToggle}
       label={collapsed ? t("navigation.showSidebar") : t("navigation.hideSidebar")}
-      Icon={PanelLeftClose}
+      side="left"
     />
   )
 }
@@ -46,7 +46,7 @@ export function ChatPaneToggleButton({ collapsed, onToggle }: PaneToggleButtonPr
       collapsed={collapsed}
       onToggle={onToggle}
       label={collapsed ? t("navigation.showMessages") : t("navigation.hideMessages")}
-      Icon={collapsed ? PanelRightOpen : PanelRightClose}
+      side="right"
     />
   )
 }

@@ -3,7 +3,8 @@
 import React from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Search, Menu, Settings, Filter, ArrowLeft } from "lucide-react"
+import { PanelIcon } from "@/components/ui/panel-icon"
+import { Search, Settings, Filter, ArrowLeft } from "lucide-react"
 import { ChatToggle } from "@/components/chat/ChatToggle"
 import { useTranslations } from "@/lib/i18n/client"
 import { isSystemListId } from "@/lib/list-permissions"
@@ -371,7 +372,7 @@ export function TaskManagerHeader({
                 }
               }}
             >
-              {activeView === 'settings' ? <ArrowLeft className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+              {activeView === 'settings' ? <ArrowLeft className="w-5 h-5" /> : <PanelIcon side="left" className="w-5 h-5" />}
             </Button>
           </div>
 
