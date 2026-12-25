@@ -29,6 +29,7 @@ import { prisma } from '@/lib/prisma'
 import { encryptField, decryptField } from '@/lib/field-encryption'
 import { BRAND } from '@/lib/brand/config'
 import { createLogger } from '@/lib/logger'
+import { moveAgentsToWebhookMode } from '@/lib/ai/agent-execution-mode'
 
 const log = createLogger('v1.users.me.webhook-settings')
 
@@ -156,6 +157,12 @@ export const PUT = withAuth(
         updatedAt: new Date(),
       },
     })
+
+    // A polling agent is never dispatched to, so a server saved for it would
+    // receive nothing (ADEV-1224). api and off agents are left as chosen.
+    if (config.enabled && config.agents.length > 0) {
+      await moveAgentsToWebhookMode(auth.userId, config.agents)
+    }
 
     return NextResponse.json({
       success: true,

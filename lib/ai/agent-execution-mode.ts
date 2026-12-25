@@ -340,6 +340,50 @@ export async function setAgentExecutionMode(
   return getAgentExecutionModes(userId)
 }
 
+/**
+ * Saving a webhook server for an agent makes that agent webhook-run (ADEV-1224).
+ *
+ * A `polling` agent is not dispatched to, so a server saved for it would
+ * receive nothing. Move exactly those from `polling` to `webhook`. An agent on
+ * `api` or `off` is the user's own choice and stays as it is; an agent with no
+ * server executor cannot be `webhook` at all.
+ *
+ * Resolved, not just stored: a coding agent with no stored mode and no key is
+ * `polling` by default, and that default is the case that gets nothing.
+ */
+export async function moveAgentsToWebhookMode(
+  userId: string,
+  mailboxes: readonly string[]
+): Promise<string[]> {
+  const candidates = mailboxes.filter(
+    mailbox => CODING_AGENT_MAILBOXES.includes(mailbox) && isModeSettableFor(mailbox, 'webhook')
+  )
+  if (candidates.length === 0) return []
+
+  return prisma.$transaction(async tx => {
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`
+    const user = await tx.user.findUnique({ where: { id: userId }, select: { mcpSettings: true } })
+    const settings = parseUserAIConfig(user?.mcpSettings, MCPSettingsSchema, 'agent-execution-mode')
+    const storedModes = (settings.agentModes ?? {}) as Record<string, unknown>
+    const apiKeys = (settings.apiKeys ?? {}) as Record<string, unknown>
+
+    const moved = candidates.filter(mailbox => {
+      const credentialKey = MAILBOX_CREDENTIAL_KEYS[mailbox]
+      const info = credentialKey ? apiKeys[credentialKey] : undefined
+      const hasStoredCredential = !!info && typeof info === 'object' && 'encrypted' in info
+      return resolveAgentExecutionMode({ mailbox, storedModes, hasStoredCredential }) === 'polling'
+    })
+    if (moved.length === 0) return []
+
+    const agentModes = { ...storedModes, ...Object.fromEntries(moved.map(m => [m, 'webhook'])) }
+    await tx.user.update({
+      where: { id: userId },
+      data: { mcpSettings: JSON.stringify({ ...settings, agentModes }) },
+    })
+    return moved
+  })
+}
+
 export interface AgentRunOwnerCandidates {
   /** The list's configured agent owner, when a list configured one. */
   aiAgentConfiguredBy?: string | null

@@ -30,6 +30,9 @@ vi.mock('@/lib/prisma', () => ({
   },
 }))
 
+const moveAgentsToWebhookMode = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/ai/agent-execution-mode', () => ({ moveAgentsToWebhookMode }))
+
 vi.mock('@/lib/field-encryption', () => ({
   encryptField: vi.fn((v: string) => `enc:${v}`),
   decryptField: vi.fn((v: string) => String(v).replace(/^enc:/, '')),
@@ -191,6 +194,23 @@ describe('PUT /api/v1/users/me/webhook-settings (task 641a7615)', () => {
 
     expect(response.status).toBe(400)
     expect(mockPrisma.userWebhookConfig.upsert).not.toHaveBeenCalled()
+  })
+})
+
+describe('PUT webhook-settings moves polling agents to webhook (ADEV-1224)', () => {
+  it('ADEV-1224: moves the selected agents to webhook mode when the server is saved', async () => {
+    mockPrisma.userWebhookConfig.findUnique.mockResolvedValue(null)
+    mockPrisma.userWebhookConfig.upsert.mockResolvedValue({ ...storedConfig, agents: ['claude', 'gemini'] } as never)
+    const res = await PUT(req('PUT', { webhookUrl: 'https://hooks.example.com/x', agents: ['claude', 'gemini'] }))
+    expect(res.status).toBe(200)
+    expect(moveAgentsToWebhookMode).toHaveBeenCalledWith('u1', ['claude', 'gemini'])
+  })
+
+  it('ADEV-1224: leaves agents alone when the server is saved disabled', async () => {
+    mockPrisma.userWebhookConfig.findUnique.mockResolvedValue(null)
+    mockPrisma.userWebhookConfig.upsert.mockResolvedValue({ ...storedConfig, enabled: false } as never)
+    await PUT(req('PUT', { webhookUrl: 'https://hooks.example.com/x', agents: ['claude'], enabled: false }))
+    expect(moveAgentsToWebhookMode).not.toHaveBeenCalled()
   })
 })
 
