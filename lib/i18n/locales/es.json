@@ -204,6 +204,7 @@
     "saveNewTask": "Guardar nueva tarea",
     "detail": {
       "backToList": "Volver a la lista",
+      "title": "Detalles de la tarea",
       "taskActions": "Acciones de la tarea",
       "exitFullScreen": "Salir de pantalla completa",
       "testReminder": "Recordatorio de Prueba",
