@@ -329,7 +329,7 @@ export function LeftSidebar({
 
             {/* Favorites */}
             {lists.some(list => list.isFavorite) && (
-              <div className="pt-3">
+              <div>
                 <SidebarSectionHeader
                   title={t("navigation.favorites")}
                   hidden={favoritesHidden}
@@ -393,7 +393,7 @@ export function LeftSidebar({
         />
 
         {/* Lists */}
-        <div className="sidebar-section p-3 mt-4">
+        <div className="px-3">
           <SidebarSectionHeader
             title={t("navigation.lists")}
             hidden={listsHidden}
@@ -469,7 +469,7 @@ export function LeftSidebar({
 
         {/* Public Shared Lists */}
         {publicListsEnabled && collaborativePublicLists && collaborativePublicLists.length > 0 && (
-          <div className="sidebar-section p-3 mt-4">
+          <div className="px-3">
             <SidebarSectionHeader
               title={t("navigation.publicSharedLists")}
               hidden={publicSharedHidden}
@@ -515,7 +515,7 @@ export function LeftSidebar({
 
         {/* Public Lists */}
         {publicListsEnabled && suggestedPublicLists && suggestedPublicLists.length > 0 && (
-          <div className="sidebar-section p-3 mt-4">
+          <div className="px-3">
             <SidebarSectionHeader
               title={t("navigation.publicLists")}
               hidden={publicListsHidden}

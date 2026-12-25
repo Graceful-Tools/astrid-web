@@ -174,7 +174,7 @@ function ProjectSection({
       <SidebarContextMenu
         items={menuItems}
         data-testid={`sidebar-project-${project.id}-header`}
-        className={`flex items-center gap-2 rounded-md pt-3 pb-1 px-2 ${
+        className={`sidebar-heading-row flex items-center gap-2 rounded-md px-2${
           dropActive ? "ring-2 ring-brand bg-brand/15" : ""
         }`}
         onDragOver={event => {

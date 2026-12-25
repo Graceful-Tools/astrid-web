@@ -1553,6 +1553,13 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   width: var(--sidebar-width);
 }
 
+/* Every sidebar section heading (Favorites, a project, Lists, Public) is one row with one space above
+   and below, so the gaps between collapsed sections are equal (ADEV-1245). */
+.sidebar-heading-row {
+  padding-top: 0.75rem;
+  padding-bottom: 0.5rem;
+}
+
 /* The desktop sidebar is the Mac app's (ADEV-1158): its width, its rows and the space around its
    headings. An iPad on its side draws this sidebar too, so touch keeps the larger size. */
 @media (pointer: fine) {
@@ -1565,12 +1572,8 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
     padding-block: 0;
   }
 
-  .app-sidebar .sidebar-section {
-    margin-top: 0;
-  }
-
-  .app-sidebar .sidebar-section-heading {
-    margin-bottom: 0;
+  .app-sidebar .sidebar-heading-row {
+    padding-bottom: 0.25rem;
   }
 }
 
