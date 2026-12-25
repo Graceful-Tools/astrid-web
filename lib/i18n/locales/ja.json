@@ -2328,6 +2328,7 @@
     "listSettingsTitle": "リスト設定",
     "listDetailsTitle": "リストの詳細",
     "adminTab": "管理",
+    "filtersTab": "フィルター",
     "agentsTab": "プロジェクトとエージェント",
     "agentsSharedGoals": "これらの目標は、このプロジェクトの他の {count} 件のリストと共有されます。"
   },

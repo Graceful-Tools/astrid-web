@@ -2328,6 +2328,7 @@
     "listSettingsTitle": "목록 설정",
     "listDetailsTitle": "목록 세부정보",
     "adminTab": "관리",
+    "filtersTab": "필터",
     "agentsTab": "프로젝트 및 에이전트",
     "agentsSharedGoals": "이 목표는 이 프로젝트의 다른 목록 {count}개와 공유됩니다."
   },

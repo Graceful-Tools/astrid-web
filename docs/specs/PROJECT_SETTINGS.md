@@ -33,16 +33,19 @@ goals and guardrails goes behind an "Advanced" disclosure.** (Jon, 2026-11-28: *
 simplifying you are going to drop the utility of the goals and guardrails. Focus on simplifying UI
 but not losing utility."*)
 
-## 1. List settings: four tabs
+## 1. List settings: five tabs
 
-`components/list-settings-popover.tsx` shows exactly four tabs, in this order:
+`components/list-settings-popover.tsx` shows the tabs astrid-core's `listSettings` answers, the same
+as the iPhone, iPad and Mac. It opens on the first (ADEV-1233), in a modal the size of the iPad's
+sheet (full screen on a phone):
 
 | Tab | Holds | Shown to |
 |---|---|---|
-| **Membership** | Members, roles, leave | Everyone |
+| **Filters** | This viewer's own sort and filters | Everyone |
+| **Members** | Members, roles, leave | Everyone |
 | **Insights** | The list's insights | Everyone, except a saved filter (it has no tasks of its own) |
-| **Agents** | One scrolling page, below | Who can edit settings |
 | **Admin** | Name, colour, image, the board row, default task settings, external sync, recently completed window, list ID, delete | Who can edit settings |
+| **Project & Agents** | One scrolling page, below | Who can edit settings, except on a saved filter |
 
 **Agents** is one page, top to bottom (`components/list-settings/ListAgentsSettings.tsx`):
 

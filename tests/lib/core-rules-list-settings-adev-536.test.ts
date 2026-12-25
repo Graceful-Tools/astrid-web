@@ -40,7 +40,7 @@ const ask = (runJson: (r: string) => string, c: Case) => JSON.parse(runJson(JSON
 const webTabCases = fixture.cases.filter(
   (c) =>
     c.request.kind === 'listSettings' &&
-    c.request.filtersAsTab === false &&
+    c.request.filtersAsTab === true &&
     ['regular', 'savedFilter'].includes(c.request.listKind as string),
 )
 const offeringCases = fixture.cases.filter((c) => c.request.kind === 'projectSourceOffering')
@@ -89,16 +89,17 @@ describe('web draws its tabs and offering from the rule (ADEV-536)', () => {
     expect(listSettingsTabs(settingsInput(c))).toEqual(tabIds(c))
   })
 
-  it('keeps Jon\'s order: Members, Insights, Admin, Project & Agents, and no extra tab', () => {
+  it('ADEV-1233: the iPad\'s order, Filters first: Filters, Members, Insights, Admin, Project & Agents', () => {
     setListSettingsCore(glue.runJson)
     expect(listSettingsTabs({ isSavedFilter: false, canEditSettings: true })).toEqual([
+      'filters',
       'members',
       'insights',
       'admin',
       'projectAgents',
     ])
-    expect(listSettingsTabs({ isSavedFilter: false, canEditSettings: false })).toEqual(['members', 'insights'])
-    expect(listSettingsTabs({ isSavedFilter: true, canEditSettings: true })).toEqual(['members', 'admin'])
+    expect(listSettingsTabs({ isSavedFilter: false, canEditSettings: false })).toEqual(['filters', 'members', 'insights'])
+    expect(listSettingsTabs({ isSavedFilter: true, canEditSettings: true })).toEqual(['filters', 'members', 'admin'])
   })
 
   it('falls back when the door cannot answer', () => {

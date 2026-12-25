@@ -2328,6 +2328,7 @@
     "listSettingsTitle": "List Settings",
     "listDetailsTitle": "List Details",
     "adminTab": "Admin",
+    "filtersTab": "Filters",
     "agentsTab": "Project & Agents",
     "agentsSharedGoals": "These goals are shared with the {count} other lists in this project."
   },

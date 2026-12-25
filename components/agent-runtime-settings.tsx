@@ -286,7 +286,7 @@ ${workflow.content}`}
       {/* One relevant recipe needs no picker chrome. Radix unmounts inactive
           tab content, so hiding the triggers is the whole gate. */}
       {visibleTabs.length > 1 && (
-        <TabsList className="flex flex-wrap h-auto">
+        <TabsList className="flex flex-wrap h-auto rounded-2xl">
           {visibleTabs.map(tab => (
             <TabsTrigger key={tab} value={tab}>{tabLabel(tab)}</TabsTrigger>
           ))}

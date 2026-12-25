@@ -21,7 +21,7 @@ import React, { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
-import { DIALOG_NEAR_FULLSCREEN } from "@/components/ui/dialog"
+import { DIALOG_SETTINGS_SHEET } from "@/components/ui/dialog"
 import { BottomSheet } from "@/components/ui/bottom-sheet"
 import { X } from "lucide-react"
 
@@ -35,7 +35,7 @@ export interface SettingsModalShellProps {
   /** Body. Owns its own padding, since the tabbed variant pads inside its tabs. */
   children: React.ReactNode
   /**
-   * `modal` (default) is the shared near full-screen dialog (ADEV-446) —
+   * `modal` (default) is the settings sheet, sized as on the iPad (ADEV-1233) —
    * right for List Settings, which is a lot of shared configuration.
    * `sheet` is sized to its content: a bottom sheet on mobile and a narrow
    * card on desktop, for a quick panel like Sort & Filters that should not
@@ -47,7 +47,7 @@ export interface SettingsModalShellProps {
 const LAYOUT = {
   modal: {
     overlay: "items-center justify-center",
-    card: DIALOG_NEAR_FULLSCREEN,
+    card: DIALOG_SETTINGS_SHEET,
     body: "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y",
   },
   sheet: {
