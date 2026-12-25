@@ -69,7 +69,7 @@ export function selectionOf(id: string): SelectionState {
 }
 
 /** One question to core's door; null while it is not there or when it cannot answer. */
-export function askCore<T>(kind: 'selection' | 'selectionPlan' | 'rowSwipe', body: Record<string, unknown>): T | null {
+export function askCore<T>(kind: 'selection' | 'selectionPlan' | 'rowSwipe' | 'listOpening', body: Record<string, unknown>): T | null {
   const door = browserCoreRules()
   if (!door?.answers(kind)) return null
   try {

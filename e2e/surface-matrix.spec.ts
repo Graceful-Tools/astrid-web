@@ -238,6 +238,25 @@ test.describe('task details', () => {
   })
 })
 
+test.describe('choosing a list', () => {
+  test('a project list opens on its board on a phone and an iPad on its side, and on rows on a desktop (ADEV-1240)', async ({ page, request }, testInfo) => {
+    const s = await seed(request, 'project-list')
+    // Not open(): that would pick the view, and this is about the view the list opens in.
+    await gotoWithRetry(page, `/lists/${s.listId}`)
+    const board = page.getByTestId('project-status-board')
+    if (testInfo.project.name === 'surface-matrix-desktop') {
+      await expect(row(page, s.taskTitle)).toBeVisible()
+      // The control is drawn only once the list's board is there to switch to.
+      await expect(page.getByTestId('header-view-rotator').first()).toHaveAttribute('data-current', 'list')
+      await expect(board).toHaveCount(0)
+    } else {
+      await expect(board).toBeVisible()
+      await expect(board.getByText(s.taskTitle).first()).toBeVisible()
+    }
+    await testInfo.attach('the view the list opened in', { body: await page.screenshot(), contentType: 'image/png' })
+  })
+})
+
 test.describe('panes and settings', () => {
   test('the messages pane hides and shows where the layout offers it (ADEV-966)', async ({ page, request }) => {
     const s = await seed(request, 'list')

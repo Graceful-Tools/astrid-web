@@ -427,6 +427,18 @@ describe('TaskManagerView', () => {
       expect(boardCalls(setLayoutBoardMode)).not.toContain(true)
     })
 
+    it('opens a project list on its board on an iPad on its side, as wide as a desktop (ADEV-1240)', () => {
+      const setLayoutBoardMode = vi.fn()
+      const original = window.matchMedia
+      window.matchMedia = ((query: string) => ({ ...original(query), matches: query === '(pointer: coarse)' })) as typeof window.matchMedia
+      try {
+        render(<TaskManagerView {...mockProps} selectedListId="list-1" hasProjectBoard setLayoutBoardMode={setLayoutBoardMode} />)
+        expect(boardCalls(setLayoutBoardMode)).toContain(true)
+      } finally {
+        window.matchMedia = original
+      }
+    })
+
     it('keeps task details when the link names a task', () => {
       const setLayoutBoardMode = vi.fn()
       render(<TaskManagerView {...mockProps} {...phone} selectedListId="list-1" selectedTaskId="t1" hasProjectBoard setLayoutBoardMode={setLayoutBoardMode} />)
