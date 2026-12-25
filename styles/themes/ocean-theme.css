@@ -208,6 +208,12 @@
   background-color: rgb(var(--theme-bg-primary));
 }
 
+/* Board columns: the comfortable well is near-white on ocean, so it hid the column's cyan. iOS sits
+   the white cards straight on the cyan column (ADEV-1248). */
+.ocean .board-column .board-column-body {
+  background-color: transparent;
+}
+
 /* List badges on Ocean: Slightly tinted for depth */
 .ocean .task-card .theme-bg-secondary {
   background-color: rgba(var(--theme-bg-tertiary), 0.8);
