@@ -117,7 +117,7 @@
     "subtasks": "Attività secondarie",
     "parentTask": "Attività principale",
     "tags": "Tag",
-    "completed": "Fatto",
+    "completed": "Fine",
     "incomplete": "Da fare",
     "overdue": "In ritardo",
     "noDueDate": "Nessuna scadenza",
@@ -885,7 +885,7 @@
     "yes": "Sì",
     "no": "No",
     "ok": "OK",
-    "all": "Tutto",
+    "all": "Tutti",
     "none": "Nessuno",
     "more": "Altro",
     "less": "Meno",
@@ -1650,7 +1650,7 @@
         "confirm": "Ruotare {name}? Un nuovo token lo sostituisce con lo stesso accesso e il vecchio smette subito di funzionare.",
         "newTokenTitle": "Nuovo token",
         "newTokenDescription": "Copialo ora: non verrà mostrato di nuovo. Aggiorna tutto ciò che usava il vecchio token.",
-        "done": "Fatto",
+        "done": "Fine",
         "error": "Impossibile ruotare"
       }
     },
@@ -1694,7 +1694,7 @@
         "connect": "Collega",
         "manage": "Gestisci",
         "showSteps": "Mostra i passaggi di configurazione",
-        "webhookManage": "This agent receives work at a webhook server you host.",
+        "webhookManage": "Questo agente riceve il lavoro su un server webhook gestito da te.",
         "done": "Fine",
         "back": "Back",
         "test": "Prova",
@@ -1920,7 +1920,7 @@
       "verification": "Verification",
       "none": "Not linked to an experiment or a verification.",
       "addButton": "Link experiment or verify",
-      "add": "Add",
+      "add": "Aggiungi",
       "linkKind": "What to link",
       "linkExperiment": "Link an experiment",
       "verifyFor": "Verify for",
@@ -2949,7 +2949,7 @@
       "states": {
         "pending": "In attesa",
         "verified": "Verificata",
-        "active": "Attiva",
+        "active": "Attivo",
         "suspended": "Sospesa",
         "revoked": "Revocata"
       },
