@@ -42,3 +42,37 @@ test('reduced motion shows task details in place at once (ADEV-1213)', async ({ 
   expect(details.slides).toBe(0)
   expect(details.lefts[0]).toBeCloseTo(0, 2)
 })
+
+/** ADEV-1223: closing slides out over time, and the drag offset moves the panel. */
+test('task details slide out on close and follow a drag (ADEV-1223)', async ({ page }) => {
+  await gotoWithRetry(page, '/auth/signin')
+
+  const result = await page.evaluate(async () => {
+    const panel = document.createElement('div')
+    panel.className = 'task-panel-mobile task-panel-mobile-open'
+    panel.setAttribute('data-task-pane', '')
+    document.body.append(panel)
+    await Promise.all(panel.getAnimations().map((slide) => slide.finished))
+    const left = () => panel.getBoundingClientRect().left
+
+    panel.style.setProperty('--task-panel-drag', '100px')
+    panel.classList.add('task-panel-mobile-dragging')
+    const dragged = left()
+    panel.classList.remove('task-panel-mobile-dragging')
+    panel.style.removeProperty('--task-panel-drag')
+    await Promise.all(panel.getAnimations().map((slide) => slide.finished))
+
+    panel.className = 'task-panel-mobile task-panel-mobile-closing'
+    const start = left()
+    const slides = panel.getAnimations().length
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    const mid = left()
+    panel.remove()
+    return { dragged, start, mid, slides, width: window.innerWidth }
+  })
+
+  expect(result.dragged).toBeCloseTo(100, 0)
+  expect(result.slides).toBe(1)
+  expect(result.start).toBeLessThan(result.width * 0.5)
+  expect(result.mid).toBeGreaterThan(result.start)
+})
