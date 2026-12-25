@@ -380,9 +380,9 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   background-color: rgb(var(--theme-bg-secondary));
 }
 
-/* The title sits in the card's middle, between the menu and the controls. */
+/* The title is right-aligned, against the controls. */
 .desktop-list-header-text {
-  text-align: center;
+  text-align: right;
 }
 
 .list-header-picture {
@@ -549,6 +549,15 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   /* ...and never more than five abreast (ADEV-838 DS34): a sixth column scrolls in rather than
      squeezing all of them. Four gaps sit between five columns. */
   min-width: max(var(--board-column-min-width), calc((100% - 4 * var(--board-column-gap)) / 5));
+}
+
+/* An iPad shows three columns, as the iPad app does (ADEV-1241): on touch at a tablet's width a
+   column is at least a third of the row, less the gaps, so a fourth scrolls in rather than
+   squeezing the three. */
+@media (pointer: coarse) and (min-width: 46.5rem) {
+  .board-column-shared {
+    min-width: max(var(--board-column-min-width), calc((100% - 2 * var(--board-column-gap)) / 3));
+  }
 }
 
 .board-row {

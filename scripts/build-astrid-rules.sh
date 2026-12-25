@@ -43,6 +43,8 @@
 #                             surface; tests/lib/core-rules-composer-adev-950.test.ts)
 #   fixtures/row-swipe.json   (core-owned, ADEV-1100; a task row's one trailing Delete swipe;
 #                             tests/lib/core-rules-row-swipe-adev-1089.test.ts)
+#   fixtures/list-opening.json (core-owned, ADEV-1240; which view a chosen list opens in;
+#                             tests/lib/core-rules-list-opening-adev-1240.test.ts)
 #   fixtures/comment-attach-menu.json (core-owned, ADEV-755; the comment bar's attach menu entries;
 #                             tests/lib/core-rules-comment-attach-menu-adev-757.test.ts)
 #   fixtures/board-column-symbol.json (core-owned, ADEV-512; which symbol leads a board column's header;
@@ -104,7 +106,7 @@ cp -R "$out/node" "$pkg/node"
 cp -R "$out/web" "$pkg/web"
 # The glue is CommonJS; say so, so a "type": "module" anywhere above it cannot change how it loads.
 printf '{ "type": "commonjs" }\n' >"$pkg/node/package.json"
-for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects recently-completed-picks orchestration results tradeoff hand-back agents-connections board-column-symbol list-settings selection comment-attach-menu composer surface-header empty-state row-swipe; do
+for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects recently-completed-picks orchestration results tradeoff hand-back agents-connections board-column-symbol list-settings selection comment-attach-menu composer surface-header empty-state row-swipe list-opening; do
   cp "$tree/contracts/fixtures/$fixture.json" "$pkg/fixtures/$fixture.json"
 done
 # The board header's shared art at that revision (ADEV-512): the component inlines it, and a test

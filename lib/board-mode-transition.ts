@@ -1,3 +1,5 @@
+import { askCore } from '@/lib/selection'
+
 export interface BoardModeTransition {
   prevTaskViewMode: 'list' | 'board'
   nextTaskViewMode: 'list' | 'board'
@@ -20,21 +22,38 @@ export function didEnterBoardMode({ prevTaskViewMode, nextTaskViewMode }: BoardM
   return nextTaskViewMode === 'board' && prevTaskViewMode !== 'board'
 }
 
-export interface BoardOnListChoiceInput {
-  /** A list was chosen and its board has not been opened for it yet. */
-  pending: boolean
-  hasProjectBoard: boolean
-  /** Desktop (3-column) keeps the view last used, like the Mac app's `contentMode`. */
-  isWideLayout: boolean
+export interface ListOpeningInput {
+  /** The list is in a project, so it has a board. */
+  hasBoard: boolean
+  /** The wide (3-column) layout. */
+  wide?: boolean
+  /** The primary pointer is a finger: what tells a tablet on its side from a desktop window. */
+  touch?: boolean
   /** A link that names a task opens that task's details, not the board. */
-  hasSelectedTask: boolean
+  namesTask?: boolean
+}
+
+export type ListOpeningView = 'board' | 'list' | 'keep'
+
+/** The answer until the browser door has loaded; a test replays core's fixture through it. */
+function listOpeningFallback({ hasBoard, wide, touch, namesTask }: ListOpeningInput): ListOpeningView {
+  if (!hasBoard) return 'list'
+  return namesTask || (wide && !touch) ? 'keep' : 'board'
 }
 
 /**
- * ADEV-1203: on a phone or tablet, choosing a list in a project opens its board, as
- * `TaskListView.swift` does on `.onChange(of: selectedListId)`. Within the list the person
- * can still switch freely.
+ * Which view a chosen list opens in: astrid-core's `listOpening` (ADEV-1240). A phone or tablet
+ * opens a project's list on its board, upright or on its side, as the iPhone and iPad apps do; a
+ * wide window with a mouse keeps the view last used, as the Mac app does.
  */
-export function shouldOpenBoardOnListChoice(input: BoardOnListChoiceInput): boolean {
-  return input.pending && input.hasProjectBoard && !input.isWideLayout && !input.hasSelectedTask
+export function listOpening(input: ListOpeningInput): ListOpeningView {
+  return askCore<{ view: ListOpeningView }>('listOpening', { ...input })?.view ?? listOpeningFallback(input)
+}
+
+/**
+ * ADEV-1203: whether to switch to the board now. `pending` is that a list was chosen and its board
+ * has not been opened for it yet; within the list the person can still switch freely.
+ */
+export function shouldOpenBoardOnListChoice({ pending, ...input }: ListOpeningInput & { pending: boolean }): boolean {
+  return pending && listOpening(input) === 'board'
 }
