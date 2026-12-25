@@ -27,6 +27,15 @@ export function shouldSwipeLeftToTask(
  * carousel owns the horizontal gesture in that mode — letting the body
  * handler fire too would change the header out from under the user.
  */
+/**
+ * Swipe-right opens the sidebar from the list and from the board (ADEV-1228). The board's carousel
+ * only hands a rightward swipe over when it is at its first column (`yieldAtScrollStart`), so a
+ * swipe that reaches here is one the carousel could not use.
+ */
+export function shouldOpenSidebarOnSwipeRight(state: MobileListSwipeGateState): boolean {
+  return shouldHandleMobileListSwipe({ ...state, isBoardMode: false })
+}
+
 export function shouldHandleMobileListSwipe(state: MobileListSwipeGateState): boolean {
   if (!state.isMobile) return false
   if (state.mobileView !== 'list') return false

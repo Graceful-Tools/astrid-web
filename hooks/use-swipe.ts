@@ -1,5 +1,5 @@
 import { useRef, useCallback } from 'react'
-import { touchOwner } from '@/lib/gestures/swipe-owner'
+import { touchOwner, scrollersAtLeftEdge } from '@/lib/gestures/swipe-owner'
 
 interface SwipeHandlers {
   onSwipeLeft?: () => void
@@ -26,6 +26,9 @@ interface SwipeOptions {
   // Core's pop rule for an edge swipe back: commit past `fraction` of the screen width, or at
   // `velocity` px/s. When set it replaces edgeThreshold for rightward edge swipes.
   edgeCommit?: { fraction: number; velocity: number }
+  // A sideways scroller (the board's column carousel) normally owns the touch. When it is at its left
+  // end, a rightward swipe on it is ours (ADEV-1228).
+  yieldAtScrollStart?: boolean
 }
 
 export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
@@ -36,8 +39,10 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     edgeZone = 20,
     edgeThreshold = 30,
     edgeCommit,
+    yieldAtScrollStart = false,
   } = options
 
+  const scrollerYieldRef = useRef(false)
   const touchStartRef = useRef<{ x: number; y: number } | null>(null)
   const touchEndRef = useRef<{ x: number; y: number } | null>(null)
   const isEdgeSwipeRef = useRef(false)
@@ -51,7 +56,10 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     // A sideways scroller (a trade-off grid, a code block) or a portalled dialog owns this
     // gesture. An edge swipe on the surface itself still goes back (AWTD-1534).
     const owner = touchOwner(e.target, e.currentTarget)
-    if (owner === 'portal' || (owner === 'scroller' && !isEdge)) {
+    // With `yieldAtScrollStart`, a scroller sitting at its left end hands a rightward swipe back to us.
+    const yields = owner === 'scroller' && yieldAtScrollStart && scrollersAtLeftEdge(e.target, e.currentTarget)
+    scrollerYieldRef.current = yields
+    if (owner === 'portal' || (owner === 'scroller' && !isEdge && !yields)) {
       touchStartRef.current = null
       isEdgeSwipeRef.current = false
       return
@@ -63,7 +71,7 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     // Detect if swipe started from left edge (iOS-style edge swipe)
     isEdgeSwipeRef.current = isEdge
     touchStartTimeRef.current = e.timeStamp
-  }, [trackTouch, edgeZone])
+  }, [trackTouch, edgeZone, yieldAtScrollStart])
 
   const onTouchMove = useCallback((e: React.TouchEvent) => {
     if (!trackTouch || !touchStartRef.current) return
@@ -123,7 +131,9 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
     let swipeDetected = false
 
     // Determine if this is a horizontal or vertical swipe
-    if (absDeltaX > absDeltaY && (edgeCommitted ?? absDeltaX > effectiveThreshold)) {
+    // A yielding scroller only gives up rightward drags; anything else is the scroller's.
+    const scrollerKeeps = scrollerYieldRef.current && deltaX <= 0
+    if (!scrollerKeeps && absDeltaX > absDeltaY && (edgeCommitted ?? absDeltaX > effectiveThreshold)) {
       // Horizontal swipe
       swipeDetected = true
       if (deltaX > 0) {
@@ -131,7 +141,7 @@ export function useSwipe(handlers: SwipeHandlers, options: SwipeOptions = {}) {
       } else {
         handlers.onSwipeLeft?.()
       }
-    } else if (absDeltaY > absDeltaX && absDeltaY > threshold) {
+    } else if (!scrollerKeeps && absDeltaY > absDeltaX && absDeltaY > threshold) {
       // Vertical swipe
       swipeDetected = true
       if (deltaY > 0) {

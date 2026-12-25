@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { shouldHandleMobileListSwipe, shouldSwipeLeftToTask } from '@/hooks/use-mobile-list-swipe-gate'
+import { shouldHandleMobileListSwipe, shouldOpenSidebarOnSwipeRight, shouldSwipeLeftToTask } from '@/hooks/use-mobile-list-swipe-gate'
 
 const base = {
   isMobile: true,
@@ -27,6 +27,22 @@ describe('shouldHandleMobileListSwipe', () => {
 
   it('blocks the body swipe on desktop', () => {
     expect(shouldHandleMobileListSwipe({ ...base, isMobile: false })).toBe(false)
+  })
+})
+
+describe('shouldOpenSidebarOnSwipeRight (ADEV-1228)', () => {
+  it('opens the sidebar from the board view too', () => {
+    expect(shouldOpenSidebarOnSwipeRight({ ...base, isBoardMode: true })).toBe(true)
+  })
+
+  it('still blocks when the sidebar is open or off the list view', () => {
+    expect(shouldOpenSidebarOnSwipeRight({ ...base, isBoardMode: true, showMobileSidebar: true })).toBe(false)
+    expect(shouldOpenSidebarOnSwipeRight({ ...base, isBoardMode: true, mobileView: 'task' })).toBe(false)
+    expect(shouldOpenSidebarOnSwipeRight({ ...base, isBoardMode: true, isMobile: false })).toBe(false)
+  })
+
+  it('never swipes left to a task from the board', () => {
+    expect(shouldSwipeLeftToTask({ ...base, isBoardMode: true, hasSelectedTask: true })).toBe(false)
   })
 })
 
