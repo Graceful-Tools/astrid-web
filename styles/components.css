@@ -1823,7 +1823,9 @@ body.keyboard-open [data-task-detail-panel]:has(
 
 .task-panel-mobile {
   /* Task details opening and closing: the panel motion token */
-  @apply fixed left-0 w-full z-40 transform translate-x-full;
+  @apply fixed left-0 w-full z-40;
+  /* transform, not Tailwind's translate property: only transform is animated (ADEV-1223) */
+  transform: translateX(100%);
   transition: transform var(--astrid-motion-panel-duration) var(--astrid-motion-panel-ease);
   top: 0;
   height: 100vh;
@@ -1885,8 +1887,9 @@ body.keyboard-open [data-task-detail-panel]:has(
   
   /* Enable opening animation on mobile - slide in from right */
   .task-panel-mobile.task-panel-mobile-open {
-    transform: translateX(0) !important;
-    -webkit-transform: translateX(0) !important;
+    /* --task-panel-drag is the finger's offset during a swipe back; an inline transform would lose to !important (ADEV-1223) */
+    transform: translateX(var(--task-panel-drag, 0)) !important;
+    -webkit-transform: translateX(var(--task-panel-drag, 0)) !important;
     /* core's nav push */
     transition: transform calc(var(--astrid-timing-nav-push-ms) * 1ms) var(--astrid-motion-panel-ease) !important;
   }
@@ -1898,6 +1901,11 @@ body.keyboard-open [data-task-detail-panel]:has(
       transform: translateX(100%) !important;
       -webkit-transform: translateX(100%) !important;
     }
+  }
+
+  /* The panel follows the finger with no easing */
+  .task-panel-mobile.task-panel-mobile-open.task-panel-mobile-dragging {
+    transition: none !important;
   }
 
   /* Enable closing animation on mobile - slide out to the right */
@@ -1917,11 +1925,11 @@ body.keyboard-open [data-task-detail-panel]:has(
 }
 
 .task-panel-mobile-open {
-  @apply translate-x-0;
+  transform: translateX(0);
 }
 
 .task-panel-mobile-closing {
-  @apply translate-x-full;
+  transform: translateX(100%);
 }
 
 /* Mobile Navigation */

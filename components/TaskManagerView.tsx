@@ -970,13 +970,11 @@ const TaskManagerView = memo(function TaskManagerView({
                 : isMobileTaskDetailOpen
                   ? 'task-panel-mobile-open'
                   : ''
-            }`}
-            style={taskDetailDragOffset > 0 ? {
-              // Real-time drag feedback: panel follows finger
-              transform: `translateX(${taskDetailDragOffset}px)`,
-              // Disable transition during drag for immediate response
-              transition: 'none',
-            } : undefined}
+            } ${taskDetailDragOffset > 0 ? 'task-panel-mobile-dragging' : ''}`}
+            // Real-time drag feedback: the stylesheet moves the panel by this (ADEV-1223)
+            style={taskDetailDragOffset > 0
+              ? { '--task-panel-drag': `${taskDetailDragOffset}px` } as React.CSSProperties
+              : undefined}
           >
             <LazyTaskDetail
               {...taskDetailPaneProps({
