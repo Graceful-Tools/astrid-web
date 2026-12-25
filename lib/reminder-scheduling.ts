@@ -159,16 +159,17 @@ export async function scheduleReminders(args: ScheduleArgs): Promise<void> {
 export async function rescheduleRemindersForUpdate(args: {
   before: ReminderTaskFields
   after: ReminderTaskFields
-  /** Receives the reminder when the task has neither assignee nor creator. */
-  actorId: string
+  /** Kept for callers; reminders go to the assignee only (ADEV-1227). */
+  actorId?: string
 }): Promise<void> {
-  const { before, after: task, actorId } = args
+  const { before, after: task } = args
   if (!remindersNeedRescheduling(before, task)) return
 
   try {
     await cancelPendingReminders(task.id)
 
-    if (task.completed) return
+    // Reminders belong to the assignee (ADEV-1227): an unassigned task reminds nobody.
+    if (task.completed || !task.assigneeId) return
 
     // A snoozed reminder (AWTD-1038) is the explicit one; a past one has fired
     // or been missed, and the due date's own schedule takes over.
@@ -183,7 +184,7 @@ export async function rescheduleRemindersForUpdate(args: {
     await scheduleReminders({
       taskId: task.id,
       taskTitle: task.title,
-      userId: task.assigneeId || task.creatorId || actorId,
+      userId: task.assigneeId,
       reminders,
       reminderTypeLabel: task.reminderType ?? undefined,
     })

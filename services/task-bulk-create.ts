@@ -274,9 +274,10 @@ async function runBulkCreateSideEffects(args: {
   const { tasks, actorId, creatorName, manualLists, allListIds } = args
 
   try {
-    const reminders = tasks.flatMap(task => remindersFor(task).map(reminder => ({
+    // Only the assignee is reminded (ADEV-1227); an unassigned task reminds nobody.
+    const reminders = tasks.flatMap(task => (task.assigneeId ? remindersFor(task) : []).map(reminder => ({
       taskId: task.id,
-      userId: task.assigneeId || actorId,
+      userId: task.assigneeId as string,
       scheduledFor: reminder.scheduledFor,
       type: reminder.type,
       status: 'pending',

@@ -161,7 +161,11 @@ describe('createTasksInBulk (AWTD-1124)', () => {
   it('schedules every reminder in one insert — automatic for a due date, explicit when set', async () => {
     await createTasksInBulk({
       actorId: ACTOR,
-      tasks: [row('due', { dueDateTime: FUTURE }), row('explicit', { reminderTime: FUTURE }), row('none')],
+      tasks: [
+        row('due', { dueDateTime: FUTURE, assigneeId: ACTOR }),
+        row('explicit', { reminderTime: FUTURE, assigneeId: ACTOR }),
+        row('none', { assigneeId: ACTOR }),
+      ],
     })
 
     expect(tx.reminderQueue.createMany).toHaveBeenCalledTimes(1)
@@ -169,6 +173,17 @@ describe('createTasksInBulk (AWTD-1124)', () => {
     // due → 15-min-before + overdue; explicit → one; none → nothing.
     expect(reminders).toHaveLength(3)
     expect(reminders.every((r: { userId: string }) => r.userId === ACTOR)).toBe(true)
+  })
+
+  it('ADEV-1227: an unassigned task queues no reminders — only the assignee is reminded', async () => {
+    await createTasksInBulk({
+      actorId: ACTOR,
+      tasks: [row('unassigned', { dueDateTime: FUTURE }), row('theirs', { dueDateTime: FUTURE, assigneeId: 'other-user' })],
+    })
+
+    const reminders = tx.reminderQueue.createMany.mock.calls[0][0].data
+    expect(reminders).toHaveLength(2)
+    expect(reminders.every((r: { userId: string }) => r.userId === 'other-user')).toBe(true)
   })
 
   it('leaves a project-less task without an identifier and allocates nothing', async () => {
