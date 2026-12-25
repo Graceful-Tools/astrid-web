@@ -21,6 +21,7 @@ import {
   resolveAgentExecutionMode,
   resolveAgentRunOwnerId,
   setAgentExecutionMode,
+  moveAgentsToWebhookMode,
   shouldPostServerWorkflowComments,
 } from '@/lib/ai/agent-execution-mode'
 import { BRAND } from '@/lib/brand/config'
@@ -431,5 +432,38 @@ describe('setAgentExecutionMode overlapping saves (ADEV-1225)', () => {
       db.user = original.user
       db.$transaction = original.transaction
     }
+  })
+})
+
+describe('moveAgentsToWebhookMode (ADEV-1224)', () => {
+  let mcpSettings: string
+
+  beforeEach(() => {
+    vi.clearAllMocks()
+    mcpSettings = '{}'
+    mockPrisma.user.findUnique.mockImplementation(async () => ({ id: 'user-1', mcpSettings }))
+    mockPrisma.user.update.mockImplementation(async ({ data }: { data: { mcpSettings: string } }) => {
+      mcpSettings = data.mcpSettings
+      return {}
+    })
+    ;(mockPrisma as unknown as Record<string, unknown>).$transaction = (fn: (tx: unknown) => Promise<unknown>) =>
+      fn({ user: mockPrisma.user, $queryRaw: async () => [] })
+  })
+
+  it('ADEV-1224: moves a polling agent (stored or defaulted) to webhook', async () => {
+    mcpSettings = JSON.stringify({ agentModes: { gemini: 'polling' } })
+    const moved = await moveAgentsToWebhookMode('user-1', ['claude', 'gemini'])
+    expect(moved).toEqual(['claude', 'gemini'])
+    expect(JSON.parse(mcpSettings).agentModes).toEqual({ claude: 'webhook', gemini: 'webhook' })
+  })
+
+  it('ADEV-1224: leaves api and off agents as the user chose', async () => {
+    mcpSettings = JSON.stringify({
+      apiKeys: { claude: { encrypted: 'x' } },
+      agentModes: { gemini: 'off' },
+    })
+    const moved = await moveAgentsToWebhookMode('user-1', ['claude', 'gemini'])
+    expect(moved).toEqual([])
+    expect(mockPrisma.user.update).not.toHaveBeenCalled()
   })
 })
