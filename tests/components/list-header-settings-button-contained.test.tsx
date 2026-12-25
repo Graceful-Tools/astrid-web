@@ -178,7 +178,7 @@ describe('List header settings button stays inside the center column', () => {
     // The editable name/description block grows to fill the header (flex-1).
     // It must be allowed to shrink below its content width (min-w-0) so the
     // action cluster is never pushed past the column edge.
-    const titleBlock = container.querySelector('.flex-1.text-left')
+    const titleBlock = container.querySelector('.flex-1.desktop-list-header-text')
     expect(titleBlock).toBeTruthy()
     expect(titleBlock!.className).toContain('min-w-0')
   })

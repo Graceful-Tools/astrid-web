@@ -369,6 +369,22 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   align-items: center;
 }
 
+/* The iPad's list header: a floating rounded card (menu · title · filter), radius.lg with the
+   floating header's shadow, not a bare row (ADEV-1231). The row's left inset above stays so the
+   menu and title keep the rows' columns. */
+.desktop-list-header-card {
+  padding-block: var(--astrid-space-2);
+  padding-right: var(--astrid-space-8);
+  border-radius: var(--astrid-radius-lg);
+  box-shadow: var(--astrid-shadow-sm);
+  background-color: rgb(var(--theme-bg-secondary));
+}
+
+/* The title sits in the card's middle, between the menu and the controls. */
+.desktop-list-header-text {
+  text-align: center;
+}
+
 .list-header-picture {
   flex: none;
   width: var(--astrid-size-comfortable-leading-control);

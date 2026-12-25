@@ -542,7 +542,7 @@ export function MainContent({
                 if (!currentList) return null
 
                 return (
-                  <div className={`desktop-list-header-row flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
+                  <div className={`desktop-list-header-row desktop-list-header-card flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
                     <ListHeaderSidebarToggle />{/* shifts the picture and title right, not down (ADEV-965) */}
                     <ListHeaderImage
                       list={currentList}
@@ -550,7 +550,7 @@ export function MainContent({
                     />
 
                     {/* Editable List Name and Description */}
-                    <div className="text-left flex-1 min-w-0">
+                    <div className="desktop-list-header-text flex-1 min-w-0">
                       {editingListName ? (
                         <div className="flex items-center justify-start space-x-2">
                           <Input
@@ -572,7 +572,7 @@ export function MainContent({
                           </Button>
                         </div>
                       ) : (
-                        <h1 className={`desktop-list-title tracking-tight theme-text-primary mb-1 text-left line-clamp-2 wrap-break-word ${!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? 'cursor-pointer hover:theme-text-secondary' : ''}`}
+                        <h1 className={`desktop-list-title tracking-tight theme-text-primary text-center line-clamp-2 wrap-break-word ${!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? 'cursor-pointer hover:theme-text-secondary' : ''}`}
                             onClick={!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? () => handleEditListName(currentList) : undefined}>
                           {newFilterState.filters.search.trim() ? t('search.resultsTitle') : currentList.name}
                         </h1>
@@ -606,11 +606,11 @@ export function MainContent({
 
             {/* Default view titles for system lists */}
             {isSystemListId(selectedListId) && (
-              <div className={`desktop-list-header-row flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
+              <div className={`desktop-list-header-row desktop-list-header-card flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
                 <ListHeaderSidebarToggle /><span className="list-header-picture" aria-hidden="true" />
-                <div className="text-left flex-1 min-w-0">
-                  <h1 className="desktop-list-title tracking-tight theme-text-primary mb-1 truncate">{getSelectedListInfo().name}</h1>
-                  <p className="theme-text-muted text-sm truncate">{getSelectedListInfo().description}</p>
+                {/* Menu · title · filter, as the iPad's header card: no subtitle (ADEV-1231) */}
+                <div className="desktop-list-header-text flex-1 min-w-0">
+                  <h1 className="desktop-list-title tracking-tight theme-text-primary truncate">{getSelectedListInfo().name}</h1>
                 </div>
                 {/* System list: the funnel is sort and filters (core's `surfaceHeader` says so, ADEV-952); the fixed popover is that panel (AWTD-1356) */}
                 <ListHeaderControls surface="systemList" {...headerControlProps} access={{ canManage: true }} onCopy={() => {}}
