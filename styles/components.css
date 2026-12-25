@@ -380,9 +380,9 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   background-color: rgb(var(--theme-bg-secondary));
 }
 
-/* The title sits in the card's middle, between the menu and the controls. */
+/* The title is right-aligned, against the controls. */
 .desktop-list-header-text {
-  text-align: center;
+  text-align: right;
 }
 
 .list-header-picture {

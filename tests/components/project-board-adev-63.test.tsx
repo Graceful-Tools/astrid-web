@@ -86,10 +86,12 @@ describe('ADEV-63 project board', () => {
     expect(screen.queryByRole('columnheader')).toBeNull()
   })
 
-  it('ADEV-63: the board does not repeat the project name as an h1', async () => {
+  it('ADEV-1231: the project header is the list header card, one h1 naming the project', async () => {
     renderBoard()
     await screen.findByTestId('project-board-row-web')
-    expect(screen.queryByRole('heading', { level: 1 })).toBeNull()
+    const title = screen.getByRole('heading', { level: 1 })
+    expect(title).toHaveTextContent('Astrid')
+    expect(title.closest('.desktop-list-header-card')).not.toBeNull()
   })
 
   it('ADEV-911: the project view has no Add list button; lists are added from the sidebar', async () => {

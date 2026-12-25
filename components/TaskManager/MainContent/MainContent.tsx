@@ -38,7 +38,6 @@ import { useTranslations } from "@/lib/i18n/client"
 import { CopyListButton } from "../CopyListButton"
 import { ListHeaderControls, ListHeaderSidebarToggle } from "./ListHeaderActions"
 import { listHeaderAccess } from "@/lib/list-header-access"
-import { ListDescriptionBlock } from "./ListDescriptionBlock"
 import type { ColumnCount } from "@/lib/layout-detection"
 
 interface MainContentProps {
@@ -523,7 +522,7 @@ export function MainContent({
         marginRight: !isMobile && isIPadDevice() ? '16px' : undefined,
       }}>
         <div
-          className={`relative px-4 py-5 theme-border border-b ${is3Column ? 'block' : 'hidden'}`}
+          className={`relative px-4 pt-3 pb-5 theme-border border-b ${is3Column ? 'block' : 'hidden'}`}
         >
           {isSearchActive ? (
             <div className="flex items-center justify-start space-x-4 mb-4">
@@ -572,26 +571,12 @@ export function MainContent({
                           </Button>
                         </div>
                       ) : (
-                        <h1 className={`desktop-list-title tracking-tight theme-text-primary text-center line-clamp-2 wrap-break-word ${!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? 'cursor-pointer hover:theme-text-secondary' : ''}`}
+                        <h1 className={`desktop-list-title tracking-tight theme-text-primary text-right line-clamp-2 wrap-break-word ${!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? 'cursor-pointer hover:theme-text-secondary' : ''}`}
                             onClick={!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? () => handleEditListName(currentList) : undefined}>
                           {newFilterState.filters.search.trim() ? t('search.resultsTitle') : currentList.name}
                         </h1>
                       )}
-
-                      {/* The description under the name: inline editor, the
-                          search banner, or the preview that opens the dialog. */}
-                      <ListDescriptionBlock
-                        list={currentList}
-                        editing={editingListDescription}
-                        draft={tempListDescription}
-                        onDraftChange={setTempListDescription}
-                        onSave={handleSaveListDescription}
-                        onCancel={() => setEditingListDescription(false)}
-                        onEdit={handleEditListDescription}
-                        onPreview={description => descriptionDialogRef.current?.open(description)}
-                        canEdit={canEditListSettingsMemo(currentList) && !isViewingFromFeatured}
-                        searchTerm={newFilterState.filters.search.trim()}
-                      />
+                      {/* No description here: it lives in list settings (ADEV-1231) */}
                     </div>
 
                     {/* Which controls, in what order, is core's `surfaceHeader` (ADEV-952, ADEV-997, ADEV-1009); a named list has one gear, filters on or not (ADEV-1185) */}

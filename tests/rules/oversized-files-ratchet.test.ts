@@ -105,7 +105,7 @@ const BUDGETS: Record<string, number> = {
   // 996 → 990: the board no longer renders TaskDetail itself (AITD-679), so its
   // delete and local-update props stopped passing through here.
   // ADEV-911: an unused Radix Popover import removed.
-  'components/TaskManager/MainContent/MainContent.tsx': 914,
+  'components/TaskManager/MainContent/MainContent.tsx': 899,
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
   // through the comment service (spec §5.2 step 4).
