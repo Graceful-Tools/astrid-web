@@ -45,6 +45,7 @@ test.describe('User profiles (AWTD-1419)', () => {
     const member = await addMember(request, list.id, OUTSIDER_EMAIL)
     await gotoWithRetry(page, `/lists/${list.id}`)
     await page.getByRole('button', { name: 'Admin Settings' }).click()
+    await page.getByRole('dialog').getByRole('tab', { name: 'Members', exact: true }).click()
     await page.getByRole('dialog').getByRole('link', { name: /Playwright Outsider/ }).click()
 
     await expect(page).toHaveURL(new RegExp(`/u/${member.id}$`))

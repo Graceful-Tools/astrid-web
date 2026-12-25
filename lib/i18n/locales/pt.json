@@ -2328,6 +2328,7 @@
     "listSettingsTitle": "Configurações da lista",
     "listDetailsTitle": "Detalhes da lista",
     "adminTab": "Administração",
+    "filtersTab": "Filtros",
     "agentsTab": "Projeto e agentes",
     "agentsSharedGoals": "Estas metas são compartilhadas com as outras {count} listas deste projeto."
   },

@@ -47,6 +47,7 @@ test.describe('List sharing (AWTD-1405)', () => {
     // Exactly one settings dialog: two used to open stacked (AWTD-1405).
     await expect(page.getByRole('dialog')).toHaveCount(1)
     const settings = page.getByRole('dialog')
+    await settings.getByRole('tab', { name: 'Members', exact: true }).click()
     await settings.getByTestId('list-members-invite').click()
     await settings.getByLabel('Email Address').fill(EDITOR_EMAIL)
     await settings.getByRole('button', { name: 'Send Invitation' }).click()

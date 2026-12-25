@@ -80,33 +80,33 @@ describe('ListSettingsPopover Admin Access Control', () => {
     // Admin Settings tab should be visible
     expect(screen.getByRole('tab', { name: 'Admin' })).toBeInTheDocument()
 
-    // Both remaining tabs. Sort & Filters is no longer one of them — it moved
-    // to its own control when it became per-user (task aa4e7eb0).
-    expect(screen.getByRole('tab', { name: /membership/i })).toBeInTheDocument()
-    expect(screen.getByRole('tab', { name: 'Admin' })).toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Members' })).toBeInTheDocument()
   })
 
-  it('does not offer Sort & Filters here — it is not the list\u2019s, it is yours', () => {
-    // Task aa4e7eb0. Sort and filters became per-user, so they moved out to
-    // their own control. Everything left in this modal changes the list for
-    // everyone who can see it, which is what makes the modal legible. If this
-    // tab ever comes back, the modal is lying about ownership again.
+  it.each([true, false])('ADEV-1233: opens on Filters, as the iPad does (can edit: %s)', (canEditSettings) => {
+    render(<ListSettingsPopover {...defaultProps} canEditSettings={canEditSettings} />)
+
+    expect(screen.getAllByRole('tab')[0]).toHaveTextContent('Filters')
+    expect(screen.getByRole('tab', { name: 'Filters' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByTestId('sort-filters-content')).toBeInTheDocument()
+    // Filters are the viewer's own while the other tabs are the list's, so the tab says so (aa4e7eb0).
+    expect(screen.getByText(/only you see these/i)).toBeInTheDocument()
+    // One way in: the header no longer links to a second Sort & Filters panel.
+    expect(screen.queryByRole('button', { name: /sort & filters/i })).not.toBeInTheDocument()
+  })
+
+  it('ADEV-1233: the tabs are plain text in a pill, as the iPad draws them', () => {
     render(<ListSettingsPopover {...defaultProps} canEditSettings={true} />)
 
-    expect(screen.queryByRole('tab', { name: /sort & filters/i })).not.toBeInTheDocument()
+    const tablist = screen.getByRole('tablist')
+    expect(tablist).toHaveClass('rounded-full')
+    expect(tablist.querySelector('svg')).toBeNull()
   })
 
-  it('ADEV-1005: the header has no funnel on a list, so settings link to Sort & Filters', async () => {
-    const user = userEvent.setup()
-    const onOpenSortFilters = vi.fn()
-    const onOpenChange = vi.fn()
-    render(<ListSettingsPopover {...defaultProps} onOpenChange={onOpenChange} onOpenSortFilters={onOpenSortFilters} canEditSettings={true} />)
+  it('ADEV-1233: the modal is the size of the iPad sheet, not the whole window', () => {
+    render(<ListSettingsPopover {...defaultProps} canEditSettings={true} />)
 
-    expect(screen.queryByRole('tab', { name: /sort & filters/i })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /sort & filters/i }))
-
-    expect(onOpenSortFilters).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(screen.getByTestId('settings-modal-card')).toHaveClass('sm:max-w-xl')
   })
 
   it('should hide Admin Settings tab for users without admin access', () => {
@@ -120,10 +120,7 @@ describe('ListSettingsPopover Admin Access Control', () => {
     // Admin Settings tab should NOT be visible
     expect(screen.queryByRole('tab', { name: 'Admin' })).not.toBeInTheDocument()
 
-    // Membership is all that is left for a viewer who cannot edit settings,
-    // now that Sort & Filters has its own control (task aa4e7eb0).
-    expect(screen.getByRole('tab', { name: /membership/i })).toBeInTheDocument()
-    expect(screen.queryByRole('tab', { name: /sort & filters/i })).not.toBeInTheDocument()
+    expect(screen.getByRole('tab', { name: 'Members' })).toBeInTheDocument()
   })
 
   it('should not render AdminSettings component for non-admin users', () => {
@@ -156,7 +153,8 @@ describe('ListSettingsPopover Admin Access Control', () => {
     expect(screen.getByTestId('admin-settings-content')).toBeInTheDocument()
   })
 
-  it('should adjust grid layout based on number of available tabs', () => {
+  it('shows the tabs this viewer has, in the iPad\'s order', () => {
+    const labels = () => screen.getAllByRole('tab').map(tab => tab.textContent)
     const { rerender } = render(
       <ListSettingsPopover
         {...defaultProps}
@@ -164,16 +162,7 @@ describe('ListSettingsPopover Admin Access Control', () => {
       />
     )
 
-    // Members · Insights · Admin · Project & Agents (ADEV-530), iOS's order. Sort & Filters moved
-    // out (task aa4e7eb0); Insights is for every viewer (AWTD-1329).
-    let tabsList = screen.getByRole('tablist')
-    expect(tabsList).toHaveClass('grid-cols-4')
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
-      expect.stringMatching(/membership/i),
-      expect.stringMatching(/insights|listInsights\.tab/i),
-      expect.stringMatching(/admin/i),
-      'Project & Agents',
-    ])
+    expect(labels()).toEqual(['Filters', 'Members', 'Insights', 'Admin', 'Project & Agents'])
 
     rerender(
       <ListSettingsPopover
@@ -182,10 +171,8 @@ describe('ListSettingsPopover Admin Access Control', () => {
       />
     )
 
-    // Membership + Insights for someone who cannot edit settings.
-    tabsList = screen.getByRole('tablist')
-    expect(tabsList).toHaveClass('grid-cols-2')
-    expect(screen.getByRole('tab', { name: /Insights|listInsights\.tab/ })).toBeInTheDocument()
+    // Insights is for every viewer (AWTD-1329); Admin and Project & Agents are for editors.
+    expect(labels()).toEqual(['Filters', 'Members', 'Insights'])
 
     rerender(
       <ListSettingsPopover
@@ -195,10 +182,8 @@ describe('ListSettingsPopover Admin Access Control', () => {
       />
     )
 
-    // A saved filter has no tasks of its own to report on (AWTD-1329):
-    // Membership alone, full width rather than a stranded half.
-    tabsList = screen.getByRole('tablist')
-    expect(tabsList).toHaveClass('grid-cols-1')
+    // A saved filter has no tasks of its own to report on (AWTD-1329).
+    expect(labels()).toEqual(['Filters', 'Members'])
   })
 
   it('should show correct header title based on admin access', () => {

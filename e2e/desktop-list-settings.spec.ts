@@ -7,8 +7,8 @@ import { gotoWithRetry } from './utils/test-helpers'
  * The list header's gear opens List Settings (AWTD-1425).
  *
  * What an owner and a member each see in it, and that it is the same dialog at
- * desktop and phone widths. Sort & Filters is a separate header control
- * (AWTD-1356), not a tab or an entry inside this dialog.
+ * desktop and phone widths. It opens on Filters, its first tab, as on the iPad
+ * (ADEV-1233).
  */
 
 const MEMBER_EMAIL = 'playwright-outsider@example.test'
@@ -38,28 +38,21 @@ test.describe('List Settings from the list header gear', () => {
 
       const dialog = await openListSettings(page)
       await expect(dialog.getByRole('heading', { name: 'List Settings' })).toBeVisible()
-      await expect(dialog.getByRole('tab', { name: /membership/i })).toBeVisible()
-      await expect(dialog.getByRole('tab', { name: /insights/i })).toBeVisible()
-      await expect(dialog.getByRole('tab', { name: /^project & agents$/i })).toBeVisible()
-      await expect(dialog.getByRole('tab', { name: 'Admin', exact: true })).toBeVisible()
-      await expect(dialog.getByRole('tab', { name: /statuses/i })).toHaveCount(0)
-      await expect(dialog.getByRole('tab', { name: /sort & filters/i })).toHaveCount(0)
-      await expect(dialog.getByRole('tab')).toHaveCount(4)
-      // ADEV-530: Project & Agents is the last tab.
-      await expect(dialog.getByRole('tab').last()).toHaveText(/project & agents/i)
+      await expect(dialog.getByRole('tab')).toHaveText(['Filters', 'Members', 'Insights', 'Admin', 'Project & Agents'])
+      await expect(dialog.getByRole('tab', { name: 'Filters', exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(dialog.getByTestId('sort-by-row')).toBeVisible()
+
+      // ADEV-1233: the iPad sheet's width on a wide window, the whole screen on a phone.
+      const card = await dialog.getByTestId('settings-modal-card').boundingBox()
+      expect(card?.width).toBe(layout === 'phone' ? viewport.width : 576)
 
       // Agent settings moved out of Admin onto Project & Agents.
       await dialog.getByRole('tab', { name: /^project & agents$/i }).click()
       await expect(dialog.getByTestId('list-agents-settings')).toBeVisible()
-
-      // Sort & Filters is not a tab: the header has one gear and no funnel on a list (ADEV-997), so the dialog links to it.
-      await dialog.getByRole('button', { name: 'Sort & Filters' }).click()
-      await expect(page.getByRole('dialog')).toHaveCount(1)
-      await expect(page.getByRole('dialog').getByRole('heading', { name: 'List Settings' })).toHaveCount(0)
     })
   }
 
-  test('a member sees List Details with Membership and Leave List, and no admin settings', async ({ request, browser }) => {
+  test('a member sees List Details with Members and Leave List, and no admin settings', async ({ request, browser }) => {
     const list = await ownerList(request, 'Member settings')
     const added = await request.post(`/api/v1/lists/${list.id}/members`, { data: { email: MEMBER_EMAIL, role: 'member' } })
     expect(added.ok(), await added.text()).toBeTruthy()
@@ -71,10 +64,10 @@ test.describe('List Settings from the list header gear', () => {
 
       const dialog = await openListSettings(page)
       await expect(dialog.getByRole('heading', { name: 'List Details' })).toBeVisible()
-      await expect(dialog.getByRole('tab', { name: /membership/i })).toBeVisible()
+      await expect(dialog.getByRole('tab', { name: 'Members', exact: true })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: 'Admin', exact: true })).toHaveCount(0)
       await expect(dialog.getByRole('tab', { name: /^project & agents$/i })).toHaveCount(0)
-      await dialog.getByRole('tab', { name: /membership/i }).click()
+      await dialog.getByRole('tab', { name: 'Members', exact: true }).click()
       await expect(dialog.getByRole('button', { name: /leave list/i })).toBeVisible()
     } finally {
       await member.close()

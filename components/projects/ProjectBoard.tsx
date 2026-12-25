@@ -614,6 +614,7 @@ export function ProjectBoard({
           onOpenChange={open => { if (!open) setSettingsListId(null) }}
           onLeave={listSettings.onLeave}
           onUpdate={listSettings.onUpdate}
+          lists={lists}
           statuses={columns}
           onStatusesChanged={listSettings.onStatusesChanged}
           onDelete={listId => {

@@ -2328,6 +2328,7 @@
     "listSettingsTitle": "Настройки списка",
     "listDetailsTitle": "Детали списка",
     "adminTab": "Управление",
+    "filtersTab": "Фильтры",
     "agentsTab": "Проект и агенты",
     "agentsSharedGoals": "Эти цели общие ещё с {count} списками в этом проекте."
   },

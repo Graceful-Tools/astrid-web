@@ -13,12 +13,11 @@
  * only distinguishes the React keys of the two mount positions, which are kept
  * because desktop and mobile render in different parts of the tree.
  *
- * Since task aa4e7eb0 it also hosts ListSortAndFiltersPopover, which is a
- * SEPARATE control from List Settings rather than a tab inside it: sort and
- * filters are per-user now, and everything left in List Settings is shared by
- * everyone who can see the list. The two open independently, so the host can
- * render either, both or neither. System lists are unaffected — their popover
- * has only ever been a filter panel.
+ * Sort & Filters is the first tab of List Settings, as on the iPad (ADEV-1233).
+ * The host still mounts ListSortAndFiltersPopover on its own flag (task
+ * aa4e7eb0) for a header funnel, which core's `surfaceHeader` no longer gives a
+ * named list (ADEV-997). System lists are unaffected — their popover has only
+ * ever been a filter panel.
  */
 
 import type { DueDateWindow } from "@/lib/date-filter-utils"
@@ -177,7 +176,8 @@ export function ListSettingsHost(props: ListSettingsHostProps) {
           onProjectBoardRemoved={onProjectBoardRemoved as never}
           statuses={statuses as never}
           onStatusesChanged={onStatusesChanged as never}
-          onOpenSortFilters={setShowSortFiltersPopover ? () => setShowSortFiltersPopover(currentList.id) : undefined}
+          onFavoriteToggle={onFavoriteToggle as never}
+          lists={lists as never}
           onDelete={(listId: string) => {
             onListDelete(listId)
             setShowSettingsPopover(null)

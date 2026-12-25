@@ -45,7 +45,7 @@ const iconButton = "theme-text-muted hover:theme-text-primary header-control p-0
  * Whether to draw it is the caller's answer from core, about who is looking (ADEV-1196), and never
  * about filters: it takes no filter state (ADEV-1185). It used to
  * become a funnel that led only to Sort & Filters, so a list saved with any filter shut its owner
- * out of Members and Admin. List Settings links to Sort & Filters.
+ * out of Members and Admin. Filters are the first tab of List Settings (ADEV-1233).
  */
 export function ListSettingsButton({ onOpen, label, testId }: { onOpen: () => void; label?: string; testId?: string }) {
   const { t } = useTranslations()
