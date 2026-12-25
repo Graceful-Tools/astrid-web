@@ -571,7 +571,7 @@ export function MainContent({
                           </Button>
                         </div>
                       ) : (
-                        <h1 className={`desktop-list-title tracking-tight theme-text-primary text-right line-clamp-2 wrap-break-word ${!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? 'cursor-pointer hover:theme-text-secondary' : ''}`}
+                        <h1 className={`desktop-list-title tracking-tight theme-text-primary text-left line-clamp-2 wrap-break-word ${!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? 'cursor-pointer hover:theme-text-secondary' : ''}`}
                             onClick={!newFilterState.filters.search.trim() && canEditListSettingsMemo(currentList) && !isViewingFromFeatured ? () => handleEditListName(currentList) : undefined}>
                           {newFilterState.filters.search.trim() ? t('search.resultsTitle') : currentList.name}
                         </h1>

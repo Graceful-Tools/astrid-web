@@ -380,9 +380,9 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   background-color: rgb(var(--theme-bg-secondary));
 }
 
-/* The title is right-aligned, against the controls. */
+/* The title is left-aligned, next to the menu (Jon, ADEV-1231). */
 .desktop-list-header-text {
-  text-align: right;
+  text-align: left;
 }
 
 .list-header-picture {
