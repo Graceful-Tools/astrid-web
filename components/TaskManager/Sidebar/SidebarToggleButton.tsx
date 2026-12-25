@@ -20,7 +20,7 @@ function PaneToggleButton({ collapsed, onToggle, label, side }: PaneToggleButton
       title={label}
       aria-expanded={!collapsed}
     >
-      <PanelIcon side={side} className="w-5 h-5" />
+      <PanelIcon side={side} className="w-6 h-6" />
     </Button>
   )
 }
