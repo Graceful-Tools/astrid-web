@@ -204,6 +204,7 @@
     "saveNewTask": "Enregistrer la nouvelle tâche",
     "detail": {
       "backToList": "Retour à la liste",
+      "title": "Détails de la tâche",
       "taskActions": "Actions de la tâche",
       "exitFullScreen": "Quitter le plein écran",
       "testReminder": "Rappel de Test",

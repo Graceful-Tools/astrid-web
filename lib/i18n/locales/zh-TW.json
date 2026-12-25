@@ -204,6 +204,7 @@
     "saveNewTask": "儲存新任務",
     "detail": {
       "backToList": "返回列表",
+      "title": "任務詳細資料",
       "taskActions": "任務動作",
       "exitFullScreen": "退出全螢幕",
       "testReminder": "測試提醒",

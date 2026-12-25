@@ -204,6 +204,7 @@
     "saveNewTask": "Neue Aufgabe speichern",
     "detail": {
       "backToList": "Zurück zur Liste",
+      "title": "Aufgabendetails",
       "taskActions": "Aufgabenaktionen",
       "exitFullScreen": "Vollbild beenden",
       "testReminder": "Testerinnerung",

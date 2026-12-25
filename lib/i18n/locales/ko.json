@@ -204,6 +204,7 @@
     "saveNewTask": "새 작업 저장",
     "detail": {
       "backToList": "목록으로 돌아가기",
+      "title": "작업 세부정보",
       "taskActions": "작업 동작",
       "exitFullScreen": "전체 화면 종료",
       "testReminder": "테스트 알림",

@@ -13,7 +13,7 @@
  */
 
 import { describe, it, expect, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import type { Task, User } from '@/types/task'
 
 vi.mock('@/contexts/feature-flag-context', () => ({
@@ -80,9 +80,22 @@ describe('TaskHeader layout (cc76307c)', () => {
     expect(titleRow?.className).not.toContain('space-x-2')
   })
 
-  it('does not render a "Task Details" header bar', () => {
-    renderHeader({ onClose: vi.fn() })
-    expect(screen.queryByText('Task Details')).not.toBeInTheDocument()
+  it('renders the iPad-style "Task Details" bar with back, expand and actions in it (ADEV-1230)', () => {
+    const onClose = vi.fn()
+    const onToggle = vi.fn()
+    renderHeader({ onClose, onToggleFullScreen: onToggle, fullScreen: false })
+    const bar = screen.getByTestId('task-detail-bar')
+    expect(bar).toHaveTextContent('Task Details')
+    const back = within(bar).getByLabelText('Back to list')
+    const expand = within(bar).getByLabelText('Full screen')
+    expect(within(bar).getByRole('button', { name: 'Task actions' })).toBeInTheDocument()
+    // The person presses them: both still work from the bar.
+    back.click()
+    expand.click()
+    expect(onClose).toHaveBeenCalledTimes(1)
+    expect(onToggle).toHaveBeenCalledTimes(1)
+    // The title row beneath holds only the checkbox and title.
+    expect(within(bar).queryByText('Fix repeating rollover')).not.toBeInTheDocument()
   })
 
   it('still renders the title', () => {
