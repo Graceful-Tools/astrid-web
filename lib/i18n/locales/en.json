@@ -204,6 +204,7 @@
     "saveNewTask": "Save New Task",
     "detail": {
       "backToList": "Back to list",
+      "title": "Task Details",
       "taskActions": "Task actions",
       "exitFullScreen": "Exit full screen",
       "testReminder": "Test Reminder",

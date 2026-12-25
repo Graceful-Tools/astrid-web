@@ -1611,6 +1611,45 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   background-color: rgba(var(--astrid-surface), 0.4);
 }
 
+/* An iPad on its side keeps the sidebar open beside the list (ADEV-1232). It is drawn as the drawer
+   is, as the iPad app does: the page colour under a floating brand-and-search card, one rounded
+   card of divided rows per section and the account bar as a card. A mouse keeps the Mac's flat
+   sidebar. The page colour is set per theme beside `.app-sidebar-mobile`. */
+@media (pointer: coarse) {
+  .app-sidebar .sidebar-brand,
+  .app-sidebar .sidebar-group {
+    background-color: rgb(var(--astrid-surface));
+    border-radius: var(--astrid-radius-xl);
+  }
+
+  .app-sidebar .sidebar-brand {
+    margin: var(--astrid-space-12) var(--astrid-space-12) 0;
+    padding: var(--astrid-space-8);
+  }
+
+  .app-sidebar .sidebar-group > * + * {
+    position: relative;
+  }
+
+  .app-sidebar .sidebar-group > * + *::before {
+    content: "";
+    position: absolute;
+    top: calc(-1 * var(--astrid-space-2));
+    left: calc(var(--astrid-space-8) + 1.75rem + var(--astrid-space-8));
+    right: var(--astrid-space-8);
+    height: var(--hairline-width);
+    background-color: rgb(var(--astrid-surface-border));
+    pointer-events: none;
+  }
+
+  .app-sidebar .sidebar-account {
+    margin: 0 var(--astrid-space-12) var(--astrid-space-8);
+    border-top: 0;
+    border-radius: var(--astrid-radius-xl);
+    background-color: rgba(var(--astrid-surface), 0.4);
+  }
+}
+
 /* Content wrapper that slides right to reveal sidebar */
 .ios-drawer-content {
   @apply relative z-20;

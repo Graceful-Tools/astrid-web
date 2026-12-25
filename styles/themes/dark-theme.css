@@ -201,6 +201,13 @@
   background-color: rgb(var(--theme-bg-primary));
 }
 
+/* The tablet's open sidebar wears the same (ADEV-1232) */
+@media (pointer: coarse) {
+  .dark .app-sidebar {
+    background-color: rgb(var(--theme-bg-primary));
+  }
+}
+
 /* List badges on Dark: Subtle dark surface */
 .dark .task-card .theme-bg-secondary {
   background-color: rgb(var(--theme-bg-tertiary));

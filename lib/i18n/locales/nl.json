@@ -204,6 +204,7 @@
     "saveNewTask": "Nieuwe taak opslaan",
     "detail": {
       "backToList": "Terug naar lijst",
+      "title": "Taakdetails",
       "taskActions": "Taakacties",
       "exitFullScreen": "Volledig scherm afsluiten",
       "testReminder": "Testherinnering",

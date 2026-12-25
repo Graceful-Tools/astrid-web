@@ -204,6 +204,7 @@
     "saveNewTask": "Salva nuova attività",
     "detail": {
       "backToList": "Torna alla lista",
+      "title": "Dettagli attività",
       "taskActions": "Azioni attività",
       "exitFullScreen": "Esci da schermo intero",
       "testReminder": "Promemoria di test",
