@@ -246,7 +246,8 @@ test.describe('choosing a list', () => {
     const board = page.getByTestId('project-status-board')
     if (testInfo.project.name === 'surface-matrix-desktop') {
       await expect(row(page, s.taskTitle)).toBeVisible()
-      await expect(page.getByTestId('header-list-board-toggle')).toBeVisible()
+      // The control is drawn only once the list's board is there to switch to.
+      await expect(page.getByTestId('header-view-rotator').first()).toHaveAttribute('data-current', 'list')
       await expect(board).toHaveCount(0)
     } else {
       await expect(board).toBeVisible()
