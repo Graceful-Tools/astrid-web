@@ -37,7 +37,7 @@ describe('ADEV-836 sidebar matches iOS', () => {
     const { container } = renderItem('other')
     expect(screen.queryByTestId('sidebar-list-dot')).toBeNull()
     const picture = container.querySelector('img')!
-    expect(picture.className).toContain('w-4')
+    expect(picture.className).toContain('w-5')
     expect(picture.parentElement?.getAttribute('data-testid')).toBe('sidebar-icon-column')
   })
 

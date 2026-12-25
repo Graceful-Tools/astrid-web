@@ -135,9 +135,9 @@ export function ListItem({
                   }}
                 />
               ) : (
-                // The apps draw the default list picture here, never a dot: 12 on iOS (ListImageView,
-                // ADEV-1116), 16 on the Mac (MacListIcon, ADEV-1158).
-                <img src={getListImageUrl(list)} alt="" className={`${isMobile ? 'w-3 h-3' : 'w-4 h-4'} rounded-xs object-cover shrink-0`} />
+                // The apps draw the default list picture here, never a dot. 20 px at every size: the
+                // 12/16 px of ADEV-1116/ADEV-1158 read too small on web (ADEV-1249).
+                <img src={getListImageUrl(list)} alt="" className="w-5 h-5 rounded-xs object-cover shrink-0" />
               )}
             </SidebarIconColumn>
             <span className="truncate text-left w-full text-theme-primary">{list.name}</span>
