@@ -279,8 +279,8 @@ export function LeftSidebar({
              *  no bell there at all; this header renders in every layout. */}
             <NotificationBell
               align="start"
-              className="h-7 w-7 p-0 theme-text-muted hover:theme-text-primary"
-              iconClassName="w-4 h-4"
+              className="h-8 w-8 p-0 theme-text-muted hover:theme-text-primary"
+              iconClassName="w-5 h-5"
             />
             <Button
               variant="ghost"
@@ -288,13 +288,13 @@ export function LeftSidebar({
               onClick={handleSearchClick}
               aria-label={t("search.open")}
               title={t("search.open")}
-              className={`h-7 w-7 p-0 ${
+              className={`h-8 w-8 p-0 ${
                 activeView === 'search'
                   ? "theme-text-primary"
                   : "theme-text-muted hover:theme-text-primary"
               }`}
             >
-              <Search className="w-4 h-4" />
+              <Search className="w-5 h-5" />
             </Button>
             {!showHamburgerMenu && <SidebarToggleButton collapsed={false} onToggle={toggleCollapsed} />}
           </div>
