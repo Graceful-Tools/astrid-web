@@ -209,6 +209,23 @@ describe('Agents & Connections page (ADEV-413)', () => {
     expect(keyRow('copilot')).toBeNull()
   })
 
+  it('ADEV-1226: keeps the other keys listed when the refresh after a removal fails', async () => {
+    keysMock.extra = { openclaw: { hasKey: true } }
+    apiCall.mockImplementation(async () => new Response('{}'))
+    render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+    await screen.findByText('Used by Gemini')
+    const keyRow = (service: string) => document.querySelector(`[data-provider-key="${service}"]`) as HTMLElement
+
+    const refresh = vi.fn(() => Promise.reject(new Error('offline')))
+    keyRequests.answer = refresh
+    fireEvent.click(within(keyRow('openclaw')).getByRole('button', { name: 'Remove' }))
+    await waitFor(() => expect(refresh).toHaveBeenCalled())
+    await act(async () => {})
+
+    expect(keyRow('gemini')).toBeInTheDocument()
+    expect(keyRow('openclaw')).toBeNull()
+  })
+
   describe('ADEV-1220: a stored key with no agent row', () => {
     const keyRow = (service: string) => document.querySelector(`[data-provider-key="${service}"]`) as HTMLElement
 
