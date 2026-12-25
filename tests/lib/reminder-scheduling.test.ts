@@ -176,14 +176,14 @@ describe('reminder-scheduling — rescheduleRemindersForUpdate', () => {
     ])
   })
 
-  it('falls back to the actor when the task has neither assignee nor creator', async () => {
+  it('ADEV-1227: queues no reminders for an unassigned task, even with a creator', async () => {
     await rescheduleRemindersForUpdate({
-      before: { ...task, assigneeId: null, creatorId: null, dueDateTime: null },
-      after: { ...task, assigneeId: null, creatorId: null },
+      before: { ...task, assigneeId: null, dueDateTime: null },
+      after: { ...task, assigneeId: null },
       actorId: 'actor-1',
     })
 
-    expect(createdRows().map(r => r.userId)).toEqual(['actor-1', 'actor-1'])
+    expect(reminderQueue.create).not.toHaveBeenCalled()
   })
 
   it('never throws when the queue write fails', async () => {
