@@ -41,13 +41,19 @@ export interface SettingsModalShellProps {
    * card on desktop, for a quick panel like Sort & Filters that should not
    * take over the screen (AWTD-1271).
    */
-  variant?: "modal" | "sheet"
+  variant?: "modal" | "sheet" | "settings"
 }
 
 const LAYOUT = {
   modal: {
     overlay: "items-center justify-center",
     card: DIALOG_NEAR_FULLSCREEN,
+    body: "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y",
+  },
+  // List Settings: full screen on a phone, the iPad sheet's ~580 x 660 card from `sm` up (ADEV-1233).
+  settings: {
+    overlay: "items-center justify-center",
+    card: "h-dvh w-screen max-w-none rounded-none sm:h-[calc(100dvh-2rem)] sm:max-h-165 sm:w-[calc(100vw-2rem)] sm:max-w-145 sm:rounded-lg",
     body: "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y",
   },
   sheet: {

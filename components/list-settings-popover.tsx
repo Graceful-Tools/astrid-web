@@ -9,10 +9,10 @@ import { ListAdminSettings } from "./list-admin-settings"
 import type { ProjectBoardColumn } from "@/lib/project-status"
 import { ListAgentsSettings } from "./list-settings/ListAgentsSettings"
 import type { TaskList, User } from "../types/task"
-import { Lock, Unlock, Users, Settings, Bot, BarChart3, Filter, type LucideIcon } from "lucide-react"
-import { Button } from "@/components/ui/button"
+import { Lock, Unlock } from "lucide-react"
 import { listSettingsTabs, type ListSettingsTabId } from "@/lib/list-settings-layout"
 import { ListInsightsPanel } from "./list-insights/ListInsightsPanel"
+import { ListSortAndFilters } from "./list-sort-and-filters"
 
 interface ListSettingsPopoverProps {
   list: TaskList
@@ -30,22 +30,18 @@ interface ListSettingsPopoverProps {
   statuses?: ProjectBoardColumn[]
   /** Reload lists after a status column is renamed/reordered/added. */
   onStatusesChanged?: () => void
-  /** Opens this viewer's Sort & Filters: the header has one gear and no funnel on a list (ADEV-997). */
-  onOpenSortFilters?: () => void
+  /** Passed to the Filters tab (ADEV-1233). */
+  onFavoriteToggle?: (listId: string) => void
+  /** The lists "in lists" can name (ADEV-701). */
+  lists?: TaskList[]
   open?: boolean
   onOpenChange?: (open: boolean) => void
   children: React.ReactNode
   // No longer need local filter props as they will be loaded from database
 }
 
-const TAB_ICONS: Record<ListSettingsTabId, LucideIcon> = {
-  members: Users,
-  insights: BarChart3,
-  admin: Settings,
-  projectAgents: Bot,
-}
-
 const TAB_TITLE_KEYS: Record<ListSettingsTabId, string> = {
+  filters: 'listSettings.filtersTab',
   members: 'lists.membership',
   insights: 'listInsights.tab',
   admin: 'listSettings.adminTab',
@@ -75,21 +71,21 @@ export function ListSettingsPopover({
   onProjectBoardRemoved,
   statuses = [],
   onStatusesChanged,
-  onOpenSortFilters,
+  onFavoriteToggle,
+  lists,
   open = false,
   onOpenChange = () => {},
   children,
   // No longer need local filter props
 }: ListSettingsPopoverProps) {
   const { t } = useTranslations()
-  // Members is the first tab: what this modal holds is what the list IS, shared by everyone who can
-  // see it (task aa4e7eb0). Which tabs follow is astrid-core's rule (ADEV-536).
-  const [activeTab, setActiveTab] = useState<ListSettingsTabId>("members")
+  // Opens on Filters, as the iPad sheet does (ADEV-1233). Which tabs follow is astrid-core's rule (ADEV-536).
+  const [activeTab, setActiveTab] = useState<ListSettingsTabId>("filters")
   const tabs = listSettingsTabs({ isSavedFilter: Boolean(list.isVirtual), canEditSettings })
 
   // Ensure activeTab is valid when the viewer's tabs change
   React.useEffect(() => {
-    if (!tabs.includes(activeTab)) setActiveTab("members")
+    if (!tabs.includes(activeTab)) setActiveTab("filters")
   }, [tabs, activeTab])
 
   return (
@@ -104,40 +100,35 @@ export function ListSettingsPopover({
           {list.privacy === "PRIVATE"
             ? <Lock className="w-4 h-4 theme-text-muted" />
             : <Unlock className="w-4 h-4 theme-text-muted" />}
-          {onOpenSortFilters && (
-            <Button
-              variant="ghost"
-              size="sm"
-              className="ml-auto theme-text-muted hover:theme-text-primary"
-              onClick={() => {
-                onOpenChange(false)
-                onOpenSortFilters()
-              }}
-            >
-              <Filter className="w-4 h-4 mr-1" />
-              {t('listSettings.sortAndFilters')}
-            </Button>
-          )}
         </>
       }
+      variant="settings"
     >
             <Tabs value={activeTab} onValueChange={value => setActiveTab(value as ListSettingsTabId)} className="w-full">
-              {/* Members, Insights, Admin, then Project & Agents, as astrid-core's `listSettings` says
-                  (ADEV-536). Sort & Filters has its own popover, so web asks without that tab; a viewer
-                  who cannot edit settings gets Members and Insights only. */}
-              <TabsList className={`grid w-full ${TAB_GRID_COLS[tabs.length]}`}>
-                {tabs.map(id => {
-                  const Icon = TAB_ICONS[id]
-                  return (
-                    <TabsTrigger key={id} value={id} className="flex items-center space-x-1 text-xs">
-                      <Icon className="w-3 h-3" />
-                      <span>{t(TAB_TITLE_KEYS[id])}</span>
-                    </TabsTrigger>
-                  )
-                })}
+              {/* Filters, Members, Insights, Admin, then Project & Agents, as astrid-core's `listSettings`
+                  says for every client (ADEV-536, ADEV-1233); a viewer who cannot edit settings gets
+                  Filters, Members and Insights. Text-only segments in a pill, like the iPad sheet. */}
+              <TabsList className={`grid ${TAB_GRID_COLS[tabs.length]} mx-4 mt-3 h-auto`}>
+                {tabs.map(id => (
+                  <TabsTrigger key={id} value={id} className="px-1 text-xs sm:text-sm">
+                    <span className="truncate">{t(TAB_TITLE_KEYS[id])}</span>
+                  </TabsTrigger>
+                ))}
               </TabsList>
 
               <div className="p-4 pb-40 md:pb-4">
+                <TabsContent value="filters" className="mt-0">
+                  <div className="mb-3 text-sm theme-text-muted">{t('listSettings.sortAndFiltersAreYours')}</div>
+                  <ListSortAndFilters
+                    list={list}
+                    currentUser={currentUser}
+                    onUpdate={onUpdate}
+                    onFavoriteToggle={onFavoriteToggle}
+                    canEditSettings={canEditSettings}
+                    lists={lists}
+                  />
+                </TabsContent>
+
                 <TabsContent value="members" className="mt-0">
                   <ListMembership
                     list={list}

@@ -96,17 +96,12 @@ describe('ListSettingsPopover Admin Access Control', () => {
     expect(screen.queryByRole('tab', { name: /sort & filters/i })).not.toBeInTheDocument()
   })
 
-  it('ADEV-1005: the header has no funnel on a list, so settings link to Sort & Filters', async () => {
-    const user = userEvent.setup()
-    const onOpenSortFilters = vi.fn()
-    const onOpenChange = vi.fn()
-    render(<ListSettingsPopover {...defaultProps} onOpenChange={onOpenChange} onOpenSortFilters={onOpenSortFilters} canEditSettings={true} />)
+  it('ADEV-1233: opens on the Filters tab, like the iPad sheet, with no header link to Sort & Filters', () => {
+    render(<ListSettingsPopover {...defaultProps} canEditSettings={true} />)
 
-    expect(screen.queryByRole('tab', { name: /sort & filters/i })).not.toBeInTheDocument()
-    await user.click(screen.getByRole('button', { name: /sort & filters/i }))
-
-    expect(onOpenSortFilters).toHaveBeenCalledTimes(1)
-    expect(onOpenChange).toHaveBeenCalledWith(false)
+    expect(screen.getByRole('tab', { name: 'Filters' })).toHaveAttribute('aria-selected', 'true')
+    expect(screen.getByRole('tab', { name: /membership/i })).toHaveAttribute('aria-selected', 'false')
+    expect(screen.queryByRole('button', { name: /sort & filters/i })).not.toBeInTheDocument()
   })
 
   it('should hide Admin Settings tab for users without admin access', () => {
@@ -164,11 +159,12 @@ describe('ListSettingsPopover Admin Access Control', () => {
       />
     )
 
-    // Members · Insights · Admin · Project & Agents (ADEV-530), iOS's order. Sort & Filters moved
-    // out (task aa4e7eb0); Insights is for every viewer (AWTD-1329).
+    // Filters · Members · Insights · Admin · Project & Agents (ADEV-1233), the iPad's order;
+    // Insights is for every viewer (AWTD-1329).
     let tabsList = screen.getByRole('tablist')
-    expect(tabsList).toHaveClass('grid-cols-4')
+    expect(tabsList).toHaveClass('grid-cols-5')
     expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual([
+      'Filters',
       expect.stringMatching(/membership/i),
       expect.stringMatching(/insights|listInsights\.tab/i),
       expect.stringMatching(/admin/i),
@@ -182,9 +178,9 @@ describe('ListSettingsPopover Admin Access Control', () => {
       />
     )
 
-    // Membership + Insights for someone who cannot edit settings.
+    // Filters + Membership + Insights for someone who cannot edit settings.
     tabsList = screen.getByRole('tablist')
-    expect(tabsList).toHaveClass('grid-cols-2')
+    expect(tabsList).toHaveClass('grid-cols-3')
     expect(screen.getByRole('tab', { name: /Insights|listInsights\.tab/ })).toBeInTheDocument()
 
     rerender(
@@ -196,9 +192,9 @@ describe('ListSettingsPopover Admin Access Control', () => {
     )
 
     // A saved filter has no tasks of its own to report on (AWTD-1329):
-    // Membership alone, full width rather than a stranded half.
+    // Filters and Membership, filling the row rather than a stranded half.
     tabsList = screen.getByRole('tablist')
-    expect(tabsList).toHaveClass('grid-cols-1')
+    expect(tabsList).toHaveClass('grid-cols-2')
   })
 
   it('should show correct header title based on admin access', () => {

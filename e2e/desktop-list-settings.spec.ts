@@ -7,8 +7,7 @@ import { gotoWithRetry } from './utils/test-helpers'
  * The list header's gear opens List Settings (AWTD-1425).
  *
  * What an owner and a member each see in it, and that it is the same dialog at
- * desktop and phone widths. Sort & Filters is a separate header control
- * (AWTD-1356), not a tab or an entry inside this dialog.
+ * desktop and phone widths. Sort & Filters is its first tab, as on iPad (ADEV-1233).
  */
 
 const MEMBER_EMAIL = 'playwright-outsider@example.test'
@@ -43,19 +42,17 @@ test.describe('List Settings from the list header gear', () => {
       await expect(dialog.getByRole('tab', { name: /^project & agents$/i })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: 'Admin', exact: true })).toBeVisible()
       await expect(dialog.getByRole('tab', { name: /statuses/i })).toHaveCount(0)
-      await expect(dialog.getByRole('tab', { name: /sort & filters/i })).toHaveCount(0)
-      await expect(dialog.getByRole('tab')).toHaveCount(4)
+      // ADEV-1233: the iPad's order. Filters is first and open, and the header has no link to it.
+      await expect(dialog.getByRole('tab')).toHaveCount(5)
+      await expect(dialog.getByRole('tab').first()).toHaveText('Filters')
+      await expect(dialog.getByRole('tab', { name: 'Filters', exact: true })).toHaveAttribute('aria-selected', 'true')
+      await expect(dialog.getByRole('button', { name: 'Sort & Filters' })).toHaveCount(0)
       // ADEV-530: Project & Agents is the last tab.
       await expect(dialog.getByRole('tab').last()).toHaveText(/project & agents/i)
 
       // Agent settings moved out of Admin onto Project & Agents.
       await dialog.getByRole('tab', { name: /^project & agents$/i }).click()
       await expect(dialog.getByTestId('list-agents-settings')).toBeVisible()
-
-      // Sort & Filters is not a tab: the header has one gear and no funnel on a list (ADEV-997), so the dialog links to it.
-      await dialog.getByRole('button', { name: 'Sort & Filters' }).click()
-      await expect(page.getByRole('dialog')).toHaveCount(1)
-      await expect(page.getByRole('dialog').getByRole('heading', { name: 'List Settings' })).toHaveCount(0)
     })
   }
 

@@ -9,9 +9,10 @@
  * cannot answer. tests/lib/core-rules-list-settings-adev-536.test.ts replays core's fixture through
  * both, so they cannot drift.
  *
- * Web asks with `filtersAsTab: false`: Sort & Filters stays in its toolbar popover.
+ * Web asks with `filtersAsTab: true`, like iPhone, iPad and the Mac: Filters is the first tab and
+ * the one the sheet opens on (ADEV-1233).
  */
-export type ListSettingsTabId = 'members' | 'insights' | 'admin' | 'projectAgents'
+export type ListSettingsTabId = 'filters' | 'members' | 'insights' | 'admin' | 'projectAgents'
 
 export interface ListSettingsInput {
   /** A saved filter is a query, not a place (`TaskList.isVirtual`). */
@@ -35,12 +36,11 @@ export interface ConnectFields {
 
 type RunJson = (request: string) => string
 
-// No `filters`: web asks without it (Sort & Filters is a toolbar popover), so the core never sends it.
-const TAB_IDS: readonly ListSettingsTabId[] = ['members', 'insights', 'admin', 'projectAgents']
+const TAB_IDS: readonly ListSettingsTabId[] = ['filters', 'members', 'insights', 'admin', 'projectAgents']
 
 /** The fail-safe: what core answers for web, kept here for when it cannot be asked. */
 export function listSettingsTabsFallback({ isSavedFilter, canEditSettings }: ListSettingsInput): ListSettingsTabId[] {
-  const tabs: ListSettingsTabId[] = ['members']
+  const tabs: ListSettingsTabId[] = ['filters', 'members']
   if (!isSavedFilter) tabs.push('insights')
   if (canEditSettings) {
     tabs.push('admin')
@@ -102,7 +102,7 @@ export function listSettingsTabs(input: ListSettingsInput): ListSettingsTabId[] 
     inProject: false,
     hasBoard: false,
     canEditSettings: input.canEditSettings,
-    filtersAsTab: false,
+    filtersAsTab: true,
   }) as { tabs?: { id?: unknown }[] } | undefined
   const ids = Array.isArray(value?.tabs) ? value.tabs.map((tab) => tab.id) : null
   if (!ids || !ids.every((id): id is ListSettingsTabId => TAB_IDS.includes(id as ListSettingsTabId))) {
