@@ -300,7 +300,8 @@ export function LeftSidebar({
           </div>
         </div>
 
-        <div className="p-3">
+        {/* No bottom padding: it would add a gap after Favorites that no other heading has (ADEV-1245). */}
+        <div className="px-3 pt-3">
           <div className="space-y-1">
             {/* My Tasks */}
             <div className={SIDEBAR_GROUP}>
