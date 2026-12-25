@@ -1639,6 +1639,12 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   pointer-events: none;
 }
 
+/* A row's name is the iPad app's list-row body type, 17px, not the desktop button's small size
+   (ADEV-1246). The Mac's mouse sidebar keeps its own. */
+.app-sidebar-mobile .sidebar-row {
+  font-size: var(--astrid-type-comfortable-body-size);
+}
+
 .app-sidebar-mobile .sidebar-account {
   margin: 0 var(--astrid-space-12) var(--astrid-space-8);
   border-top: 0;
@@ -1675,6 +1681,10 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
     height: var(--hairline-width);
     background-color: rgb(var(--astrid-surface-border));
     pointer-events: none;
+  }
+
+  .app-sidebar .sidebar-row {
+    font-size: var(--astrid-type-comfortable-body-size);
   }
 
   .app-sidebar .sidebar-account {
