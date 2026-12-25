@@ -79,6 +79,10 @@ export function getListImageUrl(list: { id: string; imageUrl?: string | null; co
   return list.imageUrl || list.coverImageUrl || getConsistentDefaultImage(list.id).filename
 }
 
+export function isDefaultListImageUrl(url?: string | null): boolean {
+  return !!url && DEFAULT_LIST_IMAGES.some((image) => url === image.filename || url.endsWith(image.filename))
+}
+
 export function getDefaultImageByListName(listName: string): DefaultListImage | undefined {
   // Since we now use generic default icons, always return a random one
   return getRandomDefaultImage()
