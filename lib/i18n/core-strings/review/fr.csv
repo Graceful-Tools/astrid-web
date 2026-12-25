@@ -1,6 +1,5 @@
 web_key,kind,english,web,ios,shared_keys,choice
 actions.next,conflict,Next,Suivant,Suivant ‖ Suivante,actions.next tasks.occurrences.next,
-common.all,conflict,All,Tout,Tous ‖ Toutes,filters.all lists.all,
 common.none,conflict,None,Aucun,Aucun ‖ Aucune,lists.none none settings.default_agent.none tasks.project_fields.clear,
 keyboardShortcuts.shortcuts.addComment,differ,Add a new task comment,Ajouter un nouveau commentaire à la tâche,Ajouter un commentaire,mac.shortcut.add_comment,
 keyboardShortcuts.shortcuts.cycleFilters,differ,Cycle through list filters/tags,Parcourir les filtres/étiquettes de liste,Parcourir les filtres/étiquettes de la liste,mac.shortcut.cycle_filters,

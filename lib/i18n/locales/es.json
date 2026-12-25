@@ -117,7 +117,7 @@
     "subtasks": "Subtareas",
     "parentTask": "Tarea principal",
     "tags": "Etiquetas",
-    "completed": "Hecha",
+    "completed": "Listo",
     "incomplete": "Por hacer",
     "overdue": "Atrasada",
     "noDueDate": "Sin fecha límite",
@@ -850,7 +850,7 @@
       "completedDescription": "Tarea marcada como completada y recordatorio descartado",
       "completeFailedTitle": "No se pudo completar",
       "completeFailed": "No se pudo completar la tarea",
-      "overdue": "Vencida"
+      "overdue": "Atrasada"
     }
   },
   "emptyState": {
@@ -885,7 +885,7 @@
     "yes": "Sí",
     "no": "No",
     "ok": "Aceptar",
-    "all": "Todo",
+    "all": "Todos",
     "none": "Ninguno",
     "more": "Más",
     "less": "Menos",
@@ -1694,7 +1694,7 @@
         "connect": "Conectar",
         "manage": "Gestionar",
         "showSteps": "Ver pasos de configuración",
-        "webhookManage": "This agent receives work at a webhook server you host.",
+        "webhookManage": "Este agente recibe el trabajo en un servidor webhook que tú alojas.",
         "done": "Listo",
         "back": "Back",
         "test": "Probar",
@@ -1920,7 +1920,7 @@
       "verification": "Verification",
       "none": "Not linked to an experiment or a verification.",
       "addButton": "Link experiment or verify",
-      "add": "Add",
+      "add": "Añadir",
       "linkKind": "What to link",
       "linkExperiment": "Link an experiment",
       "verifyFor": "Verify for",
@@ -2106,7 +2106,7 @@
       "stateOk": "Working",
       "stateError": "Needs attention",
       "credentialStored": "key stored",
-      "test": "Test",
+      "test": "Probar",
       "testOk": "The service answered.",
       "testFailed": "The service did not answer correctly.",
       "remove": "Remove connection",
@@ -2949,7 +2949,7 @@
       "states": {
         "pending": "Pendiente",
         "verified": "Verificada",
-        "active": "Activa",
+        "active": "Activo",
         "suspended": "Suspendida",
         "revoked": "Revocada"
       },

@@ -18,7 +18,6 @@ lists.publicBrowser.copyToMyLists,differ,Copy to My Lists,自分のリストに�
 listSettings.admin.listIdHint,differ,Use this ID for OAuth API integrations and coding agents,このIDはOAuth API連携やコーディングエージェントで使用します,このIDをOAuth API統合とコーディングエージェントに使用してください,list.oauth_hint,
 listSettings.admin.modelHint,differ,Powers {appName} in this list's chat and comments. Coding agents assigned to tasks keep their own runtime.,このリストのチャットとコメントで{appName}を動かします。タスクに割り当てられたコーディングエージェントは、それぞれのランタイムを使い続けます。,このリストのチャットとコメントで{appName}を動かします。タスクに割り当てられたコーディングエージェントは独自のランタイムを使用します。,lists.ai_agent.footer,
 listSettings.listSettingsTitle,conflict,List Settings,リスト設定,リスト設定 ‖ リストの設定,list.list_settings lists.list_settings,
-listSettings.sort.who,conflict,Who,担当者,担当者 ‖ 誰,filters.who tasks.assignee tasks.who,
 listSettings.sortAndFilters,conflict,Sort & Filters,並び替えとフィルター,並べ替えとフィルター ‖ 並び替えとフィルター,filters.sort_and_filters lists.sort_and_filters,
 navigation.seeAllCollaborative,differ,See all collaborative lists →,すべてのコラボリストを見る →,すべての共同作業リストを見る →,navigation.see_all_collaborative,
 navigation.seeAllSuggested,differ,See all suggested lists →,すべてのおすすめリストを見る →,すべての推奨リストを見る →,navigation.see_all_suggested,
