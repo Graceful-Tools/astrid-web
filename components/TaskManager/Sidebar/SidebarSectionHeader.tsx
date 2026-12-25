@@ -21,7 +21,7 @@ export function SidebarSectionHeader({ title, hidden, onToggle, testId, typograp
   const { t } = useTranslations()
   const label = t(hidden ? "navigation.showSection" : "navigation.hideSection", { name: title })
   return (
-    <div className="sidebar-section-heading mb-2 flex w-full items-center px-2">
+    <div className="sidebar-heading-row flex w-full items-center px-2">
       <button
         type="button"
         className={`${typographyClassName} min-w-0 flex-1 truncate text-left`}
