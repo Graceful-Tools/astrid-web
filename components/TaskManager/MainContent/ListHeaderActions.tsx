@@ -65,7 +65,7 @@ export function ListSettingsButton({ onOpen, label, testId }: { onOpen: () => vo
       aria-label={name}
       title={name}
     >
-      <Settings className="w-4 h-4" />
+      <Settings className="w-6 h-6" />
     </Button>
   )
 }
@@ -103,7 +103,7 @@ export function ListSortFiltersButton({ onOpen, filtersOn = false }: { onOpen: (
       aria-label={t('listSettings.sortAndFilters')}
       title={t('listSettings.sortAndFilters')}
     >
-      <Filter className="w-4 h-4" />
+      <Filter className="w-6 h-6" />
       {filtersOn && (
         <span
           className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand"
@@ -157,7 +157,7 @@ function ShowMessagesButton() {
     <Button type="button" size="sm" variant="ghost" className={iconButton} data-testid="header-show-messages"
       aria-label={t('navigation.showMessages')} title={t('navigation.showMessages')}
       onClick={(e) => { stop(e); setChatPaneCollapsed(false) }} onMouseDown={stop}>
-      <MessageCircle className="w-4 h-4" aria-hidden="true" />
+      <MessageCircle className="w-6 h-6" aria-hidden="true" />
     </Button>
   )
 }
@@ -209,7 +209,7 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
         return (
           <Button key="copy" variant="ghost" size="sm" onClick={(e) => { stop(e); props.onCopy() }} onMouseDown={stop} className={iconButton}
             data-testid="list-header-copy" aria-label={t('lists.copyList')} title={t('lists.copyList')}>
-            <Copy className="w-4 h-4" />
+            <Copy className="w-6 h-6" />
           </Button>
         )
       case 'viewSwitch': {
@@ -225,7 +225,7 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
               stop(e)
               if (next !== 'messages') onViewModeChange?.(next)
             }} onMouseDown={stop}>
-            <Icon className="w-4 h-4" aria-hidden="true" />
+            <Icon className="w-6 h-6" aria-hidden="true" />
           </Button>
         )
       }

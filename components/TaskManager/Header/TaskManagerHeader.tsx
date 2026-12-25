@@ -372,7 +372,7 @@ export function TaskManagerHeader({
                 }
               }}
             >
-              {activeView === 'settings' ? <ArrowLeft className="w-5 h-5" /> : <PanelIcon side="left" className="w-5 h-5" />}
+              {activeView === 'settings' ? <ArrowLeft className="w-6 h-6" /> : <PanelIcon side="left" className="w-6 h-6" />}
             </Button>
           </div>
 
@@ -457,9 +457,9 @@ export function TaskManagerHeader({
                 title={isSystemList ? t('listSettings.sortAndFilters') : t('listSettings.adminSettings')}
               >
                 {isSystemList ? (
-                  <Filter className="w-5 h-5" />
+                  <Filter className="w-6 h-6" />
                 ) : (
-                  <Settings className="w-5 h-5" />
+                  <Settings className="w-6 h-6" />
                 )}
               </Button>
             )}

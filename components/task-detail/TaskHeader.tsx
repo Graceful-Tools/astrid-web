@@ -120,7 +120,7 @@ export function TaskHeader({
               className="flex items-center shrink-0 theme-text-primary hover:theme-text-secondary rounded-md hover:theme-bg-hover h-8 w-8 p-0"
               aria-label={t('tasks.detail.backToList')}
             >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="shrink-0">
                 <polyline points="15,18 9,12 15,6"></polyline>
               </svg>
             </Button>
@@ -146,7 +146,7 @@ export function TaskHeader({
               title={t(fullScreen ? 'tasks.detail.exitFullScreen' : 'tasks.tradeoffGrid.fullScreen')}
             >
               {/* Mirrored to iOS's diagonal, top-left to bottom-right (ADEV-837 D7). */}
-              {fullScreen ? <Minimize2 className="w-4 h-4 -scale-x-100" /> : <Maximize2 className="w-4 h-4 -scale-x-100" />}
+              {fullScreen ? <Minimize2 className="w-6 h-6 -scale-x-100" /> : <Maximize2 className="w-6 h-6 -scale-x-100" />}
             </Button>
           )}
           <TaskActionMenu

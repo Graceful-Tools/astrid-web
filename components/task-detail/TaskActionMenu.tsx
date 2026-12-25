@@ -12,7 +12,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Copy, Share, Trash2, Bug, MoreHorizontal, Ban, RotateCcw, Columns3, Ticket } from "lucide-react"
+import { Copy, Share, Trash2, Bug, MoreVertical, Ban, RotateCcw, Columns3, Ticket } from "lucide-react"
 import type { Task, User } from "../../types/task"
 import { canUserManageList } from "@/lib/list-permissions"
 import { isCanceled } from "@/lib/closed-reason"
@@ -110,7 +110,7 @@ export function TaskActionMenu({
           // could only reach it by class.
           aria-label={t('tasks.detail.taskActions')}
         >
-          <MoreHorizontal className="w-5 h-5" />
+          <MoreVertical className="w-6 h-6" />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">

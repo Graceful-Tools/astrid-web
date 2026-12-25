@@ -16,7 +16,7 @@
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { MoreHorizontal, Share } from 'lucide-react'
+import { MoreVertical, Share } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { Task, User } from '@/types/task'
 import { Switch } from '@/components/ui/switch'
@@ -107,7 +107,7 @@ describe('ADEV-834 P4: no type size outside the tokens', () => {
   )
 })
 
-describe('ADEV-834 P7: the actions menu is the horizontal ellipsis, share the box-and-arrow', () => {
+describe('ADEV-834 P7: the actions menu is the vertical ellipsis (ADEV-1249 overrides the horizontal one), share the box-and-arrow', () => {
   const task = {
     id: 't1',
     title: 'A task',
@@ -124,8 +124,8 @@ describe('ADEV-834 P7: the actions menu is the horizontal ellipsis, share the bo
     return cls
   }
 
-  it('draws the trigger with MoreHorizontal and Share with Share', async () => {
-    const ellipsis = lucideClass(<MoreHorizontal />)
+  it('draws the trigger with MoreVertical (Jon, ADEV-1249) and Share with Share', async () => {
+    const ellipsis = lucideClass(<MoreVertical />)
     const share = lucideClass(<Share />)
     render(
       <TaskActionMenu

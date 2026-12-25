@@ -280,7 +280,7 @@ export function LeftSidebar({
             <NotificationBell
               align="start"
               className="h-8 w-8 p-0 theme-text-muted hover:theme-text-primary"
-              iconClassName="w-5 h-5"
+              iconClassName="w-6 h-6"
             />
             <Button
               variant="ghost"
@@ -294,7 +294,7 @@ export function LeftSidebar({
                   : "theme-text-muted hover:theme-text-primary"
               }`}
             >
-              <Search className="w-5 h-5" />
+              <Search className="w-6 h-6" />
             </Button>
             {!showHamburgerMenu && <SidebarToggleButton collapsed={false} onToggle={toggleCollapsed} />}
           </div>
