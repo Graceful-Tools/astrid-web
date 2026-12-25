@@ -189,6 +189,13 @@
   background-color: rgb(var(--theme-bg-primary));
 }
 
+/* The tablet's open sidebar wears the same (ADEV-1232) */
+@media (pointer: coarse) {
+  .ocean .app-sidebar {
+    background-color: rgb(var(--theme-bg-primary));
+  }
+}
+
 /* Selected task card: the surface, solid, with the accent outline — as iOS
    draws it (ADEV-835, audit L6). */
 .ocean .task-row-selected {
