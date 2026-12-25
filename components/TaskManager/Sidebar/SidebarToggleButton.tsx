@@ -1,6 +1,6 @@
 "use client"
 
-import { Menu, PanelRightClose, PanelRightOpen } from "lucide-react"
+import { PanelIcon } from "@/components/ui/panel-icon"
 import { Button } from "@/components/ui/button"
 import { useTranslations } from "@/lib/i18n/client"
 
@@ -9,7 +9,7 @@ interface PaneToggleButtonProps {
   onToggle: () => void
 }
 
-function PaneToggleButton({ collapsed, onToggle, label, Icon }: PaneToggleButtonProps & { label: string; Icon: typeof Menu }) {
+function PaneToggleButton({ collapsed, onToggle, label, side }: PaneToggleButtonProps & { label: string; side: "left" | "right" }) {
   return (
     <Button
       variant="ghost"
@@ -20,7 +20,7 @@ function PaneToggleButton({ collapsed, onToggle, label, Icon }: PaneToggleButton
       title={label}
       aria-expanded={!collapsed}
     >
-      <Icon className="w-4 h-4" />
+      <PanelIcon side={side} className="w-4 h-4" />
     </Button>
   )
 }
@@ -33,7 +33,7 @@ export function SidebarToggleButton({ collapsed, onToggle }: PaneToggleButtonPro
       collapsed={collapsed}
       onToggle={onToggle}
       label={collapsed ? t("navigation.showSidebar") : t("navigation.hideSidebar")}
-      Icon={Menu}
+      side="left"
     />
   )
 }
@@ -46,7 +46,7 @@ export function ChatPaneToggleButton({ collapsed, onToggle }: PaneToggleButtonPr
       collapsed={collapsed}
       onToggle={onToggle}
       label={collapsed ? t("navigation.showMessages") : t("navigation.hideMessages")}
-      Icon={collapsed ? PanelRightOpen : PanelRightClose}
+      side="right"
     />
   )
 }
