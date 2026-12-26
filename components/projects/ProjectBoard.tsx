@@ -418,7 +418,7 @@ export function ProjectBoard({
         data-board-callout-viewport
       >
         {flatGroup ? (
-          <div className={`${isOneColumn ? "flex" : "inline-flex min-w-full"} flex-col gap-3`} data-testid="project-board-flat">
+          <div className={`${isOneColumn ? "flex" : "flex w-full"} flex-col gap-3`} data-testid="project-board-flat">
             <div className={`board-row flex ${isOneColumn ? ONE_COLUMN_ROW_SCROLL : ""}`} role="row">
               {columns.map(column => {
                 const cell = (flatGroup.columns.find(candidate => candidate.id === column.id)?.taskIds ?? [])
@@ -489,7 +489,7 @@ export function ProjectBoard({
             <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
           </div>
         ) : (
-          <div className={`${isOneColumn ? "flex h-full" : "inline-flex min-w-full"} flex-col gap-3`}>
+          <div className={`${isOneColumn ? "flex h-full" : "flex w-full"} flex-col gap-3`}>
             {lanes.map(lane => (
               // On a phone each row is one screen tall and snaps, as on iPad (ADEV-922).
               <div key={lane.list.id} className={`flex flex-col gap-2 snap-start ${isOneColumn ? "h-full shrink-0" : ""}`} data-testid={`project-board-row-${lane.list.id}`}>

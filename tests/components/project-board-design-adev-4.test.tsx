@@ -142,6 +142,14 @@ describe('ADEV-4 project board design', () => {
     expect(screen.getByTestId('project-board-row-header-ios')).toBeInTheDocument()
   })
 
+  it('ADEV-1265: on desktop the lanes fill the scroller, so headers span it and columns size against it', async () => {
+    renderBoard(false)
+    await screen.findByTestId('project-board-row-web')
+    const lanes = screen.getByTestId('project-board-row-web').parentElement as HTMLElement
+    expect(classesOf(lanes)).toEqual(expect.arrayContaining(['flex', 'w-full']))
+    expect(classesOf(lanes)).not.toContain('inline-flex')
+  })
+
   it('ADEV-924: on iPad and desktop the board still snaps to a column and a row, without trapping a mouse', async () => {
     renderBoard(false)
     await screen.findByTestId('project-board-row-web')
