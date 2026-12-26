@@ -583,6 +583,9 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
 .board-column-header {
   padding: var(--board-column-header-padding-top) var(--board-column-header-padding-x)
     var(--board-column-header-padding-bottom);
+  /* Room for a title and a two-line blurb on top of the padding, so a wrapped blurb does not make one
+     header taller than its neighbours' (Done has none). */
+  min-height: calc(var(--board-column-header-padding-top) + var(--board-column-header-padding-bottom) + 4rem);
 }
 
 /* The header's text column is the cards' (ADEV-500, iOS BoardColumnGeometry): the symbol's slot is

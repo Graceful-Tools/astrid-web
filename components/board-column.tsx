@@ -180,7 +180,7 @@ export function BoardColumn({
     >
       {lead}
       <div
-        className="flex min-h-18 shrink-0 items-start justify-between gap-2 board-column-header board-column-header-aligned"
+        className="flex shrink-0 items-start justify-between gap-2 board-column-header board-column-header-aligned"
         data-testid={headerTestId}
       >
         <div className="flex min-w-0 items-start board-column-header-lead">
