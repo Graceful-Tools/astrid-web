@@ -74,8 +74,8 @@ describe('ADEV-1277: the lists of a project have one order', () => {
     expect(resolveBoardRows(['alpha', 'zeta'], 'p1', [older, newer]).map(row => row.id)).toEqual(['alpha', 'zeta'])
   })
 
-  it('core is asked with the order the board draws, and with a saved one untouched', () => {
-    const asked: Array<{ savedListIds: string[] }> = []
+  it('core is told nothing is saved, so the default order is its own (ADEV-1279), and a saved one is untouched', () => {
+    const asked: Array<{ savedListIds: string[] | null }> = []
     setProjectViewCore(request => {
       asked.push(JSON.parse(request))
       return JSON.stringify({ ok: true, value: {} })
@@ -86,6 +86,6 @@ describe('ADEV-1277: the lists of a project have one order', () => {
     askNewTask({ projectId: 'p1', lists, savedListIds: null })
     askProjectView({ ...view, savedListIds: ['alpha'] })
     askNewTask({ projectId: 'p1', lists, savedListIds: [] })
-    expect(asked.map(request => request.savedListIds)).toEqual([['zeta', 'alpha'], ['zeta', 'alpha'], ['alpha'], []])
+    expect(asked.map(request => request.savedListIds)).toEqual([null, null, ['alpha'], []])
   })
 })
