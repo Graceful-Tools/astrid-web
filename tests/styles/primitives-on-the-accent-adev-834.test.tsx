@@ -140,6 +140,8 @@ describe('ADEV-834 P7, ADEV-1249: the actions menu is the vertical ellipsis, sha
     )
     const trigger = screen.getByLabelText('tasks.detail.taskActions')
     expect(trigger.querySelector('svg')!.classList.contains(ellipsis)).toBe(true)
+    // ADEV-1249: 24px, up from 20px, so the header control is not too small.
+    expect(trigger.querySelector('svg')!.classList.contains('w-6')).toBe(true)
 
     const userEvent = (await import('@testing-library/user-event')).default
     await userEvent.click(trigger)
