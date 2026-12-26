@@ -202,6 +202,15 @@ describe("ADEV-1241: an iPad shows three columns", () => {
   })
 })
 
+describe("ADEV-1266: two columns when the sidebar narrows the board", () => {
+  it("halves the row, less the gap, when the board's scroller is under 52rem on touch", () => {
+    expect(css).toMatch(/\.board-scroller\s*\{\s*container:\s*board-scroller \/ inline-size/)
+    expect(css).toMatch(
+      /@container board-scroller \(max-width: 52rem\)\s*\{\s*@media \(pointer: coarse\) and \(min-width: 46\.5rem\)\s*\{\s*\.board-column-shared\s*\{\s*min-width:\s*max\(var\(--board-column-min-width\),\s*calc\(\(100% - var\(--board-column-gap\)\) \/ 2\)\)/,
+    )
+  })
+})
+
 describe("ADEV-838 B10: the windowed column's gap is the token", () => {
   it("is board-card-gap at each density", () => {
     expect(boardCardGap(true)).toBe(6)

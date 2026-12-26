@@ -560,6 +560,22 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   }
 }
 
+/* The board's scroller is the container the column count reads, so the sidebar taking width from it
+   shows fewer columns (ADEV-1266). */
+.board-scroller {
+  container: board-scroller / inline-size;
+}
+
+/* With the sidebar out in landscape the row is under ~52rem: three columns would sit at the token's
+   floor, so an iPad shows two, as the iPad app does (ADEV-1266). */
+@container board-scroller (max-width: 52rem) {
+  @media (pointer: coarse) and (min-width: 46.5rem) {
+    .board-column-shared {
+      min-width: max(var(--board-column-min-width), calc((100% - var(--board-column-gap)) / 2));
+    }
+  }
+}
+
 .board-row {
   gap: var(--board-column-gap);
 }
