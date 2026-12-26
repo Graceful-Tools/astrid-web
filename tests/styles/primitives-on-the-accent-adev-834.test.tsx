@@ -16,7 +16,7 @@
  */
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
-import { MoreHorizontal, Share } from 'lucide-react'
+import { MoreVertical, Share } from 'lucide-react'
 import type { ReactElement } from 'react'
 import type { Task, User } from '@/types/task'
 import { Switch } from '@/components/ui/switch'
@@ -107,7 +107,7 @@ describe('ADEV-834 P4: no type size outside the tokens', () => {
   )
 })
 
-describe('ADEV-834 P7: the actions menu is the horizontal ellipsis, share the box-and-arrow', () => {
+describe('ADEV-834 P7 / ADEV-1249: the actions menu is the vertical ellipsis, share the box-and-arrow', () => {
   const task = {
     id: 't1',
     title: 'A task',
@@ -124,8 +124,9 @@ describe('ADEV-834 P7: the actions menu is the horizontal ellipsis, share the bo
     return cls
   }
 
-  it('draws the trigger with MoreHorizontal and Share with Share', async () => {
-    const ellipsis = lucideClass(<MoreHorizontal />)
+  it('draws the trigger with MoreVertical and Share with Share', async () => {
+    // ADEV-1249: vertical, as Jon asked (it was horizontal under ADEV-834).
+    const ellipsis = lucideClass(<MoreVertical />)
     const share = lucideClass(<Share />)
     render(
       <TaskActionMenu
@@ -140,6 +141,8 @@ describe('ADEV-834 P7: the actions menu is the horizontal ellipsis, share the bo
     )
     const trigger = screen.getByLabelText('tasks.detail.taskActions')
     expect(trigger.querySelector('svg')!.classList.contains(ellipsis)).toBe(true)
+    // ADEV-1249: 24px, up from 20px, so the header control is not too small.
+    expect(trigger.querySelector('svg')!.classList.contains('w-6')).toBe(true)
 
     const userEvent = (await import('@testing-library/user-event')).default
     await userEvent.click(trigger)

@@ -372,7 +372,7 @@ export function TaskManagerHeader({
                 }
               }}
             >
-              {activeView === 'settings' ? <ArrowLeft className="w-5 h-5" /> : <PanelIcon side="left" className="w-5 h-5" />}
+              {activeView === 'settings' ? <ArrowLeft className="w-6 h-6" /> : <PanelIcon side="left" className="w-6 h-6" />}
             </Button>
           </div>
 
