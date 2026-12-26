@@ -44,6 +44,7 @@ import {
 import type { GraphqlClient } from '@/lib/github/rate-limiter'
 import { GITHUB_PROJECT_BACKEND, taskBackendFor } from '@/lib/backends/resolve'
 import type { TaskBackend } from '@/lib/backends/types'
+import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 
 const log = createLogger('services.github-project-fields')
 
@@ -288,7 +289,10 @@ export async function readProjectFieldSchema(
   userId: string,
 ): Promise<ProjectFieldSchemaResult> {
   const visible = await prisma.taskList.findFirst({
-    where: { projectId, ...listVisibilityWhere(userId, { includePublic: true }) },
+    where: {
+      projectId,
+      ...listVisibilityWhere(userId, { includePublic: true, publicWhere: await getVisiblePublicWhere(userId) }),
+    },
     select: { id: true },
   })
   if (!visible) return { error: 'not_found' }

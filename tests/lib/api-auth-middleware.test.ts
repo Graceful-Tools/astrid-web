@@ -39,6 +39,7 @@ import {
 import { BRAND } from '@/lib/brand/config'
 import { SCOPE_GROUPS } from '@/lib/oauth/oauth-scopes'
 import { listTasksByIdWhere } from '@/lib/list-permissions'
+import { visiblePublicListWhere } from '@/lib/public-list-org-scope'
 
 const PERSON = { id: 'u1', email: 'u@example.com', name: 'U', isAIAgent: false }
 const AGENT = { id: 'a1', email: `claude@${BRAND.agentEmailDomain}`, name: 'Claude', isAIAgent: true }
@@ -353,8 +354,10 @@ describe('requireTaskAccess vs requireTaskReadAccess — the public-list asymmet
     const where = mockPrisma.task.findFirst.mock.calls[0][0].where
     expect(where.OR).toHaveLength(4)
     // AWTD-1523: any list the caller may read every task of, PUBLIC included.
-    expect(where.OR[3]).toEqual({ lists: { some: listTasksByIdWhere('u1') } })
-    expect(where.OR[3].lists.some.OR).toContainEqual({ privacy: 'PUBLIC' })
+    // ADEV-1256: narrowed to the caller's organizations, as the list routes are.
+    const publicWhere = visiblePublicListWhere([])
+    expect(where.OR[3]).toEqual({ lists: { some: listTasksByIdWhere('u1', publicWhere) } })
+    expect(where.OR[3].lists.some.OR).toContainEqual(publicWhere)
   })
 
   it('both accept the same three membership routes: creator, assignee, list member', async () => {

@@ -67,6 +67,9 @@ function listMatches(list: ListRow, cond: Record<string, unknown>): boolean {
   return Object.entries(cond).every(([key, value]) => {
     if (key === 'OR') return (value as Record<string, unknown>[]).some((c) => listMatches(list, c))
     if (key === 'ownerId') return list.ownerId === value
+    // ADEV-886: the org clause. No fixture list is in a project, so only the personal branch matches.
+    if (key === 'AND') return (value as Record<string, unknown>[]).every((c) => listMatches(list, c))
+    if (key === 'projectId') return value === null
     if (key === 'privacy') return list.privacy === value
     // The project and status-list branches (AWTD-1523): no fixture list here
     // is in a project or is a status list.

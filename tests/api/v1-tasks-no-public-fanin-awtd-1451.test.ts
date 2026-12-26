@@ -7,6 +7,7 @@
  * reachable by `?listId=`, favorites and /api/lists/public.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { visiblePublicListWhere } from '@/lib/public-list-org-scope'
 import { NextRequest } from 'next/server'
 import { mockPrisma } from '../setup'
 import { GET } from '@/app/api/v1/tasks/route'
@@ -61,7 +62,7 @@ describe('GET /api/v1/tasks without listId — AWTD-1451', () => {
 
   it('AWTD-1519: ?listId= admits project lists, as GET /api/v1/lists/:id does', async () => {
     await get('?listId=list-1')
-    expect(where().lists).toEqual({ some: { id: 'list-1', ...listTasksByIdWhere('user-1') } })
+    expect(where().lists).toEqual({ some: { id: 'list-1', ...listTasksByIdWhere('user-1', visiblePublicListWhere([])) } })
     expect(JSON.stringify(where())).toContain('"project"')
   })
 

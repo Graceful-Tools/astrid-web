@@ -17,6 +17,8 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { getUserInstallationIds } from '@/lib/public-list-org-access'
+import { canSeePublicList } from '@/lib/public-list-org-scope'
 import { userCanAccessTask } from '@/services/task.service'
 import { authorizeNewTaskAssignee } from '@/services/assignee-authorization'
 import { createTasksInBulk } from '@/services/task-bulk-create'
@@ -43,9 +45,17 @@ export type BatchCopyResult =
 export function userCanCopyTask(
   task: Parameters<typeof userCanAccessTask>[0] & { isPrivate: boolean },
   userId: string,
+  installationIds: number[],
 ): boolean {
-  const lists = (task.lists ?? []) as Array<{ privacy?: string }>
-  const isPublic = lists.some(list => list.privacy === 'PUBLIC') && !task.isPrivate
+  // A public list inside an organization is public to that organization only (ADEV-1256);
+  // the lists must carry `project.githubInstallationId`.
+  const lists = (task.lists ?? []) as Array<{
+    privacy?: string
+    project?: { githubInstallationId?: number | null } | null
+  }>
+  const isPublic =
+    lists.some(list => list.privacy === 'PUBLIC' && canSeePublicList(list, installationIds)) &&
+    !task.isPrivate
   return isPublic || userCanAccessTask(task, userId)
 }
 
@@ -69,14 +79,14 @@ export async function batchCopyTask(args: {
   // in the UI. (Task 73733c3d.)
   const originalTask = await prisma.task.findUnique({
     where: { id: taskId },
-    include: { lists: { include: { listMembers: true } } },
+    include: { lists: { include: { listMembers: true, project: { select: { githubInstallationId: true } } } } },
   })
 
   if (!originalTask) {
     return { ok: false, status: 404, error: 'Task not found' }
   }
 
-  if (!userCanCopyTask(originalTask, userId)) {
+  if (!userCanCopyTask(originalTask, userId, await getUserInstallationIds(userId))) {
     return { ok: false, status: 403, error: 'Forbidden' }
   }
 

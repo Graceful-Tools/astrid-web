@@ -97,7 +97,6 @@ cd astrid-workflow
 cp scripts/get-astrid-tasks.ts YOUR_PROJECT/scripts/
 cp scripts/analyze-task.ts YOUR_PROJECT/scripts/
 cp scripts/add-task-comment.ts YOUR_PROJECT/scripts/
-cp scripts/complete-task-with-workflow.ts YOUR_PROJECT/scripts/
 cp lib/oauth-api-client.ts YOUR_PROJECT/lib/
 ```
 
@@ -110,7 +109,6 @@ Create these files in your project:
 **`scripts/get-astrid-tasks.ts`** - Pull tasks from Astrid.cc
 **`scripts/analyze-task.ts`** - Get detailed task analysis
 **`scripts/add-task-comment.ts`** - Post comments to tasks
-**`scripts/complete-task-with-workflow.ts`** - Mark tasks complete
 
 Find complete file contents in: [github.com/Graceful-Tools/astrid-res-www-www](https://github.com/Graceful-Tools/astrid-res-www-www)
 
@@ -209,10 +207,7 @@ When starting development work:
    npx tsx scripts/add-task-comment.ts <taskId> "Implementation plan: ..."
    ```
 
-4. **Mark complete when done:**
-   ```bash
-   npx tsx scripts/complete-task-with-workflow.ts <taskId>
-   ```
+4. **Report when done:** comment the result and leave the task in Testing for a person to complete.
 
 ## Workflow Trigger
 
@@ -255,10 +250,7 @@ Add similar instructions to your agent's configuration file:
    npx tsx scripts/add-task-comment.ts <taskId> "Fixed authentication issue by updating OAuth config"
    ```
 
-6. **Mark complete:**
-   ```bash
-   npx tsx scripts/complete-task-with-workflow.ts <taskId>
-   ```
+6. **Report:** comment the result and leave the task in Testing for a person to complete.
 
 ### Advanced Usage
 
@@ -267,12 +259,6 @@ Add similar instructions to your agent's configuration file:
 # Modify get-astrid-tasks.ts to filter by priority >= 2
 const tasks = await client.getTasks(listId, false)
 const highPriority = tasks.data.filter(t => t.priority >= 2)
-```
-
-**Bulk operations:**
-```bash
-# Complete multiple tasks
-npx tsx scripts/complete-task-with-workflow.ts task-id-1 task-id-2 task-id-3
 ```
 
 **Custom automation:**
@@ -508,9 +494,8 @@ $ npx tsx scripts/add-task-comment.ts e2386275-6513-4a6f-bbba-040b2dd0600f \
   ✅ Error handling added
   🔄 Writing tests..."
 
-# 6. Complete task
-$ npx tsx scripts/complete-task-with-workflow.ts e2386275-6513-4a6f-bbba-040b2dd0600f
-# Output: ✅ Task marked complete with final summary
+# 6. Report; the task stays in Testing for a person to complete
+$ npx tsx scripts/add-task-comment.ts e2386275-6513-4a6f-bbba-040b2dd0600f "Live in production at <sha>"
 ```
 
 ---

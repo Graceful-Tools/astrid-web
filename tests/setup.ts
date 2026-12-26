@@ -426,6 +426,26 @@ vi.mock('openai', () => ({
   }))
 }))
 
+// ADEV-1256: public-list reads resolve the caller's organizations from the database. Tests
+// that mock `@/lib/prisma` themselves have no such model, so fall back to a caller in no
+// organization; a test that cares mocks this module itself.
+vi.mock('@/lib/public-list-org-access', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/public-list-org-access')>()
+  const { visiblePublicListWhere } = await import('@/lib/public-list-org-scope')
+  const getUserInstallationIds = async (userId: string | null | undefined) => {
+    try {
+      return await actual.getUserInstallationIds(userId)
+    } catch {
+      return [] as number[]
+    }
+  }
+  return {
+    getUserInstallationIds,
+    getVisiblePublicWhere: async (userId: string | null | undefined) =>
+      visiblePublicListWhere(await getUserInstallationIds(userId)),
+  }
+})
+
 // Mock SSE Manager and related hooks globally
 vi.mock('@/lib/sse-manager', () => ({
   SSEManager: {

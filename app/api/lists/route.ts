@@ -7,6 +7,7 @@ import { listVisibilityWhere } from "@/lib/list-permissions"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import type { CreateListData } from "@/types"
 import { RedisCache } from "@/lib/redis"
+import { invalidatePublicListsCache } from "@/lib/public-lists-cache"
 import { broadcastListEvent } from "@/lib/lists/v1-list-shape"
 import { getListMemberIds } from "@/lib/list-member-utils"
 import { getUnifiedSession } from "@/lib/session-utils"
@@ -465,13 +466,7 @@ export async function POST(request: NextRequest) {
       // Don't fail the request if SSE fails
     }
 
-    // Invalidate public lists cache if new list is public
-    if (data.privacy === 'PUBLIC') {
-      log.info(`🗑️ Invalidating public lists cache for new public list`)
-      await RedisCache.delPattern('public_lists:*').catch(err =>
-        log.error({ err: err }, 'Failed to invalidate public lists cache:')
-      )
-    }
+    await invalidatePublicListsCache(null, data.privacy)
 
     // Track analytics event (fire-and-forget)
     trackEventFromRequest(request, session.user.id, AnalyticsEventType.LIST_ADDED, { listId: listWithDefaultAssignee.id })

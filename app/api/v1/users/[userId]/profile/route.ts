@@ -11,6 +11,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
 import { getUserStats } from '@/lib/user-stats'
 import { createLogger } from '@/lib/logger'
+import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 
 const log = createLogger('v1.users.profile')
 
@@ -36,11 +37,14 @@ export const GET = withAuth<RouteContext>(
 
       const stats = await getUserStats(userId, true)
 
+      // Only public lists the viewer may see: one inside an organization's project is
+      // visible to that organization alone (ADEV-886, ADEV-1256).
+      const publicWhere = await getVisiblePublicWhere(auth.userId)
       const sharedTasks = await prisma.task.findMany({
         where: {
           OR: [
-            { creatorId: userId, lists: { some: { privacy: 'PUBLIC' } } },
-            { assigneeId: userId, lists: { some: { privacy: 'PUBLIC' } } },
+            { creatorId: userId, lists: { some: publicWhere } },
+            { assigneeId: userId, lists: { some: publicWhere } },
           ],
           isPrivate: false,
         },

@@ -18,11 +18,11 @@ export async function findReadableIds(
   ids: { taskIds: string[]; listIds: string[] }
 ): Promise<{ taskIds: string[]; listIds: string[] }> {
   // The same organization scope GET /api/v1/lists/:id applies to a public list (ADEV-886).
-  const publicWhere = ids.listIds.length > 0 ? await getVisiblePublicWhere(userId) : undefined
+  const publicWhere = await getVisiblePublicWhere(userId)
   const [tasks, lists] = await Promise.all([
     ids.taskIds.length > 0
       ? prisma.task.findMany({
-          where: { id: { in: ids.taskIds }, ...taskReadAccessWhere(userId) },
+          where: { id: { in: ids.taskIds }, ...taskReadAccessWhere(userId, publicWhere) },
           select: { id: true },
         })
       : [],

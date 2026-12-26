@@ -13,6 +13,7 @@
 
 import { createLogger } from '@/lib/logger'
 import { listReadByIdWhere } from '@/lib/list-permissions'
+import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { prisma } from '@/lib/prisma'
 
 const log = createLogger('handoff-origin')
@@ -70,7 +71,8 @@ async function readRequestedFrom(taskIds: string[], userId: string): Promise<Map
   const listIds = [...new Set(links.flatMap(link => link.blockedTask.lists.map(list => list.id)))]
   const visible = new Set<string>()
   if (listIds.length > 0) {
-    const rows = await prisma.taskList.findMany({ where: { id: { in: listIds }, ...listReadByIdWhere(userId) }, select: { id: true } })
+    const publicWhere = await getVisiblePublicWhere(userId)
+    const rows = await prisma.taskList.findMany({ where: { id: { in: listIds }, ...listReadByIdWhere(userId, publicWhere) }, select: { id: true } })
     for (const row of rows) visible.add(row.id)
   }
   for (const link of links) {

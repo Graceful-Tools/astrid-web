@@ -111,7 +111,7 @@ describe('list visibility against real rows (ADEV-294)', () => {
 
   it('shows a non-member nothing, unless public lists are asked for', async () => {
     expect(await visibleTo(users.stranger.id, { includePublic: false })).toEqual(new Set())
-    expect(await visibleTo(users.stranger.id, { includePublic: true })).toEqual(new Set([publicList.id]))
+    expect(await visibleTo(users.stranger.id, { includePublic: true, publicWhere: { privacy: 'PUBLIC' } })).toEqual(new Set([publicList.id]))
   })
 
   it('drops a viewer seat from write checks but keeps an admin one', async () => {
@@ -123,7 +123,7 @@ describe('list visibility against real rows (ADEV-294)', () => {
 
   it('opens a public list by id to a stranger but not the private one (listReadByIdWhere)', async () => {
     const rows = await prisma.taskList.findMany({
-      where: { id: { in: [privateList.id, publicList.id] }, ...listReadByIdWhere(users.stranger.id) },
+      where: { id: { in: [privateList.id, publicList.id] }, ...listReadByIdWhere(users.stranger.id, { privacy: 'PUBLIC' }) },
       select: { id: true },
     })
     expect(rows.map(r => r.id)).toEqual([publicList.id])

@@ -19,6 +19,7 @@ expect quiet weeks: filing nothing is a good outcome, and padding the board is n
 - CI pipeline speed and agent time lost to red CI: the workflow audit.
 - Production performance budgets: the deep review, lenses 4–6.
 - Dependency advisories: production advisories.
+- Property tests and bounded proofs of the shared rules in astrid-core (`cargo xtask verify-rules`): rule verification.
 
 ## Commands
 
