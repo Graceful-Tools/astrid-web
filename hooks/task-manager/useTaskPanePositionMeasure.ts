@@ -1,5 +1,5 @@
 import { useEffect } from "react"
-import { taskPaneLeftOffsetFromMainRect } from "@/components/TaskManager/task-pane-position"
+import { listColumnGutter, taskPaneLeftOffsetFromMainRect } from "@/components/TaskManager/task-pane-position"
 
 interface UseTaskPanePositionMeasureInput {
   taskManagerRef: React.MutableRefObject<HTMLDivElement | null>
@@ -42,7 +42,12 @@ export function useTaskPanePositionMeasure({
         const mainRect = taskManagerRef.current.getBoundingClientRect()
         // The window width keeps the panel on screen when messages is hidden (AWTD-1205).
         setTaskPanePosition({
-          left: taskPaneLeftOffsetFromMainRect(mainRect, { is2Column, is3Column, showHamburgerMenu }, window.innerWidth),
+          left: taskPaneLeftOffsetFromMainRect(
+            mainRect,
+            { is2Column, is3Column, showHamburgerMenu },
+            window.innerWidth,
+            isSettingsActive ? 0 : listColumnGutter(),
+          ),
         })
         // The pane is as tall as the column it opens from: the whole window, or what a full-width
         // title bar leaves, so it never covers the bar (ADEV-1276). `.task-panel-desktop` reads it.

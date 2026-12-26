@@ -150,6 +150,10 @@ The Mac and the web do this today. It belongs wherever the list and the details 
 the screen: iPad, Windows, and two-pane Android (tablets, foldables and dual-screen
 devices). A phone's single pane does not get it (Jon, 2026-11-10; register DS7).
 
+**On web the panel is one width in every view** (ADEV-1281): the list with or without
+messages, a board and a project. That is the width it has over the messages column beside a
+list, from 350 to 500 (`taskDetailsWidth`, `components/TaskManager/task-pane-position.ts`).
+
 **When the open task's card changes column** (completed into Done, marked to-do out of Done,
 or a status set from the details) on a board, the details follow it (ADEV-175, ADEV-177):
 

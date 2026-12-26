@@ -1860,14 +1860,14 @@ body.keyboard-open [data-task-detail-panel]:has(
 
 /* A board card's details, floating beside the card (AITD-679,
  * components/TaskManager/BoardTaskCallout.tsx). The row pane's look — ring,
- * shadow, radius — at a size of its own: the width is set here and measured,
+ * shadow, radius and width (--task-details-width, ADEV-1281): the width is measured,
  * then left, top and height come inline from core rows::callout. Cards no
  * longer expand in place, so this replaced the inline panel's full-screen
  * rule; full screen now expands this wrapper like the row pane's. */
 .task-panel-desktop.task-panel-callout {
   bottom: auto;
   right: auto;
-  width: min(var(--task-panel-max-width), calc(100vw - 16px));
+  width: min(var(--task-details-width, var(--task-panel-max-width)), calc(100vw - 16px));
   min-width: 0;
   max-width: none;
 }

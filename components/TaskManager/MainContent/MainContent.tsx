@@ -11,7 +11,7 @@ import {
 } from "@/components/TaskManager/lazy-panels"
 import { useLayoutType } from "@/hooks/use-layout-type"
 import { TaskComposer } from "../../TaskComposer"
-import { getColumnCount, isCoarsePointer, isIPadDevice, isTouchDevice } from "@/lib/layout-detection"
+import { getColumnCount, isCoarsePointer, isIPadDevice, isTouchDevice, type ColumnCount } from "@/lib/layout-detection"
 import { taskDragCapability } from "@/lib/touch-drag-sort"
 import { PROMOTE_DROP_TARGET_ID } from "@/lib/subtask-promotion"
 import { useMobileDragSort } from "@/hooks/use-mobile-drag-sort"
@@ -36,9 +36,9 @@ import type { Task, TaskList } from "@/types/task"
 import { isSystemListId } from "@/lib/list-permissions"
 import { useTranslations } from "@/lib/i18n/client"
 import { CopyListButton } from "../CopyListButton"
+import { LIST_COLUMN_IPAD_GUTTER } from "../task-pane-position"
 import { ListHeaderControls, ListHeaderSidebarToggle } from "./ListHeaderActions"
 import { listHeaderAccess } from "@/lib/list-header-access"
-import type { ColumnCount } from "@/lib/layout-detection"
 
 interface MainContentProps {
   // Layout and responsive props
@@ -519,7 +519,7 @@ export function MainContent({
       style={{
         // Mobile: offset for floating header (header height + margin)
         top: isMobile ? '0px' : undefined,
-        marginRight: !isMobile && isIPadDevice() ? '16px' : undefined,
+        marginRight: !isMobile && isIPadDevice() ? LIST_COLUMN_IPAD_GUTTER : undefined,
       }}>
         <div
           className={`relative px-4 pt-3 pb-5 theme-border border-b ${is3Column ? 'block' : 'hidden'}`}

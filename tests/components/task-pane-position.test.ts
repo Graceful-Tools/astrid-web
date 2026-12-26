@@ -3,8 +3,10 @@ import {
   computeTaskPaneLeftOffset,
   TASK_PANE_GAP,
   TASK_PANE_LEFT_NUDGE,
+  TASK_PANE_MAX_WIDTH,
   TASK_PANE_MIN_WIDTH,
   TASK_PANE_RIGHT_INSET,
+  taskDetailsWidth,
 } from '@/components/TaskManager/task-pane-position'
 
 describe('computeTaskPaneLeftOffset', () => {
@@ -56,12 +58,23 @@ describe('computeTaskPaneLeftOffset keeps the pane on screen (AWTD-1205)', () =>
     expect(computeTaskPaneLeftOffset(200, 600, layout3, 1400)).toBe(820)
   })
 
-  it('clamps so the pane keeps its full minimum width inside the viewport', () => {
-    // Messages hidden: main has expanded, so the ideal offset is far right.
-    const clamped = computeTaskPaneLeftOffset(200, 900, layout3, 1200)
-    expect(clamped).toBeLessThan(200 + 900 + TASK_PANE_GAP)
-    // The rendered box is [offset - 18, viewport - 10]; it must be >= the min.
-    expect(1200 - TASK_PANE_RIGHT_INSET - (clamped - TASK_PANE_LEFT_NUDGE)).toBe(TASK_PANE_MIN_WIDTH)
+  it('ADEV-1281: with messages hidden, the pane is as wide as with messages showing', () => {
+    const paneWidth = (offset: number) => 1200 - TASK_PANE_RIGHT_INSET - (offset - TASK_PANE_LEFT_NUDGE)
+    // Showing: the list and the messages split the 1000px the sidebar leaves.
+    const showing = paneWidth(computeTaskPaneLeftOffset(200, 500, layout3, 1200))
+    // Hidden: the list takes all of it, so the ideal offset is far right.
+    const hidden = paneWidth(computeTaskPaneLeftOffset(200, 1000, layout3, 1200))
+    expect(showing).toBe(488)
+    expect(hidden).toBe(showing)
+    expect(taskDetailsWidth(1200, 200)).toBe(showing)
+  })
+
+  it('ADEV-1281: the width counts the iPad gutter and stays between the panel limits', () => {
+    // iPad landscape: 1180 with a 320 sidebar, the list 16px short of its half.
+    const showing = computeTaskPaneLeftOffset(320, 430 - 16, layout3, 1180, 16)
+    expect(1180 - TASK_PANE_RIGHT_INSET - (showing - TASK_PANE_LEFT_NUDGE)).toBe(taskDetailsWidth(1180, 320, 16))
+    expect(taskDetailsWidth(2560, 240)).toBe(TASK_PANE_MAX_WIDTH)
+    expect(taskDetailsWidth(700, 0)).toBe(TASK_PANE_MIN_WIDTH)
   })
 
   it('never returns a negative offset, however narrow the viewport', () => {
@@ -77,6 +90,6 @@ describe('computeTaskPaneLeftOffset keeps the pane on screen (AWTD-1205)', () =>
 
   it('clamps the 2-column layout too — the pane is the same fixed box there', () => {
     expect(computeTaskPaneLeftOffset(0, 1100, { is2Column: true, is3Column: false, showHamburgerMenu: false }, 1200))
-      .toBe(1200 - TASK_PANE_RIGHT_INSET - TASK_PANE_MIN_WIDTH + TASK_PANE_LEFT_NUDGE)
+      .toBe(1200 - TASK_PANE_RIGHT_INSET - taskDetailsWidth(1200, 0) + TASK_PANE_LEFT_NUDGE)
   })
 })
