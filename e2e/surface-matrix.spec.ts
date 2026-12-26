@@ -312,6 +312,13 @@ test.describe('the project board is each list\'s own board', () => {
     await expect(page.getByTestId(`project-board-row-${second.id}`)).toBeAttached()
     expect(await measure(`[data-testid="project-board-row-${s.listId}"] .board-column`)).toEqual(reference)
 
+    // Every column's header is one height, so the cards below start on one line: a description that
+    // wraps must not make its column's header taller than Done's, which has none.
+    const headerHeights = await page.locator(`[data-testid="project-board-row-${s.listId}"] .board-column-header`)
+      .evaluateAll(headers => headers.map(el => Math.round(el.getBoundingClientRect().height)))
+    expect(headerHeights.length).toBe(reference.length)
+    expect(new Set(headerHeights).size, `header heights ${headerHeights.join(', ')}`).toBe(1)
+
     // The list's name stays put while its columns go by.
     const header = page.getByTestId(`project-board-row-header-${s.listId}`)
     const headerBefore = (await header.boundingBox())!
