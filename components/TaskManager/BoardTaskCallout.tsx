@@ -41,6 +41,7 @@ import {
   type CalloutSide,
 } from "@/lib/callout-placement"
 import { currentKeyboardInset } from "@/lib/ipad-keyboard-viewport"
+import { listColumnGutter, taskDetailsWidth } from "./task-pane-position"
 
 /** Marks the element whose top edge the callout may not rise above: the board's scroller. */
 export const BOARD_CALLOUT_VIEWPORT_ATTR = "data-board-callout-viewport"
@@ -119,6 +120,11 @@ export function BoardTaskCallout({ taskId, anchor, onClose, paneProps, closing =
     const viewport = boardViewport(card)
     // No card to point at (filtered away mid-open): sit against the board's left edge.
     const anchorRect = card ? toRect(card.getBoundingClientRect()) : { left: viewport.left, top: viewport.top, width: 0, height: 0 }
+    // As wide as the list's details (ADEV-1281), set before the width is read below. The column
+    // starts where #main-content's surface does; that element itself is `display: contents`.
+    const column = document.querySelector("#main-content > *")
+    const detailsWidth = taskDetailsWidth(window.innerWidth, column?.getBoundingClientRect().left ?? 0, listColumnGutter())
+    callout.style.setProperty("--task-details-width", `${detailsWidth}px`)
     // The callout's width with its arrow: the rule places the box it is given against the card,
     // so the arrow's reach goes in with it and the tip, not the panel, touches the card (AITD-679).
     // The LAYOUT width, not the on-screen box: the reveal scales the panel from 0.92 about the edge
