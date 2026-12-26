@@ -12,7 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import { FileText, Eye, Edit3, Bot, Check } from "lucide-react"
+import { FileText, Eye, Bot, Check, Pencil } from "lucide-react"
 import type { TaskList } from "@/types/task"
 
 /*
@@ -84,7 +84,7 @@ export default function DescriptionDialogBody({
               }}
               className={`text-xs px-2.5 py-1 rounded ${mode === 'edit' ? 'bg-brand text-brand-foreground' : 'theme-text-muted hover:theme-bg-hover'}`}
             >
-              <Edit3 className="w-3 h-3 inline mr-1" />
+              <Pencil className="w-3 h-3 inline mr-1" />
               {t('actions.edit')}
             </button>
           </div>
@@ -145,7 +145,7 @@ export default function DescriptionDialogBody({
                     }}
                     className="text-xs bg-brand hover:bg-brand-hover text-brand-foreground"
                   >
-                    <Check className="w-3 h-3 mr-1" />
+                    <Check className="w-4 h-4 mr-1" />
                     {t('actions.save')}
                   </Button>
                 </div>

@@ -1,5 +1,6 @@
 "use client"
 
+import { FilterCircleIcon } from "@/components/ui/header-icons"
 import type { DueDateWindow } from "@/lib/date-filter-utils"
 import React from "react"
 import { useTranslations } from "@/lib/i18n/client"
@@ -8,7 +9,6 @@ import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Select, SelectContent, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Filter } from "lucide-react"
 import { SettingsModalShell } from "./list-settings/SettingsModalShell"
 import {
   COMPLETION_FILTER_OPTIONS,
@@ -124,7 +124,7 @@ export function FixedListSettingsPopover({
       onOpenChange={onOpenChange}
       header={
         <>
-          <Filter className="w-5 h-5 theme-text-muted" />
+          <FilterCircleIcon className="w-5 h-5 theme-text-muted" />
           <h2 className="text-lg font-semibold theme-text-primary">{defaults.title}</h2>
         </>
       }
@@ -136,7 +136,7 @@ export function FixedListSettingsPopover({
           {defaults.fixedDueDate && (
             <div className="bg-brand-subtle border border-brand/30 rounded-lg p-3">
               <div className="flex items-center space-x-2">
-                <Filter className="w-4 h-4 text-brand" />
+                <FilterCircleIcon className="w-4 h-4 text-brand" />
                 <span className="text-sm font-medium text-theme-primary">
                   {defaults.fixedDueDateLabel}
                 </span>
@@ -252,7 +252,7 @@ export function FixedListSettingsPopover({
                 onClick={clearAllFilters}
                 className="w-full text-warning hover:text-warning hover:bg-warning-subtle border-warning"
               >
-                <Filter className="w-4 h-4 mr-2" />
+                <FilterCircleIcon className="w-4 h-4 mr-2" />
                 {t('listSettings.filters.clearAllFilters')}
               </Button>
             </div>

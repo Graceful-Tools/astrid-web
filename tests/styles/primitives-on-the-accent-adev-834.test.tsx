@@ -107,7 +107,7 @@ describe('ADEV-834 P4: no type size outside the tokens', () => {
   )
 })
 
-describe('ADEV-834 P7 / ADEV-1249: the actions menu is the vertical ellipsis, share the box-and-arrow', () => {
+describe('ADEV-834 P7, ADEV-1249: the actions menu is the vertical ellipsis, share the box-and-arrow', () => {
   const task = {
     id: 't1',
     title: 'A task',
@@ -125,7 +125,6 @@ describe('ADEV-834 P7 / ADEV-1249: the actions menu is the vertical ellipsis, sh
   }
 
   it('draws the trigger with MoreVertical and Share with Share', async () => {
-    // ADEV-1249: vertical, as Jon asked (it was horizontal under ADEV-834).
     const ellipsis = lucideClass(<MoreVertical />)
     const share = lucideClass(<Share />)
     render(

@@ -93,7 +93,7 @@ export function NotificationBellPopover({
             onClick={onMarkAllRead}
             disabled={unreadCount === 0}
           >
-            <CheckCheck className="mr-1 h-3.5 w-3.5" />
+            <CheckCheck className="mr-1 h-4 w-4" />
             {t('notificationBell.markAllRead')}
           </Button>
         </div>

@@ -1,7 +1,8 @@
 "use client"
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import React from 'react'
-import { MessageCircle, ListTodo } from 'lucide-react'
+import { MessagesSquare, List } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useTranslations } from '@/lib/i18n/client'
 
@@ -27,7 +28,7 @@ export const ChatToggle = React.memo(function ChatToggle({
     >
       {activePanel === 'tasks' ? (
         <>
-          <MessageCircle className="w-5 h-5" />
+          <MessagesSquare className={HEADER_ICON} />
           {unreadCount > 0 && (
             <span className="absolute -top-0.5 -right-0.5 bg-danger text-danger-foreground text-caption2 rounded-full w-4 h-4 flex items-center justify-center font-medium">
               {unreadCount > 9 ? '9+' : unreadCount}
@@ -35,7 +36,7 @@ export const ChatToggle = React.memo(function ChatToggle({
           )}
         </>
       ) : (
-        <ListTodo className="w-5 h-5" />
+        <List className={HEADER_ICON} />
       )}
     </Button>
   )

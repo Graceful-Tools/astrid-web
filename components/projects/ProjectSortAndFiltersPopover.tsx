@@ -14,8 +14,8 @@
  * on any list. The other filters come from the view's Sort & Filters as before (ADEV-156).
  */
 
+import { FilterCircleIcon } from "@/components/ui/header-icons"
 import React from "react"
-import { Filter } from "lucide-react"
 import { SelectItem } from "@/components/ui/select"
 import { SettingsModalShell } from "@/components/list-settings/SettingsModalShell"
 import { FilterRow, FilterSelectItems, SORT_BY_OPTIONS, visibleOptions } from "@/components/list-settings/filter-options"
@@ -54,7 +54,7 @@ export function ProjectSortAndFiltersPopover({
       onOpenChange={onOpenChange}
       header={
         <>
-          <Filter className="w-4 h-4 theme-text-muted" />
+          <FilterCircleIcon className="w-4 h-4 theme-text-muted" />
           <h2 className="text-lg font-semibold theme-text-primary">{t("listSettings.sortAndFilters")}</h2>
         </>
       }

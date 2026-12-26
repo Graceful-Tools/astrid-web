@@ -23,7 +23,8 @@
  */
 
 import { Button } from "@/components/ui/button"
-import { Copy, Filter, KanbanSquare, ListChecks, MessageCircle, Settings } from "lucide-react"
+import { Columns3, Copy, List, MessagesSquare, Settings } from "lucide-react"
+import { FilterCircleIcon, HEADER_ICON } from "@/components/ui/header-icons"
 import { useTranslations } from "@/lib/i18n/client"
 import { surfaceHeaderControls, type SurfaceHeaderControl } from "@/lib/surface-header"
 import type { ListHeaderAccess } from "@/lib/list-header-access"
@@ -65,7 +66,7 @@ export function ListSettingsButton({ onOpen, label, testId }: { onOpen: () => vo
       aria-label={name}
       title={name}
     >
-      <Settings className="w-6 h-6" />
+      <Settings className={HEADER_ICON} />
     </Button>
   )
 }
@@ -103,7 +104,7 @@ export function ListSortFiltersButton({ onOpen, filtersOn = false }: { onOpen: (
       aria-label={t('listSettings.sortAndFilters')}
       title={t('listSettings.sortAndFilters')}
     >
-      <Filter className="w-6 h-6" />
+      <FilterCircleIcon className={HEADER_ICON} />
       {filtersOn && (
         <span
           className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand"
@@ -147,7 +148,7 @@ export function ProjectHeaderSidebarToggle() {
   )
 }
 
-const SEGMENT_ICON = { list: ListChecks, messages: MessageCircle, board: KanbanSquare } as const
+const SEGMENT_ICON = { list: List, messages: MessagesSquare, board: Columns3 } as const
 const SEGMENT_SHOW_KEY = { list: 'viewRotator.showList', messages: 'viewRotator.showMessages', board: 'viewRotator.showBoard' } as const
 
 /** The closed messages pane's icon, last in the header row so it sits at the right edge, as on the iPad (ADEV-1160). */
@@ -157,7 +158,7 @@ function ShowMessagesButton() {
     <Button type="button" size="sm" variant="ghost" className={iconButton} data-testid="header-show-messages"
       aria-label={t('navigation.showMessages')} title={t('navigation.showMessages')}
       onClick={(e) => { stop(e); setChatPaneCollapsed(false) }} onMouseDown={stop}>
-      <MessageCircle className="w-6 h-6" aria-hidden="true" />
+      <MessagesSquare className={HEADER_ICON} aria-hidden="true" />
     </Button>
   )
 }
@@ -209,7 +210,7 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
         return (
           <Button key="copy" variant="ghost" size="sm" onClick={(e) => { stop(e); props.onCopy() }} onMouseDown={stop} className={iconButton}
             data-testid="list-header-copy" aria-label={t('lists.copyList')} title={t('lists.copyList')}>
-            <Copy className="w-6 h-6" />
+            <Copy className={HEADER_ICON} />
           </Button>
         )
       case 'viewSwitch': {
@@ -225,7 +226,7 @@ export function ListHeaderControls(props: ListHeaderControlsProps) {
               stop(e)
               if (next !== 'messages') onViewModeChange?.(next)
             }} onMouseDown={stop}>
-            <Icon className="w-6 h-6" aria-hidden="true" />
+            <Icon className={HEADER_ICON} aria-hidden="true" />
           </Button>
         )
       }

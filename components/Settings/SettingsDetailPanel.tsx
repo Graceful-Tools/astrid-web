@@ -1,7 +1,8 @@
 "use client"
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import React, { useRef } from "react"
-import { ArrowLeft, Maximize2 } from "lucide-react"
+import { Maximize2, ChevronLeft } from "lucide-react"
 import { usePanelArrowPosition } from "@/hooks/usePanelArrowPosition"
 import { useTranslations } from "@/lib/i18n/client"
 import { SettingsPageContent } from "./settings-pages"
@@ -36,7 +37,7 @@ export default function SettingsDetailPanel({ page, onNavigate, onClose, mobile 
               className="p-2 rounded-lg theme-text-muted hover:theme-text-primary min-w-hit-target min-h-hit-target flex items-center justify-center"
               aria-label={t("actions.back")}
             >
-              <ArrowLeft className="w-5 h-5" />
+              <ChevronLeft className={HEADER_ICON} />
             </button>
           ) : (
             <button
@@ -44,7 +45,7 @@ export default function SettingsDetailPanel({ page, onNavigate, onClose, mobile 
               className="p-1.5 rounded-lg theme-text-muted hover:theme-text-primary hover:bg-black/5 dark:hover:bg-white/10 transition-colors"
               title={t("settingsPages.openInNewTab")}
             >
-              <Maximize2 className="w-3.5 h-3.5" />
+              <Maximize2 className="w-5 h-5" />
             </button>
           )}
         </div>

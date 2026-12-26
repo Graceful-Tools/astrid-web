@@ -38,8 +38,8 @@ function CopyBlock({
         <span className="text-xs font-medium theme-text-muted">{label}</span>
         <Button variant="ghost" size="sm" className="h-7 px-2" onClick={() => onCopy(value, field)}>
           {copiedField === field
-            ? <Check className="w-3.5 h-3.5 text-success" />
-            : <Copy className="w-3.5 h-3.5" />}
+            ? <Check className="w-4 h-4 text-success" />
+            : <Copy className="w-4 h-4" />}
           <span className="ml-1 text-xs">
             {t(copiedField === field ? "messages.copied" : "actions.copy")}
           </span>

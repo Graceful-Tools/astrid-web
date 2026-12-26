@@ -1,5 +1,6 @@
 "use client"
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import { PanelIcon } from "@/components/ui/panel-icon"
 import { Button } from "@/components/ui/button"
 import { useTranslations } from "@/lib/i18n/client"
@@ -20,7 +21,7 @@ function PaneToggleButton({ collapsed, onToggle, label, side }: PaneToggleButton
       title={label}
       aria-expanded={!collapsed}
     >
-      <PanelIcon side={side} className="w-6 h-6" />
+      <PanelIcon side={side} className={HEADER_ICON} />
     </Button>
   )
 }

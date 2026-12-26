@@ -342,7 +342,7 @@ export function PublicListsBrowser({ isOpen, onClose, onListCopied }: PublicList
                   onClick={() => setFilterBy('popular')}
                   className="text-xs"
                 >
-                  <Star className="w-3 h-3 mr-1" />
+                  <Star className="w-4 h-4 mr-1" />
                   {t('lists.publicBrowser.popular')}
                 </Button>
                 <Button
@@ -351,7 +351,7 @@ export function PublicListsBrowser({ isOpen, onClose, onListCopied }: PublicList
                   onClick={() => setFilterBy('recent')}
                   className="text-xs"
                 >
-                  <Clock className="w-3 h-3 mr-1" />
+                  <Clock className="w-4 h-4 mr-1" />
                   {t('lists.publicBrowser.recent')}
                 </Button>
               </div>
@@ -428,7 +428,7 @@ export function PublicListsBrowser({ isOpen, onClose, onListCopied }: PublicList
                           disabled={copying === list.id}
                           className="ml-2 shrink-0"
                         >
-                          <Copy className="w-3 h-3 mr-1" />
+                          <Copy className="w-4 h-4 mr-1" />
                           {t(copying === list.id ? 'lists.publicBrowser.copying' : 'actions.copy')}
                         </Button>
                       </div>

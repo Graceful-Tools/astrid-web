@@ -131,7 +131,7 @@ export function CopyBlock({
       <div className="flex items-center justify-between gap-2">
         <span className="text-xs font-medium theme-text-muted">{label}</span>
         <Button variant="ghost" size="sm" className="h-7 px-2" onClick={copy}>
-          {copied ? <Check className="w-3.5 h-3.5 text-success" /> : <Copy className="w-3.5 h-3.5" />}
+          {copied ? <Check className="w-4 h-4 text-success" /> : <Copy className="w-4 h-4" />}
           <span className="ml-1 text-xs">
             {t(copied ? 'messages.copied' : 'actions.copy')}
           </span>
@@ -366,7 +366,7 @@ ${workflow.content}`}
           <Button variant="outline" size="sm" asChild>
             <a href={tokenSetupUrl}>
               {t('settingsPages.aiAgents.githubMcp.create')}
-              <ExternalLink className="ml-2 h-3.5 w-3.5" />
+              <ExternalLink className="ml-2 h-4 w-4" />
             </a>
           </Button>
         </RecipeStep>

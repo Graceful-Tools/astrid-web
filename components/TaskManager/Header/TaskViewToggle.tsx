@@ -1,10 +1,11 @@
 "use client"
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import React, { lazy, Suspense } from "react"
 import { useCoarsePointer } from "@/hooks/use-coarse-pointer"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
-import { ChevronDown, KanbanSquare, ListChecks, MessageCircle } from "lucide-react"
+import { ChevronDown, Columns3, List, MessagesSquare } from "lucide-react"
 import { getHeaderViewToggle, nextHeaderSegment, type HeaderToggleSegment } from "@/lib/header-view-toggle"
 import { useTranslations } from "@/lib/i18n/client"
 
@@ -35,10 +36,10 @@ const ViewPickerMenu = lazy(loadViewPickerMenu)
 // Start the download now, so a click on the trigger never lands on the placeholder.
 if (typeof window !== 'undefined') void loadViewPickerMenu()
 
-const segmentMeta: Record<HeaderToggleSegment, { labelKey: string; showKey: string; Icon: typeof ListChecks }> = {
-  list: { labelKey: 'lists.list', showKey: 'viewRotator.showList', Icon: ListChecks },
-  board: { labelKey: 'viewRotator.board', showKey: 'viewRotator.showBoard', Icon: KanbanSquare },
-  messages: { labelKey: 'viewRotator.messages', showKey: 'viewRotator.showMessages', Icon: MessageCircle },
+const segmentMeta: Record<HeaderToggleSegment, { labelKey: string; showKey: string; Icon: typeof List }> = {
+  list: { labelKey: 'lists.list', showKey: 'viewRotator.showList', Icon: List },
+  board: { labelKey: 'viewRotator.board', showKey: 'viewRotator.showBoard', Icon: Columns3 },
+  messages: { labelKey: 'viewRotator.messages', showKey: 'viewRotator.showMessages', Icon: MessagesSquare },
 }
 
 export function TaskViewToggle({
@@ -103,7 +104,7 @@ export function TaskViewToggle({
         data-current={current}
         data-next={next}
       >
-        <Icon className="w-5 h-5" aria-hidden="true" />
+        <Icon className={HEADER_ICON} aria-hidden="true" />
       </Button>
     )
   }
@@ -133,9 +134,9 @@ export function TaskViewToggle({
       data-testid="header-list-board-toggle"
       data-current={currentSegment}
     >
-      <CurrentIcon className="h-4 w-4" aria-hidden="true" />
+      <CurrentIcon className="h-5 w-5" aria-hidden="true" />
       <span className={labelClassName}>{currentLabel}</span>
-      <ChevronDown className="h-3 w-3" aria-hidden="true" />
+      <ChevronDown className="h-4 w-4" aria-hidden="true" />
     </Button>
   )
   return (

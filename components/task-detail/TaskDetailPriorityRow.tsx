@@ -29,7 +29,7 @@ import { useTranslations } from "@/lib/i18n/client"
  */
 export function PriorityRowIcon() {
   return (
-    <span aria-hidden="true" className="w-4 text-center text-xs font-bold leading-none">
+    <span aria-hidden="true" className="w-5 text-center text-sm font-bold leading-none">
       {PRIORITY_ROW_GLYPH}
     </span>
   )

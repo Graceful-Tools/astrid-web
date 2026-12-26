@@ -1,3 +1,4 @@
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
@@ -12,7 +13,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import { Copy, Share, Trash2, Bug, MoreVertical, Ban, RotateCcw, Columns3, Ticket } from "lucide-react"
+import { Copy, Share, Trash2, Bug, Ban, RotateCcw, Columns3, Ticket, MoreVertical } from "lucide-react"
 import type { Task, User } from "../../types/task"
 import { canUserManageList } from "@/lib/list-permissions"
 import { isCanceled } from "@/lib/closed-reason"
@@ -110,7 +111,7 @@ export function TaskActionMenu({
           // could only reach it by class.
           aria-label={t('tasks.detail.taskActions')}
         >
-          <MoreVertical className="w-6 h-6" />
+          <MoreVertical className={HEADER_ICON} />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">

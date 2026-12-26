@@ -7,7 +7,7 @@
  * Edit / Preview toggle, and Done saves only when the text changed.
  */
 import { useState } from "react"
-import { Eye, Edit3, FileText } from "lucide-react"
+import { Eye, FileText, Pencil } from "lucide-react"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { useTranslations } from "@/lib/i18n/client"
@@ -58,7 +58,7 @@ export function TaskDescriptionReader({ description, readOnly, entry, onSave, on
         {!readOnly && (
           <div className="flex items-center space-x-1">
             <button type="button" className={toggleClass(mode === 'edit')} onClick={() => setMode('edit')}>
-              <Edit3 className="w-3 h-3 inline mr-1" />
+              <Pencil className="w-3 h-3 inline mr-1" />
               {t('actions.edit')}
             </button>
             <button type="button" className={toggleClass(mode === 'preview')} onClick={() => setMode('preview')}>

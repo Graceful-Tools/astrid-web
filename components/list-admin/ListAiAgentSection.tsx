@@ -215,7 +215,7 @@ export function ListAiAgentSection({ list, canEditSettings, onUpdate }: ListAiAg
               disabled={loadingRepositories}
               className="text-xs px-2 py-1"
             >
-              <RefreshCw className={`w-3 h-3 ${loadingRepositories ? 'animate-spin' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loadingRepositories ? 'animate-spin' : ''}`} />
             </Button>
           </div>
           <Select

@@ -6,7 +6,7 @@ import { apiPut } from '@/lib/api'
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Check, X, Edit3 } from "lucide-react"
+import { Check, X, Pencil } from "lucide-react"
 import { shouldPreventAutoFocus } from "@/lib/layout-detection"
 import { useClickOutsideSave } from "@/hooks/use-click-outside-save"
 import { useSharedEditingSession } from "@/hooks/use-editing-session"
@@ -114,7 +114,7 @@ export function ListNameSection({ list, canEditSettings, onUpdate }: ListNameSec
           }}
         >
           <span className="theme-text-primary">{list.name}</span>
-          <Edit3 className="w-3 h-3 theme-text-muted" />
+          <Pencil className="w-3 h-3 theme-text-muted" />
         </div>
       )}
     </div>

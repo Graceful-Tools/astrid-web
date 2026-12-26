@@ -158,7 +158,7 @@ export function ProviderKeyEditor({
                 }
               }}
             >
-              <TestTube className="w-3.5 h-3.5 mr-1" />
+              <TestTube className="w-4 h-4 mr-1" />
               {t('settingsPages.aiAgents.hub.testKey')}
             </Button>
             <Button
@@ -181,7 +181,7 @@ export function ProviderKeyEditor({
                 }
               }}
             >
-              <Trash2 className="w-3.5 h-3.5" />
+              <Trash2 className="w-4 h-4" />
             </Button>
           </>
         )}
