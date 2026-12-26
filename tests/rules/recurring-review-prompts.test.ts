@@ -9,6 +9,7 @@
 import { describe, it, expect } from 'vitest'
 import fs from 'fs'
 import path from 'path'
+import { missingCapabilities, normalizeCapabilities, parseTaskNeeds, CLOUD_CAPABILITIES } from '@/lib/task-needs'
 
 const ROOT = process.cwd()
 const MAP = path.join(ROOT, 'docs', 'RECURRING_REVIEWS.md')
@@ -59,5 +60,28 @@ describe('recurring review prompts (ADEV-650)', () => {
     expect(text).toContain('## Not in scope')
     // Dependency advisories belong to the production advisories review, which uses audit:prod.
     expect(text).not.toMatch(/^npm audit/m)
+  })
+
+  // ADEV-1253: a cloud run took the deep review without an astrid-ios checkout, skipped most of it
+  // and reported OK. The router reads `[mac]` only at the start of a title.
+  it('ADEV-1253: a review whose Needs column asks for a Mac has a title no cloud run can take', () => {
+    const rows = fs
+      .readFileSync(MAP, 'utf8')
+      .split('\n')
+      .filter(line => /^\| `[^`]*\[recurring\]/.test(line))
+      .map(line => line.split('|').map(cell => cell.trim()))
+    expect(rows.length).toBeGreaterThanOrEqual(4)
+    const cloud = normalizeCapabilities(CLOUD_CAPABILITIES)
+    const cloudCanTake = (title: string) => missingCapabilities(parseTaskNeeds({ title }), cloud).length === 0
+    const wrong = rows
+      .map(cells => ({ title: cells[1].replace(/`/g, ''), needsMac: /\ba Mac session\b/.test(cells[5]) }))
+      .filter(({ title, needsMac }) => cloudCanTake(title) === needsMac)
+    expect(wrong).toEqual([])
+  })
+
+  it('ADEV-1253: the protocol has every review look for a missing trigger, and call a thin run PARTIAL', () => {
+    const map = fs.readFileSync(MAP, 'utf8')
+    expect(map).toContain('**Check the other triggers.**')
+    expect(map).toContain('RESULT: PARTIAL')
   })
 })

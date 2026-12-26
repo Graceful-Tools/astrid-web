@@ -19,9 +19,9 @@ Why this shape (ADEV-650, 2026-12-06):
 | Task title (Astrid Web To-do) | The one question | Prompt | Cadence | Needs |
 |---|---|---|---|---|
 | `[recurring] Production advisories` | Is anything we ship carrying a known advisory? | [`scripts/recurring/production-advisories.prompt.md`](../scripts/recurring/production-advisories.prompt.md) | weekly | any harness with npm and network |
-| `[recurring] Deep review — both repos` | Has the code drifted from our security, architecture, contract, performance, hygiene or documentation rules? | [`scripts/weekly-deep-review.prompt.md`](../scripts/weekly-deep-review.prompt.md) | weekly | a Mac session: sibling astrid-ios / astrid-core checkouts; production traffic needs Jon's interactive MacBook |
-| `[recurring] Test suite audit` | Is the test suite catching regressions cheaply, and where is it not? | [`scripts/recurring/test-suite-audit.prompt.md`](../scripts/recurring/test-suite-audit.prompt.md) | every 2 weeks (`custom`, `unit: "weeks"`, `interval: 2`; `weekdays` is required, and the API refuses a weekly pattern without it, ADEV-667) | `gh` (run history); the cloud worker's allowlist excludes `gh run` |
-| `[recurring] Workflow audit` | Where did agent work lose time or fail last week, and what one change prevents it? | [`scripts/recurring/workflow-audit.prompt.md`](../scripts/recurring/workflow-audit.prompt.md) | weekly | `gh` (run history and logs), local transcripts; a Mac session |
+| `[mac] [recurring] Deep review — both repos` | Has the code drifted from our security, architecture, contract, performance, hygiene or documentation rules? | [`scripts/weekly-deep-review.prompt.md`](../scripts/weekly-deep-review.prompt.md) | weekly | a Mac session: sibling astrid-ios / astrid-core checkouts; production traffic needs Jon's interactive MacBook |
+| `[recurring] Test suite audit` | Is the test suite catching regressions cheaply, and where is it not? | [`scripts/recurring/test-suite-audit.prompt.md`](../scripts/recurring/test-suite-audit.prompt.md) | weekly | `gh` (run history); the cloud worker's allowlist excludes `gh run` |
+| `[mac] [recurring] Workflow audit` | Where did agent work lose time or fail last week, and what one change prevents it? | [`scripts/recurring/workflow-audit.prompt.md`](../scripts/recurring/workflow-audit.prompt.md) | weekly | `gh` (run history and logs), local transcripts; a Mac session |
 
 ### Who owns what, in short
 
@@ -41,6 +41,11 @@ can't run `gh run` or see sibling repos) still runs the rest, reports each missi
 `could not measure`, and names the harness in the summary, so the next run on a Mac can fill
 the gap.
 
+A review that needs a Mac has `[mac]` at the **start** of its title, the only place
+`lib/task-needs.ts` looks, so cloud workers leave it alone. Without it, the 2026-12-25 deep review
+ran on a cloud worker with no astrid-ios checkout, skipped most of its lenses and still said OK
+(ADEV-1253). The CI Mac takes these between iOS runs, so a review can start some hours late.
+
 ## The protocol every recurring review follows
 
 Each prompt adds its own question, commands and filing rules. These steps apply to all of them,
@@ -59,7 +64,7 @@ and a prompt may tighten them but never loosen them.
    summary, keep going.
 4. **Read-only on code.** A review writes Astrid tasks and comments, and nothing else: no
    commits, pushes, merges, deploys, database writes or `npm run predeploy`. The one exception is
-   step 11.
+   step 12.
 5. **Credentials.** Never print a secret, never read the dotenv file with a tool, and never work
    around the secret-dump hook. If a command fails for missing credentials (a sandboxed session
    may not reach Keychain), report it as `could not measure` and carry on.
@@ -94,10 +99,12 @@ and a prompt may tighten them but never loosen them.
    3. **Filed**: by title, never only by id.
    4. **Not filed**: what you found and deliberately left, and why.
    5. **Seen, owned elsewhere**: one line each, naming the owning review.
-   6. **Prompt changes**: the PR from step 11, or "none".
+   6. **Prompt changes**: the PR from step 12, or "none".
 
    End the comment with exactly one line:
-   `RESULT: OK — <n> filed, <m> not filed` or `RESULT: FAILED — <why>`.
+   `RESULT: OK — <n> filed, <m> not filed`, `RESULT: PARTIAL — <what was skipped>` or
+   `RESULT: FAILED — <why>`. PARTIAL means a whole section of the prompt did not run. This is the
+   comment's line; a cloud run's own last line follows `.github/agent-run-prompt.md`.
    Then `update_task { completed: true }`. That rolls the repeat forward. **Read the task back:**
    the rolled-forward occurrence can keep `statusRole: "doing"`, which hides it from every queue.
    If it isn't `waiting`, set `update_task { statusRole: "waiting" }`. Also check that `repeating`
@@ -105,7 +112,12 @@ and a prompt may tighten them but never loosen them.
    date from the trigger table, and say so in a second comment. A FAILED run still
    completes: the next occurrence must not be lost to a stuck Doing task. A run pulled forward
    early uses up its slot (the next due date counts from the old one); that is expected.
-11. **Keep the prompt evergreen.** If the prompt is wrong (a command that no longer exists, a
+11. **Check the other triggers.** Before finishing, look for every title in the map on the board
+    (`get_tasks` on the Web board; they sit in Waiting between runs). Recreate a missing one from
+    the trigger table, due on its next slot, and name it in the summary. Two vanished on
+    2026-12-25 and nothing noticed (ADEV-1253). Leave a trigger a person closed on purpose closed:
+    `closedReason`, or a comment saying so.
+12. **Keep the prompt evergreen.** If the prompt is wrong (a command that no longer exists, a
     stale fact, a rule that misfired), file a separate, non-repeating task for the fix, titled
     `[recurring] Fix <review> prompt: <what>`, and do the fix there in a small PR. Don't tie the PR
     to this recurring task: completing the review moves it to Waiting, and the ship bot only
@@ -136,7 +148,7 @@ board.
 |---|---|
 | Assignee | none. A task entering Waiting is unassigned by the board's lane rules, and an unassigned Ready task is eligible for any agent queue |
 | Priority | 1. A recurring chore at a higher priority pins the top of the board. |
-| Repeat | `repeating: "weekly"`, **`repeatFrom: "DUE_DATE"`**, so a late run doesn't drag the slot. The test suite audit: `repeating: "custom"` with `repeatingData: { type: "custom", unit: "weeks", interval: 2, weekdays: ["tuesday"], endCondition: "never" }`. **Always give `weekdays`**: a weekly custom pattern without it ended the series on completion (2026-12-06) |
+| Repeat | `repeating: "weekly"`, **`repeatFrom: "DUE_DATE"`**, so a late run doesn't drag the slot. If one ever needs a custom weekly pattern, **always give `weekdays`**: without it the series ended on completion (2026-12-06, ADEV-667) |
 | Description | the short pointer below, nothing else |
 
 ```
@@ -149,5 +161,5 @@ Done when: the summary comment ends in a RESULT: line and this task is completed
 rolls it forward.
 ```
 
-If a trigger task goes missing (the deep review's did, unnoticed, before 2026-12-06), recreate
+If a trigger task goes missing (protocol step 11), recreate
 it from this table. MCP `create_task` takes `repeating`, `repeatingData` and `repeatFrom`.
