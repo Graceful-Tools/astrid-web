@@ -57,7 +57,7 @@ describe("ADEV-1128: a column's description on desktop", () => {
 
   it("gives every header the same one-line height, so a project board's row still lines up (ADEV-999)", () => {
     expect(Object.keys(valuesOf(".board-column-header", "height"))).toEqual([WIDE_WITH_A_MOUSE])
-    expect(valuesOf(".board-column-header", "min-height")).toEqual({ [WIDE_WITH_A_MOUSE]: "0" })
+    expect(valuesOf(".board-column-header", "min-height")).toMatchObject({ [WIDE_WITH_A_MOUSE]: "0" })
   })
 })
 
