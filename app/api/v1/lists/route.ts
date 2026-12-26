@@ -98,7 +98,9 @@ export const GET = withAuth(
             select: { id: true, listId: true, email: true, role: true, token: true, createdAt: true, createdBy: true }
           }
         },
-        orderBy: updatedSince ? { updatedAt: 'desc' } : undefined,
+        // A full read has one order: unordered, Postgres answered differently from one request to the
+        // next, and a project board drew its lists in that order (ADEV-1277).
+        orderBy: updatedSince ? { updatedAt: 'desc' } : [{ createdAt: 'asc' }, { id: 'asc' }],
       })
 
     // Cache only full syncs — incremental requests bypass cache so clients

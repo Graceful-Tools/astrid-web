@@ -8,6 +8,7 @@
  * lane board it has always been; a list view waits for the door.
  */
 import type { Task, TaskList } from '@/types/task'
+import { defaultBoardRowListIds } from '@/lib/project-board-rows'
 
 /** The sort that groups by list; offered only on a project (core `project_view::LIST_SORT`). */
 export const PROJECT_LIST_SORT = 'list'
@@ -97,7 +98,8 @@ export function askProjectView(input: ProjectViewInput): ProjectViewAnswer | nul
   const answer = ask({
     kind: 'projectView',
     projectId: input.projectId,
-    savedListIds: input.savedListIds,
+    // Core keeps the order lists arrive in when nothing is saved, so name the rows the board draws (ADEV-1277).
+    savedListIds: input.savedListIds ?? defaultBoardRowListIds(input.projectId, input.lists),
     lists: input.lists,
     tasks: input.tasks,
     // The saved sort and list filter, under the names a list has them.
@@ -164,7 +166,7 @@ export function askNewTask(input: {
   const answer = ask({
     kind: 'projectViewNewTask',
     projectId: input.projectId,
-    savedListIds: input.savedListIds,
+    savedListIds: input.savedListIds ?? defaultBoardRowListIds(input.projectId, input.lists),
     lists: input.lists,
     groupListId: input.groupListId ?? null,
     pickedListId: input.pickedListId ?? null,

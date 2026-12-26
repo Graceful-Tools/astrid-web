@@ -170,20 +170,20 @@ export function ProjectStatusBoard({
     return sortTasksForList(applyBoardLiveFilters(trimmed, liveFilters), liveFilters?.sortBy || sortBy, manualOrder)
   }, [allTasks, lists, projectId, selectedList, fieldFilter, fieldValues, liveFilters])
 
-  const defaultDomainList = selectedList?.projectId === projectId && selectedList.listType !== "status"
-    ? selectedList
-    : lists.find(list => list.projectId === projectId && list.listType !== "status")
   const projectListIds = React.useMemo(
     () => (projectId ? defaultBoardRowListIds(projectId, lists) : []),
     [projectId, lists],
   )
+  const defaultListId = selectedList?.projectId === projectId && selectedList.listType !== "status"
+    ? selectedList.id
+    : projectListIds[0] ?? null
   // The quick-add sheet's List row (ADEV-930): the same rule as the project's flat board.
   const { listId: pickedQuickAddListId, listPicker: projectListPicker } = useQuickAddListPicker({
     projectId,
     lists,
     savedListIds: null,
     rowIds: projectListIds,
-    defaultListId: defaultDomainList?.id ?? null,
+    defaultListId,
   })
   // The board shows the selected list's tasks only, so a card added here joins that list: core's
   // answer for the whole project (or a pick of another list) put it where this board never drew
