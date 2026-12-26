@@ -70,7 +70,8 @@ describe('GET /api/v1/tasks — updatedSince (delta sync)', () => {
 
     const where = whereFromLastCall()
     expect(where?.lists).toBeTruthy()
-    expect(where?.updatedAt).toBeTruthy()
+    // The cursor is an OR of "updated since" and "added to the list since" (ADEV-1257).
+    expect(where?.AND?.[0]?.OR?.[0]?.updatedAt).toBeTruthy()
   })
 
   it('ignores an unparseable updatedSince instead of returning nothing', async () => {
@@ -78,6 +79,7 @@ describe('GET /api/v1/tasks — updatedSince (delta sync)', () => {
     await get('?updatedSince=not-a-date')
 
     expect(whereFromLastCall()).not.toHaveProperty('updatedAt')
+    expect(whereFromLastCall()).not.toHaveProperty('AND')
   })
 })
 

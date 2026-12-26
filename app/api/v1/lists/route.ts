@@ -22,7 +22,7 @@ import { createLogger } from '@/lib/logger'
 import type { V1List, V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import type { V1ListCreateRequest } from '@/lib/api-contracts/v1-request-shapes'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
-import { listVisibilityWhere } from '@/lib/list-permissions'
+import { listVisibilityWhere, listAccessGainedSinceWhere } from '@/lib/list-permissions'
 import { authorizeProjectAttach, collectProjectMemberUserIds } from '@/lib/projects-service'
 import { projectModeGate } from '@/lib/project-mode'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
@@ -64,8 +64,21 @@ export const GET = withAuth(
     // exclusion of PUBLIC lists — iOS syncs only lists the user belongs to.
     const baseWhere = listVisibilityWhere(auth.userId, { includePublic: false })
 
+    // A delta also carries lists the caller was added to since the cursor:
+    // sharing creates a ListMember row and leaves the list's updatedAt alone
+    // (ADEV-1257).
     const where = updatedSince
-      ? { ...baseWhere, updatedAt: { gt: new Date(updatedSince) } }
+      ? {
+          AND: [
+            baseWhere,
+            {
+              OR: [
+                { updatedAt: { gt: new Date(updatedSince) } },
+                listAccessGainedSinceWhere(auth.userId, new Date(updatedSince)),
+              ],
+            },
+          ],
+        }
       : baseWhere
 
     const fetchLists = () =>
@@ -122,9 +135,25 @@ export const GET = withAuth(
 
     const responseTimestamp = new Date().toISOString()
 
-    const deletedListIds = updatedSince
+    // A tombstone for a list the caller can see NOW is stale: removed and
+    // re-added between two syncs leaves one, and the client applies deletions
+    // after upserts, so it would delete the list it was just sent (ADEV-1257).
+    const tombstoned = updatedSince
       ? await getDeletionsSince('list', auth.userId, new Date(updatedSince))
       : undefined
+    const stillVisible = tombstoned?.length
+      ? new Set(
+          (
+            await prisma.taskList.findMany({
+              where: { AND: [baseWhere, { id: { in: tombstoned } }] },
+              select: { id: true },
+            })
+          ).map(row => row.id),
+        )
+      : undefined
+    const deletedListIds = stillVisible
+      ? tombstoned!.filter(id => !stillVisible.has(id))
+      : tombstoned
 
     // Everything that describes state, and nothing that moves per request: the
     // ETag is a hash of exactly this (AWTD-1509).

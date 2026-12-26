@@ -21,7 +21,7 @@ import { parseOmittedTaskFields } from '@/lib/tasks/v1-task-omit'
 import { shapeV1ListPageTask, v1TaskListSelect, v1TaskPageMeta } from '@/lib/tasks/v1-task-shape'
 import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
 import { withTaskRemote } from '@/lib/backends/task-remote'
-import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
+import { listAccessGainedSinceWhere, listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
 import {
   decodeTaskCursor,
   encodeTaskCursor,
@@ -167,8 +167,18 @@ export const GET = withAuth(
     // Narrows an already-built visibility clause; never widens it. An
     // unparseable cursor is ignored rather than applied, so a bad value cannot
     // silently empty the caller's task list.
+    // Also tasks on lists the caller was added to since the cursor: sharing
+    // touches no task, so `updatedAt` alone never sends a list's older tasks
+    // (ADEV-1257). The visibility clause above still bounds the result.
     if (hasValidUpdatedSince) {
-      where.updatedAt = { gt: updatedSince }
+      where.AND = [
+        {
+          OR: [
+            { updatedAt: { gt: updatedSince } },
+            { lists: { some: listAccessGainedSinceWhere(auth.userId, updatedSince!) } },
+          ],
+        },
+      ]
     }
 
     if (completed !== undefined) {
@@ -193,7 +203,7 @@ export const GET = withAuth(
 
     // The keyset is ANDed on, never merged into `where.OR` — that is the
     // visibility clause, and widening it would leak other people's tasks.
-    const pageWhere = cursor ? { ...where, AND: [taskCursorWhere(cursor)] } : where
+    const pageWhere = cursor ? { ...where, AND: [...(where.AND ?? []), taskCursorWhere(cursor)] } : where
 
     const [pageRows, total] = await Promise.all([
       prisma.task.findMany({

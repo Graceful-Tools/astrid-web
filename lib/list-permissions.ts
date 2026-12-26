@@ -304,6 +304,26 @@ export function listVisibilityWhere(
 }
 
 /**
+ * Lists the viewer GAINED access to after `since`: a `ListMember` row or a
+ * `ProjectMember` row for them created later (ADEV-1257).
+ *
+ * Sharing a list touches neither the list nor its tasks, so a delta sync keyed
+ * on `updatedAt` never sends them. A delta ORs this in beside `updatedAt`, for
+ * the list and for its tasks, so the newcomer gets the list whole without every
+ * task's `updatedAt` being bumped (which would re-send them to every member).
+ * Always ANDed with {@link listVisibilityWhere}: it names a moment, not a right,
+ * and a row that has since been removed matches nothing here.
+ */
+export function listAccessGainedSinceWhere(userId: string, since: Date) {
+  return {
+    OR: [
+      { listMembers: { some: { userId, createdAt: { gt: since } } } },
+      { project: { members: { some: { userId, createdAt: { gt: since } } } } },
+    ],
+  }
+}
+
+/**
  * The `where` for `GET /api/v1/lists/:id`: every list the index shows the
  * caller, plus any PUBLIC list.
  *

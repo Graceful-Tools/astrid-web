@@ -87,9 +87,18 @@ describe('GET /api/v1/lists — cache + incremental sync', () => {
     expect(mockGetOrSet).not.toHaveBeenCalled()
     expect(mockPrisma.taskList.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: expect.objectContaining({
-          updatedAt: { gt: new Date('2026-04-26T00:00:00Z') },
-        }),
+        // "updated since" OR "added since" (ADEV-1257), inside the visibility clause.
+        where: {
+          AND: [
+            expect.anything(),
+            {
+              OR: [
+                { updatedAt: { gt: new Date('2026-04-26T00:00:00Z') } },
+                expect.anything(),
+              ],
+            },
+          ],
+        },
       })
     )
   })
