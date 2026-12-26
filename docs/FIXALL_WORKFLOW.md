@@ -389,10 +389,10 @@ to use them:
   new action task and the original waits on it (*A person must act*, below). The server puts a task there
   itself when it keeps failing: a second expired lease in a row, or agents hitting the wake cap
   ([Stuck task escalation](./specs/STUCK_TASK_ESCALATION.md)).
-- **Finished work awaiting its release stays in Doing** — web with `AWAITING-DEPLOY: <sha>`
-  (*Deploying is part of finishing*), iOS/Mac with `**Awaiting build:**`.
-  A board may add the optional **Testing** preset column ("Deploying, in canary, or in an
-  experiment"); an agent MAY move finished work there, and the default is to stay in Doing.
+- **Finished work not yet on `main` stays in Doing** — web with `AWAITING-DEPLOY: <sha>`
+  (*Deploying is part of finishing*), iOS/Mac with `**Awaiting build:**`. Once it is on
+  `main` it moves to **Testing** and stays there until a person completes it (*Work on `main`
+  moves to Testing*).
 
 `scripts/ready-tasks.ts` is read-only, for debugging the queue:
 `npx tsx scripts/ready-tasks.ts <web|ios> --harness <current-harness> [--list <boardId>]`
@@ -625,10 +625,12 @@ write if the task would be stranded, and reads back to prove it.
    failed, which is not permission either. A wrong re-check costs one skipped merge. A skipped
    re-check costs work done twice.
 10. **Finish per your repo's rule** — see its own `fixall.md`, since "done" differs.
-11. **Post a completion report** (`add_comment`) and mark it complete
-    (`update_task { taskId, completed: true }`). Say what it does in plain language, not by
-    commit hash or task id. A **repeating** task is completed the same way; that is what
-    rolls it to its next date (*A task with a date waits for its date*, above).
+11. **Post a completion report** (`add_comment`): `Live in production at <sha>` once it is
+    live, and leave the task in **Testing**; only a person completes it (*Work on `main` moves
+    to Testing*). Say what it does in plain language, not by commit hash or task id. Complete
+    (`update_task { taskId, completed: true }`) only a **repeating** task, which is what rolls
+    it to its next date (*A task with a date waits for its date*, above), or one closed as not
+    done (`closedReason`).
 
 **Never leave a red gate.** A failing test that looks unrelated is still a failing test — say
 plainly that it is unrelated and why, rather than moving past it quietly.
