@@ -87,14 +87,40 @@ function getGithubToken(): string | undefined {
   );
 }
 
-async function githubFetch(url: string, token: string): Promise<Response> {
-  return fetch(url, {
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'astrid-web-model-sync',
-    },
-  });
+// Waits before the 2nd, 3rd and 4th try. One GitHub 503 used to fail a whole
+// production deploy, because --strict refuses an unverified check (ADEV-1274).
+const RETRY_DELAYS_MS = [1_000, 3_000, 9_000];
+
+// GET a GitHub URL and read its body. A 5xx, a 429 or a network error (the body
+// breaking off included) is retried; any other status, such as a 404 or an auth
+// error, is GitHub's answer and is returned at once. When every try fails, the
+// last status is returned or the last network error thrown.
+async function githubFetch(
+  url: string,
+  token: string
+): Promise<{ ok: boolean; status: number; body: string }> {
+  for (let attempt = 0; ; attempt++) {
+    const delayMs: number | undefined = RETRY_DELAYS_MS[attempt];
+    let problem: string;
+    try {
+      const res = await fetch(url, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/vnd.github+json',
+          'User-Agent': 'astrid-web-model-sync',
+        },
+      });
+      const body = await res.text();
+      const transient = res.status >= 500 || res.status === 429;
+      if (!transient || delayMs === undefined) return { ok: res.ok, status: res.status, body };
+      problem = `HTTP ${res.status}`;
+    } catch (err) {
+      if (delayMs === undefined) throw err;
+      problem = err instanceof Error ? err.message : String(err);
+    }
+    console.log(`   🔁 GitHub request failed (${problem}); retrying in ${delayMs / 1000}s`);
+    await new Promise((resolve) => setTimeout(resolve, delayMs));
+  }
 }
 
 // Locate and fetch the contents of iOS Task.swift from the astrid-ios repo.
@@ -110,7 +136,7 @@ async function fetchIosTaskSwift(token: string): Promise<string | null> {
       console.log(`   ⚠️  Could not list ${IOS_REPO} tree (HTTP ${treeRes.status})`);
       return null;
     }
-    const tree = (await treeRes.json()) as { tree?: Array<{ path: string; type: string }> };
+    const tree = JSON.parse(treeRes.body) as { tree?: Array<{ path: string; type: string }> };
     const candidates = (tree.tree || []).filter(
       (n) => n.type === 'blob' && /(^|\/)Task\.swift$/.test(n.path)
     );
@@ -130,7 +156,7 @@ async function fetchIosTaskSwift(token: string): Promise<string | null> {
       return null;
     }
     console.log(`   📥 Fetched iOS model from ${IOS_REPO}:${chosen.path}`);
-    return await rawRes.text();
+    return rawRes.body;
   } catch (err) {
     console.log(`   ⚠️  iOS fetch failed: ${err instanceof Error ? err.message : String(err)}`);
     return null;
