@@ -22,6 +22,7 @@ Why this shape (ADEV-650, 2026-12-06):
 | `[mac] [recurring] Deep review — both repos` | Has the code drifted from our security, architecture, contract, performance, hygiene or documentation rules? | [`scripts/weekly-deep-review.prompt.md`](../scripts/weekly-deep-review.prompt.md) | weekly | a Mac session: sibling astrid-ios / astrid-core checkouts; production traffic needs Jon's interactive MacBook |
 | `[recurring] Test suite audit` | Is the test suite catching regressions cheaply, and where is it not? | [`scripts/recurring/test-suite-audit.prompt.md`](../scripts/recurring/test-suite-audit.prompt.md) | weekly | `gh` (run history); the cloud worker's allowlist excludes `gh run` |
 | `[mac] [recurring] Workflow audit` | Where did agent work lose time or fail last week, and what one change prevents it? | [`scripts/recurring/workflow-audit.prompt.md`](../scripts/recurring/workflow-audit.prompt.md) | weekly | `gh` (run history and logs), local transcripts; a Mac session |
+| `[recurring] Rule verification` | Do the shared rules (repeats, permissions, Waiting) hold for inputs nobody wrote a test for? | [`scripts/recurring/rule-verification.prompt.md`](../scripts/recurring/rule-verification.prompt.md) | weekly | the astrid-core checkout with a Rust toolchain; Kani for the proofs (missing is `could not measure`) |
 
 ### Who owns what, in short
 
@@ -32,6 +33,7 @@ Why this shape (ADEV-650, 2026-12-06):
 | Architecture rules, contract drift, caching, static performance, hygiene, docs | Deep review | skip it |
 | Test coverage, flaky / dead / weak tests, missing E2E, ratchet budgets | Test suite audit | skip it |
 | Agent sessions, CI failures, ship-bot holds, merge churn, hook and permission blocks, board flow | Workflow audit | skip it |
+| Whether the shared rules (repeats, permissions, Waiting) hold for inputs no test names: property tests and bounded proofs | Rule verification | skip it |
 
 A run that notices something owned by another review mentions it in its summary under
 "Seen, owned elsewhere" and does not file it.
