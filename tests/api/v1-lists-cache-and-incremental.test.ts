@@ -68,6 +68,14 @@ describe('GET /api/v1/lists — cache + incremental sync', () => {
     )
   })
 
+  it('a full sync names its order, so two requests answer alike (ADEV-1277)', async () => {
+    await GET(new Request('https://x.example/api/v1/lists') as any)
+
+    expect(mockPrisma.taskList.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({ orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] })
+    )
+  })
+
   it('uses the v1 cache key on a full sync (no updatedSince)', async () => {
     const req = new Request('https://x.example/api/v1/lists') as any
     const res = await GET(req)

@@ -78,7 +78,8 @@ function list(id: string, name: string, overrides: Partial<TaskList> = {}): Task
   } as TaskList
 }
 
-const web = list('web', 'Web', { projectId: 'p1' })
+// The older list, so it is drawn first (ADEV-1277).
+const web = list('web', 'Web', { projectId: 'p1', createdAt: new Date(0) })
 const ios = list('ios', 'iOS', { projectId: 'p1' })
 // A list the person can see that is not one of the project's: "in lists" must not offer it.
 const other = list('other', 'Groceries')

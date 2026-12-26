@@ -30,10 +30,21 @@ export { PROJECT_BOARD_LIST_DRAG_TYPE, readDraggedListId } from '@/lib/project-b
 /** The most rows one board may save (the API refuses more). */
 export const PROJECT_BOARD_MAX_ROWS = 100
 
-/** The project's own domain lists, in the order the lists arrive. */
+/** When a list was made, in ms; an API or cached row carries a string. A list still being made comes last. */
+function createdAtMs(list: TaskList): number {
+  const ms = new Date(list.createdAt).getTime()
+  return Number.isNaN(ms) ? Number.MAX_SAFE_INTEGER : ms
+}
+
+/**
+ * The project's own domain lists, oldest first, then by id. Never the order they arrive in: the
+ * server and the browser cache each have their own, so a board opened with a different list on top
+ * from one visit to the next (ADEV-1277).
+ */
 export function defaultBoardRowListIds(projectId: string, lists: TaskList[]): string[] {
   return lists
     .filter(list => list.projectId === projectId && isDomainList(list))
+    .sort((a, b) => createdAtMs(a) - createdAtMs(b) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
     .map(list => list.id)
 }
 

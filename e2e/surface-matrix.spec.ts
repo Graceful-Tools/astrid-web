@@ -321,6 +321,10 @@ test.describe('the project board is each list\'s own board', () => {
 
     // The list's name stays put while its columns go by.
     const header = page.getByTestId(`project-board-row-header-${s.listId}`)
+    // Oldest list on top on every visit: with the other one there, the scroll below also moves down a list (ADEV-1277).
+    const laneOrder = await page.locator('[data-testid^="project-board-row-header-"]').evaluateAll(names =>
+      names.map(name => name.getAttribute('data-testid')!.replace('project-board-row-header-', '')))
+    expect(laneOrder, 'oldest list first').toEqual([s.listId, second.id])
     const headerBefore = (await header.boundingBox())!
     const columns = lane.locator('.board-column')
     await columns.last().evaluate(el => el.scrollIntoView({ inline: 'end', block: 'nearest', behavior: 'instant' }))
