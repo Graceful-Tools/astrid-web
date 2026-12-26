@@ -26,7 +26,6 @@ interface ProjectBoardHostProps {
   currentUser?: User | null
   onUpdateTask: (task: Task) => void
   onCopyTask?: ProjectBoardProps["onCopyTask"]
-  onDeleteTask?: ProjectBoardProps["onDeleteTask"]
   onCreateTask: ProjectBoardProps["onCreateTask"]
   onOpenTask?: ProjectBoardProps["onOpenTask"]
   selectedTaskId?: string | null
@@ -39,7 +38,7 @@ interface ProjectBoardHostProps {
   listSettings?: ProjectBoardProps["listSettings"]
 }
 
-export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCopyTask, onDeleteTask, onCreateTask, onOpenTask, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
+export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCopyTask, onCreateTask, onOpenTask, selectedTaskId, isOneColumn, headerHasControls, filterState, listSettings }: ProjectBoardHostProps) {
   const projectId = useSelectedProjectId()
   const enabled = useProjectMode()
   // Flags read as off until they load; closing on that default would drop a board the person may open (ADEV-1084).
@@ -65,7 +64,6 @@ export function ProjectBoardHost({ lists, tasks, currentUser, onUpdateTask, onCo
       currentUser={currentUser}
       onUpdateTask={onUpdateTask}
       onCopyTask={onCopyTask}
-      onDeleteTask={onDeleteTask}
       onCreateTask={onCreateTask}
       onOpenTask={onOpenTask}
       selectedTaskId={selectedTaskId}
