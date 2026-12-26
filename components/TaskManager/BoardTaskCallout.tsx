@@ -40,6 +40,7 @@ import {
   type CalloutRect,
   type CalloutSide,
 } from "@/lib/callout-placement"
+import { currentKeyboardInset } from "@/lib/ipad-keyboard-viewport"
 
 /** Marks the element whose top edge the callout may not rise above: the board's scroller. */
 export const BOARD_CALLOUT_VIEWPORT_ATTR = "data-board-callout-viewport"
@@ -85,13 +86,16 @@ function toRect(rect: DOMRect): CalloutRect {
   return { left: rect.left, top: rect.top, width: rect.width, height: rect.height }
 }
 
-/** The window below the board's top edge: the callout may cover the sidebar or chat, never the header. */
+/**
+ * The window below the board's top edge: the callout may cover the sidebar or chat, never the header.
+ * It ends where the iPad keyboard starts, or the comment field sits under the keys (ADEV-1276).
+ */
 function boardViewport(card: HTMLElement | null): CalloutRect {
   let board = card?.closest<HTMLElement>(`[${BOARD_CALLOUT_VIEWPORT_ATTR}]`)
   // A project board holds one board per list (ADEV-1270); the page's edge is the outer one's.
   board = board?.parentElement?.closest<HTMLElement>(`[${BOARD_CALLOUT_VIEWPORT_ATTR}]`) ?? board
   const top = Math.max(0, board ? board.getBoundingClientRect().top : 0)
-  return { left: 0, top, width: window.innerWidth, height: Math.max(0, window.innerHeight - top) }
+  return { left: 0, top, width: window.innerWidth, height: Math.max(0, window.innerHeight - currentKeyboardInset() - top) }
 }
 
 /** Escape belongs to whatever inner layer is open (a menu, a picker, a field being edited) first. */
@@ -171,6 +175,10 @@ export function BoardTaskCallout({ taskId, anchor, onClose, paneProps, closing =
     measure()
     const onScroll = () => measure()
     window.addEventListener("resize", onScroll, { passive: true })
+    // The iPad keyboard resizes only the visual viewport.
+    const visualViewport = window.visualViewport
+    visualViewport?.addEventListener("resize", onScroll)
+    visualViewport?.addEventListener("scroll", onScroll)
     // Capture: the board scrolls inside its columns and its own scroller, not the window.
     document.addEventListener("scroll", onScroll, { capture: true, passive: true })
     let observer: ResizeObserver | null = null
@@ -182,6 +190,8 @@ export function BoardTaskCallout({ taskId, anchor, onClose, paneProps, closing =
     }
     return () => {
       window.removeEventListener("resize", onScroll)
+      visualViewport?.removeEventListener("resize", onScroll)
+      visualViewport?.removeEventListener("scroll", onScroll)
       document.removeEventListener("scroll", onScroll, { capture: true })
       observer?.disconnect()
     }

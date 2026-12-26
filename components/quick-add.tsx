@@ -268,7 +268,8 @@ export function QuickAdd({
         style={isFixedBottom ? {
           left: 'max(0.5rem, env(safe-area-inset-left, 0.5rem))',
           right: 'max(0.5rem, env(safe-area-inset-right, 0.5rem))',
-          bottom: 'env(safe-area-inset-bottom, 0px)',
+          // A narrow iPad window has this bar too, and there the keyboard covers the page (ADEV-1276).
+          bottom: 'max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))',
         } : undefined}
       >
         <div

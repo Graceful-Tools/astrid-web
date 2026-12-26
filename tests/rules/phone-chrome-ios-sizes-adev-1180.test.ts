@@ -20,7 +20,8 @@ describe("phone web is drawn at the iPhone app's sizes (ADEV-1180)", () => {
   })
 
   it("rests the add bar on the safe area, with no gap of its own", () => {
-    expect(quickAdd).toContain("bottom: 'env(safe-area-inset-bottom, 0px)'")
+    // Or on the iPad keyboard, which only an iPad window publishes (ADEV-1276).
+    expect(quickAdd).toContain("bottom: 'max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))'")
   })
 
   // At exactly 50% a row's edge showed beside the bar on a 2.75x phone (surface-matrix's add bar test).
