@@ -238,6 +238,34 @@ test.describe('task details', () => {
   })
 })
 
+test.describe('icon sizes', () => {
+  /** Width of every icon in the buttons these match, by the button's name. */
+  const iconWidths = (page: Page, selector: string) =>
+    page.locator(selector).evaluateAll((buttons) => buttons.flatMap((button) => {
+      const svg = button.querySelector('svg')
+      // Laid-out width: a drawer sliding in scales what it draws.
+      const width = svg?.getClientRects().length ? parseFloat(getComputedStyle(svg).width) : 0
+      return width ? [{ name: button.getAttribute('aria-label') ?? button.getAttribute('title') ?? '', width: Math.round(width) }] : []
+    }))
+
+  test('header icons are drawn at 24 px, on the list and in task details (ADEV-1249)', async ({ page, request }, testInfo) => {
+    const s = await seed(request, 'list-board')
+    await open(page, s)
+    await showView(page, 'list')
+    const header = await iconWidths(page, '[data-settings-button], [data-testid="header-view-rotator"], [data-testid="header-show-messages"], button[aria-label="Hide sidebar"], button[aria-label="Search"]')
+    expect(header.length).toBeGreaterThan(1)
+    expect(header.filter((icon) => icon.width !== 24)).toEqual([])
+    await page.screenshot({ path: testInfo.outputPath('list-header.png') })
+
+    await row(page, s.taskTitle).click()
+    await expect(page.getByRole('button', { name: /task actions/i })).toBeVisible()
+    const details = await iconWidths(page, 'button[aria-label="Task actions"], button[aria-label="Back to list"]')
+    expect(details.length).toBeGreaterThan(0)
+    expect(details.filter((icon) => icon.width !== 24)).toEqual([])
+    await page.screenshot({ path: testInfo.outputPath('task-details.png') })
+  })
+})
+
 test.describe('choosing a list', () => {
   test('a project list opens on its board on a phone and an iPad on its side, and on rows on a desktop (ADEV-1240)', async ({ page, request }, testInfo) => {
     const s = await seed(request, 'project-list')

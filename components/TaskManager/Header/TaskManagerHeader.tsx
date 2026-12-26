@@ -1,10 +1,11 @@
 "use client"
 
+import { FilterCircleIcon, HEADER_ICON } from "@/components/ui/header-icons"
 import React from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { PanelIcon } from "@/components/ui/panel-icon"
-import { Search, Settings, Filter, ArrowLeft } from "lucide-react"
+import { Search, Settings, ChevronLeft } from "lucide-react"
 import { ChatToggle } from "@/components/chat/ChatToggle"
 import { useTranslations } from "@/lib/i18n/client"
 import { isSystemListId } from "@/lib/list-permissions"
@@ -372,7 +373,7 @@ export function TaskManagerHeader({
                 }
               }}
             >
-              {activeView === 'settings' ? <ArrowLeft className="w-5 h-5" /> : <PanelIcon side="left" className="w-5 h-5" />}
+              {activeView === 'settings' ? <ChevronLeft className={HEADER_ICON} /> : <PanelIcon side="left" className={HEADER_ICON} />}
             </Button>
           </div>
 
@@ -381,7 +382,7 @@ export function TaskManagerHeader({
             {activeView === 'settings' ? (
               // Settings mode: gear + title, as the apps' floating header (ADEV-1134)
               <div className="flex items-center justify-start gap-2 overflow-hidden w-full h-full">
-                <Settings className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <Settings className={`${HEADER_ICON} shrink-0`} aria-hidden="true" />
                 {renderSettingsTitle()}
               </div>
             ) : isSearchActive ? (
@@ -457,9 +458,9 @@ export function TaskManagerHeader({
                 title={isSystemList ? t('listSettings.sortAndFilters') : t('listSettings.adminSettings')}
               >
                 {isSystemList ? (
-                  <Filter className="w-5 h-5" />
+                  <FilterCircleIcon className={HEADER_ICON} />
                 ) : (
-                  <Settings className="w-5 h-5" />
+                  <Settings className={HEADER_ICON} />
                 )}
               </Button>
             )}

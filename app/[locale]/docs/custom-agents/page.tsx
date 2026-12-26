@@ -1,19 +1,12 @@
 "use client"
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import { BRAND } from '@/lib/brand/config'
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import Image from "next/image"
-import {
-  ArrowLeft,
-  Bot,
-  Zap,
-  FileText,
-  Shield,
-  ExternalLink,
-  BookOpen,
-} from "lucide-react"
+import { ArrowLeft, Bot, Zap, FileText, Shield, ExternalLink, BookOpen, ChevronLeft } from "lucide-react"
 import { scrollShellClassName } from "@/components/scroll-shell"
 
 export default function CustomAgentsDocsPage() {
@@ -29,7 +22,7 @@ export default function CustomAgentsDocsPage() {
             onClick={() => router.push('/docs')}
             className="p-2"
           >
-            <ArrowLeft className="w-5 h-5 theme-text-primary" />
+            <ChevronLeft className={`${HEADER_ICON} theme-text-primary`} />
           </Button>
           <div
             className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"

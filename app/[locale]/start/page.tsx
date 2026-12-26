@@ -9,12 +9,13 @@
  * lib/agent-skill (the canonical queue skill + loop recipes) — never retyped.
  */
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import { BRAND } from '@/lib/brand/config'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react"
 import { useRouter } from "next/navigation"
 import { useSession } from "next-auth/react"
 import Image from "next/image"
-import { ArrowLeft, Bot, CheckCircle2, FileText, ListChecks, Loader2, Repeat, Users } from "lucide-react"
+import { Bot, CheckCircle2, FileText, ListChecks, Loader2, Repeat, Users, ChevronLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { scrollShellClassName } from "@/components/scroll-shell"
@@ -225,7 +226,7 @@ export default function StartHerePage() {
       <div className="theme-header theme-border app-header">
         <div className="flex items-center space-x-4">
           <Button variant="ghost" onClick={() => router.push('/docs')} className="p-2" aria-label={t('startPage.backToDocs')}>
-            <ArrowLeft className="w-5 h-5 theme-text-primary" />
+            <ChevronLeft className={`${HEADER_ICON} theme-text-primary`} />
           </Button>
           <div
             className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"

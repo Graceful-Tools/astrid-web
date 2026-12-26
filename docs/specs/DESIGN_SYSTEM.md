@@ -635,6 +635,23 @@ CONTRACTS.md says so); a change arrives from core, never here.
 | `picker-row-gap` | 8 | 12 | `.picker-row`: the gap between a row's icon and its words |
 | `picker-sheet-radius` | 10 | 16 | `.picker-sheet`: the bottom sheet's top corners, all four from `sm` |
 
+### Icon sizes (web, ADEV-1249)
+
+Sized so the drawn mark matches iOS; lucide leaves a margin inside its box, so the box is larger.
+
+| Where | Box | iOS |
+|---|---|---|
+| A header (list, project, task details, sidebar) and the account gear | 24, `HEADER_ICON` in `components/ui/header-icons.tsx` | 17 to 20 pt |
+| A task detail row | 20, set by `TaskFieldRow` | 15 pt |
+| Anything else in a Button or a menu | 16 unless the icon has its own size class | |
+
+The 16 px default is `[:where(&_svg)]:size-4`. Never write it as `[&_svg]:size-4`: that beats the
+icon's own class, and every icon in a Button comes out 16 px whatever it asks for.
+
+Glyphs follow iOS: messages is two bubbles, a board three columns, a list its bullets, Sort &
+Filters the circled lines (`FilterCircleIcon`), edit a pencil, back a chevron, and a task's
+actions the vertical ellipsis.
+
 Which header controls show, in what order, and what each opens is core's `surfaceHeader` rule
 (`lib/surface-header.ts`); what an empty list or project says is its `emptyState` rule
 (`lib/empty-state-rule.ts`). Both replay core's fixtures in
@@ -965,5 +982,5 @@ pinned revision, in its CI.
   Android and Windows (AWTD-1605); until each draws it, it keeps its copies of the sixteen
   images (register DS21).
 - **Icon map.** One meaning to one glyph per platform (SF Symbols, lucide, Segoe,
-  Material).
+  Material). Web's header and task-detail icons follow iOS (*Icon sizes*, ADEV-1249).
 - **Shared copy.** Web's keys and the core's label keys exported from one place.

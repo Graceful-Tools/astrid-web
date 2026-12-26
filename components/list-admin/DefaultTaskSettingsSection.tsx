@@ -348,7 +348,7 @@ export function DefaultTaskSettingsSection({
                 onClick={() => session.endEditing(dueDateEditor)}
                 className="px-2 py-1 theme-border theme-text-secondary"
               >
-                <X className="w-3 h-3" />
+                <X className="w-4 h-4" />
               </Button>
             </div>
           </div>

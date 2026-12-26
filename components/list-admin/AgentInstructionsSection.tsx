@@ -5,7 +5,7 @@ import { unwrapList } from '@/lib/v1-response'
 import { apiPut } from '@/lib/api'
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { FileText, Edit3, Eye, Bot, ChevronDown, ChevronRight, Sparkles, Check, Info } from "lucide-react"
+import { FileText, Eye, Bot, ChevronDown, ChevronRight, Sparkles, Check, Info, Pencil } from "lucide-react"
 import { renderMarkdown, sanitizeTextToHtml } from "@/lib/markdown"
 import { useClickOutsideSave } from "@/hooks/use-click-outside-save"
 import { useSharedEditingSession } from "@/hooks/use-editing-session"
@@ -116,7 +116,7 @@ export function AgentInstructionsSection({ list, canEditSettings, onUpdate }: Ag
                 onClick={() => setShowInstructionPreview(false)}
                 className={`text-xs px-2 py-1 rounded ${!showInstructionPreview ? 'bg-brand text-brand-foreground' : 'theme-text-muted hover:theme-bg-hover'}`}
               >
-                <Edit3 className="w-3 h-3 inline mr-1" />
+                <Pencil className="w-3 h-3 inline mr-1" />
                 {t("actions.edit")}
               </button>
               <button
@@ -182,7 +182,7 @@ export function AgentInstructionsSection({ list, canEditSettings, onUpdate }: Ag
                 }}
                 className="text-xs bg-brand hover:bg-brand-hover text-brand-foreground"
               >
-                <Check className="w-3 h-3 mr-1" />
+                <Check className="w-4 h-4 mr-1" />
                 {t("actions.save")}
               </Button>
             </div>
@@ -236,7 +236,7 @@ export function AgentInstructionsSection({ list, canEditSettings, onUpdate }: Ag
                 }}
               />
               <div className="flex items-center space-x-1 text-xs theme-text-muted mt-2">
-                <Edit3 className="w-3 h-3" />
+                <Pencil className="w-3 h-3" />
                 <span>{t("listSettings.admin.clickToEdit")}</span>
               </div>
             </div>

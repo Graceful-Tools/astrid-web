@@ -23,8 +23,8 @@ export function PanelIcon({ side, className, ...rest }: PanelIconProps) {
       className={className}
       {...rest}
     >
-      <rect x="3" y="4" width="18" height="16" rx="3" />
-      <rect x={side === "right" ? 14.5 : 5.5} y="6.5" width="4" height="11" rx="1" fill="currentColor" stroke="none" />
+      <rect x="2" y="4.5" width="20" height="15" rx="3" />
+      <rect x={side === "right" ? 15.5 : 4.5} y="7" width="4" height="10" rx="1" fill="currentColor" stroke="none" />
     </svg>
   )
 }

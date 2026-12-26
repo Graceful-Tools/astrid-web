@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useCallback, useState } from 'react'
-import { Edit3, ImageIcon } from "lucide-react"
+import { ImageIcon, Pencil } from "lucide-react"
 import { getListImageUrl, getConsistentDefaultImage } from "@/lib/default-images"
 import type { TaskList } from '@/types/task'
 
@@ -158,7 +158,7 @@ export function EnhancedListImageDisplay({
           title={`Click to change image for ${list.name}`}
         >
           <div className="opacity-0 group-hover:opacity-100 transition-opacity duration-hover light bg-white/90 rounded-full p-1 pointer-events-none">
-            <Edit3 className="w-3 h-3 text-theme-secondary" />
+            <Pencil className="w-3 h-3 text-theme-secondary" />
           </div>
         </div>
       )}

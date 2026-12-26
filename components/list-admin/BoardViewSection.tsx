@@ -12,7 +12,7 @@ import {
   formatIdentifier,
   normalizeProjectKey,
 } from "@/lib/task-identifier-core"
-import { KanbanSquare, Lock } from "lucide-react"
+import { Lock, Columns3 } from "lucide-react"
 import type { TaskList } from "@/types/task"
 import { CAPABILITIES } from "@/lib/brand/capabilities"
 import { useFeatureFlags } from "@/contexts/feature-flag-context"
@@ -269,7 +269,7 @@ export function BoardViewSection({
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0">
             <Label className="text-sm theme-text-secondary flex items-center space-x-1.5">
-              <KanbanSquare className="w-4 h-4" />
+              <Columns3 className="w-4 h-4" />
               <span>{t("projectMode.boardViewLabel")}</span>
             </Label>
             <p className="mt-1 text-xs theme-text-muted">
@@ -308,7 +308,7 @@ export function BoardViewSection({
               onClick={() => setShowDisableBoardConfirmation(true)}
               className="shrink-0"
             >
-              <KanbanSquare className="w-4 h-4 mr-1" />
+              <Columns3 className="w-4 h-4 mr-1" />
               {isRemovingProjectBoard ? t("projectMode.disablingBoard") : t("projectMode.disableBoard")}
             </Button>
           ) : (
@@ -320,7 +320,7 @@ export function BoardViewSection({
               onClick={handleCreateProjectBoard}
               className="shrink-0"
             >
-              <KanbanSquare className="w-4 h-4 mr-1" />
+              <Columns3 className="w-4 h-4 mr-1" />
               {isCreatingProjectBoard ? t("projectMode.creatingBoard") : t("projectMode.createBoard")}
             </Button>
           )}

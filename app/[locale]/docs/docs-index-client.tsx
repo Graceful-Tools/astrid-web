@@ -1,21 +1,12 @@
 "use client"
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import { BRAND } from '@/lib/brand/config'
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import {
-  Heart,
-  ArrowLeft,
-  Code2,
-  Shield,
-  Key,
-  Lock,
-  ExternalLink,
-  BookOpen,
-  MessageSquare
-} from "lucide-react"
+import { Heart, Code2, Shield, Key, Lock, ExternalLink, BookOpen, MessageSquare, ChevronLeft } from "lucide-react"
 import { scrollShellClassName } from "@/components/scroll-shell"
 import { START_HERE_PATH } from "@/lib/start-here/business-blueprint"
 
@@ -50,7 +41,7 @@ export function DocsIndexClient({ connections }: { connections: DocsConnectionLi
             onClick={() => router.push('/settings/agents-connections')}
             className="p-2"
           >
-            <ArrowLeft className="w-5 h-5 theme-text-primary" />
+            <ChevronLeft className={`${HEADER_ICON} theme-text-primary`} />
           </Button>
           <div
             className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"

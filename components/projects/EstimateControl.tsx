@@ -155,7 +155,7 @@ export function EstimateControl({ taskId, projectId, compact = false, canEdit = 
       )}
       {asking && (
         <Button type="button" variant="outline" size="sm" className="h-7 gap-1 px-2 text-xs" disabled={busy} onClick={ask} data-testid="estimate-button">
-          <Gauge className="h-3.5 w-3.5" aria-hidden="true" />
+          <Gauge className="h-4 w-4" aria-hidden="true" />
           {label}
         </Button>
       )}

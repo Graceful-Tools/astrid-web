@@ -125,7 +125,7 @@ export function TaskDetailExperimentRow({ task, readOnly = false }: { task: Task
         <div className="flex flex-wrap items-center gap-1.5">
           {hasOpen && (
             <Button type="button" size="sm" variant="outline" disabled={refreshing} onClick={doRefresh} data-testid="experiment-refresh">
-              <RefreshCw className="mr-1 h-3 w-3" aria-hidden="true" />
+              <RefreshCw className="mr-1 h-4 w-4" aria-hidden="true" />
               {refreshing ? t("projectMode.experiment.refreshing") : t("projectMode.experiment.refresh")}
             </Button>
           )}

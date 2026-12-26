@@ -1,5 +1,6 @@
 "use client"
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import { scrollBehavior } from "@/lib/design/reduced-motion"
 import { BRAND } from '@/lib/brand/config'
 import React, { useRef } from "react"
@@ -280,7 +281,7 @@ export function LeftSidebar({
             <NotificationBell
               align="start"
               className="h-8 w-8 p-0 theme-text-muted hover:theme-text-primary"
-              iconClassName="w-5 h-5"
+              iconClassName={HEADER_ICON}
             />
             <Button
               variant="ghost"
@@ -294,7 +295,7 @@ export function LeftSidebar({
                   : "theme-text-muted hover:theme-text-primary"
               }`}
             >
-              <Search className="w-5 h-5" />
+              <Search className={HEADER_ICON} />
             </Button>
             {!showHamburgerMenu && <SidebarToggleButton collapsed={false} onToggle={toggleCollapsed} />}
           </div>
@@ -413,7 +414,7 @@ export function LeftSidebar({
               <span className="flex items-center gap-2 min-w-0">
                 <SidebarIconColumn>
                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-brand text-brand-foreground">
-                    <Plus aria-hidden="true" className="h-3 w-3" />
+                    <Plus aria-hidden="true" className="h-4 w-4" />
                   </span>
                 </SidebarIconColumn>
                 <span className="truncate text-brand">{t("navigation.addList")}</span>
@@ -590,7 +591,7 @@ export function LeftSidebar({
             onClick={handleSettingsClick}
             className="h-8 w-8 shrink-0 text-theme-secondary hover:theme-bg-hover"
           >
-            <Settings className="w-4 h-4" />
+            <Settings className={HEADER_ICON} />
           </Button>
         </div>
       </div>

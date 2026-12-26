@@ -607,7 +607,7 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <Button variant="ghost" size="sm" className="theme-text-muted hover:theme-text-primary p-1">
-                        <MoreHorizontal className="w-3 h-3" />
+                        <MoreHorizontal className="w-5 h-5" />
                       </Button>
                     </DropdownMenuTrigger>
                     <DropdownMenuContent align="end" className="z-above-modal" onCloseAutoFocus={handleMenuCloseAutoFocus}>

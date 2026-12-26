@@ -24,8 +24,8 @@
  * than a gear. This brings user lists into line with that.
  */
 
+import { FilterCircleIcon } from "@/components/ui/header-icons"
 import React from "react"
-import { Filter } from "lucide-react"
 import { SettingsModalShell } from "@/components/list-settings/SettingsModalShell"
 import { ListSortAndFilters } from "@/components/list-sort-and-filters"
 import { useTranslations } from "@/lib/i18n/client"
@@ -62,7 +62,7 @@ export function ListSortAndFiltersPopover({
       onOpenChange={onOpenChange}
       header={
         <>
-          <Filter className="w-4 h-4 theme-text-muted" />
+          <FilterCircleIcon className="w-4 h-4 theme-text-muted" />
           <h2 className="text-lg font-semibold theme-text-primary">
             {t('listSettings.sortAndFilters')}
           </h2>

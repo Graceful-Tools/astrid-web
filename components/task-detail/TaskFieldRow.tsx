@@ -28,6 +28,9 @@ import { Label } from "@/components/ui/label"
  * lives in TaskHeader.tsx and task-detail.tsx rather than here, so asserting
  * the constants below is not enough to keep the columns together (AWTD-1177).
  *
+ * The row sizes its icon, 20 px, so every field's matches (ADEV-1249): iOS draws them at 15 pt,
+ * which is about 18 px of drawn mark.
+ *
  * An icon replaces the label text rather than joining it: the icon column keeps
  * every row's content starting at the same x — which is what the label was
  * really doing — in 34px rather than 80, and the word is redundant next to a
@@ -64,7 +67,7 @@ export function TaskFieldRow({ label, icon, align = "center", children }: TaskFi
       {icon ? (
         <div
           aria-label={label}
-          className={`${FIELD_ICON_COLUMN_CLASS} shrink-0 flex items-center justify-center theme-text-muted ${
+          className={`${FIELD_ICON_COLUMN_CLASS} shrink-0 flex items-center justify-center theme-text-muted [&_svg]:size-5 ${
             align === "start" ? "mt-1.5" : ""
           }`}
         >

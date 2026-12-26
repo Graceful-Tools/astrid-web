@@ -1,5 +1,6 @@
 "use client"
 
+import { HEADER_ICON } from "@/components/ui/header-icons"
 import { BRAND } from '@/lib/brand/config'
 import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
@@ -8,7 +9,7 @@ import { Card } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { TaskCheckbox } from "@/components/task-checkbox"
-import { CheckCircle2, Lightbulb, Heart, ArrowLeft, Calendar, ListTodo, Globe, Users, Hash } from "lucide-react"
+import { CheckCircle2, Lightbulb, Heart, ArrowLeft, Calendar, ListTodo, Globe, Users, Hash, ChevronLeft } from "lucide-react"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { getUserDisplay, getUserInitial } from "@/lib/user-display"
 import { shouldHideTaskWhen } from "@/lib/public-list-utils"
@@ -145,7 +146,7 @@ export default function UserProfilePage() {
             className="p-2"
             aria-label={t('actions.back')}
           >
-            <ArrowLeft className="w-5 h-5 theme-text-primary" />
+            <ChevronLeft className={`${HEADER_ICON} theme-text-primary`} />
           </Button>
           <div
             className="flex items-center space-x-2 cursor-pointer hover:opacity-80 transition-opacity"
