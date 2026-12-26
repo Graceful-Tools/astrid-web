@@ -28,6 +28,8 @@ elsewhere" in the summary, and do not file it:
   the test suite audit.
 - **Agent workflow losses** (CI rework, ship-bot holds, merge churn, refused commands): the
   workflow audit.
+- **Whether the shared rules hold for unexamined inputs** (property tests and proofs, `cargo xtask
+  verify-rules`): rule verification.
 
 ---
 
