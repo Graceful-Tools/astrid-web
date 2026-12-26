@@ -115,9 +115,10 @@ export function cloudHandoffHoldReason(input: {
 
 /**
  * ADEV-482: a handoff goes stale when only a merge of main moves the head (#1136). Given the
- * commits in `marked..head` (`git rev-list --parents`), the head is still the handed-off work
- * when every one of them is a merge whose extra parents are already on origin/main. CI runs on
- * the new head, so a badly resolved conflict still fails the gate rather than landing.
+ * commits `head` adds to the marked sha and to origin/main (`ownCommitsSince` in
+ * main-merge-range.ts, ADEV-1275), the head is still the handed-off work when every one of them
+ * is a merge whose extra parents are already on origin/main. CI runs on the new head, so a badly
+ * resolved conflict still fails the gate rather than landing.
  */
 export function onlyMainMergesSince(
   commits: Array<{ sha?: string; parents: string[] }>,

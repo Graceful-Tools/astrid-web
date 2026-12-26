@@ -49,7 +49,8 @@ import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
-import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, cloudHandoffHoldReason, mergeCardForHead, mergeCardReturn, onlyMainMergesSince, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, cloudHandoffHoldReason, mergeCardForHead, mergeCardReturn, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
+import { movedOnlyByMainMerge } from './lib/main-merge-range'
 import {
   CORE_REPO,
   awaitingDeployCompletionHandoff,
@@ -230,36 +231,6 @@ function readPatches(gh: (args: string[]) => string, repo: string, number: numbe
 }
 
 /** Run a command for its exit status only. */
-/**
- * ADEV-482: does this merge commit's tree equal what git makes of its parents by itself? A
- * conflicted or hand-edited merge is not. False when git cannot say.
- */
-function isCleanMerge(sha: string | undefined, parents: string[]): boolean {
-  if (!sha || parents.length !== 2) return false
-  try {
-    const auto = run('git', ['merge-tree', '--write-tree', '--no-messages', parents[0], parents[1]]).trim().split('\n')[0]
-    return auto === run('git', ['rev-parse', `${sha}^{tree}`]).trim()
-  } catch {
-    return false // merge-tree exits 1 on conflicts
-  }
-}
-
-/** ADEV-482: is `head` the marked sha plus only merges of origin/main? False when git cannot say. */
-function movedOnlyByMainMerge(marked: string, head: string): boolean {
-  if (!/^[0-9a-f]{40}$/.test(marked) || !succeeds('git', ['merge-base', '--is-ancestor', marked, head], 30_000)) return false
-  try {
-    const commits = run('git', ['rev-list', '--parents', `${marked}..${head}`]).split('\n').filter(Boolean)
-      .map(line => { const [sha, ...parents] = line.trim().split(/\s+/); return { sha, parents } })
-    return onlyMainMergesSince(
-      commits,
-      sha => succeeds('git', ['merge-base', '--is-ancestor', sha, 'origin/main'], 30_000),
-      commit => isCleanMerge(commit.sha, commit.parents),
-    )
-  } catch {
-    return false
-  }
-}
-
 function succeeds(command: string, args: string[], timeoutMs = 600_000, cwd = options.repo, env?: NodeJS.ProcessEnv): boolean {
   try {
     execFileSync(command, args, {
@@ -631,7 +602,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
-      movedOnlyByMainMerge: movedOnlyByMainMerge,
+      movedOnlyByMainMerge: (marked, head) => movedOnlyByMainMerge(args => run('git', args), marked, head),
     })
     pr.cloudHandoffWhy = cloudHandoffHoldReason({ headSha: pr.headRefOid, comments: commentsBody.comments ?? [] })
     pr.personApproved = personApprovedMerge({
