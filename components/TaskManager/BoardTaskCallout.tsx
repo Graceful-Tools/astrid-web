@@ -87,7 +87,9 @@ function toRect(rect: DOMRect): CalloutRect {
 
 /** The window below the board's top edge: the callout may cover the sidebar or chat, never the header. */
 function boardViewport(card: HTMLElement | null): CalloutRect {
-  const board = card?.closest<HTMLElement>(`[${BOARD_CALLOUT_VIEWPORT_ATTR}]`)
+  let board = card?.closest<HTMLElement>(`[${BOARD_CALLOUT_VIEWPORT_ATTR}]`)
+  // A project board holds one board per list (ADEV-1270); the page's edge is the outer one's.
+  board = board?.parentElement?.closest<HTMLElement>(`[${BOARD_CALLOUT_VIEWPORT_ATTR}]`) ?? board
   const top = Math.max(0, board ? board.getBoundingClientRect().top : 0)
   return { left: 0, top, width: window.innerWidth, height: Math.max(0, window.innerHeight - top) }
 }

@@ -11,16 +11,10 @@
  * the cell's own row (its list) and its column's status, so "add here" means
  * here. Someone else's card opens the same options sheet as on a list board.
  *
- * Every row is the same height (ADEV-4): one fixed height, and each cell
- * scrolls its own cards inside it as a list board's column does, so a busy list
- * cannot stretch its row past the others. In one-column (mobile) mode the board
- * is the list board's snap carousel: each column header and cell is as wide as
- * the scroller and snaps to its start. A scroller-wide cell leaves no room for
- * the row-header column, so each cell names its row's list instead.
- *
- * The row header is a narrow card in its list's colour (ADEV-22): the list's
- * image, the name wrapped, and a count for every column. The column headers
- * stick to the top of the scroller so they stay visible on a long board.
+ * Each row is one screen tall and is the list's own board under the list's name (ADEV-1270), as the
+ * Mac app draws it: wide, `BoardScroller` is the list board's scroller, so column widths, sideways
+ * snapping and paging are the same code, and the page scrolls up and down one list at a time. On a
+ * phone a row is a snap carousel of scroller-wide columns, each naming its row's list (ADEV-4).
  *
  * Rows are chosen per person and saved on the server
  * (`useProjectBoardRows`): drag a list from the sidebar onto the board, or use
@@ -46,6 +40,8 @@ import {
 import { BoardCard } from "@/components/board-card"
 import { floatAttentionFirst } from "@/lib/task-attention"
 import { BoardColumn } from "@/components/board-column"
+import { BoardScroller } from "@/components/board-scroller"
+import { isIPadDevice } from "@/lib/layout-detection"
 import { useDoneSince } from "@/hooks/use-done-since"
 import { filterDoneSince } from "@/lib/board-done-since"
 import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
@@ -126,6 +122,20 @@ export interface ProjectBoardProps {
 // On a phone each row scrolls sideways on its own and the board scrolls only up and down,
 // so a swipe moves along one axis and never drifts on the other (ADEV-924).
 const ONE_COLUMN_ROW_SCROLL = "snap-x snap-mandatory overflow-x-auto overflow-y-hidden overscroll-x-contain"
+
+/** One row of columns. Wide, it is the list board's own scroller, so both boards fit and snap alike (ADEV-1270). */
+function BoardLane({ isOneColumn, phoneClassName, children }: { isOneColumn: boolean; phoneClassName: string; children: React.ReactNode }) {
+  if (!isOneColumn) return <BoardScroller underTitle>{children}</BoardScroller>
+  return (
+    <div className={`board-row flex ${phoneClassName} ${ONE_COLUMN_ROW_SCROLL}`} role="row">
+      {children}
+      {/* Overflow from a row inside the scroller does not count the scroller's end padding, so without
+          this the last column stops a padding short of its snap point. The row's gap plus this
+          quarter-rem is the scroller's 1rem padding. */}
+      <div className="w-1 shrink-0" aria-hidden="true" />
+    </div>
+  )
+}
 
 export function ProjectBoard({
   projectId,
@@ -265,11 +275,6 @@ export function ProjectBoard({
 
   const isListDrag = (event: React.DragEvent) => Array.from(event.dataTransfer.types).includes(PROJECT_BOARD_LIST_DRAG_TYPE)
 
-  // Overflow from a row inside the scroller does not count the scroller's end
-  // padding, so without this the last column stops a padding short of its snap
-  // point. The row's gap plus this quarter-rem is the scroller's 1rem padding.
-  const snapTail = isOneColumn ? <div className="w-1 shrink-0" aria-hidden="true" /> : null
-
   const rowLabel = (lane: (typeof lanes)[number]) => {
     return (
       <>
@@ -303,6 +308,8 @@ export function ProjectBoard({
     <div
       className={`flex h-full min-w-0 flex-1 flex-col theme-bg-primary ${isListDragOver ? "ring-2 ring-inset ring-brand" : ""}`}
       data-testid="project-board"
+      // The list view's iPad margin (MainContent), so a list's board is as wide here as on its own.
+      style={{ marginRight: !isOneColumn && isIPadDevice() ? "16px" : undefined }}
       onDragOver={(event) => {
         if (!isListDrag(event)) return
         event.preventDefault()
@@ -413,18 +420,14 @@ export function ProjectBoard({
 
       {mode === "board" && (
       <div
-        className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "snap-both snap-mandatory scroll-px-4 overflow-auto"}`}
+        // Up and down only: each list's columns scroll sideways in their own board beneath its name (ADEV-924, ADEV-1270).
+        className={`flex-1 min-h-0 snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain ${isOneColumn ? "p-4 pt-0" : "scrollbar-hide"}`}
         data-testid="project-board-scroller"
         data-board-callout-viewport
-        // Lane headers float: they follow the sideways scroll so a list's name stays in view over
-        // the right-most columns (ADEV-1265). Sticky cannot, since a lane is only as wide as the scroller.
-        onScroll={isOneColumn ? undefined : event => {
-          event.currentTarget.style.setProperty("--board-scroll-x", `${event.currentTarget.scrollLeft}px`)
-        }}
       >
         {flatGroup ? (
-          <div className={`${isOneColumn ? "flex" : "flex w-full"} flex-col gap-3`} data-testid="project-board-flat">
-            <div className={`board-row flex ${isOneColumn ? ONE_COLUMN_ROW_SCROLL : ""}`} role="row">
+          <div className={`flex flex-col ${isOneColumn ? "gap-3" : "h-full"}`} data-testid="project-board-flat">
+            <BoardLane isOneColumn={isOneColumn} phoneClassName="">
               {columns.map(column => {
                 const cell = (flatGroup.columns.find(candidate => candidate.id === column.id)?.taskIds ?? [])
                   .map(id => tasksById.get(id))
@@ -439,7 +442,7 @@ export function ProjectBoard({
                     isOneColumn={isOneColumn}
                     testId={`project-board-cell-flat-${column.id}`}
                     headerTestId={`project-board-cell-header-flat-${column.id}`}
-                    bodyClassName="board-column-body h-96 shrink-0 overflow-y-auto scrollbar-hide"
+                    bodyClassName={isOneColumn ? "board-column-body h-96 shrink-0 overflow-y-auto scrollbar-hide" : undefined}
                     bodyTestId={`project-board-cell-body-flat-${column.id}`}
                     doneSince={doneSince}
                     onDoneSinceChange={setDoneSince}
@@ -484,8 +487,7 @@ export function ProjectBoard({
                   />
                 )
               })}
-              {snapTail}
-            </div>
+            </BoardLane>
           </div>
         ) : loaded && lanes.length === 0 ? (
           // The words and the art are core's `emptyState` rule, the list's own (ADEV-952); the hint stays beneath.
@@ -494,20 +496,20 @@ export function ProjectBoard({
             <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
           </div>
         ) : (
-          <div className={`${isOneColumn ? "flex h-full" : "flex h-full w-full"} flex-col gap-3`}>
+          <div className={`flex h-full flex-col ${isOneColumn ? "gap-3" : ""}`}>
             {lanes.map(lane => (
-              // On a phone each row is one screen tall and snaps, as on iPad (ADEV-922).
-              <div key={lane.list.id} className={`flex flex-col gap-2 snap-start ${isOneColumn ? "h-full shrink-0" : "h-full min-h-96 shrink-0"}`} data-testid={`project-board-row-${lane.list.id}`}>
+              // Each row is one screen tall, its name included, and snaps whole (ADEV-922, ADEV-1270).
+              <div key={lane.list.id} className={`flex h-full shrink-0 snap-start flex-col ${isOneColumn ? "" : "min-h-96"}`} data-testid={`project-board-row-${lane.list.id}`}>
                 {/* Wide: the phone's layout. The list's name is a thin header above its board, not a column beside it (ADEV-1006). */}
                 {!isOneColumn && (
                   <div
-                    className="board-lane-header relative z-10 flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1"
+                    className="mx-4 flex shrink-0 items-center justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1"
                     data-testid={`project-board-row-header-${lane.list.id}`}
                   >
                     {rowLabel(lane)}
                   </div>
                 )}
-                <div className={`board-row flex min-h-0 flex-1 ${isOneColumn ? ONE_COLUMN_ROW_SCROLL : ""}`} role="row">
+                <BoardLane isOneColumn={isOneColumn} phoneClassName="min-h-0 flex-1">
                 {columns.map(column => {
                   const cell = lane.cells[column.id] ?? []
                   // The period filters the cards as well as the count (ADEV-133).
@@ -523,10 +525,6 @@ export function ProjectBoard({
                       isOneColumn={isOneColumn}
                       testId={`project-board-cell-${lane.list.id}-${column.id}`}
                       headerTestId={`project-board-cell-header-${lane.list.id}-${column.id}`}
-                      /* One header height across a row's columns, so a wrapped blurb cannot push its cell out of line (ADEV-999). */
-                      headerSizeClassName={isOneColumn ? undefined : "h-24"}
-                      /* Fixed height, about 3–4 cards: the cards scroll inside it (ADEV-63). */
-                      bodyClassName={"board-column-body min-h-0 flex-1 overflow-y-auto scrollbar-hide"}
                       bodyTestId={`project-board-cell-body-${lane.list.id}-${column.id}`}
                       doneSince={doneSince}
                       onDoneSinceChange={setDoneSince}
@@ -574,8 +572,7 @@ export function ProjectBoard({
                     />
                   )
                 })}
-                {snapTail}
-                </div>
+                </BoardLane>
               </div>
             ))}
           </div>
