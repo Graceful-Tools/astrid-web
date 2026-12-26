@@ -18,7 +18,7 @@
  * measured in a browser (see the ADEV-4 PR).
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, fireEvent } from '@testing-library/react'
 import type { Task, TaskList } from '@/types/task'
 
 const projects = vi.hoisted(() => [
@@ -148,6 +148,20 @@ describe('ADEV-4 project board design', () => {
     const lanes = screen.getByTestId('project-board-row-web').parentElement as HTMLElement
     expect(classesOf(lanes)).toEqual(expect.arrayContaining(['flex', 'w-full']))
     expect(classesOf(lanes)).not.toContain('inline-flex')
+  })
+
+  it('ADEV-1265: on desktop a lane header floats, staying in view as the board scrolls sideways', async () => {
+    renderBoard(false)
+    await screen.findByTestId('project-board-row-web')
+    const scroller = screen.getByTestId('project-board-scroller')
+    const header = screen.getByTestId('project-board-row-header-web')
+    expect(header.style.transform).toContain('--board-scroll-x')
+
+    scroller.scrollLeft = 480
+    fireEvent.scroll(scroller)
+    expect(scroller.style.getPropertyValue('--board-scroll-x')).toBe('480px')
+    // Every lane's header follows, not only the first.
+    expect(screen.getByTestId('project-board-row-header-ios').style.transform).toContain('--board-scroll-x')
   })
 
   it('ADEV-924: on iPad and desktop the board still snaps to a column and a row, without trapping a mouse', async () => {
