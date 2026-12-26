@@ -10,7 +10,8 @@ words when he asked for it: tests to **remove** (dead, irrelevant, redundant), t
 **improve** (weak, flaky, slow, pinning spelling instead of behaviour), tests to **add**
 (including end-to-end), and **ratchets** to tighten.
 
-Every two weeks, because a weekly run found almost nothing new once the first findings landed.
+Weekly (Jon, 2026-12-26). It was every two weeks because a weekly run found almost nothing new, so
+expect quiet weeks: filing nothing is a good outcome, and padding the board is not.
 
 ## Not in scope
 
@@ -44,10 +45,10 @@ npx vitest run tests/rules --reporter=dot 2>&1 | tail -15
 #    measured value. The coverage floors in vitest.config.ts are the opposite kind: they go UP to
 #    about a point under the coverage measured in command 1.
 
-# 5. Flakes over the last 14 days. Main jobs are rarely re-run, so "failed then passed on the same
+# 5. Flakes over the last 7 days. Main jobs are rarely re-run, so "failed then passed on the same
 #    sha" seldom shows up. A flake is the same test failing on several branches, or a main failure
 #    that the next near-identical sha passes.
-SINCE=$(date -u -v-14d +%F 2>/dev/null || date -u -d '14 days ago' +%F)
+SINCE=$(date -u -v-7d +%F 2>/dev/null || date -u -d '7 days ago' +%F)
 gh run list --workflow unit-tests.yml --limit 1000 --created ">=$SINCE" --status failure --json databaseId,headBranch,headSha
 gh run list --workflow e2e-tests.yml  --limit 1000 --created ">=$SINCE" --status failure --json databaseId,headBranch,headSha
 #    failing test names (ESLint warnings also say "Error:", so match the runners' markers):
@@ -73,7 +74,7 @@ Then read, don't just count:
   cover deleted code. Prove "deleted" by searching for the subject.
 - **Improve:** tests over the source-pin budget (`tests/rules/source-pin-tests-ratchet.test.ts`),
   tests with `setTimeout`/sleeps instead of fake timers, and flakes found in command 5.
-- **Add:** user flows with no `e2e/` spec. Recent production bugs (Done tasks in the last 14 days
+- **Add:** user flows with no `e2e/` spec. Recent production bugs (Done tasks in the last 7 days
   whose title starts with "Fix" or carries a bug label) that have no regression test naming them.
 - **Ratchets:** any budget above its measured value. Lower it to the measured value.
 

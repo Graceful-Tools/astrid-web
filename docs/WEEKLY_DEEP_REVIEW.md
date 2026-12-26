@@ -32,7 +32,7 @@ repeat in Astrid."* Completing the task rolls it to the next occurrence; the ser
 | | |
 |---|---|
 | Board | Astrid Web To-do `a623f322-4c3c-49b5-8a94-d2d9f00c82ba` |
-| Title | `[recurring] Deep review — both repos` |
+| Title | `[mac] [recurring] Deep review — both repos` |
 | Assignee | the Claude agent mailbox, the same one as the other recurring reviews |
 | Priority | 1 — a recurring chore at priority 3 permanently pins the top of the board |
 | Repeat | Weekly, **repeat-from due date** so a late run does not drag the slot |

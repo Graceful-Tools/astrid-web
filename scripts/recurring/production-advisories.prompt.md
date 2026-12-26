@@ -57,7 +57,7 @@ Exit codes, and what each means:
 |---|---|---|
 | `0` | Clean | Summarise and complete. |
 | `1` | Critical or high found | File (see below), then complete. |
-| `3` | **UNKNOWN**: the tool could not prove advisories are visible. It checks a known-vulnerable canary (`next@16.3.2`) first. | **Never record a clean week.** Report what failed (network, a changed response shape, a range the matcher refused) as `RESULT: FAILED`. If the tool is broken, fix it under step 11 of the protocol. |
+| `3` | **UNKNOWN**: the tool could not prove advisories are visible. It checks a known-vulnerable canary (`next@16.3.2`) first. | **Never record a clean week.** Report what failed (network, a changed response shape, a range the matcher refused) as `RESULT: FAILED`. If the tool is broken, fix it under step 12 of the protocol. |
 | other | The command itself failed | `RESULT: FAILED` with the error. |
 
 After any dependency bump lands, re-run the audit rather than trusting a transitive dependency
