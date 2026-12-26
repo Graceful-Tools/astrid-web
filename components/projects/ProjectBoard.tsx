@@ -501,8 +501,7 @@ export function ProjectBoard({
                 {/* Wide: the phone's layout. The list's name is a thin header above its board, not a column beside it (ADEV-1006). */}
                 {!isOneColumn && (
                   <div
-                    className="relative z-10 flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1"
-                    style={{ transform: "translateX(var(--board-scroll-x, 0px))" }}
+                    className="board-lane-header relative z-10 flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1"
                     data-testid={`project-board-row-header-${lane.list.id}`}
                   >
                     {rowLabel(lane)}

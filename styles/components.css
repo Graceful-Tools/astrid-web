@@ -576,6 +576,12 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   }
 }
 
+/* A lane's header floats with the board's sideways scroll, so the list's name stays in view over the
+   right-most columns (ADEV-1265). The project board's scroller sets --board-scroll-x. */
+.board-lane-header {
+  transform: translateX(var(--board-scroll-x, 0));
+}
+
 .board-row {
   gap: var(--board-column-gap);
 }
