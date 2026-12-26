@@ -10,6 +10,7 @@ import type { TaskList, Task } from "@/types/task"
 import { createLogger } from '@/lib/logger'
 import { copyStoredObject, deleteObject } from '@/lib/secure-storage'
 import { randomUUID } from 'crypto'
+import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
 
 const log = createLogger('copy-utils')
 
@@ -253,7 +254,7 @@ export async function copyListWithTasks(
     }
 
     // Increment copy count for the original list (only if it's PUBLIC)
-    await prisma.taskList.updateMany({
+    const bumped = await prisma.taskList.updateMany({
       where: {
         id: listId,
         privacy: 'PUBLIC'
@@ -264,6 +265,8 @@ export async function copyListWithTasks(
         }
       }
     })
+    // Cached public pages show copyCount and rank by it (ADEV-1258).
+    if (bumped?.count) await invalidatePublicListsCache('PUBLIC', 'PUBLIC')
 
     // Get the original list with all its data
     const originalList = await prisma.taskList.findUnique({
