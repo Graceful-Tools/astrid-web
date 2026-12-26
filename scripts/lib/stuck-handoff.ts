@@ -19,6 +19,11 @@ export function stuckHandoffKind(why: string | null | undefined): StuckKind | nu
   return null
 }
 
+/** The marker sha a `marker-mismatch` reason names, or null. */
+export function markedShaIn(why: string | null | undefined): string | null {
+  return /marker sha ([0-9a-f]{7,40}) names/.exec(why ?? '')?.[1] ?? null
+}
+
 /** The recovery branch among `branches` (`git branch -r --contains <sha>` lines), or null. */
 export function recoveryBranchFor(branches: string[]): string | null {
   for (const line of branches) {

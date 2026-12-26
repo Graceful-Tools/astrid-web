@@ -96,7 +96,9 @@ things change:
   `git fetch origin main`, then `git merge-base --is-ancestor <your head> origin/main`. If the
   PR merged mid-run, post the merge commit on `origin/main` as the marker, not your branch head
   (a re-merge on the old branch never reaches `main`). `land-and-deploy.ts` also falls back to
-  the merged PR's merge commit when a marker is not on `main`.
+  the merged PR's merge commit when the marker adds nothing to it. **New changes after the merge
+  need a fresh branch from `origin/main` and a new PR** (ADEV-1273): pushed to the old branch they
+  never ship, and after 30 minutes on no open PR the task goes back to Ready, naming the commit.
 
   Include the full board identifier in `<task-key>` (for example,
   `agent/claude-code/AWTD-1410-reply-routing`). GitHub's built-in Copilot controls

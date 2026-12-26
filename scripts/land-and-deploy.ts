@@ -70,7 +70,16 @@ import {
   type MergeHandoffHolder,
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
-import { foreignDeployMarker, recoveryBranchFor, stuckHandoffComment, stuckHandoffKind } from './lib/stuck-handoff'
+import { foreignDeployMarker, markedShaIn, recoveryBranchFor, stuckHandoffComment, stuckHandoffKind } from './lib/stuck-handoff'
+import {
+  markerAddsNothing,
+  markerLanding,
+  markerOfAnotherPr,
+  unlandedIsDue,
+  unlandedMarkerComment,
+  type MergedPullRequest,
+  type PullRequestHead,
+} from './lib/marker-landing'
 import { baseRedNote, coreReworkReason, neverStarted, reworkComment, reworkReason } from './lib/pr-rework'
 import { readBaseRedChecks, readPrChecks, rereadForMerger, type PrCheck } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
@@ -103,8 +112,7 @@ import {
   pendingMigrations,
   summary,
   tasksProductionServes,
-  markerShaOnMain,
-  type MergedPullRequest,
+  newestHandoffAt,
   taskIdsInBranch,
   automaticDeployHold,
   gatePlan,
@@ -307,23 +315,50 @@ interface BoardTask {
   assignee?: { email?: string | null } | null
 }
 
-let mergedPrsCache: MergedPullRequest[] | null = null
-/** Recently merged PRs, read once per run; empty when gh cannot answer. */
-function mergedPullRequests(): MergedPullRequest[] {
-  if (mergedPrsCache) return mergedPrsCache
+/** Recently merged PRs; empty when gh cannot answer. */
+function readMergedPullRequests(): MergedPullRequest[] {
   try {
     const listed = JSON.parse(
-      run('gh', ['pr', 'list', '--state', 'merged', '--limit', '100', '--json', 'headRefName,headRefOid,mergeCommit']),
-    ) as Array<{ headRefName: string; headRefOid: string; mergeCommit?: { oid?: string } | null }>
-    mergedPrsCache = listed.map(pr => ({
+      run('gh', ['pr', 'list', '--state', 'merged', '--limit', '100', '--json', 'number,headRefName,headRefOid,mergeCommit']),
+    ) as Array<{ number: number; headRefName: string; headRefOid: string; mergeCommit?: { oid?: string } | null }>
+    return listed.map(pr => ({
+      number: pr.number,
       headRefName: pr.headRefName,
       headRefOid: pr.headRefOid,
       mergeCommit: pr.mergeCommit?.oid ?? null,
     }))
   } catch {
-    mergedPrsCache = []
+    return []
   }
-  return mergedPrsCache
+}
+
+let markerPrsCache: { openPrs: PullRequestHead[] | null; mergedPrs: MergedPullRequest[] } | null = null
+/**
+ * The PRs a handoff marker is judged against, read once, after this tick's landings (ADEV-1273).
+ * Open first: a PR that merges between the two reads is then in both rather than in neither.
+ */
+function markerPullRequests() {
+  if (markerPrsCache) return markerPrsCache
+  let openPrs: PullRequestHead[] | null = null
+  try {
+    openPrs = JSON.parse(run('gh', ['pr', 'list', '--state', 'open', '--limit', '200', '--json', 'number,headRefName,headRefOid']))
+  } catch (error) {
+    log(`  ⚠️  open PRs unreadable (${(error as Error).message.split('\n')[0]}) — no merge commit stands in for a marker this tick`)
+  }
+  markerPrsCache = { openPrs, mergedPrs: readMergedPullRequests() }
+  return markerPrsCache
+}
+
+const isAncestor = (commit: string, tip: string) => succeeds('git', ['merge-base', '--is-ancestor', commit, tip], 30_000)
+const inThisRepo = (sha: string) => succeeds('git', ['cat-file', '-e', `${sha}^{commit}`], 30_000)
+
+/** The runner's recovery branch holding `sha`, or null. */
+function recoveryBranchHolding(sha: string): string | null {
+  try {
+    return recoveryBranchFor(run('git', ['branch', '-r', '--contains', sha], 30_000).split('\n'))
+  } catch {
+    return null // The commit is not in this checkout: name no recovery branch.
+  }
 }
 
 /** The board's tasks in the awaiting-deploy lane with a current `AWAITING-DEPLOY: <sha>`, or null when the board could not be read. */
@@ -374,21 +409,24 @@ async function readAwaitingDeploy(listId: string) {
     // again for a redo still carries its old marker, and production already serves it.
     if (!isAwaitingDeploy(comments)) continue
     const marked = parseBlockedConditions(comments).awaitingDeploy
-    // ADEV-875: a marker that never reached main falls back to its merged PR's merge commit.
-    const sha = marked
-      ? markerShaOnMain({
-          sha: marked,
-          identifier: task.identifier,
-          mergedPrs: mergedPullRequests(),
-          contains: (commit, tip) => succeeds('git', ['merge-base', '--is-ancestor', commit, tip], 30_000),
-        })
-      : null
-    if (sha) {
-      awaiting.push({
-        id: task.id, identifier: task.identifier, sha, statusRole: task.statusRole,
-        reported: reportedSinceHandoff(comments, LIVE_REPORT_PREFIX),
-      })
-    }
+    if (!marked) continue
+    // A commit whose branch was deleted is not in the checkout, but GitHub still serves it by sha.
+    if (/^[0-9a-f]{40}$/.test(marked) && !inThisRepo(marked)) succeeds('git', ['fetch', '--quiet', 'origin', marked], 60_000)
+    // ADEV-875, ADEV-1273: a merged PR's merge commit stands in for a marker that adds nothing to it.
+    const landing = markerLanding({
+      sha: marked,
+      identifier: task.identifier,
+      ...markerPullRequests(),
+      contains: isAncestor,
+      addsNothing: (marker, pr) => markerAddsNothing(args => run('git', args, 30_000), marker, pr),
+    })
+    awaiting.push({
+      id: task.id, identifier: task.identifier, statusRole: task.statusRole,
+      sha: landing.state === 'landed' ? landing.sha : marked,
+      unlanded: landing.state === 'unlanded' ? landing.pr : undefined,
+      reported: reportedSinceHandoff(comments, LIVE_REPORT_PREFIX),
+      handoffAt: newestHandoffAt(comments),
+    })
   }
   return { token, auth, finished, awaiting }
 }
@@ -419,7 +457,8 @@ async function postMigrationApprovalCards(listId: string, input: { sha: string; 
   return posted
 }
 
-async function completeDeployedTasks(listId: string): Promise<string[]> {
+/** Reports what production serves. A task whose commit missed its PR goes back to Ready, into `sentBack`. */
+async function completeDeployedTasks(listId: string, sentBack: string[]): Promise<string[]> {
   const board = await readAwaitingDeploy(listId)
   if (!board) return []
   const { token, auth, finished, awaiting } = board
@@ -437,13 +476,16 @@ async function completeDeployedTasks(listId: string): Promise<string[]> {
     const name = task.identifier ?? task.id
     // ADEV-1131: an astrid-core commit in an AWAITING-DEPLOY line is never served by production.
     // Once it is on core's main the work has landed: report it and move the task to Testing.
-    const inWeb = succeeds('git', ['cat-file', '-e', `${task.sha}^{commit}`], 30_000)
+    const inWeb = inThisRepo(task.sha)
+    // ADEV-1273: only a commit known not to be core's may be called unlanded here.
+    let notCore = inWeb
     if (!inWeb && !task.reported) {
       let status: string | null = null
       try {
         status = ghCore(['api', `repos/${CORE_REPO}/compare/main...${task.sha}`, '--jq', '.status']).trim() || null
-      } catch {
-        // Not a core commit either (or the lookup failed): it stays a plain wait.
+      } catch (error) {
+        // Not a core commit either (404), or the lookup failed.
+        notCore = /HTTP 404/.test((error as Error).message)
       }
       if (foreignDeployMarker({ inWeb, coreCompareStatus: status })) {
         if (options.dryRun) log(`  would move ${name} to Testing — ${task.sha.slice(0, 8)} is on ${CORE_REPO} main`)
@@ -456,6 +498,20 @@ async function completeDeployedTasks(listId: string): Promise<string[]> {
         foreign.push(name)
         continue
       }
+    }
+    if (task.unlanded && notCore && unlandedIsDue({ ...task, handoffAt: task.handoffAt ?? 0, now: Date.now() })) {
+      const pr = task.unlanded
+      if (!options.dryRun) {
+        const attributed = await attributedApi(board, task, name)
+        // Comment first, as in sendBackForRework: it ends the handoff.
+        await attributed.comment(task, unlandedMarkerComment({
+          sha: task.sha, pr, identifier: task.identifier, recoveryBranch: recoveryBranchHolding(task.sha),
+        }))
+        await attributed.setStatus(task, 'ready')
+      }
+      log(`  ${options.dryRun ? 'would send' : 'sent'} ${name} back to Ready — ${task.sha.slice(0, 8)} missed #${pr.number} and is on no open PR`)
+      sentBack.push(name)
+      continue
     }
     log(`  ${name} awaits its deploy: production does not serve ${task.sha.slice(0, 8)} yet`)
   }
@@ -665,16 +721,8 @@ async function astridAuth(): Promise<{ token: string; auth: Record<string, strin
  */
 function handbackComment(input: { number: number; branch: string; headSha: string; reason: string; repo?: string }): string {
   if (!stuckHandoffKind(input.reason)) return reworkComment(input)
-  const marked = /marker sha ([0-9a-f]{7,40}) names/.exec(input.reason)?.[1]
-  let recoveryBranch: string | null = null
-  if (marked) {
-    try {
-      recoveryBranch = recoveryBranchFor(run('git', ['branch', '-r', '--contains', marked], 30_000).split('\n'))
-    } catch {
-      // The commit is not in this checkout: name no recovery branch.
-    }
-  }
-  return stuckHandoffComment({ ...input, why: input.reason, recoveryBranch })
+  const marked = markedShaIn(input.reason)
+  return stuckHandoffComment({ ...input, why: input.reason, recoveryBranch: marked ? recoveryBranchHolding(marked) : null })
 }
 
 /**
@@ -685,10 +733,22 @@ function handbackComment(input: { number: number; branch: string; headSha: strin
  * Returns the tasks sent back. Best effort, per task.
  */
 async function sendBackForRework(prs: PullRequestSummary[]): Promise<string[]> {
+  let mergedPrs: MergedPullRequest[] | null = null
+  // ADEV-1273: a marker that another PR of the task answers for says nothing about this one.
+  const anothersMarker = (pr: PullRequestSummary) => {
+    const marked = markedShaIn(pr.cloudHandoffWhy)
+    if (!marked || !pr.headRefOid) return false
+    mergedPrs ??= readMergedPullRequests()
+    const another = markerOfAnotherPr({ marked, identifier: pr.handoffTask?.identifier, number: pr.number,
+      headSha: pr.headRefOid, openPrs: prs, mergedPrs, contains: isAncestor })
+    if (another) log(`  #${pr.number}: ${marked.slice(0, 8)} is not this PR's handoff — its task is not sent back over it`)
+    return another
+  }
   const due = prs.flatMap(pr => {
     // ADEV-1131: a hold that waiting cannot clear (the marker names another commit) goes back too.
     const stuck = pr.cloudHandoffValid !== true && pr.handoffCurrent === true && !pr.isDraft &&
-      pr.headRefName.startsWith('agent/') && stuckHandoffKind(pr.cloudHandoffWhy) ? pr.cloudHandoffWhy ?? null : null
+      pr.headRefName.startsWith('agent/') && stuckHandoffKind(pr.cloudHandoffWhy) && !anothersMarker(pr)
+      ? pr.cloudHandoffWhy ?? null : null
     const reason = reworkReason(pr) ?? stuck
     return reason && pr.handoffTask ? [{ pr, reason, task: pr.handoffTask }] : []
   })
@@ -1128,9 +1188,9 @@ async function main() {
   const waiting = mergeHold ? [] : waitingOnChecks(open, skipped)
 
   // ADEV-200: a PR that cannot land goes back to its agent instead of being held forever.
-  let reworked: string[] = []
+  const reworked: string[] = []
   try {
-    reworked = await sendBackForRework(open)
+    reworked.push(...await sendBackForRework(open))
   } catch (error) {
     log(`  ⚠️  rework handback failed: ${(error as Error).message.split('\n')[0]}`)
   }
@@ -1362,7 +1422,7 @@ async function main() {
     try {
       // ADEV-783: work on main goes to Testing first, then is reported live once production serves it.
       await moveLandedToTesting(options.listId)
-      completedTasks = await completeDeployedTasks(options.listId)
+      completedTasks = await completeDeployedTasks(options.listId, reworked)
     } catch (error) {
       log(`  ⚠️  awaiting-deploy check failed: ${(error as Error).message.split('\n')[0]}`)
     }
@@ -1429,7 +1489,7 @@ async function main() {
     coreSkipped: core.skipped,
   })
   const report = reworked.length
-    ? `${news}\n\nSent back to fix their PRs (conflict with main, or red checks): ${reworked.join(', ')}`
+    ? `${news}\n\nSent back (conflict with main, red checks, or a commit that never landed):${reworked.join(', ')}`
     : news
   log('')
   log(report)
