@@ -97,7 +97,8 @@ describe('ADEV-4 project board design', () => {
       expect(classesOf(cell)).toEqual(expect.arrayContaining(['flex', 'flex-col', 'min-h-0']))
       const body = cell.querySelector('[data-testid^="project-board-cell-body-"]') as HTMLElement
       expect(body).not.toBeNull()
-      expect(classesOf(body)).toEqual(expect.arrayContaining(['h-64', 'overflow-y-auto']))
+      expect(classesOf(body)).toEqual(expect.arrayContaining(['flex-1', 'overflow-y-auto']))
+      expect(classesOf(body)).not.toContain('h-64')
     }
   })
 
@@ -134,10 +135,9 @@ describe('ADEV-4 project board design', () => {
     expect(screen.getAllByTestId('project-board-remove-web').length).toBeGreaterThan(0)
   })
 
-  it('ADEV-4: on desktop the board does not snap and keeps the row-header column', async () => {
+  it('ADEV-4: on desktop the board keeps the lane headers', async () => {
     renderBoard(false)
     await screen.findByTestId('project-board-row-web')
-    expect(classesOf(screen.getByTestId('project-board-scroller'))).not.toContain('snap-mandatory')
     expect(screen.getByTestId('project-board-row-header-web')).toBeInTheDocument()
     expect(screen.getByTestId('project-board-row-header-ios')).toBeInTheDocument()
   })
@@ -164,11 +164,14 @@ describe('ADEV-4 project board design', () => {
     expect(screen.getByTestId('project-board-row-header-ios')).toHaveClass('board-lane-header')
   })
 
-  it('ADEV-924: on iPad and desktop the board still snaps to a column and a row, without trapping a mouse', async () => {
+  it('ADEV-1270: on iPad and desktop the board locks to a column and a lane, as the list board does', async () => {
     renderBoard(false)
     await screen.findByTestId('project-board-row-web')
-    expect(classesOf(screen.getByTestId('project-board-scroller')))
-      .toEqual(expect.arrayContaining(['snap-both', 'snap-proximity', 'overflow-auto']))
-    expect(classesOf(screen.getByTestId('project-board-row-web'))).toContain('snap-start')
+    const scroller = classesOf(screen.getByTestId('project-board-scroller'))
+    expect(scroller).toEqual(expect.arrayContaining(['snap-both', 'snap-mandatory', 'scroll-px-4', 'overflow-auto']))
+    expect(scroller).not.toContain('snap-proximity')
+    expect(scroller).not.toContain('scroll-pl-40')
+    // One lane, header included, fills the screen's height.
+    expect(classesOf(screen.getByTestId('project-board-row-web'))).toEqual(expect.arrayContaining(['snap-start', 'h-full']))
   })
 })
