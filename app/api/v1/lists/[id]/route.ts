@@ -38,6 +38,7 @@ import {
   updateListWithImageOwnership,
 } from "@/lib/images/update-list-image"
 import { afterListUpdated, validateListUpdate } from "@/services/list-update.service"
+import { invalidatePublicListsCache } from "@/lib/public-lists-cache"
 import { LIST_CONFIGURE_ROUTE_SCOPES, listConfigureViolation } from '@/lib/list-configure-scope'
 
 const log = createLogger('api.v1.lists.id')
@@ -371,6 +372,7 @@ export const PUT = withAuth<RouteContext>(
     // before and after a move (board sub-task #3) — must stop reading a cached
     // list set that predates the write (AWTD-1319).
     await invalidateListAudience(audienceForList(existingList), [existingList.projectId, updateData.projectId])
+    await invalidatePublicListsCache(existingList.privacy, list.privacy)
 
     // Going public unassigns the list's tasks; members hear list_updated (AWTD-1401).
     await afterListUpdated({
@@ -441,6 +443,7 @@ export const DELETE = withAuth<RouteContext>(
     )
     await recordDeletion('list', id, listAudience)
     await invalidateListAudience([...listAudience, ...projectMembers], [])
+    await invalidatePublicListsCache(existingList.privacy, null)
 
     trackEventFromRequest(req, auth.userId, AnalyticsEventType.LIST_DELETED, { listId: id })
 

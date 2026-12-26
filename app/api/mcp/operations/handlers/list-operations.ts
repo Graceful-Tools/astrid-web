@@ -16,6 +16,7 @@ import {
 import { createLogger } from '@/lib/logger'
 import { arePublicListsEnabled } from '@/lib/feature-flags'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
+import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
 import {
   createListWithImageOwnership,
   deleteListWithImageRelease,
@@ -237,6 +238,8 @@ export async function createList(accessToken: string, listData: any, userId: str
     }),
   )
 
+  await invalidatePublicListsCache(null, list.privacy)
+
   // If no imageUrl was provided, assign a consistent default based on the list ID
   if (!list.imageUrl) {
     const { getConsistentDefaultImage } = await import('@/lib/default-images')
@@ -354,6 +357,8 @@ export async function updateList(accessToken: string, listId: string, updates: a
     })
   }
 
+  await invalidatePublicListsCache(list.privacy, updatedList.privacy)
+
   await hydrateSingleListFavorite(updatedList, mcpToken.userId)
   await hydrateSingleListViewPreferences(updatedList, mcpToken.userId)
 
@@ -430,6 +435,7 @@ export async function deleteList(accessToken: string, listId: string, userId: st
     listId,
     client => client.taskList.delete({ where: { id: listId } }),
   )
+  await invalidatePublicListsCache(list.privacy, null)
 
   // Broadcast SSE event for real-time updates
   try {

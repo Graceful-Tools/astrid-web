@@ -16,6 +16,7 @@ import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-event
 import { hydrateListFavorites } from '@/lib/favorites'
 import { hydrateListViewPreferences } from '@/lib/list-view-preferences'
 import { RedisCache } from '@/lib/redis'
+import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { conditionalJson } from '@/lib/conditional-get'
 import { createLogger } from '@/lib/logger'
@@ -338,6 +339,8 @@ export const POST = withAuth(
     } catch (invalidateError) {
       log.error({ err: invalidateError }, 'Failed to invalidate user-lists cache after POST')
     }
+
+    await invalidatePublicListsCache(null, list.privacy)
 
     trackEventFromRequest(req, auth.userId, AnalyticsEventType.LIST_ADDED, { listId: list.id })
 
