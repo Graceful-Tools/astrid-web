@@ -27,6 +27,14 @@ export function keyboardInsetFor(layoutHeight: number, vv: { height: number; off
 }
 
 /**
+ * The keyboard's height right now, for a caller that measures in JavaScript; the stylesheet reads
+ * `--keyboard-inset`. 0 off iPad, where the page itself is resized or pinch zoom shrinks the viewport.
+ */
+export function currentKeyboardInset(win: Window = window): number {
+  return win.visualViewport && isIPadDevice() ? keyboardInsetFor(win.innerHeight, win.visualViewport) : 0
+}
+
+/**
  * The docked details panel shrinks when the keyboard rises, after the focus-time scroll has run,
  * so the focused field (list search, title, subtask) can end up out of sight (ADEV-1201).
  * Scroll it back into view once the inset is known.
