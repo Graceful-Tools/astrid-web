@@ -79,6 +79,6 @@ describe('GET /api/v1/tasks without listId — project lists (AWTD-1643)', () =>
   it('counts with the same clause it pages with, including under updatedSince', async () => {
     await get('?updatedSince=2026-11-01T00:00:00.000Z')
     expect(listBranch(countWhere())).toEqual(listBranch(findWhere()))
-    expect(findWhere().updatedAt).toEqual({ gt: new Date('2026-11-01T00:00:00.000Z') })
+    expect(findWhere().AND[0].OR[0].updatedAt).toEqual({ gt: new Date('2026-11-01T00:00:00.000Z') })
   })
 })
