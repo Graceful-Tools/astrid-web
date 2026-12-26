@@ -2,9 +2,9 @@
 
 import React from "react"
 import { TaskRowContent } from "../../task-row-content"
-import { LazyTaskRowSwipe, LazyTaskOptionsSheet as TaskOptionsSheet, preloadTaskDetail } from "@/components/TaskManager/lazy-panels"
+import { LazyTaskOptionsSheet as TaskOptionsSheet, preloadTaskDetail } from "@/components/TaskManager/lazy-panels"
 import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
-import { taskRowSwipes, type TaskDragCapability } from "@/lib/touch-drag-sort"
+import { type TaskDragCapability } from "@/lib/touch-drag-sort"
 import { boardColumnsFor, resolveColumnMove } from "@/lib/task-status"
 import {
   type BoardRowContext,
@@ -427,12 +427,6 @@ function TaskRowImpl({
           currentListId={currentListId}
           boardStatus={boardStatus}
         />
-        {/* Core's `rowSwipe` answer is asked in the lazy chunk; touch layouts only (ADEV-1089). Last, so
-            its wrapper is never the first sibling the row's `space-x-3` measures the checkbox from:
-            first, it pushed the checkbox right of the header's menu once the chunk loaded (ADEV-1169). */}
-        {taskRowSwipes({ isMobile, dragCapability }) && handleDeleteTask && (
-          <LazyTaskRowSwipe task={task} viewer={effectiveSession?.user} onDelete={handleDeleteTask} />
-        )}
         {opensOptions && (
           <TaskOptionsSheet
             task={task}
