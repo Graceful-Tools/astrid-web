@@ -416,6 +416,11 @@ export function ProjectBoard({
         className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "snap-both snap-proximity scroll-pl-40 scroll-pr-4 overflow-auto"}`}
         data-testid="project-board-scroller"
         data-board-callout-viewport
+        // Lane headers float: they follow the sideways scroll so a list's name stays in view over
+        // the right-most columns (ADEV-1265). Sticky cannot, since a lane is only as wide as the scroller.
+        onScroll={isOneColumn ? undefined : event => {
+          event.currentTarget.style.setProperty("--board-scroll-x", `${event.currentTarget.scrollLeft}px`)
+        }}
       >
         {flatGroup ? (
           <div className={`${isOneColumn ? "flex" : "flex w-full"} flex-col gap-3`} data-testid="project-board-flat">
@@ -496,7 +501,7 @@ export function ProjectBoard({
                 {/* Wide: the phone's layout. The list's name is a thin header above its board, not a column beside it (ADEV-1006). */}
                 {!isOneColumn && (
                   <div
-                    className="flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1"
+                    className="board-lane-header relative z-10 flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1"
                     data-testid={`project-board-row-header-${lane.list.id}`}
                   >
                     {rowLabel(lane)}
