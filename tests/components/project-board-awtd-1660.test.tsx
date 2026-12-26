@@ -200,7 +200,7 @@ describe('ProjectBoard rows (AWTD-1660)', () => {
     expect(header).not.toHaveClass('sticky')
     expect(header.getAttribute('style')).toBeNull()
     expect(row.querySelector('[role="rowheader"]')).toBeNull()
-    expect(header.nextElementSibling).toHaveAttribute('role', 'row')
+    expect(header.nextElementSibling).toHaveClass('board-scroller')
   })
 
   it('AWTD-1675: a cell\'s add box creates the card in that row\'s list and that column\'s status', async () => {

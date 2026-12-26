@@ -142,36 +142,41 @@ describe('ADEV-4 project board design', () => {
     expect(screen.getByTestId('project-board-row-header-ios')).toBeInTheDocument()
   })
 
-  it('ADEV-1265: on desktop the lanes fill the scroller, so headers span it and columns size against it', async () => {
+  it('ADEV-1270: wide, each list is its name above the list board\'s own scroller', async () => {
     renderBoard(false)
-    await screen.findByTestId('project-board-row-web')
-    const lanes = screen.getByTestId('project-board-row-web').parentElement as HTMLElement
-    expect(classesOf(lanes)).toEqual(expect.arrayContaining(['flex', 'w-full']))
-    expect(classesOf(lanes)).not.toContain('inline-flex')
-  })
-
-  it('ADEV-1265: on desktop a lane header floats, staying in view as the board scrolls sideways', async () => {
-    renderBoard(false)
-    await screen.findByTestId('project-board-row-web')
-    const scroller = screen.getByTestId('project-board-scroller')
-    const header = screen.getByTestId('project-board-row-header-web')
-    expect(header).toHaveClass('board-lane-header')
-
-    scroller.scrollLeft = 480
-    fireEvent.scroll(scroller)
-    expect(scroller.style.getPropertyValue('--board-scroll-x')).toBe('480px')
-    // Every lane's header follows, not only the first.
-    expect(screen.getByTestId('project-board-row-header-ios')).toHaveClass('board-lane-header')
-  })
-
-  it('ADEV-1270: on iPad and desktop the board locks to a column and a lane, as the list board does', async () => {
-    renderBoard(false)
-    await screen.findByTestId('project-board-row-web')
+    const row = await screen.findByTestId('project-board-row-web')
+    // One list per screen, name included, and the board stops only on whole lists.
+    expect(classesOf(row)).toEqual(expect.arrayContaining(['snap-start', 'h-full', 'shrink-0']))
     const scroller = classesOf(screen.getByTestId('project-board-scroller'))
-    expect(scroller).toEqual(expect.arrayContaining(['snap-both', 'snap-mandatory', 'scroll-px-4', 'overflow-auto']))
-    expect(scroller).not.toContain('snap-proximity')
-    expect(scroller).not.toContain('scroll-pl-40')
-    // One lane, header included, fills the screen's height.
-    expect(classesOf(screen.getByTestId('project-board-row-web'))).toEqual(expect.arrayContaining(['snap-start', 'h-full']))
+    expect(scroller).toEqual(expect.arrayContaining(['snap-y', 'snap-mandatory', 'overflow-y-auto', 'overflow-x-hidden']))
+    expect(scroller).not.toContain('snap-both')
+
+    // `.board-scroller` is what the shared column widths read (styles/components.css), so without it an
+    // iPad with the sidebar out squeezed in a third column. Every list has its own.
+    for (const id of ['web', 'ios']) {
+      const lane = screen.getByTestId(`project-board-row-${id}`)
+      const board = lane.querySelector('.board-scroller') as HTMLElement
+      expect(board).not.toBeNull()
+      expect(classesOf(board)).toEqual(expect.arrayContaining(['snap-x', 'snap-mandatory', 'overflow-x-auto', 'overflow-y-hidden', 'scroll-px-4']))
+      // The name is above the sideways scroller, so it stays in view at the right-most column (ADEV-1265).
+      const header = screen.getByTestId(`project-board-row-header-${id}`)
+      expect(board).not.toContainElement(header)
+      expect(board.querySelectorAll('.board-column').length).toBeGreaterThan(3)
+    }
+  })
+
+  it('ADEV-1270: a sideways wheel pages the list under the pointer only', async () => {
+    const scrolled: Element[] = []
+    const original = Element.prototype.scrollTo
+    Element.prototype.scrollTo = function (this: Element) { scrolled.push(this) } as typeof original
+    try {
+      renderBoard(false)
+      const row = await screen.findByTestId('project-board-row-ios')
+      const board = row.querySelector('.board-scroller') as HTMLElement
+      fireEvent.wheel(board, { deltaX: 120, deltaY: 0 })
+      expect(scrolled).toEqual([board])
+    } finally {
+      Element.prototype.scrollTo = original
+    }
   })
 })

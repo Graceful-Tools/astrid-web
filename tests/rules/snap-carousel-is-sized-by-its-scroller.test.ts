@@ -44,7 +44,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-const BOARD = join(process.cwd(), 'components/project-status-board.tsx')
+const BOARD = join(process.cwd(), 'components/board-scroller.tsx')
 
 /** A viewport-relative width unit: the thing a carousel item must not use. */
 const VIEWPORT_WIDTH_UNIT = /\bw-\[[^\]]*\b\d*\.?\d*(?:vw|dvw|svw|lvw)\b[^\]]*\]/
@@ -114,7 +114,7 @@ describe('a snap carousel item is sized by its scroller (AWTD-1305)', () => {
     // padding, the first column would rest at a different offset from every
     // other one — off-centre again, by a different route.
     const source = boardSource()
-    const marker = 'data-testid="project-status-board"'
+    const marker = 'data-testid={testId}'
     const scroller = source.slice(source.lastIndexOf('className=', source.indexOf(marker)), source.indexOf(marker))
 
     expect(scroller).toMatch(/\bpx-4\b/)

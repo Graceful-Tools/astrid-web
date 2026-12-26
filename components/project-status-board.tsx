@@ -1,13 +1,13 @@
 "use client"
 
 import { scrollBehavior } from "@/lib/design/reduced-motion"
-import { boardPageTarget, createWheelPager } from "@/lib/board-page-scroll"
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@/lib/touch-timing"
 import React from "react"
 import { useHoldBoardColumnOnFocus } from "@/hooks/use-hold-board-column-on-focus"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { BoardCard } from "@/components/board-card"
 import { BoardColumn } from "@/components/board-column"
+import { BoardScroller } from "@/components/board-scroller"
 import { sortTasksForList } from "@/lib/task-sort"
 import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
 import { sortDoneColumnTasks } from "@/lib/board-done-column"
@@ -138,36 +138,6 @@ export function ProjectStatusBoard({
   }, [isOneColumn, projectId, hasColumns])
 
   useHoldBoardColumnOnFocus(scrollRef, isOneColumn, hasColumns)
-
-  // Wide layouts page: a horizontal wheel or trackpad swipe slides to the next
-  // set of columns and snaps, instead of scrolling gradually (ADEV-287).
-  // Inertia keeps firing wheel events, so one swipe is one page: further events
-  // are swallowed until the stream goes quiet.
-  React.useEffect(() => {
-    const container = scrollRef.current
-    if (isOneColumn || !container) return
-    const shouldPage = createWheelPager()
-    const onWheel = (event: WheelEvent) => {
-      if (Math.abs(event.deltaX) <= Math.abs(event.deltaY) || event.deltaX === 0) return
-      event.preventDefault()
-      if (!shouldPage(event.timeStamp, event.deltaX)) return
-      const origin = container.getBoundingClientRect().left - container.scrollLeft
-      const columnLefts = Array.from(container.querySelectorAll<HTMLElement>(".board-column"))
-        .map((column) => column.getBoundingClientRect().left - origin - 16)
-      container.scrollTo({
-        left: boardPageTarget({
-          columnLefts: columnLefts.map((left) => Math.max(0, left)),
-          scrollLeft: container.scrollLeft,
-          clientWidth: container.clientWidth,
-          direction: event.deltaX > 0 ? 1 : -1,
-          maxScroll: container.scrollWidth - container.clientWidth,
-        }),
-        behavior: scrollBehavior(),
-      })
-    }
-    container.addEventListener("wheel", onWheel, { passive: false })
-    return () => container.removeEventListener("wheel", onWheel)
-  }, [isOneColumn, projectId, hasColumns])
 
   const boardTasks = React.useMemo(() => {
     if (!projectId) return []
@@ -367,27 +337,7 @@ export function ProjectStatusBoard({
   return (
     <div className="flex h-full flex-col">
       {/* Board status management lives in the list-settings "Statuses" tab. */}
-      <div
-        ref={scrollRef}
-        className={`board-scroller flex-1 min-h-0 overflow-x-auto overflow-y-hidden scrollbar-hide ${
-          // The phone's column meets the page header's edges, 8 below it, and ends at the screen's foot, as the iPhone app's does.
-          isOneColumn ? "px-2 pb-2 pt-2 scroll-px-2" : "px-4 pb-6 pt-4 scroll-px-4"
-        } snap-x snap-mandatory overscroll-x-contain`}
-        data-testid="project-status-board"
-        data-board-callout-viewport
-      >
-        {/*
-          One-column (mobile) is a snap carousel, and its columns are sized from
-          the SCROLLER, never from the viewport (AWTD-1305). `min-w-max` plus a
-          `calc(100vw - 2rem)` column made the column's width a promise about
-          the viewport that only held while the board happened to span it — and
-          a column wider than the snapport is, per the scroll-snap spec, a snap
-          area the scrollport can sit anywhere inside. The board then rests
-          off-centre, by exactly the overflow. Letting the row stay at the
-          scroller's width and each column fill it makes area and snapport equal
-          whatever the shell does.
-        */}
-        <div className={`board-row flex h-full ${isOneColumn ? "" : "w-full"}`}>
+      <BoardScroller scrollRef={scrollRef} isOneColumn={isOneColumn} testId="project-status-board">
         {columns.map((column, columnIndex) => {
           const isDoneColumn = column.kind === 'done'
           const inColumn = boardTasks.filter(task =>
@@ -459,8 +409,7 @@ export function ProjectStatusBoard({
             />
           )
         })}
-        </div>
-      </div>
+      </BoardScroller>
 
       {/* The leading control on a card opens this instead of completing the
           task (AWTD-877, ADEV-977; the project layout that also opened

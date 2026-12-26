@@ -285,6 +285,61 @@ test.describe('choosing a list', () => {
   })
 })
 
+test.describe('the project board is each list\'s own board', () => {
+  // Jon, 2026-12-26: "Column width isn't matched to the list board… It should just reuse it. It also
+  // snaps separately to the list name block from the board when swiping vertically."
+  test('same column widths, sideways snap and one list per screen as the list board (ADEV-1270)', async ({ page, request }, testInfo) => {
+    test.skip(testInfo.project.name === 'surface-matrix-phone', 'a phone shows one column on both boards')
+    const s = await seed(request, 'project-board')
+    const second = await freshList(request, 'Matrix second lane')
+    const joined = await request.put(`/api/v1/lists/${second.id}`, { data: { projectId: s.projectId } })
+    expect(joined.ok(), await joined.text()).toBeTruthy()
+
+    // The list board first: it is the reference.
+    await open(page, { ...s, surface: 'list-board' })
+    const measure = (selector: string) => page.locator(selector).evaluateAll(columns =>
+      columns.map(column => {
+        const box = column.getBoundingClientRect()
+        return { left: Math.round(box.left), width: Math.round(box.width) }
+      }))
+    await expect(page.getByTestId('project-status-board')).toBeVisible()
+    const reference = await measure('[data-testid="project-status-board"] .board-column')
+    expect(reference.length).toBeGreaterThan(3)
+
+    await open(page, s)
+    const lane = page.getByTestId(`project-board-row-${s.listId}`)
+    await expect(lane).toBeVisible()
+    await expect(page.getByTestId(`project-board-row-${second.id}`)).toBeAttached()
+    expect(await measure(`[data-testid="project-board-row-${s.listId}"] .board-column`)).toEqual(reference)
+
+    // The list's name stays put while its columns go by.
+    const header = page.getByTestId(`project-board-row-header-${s.listId}`)
+    const headerBefore = (await header.boundingBox())!
+    const columns = lane.locator('.board-column')
+    await columns.last().evaluate(el => el.scrollIntoView({ inline: 'end', block: 'nearest', behavior: 'instant' }))
+    await expect(columns.last()).toBeInViewport({ ratio: 0.9 })
+    const headerAfter = (await header.boundingBox())!
+    expect(Math.abs(headerAfter.x - headerBefore.x)).toBeLessThanOrEqual(1)
+    expect(Math.abs(headerAfter.y - headerBefore.y)).toBeLessThanOrEqual(1)
+
+    // A small push up or down settles on a whole list, name included, and never on the columns alone.
+    const scroller = page.getByTestId('project-board-scroller')
+    for (const nudge of [40, 80, 200]) {
+      await scroller.evaluate(el => el.scrollTo({ top: 0, behavior: 'instant' }))
+      await scroller.evaluate((el, top) => el.scrollBy({ top, behavior: 'instant' }), nudge)
+      await expect.poll(() => scroller.evaluate(el => {
+        const top = el.getBoundingClientRect().top
+        return Math.min(...Array.from(el.querySelectorAll('[data-testid^="project-board-row-header-"]'))
+          .map(name => Math.abs(name.getBoundingClientRect().top - top)))
+      }), { message: `after a ${nudge}px push a list's name is at the top` }).toBeLessThanOrEqual(1)
+    }
+    // One list fills the screen: the next one starts where it ends.
+    const laneBox = (await lane.boundingBox())!
+    const scrollerBox = (await scroller.boundingBox())!
+    expect(Math.abs(laneBox.height - scrollerBox.height)).toBeLessThanOrEqual(1)
+  })
+})
+
 test.describe('panes and settings', () => {
   test('the messages pane hides and shows where the layout offers it (ADEV-966)', async ({ page, request }) => {
     const s = await seed(request, 'list')
