@@ -107,6 +107,9 @@ worktree. It falls back to `copilot -p` when the SDK cannot start. Add a package
 subpackage with `npm run deps:add -- <name>@<version> --cwd packages/astrid-sdk`. Details:
 [packages/astrid-sdk/README.md](../packages/astrid-sdk/README.md).
 
+Cloud runs name their model in full on every `claude -p` (`claude-opus-5-6`, Jon 2026-12-26), and the
+pinned CLI must know it: raise both together (`tests/rules/cloud-claude-model-adev-1272.test.ts`).
+
 An `agent-run.yml` run fails unless the agent's last line is `RESULT: OK` or `RESULT: SKIPPED` (see `.github/agent-run-prompt.md`).
 
 ### Due-first queue selection (opt-in)

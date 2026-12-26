@@ -419,8 +419,8 @@ jobs:
         env:
           CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
         run: |
-          npm install --global @anthropic-ai/claude-code@2.1.306
-          if OUT=$(claude -p "Reply with the single word OK." --max-turns 1 2>&1); then
+          npm install --global @anthropic-ai/claude-code@2.1.358
+          if OUT=$(claude -p --model claude-opus-5-6 "Reply with the single word OK." --max-turns 1 2>&1); then
             echo "ok=true" >> "${GITHUB_OUTPUT}"
             echo "Claude Code token accepted"
           elif printf '%s' "${OUT}" | grep -qiE "hit your (weekly |daily |usage |5-hour |session )?limit"; then
@@ -604,7 +604,7 @@ jobs:
             ASTRID_CLAIMED_TASK="${ASTRID_TASK_ID:-${ASTRID_CLAIMED_TASK:-}}"
             CORE_DIRS=()
             if [ -n "${ASTRID_CORE_DIR:-}" ]; then CORE_DIRS=(--add-dir "${ASTRID_CORE_DIR}"); fi
-            claude -p "$(cat .github/agent-run-prompt.md; printf '\n\n**This run (set by the runner):** ASTRID_CORE_PUSH=%s. 1 means you can push to astrid-core, so a `[core]` task is yours to do; 0 means take a web task. ASTRID_CLAIMED_TASK=%s. A task id means the runner already claimed that task for you (Doing, assigned to you): work it and do not run a claim script; empty means you are slot 1 and claim in the session.\n' "${ASTRID_CORE_PUSH:-0}" "${ASTRID_CLAIMED_TASK:-}")" \
+            claude -p --model claude-opus-5-6 "$(cat .github/agent-run-prompt.md; printf '\n\n**This run (set by the runner):** ASTRID_CORE_PUSH=%s. 1 means you can push to astrid-core, so a `[core]` task is yours to do; 0 means take a web task. ASTRID_CLAIMED_TASK=%s. A task id means the runner already claimed that task for you (Doing, assigned to you): work it and do not run a claim script; empty means you are slot 1 and claim in the session.\n' "${ASTRID_CORE_PUSH:-0}" "${ASTRID_CLAIMED_TASK:-}")" \
               --mcp-config "${RUNNER_TEMP}/astrid-mcp.json" --strict-mcp-config \
               "${CORE_DIRS[@]}" \
               --permission-mode acceptEdits \
