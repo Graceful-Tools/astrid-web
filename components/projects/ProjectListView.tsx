@@ -47,7 +47,6 @@ interface ProjectListViewProps {
   onUpdateTask: (task: Task) => void
   onCopyTask?: (taskId: string, targetListId?: string, includeComments?: boolean) => Promise<void>
   /** What a full swipe on a row performs (ADEV-1089); absent, the rows have no swipe. */
-  onDeleteTask?: (taskId: string) => void | Promise<void>
   onCreateTask: (title: string, options?: CreateTaskOptions) => Promise<string | null>
 }
 
@@ -73,7 +72,6 @@ export function ProjectListView({
   onOpenTask,
   onUpdateTask,
   onCopyTask,
-  onDeleteTask,
   onCreateTask,
 }: ProjectListViewProps) {
   const byId = React.useMemo(() => new Map(tasks.map(task => [task.id, task])), [tasks])
@@ -107,7 +105,6 @@ export function ProjectListView({
     handleTaskDragLeaveTask: noop,
     handleTaskDragEnd: noop,
     handleUpdateTask: onUpdateTask,
-    handleDeleteTask: onDeleteTask,
   })
 
   // Where the bar stands is core's `placement` (ADEV-1157): a tablet's `columnFooter` is below the list.

@@ -269,7 +269,7 @@
           },
           "layout": "oneColumn",
           "placeholder": {
-            "key": "tasks.addNewTask",
+            "key": "tasks.addTaskPlaceholder",
             "listName": null
           },
           "placement": "inline",

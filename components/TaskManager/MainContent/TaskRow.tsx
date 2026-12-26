@@ -45,8 +45,6 @@ export type TaskRowControllerSlice = Pick<
   | 'handleTaskDragEnd'
   | 'handleUpdateTask'
 > & {
-  /** What a full swipe on the row performs. Absent, the row has no swipe (ADEV-1089). */
-  handleDeleteTask?: (taskId: string) => void | Promise<void>
 }
 
 export interface TaskRowProps {
@@ -143,7 +141,6 @@ function TaskRowImpl({
     handleTaskDragLeaveTask: onDragLeaveTask,
     handleTaskDragEnd: onDragEnd,
     handleUpdateTask,
-    handleDeleteTask,
   } = controller
   const currentUserId = effectiveSession?.user?.id
   const isDragging = activeDragTaskId === task.id

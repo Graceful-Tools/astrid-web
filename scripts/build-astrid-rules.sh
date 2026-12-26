@@ -41,8 +41,8 @@
 #                             tests/lib/core-rules-list-settings-adev-536.test.ts)
 #   fixtures/composer.json    (core-owned, ADEV-943; what the add-task composer shows and does on a
 #                             surface; tests/lib/core-rules-composer-adev-950.test.ts)
-#   fixtures/row-swipe.json   (core-owned, ADEV-1100; a task row's one trailing Delete swipe;
-#                             tests/lib/core-rules-row-swipe-adev-1089.test.ts)
+#   fixtures/row-swipe.json   (core-owned, ADEV-1100; no task row offers a swipe, ADEV-1262;
+#                             web has no caller, ADEV-1264)
 #   fixtures/list-opening.json (core-owned, ADEV-1240; which view a chosen list opens in;
 #                             tests/lib/core-rules-list-opening-adev-1240.test.ts)
 #   fixtures/comment-attach-menu.json (core-owned, ADEV-755; the comment bar's attach menu entries;
