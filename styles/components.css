@@ -586,6 +586,16 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   gap: var(--board-column-gap);
 }
 
+/* The project board scrolls both ways: a lane (header and columns) locks vertically, a column locks
+   sideways. A column that also snapped vertically would pull the lane's header out of view
+   (ADEV-1270). */
+.board-lane-snap {
+  scroll-snap-align: start none;
+}
+.board-snap-inline .board-column {
+  scroll-snap-align: none start;
+}
+
 .board-column-header {
   padding: var(--board-column-header-padding-top) var(--board-column-header-padding-x)
     var(--board-column-header-padding-bottom);

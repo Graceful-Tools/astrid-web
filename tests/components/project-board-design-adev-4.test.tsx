@@ -168,10 +168,11 @@ describe('ADEV-4 project board design', () => {
     renderBoard(false)
     await screen.findByTestId('project-board-row-web')
     const scroller = classesOf(screen.getByTestId('project-board-scroller'))
-    expect(scroller).toEqual(expect.arrayContaining(['snap-both', 'snap-mandatory', 'scroll-px-4', 'overflow-auto']))
+    expect(scroller).toEqual(expect.arrayContaining(['board-scroller', 'board-snap-inline', 'snap-both', 'snap-mandatory', 'scroll-px-4', 'overflow-auto']))
     expect(scroller).not.toContain('snap-proximity')
     expect(scroller).not.toContain('scroll-pl-40')
-    // One lane, header included, fills the screen's height.
-    expect(classesOf(screen.getByTestId('project-board-row-web'))).toEqual(expect.arrayContaining(['snap-start', 'h-full']))
+    // One lane, header included, fills the screen's height and is the only vertical snap point
+    // (columns snap sideways only), so the list's name never snaps apart from its board.
+    expect(classesOf(screen.getByTestId('project-board-row-web'))).toEqual(expect.arrayContaining(['board-lane-snap', 'h-full']))
   })
 })

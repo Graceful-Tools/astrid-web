@@ -413,7 +413,7 @@ export function ProjectBoard({
 
       {mode === "board" && (
       <div
-        className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "snap-both snap-mandatory scroll-px-4 overflow-auto"}`}
+        className={`flex-1 min-h-0 p-4 pt-0 ${isOneColumn ? "snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain" : "board-scroller board-snap-inline snap-both snap-mandatory scroll-px-4 overflow-auto"}`}
         data-testid="project-board-scroller"
         data-board-callout-viewport
         // Lane headers float: they follow the sideways scroll so a list's name stays in view over
@@ -497,7 +497,7 @@ export function ProjectBoard({
           <div className={`${isOneColumn ? "flex h-full" : "flex h-full w-full"} flex-col gap-3`}>
             {lanes.map(lane => (
               // On a phone each row is one screen tall and snaps, as on iPad (ADEV-922).
-              <div key={lane.list.id} className={`flex flex-col gap-2 snap-start ${isOneColumn ? "h-full shrink-0" : "h-full min-h-96 shrink-0"}`} data-testid={`project-board-row-${lane.list.id}`}>
+              <div key={lane.list.id} className={`flex flex-col gap-2 ${isOneColumn ? "snap-start h-full shrink-0" : "board-lane-snap h-full min-h-96 shrink-0"}`} data-testid={`project-board-row-${lane.list.id}`}>
                 {/* Wide: the phone's layout. The list's name is a thin header above its board, not a column beside it (ADEV-1006). */}
                 {!isOneColumn && (
                   <div
