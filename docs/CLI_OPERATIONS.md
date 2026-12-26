@@ -348,8 +348,9 @@ gh workflow run production-deployment.yml --ref main \
 gh run watch "$(gh run list --workflow=production-deployment.yml --limit 1 \
   --json databaseId --jq '.[0].databaseId')" --exit-status
 scripts/verify-deployed-sha.sh "$(git rev-parse HEAD)"   # what production is actually serving
-# If working a task: mark it complete — AFTER the line above passes
-npx tsx scripts/complete-task-with-workflow.ts <taskId>
+# If working a task: comment `Live in production at <sha>` — AFTER the line above passes —
+# and leave it in Testing. Only a person completes it (docs/FIXALL_WORKFLOW.md → Work on main
+# moves to Testing); an agent completes only a repeating task or one closed as not done.
 ```
 
 Dispatching the workflow is preferred over `./scripts/deploy-preview.sh --production`: the
@@ -479,7 +480,7 @@ implementation, not before. Follow the per-task coding workflow in
 [ASTRID.md](../ASTRID.md) (strategy comment → RED-GREEN TDD → verify → fix-summary comment).
 
 **Task scripts:** `get-astrid-tasks.ts` (pull), `analyze-task.ts <id>` (analyze),
-`add-task-comment.ts <id> "..."` (comment), `complete-task-with-workflow.ts <id>` (complete).
+`add-task-comment.ts <id> "..."` (comment). Finished work stays in Testing for a person to complete.
 
 For autonomous `/fixall`, use the single portable definition in
 [`.claude/commands/fixall.md`](../.claude/commands/fixall.md). A loop reads its work from

@@ -19,6 +19,7 @@
 import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { CEILING_KIB } from '@/scripts/lib/route-bundle-budget'
 
 const SCRIPT = readFileSync(join(process.cwd(), 'scripts/measure-api-latency.ts'), 'utf8')
 const DOC = readFileSync(join(process.cwd(), 'docs/PERFORMANCE_BUDGETS.md'), 'utf8')
@@ -44,6 +45,13 @@ describe('the budget document and the script that measures it agree', () => {
     const inDoc = DOC.match(/<=\s*(\d+)\s*KiB\s*\*\*on the wire\*\*/)
 
     expect(inScript?.[1]).toBe(inDoc?.[1])
+  })
+
+  it('states the bundle ratchet as CEILING_KIB (ADEV-1259)', () => {
+    const inDoc = DOC.match(/ratchet at (\d+) KiB/)
+
+    expect(inDoc?.[1], 'docs/PERFORMANCE_BUDGETS.md must state the bundle ratchet').toBeDefined()
+    expect(Number(inDoc?.[1]), 'the bundle ratchet differs between the document and CEILING_KIB').toBe(CEILING_KIB)
   })
 
   it('keeps the regression gate measured on the lean read', () => {
