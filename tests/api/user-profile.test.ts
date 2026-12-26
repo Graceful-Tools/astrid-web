@@ -183,9 +183,7 @@ describe('User Profile API', () => {
             OR: expect.arrayContaining([
               expect.objectContaining({
                 lists: {
-                  some: {
-                    privacy: 'PUBLIC',
-                  },
+                  some: expect.objectContaining({ privacy: 'PUBLIC' }),
                 },
               }),
             ]),
@@ -236,9 +234,7 @@ describe('User Profile API', () => {
             OR: expect.arrayContaining([
               expect.objectContaining({
                 lists: {
-                  some: {
-                    privacy: 'PUBLIC',
-                  },
+                  some: expect.objectContaining({ privacy: 'PUBLIC' }),
                 },
               }),
             ]),
@@ -267,9 +263,7 @@ describe('User Profile API', () => {
             OR: expect.arrayContaining([
               expect.objectContaining({
                 lists: {
-                  some: {
-                    privacy: 'PUBLIC',
-                  },
+                  some: expect.objectContaining({ privacy: 'PUBLIC' }),
                 },
               }),
             ]),
@@ -297,9 +291,7 @@ describe('User Profile API', () => {
             OR: expect.arrayContaining([
               expect.objectContaining({
                 lists: {
-                  some: {
-                    privacy: 'PUBLIC',
-                  },
+                  some: expect.objectContaining({ privacy: 'PUBLIC' }),
                 },
               }),
             ]),

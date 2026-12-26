@@ -22,6 +22,7 @@ import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { normalizeStoredAgentMailbox } from './oauth/agent-consent'
 import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
+import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { explicitTokenScopes, tokenScopeEnforced } from '@/lib/token-scope-enforcement'
 
 const log = createLogger('api-auth-middleware')
@@ -427,7 +428,7 @@ export async function requireTaskAccess(
  * so `GET /api/v1/tasks/:id`. Exported for the batch existence check
  * (AWTD-1515), which must call a task missing exactly when that GET refuses it.
  */
-export function taskReadAccessWhere(userId: string) {
+export function taskReadAccessWhere(userId: string, publicWhere: Record<string, unknown>) {
   return {
     OR: [
       ...taskMembershipBranches(userId),
@@ -439,7 +440,7 @@ export function taskReadAccessWhere(userId: string) {
       // not mean seeing every task carrying it. Since the write branch above
       // took in the project and status-list routes too, PUBLIC is the one
       // thing this adds, and it stays READ only.
-      { lists: { some: listTasksByIdWhere(userId) } },
+      { lists: { some: listTasksByIdWhere(userId, publicWhere) } },
     ],
   }
 }
@@ -458,7 +459,7 @@ export async function requireTaskReadAccess(
   taskId: string
 ): Promise<void> {
   const task = await prisma.task.findFirst({
-    where: { id: taskId, ...taskReadAccessWhere(userId) },
+    where: { id: taskId, ...taskReadAccessWhere(userId, await getVisiblePublicWhere(userId)) },
   })
 
   if (!task) {

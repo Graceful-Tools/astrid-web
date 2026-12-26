@@ -237,10 +237,7 @@ export async function updateTask(accessToken: string, taskId: string, updates: a
                 { ownerId: mcpToken.userId },
                 { listMembers: { some: { userId: mcpToken.userId } } },
                 // Collaborative public lists: task creator can edit their own tasks
-                {
-                  privacy: 'PUBLIC',
-                  publicListType: 'collaborative'
-                }
+                { ...(await getVisiblePublicWhere(mcpToken.userId)), publicListType: 'collaborative' }
               ]
             }
           }
@@ -447,11 +444,9 @@ export async function getTaskDetails(accessToken: string, taskId: string, userId
           creatorId: mcpToken.userId
         },
         {
-          // Allow access to tasks in PUBLIC lists
+          // Allow access to tasks in PUBLIC lists the caller may see (ADEV-1256)
           lists: {
-            some: {
-              privacy: 'PUBLIC'
-            }
+            some: await getVisiblePublicWhere(mcpToken.userId)
           }
         }
       ]

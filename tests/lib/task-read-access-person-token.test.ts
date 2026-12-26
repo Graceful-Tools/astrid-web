@@ -15,7 +15,7 @@ describe('AWTD-1642 task-detail read access for a person-owned token', () => {
   })
 
   it('is decided by membership alone — no AI-agent flag anywhere in the rule', () => {
-    const where = JSON.stringify(taskReadAccessWhere('person-1'))
+    const where = JSON.stringify(taskReadAccessWhere('person-1', { privacy: 'PUBLIC' }))
     expect(where).not.toContain('isAIAgent')
     expect(where).toContain('"ownerId":"person-1"')
     expect(where).toContain('"assigneeId":"person-1"')

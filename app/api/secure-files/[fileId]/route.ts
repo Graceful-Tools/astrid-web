@@ -8,8 +8,13 @@ import { createLogger } from '@/lib/logger'
 import { hasExplicitListRole } from "@/lib/list-permissions"
 import { authenticateAPI, hasApiTokenCredential } from "@/lib/api-auth-middleware"
 import { hasRequiredScopes } from "@/lib/oauth/oauth-scopes"
+import { getUserInstallationIds } from "@/lib/public-list-org-access"
+import { canSeePublicList } from "@/lib/public-list-org-scope"
 
 const log = createLogger('secure-files.[fileId]')
+
+/** The organization a list's project belongs to, for the public-list read rule (ADEV-886). */
+const ORG_SCOPE_SELECT = { select: { githubInstallationId: true } } as const
 
 
 // Helper to get session from either JWT (web) or database (mobile)
@@ -130,6 +135,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
           include: {
             lists: {
               include: {
+                project: ORG_SCOPE_SELECT,
                 owner: true,
                 listMembers: {
                   include: {
@@ -142,6 +148,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
         },
         list: {
           include: {
+            project: ORG_SCOPE_SELECT,
             owner: true,
             listMembers: {
               include: {
@@ -156,6 +163,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
               include: {
                 lists: {
                   include: {
+                    project: ORG_SCOPE_SELECT,
                     owner: true,
                     listMembers: {
                       include: {
@@ -174,6 +182,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
               include: {
                 list: {
                   include: {
+                    project: ORG_SCOPE_SELECT,
                     listMembers: true
                   }
                 }
@@ -191,6 +200,11 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
     // Permission checks - use same logic as task details route
     let hasAccess = false
 
+    // A public list reads only for people inside its organization (ADEV-886, ADEV-1256).
+    const installationIds = await getUserInstallationIds(session.user.id)
+    const isVisiblePublic = (list: { privacy: string; project?: { githubInstallationId: number | null } | null }) =>
+      list.privacy === 'PUBLIC' && canSeePublicList(list, installationIds)
+
     // Check if user is the uploader
     if (secureFile.uploadedBy === session.user.id) {
       hasAccess = true
@@ -205,7 +219,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
         task.creatorId === session.user.id ||
         task.lists.some((list) => hasListAccess(list, session.user.id)) ||
         // Allow viewing files on public lists (both copy-only and collaborative)
-        task.lists.some((list) => list.privacy === 'PUBLIC')
+        task.lists.some(isVisiblePublic)
 
       if (canView) {
         hasAccess = true
@@ -214,7 +228,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
 
     if (!hasAccess && secureFile.listId && secureFile.list) {
       // Check list access using standard hasListAccess function
-      if (hasListAccess(secureFile.list, session.user.id) || secureFile.list.privacy === 'PUBLIC') {
+      if (hasListAccess(secureFile.list, session.user.id) || isVisiblePublic(secureFile.list)) {
         hasAccess = true
       }
     }
@@ -234,7 +248,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
           task.creatorId === session.user.id ||
           task.lists.some((list) => hasListAccess(list, session.user.id)) ||
           // Allow viewing files on public lists (both copy-only and collaborative)
-          task.lists.some((list) => list.privacy === 'PUBLIC')
+          task.lists.some(isVisiblePublic)
 
         if (canView) {
           hasAccess = true
@@ -252,7 +266,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
       if (!hasAccess && chatMessage.channel?.list) {
         const list = chatMessage.channel.list
         // Owner/admin/member, or any public list (task e2803305).
-        if (hasExplicitListRole({ id: session.user.id }, list as never) || list.privacy === 'PUBLIC') {
+        if (hasExplicitListRole({ id: session.user.id }, list as never) || isVisiblePublic(list)) {
           hasAccess = true
         }
       }

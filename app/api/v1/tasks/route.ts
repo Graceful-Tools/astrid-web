@@ -22,6 +22,7 @@ import { shapeV1ListPageTask, v1TaskListSelect, v1TaskPageMeta } from '@/lib/tas
 import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
 import { withTaskRemote } from '@/lib/backends/task-remote'
 import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
+import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import {
   decodeTaskCursor,
   encodeTaskCursor,
@@ -141,7 +142,10 @@ export const GET = withAuth(
       // membership counts, as it does for GET /api/v1/lists/:id (AWTD-1519);
       // the derived label branch does not, since it would hand over tasks
       // from other boards that share the label (listTasksByIdWhere).
-      where.lists = { some: { id: listId, ...listTasksByIdWhere(auth.userId) } }
+      // A public list in an organization's project reads only for that organization (ADEV-1256).
+      where.lists = {
+        some: { id: listId, ...listTasksByIdWhere(auth.userId, await getVisiblePublicWhere(auth.userId)) },
+      }
     } else {
       // No listId: the caller's own tasks. Public lists are deliberately NOT
       // OR-ed in (AWTD-1451): that made this read, and its count, scan every

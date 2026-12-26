@@ -18,6 +18,8 @@ import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-event
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
 import { createLogger } from '@/lib/logger'
+import { getUserInstallationIds } from '@/lib/public-list-org-access'
+import { canSeePublicList } from '@/lib/public-list-org-scope'
 import { userCanAccessTask } from "@/services/task.service"
 import { createCommentWithSideEffects } from "@/services/comment.service"
 import { TASK_COMMENTS_LIST_LIMIT } from "@/lib/task-query-utils"
@@ -30,6 +32,8 @@ const listSelection = {
   ownerId: true,
   privacy: true,
   publicListType: true,
+  // The organization a public list belongs to (ADEV-886): who may read it.
+  project: { select: { githubInstallationId: true } },
   createdAt: true,
   updatedAt: true,
   owner: {
@@ -69,13 +73,19 @@ function userHasStandardTaskAccess(task: any, userId: string): boolean {
   return userCanAccessTask(task, userId)
 }
 
-function taskIsInPublicList(task: any): boolean {
-  return (task.lists || []).some((list: any) => list.privacy === 'PUBLIC')
+/** A public list the caller may see: personal, or inside one of their organizations (ADEV-1256). */
+function taskIsInPublicList(task: any, installationIds: number[]): boolean {
+  return (task.lists || []).some(
+    (list: any) => list.privacy === 'PUBLIC' && canSeePublicList(list, installationIds)
+  )
 }
 
-function taskIsInCollaborativePublicList(task: any): boolean {
+function taskIsInCollaborativePublicList(task: any, installationIds: number[]): boolean {
   return (task.lists || []).some(
-    (list: any) => list.privacy === 'PUBLIC' && list.publicListType === 'collaborative'
+    (list: any) =>
+      list.privacy === 'PUBLIC' &&
+      list.publicListType === 'collaborative' &&
+      canSeePublicList(list, installationIds)
   )
 }
 
@@ -109,7 +119,7 @@ export const GET = withAuth<RouteContext>(
     }
 
     const hasStandardAccess = userHasStandardTaskAccess(task, auth.userId)
-    const isPublicTask = taskIsInPublicList(task)
+    const isPublicTask = taskIsInPublicList(task, await getUserInstallationIds(auth.userId))
 
     if (!hasStandardAccess && !isPublicTask) {
       return NextResponse.json(
@@ -255,7 +265,10 @@ export const POST = withAuth<RouteContext>(
     }
 
     const hasStandardAccess = userHasStandardTaskAccess(task, auth.userId)
-    const isCollaborativePublic = taskIsInCollaborativePublicList(task)
+    const isCollaborativePublic = taskIsInCollaborativePublicList(
+      task,
+      await getUserInstallationIds(auth.userId)
+    )
 
     if (!hasStandardAccess && !isCollaborativePublic) {
       return NextResponse.json(

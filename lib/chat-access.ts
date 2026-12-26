@@ -5,6 +5,8 @@
 import { parseVirtualChatKey } from '@/lib/chat-channel-eligibility'
 import { prisma } from '@/lib/prisma'
 import { hasExplicitListRole } from "@/lib/list-permissions"
+import { getUserInstallationIds } from '@/lib/public-list-org-access'
+import { canSeePublicList } from '@/lib/public-list-org-scope'
 
 /**
  * Check if a user can access a chat channel.
@@ -21,6 +23,7 @@ export async function canAccessChatChannel(
       list: {
         include: {
           listMembers: true,
+          project: { select: { githubInstallationId: true } },
         },
       },
     },
@@ -39,7 +42,14 @@ export async function canAccessChatChannel(
     // Owner/admin/member via the canonical lookup (task e2803305).
     if (hasExplicitListRole({ id: userId }, channel.list as never)) return true
     // Public collaborative lists allow access
-    if (channel.list.privacy === 'PUBLIC' && channel.list.publicListType === 'collaborative') return true
+    // ...inside the list's organization when it has one (ADEV-1256).
+    if (
+      channel.list.privacy === 'PUBLIC' &&
+      channel.list.publicListType === 'collaborative' &&
+      canSeePublicList(channel.list, await getUserInstallationIds(userId))
+    ) {
+      return true
+    }
     return false
   }
 
