@@ -31,8 +31,8 @@ const list = (id: string, createdAt: Date | string) => ({
 }) as unknown as TaskList
 
 // The older list has the later id, so id order and age disagree. One date is a string, as the API sends it.
-const older = list('zeta', '2026-01-01T00:00:00.000Z')
-const newer = list('alpha', new Date('2026-02-01T00:00:00.000Z'))
+const older = list('zeta', new Date(1000).toISOString())
+const newer = list('alpha', new Date(2000))
 
 const board = (lists: TaskList[]) => (
   <ProjectBoard
@@ -64,7 +64,7 @@ describe('ADEV-1277: the lists of a project have one order', () => {
   })
 
   it('oldest first, then by id, whatever order they arrive in', () => {
-    const twin = list('beta', '2026-02-01T00:00:00.000Z')
+    const twin = list('beta', new Date(2000).toISOString())
     for (const lists of [[newer, older, twin], [twin, newer, older], [older, twin, newer]]) {
       expect(defaultBoardRowListIds('p1', lists)).toEqual(['zeta', 'alpha', 'beta'])
     }

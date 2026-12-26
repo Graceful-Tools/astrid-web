@@ -49,7 +49,7 @@ function task(id: string, listIds: string[], overrides: Partial<Task> & { status
 
 const lists = [
   // The older list, so it is drawn first (ADEV-1277).
-  list('web', { projectId: 'p1', name: 'Web', createdAt: new Date('2025-12-01') }),
+  list('web', { projectId: 'p1', name: 'Web', createdAt: new Date(0) }),
   list('ios', { projectId: 'p1', name: 'iOS' }),
   list('status-row', { projectId: 'p1', listType: 'status' }),
   list('label', { projectId: 'p1', listType: 'label' } as unknown as Partial<TaskList>),
