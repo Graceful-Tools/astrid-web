@@ -103,6 +103,28 @@ describe('ADEV-825: the board callout stays on screen when the iPad keyboard ope
     expect(box.bottom).toBe(312 - 8)
   })
 
+  it('ADEV-1276: when the keyboard only covers the page, the callout ends above it and grows back after', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X)')
+    const vv = Object.assign(new EventTarget(), { height: 734, offsetTop: 0 })
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: vv })
+    try {
+      const card = mountBoard({ left: 664, top: 286, width: 300, height: 76 }, 104.5)
+      render(<BoardTaskCallout taskId="task-1" anchor={card} onClose={vi.fn()} paneProps={{} as never} />)
+      const callout = document.querySelector('[data-board-task-callout]') as HTMLElement
+      expect(drawn(callout).bottom).toBe(734 - 8)
+
+      vv.height = 334
+      act(() => { vv.dispatchEvent(new Event('resize')) })
+      expect(drawn(callout)).toEqual({ top: 112.5, bottom: 334 - 8 })
+
+      vv.height = 734
+      act(() => { vv.dispatchEvent(new Event('resize')) })
+      expect(drawn(callout).bottom).toBe(734 - 8)
+    } finally {
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: undefined })
+    }
+  })
+
   it('with no keyboard there is no offset to take out: top is the placed top', () => {
     const card = mountBoard({ left: 664, top: 286, width: 300, height: 76 }, 104.5)
     render(<BoardTaskCallout taskId="task-1" anchor={card} onClose={vi.fn()} paneProps={{} as never} />)

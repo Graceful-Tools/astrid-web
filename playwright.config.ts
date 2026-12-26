@@ -37,6 +37,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'lists',
   'tasks',
   'ipad-landscape-list-editor',
+  'ipad-details-height-and-keyboard',
   'empty-state',
   'shortcodes',
   'task-completion-deleted-list',

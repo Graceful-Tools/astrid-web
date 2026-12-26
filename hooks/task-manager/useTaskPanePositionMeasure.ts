@@ -39,11 +39,15 @@ export function useTaskPanePositionMeasure({
   useEffect(() => {
     const calculatePosition = () => {
       if (taskManagerRef.current && open && !is1Column) {
+        const mainRect = taskManagerRef.current.getBoundingClientRect()
         // The window width keeps the panel on screen when messages is hidden (AWTD-1205).
         setTaskPanePosition({
-          left: taskPaneLeftOffsetFromMainRect(taskManagerRef.current.getBoundingClientRect(),
-            { is2Column, is3Column, showHamburgerMenu }, window.innerWidth),
+          left: taskPaneLeftOffsetFromMainRect(mainRect, { is2Column, is3Column, showHamburgerMenu }, window.innerWidth),
         })
+        // The pane is as tall as the column it opens from: the whole window, or what a full-width
+        // title bar leaves, so it never covers the bar (ADEV-1276). `.task-panel-desktop` reads it.
+        // Left set on cleanup: the pane still needs it while it slides out.
+        document.documentElement.style.setProperty('--task-pane-top', `${Math.max(0, Math.round(mainRect.top))}px`)
       }
     }
 

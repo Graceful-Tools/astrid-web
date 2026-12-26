@@ -16,7 +16,8 @@ describe('board callout full screen (ADEV-1011)', () => {
     expect(start).toBeGreaterThan(-1)
     const body = css.slice(css.indexOf('{', start) + 1, css.indexOf('}', start))
     expect(body).not.toMatch(/height:\s*auto/)
-    expect(body).toMatch(/height:\s*100%\s*!important/)
+    // All of the viewport the iPad keyboard leaves (ADEV-1276); the inset is 0 without one.
+    expect(body).toMatch(/height:\s*calc\(100% - var\(--keyboard-inset, 0rem\)\)\s*!important/)
     expect(body).toMatch(/bottom:\s*0\s*!important/)
   })
 })
