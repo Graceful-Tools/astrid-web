@@ -206,6 +206,17 @@ export const PROJECT_ACCESS_INCLUDE = {
 } as const
 
 /**
+ * Whether the PUBLIC branch is part of the clause. With it, the caller's PUBLIC clause
+ * (`getVisiblePublicWhere`) is REQUIRED: it narrows the branch to lists outside any
+ * organization or inside the caller's (ADEV-886), and omitting it would open every public
+ * list, so omitting it is a type error (ADEV-1256). Built by the caller so this module,
+ * which reaches client bundles, stays free of the clause code.
+ */
+export type PublicBranchOptions =
+  | { includePublic: false; publicWhere?: undefined }
+  | { includePublic: true; publicWhere: Record<string, unknown> }
+
+/**
  * The `where` clause for "lists this user can see" (task 6c20d125).
  *
  * Role resolution and *visibility* have to agree. `getUserRoleInList` granting a
@@ -219,7 +230,6 @@ export const PROJECT_ACCESS_INCLUDE = {
 export function listVisibilityWhere(
   userId: string,
   options: {
-    includePublic: boolean
     /**
      * The derived GitHub-label branch (AWTD-1193). Default on. Turn it off
      * where the result reaches every TASK on the list rather than the list
@@ -234,14 +244,7 @@ export function listVisibilityWhere(
      * branches, as `getUserRoleInList` raises them (AWTD-1644).
      */
     excludeViewers?: boolean
-    /**
-     * With `includePublic`: the caller's PUBLIC clause (`getVisiblePublicWhere`), which narrows
-     * the branch to lists outside any organization or inside the caller's (ADEV-886). Omitted,
-     * every public list matches, as before: callers that read public lists pass it. Built by
-     * the caller so this module, which reaches client bundles, stays free of the clause code.
-     */
-    publicWhere?: Record<string, unknown>
-  }
+  } & PublicBranchOptions
 ) {
   // The ways a list is DIRECTLY the viewer's: owned, shared with them, or in a
   // project they own or belong to. Named because the label clause below reaches
@@ -297,7 +300,7 @@ export function listVisibilityWhere(
   // web list route has always returned PUBLIC lists and the v1 route never has,
   // and quietly changing either would alter what iOS syncs.
   if (options.includePublic) {
-    clauses.push(options.publicWhere ?? { privacy: "PUBLIC" as const })
+    clauses.push(options.publicWhere)
   }
 
   return { OR: clauses }
@@ -319,7 +322,7 @@ export function listVisibilityWhere(
  * the audience a public list exists for. READ only: PUT and DELETE keep their
  * owner/admin gates. Same shape as the task-level fix in 92e582c6.
  */
-export function listReadByIdWhere(userId: string, publicWhere?: Record<string, unknown>) {
+export function listReadByIdWhere(userId: string, publicWhere: Record<string, unknown>) {
   return listVisibilityWhere(userId, { includePublic: true, publicWhere })
 }
 
@@ -333,8 +336,8 @@ export function listReadByIdWhere(userId: string, publicWhere?: Record<string, u
  * label list reached that way therefore lists no tasks here, as before; one
  * the caller owns or is a member of still does.
  */
-export function listTasksByIdWhere(userId: string) {
-  return listVisibilityWhere(userId, { includePublic: true, includeDerivedLabels: false })
+export function listTasksByIdWhere(userId: string, publicWhere: Record<string, unknown>) {
+  return listVisibilityWhere(userId, { includePublic: true, publicWhere, includeDerivedLabels: false })
 }
 
 /**

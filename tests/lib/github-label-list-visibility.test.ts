@@ -88,7 +88,7 @@ describe('the existing ways of seeing a list are untouched (AWTD-1193)', () => {
   })
 
   it('still adds PUBLIC only when asked', () => {
-    const withPublic = listVisibilityWhere('u1', { includePublic: true }).OR as Clause[]
+    const withPublic = listVisibilityWhere('u1', { includePublic: true, publicWhere: { privacy: 'PUBLIC' } }).OR as Clause[]
     expect(withPublic).toEqual(expect.arrayContaining([{ privacy: 'PUBLIC' }]))
     expect(clauses()).not.toEqual(expect.arrayContaining([{ privacy: 'PUBLIC' }]))
   })

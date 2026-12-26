@@ -11,6 +11,7 @@ import { resolveMCPActor, getListMemberIdsByListId } from "./shared"
 import { createLogger } from '@/lib/logger'
 import { canDeleteComment } from "@/lib/comment-permissions"
 import { listVisibilityWhere } from '@/lib/list-permissions'
+import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 
 const log = createLogger('mcp.comment-operations')
 
@@ -146,11 +147,9 @@ export async function getTaskComments(accessToken: string, taskId: string, userI
           creatorId: mcpToken.userId
         },
         {
-          // Allow access to tasks in PUBLIC lists
+          // Allow access to tasks in PUBLIC lists the caller may see (ADEV-1256)
           lists: {
-            some: {
-              privacy: 'PUBLIC'
-            }
+            some: await getVisiblePublicWhere(mcpToken.userId)
           }
         }
       ]

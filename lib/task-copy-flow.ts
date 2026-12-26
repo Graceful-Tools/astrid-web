@@ -17,6 +17,7 @@ import { prisma } from '@/lib/prisma'
 import { copyTask } from '@/lib/copy-utils'
 import { userCanCopyTask } from '@/lib/task-batch-copy'
 import { createLogger } from '@/lib/logger'
+import { getUserInstallationIds } from '@/lib/public-list-org-access'
 
 const log = createLogger('task-copy-flow')
 
@@ -49,11 +50,11 @@ export async function copyTaskForUser(args: {
       creatorId: true,
       assigneeId: true,
       isPrivate: true,
-      lists: { include: { listMembers: true } },
+      lists: { include: { listMembers: true, project: { select: { githubInstallationId: true } } } },
     },
   })
   if (!source) return { ok: false, status: 404, error: 'Task not found' }
-  if (!userCanCopyTask(source, userId)) return { ok: false, status: 403, error: 'Forbidden' }
+  if (!userCanCopyTask(source, userId, await getUserInstallationIds(userId))) return { ok: false, status: 403, error: 'Forbidden' }
 
   // SECURITY: the caller must be able to write to the destination. A
   // collaborative public list qualifies; a copy-only public one does not,
