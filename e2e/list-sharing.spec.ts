@@ -153,7 +153,27 @@ test.describe('List sharing (AWTD-1405)', () => {
       await expect(page.locator('[data-task-id]').filter({ hasText: mine })).toHaveCount(1)
       await expect(page.locator('[data-task-id]').filter({ hasText: elsewhere })).toHaveCount(0)
       await expect(page.locator('[data-task-id]')).toHaveCount(1)
-    } finally {
+
+      // A copy-only list has no messages for them: no pane, no way to one, nothing still loading
+      // (ADEV-1341: the pane spun forever).
+      for (const width of [1440, 1024, 390]) {
+        await page.setViewportSize({ width, height: 900 })
+        await gotoWithRetry(page, `/lists/${list.id}`)
+        await expect(page.locator('[data-task-id]').filter({ hasText: mine })).toHaveCount(1)
+        await expect(page.getByTestId('chat-pane')).toHaveCount(0)
+        await expect(page.getByRole('button', { name: /messages/i })).toHaveCount(0)
+        await expect(page.locator('.animate-spin')).toHaveCount(0)
+      }
+      // A collaborative one does, and it opens for a non-member.
+      const { list: open } = await postJson<{ list: ApiList }>(request, '/api/v1/lists', {
+        name: `Public open ${Date.now()}`,
+        privacy: 'PUBLIC',
+      })
+      const opened = await request.put(`/api/v1/lists/${open.id}`, { data: { publicListType: 'collaborative' } })
+      expect(opened.ok(), await opened.text()).toBeTruthy()
+      await page.setViewportSize({ width: 1440, height: 900 })
+      await gotoWithRetry(page, `/lists/${open.id}`)
+      await expect(page.getByTestId('chat-pane').locator('.chat-panel-messages')).toBeVisible()    } finally {
       await viewer.close()
     }
   })
