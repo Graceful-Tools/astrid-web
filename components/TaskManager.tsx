@@ -14,6 +14,7 @@ import { ListDefaultViewContext } from "@/hooks/list-default-view-context"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { useToast } from "@/hooks/use-toast"
 import { useListChatChannel } from "@/hooks/use-list-chat-channel"
+import { ListChatAvailableContext } from "@/hooks/list-chat-available-context"
 import { userCanRequestListChatChannel } from "@/lib/chat-channel-eligibility"
 import type { TaskList, User } from "@/types/task"
 import { getProjectIdForBoard } from "@/lib/project-status"
@@ -115,7 +116,7 @@ export function TaskManager({
     !!uid &&
     (isVirtualList || userCanRequestListChatChannel(selectedListForChat, uid))
 
-  const { channelId: chatChannelId, isLoading: chatChannelLoading } = useListChatChannel({
+  const { channelId: chatChannelId, state: chatChannelState, available: chatAvailable } = useListChatChannel({
     listId: isVirtualList ? null : controller.selectedListId,
     virtualListType: isVirtualList ? controller.selectedListId : null,
     userId: uid,
@@ -313,6 +314,7 @@ export function TaskManager({
   // This makes it completely testable and React Native compatible
   return (
     <ListDefaultViewContext.Provider value={controller.handleListDefaultView}>
+    <ListChatAvailableContext.Provider value={chatAvailable}>
     <BulkSelectionProvider ids={controller.bulkSelectedIds}>
     <ReminderProvider
       currentUser={controller.effectiveSession?.user}
@@ -499,10 +501,10 @@ export function TaskManager({
       setShowPublicBrowser={modals.setShowPublicBrowser}
 
       // Chat
-      activePanel={layout.activePanel}
+      activePanel={chatAvailable ? layout.activePanel : 'tasks'}
       setActivePanel={layout.setActivePanel}
       chatChannelId={chatChannelId}
-      chatChannelLoading={chatChannelLoading}
+      chatChannelState={chatChannelState}
       chatListMembers={chatListMembers}
       chatListId={isVirtualList ? null : controller.selectedListId}
       setLayoutBoardMode={layout.setIsBoardMode}
@@ -541,6 +543,7 @@ export function TaskManager({
       {controller.bulkDeleteDialog}
     </ReminderProvider>
     </BulkSelectionProvider>
+    </ListChatAvailableContext.Provider>
     </ListDefaultViewContext.Provider>
   )
 }
