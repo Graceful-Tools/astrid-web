@@ -16,15 +16,23 @@ import {
   isAgentExecutionMode,
   isModeLockedToPolling,
   pollableMailboxes,
+  isMessagesMode,
   setAgentExecutionMode,
   AGENT_EXECUTION_MODES,
 } from '@/lib/ai/agent-execution-mode'
-import { agentEmail } from '@/lib/brand/agent-emails'
+import { AGENT_MAILBOXES, agentEmail } from '@/lib/brand/agent-emails'
+import { chooseMessagesMode, offeredMessagesMode } from '@/lib/messages-choice'
 import { removeAgentFromOwnedLists } from '@/lib/ai/agent-list-membership'
 import { loadAgentLastWorkedAt } from '@/services/agent-presence.service'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('v1.users.me.agent-modes')
+
+/** Who answers Messages rides in `modes` as `astrid`, only where the choice is offered (ADEV-1284). */
+async function withMessagesMode(userId: string, modes: Record<string, string>): Promise<Record<string, string>> {
+  const messages = await offeredMessagesMode(userId)
+  return messages ? { ...modes, [AGENT_MAILBOXES.astrid]: messages } : modes
+}
 
 function describeAgents(modes: Record<string, string>) {
   return pollableMailboxes().map(mailbox => ({
@@ -48,7 +56,7 @@ export const GET = withAuth(
       ])
       return NextResponse.json({
         agents: describeAgents(modes),
-        modes,
+        modes: await withMessagesMode(auth.userId, modes),
         lastWorkedAt,
         meta: { apiVersion: 'v1' as const, authSource: auth.source },
       })
@@ -82,14 +90,25 @@ export const PUT = withAuth(
       }
 
       const mailbox = agent.trim().toLowerCase()
-      const modes = await setAgentExecutionMode(auth.userId, mailbox, mode)
+      const isMessages = mailbox === AGENT_MAILBOXES.astrid
+      if (isMessages) {
+        if (!isMessagesMode(mode)) {
+          return NextResponse.json({ error: 'mode for Messages must be one of: api, polling' }, { status: 400 })
+        }
+        if (!(await chooseMessagesMode(auth.userId, mode))) {
+          return NextResponse.json({ error: 'This choice is not available for your account' }, { status: 403 })
+        }
+      }
+      const modes = isMessages
+        ? await getAgentExecutionModes(auth.userId)
+        : await setAgentExecutionMode(auth.userId, mailbox, mode)
 
       // Turning an agent off takes it out of this user's lists (ADEV-1184).
       if (mode === 'off') await removeAgentFromOwnedLists(auth.userId, mailbox)
 
       return NextResponse.json({
         agents: describeAgents(modes),
-        modes,
+        modes: await withMessagesMode(auth.userId, modes),
         meta: { apiVersion: 'v1' as const, authSource: auth.source },
       })
     } catch (error) {

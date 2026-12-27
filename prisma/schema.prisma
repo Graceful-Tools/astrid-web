@@ -127,6 +127,9 @@ model User {
   analyticsEvents              AnalyticsEvent[]           @relation("AnalyticsEvents")
   adminUser                    AdminUser?                 @relation("AdminUsers")
   chatMessages                 ChatMessage[]
+  chatComputers                ChatComputer[]
+  chatComputerRequests         ChatComputerRequest[]      @relation("ChatComputerRequestOwner")
+  chatComputerReplies          ChatComputerRequest[]      @relation("ChatComputerRequestAgent")
   addressBookContacts          AddressBookContact[]       @relation("AddressBookContacts")
   userListFavorites            UserListFavorite[]         @relation("UserFavorites")
   userListViewPreferences      UserListViewPreference[]   @relation("UserListViewPreferences")
@@ -1471,6 +1474,8 @@ model ChatChannel {
   updatedAt  DateTime      @updatedAt
   messages   ChatMessage[]
   list       TaskList?     @relation(fields: [listId], references: [id], onDelete: Cascade)
+
+  computerRequests ChatComputerRequest[]
 }
 
 model ChatMessage {
@@ -1493,9 +1498,50 @@ model ChatMessage {
   replies         ChatMessage[] @relation("ChatMessageReplies")
   secureFiles     SecureFile[]
 
+  computerRequest ChatComputerRequest?
+
   @@index([channelId, createdAt], map: "ChatMessage_channelId_createdAt_asc_idx")
   @@index([channelId, createdAt(sort: Desc)], map: "ChatMessage_channelId_createdAt_desc_idx")
   @@index([authorId])
+}
+
+/// One of a person's own computers that answers their Messages (ADEV-1284).
+/// Holds a name and when it last checked in, never a login or token.
+model ChatComputer {
+  id         String   @id @default(cuid())
+  userId     String
+  /// The id the computer chose for itself. Opaque.
+  computerId String
+  name       String?
+  lastSeenAt DateTime
+  createdAt  DateTime @default(now())
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, computerId])
+}
+
+/// A message waiting for its sender's own computer (ADEV-1284). One row per
+/// message. `userId` is the sender, the only person whose computer may claim it.
+/// A claim is a conditional update that sets `claimToken` and a lease.
+model ChatComputerRequest {
+  messageId      String      @id
+  channelId      String
+  userId         String
+  /// The agent that was addressed and signs the reply.
+  agentId        String
+  computerId     String?
+  claimToken     String?
+  leaseExpiresAt DateTime?
+  answeredAt     DateTime?
+  createdAt      DateTime    @default(now())
+  message        ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  channel        ChatChannel @relation(fields: [channelId], references: [id], onDelete: Cascade)
+  user           User        @relation("ChatComputerRequestOwner", fields: [userId], references: [id], onDelete: Cascade)
+  agent          User        @relation("ChatComputerRequestAgent", fields: [agentId], references: [id], onDelete: Cascade)
+
+  @@index([userId, answeredAt, createdAt])
+  @@index([channelId])
+  @@index([agentId])
 }
 
 enum CommentType {

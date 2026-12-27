@@ -2917,6 +2917,19 @@
     "taskDone": "Completata"
   },
   "chat": {
+    "agentWorking": "{name} sta lavorando…",
+    "computer": {
+      "waiting": "In attesa del tuo computer…",
+      "offline": "Il tuo computer sembra offline. Risponderò quando torna.",
+      "choice": "Chi risponde ai messaggi",
+      "serverNote": "Risponde in pochi secondi. Usa la tua chiave API.",
+      "ownNote": "Le risposte richiedono più tempo e arrivano solo mentre il computer è acceso. Usa il tuo piano Claude.",
+      "stepInstall": "Sul tuo computer, installa Claude Code e accedi con il tuo piano.",
+      "stepRun": "Esegui lì questo comando e lascialo in esecuzione.",
+      "stepTest": "Verifica che il tuo computer sia connesso.",
+      "connected": "Connesso. Il tuo computer risponde ai messaggi.",
+      "notSeen": "Il tuo computer non si è fatto sentire. Controlla che il comando sia in esecuzione, poi riprova."
+    },
     "inputPlaceholder": "Messaggio alla lista...",
     "empty": "Ancora nessun messaggio",
     "emptyHint": "Avvia una conversazione o menziona un agente IA con @",

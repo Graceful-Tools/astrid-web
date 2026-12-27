@@ -173,6 +173,10 @@ export const mockPrisma = {
     delete: vi.fn().mockResolvedValue({}),
     count: vi.fn().mockResolvedValue(0),
   },
+  // Messages waiting for the sender's own computer (ADEV-1284): none unless a test says so.
+  chatComputerRequest: {
+    deleteMany: vi.fn().mockResolvedValue({ count: 0 }),
+  },
   // Explicit business runtime bindings (AWTD-1667): none exist unless a test says so.
   runtimeBinding: {
     findUnique: vi.fn().mockResolvedValue(null),

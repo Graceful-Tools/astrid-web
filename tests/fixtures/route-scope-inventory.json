@@ -22,6 +22,8 @@
   "chat/channels/[channelId]/astrid-response/route.ts": "all:chat:write",
   "chat/channels/[channelId]/messages/route.ts": "all:chat:read,chat:write",
   "chat/channels/route.ts": "all:chat:write",
+  "chat/computer/requests/[messageId]/route.ts": "all:chat:write",
+  "chat/computer/route.ts": "all:chat:read,chat:write",
   "chat/messages/[id]/route.ts": "all:chat:read,chat:write",
   "comments/[id]/route.ts": "all:comments:delete,comments:read,comments:write",
   "contacts/recommended/route.ts": "all:contacts:read",

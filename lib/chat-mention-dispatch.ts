@@ -47,6 +47,8 @@ export interface MentionDispatchArgs {
   messageId: string
   senderId: string
   senderName: string
+  /** Agents the sender's own computer answers as (ADEV-1284); they are not told as well. */
+  handledAgentIds?: readonly string[]
 }
 
 export interface MentionDispatchResult {
@@ -83,6 +85,7 @@ export async function dispatchChatMentions(
       // Astrid is handled by the caller (legacy) or by the client (iOS) — see
       // the header. Only EXTERNAL agents are dispatched here.
       if (user.email === ASTRID_EMAIL) continue
+      if (args.handledAgentIds?.includes(user.id)) continue
 
       await broadcastToUsers([user.id], {
         type: 'chat_mention',

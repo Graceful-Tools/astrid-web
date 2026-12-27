@@ -2917,6 +2917,19 @@
     "taskDone": "已完成"
   },
   "chat": {
+    "agentWorking": "{name} 正在處理…",
+    "computer": {
+      "waiting": "正在等待你的電腦…",
+      "offline": "你的電腦似乎已離線。等它恢復後我會回覆。",
+      "choice": "由誰回覆訊息",
+      "serverNote": "幾秒內回覆。使用你的 API 金鑰。",
+      "ownNote": "回覆需要較長時間，且僅在你的電腦開機時可用。使用你自己的 Claude 訂閱。",
+      "stepInstall": "在你的電腦上安裝 Claude Code，並用你自己的訂閱登入。",
+      "stepRun": "在電腦上執行此指令，並讓它保持執行。",
+      "stepTest": "檢查你的電腦是否已連線。",
+      "connected": "已連線。你的電腦會回覆訊息。",
+      "notSeen": "你的電腦尚未回應。請確認指令正在執行，然後再次測試。"
+    },
     "inputPlaceholder": "傳訊息給列表...",
     "empty": "尚無訊息",
     "emptyHint": "開始對話，或 @提及 AI 代理",

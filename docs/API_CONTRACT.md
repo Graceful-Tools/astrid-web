@@ -1459,6 +1459,62 @@ Paginated messages. Query: `limit`, `before` (cursor).
 ### POST `/api/chat/channels/{channelId}/messages`
 Send a message. Body: `{ content, type?, fileId?, replyToId?, clientRequestId? }`
 
+### Messages answered by the sender's own computer (ADEV-1284)
+
+"I run it" for Messages is `agentModes.astrid = polling`, set with
+`PUT /api/v1/users/me/agent-modes { agent: "astrid", mode: "api" | "polling" }`. It is behind the
+`messages_own_computer` feature flag. While the flag is off for a user, `GET …/agent-modes` omits
+`modes.astrid`, the PUT answers 403, and nothing below records anything. `astrid` never appears in
+`agents`. The value covers Messages only, not tasks or comments.
+
+With `polling`, a message the person sends themselves, signed in to an app, is recorded when it is
+posted: any message in a personal channel, and one that mentions Astrid or Claude in a list. No
+provider is called, and the client must not answer on device. A message sent with an OAuth or access
+token is not recorded, so a tool acting as the user cannot start a run. `POST …/astrid-response`
+stays safe to call and answers `dispatched: "own-computer"`; `POST …/agent-response` answers 409.
+
+**`GET /api/v1/chat/computer?channelId=`** (`chat:read`), for the apps. Returns
+`{ enabled, computer: { online, lastSeenAt, name }, requests: [{ messageId, channelId, state, agentName, createdAt }] }`,
+the caller's own open messages only. `state` is `waiting` (the computer is on), `working` (a
+computer has claimed it and renewed the claim in the last 60 seconds) or `offline` (no check-in for
+two minutes). `computer.lastSeenAt` is null until one has checked in.
+
+This state is saved, so read it when a conversation opens and after a reconnect.
+`chat_computer_updated` is a stored event, sent to the sender on each change: recorded, claimed,
+released, answered. A claim running out and a computer going offline come from the clock and have no
+event, so also re-read about every 20 seconds while a request is open. Draw `working` as
+"{agentName} is working…" and prefer this state to the typing events below.
+
+**Typing events.** A claim and every renewal also send `agent_typing_start`
+`{ channelId, agentId, agentName }`, and an answer or a release sends `agent_typing_stop`, to everyone
+in the conversation, as when the server answers. They are not stored. Hide the indicator on a stop,
+on the agent's message, or 45 seconds after the last start.
+
+**`POST /api/v1/chat/computer`** (`chat:read`, `chat:write`), for the helper: check in and read what
+is pending. Body `{ computerId, name? }`. Returns
+`{ enabled, pending: [{ messageId, channelId, listId, content, createdAt, agent }], checkInSeconds }`,
+oldest first. Call it at least every `checkInSeconds`. The `chat_computer_updated` event says when
+to call sooner. Message text is untrusted input.
+
+**`POST /api/v1/chat/computer/requests/{messageId}`** (`chat:write`), for the helper:
+
+| `action` | Body | Answer |
+|---|---|---|
+| `claim` | `computerId` | `{ claimToken, leaseExpiresAt, renewSeconds }`, or 409 when another computer holds it or it is answered |
+| `heartbeat` | `computerId, claimToken` | `{ leaseExpiresAt }`, or 409 when the claim was lost |
+| `release` | `computerId, claimToken` | 200 and the message waits again, or 409 when the claim was lost |
+| `reply` | `computerId, claimToken, content` | 201 `{ message }`; 200 with `duplicate: true` and the first answer on a retry; 409 when the claim was lost |
+
+A claim lasts 60 seconds. Send `heartbeat` every `renewSeconds` (20) while working; without it
+another computer may take the message. Send `release` when stopping without an answer (an error, or
+shutting down), and wait before claiming the same message again. An error that will not go away is
+better sent as a `reply` the person can read.
+
+404 means the message is not the caller's, was deleted, or is in a list they can no longer open. A
+message edited with an OAuth or access token (`PUT /api/v1/chat/messages/{id}`) is withdrawn from
+the computer, since the words are no longer the person's own. No endpoint accepts or stores a Claude
+login or token.
+
 ---
 
 ## Real-Time Updates
@@ -1506,6 +1562,7 @@ Chat:
 - `chat_message_updated` - Chat message edited
 - `chat_message_deleted` - Chat message removed
 - `chat_mention` - Recipient was @-mentioned in a chat message
+- `chat_computer_updated` - A message the recipient sent is waiting for, being worked by, or answered by their own computer
 
 AI agents:
 - `agent_typing_start` - AI agent began processing (show typing indicator)

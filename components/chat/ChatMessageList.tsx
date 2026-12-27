@@ -6,6 +6,7 @@ import { ChatMessageBubble } from './ChatMessageBubble'
 import { TypingIndicator } from './TypingIndicator'
 import { Loader2 } from 'lucide-react'
 import { AstridEmptyState } from '@/components/ui/astrid-empty-state'
+import type { ChatComputerState } from '@/hooks/use-chat-computer'
 import type { ChatMessage } from '@/types/chat'
 import type { IdentifierLinkContext } from '@/lib/task-identifier-links'
 
@@ -16,6 +17,8 @@ interface ChatMessageListProps {
   hasMore: boolean
   onLoadMore: () => void
   agentTyping?: { isTyping: boolean; agentName: string | null }
+  /** The reader's own computer is answering a message of theirs here (ADEV-1284). */
+  computerState?: ChatComputerState | null
   /** Reader context for autolinking task ids (AWTD-1017). */
   identifiers?: IdentifierLinkContext
 }
@@ -27,9 +30,14 @@ export const ChatMessageList = React.memo(function ChatMessageList({
   hasMore,
   onLoadMore,
   agentTyping,
+  computerState,
   identifiers,
 }: ChatMessageListProps) {
   const { t } = useTranslations()
+  // The saved state of the reader's own message is the better answer; typing events only pass by.
+  const working = computerState ? computerState.state === 'working' : !!agentTyping?.isTyping
+  const workingName = (computerState ?? agentTyping)?.agentName ?? null
+  const waiting = computerState && computerState.state !== 'working' ? computerState.state : null
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const isAtBottomRef = useRef(true)
   const prevMessageCountRef = useRef(0)
@@ -50,10 +58,10 @@ export const ChatMessageList = React.memo(function ChatMessageList({
     const isNewMessage = newCount > prevMessageCountRef.current
     prevMessageCountRef.current = newCount
 
-    if ((isNewMessage || agentTyping?.isTyping) && isAtBottomRef.current) {
+    if ((isNewMessage || working || waiting) && isAtBottomRef.current) {
       el.scrollTop = el.scrollHeight
     }
-  }, [messages.length, agentTyping?.isTyping])
+  }, [messages.length, working, waiting])
 
   // Initial scroll to bottom
   useEffect(() => {
@@ -124,8 +132,11 @@ export const ChatMessageList = React.memo(function ChatMessageList({
             identifiers={identifiers}
           />
         ))}
-        {agentTyping?.isTyping && (
-          <TypingIndicator agentName={agentTyping.agentName} />
+        {working && <TypingIndicator agentName={workingName} />}
+        {waiting && (
+          <p role="status" data-testid="chat-computer-status" className="px-1 text-xs theme-text-muted">
+            {t(`chat.computer.${waiting}`)}
+          </p>
         )}
       </div>
     </div>

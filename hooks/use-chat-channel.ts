@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { ChatMessage } from '@/types/chat'
 import { apiPost } from '@/lib/api'
+import { BRAND } from '@/lib/brand/config'
 import { astridReply } from '@/lib/astrid-reply'
 
 interface UseChatChannelProps {
@@ -13,6 +14,16 @@ interface UseChatChannelProps {
   listId?: string | null
   /** The message was sent, but Astrid could not be asked to answer it. */
   onReplyNotRequested?: () => void
+}
+
+/**
+ * Show or hide Astrid's dots here (ADEV-1284), through the events useAgentTyping
+ * reads from the server, so an answer or 45 seconds of silence clears these too.
+ */
+function showAstridWorking(channelId: string, working: boolean) {
+  window.dispatchEvent(new CustomEvent(working ? 'agent_typing_start' : 'agent_typing_stop', {
+    detail: { channelId, agentName: BRAND.agentIdentityName, agentId: null },
+  }))
 }
 
 interface UseChatChannelReturn {
@@ -189,6 +200,11 @@ export function useChatChannel({
     }
 
     setMessages(prev => [...prev, optimisticMessage])
+    // Asked before sending, so the dots show at once (ADEV-1284). An undefined list
+    // is a channel of unknown kind; core would read it as My Tasks, so it is not asked.
+    const reply = listId === undefined ? undefined : astridReply(content, listId)
+    const forAstrid = reply?.responder === 'server'
+    if (forAstrid) showAstridWorking(channelId, true)
 
     try {
       const res = await fetch(`/api/v1/chat/channels/${channelId}/messages`, {
@@ -219,22 +235,26 @@ export function useChatChannel({
       // No model runs in the browser, so web always hands the reply to the
       // server (ADEV-1283). Not awaited: the message is sent either way, and the
       // answer arrives over SSE like any other.
-      // An undefined list is a channel of unknown kind; core would read it as
-      // My Tasks, so it is not asked.
-      const reply = listId === undefined ? undefined : astridReply(content, listId)
       if (reply === null) {
         // Core could not say whose it is. Say so: silence is what ADEV-1283 fixed.
         onReplyNotRequested?.()
       } else if (reply?.responder === 'server') {
         apiPost(`/api/v1/chat/channels/${channelId}/astrid-response`, {
           message_id: data.message.id, content: reply.prompt,
+        }).then(async response => {
+          // Nobody took it, or not Astrid: another agent, or the person's own
+          // computer, whose saved state is drawn instead.
+          const answer = await response.json().catch(() => null)
+          if (answer?.dispatched !== 'astrid') showAstridWorking(channelId, false)
         }).catch(err => {
+          showAstridWorking(channelId, false)
           console.error('[useChatChannel] Reply request error:', err)
           onReplyNotRequested?.()
         })
       }
     } catch (err) {
       console.error('[useChatChannel] Send error:', err)
+      if (forAstrid) showAstridWorking(channelId, false)
       // Remove optimistic message on failure
       setMessages(prev =>
         prev.filter(m => m.clientRequestId !== clientRequestId)

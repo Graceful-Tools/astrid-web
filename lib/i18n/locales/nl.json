@@ -2917,6 +2917,19 @@
     "taskDone": "Voltooid"
   },
   "chat": {
+    "agentWorking": "{name} is bezig…",
+    "computer": {
+      "waiting": "Wachten op je computer…",
+      "offline": "Je computer lijkt offline. Ik antwoord zodra hij terug is.",
+      "choice": "Wie berichten beantwoordt",
+      "serverNote": "Antwoordt binnen enkele seconden. Gebruikt je API-sleutel.",
+      "ownNote": "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen Claude-abonnement.",
+      "stepInstall": "Installeer Claude Code op je computer en log in met je eigen abonnement.",
+      "stepRun": "Voer daar deze opdracht uit en laat hem draaien.",
+      "stepTest": "Controleer of je computer verbonden is.",
+      "connected": "Verbonden. Je computer beantwoordt berichten.",
+      "notSeen": "Je computer heeft zich niet gemeld. Controleer of de opdracht draait en test opnieuw."
+    },
     "inputPlaceholder": "Bericht aan lijst...",
     "empty": "Nog geen berichten",
     "emptyHint": "Begin een gesprek of @vermeld een AI-agent",

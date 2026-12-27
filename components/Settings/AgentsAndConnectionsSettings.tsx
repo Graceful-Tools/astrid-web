@@ -8,6 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { AgentHubView, agentHubRowForService, agentRowKeyForConnection } from "@/components/agent-hub"
 import { ConnectionsListView, useConnectionsSource } from "@/components/connections-list"
 import { GitHubConnectionCard } from "@/components/Settings/GitHubConnectionCard"
+import { MessagesRunner } from "@/components/Settings/MessagesRunner"
 import { SyncServicesCard } from "@/components/Settings/SyncServicesCard"
 import { SomethingElseConnections } from "@/components/Settings/SomethingElseConnections"
 import { AddConnectionDialog } from "@/components/Settings/ConnectionFlows"
@@ -302,7 +303,9 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
               <Image src={BRAND.iconSmall} alt={appName} width={24} height={24} className="rounded-full" />
               <span>{appName}</span>
             </div>
-            <AstridAgentSelector />
+            <MessagesRunner>
+              <AstridAgentSelector />
+            </MessagesRunner>
           </div>
         </SectionCard>
 

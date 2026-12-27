@@ -2917,6 +2917,19 @@
     "taskDone": "Erledigt"
   },
   "chat": {
+    "agentWorking": "{name} arbeitet…",
+    "computer": {
+      "waiting": "Warten auf deinen Computer…",
+      "offline": "Dein Computer scheint offline zu sein. Ich antworte, sobald er wieder da ist.",
+      "choice": "Wer Nachrichten beantwortet",
+      "serverNote": "Antwortet in Sekunden. Nutzt deinen API-Schlüssel.",
+      "ownNote": "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes Claude-Abo.",
+      "stepInstall": "Installiere Claude Code auf deinem Computer und melde dich dort mit deinem eigenen Abo an.",
+      "stepRun": "Führe dort diesen Befehl aus und lass ihn laufen.",
+      "stepTest": "Prüfe, ob dein Computer verbunden ist.",
+      "connected": "Verbunden. Dein Computer beantwortet Nachrichten.",
+      "notSeen": "Dein Computer hat sich nicht gemeldet. Prüfe, ob der Befehl läuft, und teste dann erneut."
+    },
     "inputPlaceholder": "Nachricht an Liste...",
     "empty": "Noch keine Nachrichten",
     "emptyHint": "Starte eine Unterhaltung oder erwähne einen KI-Agenten mit @",

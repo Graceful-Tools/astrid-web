@@ -115,6 +115,13 @@ Under "I run it", Connect shows that tool's steps: at most three, the last one a
 A webhook server and a custom agent are other ways to make an "I run it" connection, reached
 through "Something else", not top-level choices.
 
+**Astrid's row chooses who answers Messages** (ADEV-1284), with the first two choices only and
+behind the `messages_own_computer` flag. "Astrid runs it" is the default and uses a provider
+key; "I run it" leaves each message for Claude Code on the user's own computer. The note under
+the choice says how fast each one replies. It covers Messages only, never tasks assigned to
+Astrid, and only the person who set the computer up can reach it. Endpoints:
+[API_CONTRACT.md](../API_CONTRACT.md).
+
 **How a tool hears about work** is a setting on the connection, not a second connection:
 on a schedule, instantly over a live link the tool opens, or instantly at a URL the user
 hosts. Today the live link exists only for custom agents and the URL only for a hosted

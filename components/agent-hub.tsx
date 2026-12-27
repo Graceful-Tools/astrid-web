@@ -120,7 +120,7 @@ function isHarnessOnly(row: AgentRowConfig): boolean {
 }
 
 /** Who operates the runtime. Derived from the stored mode, never stored itself. */
-type Ownership = 'astrid' | 'self' | 'off'
+export type Ownership = 'astrid' | 'self' | 'off'
 
 const OWNERSHIP_LABEL_KEY: Record<Ownership, string> = {
   astrid: 'settingsPages.aiAgents.yourAgents.astridRuns',
@@ -144,8 +144,8 @@ const OWNERSHIP_LINE_KEY: Record<Ownership, string> = {
   off: 'settingsPages.aiAgents.hub.offModeDescription',
 }
 
-/** The three-way choice on every row: I run it, Astrid runs it, Off. */
-function OwnershipControl({
+/** The choice on every row: I run it, Astrid runs it, Off. Astrid's own row offers the first two. */
+export function OwnershipControl({
   label,
   options,
   value,
