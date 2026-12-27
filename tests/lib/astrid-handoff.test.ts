@@ -49,11 +49,12 @@ vi.mock('@/lib/redis', () => ({ RedisCache: { get: cacheGet, set: cacheSet } }))
 const messageFindUnique = vi.hoisted(() => vi.fn())
 const channelFindUnique = vi.hoisted(() => vi.fn())
 const userFindUnique = vi.hoisted(() => vi.fn())
+const userFindMany = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     chatMessage: { findUnique: messageFindUnique },
     chatChannel: { findUnique: channelFindUnique },
-    user: { findUnique: userFindUnique },
+    user: { findUnique: userFindUnique, findMany: userFindMany },
   },
 }))
 
@@ -184,6 +185,22 @@ describe('handOffAstridReply (task f0700542)', () => {
       reason: 'no-agent',
     })
     expect(postAstridModelSetupPrompt).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['nobody is selected', { agentId: null, reason: 'none' }],
+    ['another agent is the default', { agentId: 'agent-claude' }],
+  ])('ADEV-1283: an explicit @Astrid is answered by Astrid when %s', async (_name, resolution) => {
+    messageFindUnique.mockResolvedValue({
+      channelId: 'channel-1',
+      content: '@[Claude](agent-claude) or @[Astrid](agent-astrid), what is due?',
+    })
+    userFindMany.mockResolvedValue([{ id: 'agent-astrid' }])
+    resolveDefaultAgentWithReason.mockResolvedValue(resolution)
+
+    expect(await handOffAstridReply(base)).toEqual({ ok: true, dispatched: 'astrid' })
+    expect(processAstridMessage).toHaveBeenCalledTimes(1)
+    expect(broadcastToUsers).not.toHaveBeenCalled()
   })
 
   it.each(['no-key', 'on-device', 'invalid-agent'] as const)(

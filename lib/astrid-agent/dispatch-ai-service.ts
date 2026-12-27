@@ -6,18 +6,19 @@
  * callGeminiWithTools. Centralised here so adding a new provider is a
  * one-place change.
  *
- * The three call functions stay in lib/astrid-agent-runtime.ts since they
+ * The three call functions stay in lib/astrid-agent/provider-tool-loops.ts since they
  * own the provider-specific request/response shapes; this is just the
  * routing layer.
  */
 
 import type { AIService } from '@/lib/ai/agent-config'
+import type { ToolContext } from '@/lib/astrid-agent/tool-run'
 
 export type ToolCallFn = (
   apiKey: string,
   systemPrompt: string,
   userMessage: string,
-  toolContext: { userId: string },
+  toolContext: ToolContext,
   model?: string,
 ) => Promise<string>
 
@@ -39,7 +40,7 @@ export async function dispatchToolCall(args: {
   apiKey: string
   systemPrompt: string
   userMessage: string
-  toolContext: { userId: string }
+  toolContext: ToolContext
   model?: string
   callers: ProviderCallers
 }): Promise<string | null> {

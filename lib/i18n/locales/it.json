@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "Mi piacerebbe aiutarti, ma ho bisogno di un modello di IA per rispondere! Vai su {settingsLink} per configurare il tuo modello preferito.",
       "onDeviceUnavailable": "Il modello selezionato funziona solo sui dispositivi Apple compatibili, quindi qui non posso rispondere. Vai su {settingsLink} per scegliere un modello che funzioni ovunque."
+    },
+    "reply": {
+      "yes": "sì",
+      "confirmDelete": "Non ho ancora eliminato nulla. Rispondi **{reply}** ed eliminerò definitivamente:",
+      "created": "Creato: {item}",
+      "updated": "Aggiornato: {item}",
+      "commented": "Commentato: {item}",
+      "deleted": "Eliminato: {item}",
+      "failed": "Non riuscito: {item}",
+      "stopped": "Ho esaurito i passaggi prima di finire. Ciò che non è elencato qui non è stato fatto.",
+      "nothingDone": "Non ho modificato nulla.",
+      "askToContinue": "Dimmi di continuare e andrò avanti.",
+      "unnamedTask": "un'attività",
+      "unnamedList": "un elenco",
+      "unnamedItem": "altro"
+    },
+    "failure": {
+      "key": "Non ho potuto rispondere perché il tuo fornitore di IA ha rifiutato la chiave. Controllala in {settingsLink}.",
+      "limit": "Non ho potuto rispondere perché il tuo fornitore di IA segnala che hai raggiunto un limite di utilizzo. Riprova più tardi o controlla il tuo piano con il fornitore.",
+      "model": "Non ho potuto rispondere perché il tuo fornitore di IA non ha accettato la richiesta. Controlla il modello scelto in {settingsLink}.",
+      "unavailable": "Non ho potuto rispondere perché il tuo fornitore di IA non risponde. Riprova tra qualche minuto.",
+      "empty": "Non ho potuto rispondere perché il modello di IA ha inviato una risposta vuota. Riprova.",
+      "unknown": "Non ho potuto rispondere perché qualcosa è andato storto da parte mia. Riprova."
     }
   },
   "githubProjectPicker": {
@@ -2903,7 +2926,8 @@
     "authorYou": "Tu",
     "authorSystem": "Sistema",
     "authorUnknown": "Sconosciuto",
-    "systemEventAt": "Il {when}, {content}"
+    "systemEventAt": "Il {when}, {content}",
+    "replyNotRequested": "{agent} non ha ricevuto il tuo messaggio, quindi non risponderà. Invialo di nuovo."
   },
   "notificationBell": {
     "markAllRead": "Segna tutto come letto",

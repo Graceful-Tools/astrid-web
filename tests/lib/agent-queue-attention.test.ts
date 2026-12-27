@@ -24,6 +24,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mockPrisma } from '@/tests/setup'
 import { buildAgentQueue } from '@/lib/agent-queue'
+import { REPLY_RULE_SINCE } from '@/lib/agent-queue-chat'
 
 const AGENT = { id: 'agent-claude', name: 'Claude Agent', isAIAgent: true }
 
@@ -226,7 +227,11 @@ describe('buildAgentQueue attention — list chat (AWTD-963)', () => {
       }),
     )
     const where = mockPrisma.chatMessage.findMany.mock.calls[0][0].where
-    expect(where.createdAt).toEqual({ gt: new Date('2026-09-19T11:00:00Z') })
+    // Only for messages older than the reply rule (ADEV-1283).
+    expect(where.AND).toContainEqual({ OR: [
+      { createdAt: { gte: REPLY_RULE_SINCE } },
+      { createdAt: { gt: new Date('2026-09-19T11:00:00Z') } },
+    ] })
     expect(where.authorId).toEqual({ not: 'agent-claude' })
   })
 

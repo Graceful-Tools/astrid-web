@@ -27,12 +27,9 @@
  * tell from the request whether the client is about to answer locally, so
  * adding it here would be trading silence for duplication.
  *
- * That leaves a real remaining gap, recorded rather than guessed at:
- * OnDeviceAstrid.shouldRespond() requires the on-device model to be BOTH the
- * selected agent and available. A user on iOS who has picked a server-side
- * agent gets no response from either side. Closing that needs either a client
- * signal ("I am not handling this") or a decision to make v1 authoritative and
- * have iOS stop responding locally — a product call, not a cleanup.
+ * A client that will not answer locally says so by calling
+ * /api/v1/chat/channels/:id/astrid-response (lib/astrid-handoff.ts). iOS and Mac
+ * do when the device cannot; web always does (ADEV-1283).
  */
 
 import { prisma } from '@/lib/prisma'
@@ -40,11 +37,9 @@ import { broadcastToUsers } from '@/lib/sse-utils'
 import { PushNotificationService } from '@/lib/push-notification-service'
 import { createLogger } from '@/lib/logger'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
+import { mentionedUserIds } from '@/lib/chat-mentions'
 
 const log = createLogger('chat.mention-dispatch')
-
-/** `@[Display Name](user-id)` — the markup the composer emits on both clients. */
-const MENTION_PATTERN = /@\[([^\]]+)\]\(([^)]+)\)/g
 
 export interface MentionDispatchArgs {
   content: string | null | undefined
@@ -65,21 +60,14 @@ export async function dispatchChatMentions(
   const { content, channelId, messageId, senderId, senderName } = args
   let agentMentioned = false
 
-  const mentionedIds = new Set<string>()
-  let match: RegExpExecArray | null
-  const pattern = new RegExp(MENTION_PATTERN.source, 'g')
+  // Mentioning yourself notifies nobody. Deduped as well, so `@[X] @[X]`
+  // sends one push rather than two.
+  const mentionedIds = mentionedUserIds(content).filter(id => id !== senderId)
 
-  while ((match = pattern.exec(content || '')) !== null) {
-    const id = match[2]
-    // Mentioning yourself notifies nobody. Deduped as well, so `@[X] @[X]`
-    // sends one push rather than two.
-    if (id !== senderId) mentionedIds.add(id)
-  }
-
-  if (mentionedIds.size === 0) return { agentMentioned }
+  if (mentionedIds.length === 0) return { agentMentioned }
 
   const users = await prisma.user.findMany({
-    where: { id: { in: [...mentionedIds] } },
+    where: { id: { in: mentionedIds } },
     select: { id: true, isAIAgent: true, email: true },
   })
 

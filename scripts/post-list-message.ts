@@ -11,6 +11,10 @@
  * Usage:
  *   npx tsx scripts/post-list-message.ts <listId> "<markdown>"
  *   echo "<markdown>" | npx tsx scripts/post-list-message.ts <listId> -
+ *   npx tsx scripts/post-list-message.ts <listId> "<answer>" --reply-to <messageId>
+ *
+ * ANSWERING SOMEONE? Pass --reply-to with the id from `attention.messages`.
+ * Without it the post is news: their message stays unanswered (ADEV-1283).
  *
  * Must run from the astrid-web root: loadScriptEnv() reads .env.local from
  * process.cwd(). (The fixall session lock is the opposite — it must run from
@@ -103,11 +107,19 @@ async function readContent(arg: string): Promise<string> {
 }
 
 async function main() {
-  const [listId, contentArg] = process.argv.slice(2)
+  const args = process.argv.slice(2)
+  const flag = args.indexOf('--reply-to')
+  const replyToId = flag === -1 ? undefined : args.splice(flag, 2)[1]
+  if (flag !== -1 && !replyToId) {
+    console.error('RESULT: FAILED — --reply-to needs a message id')
+    process.exit(1)
+  }
+  const [listId, contentArg] = args
 
   if (!listId || contentArg === undefined) {
     console.error('Usage: npx tsx scripts/post-list-message.ts <listId> "<markdown>"')
     console.error('       ... <listId> -      # read the message from stdin')
+    console.error('       ... --reply-to <messageId>   # answer that message')
     process.exit(1)
   }
 
@@ -130,6 +142,7 @@ async function main() {
       // Unique column server-side: a retried post returns the existing message
       // instead of doubling it in the channel.
       clientRequestId: randomUUID(),
+      ...(replyToId ? { replyToId } : {}),
       // Sign as the coding agent rather than the OAuth client's owner, so the
       // summary does not read as Jon talking to himself (AWTD-878's rule,
       // extended to chat). Unresolvable, the field is omitted and the server

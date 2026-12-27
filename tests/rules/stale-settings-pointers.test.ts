@@ -14,6 +14,7 @@ const ALLOWED = [
   join('app', '[locale]', 'settings', 'connections'),
   join('app', '[locale]', 'settings', 'agents', 'page.tsx'),
   join('app', '[locale]', 'github-setup'),
+  join('lib', 'astrid-agent', 'agent-copy.ts'),
   join('lib', 'astrid-agent', 'model-setup-prompt.ts'),
   join('lib', 'settings', 'agents-connections-redirect.ts'),
 ]

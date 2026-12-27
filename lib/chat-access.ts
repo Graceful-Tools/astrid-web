@@ -56,6 +56,13 @@ export async function canAccessChatChannel(
   return false
 }
 
+/** Is this a message in this channel? A reply may not point anywhere else. */
+export async function isMessageInChannel(messageId: unknown, channelId: string): Promise<boolean> {
+  if (typeof messageId !== 'string') return false
+  const message = await prisma.chatMessage.findUnique({ where: { id: messageId }, select: { channelId: true } })
+  return message?.channelId === channelId
+}
+
 /**
  * Get user IDs who should receive broadcasts for a channel
  */
