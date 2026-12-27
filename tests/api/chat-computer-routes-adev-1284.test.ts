@@ -123,8 +123,8 @@ describe('editing a message the computer has not answered (ADEV-1284)', () => {
   const edit = () =>
     putMessage(request('/api/v1/chat/messages/m1', { content: 'run something else' }, 'PUT'), { params: Promise.resolve({ id: 'm1' }) })
   beforeEach(() => {
-    const now = new Date('2026-12-27T00:00:00Z')
-    message.update.mockResolvedValue({ id: 'm1', content: 'run something else', createdAt: now, updatedAt: now })
+    const saved = new Date()
+    message.update.mockResolvedValue({ id: 'm1', content: 'run something else', createdAt: saved, updatedAt: saved })
   })
 
   it("keeps the person's own edit for their computer", async () => {

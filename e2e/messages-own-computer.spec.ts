@@ -79,6 +79,11 @@ test('a message waits for the computer and gets one answer', async ({ page, requ
   await page.reload()
   await expect(working).toHaveText('Astrid is working…')
   await shot(page, testInfo, 'messages-working')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.getByRole('button', { name: 'Show messages' }).click()
+  await expect(working).toBeInViewport()
+  await shot(page, testInfo, 'messages-working-phone')
+  await page.setViewportSize({ width: 1440, height: 900 })
 
   const second = await request.post(`${COMPUTER}/requests/${messageId}`, { data: { action: 'claim', computerId: 'another' } })
   expect(second.status()).toBe(409)
