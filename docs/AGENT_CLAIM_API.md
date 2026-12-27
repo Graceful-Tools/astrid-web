@@ -63,6 +63,21 @@ when the outcome is `not_found` or `forbidden`.
 
 Malformed actions or request bodies return `400`.
 
+### While a person's comment waits (ADEV-1311)
+
+When a claim, resume or heartbeat succeeds and a person's comment on the task still waits for this
+agent, the response also carries `renewSeconds` (20), and `agent_typing_start`
+`{ taskId, agentId, agentName }` goes to the people on the task, so their apps show the agent
+working. Apps hide that 45 seconds after the last one, so **send the next heartbeat within
+`renewSeconds`**. Without the field, every few minutes is enough. `agent_typing_stop` goes out when
+the agent comments on the task or releases it, or when an edit completes, moves or reassigns it.
+After a crash, the apps' own 45 seconds end it.
+
+A comment waits when a person wrote it after the agent's last comment, unless it @mentions only
+other people. The pickup comment does not count as an answer. `/claim-fixall` sends the first event
+too, but not the field. `astrid-agent run` and `scripts/heartbeat-held-claims.ts --loop` follow
+`renewSeconds`. Rules: `lib/agent-comment-working.ts`.
+
 ## Leases
 
 A claim sets three nullable columns on the task: `claimLeaseExpiresAt`,

@@ -14,6 +14,7 @@ import { prisma } from "@/lib/prisma"
 import { routingRefusal } from '@/services/orchestration-policy.service'
 import { recordAgentHeartbeat } from '@/services/agent-presence.service'
 import { postClaimOriginComment } from '@/services/agent-claim-origin.service'
+import { showWorkingOnComment } from '@/lib/agent-comment-working'
 import { pendingAgentHandback } from '@/lib/agent-handback'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
@@ -69,6 +70,8 @@ export async function claimFixallTask(
       await recordAgentHeartbeat({ agentId: agent.id, taskId })
       // Which device and session picked it up (ADEV-676). Never throws.
       await postClaimOriginComment({ taskId, agentId: agent.id, origin: claim })
+      // Never throws (ADEV-1311). The heartbeat sidecar renews over /claim, which keeps it going.
+      await showWorkingOnComment(taskId, agent.id)
     }
   }
   return result

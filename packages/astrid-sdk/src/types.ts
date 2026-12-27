@@ -89,6 +89,12 @@ export interface ClaimResult {
    */
   outcome: ClaimOutcome | 'unavailable'
   task: ClaimTaskSnapshot | null
+  /**
+   * Send the next heartbeat within this many seconds: a person's comment waits for this
+   * agent, and their apps show it working only while it renews (ADEV-1311). Absent when
+   * nobody waits, and from older servers; a few minutes is then enough.
+   */
+  renewSeconds?: number
 }
 
 /** `POST /api/v1/tasks/:id/claim-fixall`: Astrid's own allowlisted boards and harnesses. */
