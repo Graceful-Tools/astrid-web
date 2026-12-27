@@ -48,6 +48,7 @@ import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import { useBulkSelection } from "@/hooks/task-manager/useBulkSelection"
 import { useBulkEditing } from "@/hooks/task-manager/useBulkEditing"
 import type { useCarriedListDrop } from "@/hooks/task-manager/useCarriedListDrop"
+import { useOpenLinkedTask } from "@/hooks/task-manager/useOpenLinkedTask"
 import { navigateToTask } from "@/hooks/task-manager/useTaskSelection"
 import type { ClickModifiers } from "@/lib/selection"
 // On demand, not in the first load (AWTD-1593); offline the chunk cannot load, and the edit goes as asked.
@@ -155,20 +156,15 @@ export function useTaskManagerController({
     selectedTaskId: tempSelectedTaskId
   })
 
-  // Update navigation hook with actual task data for auto-open from URL
-  useEffect(() => {
-    if (initialSelectedTaskId && !listState.loading && listState.tasks.length > 0) {
-      const taskExists = listState.tasks.some(t => t.id === initialSelectedTaskId)
-      if (taskExists && tempSelectedTaskId !== initialSelectedTaskId) {
-        setTempSelectedTaskId(initialSelectedTaskId)
-        if (isMobile && externalSetMobileView) {
-          requestAnimationFrame(() => {
-            externalSetMobileView('task')
-          })
-        }
-      }
-    }
-  }, [initialSelectedTaskId, listState.loading, listState.tasks, tempSelectedTaskId, isMobile, externalSetMobileView])
+  useOpenLinkedTask({
+    linkedTaskId: initialSelectedTaskId,
+    loading: listState.loading,
+    tasks: listState.tasks,
+    selectedTaskId: tempSelectedTaskId,
+    setSelectedTaskId: setTempSelectedTaskId,
+    isMobile,
+    setMobileView: externalSetMobileView
+  })
 
   // Close task details when switching lists
   const previousSelectedListId = useRef(navigationState.selectedListId)

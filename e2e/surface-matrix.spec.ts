@@ -225,7 +225,19 @@ test.describe('task details', () => {
     await expect.poll(async () => (await readTask(request, nobodys.id))?.completed).toBe(true)
   })
 
-  test('the board state picker shows the columns core says a board has', async ({ page, request }) => {
+  test('a link to a task opens its details, and closing them stays closed (ADEV-1322)', async ({ page, request }, testInfo) => {
+    const s = await seed(request, 'list')
+    await gotoWithRetry(page, `/lists/${s.listId}?task=${s.taskId}`)
+    await expect(detail(page)).toBeVisible()
+    await expect(page.getByTestId('task-detail-title')).toBeVisible()
+    await testInfo.attach('the linked task', { body: await page.screenshot(), contentType: 'image/png' })
+    if (testInfo.project.name !== 'surface-matrix-phone') return
+    await page.getByRole('button', { name: 'Back to list' }).click()
+    await expect(detail(page)).toHaveCount(0)
+    await expect(row(page, s.taskTitle)).toBeVisible()
+  })
+
+  test('the board state picker shows the columns core says a board has',async ({ page, request }) => {
     const s = await seed(request, 'project-list')
     await open(page, s)
     await row(page, s.taskTitle).click()
