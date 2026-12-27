@@ -51,12 +51,18 @@ test.describe('Task detail panel arrow + slide animation', () => {
     const arrow = page.locator('.task-panel-arrow:visible').first()
     await expect(arrow).toBeVisible()
 
-    // The arrow's middle sits within the row it points at.
-    const rowBox = (await row(page, title).boundingBox())!
-    const arrowBox = (await arrow.boundingBox())!
-    const arrowMiddle = arrowBox.y + arrowBox.height / 2
-    expect(arrowMiddle).toBeGreaterThanOrEqual(rowBox.y - 4)
-    expect(arrowMiddle).toBeLessThanOrEqual(rowBox.y + rowBox.height + 4)
+    // The arrow's middle comes to sit within the row it points at. Polled, because the arrow
+    // slides there from its default height (the `top` transition), so one read can catch it on
+    // the way (ADEV-1291).
+    await expect
+      .poll(async () => {
+        const rowBox = await row(page, title).boundingBox()
+        const arrowBox = await arrow.boundingBox()
+        if (!rowBox || !arrowBox) return Infinity
+        const arrowMiddle = arrowBox.y + arrowBox.height / 2
+        return Math.max(rowBox.y - arrowMiddle, arrowMiddle - (rowBox.y + rowBox.height))
+      }, { message: "pixels from the arrow's middle to the selected row" })
+      .toBeLessThanOrEqual(4)
   })
 
   test('desktop: closing animates out, then removes the panel', async ({ page, request }) => {
