@@ -20,7 +20,7 @@ import { startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
 import { dispatchToolCall } from '@/lib/astrid-agent/dispatch-ai-service'
 import { loadUserAIPreferences } from '@/lib/astrid-agent/user-preferences'
 import { getModelSetupPrompt, postAstridModelSetupPrompt } from '@/lib/astrid-agent/model-setup-prompt'
-import type { AIService } from '@/lib/ai/agent-config'
+import type { AstridHandoffPayload } from '@/lib/jobs/kinds'
 import { COPILOT_BASE_URL, COPILOT_HEADERS } from '@/lib/ai/providers/copilot-provider'
 import { MUSE_BASE_URL, MUSE_DEFAULT_MODEL } from '@/lib/ai/providers/muse-provider'
 
@@ -539,29 +539,12 @@ async function buildTaskContext(listId: string | null, userId: string): Promise<
 
 // ─── Main Entry Points ───────────────────────────────────────────
 
-interface ProcessMessageParams {
-  userMessage: string
-  userId: string
-  userName: string
-  channelId: string
-  listId: string | null
-  /**
-   * Idempotency key for the REPLY row. `ChatMessage.clientRequestId` is unique,
-   * so a second generation racing the first fails its insert with P2002 and is
-   * swallowed rather than posting a duplicate reply.
-   *
-   * Only the server-handoff path passes this (task f0700542). Legacy callers
-   * omit it and behave exactly as before — an undefined clientRequestId is not
-   * covered by the unique index. (Task f0700542.)
-   */
-  replyClientRequestId?: string
-  /** Language for Astrid's own canned replies, from the request's Accept-Language. */
-  locale?: string
-  /** The provider chosen for this conversation; absent means the person's preferred one. */
-  service?: AIService
-}
-
-export async function processAstridMessage(params: ProcessMessageParams): Promise<void> {
+/**
+ * `replyClientRequestId` is unique on `ChatMessage`, so a second generation
+ * racing the first fails its insert with P2002 and is swallowed rather than
+ * posting a duplicate reply (task f0700542).
+ */
+export async function processAstridMessage(params: AstridHandoffPayload): Promise<void> {
   const { userMessage, userId, userName, channelId, listId, replyClientRequestId, locale } = params
 
   // Resolve Astrid user and recipients up front for typing indicator

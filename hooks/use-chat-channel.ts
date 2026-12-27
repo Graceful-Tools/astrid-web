@@ -1,6 +1,7 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { apiPost } from '@/lib/api'
 import { shouldAskAstridToReply } from '@/lib/chat-reply-rule'
 import type { ChatMessage } from '@/types/chat'
 import type { TaskList, User } from '@/types/task'
@@ -26,12 +27,7 @@ const NO_MEMBERS: User[] = []
  */
 async function requestAstridReply(channelId: string, messageId: string, content: string) {
   try {
-    const res = await fetch(`/api/v1/chat/channels/${channelId}/astrid-response`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message_id: messageId, content }),
-    })
-    if (!res.ok) throw new Error(`Failed to ask for a reply: ${res.status}`)
+    await apiPost(`/api/v1/chat/channels/${channelId}/astrid-response`, { message_id: messageId, content })
   } catch (err) {
     console.error('[useChatChannel] Reply request error:', err)
   }
