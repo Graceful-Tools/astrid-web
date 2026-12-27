@@ -36,6 +36,7 @@
  */
 
 import { canAccessChatChannel } from '@/lib/chat-access'
+import { mentionedUserIds } from '@/lib/chat-mentions'
 import { resolveDefaultAgentWithReason } from '@/lib/resolve-default-agent'
 import { enqueueJob } from '@/lib/jobs/queue'
 import { postAstridModelSetupPrompt } from '@/lib/astrid-agent/model-setup-prompt'
@@ -60,6 +61,17 @@ export type AstridHandoffResult =
   | { ok: true; dispatched: 'astrid' | 'external-agent' }
   | { ok: true; dispatched: 'none'; reason: 'duplicate' | 'no-agent' }
   | { ok: false; status: 400 | 403 | 404; error: string }
+
+/** Astrid's id when the message @mentions her, else null. */
+async function mentionedAstridId(content: string | null | undefined): Promise<string | null> {
+  const ids = mentionedUserIds(content)
+  if (ids.length === 0) return null
+  const [astrid] = await prisma.user.findMany({
+    where: { id: { in: ids }, email: ASTRID_EMAIL },
+    select: { id: true },
+  })
+  return astrid?.id ?? null
+}
 
 export async function handOffAstridReply(args: {
   channelId: string
@@ -94,7 +106,7 @@ export async function handOffAstridReply(args: {
   // posted where they can.
   const source = await prisma.chatMessage.findUnique({
     where: { id: messageId },
-    select: { channelId: true },
+    select: { channelId: true, content: true },
   })
   if (!source || source.channelId !== channelId) {
     return { ok: false, status: 404, error: 'Message not found in this channel' }
@@ -122,7 +134,12 @@ export async function handOffAstridReply(args: {
     select: { listId: true },
   })
 
-  const resolution = await resolveDefaultAgentWithReason(channel?.listId || null, userId)
+  // "@Astrid" asks for Astrid, whoever answers here by default. Resolving the
+  // default instead sent her mention to another agent, or to nobody (ADEV-1283).
+  const askedFor = await mentionedAstridId(source.content)
+  const resolution = askedFor
+    ? { agentId: askedFor }
+    : await resolveDefaultAgentWithReason(channel?.listId || null, userId)
   if (resolution.agentId === null) {
     if (resolution.reason === 'none') {
       // No selected agent means nobody to answer. Not an error: the client was
@@ -142,10 +159,9 @@ export async function handOffAstridReply(args: {
   }
   const agentId = resolution.agentId
 
-  const agent = await prisma.user.findUnique({
-    where: { id: agentId },
-    select: { email: true },
-  })
+  const agent = askedFor
+    ? { email: ASTRID_EMAIL }
+    : await prisma.user.findUnique({ where: { id: agentId }, select: { email: true } })
 
   if (agent?.email === ASTRID_EMAIL) {
     // A durable job (AWTD-1460), not a floating promise: generation takes

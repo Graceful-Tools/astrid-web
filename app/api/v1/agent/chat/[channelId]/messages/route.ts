@@ -2,6 +2,9 @@
  * Agent Chat Messages API
  *
  * POST /api/v1/agent/chat/[channelId]/messages — agent sends a chat message
+ *
+ * Send `replyToId` when answering someone: only a reply takes their message out
+ * of the agent's inbox (lib/agent-queue-chat.ts, ADEV-1283).
  */
 
 import { NextResponse } from 'next/server'
@@ -10,7 +13,7 @@ import {
   V1_COMMENT_TYPE_VALUES,
 } from '@/lib/api-contracts/v1-request-shapes'
 import { prisma } from '@/lib/prisma'
-import { canAccessChatChannel, getChatChannelRecipients } from '@/lib/chat-access'
+import { canAccessChatChannel, getChatChannelRecipients, isMessageInChannel } from '@/lib/chat-access'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAgentAuth } from '@/lib/api-agent-auth-wrapper'
 import { createLogger } from '@/lib/logger'
@@ -38,7 +41,7 @@ export const POST = withAgentAuth<RouteContext>(
     }
 
     const body = await req.json()
-    const { content, type, clientRequestId } = body
+    const { content, type, clientRequestId, replyToId } = body
 
     if (!content?.trim()) {
       return NextResponse.json({ error: 'Content is required' }, { status: 400 })
@@ -72,6 +75,10 @@ export const POST = withAgentAuth<RouteContext>(
       }
     }
 
+    if (replyToId && !(await isMessageInChannel(replyToId, channelId))) {
+      return NextResponse.json({ error: 'replyToId must be a message in this channel' }, { status: 400 })
+    }
+
     const message = await prisma.chatMessage.create({
       data: {
         channelId,
@@ -79,6 +86,7 @@ export const POST = withAgentAuth<RouteContext>(
         content: content.trim(),
         type: type || 'MARKDOWN',
         clientRequestId,
+        replyToId,
       },
       include: { author: { select: MESSAGE_AUTHOR_SELECT } },
     })

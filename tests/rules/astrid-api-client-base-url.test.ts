@@ -13,7 +13,7 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'node:fs'
 
 const client = readFileSync('lib/astrid-api-client.ts', 'utf8')
-const runtime = readFileSync('lib/astrid-agent-runtime.ts', 'utf8')
+const runtime = readFileSync('lib/astrid-agent/api-request-tool.ts', 'utf8')
 
 describe('astrid-api-client base URL (task b8b21855)', () => {
   it('does not define its own base-URL resolution', () => {

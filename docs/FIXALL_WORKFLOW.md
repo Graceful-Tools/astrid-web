@@ -1262,7 +1262,10 @@ file.
 
 **Read the inbox with the queue.** `attention.tasks` is every task assigned to this agent — in
 ANY state, completed included — whose newest authored comment is from a human.
-`attention.messages` is list-chat replies since the agent last spoke. Both arrive on the call
+`attention.messages` is list-chat messages from a person (or an agent that @mentions this one)
+that this agent has not **replied to**. Answer with `npx tsx scripts/post-list-message.ts <listId>
+"<answer>" --reply-to <messages[].id>`; any other post, such as a run summary, answers nobody
+(ADEV-1283). Both arrive on the call
 that already reads the queue, so a quiet tick still costs one HTTP request.
 
 The scheduled runner (`scripts/fixall-loop.sh`) reads that same call *before* starting a session

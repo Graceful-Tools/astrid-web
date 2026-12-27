@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "我很乐意帮忙，但需要一个 AI 模型才能回复！请前往 {settingsLink} 设置你偏好的模型。",
       "onDeviceUnavailable": "你选择的模型只能在受支持的 Apple 设备上运行，所以我无法在这里回复。请前往 {settingsLink} 选择一个在任何地方都能使用的模型。"
+    },
+    "reply": {
+      "yes": "是",
+      "confirmDelete": "我还没有删除任何内容。回复 **{reply}**，我将永久删除：",
+      "created": "已创建：{item}",
+      "updated": "已更新：{item}",
+      "commented": "已评论：{item}",
+      "deleted": "已删除：{item}",
+      "failed": "未成功：{item}",
+      "stopped": "我在完成之前用完了步骤。未在此列出的内容均未完成。",
+      "nothingDone": "我没有更改任何内容。",
+      "askToContinue": "告诉我继续，我就会接着做。",
+      "unnamedTask": "一个任务",
+      "unnamedList": "一个列表",
+      "unnamedItem": "其他项目"
+    },
+    "failure": {
+      "key": "我无法回复，因为你的 AI 提供商拒绝了密钥。请在 {settingsLink} 中检查。",
+      "limit": "我无法回复，因为你的 AI 提供商表示你已达到用量上限。请稍后再试，或向提供商确认你的套餐。",
+      "model": "我无法回复，因为你的 AI 提供商未接受该请求。请在 {settingsLink} 中检查你选择的模型。",
+      "unavailable": "我无法回复，因为你的 AI 提供商没有响应。请几分钟后再试。",
+      "empty": "我无法回复，因为 AI 模型返回了空回复。请重试。",
+      "unknown": "我无法回复，因为我这边出了问题。请重试。"
     }
   },
   "githubProjectPicker": {
@@ -2903,7 +2926,8 @@
     "authorYou": "你",
     "authorSystem": "系统",
     "authorUnknown": "未知",
-    "systemEventAt": "{when}：{content}"
+    "systemEventAt": "{when}：{content}",
+    "replyNotRequested": "{agent} 没有收到你的消息，因此不会回复。请重新发送。"
   },
   "notificationBell": {
     "markAllRead": "全部标为已读",

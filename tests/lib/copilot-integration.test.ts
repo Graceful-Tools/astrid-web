@@ -26,6 +26,7 @@ import { describe, it, expect, vi, beforeEach, afterEach , type Mock } from 'vit
 
 import { callCopilot } from '@/lib/ai/providers/copilot-provider'
 import { dispatchToolCall, type ProviderCallers } from '@/lib/astrid-agent/dispatch-ai-service'
+import { newToolRun } from '@/lib/astrid-agent/tool-run'
 import { getAgentService } from '@/lib/ai/agent-config'
 import { BRAND } from '@/lib/brand/config'
 
@@ -65,7 +66,7 @@ describe('GitHub Copilot end-to-end routing (task eed98c5f)', () => {
       apiKey: 'tok',
       systemPrompt: 'sys',
       userMessage: 'hi',
-      toolContext: { userId: 'u1' },
+      toolContext: { userId: 'u1', run: newToolRun() },
       callers,
     })
 

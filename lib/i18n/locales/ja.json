@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "お手伝いしたいのですが、応答するにはAIモデルが必要です。{settingsLink} でお好みのモデルを設定してください。",
       "onDeviceUnavailable": "選択中のモデルは対応するAppleデバイスでのみ動作するため、ここでは応答できません。{settingsLink} でどこでも使えるモデルを選んでください。"
+    },
+    "reply": {
+      "yes": "はい",
+      "confirmDelete": "まだ何も削除していません。**{reply}** と返信すると、次の項目を完全に削除します:",
+      "created": "作成しました: {item}",
+      "updated": "更新しました: {item}",
+      "commented": "コメントしました: {item}",
+      "deleted": "削除しました: {item}",
+      "failed": "できませんでした: {item}",
+      "stopped": "完了する前に手順の上限に達しました。ここにないものは完了していません。",
+      "nothingDone": "何も変更していません。",
+      "askToContinue": "「続けて」と伝えていただければ、続きを行います。",
+      "unnamedTask": "タスク",
+      "unnamedList": "リスト",
+      "unnamedItem": "その他の項目"
+    },
+    "failure": {
+      "key": "AIプロバイダーにキーを拒否されたため、応答できませんでした。{settingsLink} で確認してください。",
+      "limit": "AIプロバイダーの利用上限に達しているため、応答できませんでした。後でもう一度試すか、プロバイダーでプランを確認してください。",
+      "model": "AIプロバイダーがリクエストを受け付けなかったため、応答できませんでした。{settingsLink} で選択中のモデルを確認してください。",
+      "unavailable": "AIプロバイダーから応答がないため、応答できませんでした。数分後にもう一度お試しください。",
+      "empty": "AIモデルから空の返答が返ってきたため、応答できませんでした。もう一度お試しください。",
+      "unknown": "こちらで問題が発生したため、応答できませんでした。もう一度お試しください。"
     }
   },
   "githubProjectPicker": {
@@ -2903,7 +2926,8 @@
     "authorYou": "あなた",
     "authorSystem": "システム",
     "authorUnknown": "不明",
-    "systemEventAt": "{when}：{content}"
+    "systemEventAt": "{when}：{content}",
+    "replyNotRequested": "{agent} にメッセージが届かなかったため、返信はありません。もう一度送信してください。"
   },
   "notificationBell": {
     "markAllRead": "すべて既読にする",

@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "Ik help je graag, maar ik heb een AI-model nodig om te kunnen antwoorden! Ga naar {settingsLink} om je voorkeursmodel in te stellen.",
       "onDeviceUnavailable": "Het gekozen model werkt alleen op ondersteunde Apple-apparaten, dus hier kan ik niet antwoorden. Ga naar {settingsLink} om een model te kiezen dat overal werkt."
+    },
+    "reply": {
+      "yes": "ja",
+      "confirmDelete": "Ik heb nog niets verwijderd. Antwoord **{reply}** en ik verwijder definitief:",
+      "created": "Gemaakt: {item}",
+      "updated": "Bijgewerkt: {item}",
+      "commented": "Gereageerd op: {item}",
+      "deleted": "Verwijderd: {item}",
+      "failed": "Niet gelukt: {item}",
+      "stopped": "Ik had geen stappen meer voordat ik klaar was. Wat hier niet staat, is niet gedaan.",
+      "nothingDone": "Ik heb niets gewijzigd.",
+      "askToContinue": "Zeg dat ik door moet gaan, dan ga ik verder.",
+      "unnamedTask": "een taak",
+      "unnamedList": "een lijst",
+      "unnamedItem": "iets anders"
+    },
+    "failure": {
+      "key": "Ik kon niet antwoorden omdat je AI-provider de sleutel heeft geweigerd. Controleer die in {settingsLink}.",
+      "limit": "Ik kon niet antwoorden omdat je volgens je AI-provider een gebruikslimiet hebt bereikt. Probeer het later opnieuw of controleer je abonnement bij de provider.",
+      "model": "Ik kon niet antwoorden omdat je AI-provider het verzoek niet accepteerde. Controleer het gekozen model in {settingsLink}.",
+      "unavailable": "Ik kon niet antwoorden omdat je AI-provider niet reageert. Probeer het over een paar minuten opnieuw.",
+      "empty": "Ik kon niet antwoorden omdat het AI-model een leeg antwoord stuurde. Probeer het opnieuw.",
+      "unknown": "Ik kon niet antwoorden omdat er bij mij iets misging. Probeer het opnieuw."
     }
   },
   "githubProjectPicker": {
@@ -2903,7 +2926,8 @@
     "authorYou": "Jij",
     "authorSystem": "Systeem",
     "authorUnknown": "Onbekend",
-    "systemEventAt": "Op {when}: {content}"
+    "systemEventAt": "Op {when}: {content}",
+    "replyNotRequested": "{agent} heeft je bericht niet ontvangen en zal dus niet antwoorden. Stuur het opnieuw."
   },
   "notificationBell": {
     "markAllRead": "Alles als gelezen markeren",

@@ -1,12 +1,14 @@
 "use client"
 
 import { useTranslations } from '@/lib/i18n/client'
-import React from 'react'
+import React, { useCallback } from 'react'
 import { ChatMessageList } from './ChatMessageList'
 import { ChatInput } from './ChatInput'
 import { useChatChannel } from '@/hooks/use-chat-channel'
 import { useAgentTyping } from '@/hooks/use-agent-typing'
 import { useIdentifierLinkContext } from '@/hooks/use-identifier-link-context'
+import { useToast } from '@/hooks/use-toast'
+import { BRAND } from '@/lib/brand/config'
 import { Loader2 } from 'lucide-react'
 import type { User, TaskList, Task } from '@/types/task'
 
@@ -35,6 +37,10 @@ export const ChatPanel = React.memo(function ChatPanel({
   className = '',
 }: ChatPanelProps) {
   const { t } = useTranslations()
+  const { toast } = useToast()
+  const onReplyNotRequested = useCallback(() => {
+    toast({ description: t('chat.replyNotRequested', { agent: BRAND.agentIdentityName }), variant: 'destructive' })
+  }, [t, toast])
   const {
     messages,
     isLoading: messagesLoading,
@@ -46,6 +52,9 @@ export const ChatPanel = React.memo(function ChatPanel({
     channelId,
     currentUserId: currentUser.id,
     enabled: !!channelId,
+    listId,
+    members: listMembers,
+    onReplyNotRequested,
   })
 
   const agentTyping = useAgentTyping(channelId)
