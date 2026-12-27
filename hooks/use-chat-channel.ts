@@ -2,10 +2,8 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { ChatMessage } from '@/types/chat'
-import type { User } from '@/types/task'
 import { apiPost } from '@/lib/api'
-import { agentEmail } from '@/lib/brand/agent-emails'
-import { mentionedUserIds } from '@/lib/chat-mentions'
+import { astridReply } from '@/lib/astrid-reply'
 
 interface UseChatChannelProps {
   channelId: string | null
@@ -13,21 +11,8 @@ interface UseChatChannelProps {
   enabled?: boolean
   /** The channel's list; null for a personal channel (My Tasks). */
   listId?: string | null
-  /** Who can be mentioned here, Astrid included. */
-  members?: ReadonlyArray<Pick<User, 'id' | 'email'>>
   /** The message was sent, but Astrid could not be asked to answer it. */
   onReplyNotRequested?: () => void
-}
-
-/**
- * Is this message for Astrid? iOS's rule (OnDeviceAstrid.respondIfNeeded): an
- * @Astrid mention, or anything said in a personal channel.
- */
-function isForAstrid(content: string, listId: string | null | undefined, members: UseChatChannelProps['members']): boolean {
-  if (!content.trim()) return false
-  if (listId === null) return true
-  const astrid = members?.find(member => member.email === agentEmail('astrid'))
-  return !!astrid && mentionedUserIds(content).includes(astrid.id)
 }
 
 interface UseChatChannelReturn {
@@ -52,9 +37,8 @@ export function useChatChannel({
   currentUserId,
   enabled = true,
   listId,
-  members,
   onReplyNotRequested,
-}: UseChatChannelProps): UseChatChannelReturn {
+}:UseChatChannelProps): UseChatChannelReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [hasMore, setHasMore] = useState(false)
@@ -235,9 +219,15 @@ export function useChatChannel({
       // No model runs in the browser, so web always hands the reply to the
       // server (ADEV-1283). Not awaited: the message is sent either way, and the
       // answer arrives over SSE like any other.
-      if (isForAstrid(content, listId, members)) {
+      // An undefined list is a channel of unknown kind; core would read it as
+      // My Tasks, so it is not asked.
+      const reply = listId === undefined ? undefined : astridReply(content, listId)
+      if (reply === null) {
+        // Core could not say whose it is. Say so: silence is what ADEV-1283 fixed.
+        onReplyNotRequested?.()
+      } else if (reply?.responder === 'server') {
         apiPost(`/api/v1/chat/channels/${channelId}/astrid-response`, {
-          message_id: data.message.id, content,
+          message_id: data.message.id, content: reply.prompt,
         }).catch(err => {
           console.error('[useChatChannel] Reply request error:', err)
           onReplyNotRequested?.()
@@ -251,7 +241,7 @@ export function useChatChannel({
       )
       throw err
     }
-  }, [channelId, currentUserId, listId, members, onReplyNotRequested])
+  }, [channelId, currentUserId, listId, onReplyNotRequested])
 
   return {
     messages,

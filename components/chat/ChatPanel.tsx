@@ -52,7 +52,6 @@ export const ChatPanel = React.memo(function ChatPanel({
     currentUserId: currentUser.id,
     enabled: !!channelId,
     listId,
-    members: listMembers,
     onReplyNotRequested,
   })
 

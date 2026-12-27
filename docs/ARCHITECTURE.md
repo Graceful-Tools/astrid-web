@@ -555,11 +555,11 @@ ChatChannel (1:1 with TaskList or virtualKey)
 
 | Context | Auto-responds? | Trigger |
 |---------|---------------|---------|
-| My Tasks (virtual channel) | Yes | Every message, once an assistant is selected |
-| List chat | No | Only when @mentioned |
+| My Tasks (virtual channel) | Yes | Every message, whoever else it mentions, once an assistant is selected; `@Astrid` always |
+| List chat, a private list only you are in included | No | Only when `@Astrid` is mentioned |
 | Task comments | No | Only when @mentioned |
 
-Posting a message never starts a reply. The client asks for one with `POST /api/v1/chat/channels/:id/astrid-response` ([lib/astrid-handoff.ts](../lib/astrid-handoff.ts)): web always (`useChatChannel`), iOS and Mac when the device cannot answer itself. The server then picks who answers: Astrid, on the provider chosen in Settings, or an outside agent. `@Astrid` always gets Astrid.
+Posting a message never starts a reply. The client asks for one with `POST /api/v1/chat/channels/:id/astrid-response` ([lib/astrid-handoff.ts](../lib/astrid-handoff.ts)): web always (`useChatChannel`), iOS and Mac when the device cannot answer itself. Which messages are hers is astrid-core's `astridReply` rule, asked on web through [lib/astrid-reply.ts](../lib/astrid-reply.ts); the `prompt` it returns, the message without its mentions, is what is sent. The server then picks who answers: Astrid, on the provider chosen in Settings, or an outside agent. `@Astrid` always gets Astrid.
 
 ### Astrid Agent Runtime ([lib/astrid-agent-runtime.ts](../lib/astrid-agent-runtime.ts))
 

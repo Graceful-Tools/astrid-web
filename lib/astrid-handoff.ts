@@ -189,6 +189,7 @@ export async function handOffAstridReply(args: {
       'astrid-handoff',
       {
         userMessage: content,
+        mentioned: askedFor !== null,
         userId,
         userName,
         channelId,
