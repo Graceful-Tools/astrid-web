@@ -383,6 +383,7 @@ test.describe('the empty state\'s speech bubble', () => {
       const area = surface === 'list' ? page.locator('#task_list_area') : page.getByTestId(surface === 'project-board' ? 'project-board' : 'project-status-board')
       const messages = area.getByTestId('empty-state').locator('p.empty-state-message')
       await expect(messages.first()).toBeVisible()
+      await messages.first().scrollIntoViewIfNeeded()
       const measured = await messages.evaluateAll(all => all.map(message => {
         const middle = (el: Element) => {
           const box = el.getBoundingClientRect()
@@ -392,7 +393,7 @@ test.describe('the empty state\'s speech bubble', () => {
         const pieces = Array.from(bubble.querySelectorAll(':scope > [aria-hidden="true"]'))
         return pieces.map(piece => Math.round((middle(piece) - middle(bubble)) * 10) / 10)
       }))
-      await page.screenshot({ path: testInfo.outputPath('empty-state.png') })
+      await page.screenshot({ path: testInfo.outputPath('empty-state.png'), animations: 'disabled' })
       expect(measured.length).toBeGreaterThan(0)
       for (const offsets of measured) {
         expect(offsets, 'the outline and the fill').toHaveLength(2)
