@@ -10,8 +10,9 @@ import { useTranslations } from "@/lib/i18n/client"
  * What an empty list or project draws until the first load has succeeded (ADEV-1328): loading,
  * then, if it failed, that the tasks couldn't be loaded, with Retry. After that, its children.
  * `listId` is a list whose tasks come by their own read: that read answers, not the account's (ADEV-1330).
+ * A board draws it alone, in place of its columns, while it has no cards to show (ADEV-1332).
  */
-export function FirstLoadGate({ listId, children }: { listId?: string | null; children: React.ReactNode }) {
+export function FirstLoadGate({ listId, children }: { listId?: string | null; children?: React.ReactNode }) {
   const { phase, retry } = useFirstLoad(listId)
   const tryAgain = () => {
     setFirstLoad("loading", retry, listId ?? "")
