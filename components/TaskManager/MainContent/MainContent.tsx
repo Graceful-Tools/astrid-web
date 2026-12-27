@@ -691,7 +691,7 @@ export function MainContent({
               onCreateTask={handleQuickCreateTask}
               isOneColumn={isOneColumn}
               onOpenTask={handleTaskClick}
-              selectedTaskId={selectedTaskId} liveFilters={newFilterState.filters}
+              selectedTaskId={selectedTaskId} openList={listMetadata} liveFilters={newFilterState.filters}
             />
           </div>
         ) : finalFilteredTasks.length === 0 && !justReturnedFromTaskDetail ? (

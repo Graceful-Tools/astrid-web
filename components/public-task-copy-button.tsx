@@ -2,6 +2,7 @@
 
 import { Copy } from "lucide-react"
 import { useState } from "react"
+import { useTranslations } from "@/lib/i18n/client"
 
 interface PublicTaskCopyButtonProps {
   onCopy: () => void
@@ -13,16 +14,21 @@ interface PublicTaskCopyButtonProps {
  * Replaces the checkbox for tasks in public lists where users can copy but not complete
  */
 export function PublicTaskCopyButton({ onCopy, onClick }: PublicTaskCopyButtonProps) {
+  const { t } = useTranslations()
   const [isHovered, setIsHovered] = useState(false)
 
   return (
-    <div
+    <button
+      type="button"
+      aria-label={t('tasks.modals.copyTitle')}
       className="relative p-2 -m-2 cursor-pointer flex items-center justify-center"
       onClick={(e) => {
         e.stopPropagation()
         onCopy()
         onClick?.(e)
       }}
+      // The row or card around it opens the task on Enter and Space; here they copy.
+      onKeyDown={(e) => e.stopPropagation()}
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
     >
@@ -37,6 +43,6 @@ export function PublicTaskCopyButton({ onCopy, onClick }: PublicTaskCopyButtonPr
           className={`w-4 h-4 ${isHovered ? 'text-brand-foreground' : 'text-theme-muted'}`}
         />
       </div>
-    </div>
+    </button>
   )
 }

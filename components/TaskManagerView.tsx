@@ -57,8 +57,8 @@ export interface TaskManagerViewModel {
   loading: boolean
   selectedTaskId: string
   selectedListId: string
-  /** The selected list is on a project board — computed by TaskManager (AWTD-1426). */
-  hasProjectBoard: boolean
+  /** The selected list is on a project board, and that list whoever owns it: both from TaskManager (AWTD-1426, ADEV-1333). */
+  hasProjectBoard: boolean; openList?: TaskList | null
   selectedTask: Task | null
   finalFilteredTasks: Task[]
   availableUsers: User[]
@@ -445,7 +445,7 @@ const TaskManagerView = memo(function TaskManagerView({
   chatListMembers,
   chatListId,
   setLayoutBoardMode,
-  hasProjectBoard,
+  hasProjectBoard, openList = null,
 }: TaskManagerViewModel) {
   const [taskViewMode, setTaskViewMode] = React.useState<'list' | 'board'>('list')
   const { openAddListInProject, addListModalProps } = useAddListInProject(effectiveSession?.user?.email, setShowAddListModal, handleCreateList)
@@ -804,7 +804,7 @@ const TaskManagerView = memo(function TaskManagerView({
             lists={lists}
             allTasks={tasks}
             finalFilteredTasks={finalFilteredTasks}
-            listMetadata={publicLists.find(list => list.id === selectedListId) ?? {}}
+            listMetadata={openList ?? {}}
             effectiveSession={effectiveSession}
             availableUsers={availableUsers}
             newFilterState={newFilterState}
@@ -994,7 +994,7 @@ const TaskManagerView = memo(function TaskManagerView({
       {showMobileFooterAddTask({ isMobile, mobileView, isSettingsActive, isChatActive: activePanel === 'chat', isBoardMode, showMobileSidebar }) && (
         <TaskComposer
           context={{ surface: 'list', listId: selectedListId }}
-          lists={lists} layoutType={`${columnCount}-column`} listMetadata={publicLists.find(list => list.id === selectedListId) ?? null}
+          lists={lists} layoutType={`${columnCount}-column`} listMetadata={openList}
           currentUser={effectiveSession?.user}
           draft={{ value: quickTaskInput, set: setQuickTaskInput }}
           onCreateTask={handleQuickCreateTask}
