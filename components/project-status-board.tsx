@@ -4,6 +4,9 @@ import { scrollBehavior } from "@/lib/design/reduced-motion"
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@/lib/touch-timing"
 import React from "react"
 import { useHoldBoardColumnOnFocus } from "@/hooks/use-hold-board-column-on-focus"
+import { useFirstLoad } from "@/hooks/use-first-load"
+import { foreignListIdFor } from "@/lib/task-list-scope"
+import { FirstLoadGate } from "@/components/TaskManager/FirstLoadGate"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { BoardCard } from "@/components/board-card"
 import { BoardColumn } from "@/components/board-column"
@@ -122,23 +125,6 @@ export function ProjectStatusBoard({
     }
   }, [])
 
-  // Phone width opens on Inbox, not on Waiting at the leading edge (ADEV-132):
-  // Waiting is what you scroll left to. Wide layouts start at the leading edge.
-  // Once per board, so a later column change never yanks the carousel back.
-  const openedOnInboxRef = React.useRef<string | null>(null)
-  const hasColumns = columns.length > 0
-  React.useLayoutEffect(() => {
-    if (!isOneColumn || !projectId || !hasColumns) return
-    if (openedOnInboxRef.current === projectId) return
-    const container = scrollRef.current
-    const inbox = container?.querySelector<HTMLElement>('[data-column-kind="inbox"]')
-    if (!container || !inbox) return
-    openedOnInboxRef.current = projectId
-    inbox.scrollIntoView?.({ behavior: "auto", block: "nearest", inline: "start" })
-  }, [isOneColumn, projectId, hasColumns])
-
-  useHoldBoardColumnOnFocus(scrollRef, isOneColumn, hasColumns)
-
   const boardTasks = React.useMemo(() => {
     if (!projectId) return []
     const projectTasks = getProjectDomainTasks(allTasks, lists, projectId)
@@ -170,6 +156,29 @@ export function ProjectStatusBoard({
     return sortTasksForList(applyBoardLiveFilters(trimmed, liveFilters), liveFilters?.sortBy || sortBy, manualOrder)
   }, [allTasks, lists, projectId, selectedList, fieldFilter, fieldValues, liveFilters])
 
+  // With no cards and nothing loaded, the columns would each say they are empty (ADEV-1332). Once the
+  // account has loaded, a list that is not one of the viewer's own answers by its own read (ADEV-1330).
+  const accountLoaded = useFirstLoad().phase === "ready"
+  const ownReadId = accountLoaded ? foreignListIdFor(selectedListId, lists) : null
+  const awaitingLoad = useFirstLoad(ownReadId).phase !== "ready" && boardTasks.length === 0
+
+  // Phone width opens on Inbox, not on Waiting at the leading edge (ADEV-132):
+  // Waiting is what you scroll left to. Wide layouts start at the leading edge.
+  // Once per board, so a later column change never yanks the carousel back.
+  const openedOnInboxRef = React.useRef<string | null>(null)
+  const hasColumns = columns.length > 0 && !awaitingLoad
+  React.useLayoutEffect(() => {
+    if (!isOneColumn || !projectId || !hasColumns) return
+    if (openedOnInboxRef.current === projectId) return
+    const container = scrollRef.current
+    const inbox = container?.querySelector<HTMLElement>('[data-column-kind="inbox"]')
+    if (!container || !inbox) return
+    openedOnInboxRef.current = projectId
+    inbox.scrollIntoView?.({ behavior: "auto", block: "nearest", inline: "start" })
+  }, [isOneColumn, projectId, hasColumns])
+
+  useHoldBoardColumnOnFocus(scrollRef, isOneColumn, hasColumns)
+
   const projectListIds = React.useMemo(
     () => (projectId ? defaultBoardRowListIds(projectId, lists) : []),
     [projectId, lists],
@@ -191,6 +200,14 @@ export function ProjectStatusBoard({
   const boardIsOneList = selectedList?.projectId === projectId && selectedList.listType !== "status"
   const quickAddListId = boardIsOneList && selectedList ? selectedList.id : pickedQuickAddListId
   const listPicker = boardIsOneList ? undefined : projectListPicker
+
+  if (awaitingLoad) {
+    return (
+      <div className="flex h-full items-center justify-center px-4">
+        <FirstLoadGate listId={ownReadId} />
+      </div>
+    )
+  }
 
   if (!projectId || columns.length === 0) {
     return null

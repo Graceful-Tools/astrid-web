@@ -157,6 +157,32 @@ for (const surface of SURFACES) {
   })
 }
 
+test.describe('tasks that do not load', () => {
+  // The app's service worker answers these fetches itself, out of page.route's reach.
+  test.use({ serviceWorkers: 'block' })
+
+  for (const surface of SURFACES) {
+    test(`${surface}: one message with Retry, never an empty surface, then the task (ADEV-1332)`, async ({ page, request }) => {
+      const s = await seed(request, surface)
+      const tasksRead = /\/api\/v1\/tasks(\?|$)/
+      await page.route(tasksRead, route => route.abort())
+      await open(page, s)
+
+      const failed = page.getByText("I couldn't load your tasks. Check your connection and try again.")
+      await expect(failed).toHaveCount(1)
+      const retry = page.getByRole('button', { name: 'Retry', exact: true })
+      await expect(retry).toHaveCount(1)
+      await expect(page.locator('.board-column')).toHaveCount(0)
+
+      await page.unroute(tasksRead)
+      await retry.click()
+      await expect(failed).toHaveCount(0)
+      await expect(page.getByText(s.taskTitle).locator('visible=true').first()).toBeVisible()
+      if (isBoard(surface)) await expect(page.getByTestId(barId(s, 'ready'))).toBeAttached()
+    })
+  }
+})
+
 test.describe('task details', () => {
   // The app's service worker answers these fetches itself, out of page.route's reach.
   test.use({ serviceWorkers: 'block' })
