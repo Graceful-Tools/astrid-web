@@ -9,9 +9,17 @@ import { freshList } from './utils/v1-seed'
  */
 const isReplyRequest = (url: string) => /\/chat\/channels\/[^/]+\/astrid-response$/.test(url)
 
+const panel = (page: Page) => page.locator('.chat-panel-messages')
 /** The posted message, not the same words still in the composer. */
-const message = (page: Page, text: string) =>
-  page.getByTestId('chat-pane').getByRole('paragraph').filter({ hasText: text })
+const message = (page: Page, text: string) => panel(page).getByRole('paragraph').filter({ hasText: text })
+
+/** A phone shows messages only after cycling the header view to them. */
+async function showMessages(page: Page) {
+  const rotator = page.getByTestId('header-view-rotator').first()
+  await expect(panel(page).or(rotator).first()).toBeVisible()
+  if (!(await panel(page).isVisible())) await rotator.click()
+  await expect(panel(page)).toBeVisible()
+}
 
 async function say(page: Page, text: string) {
   const composer = page.getByTestId('chat-composer-card').getByRole('textbox').first()
@@ -22,20 +30,39 @@ async function say(page: Page, text: string) {
   await expect(composer).toHaveValue('')
 }
 
-test('a My Tasks message asks Astrid to answer, and a failed request is said (ADEV-1283)', async ({ page }, testInfo) => {
-  await gotoWithRetry(page, '/')
-  const asked = page.waitForResponse(response => isReplyRequest(response.url()))
-  await say(page, `What is due today? ${Date.now()}`)
-  expect((await asked).ok()).toBe(true)
+const SCREENS = {
+  desktop: { viewport: { width: 1440, height: 900 } },
+  phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+}
 
-  await page.route(url => isReplyRequest(url.pathname), route => route.fulfill({ status: 500, json: { error: 'down' } }))
-  const text = `And tomorrow? ${Date.now()}`
-  await say(page, text)
-  await expect(page.getByText(/didn't get your message/).first()).toBeVisible()
-  await page.screenshot({ path: testInfo.outputPath('reply-not-requested.png') })
-  // The message itself was sent, so it stays.
-  await expect(message(page, text)).toBeVisible()
-})
+for (const [name, use] of Object.entries(SCREENS)) {
+  test.describe(name, () => {
+    test.use(use)
+
+    test('a My Tasks message asks Astrid to answer, and a failed request is said (ADEV-1283)', async ({ page }, testInfo) => {
+      await gotoWithRetry(page, '/')
+      await showMessages(page)
+      const asked = page.waitForResponse(response => isReplyRequest(response.url()))
+      await say(page, `What is due today? ${Date.now()}`)
+      expect((await asked).ok()).toBe(true)
+
+      await page.route(url => isReplyRequest(url.pathname), route => route.fulfill({ status: 500, json: { error: 'down' } }))
+      const text = `And tomorrow? ${Date.now()}`
+      await say(page, text)
+      const notice = panel(page).getByRole('alert')
+      await expect(notice).toContainText("didn't get your message")
+      // Readable, not a toast: the toaster squeezes its words into a 4px strip.
+      expect((await notice.boundingBox())!.height).toBeGreaterThan(16)
+      await page.screenshot({ path: testInfo.outputPath('reply-not-requested.png') })
+      // The message itself was sent, so it stays.
+      await expect(message(page, text)).toBeVisible()
+
+      await page.unrouteAll()
+      await say(page, `Once more ${Date.now()}`)
+      await expect(notice).toHaveCount(0)
+    })
+  })
+}
 
 test('a list message that does not mention Astrid asks her nothing (ADEV-1283)', async ({ page, request }) => {
   const list = await freshList(request, 'Quiet chat')

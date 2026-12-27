@@ -1,13 +1,12 @@
 "use client"
 
 import { useTranslations } from '@/lib/i18n/client'
-import React, { useCallback } from 'react'
+import React, { useCallback, useState } from 'react'
 import { ChatMessageList } from './ChatMessageList'
 import { ChatInput } from './ChatInput'
 import { useChatChannel } from '@/hooks/use-chat-channel'
 import { useAgentTyping } from '@/hooks/use-agent-typing'
 import { useIdentifierLinkContext } from '@/hooks/use-identifier-link-context'
-import { useToast } from '@/hooks/use-toast'
 import { BRAND } from '@/lib/brand/config'
 import { Loader2 } from 'lucide-react'
 import type { User, TaskList, Task } from '@/types/task'
@@ -37,10 +36,10 @@ export const ChatPanel = React.memo(function ChatPanel({
   className = '',
 }: ChatPanelProps) {
   const { t } = useTranslations()
-  const { toast } = useToast()
-  const onReplyNotRequested = useCallback(() => {
-    toast({ description: t('chat.replyNotRequested', { agent: BRAND.agentIdentityName }), variant: 'destructive' })
-  }, [t, toast])
+  // The channel whose last message Astrid could not be asked to answer. Said in the panel, not
+  // in a toast: the toaster draws a strip of colour with no readable words.
+  const [replyNotRequestedIn, setReplyNotRequestedIn] = useState<string | null>(null)
+  const onReplyNotRequested = useCallback(() => setReplyNotRequestedIn(channelId), [channelId])
   const {
     messages,
     isLoading: messagesLoading,
@@ -56,6 +55,11 @@ export const ChatPanel = React.memo(function ChatPanel({
     members: listMembers,
     onReplyNotRequested,
   })
+
+  const onSend = useCallback((...args: Parameters<typeof sendMessage>) => {
+    setReplyNotRequestedIn(null)
+    return sendMessage(...args)
+  }, [sendMessage])
 
   const agentTyping = useAgentTyping(channelId)
   // Task ids in chat autolink; in a list's chat #N means its project (AWTD-1017).
@@ -88,8 +92,13 @@ export const ChatPanel = React.memo(function ChatPanel({
         agentTyping={agentTyping}
         identifiers={identifiers}
       />
+      {replyNotRequestedIn !== null && replyNotRequestedIn === channelId && (
+        <p role="alert" className="px-4 py-2 text-sm text-danger">
+          {t('chat.replyNotRequested', { agent: BRAND.agentIdentityName })}
+        </p>
+      )}
       <ChatInput
-        onSend={sendMessage}
+        onSend={onSend}
         mentionableUsers={listMembers}
         currentUserId={currentUser.id}
         lists={lists}
