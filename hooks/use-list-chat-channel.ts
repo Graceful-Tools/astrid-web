@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useState, useEffect, useRef } from 'react'
 
 interface UseListChatChannelProps {
   listId: string | null
@@ -13,6 +13,8 @@ interface UseListChatChannelReturn {
   channelId: string | null
   isLoading: boolean
   error: string | null
+  /** Ask again after an error. */
+  retry: () => void
 }
 
 /**
@@ -28,6 +30,8 @@ export function useListChatChannel({
   const [channelId, setChannelId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt(n => n + 1), [])
   const lastKeyRef = useRef<string | null>(null)
 
   useEffect(() => {
@@ -54,6 +58,9 @@ export function useListChatChannel({
     } else {
       // No channel for this selection
       setChannelId(null)
+      setError(null)
+      setIsLoading(false)
+      lastKeyRef.current = null
       return
     }
 
@@ -71,6 +78,8 @@ export function useListChatChannel({
           credentials: 'include',
           body: JSON.stringify(body),
         })
+        // Another list was opened meanwhile: this answer is not about it.
+        if (lastKeyRef.current !== key) return
         if (!res.ok) {
           if (res.status === 403 || res.status === 404) {
             setChannelId(null)
@@ -80,18 +89,20 @@ export function useListChatChannel({
           throw new Error(`Failed to resolve channel: ${res.status}`)
         }
         const data = await res.json()
+        if (lastKeyRef.current !== key) return
         setChannelId(data.channel.id)
       } catch (err) {
+        if (lastKeyRef.current !== key) return
         console.error('[useListChatChannel] Error:', err)
         setError((err as Error).message)
         setChannelId(null)
       } finally {
-        setIsLoading(false)
+        if (lastKeyRef.current === key) setIsLoading(false)
       }
     }
 
     resolve()
-  }, [listId, virtualListType, userId, enabled, channelId])
+  }, [listId, virtualListType, userId, enabled, channelId, attempt])
 
-  return { channelId, isLoading, error }
+  return { channelId, isLoading, error, retry }
 }

@@ -270,6 +270,8 @@ export interface TaskManagerViewModel {
   setActivePanel: (panel: 'tasks' | 'chat') => void
   chatChannelId: string | null
   chatChannelLoading?: boolean
+  chatChannelError?: string | null
+  retryChatChannel?: () => void
   chatListMembers: User[]
   chatListId?: string | null
 
@@ -442,6 +444,8 @@ const TaskManagerView = memo(function TaskManagerView({
   setActivePanel,
   chatChannelId,
   chatChannelLoading,
+  chatChannelError,
+  retryChatChannel,
   chatListMembers,
   chatListId,
   setLayoutBoardMode,
@@ -789,6 +793,8 @@ const TaskManagerView = memo(function TaskManagerView({
               selectedListId={selectedListId}
               listId={chatListId}
               isLoading={chatChannelLoading}
+              channelError={chatChannelError}
+              onRetryChannel={retryChatChannel}
               className="h-full"
             />
           </div>
@@ -888,6 +894,8 @@ const TaskManagerView = memo(function TaskManagerView({
               selectedListId={selectedListId}
               listId={chatListId}
               isLoading={chatChannelLoading}
+              channelError={chatChannelError}
+              onRetryChannel={retryChatChannel}
               className="h-full"
             />
           </DesktopChatPane>

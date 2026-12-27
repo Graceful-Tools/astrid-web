@@ -114,7 +114,12 @@ export function TaskManager({
     !!uid &&
     (isVirtualList || userCanRequestListChatChannel(openList, uid))
 
-  const { channelId: chatChannelId, isLoading: chatChannelLoading } = useListChatChannel({
+  const {
+    channelId: chatChannelId,
+    isLoading: chatChannelLoading,
+    error: chatChannelError,
+    retry: retryChatChannel,
+  } = useListChatChannel({
     listId: isVirtualList ? null : controller.selectedListId,
     virtualListType: isVirtualList ? controller.selectedListId : null,
     userId: uid,
@@ -503,6 +508,8 @@ export function TaskManager({
       setActivePanel={layout.setActivePanel}
       chatChannelId={chatChannelId}
       chatChannelLoading={chatChannelLoading}
+      chatChannelError={chatChannelError}
+      retryChatChannel={retryChatChannel}
       chatListMembers={chatListMembers}
       chatListId={isVirtualList ? null : controller.selectedListId}
       setLayoutBoardMode={layout.setIsBoardMode}

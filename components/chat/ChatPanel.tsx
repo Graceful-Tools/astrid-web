@@ -4,6 +4,8 @@ import { useTranslations } from '@/lib/i18n/client'
 import React, { useCallback, useState } from 'react'
 import { ChatMessageList } from './ChatMessageList'
 import { ChatInput } from './ChatInput'
+import { AstridEmptyState } from '@/components/ui/astrid-empty-state'
+import { Button } from '@/components/ui/button'
 import { useChatChannel } from '@/hooks/use-chat-channel'
 import { useAgentTyping } from '@/hooks/use-agent-typing'
 import { useChatComputer } from '@/hooks/use-chat-computer'
@@ -22,6 +24,9 @@ interface ChatPanelProps {
   /** The actual list ID for this chat (used for file upload context) */
   listId?: string | null
   isLoading?: boolean
+  /** Why there is no channelId, when finding the channel failed. */
+  channelError?: string | null
+  onRetryChannel?: () => void
   className?: string
 }
 
@@ -34,6 +39,8 @@ export const ChatPanel = React.memo(function ChatPanel({
   selectedListId,
   listId,
   isLoading: externalLoading,
+  channelError,
+  onRetryChannel,
   className = '',
 }: ChatPanelProps) {
   const { t } = useTranslations()
@@ -45,7 +52,8 @@ export const ChatPanel = React.memo(function ChatPanel({
     messages,
     isLoading: messagesLoading,
     hasMore,
-    error,
+    error: messagesError,
+    retry: retryMessages,
     sendMessage,
     loadMore,
   } = useChatChannel({
@@ -66,6 +74,9 @@ export const ChatPanel = React.memo(function ChatPanel({
   // Task ids in chat autolink; in a list's chat #N means its project (AWTD-1017).
   const identifiers = useIdentifierLinkContext(listId ? [listId] : [])
 
+  // Without a channel no messages were asked for, so only the channel's own error counts.
+  const error = channelId ? messagesError : channelError
+
   if (externalLoading || (!channelId && !error)) {
     return (
       <div className={`flex flex-col h-full items-center justify-center ${className}`}>
@@ -77,7 +88,14 @@ export const ChatPanel = React.memo(function ChatPanel({
   if (error) {
     return (
       <div className={`flex flex-col h-full items-center justify-center ${className}`}>
-        <p className="text-sm text-danger">{t('chat.loadFailed')}</p>
+        <AstridEmptyState
+          messageKey="chat.loadFailed"
+          action={
+            <Button type="button" size="sm" variant="outline" onClick={channelId ? retryMessages : onRetryChannel}>
+              {t('actions.retry')}
+            </Button>
+          }
+        />
       </div>
     )
   }
