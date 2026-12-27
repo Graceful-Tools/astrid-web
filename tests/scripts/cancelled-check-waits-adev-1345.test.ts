@@ -20,7 +20,7 @@ const LATE = at('2026-12-24T09:58:45Z')
 const plain = (rows: Array<{ name: string; bucket: string }>): PrCheck[] => rows.map(({ name, bucket }) => ({ name, bucket }))
 /** gh exits non-zero when a check is not green, with the JSON still on stdout. */
 const ghWith = (rows: unknown) => () => { throw Object.assign(new Error('exit 1'), { stdout: JSON.stringify(rows) }) }
-const mark = (rows: Array<{ name: string; bucket: string }>, now: number) =>
+const mark = (rows: Array<{ name: string; bucket: string; completedAt: string }>, now: number) =>
   markAwaitingRerun(ghWith(rows), ['313'], plain(rows), now)
 const pr = (checks: PrCheck[], mergeStateStatus = 'BLOCKED') => ({
   number: 313, title: 'core work', headRefName: 'agent/claude-code/ADEV-1331-x', headRefOid: HEAD, isDraft: false,
