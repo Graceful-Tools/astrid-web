@@ -119,6 +119,7 @@ describe('ADEV-1341: the surfaces that show messages', () => {
       <ChatPanel channelId={null} channelState="failed" currentUser={{ id: 'viewer', email: 'v@example.test' }} listMembers={[]} />,
     )
     expect(container.querySelector('.animate-spin')).toBeNull()
-    expect(container.querySelector('.text-danger')).not.toBeNull()
+    // Said with the Astrid bubble and Retry since ADEV-1343, not a line of red text.
+    expect(screen.getByRole('button', { name: /retry/i })).toBeInTheDocument()
   })
 })

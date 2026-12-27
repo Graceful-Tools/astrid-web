@@ -4,6 +4,8 @@ import { useTranslations } from '@/lib/i18n/client'
 import React, { useCallback, useState } from 'react'
 import { ChatMessageList } from './ChatMessageList'
 import { ChatInput } from './ChatInput'
+import { AstridEmptyState } from '@/components/ui/astrid-empty-state'
+import { Button } from '@/components/ui/button'
 import type { ListChatChannelState } from '@/hooks/use-list-chat-channel'
 import { useChatChannel } from '@/hooks/use-chat-channel'
 import { useAgentTyping } from '@/hooks/use-agent-typing'
@@ -24,6 +26,7 @@ interface ChatPanelProps {
   listId?: string | null
   /** How asking for the channel went: a failure is said, not spun on (ADEV-1341). */
   channelState?: ListChatChannelState
+  onRetryChannel?: () => void
   className?: string
 }
 
@@ -36,6 +39,7 @@ export const ChatPanel = React.memo(function ChatPanel({
   selectedListId,
   listId,
   channelState = 'ready',
+  onRetryChannel,
   className = '',
 }: ChatPanelProps) {
   const { t } = useTranslations()
@@ -47,7 +51,8 @@ export const ChatPanel = React.memo(function ChatPanel({
     messages,
     isLoading: messagesLoading,
     hasMore,
-    error,
+    error: messagesError,
+    retry: retryMessages,
     sendMessage,
     loadMore,
   } = useChatChannel({
@@ -68,7 +73,8 @@ export const ChatPanel = React.memo(function ChatPanel({
   // Task ids in chat autolink; in a list's chat #N means its project (AWTD-1017).
   const identifiers = useIdentifierLinkContext(listId ? [listId] : [])
 
-  const failed = Boolean(error) || channelState === 'failed'
+  // Without a channel no messages were asked for, so only the channel's own failure counts.
+  const failed = channelId ? Boolean(messagesError) : channelState === 'failed'
   if (channelState === 'loading' || (!channelId && !failed)) {
     return (
       <div className={`flex flex-col h-full items-center justify-center ${className}`}>
@@ -80,7 +86,14 @@ export const ChatPanel = React.memo(function ChatPanel({
   if (failed) {
     return (
       <div className={`flex flex-col h-full items-center justify-center ${className}`}>
-        <p className="text-sm text-danger">{t('chat.loadFailed')}</p>
+        <AstridEmptyState
+          messageKey="chat.loadFailed"
+          action={
+            <Button type="button" size="sm" variant="outline" onClick={channelId ? retryMessages : onRetryChannel}>
+              {t('actions.retry')}
+            </Button>
+          }
+        />
       </div>
     )
   }

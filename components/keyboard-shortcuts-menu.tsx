@@ -5,7 +5,8 @@ import { useTranslations } from "@/lib/i18n/client"
 import { Button } from "@/components/ui/button"
 import { Card } from "@/components/ui/card"
 import { Keyboard, X } from "lucide-react"
-import { KEYBOARD_SHORTCUTS, KEYBOARD_SHORTCUT_DESCRIPTION_KEYS } from "@/hooks/useKeyboardShortcuts"
+import { KEYBOARD_SHORTCUTS } from "@/hooks/useKeyboardShortcuts"
+import { KEYBOARD_SHORTCUT_DESCRIPTION_KEYS } from "@/lib/keyboard-shortcut-descriptions"
 import { useClickOutside } from "@/hooks/shared/useClickOutside"
 
 interface KeyboardShortcutsMenuProps {

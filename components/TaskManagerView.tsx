@@ -1,6 +1,5 @@
 "use client"
 
-import { SettingsSecondPane } from "./TaskManager/SettingsSecondPane"
 import { CopyListButton } from "./TaskManager/CopyListButton"
 import { SkipToContentLink } from "./TaskManager/SkipToContentLink"
 import React, { memo } from "react"
@@ -30,6 +29,7 @@ import {
   LazyPublicListsBrowser,
   LazySettingsDetailPanel,
   LazySettingsPanel,
+  LazySettingsSecondPane,
   LazyTaskDetail,
 } from "./TaskManager/lazy-panels"
 import { useOpenBoardOnListChoice } from "@/hooks/task-manager/useOpenBoardOnListChoice"
@@ -269,6 +269,7 @@ export interface TaskManagerViewModel {
   setActivePanel: (panel: 'tasks' | 'chat') => void
   chatChannelId: string | null
   chatChannelState?: React.ComponentProps<typeof LazyChatPanel>['channelState']
+  retryChatChannel?: () => void
   chatListMembers: User[]
   chatListId?: string | null
 
@@ -441,6 +442,7 @@ const TaskManagerView = memo(function TaskManagerView({
   setActivePanel,
   chatChannelId,
   chatChannelState,
+  retryChatChannel,
   chatListMembers,
   chatListId,
   setLayoutBoardMode,
@@ -706,6 +708,20 @@ const TaskManagerView = memo(function TaskManagerView({
     onMoveListToProject: moveListToProject, onProjectDeleted: handleProjectBoardRemoved
   }
 
+  // Messages, the same on a phone and in the desktop pane (ADEV-1343).
+  const chatPanel = (
+    <LazyChatPanel
+      channelId={chatChannelId} channelState={chatChannelState} onRetryChannel={retryChatChannel}
+      currentUser={effectiveSession.user}
+      listMembers={chatListMembers}
+      lists={lists}
+      tasks={finalFilteredTasks}
+      selectedListId={selectedListId}
+      listId={chatListId}
+      className="h-full"
+    />
+  )
+
   // iOS drawer: sidebar is always rendered, content slides to reveal it
   // Works on mobile AND 2-column view (anywhere hamburger menu is shown)
   const isIOSDrawer = layout.isIOSDrawer
@@ -774,22 +790,12 @@ const TaskManagerView = memo(function TaskManagerView({
               <LazySettingsPanel onNavigate={navigateSettingsWithAnimation} onExit={onExitSettings} />
             </div>
 
-            {layout.showSettingsSecondPane && <SettingsSecondPane />}
+            {layout.showSettingsSecondPane && <LazySettingsSecondPane />}
           </div>
         ) : layout.mainSurface === 'mobileChat' ? (
           // On mobile, messages replace the task surface.
           <div className="flex-1 min-h-0" ref={taskManagerRef}>
-            <LazyChatPanel
-              channelId={chatChannelId}
-              currentUser={effectiveSession?.user}
-              listMembers={chatListMembers}
-              lists={lists}
-              tasks={finalFilteredTasks}
-              selectedListId={selectedListId}
-              listId={chatListId}
-              channelState={chatChannelState}
-              className="h-full"
-            />
+            {chatPanel}
           </div>
         ) : projectBoardOpen && !isSearchActive ? (
           <LazyProjectBoardHost lists={lists} tasks={tasks} currentUser={effectiveSession?.user as User | undefined} onUpdateTask={handleUpdateTask} onCopyTask={handleCopyTask} onCreateTask={handleQuickCreateTask} onOpenTask={handleTaskClick} selectedTaskId={selectedTaskId} isOneColumn={columnCount === 1} headerHasControls={isIOSDrawer} filterState={newFilterState} listSettings={{ availableUsers, canEditList: canEditListSettingsMemo, onUpdate: handleUpdateList, onDelete: handleDeleteList, onLeave: handleLeaveList, onStatusesChanged: loadData }} />
@@ -878,17 +884,7 @@ const TaskManagerView = memo(function TaskManagerView({
         {/* Chat Panel - inline flex column on the right (2-column and 3-column), hidden in settings, dimmed when task detail is open */}
         {layout.showDesktopChatPanel && effectiveSession?.user && (
           <DesktopChatPane boardMode={isBoardMode} dimmed={Boolean(selectedTask || settingsSubPage)} onDismissOverlay={dismissActiveOverlay}>
-            <LazyChatPanel
-              channelId={chatChannelId}
-              currentUser={effectiveSession.user}
-              listMembers={chatListMembers}
-              lists={lists}
-              tasks={finalFilteredTasks}
-              selectedListId={selectedListId}
-              listId={chatListId}
-              channelState={chatChannelState}
-              className="h-full"
-            />
+            {chatPanel}
           </DesktopChatPane>
         )}
         </div>

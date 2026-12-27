@@ -31,6 +31,8 @@ interface UseChatChannelReturn {
   isLoading: boolean
   hasMore: boolean
   error: string | null
+  /** Load the messages again after an error. */
+  retry: () => void
   sendMessage: (content: string, options?: {
     type?: 'TEXT' | 'MARKDOWN' | 'ATTACHMENT'
     attachmentUrl?: string
@@ -56,6 +58,11 @@ export function useChatChannel({
   const [error, setError] = useState<string | null>(null)
   const nextCursorRef = useRef<string | null>(null)
   const loadedChannelRef = useRef<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => {
+    loadedChannelRef.current = null
+    setAttempt(n => n + 1)
+  }, [])
 
   // Load initial messages when channelId changes
   useEffect(() => {
@@ -88,7 +95,7 @@ export function useChatChannel({
     }
 
     loadMessages()
-  }, [channelId, enabled])
+  }, [channelId, enabled, attempt])
 
   // Listen for SSE chat events via custom events from use-cache-sync
   useEffect(() => {
@@ -268,6 +275,7 @@ export function useChatChannel({
     isLoading,
     hasMore,
     error,
+    retry,
     sendMessage,
     loadMore,
   }

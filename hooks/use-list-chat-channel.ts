@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect, useRef } from 'react'
+import { useCallback, useState, useEffect, useRef } from 'react'
 
 interface UseListChatChannelProps {
   listId: string | null
@@ -17,6 +17,8 @@ interface UseListChatChannelReturn {
   state: ListChatChannelState
   /** This list has messages for this person (ADEV-1341). False when not `enabled`, or refused (403, 404). */
   available: boolean
+  /** Ask again after a failure (ADEV-1343). */
+  retry: () => void
 }
 
 const VIRTUAL_LISTS = ['my-tasks', 'today', 'not-in-list', 'public', 'assigned']
@@ -36,6 +38,8 @@ export function useListChatChannel({
   const [failed, setFailed] = useState(false)
   // Kept by key, so a refusal never hides the messages of the list opened next.
   const [refusedKey, setRefusedKey] = useState<string | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt(n => n + 1), [])
   const lastKeyRef = useRef<string | null>(null)
 
   const isVirtual = Boolean(virtualListType && userId)
@@ -55,6 +59,9 @@ export function useListChatChannel({
 
     if (!key) {
       setChannelId(null)
+      setFailed(false)
+      setIsLoading(false)
+      lastKeyRef.current = null
       return
     }
     const body = isVirtual ? { virtualKey: key } : { listId }
@@ -73,6 +80,8 @@ export function useListChatChannel({
           credentials: 'include',
           body: JSON.stringify(body),
         })
+        // Another list was opened meanwhile: this answer is not about it.
+        if (lastKeyRef.current !== key) return
         if (!res.ok) {
           if (res.status === 403 || res.status === 404) {
             setChannelId(null)
@@ -82,23 +91,26 @@ export function useListChatChannel({
           throw new Error(`Failed to resolve channel: ${res.status}`)
         }
         const data = await res.json()
+        if (lastKeyRef.current !== key) return
         setChannelId(data.channel.id)
         setRefusedKey(null)
       } catch (err) {
+        if (lastKeyRef.current !== key) return
         console.error('[useListChatChannel] Error:', err)
         setFailed(true)
         setChannelId(null)
       } finally {
-        setIsLoading(false)
+        if (lastKeyRef.current === key) setIsLoading(false)
       }
     }
 
     resolve()
-  }, [key, isVirtual, listId, enabled, channelId])
+  }, [key, isVirtual, listId, enabled, channelId, attempt])
 
   return {
     channelId,
     state: isLoading ? 'loading' : failed ? 'failed' : 'ready',
     available: enabled && key !== null && key !== refusedKey,
+    retry,
   }
 }

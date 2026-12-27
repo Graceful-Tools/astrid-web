@@ -11,6 +11,7 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
+import { getOrCreateChatChannel } from '@/lib/chat-channel'
 import { parseVirtualChatKey } from '@/lib/chat-channel-eligibility'
 import { getUserRoleInList } from "@/lib/list-permissions"
 
@@ -48,11 +49,7 @@ export const POST = withAuth(
       }
 
       // Get or create channel for this list
-      const channel = await prisma.chatChannel.upsert({
-        where: { listId },
-        create: { listId, name: list.name },
-        update: {},
-      })
+      const channel = await getOrCreateChatChannel({ listId }, list.name)
 
       return NextResponse.json({ channel })
     }
@@ -64,11 +61,7 @@ export const POST = withAuth(
         return NextResponse.json({ error: 'Forbidden', code: 'VIRTUAL_KEY' }, { status: 403 })
       }
 
-      const channel = await prisma.chatChannel.upsert({
-        where: { virtualKey },
-        create: { virtualKey, name: parsed.type || 'Chat' },
-        update: {},
-      })
+      const channel = await getOrCreateChatChannel({ virtualKey }, parsed.type || 'Chat')
 
       return NextResponse.json({ channel })
     }
