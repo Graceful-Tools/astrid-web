@@ -66,7 +66,7 @@
   "chat_computer_own_note": "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen Claude-abonnement.",
   "chat_computer_server_note": "Antwoordt binnen enkele seconden. Gebruikt je API-sleutel.",
   "chat_computer_step_install": "Installeer Claude Code op je computer en log in met je eigen abonnement.",
-  "chat_computer_step_run": "Voer daar deze opdracht uit en laat hem draaien.",
+  "chat_computer_step_run": "Maak inloggegevens aan, voer dan deze opdracht uit op die computer en plak ze wanneer erom wordt gevraagd.",
   "chat_computer_step_test": "Controleer of je computer verbonden is.",
   "chat_computer_waiting": "Wachten op je computer…",
   "chat_hide_messages": "Berichten verbergen",

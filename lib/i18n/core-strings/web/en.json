@@ -66,7 +66,7 @@
   "chat_computer_own_note": "Replies take longer, and only while your computer is on. Uses your own Claude plan.",
   "chat_computer_server_note": "Replies in seconds. Uses your API key.",
   "chat_computer_step_install": "On your computer, install Claude Code and sign in to it with your own plan.",
-  "chat_computer_step_run": "Run this command there and leave it running.",
+  "chat_computer_step_run": "Create credentials, then run this command on that computer and paste them when it asks.",
   "chat_computer_step_test": "Check that your computer is connected.",
   "chat_computer_waiting": "Waiting for your computer…",
   "chat_hide_messages": "Hide messages",

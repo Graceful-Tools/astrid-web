@@ -66,7 +66,7 @@
   "chat_computer_own_note": "답변이 더 오래 걸리며 컴퓨터가 켜져 있을 때만 옵니다. 내 Claude 요금제를 사용합니다.",
   "chat_computer_server_note": "몇 초 안에 답합니다. 내 API 키를 사용합니다.",
   "chat_computer_step_install": "컴퓨터에 Claude Code를 설치하고 내 요금제로 로그인하세요.",
-  "chat_computer_step_run": "컴퓨터에서 이 명령을 실행하고 계속 켜 두세요.",
+  "chat_computer_step_run": "자격 증명을 만든 다음 그 컴퓨터에서 이 명령을 실행하고, 요청하면 붙여넣으세요.",
   "chat_computer_step_test": "컴퓨터가 연결되었는지 확인하세요.",
   "chat_computer_waiting": "내 컴퓨터를 기다리는 중…",
   "chat_hide_messages": "메시지 숨기기",

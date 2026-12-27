@@ -66,7 +66,7 @@
   "chat_computer_own_note": "Les réponses prennent plus de temps et n'arrivent que si votre ordinateur est allumé. Utilise votre propre abonnement Claude.",
   "chat_computer_server_note": "Répond en quelques secondes. Utilise votre clé API.",
   "chat_computer_step_install": "Sur votre ordinateur, installez Claude Code et connectez-vous avec votre propre abonnement.",
-  "chat_computer_step_run": "Lancez-y cette commande et laissez-la tourner.",
+  "chat_computer_step_run": "Créez des identifiants, puis lancez cette commande sur cet ordinateur et collez-les quand elle les demande.",
   "chat_computer_step_test": "Vérifiez que votre ordinateur est connecté.",
   "chat_computer_waiting": "En attente de votre ordinateur…",
   "chat_hide_messages": "Masquer les messages",

@@ -66,7 +66,7 @@
   "chat_computer_own_note": "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes Claude-Abo.",
   "chat_computer_server_note": "Antwortet in Sekunden. Nutzt deinen API-Schlüssel.",
   "chat_computer_step_install": "Installiere Claude Code auf deinem Computer und melde dich dort mit deinem eigenen Abo an.",
-  "chat_computer_step_run": "Führe dort diesen Befehl aus und lass ihn laufen.",
+  "chat_computer_step_run": "Erstelle Zugangsdaten, führe dann auf diesem Computer den Befehl aus und füge sie ein, wenn er danach fragt.",
   "chat_computer_step_test": "Prüfe, ob dein Computer verbunden ist.",
   "chat_computer_waiting": "Warten auf deinen Computer…",
   "chat_hide_messages": "Nachrichten ausblenden",
