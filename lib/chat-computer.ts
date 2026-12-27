@@ -23,7 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { ensureAstridAgent } from '@/lib/astrid-agent'
-import { startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
+import { spokenAgentName, startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
 import { AGENT_MAILBOXES, agentEmail } from '@/lib/brand/agent-emails'
 import { canAccessChatChannel, getChatChannelRecipients } from '@/lib/chat-access'
 import { mentionedUserIds } from '@/lib/chat-mentions'
@@ -56,9 +56,6 @@ export function requestState(
   if (request.leaseExpiresAt && request.leaseExpiresAt > now) return 'working'
   return computerOnline ? 'waiting' : 'offline'
 }
-
-/** "Claude Agent" is working reads as "Claude is working". */
-const spokenName = (name: string | null) => name?.replace(/ Agent$/, '') || null
 
 // ─── Recording ───────────────────────────────────────────────────
 
@@ -145,7 +142,7 @@ export async function getComputerStatus(userId: string, channelId: string | null
       messageId: request.messageId,
       channelId: request.channelId,
       state: requestState(request, online, now),
-      agentName: spokenName(request.agent.name),
+      agentName: spokenAgentName(request.agent.name),
       createdAt: request.createdAt.toISOString(),
     })),
   }
@@ -392,7 +389,7 @@ async function showTyping(
     const recipients = (await getChatChannelRecipients(request.channelId)).filter(id => id !== request.agentId)
     const scope = { scope: 'channel' as const, scopeId: request.channelId }
     if (working) {
-      startTyping({ recipients, agentId: request.agentId, agentName: spokenName(request.agent.name) ?? undefined, scope })
+      startTyping({ recipients, agentId: request.agentId, agentName: spokenAgentName(request.agent.name) ?? undefined, scope })
     } else {
       stopTyping({ recipients, agentId: request.agentId, scope })
     }

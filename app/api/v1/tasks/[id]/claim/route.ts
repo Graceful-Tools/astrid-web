@@ -7,6 +7,7 @@ import {
   resolveAgentTaskClaimPrincipal,
   type AgentTaskClaimOutcome,
 } from '@/lib/agent-task-claim'
+import { COMMENT_RENEW_SECONDS, showWorkingOnComment, stopWorkingOnComment } from '@/lib/agent-comment-working'
 import { claimAgentTask, resolveDelegatedClaimPrincipal } from '@/services/agent-task-claim.service'
 import { recordAgentHeartbeat } from '@/services/agent-presence.service'
 import { postClaimOriginComment } from '@/services/agent-claim-origin.service'
@@ -68,7 +69,15 @@ export const POST = withAuth<RouteContext>(
       // labelled by its worker id, the closest thing it sent. Never throws.
       await postClaimOriginComment({ taskId, agentId: principal.agentId, origin: { ...body, device: body.device ?? body.workerId } })
     }
-    return NextResponse.json(result, {
+    // The people on the task see it working while a comment waits for it (ADEV-1311).
+    // `renewSeconds` asks for the next heartbeat soon enough to keep that on screen.
+    let commentWaits = false
+    if (result.outcome === 'claimed' || result.outcome === 'already_yours' || result.outcome === 'renewed') {
+      commentWaits = await showWorkingOnComment(taskId, principal.agentId)
+    } else if (result.outcome === 'released') {
+      await stopWorkingOnComment(taskId, principal.agentId)
+    }
+    return NextResponse.json(commentWaits ? { ...result, renewSeconds: COMMENT_RENEW_SECONDS } : result, {
       status: result.outcome === 'binding_denied' && result.binding
         ? runtimeBindingDenialStatus(result.binding)
         : statusForOutcome(result.outcome),

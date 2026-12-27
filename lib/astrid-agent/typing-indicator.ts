@@ -20,6 +20,9 @@ export interface TypingScope {
   scopeId: string
 }
 
+/** "Claude Agent" is working reads as "Claude is working". */
+export const spokenAgentName = (name: string | null | undefined) => name?.replace(/ Agent$/, '') || null
+
 /**
  * Broadcast a typing-start event. Fire-and-forget — failures are logged
  * by the SSE layer but never propagate.

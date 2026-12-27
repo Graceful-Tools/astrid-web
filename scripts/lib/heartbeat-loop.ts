@@ -7,6 +7,8 @@
  * failing tick never ends it: the next tick tries again.
  */
 export const DEFAULT_HEARTBEAT_INTERVAL_SECONDS = 300
+/** Apps hide "Claude is working" 45 seconds after the last renewal (ADEV-1311). */
+export const QUICK_STEP_SECONDS = 20
 
 export function isProcessAlive(pid: number): boolean {
   try {
@@ -20,6 +22,8 @@ export function isProcessAlive(pid: number): boolean {
 
 export async function runHeartbeatLoop(opts: {
   tick: () => Promise<void>
+  /** Cheap work every QUICK_STEP_SECONDS between ticks (ADEV-1311). True asks for a tick now. */
+  quick?: () => Promise<boolean>
   intervalSeconds?: number
   untilPid?: number
   alive?: (pid: number) => boolean
@@ -39,7 +43,8 @@ export async function runHeartbeatLoop(opts: {
   const interval = (opts.intervalSeconds ?? DEFAULT_HEARTBEAT_INTERVAL_SECONDS) * 1000
   const deadline = opts.maxSeconds === undefined ? Infinity : now() + opts.maxSeconds * 1000
   let ticks = 0
-  while ((opts.untilPid === undefined || alive(opts.untilPid)) && now() < deadline) {
+  const running = () => (opts.untilPid === undefined || alive(opts.untilPid)) && now() < deadline
+  while (running()) {
     try {
       await opts.tick()
     } catch (error) {
@@ -47,7 +52,17 @@ export async function runHeartbeatLoop(opts: {
     }
     ticks += 1
     if (opts.maxTicks !== undefined && ticks >= opts.maxTicks) break
-    await sleep(interval)
+    if (!opts.quick) {
+      await sleep(interval)
+      continue
+    }
+    for (let waited = 0; waited < interval;) {
+      const step = Math.min(QUICK_STEP_SECONDS * 1000, interval - waited)
+      await sleep(step)
+      waited += step
+      if (waited >= interval || !running()) break
+      if (await opts.quick().catch(() => false)) break
+    }
   }
   return ticks
 }

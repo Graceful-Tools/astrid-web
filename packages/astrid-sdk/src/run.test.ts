@@ -219,3 +219,39 @@ describe('astrid-agent run --policy (AWTD-1696)', () => {
     expect(h.err.join('\n')).toContain('POLICY: unreadable')
   })
 })
+
+describe('astrid-agent run renews as often as the server asks (ADEV-1311)', () => {
+  it('every 20 seconds while a comment waits, then a third of the lease', async () => {
+    vi.useFakeTimers()
+    try {
+      const startedAt = Date.now()
+      const beats: number[] = []
+      let finish: (code: number) => void = () => undefined
+      const answer = (outcome: string, renewSeconds?: number) => new Response(
+        JSON.stringify({ outcome, task: { id: 't1' }, ...(renewSeconds ? { renewSeconds } : {}) }), { status: 200 })
+      const fetchImpl = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        const action = init?.body ? JSON.parse(String(init.body)).action : undefined
+        if (action === 'claim') return answer('claimed', 20)
+        if (action !== 'heartbeat') return new Response(JSON.stringify(TASK.body), { status: 200 })
+        beats.push(Math.round((Date.now() - startedAt) / 1000))
+        // Answered by the third renewal: nobody waits any more.
+        return answer('renewed', beats.length < 3 ? 20 : undefined)
+      })
+      const run = runCli(['run', '--agent', 'claude', '--task', 't1'], {
+        env: { ASTRID_API_URL: 'https://astrid.test', ASTRID_TOKEN: 'astrid_mcp_t' },
+        fetch: fetchImpl,
+        start: () => ({ exited: new Promise<number>(resolve => { finish = resolve }), kill: () => undefined }),
+        stdout: () => undefined,
+        stderr: () => undefined,
+      })
+      await vi.advanceTimersByTimeAsync(400_000)
+      expect(beats).toEqual([20, 40, 60, 360])
+      finish(0)
+      expect(await run).toBe(EXIT.WORK)
+      await vi.advanceTimersByTimeAsync(600_000)
+      expect(beats).toHaveLength(4)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
