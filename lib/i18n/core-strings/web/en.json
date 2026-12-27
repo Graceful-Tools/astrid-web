@@ -102,6 +102,7 @@
   "empty_default": "Let's fill up \"{list}\"! Add your first task to get started.",
   "empty_default_no_name": "Time to get organized! Add your first task to get started.",
   "empty_featured": "This list is empty right now! Copy it to make it your own and start adding tasks.",
+  "empty_load_failed": "I couldn't load your tasks. Check your connection and try again.",
   "empty_my_tasks": "You're all caught up! No tasks assigned to you right now. Time to relax!",
   "empty_no_lists": "No lists yet. Create your first list to get started!",
   "empty_not_in_list": "No orphaned tasks! All your tasks are organized in lists.",
