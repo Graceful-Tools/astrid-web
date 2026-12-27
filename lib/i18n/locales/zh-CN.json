@@ -2915,7 +2915,17 @@
     "tooManyMany": "一次最多可添加 {max} 个附件 — 有 {count} 个文件未添加。",
     "people": "人员",
     "aiBadge": "AI",
-    "taskDone": "已完成"
+    "taskDone": "已完成",
+    "commentByVoice": "语音评论",
+    "stopListening": "停止聆听",
+    "preparingVoice": "正在准备语音输入...",
+    "voiceDownloadTitle": "下载语音输入？",
+    "voiceDownloadDetail": "浏览器需要先下载语言包。之后，语音会在此设备上转换为文字，音频不会离开设备。",
+    "voiceFailure": {
+      "microphoneBlocked": "麦克风已被阻止。请在浏览器设置中允许此网站使用麦克风。",
+      "failed": "语音输入已中断。请重试。",
+      "downloadFailed": "无法下载语言包。请重试。"
+    }
   },
   "chat": {
     "agentWorking": "{name} 正在处理…",

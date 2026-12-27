@@ -227,6 +227,56 @@ test.describe('task details', () => {
     await expect(detail(page)).toBeVisible()
   })
 
+  test('a spoken comment lands in the field from a mic inside it, and sends (ADEV-1352)', async ({ page, request }, testInfo) => {
+    // A headless browser has no language pack, so the recogniser is a stand-in; the header, the
+    // capability, the layout and the comment are the real ones.
+    await page.addInitScript(() => {
+      class Recognition {
+        static available = async () => 'available'
+        static install = async () => true
+        // No private field: its compiled helper does not travel into the page.
+        local = false
+        get processLocally() { return this.local }
+        set processLocally(value: boolean) { this.local = value }
+        onresult: ((event: unknown) => void) | null = null
+        onend: (() => void) | null = null
+        start() { setTimeout(() => this.onresult?.({ results: [[{ transcript: 'spoken words' }]] }), 50) }
+        stop() { this.onend?.() }
+        abort() {}
+      }
+      Object.assign(window, { SpeechRecognition: Recognition })
+      Object.defineProperty(navigator, 'userAgentData', { value: { brands: [{ brand: 'Google Chrome' }] } })
+    })
+    const s = await seed(request, 'list')
+    await open(page, s)
+    await row(page, s.taskTitle).click()
+    await expect(detail(page)).toBeVisible()
+    const allowsMic = await page.evaluate(() =>
+      (document as unknown as { featurePolicy?: { allowsFeature(name: string): boolean } }).featurePolicy?.allowsFeature('microphone'))
+    expect(allowsMic, "the site's Permissions-Policy blocks the microphone").not.toBe(false)
+
+    const composer = page.getByTestId('comment-composer-card')
+    const field = composer.getByRole('textbox')
+    await field.fill('Typed and')
+    const mic = composer.getByRole('button', { name: 'Comment by voice' })
+    const [inner, outer] = [(await mic.boundingBox())!, (await field.boundingBox())!]
+    expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1)
+    expect(Math.abs(inner.y + inner.height / 2 - outer.y - outer.height / 2), 'the mic is centred on a one-line field').toBeLessThanOrEqual(1)
+    await page.screenshot({ path: testInfo.outputPath('mic.png') })
+
+    await mic.click()
+    await expect(field).toHaveValue('Typed and spoken words')
+    await expect(composer.getByRole('button', { name: 'Stop listening' })).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('listening.png') })
+    await composer.getByRole('button', { name: 'Send' }).click()
+    await expect(field).toHaveValue('')
+    await expect(mic).toBeVisible()
+    await expect.poll(async () => {
+      const response = await request.get(`/api/v1/tasks/${s.taskId}/comments`)
+      return JSON.stringify(await response.json())
+    }).toContain('Typed and spoken words')
+  })
+
   test('your own checkbox completes in one tap, and "U" in two with no dialog (ADEV-977)', async ({ page, request }) => {
     const session = (await (await request.get('/api/auth/session')).json()) as { user: { id: string } }
     const list = await freshList(request, 'Matrix taps')

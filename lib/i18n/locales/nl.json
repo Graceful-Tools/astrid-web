@@ -2915,7 +2915,17 @@
     "tooManyMany": "Je kunt maximaal {max} bestanden tegelijk bijvoegen — {count} bestanden zijn niet bijgevoegd.",
     "people": "Personen",
     "aiBadge": "AI",
-    "taskDone": "Voltooid"
+    "taskDone": "Voltooid",
+    "commentByVoice": "Reageren met je stem",
+    "stopListening": "Stoppen met luisteren",
+    "preparingVoice": "Spraakinvoer voorbereiden...",
+    "voiceDownloadTitle": "Spraakinvoer downloaden?",
+    "voiceDownloadDetail": "Je browser moet eerst een taalpakket downloaden. Daarna wordt spraak op dit apparaat omgezet in tekst en verlaat er geen audio het apparaat.",
+    "voiceFailure": {
+      "microphoneBlocked": "De microfoon is geblokkeerd. Sta deze voor deze site toe in je browserinstellingen.",
+      "failed": "Spraakinvoer is gestopt. Probeer het opnieuw.",
+      "downloadFailed": "Het taalpakket kon niet worden gedownload. Probeer het opnieuw."
+    }
   },
   "chat": {
     "agentWorking": "{name} is bezig…",

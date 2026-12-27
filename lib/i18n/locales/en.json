@@ -2915,7 +2915,17 @@
     "tooManyMany": "You can attach up to {max} files at a time — {count} files were not attached.",
     "people": "People",
     "aiBadge": "AI",
-    "taskDone": "Done"
+    "taskDone": "Done",
+    "commentByVoice": "Comment by voice",
+    "stopListening": "Stop listening",
+    "preparingVoice": "Getting voice input ready...",
+    "voiceDownloadTitle": "Download voice input?",
+    "voiceDownloadDetail": "Your browser needs to download a language pack first. After that, speech is turned into text on this device, and no audio leaves it.",
+    "voiceFailure": {
+      "microphoneBlocked": "The microphone is blocked. Allow it for this site in your browser's settings.",
+      "failed": "Voice input stopped working. Please try again.",
+      "downloadFailed": "The language pack couldn't be downloaded. Please try again."
+    }
   },
   "chat": {
     "agentWorking": "{name} is working…",

@@ -208,7 +208,8 @@ const nextConfig = {
       },
       {
         key: 'Permissions-Policy',
-        value: 'camera=(), microphone=(), geolocation=()',
+        // The mic is for speaking a comment, transcribed on the device (ADEV-1352). Embedded sites get none.
+        value: 'camera=(), microphone=(self), geolocation=()',
       },
     ]
 
