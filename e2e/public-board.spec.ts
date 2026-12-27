@@ -16,6 +16,36 @@ async function publicBoard(request: APIRequestContext) {
   return { list, task }
 }
 
+test("someone else's public board says its tasks did not load, and Retry draws them (ADEV-1333, ADEV-1332)", async ({ browser, request }) => {
+  // The app's service worker answers these fetches itself, out of page.route's reach.
+  const outsider = await browser.newContext({ storageState: '.auth/outsider.json', serviceWorkers: 'block' })
+  try {
+    const page = await outsider.newPage()
+    const { list, task } = await publicBoard(request)
+    // Only this list's own read fails, and the global one never carries its rows.
+    let failing = true
+    await page.route(/\/api\/v1\/tasks\?/, async route => {
+      if (new URL(route.request().url()).searchParams.get('listId') === list.id) {
+        return failing ? route.fulfill({ status: 500, json: { error: 'down' } }) : route.fallback()
+      }
+      const response = await route.fetch()
+      const body = (await response.json()) as { tasks?: Array<{ id: string }> }
+      return route.fulfill({ response, json: { ...body, tasks: body.tasks?.filter(t => t.id !== task.id) } })
+    })
+    await gotoWithRetry(page, `/lists/${list.id}`)
+    await page.getByTestId('header-view-rotator').click()
+    const area = page.locator('#task_list_area')
+    await expect(area).toContainText("I couldn't load your tasks. Check your connection and try again.")
+    await expect(area.locator('.board-column')).toHaveCount(0)
+
+    failing = false
+    await area.getByRole('button', { name: 'Retry' }).click()
+    await expect(area.getByTestId(`status-card-${task.id}`)).toBeVisible()
+  } finally {
+    await outsider.close()
+  }
+})
+
 /** Phone and tablet open a list on its board; desktop opens the list, one press away. */
 async function showBoard(page: Page, desktop: boolean) {
   const board = page.getByTestId('project-status-board')

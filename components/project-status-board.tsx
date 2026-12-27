@@ -174,7 +174,7 @@ export function ProjectStatusBoard({
   // With no cards and nothing loaded, the columns would each say they are empty (ADEV-1332). Once the
   // account has loaded, a list that is not one of the viewer's own answers by its own read (ADEV-1330).
   const accountLoaded = useFirstLoad().phase === "ready"
-  const ownReadId = accountLoaded ? foreignListIdFor(selectedListId, lists) : null
+  const ownReadId = accountLoaded ? foreignListIdFor(selectedListId, ownLists) : null
   const awaitingLoad = useFirstLoad(ownReadId).phase !== "ready" && boardTasks.length === 0
 
   // Phone width opens on Inbox, not on Waiting at the leading edge (ADEV-132):

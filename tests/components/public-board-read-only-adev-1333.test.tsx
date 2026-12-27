@@ -14,6 +14,7 @@ import * as composer from '@/lib/core-rules/composer-adapter'
 import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 import { installTestListPermissionsCore } from '../helpers/list-permissions-core'
 import { buildTask,buildTaskList, buildUser } from '../fixtures/domain'
+import { setFirstLoad } from '@/hooks/use-first-load'
 import { ProjectStatusBoard } from '@/components/project-status-board'
 import type { Task, TaskList } from '@/types/task'
 
@@ -102,6 +103,23 @@ describe("someone else's public board (ADEV-1333)", () => {
     expect(screen.getByTestId('status-card-t1')).toHaveAttribute('draggable', 'false')
     drop('t1')
     expect(onUpdateTask).not.toHaveBeenCalled()
+  })
+
+  it("says the tasks could not be loaded when this list's own read failed, though the account loaded (ADEV-1332)", () => {
+    const list = publicList()
+    const retry = vi.fn()
+    setFirstLoad('ready', retry)
+    setFirstLoad('failed', retry, 'pub')
+    render(
+      <ProjectStatusBoard
+        allTasks={[]} lists={[]} openList={list} selectedListId="pub" currentUser={me}
+        onUpdateTask={vi.fn()} onCreateTask={async () => null}
+      />,
+    )
+    expect(screen.getByText("I couldn't load your tasks. Check your connection and try again.")).toBeInTheDocument()
+    expect(screen.queryByTestId('status-column-ready')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+    expect(retry).toHaveBeenCalledTimes(1)
   })
 
   it('a board in your own lists keeps its cards movable: a project member is not on the list itself', () => {
