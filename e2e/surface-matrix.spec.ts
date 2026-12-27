@@ -297,6 +297,32 @@ test.describe('choosing a list', () => {
   })
 })
 
+test.describe('a board column\'s header', () => {
+  for (const surface of ['list-board', 'project-board'] as const) {
+    test(`is as tall as its text on a phone, and one height side by side, on the ${surface} (ADEV-1325)`, async ({ page, request }, testInfo) => {
+      const s = await seed(request, surface)
+      await open(page, s)
+      const headers = page.locator('.board-column-header')
+      await expect(headers.first()).toBeVisible()
+      const measured = await headers.evaluateAll(all => all.map(header => {
+        const style = getComputedStyle(header)
+        const height = header.getBoundingClientRect().height
+        const content = Math.max(...Array.from(header.children).map(child => child.getBoundingClientRect().height))
+        return { height: Math.round(height), spare: Math.round(height - content - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)) }
+      }))
+      await page.screenshot({ path: testInfo.outputPath('board.png') })
+      expect(measured.length).toBeGreaterThan(3)
+      if (testInfo.project.name === 'surface-matrix-phone') {
+        const spare = measured.map(header => header.spare)
+        expect(spare.filter(px => px > 1), `empty space under each header's text: ${spare.join(', ')}`).toEqual([])
+      } else {
+        const heights = measured.map(header => header.height)
+        expect(new Set(heights).size, `header heights ${heights.join(', ')}`).toBe(1)
+      }
+    })
+  }
+})
+
 test.describe('the project board is each list\'s own board', () => {
   // Jon, 2026-12-26: "Column width isn't matched to the list board… It should just reuse it. It also
   // snaps separately to the list name block from the board when swiping vertically."
