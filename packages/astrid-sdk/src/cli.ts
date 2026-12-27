@@ -24,6 +24,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { chatCommand, type ChatCommandArgs, type ChatCommandIO } from './chat-command.js'
 import { AstridApiError, AstridClient, type AstridAuth } from './client.js'
 import { couldNotTell, loopQueue, markSeen, type LoopArgs } from './queue-loop.js'
 import { HARNESSES, runAgent, type Harness, type RunDeps } from './run.js'
@@ -40,13 +41,10 @@ export const EXIT = {
   IDLE: 3,
 } as const
 
-export interface CliIO {
-  env: Record<string, string | undefined>
+export interface CliIO extends ChatCommandIO {
   fetch?: typeof fetch
   /** Starts the harness process; injected by tests. */
   start?: RunDeps['start']
-  stdout: (line: string) => void
-  stderr: (line: string) => void
 }
 
 export const USAGE = `Usage: astrid-agent <command> [options]
@@ -84,6 +82,13 @@ Commands:
            1 harness failed or error, 2 the claim was lost mid-run.
   status   --agent <mailbox> [--list <listId>] [--include-unassigned]
            Print the queue and the agent's mode as JSON. Exit 1 if it cannot tell.
+  chat     [--install | --status | --uninstall] [--folder <path> [--allow-commands]]
+           Answer your Astrid Messages with the Claude Code on this computer, when
+           "I run it" is chosen for Messages. Asks for the key the first time.
+           --install starts it now and at every sign-in (Mac); --status and
+           --uninstall check and stop that. Claude Code gets Astrid's tools only,
+           unless --folder lets it read and change files there, and
+           --allow-commands lets it run commands, which can reach beyond the folder.
 
 Options:
   --origin <url>   Server origin (default: ASTRID_API_URL, then production)
@@ -97,11 +102,12 @@ const VALUED = new Set([
   '--agent', '--list', '--seen', '--origin', '--comment', '--lease-seconds', '--worker',
   '--watermark', '--resume-context', '--resume-context-file', '--harness', '--command', '--task',
   '--board', '--seen-keys', '--seen-keys-file', '--long-run-window', '--default-minutes', '--max-tasks', '--output',
-  '--spill-list', '--spill-board', '--capabilities',
+  '--spill-list', '--spill-board', '--capabilities', '--folder',
 ])
 const BOOLEAN = new Set([
   '--include-unassigned', '--write-seen', '--require-polling', '--resume', '--fixall', '--policy', '--help', '-h', '--version', '-v',
   '--lines', '--no-write-seen', '--mark-seen', '--failed', '--dry-run', '--json',
+  '--install', '--status', '--uninstall', '--allow-commands',
 ])
 
 interface Parsed {
@@ -406,6 +412,25 @@ async function status(client: AstridClient, args: Parsed, io: CliIO): Promise<nu
   return EXIT.WORK
 }
 
+function clientFor(env: CliIO['env'], args: Parsed, io: CliIO): AstridClient {
+  return new AstridClient({
+    origin: args.flags.get('--origin') || env.ASTRID_API_URL || env.ASTRID_API_BASE_URL,
+    auth: authFrom(env),
+    ...(io.fetch ? { fetch: io.fetch } : {}),
+  })
+}
+
+function chatArgs(args: Parsed): ChatCommandArgs {
+  const actions = (['install', 'status', 'uninstall'] as const).filter(name => args.switches.has(`--${name}`))
+  if (actions.length > 1) throw new UsageError('Use one of --install, --status and --uninstall')
+  return {
+    action: actions[0],
+    folder: args.flags.get('--folder'),
+    commands: args.switches.has('--allow-commands'),
+    origin: args.flags.get('--origin'),
+  }
+}
+
 /** Runs one command and resolves to its exit code. Never calls process.exit. */
 export async function runCli(argv: string[], io: CliIO): Promise<number> {
   let args: Parsed
@@ -427,7 +452,7 @@ export async function runCli(argv: string[], io: CliIO): Promise<number> {
   const command = args.positional[0]
   const handlers: Record<string, typeof queue> = { queue, claim, heartbeat, release, run, status }
   const handler = command ? handlers[command] : undefined
-  if (!handler) {
+  if (!handler && command !== 'chat') {
     io.stderr(`${command ? `Unknown command "${command}"` : 'No command given'}\n\n${USAGE}`)
     return EXIT.ERROR
   }
@@ -442,12 +467,9 @@ export async function runCli(argv: string[], io: CliIO): Promise<number> {
   }
 
   try {
-    const client = new AstridClient({
-      origin: args.flags.get('--origin') || io.env.ASTRID_API_URL || io.env.ASTRID_API_BASE_URL,
-      auth: authFrom(io.env),
-      ...(io.fetch ? { fetch: io.fetch } : {}),
-    })
-    return await handler(client, args, io)
+    // Chat finds its own key: the one saved on this computer, or one typed in.
+    if (!handler) return await chatCommand(chatArgs(args), io, env => clientFor(env, args, io))
+    return await handler(clientFor(io.env, args, io), args, io)
   } catch (error) {
     if (error instanceof UsageError && command === 'queue' && args.switches.has('--lines')) {
       // A loop log greps for QUEUE:, and exit 1 must read as "could not tell", never idle.

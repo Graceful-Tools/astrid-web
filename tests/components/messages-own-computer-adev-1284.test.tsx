@@ -64,6 +64,9 @@ describe("the choice on Astrid's row", () => {
     expect(screen.queryByText('model picker')).toBeNull()
     const steps = screen.getByTestId('messages-computer-steps').querySelectorAll('li')
     expect(steps.length).toBeLessThanOrEqual(3)
+    // The command asks for a key, so the step that shows it also makes one (ADEV-1285).
+    expect(steps[1]).toHaveTextContent(/astrid-agent chat --install/)
+    expect(steps[1].querySelector('button')).toHaveTextContent(/Create credentials/)
     expect(steps[steps.length - 1].querySelector('button')).toHaveTextContent('Test')
     await waitFor(() => expect(screen.getByRole('radio', { name: 'I run it' })).toBeEnabled())
   })

@@ -73,8 +73,8 @@ export function AgentCredentialsCard({
 
   if (!credentials) {
     return (
-      <Button size="sm" variant="outline" onClick={create} disabled={busy}>
-        {busy ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <KeyRound className="w-4 h-4 mr-2" />}
+      <Button size="sm" variant="outline" className="h-auto min-h-9 max-w-full whitespace-normal text-left" onClick={create} disabled={busy}>
+        {busy ? <Loader2 className="w-4 h-4 mr-2 shrink-0 animate-spin" /> : <KeyRound className="w-4 h-4 mr-2 shrink-0" />}
         {t(busy ? 'settingsPages.aiAgents.credentials.creating' : 'settingsPages.aiAgents.credentials.create')}
       </Button>
     )
@@ -100,14 +100,17 @@ export function AgentCredentialsCard({
         onCopy={copy}
         sensitive
       />
-      <p className="text-xs theme-text-muted">
-        {preset === 'githubActions'
-          ? t('settingsPages.aiAgents.credentials.saveAsSecrets', {
-              clientIdSecret: ACTIONS_SECRET_NAMES.clientId,
-              clientSecretSecret: ACTIONS_SECRET_NAMES.clientSecret,
-            })
-          : t('settingsPages.aiAgents.credentials.sdkNeedsBoth')}
-      </p>
+      {/* On the person's own computer, the setup step beside this says where the pair goes. */}
+      {preset !== 'ownComputer' && (
+        <p className="text-xs theme-text-muted">
+          {preset === 'githubActions'
+            ? t('settingsPages.aiAgents.credentials.saveAsSecrets', {
+                clientIdSecret: ACTIONS_SECRET_NAMES.clientId,
+                clientSecretSecret: ACTIONS_SECRET_NAMES.clientSecret,
+              })
+            : t('settingsPages.aiAgents.credentials.sdkNeedsBoth')}
+        </p>
+      )}
       <p className="text-xs">
         <Link href="/settings/agents-connections" className="text-brand hover:underline">
           {t('settingsPages.aiAgents.credentials.manage')}

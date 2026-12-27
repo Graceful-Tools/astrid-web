@@ -156,6 +156,35 @@ astrid-agent status --agent <mailbox> [--list <listId>] [--include-unassigned]
 
 Prints `{ mode, queued, attention, snapshot }` as JSON.
 
+### `astrid-agent chat`
+
+```bash
+astrid-agent chat --install                                  # Mac: start now and at every sign-in
+astrid-agent chat --status | --uninstall
+astrid-agent chat [--folder <path> [--allow-commands]]       # run in this window
+```
+
+Answers your Astrid Messages with the Claude Code on this computer, when "I run it"
+is chosen for Messages. You install Claude Code and sign in to it yourself; this
+command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
+
+- **The key.** The first time, it asks for an Astrid client ID and secret and keeps
+  them in a file only you can read. The variables above work too.
+- **When it answers.** At once over a live connection, or within 45 seconds without
+  one. Messages sent while the computer was off are answered when it is back.
+- **One reply per message**, also after a crash or with two computers.
+- **It remembers.** Each conversation has its own Claude Code session. If that cannot
+  be resumed, a new one starts.
+- **What Claude Code may do.** By default it can use Astrid's tools and nothing else:
+  no files, no commands, and none of your own hooks, settings or other MCP servers.
+  `--folder` lets it read and change files in one folder. `--allow-commands` also lets
+  it run commands, which can reach **beyond** that folder, including the saved key.
+  Text other people wrote in your lists can influence it, so allow commands only if
+  you trust everyone in them. Anything else is denied, and the reply says so.
+- **On Windows and Linux**, leave the window open; starting at sign-in is Mac only for now.
+
+`--status` exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`.
+
 ### Example: a GitHub Actions gate
 
 ```yaml

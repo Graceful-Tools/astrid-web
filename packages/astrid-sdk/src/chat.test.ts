@@ -1,0 +1,381 @@
+// @vitest-environment node
+/**
+ * ADEV-1285: `astrid-agent chat` answers Messages through the Claude Code on this
+ * computer: one reply per message, a conversation it remembers, and nothing
+ * allowed that the person did not allow.
+ */
+import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { claudeArgs, problemReply, readClaudeExit, startClaude, type ClaudeExit, type StartClaude } from './chat-claude.js'
+import { chatServicePlist } from './chat-service.js'
+import { defaultChatDir } from './chat-store.js'
+import { runCli } from './cli.js'
+
+const KEY = { ASTRID_CLIENT_ID: 'client-1', ASTRID_CLIENT_SECRET: 'hush' }
+const LINUX_STATE = ['.local', 'state', 'astrid', 'chat']
+
+let home: string
+beforeEach(() => {
+  vi.useFakeTimers()
+  home = mkdtempSync(join(tmpdir(), 'astrid-chat-'))
+})
+afterEach(() => {
+  vi.useRealTimers()
+  rmSync(home, { recursive: true, force: true })
+})
+
+/** The server's side of ADEV-1284, as far as the helper can see it. */
+function fakeAstrid() {
+  const server = {
+    pending: [] as Array<{ messageId: string; channelId: string; listId: string | null; content: string }>,
+    calls: [] as string[],
+    replies: [] as Array<{ messageId: string; content: string }>,
+    enabled: true,
+    claimAnswer: 200,
+    heartbeatAnswer: 200,
+    replyFailures: 0,
+    keyRefused: false,
+    push: null as null | ((event: object) => void),
+    say(messageId: string, content: string, channelId = 'c1', listId: string | null = null) {
+      server.pending.push({ messageId, channelId, listId, content })
+    },
+  }
+  const json = (status: number, body: object = {}) => new Response(JSON.stringify(body), { status })
+  const fetchImpl = async (input: string | URL | Request, init?: RequestInit) => {
+    const path = new URL(String(input)).pathname
+    const body = init?.body ? JSON.parse(String(init.body)) : {}
+    if (path === '/api/v1/oauth/token') return server.keyRefused ? json(401) : json(200, { access_token: 'token-1', expires_in: 3600 })
+    if (path === '/api/sse') {
+      return new Response(new ReadableStream({
+        start(controller) {
+          server.push = event => controller.enqueue(new TextEncoder().encode(`data: ${JSON.stringify(event)}\n\n`))
+          init?.signal?.addEventListener('abort', () => controller.error(new Error('aborted')))
+        },
+      }))
+    }
+    if (path === '/api/v1/chat/computer') {
+      server.calls.push('check-in')
+      return json(200, { enabled: server.enabled, checkInSeconds: 45, pending: server.pending })
+    }
+    const messageId = path.split('/').pop()!
+    server.calls.push(`${body.action} ${messageId}`)
+    if (body.action === 'claim') return json(server.claimAnswer, { claimToken: `claim-${messageId}`, renewSeconds: 20 })
+    if (body.action === 'heartbeat') return json(server.heartbeatAnswer)
+    if (body.action === 'reply') {
+      if (server.replyFailures-- > 0) return json(503)
+      server.pending = server.pending.filter(message => message.messageId !== messageId)
+      server.replies.push({ messageId, content: body.content })
+      return json(201)
+    }
+    return json(200)
+  }
+  return { server, fetch: fetchImpl as typeof fetch }
+}
+
+type Run = { args: string[]; cwd: string; env: Record<string, string | undefined>; input: string; mcp: string; killed: boolean }
+const said = (result: string, session = 's1', extra: object = {}): ClaudeExit =>
+  ({ code: 0, stdout: JSON.stringify({ type: 'result', result, session_id: session, ...extra }), stderr: '' })
+const broke = (stderr: string): ClaudeExit => ({ code: 1, stdout: '', stderr })
+
+/** Claude Code giving these answers in order; one that is null works until it is stopped. */
+function fakeClaude(...answers: Array<ClaudeExit | null>) {
+  const runs: Run[] = []
+  const start: StartClaude = (args, options) => {
+    if (args[0] === '--version') return { finished: Promise.resolve({ code: 0, stdout: '3.0.0', stderr: '' }), kill: () => undefined }
+    const run: Run = { args, ...options, mcp: readFileSync(args[args.indexOf('--mcp-config') + 1], 'utf8'), killed: false }
+    runs.push(run)
+    const next = answers.shift()
+    if (next === undefined) throw new Error('unexpected Claude Code run')
+    let stop = (_exit: ClaudeExit) => {}
+    const finished = next ? Promise.resolve(next) : new Promise<ClaudeExit>(resolve => { stop = resolve })
+    return { finished, kill: () => { run.killed = true; stop({ code: null, stdout: '', stderr: '' }) } }
+  }
+  return { runs, start }
+}
+
+function helper(astrid: ReturnType<typeof fakeAstrid>, claude: ReturnType<typeof fakeClaude>, argv: string[] = [], io: object = {}) {
+  const stop = new AbortController()
+  const lines: string[] = []
+  const exit = runCli(['chat', ...argv], {
+    env: { HOME: home, ASTRID_API_URL: 'https://astrid.test', ...KEY },
+    fetch: astrid.fetch,
+    startClaude: claude.start,
+    platform: 'linux',
+    signal: stop.signal,
+    stdout: line => lines.push(line),
+    stderr: line => lines.push(line),
+    ...io,
+  })
+  return { lines, exit, stop: async () => { stop.abort(); await vi.advanceTimersByTimeAsync(0); return exit } }
+}
+const pass = (ms = 0) => vi.advanceTimersByTimeAsync(ms)
+
+describe('answering (ADEV-1285)', () => {
+  it('answers what was sent while the computer was off, and remembers the conversation after a restart', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(said('Two things.'), said('The first one.'), said('Hello.', 's2'))
+    astrid.server.say('m1', 'What is due today?')
+    const first = helper(astrid, claude)
+    await pass()
+    expect(astrid.server.replies).toEqual([{ messageId: 'm1', content: 'Two things.' }])
+    expect(await first.stop()).toBe(0)
+
+    astrid.server.say('m2', 'Which matters more?')
+    astrid.server.say('m3', 'Hi', 'another-conversation')
+    const second = helper(astrid, claude)
+    await pass()
+    await second.stop()
+    const resumed = claude.runs.map(({ args }) => (args.includes('--resume') ? args[args.indexOf('--resume') + 1] : null))
+    expect(resumed).toEqual([null, 's1', null])
+    expect(astrid.server.replies.map(reply => reply.messageId)).toEqual(['m1', 'm2', 'm3'])
+  })
+
+  it('starts at once on a live event, and on the timer without one', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(said('One.'), said('Two.'))
+    const running = helper(astrid, claude)
+    await pass(5_000)
+    astrid.server.say('m1', 'First')
+    astrid.server.push!({ type: 'chat_computer_updated', data: { state: 'waiting' } })
+    await pass()
+    expect(astrid.server.replies).toHaveLength(1)
+
+    astrid.server.say('m2', 'Second')
+    await pass(44_000)
+    expect(astrid.server.replies).toHaveLength(1)
+    await pass(1_500)
+    expect(astrid.server.replies).toHaveLength(2)
+    await running.stop()
+  })
+
+  it('renews its claim while Claude Code works, and gives the message back when stopped', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(null)
+    astrid.server.say('m1', 'Take your time')
+    const running = helper(astrid, claude)
+    await pass(41_000)
+    expect(astrid.server.calls.filter(call => call === 'heartbeat m1')).toHaveLength(2)
+    expect(await running.stop()).toBe(0)
+    expect(claude.runs[0].killed).toBe(true)
+    expect(astrid.server.calls.at(-1)).toBe('release m1')
+    expect(astrid.server.replies).toEqual([])
+  })
+
+  it('says nothing when another computer has the message, before or during the work', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(null)
+    astrid.server.claimAnswer = 409
+    astrid.server.say('m1', 'Hello')
+    const running = helper(astrid, claude)
+    await pass()
+    expect(claude.runs).toHaveLength(0)
+
+    astrid.server.claimAnswer = 200
+    astrid.server.heartbeatAnswer = 409
+    await pass(45_000)
+    expect(claude.runs).toHaveLength(1)
+    astrid.server.pending = []
+    await pass(20_000)
+    expect(claude.runs[0].killed).toBe(true)
+    expect(astrid.server.replies).toEqual([])
+    await running.stop()
+  })
+
+  it('sends the same answer again when the network drops it, without asking Claude Code twice', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(said('Here.'))
+    astrid.server.replyFailures = 2
+    astrid.server.say('m1', 'Hello')
+    const running = helper(astrid, claude)
+    await pass(10_000)
+    expect(astrid.server.replies).toEqual([{ messageId: 'm1', content: 'Here.' }])
+    await running.stop()
+  })
+
+  it('starts a new session when the old one cannot be resumed', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(said('One.'), broke('No conversation found with session ID: s1'), said('Two.', 's2'))
+    astrid.server.say('m1', 'First')
+    const running = helper(astrid, claude)
+    await pass()
+    astrid.server.say('m2', 'Second')
+    await pass(46_000)
+    expect(astrid.server.replies.at(-1)).toEqual({ messageId: 'm2', content: 'Two.' })
+    expect(claude.runs[2].args).not.toContain('--resume')
+    await running.stop()
+  })
+
+  it('tries an unexplained failure once more, then says so without the raw error', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(broke('secret path /Users/x'), broke('secret path /Users/x'))
+    astrid.server.say('m1', 'Hello')
+    const running = helper(astrid, claude)
+    await pass(10_000)
+    expect(astrid.server.replies).toEqual([])
+    await pass(130_000)
+    expect(astrid.server.replies).toEqual([{ messageId: 'm1', content: problemReply('failed') }])
+    expect(astrid.server.replies[0].content).not.toContain('/Users/x')
+    await running.stop()
+  })
+
+  it('stops a run that takes too long and says so', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(null)
+    astrid.server.say('m1', 'Everything')
+    const running = helper(astrid, claude)
+    await pass(10 * 60_000 + 1_000)
+    expect(astrid.server.replies[0].content).toContain('took too long')
+    await running.stop()
+  })
+})
+
+describe('what Claude Code may do (ADEV-1285)', () => {
+  const after = (args: string[], flag: string) => args[args.indexOf(flag) + 1]
+
+  it("gets Astrid's tools only, in an empty folder, with the message on stdin and no Astrid key", async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(said('Done.'))
+    const text = '--dangerously-skip-permissions $(rm -rf ~)'
+    astrid.server.say('m1', text, 'c1', 'list-9')
+    const running = helper(astrid, claude)
+    await pass()
+    await running.stop()
+
+    const [run] = claude.runs
+    expect(run.input).toContain(text)
+    expect(run.input).toContain('list-9')
+    expect(run.args.join(' ')).not.toContain('rm -rf')
+    expect(run.args).toEqual(expect.arrayContaining(['--restricted', '--strict-mcp-config']))
+    expect(run.args).not.toContain('--bare')
+    expect(after(run.args, '--tools')).toBe('')
+    expect(after(run.args, '--allowedTools')).toBe('mcp__astrid')
+    expect(after(run.args, '--permission-mode')).toBe('dontAsk')
+    expect(after(run.args, '--permission-prompts')).toBe('none')
+    expect(readdirSync(run.cwd)).toEqual([])
+    expect(run.cwd.startsWith(home)).toBe(true)
+    expect(Object.keys(run.env).filter(name => name.startsWith('ASTRID_'))).toEqual([])
+    expect(JSON.parse(run.mcp).mcpServers.astrid.url).toBe('https://astrid.test/mcp')
+    // The file held a token, so it does not outlive the run.
+    expect(existsSync(after(run.args, '--mcp-config'))).toBe(false)
+  })
+
+  it('works on files, and runs commands, only where each was allowed', () => {
+    const tools = (permissions: object) => after(claudeArgs({ mcpConfig: 'm', resume: null, permissions }), '--tools').split(',')
+    expect(tools({ folder: '/work' })).toEqual(['Read', 'Glob', 'Grep', 'Edit', 'Write'])
+    expect(tools({ folder: '/work', commands: true })).toContain('Bash')
+    expect(tools({ commands: true })).toEqual([''])
+  })
+
+  it('refuses commands without a folder, and a folder that is not there', async () => {
+    for (const argv of [['--allow-commands'], ['--folder', join(home, 'missing')]]) {
+      const run = helper(fakeAstrid(), fakeClaude(), argv)
+      expect(await run.exit).toBe(1)
+    }
+  })
+
+  it('says in the reply what was not allowed', () => {
+    const result = readClaudeExit(said('I could not check.', 's1', { permission_denials: [{ tool_name: 'Bash' }, { tool_name: 'Bash' }] }))
+    expect(result).toMatchObject({ ok: true, text: 'I could not check.\n\n_Not allowed here, so not done: Bash._' })
+  })
+})
+
+describe('errors a person can act on (ADEV-1285)', () => {
+  const failed = (result: string) => ({ ...said(result, 's1', { is_error: true }), code: 1 })
+  it.each([
+    [{ code: null, stdout: '', stderr: '', notFound: true }, 'not-installed'],
+    [failed('Not logged in · Please run /login'), 'signed-out'],
+    [failed("You've hit your limit · resets 3pm (Europe/Paris)"), 'limit'],
+    [failed('Claude usage limit reached.'), 'limit'],
+    [broke("error: unknown option '--restricted'"), 'outdated'],
+    [broke('boom'), 'failed'],
+    [said(''), 'failed'],
+  ])('reads %o as %s', (exit, problem) => {
+    expect(readClaudeExit(exit as ClaudeExit)).toMatchObject({ ok: false, problem })
+  })
+
+  it('says when the plan resets', () => {
+    expect(problemReply('limit', "You've hit your limit · resets 3pm (Europe/Paris)")).toContain('(resets 3pm)')
+  })
+
+  it('reports a missing program instead of throwing', async () => {
+    vi.useRealTimers()
+    const exit = await startClaude([], { cwd: home, env: { PATH: home }, input: 'x' }).finished
+    expect(exit.notFound).toBe(true)
+  })
+})
+
+describe('setting it up (ADEV-1285)', () => {
+  const noKey = { env: { HOME: home, ASTRID_API_URL: 'https://astrid.test' } }
+  const mac = () => {
+    const commands: string[][] = []
+    const exec = (command: string, args: string[]) => {
+      commands.push([command, ...args])
+      return { code: 0, stdout: 'state = running' }
+    }
+    return { commands, io: { platform: 'darwin' as const, exec, env: { ...noKey.env, HOME: home, PATH: '/opt/bin:/usr/bin' } } }
+  }
+
+  it('asks for the key once, saves it for this user only, and starts at sign-in without writing it there', async () => {
+    const { commands, io } = mac()
+    const asked: Array<boolean | undefined> = []
+    const ask = async (_question: string, options?: { secret?: boolean }) => {
+      asked.push(options?.secret)
+      return options?.secret ? 'hush' : 'client-1'
+    }
+    const run = helper(fakeAstrid(), fakeClaude(), ['--install'], { ...io, ask })
+    expect(await run.exit).toBe(0)
+    expect(asked).toEqual([undefined, true])
+    expect(commands.at(-1)).toEqual(['launchctl', 'bootstrap', expect.stringMatching(/^gui\/\d+$/), expect.stringMatching(/cc\.astrid\.chat\.plist$/)])
+
+    const key = join(defaultChatDir({ HOME: home }, 'darwin'), 'key.json')
+    expect(JSON.parse(readFileSync(key, 'utf8'))).toMatchObject(KEY)
+    expect(statSync(key).mode & 0o077).toBe(0)
+    const plist = readFileSync(join(home, 'Library', 'LaunchAgents', 'cc.astrid.chat.plist'), 'utf8')
+    expect(plist).toContain('/opt/bin:/usr/bin')
+    // The published version must be one the command asks for, or npx finds nothing to run.
+    const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'))
+    const wanted = /astrid-sdk@([\d.]+)</.exec(plist)![1]
+    expect(`${version}.`.startsWith(`${wanted}.`)).toBe(true)
+    expect(plist + run.lines.join()).not.toContain('hush')
+
+    const status = helper(fakeAstrid(), fakeClaude(), ['--status'], io)
+    expect(await status.exit).toBe(0)
+    const removed = helper(fakeAstrid(), fakeClaude(), ['--uninstall'], io)
+    expect(await removed.exit).toBe(0)
+    expect(existsSync(key)).toBe(false)
+    expect(await helper(fakeAstrid(), fakeClaude(), ['--status'], io).exit).toBe(3)
+  })
+
+  it('saves nothing and starts nothing when Astrid refuses the key', async () => {
+    const { commands, io } = mac()
+    const astrid = fakeAstrid()
+    astrid.server.keyRefused = true
+    const run = helper(astrid, fakeClaude(), ['--install'], { ...io, env: { ...io.env, ...KEY } })
+    expect(await run.exit).toBe(1)
+    expect(run.lines.join()).toContain('did not accept this key')
+    expect(commands).toEqual([])
+    expect(existsSync(join(defaultChatDir({ HOME: home }, 'darwin'), 'key.json'))).toBe(false)
+  })
+
+  it('keeps running in this window where sign-in start is not available yet', async () => {
+    const run = helper(fakeAstrid(), fakeClaude(), ['--install'])
+    await pass()
+    expect(run.lines.join()).toContain('leave this window open')
+    expect(existsSync(join(home, ...LINUX_STATE, 'key.json'))).toBe(true)
+    expect(await run.stop()).toBe(0)
+  })
+
+  it('says so when Claude Code is missing', async () => {
+    const missing: StartClaude = () => ({ finished: Promise.resolve({ code: null, stdout: '', stderr: '', notFound: true }), kill: () => undefined })
+    const run = helper(fakeAstrid(), { runs: [], start: missing })
+    expect(await run.exit).toBe(1)
+    expect(run.lines.join()).toContain('not installed')
+  })
+
+  it('escapes a folder name in the sign-in file', () => {
+    expect(chatServicePlist({ args: ['--folder', '/a & <b>'], path: '/bin', log: '/l' })).toContain('<string>/a &amp; &lt;b&gt;</string>')
+  })
+})

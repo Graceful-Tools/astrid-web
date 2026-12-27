@@ -11,7 +11,7 @@ import { mockPrisma } from '@/tests/setup'
 import { isMessageInChannel } from '@/lib/chat-access'
 import { REPLY_RULE_SINCE, unansweredChatMessages } from '@/lib/agent-queue-chat'
 
-interface Row { id: string; authorId: string; content: string; createdAt: Date; replyToId?: string }
+interface Row { id: string; authorId: string; content: string; createdAt: Date; replyToId?: string; ownComputer?: boolean }
 
 const AGENTS = ['agent-claude', 'agent-copilot']
 const after = (minutes: number) => new Date(REPLY_RULE_SINCE.getTime() + minutes * 60_000)
@@ -30,6 +30,7 @@ function matches(row: Row, where: Record<string, any>): boolean {
       case 'createdAt': return test.gt ? row.createdAt > test.gt : row.createdAt >= test.gte
       case 'replies': return !rows.some(r => r.replyToId === row.id && matches(r, test.none))
       case 'OR': return test.some((t: Record<string, any>) => matches(row, t))
+      case 'computerRequest': return test === null && !row.ownComputer
       case 'AND': return test.every((t: Record<string, any>) => matches(row, t))
       default: throw new Error(`unsupported where: ${key}`)
     }
@@ -46,10 +47,18 @@ beforeEach(() => {
   mockPrisma.chatMessage.findMany.mockImplementation(async (args: any) => query(args))
 })
 
-const waiting = async () =>
-  (await unansweredChatMessages({ agentId: 'agent-claude', listId: 'list-1', includeChat: true, skipped: [] })).map(m => m.id)
+const waiting = async (mailbox = 'claude') =>
+  (await unansweredChatMessages({ agentId: `agent-${mailbox}`, mailbox, listId: 'list-1', includeChat: true, skipped: [] })).map(m => m.id)
 
 const question: Row = { id: 'q', authorId: 'jon', content: 'did it ship?', createdAt: after(1) }
+
+describe("a message the sender's own computer answers (ADEV-1285)", () => {
+  it("leaves Claude's queue, so it is not answered twice, and stays in another agent's", async () => {
+    rows = [{ ...question, ownComputer: true }, { ...question, id: 'q2' }]
+    expect(await waiting()).toEqual(['q2'])
+    expect(await waiting('copilot')).toEqual(['q2', 'q'])
+  })
+})
 
 describe('isMessageInChannel (ADEV-1283)', () => {
   it('accepts only a message of that channel, so a reply cannot answer one elsewhere', async () => {

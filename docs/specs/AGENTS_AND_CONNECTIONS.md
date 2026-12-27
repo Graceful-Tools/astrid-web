@@ -119,7 +119,9 @@ through "Something else", not top-level choices.
 behind the `messages_own_computer` flag. "Astrid runs it" is the default and uses a provider
 key; "I run it" leaves each message for Claude Code on the user's own computer. The note under
 the choice says how fast each one replies. It covers Messages only, never tasks assigned to
-Astrid, and only the person who set the computer up can reach it. Endpoints:
+Astrid, and only the person who set the computer up can reach it. The computer runs
+`astrid-agent chat` ([README](../../packages/astrid-sdk/README.md)), which keeps a live
+connection because a scheduled loop cannot hear a message arrive. Endpoints:
 [API_CONTRACT.md](../API_CONTRACT.md).
 
 **How a tool hears about work** is a setting on the connection, not a second connection:
