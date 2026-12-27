@@ -43,6 +43,8 @@ import { BoardColumn } from "@/components/board-column"
 import { BoardScroller } from "@/components/board-scroller"
 import { isIPadDevice } from "@/lib/layout-detection"
 import { useDoneSince } from "@/hooks/use-done-since"
+import { useFirstLoad } from "@/hooks/use-first-load"
+import { FirstLoadGate } from "@/components/TaskManager/FirstLoadGate"
 import { filterDoneSince } from "@/lib/board-done-since"
 import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
@@ -217,6 +219,11 @@ export function ProjectBoard({
   const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
   // Sorted by List the board is the lane board; any other sort is one board for the project.
   const flatGroup = mode === "board" && sortBy !== PROJECT_LIST_SORT && answer && !answer.grouped ? answer.groups[0] : undefined
+  // With no cards and nothing loaded, the columns would each say they are empty (ADEV-1332).
+  const hasCards = flatGroup
+    ? flatGroup.columns.some(column => column.taskIds.length > 0)
+    : lanes.some(lane => columns.some(column => lane.cells[column.id]?.length))
+  const awaitingLoad = useFirstLoad().phase !== "ready" && !hasCards
   // The list view draws before core can answer, and where it never does (ADEV-822): it was blank.
   const listGroups = React.useMemo(
     () => (mode !== "list" ? null : answer?.groups ?? projectViewFallback(rowIds, lists, viewTasks)),
@@ -425,7 +432,12 @@ export function ProjectBoard({
         data-testid="project-board-scroller"
         data-board-callout-viewport
       >
-        {flatGroup ? (
+        {awaitingLoad ? (
+          // A phone's scroller already pads its sides.
+          <div className={`flex h-full items-center justify-center ${isOneColumn ? "" : "px-4"}`}>
+            <FirstLoadGate />
+          </div>
+        ) : flatGroup ? (
           <div className={`flex flex-col ${isOneColumn ? "gap-3" : "h-full"}`} data-testid="project-board-flat">
             <BoardLane isOneColumn={isOneColumn} phoneClassName="">
               {columns.map(column => {
