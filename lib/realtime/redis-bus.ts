@@ -16,10 +16,12 @@ import { createLogger } from '@/lib/logger'
 import { ListenerHub, MemoryEventStore, type HubListener } from './hub'
 import {
   EVENT_TTL_SECONDS,
+  channelFor,
   decodeMember,
   encodeMember,
   eventsKey,
   newEnvelope,
+  userFromChannel,
   type PublishOptions,
   type RealtimeBus,
   type RealtimeEnvelope,
@@ -31,9 +33,6 @@ import {
 const log = createLogger('realtime-redis')
 
 type NodeRedis = ReturnType<typeof createClient>
-
-export const channelFor = (userId: string) => `sse:user:${userId}`
-const userFromChannel = (channel: string) => channel.slice('sse:user:'.length)
 
 export interface RedisBusOptions {
   /** Defaults to REDIS_URL. */

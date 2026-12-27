@@ -20,6 +20,8 @@ export class FakeUpstashStore {
   roundTrips = 0
   /** When set, the next round trip rejects with this error. */
   failNext: Error | null = null
+  /** Where PUBLISH goes: a Redis-protocol server standing for the same database. */
+  onPublish: ((channel: string, message: string) => void) | null = null
 
   zadd(key: string, entry: Entry) {
     const set = this.sets.get(key) ?? []
@@ -106,6 +108,10 @@ export function createFakeUpstash(store: FakeUpstashStore) {
         },
         expire(key: string, _seconds: number) {
           queued.push(() => { store.commands.push(['expire', key]); return 1 })
+          return p
+        },
+        publish(channel: string, message: string) {
+          queued.push(() => { store.commands.push(['publish', channel]); store.onPublish?.(channel, message); return 0 })
           return p
         },
         async exec() {

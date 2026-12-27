@@ -74,19 +74,26 @@ export class ListenerHub {
     for (const listener of this.listeners(userId)) this.hand(listener, envelope)
   }
 
-  /** An envelope from the shared store or another instance, to every listener. */
-  deliverRemote(userId: string, envelope: RealtimeEnvelope): void {
-    for (const listener of this.listeners(userId)) this.deliverRemoteTo(listener, envelope)
+  /**
+   * An envelope from the shared store or another instance, to every listener.
+   * @returns true when it was new to at least one of them.
+   */
+  deliverRemote(userId: string, envelope: RealtimeEnvelope): boolean {
+    let isNew = false
+    for (const listener of this.listeners(userId)) {
+      if (this.deliverRemoteTo(listener, envelope)) isNew = true
+    }
+    return isNew
   }
 
   /** An envelope from the shared store, to one listener (a reconnect replay). */
-  deliverRemoteTo(listener: HubListener, envelope: RealtimeEnvelope): void {
-    if (envelope.ts <= listener.floor) return
-    this.hand(listener, envelope)
+  deliverRemoteTo(listener: HubListener, envelope: RealtimeEnvelope): boolean {
+    if (envelope.ts <= listener.floor) return false
+    return this.hand(listener, envelope)
   }
 
-  private hand(listener: HubListener, envelope: RealtimeEnvelope): void {
-    if (!listener.active || listener.seen.has(envelope.id)) return
+  private hand(listener: HubListener, envelope: RealtimeEnvelope): boolean {
+    if (!listener.active || listener.seen.has(envelope.id)) return false
     listener.seen.set(envelope.id, envelope.ts)
     this.prune(listener, envelope.ts)
     try {
@@ -95,6 +102,7 @@ export class ListenerHub {
       // A listener that throws is the caller's to tear down (sse-utils marks
       // the connection dead); it must not stop delivery to the others.
     }
+    return true
   }
 
   private prune(listener: HubListener, newestTs: number): void {

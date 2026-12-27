@@ -2,7 +2,7 @@ import { createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { isProjectModeAllowlisted } from '@/lib/project-mode-allowlist'
 
-export const FEATURE_KEYS = ['google_tasks', 'project_mode', 'task_cost', 'goal_signals', 'public_lists', 'messages_own_computer'] as const
+export const FEATURE_KEYS = ['google_tasks', 'project_mode', 'task_cost', 'goal_signals', 'public_lists', 'instant_updates', 'messages_own_computer'] as const
 export type FeatureKey = typeof FEATURE_KEYS[number]
 
 /**
@@ -115,6 +115,19 @@ async function projectModeAllowlisted(userId: string): Promise<boolean> {
 
 export async function isFeatureEnabled(key: FeatureKey, userId: string): Promise<boolean> {
   return (await getEffectiveFeatures(userId)).features[key]
+}
+
+/**
+ * Which of these users have the feature, from the cached flag rows alone: no
+ * per-user query, so it is safe on a fan-out path (ADEV-1293). It does not apply
+ * the Project Mode allowlist, so that key goes through isFeatureEnabled.
+ */
+export async function usersWithFeature(
+  key: Exclude<FeatureKey, 'project_mode'>,
+  userIds: string[],
+): Promise<string[]> {
+  const { flags } = await loadFlags()
+  return userIds.filter(userId => evaluateKey(flags, key, userId))
 }
 
 /**
