@@ -492,8 +492,9 @@ export function ProjectBoard({
         ) : loaded && lanes.length === 0 ? (
           // The words and the art are core's `emptyState` rule, the list's own (ADEV-952); the hint stays beneath.
           <div data-testid="project-board-empty">
-            <ProjectEmptyState listCount={0} />
-            <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
+            <ProjectEmptyState listCount={0}>
+              <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
+            </ProjectEmptyState>
           </div>
         ) : (
           <div className={`flex h-full flex-col ${isOneColumn ? "gap-3" : ""}`}>

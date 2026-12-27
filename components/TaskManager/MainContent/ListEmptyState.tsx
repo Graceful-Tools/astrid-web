@@ -1,6 +1,7 @@
 "use client"
 
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
+import { FirstLoadGate } from "../FirstLoadGate"
 import { emptyStateAnswer, emptySystemListFor, webKeyForEmptyMessage } from "@/lib/empty-state-rule"
 
 interface ListEmptyStateProps {
@@ -16,7 +17,7 @@ interface ListEmptyStateProps {
 /**
  * What an empty list says (ADEV-952): astrid-core's `emptyState` rule answers, the words are the
  * locale's. Loaded lazily (MainContent): it draws only when a list has no tasks, and the first
- * load is at its ceiling.
+ * load is at its ceiling. Until the tasks have loaded once, FirstLoadGate answers instead (ADEV-1328).
  */
 export function ListEmptyState({ selectedListId, listName, isPublic, memberCount, isViewingFromFeatured }: ListEmptyStateProps) {
   const answer = emptyStateAnswer({
@@ -28,10 +29,12 @@ export function ListEmptyState({ selectedListId, listName, isPublic, memberCount
     listName,
   })
   return (
-    <AstridEmptyState
-      messageKey={webKeyForEmptyMessage(answer.messageKey)}
-      listName={answer.listName}
-      isViewingFromFeatured={isViewingFromFeatured}
-    />
+    <FirstLoadGate>
+      <AstridEmptyState
+        messageKey={webKeyForEmptyMessage(answer.messageKey)}
+        listName={answer.listName}
+        isViewingFromFeatured={isViewingFromFeatured}
+      />
+    </FirstLoadGate>
   )
 }
