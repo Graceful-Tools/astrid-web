@@ -56,7 +56,7 @@ describe('TaskManagerView', () => {
     // Data
     tasks: [],
     lists: [],
-    publicTasks: [],
+    openList: null,
     loading: false,
     selectedTaskId: '',
     selectedListId: 'my-tasks',
