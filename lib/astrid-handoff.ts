@@ -41,6 +41,8 @@ import { resolveDefaultAgentWithReason } from '@/lib/resolve-default-agent'
 import { enqueueJob } from '@/lib/jobs/queue'
 import { postAstridModelSetupPrompt } from '@/lib/astrid-agent/model-setup-prompt'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
+import { getBuiltInAgents, type AIService } from '@/lib/ai/agent-config'
+import { getAgentExecutionMode } from '@/lib/ai/agent-execution-mode'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { RedisCache } from '@/lib/redis'
 import { prisma } from '@/lib/prisma'
@@ -71,6 +73,20 @@ async function mentionedAstridId(content: string | null | undefined): Promise<st
     select: { id: true },
   })
   return astrid?.id ?? null
+}
+
+/**
+ * The provider behind a chosen default agent that the server runs, or undefined.
+ *
+ * Settings → Agents stores the model that powers Astrid as that provider's
+ * agent (`claude@`, `openai@`…), so choosing one means "Astrid, on this
+ * provider" and not "an outside agent" (ADEV-1290). An agent the person runs on
+ * their own computer is not the server's to run, key or no key.
+ */
+async function serverRunService(userId: string, email: string | undefined): Promise<AIService | undefined> {
+  const service = getBuiltInAgents().find(agent => agent.email === email)?.service
+  if (!service) return undefined
+  return (await getAgentExecutionMode(userId, email)) === 'api' ? service : undefined
 }
 
 export async function handOffAstridReply(args: {
@@ -134,13 +150,12 @@ export async function handOffAstridReply(args: {
     select: { listId: true },
   })
 
-  // "@Astrid" asks for Astrid, whoever answers here by default. Resolving the
+  // "@Astrid" asks for Astrid, whoever answers here by default. Following the
   // default instead sent her mention to another agent, or to nobody (ADEV-1283).
+  // The default still names the provider she answers on.
   const askedFor = await mentionedAstridId(source.content)
-  const resolution = askedFor
-    ? { agentId: askedFor }
-    : await resolveDefaultAgentWithReason(channel?.listId || null, userId)
-  if (resolution.agentId === null) {
+  const resolution = await resolveDefaultAgentWithReason(channel?.listId || null, userId)
+  if (!askedFor && resolution.agentId === null) {
     if (resolution.reason === 'none') {
       // No selected agent means nobody to answer. Not an error: the client was
       // right to hand off, there is simply nothing configured.
@@ -159,11 +174,12 @@ export async function handOffAstridReply(args: {
   }
   const agentId = resolution.agentId
 
-  const agent = askedFor
-    ? { email: ASTRID_EMAIL }
-    : await prisma.user.findUnique({ where: { id: agentId }, select: { email: true } })
+  const agent = agentId
+    ? await prisma.user.findUnique({ where: { id: agentId }, select: { email: true } })
+    : null
+  const service = await serverRunService(userId, agent?.email)
 
-  if (agent?.email === ASTRID_EMAIL) {
+  if (!agentId || askedFor || service || agent?.email === ASTRID_EMAIL) {
     // A durable job (AWTD-1460), not a floating promise: generation takes
     // seconds and the client is waiting only on the handoff being accepted,
     // so the reply starts in after() and, if this function is frozen first,
@@ -178,6 +194,7 @@ export async function handOffAstridReply(args: {
         channelId,
         listId: channel?.listId || null,
         locale: args.locale,
+        service,
         replyClientRequestId: replyRequestId(messageId),
       },
       { dedupeKey: `astrid-handoff:${messageId}` },

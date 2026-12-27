@@ -76,3 +76,18 @@ test('a list message that does not mention Astrid asks her nothing (ADEV-1283)',
   await page.waitForTimeout(500)
   expect(requests).toEqual([])
 })
+
+/** The account has no provider key, so her reply is the "set up a model" one: the whole path, and no provider call. */
+test('an @Astrid mention in a list gets her reply in the conversation (ADEV-1290)', async ({ page, request }) => {
+  // Listing the agents is what creates Astrid's own account in a fresh database.
+  expect((await request.get('/api/v1/users/me/available-agents')).ok()).toBe(true)
+  const list = await freshList(request, 'Astrid chat')
+  await gotoWithRetry(page, `/lists/${list.id}`)
+  const composer = page.getByTestId('chat-composer-card').getByRole('textbox').first()
+  await expect(composer).toBeEditable()
+  await composer.pressSequentially('@Astrid')
+  await page.getByText(/^astrid@/).first().click()
+  await composer.pressSequentially('what is left?')
+  await composer.press('Enter')
+  await expect(panel(page).locator('a[href$="/settings/agents"]')).toHaveCount(1, { timeout: 15_000 })
+})
