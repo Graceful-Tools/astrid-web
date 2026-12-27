@@ -1,6 +1,7 @@
 "use client"
 
 import { scrollBehavior } from "@/lib/design/reduced-motion"
+import { canUserEditTask } from "@/lib/list-permissions"
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@/lib/touch-timing"
 import React from "react"
 import { useHoldBoardColumnOnFocus } from "@/hooks/use-hold-board-column-on-focus"
@@ -48,6 +49,8 @@ import {
 interface ProjectStatusBoardProps {
   allTasks: Task[]
   lists: TaskList[]
+  /** The list on screen, for when `lists` does not hold it: a public list the viewer has no role on (ADEV-1333). */
+  openList?: TaskList | null
   selectedListId: string
   currentUser?: User | null
   onUpdateTask: (task: Task) => void
@@ -72,7 +75,8 @@ interface ProjectStatusBoardProps {
 
 export function ProjectStatusBoard({
   allTasks,
-  lists,
+  lists: ownLists,
+  openList,
   selectedListId,
   currentUser,
   onUpdateTask,
@@ -83,6 +87,13 @@ export function ProjectStatusBoard({
   selectedTaskId = null,
   liveFilters,
 }:ProjectStatusBoardProps) {
+  // Someone else's list is not among the viewer's own, so the board reads the open list beside them.
+  const foreignList = openList?.id === selectedListId && !ownLists.some(list => list.id === selectedListId) ? openList : null
+  const lists = React.useMemo(() => (foreignList ? [...ownLists, foreignList] : ownLists), [ownLists, foreignList])
+  // Asked of someone else's list only. A synced list does not say who is in its project, so asking
+  // it of the viewer's own would refuse a project member whom the server lets move cards.
+  const canMove = (task: Task) =>
+    !foreignList || Boolean(currentUser && canUserEditTask(currentUser, task, foreignList))
   const [optionsTaskId, setOptionsTaskId] = React.useState<string | null>(null)
   const completion = useCompletionConfirmation(currentUser?.id)
   const carriedMove = useCarriedColumnMove({ tasks: allTasks, lists, currentUser })
@@ -159,7 +170,7 @@ export function ProjectStatusBoard({
   // With no cards and nothing loaded, the columns would each say they are empty (ADEV-1332). Once the
   // account has loaded, a list that is not one of the viewer's own answers by its own read (ADEV-1330).
   const accountLoaded = useFirstLoad().phase === "ready"
-  const ownReadId = accountLoaded ? foreignListIdFor(selectedListId, lists) : null
+  const ownReadId = accountLoaded ? foreignListIdFor(selectedListId, ownLists) : null
   const awaitingLoad = useFirstLoad(ownReadId).phase !== "ready" && boardTasks.length === 0
 
   // Phone width opens on Inbox, not on Waiting at the leading edge (ADEV-132):
@@ -222,7 +233,7 @@ export function ProjectStatusBoard({
 
   const moveTaskToColumn = (taskId: string, column: ProjectBoardColumn, { fromSheet = false } = {}) => {
     const task = boardTasks.find(candidate => candidate.id === taskId)
-    if (!task) return
+    if (!task || !canMove(task)) return
     // The sheet is the confirmation and acts on the one task it shows, never on the
     // rest of a selection (ADEV-977).
     if (fromSheet) {
@@ -401,6 +412,7 @@ export function ProjectStatusBoard({
                   isSelected={selectedTaskId === task.id}
                   isMobile={isOneColumn}
                   isDone={isDoneColumn}
+                  canMove={canMove(task)}
                   onActivate={activateCard}
                   selectionScope={{ columnIds, visibleIds }}
                   onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}

@@ -102,6 +102,32 @@ test.describe('List sharing (AWTD-1405)', () => {
     }
   })
 
+  for (const [name, viewport] of [
+    ['phone', { width: 390, height: 844 }],
+    ['ipad', { width: 1024, height: 768 }],
+  ] as const) {
+    test(`a non-member sees a public list's name in the ${name} header, and no gear (ADEV-1340)`, async ({ request, browser }, testInfo) => {
+      const listName = `Public named ${Date.now()}`
+      const { list } = await postJson<{ list: ApiList }>(request, '/api/v1/lists', { name: listName, privacy: 'PUBLIC' })
+      const title = `Public row ${Date.now()}`
+      await postJson(request, '/api/v1/tasks', { title, listIds: [list.id] })
+
+      const viewer = await browser.newContext({ storageState: path.resolve('.auth', 'viewer.json'), viewport, hasTouch: true })
+      try {
+        const page = await viewer.newPage()
+        await gotoWithRetry(page, `/lists/${list.id}`)
+        // The row first: the account has loaded, so a missing gear is an answer and not a wait.
+        await expect(page.locator('[data-task-id]').filter({ hasText: title })).toBeVisible()
+        const header = page.locator('.app-header')
+        await expect(header.getByText(listName)).toBeVisible()
+        await expect(header.locator('[data-settings-button]')).toHaveCount(0)
+        await page.screenshot({ path: testInfo.outputPath(`public-list-header-${name}.png`) })
+      } finally {
+        await viewer.close()
+      }
+    })
+  }
+
   test("a public list shows a non-member only that list's tasks (AWTD-1419)", async ({ request, browser }) => {
     // A non-member can read every public list's tasks, so they are all in the
     // viewer's task set. The list view filtered by list only when the list was

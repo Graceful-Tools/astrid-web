@@ -51,14 +51,13 @@ export interface TaskManagerViewModel {
   tasks: Task[]
   lists: TaskList[]
   publicLists: TaskList[]
-  openList: TaskList | null // the selected list, the reader's own or a public one (ADEV-1337)
   collaborativePublicLists: TaskList[]
   suggestedPublicLists: TaskList[]
   loading: boolean
   selectedTaskId: string
   selectedListId: string
-  /** The selected list is on a project board — computed by TaskManager (AWTD-1426). */
-  hasProjectBoard: boolean
+  /** The selected list is on a project board, and that list whoever owns it: both from TaskManager (AWTD-1426, ADEV-1333). */
+  hasProjectBoard: boolean; openList?: TaskList | null
   selectedTask: Task | null
   finalFilteredTasks: Task[]
   availableUsers: User[]
@@ -290,7 +289,7 @@ export interface TaskManagerViewModel {
 const TaskManagerView = memo(function TaskManagerView({
   tasks,
   lists,
-  publicLists, openList,
+  publicLists,
   collaborativePublicLists,
   suggestedPublicLists,
   loading,
@@ -445,7 +444,7 @@ const TaskManagerView = memo(function TaskManagerView({
   chatListMembers,
   chatListId,
   setLayoutBoardMode,
-  hasProjectBoard,
+  hasProjectBoard, openList = null,
 }: TaskManagerViewModel) {
   const [taskViewMode, setTaskViewMode] = React.useState<'list' | 'board'>('list')
   const { openAddListInProject, addListModalProps } = useAddListInProject(effectiveSession?.user?.email, setShowAddListModal, handleCreateList)
@@ -728,7 +727,7 @@ const TaskManagerView = memo(function TaskManagerView({
           showHamburgerMenu={isIOSDrawer}
           mobileView={mobileView}
           isMobileTaskDetailClosing={isMobileTaskDetailClosing}
-          lists={lists}
+          lists={lists} openList={openList}
           selectedListId={selectedListId}
           selectedTask={selectedTask}
           effectiveSession={effectiveSession} isViewingFromFeatured={isViewingFromFeatured}
