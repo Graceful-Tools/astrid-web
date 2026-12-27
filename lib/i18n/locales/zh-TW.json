@@ -2915,7 +2915,17 @@
     "tooManyMany": "一次最多可附加 {max} 個檔案 — 有 {count} 個檔案未附加。",
     "people": "人員",
     "aiBadge": "AI",
-    "taskDone": "已完成"
+    "taskDone": "已完成",
+    "commentByVoice": "語音留言",
+    "stopListening": "停止聆聽",
+    "preparingVoice": "正在準備語音輸入...",
+    "voiceDownloadTitle": "下載語音輸入？",
+    "voiceDownloadDetail": "瀏覽器需要先下載語言套件。之後，語音會在此裝置上轉換為文字，音訊不會離開裝置。",
+    "voiceFailure": {
+      "microphoneBlocked": "麥克風已遭封鎖。請在瀏覽器設定中允許此網站使用麥克風。",
+      "failed": "語音輸入已中斷。請再試一次。",
+      "downloadFailed": "無法下載語言套件。請再試一次。"
+    }
   },
   "chat": {
     "agentWorking": "{name} 正在處理…",

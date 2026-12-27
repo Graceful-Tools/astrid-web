@@ -2915,7 +2915,17 @@
     "tooManyMany": "Du kannst bis zu {max} Dateien auf einmal anhängen — {count} Dateien wurden nicht angehängt.",
     "people": "Personen",
     "aiBadge": "KI",
-    "taskDone": "Erledigt"
+    "taskDone": "Erledigt",
+    "commentByVoice": "Per Sprache kommentieren",
+    "stopListening": "Zuhören beenden",
+    "preparingVoice": "Spracheingabe wird vorbereitet...",
+    "voiceDownloadTitle": "Spracheingabe herunterladen?",
+    "voiceDownloadDetail": "Dein Browser muss zuerst ein Sprachpaket herunterladen. Danach wird Sprache auf diesem Gerät in Text umgewandelt, und kein Ton verlässt es.",
+    "voiceFailure": {
+      "microphoneBlocked": "Das Mikrofon ist blockiert. Erlaube es für diese Website in den Browsereinstellungen.",
+      "failed": "Die Spracheingabe wurde unterbrochen. Bitte versuche es erneut.",
+      "downloadFailed": "Das Sprachpaket konnte nicht heruntergeladen werden. Bitte versuche es erneut."
+    }
   },
   "chat": {
     "agentWorking": "{name} arbeitet…",

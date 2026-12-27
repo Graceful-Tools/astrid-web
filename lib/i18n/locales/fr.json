@@ -2915,7 +2915,17 @@
     "tooManyMany": "Vous pouvez joindre jusqu'à {max} fichiers à la fois — {count} fichiers n'ont pas été joints.",
     "people": "Personnes",
     "aiBadge": "IA",
-    "taskDone": "Terminé"
+    "taskDone": "Terminé",
+    "commentByVoice": "Commenter à la voix",
+    "stopListening": "Arrêter l'écoute",
+    "preparingVoice": "Préparation de la saisie vocale...",
+    "voiceDownloadTitle": "Télécharger la saisie vocale ?",
+    "voiceDownloadDetail": "Votre navigateur doit d'abord télécharger un pack de langue. Ensuite, la parole est convertie en texte sur cet appareil et aucun son ne le quitte.",
+    "voiceFailure": {
+      "microphoneBlocked": "Le micro est bloqué. Autorisez-le pour ce site dans les réglages du navigateur.",
+      "failed": "La saisie vocale s'est interrompue. Veuillez réessayer.",
+      "downloadFailed": "Le pack de langue n'a pas pu être téléchargé. Veuillez réessayer."
+    }
   },
   "chat": {
     "agentWorking": "{name} travaille…",

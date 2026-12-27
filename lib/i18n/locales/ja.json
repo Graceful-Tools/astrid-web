@@ -2915,7 +2915,17 @@
     "tooManyMany": "一度に添付できるファイルは{max}個までです — {count}個のファイルは添付されませんでした。",
     "people": "ユーザー",
     "aiBadge": "AI",
-    "taskDone": "完了"
+    "taskDone": "完了",
+    "commentByVoice": "音声でコメント",
+    "stopListening": "聞き取りを停止",
+    "preparingVoice": "音声入力を準備中...",
+    "voiceDownloadTitle": "音声入力をダウンロードしますか？",
+    "voiceDownloadDetail": "最初にブラウザが言語パックをダウンロードする必要があります。その後、音声はこのデバイス上で文字に変換され、音声が外部に送信されることはありません。",
+    "voiceFailure": {
+      "microphoneBlocked": "マイクがブロックされています。ブラウザの設定でこのサイトに許可してください。",
+      "failed": "音声入力が停止しました。もう一度お試しください。",
+      "downloadFailed": "言語パックをダウンロードできませんでした。もう一度お試しください。"
+    }
   },
   "chat": {
     "agentWorking": "{name}が作業中…",

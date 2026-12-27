@@ -2915,7 +2915,17 @@
     "tooManyMany": "한 번에 최대 {max}개의 파일을 첨부할 수 있습니다 — 파일 {count}개가 첨부되지 않았습니다.",
     "people": "사람",
     "aiBadge": "AI",
-    "taskDone": "완료"
+    "taskDone": "완료",
+    "commentByVoice": "음성으로 댓글 달기",
+    "stopListening": "듣기 중지",
+    "preparingVoice": "음성 입력 준비 중...",
+    "voiceDownloadTitle": "음성 입력을 다운로드할까요?",
+    "voiceDownloadDetail": "먼저 브라우저에서 언어 팩을 다운로드해야 합니다. 그 후에는 음성이 이 기기에서 텍스트로 변환되며 오디오가 기기 밖으로 나가지 않습니다.",
+    "voiceFailure": {
+      "microphoneBlocked": "마이크가 차단되어 있습니다. 브라우저 설정에서 이 사이트에 허용해 주세요.",
+      "failed": "음성 입력이 중단되었습니다. 다시 시도해 주세요.",
+      "downloadFailed": "언어 팩을 다운로드하지 못했습니다. 다시 시도해 주세요."
+    }
   },
   "chat": {
     "agentWorking": "{name}이(가) 작업 중…",

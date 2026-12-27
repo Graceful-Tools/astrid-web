@@ -479,7 +479,9 @@ WhisperKit model they download only after the person agrees, from the address yo
 names in `speech` on `/api/v1/capabilities`. A partner brand offers none by default, so its
 users are never sent to a third party and see no mic. Set `ASTRID_SPEECH_MODEL` to JSON
 `{ endpoint, repo, variant, sizeBytes }` to offer a model, from your own Hugging Face–style
-mirror if you like.
+mirror if you like. On the web, comments take speech only through the browser's own on-device
+recognition (ADEV-1352): audio never leaves the device, the browser downloads its own language pack
+after the person agrees, and the web too shows no mic when `speech` is absent.
 
 Clients learn all of this from **`GET /api/v1/capabilities`** rather than assuming, since
 one mobile build can point at several deployments.

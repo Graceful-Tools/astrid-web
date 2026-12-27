@@ -12,6 +12,9 @@ import { useTranslations } from '@/lib/i18n/client'
 import { fillMessage } from '@/components/shared/RichMessage'
 import { useCoarsePointer } from '@/hooks/use-coarse-pointer'
 import { useKeyboardDismissDrag } from '@/hooks/shared/useKeyboardDismissDrag'
+import { useDictation, type DictationFailure } from '@/hooks/use-dictation'
+import { DictationButton } from '@/components/shared/DictationButton'
+import { toast } from '@/hooks/use-toast'
 import {
   MAX_COMMENT_ATTACHMENTS,
   addAttachment,
@@ -155,7 +158,7 @@ export const RichTextInput = React.memo(function RichTextInput({
   isSending = false,
   card = false,
 }: RichTextInputProps) {
-  const { t } = useTranslations()
+  const { t, locale } = useTranslations()
   // The latest `t` for callbacks: it is a new function every render, and listing it would re-create them.
   const tRef = useRef(t)
   useEffect(() => { tRef.current = t })
@@ -179,6 +182,24 @@ export const RichTextInput = React.memo(function RichTextInput({
     selectPrev,
     selectCurrent,
   } = useChatMentions({ mentionableUsers, currentUserId, lists, tasks, selectedListId })
+
+  // A comment can be spoken, as in the apps (ADEV-1352); list messages have no mic.
+  const dictation = useDictation({
+    enabled: attachSurface === 'taskComment' && !disabled,
+    locale,
+    value,
+    onChange,
+    scope: uploadContext?.taskId,
+    onFailure: useCallback((failure: DictationFailure) => {
+      toast({ title: tRef.current(`richTextInput.voiceFailure.${failure}`), variant: 'destructive' })
+    }, []),
+  })
+  const { end: endDictation } = dictation
+  const showMic = dictation.status !== 'unavailable'
+  const send = useCallback(() => {
+    endDictation()
+    onSend()
+  }, [endDictation, onSend])
 
   const showDropdown = autocompleteType !== null && autocompleteItems.length > 0
 
@@ -205,12 +226,14 @@ export const RichTextInput = React.memo(function RichTextInput({
 
   const handleChange = useCallback((e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const val = e.target.value
+    endDictation()
     onChange(val)
     handleMentionChange(val, e.target.selectionStart)
-  }, [onChange, handleMentionChange])
+  }, [onChange, handleMentionChange, endDictation])
 
   const handleItemSelect = useCallback((item: AutocompleteItem) => {
     const { newText, newCursorPos } = insertAutocompleteItem(item, value)
+    endDictation()
     onChange(newText)
     setTimeout(() => {
       if (textareaRef.current) {
@@ -218,7 +241,7 @@ export const RichTextInput = React.memo(function RichTextInput({
         textareaRef.current.setSelectionRange(newCursorPos, newCursorPos)
       }
     }, 0)
-  }, [insertAutocompleteItem, value, onChange])
+  }, [insertAutocompleteItem, value, onChange, endDictation])
 
   const handleKeyDown = useCallback((e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (showDropdown) {
@@ -249,9 +272,9 @@ export const RichTextInput = React.memo(function RichTextInput({
 
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      onSend()
+      send()
     }
-  }, [showDropdown, onSend, clearMention, selectNext, selectPrev, selectCurrent, handleItemSelect])
+  }, [showDropdown, send, clearMention, selectNext, selectPrev, selectCurrent, handleItemSelect])
 
   // Auto-resize textarea
   const handleInput = useCallback(() => {
@@ -264,6 +287,10 @@ export const RichTextInput = React.memo(function RichTextInput({
       backdropRef.current.style.height = h + 'px'
     }
   }, [])
+
+  // Spoken words arrive without an input event, so the field grows for them here.
+  const listening = dictation.status === 'listening'
+  useEffect(() => { if (listening) handleInput() }, [listening, value, handleInput])
 
   // File upload — every picked (or pasted) file is uploaded and staged; adding
   // a second file must never discard the first (Task 9f325964).
@@ -507,7 +534,7 @@ export const RichTextInput = React.memo(function RichTextInput({
             <div
               ref={backdropRef}
               aria-hidden
-              className={`absolute inset-0 rounded-xl px-3 py-2 ${card ? 'composer-field border-transparent' : 'text-sm'} leading-5 whitespace-pre-wrap wrap-break-word overflow-hidden pointer-events-none composer-input-max`}
+              className={`absolute inset-0 rounded-xl px-3 py-2 ${showMic ? 'pr-9' : ''} ${card ? 'composer-field border-transparent' : 'text-sm'} leading-5 whitespace-pre-wrap wrap-break-word overflow-hidden pointer-events-none composer-input-max`}
               dangerouslySetInnerHTML={{ __html: highlightHtml }}
             />
           )}
@@ -525,12 +552,13 @@ export const RichTextInput = React.memo(function RichTextInput({
             {...dismissDrag}
             rows={1}
             spellCheck={!showOverlay}
-            className={`w-full resize-none rounded-xl px-3 py-2 leading-5 h-9 outline-hidden focus:ring-1 focus:ring-brand scrollbar-hide composer-input-max caret-current ${
+            className={`block w-full resize-none rounded-xl px-3 py-2 ${showMic ? 'pr-9' : ''} leading-5 h-9 outline-hidden focus:ring-1 focus:ring-brand scrollbar-hide composer-input-max caret-current ${
               card ? 'composer-field' : 'text-sm theme-bg-secondary border-0'
             } ${
               showOverlay ? 'text-transparent' : 'theme-text-primary'
             }`}
           />
+          <DictationButton dictation={dictation} disabled={disabled} />
         </div>
 
         {/* Send button — or timer while the input is empty (task detail) */}
@@ -546,7 +574,7 @@ export const RichTextInput = React.memo(function RichTextInput({
             </button>
           ) : card ? (
             <button
-              onClick={onSend}
+              onClick={send}
               disabled={!canSend}
               className="shrink-0 h-9 w-9 flex items-center justify-center rounded-full text-brand hover:text-brand-hover disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
               title={t("actions.send")}
@@ -556,7 +584,7 @@ export const RichTextInput = React.memo(function RichTextInput({
             </button>
           ) : (
             <button
-              onClick={onSend}
+              onClick={send}
               disabled={!canSend}
               className="shrink-0 h-9 w-9 flex items-center justify-center rounded-full bg-brand text-brand-foreground disabled:opacity-40 disabled:cursor-not-allowed hover:bg-brand-hover transition-colors"
               title={t("actions.send")}
