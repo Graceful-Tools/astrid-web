@@ -1036,6 +1036,147 @@
       }
     },
     {
+      "name": "list.read.publicBoard",
+      "route": "GET /api/v1/lists/:id (a public list on a board, read by someone outside the project)",
+      "shaper": "V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts), boardStatesFrom (lib/lists/public-board-states.ts)",
+      "note": "ADEV-1334: boardStates [{ role, name, order }] is present only on a PUBLIC list that is on a board, and ABSENT otherwise (list.read and list.event have no such key). It is the project's custom columns and renamed defaults, in order; [] means the board has none of its own. The reader cannot manage members, so invitations is [].",
+      "body": {
+        "list": {
+          "id": "list-0000-0000-0000-000000000003",
+          "name": "Bugs & requests",
+          "description": "",
+          "color": "#3b82f6",
+          "imageUrl": null,
+          "privacy": "PUBLIC",
+          "isFavorite": false,
+          "favoriteOrder": null,
+          "owner": {
+            "id": "user-owner-0001",
+            "name": "Owner",
+            "email": "owner@example.com",
+            "image": null,
+            "isAIAgent": false,
+            "aiAgentType": null
+          },
+          "listMembers": [
+            {
+              "id": "member-list-0000-0000-0000-000000000003-user-owner-0001",
+              "listId": "list-0000-0000-0000-000000000003",
+              "userId": "user-owner-0001",
+              "role": "admin",
+              "createdAt": "2026-01-15T09:00:00.000Z",
+              "updatedAt": "2026-01-15T09:00:00.000Z",
+              "user": {
+                "id": "user-owner-0001",
+                "name": "Owner",
+                "email": "owner@example.com",
+                "image": null,
+                "isAIAgent": false,
+                "aiAgentType": null
+              }
+            },
+            {
+              "id": "member-list-0000-0000-0000-000000000003-user-member-0002",
+              "listId": "list-0000-0000-0000-000000000003",
+              "userId": "user-member-0002",
+              "role": "member",
+              "createdAt": "2026-01-15T09:00:00.000Z",
+              "updatedAt": "2026-01-15T09:00:00.000Z",
+              "user": {
+                "id": "user-member-0002",
+                "name": "Member",
+                "email": "member@example.com",
+                "image": "https://example.com/m.png",
+                "isAIAgent": false,
+                "aiAgentType": null
+              }
+            }
+          ],
+          "invitations": [],
+          "taskCount": 0,
+          "isVirtual": false,
+          "virtualListType": null,
+          "sortBy": "manual",
+          "manualSortOrder": null,
+          "filterPriority": null,
+          "filterAssignee": null,
+          "filterDueDate": null,
+          "filterCompletion": "default",
+          "filterRepeating": null,
+          "filterAssignedBy": null,
+          "filterInLists": null,
+          "filterProjectField": null,
+          "filterHiddenStatuses": null,
+          "followsDefaultView": false,
+          "defaultPriority": 0,
+          "defaultRepeating": "never",
+          "ownerId": "user-owner-0001",
+          "defaultAssigneeId": "user-member-0002",
+          "defaultAssignee": {
+            "id": "user-member-0002",
+            "name": "Member",
+            "email": "member@example.com",
+            "image": "https://example.com/m.png",
+            "isAIAgent": false,
+            "aiAgentType": null
+          },
+          "aiAgentsEnabled": [
+            "claude"
+          ],
+          "aiAgentConfig": {
+            "enabledTypes": [
+              "claude"
+            ],
+            "defaultAgentId": null,
+            "allowMemberAssignment": false
+          },
+          "publicListType": "collaborative",
+          "defaultIsPrivate": true,
+          "defaultDueDate": "none",
+          "defaultDueTime": null,
+          "githubRepositoryId": null,
+          "preferredAiProvider": null,
+          "projectId": "project-public",
+          "boardStates": [
+            {
+              "role": "doing",
+              "name": "In progress",
+              "order": 0
+            },
+            {
+              "role": "custom-review",
+              "name": "Review",
+              "order": 1
+            }
+          ],
+          "listType": "regular",
+          "recentlyCompletedWindow": null,
+          "showSubtasks": true,
+          "agentClaimRequired": false,
+          "backend": null,
+          "remote": null,
+          "supports": {
+            "multipleAssignees": false,
+            "repeatMode": "roll_forward",
+            "privateTasks": true,
+            "membership": true,
+            "priority": true,
+            "dueDate": true,
+            "comments": true,
+            "fields": false,
+            "deleteTask": "delete"
+          },
+          "iteration": null,
+          "createdAt": "2026-01-15T09:00:00.000Z",
+          "updatedAt": "2026-01-15T09:10:00.000Z"
+        },
+        "meta": {
+          "apiVersion": "v1",
+          "authSource": "oauth"
+        }
+      }
+    },
+    {
       "name": "list.event",
       "route": "SSE list_updated → data.v1List",
       "shaper": "V1_LIST_READ_INCLUDE → shapeV1List, via loadV1ListsForViewers (lib/lists/v1-list-shape.ts)",

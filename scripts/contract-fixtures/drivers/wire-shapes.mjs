@@ -66,6 +66,7 @@ const { shapeV1Task, shapeV1ListPageTask, v1TaskListSelect, v1TaskPageMeta, V1_T
 const { parseOmittedTaskFields } = await load('lib/tasks/v1-task-omit.ts')
 const { encodeTaskCursor } = await load('lib/tasks/v1-sync-cursor.ts')
 const { shapeV1List, V1_LIST_READ_INCLUDE } = await load('lib/lists/v1-list-shape.ts')
+const { boardStatesFrom } = await load('lib/lists/public-board-states.ts')
 
 // ── Reading a record the way Prisma does ──────────────────────────────
 
@@ -117,8 +118,10 @@ const at = (minutes) => new Date(T0.getTime() + minutes * 60_000)
 const OWNER = 'user-owner-0001'
 const MEMBER = 'user-member-0002'
 const AGENT = 'ai-agent-claude'
+const STRANGER = 'user-stranger-0003'
 const LIST = 'list-0000-0000-0000-000000000001'
 const GITHUB_LIST = 'list-0000-0000-0000-000000000002'
+const PUBLIC_LIST = 'list-0000-0000-0000-000000000003'
 const TASK = 'task-0000-0000-0000-000000000001'
 const GITHUB_TASK = 'task-0000-0000-0000-000000000002'
 const NEXT_TASK = 'task-0000-0000-0000-000000000003'
@@ -224,6 +227,20 @@ const githubList = list(GITHUB_LIST, {
   showSubtasks: false,
   agentClaimRequired: true,
 })
+
+// A public list on a board (ADEV-1334), and the columns stored on its project: a custom one, whose
+// description must not go out, and a renamed default.
+const publicBoardList = list(PUBLIC_LIST, {
+  name: 'Bugs & requests',
+  projectId: 'project-public',
+  privacy: 'PUBLIC',
+  publicListType: 'collaborative',
+  manualSortOrder: null,
+})
+const PUBLIC_PROJECT_STATES = [
+  { role: 'custom-review', name: 'Review', description: 'Ask Sam first', order: 1 },
+  { role: 'doing', name: 'In progress', order: 0 },
+]
 
 // ── Tasks ─────────────────────────────────────────────────────────────
 
@@ -524,6 +541,19 @@ const surfaces = [
     shaper: 'V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts)',
     note: 'A classic list, favorited by the viewer: backend and remote are null, supports is the classic set.',
     body: wire({ list: readList(classicList, { overlay: { isFavorite: true, favoriteOrder: 2 } }), meta: META }),
+  },
+  {
+    name: 'list.read.publicBoard',
+    route: 'GET /api/v1/lists/:id (a public list on a board, read by someone outside the project)',
+    shaper: 'V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts), boardStatesFrom (lib/lists/public-board-states.ts)',
+    note: 'ADEV-1334: boardStates [{ role, name, order }] is present only on a PUBLIC list that is on a board, and ABSENT otherwise (list.read and list.event have no such key). It is the project\'s custom columns and renamed defaults, in order; [] means the board has none of its own. The reader cannot manage members, so invitations is [].',
+    body: wire({
+      list: readList(publicBoardList, {
+        id: STRANGER,
+        overlay: { isFavorite: false, favoriteOrder: null, boardStates: boardStatesFrom(PUBLIC_PROJECT_STATES) },
+      }),
+      meta: META,
+    }),
   },
   {
     name: 'list.event',

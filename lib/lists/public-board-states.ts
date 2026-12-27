@@ -18,6 +18,11 @@ export interface ListBoardState {
   order: number
 }
 
+/** What goes out of a project's stored `customStates`: each column's role, name and order, no more. */
+export function boardStatesFrom(customStates: unknown): ListBoardState[] {
+  return parseCustomStates(customStates).map(({ role, name, order }) => ({ role, name, order }))
+}
+
 /** Sets `boardStates` on a public list that is on a board; any other list is left without the key. */
 export async function hydratePublicBoardStates(list: {
   privacy: string
@@ -30,7 +35,7 @@ export async function hydratePublicBoardStates(list: {
       where: { id: list.projectId },
       select: { customStates: true },
     })
-    list.boardStates = parseCustomStates(project?.customStates).map(({ role, name, order }) => ({ role, name, order }))
+    list.boardStates = boardStatesFrom(project?.customStates)
   } catch (err) {
     // The list is still worth answering without its column names.
     log.error({ err, projectId: list.projectId }, 'Failed to read the board columns of a public list')
