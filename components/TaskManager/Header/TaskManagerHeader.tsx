@@ -30,6 +30,8 @@ interface TaskManagerHeaderProps {
 
   // Data
   lists: TaskList[]
+  /** The list on screen, for when `lists` does not hold it: a public list the viewer has no role on (ADEV-1340). */
+  openList?: TaskList | null
   selectedListId: string
   selectedTask: Task | null
   effectiveSession: any
@@ -80,6 +82,7 @@ export function TaskManagerHeader({
   mobileView,
   isMobileTaskDetailClosing,
   lists,
+  openList,
   selectedListId,
   selectedTask,
   effectiveSession,
@@ -122,7 +125,7 @@ export function TaskManagerHeader({
 
   // A system list's one button is its filter panel, always there; a named list's gear is core's
   // answer about who is looking, the same one the desktop header draws (ADEV-1196).
-  const selectedList = lists.find(list => list.id === selectedListId)
+  const selectedList = [...lists, openList].find(list => list?.id === selectedListId)
   const isSystemList = isSystemListId(selectedListId)
   const userId = effectiveSession?.user?.id
   const canAccessSettings = isSystemList
@@ -139,7 +142,7 @@ export function TaskManagerHeader({
     if (selectedListId === "my-tasks") {
       baseName = t("listHeaders.myTasks")
     } else if (selectedListId) {
-      baseName = lists.find(list => list.id === selectedListId)?.name || ""
+      baseName = selectedList?.name || ""
     } else {
       return "astrid"
     }

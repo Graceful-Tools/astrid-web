@@ -728,7 +728,7 @@ const TaskManagerView = memo(function TaskManagerView({
           showHamburgerMenu={isIOSDrawer}
           mobileView={mobileView}
           isMobileTaskDetailClosing={isMobileTaskDetailClosing}
-          lists={lists}
+          lists={lists} openList={openList}
           selectedListId={selectedListId}
           selectedTask={selectedTask}
           effectiveSession={effectiveSession} isViewingFromFeatured={isViewingFromFeatured}
