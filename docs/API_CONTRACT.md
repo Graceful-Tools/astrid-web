@@ -1510,6 +1510,10 @@ another computer may take the message. Send `release` when stopping without an a
 shutting down), and wait before claiming the same message again. An error that will not go away is
 better sent as a `reply` the person can read.
 
+The helper is `astrid-agent chat` (packages/astrid-sdk/README.md). A recorded message leaves the
+chat attention of `GET /api/v1/agent-queue` for `claude` and `astrid`, so a scheduled run does not
+answer it a second time; other agents' queues are unchanged.
+
 404 means the message is not the caller's, was deleted, or is in a list they can no longer open. A
 message edited with an OAuth or access token (`PUT /api/v1/chat/messages/{id}`) is withdrawn from
 the computer, since the words are no longer the person's own. No endpoint accepts or stores a Claude

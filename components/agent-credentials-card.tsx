@@ -100,14 +100,17 @@ export function AgentCredentialsCard({
         onCopy={copy}
         sensitive
       />
-      <p className="text-xs theme-text-muted">
-        {preset === 'githubActions'
-          ? t('settingsPages.aiAgents.credentials.saveAsSecrets', {
-              clientIdSecret: ACTIONS_SECRET_NAMES.clientId,
-              clientSecretSecret: ACTIONS_SECRET_NAMES.clientSecret,
-            })
-          : t('settingsPages.aiAgents.credentials.sdkNeedsBoth')}
-      </p>
+      {/* On the person's own computer, the setup step beside this says where the pair goes. */}
+      {preset !== 'ownComputer' && (
+        <p className="text-xs theme-text-muted">
+          {preset === 'githubActions'
+            ? t('settingsPages.aiAgents.credentials.saveAsSecrets', {
+                clientIdSecret: ACTIONS_SECRET_NAMES.clientId,
+                clientSecretSecret: ACTIONS_SECRET_NAMES.clientSecret,
+              })
+            : t('settingsPages.aiAgents.credentials.sdkNeedsBoth')}
+        </p>
+      )}
       <p className="text-xs">
         <Link href="/settings/agents-connections" className="text-brand hover:underline">
           {t('settingsPages.aiAgents.credentials.manage')}

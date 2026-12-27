@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
+import { AgentCredentialsCard } from '@/components/agent-credentials-card'
 import { CopyBlock } from '@/components/agent-runtime-settings'
 import { OwnershipControl, type Ownership } from '@/components/agent-hub'
 import { Button } from '@/components/ui/button'
@@ -20,7 +21,7 @@ import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { useTranslations } from '@/lib/i18n/client'
 import type { ChatComputerStatus } from '@/types/chat'
 
-const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1 astrid-agent chat'
+const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1 astrid-agent chat --install'
 const OPTIONS: readonly Ownership[] = ['self', 'astrid']
 
 export function MessagesRunner({ children }: { children: ReactNode }) {
@@ -103,7 +104,8 @@ function OwnComputerSetup() {
       <ol className="list-decimal space-y-3 pl-5 text-sm theme-text-primary" data-testid="messages-computer-steps">
         <li>{t('chat.computer.stepInstall')}</li>
         <li className="space-y-2">
-          <span>{t('chat.computer.stepRun')}</span>
+          <span className="block">{t('chat.computer.stepRun')}</span>
+          <AgentCredentialsCard preset="ownComputer" agent={AGENT_MAILBOXES.claude} />
           <CopyBlock label={t('settingsPages.agentsConnections.flows.snippet')} code={CHAT_COMMAND} />
         </li>
         <li className="space-y-2">

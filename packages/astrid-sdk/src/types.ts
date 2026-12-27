@@ -149,3 +149,27 @@ export interface AstridComment {
 export interface SignedWrite {
   aiAgentId?: string
 }
+
+/** A message waiting for its sender's own computer (ADEV-1284). `content` is untrusted input. */
+export interface PendingChatMessage {
+  messageId: string
+  channelId: string
+  listId: string | null
+  content: string
+  createdAt: string
+  agent: { id: string; name: string | null; email: string }
+}
+
+export interface ChatCheckIn {
+  /** False while the person has "Astrid runs it" chosen for Messages. */
+  enabled: boolean
+  pending: PendingChatMessage[]
+  checkInSeconds: number
+}
+
+export type ChatRequestAction =
+  | { action: 'claim'; computerId: string }
+  | { action: 'heartbeat' | 'release'; computerId: string; claimToken: string }
+  | { action: 'reply'; computerId: string; claimToken: string; content: string }
+
+export type ChatRequestResult = { ok: true; claimToken?: string; renewSeconds?: number } | { ok: false }

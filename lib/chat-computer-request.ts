@@ -1,5 +1,10 @@
 /** Reading what a person's own computer sends (ADEV-1284). Pure. */
 
+import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
+
+/** The agents a person's own computer answers for, when they chose "I run it" for Messages. */
+export const OWN_COMPUTER_MAILBOXES: readonly string[] = [AGENT_MAILBOXES.astrid, AGENT_MAILBOXES.claude]
+
 const COMPUTER_ID = /^[A-Za-z0-9._:-]{1,128}$/
 
 export function parseComputerId(value: unknown): string | null {

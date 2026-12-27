@@ -702,7 +702,7 @@ async function buildAttention({
       }
     })
 
-  const messages = await unansweredChatMessages({ agentId, listId, includeChat, skipped })
+  const messages = await unansweredChatMessages({ agentId, mailbox, listId, includeChat, skipped })
 
   // A handback sits in the Inbox (no status), assigned to the human, until an
   // atomic resume claim (R4: waiting on a person is not Waiting).
