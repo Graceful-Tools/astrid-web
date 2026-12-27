@@ -457,9 +457,15 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   width: var(--empty-art);
 }
 
+/* The padding counts the 2 px border: the apps stroke it over the bubble's edge, so there it takes
+   nothing from the words (ADEV-1347). */
 .empty-state-bubble {
   min-width: 0;
-  padding: var(--empty-bubble-padding);
+  padding: calc(var(--empty-bubble-padding) - var(--astrid-space-2));
+}
+
+.board-empty-bubble {
+  padding: calc(var(--empty-bubble-padding) - var(--astrid-space-2));
 }
 
 /* iOS's headline and its own line height, 22 (ADEV-1180). */
@@ -847,10 +853,6 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
 @keyframes empathy-hourglass-turn {
   0%, 78% { transform: rotate(0deg); }
   96%, 100% { transform: rotate(180deg); }
-}
-
-.board-empty-bubble {
-  padding: var(--empty-bubble-padding);
 }
 
 /* No shadow under a column's bubble: iOS's sits flat in the well (ADEV-838 B12). */

@@ -433,8 +433,8 @@ export function ProjectBoard({
         data-board-callout-viewport
       >
         {awaitingLoad ? (
-          // A phone's scroller already pads its sides.
-          <div className={`flex h-full items-center justify-center ${isOneColumn ? "" : "px-4"}`}>
+          // The empty state has its own margin, so a phone's scroller gives back its padding (ADEV-1347).
+          <div className={`flex h-full items-center justify-center ${isOneColumn ? "-mx-4" : ""}`}>
             <FirstLoadGate />
           </div>
         ) : flatGroup ? (
@@ -503,7 +503,7 @@ export function ProjectBoard({
           </div>
         ) : loaded && lanes.length === 0 ? (
           // The words and the art are core's `emptyState` rule, the list's own (ADEV-952); the hint stays beneath.
-          <div data-testid="project-board-empty">
+          <div className={isOneColumn ? "-mx-4" : undefined} data-testid="project-board-empty">
             <ProjectEmptyState listCount={0}>
               <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
             </ProjectEmptyState>

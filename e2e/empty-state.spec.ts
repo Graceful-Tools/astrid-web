@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
 import { OUTSIDER_EMAIL, addMember, detail, freshList, listTasks, row, seat, seedTask } from './utils/v1-seed'
 
@@ -15,6 +15,17 @@ import { OUTSIDER_EMAIL, addMember, detail, freshList, listTasks, row, seat, see
 
 // Scoped to the task area: the message panel (ADEV-1174) shows its own Astrid empty state.
 const emptyState = (page: Page) => page.locator('#task_list_area').getByTestId('empty-state')
+
+/** The words drawn on more than one line. */
+const splitWords = (message: Locator) => message.evaluate((p) => {
+  const text = p.firstChild as Text
+  return [...text.data.matchAll(/\S+/g)].filter((word) => {
+    const range = document.createRange()
+    range.setStart(text, word.index)
+    range.setEnd(text, word.index + word[0].length)
+    return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1
+  }).map((word) => word[0])
+})
 
 const PERSONAL = 'Ready to capture your thoughts? Tap add a task to create your first task!'
 
@@ -92,6 +103,29 @@ test.describe('Empty list state (AWTD-1419)', () => {
       await page.unroute(tasksRead)
       await retry.click()
       await expect(emptyState(page)).toContainText("You're all caught up!")
+    } finally {
+      await viewer.close()
+    }
+  })
+
+  test('a phone gives the bubble the iPhone app\'s room, so a long Russian word stays whole (ADEV-1347)', async ({ browser }) => {
+    // Touch, not only narrow: the 160 art is the touch density's.
+    const viewer = await browser.newContext({
+      storageState: '.auth/viewer.json',
+      serviceWorkers: 'block',
+      viewport: { width: 390, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    try {
+      const page = await viewer.newPage()
+      await page.route(/\/api\/v1\/tasks(\?|$)/, (route) => route.abort())
+      await gotoWithRetry(page, '/ru')
+      const message = emptyState(page).locator('p').first()
+      await expect(message).toContainText('Проверьте подключение')
+      // 390 less 24 each side, the 160 art, the 12 gap and the bubble's 16 each side.
+      expect(await message.evaluate((p) => p.getBoundingClientRect().width)).toBeCloseTo(138, 0)
+      expect(await splitWords(message)).toEqual([])
     } finally {
       await viewer.close()
     }

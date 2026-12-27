@@ -694,7 +694,7 @@ export function MainContent({
             />
           </div>
         ) : finalFilteredTasks.length === 0 && !justReturnedFromTaskDetail ? (
-          <div id="task_list_area" className="flex-1 flex items-center justify-center px-4">
+          <div id="task_list_area" className="flex-1 flex items-center justify-center">
             {pullToRefresh.isRefreshing && isMobile ? (
               <div className="w-full" />
             ) : (() => {
