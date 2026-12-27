@@ -44,6 +44,11 @@ for (const [layout, viewport] of [
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)
+
+    // The page clips what sticks out of the card, so the check above cannot see it (ADEV-1285).
+    const create = runner.getByRole('button', { name: 'Create credentials for this workflow' })
+    const [button, steps] = [await create.boundingBox(), await page.getByTestId('messages-computer-steps').boundingBox()]
+    expect(button!.x + button!.width).toBeLessThanOrEqual(steps!.x + steps!.width + 0.5)
   })
 }
 

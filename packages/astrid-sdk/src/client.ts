@@ -24,6 +24,9 @@ import type {
   ClaimResult,
   FixallClaimRequest,
   FixallClaimResult,
+  ChatCheckIn,
+  ChatRequestAction,
+  ChatRequestResult,
   SignedWrite,
 } from './types.js'
 
@@ -46,6 +49,9 @@ export class AstridApiError extends Error {
     this.name = 'AstridApiError'
   }
 }
+
+/** The event stream pings every 15 seconds; this much silence means it is dead. */
+const STREAM_SILENCE_MS = 45_000
 
 const CLAIM_OUTCOMES: ReadonlySet<string> = new Set<ClaimOutcome>([
   'claimed', 'already_yours', 'released', 'renewed', 'conflict', 'not_ready', 'not_found', 'forbidden', 'binding_denied',
@@ -290,6 +296,66 @@ export class AstridClient {
   async handBack(taskId: string, personId: string, options: SignedWrite = {}): Promise<AstridTask> {
     if (!personId.trim()) throw new Error('A handback needs the person to hand it to')
     return this.updateTask(taskId, { statusRole: null, assigneeId: personId }, options)
+  }
+
+  /** `POST /api/v1/chat/computer`: say this computer is on, and read the messages waiting for it. */
+  async chatCheckIn(computer: { computerId: string; name?: string }): Promise<ChatCheckIn> {
+    return this.request<ChatCheckIn>('/api/v1/chat/computer', { method: 'POST', body: computer })
+  }
+
+  /**
+   * `POST /api/v1/chat/computer/requests/:messageId`. Not `ok` (404 or 409) is an ordinary
+   * answer: another computer has the message, or it is answered, deleted or out of reach.
+   */
+  async chatRequest(messageId: string, action: ChatRequestAction): Promise<ChatRequestResult> {
+    const { status, ok, body } = await this.send(`/api/v1/chat/computer/requests/${encodeURIComponent(messageId)}`, {
+      method: 'POST',
+      body: action,
+    })
+    if (ok) return { ok: true, ...(body as { claimToken?: string; renewSeconds?: number }) }
+    if (status === 404 || status === 409) return { ok: false }
+    const reason = reasonOf(body)
+    throw new AstridApiError(status, `HTTP ${status} from chat ${action.action}${reason ? `: ${reason}` : ''}`, body)
+  }
+
+  /** `GET /api/sse`: calls `onEvent` for each live event until the server closes the stream. Throws when it breaks. */
+  async followEvents(onEvent: (event: { type?: string; data?: unknown }) => void, signal: AbortSignal): Promise<void> {
+    const stop = new AbortController()
+    const abort = () => stop.abort()
+    signal.addEventListener('abort', abort, { once: true })
+    let silence = setTimeout(abort, STREAM_SILENCE_MS)
+    try {
+      const response = await this.fetchImpl(`${this.origin}/api/sse`, {
+        headers: { Authorization: `Bearer ${await this.accessToken()}`, Accept: 'text/event-stream' },
+        signal: stop.signal,
+      })
+      if (!response.ok || !response.body) throw new AstridApiError(response.status, `HTTP ${response.status} from /api/sse`)
+      const reader = response.body.getReader()
+      const decoder = new TextDecoder()
+      let buffer = ''
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) return
+        clearTimeout(silence)
+        silence = setTimeout(abort, STREAM_SILENCE_MS)
+        buffer += decoder.decode(value, { stream: true })
+        const lines = buffer.split('\n')
+        buffer = lines.pop() ?? ''
+        for (const line of lines) {
+          if (!line.startsWith('data:')) continue
+          let event: { type?: string; data?: unknown }
+          try {
+            event = JSON.parse(line.slice('data:'.length))
+          } catch {
+            continue
+          }
+          onEvent(event)
+        }
+      }
+    } finally {
+      clearTimeout(silence)
+      signal.removeEventListener('abort', abort)
+    }
   }
 
   private async updateTask(taskId: string, fields: Record<string, unknown>, options: SignedWrite): Promise<AstridTask> {

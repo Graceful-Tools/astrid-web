@@ -2925,7 +2925,7 @@
       "serverNote": "Antwoordt binnen enkele seconden. Gebruikt je API-sleutel.",
       "ownNote": "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen Claude-abonnement.",
       "stepInstall": "Installeer Claude Code op je computer en log in met je eigen abonnement.",
-      "stepRun": "Voer daar deze opdracht uit en laat hem draaien.",
+      "stepRun": "Maak inloggegevens aan, voer dan deze opdracht uit op die computer en plak ze wanneer erom wordt gevraagd.",
       "stepTest": "Controleer of je computer verbonden is.",
       "connected": "Verbonden. Je computer beantwoordt berichten.",
       "notSeen": "Je computer heeft zich niet gemeld. Controleer of de opdracht draait en test opnieuw."

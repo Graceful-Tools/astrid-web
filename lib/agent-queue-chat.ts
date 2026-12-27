@@ -5,6 +5,7 @@
 
 import { prisma } from '@/lib/prisma'
 import type { AgentAttentionMessage } from '@/lib/agent-queue'
+import { OWN_COMPUTER_MAILBOXES } from '@/lib/chat-computer-request'
 
 /** How much unanswered conversation one poll reports (see lib/agent-queue.ts). */
 export const ATTENTION_LIMIT = 100
@@ -30,11 +31,13 @@ export const REPLY_RULE_SINCE = new Date('2026-12-27T00:00:00Z')
  */
 export async function unansweredChatMessages({
   agentId,
+  mailbox,
   listId,
   includeChat,
   skipped,
 }: {
   agentId: string
+  mailbox: string
   listId: string | null
   includeChat: boolean
   skipped: string[]
@@ -71,6 +74,8 @@ export async function unansweredChatMessages({
       channelId: channel.id,
       authorId: { not: agentId },
       replies: { none: { authorId: agentId } },
+      // The sender's own computer answers these (ADEV-1285); a second answer from here would repeat it.
+      ...(OWN_COMPUTER_MAILBOXES.includes(mailbox) ? { computerRequest: null } : {}),
       AND: [
         { OR: [{ author: { isAIAgent: false } }, { content: { contains: `](${agentId})` } }] },
         ...(lastOwn

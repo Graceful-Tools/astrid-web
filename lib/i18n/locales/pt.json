@@ -2925,7 +2925,7 @@
       "serverNote": "Responde em segundos. Usa sua chave de API.",
       "ownNote": "As respostas demoram mais e só chegam enquanto seu computador está ligado. Usa seu próprio plano do Claude.",
       "stepInstall": "No seu computador, instale o Claude Code e entre com seu próprio plano.",
-      "stepRun": "Execute este comando nele e deixe-o rodando.",
+      "stepRun": "Crie as credenciais, execute este comando nesse computador e cole-as quando ele pedir.",
       "stepTest": "Verifique se seu computador está conectado.",
       "connected": "Conectado. Seu computador responde às mensagens.",
       "notSeen": "Seu computador não deu sinal. Confira se o comando está rodando e teste de novo."

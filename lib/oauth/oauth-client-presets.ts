@@ -1,8 +1,9 @@
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { SCOPE_GROUPS } from '@/lib/oauth/oauth-scopes'
-import { connectionEntry, connectionForPreset, type OAuthClientPreset } from '@/lib/connections/catalog'
+import { connectionEntry, connectionForPreset, type OAuthClientPreset as CatalogPreset } from '@/lib/connections/catalog'
 
-export type { OAuthClientPreset }
+/** The catalog's presets, and the key for answering Messages on the person's own computer (ADEV-1285). */
+export type OAuthClientPreset = CatalogPreset | 'ownComputer'
 
 /**
  * The redirect URIs a tool's own sign-in uses, from its connection catalog entry (ADEV-412). Read
@@ -43,9 +44,10 @@ export interface OAuthClientPresetParams {
   scopeGroup: 'ai_agent'
 }
 
-/** Display name of the tool each preset serves, read from the connection catalog. */
-const presetLabel = (preset: OAuthClientPreset): string => connectionForPreset(preset).name
-const OAUTH_CLIENT_PRESETS: readonly string[] = ['githubActions', 'webhookServer'] satisfies OAuthClientPreset[]
+/** Display name of the tool each preset serves, read from the connection catalog where it has an entry. */
+const presetLabel = (preset: OAuthClientPreset): string =>
+  preset === 'ownComputer' ? 'Messages on my computer' : connectionForPreset(preset).name
+const OAUTH_CLIENT_PRESETS: readonly string[] = ['githubActions', 'webhookServer', 'ownComputer'] satisfies OAuthClientPreset[]
 
 /**
  * Grant types a client needs, decided by whether it has a redirect URI
