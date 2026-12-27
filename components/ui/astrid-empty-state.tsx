@@ -81,8 +81,10 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
   const message = getMessage()
 
   return (
+    // The whole side margin, iOS EmptyStateView's 24: a surface that mounts this adds none of its own,
+    // or the bubble loses the room a long word needs on a phone (ADEV-1347).
     <div data-testid="empty-state" className={cn(
-      'flex flex-col items-center justify-center py-12 px-4',
+      'flex flex-col items-center justify-center py-12 px-6',
       className
     )}>
       {/* Astrid beside the speech bubble, centred on each other, 12 apart (iOS AstridSpeechBubble, ADEV-842 L17) */}

@@ -116,7 +116,7 @@ export const ChatMessageList = React.memo(function ChatMessageList({
 
       {/* Empty state */}
       {messages.length === 0 && !isLoading && (
-        <div className="flex items-center justify-center h-full">
+        <div className="-mx-3 flex items-center justify-center h-full">
           <AstridEmptyState message={t('chat.empty')} hint={t('chat.emptyHint')} />
         </div>
       )}

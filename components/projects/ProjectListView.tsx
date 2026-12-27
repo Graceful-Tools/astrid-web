@@ -180,7 +180,8 @@ export function ProjectListView({
           })}
           {groups.every(group => group.taskIds.length === 0) && (
             // A project with no tasks said nothing; the words are core's `emptyState` rule (ADEV-952).
-            <div data-testid="project-list-empty">
+            // The empty state has its own margin, so the rows' padding is given back (ADEV-1347).
+            <div className={isOneColumn ? "-mx-2" : "-mx-4"} data-testid="project-list-empty">
               <ProjectEmptyState listCount={lists.length} />
             </div>
           )}
