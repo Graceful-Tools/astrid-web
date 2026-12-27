@@ -160,20 +160,23 @@ test.describe('Project status board', () => {
     // On the list, but not in its project: the projects read does not answer this person.
     await addMember(request, list.id, OUTSIDER_EMAIL)
 
-    const outsider = await seat(browser, 'outsider.json')
-    try {
-      const projects = (await (await outsider.request.get('/api/v1/projects')).json()) as { projects: Array<{ id: string }> }
-      expect(projects.projects.map(p => p.id)).not.toContain(project.id)
+    // The viewer seat has no role on the list at all.
+    for (const file of ['outsider.json', 'viewer.json']) {
+      const reader = await seat(browser, file)
+      try {
+        const projects = (await (await reader.request.get('/api/v1/projects')).json()) as { projects: Array<{ id: string }> }
+        expect(projects.projects.map(p => p.id)).not.toContain(project.id)
 
-      const page = await outsider.newPage()
-      await gotoWithRetry(page, `/lists/${list.id}`)
-      await page.getByTestId('header-view-rotator').click()
-      const board = page.getByTestId('project-status-board')
-      const review = board.locator('[data-column-kind="status"]').filter({ hasText: 'Review' })
-      await expect(review).toContainText(task.title)
-      await expect(board.locator('[data-column-kind="inbox"]')).not.toContainText(task.title)
-    } finally {
-      await outsider.close()
+        const page = await reader.newPage()
+        await gotoWithRetry(page, `/lists/${list.id}`)
+        await page.getByTestId('header-view-rotator').click()
+        const board = page.getByTestId('project-status-board')
+        const review = board.locator('[data-column-kind="status"]').filter({ hasText: 'Review' })
+        await expect(review).toContainText(task.title)
+        await expect(board.locator('[data-column-kind="inbox"]')).not.toContainText(task.title)
+      } finally {
+        await reader.close()
+      }
     }
   })
 })
