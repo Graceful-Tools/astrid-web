@@ -10,11 +10,23 @@ import type { AgentAttentionMessage } from '@/lib/agent-queue'
 export const ATTENTION_LIMIT = 100
 
 /**
- * List-chat replies posted since the agent last spoke in the board's channel.
+ * From here on a message is answered by a REPLY to it (`replyToId`), not by
+ * whatever the agent posts next (ADEV-1283). Older messages keep the old rule:
+ * nothing linked replies then, so the new one would bring back all of history.
+ */
+export const REPLY_RULE_SINCE = new Date('2026-12-27T00:00:00Z')
+
+/**
+ * Messages in the board's channel this agent has not answered: a person's, or
+ * another agent's that @mentions it.
  *
- * The watermark comes from its own query rather than from the page: the agent's
- * last message need not be ON the page, and deducing it from what is there
- * would report a whole quiet channel as unanswered on every run.
+ * An automatic post, such as a deploy report signed by the agent, answers
+ * nobody. It used to move a "last spoke" watermark past every earlier message,
+ * and those people never heard back (ADEV-1283).
+ *
+ * For messages before REPLY_RULE_SINCE the watermark still applies. It comes
+ * from its own query rather than from the page: the agent's last message need
+ * not be ON the page.
  */
 export async function unansweredChatMessages({
   agentId,
@@ -58,7 +70,13 @@ export async function unansweredChatMessages({
     where: {
       channelId: channel.id,
       authorId: { not: agentId },
-      ...(lastOwn ? { createdAt: { gt: lastOwn.createdAt } } : {}),
+      replies: { none: { authorId: agentId } },
+      AND: [
+        { OR: [{ author: { isAIAgent: false } }, { content: { contains: `](${agentId})` } }] },
+        ...(lastOwn
+          ? [{ OR: [{ createdAt: { gte: REPLY_RULE_SINCE } }, { createdAt: { gt: lastOwn.createdAt } }] }]
+          : []),
+      ],
     },
     orderBy: { createdAt: 'desc' },
     take: ATTENTION_LIMIT,

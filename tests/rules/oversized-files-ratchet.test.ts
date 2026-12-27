@@ -109,7 +109,9 @@ const BUDGETS: Record<string, number> = {
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
   // through the comment service (spec §5.2 step 4).
-  'lib/astrid-agent-runtime.ts': 797,
+  // 797 → 545: ADEV-1283 moved the api_request tool and the provider loops to
+  // lib/astrid-agent/, which paid for failure replies and the delete question.
+  'lib/astrid-agent-runtime.ts': 545,
 
   // Six more the threshold found that the filing did not list. Recording them
   // is not endorsing them — it is the difference between seven watched files

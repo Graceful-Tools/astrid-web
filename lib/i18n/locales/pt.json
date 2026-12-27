@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "Adoraria ajudar, mas preciso de um modelo de IA para responder! Acesse {settingsLink} para configurar seu modelo preferido.",
       "onDeviceUnavailable": "O modelo selecionado só funciona em dispositivos Apple compatíveis, então não consigo responder aqui. Acesse {settingsLink} para escolher um modelo que funcione em qualquer lugar."
+    },
+    "reply": {
+      "yes": "sim",
+      "confirmDelete": "Ainda não excluí nada. Responda **{reply}** e vou excluir definitivamente:",
+      "created": "Criado: {item}",
+      "updated": "Atualizado: {item}",
+      "commented": "Comentado: {item}",
+      "deleted": "Excluído: {item}",
+      "failed": "Não funcionou: {item}",
+      "stopped": "Fiquei sem etapas antes de terminar. O que não está listado aqui não foi feito.",
+      "nothingDone": "Não alterei nada.",
+      "askToContinue": "Diga para continuar e eu sigo em frente.",
+      "unnamedTask": "uma tarefa",
+      "unnamedList": "uma lista",
+      "unnamedItem": "outra coisa"
+    },
+    "failure": {
+      "key": "Não consegui responder porque seu provedor de IA recusou a chave. Verifique-a em {settingsLink}.",
+      "limit": "Não consegui responder porque seu provedor de IA informa que você atingiu um limite de uso. Tente mais tarde ou verifique seu plano com o provedor.",
+      "model": "Não consegui responder porque seu provedor de IA não aceitou a solicitação. Verifique o modelo escolhido em {settingsLink}.",
+      "unavailable": "Não consegui responder porque seu provedor de IA não está respondendo. Tente novamente em alguns minutos.",
+      "empty": "Não consegui responder porque o modelo de IA enviou uma resposta vazia. Tente novamente.",
+      "unknown": "Não consegui responder porque algo deu errado do meu lado. Tente novamente."
     }
   },
   "githubProjectPicker": {
@@ -2903,7 +2926,8 @@
     "authorYou": "Você",
     "authorSystem": "Sistema",
     "authorUnknown": "Desconhecido",
-    "systemEventAt": "Em {when}, {content}"
+    "systemEventAt": "Em {when}, {content}",
+    "replyNotRequested": "{agent} não recebeu sua mensagem, então não haverá resposta. Envie novamente."
   },
   "notificationBell": {
     "markAllRead": "Marcar tudo como lido",
