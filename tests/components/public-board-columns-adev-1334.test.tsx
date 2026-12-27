@@ -11,7 +11,8 @@ import { act, render, waitFor } from '@testing-library/react'
 import { buildTask, buildTaskList } from '../fixtures/domain'
 import { ProjectStatusBoard } from '@/components/project-status-board'
 import { __clearProjectCustomStatesCache } from '@/hooks/useProjectCustomStates'
-import { refreshLoadedProjects, shareListBoardStates } from '@/lib/client-projects'
+import { refreshLoadedProjects } from '@/lib/client-projects'
+import { shareListBoardStates } from '@/lib/list-board-states'
 
 const REVIEW = [{ role: 'custom-review', name: 'Review', order: 0 }]
 const list = buildTaskList({ id: 'list-1', name: 'Roadmap', projectId: 'project-1', listType: 'regular' })

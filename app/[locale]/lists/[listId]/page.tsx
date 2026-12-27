@@ -4,7 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
-import { shareListBoardStates } from "@/lib/client-projects"
+import { shareListBoardStates } from "@/lib/list-board-states"
 import { unwrapList } from "@/lib/v1-response"
 import { useSession } from "next-auth/react"
 import { AuthenticatedApp } from "@/components/authenticated-app"

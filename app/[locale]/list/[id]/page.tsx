@@ -3,7 +3,7 @@
 export const dynamic = 'force-dynamic'
 
 import { useParams, useRouter } from "next/navigation"
-import { shareListBoardStates } from '@/lib/client-projects'
+import { shareListBoardStates } from '@/lib/list-board-states'
 import { unwrapList } from '@/lib/v1-response'
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"

@@ -33,8 +33,6 @@ export async function fetchProjects(): Promise<ClientProject[]> {
 
 let cachedProjects: ClientProject[] | null = null
 let inflightProjects: Promise<ClientProject[]> | null = null
-/** Board columns a public list brought with it, by project id (ADEV-1334). */
-const listBoardStates = new Map<string, unknown>()
 const projectListeners = new Set<(projects: ClientProject[]) => void>()
 
 /**
@@ -131,26 +129,8 @@ export function peekLoadedProjects(): ClientProject[] | null {
   return cachedProjects
 }
 
-/**
- * Keep the board columns a public list carries (ADEV-1334), for a reader who is not in its project.
- * They stay out of the projects cache, which is what the sidebar lists.
- */
-export function shareListBoardStates(list: { projectId?: string | null; boardStates?: unknown } | null) {
-  if (!list?.projectId || !list.boardStates) return
-  listBoardStates.set(list.projectId, list.boardStates)
-  // Before the projects land there is no one to tell: their arrival reads this.
-  if (cachedProjects) for (const listener of projectListeners) listener(cachedProjects)
-}
-
-/** A board's columns: from the project when it is the reader's own, else what a public list brought. */
-export function boardStatesFor(projectId: string, projects: ClientProject[] = []): unknown {
-  const own = projects.find(project => project.id === projectId)
-  return own ? own.customStates : listBoardStates.get(projectId)
-}
-
 /** Test seam: the module-level cache would otherwise leak between cases. */
 export function __clearLoadedProjectsCache() {
   cachedProjects = null
   inflightProjects = null
-  listBoardStates.clear()
 }
