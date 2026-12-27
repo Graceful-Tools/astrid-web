@@ -9,14 +9,16 @@ import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 
 type Env = Record<string, string | undefined>
-/** Runs a program to its end; injected by tests. */
+/** Runs a program to its end, without a shell; injected by tests. */
 export type Exec = (command: string, args: string[]) => { code: number | null; stdout: string }
 
 export const CHAT_SERVICE_LABEL = 'cc.astrid.chat'
+/** The first version that starts at sign-in on Windows too; a plain @1 lets npx reuse an older copy it already has. */
+export const CHAT_PACKAGE = '@gracefultools/astrid-sdk@1.2'
 const BOOTSTRAP_ATTEMPTS = 5
 
-const systemExec: Exec = (command, args) => {
-  const { status, stdout } = spawnSync(command, args, { encoding: 'utf8' })
+export const systemExec: Exec = (command, args) => {
+  const { status, stdout } = spawnSync(command, args, { encoding: 'utf8', windowsHide: true })
   return { code: status, stdout: stdout ?? '' }
 }
 
@@ -25,8 +27,7 @@ const xml = (text: string) =>
 
 export function chatServicePlist(options: { args: string[]; path: string; log: string }): string {
   // Through npx, so it survives a cleared npx cache; through env, so a Node upgrade does not break it.
-  // 1.1 is the first version with `chat`; a plain @1 lets npx reuse an older copy it already has.
-  const command = ['/usr/bin/env', 'npx', '--yes', '--package=@gracefultools/astrid-sdk@1.1', 'astrid-agent', 'chat', ...options.args]
+  const command = ['/usr/bin/env', 'npx', '--yes', `--package=${CHAT_PACKAGE}`, 'astrid-agent', 'chat', ...options.args]
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -58,37 +59,38 @@ ${command.map(part => `        <string>${xml(part)}</string>`).join('\n')}
 }
 
 export class ChatService {
-  readonly plist: string
+  readonly setup: string
   readonly log: string
   private readonly domain = `gui/${process.getuid?.() ?? 0}`
 
   constructor(private readonly env: Env, private readonly exec: Exec = systemExec) {
     const library = join(env.HOME || homedir(), 'Library')
-    this.plist = join(library, 'LaunchAgents', `${CHAT_SERVICE_LABEL}.plist`)
+    this.setup = join(library, 'LaunchAgents', `${CHAT_SERVICE_LABEL}.plist`)
     this.log = join(library, 'Logs', 'astrid-chat.log')
   }
 
   /** Start it now and at every sign-in, replacing one set up earlier. False when macOS refused. */
   install(args: string[]): boolean {
-    for (const file of [this.plist, this.log]) mkdirSync(dirname(file), { recursive: true })
+    for (const file of [this.setup, this.log]) mkdirSync(dirname(file), { recursive: true })
     // launchd starts programs with a bare PATH; this one finds npx and claude as the person's terminal does.
-    writeFileSync(this.plist, chatServicePlist({ args, path: this.env.PATH ?? '/usr/bin:/bin', log: this.log }), { mode: 0o600 })
+    writeFileSync(this.setup, chatServicePlist({ args, path: this.env.PATH ?? '/usr/bin:/bin', log: this.log }), { mode: 0o600 })
     this.exec('launchctl', ['bootout', `${this.domain}/${CHAT_SERVICE_LABEL}`])
     // An earlier one may still be stopping, and launchd refuses a second until it has.
     for (let attempt = 1; attempt <= BOOTSTRAP_ATTEMPTS; attempt++) {
-      if (this.exec('launchctl', ['bootstrap', this.domain, this.plist]).code === 0) return true
+      if (this.exec('launchctl', ['bootstrap', this.domain, this.setup]).code === 0) return true
       this.exec('/bin/sleep', ['2'])
     }
     return false
   }
 
-  uninstall(): void {
+  uninstall(): boolean {
     this.exec('launchctl', ['bootout', `${this.domain}/${CHAT_SERVICE_LABEL}`])
-    rmSync(this.plist, { force: true })
+    rmSync(this.setup, { force: true })
+    return true
   }
 
   status(): 'running' | 'stopped' | 'not-installed' {
-    if (!existsSync(this.plist)) return 'not-installed'
+    if (!existsSync(this.setup)) return 'not-installed'
     const { code, stdout } = this.exec('launchctl', ['print', `${this.domain}/${CHAT_SERVICE_LABEL}`])
     return code === 0 && /state = running/.test(stdout) ? 'running' : 'stopped'
   }

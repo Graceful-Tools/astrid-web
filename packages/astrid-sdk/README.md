@@ -159,7 +159,7 @@ Prints `{ mode, queued, attention, snapshot }` as JSON.
 ### `astrid-agent chat`
 
 ```bash
-astrid-agent chat --install                                  # Mac: start now and at every sign-in
+astrid-agent chat --install                                  # Mac, Windows: start now and at every sign-in
 astrid-agent chat --status | --uninstall
 astrid-agent chat [--folder <path> [--allow-commands]]       # run in this window
 ```
@@ -181,9 +181,11 @@ command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
   it run commands, which can reach **beyond** that folder, including the saved key.
   Text other people wrote in your lists can influence it, so allow commands only if
   you trust everyone in them. Anything else is denied, and the reply says so.
-- **On Windows and Linux**, leave the window open; starting at sign-in is Mac only for now.
+- **Starting at sign-in** works on a Mac and on Windows, where it needs no administrator
+  rights and leaves no window open. On Linux, leave the window open.
 
-`--status` exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`.
+`--status` exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`
+on a Mac and `%LOCALAPPDATA%\Astrid\chat\astrid-chat.log` on Windows.
 
 ### Example: a GitHub Actions gate
 

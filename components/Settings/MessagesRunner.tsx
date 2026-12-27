@@ -21,8 +21,8 @@ import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { useTranslations } from '@/lib/i18n/client'
 import type { ChatComputerStatus } from '@/types/chat'
 
-// 1.1 is the first with `chat`; a plain @1 could run an older copy already on the computer.
-const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1.1astrid-agent chat --install'
+// 1.2 starts at sign-in on a Mac and Windows; a plain @1 could run an older copy already on the computer.
+const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1.2 astrid-agent chat --install'
 const OPTIONS: readonly Ownership[] = ['self', 'astrid']
 
 export function MessagesRunner({ children }: { children: ReactNode }) {
