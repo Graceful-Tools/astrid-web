@@ -325,7 +325,6 @@ export function TaskManager({
       // Core data
       tasks={controller.tasks}
       lists={controller.lists}
-      publicTasks={[]}
       publicLists={controller.publicLists}
       openList={openList}
       collaborativePublicLists={controller.collaborativePublicLists || []}

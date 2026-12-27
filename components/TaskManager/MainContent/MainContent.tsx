@@ -433,10 +433,6 @@ export function MainContent({
     [boardRowContext],
   )
 
-  // The list on screen, the reader's own or a public one they opened (ADEV-1337).
-  const openList: TaskList | undefined =
-    currentListForDialog ?? (listMetadata?.id === selectedListId ? listMetadata : undefined)
-
   // Single source of truth for a task row, shared by the plain and the
   // virtualized (very-long-list) render paths.
   const renderTaskRow = React.useCallback((task: Task) => (
@@ -456,11 +452,10 @@ export function MainContent({
       startMobileDrag={startMobileDrag}
       board={boardRowContext}
       boardStatusSource={boardStatusSource}
-      currentListId={selectedListId}
-      openList={openList}
+      currentListId={selectedListId} openList={listMetadata}
     />
   ), [
-    selectedListId, openList,
+    selectedListId, listMetadata,
     rowController,
     isMobile,
     isTouchManualSort,
@@ -542,7 +537,7 @@ export function MainContent({
           <div className={`text-center ${listHeaderBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
             {selectedListId && !["my-tasks", "today", "not-in-list", "public", "assigned"].includes(selectedListId) && (
               (() => {
-                const currentList = lists.find(list => list.id === selectedListId) || listMetadata
+                const currentList = lists.find(list => list.id === selectedListId) || listMetadata || {}
                 if (!currentList) return null
 
                 return (
@@ -614,7 +609,7 @@ export function MainContent({
               variant="desktop"
               selectedListId={selectedListId}
               lists={lists}
-              listMetadata={listMetadata}
+              listMetadata={listMetadata ?? {}}
               currentUser={effectiveSession?.user}
               availableUsers={availableUsers}
               showSettingsPopover={showSettingsPopover}
@@ -867,7 +862,7 @@ export function MainContent({
               variant="mobile"
               selectedListId={selectedListId}
               lists={lists}
-              listMetadata={listMetadata}
+              listMetadata={listMetadata ?? {}}
               currentUser={effectiveSession?.user}
               availableUsers={availableUsers}
               showSettingsPopover={showSettingsPopover}

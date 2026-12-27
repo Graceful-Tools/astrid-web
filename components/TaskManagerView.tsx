@@ -50,10 +50,8 @@ export interface TaskManagerViewModel {
   // Data from controller
   tasks: Task[]
   lists: TaskList[]
-  publicTasks: Task[]
   publicLists: TaskList[]
-  /** The selected list: the reader's own, one from the public feed, or the page's own copy (ADEV-1337). */
-  openList: TaskList | null
+  openList: TaskList | null // the selected list, the reader's own or a public one (ADEV-1337)
   collaborativePublicLists: TaskList[]
   suggestedPublicLists: TaskList[]
   loading: boolean
@@ -292,8 +290,7 @@ export interface TaskManagerViewModel {
 const TaskManagerView = memo(function TaskManagerView({
   tasks,
   lists,
-  publicLists,
-  openList,
+  publicLists, openList,
   collaborativePublicLists,
   suggestedPublicLists,
   loading,
@@ -807,7 +804,7 @@ const TaskManagerView = memo(function TaskManagerView({
             lists={lists}
             allTasks={tasks}
             finalFilteredTasks={finalFilteredTasks}
-            listMetadata={openList ?? {}}
+            listMetadata={openList}
             effectiveSession={effectiveSession}
             availableUsers={availableUsers}
             newFilterState={newFilterState}
