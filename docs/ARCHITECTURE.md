@@ -560,7 +560,11 @@ ChatChannel (1:1 with TaskList or virtualKey)
 | Shared/public list | No | Only when @mentioned |
 | Task comments | No | Only when @mentioned |
 
-Logic: [app/api/v1/chat/channels/[channelId]/messages/route.ts](../app/api/v1/chat/channels/[channelId]/messages/route.ts)
+The client decides and asks, because a phone may answer on device instead. After a message is
+saved, web applies this table ([lib/chat-reply-rule.ts](../lib/chat-reply-rule.ts)) and calls
+`POST /api/v1/chat/channels/:id/astrid-response`. The server then picks who answers
+([lib/astrid-handoff.ts](../lib/astrid-handoff.ts)): Astrid, on the provider chosen in Settings, or
+an outside agent. Each message is answered once.
 
 ### Astrid Agent Runtime ([lib/astrid-agent-runtime.ts](../lib/astrid-agent-runtime.ts))
 

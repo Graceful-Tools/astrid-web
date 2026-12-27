@@ -20,6 +20,7 @@ import { startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
 import { dispatchToolCall } from '@/lib/astrid-agent/dispatch-ai-service'
 import { loadUserAIPreferences } from '@/lib/astrid-agent/user-preferences'
 import { getModelSetupPrompt, postAstridModelSetupPrompt } from '@/lib/astrid-agent/model-setup-prompt'
+import type { AIService } from '@/lib/ai/agent-config'
 import { COPILOT_BASE_URL, COPILOT_HEADERS } from '@/lib/ai/providers/copilot-provider'
 import { MUSE_BASE_URL, MUSE_DEFAULT_MODEL } from '@/lib/ai/providers/muse-provider'
 
@@ -556,6 +557,8 @@ interface ProcessMessageParams {
   replyClientRequestId?: string
   /** Language for Astrid's own canned replies, from the request's Accept-Language. */
   locale?: string
+  /** The provider chosen for this conversation; absent means the person's preferred one. */
+  service?: AIService
 }
 
 export async function processAstridMessage(params: ProcessMessageParams): Promise<void> {
@@ -590,7 +593,7 @@ export async function processAstridMessage(params: ProcessMessageParams): Promis
     // Nothing that reaches this function can run an on-device model: web never
     // can, and the iOS handoff calls the server only once the device has
     // declined. Returning early here was silence (AWTD-1054).
-    const service = isOnDeviceModel ? null : await getPreferredAIService(userId)
+    const service = params.service ?? (isOnDeviceModel ? null : await getPreferredAIService(userId))
     const apiKey = service ? await getAIServiceCredential(userId, service) : null
     if (!service || !apiKey) {
       log.info(`[${BRAND.appName}] No usable model for user ${userId} (${service ?? 'on-device'}), sending setup prompt`)

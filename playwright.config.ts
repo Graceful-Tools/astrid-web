@@ -16,6 +16,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'repeating-task',
   'agent-journey',
   'realtime-two-sessions',
+  'messages-astrid-reply',
   'list-drag-and-subtasks',
   'passkey-sign-in',
   'list-sharing',

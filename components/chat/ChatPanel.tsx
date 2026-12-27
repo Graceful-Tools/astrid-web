@@ -46,6 +46,9 @@ export const ChatPanel = React.memo(function ChatPanel({
     channelId,
     currentUserId: currentUser.id,
     enabled: !!channelId,
+    listId,
+    lists,
+    members: listMembers,
   })
 
   const agentTyping = useAgentTyping(channelId)

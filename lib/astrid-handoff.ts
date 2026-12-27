@@ -40,6 +40,9 @@ import { resolveDefaultAgentWithReason } from '@/lib/resolve-default-agent'
 import { enqueueJob } from '@/lib/jobs/queue'
 import { postAstridModelSetupPrompt } from '@/lib/astrid-agent/model-setup-prompt'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
+import { getBuiltInAgents, type AIService } from '@/lib/ai/agent-config'
+import { getAgentExecutionMode } from '@/lib/ai/agent-execution-mode'
+import { mentionedUserIds } from '@/lib/chat-reply-rule'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { RedisCache } from '@/lib/redis'
 import { prisma } from '@/lib/prisma'
@@ -60,6 +63,31 @@ export type AstridHandoffResult =
   | { ok: true; dispatched: 'astrid' | 'external-agent' }
   | { ok: true; dispatched: 'none'; reason: 'duplicate' | 'no-agent' }
   | { ok: false; status: 400 | 403 | 404; error: string }
+
+/** Does the message @mention Astrid herself? */
+async function mentionsAstrid(content: string | null | undefined): Promise<boolean> {
+  const ids = mentionedUserIds(content)
+  if (ids.length === 0) return false
+  const astrid = await prisma.user.findFirst({
+    where: { email: ASTRID_EMAIL, id: { in: ids } },
+    select: { id: true },
+  })
+  return astrid !== null
+}
+
+/**
+ * The provider behind a chosen default agent that the server runs, or undefined.
+ *
+ * Settings → Agents stores the model that powers Astrid as that provider's
+ * agent (`claude@`, `openai@`…), so choosing one means "Astrid, on this
+ * provider" and not "an outside agent" (ADEV-1290). An agent the person runs on
+ * their own computer is not the server's to run, key or no key.
+ */
+async function serverRunService(userId: string, email: string | undefined): Promise<AIService | undefined> {
+  const service = getBuiltInAgents().find(agent => agent.email === email)?.service
+  if (!service) return undefined
+  return (await getAgentExecutionMode(userId, email)) === 'api' ? service : undefined
+}
 
 export async function handOffAstridReply(args: {
   channelId: string
@@ -94,7 +122,7 @@ export async function handOffAstridReply(args: {
   // posted where they can.
   const source = await prisma.chatMessage.findUnique({
     where: { id: messageId },
-    select: { channelId: true },
+    select: { channelId: true, content: true },
   })
   if (!source || source.channelId !== channelId) {
     return { ok: false, status: 404, error: 'Message not found in this channel' }
@@ -123,7 +151,10 @@ export async function handOffAstridReply(args: {
   })
 
   const resolution = await resolveDefaultAgentWithReason(channel?.listId || null, userId)
-  if (resolution.agentId === null) {
+  // The saved message, not `args.content`: iOS strips the mention from what it sends.
+  const addressed = await mentionsAstrid(source.content)
+  // Mentioning Astrid asks for her by name, so no default assistant need be chosen.
+  if (resolution.agentId === null && !(addressed && resolution.reason === 'none')) {
     if (resolution.reason === 'none') {
       // No selected agent means nobody to answer. Not an error: the client was
       // right to hand off, there is simply nothing configured.
@@ -142,12 +173,12 @@ export async function handOffAstridReply(args: {
   }
   const agentId = resolution.agentId
 
-  const agent = await prisma.user.findUnique({
-    where: { id: agentId },
-    select: { email: true },
-  })
+  const agent = agentId
+    ? await prisma.user.findUnique({ where: { id: agentId }, select: { email: true } })
+    : null
+  const service = await serverRunService(userId, agent?.email)
 
-  if (agent?.email === ASTRID_EMAIL) {
+  if (!agentId || addressed || service || agent?.email === ASTRID_EMAIL) {
     // A durable job (AWTD-1460), not a floating promise: generation takes
     // seconds and the client is waiting only on the handoff being accepted,
     // so the reply starts in after() and, if this function is frozen first,
@@ -162,6 +193,7 @@ export async function handOffAstridReply(args: {
         channelId,
         listId: channel?.listId || null,
         locale: args.locale,
+        service,
         replyClientRequestId: replyRequestId(messageId),
       },
       { dedupeKey: `astrid-handoff:${messageId}` },

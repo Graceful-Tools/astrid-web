@@ -1,0 +1,109 @@
+/**
+ * ADEV-1290: who answers once a client has asked for Astrid's reply.
+ *
+ * Settings → Agents saves the model that powers Astrid as `defaultAgentId`, for
+ * example the Claude agent. The handoff read that as "Claude is an outside
+ * agent" and sent it an event nothing listens to, so the person got silence.
+ */
+
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const { BRAND } = await vi.hoisted(async () => await import('@/lib/brand/config'))
+
+vi.mock('@/lib/chat-access', () => ({ canAccessChatChannel: vi.fn(async () => true) }))
+
+const resolveDefaultAgentWithReason = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/resolve-default-agent', () => ({ resolveDefaultAgentWithReason }))
+
+const postAstridModelSetupPrompt = vi.hoisted(() => vi.fn(async () => undefined))
+vi.mock('@/lib/astrid-agent/model-setup-prompt', () => ({ postAstridModelSetupPrompt }))
+
+const enqueueJob = vi.hoisted(() => vi.fn(async (..._args: unknown[]) => 'queued'))
+vi.mock('@/lib/jobs/queue', () => ({ enqueueJob }))
+
+const broadcastToUsers = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers }))
+
+vi.mock('@/lib/astrid-agent', () => ({ ASTRID_EMAIL: `astrid@${BRAND.agentEmailDomain}` }))
+vi.mock('@/lib/redis', () => ({ RedisCache: { get: vi.fn(async () => null), set: vi.fn() } }))
+
+const getAgentExecutionMode = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/ai/agent-execution-mode', () => ({ getAgentExecutionMode }))
+
+const users: Record<string, { email: string; name: string }> = {
+  'user-1': { email: 'me@example.test', name: 'Me' },
+  'agent-astrid': { email: `astrid@${BRAND.agentEmailDomain}`, name: 'Astrid' },
+  'agent-openai': { email: `openai@${BRAND.agentEmailDomain}`, name: 'OpenAI' },
+}
+const stored = vi.hoisted(() => ({ content: '' }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    chatMessage: { findUnique: vi.fn(async () => ({ channelId: 'channel-1', content: stored.content })) },
+    chatChannel: { findUnique: vi.fn(async () => ({ listId: 'list-1' })) },
+    user: {
+      findUnique: vi.fn(async ({ where }: { where: { id: string } }) => users[where.id] ?? null),
+      findFirst: vi.fn(async ({ where }: { where: { email: string; id: { in: string[] } } }) => {
+        const id = where.id.in.find(candidate => users[candidate]?.email === where.email)
+        return id ? { id } : null
+      }),
+    },
+  },
+}))
+
+import { handOffAstridReply } from '@/lib/astrid-handoff'
+
+const ask = (content: string) => {
+  stored.content = content
+  return handOffAstridReply({ channelId: 'channel-1', userId: 'user-1', messageId: 'msg-1', content })
+}
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  getAgentExecutionMode.mockResolvedValue('api')
+})
+
+describe('ADEV-1290: Astrid answers with the model that powers her', () => {
+  it('runs on the chosen provider when Astrid runs it', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: 'agent-openai' })
+
+    expect(await ask('hello')).toEqual({ ok: true, dispatched: 'astrid' })
+    expect(enqueueJob).toHaveBeenCalledWith(
+      'astrid-handoff',
+      expect.objectContaining({ userMessage: 'hello', service: 'openai' }),
+      { dedupeKey: 'astrid-handoff:msg-1' },
+    )
+    expect(broadcastToUsers).not.toHaveBeenCalled()
+  })
+
+  it('calls no provider when the chosen agent runs on the person’s own computer', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: 'agent-openai' })
+    getAgentExecutionMode.mockResolvedValue('polling')
+
+    expect(await ask('hello')).toEqual({ ok: true, dispatched: 'external-agent' })
+    expect(enqueueJob).not.toHaveBeenCalled()
+  })
+
+  it('answers an @Astrid mention when no default assistant is chosen', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: null, reason: 'none' })
+
+    expect(await ask('@[Astrid](agent-astrid) hello')).toEqual({ ok: true, dispatched: 'astrid' })
+    expect(enqueueJob).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads the mention from the saved message, since iOS strips it from what it sends', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: null, reason: 'none' })
+    stored.content = '@[Astrid](agent-astrid) hello'
+
+    const result = await handOffAstridReply({
+      channelId: 'channel-1', userId: 'user-1', messageId: 'msg-1', content: 'hello',
+    })
+    expect(result).toEqual({ ok: true, dispatched: 'astrid' })
+  })
+
+  it('stays quiet when no assistant is chosen and Astrid is not mentioned', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: null, reason: 'none' })
+
+    expect(await ask('@[Me](user-1) note')).toMatchObject({ dispatched: 'none', reason: 'no-agent' })
+    expect(enqueueJob).not.toHaveBeenCalled()
+  })
+})

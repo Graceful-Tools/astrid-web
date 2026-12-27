@@ -69,6 +69,16 @@ describe('processAstridMessage with no usable model (AWTD-1054)', () => {
     expect(dispatchToolCall).not.toHaveBeenCalled()
   })
 
+  it('ADEV-1290: uses the provider the handoff chose, not the preferred one', async () => {
+    userFindUnique.mockResolvedValue({ aiAssistantSettings: null })
+    getAIServiceCredential.mockResolvedValue(null)
+
+    await processAstridMessage({ ...params, service: 'openai' })
+
+    expect(getAIServiceCredential).toHaveBeenCalledWith('user-1', 'openai')
+    expect(getPreferredAIService).not.toHaveBeenCalled()
+  })
+
   it('posts the no-key prompt, in the caller locale, when the preferred service has no key', async () => {
     userFindUnique.mockResolvedValue({ aiAssistantSettings: null })
     getAIServiceCredential.mockResolvedValue(null)

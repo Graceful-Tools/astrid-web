@@ -13,6 +13,8 @@
  *     expire, and the next drain — the minute cron at the latest — runs it.
  */
 
+import type { AIService } from '@/lib/ai/agent-config'
+
 export interface AstridHandoffPayload {
   userMessage: string
   userId: string
@@ -20,6 +22,8 @@ export interface AstridHandoffPayload {
   channelId: string
   listId: string | null
   locale?: string
+  /** The provider powering Astrid here; absent means the person's preferred one. */
+  service?: AIService
   /** The reply's unique clientRequestId: a re-run cannot post a second reply. */
   replyClientRequestId: string
 }

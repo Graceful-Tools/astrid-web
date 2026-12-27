@@ -1,12 +1,40 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { shouldAskAstridToReply } from '@/lib/chat-reply-rule'
 import type { ChatMessage } from '@/types/chat'
+import type { TaskList, User } from '@/types/task'
 
 interface UseChatChannelProps {
   channelId: string | null
   currentUserId?: string
   enabled?: boolean
+  /** Where the conversation is, which decides whether Astrid answers it. */
+  listId?: string | null
+  lists?: TaskList[]
+  members?: User[]
+}
+
+const NO_LISTS: TaskList[] = []
+const NO_MEMBERS: User[] = []
+
+/**
+ * Ask the server to answer a saved message as Astrid (ADEV-1290). Web has no
+ * on-device model, so it always hands the reply off. The reply arrives over SSE
+ * like any other message. The message is already saved, so a failed ask is
+ * logged and never undoes it.
+ */
+async function requestAstridReply(channelId: string, messageId: string, content: string) {
+  try {
+    const res = await fetch(`/api/v1/chat/channels/${channelId}/astrid-response`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ message_id: messageId, content }),
+    })
+    if (!res.ok) throw new Error(`Failed to ask for a reply: ${res.status}`)
+  } catch (err) {
+    console.error('[useChatChannel] Reply request error:', err)
+  }
 }
 
 interface UseChatChannelReturn {
@@ -30,6 +58,9 @@ export function useChatChannel({
   channelId,
   currentUserId,
   enabled = true,
+  listId = null,
+  lists = NO_LISTS,
+  members = NO_MEMBERS,
 }: UseChatChannelProps): UseChatChannelReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -207,6 +238,11 @@ export function useChatChannel({
           m.clientRequestId === clientRequestId ? data.message : m
         )
       )
+
+      // Not awaited: the composer is free as soon as the message is saved.
+      if (shouldAskAstridToReply(content, currentUserId, { listId, lists, members })) {
+        void requestAstridReply(channelId, data.message.id, content)
+      }
     } catch (err) {
       console.error('[useChatChannel] Send error:', err)
       // Remove optimistic message on failure
@@ -215,7 +251,7 @@ export function useChatChannel({
       )
       throw err
     }
-  }, [channelId, currentUserId])
+  }, [channelId, currentUserId, listId, lists, members])
 
   return {
     messages,
