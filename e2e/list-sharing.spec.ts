@@ -156,8 +156,8 @@ test.describe('List sharing (AWTD-1405)', () => {
 
       // The row offers Copy, not a status control they can't use (ADEV-1337).
       const row = page.locator('[data-task-id]')
-      await expect(row.locator('.lucide-copy')).toBeVisible()
-      await expect(row.getByRole('button')).toHaveCount(0)
+      await expect(row.getByRole('button', { name: /copy/i })).toBeVisible()
+      await expect(row.getByRole('button')).toHaveCount(1)
       await expect(row.getByRole('checkbox')).toHaveCount(0)
     } finally {
       await viewer.close()
