@@ -164,6 +164,13 @@ export interface V1List {
   // them were deleted by `20260821000000_drop_status_lists`. `Task.statusRole`
   // is a different field and is still the live one.
   projectId: string | null
+  /**
+   * The board's own columns (custom ones, and renames of the defaults) as role, name and order.
+   * Present only on a PUBLIC list that is on a board, from GET and PUT /lists/:id and the live
+   * `v1List`, for a reader who is not sent the project itself (ADEV-1334). A client that holds the
+   * project uses its `customStates` instead.
+   */
+  boardStates?: Array<{ role: string; name: string; order: number }>
   //
   // A fifth, "iteration" (AWTD-1230): a GitHub project iteration, also a tag.
   listType: 'regular' | 'status' | 'label' | 'milestone' | 'iteration'
