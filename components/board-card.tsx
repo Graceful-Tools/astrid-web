@@ -28,6 +28,8 @@ interface BoardCardProps {
   isSelected: boolean
   isMobile?: boolean
   isDone: boolean
+  /** May this person move the card? False draws it read-only: it opens, and never drags (ADEV-1333). */
+  canMove?: boolean
   testId?: string
   /** A card opens task details as a list row does, anchored to itself (AITD-679). */
   onActivate: (taskId: string, card: HTMLElement, modifiers?: ClickModifiers) => void
@@ -52,6 +54,7 @@ export function BoardCard({
   isSelected,
   isMobile,
   isDone,
+  canMove = true,
   testId,
   onActivate,
   selectionScope,
@@ -74,19 +77,19 @@ export function BoardCard({
        *  tap on another card to open that card, and the callout finds its anchor
        *  by it (AITD-679). */
       data-task-id={task.id}
-      className={`task-row task-card board-card transition-theme relative theme-surface theme-border cursor-grab ${
+      className={`task-row task-card board-card transition-theme relative theme-surface theme-border ${canMove ? "cursor-grab" : "cursor-pointer"} ${
         task.completed
           ? "task-row-completed theme-bg-hover"
           : isSelected
             ? "task-row-selected theme-bg-selected"
             : "theme-surface-hover"
       }`}
-      draggable
+      draggable={canMove}
       onDragStart={(event) => {
         event.dataTransfer.effectAllowed = "move"
         event.dataTransfer.setData("text/plain", task.id)
       }}
-      onPointerDown={onPointerDown}
+      onPointerDown={canMove ? onPointerDown : undefined}
       onPointerMove={onPointerMove}
       onPointerUp={onPointerEnd}
       onPointerCancel={onPointerEnd}
