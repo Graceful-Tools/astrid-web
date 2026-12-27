@@ -32,7 +32,8 @@ import { nextHeaderSegment, type HeaderToggleSegment } from "@/lib/header-view-t
 import { TaskViewToggle } from "../Header/TaskViewToggle"
 import { SidebarToggleButton } from "../Sidebar/SidebarToggleButton"
 import { useSidebarCollapsed } from "@/hooks/task-manager/useSidebarCollapsed"
-import { useChatPaneCollapsed, setChatPaneCollapsed } from "@/hooks/task-manager/useChatPaneCollapsed"
+import { useListChatAvailable } from "@/hooks/list-chat-available-context"
+import { useChatPaneCollapsed,setChatPaneCollapsed } from "@/hooks/task-manager/useChatPaneCollapsed"
 
 // stopPropagation on the handlers: the header row is itself clickable, and
 // without it opening a panel also triggers the row.
@@ -187,7 +188,9 @@ export interface ListHeaderControlsProps {
  */
 export function ListHeaderControls(props: ListHeaderControlsProps) {
   const { t } = useTranslations()
-  const [chatPaneHidden] = useChatPaneCollapsed()
+  const [chatPaneCollapsed] = useChatPaneCollapsed()
+  // A list with no messages for this person has no hidden pane to bring back (ADEV-1341).
+  const chatPaneHidden = useListChatAvailable() && chatPaneCollapsed
   const { surface, access, hasBoard, boardMode, isSearching, onViewModeChange } = props
   const controls = surfaceHeaderControls({
     surface,

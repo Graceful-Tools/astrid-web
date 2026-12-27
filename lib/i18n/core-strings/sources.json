@@ -478,6 +478,12 @@
         "settingsPages.customAgents.credentials.done"
       ]
     },
+    "empty.load_failed": {
+      "ios": "empty.load_failed",
+      "web": [
+        "emptyState.loadFailed"
+      ]
+    },
     "empty_state.list_with_name": {
       "ios": "empty_state.list_with_name",
       "web": [

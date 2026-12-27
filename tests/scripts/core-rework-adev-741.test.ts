@@ -4,7 +4,7 @@
  * (AWAITING-MERGE) whose PR conflicts, or whose checks finished red, goes back to its agent too.
  */
 import { describe, it, expect } from 'vitest'
-import { coreReworkReason, reworkComment, neverStarted, REWORK_MARKER, type ReworkCandidate } from '@/scripts/lib/pr-rework'
+import { coreReworkReason, reworkComment, REWORK_MARKER, type ReworkCandidate } from '@/scripts/lib/pr-rework'
 import { isAwaitingMerge } from '@/scripts/lib/doing-release'
 import { latestHandoff } from '@/scripts/lib/core-handoff'
 
@@ -36,22 +36,14 @@ describe('coreReworkReason (ADEV-741)', () => {
     expect(coreReworkReason(pr({ checks: [{ name: 'test', bucket: 'fail' }] }), live)).toBe('its checks finished red (test)')
   })
 
-  it('leaves out a required job cancelled with no runner', () => {
-    expect(coreReworkReason(pr({ checks: [{ name: 'test', bucket: 'cancel', unacquired: true }] }), live)).toBeNull()
+  it('leaves out a required job still waiting for its re-run (ADEV-1345)', () => {
+    expect(coreReworkReason(pr({ checks: [{ name: 'test', bucket: 'cancel', awaitingRerun: true }] }), live)).toBeNull()
     expect(coreReworkReason(pr({ checks: [{ name: 'test', bucket: 'cancel' }] }), live)).toBe('its checks finished red (test)')
   })
 
   it('leaves alone a handoff that is not live: not the branch agent\'s, or already being reworked', () => {
     expect(coreReworkReason(pr({ mergeable: 'CONFLICTING' }), { valid: false, current: true })).toBeNull()
     expect(coreReworkReason(pr({ mergeable: 'CONFLICTING' }), { valid: true, current: false })).toBeNull()
-  })
-})
-
-describe('neverStarted (ADEV-741)', () => {
-  it('reads an empty or zero start time as no runner', () => {
-    expect(neverStarted(null)).toBe(true)
-    expect(neverStarted('0001-01-01T00:00:00Z')).toBe(true)
-    expect(neverStarted('2026-12-09T01:02:03Z')).toBe(false)
   })
 })
 

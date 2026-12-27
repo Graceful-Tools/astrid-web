@@ -102,6 +102,7 @@
   "empty_default": "Riempiamo \"{list}\"! Aggiungi la tua prima attività per iniziare.",
   "empty_default_no_name": "È ora di organizzarsi! Aggiungi la tua prima attività per iniziare.",
   "empty_featured": "Questa lista è vuota al momento! Copiala per farla tua e inizia ad aggiungere attività.",
+  "empty_load_failed": "Non sono riuscita a caricare le tue attività. Controlla la connessione e riprova.",
   "empty_my_tasks": "Sei in pari! Nessuna attività assegnata al momento. È ora di rilassarsi!",
   "empty_no_lists": "Ancora nessuna lista. Crea la tua prima lista per iniziare!",
   "empty_not_in_list": "Nessuna attività orfana! Tutte le tue attività sono organizzate in liste.",

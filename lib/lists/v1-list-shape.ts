@@ -30,6 +30,7 @@ import { canUserManageMembers } from '@/lib/list-permissions'
 import { DEFAULT_LIST_SHOW_SUBTASKS } from '@/lib/list-subtask-visibility'
 import { serializeListAgentFields } from '@/lib/resolve-default-agent'
 import { listBackendFields, loadListBackendInfo, type ListBackendInfo } from '@/lib/backends/list-wire'
+import { hydratePublicBoardStates, type ListBoardState } from '@/lib/lists/public-board-states'
 import { overlayListViewPreferences, type ListViewPreferences } from '@/lib/list-view-preferences'
 
 const log = createLogger('lists.v1-list-shape')
@@ -56,6 +57,8 @@ export type V1ListRow = Prisma.TaskListGetPayload<{ include: typeof V1_LIST_READ
   filterHiddenStatuses?: string | null
   /** Set by the view-preference overlay: true when the viewer has no row of their own (ADEV-697). */
   followsDefaultView?: boolean
+  /** Set by hydratePublicBoardStates, only on a public list that is on a board (ADEV-1334). */
+  boardStates?: ListBoardState[]
 }
 
 /**
@@ -129,6 +132,7 @@ export function shapeV1List(
     githubRepositoryId: list.githubRepositoryId,
     preferredAiProvider: list.preferredAiProvider,
     projectId: list.projectId ?? null,
+    ...(list.boardStates ? { boardStates: list.boardStates } : {}),
     listType: (list.listType ?? 'regular') as V1List['listType'],
     recentlyCompletedWindow: list.recentlyCompletedWindow ?? null,
     showSubtasks: list.showSubtasks ?? DEFAULT_LIST_SHOW_SUBTASKS,
@@ -172,6 +176,7 @@ export async function loadV1ListsForViewers(
       }) ?? [],
       resolveDefaultAssignees([list]),
       loadListBackendInfo([list]),
+      hydratePublicBoardStates(list),
     ])
     const favoriteOrderByUser = new Map((favorites ?? []).map(f => [f.userId, f.favoriteOrder]))
     const preferencesByUser = new Map((preferences ?? []).map(p => [p.userId, p as ListViewPreferences]))

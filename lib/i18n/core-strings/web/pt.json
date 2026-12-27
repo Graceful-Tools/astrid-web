@@ -102,6 +102,7 @@
   "empty_default": "Vamos preencher \"{list}\"! Adicione sua primeira tarefa para começar.",
   "empty_default_no_name": "Hora de se organizar! Adicione sua primeira tarefa para começar.",
   "empty_featured": "Esta lista está vazia! Copie para torná-la sua e comece a adicionar tarefas.",
+  "empty_load_failed": "Não consegui carregar suas tarefas. Verifique sua conexão e tente novamente.",
   "empty_my_tasks": "Você está em dia! Nenhuma tarefa atribuída no momento. Hora de relaxar!",
   "empty_no_lists": "Ainda não há listas. Crie sua primeira lista para começar!",
   "empty_not_in_list": "Nenhuma tarefa órfã! Todas as suas tarefas estão organizadas em listas.",

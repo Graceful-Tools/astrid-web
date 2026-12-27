@@ -373,16 +373,20 @@ export function landBatch(land: PullRequestSummary[], max: number): PullRequestS
  *
  * `BLOCKED` counts only while a check is still running, which is GitHub blocking on a required
  * check. `BLOCKED` with every check finished waits on a person, and nothing here can help.
+ * A check cancelled moments ago may be about to re-run, so it is waited for too (ADEV-1345).
  */
 export function waitingOnChecks(prs: PullRequestSummary[], skipped: LandDecision['skipped']): number[] {
   const byNumber = new Map(prs.map(pr => [pr.number, pr]))
   return skipped.filter(({ number, why }) => {
     const checks = byNumber.get(number)?.checks ?? []
     const running = checks.some(check => check.bucket === 'pending')
-    const red = checks.some(check => check.bucket === 'fail' || check.bucket === 'cancel')
+    const rerun = checks.some(check => check.awaitingRerun)
+    const red = checks.some(check => (check.bucket === 'fail' || check.bucket === 'cancel') && !check.awaitingRerun)
     if (why.endsWith(`waiting for the ${SECURITY_REVIEW_CHECK} check`) || why.startsWith('checks still running') || why.startsWith('mergeability not computed yet') ||
         why === 'no check has reported yet') return true
-    return why === 'merge state BLOCKED' && running && !red
+    if (red) return false
+    return (why === 'merge state BLOCKED' && (running || rerun)) ||
+      (rerun && (why === 'merge state UNSTABLE' || why.startsWith('red: ')))
   }).map(({ number }) => number)
 }
 
@@ -966,8 +970,50 @@ export function gatePlan(input: { repo: string; sha: string; worktree: string })
   }
 }
 
-/** `unacquired` (ADEV-741): cancelled with no runner, set by the core lander and ignored by rework. */
-export type PrCheck = { name: string; bucket: string; workflow?: string; unacquired?: boolean }
+/** `awaitingRerun` (ADEV-1345): cancelled moments ago, so waiting rather than red. It never makes a PR landable. */
+export type PrCheck = { name: string; bucket: string; workflow?: string; awaitingRerun?: boolean }
+
+/** How long a cancelled check may wait for its re-run before it counts as red (ADEV-1345). */
+const RERUN_GRACE_MS = 30 * 60_000
+
+/** One `gh pr checks --json <fields>` read, or null. gh exits non-zero on a red or pending check, with the JSON on stdout. */
+function readChecksJson(gh: (args: string[]) => string, args: string[], fields: string): PrCheck[] | null {
+  let raw: string | null = null
+  try {
+    raw = gh(['pr', 'checks', ...args, '--json', fields])
+  } catch (error) {
+    const stdout = (error as { stdout?: Buffer | string }).stdout
+    if (stdout) raw = stdout.toString()
+  }
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * ADEV-1345: mark the checks that ended `cancel` less than RERUN_GRACE_MS ago.
+ *
+ * A macOS job that gets no runner ends `cancel` after about 15 minutes, and core's
+ * rerun-unacquired.yml re-runs it seconds later. core#347 was sent back in those seconds. ADEV-741
+ * looked for a job with no start time, but GitHub reports a real one (core#313). The job's steps and
+ * annotation would say more, but the ship job's core token is minted without Actions or Checks access.
+ * The wait ends because a job nobody re-runs would otherwise hold its task in Doing for good.
+ *
+ * Asked only when a check is cancelled. An end time that cannot be read excuses nothing.
+ */
+export function markAwaitingRerun(gh: (args: string[]) => string, args: string[], checks: PrCheck[], now = Date.now()): PrCheck[] {
+  if (!checks.some(check => check.bucket === 'cancel')) return checks
+  const ended: Array<PrCheck & { completedAt?: string | null }> = readChecksJson(gh, args, 'name,bucket,completedAt') ?? []
+  const recent = (name: string) => {
+    const rows = ended.filter(row => row.name === name && row.bucket === 'cancel')
+    return rows.length > 0 && rows.every(row => now - Date.parse(row.completedAt ?? '') < RERUN_GRACE_MS)
+  }
+  return checks.map(check => check.bucket === 'cancel' && recent(check.name) ? { ...check, awaitingRerun: true } : check)
+}
 
 /**
  * `gh pr checks --json name,bucket,workflow` for one PR. gh exits non-zero when any check is
@@ -979,23 +1025,7 @@ export type PrCheck = { name: string; bucket: string; workflow?: string; unacqui
  * the Agent Security Review check, so this forgives nothing.
  */
 export function readPrChecks(gh: (args: string[]) => string, args: string[]): PrCheck[] {
-  const read = (fields: string): PrCheck[] | null => {
-    let raw: string | null = null
-    try {
-      raw = gh(['pr', 'checks', ...args, '--json', fields])
-    } catch (error) {
-      const stdout = (error as { stdout?: Buffer | string }).stdout
-      if (stdout) raw = stdout.toString()
-    }
-    if (!raw) return null
-    try {
-      const parsed = JSON.parse(raw)
-      return Array.isArray(parsed) ? parsed : null
-    } catch {
-      return null
-    }
-  }
-  return read('name,bucket,workflow') ?? read('name,bucket') ?? []
+  return readChecksJson(gh, args, 'name,bucket,workflow') ?? readChecksJson(gh, args, 'name,bucket') ?? []
 }
 
 /**

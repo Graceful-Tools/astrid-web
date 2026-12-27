@@ -73,6 +73,11 @@ describe('shared strings come from astrid-core (AWTD-1649)', () => {
     expect(locales.flatMap(l => webKeys.map(k => `${l} ${k}`)).filter(id => status.get(id) !== 'agree')).toEqual([])
   })
 
+  it('ADEV-1338: "couldn\'t load your tasks" is core\'s, in every language', () => {
+    const status = new Map(plan().pairs.map(p => [`${p.locale} ${p.webKey}`, p.status]))
+    expect(locales.filter(l => status.get(`${l} emptyState.loadFailed`) !== 'agree')).toEqual([])
+  })
+
   it('AWTD-1649: the plan tells agreement, difference and a two-key conflict apart', () => {
     const { pairs, skipped } = sharedStringPlan({
       sources: { keys: {

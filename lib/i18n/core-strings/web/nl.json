@@ -102,6 +102,7 @@
   "empty_default": "Laten we \"{list}\" vullen! Voeg je eerste taak toe om te beginnen.",
   "empty_default_no_name": "Tijd om georganiseerd te worden! Voeg je eerste taak toe om te beginnen.",
   "empty_featured": "Deze lijst is momenteel leeg! Kopieer hem om hem je eigen te maken en begin met taken toevoegen.",
+  "empty_load_failed": "Ik kon je taken niet laden. Controleer je verbinding en probeer het opnieuw.",
   "empty_my_tasks": "Je bent helemaal bij! Geen taken aan jou toegewezen. Tijd om te ontspannen!",
   "empty_no_lists": "Nog geen lijsten. Maak je eerste lijst om te beginnen!",
   "empty_not_in_list": "Geen wezen taken! Al je taken zijn georganiseerd in lijsten.",

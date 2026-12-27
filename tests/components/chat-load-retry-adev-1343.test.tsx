@@ -13,9 +13,9 @@ const user = { id: 'u1', email: 'u1@example.test' }
 
 /** The channel lookup and the panel joined as TaskManager joins them. */
 function Messages({ list = 'my-tasks' }: { list?: string }) {
-  const { channelId, isLoading, error, retry } = useListChatChannel({ listId: null, virtualListType: list, userId: 'u1' })
+  const { channelId, state, retry } =useListChatChannel({ listId: null, virtualListType: list, userId: 'u1' })
   return (
-    <ChatPanel channelId={channelId} isLoading={isLoading} channelError={error} onRetryChannel={retry} currentUser={user} listMembers={[]} />
+    <ChatPanel channelId={channelId} channelState={state}onRetryChannel={retry} currentUser={user} listMembers={[]} />
   )
 }
 

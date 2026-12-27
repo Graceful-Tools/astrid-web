@@ -6,6 +6,7 @@ import { ChatMessageList } from './ChatMessageList'
 import { ChatInput } from './ChatInput'
 import { AstridEmptyState } from '@/components/ui/astrid-empty-state'
 import { Button } from '@/components/ui/button'
+import type { ListChatChannelState } from '@/hooks/use-list-chat-channel'
 import { useChatChannel } from '@/hooks/use-chat-channel'
 import { useAgentTyping } from '@/hooks/use-agent-typing'
 import { useChatComputer } from '@/hooks/use-chat-computer'
@@ -23,9 +24,8 @@ interface ChatPanelProps {
   selectedListId?: string
   /** The actual list ID for this chat (used for file upload context) */
   listId?: string | null
-  isLoading?: boolean
-  /** Why there is no channelId, when finding the channel failed. */
-  channelError?: string | null
+  /** How asking for the channel went: a failure is said, not spun on (ADEV-1341). */
+  channelState?: ListChatChannelState
   onRetryChannel?: () => void
   className?: string
 }
@@ -38,8 +38,7 @@ export const ChatPanel = React.memo(function ChatPanel({
   tasks = [],
   selectedListId,
   listId,
-  isLoading: externalLoading,
-  channelError,
+  channelState = 'ready',
   onRetryChannel,
   className = '',
 }: ChatPanelProps) {
@@ -74,10 +73,9 @@ export const ChatPanel = React.memo(function ChatPanel({
   // Task ids in chat autolink; in a list's chat #N means its project (AWTD-1017).
   const identifiers = useIdentifierLinkContext(listId ? [listId] : [])
 
-  // Without a channel no messages were asked for, so only the channel's own error counts.
-  const error = channelId ? messagesError : channelError
-
-  if (externalLoading || (!channelId && !error)) {
+  // Without a channel no messages were asked for, so only the channel's own failure counts.
+  const failed = channelId ? Boolean(messagesError) : channelState === 'failed'
+  if (channelState === 'loading' || (!channelId && !failed)) {
     return (
       <div className={`flex flex-col h-full items-center justify-center ${className}`}>
         <Loader2 className="w-5 h-5 animate-spin theme-text-muted" />
@@ -85,7 +83,7 @@ export const ChatPanel = React.memo(function ChatPanel({
     )
   }
 
-  if (error) {
+  if (failed) {
     return (
       <div className={`flex flex-col h-full items-center justify-center ${className}`}>
         <AstridEmptyState

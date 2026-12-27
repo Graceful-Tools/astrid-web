@@ -63,7 +63,10 @@ const V1_LIST_KEYS = [
   'recentlyCompletedWindow', 'showSubtasks', 'agentClaimRequired', 'backend', 'remote', 'supports', 'iteration',
   'createdAt', 'updatedAt',
 ] as const satisfies ReadonlyArray<keyof V1List>
-const _exhaustive: Exclude<keyof V1List, (typeof V1_LIST_KEYS)[number]> extends never ? true : never = true
+// `boardStates` is sent only for a public list on a board, which the fixture has none of until
+// astrid-core decodes the key (ADEV-1335); tests/lib/public-board-states-adev-1334.test.ts holds it.
+type SentOnlyWhenPublic = 'boardStates'
+const _exhaustive: Exclude<keyof V1List, (typeof V1_LIST_KEYS)[number] | SentOnlyWhenPublic> extends never ? true : never = true
 void _exhaustive
 
 describe('AWTD-1263: the v1 wire-shape fixture', () => {

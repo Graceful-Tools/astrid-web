@@ -47,6 +47,7 @@ import {
   nextChainDepth,
   type DependabotPullRequest,
 } from './lib/dependabot-landing'
+import { markAwaitingRerun, readPrChecks, type PrCheck } from './lib/land-and-deploy'
 
 loadScriptEnv()
 
@@ -78,20 +79,10 @@ function gh(args: string[], token: string | null): string {
   }).toString()
 }
 
-function checksOf(repo: string, number: number, token: string | null): Array<{ name: string; bucket: string }> {
-  let raw = '[]'
-  try {
-    raw = gh(['pr', 'checks', String(number), '--repo', repo, '--json', 'name,bucket'], token)
-  } catch (error) {
-    // gh exits 8 while checks are pending and 1 when one failed; the JSON is still on stdout.
-    const stdout = (error as { stdout?: Buffer | string }).stdout
-    if (stdout) raw = stdout.toString()
-  }
-  try {
-    return JSON.parse(raw)
-  } catch {
-    return []
-  }
+function checksOf(repo: string, number: number, token: string | null): PrCheck[] {
+  const read = (args: string[]) => gh(args, token)
+  const args = [String(number), '--repo', repo]
+  return markAwaitingRerun(read, args, readPrChecks(read, args))
 }
 
 interface BoardTask {

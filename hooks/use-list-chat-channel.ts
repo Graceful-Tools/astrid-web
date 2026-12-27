@@ -9,13 +9,19 @@ interface UseListChatChannelProps {
   enabled?: boolean
 }
 
+/** `failed` is a request that went wrong, which the panel says; a refusal is `available: false`. */
+export type ListChatChannelState = 'loading' | 'failed' | 'ready'
+
 interface UseListChatChannelReturn {
   channelId: string | null
-  isLoading: boolean
-  error: string | null
-  /** Ask again after an error. */
+  state: ListChatChannelState
+  /** This list has messages for this person (ADEV-1341). False when not `enabled`, or refused (403, 404). */
+  available: boolean
+  /** Ask again after a failure (ADEV-1343). */
   retry: () => void
 }
+
+const VIRTUAL_LISTS = ['my-tasks', 'today', 'not-in-list', 'public', 'assigned']
 
 /**
  * Resolves a listId or virtual list type to a chat channelId.
@@ -29,40 +35,36 @@ export function useListChatChannel({
 }: UseListChatChannelProps): UseListChatChannelReturn {
   const [channelId, setChannelId] = useState<string | null>(null)
   const [isLoading, setIsLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [failed, setFailed] = useState(false)
+  // Kept by key, so a refusal never hides the messages of the list opened next.
+  const [refusedKey, setRefusedKey] = useState<string | null>(null)
   const [attempt, setAttempt] = useState(0)
   const retry = useCallback(() => setAttempt(n => n + 1), [])
   const lastKeyRef = useRef<string | null>(null)
 
+  const isVirtual = Boolean(virtualListType && userId)
+  // The channel this selection has (My Tasks and the like have the person's own); null when it has none.
+  let key: string | null = null
+  if (isVirtual) key = `virtual-chat:${userId}:${virtualListType}`
+  else if (listId && !VIRTUAL_LISTS.includes(listId)) key = `list:${listId}`
+
   useEffect(() => {
     if (!enabled) {
       setChannelId(null)
-      setError(null)
+      setFailed(false)
       setIsLoading(false)
       lastKeyRef.current = null
       return
     }
 
-    // Determine the key for this channel
-    let key: string
-    let body: Record<string, string>
-
-    if (virtualListType && userId) {
-      // Virtual list channels (My Tasks, Today, etc.)
-      key = `virtual-chat:${userId}:${virtualListType}`
-      body = { virtualKey: key }
-    } else if (listId && !['my-tasks', 'today', 'not-in-list', 'public', 'assigned'].includes(listId)) {
-      // Real list channels
-      key = `list:${listId}`
-      body = { listId }
-    } else {
-      // No channel for this selection
+    if (!key) {
       setChannelId(null)
-      setError(null)
+      setFailed(false)
       setIsLoading(false)
       lastKeyRef.current = null
       return
     }
+    const body = isVirtual ? { virtualKey: key } : { listId }
 
     // Skip if we already resolved this key
     if (lastKeyRef.current === key && channelId) return
@@ -70,7 +72,7 @@ export function useListChatChannel({
 
     const resolve = async () => {
       setIsLoading(true)
-      setError(null)
+      setFailed(false)
       try {
         const res = await fetch('/api/v1/chat/channels', {
           method: 'POST',
@@ -83,7 +85,7 @@ export function useListChatChannel({
         if (!res.ok) {
           if (res.status === 403 || res.status === 404) {
             setChannelId(null)
-            setError(null)
+            setRefusedKey(key)
             return
           }
           throw new Error(`Failed to resolve channel: ${res.status}`)
@@ -91,10 +93,11 @@ export function useListChatChannel({
         const data = await res.json()
         if (lastKeyRef.current !== key) return
         setChannelId(data.channel.id)
+        setRefusedKey(null)
       } catch (err) {
         if (lastKeyRef.current !== key) return
         console.error('[useListChatChannel] Error:', err)
-        setError((err as Error).message)
+        setFailed(true)
         setChannelId(null)
       } finally {
         if (lastKeyRef.current === key) setIsLoading(false)
@@ -102,7 +105,12 @@ export function useListChatChannel({
     }
 
     resolve()
-  }, [listId, virtualListType, userId, enabled, channelId, attempt])
+  }, [key, isVirtual, listId, enabled, channelId, attempt])
 
-  return { channelId, isLoading, error, retry }
+  return {
+    channelId,
+    state: isLoading ? 'loading' : failed ? 'failed' : 'ready',
+    available: enabled && key !== null && key !== refusedKey,
+    retry,
+  }
 }

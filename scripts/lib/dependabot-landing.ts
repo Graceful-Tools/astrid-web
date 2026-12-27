@@ -34,7 +34,7 @@ export interface DependabotPullRequest {
   mergeStateStatus?: string
   author?: { login?: string | null } | null
   files?: Array<{ path: string }>
-  checks?: Array<{ name: string; bucket: string }>
+  checks?: Array<{ name: string; bucket: string; awaitingRerun?: boolean }>
 }
 
 export type BumpKind = 'major' | 'minor' | 'patch' | 'unknown'
@@ -109,8 +109,9 @@ export function dependabotVerdict(pr: DependabotPullRequest): DependabotVerdict 
   if (!/^[0-9a-f]{40}$/.test(pr.headRefOid ?? '')) return { action: 'wait', why: 'its head commit was not read' }
 
   const checks = pr.checks ?? []
-  const failing = checks.filter(check => check.bucket === 'fail' || check.bucket === 'cancel')
+  const failing = checks.filter(check => (check.bucket === 'fail' || check.bucket === 'cancel') && !check.awaitingRerun)
   if (failing.length) return { action: 'fix', why: `failing: ${failing.map(check => check.name).join(', ')}` }
+  if (checks.some(check => check.awaitingRerun)) return { action: 'wait', why: 'a check was just cancelled and may re-run' }
   if (checks.length === 0) return { action: 'wait', why: 'no checks have reported yet' }
   if (checks.some(check => check.bucket === 'pending')) return { action: 'wait', why: 'checks are still running' }
   if (!checks.some(check => check.bucket === 'pass')) return { action: 'wait', why: 'no check has passed' }

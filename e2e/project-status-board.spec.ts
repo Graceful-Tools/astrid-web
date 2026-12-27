@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext, Locator } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
+import { OUTSIDER_EMAIL, addMember, freshList, seat, seedTask } from './utils/v1-seed'
 
 /**
  * The only check that dragging a card between board lanes works (AWTD-1425).
@@ -145,5 +146,37 @@ test.describe('Project status board', () => {
     // Tapping the open card again closes it, as a row does.
     await card.click()
     await expect(callout).toHaveCount(0)
+  })
+
+  test('a public board shows its custom columns to someone outside its project (ADEV-1334)', async ({ browser, request }) => {
+    const suffix = Date.now()
+    const list = await freshList(request, 'Public board', 'PUBLIC')
+    const { project } = await postJson<{ project: { id: string } }>(request, '/api/v1/projects/from-list', { listId: list.id })
+    const { state } = await postJson<{ state: { role: string } }>(request, '/api/statuses', {
+      name: 'Review',
+      projectId: project.id,
+    })
+    const task = await seedTask(request, [list.id], `In review ${suffix}`, { statusRole: state.role })
+    // On the list, but not in its project: the projects read does not answer this person.
+    await addMember(request, list.id, OUTSIDER_EMAIL)
+
+    // The viewer seat has no role on the list at all.
+    for (const file of ['outsider.json', 'viewer.json']) {
+      const reader = await seat(browser, file)
+      try {
+        const projects = (await (await reader.request.get('/api/v1/projects')).json()) as { projects: Array<{ id: string }> }
+        expect(projects.projects.map(p => p.id)).not.toContain(project.id)
+
+        const page = await reader.newPage()
+        await gotoWithRetry(page, `/lists/${list.id}`)
+        await page.getByTestId('header-view-rotator').click()
+        const board = page.getByTestId('project-status-board')
+        const review = board.locator('[data-column-kind="status"]').filter({ hasText: 'Review' })
+        await expect(review).toContainText(task.title)
+        await expect(board.locator('[data-column-kind="inbox"]')).not.toContainText(task.title)
+      } finally {
+        await reader.close()
+      }
+    }
   })
 })

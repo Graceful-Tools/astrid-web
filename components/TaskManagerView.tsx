@@ -269,8 +269,7 @@ export interface TaskManagerViewModel {
   activePanel: 'tasks' | 'chat'
   setActivePanel: (panel: 'tasks' | 'chat') => void
   chatChannelId: string | null
-  chatChannelLoading?: boolean
-  chatChannelError?: string | null
+  chatChannelState?: React.ComponentProps<typeof LazyChatPanel>['channelState']
   retryChatChannel?: () => void
   chatListMembers: User[]
   chatListId?: string | null
@@ -443,8 +442,7 @@ const TaskManagerView = memo(function TaskManagerView({
   activePanel,
   setActivePanel,
   chatChannelId,
-  chatChannelLoading,
-  chatChannelError,
+  chatChannelState,
   retryChatChannel,
   chatListMembers,
   chatListId,
@@ -714,8 +712,7 @@ const TaskManagerView = memo(function TaskManagerView({
   // Messages, the same on a phone and in the desktop pane (ADEV-1343).
   const chatPanel = (
     <LazyChatPanel
-      channelId={chatChannelId} isLoading={chatChannelLoading}
-      channelError={chatChannelError} onRetryChannel={retryChatChannel}
+      channelId={chatChannelId} channelState={chatChannelState} onRetryChannel={retryChatChannel}
       currentUser={effectiveSession.user}
       listMembers={chatListMembers}
       lists={lists}
@@ -768,7 +765,7 @@ const TaskManagerView = memo(function TaskManagerView({
           isTaskDragActive={Boolean(activeDragTaskId)}
           onHamburgerDragHover={handleHamburgerDragHover}
           activePanel={activePanel}
-          onToggleActivePanel={isMobile ? setActivePanel : undefined}
+          onToggleActivePanel={isMobile && layout.chatAvailable ?setActivePanel : undefined}
           hasProjectBoard={hasProjectBoard}
           taskViewMode={taskViewMode}
           onTaskViewModeChange={setTaskViewMode}

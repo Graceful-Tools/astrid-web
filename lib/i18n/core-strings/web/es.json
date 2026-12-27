@@ -102,6 +102,7 @@
   "empty_default": "¡Llenemos \"{list}\"! Agrega tu primera tarea para comenzar.",
   "empty_default_no_name": "¡Hora de organizarse! Agrega tu primera tarea para comenzar.",
   "empty_featured": "¡Esta lista está vacía ahora! Cópiala para hacerla tuya y empezar a agregar tareas.",
+  "empty_load_failed": "No pude cargar tus tareas. Revisa tu conexión e inténtalo de nuevo.",
   "empty_my_tasks": "¡Estás al día! No hay tareas asignadas ahora. ¡Hora de relajarse!",
   "empty_no_lists": "Aún no hay listas. ¡Crea tu primera lista para comenzar!",
   "empty_not_in_list": "¡No hay tareas huérfanas! Todas tus tareas están organizadas en listas.",

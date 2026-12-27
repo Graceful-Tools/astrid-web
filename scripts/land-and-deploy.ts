@@ -81,8 +81,8 @@ import {
   type MergedPullRequest,
   type PullRequestHead,
 } from './lib/marker-landing'
-import { baseRedNote, coreReworkReason, neverStarted, reworkComment, reworkReason } from './lib/pr-rework'
-import { readBaseRedChecks, readPrChecks, rereadForMerger, type PrCheck } from './lib/land-and-deploy'
+import { baseRedNote, coreReworkReason, reworkComment, reworkReason } from './lib/pr-rework'
+import { markAwaitingRerun, readBaseRedChecks, readPrChecks, rereadForMerger } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
 import { boardTasksUrl } from './lib/board-read-url'
 import { startPackagePublishes } from './lib/package-publish'
@@ -753,24 +753,6 @@ async function sendBackForRework(prs: PullRequestSummary[]): Promise<string[]> {
   return sent
 }
 
-/**
- * ADEV-741: a check that finished `cancel` with no start time never got a runner; core's
- * rerun-unacquired.yml re-runs it, so it is not red work. Read only when a check is cancelled.
- */
-function markUnacquired(gh: (args: string[]) => string, args: string[], checks: PrCheck[]): PrCheck[] {
-  if (!checks.some(check => check.bucket === 'cancel')) return checks
-  let started: Array<{ name: string; startedAt?: string | null }> = []
-  try {
-    started = JSON.parse(gh(['pr', 'checks', ...args, '--json', 'name,startedAt']))
-  } catch (error) {
-    const stdout = (error as { stdout?: Buffer | string }).stdout
-    try { started = stdout ? JSON.parse(stdout.toString()) : [] } catch { started = [] }
-  }
-  return checks.map(check => check.bucket === 'cancel' && started.some(s => s.name === check.name) &&
-    started.filter(s => s.name === check.name).every(s => neverStarted(s.startedAt))
-    ? { ...check, unacquired: true } : check)
-}
-
 /** ADEV-741: send a conflicted or red core handoff back to Ready, comment first. True when sent. */
 async function sendBackCore(input: {
   repo: string
@@ -958,7 +940,7 @@ async function landAndCompleteCore(
         ['pr', 'view', String(pr.number), '--repo', repo, '--json', 'mergeable,mergeStateStatus,reviewDecision'],
         { cwd: options.repo, encoding: 'utf8', timeout: 120_000, env: mergeEnv(pr.files) })))
       resolved.checks = readPrChecks(gh, [String(pr.number), '--repo', repo])
-      resolved.checks = markUnacquired(gh, [String(pr.number), '--repo', repo], resolved.checks)
+      resolved.checks = markAwaitingRerun(gh, [String(pr.number), '--repo', repo], resolved.checks)
       resolved.redOnBase = readBaseRedChecks(gh, resolved.checks, repo)
       const baseNote = baseRedNote(resolved)
       if (baseNote) log(`  ${ref(pr.number)}: ${baseNote}`)

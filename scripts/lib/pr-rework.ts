@@ -36,7 +36,7 @@ export interface ReworkCandidate {
   cloudHandoffValid?: boolean
   /** The agent's AWAITING-DEPLOY marker is newer than any release, redo claim or rework. */
   handoffCurrent?: boolean
-  checks?: Array<{ name: string; bucket: string; workflow?: string; unacquired?: boolean }>
+  checks?: Array<{ name: string; bucket: string; workflow?: string; awaitingRerun?: boolean }>
   /**
    * ADEV-491: the assignee's merge card names this head (open or approved, `mergeCardForHead`).
    * The failed security review it asks the owner to overrule then does not send the task back.
@@ -65,9 +65,9 @@ export function reworkReason(pr: ReworkCandidate): string | null {
   if (checks.some(check => check.bucket === 'pending')) return null
   const awaitingCard = (check: { name: string; workflow?: string }) =>
     pr.mergeCardForHead === true && check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW
-  // ADEV-741: a job cancelled with no runner is not red work; core's rerun-unacquired.yml re-runs it.
+  // ADEV-741, ADEV-1345: a job cancelled moments ago is waiting for its re-run, not red work.
   const failing = checks.filter(check =>
-    (check.bucket === 'fail' || check.bucket === 'cancel') && !check.unacquired && !awaitingCard(check) &&
+    (check.bucket === 'fail' || check.bucket === 'cancel') && !check.awaitingRerun && !awaitingCard(check) &&
     !excusedByBase(pr, check))
   if (failing.length) return `its checks finished red (${failing.map(check => check.name).join(', ')})`
   return null
@@ -89,11 +89,6 @@ export function baseRedNote(pr: ReworkCandidate): string | null {
  */
 export function coreReworkReason(pr: ReworkCandidate, handoff: { valid: boolean; current: boolean }): string | null {
   return reworkReason({ ...pr, cloudHandoffValid: handoff.valid, handoffCurrent: handoff.current })
-}
-
-/** `gh pr checks --json name,startedAt` start times that mean the job never got a runner. */
-export function neverStarted(startedAt: string | null | undefined): boolean {
-  return !startedAt || startedAt.startsWith('0001-01-01')
 }
 
 /** The comment that sends the task back. It opens with REWORK_MARKER so it supersedes the old marker. */

@@ -14,6 +14,7 @@ import { ListDefaultViewContext } from "@/hooks/list-default-view-context"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { useToast } from "@/hooks/use-toast"
 import { useListChatChannel } from "@/hooks/use-list-chat-channel"
+import { ListChatAvailableContext } from "@/hooks/list-chat-available-context"
 import { userCanRequestListChatChannel } from "@/lib/chat-channel-eligibility"
 import type { TaskList, User } from "@/types/task"
 import { getProjectIdForBoard } from "@/lib/project-status"
@@ -116,8 +117,8 @@ export function TaskManager({
 
   const {
     channelId: chatChannelId,
-    isLoading: chatChannelLoading,
-    error: chatChannelError,
+    state: chatChannelState,
+    available: chatAvailable,
     retry: retryChatChannel,
   } = useListChatChannel({
     listId: isVirtualList ? null : controller.selectedListId,
@@ -317,6 +318,7 @@ export function TaskManager({
   // This makes it completely testable and React Native compatible
   return (
     <ListDefaultViewContext.Provider value={controller.handleListDefaultView}>
+    <ListChatAvailableContext.Provider value={chatAvailable}>
     <BulkSelectionProvider ids={controller.bulkSelectedIds}>
     <ReminderProvider
       currentUser={controller.effectiveSession?.user}
@@ -504,11 +506,10 @@ export function TaskManager({
       setShowPublicBrowser={modals.setShowPublicBrowser}
 
       // Chat
-      activePanel={layout.activePanel}
+      activePanel={chatAvailable ? layout.activePanel : 'tasks'}
       setActivePanel={layout.setActivePanel}
       chatChannelId={chatChannelId}
-      chatChannelLoading={chatChannelLoading}
-      chatChannelError={chatChannelError}
+      chatChannelState={chatChannelState}
       retryChatChannel={retryChatChannel}
       chatListMembers={chatListMembers}
       chatListId={isVirtualList ? null : controller.selectedListId}
@@ -548,6 +549,7 @@ export function TaskManager({
       {controller.bulkDeleteDialog}
     </ReminderProvider>
     </BulkSelectionProvider>
+    </ListChatAvailableContext.Provider>
     </ListDefaultViewContext.Provider>
   )
 }
