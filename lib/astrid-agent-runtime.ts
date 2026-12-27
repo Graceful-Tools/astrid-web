@@ -24,6 +24,7 @@ import { answerHeldDelete, type ReplyPlace } from '@/lib/astrid-agent/held-delet
 import { postChatReply } from '@/lib/astrid-agent/post-chat-reply'
 import { newToolRun } from '@/lib/astrid-agent/tool-run'
 import type { AIService } from '@/lib/ai/agent-config'
+import type { AstridHandoffPayload } from '@/lib/jobs/kinds'
 
 const log = createLogger('astrid-agent-runtime')
 
@@ -264,26 +265,6 @@ async function buildTaskContext(listId: string | null, userId: string): Promise<
 
 // ─── Main Entry Points ───────────────────────────────────────────
 
-interface ProcessMessageParams {
-  userMessage: string
-  userId: string
-  userName: string
-  channelId: string
-  listId: string | null
-  /**
-   * Idempotency key for the REPLY row. `ChatMessage.clientRequestId` is unique,
-   * so a second generation racing the first fails its insert with P2002 and is
-   * swallowed rather than posting a duplicate reply.
-   *
-   * Only the server-handoff path passes this (task f0700542). Legacy callers
-   * omit it and behave exactly as before — an undefined clientRequestId is not
-   * covered by the unique index. (Task f0700542.)
-   */
-  replyClientRequestId?: string
-  /** Language for Astrid's own canned replies, from the request's Accept-Language. */
-  locale?: string
-}
-
 /** Run the model and write the reply: its words when it finished, the record of what happened when it did not. */
 async function generateReply(args: {
   service: AIService
@@ -314,7 +295,12 @@ async function generateReply(args: {
 const unknownFailure = (place: ReplyPlace, locale: string) =>
   composeReply({ run: newToolRun(), failure: 'unknown', place, locale })
 
-export async function processAstridMessage(params: ProcessMessageParams): Promise<void> {
+/**
+ * `replyClientRequestId` is unique on `ChatMessage`, so a second generation
+ * racing the first fails its insert with P2002 and is swallowed rather than
+ * posting a duplicate reply (task f0700542).
+ */
+export async function processAstridMessage(params: AstridHandoffPayload): Promise<void> {
   const { userMessage, userId, userName, channelId, listId, replyClientRequestId, locale = 'en' } = params
   // Someone who had to name her to reach her here has to name her again to answer.
   const needsMention = listId !== null || mentionedUserIds(userMessage).length > 0
@@ -363,7 +349,7 @@ export async function processAstridMessage(params: ProcessMessageParams): Promis
     // Nothing that reaches this function can run an on-device model: web never
     // can, and the iOS handoff calls the server only once the device has
     // declined. Returning early here was silence (AWTD-1054).
-    const service = isOnDeviceModel ? null : await getPreferredAIService(userId)
+    const service = params.service ?? (isOnDeviceModel ? null : await getPreferredAIService(userId))
     const apiKey = service ? await getAIServiceCredential(userId, service) : null
     if (!service || !apiKey) {
       log.info(`[${BRAND.appName}] No usable model for user ${userId} (${service ?? 'on-device'}), sending setup prompt`)

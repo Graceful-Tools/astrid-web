@@ -177,6 +177,16 @@ describe('which messages it answers (ADEV-1284)', () => {
     expect(enqueueJob).not.toHaveBeenCalled()
     expect(await prisma.chatComputerRequest.count({ where: { userId } })).toBe(1)
   })
+
+  it('goes to the computer whichever model powers Astrid in Settings (with ADEV-1290)', async () => {
+    const { userId, channelId, messageId } = await waitingMessage()
+    const aiAssistantSettings = JSON.stringify({ defaultAgentId: agents.claude })
+    await prisma.user.update({ where: { id: userId }, data: { aiAssistantSettings } })
+    const { handOffAstridReply } = await import('@/lib/astrid-handoff')
+    const args = { channelId, userId, messageId, content: 'What is due today?', sentInApp: true }
+    expect(await handOffAstridReply(args)).toEqual({ ok: true, dispatched: 'own-computer' })
+    expect(enqueueJob).not.toHaveBeenCalled()
+  })
 })
 
 describe('claiming and answering (ADEV-1284)', () => {

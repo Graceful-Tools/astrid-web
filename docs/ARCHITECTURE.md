@@ -559,7 +559,7 @@ ChatChannel (1:1 with TaskList or virtualKey)
 | List chat | No | Only when @mentioned |
 | Task comments | No | Only when @mentioned |
 
-Posting a message never starts a reply. The client asks for one with `POST /api/v1/chat/channels/:id/astrid-response` ([lib/astrid-handoff.ts](../lib/astrid-handoff.ts)): web always (`useChatChannel`), iOS and Mac when the device cannot answer itself.
+Posting a message never starts a reply. The client asks for one with `POST /api/v1/chat/channels/:id/astrid-response` ([lib/astrid-handoff.ts](../lib/astrid-handoff.ts)): web always (`useChatChannel`), iOS and Mac when the device cannot answer itself. The server then picks who answers: Astrid, on the provider chosen in Settings, or an outside agent. `@Astrid` always gets Astrid.
 
 ### Astrid Agent Runtime ([lib/astrid-agent-runtime.ts](../lib/astrid-agent-runtime.ts))
 
