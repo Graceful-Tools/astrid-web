@@ -89,7 +89,7 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
     )}>
       {/* Astrid beside the speech bubble, centred on each other, 12 apart (iOS AstridSpeechBubble, ADEV-842 L17) */}
       <div className="empty-state-row max-w-lg w-full animate-in fade-in slide-in-from-bottom-2 duration-panel">
-        {/* The art at the density's empty-art token, 160 on touch and 96 with a pointer */}
+        {/* The art: 160 on touch, down to 96 on a narrow phone, and 96 with a pointer */}
         <div className={cn('shrink-0', artClassName)}>
           <div className="relative">
             <img

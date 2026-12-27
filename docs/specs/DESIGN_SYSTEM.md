@@ -447,7 +447,8 @@ column keep the single-icon rotator. `TaskViewToggle` draws the trigger and load
 The one empty state, iOS's `AstridSpeechBubble` (register DS36):
 
 - The art beside a speech bubble whose tail points at it. The art is `layout.<density>.empty-art`:
-  160 comfortable, 96 compact, none on a project board's short rows (one board never
+  160 comfortable, 96 compact. Comfortable gives way on a narrow phone, down to `empty-art-min` 96,
+  so the bubble keeps `empty-bubble-min-width` 216 (core's `emptyArt` rule, ADEV-1356). None on a project board's short rows (one board never
   shows a different picture per row). A board column's art is its cached empathy frame
   when there is one. Web does not follow the project-board rule yet: its empty cells show
   art at the column size, keyed per row list.
