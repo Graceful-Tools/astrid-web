@@ -94,10 +94,6 @@ export function ProjectStatusBoard({
   // it of the viewer's own would refuse a project member whom the server lets move cards.
   const canMove = (task: Task) =>
     !foreignList || Boolean(currentUser && canUserEditTask(currentUser, task, foreignList))
-  // A task's own copy of its list does not say the list is public. A read-only card is given the
-  // open list instead, so it draws the public Copy button where its status control would be.
-  const cardTask = (task: Task): Task =>
-    canMove(task) ? task : { ...task, lists: task.lists?.map(list => (list.id === foreignList?.id ? foreignList : list)) }
   const [optionsTaskId, setOptionsTaskId] = React.useState<string | null>(null)
   const completion = useCompletionConfirmation(currentUser?.id)
   const carriedMove = useCarriedColumnMove({ tasks: allTasks, lists, currentUser })
@@ -408,7 +404,7 @@ export function ProjectStatusBoard({
               }}
               renderCard={(task) => (
                 <BoardCard
-                  task={cardTask(task)}
+                  task={task}
                   lists={lists}
                   testId={`status-card-${task.id}`}
                   currentUserId={currentUser?.id}

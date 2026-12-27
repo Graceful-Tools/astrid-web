@@ -452,10 +452,10 @@ export function MainContent({
       startMobileDrag={startMobileDrag}
       board={boardRowContext}
       boardStatusSource={boardStatusSource}
-      currentListId={selectedListId}
+      currentListId={selectedListId} openList={listMetadata}
     />
   ), [
-    selectedListId,
+    selectedListId, listMetadata,
     rowController,
     isMobile,
     isTouchManualSort,
@@ -537,8 +537,7 @@ export function MainContent({
           <div className={`text-center ${listHeaderBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
             {selectedListId && !["my-tasks", "today", "not-in-list", "public", "assigned"].includes(selectedListId) && (
               (() => {
-                const currentList = lists.find(list => list.id === selectedListId) || listMetadata
-                if (!currentList) return null
+                const currentList = lists.find(list => list.id === selectedListId) || listMetadata || {}
 
                 return (
                   <div className={`desktop-list-header-row desktop-list-header-card flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>

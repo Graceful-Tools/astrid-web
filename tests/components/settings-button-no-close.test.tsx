@@ -99,7 +99,7 @@ describe('TaskManagerView - Settings Button Behavior', () => {
     // Data
     tasks: [mockTask],
     lists: [mockList],
-    publicTasks: [],
+    openList: mockList,
     publicLists: [],
     loading: false,
     selectedTaskId: selectedTask?.id || '',

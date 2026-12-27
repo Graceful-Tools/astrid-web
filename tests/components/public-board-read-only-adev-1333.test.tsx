@@ -56,7 +56,7 @@ describe("someone else's public board (ADEV-1333)", () => {
     resetBrowserCoreRulesForTests(...args)
     installTestListPermissionsCore()
   }
-  beforeEach(() => reset({ runJson: core.runJson, answers: kind => kind === 'composer' || kind === 'quickAddDefaults' }, { composer }))
+  beforeEach(() => reset({ runJson: core.runJson, answers: kind => ['composer', 'quickAddDefaults', 'copyOnly'].includes(kind) }, { composer }))
   afterEach(() => reset())
 
   it('draws its columns and cards, and a card opens', () => {
