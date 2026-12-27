@@ -259,6 +259,7 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'RISK_CONTROLS_EXTRA_TEST_DIR', scope: 'tooling', description: 'A folder of test files check:risk-controls scans as well; its own test puts fixtures there so nothing under tests/ appears or vanishes mid-run (AWTD-1397).' },
   { name: 'TEST_CLOCK_EXTRA_DIR', scope: 'tooling', description: 'A folder of test files check:test-clock scans as well; its own test puts fixtures there (ADEV-544).' },
   { name: 'ASTRID_RUN_STARTED_AT', scope: 'tooling', description: 'Set by agent-run.yml when the agent starts: heartbeat-held-claims.ts renews only claim leases taken since then (ADEV-37).' },
+  { name: 'ASTRID_CHAT_LOG', scope: 'tooling', description: 'Set by the Windows sign-in launcher of `astrid-agent chat`: the file the helper also writes its output to, since it has no window (ADEV-1308).' },
   { name: 'ASTRID_WORKER_ID', scope: 'tooling', description: 'The worker id (device or cloud slot) a run claimed under, e.g. ios-mac/claude-code/1: heartbeat-held-claims.ts sends it and renews only that worker’s claims (ADEV-448).' },
   { name: 'ASTRID_FIXALL_CLAIMS_FILE', scope: 'tooling', description: 'Set by the scheduled /fixall runner: where claim-fixall-task.ts records a run’s claims so any left in Doing are released after it.' },
   { name: 'ASTRID_FIXALL_HARNESS', scope: 'tooling', description: 'Explicit polling harness selector; controls queue identity and retained cloud wake-state scope.' },

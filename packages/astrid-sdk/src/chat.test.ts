@@ -334,6 +334,7 @@ describe('setting it up (ADEV-1285)', () => {
     expect(JSON.parse(readFileSync(key, 'utf8'))).toMatchObject(KEY)
     expect(statSync(key).mode & 0o077).toBe(0)
     const plist = readFileSync(join(home, 'Library', 'LaunchAgents', 'cc.astrid.chat.plist'), 'utf8')
+    expect(plist).toMatch(/^<\?xml .*\n<!DOCTYPE plist PUBLIC .*\n<plist version="1\.0">\n[^]*<\/plist>\n$/)
     expect(plist).toContain('/opt/bin:/usr/bin')
     // The published version must be one the command asks for, or npx finds nothing to run.
     const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'))
