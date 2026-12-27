@@ -36,13 +36,13 @@
  */
 
 import { canAccessChatChannel } from '@/lib/chat-access'
+import { mentionedUserIds } from '@/lib/chat-mentions'
 import { resolveDefaultAgentWithReason } from '@/lib/resolve-default-agent'
 import { enqueueJob } from '@/lib/jobs/queue'
 import { postAstridModelSetupPrompt } from '@/lib/astrid-agent/model-setup-prompt'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
 import { getBuiltInAgents, type AIService } from '@/lib/ai/agent-config'
 import { getAgentExecutionMode } from '@/lib/ai/agent-execution-mode'
-import { mentionedUserIds } from '@/lib/chat-reply-rule'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { RedisCache } from '@/lib/redis'
 import { prisma } from '@/lib/prisma'
@@ -64,15 +64,15 @@ export type AstridHandoffResult =
   | { ok: true; dispatched: 'none'; reason: 'duplicate' | 'no-agent' }
   | { ok: false; status: 400 | 403 | 404; error: string }
 
-/** Does the message @mention Astrid herself? */
-async function mentionsAstrid(content: string | null | undefined): Promise<boolean> {
+/** Astrid's id when the message @mentions her, else null. */
+async function mentionedAstridId(content: string | null | undefined): Promise<string | null> {
   const ids = mentionedUserIds(content)
-  if (ids.length === 0) return false
-  const astrid = await prisma.user.findFirst({
-    where: { email: ASTRID_EMAIL, id: { in: ids } },
+  if (ids.length === 0) return null
+  const [astrid] = await prisma.user.findMany({
+    where: { id: { in: ids }, email: ASTRID_EMAIL },
     select: { id: true },
   })
-  return astrid !== null
+  return astrid?.id ?? null
 }
 
 /**
@@ -150,11 +150,12 @@ export async function handOffAstridReply(args: {
     select: { listId: true },
   })
 
+  // "@Astrid" asks for Astrid, whoever answers here by default. Following the
+  // default instead sent her mention to another agent, or to nobody (ADEV-1283).
+  // The default still names the provider she answers on.
+  const askedFor = await mentionedAstridId(source.content)
   const resolution = await resolveDefaultAgentWithReason(channel?.listId || null, userId)
-  // The saved message, not `args.content`: iOS strips the mention from what it sends.
-  const addressed = await mentionsAstrid(source.content)
-  // Mentioning Astrid asks for her by name, so no default assistant need be chosen.
-  if (resolution.agentId === null && !(addressed && resolution.reason === 'none')) {
+  if (!askedFor && resolution.agentId === null) {
     if (resolution.reason === 'none') {
       // No selected agent means nobody to answer. Not an error: the client was
       // right to hand off, there is simply nothing configured.
@@ -178,7 +179,7 @@ export async function handOffAstridReply(args: {
     : null
   const service = await serverRunService(userId, agent?.email)
 
-  if (!agentId || addressed || service || agent?.email === ASTRID_EMAIL) {
+  if (!agentId || askedFor || service || agent?.email === ASTRID_EMAIL) {
     // A durable job (AWTD-1460), not a floating promise: generation takes
     // seconds and the client is waiting only on the handoff being accepted,
     // so the reply starts in after() and, if this function is frozen first,

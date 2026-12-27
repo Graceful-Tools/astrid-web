@@ -555,16 +555,11 @@ ChatChannel (1:1 with TaskList or virtualKey)
 
 | Context | Auto-responds? | Trigger |
 |---------|---------------|---------|
-| My Tasks (virtual channel) | Yes | Every message |
-| Private list (sole owner, no members) | Yes | Every message |
-| Shared/public list | No | Only when @mentioned |
+| My Tasks (virtual channel) | Yes | Every message, once an assistant is selected |
+| List chat | No | Only when @mentioned |
 | Task comments | No | Only when @mentioned |
 
-The client decides and asks, because a phone may answer on device instead. After a message is
-saved, web applies this table ([lib/chat-reply-rule.ts](../lib/chat-reply-rule.ts)) and calls
-`POST /api/v1/chat/channels/:id/astrid-response`. The server then picks who answers
-([lib/astrid-handoff.ts](../lib/astrid-handoff.ts)): Astrid, on the provider chosen in Settings, or
-an outside agent. Each message is answered once.
+Posting a message never starts a reply. The client asks for one with `POST /api/v1/chat/channels/:id/astrid-response` ([lib/astrid-handoff.ts](../lib/astrid-handoff.ts)): web always (`useChatChannel`), iOS and Mac when the device cannot answer itself. The server then picks who answers: Astrid, on the provider chosen in Settings, or an outside agent. `@Astrid` always gets Astrid.
 
 ### Astrid Agent Runtime ([lib/astrid-agent-runtime.ts](../lib/astrid-agent-runtime.ts))
 
@@ -573,7 +568,11 @@ When triggered (by @mention or auto-response), `processAstridMessage` provides t
 - **Task context** — up to 15 uncompleted tasks with priorities and due dates
 - **List defaults** — default assignee, priority from the list config
 - **Reference IDs** — `@user`, `#list`, `!task` mentions include their database IDs
-- **API access** — single `api_request` tool for full CRUD on tasks, comments, and lists
+- **API access** — single `api_request` tool ([lib/astrid-agent/api-request-tool.ts](../lib/astrid-agent/api-request-tool.ts)) for tasks, comments, and lists
+
+**Deletes ask first (ADEV-1283):** the tool never sends a DELETE. It is held, Astrid asks, and only a plain "yes" from the same person in the same channel or task runs it ([lib/astrid-agent/held-delete.ts](../lib/astrid-agent/held-delete.ts)).
+
+**Failures and unfinished work are said:** a provider error, an empty answer, or running out of steps is posted with the reason and a list of what was really done ([lib/astrid-agent/compose-reply.ts](../lib/astrid-agent/compose-reply.ts)).
 
 **Prompt injection protection:** file content is sanitized (strips system/instruction patterns) and wrapped in `<file>` tags marked as user data.
 

@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "I'd love to help, but I need an AI model to power my responses! Head to {settingsLink} to set up your preferred model.",
       "onDeviceUnavailable": "Your selected model only runs on supported Apple devices, so I can't answer here. Head to {settingsLink} to choose a model that works everywhere."
+    },
+    "reply": {
+      "yes": "yes",
+      "confirmDelete": "I haven't deleted anything yet. Reply **{reply}** and I'll permanently delete:",
+      "created": "Created: {item}",
+      "updated": "Updated: {item}",
+      "commented": "Commented on: {item}",
+      "deleted": "Deleted: {item}",
+      "failed": "Didn't work: {item}",
+      "stopped": "I ran out of steps before I finished. Anything not listed here is not done.",
+      "nothingDone": "I didn't change anything.",
+      "askToContinue": "Tell me to continue and I'll carry on.",
+      "unnamedTask": "a task",
+      "unnamedList": "a list",
+      "unnamedItem": "something else"
+    },
+    "failure": {
+      "key": "I couldn't answer because your AI provider refused the key. Check it in {settingsLink}.",
+      "limit": "I couldn't answer because your AI provider says you've reached a usage limit. Try again later, or check your plan with the provider.",
+      "model": "I couldn't answer because your AI provider didn't accept the request. Check the model you chose in {settingsLink}.",
+      "unavailable": "I couldn't answer because your AI provider isn't responding. Try again in a few minutes.",
+      "empty": "I couldn't answer because the AI model sent back an empty reply. Please try again.",
+      "unknown": "I couldn't answer because something went wrong on my side. Please try again."
     }
   },
   "githubProjectPicker": {
@@ -2903,7 +2926,8 @@
     "authorYou": "You",
     "authorSystem": "System",
     "authorUnknown": "Unknown",
-    "systemEventAt": "On {when}, {content}"
+    "systemEventAt": "On {when}, {content}",
+    "replyNotRequested": "{agent} didn't get your message, so there won't be a reply. Please send it again."
   },
   "notificationBell": {
     "markAllRead": "Mark all read",

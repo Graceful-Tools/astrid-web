@@ -1,36 +1,33 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { apiPost } from '@/lib/api'
-import { shouldAskAstridToReply } from '@/lib/chat-reply-rule'
 import type { ChatMessage } from '@/types/chat'
-import type { TaskList, User } from '@/types/task'
+import type { User } from '@/types/task'
+import { apiPost } from '@/lib/api'
+import { agentEmail } from '@/lib/brand/agent-emails'
+import { mentionedUserIds } from '@/lib/chat-mentions'
 
 interface UseChatChannelProps {
   channelId: string | null
   currentUserId?: string
   enabled?: boolean
-  /** Where the conversation is, which decides whether Astrid answers it. */
+  /** The channel's list; null for a personal channel (My Tasks). */
   listId?: string | null
-  lists?: TaskList[]
-  members?: User[]
+  /** Who can be mentioned here, Astrid included. */
+  members?: ReadonlyArray<Pick<User, 'id' | 'email'>>
+  /** The message was sent, but Astrid could not be asked to answer it. */
+  onReplyNotRequested?: () => void
 }
 
-const NO_LISTS: TaskList[] = []
-const NO_MEMBERS: User[] = []
-
 /**
- * Ask the server to answer a saved message as Astrid (ADEV-1290). Web has no
- * on-device model, so it always hands the reply off. The reply arrives over SSE
- * like any other message. The message is already saved, so a failed ask is
- * logged and never undoes it.
+ * Is this message for Astrid? iOS's rule (OnDeviceAstrid.respondIfNeeded): an
+ * @Astrid mention, or anything said in a personal channel.
  */
-async function requestAstridReply(channelId: string, messageId: string, content: string) {
-  try {
-    await apiPost(`/api/v1/chat/channels/${channelId}/astrid-response`, { message_id: messageId, content })
-  } catch (err) {
-    console.error('[useChatChannel] Reply request error:', err)
-  }
+function isForAstrid(content: string, listId: string | null | undefined, members: UseChatChannelProps['members']): boolean {
+  if (!content.trim()) return false
+  if (listId === null) return true
+  const astrid = members?.find(member => member.email === agentEmail('astrid'))
+  return !!astrid && mentionedUserIds(content).includes(astrid.id)
 }
 
 interface UseChatChannelReturn {
@@ -54,9 +51,9 @@ export function useChatChannel({
   channelId,
   currentUserId,
   enabled = true,
-  listId = null,
-  lists = NO_LISTS,
-  members = NO_MEMBERS,
+  listId,
+  members,
+  onReplyNotRequested,
 }: UseChatChannelProps): UseChatChannelReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -235,9 +232,16 @@ export function useChatChannel({
         )
       )
 
-      // Not awaited: the composer is free as soon as the message is saved.
-      if (shouldAskAstridToReply(content, currentUserId, { listId, lists, members })) {
-        void requestAstridReply(channelId, data.message.id, content)
+      // No model runs in the browser, so web always hands the reply to the
+      // server (ADEV-1283). Not awaited: the message is sent either way, and the
+      // answer arrives over SSE like any other.
+      if (isForAstrid(content, listId, members)) {
+        apiPost(`/api/v1/chat/channels/${channelId}/astrid-response`, {
+          message_id: data.message.id, content,
+        }).catch(err => {
+          console.error('[useChatChannel] Reply request error:', err)
+          onReplyNotRequested?.()
+        })
       }
     } catch (err) {
       console.error('[useChatChannel] Send error:', err)
@@ -247,7 +251,7 @@ export function useChatChannel({
       )
       throw err
     }
-  }, [channelId, currentUserId, listId, lists, members])
+  }, [channelId, currentUserId, listId, members, onReplyNotRequested])
 
   return {
     messages,

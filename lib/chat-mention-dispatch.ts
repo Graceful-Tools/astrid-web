@@ -27,12 +27,9 @@
  * tell from the request whether the client is about to answer locally, so
  * adding it here would be trading silence for duplication.
  *
- * That leaves a real remaining gap, recorded rather than guessed at:
- * OnDeviceAstrid.shouldRespond() requires the on-device model to be BOTH the
- * selected agent and available. A user on iOS who has picked a server-side
- * agent gets no response from either side. Closing that needs either a client
- * signal ("I am not handling this") or a decision to make v1 authoritative and
- * have iOS stop responding locally — a product call, not a cleanup.
+ * A client that will not answer locally says so by calling
+ * /api/v1/chat/channels/:id/astrid-response (lib/astrid-handoff.ts). iOS and Mac
+ * do when the device cannot; web always does (ADEV-1283).
  */
 
 import { prisma } from '@/lib/prisma'
@@ -40,7 +37,7 @@ import { broadcastToUsers } from '@/lib/sse-utils'
 import { PushNotificationService } from '@/lib/push-notification-service'
 import { createLogger } from '@/lib/logger'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
-import { mentionedUserIds } from '@/lib/chat-reply-rule'
+import { mentionedUserIds } from '@/lib/chat-mentions'
 
 const log = createLogger('chat.mention-dispatch')
 

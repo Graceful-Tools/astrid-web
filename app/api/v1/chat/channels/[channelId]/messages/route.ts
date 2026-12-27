@@ -14,7 +14,7 @@ import { dispatchChatMentions } from '@/lib/chat-mention-dispatch'
 import { resolveAgentAuthor } from '@/lib/ai-agent-author'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
-import { canAccessChatChannel, getChatChannelRecipients } from '@/lib/chat-access'
+import { canAccessChatChannel, getChatChannelRecipients, isMessageInChannel } from '@/lib/chat-access'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
@@ -80,7 +80,7 @@ export const GET = withAuth<RouteContext>(
  *   content: string (required unless fileId provided)
  *   type?: 'TEXT' | 'MARKDOWN' | 'ATTACHMENT'
  *   fileId?: string (SecureFile ID to attach)
- *   replyToId?: string (for threaded replies)
+ *   replyToId?: string (the message this answers; for an agent, what takes it out of its inbox)
  *   clientRequestId?: string (for idempotency)
  *   aiAgentId?: string (sign the message as this AI agent, not the token owner)
  * }
@@ -133,6 +133,10 @@ export const POST = withAuth<RouteContext>(
           },
         })
       }
+    }
+
+    if (replyToId && !(await isMessageInChannel(replyToId, channelId))) {
+      return NextResponse.json({ error: 'replyToId must be a message in this channel' }, { status: 400 })
     }
 
     // Sign agent-written messages with the agent, not the OAuth client's owner.

@@ -42,10 +42,8 @@ vi.mock('@/lib/prisma', () => ({
     chatChannel: { findUnique: vi.fn(async () => ({ listId: 'list-1' })) },
     user: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => users[where.id] ?? null),
-      findFirst: vi.fn(async ({ where }: { where: { email: string; id: { in: string[] } } }) => {
-        const id = where.id.in.find(candidate => users[candidate]?.email === where.email)
-        return id ? { id } : null
-      }),
+      findMany: vi.fn(async ({ where }: { where: { email: string; id: { in: string[] } } }) =>
+        where.id.in.filter(id => users[id]?.email === where.email).map(id => ({ id }))),
     },
   },
 }))
@@ -83,21 +81,13 @@ describe('ADEV-1290: Astrid answers with the model that powers her', () => {
     expect(enqueueJob).not.toHaveBeenCalled()
   })
 
-  it('answers an @Astrid mention when no default assistant is chosen', async () => {
-    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: null, reason: 'none' })
+  it('answers an @Astrid mention on the chosen provider too', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: 'agent-openai' })
 
     expect(await ask('@[Astrid](agent-astrid) hello')).toEqual({ ok: true, dispatched: 'astrid' })
-    expect(enqueueJob).toHaveBeenCalledTimes(1)
-  })
-
-  it('reads the mention from the saved message, since iOS strips it from what it sends', async () => {
-    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: null, reason: 'none' })
-    stored.content = '@[Astrid](agent-astrid) hello'
-
-    const result = await handOffAstridReply({
-      channelId: 'channel-1', userId: 'user-1', messageId: 'msg-1', content: 'hello',
-    })
-    expect(result).toEqual({ ok: true, dispatched: 'astrid' })
+    expect(enqueueJob).toHaveBeenCalledWith(
+      'astrid-handoff', expect.objectContaining({ service: 'openai' }), expect.anything(),
+    )
   })
 
   it('stays quiet when no assistant is chosen and Astrid is not mentioned', async () => {

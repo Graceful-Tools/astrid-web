@@ -108,9 +108,11 @@ const BUDGETS: Record<string, number> = {
   'components/TaskManager/MainContent/MainContent.tsx': 899,
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
-  // through the comment service (spec §5.2 step 4). 783: the chat reply takes
-  // the job's payload type instead of restating it (ADEV-1290).
-  'lib/astrid-agent-runtime.ts': 783,
+  // through the comment service (spec §5.2 step 4).
+  // 797 → 545: ADEV-1283 moved the api_request tool and the provider loops to
+  // lib/astrid-agent/, which paid for failure replies and the delete question.
+  // 531: the reply takes the job's payload type instead of restating it (ADEV-1290).
+  'lib/astrid-agent-runtime.ts': 531,
 
   // Six more the threshold found that the filing did not list. Recording them
   // is not endorsing them — it is the difference between seven watched files
