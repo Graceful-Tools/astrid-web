@@ -620,6 +620,14 @@ the 150-task virtualize threshold; the board column already loaded it on demand 
 now use `LazyVirtualizedTaskList` in `lazy-panels.tsx`. `/[locale]/lists/[listId]` went 339.5 →
 326.3 KiB locally, and the ceiling came down to 328 KiB. Pinned by
 `tests/rules/list-route-virtualizer-is-not-first-load-adev-1082.test.ts`.
+
+**The install card, off the first load (2026-12-27, ADEV-1330).** The list route had crept back to
+the 328 KiB ceiling, and a small change to the task loader went over it. Every page carried the
+"install the app" card, which draws only after the browser's `beforeinstallprompt`. The listener
+stays in `pwa-install-prompt.tsx`; the card loads after the event. `/[locale]/lists/[listId]` went
+328.0 → 327.7 KiB locally, so the ceiling stays. Pinned by
+`tests/components/pwa-install-card-loads-on-demand-adev-1330.test.tsx`.
+
 Any route that grows past it fails predeploy and the E2E workflow. The check prints when
 the ceiling can come down; lower it, and update this table, whenever it does. It also
 reports how many routes are over the 250 KiB target, which stays the budget.

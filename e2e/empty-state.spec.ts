@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { OUTSIDER_EMAIL, addMember, detail, freshList, listTasks, row, seat } from './utils/v1-seed'
+import { OUTSIDER_EMAIL, addMember, detail, freshList, listTasks, row, seat, seedTask } from './utils/v1-seed'
 
 /**
  * The empty-list state: Astrid with a message that fits the list (AWTD-1419).
@@ -95,6 +95,41 @@ test.describe('Empty list state (AWTD-1419)', () => {
     } finally {
       await viewer.close()
     }
+  })
+
+  test.describe('a public list whose tasks do not load (ADEV-1330)', () => {
+    // The app's service worker answers these fetches itself, out of page.route's reach.
+    test.use({ serviceWorkers: 'block' })
+
+    test('says so and Retry loads them, instead of calling the list empty', async ({ browser, page, request }) => {
+      const outsider = await seat(browser, 'outsider.json')
+      try {
+        const list = await freshList(outsider.request, 'Foreign public', 'PUBLIC')
+        const task = await seedTask(outsider.request, [list.id], `Public task ${Date.now()}`)
+        // Only this list's own read fails, and the global one never carries its rows.
+        let failing = true
+        await page.route(/\/api\/v1\/tasks\?/, async route => {
+          const url = new URL(route.request().url())
+          if (url.searchParams.get('listId') === list.id) {
+            return failing ? route.fulfill({ status: 500, json: { error: 'down' } }) : route.fallback()
+          }
+          const response = await route.fetch()
+          const body = (await response.json()) as { tasks?: Array<{ id: string }> }
+          return route.fulfill({ response, json: { ...body, tasks: body.tasks?.filter(t => t.id !== task.id) } })
+        })
+
+        await gotoWithRetry(page, `/lists/${list.id}`)
+        const area = page.locator('#task_list_area')
+        await expect(area).toContainText("I couldn't load your tasks. Check your connection and try again.")
+        await expect(row(page, task.title)).toHaveCount(0)
+
+        failing = false
+        await area.getByRole('button', { name: 'Retry' }).click()
+        await expect(row(page, task.title)).toHaveCount(1)
+      } finally {
+        await outsider.close()
+      }
+    })
   })
 
   test.describe('on a phone', () => {

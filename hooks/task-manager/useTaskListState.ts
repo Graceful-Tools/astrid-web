@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { taskFromCreatedEvent, taskFromUpdateEvent } from "./sse-task-update"
 import { useToast } from "@/hooks/use-toast"
-import { setFirstLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
+import { forgetLoads, setFirstLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
 import { useTranslations } from "@/lib/i18n/client"
 import { fillMessage } from "@/components/shared/RichMessage"
 import { useTaskSSEEvents, useSSESubscription } from "@/hooks/use-sse-subscription"
@@ -170,7 +170,12 @@ export function useTaskListState({
   // an empty screen says loading or couldn't-load, never "all caught up" (ADEV-1328).
   const hasLoadedRef = useRef(false)
   const loadedAccountRef = useRef<string | null>(null)
-  const retryFirstLoad = useRef(() => { void loadDataRef.current?.() })
+  // An account load ends by re-reading the viewed foreign list, so one still owed covers both; with
+  // the account loaded, only that list needs another go (ADEV-1330).
+  const retryFirstLoad = useRef(() => {
+    if (hasLoadedRef.current) setSyncGeneration(generation => generation + 1)
+    else void loadDataRef.current?.()
+  })
   const reportFirstLoad = useCallback((phase: FirstLoadPhase) => {
     if (phase === 'ready') hasLoadedRef.current = true
     setFirstLoad(hasLoadedRef.current ? 'ready' : phase, retryFirstLoad.current)
@@ -316,12 +321,15 @@ export function useTaskListState({
       fetchImpl: ((url: string) => apiGet(String(url))) as unknown as typeof fetch,
     })
       .then(fetched => {
-        if (!cancelled) setTasks(prev => mergeListTasks(prev, foreignListId, fetched))
+        if (cancelled) return
+        setTasks(prev => mergeListTasks(prev, foreignListId, fetched))
+        setFirstLoad('ready', retryFirstLoad.current, foreignListId)
       })
       .catch(error => {
         // Nothing fetched and nothing cached: the view keeps whatever the
-        // global read gave it, which is what it showed before.
+        // global read gave it, and if that is nothing it says so (ADEV-1330).
         console.error("[useTaskListState] Error loading list tasks:", error)
+        if (!cancelled) setFirstLoad('failed', retryFirstLoad.current, foreignListId)
       })
     return () => { cancelled = true }
   }, [foreignListId, syncGeneration])
@@ -373,7 +381,10 @@ export function useTaskListState({
   // round trips (task ed1d85ba).
   useEffect(() => {
     if (currentUserId) {
-      if (loadedAccountRef.current !== currentUserId) hasLoadedRef.current = false
+      if (loadedAccountRef.current !== currentUserId) {
+        hasLoadedRef.current = false
+        forgetLoads()
+      }
       loadedAccountRef.current = currentUserId
       loadData()
     }

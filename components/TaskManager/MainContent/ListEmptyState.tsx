@@ -3,13 +3,14 @@
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
 import { FirstLoadGate } from "../FirstLoadGate"
 import { emptyStateAnswer, emptySystemListFor, webKeyForEmptyMessage } from "@/lib/empty-state-rule"
+import { foreignListIdFor } from "@/lib/task-list-scope"
 
 interface ListEmptyStateProps {
   selectedListId: string | null | undefined
   /** The list's name, if it is a list the viewer can name. */
   listName?: string
   isPublic: boolean
-  /** People on the list; a list found with none still reads as personal. */
+  /** People on the list; at least 1 for one of the viewer's own lists, 0 for one they do not belong to. */
   memberCount: number
   isViewingFromFeatured?: boolean
 }
@@ -28,8 +29,10 @@ export function ListEmptyState({ selectedListId, listName, isPublic, memberCount
     featured: isViewingFromFeatured,
     listName,
   })
+  // A public list the viewer does not belong to is read on its own, so its own read says if it is empty (ADEV-1330).
+  const ownReadId = memberCount === 0 && selectedListId ? foreignListIdFor(selectedListId, []) : null
   return (
-    <FirstLoadGate>
+    <FirstLoadGate listId={ownReadId}>
       <AstridEmptyState
         messageKey={webKeyForEmptyMessage(answer.messageKey)}
         listName={answer.listName}
