@@ -93,27 +93,26 @@ export function TaskManager({
 
   // Chat channel resolution — skip API when client knows list has no chat (e.g. copy-only public browse)
   const isVirtualList = ['my-tasks', 'today', 'not-in-list', 'public', 'assigned'].includes(controller.selectedListId)
-  const selectedListForChat = React.useMemo(() => {
+  // The list on screen, whoever it belongs to. The page's own copy stands in until the list sync
+  // lands (AWTD-1426), and for good on a public list the viewer has no role on (ADEV-1333).
+  const openList = React.useMemo(() => {
     const id = controller.selectedListId
     if (!id || isVirtualList) return null
     return (
       controller.lists.find((l) => l.id === id) ??
+      (listMetadata && (listMetadata as { id?: string }).id === id ? (listMetadata as TaskList) : null) ??
       controller.publicLists?.find((l) => l.id === id) ??
-      (listMetadata && (listMetadata as { id?: string }).id === id ? (listMetadata as TaskList) : null)
+      null
     )
   }, [controller.selectedListId, controller.lists, controller.publicLists, listMetadata, isVirtualList])
 
-  // The page's own copy of the list stands in until the list sync lands, so a
-  // freshly opened board offers its board view from first paint (AWTD-1426).
-  const hasProjectBoard = React.useMemo(
-    () => Boolean(getProjectIdForBoard(controller.lists, controller.selectedListId, listMetadata as TaskList | undefined)),
-    [controller.lists, controller.selectedListId, listMetadata]
-  )
+  // Asked of the same list the board is drawn from, so a board that is offered is never blank.
+  const hasProjectBoard = Boolean(getProjectIdForBoard(controller.lists, controller.selectedListId, openList))
 
   const uid = controller.effectiveSession?.user?.id
   const chatChannelEnabled =
     !!uid &&
-    (isVirtualList || userCanRequestListChatChannel(selectedListForChat, uid))
+    (isVirtualList || userCanRequestListChatChannel(openList, uid))
 
   const { channelId: chatChannelId, isLoading: chatChannelLoading } = useListChatChannel({
     listId: isVirtualList ? null : controller.selectedListId,
@@ -332,6 +331,7 @@ export function TaskManager({
       selectedTaskId={controller.selectedTaskId}
       selectedListId={controller.selectedListId}
       hasProjectBoard={hasProjectBoard}
+      openList={openList}
       selectedTask={controller.selectedTask || null}
       finalFilteredTasks={controller.finalFilteredTasks}
       availableUsers={controller.availableUsers}
