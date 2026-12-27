@@ -630,6 +630,9 @@ default models are the server's: [ASTRID.md](../ASTRID.md) → "AI Agent System"
 touch `packages/astrid-sdk/src/` publish it (`.github/workflows/publish-astrid-sdk.yml`)
 unless the head commit says `[skip-publish]`. The version bump that follows a publish lands
 as a PR that merges itself once CI is green, because `protect_main` requires CI (ADEV-254).
+The ship bot's merges start no push workflow (GitHub ignores pushes made with `GITHUB_TOKEN`), so
+each ship tick compares `main` with npm and starts the publish itself, for this package and for
+`openclaw-astrid-channel` (`scripts/lib/package-publish.ts`, ADEV-1312).
 
 ---
 

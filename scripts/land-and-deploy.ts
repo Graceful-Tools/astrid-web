@@ -85,6 +85,7 @@ import { baseRedNote, coreReworkReason, neverStarted, reworkComment, reworkReaso
 import { readBaseRedChecks, readPrChecks, rereadForMerger, type PrCheck } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
 import { boardTasksUrl } from './lib/board-read-url'
+import { startPackagePublishes } from './lib/package-publish'
 import { loadScriptEnv } from './lib/load-env'
 import type { OrchestrationPolicy } from '@/lib/orchestration-policy'
 import { storedGoalsAndGuardrails, type ProjectGuardrail } from '@/lib/goals-guardrails'
@@ -1225,6 +1226,10 @@ async function main() {
   const hasSomethingToShip = Number(unshipped) > 0
   log(`  ${unshipped} commit(s) on main that production is not serving`)
 
+  // ADEV-1312: this job's merges start no push workflow, so it starts the npm publishes itself.
+  // Before the deploy, because the setup commands a deploy ships name the package version.
+  const published = startPackagePublishes({ run: (command, args) => run(command, args), log, sha, dryRun: options.dryRun })
+
   const pendingNames = pendingMigrations(
     run('git', ['diff', '--name-only', base, 'origin/main', '--', 'prisma/migrations/']),
   )
@@ -1459,15 +1464,17 @@ async function main() {
     coreCompleted: core.completed,
     coreSkipped: core.skipped,
   })
-  const report = reworked.length
-    ? `${news}\n\nSent back (conflict with main, red checks, or a commit that never landed):${reworked.join(', ')}`
-    : news
+  const report = [
+    news,
+    ...(reworked.length ? [`Sent back (conflict with main, red checks, or a commit that never landed):${reworked.join(', ')}`] : []),
+    ...(published.length ? [`Started npm publish: ${published.join(', ')}`] : []),
+  ].join('\n\n')
   log('')
   log(report)
 
   if (options.listId && !options.dryRun) {
     const worthPosting = verdict.deploy || verdict.code !== 0 || completedTasks.length > 0 ||
-      core.landed.length > 0 || core.completed.length > 0 || reworked.length > 0
+      core.landed.length > 0 || core.completed.length > 0 || reworked.length > 0 || published.length > 0
     if (worthPosting) {
       try {
         execFileSync('npx', ['tsx', 'scripts/post-list-message.ts', options.listId, report], {
