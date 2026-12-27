@@ -2,11 +2,43 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { ChatMessage } from '@/types/chat'
+import type { User } from '@/types/task'
+import { apiPost } from '@/lib/api'
+import { agentEmail } from '@/lib/brand/agent-emails'
+import { BRAND } from '@/lib/brand/config'
+import { mentionedUserIds } from '@/lib/chat-mentions'
 
 interface UseChatChannelProps {
   channelId: string | null
   currentUserId?: string
   enabled?: boolean
+  /** The channel's list; null for a personal channel (My Tasks). */
+  listId?: string | null
+  /** Who can be mentioned here, Astrid included. */
+  members?: ReadonlyArray<Pick<User, 'id' | 'email'>>
+  /** The message was sent, but Astrid could not be asked to answer it. */
+  onReplyNotRequested?: () => void
+}
+
+/**
+ * Is this message for Astrid? iOS's rule (OnDeviceAstrid.respondIfNeeded): an
+ * @Astrid mention, or anything said in a personal channel.
+ */
+function isForAstrid(content: string, listId: string | null | undefined, members: UseChatChannelProps['members']): boolean {
+  if (!content.trim()) return false
+  if (listId === null) return true
+  const astrid = members?.find(member => member.email === agentEmail('astrid'))
+  return !!astrid && mentionedUserIds(content).includes(astrid.id)
+}
+
+/**
+ * Show or hide Astrid's dots here (ADEV-1284), through the events useAgentTyping
+ * reads from the server, so an answer or 45 seconds of silence clears these too.
+ */
+function showAstridWorking(channelId: string, working: boolean) {
+  window.dispatchEvent(new CustomEvent(working ? 'agent_typing_start' : 'agent_typing_stop', {
+    detail: { channelId, agentName: BRAND.agentIdentityName, agentId: null },
+  }))
 }
 
 interface UseChatChannelReturn {
@@ -30,6 +62,9 @@ export function useChatChannel({
   channelId,
   currentUserId,
   enabled = true,
+  listId,
+  members,
+  onReplyNotRequested,
 }: UseChatChannelProps): UseChatChannelReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [isLoading, setIsLoading] = useState(false)
@@ -181,6 +216,8 @@ export function useChatChannel({
     }
 
     setMessages(prev => [...prev, optimisticMessage])
+    const forAstrid = isForAstrid(content, listId, members)
+    if (forAstrid) showAstridWorking(channelId, true)
 
     try {
       const res = await fetch(`/api/v1/chat/channels/${channelId}/messages`, {
@@ -207,15 +244,34 @@ export function useChatChannel({
           m.clientRequestId === clientRequestId ? data.message : m
         )
       )
+
+      // No model runs in the browser, so web always hands the reply to the
+      // server (ADEV-1283). Not awaited: the message is sent either way, and the
+      // answer arrives over SSE like any other.
+      if (forAstrid) {
+        apiPost(`/api/v1/chat/channels/${channelId}/astrid-response`, {
+          message_id: data.message.id, content,
+        }).then(async response => {
+          // Nobody took it, or not Astrid: another agent, or the person's own
+          // computer, whose saved state is drawn instead.
+          const answer = await response.json().catch(() => null)
+          if (answer?.dispatched !== 'astrid') showAstridWorking(channelId, false)
+        }).catch(err => {
+          showAstridWorking(channelId, false)
+          console.error('[useChatChannel] Reply request error:', err)
+          onReplyNotRequested?.()
+        })
+      }
     } catch (err) {
       console.error('[useChatChannel] Send error:', err)
+      if (forAstrid) showAstridWorking(channelId, false)
       // Remove optimistic message on failure
       setMessages(prev =>
         prev.filter(m => m.clientRequestId !== clientRequestId)
       )
       throw err
     }
-  }, [channelId, currentUserId])
+  }, [channelId, currentUserId, listId, members, onReplyNotRequested])
 
   return {
     messages,

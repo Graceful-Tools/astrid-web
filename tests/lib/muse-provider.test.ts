@@ -18,6 +18,7 @@ import { describe, it, expect, vi, beforeEach, afterEach, type Mock } from 'vite
 import { callMuse, MUSE_BASE_URL } from '@/lib/ai/providers/muse-provider'
 import { callProvider } from '@/lib/ai/providers'
 import { dispatchToolCall, type ProviderCallers } from '@/lib/astrid-agent/dispatch-ai-service'
+import { newToolRun } from '@/lib/astrid-agent/tool-run'
 import {
   DEFAULT_MODELS,
   SUGGESTED_MODELS,
@@ -80,7 +81,7 @@ describe('Muse as an assistant provider (AWTD-1053)', () => {
         apiKey: 'k',
         systemPrompt: 'sys',
         userMessage: 'hi',
-        toolContext: { userId: 'u1' },
+        toolContext: { userId: 'u1', run: newToolRun() },
         callers,
       })
 

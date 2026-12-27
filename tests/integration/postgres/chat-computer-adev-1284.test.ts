@@ -220,6 +220,26 @@ describe('claiming and answering (ADEV-1284)', () => {
     expect(await computer.replyToRequest({ ...late, content: 'late' })).toMatchObject({ ok: false, status: 409 })
   })
 
+  it('puts a released message back for any computer, and refuses the old claim', async () => {
+    const { userId, channelId, messageId } = await waitingMessage()
+    const claim = await computer.claimRequest({ userId, computerId: 'mac', messageId })
+    if (!claim.ok) throw new Error('not claimed')
+    const held = { userId, computerId: 'mac', messageId, claimToken: claim.claimToken }
+    expect(await computer.releaseClaim({ ...held, claimToken: 'guess' })).toMatchObject({ ok: false, status: 409 })
+    expect(await computer.releaseClaim(held)).toEqual({ ok: true })
+
+    expect((await computer.getComputerStatus(userId, channelId)).requests[0].state).toBe('waiting')
+    expect(await computer.replyToRequest({ ...held, content: 'late' })).toMatchObject({ ok: false, status: 409 })
+    expect(await computer.claimRequest({ userId, computerId: 'pc', messageId })).toMatchObject({ ok: true })
+  })
+
+  it("withdraws a message a tool rewrote, so its words never reach the computer", async () => {
+    const { userId, messageId } = await waitingMessage()
+    await computer.withdrawFromComputer(messageId)
+    expect((await computer.checkIn({ userId, computerId: 'mac' })).pending).toEqual([])
+    expect(await computer.claimRequest({ userId, computerId: 'mac', messageId })).toMatchObject({ status: 404 })
+  })
+
   it('does not answer twice when the server had already replied', async () => {
     const { userId, channelId, messageId } = await waitingMessage()
     const { replyRequestId } = await import('@/lib/chat-reply-key')
@@ -255,6 +275,49 @@ describe('what the person sees (ADEV-1284)', () => {
     await prisma.chatComputerRequest.update({ where: { messageId }, data: { leaseExpiresAt: past } })
     await prisma.chatComputer.updateMany({ where: { userId }, data: { lastSeenAt: past } })
     expect(await state(userId, channelId)).toBe('offline')
+  })
+
+  it('is working for a minute after each renewal, and no longer', async () => {
+    const { userId, channelId, messageId } = await waitingMessage()
+    const claim = await computer.claimRequest({ userId, computerId: 'mac', messageId })
+    if (!claim.ok) throw new Error('not claimed')
+    expect(claim.renewSeconds).toBe(20)
+    const secondsLeft = (iso: string) => Math.round((Date.parse(iso) - Date.now()) / 1000)
+    expect(secondsLeft(claim.leaseExpiresAt)).toBeGreaterThan(50)
+    expect(secondsLeft(claim.leaseExpiresAt)).toBeLessThanOrEqual(60)
+
+    await prisma.chatComputerRequest.update({ where: { messageId }, data: { leaseExpiresAt: new Date(Date.now() - 1) } })
+    expect(await state(userId, channelId)).toBe('waiting')
+    // The same computer coming back in time, before another took it.
+    expect(await computer.renewClaim({ userId, computerId: 'mac', messageId, claimToken: claim.claimToken })).toMatchObject({ ok: true })
+    expect(await state(userId, channelId)).toBe('working')
+  })
+
+  it('sends shipped apps their typing events: start on claim and renewal, stop at the end', async () => {
+    const owner = await person()
+    const member = await person(null)
+    const { channelId } = await sharedList(owner.id, member.id)
+    const message = await say(channelId, owner.id, `@[Claude](${agents.claude}) hi`)
+    await record(message.id, owner.id)
+    const typing = () =>
+      (broadcastToUsers.mock.calls as unknown as Array<[string[], { type: string; data: Record<string, unknown> }]>)
+        .filter(([, event]) => event.type.startsWith('agent_typing'))
+        .map(([to, event]) => ({ to: [...to].sort(), type: event.type, data: event.data }))
+    const to = [owner.id, member.id].sort()
+    const start = { to, type: 'agent_typing_start', data: { agentId: agents.claude, agentName: 'Claude', channelId } }
+    const stop = { to, type: 'agent_typing_stop', data: { agentId: agents.claude, channelId } }
+
+    const claim = async () => {
+      const claimed = await computer.claimRequest({ userId: owner.id, computerId: 'mac', messageId: message.id })
+      if (!claimed.ok) throw new Error('not claimed')
+      return { userId: owner.id, computerId: 'mac', messageId: message.id, claimToken: claimed.claimToken }
+    }
+    const first = await claim()
+    await computer.renewClaim(first)
+    expect(typing()).toEqual([start, start])
+    await computer.releaseClaim(first)
+    await computer.replyToRequest({ ...(await claim()), content: 'Hello' })
+    expect(typing()).toEqual([start, start, stop, start, stop])
   })
 
   it('tells only the sender', async () => {

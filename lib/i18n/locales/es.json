@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "¡Me encantaría ayudarte, pero necesito un modelo de IA para responder! Ve a {settingsLink} para configurar tu modelo preferido.",
       "onDeviceUnavailable": "El modelo que elegiste solo funciona en dispositivos Apple compatibles, así que no puedo responder aquí. Ve a {settingsLink} para elegir un modelo que funcione en todas partes."
+    },
+    "reply": {
+      "yes": "sí",
+      "confirmDelete": "Todavía no he eliminado nada. Responde **{reply}** y eliminaré definitivamente:",
+      "created": "Creado: {item}",
+      "updated": "Actualizado: {item}",
+      "commented": "Comentado: {item}",
+      "deleted": "Eliminado: {item}",
+      "failed": "No funcionó: {item}",
+      "stopped": "Me quedé sin pasos antes de terminar. Lo que no aparece aquí no está hecho.",
+      "nothingDone": "No he cambiado nada.",
+      "askToContinue": "Dime que continúe y seguiré.",
+      "unnamedTask": "una tarea",
+      "unnamedList": "una lista",
+      "unnamedItem": "otra cosa"
+    },
+    "failure": {
+      "key": "No pude responder porque tu proveedor de IA rechazó la clave. Revísala en {settingsLink}.",
+      "limit": "No pude responder porque tu proveedor de IA dice que alcanzaste un límite de uso. Inténtalo más tarde o revisa tu plan con el proveedor.",
+      "model": "No pude responder porque tu proveedor de IA no aceptó la solicitud. Revisa el modelo que elegiste en {settingsLink}.",
+      "unavailable": "No pude responder porque tu proveedor de IA no responde. Inténtalo de nuevo en unos minutos.",
+      "empty": "No pude responder porque el modelo de IA envió una respuesta vacía. Inténtalo de nuevo.",
+      "unknown": "No pude responder porque algo falló por mi parte. Inténtalo de nuevo."
     }
   },
   "githubProjectPicker": {
@@ -2894,9 +2917,9 @@
     "taskDone": "Hecha"
   },
   "chat": {
+    "agentWorking": "{name} está trabajando…",
     "computer": {
       "waiting": "Esperando a tu ordenador…",
-      "working": "Tu ordenador está trabajando…",
       "offline": "Parece que tu ordenador está desconectado. Responderé cuando vuelva.",
       "choice": "Quién responde los mensajes",
       "serverNote": "Responde en segundos. Usa tu clave de API.",
@@ -2916,7 +2939,8 @@
     "authorYou": "Tú",
     "authorSystem": "Sistema",
     "authorUnknown": "Desconocido",
-    "systemEventAt": "El {when}, {content}"
+    "systemEventAt": "El {when}, {content}",
+    "replyNotRequested": "{agent} no recibió tu mensaje, así que no habrá respuesta. Envíalo de nuevo."
   },
   "notificationBell": {
     "markAllRead": "Marcar todo como leído",

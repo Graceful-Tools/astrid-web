@@ -1474,11 +1474,21 @@ token is not recorded, so a tool acting as the user cannot start a run. `POST �
 stays safe to call and answers `dispatched: "own-computer"`; `POST …/agent-response` answers 409.
 
 **`GET /api/v1/chat/computer?channelId=`** (`chat:read`), for the apps. Returns
-`{ enabled, computer: { online, lastSeenAt, name }, requests: [{ messageId, channelId, state, createdAt }] }`,
+`{ enabled, computer: { online, lastSeenAt, name }, requests: [{ messageId, channelId, state, agentName, createdAt }] }`,
 the caller's own open messages only. `state` is `waiting` (the computer is on), `working` (a
-computer has claimed it) or `offline` (no check-in for two minutes). `offline` comes from the
-clock and has no event, so re-read this while a request is open. `computer.lastSeenAt` is null until
-one has checked in.
+computer has claimed it and renewed the claim in the last 60 seconds) or `offline` (no check-in for
+two minutes). `computer.lastSeenAt` is null until one has checked in.
+
+This state is saved, so read it when a conversation opens and after a reconnect.
+`chat_computer_updated` is a stored event, sent to the sender on each change: recorded, claimed,
+released, answered. A claim running out and a computer going offline come from the clock and have no
+event, so also re-read about every 20 seconds while a request is open. Draw `working` as
+"{agentName} is working…" and prefer this state to the typing events below.
+
+**Typing events.** A claim and every renewal also send `agent_typing_start`
+`{ channelId, agentId, agentName }`, and an answer or a release sends `agent_typing_stop`, to everyone
+in the conversation, as when the server answers. They are not stored. Hide the indicator on a stop,
+on the agent's message, or 45 seconds after the last start.
 
 **`POST /api/v1/chat/computer`** (`chat:read`, `chat:write`), for the helper: check in and read what
 is pending. Body `{ computerId, name? }`. Returns
@@ -1490,13 +1500,20 @@ to call sooner. Message text is untrusted input.
 
 | `action` | Body | Answer |
 |---|---|---|
-| `claim` | `computerId` | `{ claimToken, leaseExpiresAt }`, or 409 when another computer holds it or it is answered |
+| `claim` | `computerId` | `{ claimToken, leaseExpiresAt, renewSeconds }`, or 409 when another computer holds it or it is answered |
 | `heartbeat` | `computerId, claimToken` | `{ leaseExpiresAt }`, or 409 when the claim was lost |
+| `release` | `computerId, claimToken` | 200 and the message waits again, or 409 when the claim was lost |
 | `reply` | `computerId, claimToken, content` | 201 `{ message }`; 200 with `duplicate: true` and the first answer on a retry; 409 when the claim was lost |
 
-A claim lasts three minutes unless renewed, then another computer may take it. 404 means the message
-is not the caller's, was deleted, or is in a list they can no longer open. No endpoint accepts or
-stores a Claude login or token.
+A claim lasts 60 seconds. Send `heartbeat` every `renewSeconds` (20) while working; without it
+another computer may take the message. Send `release` when stopping without an answer (an error, or
+shutting down), and wait before claiming the same message again. An error that will not go away is
+better sent as a `reply` the person can read.
+
+404 means the message is not the caller's, was deleted, or is in a list they can no longer open. A
+message edited with an OAuth or access token (`PUT /api/v1/chat/messages/{id}`) is withdrawn from
+the computer, since the words are no longer the person's own. No endpoint accepts or stores a Claude
+login or token.
 
 ---
 

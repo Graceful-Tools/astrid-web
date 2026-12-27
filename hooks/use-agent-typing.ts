@@ -76,7 +76,8 @@ export function useAgentTyping(channelId: string | null, taskId?: string | null)
       window.removeEventListener('agent_typing_stop', handleTypingStop)
       window.removeEventListener('chat_message_created', handleNewMessage)
       window.removeEventListener('comment_created', handleNewComment)
-      if (timeoutRef.current) clearTimeout(timeoutRef.current)
+      // The dots belong to the conversation being left; without its timer they would never clear.
+      clearTyping()
     }
   }, [scopeId])
 

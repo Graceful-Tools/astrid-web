@@ -18,7 +18,13 @@ vi.mock('@/lib/api-auth-middleware', async importOriginal => ({
 
 const lib = vi.hoisted(() => ({
   checkIn: vi.fn(), getComputerStatus: vi.fn(), claimRequest: vi.fn(), renewClaim: vi.fn(), replyToRequest: vi.fn(),
+  releaseClaim: vi.fn(), withdrawFromComputer: vi.fn(),
 }))
+const message = vi.hoisted(() => ({ update: vi.fn() }))
+vi.mock('@/lib/prisma', () => ({
+  prisma: { chatMessage: { findUnique: async () => ({ authorId: 'user-1', channelId: 'c1' }), update: message.update } },
+}))
+vi.mock('@/lib/chat-access', () => ({ canAccessChatChannel: async () => true, getChatChannelRecipients: async () => [] }))
 vi.mock('@/lib/chat-computer', () => lib)
 
 const choice = vi.hoisted(() => ({ offeredMessagesMode: vi.fn(), chooseMessagesMode: vi.fn(), ownComputerAnswers: vi.fn() }))
@@ -33,6 +39,7 @@ vi.mock('@/services/agent-presence.service', () => ({ loadAgentLastWorkedAt: asy
 
 import { GET as getStatus, POST as postCheckIn } from '@/app/api/v1/chat/computer/route'
 import { POST as postAction } from '@/app/api/v1/chat/computer/requests/[messageId]/route'
+import { PUT as putMessage } from '@/app/api/v1/chat/messages/[id]/route'
 import { GET as getModes, PUT as putModes } from '@/app/api/v1/users/me/agent-modes/route'
 
 const request = (path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') =>
@@ -72,6 +79,13 @@ describe('/api/v1/chat/computer (ADEV-1284)', () => {
 })
 
 describe('/api/v1/chat/computer/requests/:messageId (ADEV-1284)', () => {
+  it('passes a release through as the caller', async () => {
+    lib.releaseClaim.mockResolvedValue({ ok: true })
+    expect((await act({ action: 'release', computerId: 'mac', claimToken: 't' })).status).toBe(200)
+    expect(lib.releaseClaim).toHaveBeenCalledWith({ userId: 'user-1', computerId: 'mac', messageId: 'm1', claimToken: 't' })
+    expect((await act({ action: 'release', computerId: 'mac' })).status).toBe(400)
+  })
+
   it('passes a claim, a heartbeat and a reply through as the caller', async () => {
     lib.claimRequest.mockResolvedValue({ ok: true, claimToken: 't', leaseExpiresAt: 'z' })
     lib.renewClaim.mockResolvedValue({ ok: true, leaseExpiresAt: 'z' })
@@ -105,7 +119,28 @@ describe('/api/v1/chat/computer/requests/:messageId (ADEV-1284)', () => {
   })
 })
 
-describe('the Messages choice on /api/v1/users/me/agent-modes (ADEV-1284)', () => {
+describe('editing a message the computer has not answered (ADEV-1284)', () => {
+  const edit = () =>
+    putMessage(request('/api/v1/chat/messages/m1', { content: 'run something else' }, 'PUT'), { params: Promise.resolve({ id: 'm1' }) })
+  beforeEach(() => {
+    const now = new Date('2026-12-27T00:00:00Z')
+    message.update.mockResolvedValue({ id: 'm1', content: 'run something else', createdAt: now, updatedAt: now })
+  })
+
+  it("keeps the person's own edit for their computer", async () => {
+    expect((await edit()).status).toBe(200)
+    expect(lib.withdrawFromComputer).not.toHaveBeenCalled()
+  })
+
+  it("withdraws it first when a tool holding the person's token rewrites it", async () => {
+    caller.source = 'oauth'
+    expect((await edit()).status).toBe(200)
+    expect(lib.withdrawFromComputer).toHaveBeenCalledWith('m1')
+    expect(lib.withdrawFromComputer.mock.invocationCallOrder[0]).toBeLessThan(message.update.mock.invocationCallOrder[0])
+  })
+})
+
+describe('the Messages choice on/api/v1/users/me/agent-modes (ADEV-1284)', () => {
   const put = (mode: string) => putModes(request('/api/v1/users/me/agent-modes', { agent: 'astrid', mode }, 'PUT'))
 
   it('is absent where it is not offered, and never an agent row', async () => {

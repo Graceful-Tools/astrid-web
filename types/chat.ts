@@ -48,7 +48,14 @@ export interface ChatComputerStatus {
   /** The person chose "I run it" for Messages. */
   enabled: boolean
   computer: { online: boolean; lastSeenAt: string | null; name: string | null }
-  requests: Array<{ messageId: string; channelId: string; state: ChatComputerRequestState; createdAt: string }>
+  requests: Array<{
+    messageId: string
+    channelId: string
+    state: ChatComputerRequestState
+    /** Who is answering, as "{name} is working…" says it. */
+    agentName: string | null
+    createdAt: string
+  }>
 }
 
 export interface ChatMessagesResponse {

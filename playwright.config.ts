@@ -40,6 +40,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'ipad-landscape-list-editor',
   'ipad-details-height-and-keyboard',
   'details-one-width',
+  'chat-astrid-reply',
   'empty-state',
   'shortcodes',
   'task-completion-deleted-list',

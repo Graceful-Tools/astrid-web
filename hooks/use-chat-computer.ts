@@ -4,7 +4,9 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useFeatureFlags } from '@/contexts/feature-flag-context'
 import { useSSESubscription } from '@/hooks/use-sse-subscription'
 import { apiGet } from '@/lib/api'
-import type { ChatComputerRequestState, ChatComputerStatus } from '@/types/chat'
+import type { ChatComputerStatus } from '@/types/chat'
+
+export type ChatComputerState = Pick<ChatComputerStatus['requests'][number], 'state' | 'agentName'>
 
 /** "Offline" comes from the clock, so it has no event: re-read while something is open. */
 const REFRESH_MS = 20_000
@@ -18,7 +20,7 @@ const EVENTS = ['chat_computer_updated'] as const
  * `lastMessageId` re-reads when the conversation grows, so a missed event does
  * not leave a sent message without its status.
  */
-export function useChatComputer(channelId: string | null, lastMessageId?: string): ChatComputerRequestState | null {
+export function useChatComputer(channelId: string | null, lastMessageId?: string): ChatComputerState | null {
   const enabled = useFeatureFlags().isEnabled('messages_own_computer') && !!channelId
   const [answer, setAnswer] = useState<{ channelId: string; requests: ChatComputerStatus['requests'] } | null>(null)
   const latest = useRef(0)
@@ -58,5 +60,5 @@ export function useChatComputer(channelId: string | null, lastMessageId?: string
   }, [isOpen, refresh])
 
   if (!isOpen) return null
-  return requests.find(request => request.state === 'working')?.state ?? requests[0].state
+  return requests.find(request => request.state === 'working') ?? requests[0]
 }

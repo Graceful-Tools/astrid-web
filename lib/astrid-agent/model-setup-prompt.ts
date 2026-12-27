@@ -19,18 +19,15 @@
  */
 
 import { prisma } from '@/lib/prisma'
-import { broadcastToUsers } from '@/lib/sse-utils'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
-import { applyBrandToMessages } from '@/lib/brand/i18n-values'
+import { agentSettingsLink, loadAgentMessages } from '@/lib/astrid-agent/agent-copy'
 import { defaultLocale, locales, type Locale } from '@/lib/i18n/config'
-import { createLogger } from '@/lib/logger'
-
-const log = createLogger('astrid-agent.model-setup-prompt')
+import { postChatReply } from '@/lib/astrid-agent/post-chat-reply'
 
 /** Why the selected assistant cannot answer. `none` (nothing selected) is not one: it stays silent. */
 export type ModelSetupReason = 'no-key' | 'on-device' | 'invalid-agent'
 
-export const MODEL_SETTINGS_PATH = '/settings/agents'
+export { MODEL_SETTINGS_PATH } from '@/lib/astrid-agent/agent-copy'
 
 /** Pick the best supported locale from an Accept-Language header; English when nothing matches. */
 export function resolveRequestLocale(acceptLanguage: string | null | undefined): Locale {
@@ -57,31 +54,13 @@ export function resolveRequestLocale(acceptLanguage: string | null | undefined):
   return defaultLocale
 }
 
-/** The slice of a locale file this prompt reads. */
-interface SetupMessages {
-  userMenu: { settings: string }
-  settingsPages: { aiAgents: { title: string } }
-  astridAgent: { modelSetup: { noModel: string; onDeviceUnavailable: string } }
-}
-
-async function loadMessages(locale: string): Promise<SetupMessages> {
-  try {
-    return applyBrandToMessages((await import(`@/lib/i18n/locales/${locale}.json`)).default)
-  } catch {
-    return applyBrandToMessages((await import('@/lib/i18n/locales/en.json')).default)
-  }
-}
-
 /** The localized prompt, with its markdown link to Settings → Agents. */
 export async function getModelSetupPrompt(reason: ModelSetupReason, locale: string): Promise<string> {
-  const messages = await loadMessages(locale)
-  // The label reuses the page's own translated names, so it reads the way the
-  // user will see it in Settings.
-  const label = `${messages.userMenu.settings} > ${messages.settingsPages.aiAgents.title}`
+  const messages = await loadAgentMessages(locale)
   const copy = reason === 'on-device'
     ? messages.astridAgent.modelSetup.onDeviceUnavailable
     : messages.astridAgent.modelSetup.noModel
-  return copy.replace('{settingsLink}', `[${label}](${MODEL_SETTINGS_PATH})`)
+  return copy.replace('{settingsLink}', agentSettingsLink(messages))
 }
 
 /**
@@ -101,38 +80,7 @@ export async function postAstridModelSetupPrompt(args: {
   const astrid = await prisma.user.findFirst({ where: { email: ASTRID_EMAIL }, select: { id: true } })
   if (!astrid) return
 
-  let message
-  try {
-    message = await prisma.chatMessage.create({
-      data: {
-        channelId,
-        authorId: astrid.id,
-        content: await getModelSetupPrompt(reason, locale),
-        type: 'MARKDOWN',
-        clientRequestId,
-      },
-      include: {
-        author: { select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true } },
-      },
-    })
-  } catch (err) {
-    if ((err as { code?: string })?.code === 'P2002') {
-      log.info({ channelId, clientRequestId }, 'Setup prompt already posted for this message')
-      return
-    }
-    throw err
-  }
-
-  const { getChatChannelRecipients } = await import('@/lib/chat-access')
-  const recipients = (await getChatChannelRecipients(channelId)).filter((id) => id !== astrid.id)
-  if (recipients.length === 0) return
-
-  await broadcastToUsers(recipients, {
-    type: 'chat_message_created',
-    timestamp: new Date().toISOString(),
-    data: {
-      channelId,
-      message: { ...message, createdAt: message.createdAt.toISOString(), updatedAt: message.updatedAt.toISOString() },
-    },
+  await postChatReply({
+    channelId, authorId: astrid.id, content: await getModelSetupPrompt(reason, locale), clientRequestId,
   })
 }

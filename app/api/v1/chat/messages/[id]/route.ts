@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { canAccessChatChannel, getChatChannelRecipients } from '@/lib/chat-access'
+import { withdrawFromComputer } from '@/lib/chat-computer'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
@@ -121,6 +122,9 @@ export const PUT = withAuth<RouteContext>(
         { status: 403 }
       )
     }
+
+    // Before the new words are saved, so a computer can never read them (ADEV-1284).
+    if (auth.source !== 'session') await withdrawFromComputer(id)
 
     const message = await prisma.chatMessage.update({
       where: { id },

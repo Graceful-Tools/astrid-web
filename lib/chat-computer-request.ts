@@ -8,7 +8,7 @@ export function parseComputerId(value: unknown): string | null {
 
 export type ComputerRequestBody =
   | { action: 'claim'; computerId: string }
-  | { action: 'heartbeat'; computerId: string; claimToken: string }
+  | { action: 'heartbeat' | 'release';computerId: string; claimToken: string }
   | { action: 'reply'; computerId: string; claimToken: string; content: string }
 
 export function parseComputerRequestBody(
@@ -18,11 +18,11 @@ export function parseComputerRequestBody(
   const computerId = parseComputerId(rawId)
   if (!computerId) return { ok: false, error: 'computerId is required (up to 128 characters)' }
   if (action === 'claim') return { ok: true, value: { action, computerId } }
-  if (action !== 'heartbeat' && action !== 'reply') {
-    return { ok: false, error: 'action must be one of: claim, heartbeat, reply' }
+  if (action !== 'heartbeat' && action !== 'release' && action !== 'reply') {
+    return { ok: false, error: 'action must be one of: claim, heartbeat, release, reply' }
   }
   if (typeof claimToken !== 'string' || !claimToken) return { ok: false, error: 'claimToken is required' }
-  if (action === 'heartbeat') return { ok: true, value: { action, computerId, claimToken } }
+  if (action !== 'reply') return { ok: true, value: { action, computerId, claimToken } }
   if (typeof content !== 'string' || !content.trim()) return { ok: false, error: 'content is required' }
   return { ok: true, value: { action, computerId, claimToken, content } }
 }

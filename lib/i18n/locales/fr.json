@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "J'aimerais beaucoup vous aider, mais j'ai besoin d'un modèle d'IA pour répondre ! Rendez-vous dans {settingsLink} pour configurer votre modèle préféré.",
       "onDeviceUnavailable": "Le modèle sélectionné ne fonctionne que sur les appareils Apple compatibles, je ne peux donc pas répondre ici. Rendez-vous dans {settingsLink} pour choisir un modèle qui fonctionne partout."
+    },
+    "reply": {
+      "yes": "oui",
+      "confirmDelete": "Je n'ai encore rien supprimé. Répondez **{reply}** et je supprimerai définitivement :",
+      "created": "Créé : {item}",
+      "updated": "Mis à jour : {item}",
+      "commented": "Commenté : {item}",
+      "deleted": "Supprimé : {item}",
+      "failed": "N'a pas fonctionné : {item}",
+      "stopped": "J'ai épuisé mes étapes avant d'avoir terminé. Ce qui n'est pas listé ici n'est pas fait.",
+      "nothingDone": "Je n'ai rien modifié.",
+      "askToContinue": "Dites-moi de continuer et je poursuivrai.",
+      "unnamedTask": "une tâche",
+      "unnamedList": "une liste",
+      "unnamedItem": "autre chose"
+    },
+    "failure": {
+      "key": "Je n'ai pas pu répondre, car votre fournisseur d'IA a refusé la clé. Vérifiez-la dans {settingsLink}.",
+      "limit": "Je n'ai pas pu répondre, car votre fournisseur d'IA indique que vous avez atteint une limite d'utilisation. Réessayez plus tard ou vérifiez votre forfait auprès du fournisseur.",
+      "model": "Je n'ai pas pu répondre, car votre fournisseur d'IA n'a pas accepté la demande. Vérifiez le modèle choisi dans {settingsLink}.",
+      "unavailable": "Je n'ai pas pu répondre, car votre fournisseur d'IA ne répond pas. Réessayez dans quelques minutes.",
+      "empty": "Je n'ai pas pu répondre, car le modèle d'IA a renvoyé une réponse vide. Veuillez réessayer.",
+      "unknown": "Je n'ai pas pu répondre, car un problème est survenu de mon côté. Veuillez réessayer."
     }
   },
   "githubProjectPicker": {
@@ -2894,9 +2917,9 @@
     "taskDone": "Terminé"
   },
   "chat": {
+    "agentWorking": "{name} travaille…",
     "computer": {
       "waiting": "En attente de votre ordinateur…",
-      "working": "Votre ordinateur y travaille…",
       "offline": "Votre ordinateur semble hors ligne. Je répondrai à son retour.",
       "choice": "Qui répond aux messages",
       "serverNote": "Répond en quelques secondes. Utilise votre clé API.",
@@ -2916,7 +2939,8 @@
     "authorYou": "Vous",
     "authorSystem": "Système",
     "authorUnknown": "Inconnu",
-    "systemEventAt": "Le {when}, {content}"
+    "systemEventAt": "Le {when}, {content}",
+    "replyNotRequested": "{agent} n'a pas reçu votre message et ne répondra donc pas. Veuillez le renvoyer."
   },
   "notificationBell": {
     "markAllRead": "Tout marquer comme lu",

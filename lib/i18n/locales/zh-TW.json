@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "我很樂意幫忙，但需要一個 AI 模型才能回覆！請前往 {settingsLink} 設定你偏好的模型。",
       "onDeviceUnavailable": "你選擇的模型只能在支援的 Apple 裝置上執行，所以我無法在這裡回覆。請前往 {settingsLink} 選擇一個在任何地方都能使用的模型。"
+    },
+    "reply": {
+      "yes": "是",
+      "confirmDelete": "我還沒有刪除任何內容。回覆 **{reply}**，我將永久刪除：",
+      "created": "已建立：{item}",
+      "updated": "已更新：{item}",
+      "commented": "已留言：{item}",
+      "deleted": "已刪除：{item}",
+      "failed": "未成功：{item}",
+      "stopped": "我在完成之前用完了步驟。未在此列出的內容均未完成。",
+      "nothingDone": "我沒有變更任何內容。",
+      "askToContinue": "告訴我繼續，我就會接著做。",
+      "unnamedTask": "一個任務",
+      "unnamedList": "一個清單",
+      "unnamedItem": "其他項目"
+    },
+    "failure": {
+      "key": "我無法回覆，因為你的 AI 供應商拒絕了金鑰。請在 {settingsLink} 中檢查。",
+      "limit": "我無法回覆，因為你的 AI 供應商表示你已達到用量上限。請稍後再試，或向供應商確認你的方案。",
+      "model": "我無法回覆，因為你的 AI 供應商未接受該請求。請在 {settingsLink} 中檢查你選擇的模型。",
+      "unavailable": "我無法回覆，因為你的 AI 供應商沒有回應。請幾分鐘後再試。",
+      "empty": "我無法回覆，因為 AI 模型傳回了空白回覆。請重試。",
+      "unknown": "我無法回覆，因為我這邊出了問題。請重試。"
     }
   },
   "githubProjectPicker": {
@@ -2894,9 +2917,9 @@
     "taskDone": "已完成"
   },
   "chat": {
+    "agentWorking": "{name} 正在處理…",
     "computer": {
       "waiting": "正在等待你的電腦…",
-      "working": "你的電腦正在處理…",
       "offline": "你的電腦似乎已離線。等它恢復後我會回覆。",
       "choice": "由誰回覆訊息",
       "serverNote": "幾秒內回覆。使用你的 API 金鑰。",
@@ -2916,7 +2939,8 @@
     "authorYou": "你",
     "authorSystem": "系統",
     "authorUnknown": "未知",
-    "systemEventAt": "{when}：{content}"
+    "systemEventAt": "{when}：{content}",
+    "replyNotRequested": "{agent} 沒有收到你的訊息，因此不會回覆。請重新傳送。"
   },
   "notificationBell": {
     "markAllRead": "全部標為已讀",

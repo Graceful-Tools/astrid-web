@@ -2491,6 +2491,29 @@
     "modelSetup": {
       "noModel": "Ich helfe gern, aber ich brauche ein KI-Modell, um antworten zu können! Öffne {settingsLink}, um dein bevorzugtes Modell einzurichten.",
       "onDeviceUnavailable": "Dein ausgewähltes Modell läuft nur auf unterstützten Apple-Geräten, deshalb kann ich hier nicht antworten. Öffne {settingsLink}, um ein Modell zu wählen, das überall funktioniert."
+    },
+    "reply": {
+      "yes": "ja",
+      "confirmDelete": "Ich habe noch nichts gelöscht. Antworte mit **{reply}**, dann lösche ich endgültig:",
+      "created": "Erstellt: {item}",
+      "updated": "Aktualisiert: {item}",
+      "commented": "Kommentiert: {item}",
+      "deleted": "Gelöscht: {item}",
+      "failed": "Nicht geklappt: {item}",
+      "stopped": "Mir sind die Schritte ausgegangen, bevor ich fertig war. Was hier nicht steht, ist nicht erledigt.",
+      "nothingDone": "Ich habe nichts geändert.",
+      "askToContinue": "Sag mir, dass ich weitermachen soll, dann mache ich weiter.",
+      "unnamedTask": "eine Aufgabe",
+      "unnamedList": "eine Liste",
+      "unnamedItem": "etwas anderes"
+    },
+    "failure": {
+      "key": "Ich konnte nicht antworten, weil dein KI-Anbieter den Schlüssel abgelehnt hat. Prüfe ihn unter {settingsLink}.",
+      "limit": "Ich konnte nicht antworten, weil du laut deinem KI-Anbieter ein Nutzungslimit erreicht hast. Versuche es später erneut oder prüfe deinen Tarif beim Anbieter.",
+      "model": "Ich konnte nicht antworten, weil dein KI-Anbieter die Anfrage nicht angenommen hat. Prüfe das gewählte Modell unter {settingsLink}.",
+      "unavailable": "Ich konnte nicht antworten, weil dein KI-Anbieter nicht reagiert. Versuche es in ein paar Minuten erneut.",
+      "empty": "Ich konnte nicht antworten, weil das KI-Modell eine leere Antwort geschickt hat. Bitte versuche es erneut.",
+      "unknown": "Ich konnte nicht antworten, weil bei mir etwas schiefgelaufen ist. Bitte versuche es erneut."
     }
   },
   "githubProjectPicker": {
@@ -2894,9 +2917,9 @@
     "taskDone": "Erledigt"
   },
   "chat": {
+    "agentWorking": "{name} arbeitet…",
     "computer": {
       "waiting": "Warten auf deinen Computer…",
-      "working": "Dein Computer arbeitet daran…",
       "offline": "Dein Computer scheint offline zu sein. Ich antworte, sobald er wieder da ist.",
       "choice": "Wer Nachrichten beantwortet",
       "serverNote": "Antwortet in Sekunden. Nutzt deinen API-Schlüssel.",
@@ -2916,7 +2939,8 @@
     "authorYou": "Du",
     "authorSystem": "System",
     "authorUnknown": "Unbekannt",
-    "systemEventAt": "Am {when}: {content}"
+    "systemEventAt": "Am {when}: {content}",
+    "replyNotRequested": "{agent} hat deine Nachricht nicht erhalten und wird nicht antworten. Bitte sende sie erneut."
   },
   "notificationBell": {
     "markAllRead": "Alle als gelesen markieren",

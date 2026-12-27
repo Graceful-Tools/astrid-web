@@ -72,7 +72,12 @@ test('a message waits for the computer and gets one answer', async ({ page, requ
 
   const { claimToken } = await act({ action: 'claim' })
   // By its event, or by the 20-second refresh where the test server has no Redis.
-  await expect(status).toHaveText('Working on your computer…', { timeout: 30_000 })
+  const working = page.getByTestId('chat-agent-working')
+  await expect(working).toHaveText('Astrid is working…', { timeout: 30_000 })
+  await expect(status).toHaveCount(0)
+  // Saved, not only announced: it is there again after a reload.
+  await page.reload()
+  await expect(working).toHaveText('Astrid is working…')
   await shot(page, testInfo, 'messages-working')
 
   const second = await request.post(`${COMPUTER}/requests/${messageId}`, { data: { action: 'claim', computerId: 'another' } })
@@ -81,7 +86,7 @@ test('a message waits for the computer and gets one answer', async ({ page, requ
   const answer = `Two things are due today. ${messageId}`
   await act({ action: 'reply', claimToken, content: answer })
   await act({ action: 'reply', claimToken, content: answer })
-  await expect(status).toHaveCount(0, { timeout: 30_000 })
+  await expect(working).toHaveCount(0, { timeout: 30_000 })
   await page.reload()
   await expect(page.getByText(answer)).toHaveCount(1)
   await shot(page, testInfo, 'messages-answered')

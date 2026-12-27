@@ -7,6 +7,7 @@
  *   claim      one conditional UPDATE, so of two computers exactly one wins. It
  *              holds a lease, renewed by heartbeat; a crashed computer's lease
  *              runs out and the message can be claimed again.
+ *   release    the computer stopped without an answer; the message waits again.
  *   reply      conditional on the claim, and the chat message carries the
  *              reply key, so a retry returns the first answer.
  *
@@ -22,9 +23,10 @@ import { randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { ensureAstridAgent } from '@/lib/astrid-agent'
+import { startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
 import { AGENT_MAILBOXES, agentEmail } from '@/lib/brand/agent-emails'
 import { canAccessChatChannel, getChatChannelRecipients } from '@/lib/chat-access'
-import { mentionedUserIds } from '@/lib/chat-mention-dispatch'
+import { mentionedUserIds } from '@/lib/chat-mentions'
 import { MESSAGE_AUTHOR_SELECT, SECURE_FILE_SELECT } from '@/lib/chat-message-page'
 import { replyRequestId } from '@/lib/chat-reply-key'
 import { createLogger } from '@/lib/logger'
@@ -37,8 +39,9 @@ const log = createLogger('chat.computer')
 /** How often the computer is asked to check in, and how long its silence reads as off. */
 export const CHECK_IN_SECONDS = 45
 export const OFFLINE_AFTER_MS = 2 * 60_000
-/** How long a claim lasts without a heartbeat. */
-export const CLAIM_LEASE_MS = 3 * 60_000
+/** How often a working computer renews its claim, and how long the claim lasts without it. */
+export const RENEW_SECONDS = 20
+export const CLAIM_LEASE_MS = 60_000
 const PENDING_LIMIT = 20
 
 export function isComputerOnline(lastSeenAt: Date | null | undefined, now: Date): boolean {
@@ -53,6 +56,9 @@ export function requestState(
   if (request.leaseExpiresAt && request.leaseExpiresAt > now) return 'working'
   return computerOnline ? 'waiting' : 'offline'
 }
+
+/** "Claude Agent" is working reads as "Claude is working". */
+const spokenName = (name: string | null) => name?.replace(/ Agent$/, '') || null
 
 // ─── Recording ───────────────────────────────────────────────────
 
@@ -128,6 +134,7 @@ export async function getComputerStatus(userId: string, channelId: string | null
       where: { userId, answeredAt: null, ...(channelId ? { channelId } : {}) },
       orderBy: { createdAt: 'asc' },
       take: 100,
+      include: { agent: { select: { name: true } } },
     }),
   ])
   const online = isComputerOnline(computer?.lastSeenAt, now)
@@ -138,6 +145,7 @@ export async function getComputerStatus(userId: string, channelId: string | null
       messageId: request.messageId,
       channelId: request.channelId,
       state: requestState(request, online, now),
+      agentName: spokenName(request.agent.name),
       createdAt: request.createdAt.toISOString(),
     })),
   }
@@ -225,14 +233,17 @@ const LOST: Refusal = { ok: false, status: 409, error: 'Another computer holds t
 
 /** The caller's own request, in a channel they can still open; null otherwise. */
 async function ownRequest({ userId, messageId }: ComputerAction) {
-  const request = await prisma.chatComputerRequest.findUnique({ where: { messageId } })
+  const request = await prisma.chatComputerRequest.findUnique({
+    where: { messageId },
+    include: { agent: { select: { name: true } } },
+  })
   if (!request || request.userId !== userId) return null
   return (await canAccessChatChannel(request.channelId, userId)) ? request : null
 }
 
 export async function claimRequest(
   action: ComputerAction,
-): Promise<{ ok: true; claimToken: string; leaseExpiresAt: string } | Refusal> {
+): Promise<{ ok: true; claimToken: string; leaseExpiresAt: string; renewSeconds: number } | Refusal> {
   const request = await ownRequest(action)
   // Switched back to "Astrid runs it": nothing new may start on the computer.
   if (!request || !(await ownComputerAnswers(action.userId))) return NOT_FOUND
@@ -248,13 +259,15 @@ export async function claimRequest(
 
   await markSeen(action.userId, action.computerId)
   await announce(action.userId, request.channelId, action.messageId, 'working')
-  return { ok: true, claimToken, leaseExpiresAt: leaseExpiresAt.toISOString() }
+  await showTyping(request, true)
+  return { ok: true, claimToken, leaseExpiresAt: leaseExpiresAt.toISOString(), renewSeconds: RENEW_SECONDS }
 }
 
 export async function renewClaim(
   action: ComputerAction & { claimToken: string },
 ): Promise<{ ok: true; leaseExpiresAt: string } | Refusal> {
-  if (!(await ownRequest(action))) return NOT_FOUND
+  const request = await ownRequest(action)
+  if (!request) return NOT_FOUND
   const leaseExpiresAt = new Date(Date.now() + CLAIM_LEASE_MS)
   const { count } = await prisma.chatComputerRequest.updateMany({
     where: { messageId: action.messageId, userId: action.userId, claimToken: action.claimToken, answeredAt: null },
@@ -262,7 +275,31 @@ export async function renewClaim(
   })
   if (count === 0) return LOST
   await markSeen(action.userId, action.computerId)
+  // Sent again on each renewal: apps hide the dots 45 seconds after the last start.
+  await showTyping(request, true)
   return { ok: true, leaseExpiresAt: leaseExpiresAt.toISOString() }
+}
+
+/** The computer stopped without an answer (an error, or it is shutting down): the message waits again. */
+export async function releaseClaim(action: ComputerAction & { claimToken: string }): Promise<{ ok: true } | Refusal> {
+  const request = await ownRequest(action)
+  if (!request) return NOT_FOUND
+  const { count } = await prisma.chatComputerRequest.updateMany({
+    where: { messageId: action.messageId, userId: action.userId, claimToken: action.claimToken, answeredAt: null },
+    data: { claimToken: null, computerId: null, leaseExpiresAt: null },
+  })
+  if (count === 0) return LOST
+  await showTyping(request, false)
+  await announce(action.userId, request.channelId, action.messageId, 'waiting')
+  return { ok: true }
+}
+
+/**
+ * A tool holding the person's token changed a message: the words are no longer
+ * the person's, so their computer must not act on them.
+ */
+export async function withdrawFromComputer(messageId: string): Promise<void> {
+  await prisma.chatComputerRequest.deleteMany({ where: { messageId, answeredAt: null } })
 }
 
 const REPLY_INCLUDE = {
@@ -312,6 +349,7 @@ export async function replyToRequest(
       where: { messageId, userId, answeredAt: null },
       data: { answeredAt: new Date(), leaseExpiresAt: null },
     })
+    await showTyping(request, false)
     await announce(userId, request.channelId, messageId, 'answered')
     reply = null
   }
@@ -337,8 +375,30 @@ export async function replyToRequest(
     // The reply is saved; a failed broadcast must not make the computer send it again.
     log.error({ err, messageId }, "Could not broadcast a computer's reply")
   }
+  await showTyping(request, false)
   await announce(userId, request.channelId, messageId, 'answered')
   return { ok: true, duplicate: false, message }
+}
+
+/**
+ * The typing events every shipped app already draws, to everyone who will see the
+ * answer, as when the server writes it. They say the agent is working, not where.
+ */
+async function showTyping(
+  request: { channelId: string; agentId: string; agent: { name: string | null } },
+  working: boolean,
+): Promise<void> {
+  try {
+    const recipients = (await getChatChannelRecipients(request.channelId)).filter(id => id !== request.agentId)
+    const scope = { scope: 'channel' as const, scopeId: request.channelId }
+    if (working) {
+      startTyping({ recipients, agentId: request.agentId, agentName: spokenName(request.agent.name) ?? undefined, scope })
+    } else {
+      stopTyping({ recipients, agentId: request.agentId, scope })
+    }
+  } catch (err) {
+    log.warn({ err, channelId: request.channelId }, 'Could not send a typing event')
+  }
 }
 
 /** Tell the sender's own apps and computers. Nobody else learns a computer is involved. */

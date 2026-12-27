@@ -7,6 +7,7 @@
  * Astrid's row in settings, and the status in the conversation.
  */
 
+import type { ComponentProps } from 'react'
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -95,8 +96,8 @@ function Conversation({ channelId }: { channelId: string }) {
 }
 
 describe('the status in the conversation', () => {
-  let requests: Array<{ messageId: string; channelId: string; state: string; createdAt: string }>
-  const open = (state: string) => [{ messageId: 'm', channelId: 'c1', state, createdAt: '' }]
+  let requests: Array<{ messageId: string; channelId: string; state: string; agentName: string; createdAt: string }>
+  const open = (state: string) => [{ messageId: 'm', channelId: 'c1', state, agentName: 'Claude', createdAt: '' }]
   const update = async (channelId = 'c1') => {
     await act(async () => sse.callback?.({ type: 'chat_computer_updated', data: { channelId } }))
   }
@@ -116,10 +117,24 @@ describe('the status in the conversation', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Waiting for your computer…')
     requests = open('working')
     await update()
-    expect(screen.getByRole('status')).toHaveTextContent('Working on your computer…')
+    expect(screen.getByRole('status')).toHaveTextContent('Claude is working…')
     requests = []
     await update()
-    expect(screen.queryByTestId('chat-computer-status')).toBeNull()
+    expect(screen.queryByRole('status')).toBeNull()
+  })
+
+  it('draws the saved state once, over a typing event that says otherwise', () => {
+    const typing = { isTyping: true, agentName: 'Astrid' }
+    const list = (computerState: ComponentProps<typeof ChatMessageList>['computerState']) => (
+      <ChatMessageList messages={[]} currentUserId="me" isLoading={false} hasMore={false} onLoadMore={() => {}}
+        agentTyping={typing} computerState={computerState} />
+    )
+    const { rerender } = render(list({ state: 'working', agentName: 'Claude' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Claude is working…')
+    rerender(list({ state: 'waiting', agentName: 'Claude' }))
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for your computer…')
+    rerender(list(null))
+    expect(screen.getByRole('status')).toHaveTextContent('Astrid is working…')
   })
 
   it('says so when the computer goes offline, which no event announces', async () => {
