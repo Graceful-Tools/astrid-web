@@ -11,7 +11,7 @@ type Cache = { version: number; features: EffectiveFeatures; updatedAt: number; 
 // Every key defaults to false except public_lists, which is on until an admin turns it off (ADEV-884), so a client that has not yet loaded flags draws
 // no gated UI. Record<FeatureKey, boolean> makes adding a key to FEATURE_KEYS a
 // compile error here rather than a silently-missing default.
-const DEFAULTS: EffectiveFeatures = { google_tasks: false, project_mode: false, task_cost: false, goal_signals: false, public_lists: true }
+const DEFAULTS: EffectiveFeatures = { google_tasks: false, project_mode: false, task_cost: false, goal_signals: false, public_lists: true, messages_own_computer: false }
 // isReady is false until the first refresh settles (or none is due), so a caller can tell "off" from "not loaded yet" (ADEV-1084).
 interface FeatureFlagContextValue { isEnabled: (key: FeatureKey) => boolean; isReady: boolean }
 const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (key: FeatureKey) => DEFAULTS[key], isReady: true })

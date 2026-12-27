@@ -6,7 +6,7 @@ import { ChatMessageBubble } from './ChatMessageBubble'
 import { TypingIndicator } from './TypingIndicator'
 import { Loader2 } from 'lucide-react'
 import { AstridEmptyState } from '@/components/ui/astrid-empty-state'
-import type { ChatMessage } from '@/types/chat'
+import type { ChatComputerRequestState, ChatMessage } from '@/types/chat'
 import type { IdentifierLinkContext } from '@/lib/task-identifier-links'
 
 interface ChatMessageListProps {
@@ -16,6 +16,8 @@ interface ChatMessageListProps {
   hasMore: boolean
   onLoadMore: () => void
   agentTyping?: { isTyping: boolean; agentName: string | null }
+  /** The reader's own computer is answering a message of theirs here (ADEV-1284). */
+  computerState?: ChatComputerRequestState | null
   /** Reader context for autolinking task ids (AWTD-1017). */
   identifiers?: IdentifierLinkContext
 }
@@ -27,6 +29,7 @@ export const ChatMessageList = React.memo(function ChatMessageList({
   hasMore,
   onLoadMore,
   agentTyping,
+  computerState,
   identifiers,
 }: ChatMessageListProps) {
   const { t } = useTranslations()
@@ -50,10 +53,10 @@ export const ChatMessageList = React.memo(function ChatMessageList({
     const isNewMessage = newCount > prevMessageCountRef.current
     prevMessageCountRef.current = newCount
 
-    if ((isNewMessage || agentTyping?.isTyping) && isAtBottomRef.current) {
+    if ((isNewMessage || agentTyping?.isTyping || computerState) && isAtBottomRef.current) {
       el.scrollTop = el.scrollHeight
     }
-  }, [messages.length, agentTyping?.isTyping])
+  }, [messages.length, agentTyping?.isTyping, computerState])
 
   // Initial scroll to bottom
   useEffect(() => {
@@ -126,6 +129,11 @@ export const ChatMessageList = React.memo(function ChatMessageList({
         ))}
         {agentTyping?.isTyping && (
           <TypingIndicator agentName={agentTyping.agentName} />
+        )}
+        {computerState && (
+          <p role="status" data-testid="chat-computer-status" className="px-1 text-xs theme-text-muted">
+            {t(`chat.computer.${computerState}`)}
+          </p>
         )}
       </div>
     </div>

@@ -1,0 +1,287 @@
+import type { PrismaClient } from '@prisma/client'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { buildListCreate, buildUserCreate } from '@/tests/fixtures/prisma'
+import { cleanupPrefix, connectAppPrisma, runPrefix } from './support/db'
+
+/**
+ * ADEV-1284: Messages answered by the sender's own computer, against real rows.
+ * The claim and the reply are conditional updates, so only a real database shows
+ * that two computers cannot both win.
+ */
+const broadcastToUsers = vi.hoisted(() => vi.fn(async () => {}))
+vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers }))
+const enqueueJob = vi.hoisted(() => vi.fn(async () => 'queued'))
+vi.mock('@/lib/jobs/queue', () => ({ enqueueJob }))
+const flag = vi.hoisted(() => ({ on: true }))
+vi.mock('@/lib/feature-flags', () => ({ isFeatureEnabled: async () => flag.on }))
+
+let prisma: PrismaClient
+let computer: typeof import('@/lib/chat-computer')
+let agents: Record<'astrid' | 'claude' | 'codex', string>
+const prefix = runPrefix('chatcomputer')
+
+beforeAll(async () => {
+  prisma = await connectAppPrisma()
+  computer = await import('@/lib/chat-computer')
+  const { agentEmail } = await import('@/lib/brand/agent-emails')
+  const ensure = async (mailbox: string, name: string) =>
+    (
+      await prisma.user.upsert({
+        where: { email: agentEmail(mailbox) },
+        update: { isAIAgent: true },
+        create: { email: agentEmail(mailbox), name, isAIAgent: true },
+      })
+    ).id
+  agents = {
+    astrid: await ensure('astrid', 'Astrid'),
+    claude: await ensure('claude', 'Claude Agent'),
+    codex: await ensure('codex', 'Codex Agent'),
+  }
+})
+
+const channels: string[] = []
+beforeEach(() => {
+  flag.on = true
+  broadcastToUsers.mockClear()
+  enqueueJob.mockClear()
+})
+
+afterAll(async () => {
+  if (!prisma) return
+  await prisma.chatChannel.deleteMany({ where: { id: { in: channels } } })
+  await cleanupPrefix(prisma, prefix)
+  await prisma.$disconnect()
+})
+
+async function person(mode: 'polling' | 'api' | null = 'polling') {
+  return prisma.user.create({
+    data: {
+      ...buildUserCreate({ email: `${prefix}-${Math.random().toString(36).slice(2)}@example.test` }),
+      mcpSettings: mode ? JSON.stringify({ agentModes: { astrid: mode } }) : null,
+    },
+  })
+}
+
+async function personalChannel(userId: string) {
+  const channel = await prisma.chatChannel.create({ data: { virtualKey: `virtual-chat:${userId}:my-tasks` } })
+  channels.push(channel.id)
+  return channel.id
+}
+
+async function sharedList(ownerId: string, memberId: string) {
+  const list = await prisma.taskList.create({ data: buildListCreate(ownerId) })
+  await prisma.listMember.create({ data: { listId: list.id, userId: memberId, role: 'member' } })
+  const channel = await prisma.chatChannel.create({ data: { listId: list.id } })
+  channels.push(channel.id)
+  return { listId: list.id, channelId: channel.id }
+}
+
+const say = (channelId: string, authorId: string, content: string) =>
+  prisma.chatMessage.create({ data: { channelId, authorId, content } })
+const record = (messageId: string, userId: string, sentInApp = true) =>
+  computer.recordForOwnComputer({ messageId, userId, sentInApp })
+
+async function waitingMessage() {
+  const user = await person()
+  const channelId = await personalChannel(user.id)
+  const message = await say(channelId, user.id, 'What is due today?')
+  await record(message.id, user.id)
+  return { userId: user.id, channelId, messageId: message.id }
+}
+
+describe("who can reach a person's computer (ADEV-1284)", () => {
+  it('records nothing for someone who never changed the choice', async () => {
+    const user = await person(null)
+    const message = await say(await personalChannel(user.id), user.id, 'hello')
+    expect(await record(message.id, user.id)).toEqual({ chosen: false })
+    expect(await prisma.chatComputerRequest.count({ where: { userId: user.id } })).toBe(0)
+  })
+
+  it('records nothing while the feature is off for them, whatever is stored', async () => {
+    const user = await person()
+    const message = await say(await personalChannel(user.id), user.id, 'hello')
+    flag.on = false
+    expect(await record(message.id, user.id)).toEqual({ chosen: false })
+  })
+
+  it("never starts a run for another member's message", async () => {
+    const owner = await person()
+    const member = await person(null)
+    const { channelId } = await sharedList(owner.id, member.id)
+    const message = await say(channelId, member.id, `@[Claude](${agents.claude}) run this`)
+
+    // The member's own post, then the owner's app handing the member's message off.
+    expect(await record(message.id, member.id)).toEqual({ chosen: false })
+    expect(await record(message.id, owner.id)).toMatchObject({ chosen: true, recorded: false })
+
+    expect(await prisma.chatComputerRequest.count({ where: { messageId: message.id } })).toBe(0)
+    expect((await computer.checkIn({ userId: owner.id, computerId: 'mac' })).pending).toEqual([])
+  })
+
+  it("does not let a tool holding the person's token start a run", async () => {
+    const user = await person()
+    const message = await say(await personalChannel(user.id), user.id, 'hello')
+    expect(await record(message.id, user.id, false)).toMatchObject({ chosen: true, recorded: false })
+  })
+
+  it("refuses another person's computer", async () => {
+    const { messageId } = await waitingMessage()
+    const stranger = await person()
+    const action = { userId: stranger.id, computerId: 'pc', messageId }
+    expect(await computer.claimRequest(action)).toMatchObject({ ok: false, status: 404 })
+    expect(await computer.replyToRequest({ ...action, claimToken: 'guess', content: 'hi' })).toMatchObject({ status: 404 })
+    expect((await computer.checkIn({ userId: stranger.id, computerId: 'pc' })).pending).toEqual([])
+  })
+
+  it('stops at a list the person has left', async () => {
+    const owner = await person(null)
+    const member = await person()
+    const { listId, channelId } = await sharedList(owner.id, member.id)
+    const message = await say(channelId, member.id, `@[Astrid](${agents.astrid}) help`)
+    await record(message.id, member.id)
+    await prisma.listMember.deleteMany({ where: { listId, userId: member.id } })
+
+    expect(await computer.claimRequest({ userId: member.id, computerId: 'mac', messageId: message.id })).toMatchObject({ status: 404 })
+    expect((await computer.checkIn({ userId: member.id, computerId: 'mac' })).pending).toEqual([])
+  })
+})
+
+describe('which messages it answers (ADEV-1284)', () => {
+  it('signs as the agent that was mentioned in a list, and ignores a message to nobody', async () => {
+    const owner = await person()
+    const member = await person(null)
+    const { channelId, listId } = await sharedList(owner.id, member.id)
+    const toClaude = await say(channelId, owner.id, `@[Claude](${agents.claude}) hi`)
+    const toNobody = await say(channelId, owner.id, 'lunch?')
+
+    expect(await record(toClaude.id, owner.id)).toMatchObject({ recorded: true })
+    expect(await record(toNobody.id, owner.id)).toMatchObject({ recorded: false })
+
+    const { pending } = await computer.checkIn({ userId: owner.id, computerId: 'mac' })
+    expect(pending).toHaveLength(1)
+    expect(pending[0]).toMatchObject({ messageId: toClaude.id, listId, agent: { id: agents.claude } })
+  })
+
+  it('leaves a personal message that names a different agent to that agent', async () => {
+    const user = await person()
+    const message = await say(await personalChannel(user.id), user.id, `@[Codex](${agents.codex}) hi`)
+    expect(await record(message.id, user.id)).toMatchObject({ chosen: true, recorded: false })
+  })
+
+  it('hands off to the computer and calls no provider, once however often it is asked', async () => {
+    const { userId, channelId, messageId } = await waitingMessage()
+    const { handOffAstridReply } = await import('@/lib/astrid-handoff')
+    const args = { channelId, userId, messageId, content: 'What is due today?', sentInApp: true }
+    expect(await handOffAstridReply(args)).toEqual({ ok: true, dispatched: 'own-computer' })
+    expect(await handOffAstridReply(args)).toEqual({ ok: true, dispatched: 'own-computer' })
+    expect(enqueueJob).not.toHaveBeenCalled()
+    expect(await prisma.chatComputerRequest.count({ where: { userId } })).toBe(1)
+  })
+})
+
+describe('claiming and answering (ADEV-1284)', () => {
+  it('gives a message to exactly one of two computers', async () => {
+    const { userId, messageId } = await waitingMessage()
+    const claims = await Promise.all(
+      ['mac', 'pc', 'mini', 'laptop'].map(computerId => computer.claimRequest({ userId, computerId, messageId })),
+    )
+    expect(claims.filter(claim => claim.ok)).toHaveLength(1)
+    expect(claims.filter(claim => !claim.ok).every(claim => !claim.ok && claim.status === 409)).toBe(true)
+  })
+
+  it('posts one reply, and answers a retry with the first', async () => {
+    const { userId, channelId, messageId } = await waitingMessage()
+    const claim = await computer.claimRequest({ userId, computerId: 'mac', messageId })
+    if (!claim.ok) throw new Error('not claimed')
+    const reply = { userId, computerId: 'mac', messageId, claimToken: claim.claimToken }
+
+    const [first, second] = await Promise.all([
+      computer.replyToRequest({ ...reply, content: 'Two things.' }),
+      computer.replyToRequest({ ...reply, content: 'Two things.' }),
+    ])
+    const retry = await computer.replyToRequest({ ...reply, content: 'Something else' })
+
+    expect([first, second].map(r => r.ok && r.duplicate).sort()).toEqual([false, true])
+    expect(retry).toMatchObject({ ok: true, duplicate: true, message: { content: 'Two things.', authorId: agents.astrid } })
+    expect(await prisma.chatMessage.count({ where: { channelId, authorId: agents.astrid } })).toBe(1)
+    expect((await computer.getComputerStatus(userId, channelId)).requests).toEqual([])
+  })
+
+  it('lets another computer take over after a crash, and refuses the late first one', async () => {
+    const { userId, messageId } = await waitingMessage()
+    const crashed = await computer.claimRequest({ userId, computerId: 'mac', messageId })
+    if (!crashed.ok) throw new Error('not claimed')
+    await prisma.chatComputerRequest.update({ where: { messageId }, data: { leaseExpiresAt: new Date(Date.now() - 1000) } })
+
+    const second = await computer.claimRequest({ userId, computerId: 'pc', messageId })
+    expect(second.ok).toBe(true)
+    const late = { userId, computerId: 'mac', messageId, claimToken: crashed.claimToken }
+    expect(await computer.renewClaim(late)).toMatchObject({ ok: false, status: 409 })
+    expect(await computer.replyToRequest({ ...late, content: 'late' })).toMatchObject({ ok: false, status: 409 })
+  })
+
+  it('does not answer twice when the server had already replied', async () => {
+    const { userId, channelId, messageId } = await waitingMessage()
+    const { replyRequestId } = await import('@/lib/chat-reply-key')
+    await prisma.chatMessage.create({
+      data: { channelId, authorId: agents.astrid, content: 'From the server', clientRequestId: replyRequestId(messageId) },
+    })
+    const claim = await computer.claimRequest({ userId, computerId: 'mac', messageId })
+    if (!claim.ok) throw new Error('not claimed')
+    expect(
+      await computer.replyToRequest({ userId, computerId: 'mac', messageId, claimToken: claim.claimToken, content: 'mine' }),
+    ).toMatchObject({ ok: true, duplicate: true, message: { content: 'From the server' } })
+    expect((await computer.getComputerStatus(userId, channelId)).requests).toEqual([])
+  })
+})
+
+describe('what the person sees (ADEV-1284)', () => {
+  const state = async (userId: string, channelId: string) =>
+    (await computer.getComputerStatus(userId, channelId)).requests[0]?.state
+
+  it('goes offline, waiting, working, offline as the computer comes and goes', async () => {
+    const { userId, channelId, messageId } = await waitingMessage()
+    expect(await state(userId, channelId)).toBe('offline')
+
+    // Off when it was sent, on now: the message is still there.
+    const { pending } = await computer.checkIn({ userId, computerId: 'mac', name: 'Studio' })
+    expect(pending.map(message => message.messageId)).toEqual([messageId])
+    expect(await state(userId, channelId)).toBe('waiting')
+
+    await computer.claimRequest({ userId, computerId: 'mac', messageId })
+    expect(await state(userId, channelId)).toBe('working')
+
+    const past = new Date(Date.now() - 10 * 60_000)
+    await prisma.chatComputerRequest.update({ where: { messageId }, data: { leaseExpiresAt: past } })
+    await prisma.chatComputer.updateMany({ where: { userId }, data: { lastSeenAt: past } })
+    expect(await state(userId, channelId)).toBe('offline')
+  })
+
+  it('tells only the sender', async () => {
+    const owner = await person()
+    const member = await person()
+    const { channelId } = await sharedList(owner.id, member.id)
+    const message = await say(channelId, owner.id, `@[Claude](${agents.claude}) hi`)
+    await record(message.id, owner.id)
+
+    expect((await computer.getComputerStatus(member.id, channelId)).requests).toEqual([])
+    expect(broadcastToUsers).toHaveBeenCalledTimes(1)
+    expect(broadcastToUsers).toHaveBeenCalledWith([owner.id], expect.objectContaining({ type: 'chat_computer_updated' }))
+  })
+
+  it('drops unclaimed messages when the person switches back, and keeps their other settings', async () => {
+    const { userId, messageId } = await waitingMessage()
+    await prisma.user.update({
+      where: { id: userId },
+      data: { mcpSettings: JSON.stringify({ apiKeys: { claude: { encrypted: 'x' } }, agentModes: { astrid: 'polling', codex: 'off' } }) },
+    })
+    const { chooseMessagesMode } = await import('@/lib/messages-choice')
+    expect(await chooseMessagesMode(userId, 'api')).toBe(true)
+    expect(await prisma.chatComputerRequest.count({ where: { messageId } })).toBe(0)
+    const saved = await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: { mcpSettings: true } })
+    expect(JSON.parse(saved.mcpSettings!)).toEqual({
+      apiKeys: { claude: { encrypted: 'x' } },
+      agentModes: { astrid: 'api', codex: 'off' },
+    })
+  })
+})

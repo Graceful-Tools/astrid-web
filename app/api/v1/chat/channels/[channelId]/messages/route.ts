@@ -11,6 +11,7 @@ import {
   V1_COMMENT_TYPE_VALUES,
 } from '@/lib/api-contracts/v1-request-shapes'
 import { dispatchChatMentions } from '@/lib/chat-mention-dispatch'
+import { recordForOwnComputer } from '@/lib/chat-computer'
 import { resolveAgentAuthor } from '@/lib/ai-agent-author'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
@@ -222,6 +223,21 @@ export const POST = withAuth<RouteContext>(
     //
     // Failure here must not fail a message that is already saved and
     // broadcast, so it is caught rather than awaited into the response.
+    //
+    // Before that: a sender who chose "I run it" is answered by their own
+    // computer (ADEV-1284), and the agent it answers as must not also hear
+    // the mention.
+    let handledAgentIds: string[] = []
+    try {
+      const own = await recordForOwnComputer({
+        messageId: message.id,
+        userId: auth.userId,
+        sentInApp: auth.source === 'session',
+      })
+      if (own.chosen) handledAgentIds = own.handledAgentIds
+    } catch (computerError) {
+      log.error({ err: computerError }, "Failed to record a message for the sender's computer")
+    }
     try {
       await dispatchChatMentions({
         content,
@@ -229,6 +245,7 @@ export const POST = withAuth<RouteContext>(
         messageId: message.id,
         senderId: author.authorId,
         senderName: message.author?.name || 'Someone',
+        handledAgentIds,
       })
     } catch (mentionError) {
       log.error({ err: mentionError }, 'Failed to dispatch chat mentions')

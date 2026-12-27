@@ -229,6 +229,9 @@ export async function getAgentExecutionMode(
 ): Promise<AgentExecutionMode> {
   const mailbox = agentMailboxFromEmail(agentEmailAddress)
   if (!mailbox) return 'api'
+  // The value stored for the assistant is who answers MESSAGES (getMessagesMode).
+  // Her tasks and comments have no other runtime, so they stay with the server.
+  if (mailbox === AGENT_MAILBOXES.astrid) return 'api'
   if (isModeLockedToPolling(mailbox) && (!userId || !agentExecutionModeHonorOffEnabled())) return 'polling'
 
   const { modes, credentialedServices } = await readAgentSettings(userId)
@@ -319,6 +322,28 @@ export async function setAgentExecutionMode(
     throw new Error(`${mailbox} runs in your own harness; it has no API mode.`)
   }
 
+  await writeAgentMode(userId, mailbox, mode)
+  return getAgentExecutionModes(userId)
+}
+
+/** Who answers Messages: this server, or the person's own computer (ADEV-1284). */
+export type MessagesMode = Extract<AgentExecutionMode, 'api' | 'polling'>
+
+export function isMessagesMode(value: unknown): value is MessagesMode {
+  return value === 'api' || value === 'polling'
+}
+
+/** The stored Messages choice. Anything but an explicit `polling` is `api`, so nobody's setup changes. */
+export async function getMessagesMode(userId: string): Promise<MessagesMode> {
+  const { modes } = await readAgentSettings(userId)
+  return modes[AGENT_MAILBOXES.astrid] === 'polling' ? 'polling' : 'api'
+}
+
+export async function setMessagesMode(userId: string, mode: MessagesMode): Promise<void> {
+  await writeAgentMode(userId, AGENT_MAILBOXES.astrid, mode)
+}
+
+async function writeAgentMode(userId: string, mailbox: string, mode: AgentExecutionMode): Promise<void> {
   // The whole blob is rewritten, so two overlapping saves would each start from the
   // same read and the later write would drop the earlier one (ADEV-1225). The row
   // lock makes the second save read what the first wrote.
@@ -336,8 +361,6 @@ export async function setAgentExecutionMode(
       data: { mcpSettings: JSON.stringify({ ...settings, agentModes }) },
     })
   })
-
-  return getAgentExecutionModes(userId)
 }
 
 /**

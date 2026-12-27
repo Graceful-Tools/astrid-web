@@ -44,6 +44,7 @@ export const POST = withAuth<RouteContext>(
       messageId: body.message_id,
       content: body.content,
       locale: resolveRequestLocale(req.headers.get('accept-language')),
+      sentInApp: auth.source === 'session',
     })
 
     if (!result.ok) {

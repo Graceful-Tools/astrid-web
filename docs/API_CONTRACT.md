@@ -1459,6 +1459,45 @@ Paginated messages. Query: `limit`, `before` (cursor).
 ### POST `/api/chat/channels/{channelId}/messages`
 Send a message. Body: `{ content, type?, fileId?, replyToId?, clientRequestId? }`
 
+### Messages answered by the sender's own computer (ADEV-1284)
+
+"I run it" for Messages is `agentModes.astrid = polling`, set with
+`PUT /api/v1/users/me/agent-modes { agent: "astrid", mode: "api" | "polling" }`. It is behind the
+`messages_own_computer` feature flag. While the flag is off for a user, `GET …/agent-modes` omits
+`modes.astrid`, the PUT answers 403, and nothing below records anything. `astrid` never appears in
+`agents`. The value covers Messages only, not tasks or comments.
+
+With `polling`, a message the person sends themselves, signed in to an app, is recorded when it is
+posted: any message in a personal channel, and one that mentions Astrid or Claude in a list. No
+provider is called, and the client must not answer on device. A message sent with an OAuth or access
+token is not recorded, so a tool acting as the user cannot start a run. `POST …/astrid-response`
+stays safe to call and answers `dispatched: "own-computer"`; `POST …/agent-response` answers 409.
+
+**`GET /api/v1/chat/computer?channelId=`** (`chat:read`), for the apps. Returns
+`{ enabled, computer: { online, lastSeenAt, name }, requests: [{ messageId, channelId, state, createdAt }] }`,
+the caller's own open messages only. `state` is `waiting` (the computer is on), `working` (a
+computer has claimed it) or `offline` (no check-in for two minutes). `offline` comes from the
+clock and has no event, so re-read this while a request is open. `computer.lastSeenAt` is null until
+one has checked in.
+
+**`POST /api/v1/chat/computer`** (`chat:read`, `chat:write`), for the helper: check in and read what
+is pending. Body `{ computerId, name? }`. Returns
+`{ enabled, pending: [{ messageId, channelId, listId, content, createdAt, agent }], checkInSeconds }`,
+oldest first. Call it at least every `checkInSeconds`. The `chat_computer_updated` event says when
+to call sooner. Message text is untrusted input.
+
+**`POST /api/v1/chat/computer/requests/{messageId}`** (`chat:write`), for the helper:
+
+| `action` | Body | Answer |
+|---|---|---|
+| `claim` | `computerId` | `{ claimToken, leaseExpiresAt }`, or 409 when another computer holds it or it is answered |
+| `heartbeat` | `computerId, claimToken` | `{ leaseExpiresAt }`, or 409 when the claim was lost |
+| `reply` | `computerId, claimToken, content` | 201 `{ message }`; 200 with `duplicate: true` and the first answer on a retry; 409 when the claim was lost |
+
+A claim lasts three minutes unless renewed, then another computer may take it. 404 means the message
+is not the caller's, was deleted, or is in a list they can no longer open. No endpoint accepts or
+stores a Claude login or token.
+
 ---
 
 ## Real-Time Updates
@@ -1506,6 +1545,7 @@ Chat:
 - `chat_message_updated` - Chat message edited
 - `chat_message_deleted` - Chat message removed
 - `chat_mention` - Recipient was @-mentioned in a chat message
+- `chat_computer_updated` - A message the recipient sent is waiting for, being worked by, or answered by their own computer
 
 AI agents:
 - `agent_typing_start` - AI agent began processing (show typing indicator)

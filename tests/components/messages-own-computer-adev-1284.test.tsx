@@ -1,0 +1,146 @@
+/**
+ * @vitest-environment jsdom
+ */
+
+/**
+ * ADEV-1284: what a person sees of "I run it" for Messages — the choice on
+ * Astrid's row in settings, and the status in the conversation.
+ */
+
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn() }))
+vi.mock('@/lib/api', async importOriginal => ({ ...(await importOriginal<typeof import('@/lib/api')>()), ...api }))
+const flags = vi.hoisted(() => ({ on: true }))
+vi.mock('@/contexts/feature-flag-context', () => ({ useFeatureFlags: () => ({ isEnabled: () => flags.on, isReady: true }) }))
+const sse = vi.hoisted(() => ({ callback: null as null | ((event: unknown) => void) }))
+vi.mock('@/hooks/use-sse-subscription', () => ({
+  useSSESubscription: (_types: unknown, callback: (event: unknown) => void) => {
+    sse.callback = callback
+  },
+}))
+
+import { ChatMessageList } from '@/components/chat/ChatMessageList'
+import { MessagesRunner } from '@/components/Settings/MessagesRunner'
+import { useChatComputer } from '@/hooks/use-chat-computer'
+
+const json = (body: unknown) => new Response(JSON.stringify(body))
+let modes: Record<string, string>
+let computer: { online: boolean; lastSeenAt: string | null; name: string | null }
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  flags.on = true
+  modes = { claude: 'polling', astrid: 'api' }
+  computer = { online: false, lastSeenAt: null, name: null }
+  api.apiGet.mockImplementation(async (url: string) =>
+    url.includes('agent-modes') ? json({ modes }) : json({ enabled: true, computer, requests: [] }),
+  )
+  api.apiPut.mockImplementation(async () => json({ modes }))
+})
+
+const renderRow = () => render(<MessagesRunner><div>model picker</div></MessagesRunner>)
+
+describe("the choice on Astrid's row", () => {
+  it('is not drawn where the server does not offer it', async () => {
+    modes = { claude: 'polling' }
+    renderRow()
+    await act(async () => {})
+    expect(screen.getByText('model picker')).toBeInTheDocument()
+    expect(screen.queryByRole('radiogroup')).toBeNull()
+  })
+
+  it('says how fast each choice answers, and swaps the model picker for the setup steps', async () => {
+    renderRow()
+    expect(await screen.findByText('Replies in seconds. Uses your API key.')).toBeInTheDocument()
+    expect(screen.getAllByRole('radio')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'I run it' }))
+
+    expect(await screen.findByText(/Replies take longer, and only while your computer is on/)).toBeInTheDocument()
+    expect(api.apiPut).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', { agent: 'astrid', mode: 'polling' })
+    expect(screen.queryByText('model picker')).toBeNull()
+    const steps = screen.getByTestId('messages-computer-steps').querySelectorAll('li')
+    expect(steps.length).toBeLessThanOrEqual(3)
+    expect(steps[steps.length - 1].querySelector('button')).toHaveTextContent('Test')
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'I run it' })).toBeEnabled())
+  })
+
+  it('puts the choice back when saving fails', async () => {
+    api.apiPut.mockRejectedValue(new Error('offline'))
+    renderRow()
+    fireEvent.click(await screen.findByRole('radio', { name: 'I run it' }))
+    expect(await screen.findByText('model picker')).toBeInTheDocument()
+  })
+
+  it('tests the connection and shows when the computer was last seen', async () => {
+    modes = { astrid: 'polling' }
+    renderRow()
+    fireEvent.click(await screen.findByRole('button', { name: 'Test' }))
+    expect(await screen.findByText(/hasn't checked in/)).toBeInTheDocument()
+
+    computer = { online: true, lastSeenAt: '2026-12-27T00:00:00.000Z', name: 'Studio' }
+    fireEvent.click(await screen.findByRole('button', { name: 'Test' }))
+    expect(await screen.findByText('Connected. Your computer answers Messages.')).toBeInTheDocument()
+    expect(screen.getByText(/^Last seen/)).toBeInTheDocument()
+  })
+})
+
+function Conversation({ channelId }: { channelId: string }) {
+  const state = useChatComputer(channelId)
+  return (
+    <ChatMessageList messages={[]} currentUserId="me" isLoading={false} hasMore={false} onLoadMore={() => {}} computerState={state} />
+  )
+}
+
+describe('the status in the conversation', () => {
+  let requests: Array<{ messageId: string; channelId: string; state: string; createdAt: string }>
+  const open = (state: string) => [{ messageId: 'm', channelId: 'c1', state, createdAt: '' }]
+  const update = async (channelId = 'c1') => {
+    await act(async () => sse.callback?.({ type: 'chat_computer_updated', data: { channelId } }))
+  }
+
+  beforeEach(() => {
+    requests = []
+    api.apiGet.mockImplementation(async () => json({ enabled: true, computer, requests }))
+  })
+
+  it('follows the message from waiting to working to answered', async () => {
+    render(<Conversation channelId="c1" />)
+    await act(async () => {})
+    expect(screen.queryByTestId('chat-computer-status')).toBeNull()
+
+    requests = open('waiting')
+    await update()
+    expect(screen.getByRole('status')).toHaveTextContent('Waiting for your computer…')
+    requests = open('working')
+    await update()
+    expect(screen.getByRole('status')).toHaveTextContent('Working on your computer…')
+    requests = []
+    await update()
+    expect(screen.queryByTestId('chat-computer-status')).toBeNull()
+  })
+
+  it('says so when the computer goes offline, which no event announces', async () => {
+    vi.useFakeTimers()
+    try {
+      requests = open('waiting')
+      render(<Conversation channelId="c1" />)
+      await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+      expect(screen.getByRole('status')).toHaveTextContent('Waiting for your computer…')
+      requests = open('offline')
+      await act(async () => { await vi.advanceTimersByTimeAsync(20_000) })
+      expect(screen.getByRole('status')).toHaveTextContent("Your computer looks offline. I'll answer when it's back.")
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('asks nothing while the feature is off', async () => {
+    flags.on = false
+    render(<Conversation channelId="c1" />)
+    await act(async () => {})
+    expect(api.apiGet).not.toHaveBeenCalled()
+  })
+})

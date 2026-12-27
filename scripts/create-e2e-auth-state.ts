@@ -75,6 +75,18 @@ async function main() {
     })
   }
 
+  // e2e/messages-own-computer.spec.ts needs its choice offered to the owner (ADEV-1284).
+  // That row is seeded OFF, which ignores targets, so its mode changes too.
+  const ownComputer = await prisma.featureFlag.findUnique({ where: { key: 'messages_own_computer' } })
+  if (ownComputer) {
+    await prisma.featureFlag.update({ where: { id: ownComputer.id }, data: { rolloutMode: 'SELECTED_USERS' } })
+    await prisma.featureFlagTarget.upsert({
+      where: { featureFlagId_userId: { featureFlagId: ownComputer.id, userId: owner.id } },
+      update: { treatment: 'INCLUDE' },
+      create: { featureFlagId: ownComputer.id, userId: owner.id, treatment: 'INCLUDE' },
+    })
+  }
+
   await Promise.all([
     writeState('user.json', owner),
     writeState('outsider.json', outsider),

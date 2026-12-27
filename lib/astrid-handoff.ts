@@ -40,6 +40,8 @@ import { resolveDefaultAgentWithReason } from '@/lib/resolve-default-agent'
 import { enqueueJob } from '@/lib/jobs/queue'
 import { postAstridModelSetupPrompt } from '@/lib/astrid-agent/model-setup-prompt'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
+import { recordForOwnComputer } from '@/lib/chat-computer'
+import { replyRequestId } from '@/lib/chat-reply-key'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { RedisCache } from '@/lib/redis'
 import { prisma } from '@/lib/prisma'
@@ -53,11 +55,10 @@ const CLAIM_TTL_SECONDS = 600
 
 const claimKey = (messageId: string) => `astrid-handoff:${messageId}`
 
-/** The reply's idempotency key. Derived, so the caller cannot pick a colliding one. */
-export const replyRequestId = (messageId: string) => `astrid-reply:${messageId}`
+export { replyRequestId }
 
 export type AstridHandoffResult =
-  | { ok: true; dispatched: 'astrid' | 'external-agent' }
+  | { ok: true; dispatched: 'astrid' | 'external-agent' | 'own-computer' }
   | { ok: true; dispatched: 'none'; reason: 'duplicate' | 'no-agent' }
   | { ok: false; status: 400 | 403 | 404; error: string }
 
@@ -68,6 +69,8 @@ export async function handOffAstridReply(args: {
   content?: unknown
   /** Reply language, from the request's Accept-Language. */
   locale?: string
+  /** The caller is a person signed in to an app, not a tool holding their token. */
+  sentInApp?: boolean
 }): Promise<AstridHandoffResult> {
   const { channelId, userId } = args
 
@@ -98,6 +101,16 @@ export async function handOffAstridReply(args: {
   })
   if (!source || source.channelId !== channelId) {
     return { ok: false, status: 404, error: 'Message not found in this channel' }
+  }
+
+  // "I run it" (ADEV-1284): the sender's own computer answers, so no provider
+  // is called, whatever model or default agent is set. The message is normally
+  // recorded already, when it was posted; the row is keyed on it either way.
+  const own = await recordForOwnComputer({ messageId, userId, sentInApp: args.sentInApp === true })
+  if (own.chosen) {
+    return own.recorded
+      ? { ok: true, dispatched: 'own-computer' }
+      : { ok: true, dispatched: 'none', reason: 'no-agent' }
   }
 
   // Layer 1 — refuse a retry before spending a model call.

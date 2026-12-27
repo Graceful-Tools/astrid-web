@@ -1,0 +1,131 @@
+"use client"
+
+/**
+ * Who answers Messages, on Astrid's own row (ADEV-1284): the agent rows' choice
+ * without Off. "Astrid runs it" keeps the model picker passed as children.
+ * "I run it" replaces it with the setup steps for the person's own computer.
+ *
+ * The server offers the choice by sending `modes.astrid`. Without it this draws
+ * the children alone, exactly as before.
+ */
+
+import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { Loader2 } from 'lucide-react'
+import { CopyBlock } from '@/components/agent-runtime-settings'
+import { OwnershipControl, type Ownership } from '@/components/agent-hub'
+import { Button } from '@/components/ui/button'
+import { toast } from '@/hooks/use-toast'
+import { apiGet, apiPut } from '@/lib/api'
+import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
+import { useTranslations } from '@/lib/i18n/client'
+import type { ChatComputerStatus } from '@/types/chat'
+
+const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1 astrid-agent chat'
+const OPTIONS: readonly Ownership[] = ['self', 'astrid']
+
+export function MessagesRunner({ children }: { children: ReactNode }) {
+  const { t } = useTranslations()
+  const [mode, setMode] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  useEffect(() => {
+    apiGet('/api/v1/users/me/agent-modes')
+      .then(response => response.json())
+      .then(data => setMode(data.modes?.[AGENT_MAILBOXES.astrid] ?? null))
+      .catch(() => {})
+  }, [])
+
+  if (mode === null) return <>{children}</>
+
+  const choose = async (choice: Ownership) => {
+    const previous = mode
+    const next = choice === 'self' ? 'polling' : 'api'
+    setMode(next)
+    setSaving(true)
+    try {
+      await apiPut('/api/v1/users/me/agent-modes', { agent: AGENT_MAILBOXES.astrid, mode: next })
+    } catch {
+      setMode(previous)
+      toast.error(t('settingsPages.aiAgents.hub.saveFailed'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  const ownComputer = mode === 'polling'
+  return (
+    <div className="space-y-3" data-testid="messages-runner">
+      <div className="space-y-2">
+        <OwnershipControl
+          label={t('chat.computer.choice')}
+          options={OPTIONS}
+          value={ownComputer ? 'self' : 'astrid'}
+          disabled={saving}
+          onSelect={choose}
+        />
+        <p className="text-xs theme-text-muted">{t(ownComputer ? 'chat.computer.ownNote' : 'chat.computer.serverNote')}</p>
+      </div>
+      {ownComputer ? <OwnComputerSetup /> : children}
+    </div>
+  )
+}
+
+function OwnComputerSetup() {
+  const { t } = useTranslations()
+  const [computer, setComputer] = useState<ChatComputerStatus['computer'] | null>(null)
+  const [testing, setTesting] = useState(false)
+  const [tested, setTested] = useState(false)
+
+  const read = useCallback(async () => {
+    const response = await apiGet('/api/v1/chat/computer')
+    const status: ChatComputerStatus = await response.json()
+    setComputer(status.computer ?? null)
+  }, [])
+
+  useEffect(() => {
+    read().catch(() => {})
+  }, [read])
+
+  const test = async () => {
+    setTesting(true)
+    try {
+      await read()
+      setTested(true)
+    } catch {
+      toast.error(t('settingsPages.aiAgents.hub.loadFailed'))
+    } finally {
+      setTesting(false)
+    }
+  }
+
+  return (
+    <div className="space-y-3">
+      <ol className="list-decimal space-y-3 pl-5 text-sm theme-text-primary" data-testid="messages-computer-steps">
+        <li>{t('chat.computer.stepInstall')}</li>
+        <li className="space-y-2">
+          <span>{t('chat.computer.stepRun')}</span>
+          <CopyBlock label={t('settingsPages.agentsConnections.flows.snippet')} code={CHAT_COMMAND} />
+        </li>
+        <li className="space-y-2">
+          <span className="block">{t('chat.computer.stepTest')}</span>
+          <Button size="sm" variant="outline" onClick={test} disabled={testing}>
+            {testing && <Loader2 className="mr-1 h-4 w-4 animate-spin" />}
+            {t('settingsPages.agentsConnections.flows.test')}
+          </Button>
+        </li>
+      </ol>
+      <div role="status" className="text-xs theme-text-muted">
+        {tested && computer && (
+          <p className={computer.online ? 'text-success' : 'text-warning'}>
+            {t(computer.online ? 'chat.computer.connected' : 'chat.computer.notSeen')}
+          </p>
+        )}
+        {computer?.lastSeenAt && (
+          <p>
+            {t('settingsPages.agentsConnections.lastSeen', { date: new Date(computer.lastSeenAt).toLocaleString() })}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}

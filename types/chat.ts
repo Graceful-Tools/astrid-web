@@ -40,6 +40,17 @@ export interface ChatMessage {
   createdAt: string
 }
 
+/** Where a message is while the sender's own computer answers it (ADEV-1284). */
+export type ChatComputerRequestState = 'waiting' | 'working' | 'offline'
+
+/** GET /api/v1/chat/computer */
+export interface ChatComputerStatus {
+  /** The person chose "I run it" for Messages. */
+  enabled: boolean
+  computer: { online: boolean; lastSeenAt: string | null; name: string | null }
+  requests: Array<{ messageId: string; channelId: string; state: ChatComputerRequestState; createdAt: string }>
+}
+
 export interface ChatMessagesResponse {
   messages: ChatMessage[]
   hasMore: boolean

@@ -1,0 +1,88 @@
+import { test, expect } from '@playwright/test'
+import type { Page, TestInfo } from '@playwright/test'
+import { gotoWithRetry } from './utils/test-helpers'
+import { postJson } from './utils/v1-seed'
+
+/**
+ * "I run it" for Messages (ADEV-1284): the choice on Astrid's row, then a message sent in
+ * Messages through offline, waiting, working and its one answer. The test plays the computer,
+ * through the endpoints the real one calls.
+ *
+ * The choice belongs to the account every signed-in spec shares, so it is put back at the end.
+ */
+const MODES = '/api/v1/users/me/agent-modes'
+const COMPUTER = '/api/v1/chat/computer'
+
+test.describe.configure({ mode: 'serial' })
+test.afterEach(async ({ request }) => {
+  await request.put(MODES, { data: { agent: 'astrid', mode: 'api' } })
+})
+
+const shot = async (page: Page, testInfo: TestInfo, name: string) =>
+  testInfo.attach(name, { body: await page.screenshot({ path: testInfo.outputPath(`${name}.png`) }), contentType: 'image/png' })
+
+for (const [layout, viewport] of [
+  ['desktop', { width: 1280, height: 900 }],
+  ['phone', { width: 390, height: 844 }],
+] as const) {
+  test(`Astrid's row offers the choice and its setup (${layout})`, async ({ page }, testInfo) => {
+    await page.setViewportSize(viewport)
+    await gotoWithRetry(page, '/settings/agents-connections')
+    const runner = page.getByTestId('messages-runner')
+    await expect(runner.getByText('Replies in seconds. Uses your API key.')).toBeVisible()
+    await runner.scrollIntoViewIfNeeded()
+    await shot(page, testInfo, `settings-astrid-runs-it-${layout}`)
+
+    const stored = page.waitForResponse(r => r.url().includes('/agent-modes') && r.request().method() === 'PUT')
+    await runner.getByRole('radio', { name: 'I run it' }).click()
+    expect((await stored).ok()).toBeTruthy()
+    await page.reload()
+    await expect(runner.getByRole('radio', { name: 'I run it' })).toHaveAttribute('aria-checked', 'true')
+    await expect(page.getByTestId('messages-computer-steps').locator('> li')).toHaveCount(3)
+    await runner.scrollIntoViewIfNeeded()
+    await shot(page, testInfo, `settings-i-run-it-${layout}`)
+
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
+    expect(overflow).toBeLessThanOrEqual(0)
+  })
+}
+
+test('a message waits for the computer and gets one answer', async ({ page, request }, testInfo) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  const choice = await request.put(MODES, { data: { agent: 'astrid', mode: 'polling' } })
+  expect(choice.ok(), await choice.text()).toBeTruthy()
+
+  await gotoWithRetry(page, '/')
+  const composer = page.getByTestId('chat-composer-card')
+  const question = `What is due today? ${Date.now()}`
+  await composer.locator('textarea').fill(question)
+  await composer.locator('textarea').press('Enter')
+
+  // No computer has checked in lately, or one has: both are honest, neither is an answer.
+  const status = page.getByTestId('chat-computer-status')
+  await expect(status).toHaveText(/Waiting for your computer|Your computer looks offline/)
+  await shot(page, testInfo, 'messages-before-check-in')
+
+  const { pending } = await postJson<{ pending: Array<{ messageId: string; content: string }> }>(request, COMPUTER, {
+    computerId: 'e2e-computer',
+    name: 'E2E computer',
+  })
+  const { messageId } = pending.find(message => message.content === question)!
+  const act = (data: object) => postJson<{ claimToken: string }>(request, `${COMPUTER}/requests/${messageId}`, { computerId: 'e2e-computer', ...data })
+
+  const { claimToken } = await act({ action: 'claim' })
+  // By its event, or by the 20-second refresh where the test server has no Redis.
+  await expect(status).toHaveText('Working on your computer…', { timeout: 30_000 })
+  await shot(page, testInfo, 'messages-working')
+
+  const second = await request.post(`${COMPUTER}/requests/${messageId}`, { data: { action: 'claim', computerId: 'another' } })
+  expect(second.status()).toBe(409)
+
+  const answer = `Two things are due today. ${messageId}`
+  await act({ action: 'reply', claimToken, content: answer })
+  await act({ action: 'reply', claimToken, content: answer })
+  await expect(status).toHaveCount(0, { timeout: 30_000 })
+  await page.reload()
+  await expect(page.getByText(answer)).toHaveCount(1)
+  await shot(page, testInfo, 'messages-answered')
+})

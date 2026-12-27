@@ -46,12 +46,19 @@ const log = createLogger('chat.mention-dispatch')
 /** `@[Display Name](user-id)` — the markup the composer emits on both clients. */
 const MENTION_PATTERN = /@\[([^\]]+)\]\(([^)]+)\)/g
 
+/** The user ids a message mentions, in order, without repeats. */
+export function mentionedUserIds(content: string | null | undefined): string[] {
+  return [...new Set([...(content || '').matchAll(MENTION_PATTERN)].map(match => match[2]))]
+}
+
 export interface MentionDispatchArgs {
   content: string | null | undefined
   channelId: string
   messageId: string
   senderId: string
   senderName: string
+  /** Agents the sender's own computer answers as (ADEV-1284); they are not told as well. */
+  handledAgentIds?: readonly string[]
 }
 
 export interface MentionDispatchResult {
@@ -65,21 +72,13 @@ export async function dispatchChatMentions(
   const { content, channelId, messageId, senderId, senderName } = args
   let agentMentioned = false
 
-  const mentionedIds = new Set<string>()
-  let match: RegExpExecArray | null
-  const pattern = new RegExp(MENTION_PATTERN.source, 'g')
-
-  while ((match = pattern.exec(content || '')) !== null) {
-    const id = match[2]
-    // Mentioning yourself notifies nobody. Deduped as well, so `@[X] @[X]`
-    // sends one push rather than two.
-    if (id !== senderId) mentionedIds.add(id)
-  }
-
-  if (mentionedIds.size === 0) return { agentMentioned }
+  // Mentioning yourself notifies nobody. Deduped as well, so `@[X] @[X]`
+  // sends one push rather than two.
+  const mentionedIds = mentionedUserIds(content).filter(id => id !== senderId)
+  if (mentionedIds.length === 0) return { agentMentioned }
 
   const users = await prisma.user.findMany({
-    where: { id: { in: [...mentionedIds] } },
+    where: { id: { in: mentionedIds } },
     select: { id: true, isAIAgent: true, email: true },
   })
 
@@ -95,6 +94,7 @@ export async function dispatchChatMentions(
       // Astrid is handled by the caller (legacy) or by the client (iOS) — see
       // the header. Only EXTERNAL agents are dispatched here.
       if (user.email === ASTRID_EMAIL) continue
+      if (args.handledAgentIds?.includes(user.id)) continue
 
       await broadcastToUsers([user.id], {
         type: 'chat_mention',

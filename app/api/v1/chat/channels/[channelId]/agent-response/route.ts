@@ -19,6 +19,7 @@ import { broadcastToUsers } from '@/lib/sse-utils'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
 import { AIAssistantSettingsSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
 import { ON_DEVICE_MODEL_IDS } from '@/lib/ai/agent-config'
+import { ownComputerAnswers } from '@/lib/messages-choice'
 
 type RouteContext = { params: Promise<{ channelId: string }> }
 
@@ -44,6 +45,11 @@ export const POST = withAuth<RouteContext>(
     )
     if (!settings.defaultAgentId || !(ON_DEVICE_MODEL_IDS as readonly string[]).includes(settings.defaultAgentId)) {
       return NextResponse.json({ error: 'On-device model not configured' }, { status: 403 })
+    }
+
+    // "I run it": their computer answers, so an older app must not as well (ADEV-1284).
+    if (await ownComputerAnswers(auth.userId)) {
+      return NextResponse.json({ error: 'Your own computer answers Messages' }, { status: 409 })
     }
 
     // Verify channel access

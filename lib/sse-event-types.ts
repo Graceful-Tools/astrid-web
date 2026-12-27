@@ -42,6 +42,7 @@ export const SSE_EVENTS = {
   chat_message_updated: 'Chat message edited',
   chat_message_deleted: 'Chat message removed',
   chat_mention: 'Recipient was @-mentioned in a chat message',
+  chat_computer_updated: 'A message the recipient sent is waiting for, being worked by, or answered by their own computer',
 
   // AI agents
   agent_typing_start: 'AI agent began processing (show typing indicator)',
