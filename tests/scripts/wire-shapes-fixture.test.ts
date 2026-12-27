@@ -63,10 +63,9 @@ const V1_LIST_KEYS = [
   'recentlyCompletedWindow', 'showSubtasks', 'agentClaimRequired', 'backend', 'remote', 'supports', 'iteration',
   'createdAt', 'updatedAt',
 ] as const satisfies ReadonlyArray<keyof V1List>
-// `boardStates` is sent only for a public list on a board, which the fixture has none of until
-// astrid-core decodes the key (ADEV-1335); tests/lib/public-board-states-adev-1334.test.ts holds it.
-type SentOnlyWhenPublic = 'boardStates'
-const _exhaustive: Exclude<keyof V1List, (typeof V1_LIST_KEYS)[number] | SentOnlyWhenPublic> extends never ? true : never = true
+// Sent only for a public list on a board, so absent from the other list surfaces (ADEV-1348).
+const V1_PUBLIC_BOARD_LIST_KEYS = [...V1_LIST_KEYS, 'boardStates'] as const satisfies ReadonlyArray<keyof V1List>
+const _exhaustive: Exclude<keyof V1List, (typeof V1_PUBLIC_BOARD_LIST_KEYS)[number]> extends never ? true : never = true
 void _exhaustive
 
 describe('AWTD-1263: the v1 wire-shape fixture', () => {
@@ -77,7 +76,7 @@ describe('AWTD-1263: the v1 wire-shape fixture', () => {
     expect(listRoute).toContain('meta: v1TaskPageMeta(')
 
     const driver = read('scripts/contract-fixtures/drivers/wire-shapes.mjs')
-    for (const fn of ['v1TaskListSelect', 'shapeV1ListPageTask', 'v1TaskPageMeta', 'V1_TASK_READ_INCLUDE', 'shapeV1Task', 'V1_LIST_READ_INCLUDE', 'shapeV1List']) {
+    for (const fn of ['v1TaskListSelect', 'shapeV1ListPageTask', 'v1TaskPageMeta', 'V1_TASK_READ_INCLUDE', 'shapeV1Task', 'V1_LIST_READ_INCLUDE', 'shapeV1List', 'boardStatesFrom']) {
       expect(driver, fn).toContain(fn)
     }
     expect(read('scripts/export-contract-fixtures.ts')).toContain("'wire-shapes.json'")
@@ -92,6 +91,16 @@ describe('AWTD-1263: the v1 wire-shape fixture', () => {
   it('carries every V1List key on both list surfaces', () => {
     expect(Object.keys(surface('list.read').list).sort()).toEqual([...V1_LIST_KEYS].sort())
     expect(Object.keys(surface('list.event').v1List).sort()).toEqual([...V1_LIST_KEYS].sort())
+  })
+
+  it('ADEV-1348: carries boardStates on a public list on a board, as role, name and order alone', () => {
+    const list = surface('list.read.publicBoard').list
+    expect(Object.keys(list).sort()).toEqual([...V1_PUBLIC_BOARD_LIST_KEYS].sort())
+    expect(list.privacy).toBe('PUBLIC')
+    expect(list.boardStates).toEqual([
+      { role: 'doing', name: 'In progress', order: 0 },
+      { role: 'custom-review', name: 'Review', order: 1 },
+    ])
   })
 
   it('exercises absent vs null: remote, syncState, fields and nextOccurrenceId', () => {
