@@ -703,9 +703,11 @@ environment is production; a deployment with `REDIS_URL` and no Upstash
 variables uses a standard Redis client. A partner on self-hosted Redis
 configures it, they do not fork it.
 
+**Realtime delivery: also swappable, chosen per deployment by `REALTIME_BUS`.** See
+[Instant messages and live updates](#instant-messages-and-live-updates).
+
 | Thing | Why it is frozen |
 |---|---|
-| Upstash REST for SSE cross-instance events (`lib/sse-utils.ts`) | The only one of the Redis call sites that is Upstash-only, and deliberately: SSE fan-out runs in serverless functions that hold no connection pool, so it needs a client that works over plain HTTP per invocation. A standard Redis socket client there would open a connection per request. Without Upstash, events are kept in memory, which is complete on a single self-hosted server and partial across several replicas (SELF_HOSTING.md, *More than one app replica*). |
 | `web-push` (`lib/push-notification-service.ts`) | Not a vendor. Web Push is the **browser standard** (RFC 8030 / VAPID), and `web-push` is the library that speaks it. The push service is chosen by the user's browser, not by us, so there is nothing here for a partner to swap — only their own `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` / `VAPID_SUBJECT` to set. |
 
 ### The MCP server name is NOT frozen (task 979e1325)
@@ -863,6 +865,8 @@ own team (AWTD-1280):
 
    Everything else is optional: sign-in providers, email, push, storage. `npm run
    check:env` lists the full registry.
+   For messages that arrive at once, also set up Redis:
+   [Instant messages and live updates](#instant-messages-and-live-updates).
 4. **If they deploy with `production-deployment.yml`:** set the repository secrets
    `VERCEL_TOKEN`, `VERCEL_ORG_ID`, `VERCEL_PROJECT_ID`, `DATABASE_URL` and
    `DATABASE_URL_DIRECT`. Set the **repository variable** `PRODUCTION_URL` to their
@@ -879,6 +883,41 @@ own team (AWTD-1280):
    instead, change the owner in those gates and set the repository variable
    `ASTRID_API_URL` to your origin, plus `FIXALL_CLAIM_BOARD_IDS` on the deployment.
    Unset, a non-Astrid brand has no claimable boards.
+
+### Instant messages and live updates
+
+How fast a message or change reaches a person's other devices, and other people, depends
+on the Redis behind the deployment (ADEV-1293). This is server environment, set in the
+host's settings or secret manager. **Never put it in the brand profile**: `REDIS_URL`
+contains a password.
+
+| Deployment | Set | What people get |
+|---|---|---|
+| Docker, Azure, Kubernetes | `REALTIME_BUS=redis` and `REDIS_URL` | Instant, for everyone. The compose file and the Azure template set both |
+| Vercel with Upstash | `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` | Up to about 15 seconds between server instances |
+| Vercel with Upstash, instant | The two above, plus `REDIS_URL`, plus the **Instant updates** feature | Instant for the people you choose; the 15-second check stays as the fallback |
+| No Redis | Nothing | Live on a single server only. Several instances do not see each other's events |
+
+**Turning it on with Upstash**
+
+1. Copy the TCP address (`rediss://…`) of the **same** Upstash database the REST variables
+   name, and set it as `REDIS_URL` for Production. A different database, or an address that
+   is not `redis://` or `rediss://`, is ignored with a `[realtime]` error in the server log.
+2. Redeploy, so the running server reads it.
+3. As an admin, open **Admin → Features → Instant updates**. It starts off. Choose
+   **Selected users** and list email addresses under Include (each needs an account
+   already), or choose a percentage or everyone. Exclude wins over all of them.
+
+The setting follows the person **receiving** an update. Turning it off stops new pushes
+within 30 seconds and loses nothing. The page does not warn when `REDIS_URL` is missing:
+the feature can be on while updates still take up to 15 seconds.
+
+Each server instance with someone connected holds one Redis connection, so check the
+Upstash plan's connection limit first.
+
+With `REALTIME_BUS=redis` the feature has no effect: everyone already has instant
+delivery. That setting without `REDIS_URL` stops the server from starting. For several
+replicas, see [Self-hosting](./deployment/SELF_HOSTING.md#your-own-database-kubernetes-and-other-platforms).
 
 ### A GitHub Projects partner
 
