@@ -1,0 +1,31 @@
+"use client"
+
+import React from "react"
+import { Button } from "@/components/ui/button"
+import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
+import { useFirstLoad } from "@/hooks/use-first-load"
+import { useTranslations } from "@/lib/i18n/client"
+
+/**
+ * What an empty list or project draws until the first load has succeeded (ADEV-1328): loading,
+ * then, if it failed, that the tasks couldn't be loaded, with Retry. After that, its children.
+ */
+export function FirstLoadGate({ children }: { children: React.ReactNode }) {
+  const { phase, retry } = useFirstLoad()
+  const { t } = useTranslations()
+  if (phase === "ready") return <>{children}</>
+  if (phase === "loading") {
+    return (
+      <div role="status" aria-label={t("messages.loading")} className="flex w-full items-center justify-center py-12">
+        {/* The text's ink: the border colour is the page's own on the default theme, so it cannot be seen there. */}
+        <div className="h-6 w-6 animate-spin rounded-full border-2 theme-text-primary border-current border-t-transparent" />
+      </div>
+    )
+  }
+  return (
+    <AstridEmptyState
+      messageKey="emptyState.loadFailed"
+      action={<Button type="button" size="sm" variant="outline" onClick={retry}>{t("actions.retry")}</Button>}
+    />
+  )
+}

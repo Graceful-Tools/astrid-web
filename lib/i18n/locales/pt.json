@@ -855,6 +855,7 @@
     }
   },
   "emptyState": {
+    "loadFailed": "Não consegui carregar suas tarefas. Verifique sua conexão e tente novamente.",
     "featured": "Esta lista está vazia! Copie para torná-la sua e comece a adicionar tarefas.",
     "today": "Nada agendado para hoje! Aproveite o tempo livre ou adicione algo novo.",
     "myTasks": "Você está em dia! Nenhuma tarefa atribuída no momento. Hora de relaxar!",

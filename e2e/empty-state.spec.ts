@@ -74,6 +74,29 @@ test.describe('Empty list state (AWTD-1419)', () => {
     }
   })
 
+  test('a first load that fails says so, and Retry loads the tasks (ADEV-1328)', async ({ browser }) => {
+    // The service worker fetches past page.route, so an outage can only be faked without it.
+    const viewer = await browser.newContext({ storageState: '.auth/viewer.json', serviceWorkers: 'block' })
+    try {
+      const page = await viewer.newPage()
+      const tasksRead = /\/api\/v1\/tasks(\?|$)/
+      await page.route(tasksRead, (route) => route.abort())
+      await gotoWithRetry(page, '/')
+      await expect(emptyState(page)).toContainText("I couldn't load your tasks. Check your connection and try again.")
+      await expect(emptyState(page)).not.toContainText('all caught up')
+
+      const retry = emptyState(page).getByRole('button', { name: 'Retry' })
+      await retry.click()
+      await expect(emptyState(page)).toContainText("I couldn't load your tasks.")
+
+      await page.unroute(tasksRead)
+      await retry.click()
+      await expect(emptyState(page)).toContainText("You're all caught up!")
+    } finally {
+      await viewer.close()
+    }
+  })
+
   test.describe('on a phone', () => {
     test.use({ viewport: { width: 375, height: 667 } })
 

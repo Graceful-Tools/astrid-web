@@ -855,6 +855,7 @@
     }
   },
   "emptyState": {
+    "loadFailed": "Ich konnte deine Aufgaben nicht laden. Prüfe deine Verbindung und versuche es erneut.",
     "featured": "Diese Liste ist gerade leer! Kopiere sie, um sie zu deiner eigenen zu machen und beginne Aufgaben hinzuzufügen.",
     "today": "Nichts für heute geplant! Genieße die freie Zeit oder füge etwas Neues hinzu.",
     "myTasks": "Du bist auf dem neuesten Stand! Keine Aufgaben zugewiesen. Zeit zum Entspannen!",

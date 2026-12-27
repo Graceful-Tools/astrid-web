@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { taskFromCreatedEvent, taskFromUpdateEvent } from "./sse-task-update"
 import { useToast } from "@/hooks/use-toast"
+import { setFirstLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
 import { useTranslations } from "@/lib/i18n/client"
 import { fillMessage } from "@/components/shared/RichMessage"
 import { useTaskSSEEvents, useSSESubscription } from "@/hooks/use-sse-subscription"
@@ -165,6 +166,16 @@ export function useTaskListState({
   const tRef = useRef(t)
   useEffect(() => { tRef.current = t })
 
+  // Has a load, or saved data, filled this account's screen since the app opened? Until one has,
+  // an empty screen says loading or couldn't-load, never "all caught up" (ADEV-1328).
+  const hasLoadedRef = useRef(false)
+  const loadedAccountRef = useRef<string | null>(null)
+  const retryFirstLoad = useRef(() => { void loadDataRef.current?.() })
+  const reportFirstLoad = useCallback((phase: FirstLoadPhase) => {
+    if (phase === 'ready') hasLoadedRef.current = true
+    setFirstLoad(hasLoadedRef.current ? 'ready' : phase, retryFirstLoad.current)
+  }, [])
+
   // One scheduler for the whole hook, kept for the life of the mount. It
   // reaches loadData through the ref, so it never has to be rebuilt when
   // loadData is (task ed1d85ba).
@@ -190,11 +201,13 @@ export function useTaskListState({
     // concurrent one racing the first over the same sync cursors. The handlers
     // this replaced took the same precaution by seeding lastFetchTime up front.
     refreshSchedulerRef.current?.notifyRan()
+    reportFirstLoad('loading')
     try {
       // Paint from IndexedDB first. The offline layer and DataSyncManager
       // already keep this populated; the render path simply never read it, so
       // every visit waited on a full download (~1.9 MB of tasks in production).
       const seeded = await seedFromCache()
+      if (seeded.tasksKnown) reportFirstLoad('ready')
       if (seeded.hasData) {
         setTasks(prev => (prev.length > 0 ? prev : seeded.tasks))
         setLists(prev => (prev.length > 0 ? prev : seeded.lists))
@@ -259,6 +272,7 @@ export function useTaskListState({
 
       setPublicTasks(publicTasksArray)
       setPublicLists(publicListsData.lists || [])
+      reportFirstLoad('ready')
 
       // Preload user avatars for fast rendering
       const allUsers: Array<{ image?: string | null }> = []
@@ -276,6 +290,7 @@ export function useTaskListState({
 
     } catch (error) {
       console.error("[useTaskListState] Error loading data:", error)
+      reportFirstLoad('failed')
       toast({
         title: tRef.current('messages.error'),
         description: tRef.current('messages.loadDataFailed'),
@@ -290,7 +305,7 @@ export function useTaskListState({
       // an alt-tab seconds after the page loads from paying for a second one.
       refreshSchedulerRef.current?.notifyRan()
     }
-  }, [toast])
+  }, [toast, reportFirstLoad])
 
   // Read the viewed foreign list by `?listId=` on open and after every
   // reconcile (AWTD-1451). A response for a list no longer selected is dropped.
@@ -358,6 +373,8 @@ export function useTaskListState({
   // round trips (task ed1d85ba).
   useEffect(() => {
     if (currentUserId) {
+      if (loadedAccountRef.current !== currentUserId) hasLoadedRef.current = false
+      loadedAccountRef.current = currentUserId
       loadData()
     }
   }, [currentUserId, loadData])

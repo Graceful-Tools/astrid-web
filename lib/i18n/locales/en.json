@@ -855,6 +855,7 @@
     }
   },
   "emptyState": {
+    "loadFailed": "I couldn't load your tasks. Check your connection and try again.",
     "featured": "This list is empty right now! Copy it to make it your own and start adding tasks.",
     "today": "Nothing scheduled for today! Enjoy the free time, or add something new.",
     "myTasks": "You're all caught up! No tasks assigned to you right now. Time to relax!",

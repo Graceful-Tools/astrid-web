@@ -855,6 +855,7 @@
     }
   },
   "emptyState": {
+    "loadFailed": "Non sono riuscito a caricare le tue attività. Controlla la connessione e riprova.",
     "featured": "Questa lista è vuota al momento! Copiala per farla tua e inizia ad aggiungere attività.",
     "today": "Niente in programma per oggi! Goditi il tempo libero o aggiungi qualcosa di nuovo.",
     "myTasks": "Sei in pari! Nessuna attività assegnata al momento. È ora di rilassarsi!",

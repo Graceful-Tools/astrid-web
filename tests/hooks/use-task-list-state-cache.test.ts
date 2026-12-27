@@ -62,6 +62,20 @@ describe('first paint comes from IndexedDB, not the network', () => {
     expect(seeded.hasData).toBe(false)
   })
 
+  it('knows the tasks when it holds some or a task sync has finished, not from lists alone (ADEV-1328)', async () => {
+    getLists.mockResolvedValue([{ id: 'l1' }])
+    expect(await seedFromCache()).toMatchObject({ hasData: true, tasksKnown: false })
+
+    getCursor.mockResolvedValue({ entity: 'task', cursor: '2026-12-27T12:00:00.000Z', lastSync: 0 })
+    expect((await seedFromCache()).tasksKnown).toBe(true)
+
+    getCursor.mockRejectedValue(new Error('boom'))
+    expect(await seedFromCache()).toMatchObject({ hasData: true, tasksKnown: false })
+
+    getTasks.mockResolvedValue([{ id: 't1' }])
+    expect((await seedFromCache()).tasksKnown).toBe(true)
+  })
+
   it('never throws when IndexedDB is unavailable', async () => {
     // Private browsing, quota errors, blocked upgrades — a cache failure must
     // degrade to a normal network load, not break the app.

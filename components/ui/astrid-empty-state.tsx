@@ -17,6 +17,8 @@ interface AstridEmptyStateProps {
   message?: string
   /** A second, quieter line under the message (the message panel's "Start the conversation!"). */
   hint?: string
+  /** A button under the message, in the bubble (Retry, when the tasks couldn't be loaded). */
+  action?: React.ReactNode
   /**
    * A richer picture of the character to show instead, once it has loaded: a board column's
    * empathy frame (ADEV-144). Until then, and if it fails, the brand icon stays.
@@ -44,6 +46,7 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
   className = '',
   message: messageOverride,
   hint,
+  action,
   characterSrc,
   badge,
   artClassName = 'empty-state-art',
@@ -105,6 +108,7 @@ export const AstridEmptyState = memo<AstridEmptyStateProps>(({
               {message}
             </p>
             {hint && <p className="mt-1 text-sm theme-text-muted" data-testid="empty-state-hint">{hint}</p>}
+            {action && <div className="mt-3">{action}</div>}
           </div>
         </div>
       </div>

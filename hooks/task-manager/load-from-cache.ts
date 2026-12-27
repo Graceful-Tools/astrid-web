@@ -21,6 +21,12 @@ export interface SeededData {
   lists: TaskList[]
   /** True when the cache had something worth painting. */
   hasData: boolean
+  /**
+   * True when the cache can say what this account's tasks are, "none" included: it holds some, or
+   * a task sync has finished. Lists alone do not say it, their sync can work while tasks' fails
+   * (ADEV-1328).
+   */
+  tasksKnown?: boolean
 }
 
 /**
@@ -40,6 +46,8 @@ export async function seedFromCache(): Promise<SeededData> {
       tasks: safeTasks,
       lists: safeLists,
       hasData: safeTasks.length > 0 || safeLists.length > 0,
+      tasksKnown: safeTasks.length > 0
+        || Boolean(await OfflineSyncCursorOperations.getCursor('task').catch(() => undefined)),
     }
   } catch {
     return { tasks: [], lists: [], hasData: false }
