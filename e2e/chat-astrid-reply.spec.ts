@@ -72,7 +72,7 @@ test('Messages that could not be opened say so, and Retry opens them (ADEV-1343)
   await expect(page.getByText('Failed to load chat')).toBeVisible()
 
   await page.unroute(isChannelLookup)
-  await page.getByRole('button', { name: 'Retry' }).click()
+  await page.getByRole('button', { name: 'Retry', exact: true }).click()
   await expect(panel(page)).toBeVisible()
   await expect(page.getByText('Failed to load chat')).toHaveCount(0)
 })
