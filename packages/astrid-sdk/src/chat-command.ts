@@ -12,6 +12,7 @@ import type { AstridClient } from './client.js'
 import { isKeyRefused, runChat } from './chat.js'
 import { claudeEnv, startClaude as startInstalledClaude, type ChatPermissions, type StartClaude } from './chat-claude.js'
 import { ChatService, type Exec } from './chat-service.js'
+import { limitToThisUser, WindowsChatService } from './chat-service-windows.js'
 import { ChatStore, defaultChatDir } from './chat-store.js'
 import { deriveWorkerIdentity } from './worker-identity.js'
 
@@ -72,16 +73,18 @@ function untilStopped(): AbortSignal {
 
 /** Resolves to the exit code: 0 done or running, 3 not running (`--status`), 1 error. */
 export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, connect: (env: Env) => AstridClient): Promise<number> {
-  const mac = (io.platform ?? process.platform) === 'darwin'
+  const platform = io.platform ?? process.platform
   const fail = (line: string) => { io.stderr(`CHAT: ${line}`); return 1 }
   // AbortSignal.any, which the runner stops on, is Node 20.3 and later.
   if (typeof AbortSignal.any !== 'function') return fail('needs Node 20.3 or later')
 
-  const store = new ChatStore(defaultChatDir(io.env, io.platform))
-  const service = new ChatService(io.env, io.exec)
+  const store = new ChatStore(defaultChatDir(io.env, platform))
+  const service = platform === 'darwin' ? new ChatService(io.env, io.exec)
+    : platform === 'win32' ? new WindowsChatService(store.dir, io.env, io.exec)
+      : null
 
   if (args.action === 'status') {
-    if (!mac) return fail('--status is for the Mac sign-in service. Here, chat runs only while its command does.')
+    if (!service) return fail('--status is for starting at sign-in, on a Mac or Windows. Here, chat runs only while its command does.')
     const status = service.status()
     io.stdout({
       running: `Running. It starts by itself when you sign in. Log: ${service.log}`,
@@ -91,14 +94,19 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
     return status === 'running' ? 0 : 3
   }
   if (args.action === 'uninstall') {
-    if (mac) service.uninstall()
+    const stopped = service?.uninstall() ?? true
     store.forgetKey()
+    if (!stopped) return fail('It no longer starts when you sign in, and the saved Astrid key is gone, but it may still be running. Sign out of this computer to stop it.')
     io.stdout('Stopped. It no longer starts when you sign in, and the saved Astrid key is gone from this computer.')
     return 0
   }
 
   const permissions = permissionsFrom(args)
   if (typeof permissions === 'string') return fail(permissions)
+  // Before anything secret is written there. Other systems do this with the file's own mode.
+  if (platform === 'win32' && !limitToThisUser(store.dir, io.env, io.exec)) {
+    return fail(`Could not make ${store.dir} private to you, so nothing was saved there`)
+  }
   const startClaude = io.startClaude ?? startInstalledClaude
   const probe = await startClaude(['--version'], { cwd: store.workspace, env: claudeEnv(io.env), input: '' }).finished
   if (probe.notFound) return fail('Claude Code is not installed on this computer. Install it, sign in, then run this again.')
@@ -133,13 +141,14 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
   if (typed || args.action === 'install') store.saveKey(withOrigin(key))
 
   if (args.action === 'install') {
-    if (mac) {
+    if (service) {
+      const [system, computer] = platform === 'darwin' ? ['macOS', 'Mac'] : ['Windows', 'PC']
       const folderArgs = permissions.folder ? ['--folder', permissions.folder, ...(permissions.commands ? ['--allow-commands'] : [])] : []
-      if (!service.install(folderArgs)) return fail(`macOS did not start it. The setup is in ${service.plist}`)
-      io.stdout(`Done. This Mac now answers your Messages, and starts again when you sign in.\nLog: ${service.log}\nTo stop: astrid-agent chat --uninstall`)
+      if (!service.install(folderArgs)) return fail(`${system} did not start it. The setup is in ${service.setup}`)
+      io.stdout(`Done. This ${computer} now answers your Messages, and starts again when you sign in.\nLog: ${service.log}\nTo stop: astrid-agent chat --uninstall`)
       return 0
     }
-    io.stdout('Your key is saved. Starting by itself at sign-in works only on a Mac for now, so leave this window open.')
+    io.stdout('Your key is saved. Starting by itself at sign-in works only on a Mac or Windows for now, so leave this window open.')
   }
 
   try {

@@ -35,7 +35,7 @@ export interface RunOptions {
   leaseSeconds?: number
   /** Worker id sent on claim and heartbeat (ADEV-448). */
   workerId?: string
-  /** How often to renew the lease. Defaults to a third of the lease. */
+  /** How often to renew the lease, unless the server asks for sooner. Defaults to a third of the lease. */
   heartbeatMs?: number
   /**
    * Claim through `claim-fixall` (ADEV-86): the route client credentials can use, as
@@ -154,6 +154,8 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
   }
 
   let claimed: string | null = null
+  /** How soon the server wants the next heartbeat: set while a comment waits (ADEV-1311). */
+  let renewSeconds: number | undefined
   for (const id of candidates) {
     if (options.fixall) {
       const origin = workerIdentityFields(deriveWorkerIdentity(deps.env))
@@ -168,7 +170,7 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
       ...(options.leaseSeconds ? { leaseSeconds: options.leaseSeconds } : {}),
       ...(options.workerId ? { workerId: options.workerId } : {}),
     })
-    if (result.outcome === 'claimed') { claimed = id; break }
+    if (result.outcome === 'claimed') { claimed = id; renewSeconds = result.renewSeconds; break }
     // A lost race is ordinary: try the next task. Anything else is not.
     if (result.outcome === 'conflict' || result.outcome === 'already_yours' || result.outcome === 'not_ready') {
       log(`CLAIM_CONFLICT ${id}: ${result.outcome}`)
@@ -212,8 +214,18 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
 
   let lost = false
   const leaseSeconds = options.leaseSeconds ?? DEFAULT_LEASE_SECONDS
-  // A fixall claim has no lease to renew; a heartbeat would answer "not yours" and stop the harness.
-  const timer = options.fixall ? undefined : setInterval(() => {
+  const slowMs = options.heartbeatMs ?? Math.floor((leaseSeconds * 1000) / 3)
+  let timer: ReturnType<typeof setInterval> | undefined
+  let paceMs = 0
+  let ended = false
+  const pace = () => {
+    const wanted = renewSeconds ? Math.min(slowMs, renewSeconds * 1000) : slowMs
+    if (ended || wanted === paceMs) return
+    clearInterval(timer)
+    paceMs = wanted
+    timer = setInterval(beat, wanted)
+  }
+  const beat = () => {
     // A session that has done nothing for a whole lease is hung: let the lease expire.
     if (running.lastActivityAt && Date.now() - running.lastActivityAt() > leaseSeconds * 1000) {
       log(`HEARTBEAT_SKIPPED ${taskId}: no ${options.harness} activity within the lease`)
@@ -225,7 +237,11 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
       ...(options.workerId ? { workerId: options.workerId } : {}),
     })
       .then(result => {
-        if (result.outcome === 'renewed') return
+        if (result.outcome === 'renewed') {
+          renewSeconds = result.renewSeconds
+          pace()
+          return
+        }
         // The claim is gone: another worker may hold the task, so stop working for it.
         lost = true
         log(`HEARTBEAT_LOST ${taskId}: ${result.outcome}`)
@@ -233,13 +249,16 @@ export async function runAgent(options: RunOptions, deps: RunDeps): Promise<RunO
       })
       // A failed heartbeat is not a lost claim; the next tick tries again.
       .catch(error => log(`HEARTBEAT ${taskId}: ${error instanceof Error ? error.message : String(error)}`))
-  }, options.heartbeatMs ?? Math.floor((leaseSeconds * 1000) / 3))
+  }
+  // A fixall claim has no lease to renew; a heartbeat would answer "not yours" and stop the harness.
+  if (!options.fixall) pace()
 
   let code: number | null
   try {
     code = await running.exited
   } finally {
-    if (timer) clearInterval(timer)
+    ended = true
+    clearInterval(timer)
   }
 
   if (lost) return { kind: 'lost', taskId }

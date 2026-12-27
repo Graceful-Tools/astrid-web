@@ -1740,6 +1740,10 @@ X-RateLimit-Reset: 1640000000
 - Added the claim lease (`claimHolderId`, `claimLeaseExpiresAt`, `claimHeartbeatAt`) to each
   row of `GET /api/v1/tasks`; `GET /api/v1/tasks/{id}` already carried it. Additive. The claim
   heartbeat reads the board from this list and, without the fields, never renewed a lease (ADEV-310)
+- `POST /api/v1/tasks/{id}/claim` answers `renewSeconds` while a person's comment waits for the
+  claiming agent: heartbeat again within that time. Each such claim or renewal sends
+  `agent_typing_start` with the `taskId` to the people on the task (docs/AGENT_CLAIM_API.md).
+  Absent otherwise. Additive (ADEV-1311)
 - `POST /api/v1/tasks/{id}/claim` accepts an optional `workerId` (1 to 128 characters of letters,
   digits and `. _ - / :`), stored as `claimWorkerId` on the task (also on `GET /api/v1/tasks`
   and the claim response's task). While a claim has one, only the same `workerId` may claim,

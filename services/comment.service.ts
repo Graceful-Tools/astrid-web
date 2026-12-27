@@ -32,6 +32,7 @@ import { hasCapability } from '@/lib/brand/capabilities'
 import { createLogger } from '@/lib/logger'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { applyCommentActorRule, commentAudience } from '@/lib/comment-permissions'
+import { stopWorkingOnComment } from '@/lib/agent-comment-working'
 import { getListMemberIds } from '@/lib/list-member-utils'
 import { createCommentIdempotently, associateFileWithComment } from '@/lib/comments/create-comment'
 import { dispatchPostCommentSideEffects } from '@/lib/comments/post-comment-side-effects'
@@ -373,6 +374,8 @@ async function runSideEffects(
       select: { id: true, name: true, email: true, isAIAgent: true },
     })
     if (!commenter) return
+    // The agent holding the task has answered (ADEV-1311). Never throws.
+    if (commenter.isAIAgent && task.assigneeId === commenter.id) await stopWorkingOnComment(task.id, commenter.id)
 
     await dispatchPostCommentSideEffects({
       comment: { id: comment.id, content: comment.content },

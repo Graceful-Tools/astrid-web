@@ -21,6 +21,9 @@
  * ADEV-691: pass `--claims-file <path>` (default ASTRID_FIXALL_CLAIMS_FILE, which
  * claim-fixall-task.ts appends to) so it renews only this session's own claims, re-read each
  * tick. A --loop with no --until-pid stops after --max-hours (default 4).
+ *
+ * ADEV-1311: between ticks, the sidecar looks every 20 seconds for a new line in the claims file
+ * and renews only the tasks where the server says a person's comment waits for the agent.
  */
 import { existsSync, readFileSync } from 'node:fs'
 import { loadScriptEnv } from './lib/load-env'
@@ -34,6 +37,28 @@ loadScriptEnv()
 function flag(name: string): string | undefined {
   const i = process.argv.indexOf(name)
   return i === -1 ? undefined : process.argv[i + 1]
+}
+
+/** With a claims file, only this session's claims (ADEV-691); a missing file means none yet. */
+function readOwnClaims(): string[] | undefined {
+  const file = flag('--claims-file') ?? process.env.ASTRID_FIXALL_CLAIMS_FILE?.trim() ?? undefined
+  if (!file) return undefined
+  return existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(line => line.trim()) : []
+}
+
+/** What the last tick left for the quick step: how to renew, and whose comment waits (ADEV-1311). */
+let renew: ((id: string) => Promise<void>) | undefined
+const awaited = new Set<string>()
+let claimsSeen = 0
+
+/**
+ * Between ticks: a new claim of this session gets a tick now, and a task where a person's comment
+ * waits is renewed, because their apps show the agent working only while it renews. No board read.
+ */
+async function quick(): Promise<boolean> {
+  if ((readOwnClaims()?.length ?? 0) > claimsSeen) return true
+  for (const id of [...awaited]) await renew?.(id)
+  return false
 }
 
 async function tick(runStartedAt: Date): Promise<void> {
@@ -55,21 +80,25 @@ async function tick(runStartedAt: Date): Promise<void> {
     console.error(`HEARTBEAT: could not resolve the ${mailbox} agent`)
     return
   }
+  // Read before the board, so a claim made in between is new to the next quick step.
+  const ownClaims = readOwnClaims()
   // A failed board read throws (`HTTP <n> from /api/v1/tasks`) and main() prints it.
   const { tasks } = await client.getBoardTasks({ listId, limit: 500 })
   const board = tasks as HeldClaimTask[]
   // The worker id this run claimed under (ADEV-448); none, and claims carrying one are skipped.
   const workerId = flag('--worker') ?? process.env.ASTRID_WORKER_ID?.trim() ?? undefined
-  // ADEV-691: with a claims file, only this session's claims; a missing file means none yet.
-  const claimsFile = flag('--claims-file') ?? process.env.ASTRID_FIXALL_CLAIMS_FILE?.trim() ?? undefined
-  const ownClaims = claimsFile ? (existsSync(claimsFile) ? readFileSync(claimsFile, 'utf8').split('\n') : []) : undefined
   const ids = claimsToRenew(board, { agentId, runStartedAt, now: new Date(), workerId, ownClaims })
   // One line when there is nothing to do, so a silent no-op shows in the log (ADEV-310).
   if (ids.length === 0) console.log(nothingToRenewLine(board, agentId))
-  for (const id of ids) {
+  claimsSeen = ownClaims?.length ?? 0
+  awaited.clear()
+  renew = async id => {
     const result = await client.heartbeatTask(id, { agentMailbox: mailbox, ...(workerId ? { workerId } : {}) })
+    if (result.outcome === 'renewed' && result.renewSeconds) awaited.add(id)
+    else awaited.delete(id)
     console.log(`HEARTBEAT: ${id} → HTTP ${result.status}`)
   }
+  for (const id of ids) await renew(id)
 }
 
 async function main(): Promise<void> {
@@ -91,7 +120,7 @@ async function main(): Promise<void> {
   }
   if (untilPid === undefined) console.log(`HEARTBEAT: no --until-pid, so this sidecar stops after ${maxHours}h`)
   await runHeartbeatLoop({
-    tick: () => tick(runStartedAt), intervalSeconds: interval, untilPid,
+    tick: () => tick(runStartedAt), quick, intervalSeconds: interval, untilPid,
     ...(maxHours !== undefined ? { maxSeconds: maxHours * 3600 } : {}),
   })
 }

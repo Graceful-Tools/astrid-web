@@ -115,7 +115,8 @@ One call for a whole run: reads the queue, claims the first task a peer has not
 taken, starts the harness with the task as its prompt (preceded by the task's list instructions
 and project goals from the queue, each already wrapped as untrusted guidance by the server; with
 `--task` the queue is not read, so neither is included), renews the claim lease
-every third of the lease while it works, and, if the harness fails, comments the
+every third of the lease while it works (every 20 seconds while a person's comment on the
+task waits for the agent, so their apps show it working), and, if the harness fails, comments the
 reason and releases the claim so the next run can take the task.
 
 `--harness` is a setting (default `claude`): `claude -p`, `codex exec`,
@@ -159,7 +160,7 @@ Prints `{ mode, queued, attention, snapshot }` as JSON.
 ### `astrid-agent chat`
 
 ```bash
-astrid-agent chat --install                                  # Mac: start now and at every sign-in
+astrid-agent chat --install                                  # Mac, Windows: start now and at every sign-in
 astrid-agent chat --status | --uninstall
 astrid-agent chat [--folder <path> [--allow-commands]]       # run in this window
 ```
@@ -181,9 +182,11 @@ command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
   it run commands, which can reach **beyond** that folder, including the saved key.
   Text other people wrote in your lists can influence it, so allow commands only if
   you trust everyone in them. Anything else is denied, and the reply says so.
-- **On Windows and Linux**, leave the window open; starting at sign-in is Mac only for now.
+- **Starting at sign-in** works on a Mac and on Windows, where it needs no administrator
+  rights and leaves no window open. On Linux, leave the window open.
 
-`--status` exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`.
+`--status` exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`
+on a Mac and `%LOCALAPPDATA%\Astrid\chat\astrid-chat.log` on Windows.
 
 ### Example: a GitHub Actions gate
 

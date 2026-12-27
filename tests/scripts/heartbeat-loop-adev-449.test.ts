@@ -27,3 +27,38 @@ describe('heartbeat sidecar loop (ADEV-449)', () => {
     err.mockRestore()
   })
 })
+
+describe('heartbeat sidecar between ticks (ADEV-1311)', () => {
+  it('runs the quick step every 20 seconds and keeps the slow tick at its interval', async () => {
+    let clock = 0
+    const ticksAt: number[] = []
+    const quickAt: number[] = []
+    await runHeartbeatLoop({
+      tick: async () => { ticksAt.push(clock) },
+      quick: async () => { quickAt.push(clock); return false },
+      sleep: async ms => { clock += ms / 1000 },
+      intervalSeconds: 60, maxTicks: 2,
+    })
+    expect(ticksAt).toEqual([0, 60])
+    expect(quickAt).toEqual([20, 40])
+  })
+
+  it('ticks early when the quick step asks, as when this session has just claimed', async () => {
+    let clock = 0
+    const ticksAt: number[] = []
+    await runHeartbeatLoop({
+      tick: async () => { ticksAt.push(clock) },
+      quick: async () => true,
+      sleep: async ms => { clock += ms / 1000 },
+      intervalSeconds: 300, maxTicks: 2,
+    })
+    expect(ticksAt).toEqual([0, 20])
+  })
+
+  it('stops between ticks once the watched process is gone', async () => {
+    const quick = vi.fn().mockResolvedValue(false)
+    const alive = vi.fn().mockReturnValueOnce(true).mockReturnValue(false)
+    expect(await runHeartbeatLoop({ tick: async () => {}, quick, alive, sleep: async () => {}, untilPid: 7 })).toBe(1)
+    expect(quick).not.toHaveBeenCalled()
+  })
+})

@@ -10,6 +10,8 @@
  */
 
 import { spawn } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import { dirname, isAbsolute, join } from 'node:path'
 
 type Env = Record<string, string | undefined>
 
@@ -80,8 +82,41 @@ export function claudeEnv(env: Env): Env {
   return Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('ASTRID_')))
 }
 
+/** PATH, which Windows usually spells `Path`. */
+export function envPath(env: Env): string {
+  return env.PATH ?? Object.entries(env).find(([name]) => name.toUpperCase() === 'PATH')?.[1] ?? ''
+}
+
+/** The program an npm `.cmd` file starts, or null when there is no such file or program. */
+function programBehind(shim: string): string | null {
+  if (!existsSync(shim)) return null
+  const target = /"%(?:dp0%|~dp0)\\?([^"%]+\.(?:exe|[cm]?js))"\s+%\*/i.exec(readFileSync(shim, 'utf8'))?.[1]
+  const file = target && join(dirname(shim), ...target.split('\\'))
+  return file && existsSync(file) ? file : null
+}
+
+/**
+ * How to start Claude Code without a shell, or null when it is not on PATH. Windows needs help
+ * (ADEV-1308): npm installs a `claude.cmd`, which only a shell can run, and a bare `claude` would
+ * be looked for in the working folder first, which other people's files may be in.
+ */
+export function claudeCommand(env: Env, platform: NodeJS.Platform = process.platform): string[] | null {
+  if (platform !== 'win32') return ['claude']
+  for (const entry of envPath(env).split(';')) {
+    const dir = entry.trim().replace(/^"|"$/g, '')
+    if (!isAbsolute(dir)) continue
+    const program = join(dir, 'claude.exe')
+    if (existsSync(program)) return [program]
+    const behind = programBehind(join(dir, 'claude.cmd'))
+    if (behind) return /\.exe$/i.test(behind) ? [behind] : [process.execPath, behind]
+  }
+  return null
+}
+
 export const startClaude: StartClaude = (args, { cwd, env, input }) => {
-  const child = spawn('claude', args, { cwd, env: env as NodeJS.ProcessEnv, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+  const command = claudeCommand(env)
+  if (!command) return { finished: Promise.resolve({ code: null, stdout: '', stderr: '', notFound: true }), kill: () => undefined }
+  const child = spawn(command[0], [...command.slice(1), ...args], { cwd, env: env as NodeJS.ProcessEnv, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
   let stdout = ''
   let stderr = ''
   child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk })

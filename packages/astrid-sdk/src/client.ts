@@ -202,7 +202,11 @@ export class AstridClient {
     })
     if (body && typeof body === 'object' && 'outcome' in body && typeof body.outcome === 'string' && CLAIM_OUTCOMES.has(body.outcome)) {
       const task = 'task' in body ? (body.task as ClaimResult['task']) : null
-      return { status, outcome: body.outcome as ClaimOutcome, task: task ?? null }
+      const renew = 'renewSeconds' in body ? Number(body.renewSeconds) : NaN
+      return {
+        status, outcome: body.outcome as ClaimOutcome, task: task ?? null,
+        ...(renew > 0 ? { renewSeconds: renew } : {}),
+      }
     }
     // The route is absent on this server (or an older one still gates it).
     if ([404, 405, 501].includes(status)) return { status, outcome: 'unavailable', task: null }

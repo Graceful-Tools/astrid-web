@@ -54,6 +54,11 @@ export function parseClaimOrigin(body: Record<string, unknown>): ClaimOrigin {
   }
 }
 
+const CLAIM_ORIGIN_PREFIX = 'Picked up on '
+
+/** Is this the comment a claim leaves, rather than something the agent said? */
+export const isClaimOriginComment = (content: string): boolean => content.startsWith(CLAIM_ORIGIN_PREFIX)
+
 /**
  * The claim comment, e.g. "Picked up on cloud · run 4775 · slot 2 (https://github.com/…/runs/4775)".
  * Null when the claim named neither a device nor a session: there is nothing to say.
@@ -62,5 +67,5 @@ export function claimOriginComment(origin: ClaimOrigin): string | null {
   const where = [parseClaimLabel(origin.device), parseClaimLabel(origin.session)].filter(Boolean).join(' · ')
   if (!where) return null
   const url = parseSessionUrl(origin.sessionUrl)
-  return `Picked up on ${where}${url ? ` (${url})` : ''}.`
+  return `${CLAIM_ORIGIN_PREFIX}${where}${url ? ` (${url})` : ''}.`
 }

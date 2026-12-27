@@ -25,6 +25,7 @@ vi.mock('@/hooks/use-sse-subscription', () => ({
 import { ChatMessageList } from '@/components/chat/ChatMessageList'
 import { MessagesRunner } from '@/components/Settings/MessagesRunner'
 import { useChatComputer } from '@/hooks/use-chat-computer'
+import sdk from '@/packages/astrid-sdk/package.json'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
 let modes: Record<string, string>
@@ -65,7 +66,9 @@ describe("the choice on Astrid's row", () => {
     const steps = screen.getByTestId('messages-computer-steps').querySelectorAll('li')
     expect(steps.length).toBeLessThanOrEqual(3)
     // The command asks for a key, so the step that shows it also makes one (ADEV-1285).
-    expect(steps[1]).toHaveTextContent(/astrid-agent chat --install/)
+    // ADEV-1308: the space before `astrid-agent` was lost once, and the version must be the one we publish.
+    const [major, minor] = sdk.version.split('.')
+    expect(steps[1]).toHaveTextContent(`npx --yes --package=@gracefultools/astrid-sdk@${major}.${minor} astrid-agent chat --install`)
     expect(steps[1].querySelector('button')).toHaveTextContent(/Create credentials/)
     expect(steps[steps.length - 1].querySelector('button')).toHaveTextContent('Test')
     await waitFor(() => expect(screen.getByRole('radio', { name: 'I run it' })).toBeEnabled())
