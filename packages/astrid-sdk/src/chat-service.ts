@@ -25,7 +25,8 @@ const xml = (text: string) =>
 
 export function chatServicePlist(options: { args: string[]; path: string; log: string }): string {
   // Through npx, so it survives a cleared npx cache; through env, so a Node upgrade does not break it.
-  const command = ['/usr/bin/env', 'npx', '--yes', '--package=@gracefultools/astrid-sdk@1', 'astrid-agent', 'chat', ...options.args]
+  // 1.1 is the first version with `chat`; a plain @1 lets npx reuse an older copy it already has.
+  const command = ['/usr/bin/env', 'npx', '--yes', '--package=@gracefultools/astrid-sdk@1.1', 'astrid-agent', 'chat', ...options.args]
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">

@@ -335,6 +335,10 @@ describe('setting it up (ADEV-1285)', () => {
     expect(statSync(key).mode & 0o077).toBe(0)
     const plist = readFileSync(join(home, 'Library', 'LaunchAgents', 'cc.astrid.chat.plist'), 'utf8')
     expect(plist).toContain('/opt/bin:/usr/bin')
+    // The published version must be one the command asks for, or npx finds nothing to run.
+    const { version } = JSON.parse(readFileSync(join(__dirname, '..', 'package.json'), 'utf8'))
+    const wanted = /astrid-sdk@([\d.]+)</.exec(plist)![1]
+    expect(`${version}.`.startsWith(`${wanted}.`)).toBe(true)
     expect(plist + run.lines.join()).not.toContain('hush')
 
     const status = helper(fakeAstrid(), fakeClaude(), ['--status'], io)
