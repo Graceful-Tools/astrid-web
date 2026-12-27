@@ -154,8 +154,8 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   green checks, a merge commit pinned to the head). Then it completes every task whose PR is
   merged at its recorded head, a PR a person merged included, and comments the merge sha.
   A live core handoff whose PR is `CONFLICTING`, or whose required checks finished red, goes
-  back to Ready under the same rework comment as a web PR (ADEV-741); a job cancelled with no
-  runner is not red (core's `rerun-unacquired.yml` re-runs it). To stop core PRs colliding in
+  back to Ready under the same rework comment as a web PR (ADEV-741); a job cancelled
+  less than 30 minutes ago is not red yet, since core's `rerun-unacquired.yml` may re-run it (ADEV-1345). To stop core PRs colliding in
   `docs/CONTRACTS.md` (recorded choice): a core PR's section names its task (`ADEV-nnn`) and
   does not claim the next D-number; a `merge=union` attribute is a later core change.
   **Nothing waits on the schedule** (ADEV-265). GitHub fires the `:17/:47` cron about every
