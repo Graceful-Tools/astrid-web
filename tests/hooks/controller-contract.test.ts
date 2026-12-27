@@ -26,7 +26,6 @@ const EXPECTED_CONTROLLER_KEYS = [
   // Data state
   'tasks',
   'lists',
-  'publicTasks',
   'publicLists',
   'collaborativePublicLists',
   'suggestedPublicLists',
@@ -84,7 +83,6 @@ const EXPECTED_CONTROLLER_KEYS = [
   'setSelectedListId',
   'setTasks',
   'setLists',
-  'setPublicTasks',
   'setLoading',
   'setSelectedTaskId',
   'setIsTaskPaneClosing',

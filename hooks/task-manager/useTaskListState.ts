@@ -74,7 +74,6 @@ export interface UseTaskListStateReturn {
   // State
   tasks: Task[]
   lists: TaskList[]
-  publicTasks: Task[]
   publicLists: TaskList[]
   collaborativePublicLists: TaskList[]
   suggestedPublicLists: TaskList[]
@@ -83,7 +82,6 @@ export interface UseTaskListStateReturn {
   // State setters
   setTasks: React.Dispatch<React.SetStateAction<Task[]>>
   setLists: React.Dispatch<React.SetStateAction<TaskList[]>>
-  setPublicTasks: React.Dispatch<React.SetStateAction<Task[]>>
   setLoading: React.Dispatch<React.SetStateAction<boolean>>
 
   // Methods
@@ -107,7 +105,6 @@ export function useTaskListState({
   // Core state
   const [tasks, setTasks] = useState<Task[]>([])
   const [lists, setLists] = useState<TaskList[]>([])
-  const [publicTasks, setPublicTasks] = useState<Task[]>([])
   const [publicLists, setPublicLists] = useState<TaskList[]>([])
   const [loading, setLoading] = useState(true)
   // Bumped when a loadData finishes. The viewed foreign list is re-read after
@@ -238,20 +235,15 @@ export function useTaskListState({
       //
       // apiGet is threaded in rather than bypassed: it carries the offline
       // handling and cache invalidation that a bare fetch would drop.
-      const [syncPayload, publicTasksResponse, publicListsResponse] = await Promise.all([
+      const [syncPayload, publicListsResponse] = await Promise.all([
         fetchSyncPayload({ fetchImpl: ((url: string) => apiGet(String(url))) as unknown as typeof fetch }),
-        apiGet("/api/v1/public/tasks"),
         apiGet("/api/v1/public/lists?limit=10"),
       ])
 
-      const [publicTasksData, publicListsData] = await Promise.all([
-        publicTasksResponse.json(),
-        publicListsResponse.json(),
-      ])
+      const publicListsData = await publicListsResponse.json()
 
       const tasksArray = syncPayload.tasks as Task[]
       const listsArray = syncPayload.lists as TaskList[]
-      const publicTasksArray = Array.isArray(publicTasksData) ? publicTasksData : (publicTasksData?.tasks || [])
 
       // A full response IS the truth; a delta is a patch. Conflating them would
       // wipe every task the delta did not mention (see merge-tasks.ts).
@@ -275,7 +267,6 @@ export function useTaskListState({
         deletedIds: deletedListIds,
       }))
 
-      setPublicTasks(publicTasksArray)
       setPublicLists(publicListsData.lists || [])
       reportFirstLoad('ready')
 
@@ -661,7 +652,6 @@ export function useTaskListState({
     // State
     tasks,
     lists,
-    publicTasks,
     publicLists,
     collaborativePublicLists,
     suggestedPublicLists,
@@ -670,7 +660,6 @@ export function useTaskListState({
     // State setters
     setTasks,
     setLists,
-    setPublicTasks,
     setLoading,
 
     // Methods

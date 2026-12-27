@@ -5,7 +5,7 @@ import { ListGlyph } from "@/components/list-glyph"
 import { TaskLeadingControl } from "@/components/task-leading-control"
 import { PublicTaskCopyButton } from "@/components/public-task-copy-button"
 import { shouldHideTaskWhen } from "@/lib/public-list-utils"
-import { isCopyOnlyTask } from "@/lib/copy-only-task"
+import { browserComposerCore, browserCoreRules } from "@/lib/core-rules/browser"
 import { formatDateForDisplay } from "@/lib/date-utils"
 import { agentClaimLiveness } from "@/lib/agent-claim-liveness"
 import { isCanceled } from "@/lib/closed-reason"
@@ -15,6 +15,17 @@ import { boardStatusClass, boardStatusNameKey, type TaskBoardStatus } from "@/li
 import { formatClockTime } from "@/lib/i18n/date-format"
 import type { Task, TaskList } from "@/types/task"
 import { Tag } from "lucide-react"
+
+/**
+ * Does the row offer Copy instead of its status control (ADEV-1337)? astrid-core's `copyOnly`: the
+ * task is in a public list this person may not edit. Owners, admins and members keep the control,
+ * as on iOS. False when core cannot answer or nobody is signed in: the server decides. The question
+ * is built in the lazily loaded adapter, to keep it off the first load.
+ */
+function isCopyOnlyTask(task: Task, userId?: string | null, openList?: TaskList | null): boolean {
+  const door = browserCoreRules()
+  return Boolean(userId && door && browserComposerCore()?.askCopyOnlyThroughCore(door.runJson, task, userId, openList))
+}
 
 /** A row shows this many chips, then "+N" (ADEV-835, audit L10). */
 const ROW_CHIP_LIMIT = 2

@@ -538,7 +538,6 @@ export function MainContent({
             {selectedListId && !["my-tasks", "today", "not-in-list", "public", "assigned"].includes(selectedListId) && (
               (() => {
                 const currentList = lists.find(list => list.id === selectedListId) || listMetadata || {}
-                if (!currentList) return null
 
                 return (
                   <div className={`desktop-list-header-row desktop-list-header-card flex items-center justify-start ${listTitleRowBottomMarginClass({ boardMode: Boolean(hasProjectBoard && taskViewMode === 'board') })}`}>
@@ -609,7 +608,7 @@ export function MainContent({
               variant="desktop"
               selectedListId={selectedListId}
               lists={lists}
-              listMetadata={listMetadata ?? {}}
+              listMetadata={listMetadata}
               currentUser={effectiveSession?.user}
               availableUsers={availableUsers}
               showSettingsPopover={showSettingsPopover}
@@ -862,7 +861,7 @@ export function MainContent({
               variant="mobile"
               selectedListId={selectedListId}
               lists={lists}
-              listMetadata={listMetadata ?? {}}
+              listMetadata={listMetadata}
               currentUser={effectiveSession?.user}
               availableUsers={availableUsers}
               showSettingsPopover={showSettingsPopover}

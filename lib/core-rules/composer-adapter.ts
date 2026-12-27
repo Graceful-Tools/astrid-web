@@ -4,7 +4,7 @@
  * smart-parse adapter, so the list shape it builds costs the first load nothing. The callers are
  * in lib/composer-core.ts.
  */
-import type { TaskList } from '@/types/task'
+import type { Task, TaskList } from '@/types/task'
 import { coreAccessListFor } from './list-permissions-decider'
 
 export type CoreComposerSurface = 'list' | 'boardColumn' | 'project' | 'projectBoardColumn' | 'share' | 'globalEntry'
@@ -84,28 +84,21 @@ export function askComposerThroughCore(runJson: RunJson, question: ComposerQuest
   return isComposer(value) ? value : null
 }
 
-/** Core's `copyOnly` (ADEV-1337): may this person only copy the task? Null when core cannot answer. */
-export function askCopyOnlyThroughCore(
-  runJson: RunJson,
-  task: { id: string; creatorId?: string | null },
-  lists: TaskList[],
-  userId: string,
-): boolean | null {
-  try {
-    const reply = JSON.parse(
-      runJson(
-        JSON.stringify({
-          kind: 'copyOnly',
-          task: { id: task.id, listIds: lists.map(list => list.id), ...(task.creatorId ? { creatorId: task.creatorId } : {}) },
-          lists: lists.map(composerListFor),
-          userId,
-        }),
-      ),
-    ) as { ok?: boolean; value?: unknown }
-    return reply.ok === true && typeof reply.value === 'boolean' ? reply.value : null
-  } catch {
-    return null
-  }
+/**
+ * Core's `copyOnly` (ADEV-1337): may this person only copy the task? `openList` is the list on
+ * screen. It stands in for the task's own copy of that list, which the task list API sends without
+ * `privacy`, so on its own it never reads as public. False when core cannot answer.
+ */
+export function askCopyOnlyThroughCore(runJson: RunJson, task: Task, userId: string, openList?: TaskList | null): boolean {
+  const lists = (task.lists ?? []).filter(Boolean).map(list => (list.id === openList?.id ? openList : list))
+  // A task in no public list is never copy-only, so most rows never ask.
+  if (!lists.some(list => list.privacy === 'PUBLIC')) return false
+  return run<boolean>(runJson, {
+    kind: 'copyOnly',
+    task: { id: task.id, listIds: lists.map(list => list.id), ...(task.creatorId ? { creatorId: task.creatorId } : {}) },
+    lists: lists.map(composerListFor),
+    userId,
+  }) === true
 }
 
 export function askNewTaskDefaultsThroughCore(

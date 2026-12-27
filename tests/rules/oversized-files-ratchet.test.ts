@@ -48,7 +48,8 @@ const BUDGETS: Record<string, number> = {
   // create entry points take — declared inline and identically, twice — became
   // hooks/task-manager/create-task-options.ts, so the next field is added once.
   // 1543 → 1539: opening a linked task moved to hooks/task-manager/useOpenLinkedTask.ts (ADEV-1322).
-  'hooks/useTaskManagerController.ts': 1539,
+  // 1539 → 1537: the public tasks nothing read are no longer fetched or passed on (ADEV-1337).
+  'hooks/useTaskManagerController.ts': 1537,
   // 1585 → 1591: AWTD-877 made someone else's task open the options sheet on
   // every surface, and this panel is one of the three that owns a sheet. Six
   // lines — the predicate, the import, and two props — with the rule itself in
@@ -106,7 +107,7 @@ const BUDGETS: Record<string, number> = {
   // 996 → 990: the board no longer renders TaskDetail itself (AITD-679), so its
   // delete and local-update props stopped passing through here.
   // ADEV-911: an unused Radix Popover import removed.
-  'components/TaskManager/MainContent/MainContent.tsx': 899,
+  'components/TaskManager/MainContent/MainContent.tsx': 898,
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
   // through the comment service (spec §5.2 step 4).
