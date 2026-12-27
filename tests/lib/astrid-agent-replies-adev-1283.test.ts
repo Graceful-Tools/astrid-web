@@ -210,6 +210,12 @@ describe('ADEV-1283: deleting asks the person first', () => {
     expect(deletes()).toHaveLength(1)
   })
 
+  // Clients take the mentions out of the question, so the words cannot say it (ADEV-1296).
+  it('asks for the @mention again where she was reached by one', async () => {
+    await askToDelete({ mentioned: true })
+    expect(replies()[0]).toContain(`**@${BRAND.agentIdentityName} yes**`)
+  })
+
   it.each(['no', 'yes but not that one', 'what is due today?'])('anything else ("%s") cancels it', async answer => {
     await askToDelete()
     modelTurns = [say('OK')]

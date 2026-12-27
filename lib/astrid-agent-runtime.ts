@@ -11,7 +11,6 @@ import { BRAND } from '@/lib/brand/config'
 import { prisma } from '@/lib/prisma'
 import { getAIServiceCredential, getPreferredAIService } from '@/lib/api-key-cache'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
-import { mentionedUserIds } from '@/lib/chat-mentions'
 import { createLogger } from '@/lib/logger'
 import { postCommentAs } from '@/services/post-comment-as'
 import { startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
@@ -303,7 +302,7 @@ const unknownFailure = (place: ReplyPlace, locale: string) =>
 export async function processAstridMessage(params: AstridHandoffPayload): Promise<void> {
   const { userMessage, userId, userName, channelId, listId, replyClientRequestId, locale = 'en' } = params
   // Someone who had to name her to reach her here has to name her again to answer.
-  const needsMention = listId !== null || mentionedUserIds(userMessage).length > 0
+  const needsMention = listId !== null || params.mentioned === true
   const place: ReplyPlace = { userId, scope: 'channel', scopeId: channelId, needsMention }
 
   // Resolve Astrid user and recipients up front for typing indicator

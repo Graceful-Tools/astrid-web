@@ -112,7 +112,8 @@ const BUDGETS: Record<string, number> = {
   // 797 → 545: ADEV-1283 moved the api_request tool and the provider loops to
   // lib/astrid-agent/, which paid for failure replies and the delete question.
   // 531: the reply takes the job's payload type instead of restating it (ADEV-1290).
-  'lib/astrid-agent-runtime.ts': 531,
+  // 530: the handoff says whether she was mentioned (ADEV-1296).
+  'lib/astrid-agent-runtime.ts': 530,
 
   // Six more the threshold found that the filing did not list. Recording them
   // is not endorsing them — it is the difference between seven watched files
