@@ -544,6 +544,13 @@ project the list enters or leaves**. A refusal is 403 with `code`
 leaves); an unknown destination is 404. Re-sending the project the list is already in is a
 no-op that asks nothing. Tasks move with the list; no data is rewritten.
 
+### GET|PUT `/api/v1/lists/{id}` — `boardStates`
+Optional: `[{ role, name, order }]`, the board's custom columns and any renamed defaults, in order
+(ADEV-1334). Sent only for a **public** list that is on a board, so a reader outside the project
+can draw the same columns as a member; `[]` means the board has none of its own. Absent otherwise.
+Nothing else about the project is sent. A client that has the project from `GET /api/v1/projects`
+uses its `customStates` instead. The live `v1List` carries it too.
+
 ### POST `/api/v1/lists` — `projectId`
 Optional. Creates the list **in** that project in the same write (no create-then-PUT). The
 caller must be the project's owner, admin or member, else 403 `PROJECT_CREATE_FORBIDDEN`;

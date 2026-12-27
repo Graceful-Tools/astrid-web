@@ -268,7 +268,7 @@ export interface TaskManagerViewModel {
   activePanel: 'tasks' | 'chat'
   setActivePanel: (panel: 'tasks' | 'chat') => void
   chatChannelId: string | null
-  chatChannelLoading?: boolean
+  chatChannelState?: React.ComponentProps<typeof LazyChatPanel>['channelState']
   chatListMembers: User[]
   chatListId?: string | null
 
@@ -440,7 +440,7 @@ const TaskManagerView = memo(function TaskManagerView({
   activePanel,
   setActivePanel,
   chatChannelId,
-  chatChannelLoading,
+  chatChannelState,
   chatListMembers,
   chatListId,
   setLayoutBoardMode,
@@ -748,7 +748,7 @@ const TaskManagerView = memo(function TaskManagerView({
           isTaskDragActive={Boolean(activeDragTaskId)}
           onHamburgerDragHover={handleHamburgerDragHover}
           activePanel={activePanel}
-          onToggleActivePanel={isMobile ? setActivePanel : undefined}
+          onToggleActivePanel={isMobile && layout.chatAvailable ?setActivePanel : undefined}
           hasProjectBoard={hasProjectBoard}
           taskViewMode={taskViewMode}
           onTaskViewModeChange={setTaskViewMode}
@@ -787,7 +787,7 @@ const TaskManagerView = memo(function TaskManagerView({
               tasks={finalFilteredTasks}
               selectedListId={selectedListId}
               listId={chatListId}
-              isLoading={chatChannelLoading}
+              channelState={chatChannelState}
               className="h-full"
             />
           </div>
@@ -886,7 +886,7 @@ const TaskManagerView = memo(function TaskManagerView({
               tasks={finalFilteredTasks}
               selectedListId={selectedListId}
               listId={chatListId}
-              isLoading={chatChannelLoading}
+              channelState={chatChannelState}
               className="h-full"
             />
           </DesktopChatPane>

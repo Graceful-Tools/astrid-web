@@ -28,6 +28,7 @@ import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
 import { normalizeAgentEnabledConfig } from "@/lib/resolve-default-agent"
+import { hydratePublicBoardStates } from "@/lib/lists/public-board-states"
 import { shapeV1List, V1_LIST_READ_INCLUDE } from "@/lib/lists/v1-list-shape"
 import { loadListBackendInfo } from "@/lib/backends/list-wire"
 import { audienceForList, recordDeletion } from "@/lib/deletion-log"
@@ -90,6 +91,7 @@ export const GET = withAuth<RouteContext>(
     }
 
     const defaultAssignees = await resolveDefaultAssignees([list])
+    await hydratePublicBoardStates(list)
 
     return NextResponse.json(
       {
@@ -391,6 +393,7 @@ export const PUT = withAuth<RouteContext>(
     }
 
     const defaultAssignees = await resolveDefaultAssignees([list])
+    await hydratePublicBoardStates(list)
 
     return NextResponse.json(
       {

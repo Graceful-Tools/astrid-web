@@ -22,23 +22,31 @@
  * change it deliberately rather than relying on which one this returns.
  */
 
-import { useEffect, useState } from 'react'
-import { __clearLoadedProjectsCache, loadProjectsOnce, subscribeLoadedProjects } from '@/lib/client-projects'
+import { useEffect, useState, useSyncExternalStore } from 'react'
+import { __clearLoadedProjectsCache, loadProjectsOnce, subscribeLoadedProjects, type ClientProject } from '@/lib/client-projects'
+import { __clearListBoardStates, listBoardStates, subscribeListBoardStates } from '@/lib/list-board-states'
 
 /** Cached across mounts: switching boards must not refetch every time. */
 const cache = new Map<string, unknown>()
 const inflight = new Map<string, Promise<unknown>>()
 
+/** The states of the reader's own project; undefined when it is not theirs. */
+function ownStates(projects: ClientProject[], projectId: string): unknown {
+  const project = projects.find(candidate => candidate.id === projectId)
+  return project && (project.customStates ?? [])
+}
+
 async function fetchCustomStates(projectId: string): Promise<unknown> {
   // The same read the row pills and the task-id links use: one request per page (AWTD-1582).
-  const projects = await loadProjectsOnce()
-  return projects.find(project => project.id === projectId)?.customStates ?? []
+  return ownStates(await loadProjectsOnce(), projectId)
 }
 
 export function useProjectCustomStates(projectId: string | null | undefined): unknown {
   const [states, setStates] = useState<unknown>(() =>
     projectId ? cache.get(projectId) : undefined,
   )
+  // Someone outside the project is never sent it; a public list brings its columns (ADEV-1334).
+  const fromList = useSyncExternalStore(subscribeListBoardStates, () => listBoardStates(projectId), () => undefined)
 
   useEffect(() => {
     if (!projectId) {
@@ -50,7 +58,7 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
     // A column added or renamed after this loaded (ADEV-530): the shared projects cache announces
     // it, and this hook's own copy follows.
     const unsubscribe = subscribeLoadedProjects(projects => {
-      const next = projects.find(project => project.id === projectId)?.customStates ?? []
+      const next = ownStates(projects, projectId)
       cache.set(projectId, next)
       if (active) setStates(next)
     })
@@ -85,7 +93,7 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
     return stop
   }, [projectId])
 
-  return states
+  return states ?? fromList
 }
 
 /** Test seam: the module-level cache would otherwise leak between cases. */
@@ -93,4 +101,5 @@ export function __clearProjectCustomStatesCache() {
   cache.clear()
   inflight.clear()
   __clearLoadedProjectsCache()
+  __clearListBoardStates()
 }

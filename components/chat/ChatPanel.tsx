@@ -4,6 +4,7 @@ import { useTranslations } from '@/lib/i18n/client'
 import React, { useCallback, useState } from 'react'
 import { ChatMessageList } from './ChatMessageList'
 import { ChatInput } from './ChatInput'
+import type { ListChatChannelState } from '@/hooks/use-list-chat-channel'
 import { useChatChannel } from '@/hooks/use-chat-channel'
 import { useAgentTyping } from '@/hooks/use-agent-typing'
 import { useChatComputer } from '@/hooks/use-chat-computer'
@@ -21,7 +22,8 @@ interface ChatPanelProps {
   selectedListId?: string
   /** The actual list ID for this chat (used for file upload context) */
   listId?: string | null
-  isLoading?: boolean
+  /** How asking for the channel went: a failure is said, not spun on (ADEV-1341). */
+  channelState?: ListChatChannelState
   className?: string
 }
 
@@ -33,7 +35,7 @@ export const ChatPanel = React.memo(function ChatPanel({
   tasks = [],
   selectedListId,
   listId,
-  isLoading: externalLoading,
+  channelState = 'ready',
   className = '',
 }: ChatPanelProps) {
   const { t } = useTranslations()
@@ -66,7 +68,8 @@ export const ChatPanel = React.memo(function ChatPanel({
   // Task ids in chat autolink; in a list's chat #N means its project (AWTD-1017).
   const identifiers = useIdentifierLinkContext(listId ? [listId] : [])
 
-  if (externalLoading || (!channelId && !error)) {
+  const failed = Boolean(error) || channelState === 'failed'
+  if (channelState === 'loading' || (!channelId && !failed)) {
     return (
       <div className={`flex flex-col h-full items-center justify-center ${className}`}>
         <Loader2 className="w-5 h-5 animate-spin theme-text-muted" />
@@ -74,7 +77,7 @@ export const ChatPanel = React.memo(function ChatPanel({
     )
   }
 
-  if (error) {
+  if (failed) {
     return (
       <div className={`flex flex-col h-full items-center justify-center ${className}`}>
         <p className="text-sm text-danger">{t('chat.loadFailed')}</p>

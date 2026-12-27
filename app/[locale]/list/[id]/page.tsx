@@ -3,6 +3,7 @@
 export const dynamic = 'force-dynamic'
 
 import { useParams, useRouter } from "next/navigation"
+import { shareListBoardStates } from '@/lib/list-board-states'
 import { unwrapList } from '@/lib/v1-response'
 import { useEffect, useState } from "react"
 import { useSession } from "next-auth/react"
@@ -53,8 +54,9 @@ export default function ListPage() {
         // (userCanRequestListChatChannel returns true for a null list), so the
         // rules were skipped rather than applied for any list reached by direct
         // link and not already loaded. (Task 72717eff.)
-        const data = await response.json()
-        setListData(unwrapList(data))
+        const list = unwrapList(await response.json())
+        shareListBoardStates(list)
+        setListData(list)
       } catch (err) {
         if (!navigator.onLine) {
           log.info('Offline: list not refreshed, using cached data')

@@ -1,4 +1,5 @@
 import { useMemo } from 'react'
+import { useListChatAvailable } from '@/hooks/list-chat-available-context'
 import { useBoardFitsBesideChat } from './useBoardFitsBesideChat'
 
 /**
@@ -41,6 +42,8 @@ export interface TaskManagerLayoutRouterInput {
  * TaskManagerView's render so the view becomes "render what the router says".
  */
 export interface TaskManagerLayoutDecisions {
+  /** The open list has messages for this person; without them nothing offers any (ADEV-1341). */
+  chatAvailable: boolean
   /** Sidebar is overlaid as an iOS-style drawer rather than docked. */
   isIOSDrawer: boolean
   /** Which surface fills the main content column. */
@@ -98,6 +101,8 @@ export function useTaskManagerLayoutRouter(
   const measuredBoardFits = useBoardFitsBesideChat()
   const boardFitsBesideChat = boardFitsOverride ?? measuredBoardFits
 
+  const chatAvailable = useListChatAvailable()
+
   return useMemo(() => {
     // The board takes the phone's drawer-and-swap layout only ON the phone.
     // On 2/3-column it keeps the desktop frame, as on Mac (AWTD-1178).
@@ -105,16 +110,17 @@ export function useTaskManagerLayoutRouter(
 
     const mainSurface: TaskManagerMainSurface = isSettingsActive
       ? 'settings'
-      : activePanel === 'chat' && isMobile && !isSearchActive
+      : activePanel === 'chat' && chatAvailable && isMobile && !isSearchActive
         ? 'mobileChat'
         : 'content'
 
     return {
+      chatAvailable,
       isIOSDrawer,
       mainSurface,
       showSettingsSecondPane: isSettingsActive && (is3Column || is2Column),
       showDesktopChatPanel:
-        (is3Column || is2Column) && hasUser && !isSettingsActive && (!isBoardMode || boardFitsBesideChat),
+        chatAvailable && (is3Column || is2Column) && hasUser && !isSettingsActive && (!isBoardMode || boardFitsBesideChat),
       showDesktopSettingsDetailPane:
         !is1Column && (Boolean(settingsSubPage) || isSettingsPaneClosing) && isSettingsActive,
       showDesktopTaskPane:
@@ -159,5 +165,6 @@ export function useTaskManagerLayoutRouter(
     isTaskPaneClosing,
     isMobileTaskDetailClosing,
     boardFitsBesideChat,
+    chatAvailable,
   ])
 }
