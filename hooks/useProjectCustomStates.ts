@@ -23,7 +23,7 @@
  */
 
 import { useEffect, useState } from 'react'
-import { __clearLoadedProjectsCache, loadProjectsOnce, subscribeLoadedProjects } from '@/lib/client-projects'
+import { __clearLoadedProjectsCache, boardStatesFor, loadProjectsOnce, subscribeLoadedProjects } from '@/lib/client-projects'
 
 /** Cached across mounts: switching boards must not refetch every time. */
 const cache = new Map<string, unknown>()
@@ -31,13 +31,13 @@ const inflight = new Map<string, Promise<unknown>>()
 
 async function fetchCustomStates(projectId: string): Promise<unknown> {
   // The same read the row pills and the task-id links use: one request per page (AWTD-1582).
-  const projects = await loadProjectsOnce()
-  return projects.find(project => project.id === projectId)?.customStates ?? []
+  // A project that is not the reader's answers with what its public list brought (ADEV-1334).
+  return boardStatesFor(projectId, await loadProjectsOnce()) ?? []
 }
 
 export function useProjectCustomStates(projectId: string | null | undefined): unknown {
   const [states, setStates] = useState<unknown>(() =>
-    projectId ? cache.get(projectId) : undefined,
+    projectId ? cache.get(projectId) ?? boardStatesFor(projectId) : undefined,
   )
 
   useEffect(() => {
@@ -50,7 +50,7 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
     // A column added or renamed after this loaded (ADEV-530): the shared projects cache announces
     // it, and this hook's own copy follows.
     const unsubscribe = subscribeLoadedProjects(projects => {
-      const next = projects.find(project => project.id === projectId)?.customStates ?? []
+      const next = boardStatesFor(projectId, projects) ?? []
       cache.set(projectId, next)
       if (active) setStates(next)
     })
@@ -78,8 +78,8 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
       })
       .catch(() => {
         // A failed read must not blank the board's custom columns. Staying
-        // undefined keeps the legacy list-backed rendering.
-        if (active) setStates(undefined)
+        // undefined keeps the legacy list-backed rendering. A public list's own copy still stands.
+        if (active) setStates(boardStatesFor(projectId))
       })
 
     return stop

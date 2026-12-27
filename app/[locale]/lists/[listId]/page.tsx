@@ -4,6 +4,7 @@ export const dynamic = 'force-dynamic'
 
 import { useParams, useRouter, useSearchParams } from "next/navigation"
 import { useEffect, useRef, useState } from "react"
+import { shareListBoardStates } from "@/lib/client-projects"
 import { unwrapList } from "@/lib/v1-response"
 import { useSession } from "next-auth/react"
 import { AuthenticatedApp } from "@/components/authenticated-app"
@@ -72,7 +73,9 @@ export default function ListsPage() {
 
         // GET /api/v1/lists/:id returns { list, meta }. TaskManager compares
         // listMetadata.id, so the envelope matched nothing (AWTD-1426).
-        setListData(unwrapList(await response.json()))
+        const list = unwrapList(await response.json())
+        shareListBoardStates(list)
+        setListData(list)
       } catch (err) {
         if (!navigator.onLine) {
           log.info('Offline: list not refreshed, using cached data')
