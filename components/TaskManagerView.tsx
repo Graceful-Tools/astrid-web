@@ -1,6 +1,5 @@
 "use client"
 
-import { SettingsSecondPane } from "./TaskManager/SettingsSecondPane"
 import { CopyListButton } from "./TaskManager/CopyListButton"
 import { SkipToContentLink } from "./TaskManager/SkipToContentLink"
 import React, { memo } from "react"
@@ -30,6 +29,7 @@ import {
   LazyPublicListsBrowser,
   LazySettingsDetailPanel,
   LazySettingsPanel,
+  LazySettingsSecondPane,
   LazyTaskDetail,
 } from "./TaskManager/lazy-panels"
 import { useOpenBoardOnListChoice } from "@/hooks/task-manager/useOpenBoardOnListChoice"
@@ -791,7 +791,7 @@ const TaskManagerView = memo(function TaskManagerView({
               <LazySettingsPanel onNavigate={navigateSettingsWithAnimation} onExit={onExitSettings} />
             </div>
 
-            {layout.showSettingsSecondPane && <SettingsSecondPane />}
+            {layout.showSettingsSecondPane && <LazySettingsSecondPane />}
           </div>
         ) : layout.mainSurface === 'mobileChat' ? (
           // On mobile, messages replace the task surface.

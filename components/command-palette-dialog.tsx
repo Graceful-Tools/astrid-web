@@ -13,7 +13,8 @@ import {
   type Command as CommandType,
 } from "@/lib/command-palette"
 import type { Task } from "@/types/task"
-import { KEYBOARD_SHORTCUTS, KEYBOARD_SHORTCUT_DESCRIPTION_KEYS, type KeyboardShortcutHandlers } from "@/hooks/useKeyboardShortcuts"
+import { KEYBOARD_SHORTCUTS, type KeyboardShortcutHandlers } from "@/hooks/useKeyboardShortcuts"
+import { KEYBOARD_SHORTCUT_DESCRIPTION_KEYS } from "@/lib/keyboard-shortcut-descriptions"
 
 interface CommandPaletteDialogProps {
   isOpen: boolean

@@ -56,6 +56,15 @@ export const LazyVirtualizedTaskList = dynamic(
   { ssr: false, loading: () => null },
 )
 
+/**
+ * The mascot beside settings. Only settings on a wide screen draws it, so it stays out of the
+ * first load, which is at its ceiling (ADEV-1343). The fallback holds the column's place.
+ */
+export const LazySettingsSecondPane = dynamic(
+  () => import("./SettingsSecondPane").then(module => module.SettingsSecondPane),
+  { ssr: false, loading: () => <div className="flex-1 min-w-pane-min border-l theme-border" /> },
+)
+
 const loadTaskDetail = () => import("../task-detail")
 const TaskDetailPanel = dynamic(
   () => loadTaskDetail().then(module => module.TaskDetail),
