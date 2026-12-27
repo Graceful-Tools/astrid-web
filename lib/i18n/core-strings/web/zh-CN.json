@@ -102,6 +102,7 @@
   "empty_default": "让我们填满「{list}」！添加你的第一个任务开始吧。",
   "empty_default_no_name": "是时候整理一下了！添加你的第一个任务开始吧。",
   "empty_featured": "这个列表目前是空的！复制它并开始添加任务吧。",
+  "empty_load_failed": "无法加载你的任务。请检查网络连接后重试。",
   "empty_my_tasks": "全部完成！目前没有分配给你的任务。休息一下吧！",
   "empty_no_lists": "还没有列表。创建你的第一个列表开始吧！",
   "empty_not_in_list": "没有孤立任务！所有任务都已归类到列表中。",

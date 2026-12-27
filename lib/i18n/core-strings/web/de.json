@@ -102,6 +102,7 @@
   "empty_default": "Lass uns \"{list}\" füllen! Füge deine erste Aufgabe hinzu, um zu starten.",
   "empty_default_no_name": "Zeit, sich zu organisieren! Füge deine erste Aufgabe hinzu, um zu starten.",
   "empty_featured": "Diese Liste ist gerade leer! Kopiere sie, um sie zu deiner eigenen zu machen und beginne Aufgaben hinzuzufügen.",
+  "empty_load_failed": "Ich konnte deine Aufgaben nicht laden. Prüfe deine Verbindung und versuche es erneut.",
   "empty_my_tasks": "Du bist auf dem neuesten Stand! Keine Aufgaben zugewiesen. Zeit zum Entspannen!",
   "empty_no_lists": "Noch keine Listen. Erstelle deine erste Liste, um zu starten!",
   "empty_not_in_list": "Keine verwaisten Aufgaben! Alle deine Aufgaben sind in Listen organisiert.",
