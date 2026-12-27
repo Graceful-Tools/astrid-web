@@ -48,7 +48,8 @@ const BUDGETS: Record<string, number> = {
   // create entry points take — declared inline and identically, twice — became
   // hooks/task-manager/create-task-options.ts, so the next field is added once.
   // 1543 → 1539: opening a linked task moved to hooks/task-manager/useOpenLinkedTask.ts (ADEV-1322).
-  'hooks/useTaskManagerController.ts': 1539,
+  // 1539 → 1537: the public tasks nothing read are no longer fetched or passed on (ADEV-1337).
+  'hooks/useTaskManagerController.ts': 1537,
   // 1585 → 1591: AWTD-877 made someone else's task open the options sheet on
   // every surface, and this panel is one of the three that owns a sheet. Six
   // lines — the predicate, the import, and two props — with the rule itself in
@@ -90,8 +91,8 @@ const BUDGETS: Record<string, number> = {
   // 1129 → 1128: AITD-679 renders a board card's details as a callout. The
   // render site is five lines; the two pane sites' unused canEdit lookups and
   // MainContent's board-only delete/local-update props paid for it.
-  // 1042 → 1038: the two Messages mounts are one element, so Retry was added once (ADEV-1343).
-  'components/TaskManagerView.tsx': 1038,
+  // 1041 → 1037: the two Messages mounts are one element, so Retry was added once (ADEV-1343).
+  'components/TaskManagerView.tsx': 1037,
   // 1125 → 1115: the list header's two buttons moved to ListHeaderActions
   // when Sort & Filters gained its own control (task aa4e7eb0).
   // 1115 → 1100: the board-row context memos moved to useBoardRowContext (AWTD-1025).
@@ -107,7 +108,7 @@ const BUDGETS: Record<string, number> = {
   // 996 → 990: the board no longer renders TaskDetail itself (AITD-679), so its
   // delete and local-update props stopped passing through here.
   // ADEV-911: an unused Radix Popover import removed.
-  'components/TaskManager/MainContent/MainContent.tsx': 899,
+  'components/TaskManager/MainContent/MainContent.tsx': 898,
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
   // through the comment service (spec §5.2 step 4).

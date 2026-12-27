@@ -122,6 +122,7 @@ export function BoardCard({
         onCopyPublic={onCopyPublic ?? (() => {})}
         identifier={shouldShowTaskIdentifier(task, "row-board", lists) ? task.identifier : null}
         currentListId={currentListId}
+        openList={lists.find(list => list.id === currentListId)}
         inlineStatus={
           isDone ? (
             <BoardCompletedOnPill task={task} />

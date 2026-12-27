@@ -44,23 +44,16 @@ export default function ListsPage() {
       try {
         const response = await fetch(`/api/v1/lists/${listId}`)
         if (!response.ok) {
-          if (response.status === 404) {
-            // List not found - if we have a taskId, try to fall back to My Tasks view
+          const missing = response.status === 404
+          if (missing || response.status === 403) {
+            // With a taskId, fall back to My Tasks: the task might still be accessible if it was
+            // shared directly or is in other lists.
             if (taskId) {
-              log.info({ taskId }, 'List not found, falling back to My Tasks view with task:')
+              log.info({ taskId, status: response.status }, 'List unavailable, opening the task in My Tasks')
               router.replace(`/?task=${taskId}`)
               return
             }
-            setError("errorPages.listNotFound")
-          } else if (response.status === 403) {
-            // Access denied to list - if we have a taskId, try to fall back to My Tasks view
-            // The task might still be accessible if it was shared directly or exists in other lists
-            if (taskId) {
-              log.info({ taskId }, 'Access denied to list, falling back to My Tasks view with task:')
-              router.replace(`/?task=${taskId}`)
-              return
-            }
-            setError("errorPages.listAccessDenied")
+            setError(missing ? "errorPages.listNotFound" : "errorPages.listAccessDenied")
           } else if (!navigator.onLine) {
             // The service worker's offline answer. The app runs from its
             // cache, so keep it rather than the error screen (AWTD-1417).

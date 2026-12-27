@@ -1376,7 +1376,6 @@ export function useTaskManagerController({
     // State
     tasks: listState.tasks,
     lists: listState.lists,
-    publicTasks: listState.publicTasks,
     publicLists: listState.publicLists,
     collaborativePublicLists: listState.collaborativePublicLists,
     suggestedPublicLists: listState.suggestedPublicLists,
@@ -1442,7 +1441,6 @@ export function useTaskManagerController({
     }, [navigationState.setSelectedListId, newFilterState.setSearch]),
     setTasks: listState.setTasks,
     setLists: listState.setLists,
-    setPublicTasks: listState.setPublicTasks,
     setLoading: listState.setLoading,
     setSelectedTaskId,
     setIsTaskPaneClosing: taskPaneState.setIsTaskPaneClosing,

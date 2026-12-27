@@ -154,6 +154,12 @@ test.describe('List sharing (AWTD-1405)', () => {
       await expect(page.locator('[data-task-id]').filter({ hasText: elsewhere })).toHaveCount(0)
       await expect(page.locator('[data-task-id]')).toHaveCount(1)
 
+      // The row offers Copy, not a status control they can't use (ADEV-1337).
+      const row = page.locator('[data-task-id]')
+      await expect(row.getByRole('button', { name: /copy/i })).toBeVisible()
+      await expect(row.getByRole('button')).toHaveCount(1)
+      await expect(row.getByRole('checkbox')).toHaveCount(0)
+
       // A copy-only list has no messages for them: no pane, no way to one, nothing still loading
       // (ADEV-1341: the pane spun forever).
       for (const width of [1440, 1024, 390]) {
@@ -173,7 +179,8 @@ test.describe('List sharing (AWTD-1405)', () => {
       expect(opened.ok(), await opened.text()).toBeTruthy()
       await page.setViewportSize({ width: 1440, height: 900 })
       await gotoWithRetry(page, `/lists/${open.id}`)
-      await expect(page.getByTestId('chat-pane').locator('.chat-panel-messages')).toBeVisible()    } finally {
+      await expect(page.getByTestId('chat-pane').locator('.chat-panel-messages')).toBeVisible()
+    } finally {
       await viewer.close()
     }
   })

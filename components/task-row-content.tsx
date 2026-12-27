@@ -4,7 +4,8 @@ import React from "react"
 import { ListGlyph } from "@/components/list-glyph"
 import { TaskLeadingControl } from "@/components/task-leading-control"
 import { PublicTaskCopyButton } from "@/components/public-task-copy-button"
-import { isPublicListTask, shouldHideTaskWhen } from "@/lib/public-list-utils"
+import { shouldHideTaskWhen } from "@/lib/public-list-utils"
+import { browserComposerCore, browserCoreRules } from "@/lib/core-rules/browser"
 import { formatDateForDisplay } from "@/lib/date-utils"
 import { agentClaimLiveness } from "@/lib/agent-claim-liveness"
 import { isCanceled } from "@/lib/closed-reason"
@@ -12,8 +13,19 @@ import { chipLabelText, listsShownOnRow, splitTaskLists } from "@/lib/list-flavo
 import { useTranslations } from "@/lib/i18n/client"
 import { boardStatusClass, boardStatusNameKey, type TaskBoardStatus } from "@/lib/task-board-status"
 import { formatClockTime } from "@/lib/i18n/date-format"
-import type { Task } from "@/types/task"
+import type { Task, TaskList } from "@/types/task"
 import { Tag } from "lucide-react"
+
+/**
+ * Does the row offer Copy instead of its status control (ADEV-1337)? astrid-core's `copyOnly`: the
+ * task is in a public list this person may not edit. Owners, admins and members keep the control,
+ * as on iOS. False when core cannot answer or nobody is signed in: the server decides. The question
+ * is built in the lazily loaded adapter, to keep it off the first load.
+ */
+function isCopyOnlyTask(task: Task, userId?: string | null, openList?: TaskList | null): boolean {
+  const door = browserCoreRules()
+  return Boolean(userId && door && browserComposerCore()?.askCopyOnlyThroughCore(door.runJson, task, userId, openList))
+}
 
 /** A row shows this many chips, then "+N" (ADEV-835, audit L10). */
 const ROW_CHIP_LIMIT = 2
@@ -37,6 +49,8 @@ export interface TaskRowContentProps {
   identifier?: string | null
   /** The list being viewed; its chip is not repeated on every row (AWTD-1025). */
   currentListId?: string | null
+  /** That list itself, for whether this person may only copy the task (ADEV-1337). */
+  openList?: TaskList | null
   /** The task's board column, drawn as a coloured pill after the due date —
    *  LIST rows only (AWTD-1582). A board card never passes one: its column
    *  header already says it. */
@@ -62,6 +76,7 @@ export function TaskRowContent({
   onBoard,
   identifier,
   currentListId,
+  openList,
   boardStatus,
   belowTitle,
   inlineStatus,
@@ -77,7 +92,7 @@ export function TaskRowContent({
     : null
   return (
     <>
-      {isPublicListTask(task) ? (
+      {isCopyOnlyTask(task, currentUserId, openList) ? (
         <PublicTaskCopyButton onCopy={onCopyPublic} />
       ) : (
         <TaskLeadingControl

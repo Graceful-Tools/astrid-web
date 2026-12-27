@@ -50,7 +50,6 @@ export interface TaskManagerViewModel {
   // Data from controller
   tasks: Task[]
   lists: TaskList[]
-  publicTasks: Task[]
   publicLists: TaskList[]
   collaborativePublicLists: TaskList[]
   suggestedPublicLists: TaskList[]
@@ -810,7 +809,7 @@ const TaskManagerView = memo(function TaskManagerView({
             lists={lists}
             allTasks={tasks}
             finalFilteredTasks={finalFilteredTasks}
-            listMetadata={openList ?? {}}
+            listMetadata={openList}
             effectiveSession={effectiveSession}
             availableUsers={availableUsers}
             newFilterState={newFilterState}

@@ -91,6 +91,9 @@ export interface TaskRowProps {
   /** The list being viewed; the row does not repeat its chip (AWTD-1025). */
   currentListId?: string | null
 
+  /** That list itself: whether this person may only copy its tasks (ADEV-1337). */
+  openList?: TaskList | null
+
   /**
    * What the board-status pill reads (AWTD-1582), from `useBoardRowContext`:
    * the synced lists, the reader's projects and the board being viewed. One
@@ -123,6 +126,7 @@ function TaskRowImpl({
   isSubtask,
   board,
   currentListId,
+  openList,
   boardStatusSource,
 }: TaskRowProps) {
   const {
@@ -422,6 +426,7 @@ function TaskRowImpl({
           onOpenOptions={opensOptions ? () => setOptionsOpen(true) : undefined}
           onBoard={Boolean(board)}
           currentListId={currentListId}
+          openList={openList}
           boardStatus={boardStatus}
         />
         {opensOptions && (
