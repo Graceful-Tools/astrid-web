@@ -214,7 +214,7 @@ export function ProjectStatusBoard({
 
   if (awaitingLoad) {
     return (
-      <div className="flex h-full items-center justify-center px-4">
+      <div className="flex h-full items-center justify-center">
         <FirstLoadGate listId={ownReadId} />
       </div>
     )
