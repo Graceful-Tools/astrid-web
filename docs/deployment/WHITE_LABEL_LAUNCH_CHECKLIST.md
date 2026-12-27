@@ -59,6 +59,11 @@ and release compatibility. Treat each as an operator check below. In particular,
   With multiple app replicas, local storage is not shared; use shared object storage.
   See `lib/env.ts`, [Self-hosting — storage](./SELF_HOSTING.md#settings), and
   [Azure](./AZURE.md).
+- [ ] **Choose how live updates are delivered.** Set `REALTIME_BUS=redis` and `REDIS_URL`
+  on a self-hosted deployment, or the Upstash settings on Vercel, where instant delivery is
+  also switched on per person in Admin → Features. Keep `REDIS_URL` in the secret manager.
+  Then send a message between two signed-in devices and check it arrives without a refresh.
+  See [Whitelabeling: instant messages and live updates](../WHITELABELING.md#instant-messages-and-live-updates).
 - [ ] **Configure the first administrator deliberately.** Set `INITIAL_ADMIN_EMAIL` only
   for an address the operator controls and can verify. The app grants bootstrap admin
   after that user exists with a verified email; unset means no bootstrap admin

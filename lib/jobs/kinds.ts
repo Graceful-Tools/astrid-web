@@ -16,7 +16,10 @@
 import type { AIService } from '@/lib/ai/agent-config'
 
 export interface AstridHandoffPayload {
+  /** What she is asked. Clients take the mentions out first. */
   userMessage: string
+  /** The message as sent @mentioned her. */
+  mentioned?: boolean
   userId: string
   userName: string
   channelId: string

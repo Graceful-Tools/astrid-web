@@ -90,6 +90,17 @@ describe('ADEV-1290: Astrid answers with the model that powers her', () => {
     )
   })
 
+  it('reads the mention from the saved message, not from the question (ADEV-1296)', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: null, reason: 'none' })
+    stored.content = '@[Astrid](agent-astrid) hello'
+
+    expect(await handOffAstridReply({ channelId: 'channel-1', userId: 'user-1', messageId: 'msg-1', content: 'hello' }))
+      .toEqual({ ok: true, dispatched: 'astrid' })
+    expect(enqueueJob).toHaveBeenCalledWith(
+      'astrid-handoff', expect.objectContaining({ userMessage: 'hello', mentioned: true }), expect.anything(),
+    )
+  })
+
   it('stays quiet when no assistant is chosen and Astrid is not mentioned', async () => {
     resolveDefaultAgentWithReason.mockResolvedValue({ agentId: null, reason: 'none' })
 
