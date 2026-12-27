@@ -64,6 +64,15 @@ describe('shared strings come from astrid-core (AWTD-1649)', () => {
     expect(plan().pairs.filter(p => p.locale === 'en' && p.status !== 'agree').map(p => p.webKey)).toEqual([])
   })
 
+  it('ADEV-1306: the Messages "I run it" words are core\'s, in every language', () => {
+    // Every key web has under chat.computer, so one added on web alone fails here too.
+    const { computer } = readJson(join(root, 'lib', 'i18n', 'locales', 'en.json')).chat
+    const webKeys = ['chat.agentWorking', ...Object.keys(computer).map(k => `chat.computer.${k}`)]
+    expect(webKeys.length).toBeGreaterThanOrEqual(11)
+    const status = new Map(plan().pairs.map(p => [`${p.locale} ${p.webKey}`, p.status]))
+    expect(locales.flatMap(l => webKeys.map(k => `${l} ${k}`)).filter(id => status.get(id) !== 'agree')).toEqual([])
+  })
+
   it('AWTD-1649: the plan tells agreement, difference and a two-key conflict apart', () => {
     const { pairs, skipped } = sharedStringPlan({
       sources: { keys: {

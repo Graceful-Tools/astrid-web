@@ -9,7 +9,7 @@
  * or for a project that states nothing.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, configure } from '@testing-library/react'
+import { act, render, screen, fireEvent, waitFor, configure } from '@testing-library/react'
 
 // ADEV-326: the CI unit job runs with coverage, which slows the first render of the card past the
 // 1s default of findBy/waitFor. These tests wait on a chain of async state, so give them room.
@@ -195,6 +195,26 @@ describe('EstimateControl (ADEV-280)', () => {
     fireEvent.click(button)
     expect(await screen.findByTestId('estimate-card')).toBeInTheDocument()
     expect(api.apiPost).toHaveBeenCalledWith('/api/v1/tasks/t1/estimates', { estimator: 'builtin', projectId: 'p1' })
+  })
+
+  it('ADEV-1306: keeps the estimate just made when the first read answers late with nothing', async () => {
+    serve()
+    const answer = api.apiGet.getMockImplementation()!
+    let releaseRead = () => {}
+    const held = new Promise<void>(resolve => { releaseRead = resolve })
+    api.apiGet.mockImplementation(async (url: string) => {
+      if (url.includes('/estimates')) await held
+      return answer(url)
+    })
+    api.apiPost.mockResolvedValue({ status: 201, json: async () => ({ estimate: estimate() }) })
+    render(<EstimateControl taskId="t1" projectId="p1" />)
+    fireEvent.click(await screen.findByTestId('estimate-button'))
+    expect(await screen.findByTestId('estimate-card')).toBeInTheDocument()
+    await act(async () => {
+      releaseRead()
+      await new Promise(resolve => setTimeout(resolve, 0))
+    })
+    expect(screen.getByTestId('estimate-card')).toBeInTheDocument()
   })
 
   it('offers a picker only when more than one estimator is configured', async () => {

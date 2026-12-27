@@ -88,7 +88,8 @@ export function EstimateControl({ taskId, projectId, compact = false, canEdit = 
     try {
       const response = await apiGet(`/api/v1/tasks/${encodeURIComponent(taskId)}/estimates?projectId=${encodeURIComponent(projectId)}`)
       const body = (await response.json()) as { latest?: EstimateCardData | null }
-      setLatest(body.latest ?? null)
+      // The button works before this read answers: never replace an estimate made meanwhile (ADEV-1306).
+      setLatest(made => made ?? body.latest ?? null)
     } catch {
       loaded.current = false
     }
