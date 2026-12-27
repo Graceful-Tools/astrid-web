@@ -1,7 +1,7 @@
-import { useState, useEffect, useLayoutEffect, useMemo, useRef, useCallback } from "react"
+import { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { taskFromCreatedEvent, taskFromUpdateEvent } from "./sse-task-update"
 import { useToast } from "@/hooks/use-toast"
-import { setFirstLoad, setViewedListLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
+import { forgetLoads, setFirstLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
 import { useTranslations } from "@/lib/i18n/client"
 import { fillMessage } from "@/components/shared/RichMessage"
 import { useTaskSSEEvents, useSSESubscription } from "@/hooks/use-sse-subscription"
@@ -170,7 +170,12 @@ export function useTaskListState({
   // an empty screen says loading or couldn't-load, never "all caught up" (ADEV-1328).
   const hasLoadedRef = useRef(false)
   const loadedAccountRef = useRef<string | null>(null)
-  const retryFirstLoad = useRef(() => { void loadDataRef.current?.() })
+  // An account load ends by re-reading the viewed foreign list, so one still owed covers both; with
+  // the account loaded, only that list needs another go (ADEV-1330).
+  const retryFirstLoad = useRef(() => {
+    if (hasLoadedRef.current) setSyncGeneration(generation => generation + 1)
+    else void loadDataRef.current?.()
+  })
   const reportFirstLoad = useCallback((phase: FirstLoadPhase) => {
     if (phase === 'ready') hasLoadedRef.current = true
     setFirstLoad(hasLoadedRef.current ? 'ready' : phase, retryFirstLoad.current)
@@ -307,32 +312,6 @@ export function useTaskListState({
     }
   }, [toast, reportFirstLoad])
 
-  // How each foreign list's own read went. Once one has been read it stays `ready`, so a later
-  // failed refresh does not take back what the screen already knows (ADEV-1330).
-  const [listReads, setListReads] = useState<Record<string, FirstLoadPhase>>({})
-  const [listRetries, setListRetries] = useState(0)
-  const reportListRead = useCallback((listId: string, phase: FirstLoadPhase) => {
-    setListReads(prev => (prev[listId] === 'ready' ? prev : { ...prev, [listId]: phase }))
-  }, [])
-
-  // Not held for the first reconcile as `foreignListId` is: until then the read has not started,
-  // which is loading, not empty.
-  const viewedListId = useMemo(() => foreignListIdFor(selectedListId, lists), [selectedListId, lists])
-  const viewedListPhase = viewedListId ? listReads[viewedListId] ?? 'loading' : null
-  const retryViewedList = useCallback(() => {
-    if (!viewedListId) return
-    reportListRead(viewedListId, 'loading')
-    // An account load ends by re-reading the viewed list, so one that is still owed covers both.
-    if (hasLoadedRef.current) setListRetries(count => count + 1)
-    else void loadDataRef.current?.()
-  }, [viewedListId, reportListRead])
-
-  // Before paint, so opening a list never flashes "empty" ahead of its read.
-  useLayoutEffect(() => {
-    setViewedListLoad(viewedListPhase ? { phase: viewedListPhase, retry: retryViewedList } : null)
-    return () => setViewedListLoad(null)
-  }, [viewedListPhase, retryViewedList])
-
   // Read the viewed foreign list by `?listId=` on open and after every
   // reconcile (AWTD-1451). A response for a list no longer selected is dropped.
   useEffect(() => {
@@ -344,16 +323,16 @@ export function useTaskListState({
       .then(fetched => {
         if (cancelled) return
         setTasks(prev => mergeListTasks(prev, foreignListId, fetched))
-        reportListRead(foreignListId, 'ready')
+        setFirstLoad('ready', retryFirstLoad.current, foreignListId)
       })
       .catch(error => {
         // Nothing fetched and nothing cached: the view keeps whatever the
         // global read gave it, and if that is nothing it says so (ADEV-1330).
         console.error("[useTaskListState] Error loading list tasks:", error)
-        if (!cancelled) reportListRead(foreignListId, 'failed')
+        if (!cancelled) setFirstLoad('failed', retryFirstLoad.current, foreignListId)
       })
     return () => { cancelled = true }
-  }, [foreignListId, syncGeneration, listRetries, reportListRead])
+  }, [foreignListId, syncGeneration])
 
   // Update loadDataRef when loadData changes
   useEffect(() => {
@@ -402,7 +381,10 @@ export function useTaskListState({
   // round trips (task ed1d85ba).
   useEffect(() => {
     if (currentUserId) {
-      if (loadedAccountRef.current !== currentUserId) hasLoadedRef.current = false
+      if (loadedAccountRef.current !== currentUserId) {
+        hasLoadedRef.current = false
+        forgetLoads()
+      }
       loadedAccountRef.current = currentUserId
       loadData()
     }

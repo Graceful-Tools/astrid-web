@@ -55,13 +55,14 @@ function Harness({ listId = 'pub-1' }: { listId?: string }) {
     setSelectedTaskId: vi.fn(),
     selectedTaskId: '',
   })
-  const shown = scopeTasksToList(finalTasks, listId, lists.find(list => list.id === listId), 'user-1')
+  const currentList = lists.find(list => list.id === listId)
+  const shown = scopeTasksToList(finalTasks, listId, currentList, 'user-1')
   return (
     <>
       <button onClick={() => void loadData()}>Refresh</button>
       {shown.length > 0
         ? <ul>{shown.map(task => <li key={task.id}>{task.title}</li>)}</ul>
-        : <ListEmptyState selectedListId={listId} isPublic={false} memberCount={0} />}
+        : <ListEmptyState selectedListId={listId} isPublic={false} memberCount={currentList ? 1 : 0} />}
     </>
   )
 }
@@ -162,7 +163,7 @@ describe('a public list you do not belong to (ADEV-1330)', () => {
     expect(await screen.findByText(FAILED)).toBeInTheDocument()
 
     rerender(<Harness listId="mine" />)
-    expect(await screen.findByText(EMPTY)).toBeInTheDocument()
+    expect(await screen.findByText(/create your first task/)).toBeInTheDocument()
     expect(screen.queryByText(FAILED)).toBeNull()
   })
 })

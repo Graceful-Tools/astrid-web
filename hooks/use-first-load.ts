@@ -6,8 +6,8 @@
  * The loader (hooks/task-manager/useTaskListState.ts) writes it and the shared empty states read
  * it, so no surface has to pass it down: an empty list means "nothing to do" only once it is `ready`.
  *
- * A public list the person does not belong to is read by its own request, so while one is on screen
- * that read answers instead of the account's (ADEV-1330).
+ * A public list the person does not belong to is read by its own request, so it has its own answer,
+ * kept under its id; the account's is under '' (ADEV-1330).
  */
 import { useSyncExternalStore } from 'react'
 
@@ -20,35 +20,32 @@ interface FirstLoad {
 }
 
 const listeners = new Set<() => void>()
-const SERVER: FirstLoad = { phase: 'loading', retry: () => {} }
+const LOADING: FirstLoad = { phase: 'loading', retry: () => {} }
 // `ready` until a loader says otherwise: an empty state with no loader above it has nothing to wait for.
-let account: FirstLoad = { phase: 'ready', retry: () => {} }
-let viewedList: FirstLoad | null = null
+const READY: FirstLoad = { phase: 'ready', retry: () => {} }
+const loads = new Map<string, FirstLoad>()
 
-const current = () => viewedList ?? account
-
-function notify() {
+/** A list once read stays `ready`: a later failed refresh does not take back what the screen knows. */
+export function setFirstLoad(phase: FirstLoadPhase, retry: () => void, listId = '') {
+  const was = loads.get(listId)
+  if (was && ((was.phase === phase && was.retry === retry) || (listId && was.phase === 'ready'))) return
+  loads.set(listId, { phase, retry })
   for (const listener of listeners) listener()
 }
 
-export function setFirstLoad(phase: FirstLoadPhase, retry: () => void) {
-  if (account.phase === phase && account.retry === retry) return
-  account = { phase, retry }
-  notify()
-}
-
-/** The viewed list's own read, or null when its tasks come with the account's. */
-export function setViewedListLoad(load: FirstLoad | null) {
-  if (viewedList === load) return
-  viewedList = load
-  notify()
-}
+/** Another account starts over: nothing has loaded for it. */
+export const forgetLoads = () => loads.clear()
 
 function subscribe(listener: () => void) {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
 
-export function useFirstLoad(): FirstLoad {
-  return useSyncExternalStore(subscribe, current, () => SERVER)
+/** The account's load, or that of `listId` when its tasks come by their own read. */
+export function useFirstLoad(listId?: string | null): FirstLoad {
+  return useSyncExternalStore(
+    subscribe,
+    () => (listId ? loads.get(listId) ?? LOADING : loads.get('') ?? READY),
+    () => LOADING,
+  )
 }
