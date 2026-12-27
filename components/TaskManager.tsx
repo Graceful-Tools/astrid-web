@@ -91,9 +91,10 @@ export function TaskManager({
     searchClearRef.current = () => controller.setSearchValue("")
   }, [controller])
 
-  // Chat channel resolution — skip API when client knows list has no chat (e.g. copy-only public browse)
+  // The list on screen, for the rows (ADEV-1337) and the chat channel, which skips the API when the
+  // client knows the list has no chat (e.g. copy-only public browse).
   const isVirtualList = ['my-tasks', 'today', 'not-in-list', 'public', 'assigned'].includes(controller.selectedListId)
-  const selectedListForChat = React.useMemo(() => {
+  const openList = React.useMemo(() => {
     const id = controller.selectedListId
     if (!id || isVirtualList) return null
     return (
@@ -113,7 +114,7 @@ export function TaskManager({
   const uid = controller.effectiveSession?.user?.id
   const chatChannelEnabled =
     !!uid &&
-    (isVirtualList || userCanRequestListChatChannel(selectedListForChat, uid))
+    (isVirtualList || userCanRequestListChatChannel(openList, uid))
 
   const { channelId: chatChannelId, isLoading: chatChannelLoading } = useListChatChannel({
     listId: isVirtualList ? null : controller.selectedListId,
@@ -326,6 +327,7 @@ export function TaskManager({
       lists={controller.lists}
       publicTasks={[]}
       publicLists={controller.publicLists}
+      openList={openList}
       collaborativePublicLists={controller.collaborativePublicLists || []}
       suggestedPublicLists={controller.suggestedPublicLists || []}
       loading={controller.loading}

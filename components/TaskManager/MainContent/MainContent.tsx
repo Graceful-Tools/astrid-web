@@ -433,6 +433,10 @@ export function MainContent({
     [boardRowContext],
   )
 
+  // The list on screen, the reader's own or a public one they opened (ADEV-1337).
+  const openList: TaskList | undefined =
+    currentListForDialog ?? (listMetadata?.id === selectedListId ? listMetadata : undefined)
+
   // Single source of truth for a task row, shared by the plain and the
   // virtualized (very-long-list) render paths.
   const renderTaskRow = React.useCallback((task: Task) => (
@@ -453,9 +457,10 @@ export function MainContent({
       board={boardRowContext}
       boardStatusSource={boardStatusSource}
       currentListId={selectedListId}
+      openList={openList}
     />
   ), [
-    selectedListId,
+    selectedListId, openList,
     rowController,
     isMobile,
     isTouchManualSort,

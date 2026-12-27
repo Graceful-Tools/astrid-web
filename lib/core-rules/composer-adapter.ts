@@ -84,6 +84,30 @@ export function askComposerThroughCore(runJson: RunJson, question: ComposerQuest
   return isComposer(value) ? value : null
 }
 
+/** Core's `copyOnly` (ADEV-1337): may this person only copy the task? Null when core cannot answer. */
+export function askCopyOnlyThroughCore(
+  runJson: RunJson,
+  task: { id: string; creatorId?: string | null },
+  lists: TaskList[],
+  userId: string,
+): boolean | null {
+  try {
+    const reply = JSON.parse(
+      runJson(
+        JSON.stringify({
+          kind: 'copyOnly',
+          task: { id: task.id, listIds: lists.map(list => list.id), ...(task.creatorId ? { creatorId: task.creatorId } : {}) },
+          lists: lists.map(composerListFor),
+          userId,
+        }),
+      ),
+    ) as { ok?: boolean; value?: unknown }
+    return reply.ok === true && typeof reply.value === 'boolean' ? reply.value : null
+  } catch {
+    return null
+  }
+}
+
 export function askNewTaskDefaultsThroughCore(
   runJson: RunJson,
   list: TaskList | undefined,

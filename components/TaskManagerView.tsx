@@ -52,6 +52,8 @@ export interface TaskManagerViewModel {
   lists: TaskList[]
   publicTasks: Task[]
   publicLists: TaskList[]
+  /** The selected list: the reader's own, one from the public feed, or the page's own copy (ADEV-1337). */
+  openList: TaskList | null
   collaborativePublicLists: TaskList[]
   suggestedPublicLists: TaskList[]
   loading: boolean
@@ -291,6 +293,7 @@ const TaskManagerView = memo(function TaskManagerView({
   tasks,
   lists,
   publicLists,
+  openList,
   collaborativePublicLists,
   suggestedPublicLists,
   loading,
@@ -804,7 +807,7 @@ const TaskManagerView = memo(function TaskManagerView({
             lists={lists}
             allTasks={tasks}
             finalFilteredTasks={finalFilteredTasks}
-            listMetadata={publicLists.find(list => list.id === selectedListId) ?? {}}
+            listMetadata={openList ?? {}}
             effectiveSession={effectiveSession}
             availableUsers={availableUsers}
             newFilterState={newFilterState}
@@ -994,7 +997,7 @@ const TaskManagerView = memo(function TaskManagerView({
       {showMobileFooterAddTask({ isMobile, mobileView, isSettingsActive, isChatActive: activePanel === 'chat', isBoardMode, showMobileSidebar }) && (
         <TaskComposer
           context={{ surface: 'list', listId: selectedListId }}
-          lists={lists} layoutType={`${columnCount}-column`} listMetadata={publicLists.find(list => list.id === selectedListId) ?? null}
+          lists={lists} layoutType={`${columnCount}-column`} listMetadata={openList}
           currentUser={effectiveSession?.user}
           draft={{ value: quickTaskInput, set: setQuickTaskInput }}
           onCreateTask={handleQuickCreateTask}
