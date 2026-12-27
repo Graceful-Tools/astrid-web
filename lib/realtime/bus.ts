@@ -6,13 +6,17 @@
  *   REALTIME_BUS unset | upstash  → lib/realtime/upstash-bus.ts (astrid.cc)
  *   REALTIME_BUS=redis            → lib/realtime/redis-bus.ts  (needs REDIS_URL)
  *
+ * On the upstash bus, REDIS_URL plus the `instant_updates` feature flag adds
+ * live push beside the poll (ADEV-1293). Neither alone changes delivery.
+ *
  * The contract lives in ./types.ts. One code path, backend chosen by env, like
  * STORAGE_DRIVER (PLATFORM_ASSESSMENT_2026-11 §5).
  */
 
+import { pushRedisUrl } from './push-channel'
 import { createRedisBus } from './redis-bus'
 import type { RealtimeBus, RealtimeBusKind } from './types'
-import { createUpstashBus } from './upstash-bus'
+import { createUpstashBus, type UpstashPushOptions } from './upstash-bus'
 
 export type {
   PublishOptions,
@@ -44,6 +48,17 @@ export function assertRealtimeConfiguration(env: Record<string, string | undefin
   }
 }
 
+/** Instant delivery for the upstash bus, or undefined where REDIS_URL cannot serve it. */
+function instantDelivery(): UpstashPushOptions | undefined {
+  const url = pushRedisUrl()
+  if (!url) return undefined
+  return {
+    url,
+    // Dynamic, so the bus does not pull Prisma into everything that imports it.
+    enabledFor: async userIds => (await import('@/lib/feature-flags')).usersWithFeature('instant_updates', userIds),
+  }
+}
+
 declare global {
   var __realtimeBus: RealtimeBus | undefined
 }
@@ -51,7 +66,7 @@ declare global {
 /** The process-wide bus (global so every route bundle shares one). */
 export function getRealtimeBus(): RealtimeBus {
   if (!globalThis.__realtimeBus) {
-    globalThis.__realtimeBus = realtimeBusKind({ REALTIME_BUS: process.env.REALTIME_BUS }) === 'redis' ? createRedisBus() : createUpstashBus()
+    globalThis.__realtimeBus = realtimeBusKind({ REALTIME_BUS: process.env.REALTIME_BUS }) === 'redis' ? createRedisBus() : createUpstashBus({ push: instantDelivery() })
   }
   return globalThis.__realtimeBus
 }

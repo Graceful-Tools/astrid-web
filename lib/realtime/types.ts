@@ -71,6 +71,10 @@ export const EVENT_TTL_SECONDS = 15 * 60
 
 export const eventsKey = (userId: string) => `sse:events:${userId}`
 
+/** The pub/sub channel carrying one user's events, as `encodeMember` strings. */
+export const channelFor = (userId: string) => `sse:user:${userId}`
+export const userFromChannel = (channel: string) => channel.slice('sse:user:'.length)
+
 export function encodeMember(envelope: RealtimeEnvelope): string {
   return JSON.stringify({ event: envelope.event, timestamp: envelope.ts, n: envelope.id })
 }
