@@ -3,6 +3,10 @@ import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
+    // The member's own agents are looked up in the same transaction (ADEV-1374); none here.
+    async $transaction(run: (tx: unknown) => unknown) { return run(this) },
+    // ADEV-1378: is the member somebody's own agent? Here they are all people.
+    user: { findMany: async () => [], findUnique: vi.fn(async () => null) },
     taskList: {
       findUnique: vi.fn(),
     },
@@ -17,8 +21,6 @@ vi.mock('@/lib/prisma', () => ({
       delete: vi.fn(),
       deleteMany: vi.fn(),
     },
-    // ADEV-1378: is the member somebody's own agent? Here they are all people.
-    user: { findUnique: vi.fn(async () => null) },
   },
 }))
 

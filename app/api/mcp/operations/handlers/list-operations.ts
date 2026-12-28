@@ -11,9 +11,11 @@ import { hydrateListFavorites, hydrateSingleListFavorite, toggleFavorite } from 
 import {
   hydrateListViewPreferences,
   hydrateSingleListViewPreferences,
+  isMemberListUpdate,
   saveListViewPreferences,
   splitListViewPreferences,
 } from "@/lib/list-view-preferences"
+import { canEditListSettings } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 import { arePublicListsEnabled } from '@/lib/feature-flags'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
@@ -281,7 +283,6 @@ export async function createList(accessToken: string, listData: any, userId: str
 export async function updateList(accessToken: string, listId: string, updates: any, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
-  // Find list and verify ownership or admin access
   const list = await prisma.taskList.findFirst({
     where: {
       id: listId,
@@ -289,10 +290,14 @@ export async function updateList(accessToken: string, listId: string, updates: a
         { ownerId: mcpToken.userId },
         { listMembers: { some: { userId: mcpToken.userId } } }
       ]
-    }
+    },
+    include: { listMembers: { select: { userId: true, role: true } } }
   })
 
-  if (!list) {
+  // The query finds a list the caller is on, which is enough for their own
+  // favorite, sort and filters. The list's settings need its owner or an admin
+  // (ADEV-1402). A mixed update is refused whole, as PUT /api/v1/lists/:id does.
+  if (!list || !(isMemberListUpdate(updates) || canEditListSettings(list as never, mcpToken.userId))) {
     throw new Error('List not found or insufficient permissions')
   }
 

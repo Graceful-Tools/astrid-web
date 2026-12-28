@@ -15,6 +15,8 @@
 
 import { prisma } from '@/lib/prisma'
 import { announceListMemberRemoved } from '@/services/list-member.service'
+import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
+import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 import { canUserManageList } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 
@@ -72,8 +74,13 @@ export async function leaveList(args: {
     }
   }
 
-  const deleteResult = await prisma.listMember.deleteMany({ where: { listId, userId } })
-  if (deleteResult.count === 0) {
+  // Their own agents leave with them, in the same transaction (ADEV-1374).
+  const detached = await prisma.$transaction(async tx => {
+    const deleteResult = await tx.listMember.deleteMany({ where: { listId, userId } })
+    if (deleteResult.count === 0) return null
+    return detachDepartedAgents(tx, { personIds: [userId], listIds: [listId] })
+  }, DETACH_TRANSACTION)
+  if (!detached) {
     return { ok: false, status: 404, error: 'You are not a member of this list' }
   }
 
@@ -91,6 +98,7 @@ export async function leaveList(args: {
   } catch (error) {
     log.error({ err: error, userId }, 'Failed to announce leaving the list')
   }
+  await announceDetachedAgents(detached, { id: userId })
 
   return { ok: true }
 }
