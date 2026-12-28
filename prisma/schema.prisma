@@ -71,7 +71,17 @@ model User {
   aiAgentConfig                String?
   aiAgentType                  String?
   isAIAgent                    Boolean                    @default(false)
-  webhookUrl                   String?
+  /// A personal agent's owner (ADEV-1378). Null on people, on the shared built-in agents, and on
+  /// agents registered before the column until their owner next lists them: read it through
+  /// lib/custom-agents/personal-agent.ts, which falls back to `aiAgentConfig.registeredBy`.
+  agentOwnerId                 String?
+  /// claude | copilot | codex | gemini | muse | custom (astrid-core AgentKind). Null reads as custom.
+  agentKind                    String?
+  /// The name its owner chose; null while it goes by the rule's name ("Jon's Claude").
+  agentChosenName              String?
+  agentOwner                   User?                      @relation("PersonalAgentOwner", fields: [agentOwnerId], references: [id], onDelete: SetNull)
+  personalAgents               User[]                     @relation("PersonalAgentOwner")
+  webhookUrl                  String?
   defaultNewListMcpAccessLevel String                     @default("WRITE")
   defaultNewListMcpEnabled     Boolean                    @default(true)
   defaultTaskDueOffset         String?                    @default("1_week")
@@ -149,6 +159,7 @@ model User {
   @@index([isAIAgent, aiAgentType])
   @@index([isPlaceholder])
   @@index([invitedBy])
+  @@index([agentOwnerId])
   @@index([emailToTaskEnabled])
   @@index([statsLastCalculated])
 }
@@ -897,6 +908,9 @@ model ListMember {
   role      String   @default("member")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  /// For a personal agent's row: who its owner lets give it work here, "onlyMe" or
+  /// "everyoneOnList" (ADEV-1378). Means nothing on a person's row.
+  agentWorkFrom String @default("onlyMe")
   list      TaskList @relation(fields: [listId], references: [id], onDelete: Cascade)
   user      User     @relation("ListMembership", fields: [userId], references: [id], onDelete: Cascade)
 

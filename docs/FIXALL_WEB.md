@@ -99,7 +99,8 @@ in priority order, moves past a task a peer already claimed (409), and re-reads 
 queue before exiting 3 (`NO_READY_TASK`). So no worker ends `SKIPPED` while an unclaimed
 Ready task remains. It also passes over a Ready task whose identifier is in the head branch of
 an open PR (ADEV-310): that work exists, and a lapsed lease is no reason to build it twice. A
-task sent back to be resumed from that branch (a rework or a release) is still claimed. The
+task sent back to be resumed from that branch (a rework or a release), or one a person has
+commented on since the PR opened (ADEV-1408), is still claimed. The
 lookups fail open. Slots 2..N claim before setup and hand the task to the session as
 `$ASTRID_CLAIMED_TASK`. Slot 1 alone answers the inbox, runs the stale-Doing sweep and
 keeps wake state. **Deploys queue**: `production-deployment.yml` runs one at a time
@@ -123,7 +124,8 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   with the job's Astrid Agent CI app token (Actions: Read, ADEV-340/ADEV-364; `--repo Graceful-Tools/astrid-core`
   for core); `gh run` stays off the allowlist. A task titled `[mac]`, or carrying a `NEEDS-MAC:` comment (the handback for a run
   blocked only by its environment, ADEV-363), is skipped by the cloud claim and taken first by
-  the local `/fixall`. A Claude usage-limit answer in the token probe makes the worker claim nothing
+  the local `/fixall`. The cloud claim also skips a `[dependabot]` task for a repo other than
+  astrid-web or astrid-core, which its token cannot push to (ADEV-1420). A Claude usage-limit answer in the token probe makes the worker claim nothing
   and stay green; a refused token files the renewal task due now with a reminder. Force-cancelled/host-lost runs may
   still need the next tick's stale-Doing recovery.
 - **astrid-core tasks on an ephemeral runner** (AWTD-1682). Core work belongs to the web

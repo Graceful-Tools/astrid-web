@@ -14,6 +14,7 @@ import { getListMemberIds } from '@/lib/list-member-utils'
 import { trackEventFromRequest, AnalyticsEventType, analyticsFromRequest } from '@/lib/analytics-events'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { mirrorExternalDeletesForTask } from '@/lib/sync/mirror-deletes'
+import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { clientIdFromRequest } from '@/lib/realtime/client-id'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
@@ -263,7 +264,7 @@ export const PUT = withAuth<RouteContext>(
     // a move Jon never made). Same precedence, and the same shared helper, as
     // the comments route settled on in AWTD-878: it is the same question about
     // the same write.
-    const actor = await resolveAgentAuthor(auth, body.aiAgentId)
+    const actor = await resolveAgentAuthor(auth, body.aiAgentId, taskId)
     if (!actor.ok) {
       return NextResponse.json({ error: actor.error }, { status: 400 })
     }
@@ -319,6 +320,7 @@ export const PUT = withAuth<RouteContext>(
 
     // The response replaces the task in client state, so it carries what the GET does (ADEV-393).
     const assignment = (await loadTaskAssignments([task])).get(task.id) ?? NO_ASSIGNMENT
+    const [named] = await nameTaskAgents([task])
 
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)
@@ -329,7 +331,7 @@ export const PUT = withAuth<RouteContext>(
     return NextResponse.json(
       {
         task: {
-          ...withTaskRemote(task),
+          ...withTaskRemote(named),
           listIds: task.lists?.map((list: { id: string }) => list.id) || [],
           assigneeIds: assigneeIdsOf(task),
           assignedBy: assignment.assignedBy,

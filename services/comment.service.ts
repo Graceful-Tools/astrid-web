@@ -29,6 +29,7 @@
 import type { CommentType, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { hasCapability } from '@/lib/brand/capabilities'
+import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { applyCommentActorRule, commentAudience } from '@/lib/comment-permissions'
@@ -152,7 +153,8 @@ export async function createCommentWithSideEffects<TComment = CreatedComment>(
   args: CreateCommentArgs,
 ): Promise<CreateCommentOutcome<TComment>> {
   const { task, authorId } = args
-  const include = (args.include ?? COMMENT_INCLUDE) as typeof COMMENT_INCLUDE
+  const listIds = task.lists.map(list => list.id)
+  const include =(args.include ?? COMMENT_INCLUDE) as typeof COMMENT_INCLUDE
 
   const creation = await createCommentIdempotently({
     taskId: task.id,
@@ -170,7 +172,8 @@ export async function createCommentWithSideEffects<TComment = CreatedComment>(
   if (creation.kind === 'invalid' || creation.kind === 'conflict') return creation
   if (creation.kind === 'existing') {
     log.info({ commentId: creation.comment.id }, 'Idempotency hit: returning existing comment')
-    return creation as CreateCommentOutcome<TComment>
+    const [existing] = await nameCommentAgents([creation.comment], listIds)
+    return { kind: 'existing', comment: existing } as CreateCommentOutcome<TComment>
   }
 
   let comment = creation.comment
@@ -178,6 +181,8 @@ export async function createCommentWithSideEffects<TComment = CreatedComment>(
   if (args.file) {
     comment = (await linkFile(comment, args.file, include)) ?? comment
   }
+  // Its author as the people on these lists know them, in the event and the answer alike (ADEV-1414).
+  comment = (await nameCommentAgents([comment], listIds))[0]
 
   // Each of these is best-effort and independently guarded: a comment that is
   // already stored must not fail its request because a downstream fan-out did.
@@ -432,11 +437,12 @@ export async function updateCommentWithSideEffects<TComment = CreatedComment>(ar
 }): Promise<TComment> {
   const include = (args.include ?? COMMENT_INCLUDE) as typeof COMMENT_INCLUDE
 
-  const comment = await prisma.comment.update({
+  const updated = await prisma.comment.update({
     where: { id: args.commentId },
     data: { content: args.content, updatedAt: new Date() },
     include,
   })
+  const [comment] = await nameCommentAgents([updated], args.task.lists.map(list => list.id))
 
   broadcastCommentUpdated(comment, args.task, args.editor)
 

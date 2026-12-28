@@ -6,6 +6,28 @@
     "photos": "From Photos",
     "file": "Attach file"
   },
+  "personalAgents": {
+    "name": "{owner}'s {agent}",
+    "name_custom": "{owner}'s agent",
+    "name_no_owner": "Personal {agent}",
+    "name_custom_no_owner": "Personal agent",
+    "cannot_edit_list": "You can't change tasks in this list",
+    "only_owner": "Only {owner} can give work to this agent",
+    "only_owner_no_name": "Only its owner can give work to this agent",
+    "not_your_agent": "You can only add your own agent",
+    "work_from": {
+      "title": "Who can give it work",
+      "only_me": "Only me",
+      "everyone_on_list": "Everyone on this list"
+    },
+    "setup": {
+      "mine": "Just mine",
+      "mine_hint": "Named after you. Only you give it work, unless you open it to a list.",
+      "shared": "Shared {agent}",
+      "shared_hint": "One {agent} for everyone, as {address}.",
+      "add_to_list": "To use it on a list, add it in that list's settings, under Members."
+    }
+  },
   "navigation": {
     "myTasks": "My Tasks",
     "today": "Today",
@@ -2937,6 +2959,7 @@
       "ownNote": "Replies take longer, and only while your computer is on. Uses your own Claude plan.",
       "stepInstall": "On your computer, install Claude Code and sign in to it with your own plan.",
       "stepRun": "Create credentials, then run this command on that computer and paste them when it asks.",
+      "modelNote": "Uses Claude Opus. To use another model, add --model sonnet to the end of the command.",
       "stepTest": "Check that your computer is connected.",
       "connected": "Connected. Your computer answers Messages.",
       "notSeen": "Your computer hasn't checked in. Make sure the command is running, then test again."

@@ -6,6 +6,28 @@
     "photos": "從照片",
     "file": "附加檔案"
   },
+  "personalAgents": {
+    "name": "{owner} 的 {agent}",
+    "name_custom": "{owner} 的代理",
+    "name_no_owner": "個人 {agent}",
+    "name_custom_no_owner": "個人代理",
+    "cannot_edit_list": "你無法更改此清單中的任務",
+    "only_owner": "只有 {owner} 可以指派工作給此代理",
+    "only_owner_no_name": "只有擁有者可以指派工作給此代理",
+    "not_your_agent": "你只能新增自己的代理",
+    "work_from": {
+      "title": "誰可以指派工作給它",
+      "only_me": "僅自己",
+      "everyone_on_list": "此清單中的所有人"
+    },
+    "setup": {
+      "mine": "僅供我用",
+      "mine_hint": "以你的名字命名。除非你向某個清單開放，否則只有你能指派工作給它。",
+      "shared": "共用的 {agent}",
+      "shared_hint": "所有人共用一個 {agent}，身分為 {address}。",
+      "add_to_list": "要在清單中使用它，請在該清單設定的「成員」中新增。"
+    }
+  },
   "navigation": {
     "myTasks": "我的任務",
     "today": "今天",
@@ -2937,6 +2959,7 @@
       "ownNote": "回覆需要較長時間，且僅在你的電腦開機時可用。使用你自己的 Claude 訂閱。",
       "stepInstall": "在你的電腦上安裝 Claude Code，並用你自己的訂閱登入。",
       "stepRun": "建立憑證，然後在那台電腦上執行此指令，並在提示時貼上。",
+      "modelNote": "使用 Claude Opus。若要使用其他模型，請在指令結尾加上 --model sonnet。",
       "stepTest": "檢查你的電腦是否已連線。",
       "connected": "已連線。你的電腦會回覆訊息。",
       "notSeen": "你的電腦尚未回應。請確認指令正在執行，然後再次測試。"

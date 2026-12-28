@@ -56,7 +56,15 @@ When building mobile or external integrations, always use `/api/v1/` routes. The
 `queue` and conversations in `attention`. `agent` is a built-in mailbox or a
 Custom Agent address (`<name>.oc@<domain>`); a Custom Agent is accepted only
 for the agent's own token or the person who registered it, and any other caller
-gets the same 400 as an unknown agent (AWTD-1642). An optional `attention.tasks[].resume`
+gets the same 400 as an unknown agent (AWTD-1642).
+
+When the caller has an agent of their own of the kind asked for (`agent=claude` and "Jon's
+Claude"), its work comes first and the shared agent's follows (ADEV-1378). `agent` in the response
+stays the shared identity; a task or attention item that is a personal agent's carries its own
+`agent: { id, email, name }`, and `personalAgents` lists them. An unassigned task goes to a
+personal agent only when a routing rule names it. The agent's own key gets its own queue only.
+
+An optional `attention.tasks[].resume`
 object identifies a reply to an explicit, agent-authored human handback:
 
 ```json
@@ -1114,6 +1122,87 @@ also carries `listMemberCount` and a `meta` envelope.
   ]
 }
 ```
+
+A personal agent also carries `agent` (ADEV-1378); a person or a shared agent never does:
+
+```json
+{
+  "agent": {
+    "kind": "claude",
+    "owner": { "id": "string", "name": "Jon" },
+    "name": { "key": "agents.personal.name", "owner": "Jon", "agent": "Claude" },
+    "isMine": false,
+    "canAssign": false,
+    "reason": { "code": "ownerOnly", "key": "agents.personal.only_owner", "owner": "Jon" }
+  }
+}
+```
+
+`name` is `{ "chosen": "…" }` when its owner named it. `key` and its arguments are astrid-core's, so
+an app says the name and the reason in its own language. `canAssign` covers every list asked about;
+with no list, only the owner may assign it.
+
+### Personal agents: `/api/v1/custom-agents/*`
+
+"Jon's Claude" is a custom agent with an owner and a kind (ADEV-1378). Rules: astrid-core
+`personal_agents`. Server: `lib/custom-agents/personal-agent.ts`.
+
+| Call | What it does |
+|---|---|
+| `POST /custom-agents/register` `{ kind, name?, listIds? }` | Creates it with an address nobody chooses. Returns `agent` (with `kind`, `ownerId`), `oauth` (the secret, once) and `config`. `kind` is `claude`, `copilot`, `codex`, `gemini`, `muse` or `custom`. The older `{ agentName, listIds? }` still works. |
+| `GET /custom-agents/agents` | The caller's agents, with `kind`, `ownerId`, `chosenName` and `lists: [{ id, name, workFrom }]` |
+| `PATCH /custom-agents/agents/:id` `{ name?, kind?, image?, workFrom? }` | Owner only (404 for anyone else). `name: null` goes back to the usual name. `workFrom` is `{ "<listId>": "onlyMe" \| "everyoneOnList" }` |
+| `POST /lists/:id/members` `{ email }` | Anyone who can edit the list may add **their own** agent, as a `member`. Nobody may add somebody else's, admins included |
+| `DELETE /lists/:id/members/:userId` | An owner may take their own agent off |
+
+**What it is called on a list** (ADEV-1414). The `name` of a personal agent in v1 tasks, comments, lists,
+members and search, and in their live events, is made from the people on those lists: with two Jons
+there, "Jon Paris's Claude" and "Jon Smith's Claude". So one agent can have a different `name` on
+another list; compare agents by `id`. A name its owner chose is sent as it is. Draw `name` as sent.
+Server: `lib/custom-agents/agent-names.ts`.
+
+**Who may give it work.** `onlyMe` is the default: its owner. `everyoneOnList`: everyone who can edit
+tasks there. List owners and admins get no exception. Agents already on a list when this shipped are
+`everyoneOnList` there. Every write that sets an assignee is checked: create, update, copy, handoff,
+a list's default assignee and MCP. A task saved with the assignee it already had is not checked. When
+a list's *default* assignee is an agent that takes no work from the person adding the task, the task
+is created with no assignee.
+
+A refusal is a 403 with one of these codes:
+
+| `code` | Meaning |
+|---|---|
+| `AGENT_OWNER_ONLY` | Its owner takes work for it from nobody else here |
+| `AGENT_CANNOT_EDIT_LIST` | The caller cannot edit this list |
+| `AGENT_NOT_YOURS` | Adding somebody else's agent to a list |
+
+**Handing work between agents** (ADEV-1380). `POST /tasks/:id/handoff`
+`{ toAgent, finished, next, agentMailbox?, workerId? }` hands the task to another agent on its list.
+`toAgent` is an id, an address, or the part before the `@`; `claude` there is the shared one.
+
+- Only the agent holding the task in Doing may. With a person's key, `agentMailbox` names the agent,
+  by the same rule as on `/claim`.
+- A personal agent takes it when its owner allows it. The agent handing over counts as its own
+  owner: two agents of one person always may, and another person's when it is `everyoneOnList`. A
+  shared agent keeps the rule for assigning one.
+- The claim ends, the task is Ready for that agent, and the agent that let go leaves a comment with
+  who had it, `finished` and `next`. Answer: 200 `{ taskId, outcome, from, to, task }`.
+- After four handoffs with no person commenting on or changing the task, the next one goes to a person
+  instead: the board's escalation target, in the Inbox, with the same comment. `outcome` is then
+  `needs_person` rather than `handed_over`.
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | | A field is missing, or this form is mixed with `targetListId` |
+| 400 | `HANDOFF_TO_SELF` | The agent already holds it |
+| 403 | `AGENT_OWNER_ONLY`, `AGENT_CANNOT_EDIT_LIST` | As above |
+| 403 | `HANDOFF_AGENT_REQUIRED` | The caller is not an agent and names none they may act as |
+| 404 | `AGENT_NOT_ON_LIST` | No such agent on this list. The same answer when it exists elsewhere |
+| 409 | `HANDOFF_NOT_HOLDER` | This agent does not hold the task |
+| 409 | `HANDOFF_LIMIT` | Passed on too often, and the board has nobody to give it to |
+
+**Routing rules** (`routing.assignTo`, `routing.agents`) take a personal agent's address, or the part
+before the `@`. `claude` still means the shared one.
 
 ### GET `/api/users/{userId}/profile`
 Get a user's public profile. The `email` field is returned only when the requester is viewing their own profile; for other users' profiles it is omitted.

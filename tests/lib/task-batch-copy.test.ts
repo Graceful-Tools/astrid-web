@@ -22,7 +22,11 @@ vi.mock('@/lib/prisma', () => ({
 // supplied assignee with no check at all — AI agents included — so it is now
 // asked here, and its answer is what these tests drive.
 const { authorizeNewTaskAssignee } = vi.hoisted(() => ({ authorizeNewTaskAssignee: vi.fn() }))
-vi.mock('@/services/assignee-authorization', () => ({ authorizeNewTaskAssignee }))
+vi.mock('@/services/assignee-authorization', () => ({
+  authorizeNewTaskAssignee,
+  // A default nobody refuses; tests/integration/postgres/personal-agents-adev-1378.test.ts has the refusals.
+  defaultAssigneeFor: async (assigneeId: string | null) => assigneeId,
+}))
 
 // The copy is created through the bulk path (AWTD-1124).
 const createTasksInBulk = vi.hoisted(() => vi.fn())

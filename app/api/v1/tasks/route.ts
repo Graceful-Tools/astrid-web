@@ -14,6 +14,7 @@ import { validateParentTask } from '@/lib/subtasks'
 import { analyticsFromRequest } from '@/lib/analytics-events'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createTaskWithSideEffects, type CreatedTask } from '@/services/task.service'
+import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { getDeletionsSince } from '@/lib/deletion-log'
 import { assigneeIdsOf } from '@/lib/task-assignees'
@@ -239,7 +240,7 @@ export const GET = withAuth(
 
     // A pure shaper, so the wire-shape contract fixture runs this exact code
     // (AWTD-1263).
-    const tasksWithListIds = tasks.map(shapeV1ListPageTask)
+    const tasksWithListIds = await nameTaskAgents(tasks.map(shapeV1ListPageTask))
     if (includeAssignedBy) {
       const assignments = await loadTaskAssignments(tasks)
       tasksWithListIds.forEach((task, index) => {
@@ -378,9 +379,11 @@ export const POST = withAuth(
       headers['X-Deprecation-Warning'] = deprecationWarning
     }
 
+    const [task] = await nameTaskAgents([narrowCreatedTaskForV1(result.task)])
+
     return NextResponse.json(
       {
-        task: narrowCreatedTaskForV1(result.task),
+        task,
         meta: {
           apiVersion: 'v1',
           authSource: auth.source,

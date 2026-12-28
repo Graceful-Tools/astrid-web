@@ -242,9 +242,9 @@ export function CustomAgentManager() {
                 </button>
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <code className="text-sm font-mono theme-text-primary truncate">
-                      {agent.email}
-                    </code>
+                    <span className="text-sm font-medium theme-text-primary truncate">
+                      {agent.name || agent.email}
+                    </span>
                     <Badge
                       variant={agent.status === "active" ? "default" : "secondary"}
                       className={
@@ -256,6 +256,7 @@ export function CustomAgentManager() {
                       {t(`settingsPages.customAgents.status.${agent.status}`)}
                     </Badge>
                   </div>
+                  {agent.name && <code className="block text-xs font-mono theme-text-muted truncate">{agent.email}</code>}
                   <p className="text-xs theme-text-muted mt-0.5">
                     {t('settingsPages.customAgents.registered', {
                       date: new Date(agent.registeredAt).toLocaleDateString(),

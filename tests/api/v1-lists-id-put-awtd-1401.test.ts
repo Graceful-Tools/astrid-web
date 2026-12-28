@@ -28,7 +28,8 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     taskList: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     project: { findMany: vi.fn(async () => []) },
-    user: { findMany: vi.fn(async () => []) },
+    // ADEV-1378: nobody here is an agent, so the default assignee is a person.
+    user: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
     listViewPreference: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []), upsert: vi.fn() },
     task: { findMany: vi.fn(async () => []), updateMany: vi.fn() },
   },

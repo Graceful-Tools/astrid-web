@@ -15,7 +15,8 @@ vi.mock("@/lib/api-auth-middleware", () => {
 
 vi.mock("@/lib/prisma", () => ({
   prisma: {
-    user: { findUnique: vi.fn() },
+    // ADEV-1378: the caller has no agent of their own, so the shared one claims.
+    user: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
     task: { updateMany: vi.fn(), findUnique: vi.fn() },
     projectKeyAlias: { findUnique: vi.fn() },
     comment: { create: vi.fn() },

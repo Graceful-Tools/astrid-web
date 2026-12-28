@@ -6,6 +6,28 @@
     "photos": "从照片",
     "file": "添加附件"
   },
+  "personalAgents": {
+    "name": "{owner} 的 {agent}",
+    "name_custom": "{owner} 的智能体",
+    "name_no_owner": "个人 {agent}",
+    "name_custom_no_owner": "个人智能体",
+    "cannot_edit_list": "你无法更改此列表中的任务",
+    "only_owner": "只有 {owner} 可以给此智能体分配工作",
+    "only_owner_no_name": "只有所有者可以给此智能体分配工作",
+    "not_your_agent": "你只能添加自己的智能体",
+    "work_from": {
+      "title": "谁可以给它分配工作",
+      "only_me": "仅自己",
+      "everyone_on_list": "此列表中的所有人"
+    },
+    "setup": {
+      "mine": "仅归我用",
+      "mine_hint": "以你的名字命名。除非你向某个列表开放，否则只有你能给它分配工作。",
+      "shared": "共享的 {agent}",
+      "shared_hint": "所有人共用一个 {agent}，身份为 {address}。",
+      "add_to_list": "要在列表中使用它，请在该列表设置的“成员”中添加。"
+    }
+  },
   "navigation": {
     "myTasks": "我的任务",
     "today": "今天",
@@ -2937,6 +2959,7 @@
       "ownNote": "回复需要更长时间，且仅在你的电脑开机时可用。使用你自己的 Claude 订阅。",
       "stepInstall": "在你的电脑上安装 Claude Code，并用你自己的订阅登录。",
       "stepRun": "创建凭据，然后在那台电脑上运行此命令，并在提示时粘贴。",
+      "modelNote": "使用 Claude Opus。要使用其他模型，请在命令末尾添加 --model sonnet。",
       "stepTest": "检查你的电脑是否已连接。",
       "connected": "已连接。你的电脑会回复消息。",
       "notSeen": "你的电脑尚未响应。请确认命令正在运行，然后再次测试。"

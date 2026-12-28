@@ -12,6 +12,7 @@ import {
 import { AnalyticsPlatform } from '@/lib/analytics-events'
 import { broadcastToUsers } from "@/lib/sse-utils"
 import { createLogger } from '@/lib/logger'
+import { taskWriteAccessWhere } from '@/lib/api-auth-middleware'
 import { listVisibilityWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import {
@@ -221,30 +222,10 @@ export async function createTask(accessToken: string, listIds: string[], taskDat
 export async function updateTask(accessToken: string, taskId: string, updates: any, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId)
 
-  // Find task and verify access
-  // Allow access if:
-  // 1) task is in a list user has access to (owner/member)
-  // 2) user is the creator (for listless tasks)
-  // 3) task is in a collaborative public list AND user is the creator
+  // The write rule PUT /api/v1/tasks/:id uses: a viewer seat, or seeing the
+  // task only through a shared label, is not enough (ADEV-1405).
   const task = await prisma.task.findFirst({
-    where: {
-      id: taskId,
-      OR: [
-        {
-          lists: {
-            some: {
-              OR: [
-                { ownerId: mcpToken.userId },
-                { listMembers: { some: { userId: mcpToken.userId } } },
-                // Collaborative public lists: task creator can edit their own tasks
-                { ...(await getVisiblePublicWhere(mcpToken.userId)), publicListType: 'collaborative' }
-              ]
-            }
-          }
-        },
-        { creatorId: mcpToken.userId },
-      ],
-    },
+    where: { id: taskId, ...taskWriteAccessWhere(mcpToken.userId) },
     include: {
       lists: {
         select: {
@@ -371,22 +352,9 @@ export async function deleteTask(accessToken: string, taskId: string, userId: st
   log.info(`[MCP deleteTask] Task found. Lists: ${JSON.stringify(taskExists.lists)}`)
   log.info(`[MCP deleteTask] MCP token userId: ${mcpToken.userId}`)
 
-  // Verify task access and write permission
-  // User can delete if they are: (1) task creator, OR (2) member of a list containing the task
+  // The write rule DELETE /api/v1/tasks/:id uses (ADEV-1405).
   const task = await prisma.task.findFirst({
-    where: {
-      id: taskId,
-      OR: [
-        // Creator can always delete their own tasks
-        { creatorId: mcpToken.userId },
-        // OR member of a list containing the task
-        {
-          lists: {
-            some: listVisibilityWhere(mcpToken.userId, { includePublic: false })
-          }
-        }
-      ]
-    },
+    where: { id: taskId, ...taskWriteAccessWhere(mcpToken.userId) },
     include: {
       lists: {
         select: {
@@ -511,14 +479,9 @@ export async function getTaskDetails(accessToken: string, taskId: string, userId
 export async function addTaskAttachment(accessToken: string, taskId: string, attachmentData: any, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId)
 
-  // Verify task access and write permission
+  // Writing to the task, so the same rule as updateTask (ADEV-1405).
   const task = await prisma.task.findFirst({
-    where: {
-      id: taskId,
-      lists: {
-        some: listVisibilityWhere(mcpToken.userId, { includePublic: false })
-      }
-    }
+    where: { id: taskId, ...taskWriteAccessWhere(mcpToken.userId) }
   })
 
   if (!task) {

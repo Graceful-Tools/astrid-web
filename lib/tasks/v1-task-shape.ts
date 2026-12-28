@@ -13,6 +13,7 @@ import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import type { V1TaskBlockerIds } from '@/lib/api-contracts/v1-ios-shapes'
 import { TASK_COMMENTS_RESPONSE_LIMIT } from '@/lib/task-query-utils'
+import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { assigneeIdsOf } from '@/lib/task-assignees'
 import { taskFieldValuesSelect, v1TaskFieldsPatch } from '@/lib/tasks/v1-task-fields'
@@ -125,7 +126,8 @@ export async function loadV1Task(taskId: string) {
   })
   if (!task) return null
   const assignments = await resolveTaskAssignments([task], task.events ?? [])
-  return shapeV1Task(task, assignments.get(task.id))
+  const [named] = await nameTaskAgents([shapeV1Task(task, assignments.get(task.id))])
+  return named
 }
 
 type V1TaskRow = Prisma.TaskGetPayload<{ include: typeof V1_TASK_READ_INCLUDE }>
@@ -423,7 +425,8 @@ export async function loadV1TasksForEvent(taskIds: string[]): Promise<Map<string
       include: V1_TASK_READ_INCLUDE,
     })
     const assignments = await resolveTaskAssignments(rows, rows.flatMap(row => row.events ?? []))
-    return new Map(rows.map(row => [row.id, shapeV1Task(row, assignments.get(row.id))]))
+    const tasks = await nameTaskAgents(rows.map(row => shapeV1Task(row, assignments.get(row.id))))
+    return new Map(tasks.map(task => [task.id, task]))
   } catch (err) {
     log.error({ err }, 'Failed to load the v1 tasks for task events')
     return new Map()

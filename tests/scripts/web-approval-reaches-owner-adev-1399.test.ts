@@ -4,7 +4,7 @@
  * the ship bot sent it back as red work and a second run was spent only on posting the card.
  */
 import { describe, expect, it } from 'vitest'
-import { agentEmail } from '@/lib/brand/agent-emails'
+import { agentEmail, customAgentEmail } from '@/lib/brand/agent-emails'
 import {
   cardedHandoffEligible,
   cloudHandoffEligible,
@@ -116,6 +116,16 @@ describe('ADEV-1399: a carded task the owner holds is a valid cloud handoff', ()
 
   it('accepts one comment that carries both the marker and the card', () => {
     expect(eligible({ comments: [says(`AWAITING-DEPLOY: ${head}\n\n${card().content}`, 0)] })).toBe(true)
+  })
+
+  it("accepts the board owner's own Claude, and nobody else's (ADEV-1403)", () => {
+    const personal = { id: 'own-claude', email: customAgentEmail('k3x9'), kind: 'claude' }
+    const comments = [marker, card()].map(comment => (
+      { ...comment, authorId: personal.id, author: { isAIAgent: true, email: personal.email } }))
+    expect(eligible({ comments, ownAgents: [{ ...personal, ownerId: 'jon' }] })).toBe(true)
+    expect(eligible({ comments, ownAgents: [{ ...personal, ownerId: 'cathy' }] })).toBe(false)
+    expect(eligible({ comments, ownAgents: [{ ...personal, kind: 'codex', ownerId: 'jon' }] })).toBe(false)
+    expect(eligible({ comments })).toBe(false)
   })
 
   it('refuses it without a card for this PR at this head, or with another marker, lane, holder, board or branch', () => {

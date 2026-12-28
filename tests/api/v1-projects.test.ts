@@ -273,6 +273,7 @@ describe('DELETE /api/v1/projects/:id', () => {
       project: { ownerId: 'owner-1' } as any,
       detachedListIds: ['domain-list-1'],
       userIdsToInvalidate: new Set<string>(['owner-1']),
+      detachedAgents: { seats: [], tasks: [] },
     })
 
     const res = await deleteProject(

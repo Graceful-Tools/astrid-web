@@ -20,6 +20,7 @@
  */
 
 import { isBrandAgentEmail } from '@/lib/brand/agent-emails'
+import { personalSigner } from '@/lib/custom-agents/agents-of-kind'
 import { prisma } from '@/lib/prisma'
 import type { AuthContext } from '@/lib/api-auth-middleware'
 
@@ -68,7 +69,9 @@ export function validateMcpAgentSelection(
  */
 export async function resolveAgentAuthor(
   auth: AgentAuthorContext,
-  aiAgentId?: string | null
+  aiAgentId?: string | null,
+  /** The task written on: the caller's own Claude signs for the shared one there when it holds it (ADEV-1378). */
+  taskId?: string,
 ): Promise<ResolveAgentAuthorResult> {
   if (auth.agentUser) {
     return {
@@ -98,10 +101,11 @@ export async function resolveAgentAuthor(
     return { ok: false, error: 'Invalid aiAgentId - specified user is not an AI agent' }
   }
 
+  const signer = (taskId ? await personalSigner(auth.userId, aiAgent.email, taskId) : null) ?? aiAgent
   return {
     ok: true,
-    authorId: aiAgent.id,
-    agentEmail: aiAgent.email ?? undefined,
-    agentName: aiAgent.name ?? undefined,
+    authorId: signer.id,
+    agentEmail: signer.email ?? undefined,
+    agentName: signer.name ?? undefined,
   }
 }

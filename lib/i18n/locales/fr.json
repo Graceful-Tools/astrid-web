@@ -6,6 +6,28 @@
     "photos": "Depuis les photos",
     "file": "Joindre un fichier"
   },
+  "personalAgents": {
+    "name": "{agent} ({owner})",
+    "name_custom": "Agent ({owner})",
+    "name_no_owner": "{agent} personnel",
+    "name_custom_no_owner": "Agent personnel",
+    "cannot_edit_list": "Vous ne pouvez pas modifier les tâches de cette liste",
+    "only_owner": "Seul le propriétaire ({owner}) peut confier du travail à cet agent",
+    "only_owner_no_name": "Seul son propriétaire peut confier du travail à cet agent",
+    "not_your_agent": "Vous ne pouvez ajouter que votre propre agent",
+    "work_from": {
+      "title": "Qui peut lui confier du travail",
+      "only_me": "Moi uniquement",
+      "everyone_on_list": "Tous les membres de cette liste"
+    },
+    "setup": {
+      "mine": "Rien qu'à moi",
+      "mine_hint": "Il porte votre nom. Vous seul lui confiez du travail, sauf si vous l'ouvrez à une liste.",
+      "shared": "{agent} partagé",
+      "shared_hint": "Un seul {agent} pour tout le monde, en tant que {address}.",
+      "add_to_list": "Pour l'utiliser dans une liste, ajoutez-le dans les paramètres de cette liste, sous Membres."
+    }
+  },
   "navigation": {
     "myTasks": "Mes Tâches",
     "today": "Aujourd'hui",
@@ -2937,6 +2959,7 @@
       "ownNote": "Les réponses prennent plus de temps et n'arrivent que si votre ordinateur est allumé. Utilise votre propre abonnement Claude.",
       "stepInstall": "Sur votre ordinateur, installez Claude Code et connectez-vous avec votre propre abonnement.",
       "stepRun": "Créez des identifiants, puis lancez cette commande sur cet ordinateur et collez-les quand elle les demande.",
+      "modelNote": "Utilise Claude Opus. Pour utiliser un autre modèle, ajoutez --model sonnet à la fin de la commande.",
       "stepTest": "Vérifiez que votre ordinateur est connecté.",
       "connected": "Connecté. Votre ordinateur répond aux messages.",
       "notSeen": "Votre ordinateur ne s'est pas manifesté. Vérifiez que la commande tourne, puis testez à nouveau."

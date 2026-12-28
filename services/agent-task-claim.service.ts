@@ -3,10 +3,14 @@ import {
   DOING_STATUS_ROLE,
   READY_STATUS_ROLE,
 } from '@/lib/task-status'
-import { taskWriteAccessWhere } from '@/lib/api-auth-middleware'
+import { taskWriteAccessWhere, type AuthContext } from '@/lib/api-auth-middleware'
+import { agentLocalPart, personalClaimant } from '@/lib/custom-agents/agents-of-kind'
+import { isPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import {
   claimLeaseExpiry,
+  claimsOnBehalfOfAgent,
   claimWorkerAllows,
+  resolveAgentTaskClaimPrincipal,
   type AgentTaskClaimAction,
   type AgentTaskClaimPrincipal,
   type AgentTaskClaimResult,
@@ -81,6 +85,16 @@ function bindingDenied(denial: RuntimeBindingDenial): AgentTaskClaimResult {
   return { outcome: 'binding_denied', task: null, binding: { reason, bindingId, boardId, message } }
 }
 
+/** Where a released task goes when it is handed on rather than given back (ADEV-1380). */
+export interface ClaimHandOver {
+  /** The assignees after the release, the next holder first. */
+  assigneeIds: string[]
+  /** What else the row takes: its column, and why a person is being asked. */
+  data: Pick<Prisma.TaskUncheckedUpdateManyInput, 'statusRole' | 'attentionReason' | 'attentionAt'>
+  /** Written with the release or not at all. */
+  record: (db: Prisma.TransactionClient) => Promise<unknown>
+}
+
 export async function claimAgentTask(input: {
   taskId: string
   userId: string
@@ -96,9 +110,11 @@ export async function claimAgentTask(input: {
   leaseSeconds?: number
   /** The worker on the mailbox making the request (ADEV-448). */
   workerId?: string | null
+  /** Only with `release`. */
+  handOver?: ClaimHandOver
   now?: Date
 }): Promise<AgentTaskClaimResult> {
-  const { taskId, userId, agentId, action } = input
+  const { taskId, userId, agentId, action, handOver } = input
   const now = input.now ?? new Date()
   const lease = {
     claimLeaseExpiresAt: claimLeaseExpiry(now, input.leaseSeconds),
@@ -132,7 +148,7 @@ export async function claimAgentTask(input: {
     write: (db: Prisma.TransactionClient) => Promise<ClaimRows>,
     takesCapacity: boolean,
   ): Promise<ClaimRows | AgentTaskClaimResult> => {
-    if (binding.kind !== 'bound') return write(legacyClient)
+    if (binding.kind !== 'bound') return handOver ? prisma.$transaction(write) : write(legacyClient)
     const outcome = await runFencedClaim({
       plan: binding.plan,
       gate: gateInput,
@@ -270,25 +286,30 @@ export async function claimAgentTask(input: {
     return { outcome: 'conflict', task: snapshot(task) }
   }
 
-  const assigneeIds = assigneeIdsOf(task).filter(id => id !== agentId)
+  const assigneeIds = handOver?.assigneeIds ?? assigneeIdsOf(task).filter(id => id !== agentId)
   // A release ends a run: it frees capacity and never needs it.
-  const released = await runWrite(db => db.task.updateManyAndReturn({
-    where: {
-      id: taskId,
-      completed: false,
-      statusRole: DOING_STATUS_ROLE,
-      assigneeId: agentId,
-      assigneeIds: { equals: task.assigneeIds },
-      AND: [taskWriteAccessWhere(userId), workerWhere],
-    },
-    data: {
-      assigneeId: assigneeIds[0] ?? null,
-      assigneeIds,
-      statusRole: READY_STATUS_ROLE,
-      ...noLease,
-    },
-    select: CLAIM_TASK_SELECT,
-  }), false)
+  const released = await runWrite(async db => {
+    const rows = await db.task.updateManyAndReturn({
+      where: {
+        id: taskId,
+        completed: false,
+        statusRole: DOING_STATUS_ROLE,
+        assigneeId: agentId,
+        assigneeIds: { equals: task.assigneeIds },
+        AND: [taskWriteAccessWhere(userId), workerWhere],
+      },
+      data: {
+        assigneeId: assigneeIds[0] ?? null,
+        assigneeIds,
+        statusRole: READY_STATUS_ROLE,
+        ...noLease,
+        ...handOver?.data,
+      },
+      select: CLAIM_TASK_SELECT,
+    })
+    if (rows.length === 1) await handOver?.record(db)
+    return rows
+  }, false)
   if (!Array.isArray(released)) return released
   if (released.length === 1) {
     return { outcome: 'released', task: snapshot(released[0]) }
@@ -303,6 +324,22 @@ export async function claimAgentTask(input: {
     return { outcome: 'not_ready', task: current.task }
   }
   return current
+}
+
+/**
+ * Which agent this request claims as. An agent's own credential acts as that agent, by its address
+ * or, for a personal agent, by its kind (ADEV-1378). A person's names the agent: `claude` is their
+ * own Claude when the task is that agent's, else the shared one.
+ */
+export async function resolveClaimPrincipal(auth: AuthContext, taskId: string, mailbox?: string): Promise<AgentTaskClaimPrincipal | null> {
+  const bound = resolveAgentTaskClaimPrincipal(auth, mailbox)
+  if (bound || !mailbox) return bound
+  const delegated = claimsOnBehalfOfAgent(auth)
+  const own = await personalClaimant({ userId: auth.agentUser?.id ?? auth.userId, mailbox, taskId })
+  if (own && (delegated || own.id === (auth.agentUser?.id ?? auth.userId))) {
+    return { agentId: own.id, agentEmail: own.email, agentMailbox: agentLocalPart(own) }
+  }
+  return delegated ? resolveDelegatedClaimPrincipal({ taskId, actorId: auth.userId, agentMailbox: mailbox }) : null
 }
 
 /**
@@ -322,9 +359,11 @@ export async function resolveDelegatedClaimPrincipal(input: {
   if (!isBrandAgentEmail(email)) return null
   const agent = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, email: true, isAIAgent: true, isActive: true },
+    select: { id: true, email: true, isAIAgent: true, isActive: true, aiAgentType: true, aiAgentConfig: true, agentOwnerId: true },
   })
   if (!agent?.isAIAgent || !agent.isActive || agent.email.toLowerCase() !== email) return null
+  // Giving a personal agent work is not running it: only its owner claims as it (ADEV-1378).
+  if (isPersonalAgent(agent) && personalAgentOwnerId(agent) !== input.actorId) return null
 
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },

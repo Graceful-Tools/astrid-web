@@ -61,6 +61,7 @@
   "chat_agent_working": "{name} arbeitet…",
   "chat_computer_choice": "Wer Nachrichten beantwortet",
   "chat_computer_connected": "Verbunden. Dein Computer beantwortet Nachrichten.",
+  "chat_computer_model_note": "Nutzt Claude Opus. Für ein anderes Modell hänge --model sonnet an das Ende des Befehls an.",
   "chat_computer_not_seen": "Dein Computer hat sich nicht gemeldet. Prüfe, ob der Befehl läuft, und teste dann erneut.",
   "chat_computer_offline": "Dein Computer scheint offline zu sein. Ich antworte, sobald er wieder da ist.",
   "chat_computer_own_note": "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes Claude-Abo.",

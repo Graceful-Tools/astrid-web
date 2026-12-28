@@ -5,7 +5,9 @@
  * a {name}.oc@<agent domain> user and OAuth client credentials for the agent.
  *
  * Auth: OAuth Bearer token or session (user must be authenticated)
- * Body: { agentName: string, listIds?: string[] }
+ * Body: { kind: "claude" | "copilot" | "codex" | "gemini" | "muse" | "custom", name?: string, listIds?: string[] }
+ *   or, as before kinds: { agentName: string, listIds?: string[] }
+ * An agent takes work from its owner only, until the owner opens it to a list (PATCH agents/:id).
  * Returns: { agent, oauth, config }
  */
 
@@ -18,7 +20,8 @@ import { SCOPE_GROUPS } from '@/lib/oauth/oauth-scopes'
 import { checkAgentRateLimit, addRateLimitHeaders, AGENT_RATE_LIMITS } from '@/lib/agent-rate-limiter'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
-import { getUserRoleInList } from "@/lib/list-permissions"
+import { agentKindImage, generatedAgentAddress, parseAgentKind, parseAgentName } from '@/lib/custom-agents/agent-profile'
+import { PERSONAL_AGENT_TYPE, agentDisplayName, loadAgentLists, mayAddAgent } from '@/lib/custom-agents/personal-agent'
 import { addListMember } from '@/services/list-member.service'
 
 const log = createLogger('v1.custom-agents.register')
@@ -40,14 +43,23 @@ export const POST = withAuth(
     const body = await req.json()
     const { agentName, listIds } = body
 
-    if (!agentName || typeof agentName !== 'string') {
+    // With a kind, the person chooses no address and the agent goes by the rule's name ("Jon's
+    // Claude") unless they give it one (ADEV-1378). Without, this is the call it always was.
+    const kind = body.kind === undefined ? null : parseAgentKind(body.kind)
+    if (kind && !kind.ok) return NextResponse.json({ error: kind.error }, { status: 400 })
+    const chosen = parseAgentName(body.name)
+    if (!chosen.ok) return NextResponse.json({ error: chosen.error }, { status: 400 })
+
+    if (!kind && (!agentName || typeof agentName !== 'string')) {
       return NextResponse.json(
-        { error: 'agentName is required' },
+        { error: 'kind or agentName is required' },
         { status: 400 }
       )
     }
 
-    const name = agentName.toLowerCase().trim()
+    const name = typeof agentName === 'string' && agentName
+      ? agentName.toLowerCase().trim()
+      : generatedAgentAddress(kind?.value ?? 'custom')
 
     if (!NAME_PATTERN.test(name)) {
       return NextResponse.json(
@@ -76,13 +88,21 @@ export const POST = withAuth(
       )
     }
 
+    const owner = kind
+      ? await prisma.user.findUnique({ where: { id: auth.userId }, select: { id: true, name: true, email: true, locale: true } })
+      : null
+    const agentKind = kind?.value ?? 'custom'
+    const agentChosenName = chosen.value ?? (kind ? null : name)
+    const identity = { isAIAgent: true, aiAgentType: PERSONAL_AGENT_TYPE, agentOwnerId: auth.userId, agentKind, agentChosenName }
+
     const agentUser = await prisma.user.create({
       data: {
+        ...identity,
         email: agentEmail,
-        name: `${name} (Custom Agent)`,
-        image: '/images/ai-agents/openclaw.svg',
-        isAIAgent: true,
-        aiAgentType: 'openclaw_worker',
+        name: kind || chosen.value
+          ? await agentDisplayName({ ...identity, id: '', email: agentEmail, name: null, agentOwner: owner }, owner?.locale)
+          : `${name} (Custom Agent)`,
+        image: agentKindImage(agentKind),
         aiAgentConfig: JSON.stringify({
           registeredBy: auth.userId,
           agentName: name,
@@ -107,26 +127,14 @@ export const POST = withAuth(
     })
 
     if (listIds && Array.isArray(listIds)) {
-      for (const listId of listIds) {
-        if (typeof listId !== 'string') continue
-        // IDOR guard: only add the agent to a list the CALLER owns or admins.
-        // Previously any caller-supplied listId was honored, granting the new
-        // agent (whose credentials are returned to the caller) member access
-        // to arbitrary lists.
-        const list = await prisma.taskList.findUnique({
-          where: { id: listId },
-          select: {
-            id: true,
-            name: true,
-            color: true,
-            ownerId: true,
-            isVirtual: true,
-            listMembers: { select: { userId: true, role: true } },
-          },
-        })
-        const callerRole = list ? getUserRoleInList({ id: auth.userId }, list as never) : null
-        if (!list || (callerRole !== 'owner' && callerRole !== 'admin')) {
-          log.error({ listId, userId: auth.userId }, 'Refused agent list-add: caller is not owner/admin')
+      const wanted = [...new Set(listIds.filter((id): id is string => typeof id === 'string'))]
+      for (const list of await loadAgentLists(wanted)) {
+        const listId = list.id
+        // IDOR guard: only add the agent to a list the CALLER can edit (astrid-core's `mayAddAgent`,
+        // ADEV-1378). Previously any caller-supplied listId was honored, granting the new agent
+        // (whose credentials are returned to the caller) member access to arbitrary lists.
+        if (!mayAddAgent({ ...identity, id: agentUser.id, email: agentEmail, name: null }, list, auth.userId).allowed) {
+          log.error({ listId, userId: auth.userId }, 'Refused agent list-add: caller cannot edit the list')
           continue
         }
         try {
@@ -156,7 +164,9 @@ export const POST = withAuth(
           id: agentUser.id,
           email: agentUser.email,
           name: agentUser.name,
-          aiAgentType: 'openclaw_worker',
+          aiAgentType: PERSONAL_AGENT_TYPE,
+          kind: agentKind,
+          ownerId: auth.userId,
         },
         oauth: {
           clientId: oauthClient.clientId,

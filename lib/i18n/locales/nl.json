@@ -6,6 +6,28 @@
     "photos": "Uit foto’s",
     "file": "Bestand bijvoegen"
   },
+  "personalAgents": {
+    "name": "{agent} van {owner}",
+    "name_custom": "Agent van {owner}",
+    "name_no_owner": "Persoonlijke {agent}",
+    "name_custom_no_owner": "Persoonlijke agent",
+    "cannot_edit_list": "Je kunt taken in deze lijst niet wijzigen",
+    "only_owner": "Alleen {owner} kan deze agent werk geven",
+    "only_owner_no_name": "Alleen de eigenaar kan deze agent werk geven",
+    "not_your_agent": "Je kunt alleen je eigen agent toevoegen",
+    "work_from": {
+      "title": "Wie het werk kan geven",
+      "only_me": "Alleen ik",
+      "everyone_on_list": "Iedereen in deze lijst"
+    },
+    "setup": {
+      "mine": "Alleen van mij",
+      "mine_hint": "Draagt jouw naam. Alleen jij geeft hem werk, tenzij je hem voor een lijst openstelt.",
+      "shared": "Gedeelde {agent}",
+      "shared_hint": "Eén {agent} voor iedereen, als {address}.",
+      "add_to_list": "Wil je hem in een lijst gebruiken, voeg hem dan toe in de instellingen van die lijst, onder Leden."
+    }
+  },
   "navigation": {
     "myTasks": "Mijn taken",
     "today": "Vandaag",
@@ -2937,6 +2959,7 @@
       "ownNote": "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen Claude-abonnement.",
       "stepInstall": "Installeer Claude Code op je computer en log in met je eigen abonnement.",
       "stepRun": "Maak inloggegevens aan, voer dan deze opdracht uit op die computer en plak ze wanneer erom wordt gevraagd.",
+      "modelNote": "Gebruikt Claude Opus. Voeg --model sonnet toe aan het einde van de opdracht om een ander model te gebruiken.",
       "stepTest": "Controleer of je computer verbonden is.",
       "connected": "Verbonden. Je computer beantwoordt berichten.",
       "notSeen": "Je computer heeft zich niet gemeld. Controleer of de opdracht draait en test opnieuw."

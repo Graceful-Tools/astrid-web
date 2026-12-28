@@ -10,6 +10,8 @@
  *   release  0 released
  *            2 someone else has it, or it is no longer eligible; move on
  *            1 error
+ *   handoff  0 the next agent has it, or a person when agents passed it on too often
+ *            2 not this agent's to hand over; 1 refused or error
  *
  * These match astrid-web's scripts/agent-queue-status.ts and
  * scripts/claim-fixall-task.ts, which this command is meant to replace.
@@ -73,6 +75,10 @@ Commands:
            Answer a human reply to your own handback.
   release  <taskId> [--agent <mailbox>] [--comment <text>]
            Give a Doing claim back to Ready. Exit 0 released, 2 not yours, 1 error.
+  handoff  <taskId> --to <agent> --finished <text> --next <text> [--agent <mailbox>] [--worker <id>]
+           Hand a task you hold to another agent on its list, if that agent's owner allows it.
+           Exit 0 handed over (NEEDS_PERSON: agents passed it on too often, so a person has it),
+           2 not yours, 1 refused or error.
 
   run      --agent <mailbox> [--list <listId>] [--task <taskId>] [--include-unassigned]
            [--harness claude|codex|copilot|custom] [--command <shell command>] [--lease-seconds <n>] [--fixall] [--policy]
@@ -82,12 +88,14 @@ Commands:
            1 harness failed or error, 2 the claim was lost mid-run.
   status   --agent <mailbox> [--list <listId>] [--include-unassigned]
            Print the queue and the agent's mode as JSON. Exit 1 if it cannot tell.
-  chat     [--install | --status | --uninstall] [--model <name>] [--folder <path> [--allow-commands]]
+  chat     [--install | --status | --uninstall] [--harness claude] [--model <name>]
+           [--folder <path> [--allow-commands]]
            Answer your Astrid Messages with the Claude Code on this computer, when
            "I run it" is chosen for Messages. Asks for the key the first time.
            --install starts it now and at every sign-in (Mac, Windows); --status and
-           --uninstall check and stop that. --model picks the Claude model (opus unless
-           set); --install keeps it. Claude Code gets Astrid's tools only,
+           --uninstall check and stop that. --harness picks the agent; claude is the only
+           one so far. --model picks its model (opus unless set). --install keeps
+           both. Claude Code gets Astrid's tools only,
            unless --folder lets it read and change files there, and
            --allow-commands lets it run commands, which can reach beyond the folder.
 
@@ -104,6 +112,7 @@ const VALUED = new Set([
   '--watermark', '--resume-context', '--resume-context-file', '--harness', '--command', '--task',
   '--board', '--seen-keys', '--seen-keys-file', '--long-run-window', '--default-minutes', '--max-tasks', '--output',
   '--spill-list', '--spill-board', '--capabilities', '--folder', '--model',
+  '--to', '--finished', '--next',
 ])
 const BOOLEAN = new Set([
   '--include-unassigned', '--write-seen', '--require-polling', '--resume', '--fixall', '--policy', '--help', '-h', '--version', '-v',
@@ -368,6 +377,29 @@ async function release(client: AstridClient, args: Parsed, io: CliIO): Promise<n
   return EXIT.ERROR
 }
 
+async function handoff(client: AstridClient, args: Parsed, io: CliIO): Promise<number> {
+  const taskId = args.positional[1]
+  if (!taskId) throw new UsageError('handoff needs a task id')
+  const [toAgent, finished, next] = ['--to', '--finished', '--next'].map(flag => args.flags.get(flag)?.trim())
+  if (!toAgent || !finished || !next) throw new UsageError('handoff needs --to <agent>, --finished <text> and --next <text>')
+  const agentMailbox = args.flags.get('--agent')
+  const workerId = args.flags.get('--worker')
+  try {
+    const result = await client.handOffTask(taskId, {
+      toAgent, finished, next,
+      ...(agentMailbox ? { agentMailbox } : {}),
+      ...(workerId ? { workerId } : {}),
+    })
+    const to = result.to.name ?? result.to.id
+    io.stdout(result.outcome === 'needs_person' ? `NEEDS_PERSON ${taskId}: now with ${to}` : `HANDED_OFF ${taskId} to ${to}`)
+    return EXIT.WORK
+  } catch (error) {
+    if (!(error instanceof AstridApiError) || error.status !== 409) throw error
+    io.stderr(`HANDOFF_CONFLICT ${taskId}: ${message(error)}`)
+    return EXIT.CONFLICT
+  }
+}
+
 async function run(client: AstridClient, args: Parsed, io: CliIO): Promise<number> {
   const agent = args.flags.get('--agent')
   if (!agent) throw new UsageError('run needs --agent <mailbox>')
@@ -428,6 +460,7 @@ function chatArgs(args: Parsed): ChatCommandArgs {
     action: actions[0],
     folder: args.flags.get('--folder'),
     commands: args.switches.has('--allow-commands'),
+    harness: args.flags.get('--harness'),
     model: args.flags.get('--model'),
     origin: args.flags.get('--origin'),
   }
@@ -452,7 +485,7 @@ export async function runCli(argv: string[], io: CliIO): Promise<number> {
   }
 
   const command = args.positional[0]
-  const handlers: Record<string, typeof queue> = { queue, claim, heartbeat, release, run, status }
+  const handlers: Record<string, typeof queue> = { queue, claim, heartbeat, release, handoff, run, status }
   const handler = command ? handlers[command] : undefined
   if (!handler && command !== 'chat') {
     io.stderr(`${command ? `Unknown command "${command}"` : 'No command given'}\n\n${USAGE}`)

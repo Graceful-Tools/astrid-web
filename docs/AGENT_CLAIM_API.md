@@ -18,6 +18,11 @@ The request must use an authenticated credential that may write the task.
   and the caller must be allowed to put that agent on the task. That is the same rule
   as assigning an agent (`services/assignee-authorization.ts`), so naming an agent here
   grants nothing a task update would refuse. A browser session cannot claim as an agent.
+- **A personal agent** ("Jon's Claude", ADEV-1378). With Jon's key, `agentMailbox: "claude"` is
+  Jon's own Claude when the task is assigned to it, or is unassigned and a routing rule names it;
+  otherwise it is the shared one. The agent's own key may say `claude` too. Only its owner claims as
+  it, even when everyone on the list may give it work. `/claim-fixall` follows the same rule, and
+  what the run then writes on that task as the shared agent is signed by the personal one.
 
 ```json
 { "action": "claim", "agentMailbox": "codex", "leaseSeconds": 900 }
@@ -154,6 +159,9 @@ existing task updates or assignments, and the claim route works on every board e
   - `astrid-agent claim <taskId> [--worker <id>]`: exit 0 claimed, 2 conflict, 1 error.
   - `astrid-agent heartbeat <taskId> [--worker <id>]`: exit 0 renewed, 2 claim gone, 1 error.
   - `release` takes `--worker <id>` too.
+  - `astrid-agent handoff <taskId> --to <agent> --finished <text> --next <text>`: ends the claim and
+    gives the task to another agent on its list (ADEV-1380; `docs/API_CONTRACT.md` → *Personal
+    agents*). Over MCP it is `handoff_task` with `toAgent`.
   - `claim --fixall`: still calls `/claim-fixall`.
 - Astrid's cloud runner (`agent-run.yml`) renews every lease the run took with
   `scripts/heartbeat-held-claims.ts` every five minutes; it needs `ASTRID_RUN_STARTED_AT` and

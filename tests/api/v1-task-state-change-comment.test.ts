@@ -25,7 +25,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findUnique: vi.fn(), update: vi.fn() },
     taskList: { findMany: vi.fn() },
-    user: { findUnique: vi.fn() },
+    user: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
     comment: { create: vi.fn() },
     taskEvent: { createMany: vi.fn() },
     // The Waiting rules read a task's blockers when it moves into Waiting (none here).

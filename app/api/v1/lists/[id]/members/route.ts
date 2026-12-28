@@ -14,6 +14,9 @@ import {
   SAVED_FILTER_HOLDS_TASKS_BODY,
   SavedFilterHoldsTasksError,
 } from '@/services/list-member.service'
+import { isCustomAgentEmail } from '@/lib/brand/agent-emails'
+import { nameAgents, nameListAgents } from '@/lib/custom-agents/agent-names'
+import { agentMembership, agentRefusal, agentRefusalBody } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner } from '@/lib/list-member-utils'
 import { sendListInvitationEmail } from '@/lib/email'
 import { randomBytes } from 'crypto'
@@ -100,6 +103,7 @@ export const GET = withAuth<RouteContext>(
       orderBy: { createdAt: 'desc' }
     })
 
+    const [{ listMembers }] = await nameListAgents([list])
     const members = [
       {
         id: list.owner.id,
@@ -116,7 +120,7 @@ export const GET = withAuth<RouteContext>(
         isAIAgent: list.owner.isAIAgent ?? false,
         type: 'member' as const,
       },
-      ...list.listMembers.map(member => ({
+      ...listMembers.map(member => ({
         id: member.user.id,
         name: member.user.name,
         email: member.user.email,
@@ -162,6 +166,8 @@ export const GET = withAuth<RouteContext>(
  * Add a member to a list
  *
  * Body: { email: string, role?: 'admin' | 'member' }
+ *
+ * Owners and admins; a member may add their own personal agent (ADEV-1378).
  */
 export const POST = withAuth<RouteContext>(
   { scopes: ['lists:write'], tag: 'v1.lists.members' },
@@ -203,7 +209,15 @@ export const POST = withAuth<RouteContext>(
       return NextResponse.json({ error: 'List not found' }, { status: 404 })
     }
 
-    if (!isListAdminOrOwner(list as any, auth.userId)) {
+    // A personal agent is its owner's to add (ADEV-1378): any member who can edit the list may bring
+    // their own, as a member, and an admin may not add somebody else's.
+    const isAdmin = isListAdminOrOwner(list as any, auth.userId)
+    const agentVerdict = isCustomAgentEmail(email) ? await agentMembership(email.toLowerCase(), id, auth.userId) : null
+    if (isAdmin && agentVerdict && !agentVerdict.allowed) {
+      const refused = await agentRefusal(agentVerdict)
+      return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
+    }
+    if (!isAdmin && !(agentVerdict?.allowed && role === 'member')) {
       return NextResponse.json(
         { error: 'Only list admins and owners can add members' },
         { status: 403 }
@@ -338,7 +352,7 @@ export const POST = withAuth<RouteContext>(
         message: 'Member added successfully',
         member: {
           id: user.id,
-          name: user.name,
+          name: (await nameAgents([user], [id]))[0].name,
           email: user.email,
           image: user.image,
           role,

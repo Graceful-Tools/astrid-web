@@ -12,6 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { deleteObject } from '@/lib/secure-storage'
 import { createLogger } from '@/lib/logger'
 import { ACCOUNT_DELETION_CONFIRMATION_PHRASE } from '@/lib/account-deletion'
+import { deleteUserAndDetachAgents } from '@/services/departed-member-agents-announce'
 
 const log = createLogger('v1.users.me.delete')
 
@@ -61,7 +62,8 @@ export const POST = withAuth(
         }
       }
 
-      await prisma.user.delete({ where: { id: auth.userId } })
+      // Their agents hold keys of their own, so they come off every list too (ADEV-1374).
+      await deleteUserAndDetachAgents(auth.userId)
 
       return NextResponse.json({
         success: true as const,

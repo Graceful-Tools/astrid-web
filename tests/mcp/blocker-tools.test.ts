@@ -123,4 +123,31 @@ describe('MCP handoff_task (AWTD-1686)', () => {
     expect(result.content[0].text).toMatch(/targetListId/)
     expect(fetchMock).not.toHaveBeenCalled()
   })
+
+  it('hands the task itself to another agent with toAgent (ADEV-1380)', async () => {
+    const fetchMock = stubFetch({ taskId: 't7', outcome: 'handed_over', to: { id: 'a2', name: "Cathy's Copilot" } })
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+
+    const result = await callTool(server, 'handoff_task', {
+      taskId: 'AWTD-7', toAgent: 'cathys-copilot.oc', finished: 'Built it.', next: 'Review it.', worker: 'mac/1',
+    })
+
+    expect(result.isError).toBeFalsy()
+    expect(urlOf(fetchMock)).toMatch(/\/api\/v1\/tasks\/AWTD-7\/handoff$/)
+    expect(JSON.parse(String(initOf(fetchMock).body))).toEqual({
+      toAgent: 'cathys-copilot.oc', finished: 'Built it.', next: 'Review it.', workerId: 'mac/1',
+    })
+    expect(JSON.parse(result.content[0].text)).toMatchObject({ success: true, outcome: 'handed_over' })
+  })
+
+  it('refuses toAgent without what is next, without touching the API (ADEV-1380)', async () => {
+    const fetchMock = stubFetch({})
+    const server = new AstridMCPServerOAuth({ accessToken: 'astrid_mcp_test' })
+
+    const result = await callTool(server, 'handoff_task', { taskId: 'AWTD-7', toAgent: 'codex', finished: 'Built it.' })
+
+    expect(result.isError).toBe(true)
+    expect(result.content[0].text).toMatch(/next/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
 })

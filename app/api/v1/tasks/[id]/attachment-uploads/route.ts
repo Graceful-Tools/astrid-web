@@ -37,7 +37,7 @@ export const POST = withAuth<RouteContext>(
 
     const agentSelectionError = validateMcpAgentSelection(auth, body.aiAgentId)
     if (agentSelectionError) return NextResponse.json({ error: agentSelectionError }, { status: 400 })
-    const author = await resolveAgentAuthor(auth, body.aiAgentId)
+    const author = await resolveAgentAuthor(auth, body.aiAgentId, taskId)
     if (!author.ok) return NextResponse.json({ error: author.error }, { status: 400 })
 
     const minted = await mintTaskAttachmentUpload({

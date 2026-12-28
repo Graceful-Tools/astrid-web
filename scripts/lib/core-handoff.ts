@@ -20,6 +20,7 @@
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { AGENT_BRANCH, branchMailbox, heldByOwner, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
+import { isHarnessAgent, mayLandFrom, type OwnAgent } from './own-agents'
 import { MERGED_REPORT_PREFIX, landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
 
 /** The core repository the web board's cloud worker opens PRs on. */
@@ -154,6 +155,16 @@ export function orphanedHandoffOwner(input: {
   return newest?.authorId === agentId
 }
 
+/** Which of `candidates` (the shared agent, or a personal one, ADEV-1403) an orphaned handoff goes back to, or null. */
+export function orphanedHandoffAuthor<T extends { id: string }>(input: {
+  task: CloudHandoffTask
+  comments: Array<{ authorId?: string | null; content?: string | null; createdAt?: string | Date | null }>
+  candidates: readonly T[]
+}): T | null {
+  const { task, comments, candidates } = input
+  return candidates.find(agent => orphanedHandoffOwner({ task, comments, agentId: agent.id })) ?? null
+}
+
 /** A core PR as `gh pr list --repo <core> --json` reports it. */
 export interface CorePullRequest extends PullRequestSummary {
   baseRefName?: string
@@ -176,6 +187,8 @@ export function coreHandoffEligible(input: {
   listId: string | readonly string[]
   task: CloudHandoffTask
   comments: CloudHandoffComment[]
+  /** This key's personal agents (ADEV-1403), as in cloudHandoffEligible. */
+  ownAgents?: readonly OwnAgent[]
 }): boolean {
   const { repo, pr, task, comments } = input
   const boards: readonly string[] = typeof input.listId === 'string' ? [input.listId] : input.listId
@@ -184,8 +197,8 @@ export function coreHandoffEligible(input: {
   const head = pr.headRefOid ?? ''
   if (!parts || !mailbox || parts[2].toUpperCase() !== task.identifier?.toUpperCase() ||
       !/^[0-9a-f]{40}$/.test(head) || pr.baseRefName !== 'main' || !isAwaitingDeployLane(task) ||
-      task.assignee?.email?.toLowerCase() !== agentEmail(mailbox) || !task.assignee?.id ||
-      !task.lists?.some(list => boards.includes(list.id))) return false
+      !task.assignee?.id ||
+      !mayLandFrom({ email: task.assignee.email, mailbox, lists: task.lists, boardIds: boards, own: input.ownAgents })) return false
   const names = (handoff: Handoff | null) =>
     handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase() &&
     handoff.number === pr.number && handoff.sha === head
@@ -235,6 +248,7 @@ export function coreHandoffHoldReason(input: {
   task?: CloudHandoffTask | null
   comments?: CloudHandoffComment[]
   holders?: MergeHandoffHolder[]
+  ownAgents?: readonly OwnAgent[]
 }): string | null {
   const { repo, pr } = input
   const parts = AGENT_BRANCH.exec(pr.headRefName)
@@ -255,14 +269,17 @@ export function coreHandoffHoldReason(input: {
   const task = input.task
   if (!task) return `task ${key} could not be read`
   if (task.identifier?.toUpperCase() !== key) return `branch names ${key}, the task read is ${task.identifier ?? 'unidentified'}`
-  if (coreHandoffEligible({ repo, pr, listId: input.listId, task, comments: input.comments ?? [] })) return null
+  if (coreHandoffEligible({ repo, pr, listId: input.listId, task, comments: input.comments ?? [], ownAgents: input.ownAgents })) return null
   if (!isAwaitingDeployLane(task)) return `${key} is ${task.completed ? 'completed' : `in ${task.statusRole || 'no status'}`}, not Doing or Testing`
   const mailbox = branchMailbox(parts[1])!
-  if (task.assignee?.email?.toLowerCase() !== agentEmail(mailbox) || !task.assignee?.id) {
+  if (!task.assignee?.id || !isHarnessAgent(task.assignee.email, agentEmail(mailbox), input.ownAgents)) {
     return `${key} is assigned to ${task.assignee?.email ?? 'nobody'}, not ${agentEmail(mailbox)}`
   }
   const boards: readonly string[] = typeof input.listId === 'string' ? [input.listId] : input.listId
   if (!task.lists?.some(list => boards.includes(list.id))) return `${key} is not on an accepted board`
+  if (!mayLandFrom({ email: task.assignee.email, mailbox, lists: task.lists, boardIds: boards, own: input.ownAgents })) {
+    return `${key} is assigned to ${task.assignee.email}, whose owner does not own this board`
+  }
   const handoff = latestHandoff(input.comments ?? [])
   if (handoff?.kind !== 'merge') return `${key}'s newest handoff is ${handoff ? 'an AWAITING-DEPLOY' : 'missing'}, not AWAITING-MERGE: ${repo}#${pr.number}`
   if (handoff.repo.toLowerCase() !== repo.toLowerCase() || handoff.number !== pr.number) {

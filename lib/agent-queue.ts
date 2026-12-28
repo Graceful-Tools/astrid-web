@@ -24,7 +24,8 @@ import {
   isBrandAgentEmail,
   isCustomAgentEmail,
 } from '@/lib/brand/agent-emails'
-import { AIAgentConfigSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
+import { buildQueueWithPersonalAgents } from '@/lib/agent-queue-personal'
+import { isPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { awaitsAgentReply } from '@/lib/ready-queue-scope'
 import { PAGE_LIMIT, selectAgentQueueTasks } from '@/lib/agent-queue-due-first'
 import { isModeLockedToPolling, pollableMailboxes } from '@/lib/ai/agent-execution-mode'
@@ -49,7 +50,11 @@ import { homeHasWorkVerdicts, resolveSpill, withinCapabilities, type SpillVerdic
 // task it has ever been assigned would make a quiet tick expensive, which is the property that
 // makes the scheduled loop affordable at all.
 
+export interface QueueAgentIdentity { id: string; email: string; name: string | null }
+
 export interface AgentQueueTask {
+  /** Whose task it is, when that is one of the caller's own agents and not the one asked for (ADEV-1378). */
+  agent?: QueueAgentIdentity
   id: string
   identifier: string | null
   title: string
@@ -80,6 +85,7 @@ export type { AgentInbox, AgentInboxIdea } from '@/lib/inbox-ideas'
 
 /** A task with something said on it that the agent has not answered. */
 export interface AgentAttentionTask {
+  agent?: QueueAgentIdentity
   /** Present only for a human reply to this agent's explicit handback. */
   resume?: AgentResumeContext
   id: string
@@ -184,6 +190,8 @@ export interface AgentQueueResult {
   spill?: { boards: SpillVerdict[] }
   /** Present only when the caller asked for standing work (ADEV-638). */
   standing?: StandingVerdict
+  /** The caller's own agents of the kind asked for, whose work comes first (ADEV-1378). */
+  personalAgents?: QueueAgentIdentity[]
 }
 
 /**
@@ -321,26 +329,20 @@ function heldByStatusFilter(requireReady: boolean) {
   return { statusRole: { not: null, notIn: [TESTING_STATUS_ROLE] } }
 }
 
-/**
- * May `userId` poll this Custom Agent's queue? Only the agent's own token, or the
- * person recorded as its registrant (`aiAgentConfig.registeredBy`, the same
- * ownership test `listMyCustomAgentUsers` and delete-agent use).
- */
+/** May `userId` poll this Custom Agent's queue? Only the agent's own token, or its owner. */
 function callerMayPollCustomAgent(
-  agentUser: { id: string; isAIAgent: boolean; aiAgentType: string | null; aiAgentConfig: unknown } | null,
+  agentUser: Parameters<typeof personalAgentOwnerId>[0] & { id: string } | null,
   userId: string
 ): boolean {
-  if (!agentUser?.isAIAgent || agentUser.aiAgentType !== 'openclaw_worker') return false
-  if (agentUser.id === userId) return true
-  const config = parseUserAIConfig(
-    agentUser.aiAgentConfig as string | null | undefined,
-    AIAgentConfigSchema,
-    'agent-queue custom agent registeredBy'
-  )
-  return config.registeredBy === userId
+  return !!agentUser && isPersonalAgent(agentUser) && (agentUser.id === userId || personalAgentOwnerId(agentUser) === userId)
 }
 
-export async function buildAgentQueue({
+/** The queue for whoever is asking: their own agents of that kind first (ADEV-1378), then the one named. */
+export const buildAgentQueue = (options: AgentQueueOptions): Promise<AgentQueueResult> =>
+  buildQueueWithPersonalAgents(options, buildQueueOfOne)
+
+/** The queue of ONE agent identity. */
+async function buildQueueOfOne({
   agent,
   userId,
   listId = null,
@@ -427,7 +429,7 @@ export async function buildAgentQueue({
 
   const agentUser = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, name: true, isAIAgent: true, aiAgentType: true, aiAgentConfig: true },
+    select: { id: true, name: true, isAIAgent: true, aiAgentType: true, aiAgentConfig: true, agentOwnerId: true, agentKind: true },
   })
 
   // The auth rule for a custom agent: the caller is that agent, or is the person
@@ -471,7 +473,8 @@ export async function buildAgentQueue({
   }
 
   // `includeUnassigned` widens it (see AgentQueueOptions), routed by orchestration policy (ADEV-36).
-  const policy = listId ? await listPolicyForAgent(listId, mailbox, userId) : null
+  // A custom agent's `mailbox` is the shared `openclaw`; a rule may name it by its own (ADEV-1378).
+  const policy = listId ? await listPolicyForAgent(listId, isCustom ? email.split('@')[0] : mailbox, userId) : null
   const unassignedOnOwnBoard: Prisma.TaskWhereInput | null =
     includeUnassigned && listId && (policy?.route.take ?? true)
       ? {
@@ -514,7 +517,8 @@ export async function buildAgentQueue({
 
   const attention = await buildAttention({
     agentId: agentUser.id,
-    mailbox,
+    // A personal agent signs its handbacks with its kind, the name its loop runs under.
+    mailbox: isCustom && agentUser.agentKind && agentUser.agentKind !== 'custom' ? agentUser.agentKind : mailbox,
     listScope,
     listId,
     includeChat,

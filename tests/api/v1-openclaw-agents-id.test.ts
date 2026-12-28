@@ -8,6 +8,7 @@ vi.mock('@/lib/prisma', () => ({
       update: vi.fn(),
       delete: vi.fn(),
     },
+    $transaction: vi.fn((writes: Promise<unknown>[]) => Promise.all(writes)),
   },
 }))
 

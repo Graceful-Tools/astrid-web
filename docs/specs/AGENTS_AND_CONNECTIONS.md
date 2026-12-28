@@ -111,7 +111,9 @@ Each agent row carries one choice (ADEV-1221; it was a question inside Connect u
 | Astrid runs it | Astrid does the work with a provider key or authorization it holds | Astrid can access; the agent row names the key |
 | Off | Removed from every list the user owns and hidden from assignee pickers; turning it back on does not re-add it; keys and settings are kept | None |
 
-Under "I run it", Connect shows that tool's steps: at most three, the last one always **Test**.
+Tapping "I run it", or Connect, opens that tool's steps: at most three, the last one always **Test**.
+Somebody with no agent of their own of that kind is asked first whose it is (ADEV-1381): **Just mine**
+makes one named after them ([TEAM_AGENTS.md](./TEAM_AGENTS.md)); the shared agent is as before.
 A webhook server and a custom agent are other ways to make an "I run it" connection, reached
 through "Something else", not top-level choices.
 
@@ -124,7 +126,11 @@ Astrid, and only the person who set the computer up can reach it. The computer r
 connection because a scheduled loop cannot hear a message arrive. It asks Claude Code for Opus
 unless the person set another model with `--model`, which `--install` keeps (ADEV-1365). A model
 their plan does not include is said in the reply, with how to change it, never replaced
-silently. Endpoints: [API_CONTRACT.md](../API_CONTRACT.md).
+silently. `--harness` names the agent, and `--install` keeps it (ADEV-1366). **Only `claude` is
+offered.** Copilot, Codex and Muse each need an adapter and proof, with the real program, that by
+default they use Astrid's tools and nothing else: no files, no commands, none of the person's own
+tools, settings or hooks. Until then the command refuses them, and the setup steps name Claude Code
+and ask no "which agent" question. Endpoints: [API_CONTRACT.md](../API_CONTRACT.md).
 
 **How a tool hears about work** is a setting on the connection, not a second connection:
 on a schedule, instantly over a live link the tool opens, or instantly at a URL the user

@@ -15,6 +15,8 @@
  */
 
 import { EXPIRED_LEASE_MARKER } from '@/lib/agent-task-claim'
+import { personAnsweredSinceOpenPullRequest, type PullRequestEventComment } from '@/lib/fixall-claim'
+import { SIBLING_PUSH_NEED, parseTaskNeeds } from '@/lib/task-needs'
 import { RELEASE_MARKER, REWORK_MARKER } from './doing-release'
 
 export interface ClaimCandidate {
@@ -107,6 +109,25 @@ export async function needsWorkflowPush(task: ClaimCandidate, comments: CommentR
 }
 
 type CommentReaderOf<T> = (task: ClaimCandidate) => Promise<readonly T[]>
+
+/** ADEV-1420: a Dependabot fix in a repo the cloud token cannot push to (lib/task-needs.ts). */
+export function needsSiblingPush(task: ClaimCandidate): boolean {
+  return parseTaskNeeds({ title: task.title }).includes(SIBLING_PUSH_NEED)
+}
+
+/** What this run passes over because it could not finish it, open PRs aside (skipTasksWithOpenPr). */
+export function skipForThisRun(input: {
+  /** A cloud runner (`ASTRID_FIXALL_EPHEMERAL=1`): no Mac, and push access to web and core only. */
+  ephemeral: boolean
+  noCore: boolean
+  comments: CommentReaderOf<WorkflowPushComment>
+}): (task: ClaimCandidate) => Promise<boolean> {
+  return async task =>
+    (input.noCore && isCoreCandidate(task)) ||
+    (input.ephemeral && (needsSiblingPush(task) || (await needsMac(task, input.comments)))) ||
+    // ADEV-655: no agent can push `.github/workflows/`; a person has to answer first.
+    (await needsWorkflowPush(task, input.comments))
+}
 
 /** The local /fixall takes `needs-mac` tasks first; the rest keep the queue's order. */
 export async function needsMacFirst<T extends ClaimCandidate>(tasks: readonly T[], comments: CommentReader): Promise<T[]> {
@@ -228,13 +249,14 @@ export function sentBackToResume(comments: readonly ClaimComment[], branch: stri
 
 /**
  * A `skip` for claimNextReady: pass over a task whose work already has an open PR, and log
- * which PR branch, unless the task was sent back to be resumed from that branch. Reads the
+ * which PR branch, unless the task was sent back to be resumed from that branch or a person
+ * has commented since the PR opened (ADEV-1408, the claim route's own rule). Reads the
  * task's comments only when an open PR matches. FAIL-OPEN: a comment read that errors
  * claims the task. Composes with another skip (e.g. isCoreCandidate) when given one.
  */
 export function skipTasksWithOpenPr(input: {
   openBranches: readonly string[]
-  comments: (task: ClaimCandidate) => Promise<readonly ClaimComment[]>
+  comments: (task: ClaimCandidate) => Promise<readonly (ClaimComment & PullRequestEventComment)[]>
   log: (line: string) => void
   otherwise?: (task: ClaimCandidate) => boolean | Promise<boolean>
 }): (task: ClaimCandidate) => Promise<boolean> {
@@ -243,8 +265,13 @@ export function skipTasksWithOpenPr(input: {
     const branch = openPrBranchFor(task, input.openBranches)
     if (!branch) return false
     try {
-      if (sentBackToResume(await input.comments(task), branch)) {
+      const comments = await input.comments(task)
+      if (sentBackToResume(comments, branch)) {
         input.log(`OPEN_PR_RESUME ${task.identifier}: sent back to be resumed from ${branch} — claiming it`)
+        return false
+      }
+      if (personAnsweredSinceOpenPullRequest(comments)) {
+        input.log(`OPEN_PR_ANSWERED ${task.identifier}: a person commented after its PR opened; resume from ${branch} — claiming it`)
         return false
       }
     } catch (error) {

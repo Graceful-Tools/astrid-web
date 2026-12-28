@@ -27,6 +27,8 @@ import type {
   ChatCheckIn,
   ChatRequestAction,
   ChatRequestResult,
+  HandOffRequest,
+  HandOffResult,
   SignedWrite,
 } from './types.js'
 
@@ -229,6 +231,19 @@ export class AstridClient {
       action: 'release',
       ...(agentMailbox ? { agentMailbox } : {}),
       ...(workerId ? { workerId } : {}),
+    })
+  }
+
+  /**
+   * Hand a task this agent holds to another agent on its list: the claim ends, the task is Ready
+   * for the next agent, and a comment carries `finished` and `next`. A refusal throws; status 409
+   * means this agent does not hold the task.
+   */
+  async handOffTask(taskId: string, request: HandOffRequest): Promise<HandOffResult> {
+    const { agentMailbox, ...rest } = request
+    return this.request<HandOffResult>(`/api/v1/tasks/${encodeURIComponent(taskId)}/handoff`, {
+      method: 'POST',
+      body: { ...rest, ...(agentMailbox ? { agentMailbox: agentMailbox.split('@')[0] } : {}) },
     })
   }
 

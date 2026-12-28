@@ -48,7 +48,8 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
-import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
+import { agentEmail } from '@/lib/brand/agent-emails'
+import { mayLandFrom, readOwnAgents, signerFor, type OwnAgent } from './lib/own-agents'
 import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, cloudHandoffHoldReason, mergeCardForHead, mergeCardReturn, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
 import { movedOnlyByMainMerge } from './lib/main-merge-range'
 import {
@@ -59,7 +60,7 @@ import {
   coreHandoffEligible,
   coreHandoffHoldReason,
   mergeHandoffHolders,
-  orphanedHandoffOwner,
+  orphanedHandoffAuthor,
   coreTasksMerged,
   landableCorePullRequests,
   latestHandoff,
@@ -201,6 +202,14 @@ function parseArgs(argv: string[]): Options {
 }
 
 const options = parseArgs(process.argv.slice(2))
+
+let ownAgentsRead: Promise<OwnAgent[]> | null = null
+/** This key's personal agents, read once a tick (ADEV-1403). */
+const ownAgents = (accessToken: string) => ownAgentsRead ??= readOwnAgents({ accessToken, warn: log, apiBase: API })
+
+/** Who signs a write about work held by the agent at `email`; null when that is no agent (signerFor). */
+const signerOf = async (email: string | null | undefined, accessToken: string) =>
+  signerFor(email, await ownAgents(accessToken), { accessToken, warn: log })
 
 /** Run a command, returning stdout. Throws with the output on failure. */
 function run(command: string, args: string[], timeoutMs = 120_000, env?: NodeJS.ProcessEnv): string {
@@ -432,10 +441,9 @@ async function postMigrationApprovalCards(listId: string, input: { sha: string; 
       continue
     }
     const original = board.finished.find(row => row.id === task.id)
-    const mailbox = agentMailboxFromEmail(original?.assignee?.email ?? '')
-    if (!mailbox) continue
-    const authorId = await resolveAgentAuthorId({ mailbox, accessToken: board.token, warn: log })
-    const api = new SweepApi(board.auth, false, (...args) => log(args.join(' ')), authorId)
+    const signer = await signerOf(original?.assignee?.email, board.token)
+    if (!signer) continue
+    const api = new SweepApi(board.auth, false, (...args) => log(args.join(' ')), signer.authorId)
     if (await api.requestApproval(task, { action: input.action, sha: input.sha, summary: summaryText })) posted.push(name)
   }
   return posted
@@ -543,10 +551,9 @@ async function attributedApi(
   name: string,
 ): Promise<SweepApi> {
   const original = board.finished.find(row => row.id === task.id)
-  const mailbox = agentMailboxFromEmail(original?.assignee?.email ?? '')
-  if (!mailbox) throw new Error(`Awaiting-deploy task ${name} has no agent assignee; refusing incorrect attribution`)
-  const authorId = await resolveAgentAuthorId({ mailbox, accessToken: board.token, warn: log })
-  return new SweepApi(board.auth, options.dryRun, (...args) => log(args.join(' ')), authorId)
+  const signer = await signerOf(original?.assignee?.email, board.token)
+  if (!signer) throw new Error(`Awaiting-deploy task ${name} has no agent assignee; refusing incorrect attribution`)
+  return new SweepApi(board.auth, options.dryRun, (...args) => log(args.join(' ')), signer.authorId)
 }
 
 /**
@@ -658,6 +665,7 @@ async function openPullRequests(): Promise<WebPullRequest[]> {
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
+      ownAgents: await ownAgents(token),
       movedOnlyByMainMerge: (marked, head) => movedOnlyByMainMerge(args => run('git', args), marked, head),
     })
     pr.cloudHandoffWhy = cloudHandoffHoldReason({ headSha: pr.headRefOid, comments: commentsBody.comments ?? [] })
@@ -791,14 +799,13 @@ async function sendBackForRework(prs: PullRequestSummary[], refusedDrafts: Map<n
       sent.push(name)
       continue
     }
-    const mailbox = agentMailboxFromEmail(task.assigneeEmail ?? '')
-    if (!mailbox) {
+    session ??= await astridAuth()
+    const signer = await signerOf(task.assigneeEmail, session.token)
+    if (!signer) {
       log(`  ⚠️  not sending ${name} back: it has no agent assignee`)
       continue
     }
-    session ??= await astridAuth()
-    const authorId = await resolveAgentAuthorId({ mailbox, accessToken: session.token, warn: log })
-    const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), authorId)
+    const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), signer.authorId)
     // Comment first: it supersedes the AWAITING-DEPLOY marker, and a task that moved with
     // no word on why is the worse failure.
     await api.comment(task, handbackComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason }))
@@ -844,8 +851,7 @@ async function askOwner(
     log(`  would ask the board's owner to approve ${ref} on ${name}`)
     return
   }
-  const mailbox = agentMailboxFromEmail(task.assignee?.email ?? '')
-  const authorId = mailbox ? await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log }) : null
+  const authorId = (await signerOf(task.assignee?.email, token))?.authorId ?? null
   if (!authorId) {
     // Only an agent's card counts (personApprovedMerge), so never sign it as anybody else.
     log(`  ⚠️  not asking about ${ref}: ${name}'s agent could not be resolved`)
@@ -870,14 +876,13 @@ async function sendBackCore(input: {
     log(`  would send ${name} back to Ready — ${repo}#${pr.number}: ${reason}`)
     return true
   }
-  const mailbox = agentMailboxFromEmail(task.assignee?.email ?? '')
-  if (!mailbox) {
+  const session = await astridAuth()
+  const signer = await signerOf(task.assignee?.email, session.token)
+  if (!signer) {
     log(`  ⚠️  not sending ${name} back: it has no agent assignee`)
     return false
   }
-  const session = await astridAuth()
-  const authorId = await resolveAgentAuthorId({ mailbox, accessToken: session.token, warn: log })
-  const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), authorId)
+  const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), signer.authorId)
   const target = { id: task.id, identifier: task.identifier }
   await api.comment(target, handbackComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason, repo }))
   await api.setStatus(target, 'ready')
@@ -909,6 +914,7 @@ async function landAndCompleteCore(
   const ref = (n: number) => `${repo}#${n}`
   const result: CoreTick = { landed: [], skipped: [], completed: [], deferred: 0, waiting: 0 }
   const { token, auth } = await astridAuth()
+  const own = await ownAgents(token)
 
   const listed = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '60', '--json',
     'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
@@ -1011,28 +1017,32 @@ async function landAndCompleteCore(
     // ADEV-266: an open handoff whose assignee went missing goes back to the agent that wrote it.
     const branchAgent = branchMailbox(AGENT_BRANCH.exec(pr.headRefName)?.[1] ?? '')
     if (branchAgent && !options.dryRun && !task.assignee?.id && isAwaitingDeployLane(task)) {
-      const agentId = await resolveAgentAuthorId({ mailbox: branchAgent, accessToken: token, warn: log })
-      if (orphanedHandoffOwner({ task, comments, agentId })) {
+      const sharedId = await resolveAgentAuthorId({ mailbox: branchAgent, accessToken: token, warn: log })
+      const author = orphanedHandoffAuthor({ task, comments, candidates: [
+        ...(sharedId ? [{ id: sharedId, email: agentEmail(branchAgent) }] : []),
+        ...own.filter(agent => mayLandFrom({ email: agent.email, mailbox: branchAgent, lists: task.lists, boardIds: listIds, own })),
+      ] })
+      if (author) {
         const put = await fetch(`${API}/api/v1/tasks/${task.id}`, {
           method: 'PUT',
           headers: { ...auth, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ assigneeId: agentId, aiAgentId: agentId }),
+          body: JSON.stringify({ assigneeId: author.id, aiAgentId: author.id }),
         })
-        log(`  ${task.identifier ?? task.id} had lost its assignee; reassigned to ${branchAgent} (HTTP ${put.status})`)
-        if (put.ok) task.assignee = { id: agentId, email: agentEmail(branchAgent) }
+        log(`  ${task.identifier ?? task.id} had lost its assignee; reassigned to ${author.email} (HTTP ${put.status})`)
+        if (put.ok) task.assignee = { id: author.id, email: author.email }
       }
     }
     await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files,
       canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase())
-    const valid = coreHandoffEligible({ repo, pr, listId: listIds, task, comments })
+    const valid = coreHandoffEligible({ repo, pr, listId: listIds, task, comments, ownAgents: own })
     if (!valid) {
       const heldBy = await holders()
-      queueStuckHolder(pr, coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, holders: heldBy }), heldBy)
+      queueStuckHolder(pr, coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, ownAgents: own, holders: heldBy }), heldBy)
     }
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
       ...pr, cloudHandoffValid: valid,
-      cloudHandoffWhy: valid ? null : coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, holders: await holders() }),
+      cloudHandoffWhy: valid ? null : coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, ownAgents: own, holders: await holders() }),
       personApproved: personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid ?? '', task, comments }),
     }
     if (valid) {
@@ -1185,13 +1195,13 @@ async function landAndCompleteCore(
       result.completed.push(name)
       continue
     }
-    const signer = signers.get(task.id)
-    const mailbox = agentMailboxFromEmail(signer?.email ?? '')
-    if (!signer || !mailbox) {
+    const completes = signers.get(task.id)
+    const signer = await signerOf(completes?.email, token)
+    if (!completes || !signer) {
       log(`  ⚠️  ${name} has no agent assignee; refusing to complete it under the wrong name`)
       continue
     }
-    const authorId = signer.authorId ?? await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log })
+    const authorId = completes.authorId ?? signer.authorId
     const attributed = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')), authorId)
     // Comment first: a task that moved with no word on why is the worse failure.
     await attributed.comment(task, mergedCompletionComment(task))

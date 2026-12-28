@@ -54,6 +54,7 @@ const NEW_OWNER_MEMBER = {
 type MockTx = {
   taskList: { update: ReturnType<typeof vi.fn> }
   listMember: { deleteMany: ReturnType<typeof vi.fn> }
+  user: { findMany: () => Promise<unknown[]> }
 }
 
 /** Captures the tx callback's writes so their content, not just their count, can be asserted. */
@@ -61,6 +62,8 @@ function captureTransaction(): MockTx {
   const tx: MockTx = {
     taskList: { update: vi.fn() },
     listMember: { deleteMany: vi.fn().mockResolvedValue({ count: 2 }) },
+    // The old owner's own agents (ADEV-1374): none here.
+    user: { findMany: async () => [] },
   }
   mockPrisma.$transaction.mockImplementation((async (cb: (t: MockTx) => unknown) => cb(tx)) as never)
   return tx

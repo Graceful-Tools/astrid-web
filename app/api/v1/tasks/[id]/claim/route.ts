@@ -1,14 +1,9 @@
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
-import {
-  claimsOnBehalfOfAgent,
-  parseAgentTaskClaimRequest,
-  resolveAgentTaskClaimPrincipal,
-  type AgentTaskClaimOutcome,
-} from '@/lib/agent-task-claim'
+import { parseAgentTaskClaimRequest, type AgentTaskClaimOutcome } from '@/lib/agent-task-claim'
 import { COMMENT_RENEW_SECONDS, showWorkingOnComment, stopWorkingOnComment } from '@/lib/agent-comment-working'
-import { claimAgentTask, resolveDelegatedClaimPrincipal } from '@/services/agent-task-claim.service'
+import { claimAgentTask, resolveClaimPrincipal } from '@/services/agent-task-claim.service'
 import { recordAgentHeartbeat } from '@/services/agent-presence.service'
 import { postClaimOriginComment } from '@/services/agent-claim-origin.service'
 import { runtimePrincipalOf } from '@/lib/runtime-binding/task-runtime'
@@ -43,10 +38,7 @@ export const POST = withAuth<RouteContext>(
 
     // An agent's own credential acts as that agent; a person's (a
     // client-credentials token, AWTD-1688) names the agent it claims for.
-    const principal = resolveAgentTaskClaimPrincipal(auth, body.agentMailbox)
-      ?? (claimsOnBehalfOfAgent(auth) && body.agentMailbox
-        ? await resolveDelegatedClaimPrincipal({ taskId, actorId: auth.userId, agentMailbox: body.agentMailbox })
-        : null)
+    const principal = await resolveClaimPrincipal(auth, taskId, body.agentMailbox)
     if (!principal) {
       return NextResponse.json({ outcome: 'forbidden', task: null }, { status: 403 })
     }

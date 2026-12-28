@@ -165,7 +165,10 @@ describe('PUT /api/v1/comments/:id', () => {
   })
 
   it('updates and returns the comment when caller is the author', async () => {
-    mockPrisma.comment.findUnique.mockResolvedValue({ authorId: 'user-123' } as any)
+    mockPrisma.comment.findUnique.mockResolvedValue({
+      authorId: 'user-123',
+      task: { id: 'task-1', title: 'T', creatorId: 'user-123', assigneeId: null, lists: [] },
+    } as any)
     mockPrisma.comment.update.mockResolvedValue({
       id: 'comment-1',
       content: 'updated',

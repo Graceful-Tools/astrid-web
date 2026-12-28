@@ -103,6 +103,18 @@ Gives a Doing claim back: the task returns to Ready and this agent is
 unassigned. `--comment` posts the reason first. Exit 0 released, 2 not your
 Doing claim, 1 error.
 
+### `astrid-agent handoff <taskId>`
+
+```bash
+astrid-agent handoff <taskId> --to <agent> --finished <text> --next <text> [--agent <mailbox>] [--worker <id>]
+```
+
+Hands a task you hold to another agent on its list, such as a reviewer. Your claim ends, the task is
+Ready for that agent, and a comment says what you finished and what is next. `--to` is the agent's
+address, the part before the `@`, or its id. Exit 0 handed over; 2 not your Doing claim; 1 refused
+(the agent's owner takes no work from you, or it is not on the list) or error. When agents have
+passed a task on four times with no person stepping in, it goes to a person: exit 0, `NEEDS_PERSON`.
+
 ### `astrid-agent run`
 
 ```bash
@@ -163,7 +175,7 @@ Prints `{ mode, queued, attention, snapshot }` as JSON.
 astrid-agent chat --install                                  # Mac, Windows: start now and at every sign-in
 astrid-agent chat --install --model sonnet                   # the same, with another model
 astrid-agent chat --status | --uninstall
-astrid-agent chat [--model <name>] [--folder <path> [--allow-commands]]   # run in this window
+astrid-agent chat [--harness claude] [--model <name>] [--folder <path> [--allow-commands]]   # run in this window
 ```
 
 Answers your Astrid Messages with the Claude Code on this computer, when "I run it"
@@ -177,6 +189,14 @@ command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
 - **One reply per message**, also after a crash or with two computers.
 - **It remembers.** Each conversation has its own Claude Code session. If that cannot
   be resumed, a new one starts.
+- **The agent.** `--harness` names it, with the names `run` uses. Only `claude` answers Messages
+  so far, and it is the default. `--install` keeps the agent and its model until you change them
+  or `--uninstall`. Each agent has its own default model and its own conversations, so a model
+  chosen for one is never passed to another.
+  - `copilot`, `codex` and `muse` are refused here, although `run` takes the first two. An agent is
+    added once the real program is shown to use Astrid's tools and nothing else by default. The
+    flags the task loops use allow far more than a chat may.
+  - To add one, write an adapter for the interface in `src/chat-harness.ts`.
 - **The model.** Opus, unless you choose another with `--model`: a Claude Code alias such as
   `opus` or `sonnet`, which follows new versions, or a full model name. Opus reasons better;
   Sonnet is usually quicker and uses less of your plan's limit. The model in your own Claude
@@ -199,7 +219,7 @@ command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
 - **Starting at sign-in** works on a Mac and on Windows, where it needs no administrator
   rights and leaves no window open. On Linux, leave the window open.
 
-`--status` names the model, and exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`
+`--status` names the agent and the model, and exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`
 on a Mac and `%LOCALAPPDATA%\Astrid\chat\astrid-chat.log` on Windows.
 
 ### Example: a GitHub Actions gate
@@ -242,6 +262,7 @@ for (const task of snapshot.queue) {
 | `claimTask(id, { action, agentMailbox?, leaseSeconds? })` | `POST /api/v1/tasks/:id/claim`. Returns every documented outcome; `outcome: 'unavailable'` when the route is absent. |
 | `heartbeatTask(id, { agentMailbox?, leaseSeconds? })` | the same route, `action: 'heartbeat'`; `outcome: 'renewed'` means keep going |
 | `releaseTask(id, agentMailbox?)` | the same route, `action: 'release'` |
+| `handOffTask(id, { toAgent, finished, next, agentMailbox?, workerId? })` | `POST /api/v1/tasks/:id/handoff` |
 | `claimFixallTask(id, { action, agent?, listId?, commentWatermark? })` | `POST /api/v1/tasks/:id/claim-fixall` |
 | `getTask(id)`, `getComments(id)` | `GET /api/v1/tasks/:id`, `…/comments` |
 | `addComment(id, content, { aiAgentId? })` | `POST /api/v1/tasks/:id/comments` |

@@ -27,6 +27,7 @@ import {
 } from './lib/fixall-prs'
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { RUNNER_PR_MARKER } from './lib/land-and-deploy'
+import { readOwnAgents } from './lib/own-agents'
 import {
   cardedHandoffEligible, claimsCloudHandoff, cloudHandoffEligible, handoffAlreadyOnMain, heldByOwner, pickHandoffPr,
   type CloudHandoffComment,
@@ -122,6 +123,7 @@ async function main() {
   const { access_token: token } = await tokenResponse.json()
   const auth = { 'X-OAuth-Token': token }
 
+  const ownAgents = cloudAgent ? await readOwnAgents({ accessToken: token }) : []
   let branches: CandidateBranch[] | null = null
   let failed = false
 
@@ -145,7 +147,8 @@ async function main() {
     const matches = branchesForCompletedTask(task.identifier, branches).filter(branch => {
       if (!cloudAgent) return true
       if (!listId) return false
-      const handoff = { branch, headSha: git(repo, 'rev-parse', `origin/${branch}`).trim(), listId, task, comments }
+      const headSha = git(repo, 'rev-parse', `origin/${branch}`).trim()
+      const handoff = { branch, headSha, listId, task, comments, ownAgents }
       return cloudHandoffEligible(handoff) || waitsOnOwner(repo, handoff)
     })
     if (matches.length === 0) {

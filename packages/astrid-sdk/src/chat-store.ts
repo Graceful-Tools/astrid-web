@@ -1,15 +1,17 @@
 /**
  * What `astrid-agent chat` keeps on this computer (ADEV-1285): its id, the Astrid
- * key and model it was set up with, one Claude Code session id per conversation, and the
- * empty folder Claude Code runs in. Readable by this user only.
+ * key, agent and model it was set up with, one session id per conversation and agent, and the
+ * empty folder the agent runs in. Readable by this user only.
  *
- * No Claude login or token is ever read or stored here.
+ * No agent's own login or token is ever read or stored here.
  */
 
 import { randomUUID } from 'node:crypto'
 import { chmodSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
+
+import { DEFAULT_CHAT_HARNESS } from './chat-harness.js'
 
 type Env = Record<string, string | undefined>
 
@@ -27,6 +29,10 @@ interface SavedSession {
 }
 
 type Sessions = Record<string, SavedSession>
+
+/** Claude's keep the plain id that versions before --harness wrote. */
+const sessionKey = (channelId: string, harness: string) =>
+  harness === DEFAULT_CHAT_HARNESS ? channelId : `${harness}:${channelId}`
 
 const KEY_FILE = 'key.json'
 const MODEL_FILE = 'model.json'
@@ -68,13 +74,13 @@ export class ChatStore {
     return id
   }
 
-  session(channelId: string, folder: string): string | null {
-    const saved = this.read<Sessions>(SESSIONS_FILE)?.[channelId]
+  session(channelId: string, folder: string, harness: string): string | null {
+    const saved = this.read<Sessions>(SESSIONS_FILE)?.[sessionKey(channelId, harness)]
     return saved?.folder === folder ? saved.sessionId : null
   }
 
-  saveSession(channelId: string, session: SavedSession): void {
-    this.write(SESSIONS_FILE, { ...this.read<Sessions>(SESSIONS_FILE), [channelId]: session })
+  saveSession(channelId: string, session: SavedSession, harness: string): void {
+    this.write(SESSIONS_FILE, { ...this.read<Sessions>(SESSIONS_FILE), [sessionKey(channelId, harness)]: session })
   }
 
   /** The saved Astrid key, as the environment variables `astrid-agent` reads. */
@@ -90,17 +96,24 @@ export class ChatStore {
     rmSync(join(this.dir, KEY_FILE), { force: true })
   }
 
-  /** The model it was set up with, or null when --install has not saved one. */
+  /** The agent it was set up with. One set up before --harness existed is Claude. */
+  savedHarness(): string {
+    const saved = this.read<{ harness?: unknown }>(MODEL_FILE)?.harness
+    return typeof saved === 'string' && saved ? saved : DEFAULT_CHAT_HARNESS
+  }
+
+  /** The model that agent was set up with, or null when --install has not saved one. */
   savedModel(): string | null {
     const saved = this.read<{ model?: unknown }>(MODEL_FILE)?.model
     return typeof saved === 'string' && saved ? saved : null
   }
 
-  saveModel(model: string): void {
-    this.write(MODEL_FILE, { model })
+  /** Together, because a model name means something to one agent only. */
+  saveChoice(harness: string, model: string): void {
+    this.write(MODEL_FILE, { harness, model })
   }
 
-  forgetModel(): void {
+  forgetChoice(): void {
     rmSync(join(this.dir, MODEL_FILE), { force: true })
   }
 

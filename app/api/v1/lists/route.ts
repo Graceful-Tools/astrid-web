@@ -10,6 +10,8 @@ import { NextResponse } from 'next/server'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { nameListAgents } from '@/lib/custom-agents/agent-names'
+import { agentRefusalBody, refuseOthersAgents } from '@/lib/custom-agents/personal-agent'
 import { getMultipleListTaskCounts } from '@/lib/task-count-utils'
 import { resolveDefaultAssignees, pickDefaultAssignee } from '@/lib/default-assignee'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
@@ -163,7 +165,7 @@ export const GET = withAuth(
     const state = {
         // Bound to the iOS contract: if a future edit drops or renames a key
         // iOS decodes, tsc fails here rather than the app breaking at runtime.
-        lists: lists.map((list: any): V1List => ({
+        lists: await nameListAgents(lists.map((list: any): V1List => ({
           id: list.id,
           ownerId: list.ownerId,
           name: list.name,
@@ -212,7 +214,7 @@ export const GET = withAuth(
           ...listBackendFields(list, backendInfo),
           createdAt: list.createdAt,
           updatedAt: list.updatedAt
-        })),
+        }))),
         // Deltas report deleted lists so a client can drop them. Lists are
         // hard-deleted, so without this an incremental sync leaves them on
         // screen. Absent on a full fetch, keeping that response unchanged.
@@ -301,6 +303,10 @@ export const POST = withAuth(
       }
     }
 
+    // Only their own personal agents, as members or as the default assignee (ADEV-1378).
+    const refused = await refuseOthersAgents(auth.userId, { ids: [body.defaultAssigneeId, ...(body.memberIds ?? [])] })
+    if (refused) return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
+
     let list
     try {
       list = await createListWithImageOwnership(
@@ -384,7 +390,7 @@ export const POST = withAuth(
     return NextResponse.json(
       {
         list: {
-          ...list,
+          ...(await nameListAgents([list]))[0],
           taskCount: 0
         },
         meta: {

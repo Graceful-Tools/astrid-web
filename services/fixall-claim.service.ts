@@ -10,6 +10,7 @@ import {
   redoClaimComment,
   pendingDeployHandoff,
 } from "@/lib/fixall-claim"
+import { agentLocalPart, personalClaimant } from '@/lib/custom-agents/agents-of-kind'
 import { prisma } from "@/lib/prisma"
 import { routingRefusal } from '@/services/orchestration-policy.service'
 import { recordAgentHeartbeat } from '@/services/agent-presence.service'
@@ -82,7 +83,11 @@ async function claimFixallTaskOnce(
   claim: FixallClaimRequest,
   context: FixallClaimContext,
 ): Promise<FixallClaimResult> {
-  const expectedEmail = fixallClaimAgentEmail(claim.agent)
+  // Their own Claude when the task is that agent's (ADEV-1378), else the shared one.
+  const own = context.actorUserId
+    ? await personalClaimant({ userId: context.actorUserId, mailbox: claim.agent, taskId, handbackCommentId: claim.resume?.handbackCommentId })
+    : null
+  const expectedEmail = own?.email ?? fixallClaimAgentEmail(claim.agent)
   const agent = await prisma.user.findUnique({
     where: { email: expectedEmail },
     select: { id: true, email: true, isAIAgent: true, isActive: true },
@@ -181,7 +186,7 @@ async function claimFixallTaskOnce(
   // agent was routed by whoever assigned it.
   const unassigned = await prisma.task.findUnique({ where: { id: taskId }, select: { assigneeId: true } })
   if (unassigned && !unassigned.assigneeId) {
-    const refusal = await routingRefusal(taskId, claim.agent)
+    const refusal = await routingRefusal(taskId, own ? agentLocalPart(own) : claim.agent)
     if (refusal) return { status: 'policy-denied', ...refusal }
   }
 

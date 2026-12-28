@@ -6,6 +6,28 @@
     "photos": "사진에서",
     "file": "파일 첨부"
   },
+  "personalAgents": {
+    "name": "{owner}의 {agent}",
+    "name_custom": "{owner}의 에이전트",
+    "name_no_owner": "개인 {agent}",
+    "name_custom_no_owner": "개인 에이전트",
+    "cannot_edit_list": "이 목록의 작업을 변경할 수 없습니다",
+    "only_owner": "이 에이전트에게 작업을 맡길 수 있는 사람: {owner}",
+    "only_owner_no_name": "소유자만 이 에이전트에게 작업을 맡길 수 있습니다",
+    "not_your_agent": "내 에이전트만 추가할 수 있습니다",
+    "work_from": {
+      "title": "작업을 맡길 수 있는 사람",
+      "only_me": "나만",
+      "everyone_on_list": "이 목록의 모든 사람"
+    },
+    "setup": {
+      "mine": "나만 사용",
+      "mine_hint": "내 이름이 붙습니다. 목록에 공개하지 않는 한 나만 작업을 맡길 수 있습니다.",
+      "shared": "공유 {agent}",
+      "shared_hint": "모두가 함께 쓰는 {agent}({address})입니다.",
+      "add_to_list": "목록에서 사용하려면 해당 목록 설정의 멤버에서 추가하세요."
+    }
+  },
   "navigation": {
     "myTasks": "내 작업",
     "today": "오늘",
@@ -2937,6 +2959,7 @@
       "ownNote": "답변이 더 오래 걸리며 컴퓨터가 켜져 있을 때만 옵니다. 내 Claude 요금제를 사용합니다.",
       "stepInstall": "컴퓨터에 Claude Code를 설치하고 내 요금제로 로그인하세요.",
       "stepRun": "자격 증명을 만든 다음 그 컴퓨터에서 이 명령을 실행하고, 요청하면 붙여넣으세요.",
+      "modelNote": "Claude Opus를 사용합니다. 다른 모델을 사용하려면 명령 끝에 --model sonnet 옵션을 추가하세요.",
       "stepTest": "컴퓨터가 연결되었는지 확인하세요.",
       "connected": "연결되었습니다. 내 컴퓨터가 메시지에 답합니다.",
       "notSeen": "컴퓨터의 응답이 없습니다. 명령이 실행 중인지 확인한 다음 다시 테스트하세요."

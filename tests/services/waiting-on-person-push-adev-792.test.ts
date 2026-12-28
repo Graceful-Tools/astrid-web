@@ -22,9 +22,9 @@ vi.mock('@/lib/push-notification-service', () => ({
 
 const t = (key: string, vars?: Record<string, string>) => `${key}:${vars?.name ?? ''}`
 
-function users(target: { isAIAgent: boolean; enablePushReminders: boolean }) {
+function users({ isAIAgent, enablePushReminders }: { isAIAgent: boolean; enablePushReminders: boolean }) {
   m.userFindUnique.mockImplementation(async ({ where }: { where: { id: string } }) =>
-    where.id === 'jon' ? target : { name: 'Claude' })
+    where.id === 'jon' ? { isAIAgent, reminderSettings: { enablePushReminders } } : { name: 'Claude' })
 }
 
 beforeEach(() => {

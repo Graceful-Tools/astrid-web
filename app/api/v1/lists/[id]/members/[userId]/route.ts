@@ -8,6 +8,8 @@
 import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { nameAgents } from '@/lib/custom-agents/agent-names'
+import { findPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner, getListMemberIds } from '@/lib/list-member-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
@@ -104,7 +106,7 @@ export const PUT = withAuth<RouteContext>(
         message: 'Member role updated successfully',
         member: {
           id: member.user.id,
-          name: member.user.name,
+          name: (await nameAgents([member.user], [id]))[0].name,
           email: member.user.email,
           image: member.user.image,
           role,
@@ -153,9 +155,11 @@ export const DELETE = withAuth<RouteContext>(
     }
 
     const isAdminOrOwner = isListAdminOrOwner(list as any, auth.userId)
-    const isRemovingSelf = userId === auth.userId
+    // Their own personal agent goes when they say so, as it came (ADEV-1378).
+    const isRemovingOwn = userId === auth.userId ||
+      (!isAdminOrOwner && personalAgentOwnerId(await findPersonalAgent({ id: userId })) === auth.userId)
 
-    if (!isAdminOrOwner && !isRemovingSelf) {
+    if (!isAdminOrOwner && !isRemovingOwn) {
       return NextResponse.json(
         { error: 'You can only remove yourself or you must be an admin/owner' },
         { status: 403 }

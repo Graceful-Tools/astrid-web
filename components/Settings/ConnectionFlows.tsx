@@ -33,7 +33,9 @@ import { CustomAgentManager } from '@/components/custom-agent-manager'
 import { WebhookSettingsManager } from '@/components/webhook-settings-manager'
 import { ProviderKeyEditor, type KeyStatus, type ProviderKeyTarget } from '@/components/Settings/ProviderKeyEditor'
 import { BRAND } from '@/lib/brand/config'
-import { apiGet } from '@/lib/api'
+import { apiGet, apiPost } from '@/lib/api'
+import { isAgentKind } from '@/lib/custom-agents/agent-kinds'
+import { toast } from '@/hooks/use-toast'
 import { useTranslations } from '@/lib/i18n/client'
 import {
   connectionEntry,
@@ -126,12 +128,15 @@ function ProviderKeyFlow({ entry, onChanged }: { entry: ConnectionEntry; onChang
 export function ConnectionSteps({
   entry,
   mailbox,
+  worksAs,
   onChanged,
   onOpenGithub,
 }: {
   entry: ConnectionEntry
   /** The agent the connection works as, or null when it works as the user. */
   mailbox: string | null
+  /** The user's own agent, when that is who the connection works as (ADEV-1381). */
+  worksAs?: string | null
   onChanged: () => void
   onOpenGithub?: () => void
 }) {
@@ -166,7 +171,7 @@ export function ConnectionSteps({
     <div className="space-y-3" data-connection-flow={entry.id}>
       {mailbox && (
         <p className="text-xs font-medium theme-text-muted" data-testid="connection-works-as">
-          {t(`${T}.worksAs.agent`, { address: agentAddress(mailbox) })}
+          {t(`${T}.worksAs.agent`, { address: worksAs || agentAddress(mailbox) })}
         </p>
       )}
       <StepList entry={entry} />
@@ -205,19 +210,22 @@ function FlowChoice({
   description,
   onClick,
   testId,
+  disabled,
 }: {
   icon: ReactNode
   title: string
   description?: string
   onClick: () => void
   testId?: string
+  disabled?: boolean
 }) {
   return (
     <button
       type="button"
       data-testid={testId}
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-lg border theme-border p-3 text-left transition-colors hover:border-brand/50"
+      disabled={disabled}
+      className="flex w-full items-center gap-3 rounded-lg border theme-border p-3 text-left transition-colors hover:border-brand/50 disabled:opacity-disabled"
     >
       <span className="shrink-0 theme-text-muted">{icon}</span>
       <span className="min-w-0 flex-1">
@@ -245,6 +253,53 @@ export interface ConnectAgentTarget {
   label: string
 }
 
+/** Whose agent the steps are for. `asking` until the user picks; `mine` holds their own agent's name. */
+type Whose = { is: 'loading' } | { is: 'asking' } | { is: 'shared' } | { is: 'mine'; name: string; isNew: boolean }
+
+/**
+ * "Just mine", or the agent everyone shares (ADEV-1381). Asked once per tool: a tool that asks for
+ * `claude` gets its owner's own Claude's work first, so one set of steps serves both, and a person
+ * with their own agent goes straight to them. When the answer cannot be read, the steps show as before.
+ */
+function useWhose(mailbox: string) {
+  const { t } = useTranslations()
+  const kind = CAPABILITIES.integrationCustomAgents && isAgentKind(mailbox) ? mailbox : null
+  const [whose, setWhose] = useState<Whose>({ is: kind ? 'loading' : 'shared' })
+  const [creating, setCreating] = useState(false)
+
+  useEffect(() => {
+    if (!kind) return
+    let current = true
+    apiGet('/api/v1/custom-agents/agents')
+      .then(response => response.json())
+      .then((data: { agents: Array<{ name: string; kind: string }> }) => {
+        const own = data.agents.find(agent => agent.kind === kind)
+        if (current) setWhose(own ? { is: 'mine', name: own.name, isNew: false } : { is: 'asking' })
+      })
+      .catch(() => {
+        if (current) setWhose({ is: 'shared' })
+      })
+    return () => {
+      current = false
+    }
+  }, [kind])
+
+  const chooseMine = async () => {
+    setCreating(true)
+    try {
+      const response = await apiPost('/api/v1/custom-agents/register', { kind })
+      const { agent } = (await response.json()) as { agent: { name: string } }
+      setWhose({ is: 'mine', name: agent.name, isNew: true })
+    } catch {
+      toast.error(t('settingsPages.aiAgents.hub.saveFailed'))
+    } finally {
+      setCreating(false)
+    }
+  }
+
+  return { whose, creating, chooseMine, chooseShared: () => setWhose({ is: 'shared' }) }
+}
+
 /** The setup steps for an agent the user runs. Who runs it is chosen on the row (ADEV-1221). */
 export function ConnectAgentDialog({
   open,
@@ -259,6 +314,7 @@ export function ConnectAgentDialog({
 }) {
   const { t } = useTranslations()
   const entry = connectionForAgent(agent.mailbox)
+  const { whose, creating, chooseMine, chooseShared } = useWhose(agent.mailbox)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -270,8 +326,39 @@ export function ConnectAgentDialog({
         <DialogHeader>
           <DialogTitle>{t(`${T}.connectAgent.title`, { agent: agent.label })}</DialogTitle>
         </DialogHeader>
-        {entry ? (
-          <ConnectionSteps entry={entry} mailbox={agent.mailbox} onChanged={onChanged} />
+        {whose.is === 'loading' ? (
+          <div className="h-32 rounded-lg theme-bg-tertiary animate-pulse" />
+        ) : whose.is === 'asking' ? (
+          <div className="space-y-2">
+            <FlowChoice
+              testId="connect-just-mine"
+              icon={<User className="h-5 w-5" />}
+              title={t('personalAgents.setup.mine')}
+              description={t('personalAgents.setup.mine_hint')}
+              disabled={creating}
+              onClick={chooseMine}
+            />
+            <FlowChoice
+              testId="connect-shared"
+              icon={<Bot className="h-5 w-5" />}
+              title={t('personalAgents.setup.shared', { agent: agent.label })}
+              description={t('personalAgents.setup.shared_hint', { agent: agent.label, address: agentAddress(agent.mailbox) })}
+              disabled={creating}
+              onClick={chooseShared}
+            />
+          </div>
+        ) : entry ? (
+          <>
+            <ConnectionSteps
+              entry={entry}
+              mailbox={agent.mailbox}
+              worksAs={whose.is === 'mine' ? whose.name : null}
+              onChanged={onChanged}
+            />
+            {whose.is === 'mine' && whose.isNew && (
+              <p className="text-xs theme-text-muted">{t('personalAgents.setup.add_to_list')}</p>
+            )}
+          </>
         ) : (
           <p className="text-sm theme-text-muted">{t(`${T}.connectAgent.noSteps`, { agent: agent.label })}</p>
         )}

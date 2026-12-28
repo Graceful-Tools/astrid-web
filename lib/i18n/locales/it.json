@@ -6,6 +6,28 @@
     "photos": "Dalle foto",
     "file": "Allega file"
   },
+  "personalAgents": {
+    "name": "{agent} di {owner}",
+    "name_custom": "Agente di {owner}",
+    "name_no_owner": "{agent} personale",
+    "name_custom_no_owner": "Agente personale",
+    "cannot_edit_list": "Non puoi modificare le attività di questo elenco",
+    "only_owner": "Solo {owner} può assegnare lavoro a questo agente",
+    "only_owner_no_name": "Solo il proprietario può assegnare lavoro a questo agente",
+    "not_your_agent": "Puoi aggiungere solo il tuo agente",
+    "work_from": {
+      "title": "Chi può assegnargli lavoro",
+      "only_me": "Solo io",
+      "everyone_on_list": "Tutti in questo elenco"
+    },
+    "setup": {
+      "mine": "Solo mio",
+      "mine_hint": "Porta il tuo nome. Solo tu gli assegni lavoro, a meno che tu non lo apra a un elenco.",
+      "shared": "{agent} condiviso",
+      "shared_hint": "Un solo {agent} per tutti, come {address}.",
+      "add_to_list": "Per usarlo in un elenco, aggiungilo nelle impostazioni di quell'elenco, in Membri."
+    }
+  },
   "navigation": {
     "myTasks": "I miei compiti",
     "today": "Oggi",
@@ -2937,6 +2959,7 @@
       "ownNote": "Le risposte richiedono più tempo e arrivano solo mentre il computer è acceso. Usa il tuo piano Claude.",
       "stepInstall": "Sul tuo computer, installa Claude Code e accedi con il tuo piano.",
       "stepRun": "Crea le credenziali, poi esegui questo comando su quel computer e incollale quando le chiede.",
+      "modelNote": "Usa Claude Opus. Per usare un altro modello, aggiungi --model sonnet alla fine del comando.",
       "stepTest": "Verifica che il tuo computer sia connesso.",
       "connected": "Connesso. Il tuo computer risponde ai messaggi.",
       "notSeen": "Il tuo computer non si è fatto sentire. Controlla che il comando sia in esecuzione, poi riprova."
