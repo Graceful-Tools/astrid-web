@@ -23,6 +23,7 @@ const shot = async (page: Page, testInfo: TestInfo, name: string) =>
 
 for (const [layout, viewport] of [
   ['desktop', { width: 1280, height: 900 }],
+  ['ipad', { width: 1024, height: 1366 }],
   ['phone', { width: 390, height: 844 }],
 ] as const) {
   test(`Astrid's row offers the choice and its setup (${layout})`, async ({ page }, testInfo) => {
@@ -39,6 +40,10 @@ for (const [layout, viewport] of [
     await page.reload()
     await expect(runner.getByRole('radio', { name: 'I run it' })).toHaveAttribute('aria-checked', 'true')
     await expect(page.getByTestId('messages-computer-steps').locator('> li')).toHaveCount(3)
+    // ADEV-1372: on a phone the line broke between the option's two hyphens.
+    const option = runner.getByText('--model sonnet', { exact: true })
+    await expect(option).toBeVisible()
+    expect(await option.evaluate(element => element.getClientRects().length)).toBe(1)
     await runner.scrollIntoViewIfNeeded()
     await shot(page, testInfo, `settings-i-run-it-${layout}`)
 

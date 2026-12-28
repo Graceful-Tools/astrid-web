@@ -108,6 +108,11 @@ function OwnComputerSetup() {
           <span className="block">{t('chat.computer.stepRun')}</span>
           <AgentCredentialsCard preset="ownComputer" agent={AGENT_MAILBOXES.claude} />
           <CopyBlock label={t('settingsPages.agentsConnections.flows.snippet')} code={CHAT_COMMAND} />
+          <p className="text-xs theme-text-muted">
+            {/* The option stays in one piece: a line may otherwise break between its two hyphens. */}
+            {t('chat.computer.modelNote').split(/(--model [\w.-]+)/).map((part, i) =>
+              i % 2 ? <code key={i} className="whitespace-nowrap font-mono">{part}</code> : part)}
+          </p>
         </li>
         <li className="space-y-2">
           <span className="block">{t('chat.computer.stepTest')}</span>

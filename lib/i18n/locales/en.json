@@ -2937,6 +2937,7 @@
       "ownNote": "Replies take longer, and only while your computer is on. Uses your own Claude plan.",
       "stepInstall": "On your computer, install Claude Code and sign in to it with your own plan.",
       "stepRun": "Create credentials, then run this command on that computer and paste them when it asks.",
+      "modelNote": "Uses Claude Opus. To use another model, add --model sonnet to the end of the command.",
       "stepTest": "Check that your computer is connected.",
       "connected": "Connected. Your computer answers Messages.",
       "notSeen": "Your computer hasn't checked in. Make sure the command is running, then test again."

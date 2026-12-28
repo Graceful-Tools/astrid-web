@@ -2937,6 +2937,7 @@
       "ownNote": "Las respuestas tardan más y solo llegan mientras tu ordenador está encendido. Usa tu propio plan de Claude.",
       "stepInstall": "En tu ordenador, instala Claude Code e inicia sesión con tu propio plan.",
       "stepRun": "Crea las credenciales, ejecuta este comando en ese ordenador y pégalas cuando las pida.",
+      "modelNote": "Usa Claude Opus. Para usar otro modelo, añade --model sonnet al final del comando.",
       "stepTest": "Comprueba que tu ordenador está conectado.",
       "connected": "Conectado. Tu ordenador responde los mensajes.",
       "notSeen": "Tu ordenador no ha dado señales. Asegúrate de que el comando está en marcha y vuelve a probar."
