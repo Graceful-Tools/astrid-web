@@ -12,7 +12,7 @@
  */
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext, ElementHandle, Page } from '@playwright/test'
-import { freshList, seedTask, postJson, readTask, row, detail } from './utils/v1-seed'
+import { freshList, seedTask, postJson, readTask, row, detail, detailSettled } from './utils/v1-seed'
 import { gotoWithRetry } from './utils/test-helpers'
 import { SURFACES, type Surface } from './utils/surface-matrix'
 import boardFixture from '../packages/astrid-rules/fixtures/board.json'
@@ -259,6 +259,8 @@ test.describe('task details', () => {
     const field = composer.getByRole('textbox')
     await field.fill('Typed and')
     const mic = composer.getByRole('button', { name: 'Comment by voice' })
+    await expect(mic).toBeVisible()
+    await detailSettled(page)
     const [inner, outer] = [(await mic.boundingBox())!, (await field.boundingBox())!]
     expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1)
     expect(Math.abs(inner.y + inner.height / 2 - outer.y - outer.height / 2), 'the mic is centred on a one-line field').toBeLessThanOrEqual(1)
