@@ -59,6 +59,12 @@ anyway. The runner re-mints the token, pushes the branch and opens the PR from y
 `AWAITING-DEPLOY: <full pushed HEAD sha>`, and leave the task incomplete and in
 Doing, assigned to you — never Waiting. The release step skips it, and the runner
 validates this handoff before making the PR eligible for deterministic shipping.
+A PR that only a person can clear is handed off the same way, in Doing and assigned to you. When the
+security review passed it but rated it high risk, the ship bot posts the approval card and gives the
+task to the board's owner in Ready (ADEV-1399). If you post a card yourself
+(docs/FIXALL_WORKFLOW.md → *What only Jon may approve*), keep the `AWAITING-DEPLOY` line in the same
+comment or before it; the ship bot then only hands the task over. A review that failed the change is
+yours to fix.
 Never hand off a draft: run `gh pr create` without `--draft`, since you cannot run `gh pr ready`.
 Always use the `agent/$ASTRID_FIXALL_HARNESS/<task-key>-<slug>` branch name, in astrid-core too: the
 ship bot lands no other name and sends the task back (ADEV-1362).

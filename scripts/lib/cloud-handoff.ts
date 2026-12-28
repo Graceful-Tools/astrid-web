@@ -97,6 +97,35 @@ export function cloudHandoffEligible(input: {
 }
 
 /**
+ * ADEV-1399: the same handoff once its merge card is up and the board's owner holds the task, in
+ * Ready (`mergeCardHandover`). `cloudHandoffEligible` refuses that lane on purpose, so following
+ * ADEV-520 failed the cloud run that finished the work. True only when the branch's own agent wrote
+ * the newest marker, it names this head, and a card for this PR at this head stands. The register
+ * step reads this; it is not permission to land, which still needs the owner's answer.
+ */
+export function cardedHandoffEligible(input: {
+  branch: string
+  headSha: string
+  prNumber: number
+  listId: string
+  task: CloudHandoffTask
+  comments: CloudHandoffComment[]
+}): boolean {
+  const { branch, headSha, prNumber, listId, task, comments } = input
+  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return false
+  const mailbox = branchMailbox(AGENT_BRANCH.exec(branch)?.[1] ?? '')
+  const marker = [...comments]
+    .sort((a, b) => commentTime(b) - commentTime(a))
+    .find(comment => claimsCloudHandoff([comment]))
+  if (!mailbox || !marker?.authorId || marker.author?.isAIAgent !== true ||
+      marker.author.email?.toLowerCase() !== agentEmail(mailbox)) return false
+  // Everything else is the ordinary rule, asked as if the marker's agent still held the task in Doing.
+  const asAgents = { ...task, statusRole: 'doing', assignee: { id: marker.authorId, email: marker.author.email } }
+  return cloudHandoffEligible({ branch, headSha, listId, task: asAgents, comments }) &&
+    mergeCardForHead({ prNumber, headSha, task, comments })
+}
+
+/**
  * ADEV-778: why a handoff marker does not name the pushed head, or null when it does. The ship bot
  * printed one generic line for every refusal, so a short sha sat unexplained for 5 hours.
  */

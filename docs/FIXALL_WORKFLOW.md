@@ -1076,10 +1076,15 @@ it takes Ready work**:
 want to be able to work on Astrid. Not go to GitHub!").** For a PR the ship bot holds so that "a
 person decides" (a `.github/` change, or an `agent-security-review` that failed or rated it high
 risk), the task's assigned agent posts the card from `mergeApprovalRequestComment`
-(`scripts/lib/cloud-handoff.ts`). That's a Decision ending in `MERGE-APPROVAL-REQUEST: #<n> <full head
+(`scripts/lib/cloud-handoff.ts`). When the review passed the change but rated it high risk, the ship
+bot posts the card itself, on web as on core (`webMergeCardDue`, ADEV-1399), and does not send the
+task back; a review that failed the change still sends it back. The card is a Decision ending in `MERGE-APPROVAL-REQUEST: #<n> <full head
 sha>`. **Then hand the task to the board's owner, in Ready** (`mergeCardHandover`, ADEV-520; Jon,
 2026-12-01: "Those should be on me reassigned to me to provide feedback and moved to ready"): a task
-waiting on Jon's tap is his, not Doing with the agent. Keep the `AWAITING-DEPLOY`/`AWAITING-MERGE`
+waiting on Jon's tap is his, not Doing with the agent. **A cloud run leaves that handover to the ship
+bot:** it keeps the task in Doing, and the bot hands over any task whose card is up once nothing else
+holds the PR. A run that handed it over itself passes the register step too
+(`cardedHandoffEligible`). Keep the `AWAITING-DEPLOY`/`AWAITING-MERGE`
 marker before the card. When an owner of the task's board taps **1 — Land it**, the ship bot hands the
 task back to the agent that wrote the card, in Doing (`mergeCardReturn`), and lands that PR at that
 head (`personApprovedMerge`), web and core alike. "2 — Not yet" or a comment leaves it with Jon.

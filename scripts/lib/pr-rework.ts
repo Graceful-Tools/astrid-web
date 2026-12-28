@@ -42,6 +42,8 @@ export interface ReworkCandidate {
    * The failed security review it asks the owner to overrule then does not send the task back.
    */
   mergeCardForHead?: boolean
+  /** ADEV-1399: the review passed this head, rated high risk. The owner is asked; there is nothing to fix. */
+  reviewRatedHighRisk?: boolean
   /** ADEV-773: names of checks whose latest run on the base branch is red, so the PR did not break them. */
   redOnBase?: string[]
 }
@@ -64,7 +66,8 @@ export function reworkReason(pr: ReworkCandidate): string | null {
   // Still running: the verdict is not in yet, so wait for it.
   if (checks.some(check => check.bucket === 'pending')) return null
   const awaitingCard = (check: { name: string; workflow?: string }) =>
-    pr.mergeCardForHead === true && check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW
+    (pr.mergeCardForHead === true || pr.reviewRatedHighRisk === true) &&
+    check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW
   // ADEV-741, ADEV-1345: a job cancelled moments ago is waiting for its re-run, not red work.
   const failing = checks.filter(check =>
     (check.bucket === 'fail' || check.bucket === 'cancel') && !check.awaitingRerun && !awaitingCard(check) &&
