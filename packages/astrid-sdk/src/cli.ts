@@ -82,11 +82,12 @@ Commands:
            1 harness failed or error, 2 the claim was lost mid-run.
   status   --agent <mailbox> [--list <listId>] [--include-unassigned]
            Print the queue and the agent's mode as JSON. Exit 1 if it cannot tell.
-  chat     [--install | --status | --uninstall] [--folder <path> [--allow-commands]]
+  chat     [--install | --status | --uninstall] [--model <name>] [--folder <path> [--allow-commands]]
            Answer your Astrid Messages with the Claude Code on this computer, when
            "I run it" is chosen for Messages. Asks for the key the first time.
-           --install starts it now and at every sign-in (Mac); --status and
-           --uninstall check and stop that. Claude Code gets Astrid's tools only,
+           --install starts it now and at every sign-in (Mac, Windows); --status and
+           --uninstall check and stop that. --model picks the Claude model (opus unless
+           set); --install keeps it. Claude Code gets Astrid's tools only,
            unless --folder lets it read and change files there, and
            --allow-commands lets it run commands, which can reach beyond the folder.
 
@@ -102,7 +103,7 @@ const VALUED = new Set([
   '--agent', '--list', '--seen', '--origin', '--comment', '--lease-seconds', '--worker',
   '--watermark', '--resume-context', '--resume-context-file', '--harness', '--command', '--task',
   '--board', '--seen-keys', '--seen-keys-file', '--long-run-window', '--default-minutes', '--max-tasks', '--output',
-  '--spill-list', '--spill-board', '--capabilities', '--folder',
+  '--spill-list', '--spill-board', '--capabilities', '--folder', '--model',
 ])
 const BOOLEAN = new Set([
   '--include-unassigned', '--write-seen', '--require-polling', '--resume', '--fixall', '--policy', '--help', '-h', '--version', '-v',
@@ -427,6 +428,7 @@ function chatArgs(args: Parsed): ChatCommandArgs {
     action: actions[0],
     folder: args.flags.get('--folder'),
     commands: args.switches.has('--allow-commands'),
+    model: args.flags.get('--model'),
     origin: args.flags.get('--origin'),
   }
 }

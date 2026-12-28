@@ -121,8 +121,10 @@ key; "I run it" leaves each message for Claude Code on the user's own computer. 
 the choice says how fast each one replies. It covers Messages only, never tasks assigned to
 Astrid, and only the person who set the computer up can reach it. The computer runs
 `astrid-agent chat` ([README](../../packages/astrid-sdk/README.md)), which keeps a live
-connection because a scheduled loop cannot hear a message arrive. Endpoints:
-[API_CONTRACT.md](../API_CONTRACT.md).
+connection because a scheduled loop cannot hear a message arrive. It asks Claude Code for Opus
+unless the person set another model with `--model`, which `--install` keeps (ADEV-1365). A model
+their plan does not include is said in the reply, with how to change it, never replaced
+silently. Endpoints: [API_CONTRACT.md](../API_CONTRACT.md).
 
 **How a tool hears about work** is a setting on the connection, not a second connection:
 on a schedule, instantly over a live link the tool opens, or instantly at a URL the user
