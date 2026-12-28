@@ -159,6 +159,9 @@ existing task updates or assignments, and the claim route works on every board e
   - `astrid-agent claim <taskId> [--worker <id>]`: exit 0 claimed, 2 conflict, 1 error.
   - `astrid-agent heartbeat <taskId> [--worker <id>]`: exit 0 renewed, 2 claim gone, 1 error.
   - `release` takes `--worker <id>` too.
+  - `astrid-agent handoff <taskId> --to <agent> --finished <text> --next <text>`: ends the claim and
+    gives the task to another agent on its list (ADEV-1380; `docs/API_CONTRACT.md` → *Personal
+    agents*). Over MCP it is `handoff_task` with `toAgent`.
   - `claim --fixall`: still calls `/claim-fixall`.
 - Astrid's cloud runner (`agent-run.yml`) renews every lease the run took with
   `scripts/heartbeat-held-claims.ts` every five minutes; it needs `ASTRID_RUN_STARTED_AT` and

@@ -30,6 +30,8 @@ export type {
   FixallClaimAction,
   FixallClaimRequest,
   FixallClaimResult,
+  HandOffRequest,
+  HandOffResult,
   SignedWrite,
 } from './types.js'
 
