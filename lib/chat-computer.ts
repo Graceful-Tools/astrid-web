@@ -17,6 +17,12 @@
  * the person's token) posts in the same list never makes a row.
  *
  * No Claude login or token passes through here.
+ *
+ * ONE APPROVED SERVICE CAN STAND IN THE COMPUTER'S PLACE (ADEV-1377), for everyone
+ * on a partner's own deployment. The rows, the lease and the one reply are the same.
+ * What differs: it reads a message only by claiming it, each change is checked
+ * against its approval and audited, and a claim ends for good after ten minutes
+ * (lib/messages-service.ts). While one is set, nobody's own computer is asked.
  */
 
 import { randomUUID } from 'node:crypto'
@@ -31,6 +37,15 @@ import { MESSAGE_AUTHOR_SELECT, SECURE_FILE_SELECT } from '@/lib/chat-message-pa
 import { replyRequestId } from '@/lib/chat-reply-key'
 import { createLogger } from '@/lib/logger'
 import { claimable, ownComputerAnswers } from '@/lib/messages-choice'
+import {
+  assertServiceUsable,
+  auditServiceRun,
+  messagesServiceSeen,
+  mintMessageToken,
+  SERVICE_CLAIM_MAX_MS,
+  type MessagesService,
+} from '@/lib/messages-service'
+import { messagesServiceBindingId } from '@/lib/messages-service-setting'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import type { ChatComputerRequestState, ChatComputerStatus } from '@/types/chat'
 
@@ -43,6 +58,8 @@ export const OFFLINE_AFTER_MS = 2 * 60_000
 export const RENEW_SECONDS = 20
 export const CLAIM_LEASE_MS = 60_000
 const PENDING_LIMIT = 20
+/** A service is always on and answers everyone, so it asks far more often. */
+export const SERVICE_CHECK_IN_SECONDS = 5
 
 export function isComputerOnline(lastSeenAt: Date | null | undefined, now: Date): boolean {
   return !!lastSeenAt && now.getTime() - lastSeenAt.getTime() < OFFLINE_AFTER_MS
@@ -61,13 +78,16 @@ export function requestState(
 
 export type RecordResult =
   | { chosen: false }
-  | { chosen: true; recorded: boolean; handledAgentIds: string[] }
+  | { chosen: true; recorded: boolean; handledAgentIds: string[]; by: 'computer' | 'service' }
 
 /**
  * Record a posted message for its sender's computer. `chosen` says the sender
  * runs Messages themselves, so nothing else may answer as Astrid or Claude;
  * `recorded` says this message is one their computer will answer: anything in
  * a personal channel, or a mention of Astrid or Claude in a list.
+ *
+ * With an approved service (ADEV-1377) `chosen` is true for everyone, even while
+ * the service is down, and it answers for the assistant only, not for Claude.
  */
 export async function recordForOwnComputer(args: {
   messageId: string
@@ -76,7 +96,9 @@ export async function recordForOwnComputer(args: {
   sentInApp: boolean
 }): Promise<RecordResult> {
   const { messageId, userId, sentInApp } = args
-  if (!(await ownComputerAnswers(userId))) return { chosen: false }
+  const forService = messagesServiceBindingId() !== null
+  if (!forService && !(await ownComputerAnswers(userId))) return { chosen: false }
+  const by = forService ? 'service' : 'computer'
 
   const message = await prisma.chatMessage.findUnique({
     where: { id: messageId },
@@ -84,7 +106,7 @@ export async function recordForOwnComputer(args: {
   })
   // Someone else's message, or an agent signing on the person's account: not them
   // asking. Their choice still stands, so no provider is called for them either.
-  if (!message || message.authorId !== userId) return { chosen: true, recorded: false, handledAgentIds: [] }
+  if (!message || message.authorId !== userId) return { chosen: true, recorded: false, handledAgentIds: [], by }
 
   const mentioned = mentionedUserIds(message.content)
   const agents = await prisma.user.findMany({
@@ -100,48 +122,59 @@ export async function recordForOwnComputer(args: {
   const astrid =
     agents.find(agent => agent.email === agentEmail(AGENT_MAILBOXES.astrid)) ?? (await ensureAstridAgent())
   const claude = agents.find(agent => agent.email === agentEmail(AGENT_MAILBOXES.claude))
-  const handledAgentIds = [astrid?.id, claude?.id].filter((id): id is string => !!id)
+  const handledAgentIds = [astrid?.id, forService ? undefined : claude?.id].filter((id): id is string => !!id)
 
   const mentionedOwn = mentioned.find(id => handledAgentIds.includes(id))
   // In a personal channel any message is for the assistant, unless it names a different agent.
   const namesAnotherAgent = agents.some(agent => mentioned.includes(agent.id) && !handledAgentIds.includes(agent.id))
   const agentId = mentionedOwn ?? (message.channel.virtualKey && !namesAnotherAgent ? astrid?.id : undefined)
   if (!agentId || !message.content.trim() || !sentInApp) {
-    return { chosen: true, recorded: false, handledAgentIds }
+    return { chosen: true, recorded: false, handledAgentIds, by }
   }
 
   const { count } = await prisma.chatComputerRequest.createMany({
-    data: [{ messageId, channelId: message.channelId, userId, agentId }],
+    data: [{ messageId, channelId: message.channelId, userId, agentId, forService }],
     skipDuplicates: true,
   })
   if (count > 0) await announce(userId, message.channelId, messageId, 'waiting')
-  return { chosen: true, recorded: true, handledAgentIds }
+  return { chosen: true, recorded: true, handledAgentIds, by }
 }
 
 // ─── What the apps draw ──────────────────────────────────────────
 
 export async function getComputerStatus(userId: string, channelId: string | null): Promise<ChatComputerStatus> {
-  if (!(await ownComputerAnswers(userId))) {
-    return { enabled: false, computer: { online: false, lastSeenAt: null, name: null }, requests: [] }
-  }
+  const bindingId = messagesServiceBindingId()
+  const none = { online: false, lastSeenAt: null, name: null }
+  if (!bindingId && !(await ownComputerAnswers(userId))) return { enabled: false, computer: none, requests: [] }
+
   const now = new Date()
-  const [computer, requests] = await Promise.all([
-    prisma.chatComputer.findFirst({ where: { userId }, orderBy: { lastSeenAt: 'desc' } }),
+  const [computer, service, requests] = await Promise.all([
+    bindingId ? null : prisma.chatComputer.findFirst({ where: { userId }, orderBy: { lastSeenAt: 'desc' } }),
+    bindingId ? messagesServiceSeen(bindingId) : null,
     prisma.chatComputerRequest.findMany({
-      where: { userId, answeredAt: null, ...(channelId ? { channelId } : {}) },
+      where: { userId, forService: bindingId !== null, answeredAt: null, ...(channelId ? { channelId } : {}) },
       orderBy: { createdAt: 'asc' },
       take: 100,
       include: { agent: { select: { name: true } } },
     }),
   ])
-  const online = isComputerOnline(computer?.lastSeenAt, now)
+  const online = service
+    ? service.usable && isComputerOnline(service.lastSeenAt, now)
+    : isComputerOnline(computer?.lastSeenAt, now)
+  // A service that is up but has not taken this message in that time is not answering it.
+  const reachable = (createdAt: Date) => online && (!service || isComputerOnline(createdAt, now))
   return {
-    enabled: true,
-    computer: { online, lastSeenAt: computer?.lastSeenAt.toISOString() ?? null, name: computer?.name ?? null },
+    // The person did not choose a computer of their own, and has none to show here.
+    ...(service
+      ? { enabled: false, answeredBy: 'service' as const, computer: none }
+      : {
+          enabled: true,
+          computer: { online, lastSeenAt: computer?.lastSeenAt.toISOString() ?? null, name: computer?.name ?? null },
+        }),
     requests: requests.map(request => ({
       messageId: request.messageId,
       channelId: request.channelId,
-      state: requestState(request, online, now),
+      state: requestState(request, reachable(request.createdAt), now),
       agentName: spokenAgentName(request.agent.name),
       createdAt: request.createdAt.toISOString(),
     })),
@@ -180,7 +213,7 @@ export async function checkIn(args: { userId: string; computerId: string; name?:
   await markSeen(userId, computerId, name)
 
   const rows = await prisma.chatComputerRequest.findMany({
-    where: { userId, answeredAt: null, ...claimable(new Date()) },
+    where: { userId, forService: false, answeredAt: null, ...claimable(new Date()) },
     orderBy: { createdAt: 'asc' },
     take: PENDING_LIMIT,
     select: {
@@ -201,7 +234,9 @@ export async function checkIn(args: { userId: string; computerId: string; name?:
   }
   const unreadable = [...readable].filter(([, allowed]) => !allowed).map(([channelId]) => channelId)
   if (unreadable.length > 0) {
-    await prisma.chatComputerRequest.deleteMany({ where: { userId, answeredAt: null, channelId: { in: unreadable } } })
+    await prisma.chatComputerRequest.deleteMany({
+      where: { userId, forService: false, answeredAt: null, channelId: { in: unreadable } },
+    })
   }
 
   const person = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } })
@@ -222,76 +257,203 @@ export async function checkIn(args: { userId: string; computerId: string; name?:
   }
 }
 
-interface ComputerAction {
-  userId: string
-  computerId: string
-  messageId: string
+/**
+ * Everyone's messages waiting for the approved service: where they are, not what they
+ * say. The words come with the claim, so each one the service reads is on the record.
+ */
+export async function pendingForService(): Promise<{
+  pending: Array<{ messageId: string; channelId: string; listId: string | null; createdAt: string }>
+  checkInSeconds: number
+}> {
+  const rows = await prisma.chatComputerRequest.findMany({
+    where: { forService: true, answeredAt: null, ...claimable(new Date()) },
+    // One that was tried goes behind those that were not, or a few it cannot answer would block everyone.
+    orderBy: [{ claimedAt: { sort: 'asc', nulls: 'first' } }, { createdAt: 'asc' }],
+    take: PENDING_LIMIT,
+    select: { messageId: true, channelId: true, userId: true, createdAt: true, channel: { select: { listId: true } } },
+  })
+  const readable = await Promise.all(rows.map(row => canAccessChatChannel(row.channelId, row.userId)))
+  const gone = rows.filter((_, index) => !readable[index]).map(row => row.messageId)
+  if (gone.length > 0) {
+    await prisma.chatComputerRequest.deleteMany({ where: { forService: true, answeredAt: null, messageId: { in: gone } } })
+  }
+  return {
+    checkInSeconds: SERVICE_CHECK_IN_SECONDS,
+    pending: rows
+      .filter((_, index) => readable[index])
+      .map(row => ({
+        messageId: row.messageId,
+        channelId: row.channelId,
+        listId: row.channel.listId,
+        createdAt: row.createdAt.toISOString(),
+      })),
+  }
 }
+
+/** The caller: a person's own computer, or the approved service and one of its workers. */
+type ComputerAction = { computerId: string; messageId: string } & (
+  | { userId: string; service?: undefined }
+  | { service: MessagesService; userId?: undefined }
+)
+type HeldAction = ComputerAction & { claimToken: string }
 
 type Refusal = { ok: false; status: 404 | 409; error: string }
 const NOT_FOUND: Refusal = { ok: false, status: 404, error: 'Message not found' }
 const LOST: Refusal = { ok: false, status: 409, error: 'Another computer holds this message, or it is answered' }
 
-/** The caller's own request, in a channel they can still open; null otherwise. */
-async function ownRequest({ userId, messageId }: ComputerAction) {
+/**
+ * The request this caller may act on, in a channel its sender can still open; null
+ * otherwise. A person's computer reaches only their own rows, the service only its own.
+ */
+async function ownRequest({ userId, service, messageId }: ComputerAction) {
   const request = await prisma.chatComputerRequest.findUnique({
     where: { messageId },
     include: { agent: { select: { name: true } } },
   })
-  if (!request || request.userId !== userId) return null
-  return (await canAccessChatChannel(request.channelId, userId)) ? request : null
+  if (!request || request.forService !== !!service) return null
+  if (!service && request.userId !== userId) return null
+  return (await canAccessChatChannel(request.channelId, request.userId)) ? request : null
+}
+type OwnRequest = NonNullable<Awaited<ReturnType<typeof ownRequest>>>
+
+/** The row while this caller holds it. The service's lease must still be running: its token died with it. */
+const heldRow = (action: HeldAction, request: OwnRequest): Prisma.ChatComputerRequestWhereInput => ({
+  messageId: action.messageId,
+  userId: request.userId,
+  claimToken: action.claimToken,
+  answeredAt: null,
+  ...(action.service
+    ? { forService: true, serviceBindingId: action.service.bindingId, leaseExpiresAt: { gt: new Date() } }
+    : { forService: false }),
+})
+
+/**
+ * Change the row if `where` still holds. For the service this also locks and checks
+ * its approval first, and writes the audit row with the change.
+ */
+async function changeRow(
+  tx: Prisma.TransactionClient,
+  action: ComputerAction,
+  request: OwnRequest,
+  event: 'run-started' | 'run-finished' | 'run-cancelled',
+  where: Prisma.ChatComputerRequestWhereInput,
+  data: Prisma.ChatComputerRequestUpdateManyMutationInput,
+): Promise<boolean> {
+  const plan = action.service ? await assertServiceUsable(tx, action.service) : null
+  const { count } = await tx.chatComputerRequest.updateMany({ where, data })
+  if (count > 0 && plan) {
+    await auditServiceRun(tx, plan, event, {
+      messageId: action.messageId,
+      userId: request.userId,
+      workerId: action.computerId,
+    })
+  }
+  return count > 0
 }
 
-export async function claimRequest(
-  action: ComputerAction,
-): Promise<{ ok: true; claimToken: string; leaseExpiresAt: string; renewSeconds: number } | Refusal> {
+/** What the service is given with a claim: the message, who asked, and a token that acts for them. */
+export interface ServiceClaim {
+  accessToken: string
+  message: { id: string; channelId: string; listId: string | null; content: string; createdAt: string }
+  person: { id: string; name: string | null }
+  agent: { id: string; name: string | null }
+}
+
+export async function claimRequest(action: ComputerAction): Promise<
+  | ({ ok: true; claimToken: string; leaseExpiresAt: string; renewSeconds: number } & Partial<ServiceClaim>)
+  | Refusal
+> {
   const request = await ownRequest(action)
   // Switched back to "Astrid runs it": nothing new may start on the computer.
-  if (!request || !(await ownComputerAnswers(action.userId))) return NOT_FOUND
+  if (!request || (!action.service && !(await ownComputerAnswers(action.userId)))) return NOT_FOUND
 
   const now = new Date()
   const claimToken = randomUUID()
   const leaseExpiresAt = new Date(now.getTime() + CLAIM_LEASE_MS)
-  const { count } = await prisma.chatComputerRequest.updateMany({
-    where: { messageId: action.messageId, userId: action.userId, answeredAt: null, ...claimable(now) },
-    data: { claimToken, computerId: action.computerId, leaseExpiresAt },
+  const minted = action.service ? mintMessageToken() : null
+  const given = await prisma.$transaction(async tx => {
+    const claimed = await changeRow(
+      tx,
+      action,
+      request,
+      'run-started',
+      { messageId: action.messageId, userId: request.userId, forService: request.forService, answeredAt: null, ...claimable(now) },
+      {
+        claimToken,
+        computerId: action.computerId,
+        leaseExpiresAt,
+        ...(action.service && minted
+          ? { serviceBindingId: action.service.bindingId, claimedAt: now, accessTokenHash: minted.hash }
+          : {}),
+      },
+    )
+    if (!claimed) return null
+    return minted ? serviceClaim(tx, action.messageId, minted.token) : {}
   })
-  if (count === 0) return LOST
+  if (!given) return LOST
 
-  await markSeen(action.userId, action.computerId)
-  await announce(action.userId, request.channelId, action.messageId, 'working')
+  if (!action.service) await markSeen(action.userId, action.computerId)
+  await announce(request.userId, request.channelId, action.messageId, 'working')
   await showTyping(request, true)
-  return { ok: true, claimToken, leaseExpiresAt: leaseExpiresAt.toISOString(), renewSeconds: RENEW_SECONDS }
+  return { ok: true, claimToken, leaseExpiresAt: leaseExpiresAt.toISOString(), renewSeconds: RENEW_SECONDS, ...given }
 }
 
-export async function renewClaim(
-  action: ComputerAction & { claimToken: string },
-): Promise<{ ok: true; leaseExpiresAt: string } | Refusal> {
+async function serviceClaim(tx: Prisma.TransactionClient, messageId: string, accessToken: string): Promise<ServiceClaim> {
+  const row = await tx.chatComputerRequest.findUniqueOrThrow({
+    where: { messageId },
+    select: {
+      channelId: true,
+      message: { select: { content: true, createdAt: true } },
+      channel: { select: { listId: true } },
+      user: { select: { id: true, name: true } },
+      agent: { select: { id: true, name: true } },
+    },
+  })
+  return {
+    accessToken,
+    message: {
+      id: messageId,
+      channelId: row.channelId,
+      listId: row.channel.listId,
+      content: row.message.content,
+      createdAt: row.message.createdAt.toISOString(),
+    },
+    person: row.user,
+    agent: row.agent,
+  }
+}
+
+export async function renewClaim(action: HeldAction): Promise<{ ok: true; leaseExpiresAt: string } | Refusal> {
   const request = await ownRequest(action)
   if (!request) return NOT_FOUND
-  const leaseExpiresAt = new Date(Date.now() + CLAIM_LEASE_MS)
+  const end = action.service && request.claimedAt ? request.claimedAt.getTime() + SERVICE_CLAIM_MAX_MS : Infinity
+  const leaseExpiresAt = new Date(Math.min(Date.now() + CLAIM_LEASE_MS, end))
   const { count } = await prisma.chatComputerRequest.updateMany({
-    where: { messageId: action.messageId, userId: action.userId, claimToken: action.claimToken, answeredAt: null },
+    where: heldRow(action, request),
     data: { leaseExpiresAt },
   })
   if (count === 0) return LOST
-  await markSeen(action.userId, action.computerId)
+  if (!action.service) await markSeen(action.userId, action.computerId)
   // Sent again on each renewal: apps hide the dots 45 seconds after the last start.
   await showTyping(request, true)
   return { ok: true, leaseExpiresAt: leaseExpiresAt.toISOString() }
 }
 
 /** The computer stopped without an answer (an error, or it is shutting down): the message waits again. */
-export async function releaseClaim(action: ComputerAction & { claimToken: string }): Promise<{ ok: true } | Refusal> {
+export async function releaseClaim(action: HeldAction): Promise<{ ok: true } | Refusal> {
   const request = await ownRequest(action)
   if (!request) return NOT_FOUND
-  const { count } = await prisma.chatComputerRequest.updateMany({
-    where: { messageId: action.messageId, userId: action.userId, claimToken: action.claimToken, answeredAt: null },
-    data: { claimToken: null, computerId: null, leaseExpiresAt: null },
-  })
-  if (count === 0) return LOST
+  const released = await prisma.$transaction(tx =>
+    changeRow(tx, action, request, 'run-cancelled', heldRow(action, request), {
+      claimToken: null,
+      computerId: null,
+      leaseExpiresAt: null,
+      accessTokenHash: null,
+    }),
+  )
+  if (!released) return LOST
   await showTyping(request, false)
-  await announce(action.userId, request.channelId, action.messageId, 'waiting')
+  await announce(request.userId,request.channelId, action.messageId, 'waiting')
   return { ok: true }
 }
 
@@ -316,22 +478,22 @@ const serialize = (message: ReplyRow) => ({
   updatedAt: message.updatedAt.toISOString(),
 })
 
+const answeredNow = () => ({ answeredAt: new Date(), leaseExpiresAt: null, accessTokenHash: null })
+
 export async function replyToRequest(
-  action: ComputerAction & { claimToken: string; content: string },
+  action: HeldAction & { content: string },
 ): Promise<{ ok: true; duplicate: boolean; message: ReturnType<typeof serialize> } | Refusal> {
   const request = await ownRequest(action)
   if (!request) return NOT_FOUND
-  const { messageId, userId, claimToken } = action
+  const { messageId } = action
+  const { userId } = request
   const clientRequestId = replyRequestId(messageId)
 
   let reply: ReplyRow | null
   try {
     reply = await prisma.$transaction(async tx => {
-      const { count } = await tx.chatComputerRequest.updateMany({
-        where: { messageId, userId, claimToken, answeredAt: null },
-        data: { answeredAt: new Date(), leaseExpiresAt: null },
-      })
-      if (count === 0) return null
+      const held = await changeRow(tx, action, request, 'run-finished', heldRow(action, request), answeredNow())
+      if (!held) return null
       return tx.chatMessage.create({
         data: {
           channelId: request.channelId,
@@ -348,7 +510,7 @@ export async function replyToRequest(
     // Answered already by another path (the server, before the choice changed). Close the row.
     await prisma.chatComputerRequest.updateMany({
       where: { messageId, userId, answeredAt: null },
-      data: { answeredAt: new Date(), leaseExpiresAt: null },
+      data: answeredNow(),
     })
     await showTyping(request, false)
     await announce(userId, request.channelId, messageId, 'answered')
@@ -356,6 +518,8 @@ export async function replyToRequest(
   }
 
   if (!reply) {
+    // A retry by the holder gets the first answer; the service may not read one it did not claim.
+    if (action.service && request.claimToken !== action.claimToken) return LOST
     const first = await prisma.chatMessage.findUnique({ where: { clientRequestId }, include: REPLY_INCLUDE })
     if (!first || first.channelId !== request.channelId) return LOST
     return { ok: true, duplicate: true, message: serialize(first) }
@@ -363,7 +527,7 @@ export async function replyToRequest(
 
   const message = serialize(reply)
   try {
-    await markSeen(userId, action.computerId)
+    if (!action.service) await markSeen(userId, action.computerId)
     const recipients = (await getChatChannelRecipients(request.channelId)).filter(id => id !== request.agentId)
     if (recipients.length > 0) {
       await broadcastToUsers(recipients, {

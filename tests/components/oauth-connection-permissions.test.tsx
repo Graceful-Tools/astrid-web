@@ -128,6 +128,13 @@ describe('connection edit card shows how to edit scopes (AWTD-1513)', () => {
 })
 
 describe('the permissions editor is granular (AWTD-1513)', () => {
+  it("ADEV-1377: offers the Messages service's scope only where the server would grant it", () => {
+    render(
+      <OAuthScopeGroupDialog client={client()} open onOpenChange={() => {}} onUpdated={() => {}} />,
+    )
+    expect(screen.queryByRole('checkbox', { name: /messages:answer/ })).not.toBeInTheDocument()
+  })
+
   it('AWTD-1513: ticking one scope and saving sends exactly that scope set', async () => {
     render(
       <OAuthScopeGroupDialog client={client()} open onOpenChange={() => {}} onUpdated={() => {}} />,

@@ -20,6 +20,7 @@ import { toast } from '@/hooks/use-toast'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { RUNTIME_KINDS, type RuntimeBindingAction } from '@/lib/runtime-binding/enrollment-rules'
@@ -42,6 +43,7 @@ interface BindingRow {
   transport: string
   allowedAgentIds: string[]
   allowedBoardIds: string[]
+  answersMessages?: boolean
 }
 
 interface BindingView {
@@ -178,6 +180,7 @@ function BindingCard({
           <dt className="text-muted-foreground">{t('admin.runtimeBindings.agents')}</dt>
           <dd className="break-all">{binding.allowedAgentIds.join(', ')}</dd>
         </dl>
+        {binding.answersMessages && <p>{t('admin.runtimeBindings.answersMessages')}</p>}
 
         <div className="space-y-2">
           <div className="text-muted-foreground">{t('admin.runtimeBindings.boards')}</div>
@@ -232,6 +235,7 @@ function BindingCard({
 function EnrollForm({ busy, onRun }: { busy: boolean; onRun: (write: () => Promise<unknown>) => Promise<void> }) {
   const { t } = useTranslations()
   const [runtimeKind, setRuntimeKind] = useState<string>('business-machine')
+  const [answersMessages, setAnswersMessages] = useState(false)
   const [fields, setFields] = useState({
     runtimeSubjectId: '',
     allowedAgentIds: '',
@@ -258,6 +262,7 @@ function EnrollForm({ busy, onRun }: { busy: boolean; onRun: (write: () => Promi
         billingSource: PILOT_BILLING_SOURCE,
         credentialRef: fields.credentialRef.trim() || null,
         billingAccountRef: fields.billingAccountRef.trim() || null,
+        ...(answersMessages ? { answersMessages } : {}),
       }),
     )
   }
@@ -297,6 +302,20 @@ function EnrollForm({ busy, onRun }: { busy: boolean; onRun: (write: () => Promi
             </div>
           ))}
           <p className="text-xs text-muted-foreground sm:col-span-2">{t('admin.runtimeBindings.commaHint')}</p>
+          <div className="space-y-1 sm:col-span-2">
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="rb-answersMessages"
+                checked={answersMessages}
+                onCheckedChange={checked => setAnswersMessages(checked === true)}
+                aria-describedby="rb-answersMessages-hint"
+              />
+              <Label htmlFor="rb-answersMessages">{t('admin.runtimeBindings.answersMessages')}</Label>
+            </div>
+            <p id="rb-answersMessages-hint" className="text-xs text-muted-foreground">
+              {t('admin.runtimeBindings.answersMessagesHint')}
+            </p>
+          </div>
           <div className="sm:col-span-2">
             <Button type="submit" disabled={busy}>{t('admin.runtimeBindings.enroll')}</Button>
           </div>

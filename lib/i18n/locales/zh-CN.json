@@ -2964,6 +2964,11 @@
       "connected": "已连接。你的电脑会回复消息。",
       "notSeen": "你的电脑尚未响应。请确认命令正在运行，然后再次测试。"
     },
+    "messagesService": {
+      "waiting": "正在等待 {agent}…",
+      "offline": "{agent} 目前无法回复。你的消息会一直等待，直到可以回复。",
+      "note": "你的组织在这里为所有人运行 {agent}，你无需进行任何设置。"
+    },
     "inputPlaceholder": "给列表发消息...",
     "empty": "还没有消息",
     "emptyHint": "开始对话，或 @提及 AI 智能体",
@@ -3045,6 +3050,8 @@
         "credentialRef": "凭据引用",
         "billingAccountRef": "付款方引用"
       },
+      "answersMessages": "为所有人回复消息",
+      "answersMessagesHint": "代表每位发消息的人行事，每次处理一条消息。看板可以留空。",
       "commaHint": "多个值用逗号分隔。引用是存放在别处的记录 ID，绝不是密钥。"
     }
   },
@@ -3127,6 +3134,7 @@
     "comments_write": "发表评论",
     "comments_delete": "删除评论",
     "chat_read": "读取聊天消息",
+    "messages_answer": "作为获批准的服务，为所有人回复消息",
     "chat_write": "发送聊天消息",
     "user_read": "读取用户资料和设置",
     "user_write": "更新用户设置",

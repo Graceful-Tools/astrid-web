@@ -179,6 +179,7 @@ function scopeSummary(config: RuntimeBindingConfig) {
     boardCount: config.allowedBoardIds.length,
     repositoryCount: config.allowedRepositoryRefs.length,
     hasCustodian: !!config.runtimeCustodianUserId,
+    ...(config.answersMessages ? { answersMessages: true } : {}),
   }
 }
 
