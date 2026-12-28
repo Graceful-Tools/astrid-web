@@ -14,7 +14,19 @@
     "cannot_edit_list": "你无法更改此列表中的任务",
     "only_owner": "只有 {owner} 可以给此智能体分配工作",
     "only_owner_no_name": "只有所有者可以给此智能体分配工作",
-    "not_your_agent": "你只能添加自己的智能体"
+    "not_your_agent": "你只能添加自己的智能体",
+    "work_from": {
+      "title": "谁可以给它分配工作",
+      "only_me": "仅自己",
+      "everyone_on_list": "此列表中的所有人"
+    },
+    "setup": {
+      "mine": "仅归我用",
+      "mine_hint": "以你的名字命名。除非你向某个列表开放，否则只有你能给它分配工作。",
+      "shared": "共享的 {agent}",
+      "shared_hint": "所有人共用一个 {agent}，身份为 {address}。",
+      "add_to_list": "要在列表中使用它，请在该列表设置的“成员”中添加。"
+    }
   },
   "navigation": {
     "myTasks": "我的任务",

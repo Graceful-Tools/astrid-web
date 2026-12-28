@@ -33,9 +33,13 @@ for (const [layout, viewport] of [
     await page.reload()
     await expect(row.getByRole('radio', { name: 'Off' })).toHaveAttribute('aria-checked', 'true')
 
+    // Choosing it asks whose agent it is, then shows the steps (ADEV-1381). The shared one here:
+    // "Just mine" would leave this account an agent the next layout is not asked about.
     await row.getByRole('radio', { name: 'I run it' }).click()
-    await row.getByTestId('connect-agent-open').click()
+    await page.getByTestId('connect-shared').click()
     await expect(page.getByTestId('connection-steps')).toBeVisible()
+    await page.getByTestId('connect-agent-dialog').getByRole('button', { name: 'Done' }).click()
+    await expect(row.getByTestId('connect-agent-open')).toBeVisible()
 
     // Nothing on the page is wider than the screen.
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)

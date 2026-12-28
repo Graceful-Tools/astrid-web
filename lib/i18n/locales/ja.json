@@ -14,7 +14,19 @@
     "cannot_edit_list": "このリストのタスクは変更できません",
     "only_owner": "このエージェントに作業を依頼できるのは{owner}だけです",
     "only_owner_no_name": "このエージェントに作業を依頼できるのは所有者だけです",
-    "not_your_agent": "追加できるのは自分のエージェントだけです"
+    "not_your_agent": "追加できるのは自分のエージェントだけです",
+    "work_from": {
+      "title": "作業を依頼できる人",
+      "only_me": "自分のみ",
+      "everyone_on_list": "このリストの全員"
+    },
+    "setup": {
+      "mine": "自分専用",
+      "mine_hint": "あなたの名前が付きます。リストに開放しない限り、作業を依頼できるのは自分だけです。",
+      "shared": "共有の{agent}",
+      "shared_hint": "全員で使う1つの{agent}（{address}）です。",
+      "add_to_list": "リストで使うには、そのリストの設定の「メンバー」で追加してください。"
+    }
   },
   "navigation": {
     "myTasks": "マイタスク",

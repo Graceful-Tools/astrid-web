@@ -373,7 +373,8 @@ export function UserPicker({
                   <PersonChoice
                     user={user}
                     size="menu"
-                    detail={user.name ? user.email : undefined}
+                    // Nobody chose a personal agent's address, so it says nothing (ADEV-1381).
+                    detail={user.agent ? t('profilePage.aiAgent') : user.name ? user.email : undefined}
                     badge={user.isListMember && !isCodingAgent(user) ? (
                       <span className="inline-flex items-center px-1.5 py-0.5 rounded text-xs font-medium bg-success-subtle text-theme-primary">
                         {t('lists.member')}

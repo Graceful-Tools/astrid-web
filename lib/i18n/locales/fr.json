@@ -14,7 +14,19 @@
     "cannot_edit_list": "Vous ne pouvez pas modifier les tâches de cette liste",
     "only_owner": "Seul le propriétaire ({owner}) peut confier du travail à cet agent",
     "only_owner_no_name": "Seul son propriétaire peut confier du travail à cet agent",
-    "not_your_agent": "Vous ne pouvez ajouter que votre propre agent"
+    "not_your_agent": "Vous ne pouvez ajouter que votre propre agent",
+    "work_from": {
+      "title": "Qui peut lui confier du travail",
+      "only_me": "Moi uniquement",
+      "everyone_on_list": "Tous les membres de cette liste"
+    },
+    "setup": {
+      "mine": "Rien qu'à moi",
+      "mine_hint": "Il porte votre nom. Vous seul lui confiez du travail, sauf si vous l'ouvrez à une liste.",
+      "shared": "{agent} partagé",
+      "shared_hint": "Un seul {agent} pour tout le monde, en tant que {address}.",
+      "add_to_list": "Pour l'utiliser dans une liste, ajoutez-le dans les paramètres de cette liste, sous Membres."
+    }
   },
   "navigation": {
     "myTasks": "Mes Tâches",

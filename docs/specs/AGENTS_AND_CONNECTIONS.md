@@ -111,7 +111,9 @@ Each agent row carries one choice (ADEV-1221; it was a question inside Connect u
 | Astrid runs it | Astrid does the work with a provider key or authorization it holds | Astrid can access; the agent row names the key |
 | Off | Removed from every list the user owns and hidden from assignee pickers; turning it back on does not re-add it; keys and settings are kept | None |
 
-Under "I run it", Connect shows that tool's steps: at most three, the last one always **Test**.
+Tapping "I run it", or Connect, opens that tool's steps: at most three, the last one always **Test**.
+Somebody with no agent of their own of that kind is asked first whose it is (ADEV-1381): **Just mine**
+makes one named after them ([TEAM_AGENTS.md](./TEAM_AGENTS.md)); the shared agent is as before.
 A webhook server and a custom agent are other ways to make an "I run it" connection, reached
 through "Something else", not top-level choices.
 

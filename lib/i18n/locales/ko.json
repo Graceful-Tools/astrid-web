@@ -14,7 +14,19 @@
     "cannot_edit_list": "이 목록의 작업을 변경할 수 없습니다",
     "only_owner": "이 에이전트에게 작업을 맡길 수 있는 사람: {owner}",
     "only_owner_no_name": "소유자만 이 에이전트에게 작업을 맡길 수 있습니다",
-    "not_your_agent": "내 에이전트만 추가할 수 있습니다"
+    "not_your_agent": "내 에이전트만 추가할 수 있습니다",
+    "work_from": {
+      "title": "작업을 맡길 수 있는 사람",
+      "only_me": "나만",
+      "everyone_on_list": "이 목록의 모든 사람"
+    },
+    "setup": {
+      "mine": "나만 사용",
+      "mine_hint": "내 이름이 붙습니다. 목록에 공개하지 않는 한 나만 작업을 맡길 수 있습니다.",
+      "shared": "공유 {agent}",
+      "shared_hint": "모두가 함께 쓰는 {agent}({address})입니다.",
+      "add_to_list": "목록에서 사용하려면 해당 목록 설정의 멤버에서 추가하세요."
+    }
   },
   "navigation": {
     "myTasks": "내 작업",

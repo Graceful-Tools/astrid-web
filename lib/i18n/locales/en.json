@@ -14,7 +14,19 @@
     "cannot_edit_list": "You can't change tasks in this list",
     "only_owner": "Only {owner} can give work to this agent",
     "only_owner_no_name": "Only its owner can give work to this agent",
-    "not_your_agent": "You can only add your own agent"
+    "not_your_agent": "You can only add your own agent",
+    "work_from": {
+      "title": "Who can give it work",
+      "only_me": "Only me",
+      "everyone_on_list": "Everyone on this list"
+    },
+    "setup": {
+      "mine": "Just mine",
+      "mine_hint": "Named after you. Only you give it work, unless you open it to a list.",
+      "shared": "Shared {agent}",
+      "shared_hint": "One {agent} for everyone, as {address}.",
+      "add_to_list": "To use it on a list, add it in that list's settings, under Members."
+    }
   },
   "navigation": {
     "myTasks": "My Tasks",

@@ -151,12 +151,15 @@ export function OwnershipControl({
   value,
   disabled,
   onSelect,
+  onPick,
 }: {
   label: string
   options: readonly Ownership[]
   value: Ownership
   disabled: boolean
   onSelect: (ownership: Ownership) => void
+  /** Clicked, selected already or not. Arrow keys only select, so moving through opens nothing. */
+  onPick?: (ownership: Ownership) => void
 }) {
   const { t } = useTranslations()
   const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
@@ -189,6 +192,7 @@ export function OwnershipControl({
           onClick={() => {
             // Re-selecting changes nothing: an agent on a webhook server stays on it.
             if (option !== value) onSelect(option)
+            onPick?.(option)
           }}
           className={`min-h-9 flex-auto whitespace-nowrap rounded-md px-2 py-1 text-sm transition-colors sm:flex-none sm:px-3 ${
             option === value ? 'theme-bg-primary font-medium theme-text-primary shadow-sm' : 'theme-text-muted'
@@ -411,6 +415,10 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
                 value={ownership}
                 disabled={savingMode === row.key}
                 onSelect={choice => setMode(row, choice === 'astrid' ? 'api' : choice === 'off' ? 'off' : 'polling')}
+                // Whose it is and how to connect it, straight away (ADEV-1381).
+                onPick={choice => {
+                  if (choice === 'self' && mode !== 'webhook') setConnecting(row.key)
+                }}
               />
               <p className="text-xs theme-text-muted">
                 {mode === 'webhook' ? (

@@ -101,6 +101,8 @@ export function ProfileImage({
       width={dimension}
       height={dimension}
       priority={priority}
+      // An agent's icon is an SVG, which the optimizer refuses, so it fell back to a letter (ADEV-1381).
+      unoptimized={src.startsWith("/api/v1/agent-icon/") || undefined}
       onError={() => setHasError(true)}
       className={cn(
         "rounded-full object-cover shrink-0",

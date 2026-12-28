@@ -11,6 +11,7 @@ const authenticatedCriticalEnabled = process.env.PLAYWRIGHT_AUTHENTICATED === '1
  */
 export const AUTHENTICATED_UI_SPECS = [
   'agents-connections-page',
+  'personal-agents',
   'messages-own-computer',
   'public-board',
   'task-journeys',

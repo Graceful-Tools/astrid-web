@@ -1,6 +1,6 @@
 "use client"
 
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -9,6 +9,9 @@ import { PriorityPicker } from "@/components/ui/priority-picker"
 import { TimePicker } from "@/components/ui/time-picker"
 import { X } from "lucide-react"
 import { getAllListMembers } from "@/lib/list-member-utils"
+import { apiGet } from "@/lib/api"
+import { assignableUsersUrl, isAssignable, type AssignableUser } from "@/lib/assignable-users"
+import { agentRefusalText } from "@/lib/custom-agents/agent-copy"
 import { useTranslations } from "@/lib/i18n/client"
 import { useSharedEditingSession } from "@/hooks/use-editing-session"
 import type { TaskList, User } from "@/types/task"
@@ -52,6 +55,29 @@ export function DefaultTaskSettingsSection({
   const [tempDefaultPriority, setTempDefaultPriority] = useState(list.defaultPriority || 0)
   const [, setTempDefaultIsPrivate] = useState(list.defaultIsPrivate ?? true)
   const [tempDefaultDueTime, setTempDefaultDueTime] = useState<string | null>(list.defaultDueTime || null)
+
+  // Somebody else's agent cannot be the default unless its owner opened it to the list (ADEV-1381).
+  // Asked for when the choice opens, so it is greyed with the reason instead of refused on save.
+  const [refusals, setRefusals] = useState<Record<string, string>>({})
+  const tRef = useRef(t)
+  useEffect(() => { tRef.current = t })
+  useEffect(() => {
+    if (!editingDefaultAssignee) return
+    let current = true
+    apiGet(assignableUsersUrl({ listIds: [list.id] }))
+      .then(response => response.json())
+      .then((data: { users?: AssignableUser[] }) => {
+        const refused = (data.users ?? []).flatMap(user => {
+          const reason = user.agent && !isAssignable(user) ? agentRefusalText(tRef.current, user.agent) : null
+          return reason ? [[user.id, reason]] : []
+        })
+        if (current) setRefusals(Object.fromEntries(refused))
+      })
+      .catch(() => {}) // The server still refuses it.
+    return () => {
+      current = false
+    }
+  }, [editingDefaultAssignee, list.id])
 
   // Update temporary state when list changes
   useEffect(() => {
@@ -277,7 +303,7 @@ export function DefaultTaskSettingsSection({
                 <SelectItem value="task_creator">{t("listSettings.admin.taskCreator")}</SelectItem>
                 <SelectItem value="unassigned">{t("tasks.unassigned")}</SelectItem>
                 {getDefaultAssigneeOptions().map(member => (
-                  <SelectItem key={member.id} value={member.id}>
+                  <SelectItem key={member.id} value={member.id} disabled={member.id in refusals}>
                     <div className="flex items-center space-x-2">
                       <Avatar className="w-4 h-4">
                         <AvatarImage src={member.image || "/placeholder.svg"} />
@@ -286,6 +312,7 @@ export function DefaultTaskSettingsSection({
                         </AvatarFallback>
                       </Avatar>
                       <span>{member.name || member.email}</span>
+                      {refusals[member.id] && <span className="text-xs theme-text-muted">{refusals[member.id]}</span>}
                     </div>
                   </SelectItem>
                 ))}

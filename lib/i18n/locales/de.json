@@ -14,7 +14,19 @@
     "cannot_edit_list": "Du kannst Aufgaben in dieser Liste nicht ändern",
     "only_owner": "Nur {owner} kann diesem Agenten Arbeit geben",
     "only_owner_no_name": "Nur wem dieser Agent gehört, kann ihm Arbeit geben",
-    "not_your_agent": "Du kannst nur deinen eigenen Agenten hinzufügen"
+    "not_your_agent": "Du kannst nur deinen eigenen Agenten hinzufügen",
+    "work_from": {
+      "title": "Wer ihm Arbeit geben kann",
+      "only_me": "Nur ich",
+      "everyone_on_list": "Alle in dieser Liste"
+    },
+    "setup": {
+      "mine": "Nur meiner",
+      "mine_hint": "Trägt deinen Namen. Nur du gibst ihm Arbeit, außer du gibst ihn für eine Liste frei.",
+      "shared": "Gemeinsamer {agent}",
+      "shared_hint": "Ein {agent} für alle, als {address}.",
+      "add_to_list": "Um ihn in einer Liste zu nutzen, füge ihn in den Einstellungen der Liste unter „Mitglieder“ hinzu."
+    }
   },
   "navigation": {
     "myTasks": "Meine Aufgaben",
