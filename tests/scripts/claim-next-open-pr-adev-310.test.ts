@@ -10,6 +10,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import { EXPIRED_LEASE_MARKER, expiredLeaseComment } from '@/lib/agent-task-claim'
+import type { PullRequestEventComment } from '@/lib/fixall-claim'
 import { RELEASE_MARKER, REWORK_MARKER } from '@/scripts/lib/doing-release'
 import {
   claimNextReady,
@@ -19,6 +20,7 @@ import {
   sentBackToResume,
   skipTasksWithOpenPr,
   type ClaimCandidate,
+  type ClaimComment,
 } from '@/scripts/lib/claim-next'
 
 const task = (identifier: string, title = `Task ${identifier}`): ClaimCandidate => ({ id: `id-${identifier}`, identifier, title })
@@ -112,6 +114,38 @@ describe('claimNextReady with the open-PR skip (ADEV-310)', () => {
     expect(src).toContain('skip: skipTasksWithOpenPr({')
     expect(src).toContain('comments: task => client.getComments(task.id)')
     expect(src).toMatch(/openPrBranches\(\(\) => \{/)
+  })
+})
+
+describe('a person answers while the PR is open (ADEV-1408)', () => {
+  const opened = {
+    content: 'Opened pull request [#1622 Release](https://github.com/x/y/pull/1622).',
+    remoteNodeId: 'astrid:pr:PR_node:opened:id-ADEV-1404',
+    createdAt: '2026-12-28T18:40:06Z',
+    author: null,
+  }
+  const by = (isAIAgent: boolean, createdAt: string) => ({ content: '1 — Cut it', createdAt, author: { isAIAgent } })
+  const reassigned = { content: 'Jon Paris reassigned from Jon Paris to Claude Agent', createdAt: '2026-12-28T20:22:05Z', author: null }
+  const lines: string[] = []
+  const skips = (comments: Array<ClaimComment & PullRequestEventComment>) => skipTasksWithOpenPr({
+    openBranches: ['agent/claude-code/ADEV-1404-release-1.5.0'],
+    comments: async () => comments,
+    log: line => lines.push(line),
+  })(task('ADEV-1404'))
+
+  it('claims the task once a person has commented after the PR opened, and logs why', async () => {
+    lines.length = 0
+    expect(await skips([opened, by(false, '2026-12-28T20:30:00Z')])).toBe(false)
+    expect(lines).toEqual([expect.stringMatching(/^OPEN_PR_ANSWERED ADEV-1404/)])
+  })
+  it('still skips when the person commented before the PR opened', async () => {
+    expect(await skips([by(false, '2026-12-28T18:00:00Z'), opened])).toBe(true)
+  })
+  it('still skips when only an agent commented, or the task was only reassigned', async () => {
+    expect(await skips([opened, by(true, '2026-12-28T19:19:39Z'), reassigned])).toBe(true)
+  })
+  it('still skips when no PR event is recorded, so nothing says the comment came after', async () => {
+    expect(await skips([by(false, '2026-12-28T20:30:00Z')])).toBe(true)
   })
 })
 
