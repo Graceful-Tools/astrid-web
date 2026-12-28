@@ -41,7 +41,7 @@ export const POST = withAuth<RouteContext>(
     // names itself with `aiAgentId`. Permissions stay the authenticated caller's.
     const agentSelectionError = validateMcpAgentSelection(auth, body.aiAgentId)
     if (agentSelectionError) return NextResponse.json({ error: agentSelectionError }, { status: 400 })
-    const actor = await resolveAgentAuthor(auth, typeof body.aiAgentId === 'string' ? body.aiAgentId : null)
+    const actor = await resolveAgentAuthor(auth, typeof body.aiAgentId === 'string' ? body.aiAgentId : null, taskId)
     if (!actor.ok) return NextResponse.json({ error: actor.error }, { status: 400 })
     const actingAsAgent = actor.authorId !== auth.userId
 

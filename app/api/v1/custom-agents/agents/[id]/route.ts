@@ -1,13 +1,15 @@
 /**
- * PATCH /api/v1/custom-agents/agents/:id - Update a Custom Agent profile
+ * PATCH /api/v1/custom-agents/agents/:id - Change your own agent
+ *   { name?: string | null, kind?, image?, workFrom?: { "<list id>": "onlyMe" | "everyoneOnList" } }
  * DELETE /api/v1/custom-agents/agents/:id - Remove a Custom Agent
  *
- * Auth: session (owner only)
+ * Auth: its owner only
  */
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { AIAgentConfigSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
+import { PERSONAL_AGENT_SELECT, PERSONAL_AGENT_TYPE, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
+import { updateAgentProfile } from '@/services/agent-profile.service'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { deleteCustomAgent } from '@/lib/custom-agents/delete-agent'
 import { createLogger } from '@/lib/logger'
@@ -23,42 +25,28 @@ export const PATCH = withAuth<RouteContext>(
 
     const agent = await prisma.user.findUnique({
       where: { id },
-      select: { id: true, email: true, image: true, aiAgentType: true, aiAgentConfig: true },
+      select: { ...PERSONAL_AGENT_SELECT, image: true, agentOwner: { select: { id: true, name: true, email: true, locale: true } } },
     })
 
-    if (!agent || agent.aiAgentType !== 'openclaw_worker') {
-      return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
-    }
-
-    const config = parseUserAIConfig(
-      agent.aiAgentConfig as string | null | undefined,
-      AIAgentConfigSchema,
-      'v1/custom-agents/agents/[id] PATCH ownership'
-    )
-
-    if (config.registeredBy !== auth.userId) {
+    if (
+      !agent || agent.aiAgentType !== PERSONAL_AGENT_TYPE ||
+      personalAgentOwnerId({ ...agent, isAIAgent: true }) !== auth.userId
+    ) {
       return NextResponse.json({ error: 'Agent not found' }, { status: 404 })
     }
 
     const body = await req.json()
-    const { image } = body
-
-    if (image !== undefined) {
-      const newImage = image || '/images/ai-agents/openclaw.svg'
-      await prisma.user.update({
-        where: { id },
-        data: { image: newImage },
-      })
-
-      log.info(
-        { agentEmail: agent.email, updatedBy: auth.user.email },
-        'Updated agent profile photo'
-      )
-
-      return NextResponse.json({ success: true, image: newImage })
+    if (!body || typeof body !== 'object') {
+      return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 })
     }
 
-    return NextResponse.json({ error: 'No valid fields to update' }, { status: 400 })
+    // An agent whose owner is still only in its config has no owner record to name it by.
+    const owner = agent.agentOwner ?? { id: auth.userId, name: auth.user?.name ?? null, email: auth.user?.email ?? null, locale: null }
+    const updated = await updateAgentProfile({ ...agent, isAIAgent: true, agentOwner: owner }, body, owner)
+    if (!updated.ok) return NextResponse.json({ error: updated.error }, { status: updated.status })
+
+    log.info({ agentEmail: agent.email, updatedBy: auth.user.email }, 'Updated agent profile')
+    return NextResponse.json({ success: true, name: updated.name, image: updated.image })
   }
 )
 

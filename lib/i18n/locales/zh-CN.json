@@ -6,6 +6,16 @@
     "photos": "从照片",
     "file": "添加附件"
   },
+  "personalAgents": {
+    "name": "{owner} 的 {agent}",
+    "name_custom": "{owner} 的智能体",
+    "name_no_owner": "个人 {agent}",
+    "name_custom_no_owner": "个人智能体",
+    "cannot_edit_list": "你无法更改此列表中的任务",
+    "only_owner": "只有 {owner} 可以给此智能体分配工作",
+    "only_owner_no_name": "只有所有者可以给此智能体分配工作",
+    "not_your_agent": "你只能添加自己的智能体"
+  },
   "navigation": {
     "myTasks": "我的任务",
     "today": "今天",

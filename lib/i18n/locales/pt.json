@@ -6,6 +6,16 @@
     "photos": "Das fotos",
     "file": "Anexar arquivo"
   },
+  "personalAgents": {
+    "name": "{agent} de {owner}",
+    "name_custom": "Agente de {owner}",
+    "name_no_owner": "{agent} pessoal",
+    "name_custom_no_owner": "Agente pessoal",
+    "cannot_edit_list": "Você não pode alterar tarefas nesta lista",
+    "only_owner": "Só {owner} pode dar trabalho a este agente",
+    "only_owner_no_name": "Só o proprietário pode dar trabalho a este agente",
+    "not_your_agent": "Você só pode adicionar seu próprio agente"
+  },
   "navigation": {
     "myTasks": "Minhas Tarefas",
     "today": "Hoje",

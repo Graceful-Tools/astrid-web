@@ -10,6 +10,8 @@ import {
 } from "@/services/list-member.service"
 import crypto from "crypto"
 import { resolveMCPActor } from "./shared"
+import { isCustomAgentEmail } from "@/lib/brand/agent-emails"
+import { agentMembership, agentRefusal } from "@/lib/custom-agents/personal-agent"
 import { getUserRoleInList } from "@/lib/list-permissions"
 
 export async function getListMembers(accessToken: string, listId: string, userId: string) {
@@ -94,6 +96,10 @@ export async function addListMember(accessToken: string, listId: string, email: 
   if (!['admin', 'member'].includes(memberRole)) {
     throw new Error('Invalid role')
   }
+
+  // A personal agent is added by its owner and nobody else, admins included (ADEV-1378).
+  const agentVerdict = isCustomAgentEmail(email) ? await agentMembership(email, listId, mcpToken.userId) : null
+  if (agentVerdict && !agentVerdict.allowed) throw new Error((await agentRefusal(agentVerdict)).error)
 
   // Check if user already exists
   const existingUser = await prisma.user.findUnique({

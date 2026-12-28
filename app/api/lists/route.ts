@@ -2,6 +2,7 @@ import { type NextRequest, NextResponse } from "next/server"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
 import { prisma } from "@/lib/prisma"
+import { agentRefusalBody, refuseOthersAgents } from "@/lib/custom-agents/personal-agent"
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { listVisibilityWhere } from "@/lib/list-permissions"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
@@ -218,6 +219,13 @@ export async function POST(request: NextRequest) {
         )
       }
     }
+
+    // Only their own personal agents, as members or as the default assignee (ADEV-1378).
+    const refused = await refuseOthersAgents(session.user.id, {
+      ids: [data.defaultAssigneeId, ...(data.adminIds ?? []), ...(data.memberIds ?? [])],
+      emails: memberEmails,
+    })
+    if (refused) return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
 
     // Create the list first to get the ID, then assign consistent default image
     const listData: any = {

@@ -20,7 +20,7 @@ import { prisma } from '@/lib/prisma'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
 import { userCanAccessTask } from '@/services/task.service'
-import { authorizeNewTaskAssignee } from '@/services/assignee-authorization'
+import { authorizeNewTaskAssignee, defaultAssigneeFor } from '@/services/assignee-authorization'
 import { createTasksInBulk } from '@/services/task-bulk-create'
 
 export type BatchCopyResult =
@@ -105,18 +105,17 @@ export async function batchCopyTask(args: {
     return { ok: false, status: 403, error: 'Access denied to one or more target lists' }
   }
 
-  const finalAssigneeId = resolveAssignee({
-    userId,
-    assigneeId,
-    assigneeProvided,
-    firstList: targetLists[0],
-  })
+  const requested = assigneeProvided ? assigneeId ?? null : undefined
+  const finalAssigneeId = await defaultAssigneeFor(
+    resolveAssignee({ userId, assigneeId, assigneeProvided, firstList: targetLists[0] }),
+    { requested, actorId: userId, targetListIds },
+  )
 
   // The create path's assignee gate (AWTD-891). This accepted a caller-supplied
   // assignee unchecked — AI agents included, billed to the list's configured
   // user. A list's own default is the owner's consent and is not re-asked.
   const assigneeAllowed = await authorizeNewTaskAssignee({
-    requested: assigneeProvided ? assigneeId ?? null : undefined,
+    requested,
     resolved: finalAssigneeId,
     actorId: userId,
     targetListIds,

@@ -17,6 +17,8 @@ vi.mock('@/lib/prisma', () => ({
       delete: vi.fn(),
       deleteMany: vi.fn(),
     },
+    // ADEV-1378: is the member somebody's own agent? Here they are all people.
+    user: { findUnique: vi.fn(async () => null) },
   },
 }))
 

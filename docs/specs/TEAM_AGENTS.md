@@ -1,8 +1,13 @@
 # Spec: team agents ("Jon's Claude", "Cathy's Copilot")
 
-Status: **gap analysis and proposal** (ADEV-1373, 2026-12-28). Nothing in *Proposal* is built. The
-*Today* tables were measured on a running server with `scripts/white-label-drill.ts` or read from the
-code named beside them.
+Status: **steps 2 and 3 of the order are built on the server** (ADEV-1378): owner, kind and name; who
+may give an agent work; members adding their own agent; `claude` finding the caller's own Claude first;
+routing rules naming one agent. How to call it: `docs/API_CONTRACT.md` → *Personal agents*. The apps
+do not show it yet. The rest of *Proposal* is not built.
+
+The *Today* tables are the gap analysis (ADEV-1373, 2026-12-28), from before that work. They were
+measured on a running server with `scripts/white-label-drill.ts` or read from the code named beside
+them.
 
 > Jon, 2026-12-28: *"Im also interesting in supporting collaboration workflows e.g. multiple users
 > have their own Claude in a list and things can be assigned to "Jon's Claude" or "Cathy's copilot"

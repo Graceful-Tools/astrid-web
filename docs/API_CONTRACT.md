@@ -56,7 +56,15 @@ When building mobile or external integrations, always use `/api/v1/` routes. The
 `queue` and conversations in `attention`. `agent` is a built-in mailbox or a
 Custom Agent address (`<name>.oc@<domain>`); a Custom Agent is accepted only
 for the agent's own token or the person who registered it, and any other caller
-gets the same 400 as an unknown agent (AWTD-1642). An optional `attention.tasks[].resume`
+gets the same 400 as an unknown agent (AWTD-1642).
+
+When the caller has an agent of their own of the kind asked for (`agent=claude` and "Jon's
+Claude"), its work comes first and the shared agent's follows (ADEV-1378). `agent` in the response
+stays the shared identity; a task or attention item that is a personal agent's carries its own
+`agent: { id, email, name }`, and `personalAgents` lists them. An unassigned task goes to a
+personal agent only when a routing rule names it. The agent's own key gets its own queue only.
+
+An optional `attention.tasks[].resume`
 object identifies a reply to an explicit, agent-authored human handback:
 
 ```json
@@ -1114,6 +1122,56 @@ also carries `listMemberCount` and a `meta` envelope.
   ]
 }
 ```
+
+A personal agent also carries `agent` (ADEV-1378); a person or a shared agent never does:
+
+```json
+{
+  "agent": {
+    "kind": "claude",
+    "owner": { "id": "string", "name": "Jon" },
+    "name": { "key": "agents.personal.name", "owner": "Jon", "agent": "Claude" },
+    "isMine": false,
+    "canAssign": false,
+    "reason": { "code": "ownerOnly", "key": "agents.personal.only_owner", "owner": "Jon" }
+  }
+}
+```
+
+`name` is `{ "chosen": "…" }` when its owner named it. `key` and its arguments are astrid-core's, so
+an app says the name and the reason in its own language. `canAssign` covers every list asked about;
+with no list, only the owner may assign it.
+
+### Personal agents: `/api/v1/custom-agents/*`
+
+"Jon's Claude" is a custom agent with an owner and a kind (ADEV-1378). Rules: astrid-core
+`personal_agents`. Server: `lib/custom-agents/personal-agent.ts`.
+
+| Call | What it does |
+|---|---|
+| `POST /custom-agents/register` `{ kind, name?, listIds? }` | Creates it with an address nobody chooses. Returns `agent` (with `kind`, `ownerId`), `oauth` (the secret, once) and `config`. `kind` is `claude`, `copilot`, `codex`, `gemini`, `muse` or `custom`. The older `{ agentName, listIds? }` still works. |
+| `GET /custom-agents/agents` | The caller's agents, with `kind`, `ownerId`, `chosenName` and `lists: [{ id, name, workFrom }]` |
+| `PATCH /custom-agents/agents/:id` `{ name?, kind?, image?, workFrom? }` | Owner only (404 for anyone else). `name: null` goes back to the usual name. `workFrom` is `{ "<listId>": "onlyMe" \| "everyoneOnList" }` |
+| `POST /lists/:id/members` `{ email }` | Anyone who can edit the list may add **their own** agent, as a `member`. Nobody may add somebody else's, admins included |
+| `DELETE /lists/:id/members/:userId` | An owner may take their own agent off |
+
+**Who may give it work.** `onlyMe` is the default: its owner. `everyoneOnList`: everyone who can edit
+tasks there. List owners and admins get no exception. Agents already on a list when this shipped are
+`everyoneOnList` there. Every write that sets an assignee is checked: create, update, copy, handoff,
+a list's default assignee and MCP. A task saved with the assignee it already had is not checked. When
+a list's *default* assignee is an agent that takes no work from the person adding the task, the task
+is created with no assignee.
+
+A refusal is a 403 with one of these codes:
+
+| `code` | Meaning |
+|---|---|
+| `AGENT_OWNER_ONLY` | Its owner takes work for it from nobody else here |
+| `AGENT_CANNOT_EDIT_LIST` | The caller cannot edit this list |
+| `AGENT_NOT_YOURS` | Adding somebody else's agent to a list |
+
+**Routing rules** (`routing.assignTo`, `routing.agents`) take a personal agent's address, or the part
+before the `@`. `claude` still means the shared one.
 
 ### GET `/api/users/{userId}/profile`
 Get a user's public profile. The `email` field is returned only when the requester is viewing their own profile; for other users' profiles it is omitted.

@@ -6,6 +6,16 @@
     "photos": "From Photos",
     "file": "Attach file"
   },
+  "personalAgents": {
+    "name": "{owner}'s {agent}",
+    "name_custom": "{owner}'s agent",
+    "name_no_owner": "Personal {agent}",
+    "name_custom_no_owner": "Personal agent",
+    "cannot_edit_list": "You can't change tasks in this list",
+    "only_owner": "Only {owner} can give work to this agent",
+    "only_owner_no_name": "Only its owner can give work to this agent",
+    "not_your_agent": "You can only add your own agent"
+  },
   "navigation": {
     "myTasks": "My Tasks",
     "today": "Today",
