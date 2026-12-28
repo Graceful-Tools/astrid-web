@@ -20,9 +20,9 @@ Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll th
 - **View-only people could change tasks over the same API.** Someone with a viewer's place on a list could edit, delete or attach files to its tasks through `/api/mcp/operations`. They are now refused. A caller there also can no longer choose whose AI key and GitHub connection a list's agents use (ADEV-1405).
 
 **Going back to 1.4.0**
-- The database allows it. All 23 migrations are additive: new tables, new columns that are empty or have a default, new indexes, and five new feature-flag rows. Nothing is dropped, renamed or rewritten, and CI runs 1.4.0 against the migrated database.
+- The database allows it. All 24 migrations are additive: new tables, new columns that are empty or have a default, new indexes, new links between tables, and five new feature-flag rows. Nothing is dropped, renamed or rewritten, and CI runs 1.4.0 against the migrated database.
 - Set `IMAGE_TAG=1.4.0`, pull, and start the app without the older migrator: `docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps app cron worker`.
-- 1.4.0 brings all three access problems back. It also ignores scopes on access tokens, so first revoke any token you limited with `ASTRID_TOKEN_SCOPE_ENFORCEMENT`.
+- 1.4.0 brings all three access problems back. It also ignores scopes on access tokens, so first revoke any token you limited with `ASTRID_TOKEN_SCOPE_ENFORCEMENT`. It does not know whom an agent takes work from either, so an agent set to "only me" can be given work by others again.
 
 **To do by hand**
 - One migration indexes the `Task` table and blocks writes to it while it builds. On a very large table, run the migrator at a quiet time.
@@ -52,6 +52,9 @@ Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll th
 - For Astrid's own operations, so leave them unset: `ASTRID_FLEET_HEARTBEAT_REPOSITORY`, `UITEST_MINT_SECRET` (unset keeps its route closed).
 
 **Behaviour that changes without a setting**
+- **A person's own agent takes work only from that person** on any list it joins from 1.5.0 on. List owners and admins get no exception: assigning to it answers 403 `AGENT_OWNER_ONLY`. Its owner opens it to everyone who can edit the list with `PATCH /api/v1/custom-agents/agents/:id` and `{ "workFrom": { "<listId>": "everyoneOnList" } }`; there is no screen for this yet. Agents already on a list when you upgrade keep taking work from everyone there (ADEV-1378).
+- Only its owner can add a person's own agent to a list, and anyone who can edit the list may add theirs. Before, it took a list admin.
+- If a list's default assignee is an agent that takes no work from the person adding a task, the task is created with nobody assigned.
 - Reminders go only to the person a task is assigned to. An unassigned task reminds nobody; before, its creator was reminded.
 - A public list in a project connected to a GitHub organization is visible only to that organization's members. Other public lists stay public.
 - Turning an agent Off also takes it off the lists that person owns, and an agent with no working connection can't be given tasks.
@@ -88,6 +91,7 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps
 ```
 
 ### Added
+- **Personal agents, over the API:** "Jon's Claude" is an agent with an owner, a kind and a name. When two people on one list each run a Claude, each one's tool is offered its own person's work first. The apps do not show this yet (ADEV-1378, docs/API_CONTRACT.md, "Personal agents").
 - **Goals and guardrails.** A project, or any list, can say what it is for and what must not happen. Everyone on it sees them, owners and admins edit them, and every agent receives them with its work. Agents cannot change them (ADEV-179, ADEV-190, ADEV-476).
 - **Goal signals**, off by default: read a goal's value from an outside service, estimate what a task would do for a goal, link tasks to experiments, and sort by a stated trade-off policy (ADEV-269 to ADEV-284).
 - **ARM images.** Releases are published for linux/amd64 and linux/arm64, each with its own SBOM and provenance. 1.4.0 and earlier are amd64 only (ADEV-125).
@@ -120,6 +124,7 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps
 - Tasks, comments, files and profiles on an organization's public list follow the same rule as the list itself (ADEV-1256).
 - A handoff no longer names the requesting task to someone who can't open its board (ADEV-658).
 - Part of a secret, token or key is no longer printed (ADEV-652).
+- The local (stdio) MCP server that signs in with an access token works again; it refused every token (ADEV-1406).
 - A failed first load of tasks, a board, a public list or Messages says so and offers Retry (ADEV-1328, ADEV-1330, ADEV-1332, ADEV-1343).
 - A newly shared list and its tasks arrive in the next sync, and a list you lose access to is removed (ADEV-1257, ADEV-902).
 - A second change within half a second of the first is no longer dropped from live updates (ADEV-301).
