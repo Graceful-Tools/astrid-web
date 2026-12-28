@@ -36,12 +36,15 @@ of boards (`listId` is home, `spillListIds` the rest) and its `capabilities` (`x
 - A later board's Ready task is offered only when home is idle, the oldest eligible Ready task there
   has waited past the threshold (45 minutes), and its declared needs fit the caller's capabilities.
 - Needs are one set: `[mac]`, `[needs-mac]` or a `NEEDS-MAC:` comment (xcode), `[core]` (cargo),
-  `LONG-RUN`, plus `[needs:a,b]` or a `NEEDS: a, b` line. No declaration means it runs anywhere its
+  `LONG-RUN`, a `[dependabot] <repo>#n:` title for a repo other than astrid-web or astrid-core
+  (`sibling-push`: the cloud token cannot push there; `xcode`, `windows` or `android` implies it,
+  ADEV-1420), plus `[needs:a,b]` or a `NEEDS: a, b` line. No declaration means it runs anywhere its
   repo's toolchain exists.
 - Core work never spills onto or off the Windows board.
 - A caller that names `capabilities` is never handed a home-board task whose needs it lacks (ADEV-726).
   A cloud runner (`ASTRID_FIXALL_EPHEMERAL=1`) defaults to `node,cargo`, and the event wake skips a
-  task a cloud run cannot do, so a `[mac]` or NEEDS-MAC task wakes no cloud run.
+  task a cloud run cannot do, so a `[mac]`, NEEDS-MAC or sibling-repo Dependabot task wakes no
+  cloud run.
 - Each item says which board it came from (`board.home`), and `spill.boards` says why each later board
   was or was not offered, so an idle device never looks like an empty queue.
 - `ASTRID_QUEUE_SPILL` (JSON keyed by board id) turns spill off per board or tunes its threshold. The

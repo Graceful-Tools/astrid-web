@@ -124,7 +124,8 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   with the job's Astrid Agent CI app token (Actions: Read, ADEV-340/ADEV-364; `--repo Graceful-Tools/astrid-core`
   for core); `gh run` stays off the allowlist. A task titled `[mac]`, or carrying a `NEEDS-MAC:` comment (the handback for a run
   blocked only by its environment, ADEV-363), is skipped by the cloud claim and taken first by
-  the local `/fixall`. A Claude usage-limit answer in the token probe makes the worker claim nothing
+  the local `/fixall`. The cloud claim also skips a `[dependabot]` task for a repo other than
+  astrid-web or astrid-core, which its token cannot push to (ADEV-1420). A Claude usage-limit answer in the token probe makes the worker claim nothing
   and stay green; a refused token files the renewal task due now with a reminder. Force-cancelled/host-lost runs may
   still need the next tick's stale-Doing recovery.
 - **astrid-core tasks on an ephemeral runner** (AWTD-1682). Core work belongs to the web
