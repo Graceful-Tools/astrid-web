@@ -122,9 +122,10 @@ async function seed(): Promise<void> {
   }
   const agents = { ada: await register(ada, `ada-${run}`), ben: await register(ben, `ben-${run}`) }
 
-  // Not a real key: it only has to come back out of the encrypted column.
-  await ada.ok('PUT', '/users/me/ai-credentials', { serviceId: 'claude', apiKey: `drill-not-a-key-${run}` })
-  const keyPreview = (await ada.ok('GET', '/users/me/ai-credentials')).keys.claude.keyPreview as string
+  // Not a real key: it only has to come back out of the encrypted column. Gemini's, because a saved
+  // Claude key switches Ada's Claude to the server, which would call the provider in `agents`.
+  await ada.ok('PUT', '/users/me/ai-credentials', { serviceId: 'gemini', apiKey: `drill-not-a-key-${run}` })
+  const keyPreview = (await ada.ok('GET', '/users/me/ai-credentials')).keys.gemini.keyPreview as string
 
   const content = `uploaded before the upgrade ${run}`
   const token = createUploadToken({ pathname: `uploads/drill/${randomUUID()}.txt`, allowedContentTypes: ['text/plain'], maximumSizeInBytes: 1024 })
@@ -163,7 +164,7 @@ async function verify(): Promise<void> {
     same('content', await response.text(), seeded.upload.content)
   })
   await check('a saved provider key still decrypts', async () => {
-    same('preview', (await ada.ok('GET', '/users/me/ai-credentials')).keys.claude?.keyPreview, seeded.keyPreview)
+    same('preview', (await ada.ok('GET', '/users/me/ai-credentials')).keys.gemini?.keyPreview, seeded.keyPreview)
   })
   for (const key of ['ada', 'ben'] as const) {
     await check(`${key}'s agent signs in with its old key and reads its queue`, async () => {
