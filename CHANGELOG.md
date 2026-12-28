@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- CI upgrades the last published release to the current commit every week and on image changes, and checks that accounts, tasks, files, saved keys and agents survive (ADEV-1373).
 - Projects state goals and guardrails. The board shows them to everyone, owners and admins edit them in Project settings, and every agent path carries them as untrusted guidance: prompts, the task payload, the agent queue (one entry per list) and the MCP tool `get_project_goals`. Agents cannot change them (ADEV-179, ADEV-190). One additive migration.
 - Board Done column: newest-completed first, a "✓ on Nov 19" date on each card, and a "15 ✓ This week" period picker that filters the cards and the count (ADEV-133).
 - The board follows the list's live Sort & Filters (ADEV-145).

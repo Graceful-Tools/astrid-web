@@ -1,0 +1,264 @@
+/**
+ * White label drill (ADEV-1373): does a partner's deployment keep its data through an upgrade,
+ * and do two people's agents stay apart on one shared list?
+ *
+ *   DRILL_STATE=/tmp/drill.json npx tsx scripts/white-label-drill.ts sql | psql "$DATABASE_URL"
+ *   DRILL_STATE=… SMOKE_BASE_URL=… NEXTAUTH_SECRET=… npx tsx scripts/white-label-drill.ts seed
+ *   … upgrade the deployment …
+ *   DRILL_STATE=… SMOKE_BASE_URL=… npx tsx scripts/white-label-drill.ts verify
+ *   DRILL_STATE=… SMOKE_BASE_URL=… npx tsx scripts/white-label-drill.ts agents
+ *
+ * `sql` prints two people and their keys as SQL (scripts/lib/white-label-drill.ts says why).
+ * `seed` then works through the public API, as a partner's tools do, on the OLD release.
+ * `verify` uses the same keys on the NEW one. `agents` runs once, last: it takes one person off
+ * the list. What the gaps mean for a team: docs/specs/TEAM_AGENTS.md.
+ *
+ * Run it on a throwaway deployment only: it leaves its people and lists behind, and the state
+ * file holds their keys. .github/workflows/self-host.yml runs it.
+ *
+ * A line starting ⚠️ KNOWN GAP is a limit we have measured and not fixed. It does not fail the
+ * run. When the gap closes the line becomes ✅ and the entry should become an ordinary check.
+ */
+import { randomUUID } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { createUploadToken } from '../lib/storage/upload-token'
+import { newDrillPeople, peopleSql, type DrillPerson } from './lib/white-label-drill'
+
+interface AgentKey { id: string; email: string; clientId: string; clientSecret: string }
+interface DrillState {
+  people: DrillPerson[]
+  seeded?: {
+    listId: string
+    listName: string
+    taskId: string
+    taskTitle: string
+    comment: string
+    upload: { path: string; content: string }
+    /** What the server shows of a saved provider key: proof it could still decrypt it. */
+    keyPreview: string
+    agents: { ada: AgentKey; ben: AgentKey }
+  }
+}
+
+const base = (process.env.SMOKE_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '')
+const statePath = process.env.DRILL_STATE
+if (!statePath) throw new Error('Set DRILL_STATE to a file path for the drill to keep its keys and ids in.')
+
+const readState = () => JSON.parse(readFileSync(statePath, 'utf8')) as DrillState
+const writeState = (state: DrillState) => writeFileSync(statePath, JSON.stringify(state, null, 2), { mode: 0o600 })
+
+const failures: string[] = []
+/** A limit we have measured and not fixed: reported, but not a failure. */
+class KnownGap extends Error {}
+
+async function check(name: string, run: () => Promise<string | void>): Promise<void> {
+  try {
+    const detail = await run()
+    console.log(`✅ ${name}${detail ? ` — ${detail}` : ''}`)
+  } catch (error) {
+    if (error instanceof KnownGap) return console.log(`⚠️ KNOWN GAP — ${error.message}`)
+    failures.push(name)
+    console.log(`❌ ${name} — ${error instanceof Error ? error.message : String(error)}`)
+  }
+}
+
+type Json = Record<string, any>
+
+/** A signed-in tool: one person's or one agent's key. */
+async function signIn(key: { clientId: string; clientSecret: string }) {
+  const response = await fetch(`${base}/api/v1/oauth/token`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'client_credentials', client_id: key.clientId, client_secret: key.clientSecret }),
+  })
+  if (!response.ok) throw new Error(`sign-in answered ${response.status}`)
+  const token = ((await response.json()) as { access_token: string }).access_token
+  const send = async (method: string, path: string, body?: unknown): Promise<{ status: number; body: Json }> => {
+    const answer = await fetch(`${base}/api/v1${path}`, {
+      method,
+      headers: { 'X-OAuth-Token': token, ...(body === undefined ? {} : { 'content-type': 'application/json' }) },
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    })
+    return { status: answer.status, body: (await answer.json().catch(() => ({}))) as Json }
+  }
+  return {
+    send,
+    /** As `send`, but anything except success is an error that says what the server said. */
+    ok: async (method: string, path: string, body?: unknown): Promise<Json> => {
+      const answer = await send(method, path, body)
+      if (answer.status >= 300) throw new Error(`${method} ${path} answered ${answer.status}: ${JSON.stringify(answer.body).slice(0, 300)}`)
+      return answer.body
+    },
+  }
+}
+
+const person = (state: DrillState, key: DrillPerson['key']) => state.people.find(p => p.key === key)!
+const seededOf = (state: DrillState) => {
+  if (!state.seeded) throw new Error('Run `seed` first.')
+  return state.seeded
+}
+const same = (what: string, actual: unknown, expected: unknown) => {
+  if (actual !== expected) throw new Error(`${what} is ${JSON.stringify(actual)}, expected ${JSON.stringify(expected)}`)
+}
+
+async function seed(): Promise<void> {
+  const state = readState()
+  const ada = await signIn(person(state, 'ada'))
+  const ben = await signIn(person(state, 'ben'))
+  const run = randomUUID().slice(0, 8)
+
+  const listName = `Drill list ${run}`
+  const { list } = await ada.ok('POST', '/lists', { name: listName, privacy: 'SHARED' })
+  await ada.ok('POST', `/lists/${list.id}/members`, { email: person(state, 'ben').email, role: 'admin' })
+
+  const taskTitle = `Drill task ${run}`
+  const { task } = await ada.ok('POST', '/tasks', { title: taskTitle, listIds: [list.id], priority: 2, isPrivate: false })
+  const comment = `Written before the upgrade ${run}`
+  await ben.ok('POST', `/tasks/${task.id}/comments`, { content: comment })
+
+  const register = async (who: Awaited<ReturnType<typeof signIn>>, name: string): Promise<AgentKey> => {
+    const { agent, oauth } = await who.ok('POST', '/custom-agents/register', { agentName: name, listIds: [list.id] })
+    return { id: agent.id, email: agent.email, clientId: oauth.clientId, clientSecret: oauth.clientSecret }
+  }
+  const agents = { ada: await register(ada, `ada-${run}`), ben: await register(ben, `ben-${run}`) }
+
+  // Not a real key: it only has to come back out of the encrypted column. Gemini's, because a saved
+  // Claude key switches Ada's Claude to the server, which would call the provider in `agents`.
+  await ada.ok('PUT', '/users/me/ai-credentials', { serviceId: 'gemini', apiKey: `drill-not-a-key-${run}` })
+  const keyPreview = (await ada.ok('GET', '/users/me/ai-credentials')).keys.gemini.keyPreview as string
+
+  const content = `uploaded before the upgrade ${run}`
+  const token = createUploadToken({ pathname: `uploads/drill/${randomUUID()}.txt`, allowedContentTypes: ['text/plain'], maximumSizeInBytes: 1024 })
+  const put = await fetch(`${base}/api/v1/storage/uploads/${token}`, { method: 'PUT', headers: { 'content-type': 'text/plain' }, body: content })
+  if (!put.ok) throw new Error(`upload answered ${put.status}`)
+  const path = new URL(((await put.json()) as { url: string }).url).pathname
+
+  writeState({ ...state, seeded: { listId: list.id, listName, taskId: task.id, taskTitle, comment, upload: { path, content }, keyPreview, agents } })
+  console.log(`✅ seeded a list, 2 people, 2 agents, a task, a comment, a saved key and a file on ${base}`)
+}
+
+async function verify(): Promise<void> {
+  const state = readState()
+  const seeded = seededOf(state)
+  await check('a key issued before the upgrade still signs in', async () => { await signIn(person(state, 'ada')) })
+  const ada = await signIn(person(state, 'ada'))
+  const ben = await signIn(person(state, 'ben'))
+
+  await check('the list and its members survived', async () => {
+    const { list } = await ben.ok('GET', `/lists/${seeded.listId}`)
+    same('name', list.name, seeded.listName)
+  })
+  await check('the task survived unchanged', async () => {
+    const { task } = await ben.ok('GET', `/tasks/${seeded.taskId}`)
+    same('title', task.title, seeded.taskTitle)
+    same('priority', task.priority, 2)
+    same('completed', task.completed, false)
+  })
+  await check('the comment survived', async () => {
+    const { comments } = await ada.ok('GET', `/tasks/${seeded.taskId}/comments`)
+    if (!(comments as Json[]).some(c => c.content === seeded.comment)) throw new Error('not among the comments')
+  })
+  await check('an uploaded file is still served', async () => {
+    const response = await fetch(`${base}${seeded.upload.path}`)
+    if (!response.ok) throw new Error(`HTTP ${response.status}`)
+    same('content', await response.text(), seeded.upload.content)
+  })
+  await check('a saved provider key still decrypts', async () => {
+    same('preview', (await ada.ok('GET', '/users/me/ai-credentials')).keys.gemini?.keyPreview, seeded.keyPreview)
+  })
+  for (const key of ['ada', 'ben'] as const) {
+    await check(`${key}'s agent signs in with its old key and reads its queue`, async () => {
+      const agent = await signIn(seeded.agents[key])
+      const queue = await agent.ok('GET', `/agent-queue?agent=${encodeURIComponent(seeded.agents[key].email)}`)
+      same('agent id', queue.agent.id, seeded.agents[key].id)
+    })
+  }
+  await check('new work can be written after the upgrade', async () => {
+    const { task } = await ada.ok('POST', '/tasks', { title: 'Written after the upgrade', listIds: [seeded.listId], isPrivate: false })
+    await ada.ok('PUT', `/tasks/${task.id}`, { completed: true })
+  })
+}
+
+/** Two people, one list, an agent each: whose agent is offered which task? */
+async function agents(): Promise<void> {
+  const state = readState()
+  const { listId, agents: keys } = seededOf(state)
+  const people = { ada: await signIn(person(state, 'ada')), ben: await signIn(person(state, 'ben')) }
+  const bots = { ada: await signIn(keys.ada), ben: await signIn(keys.ben) }
+  const queueOf = async (who: Awaited<ReturnType<typeof signIn>>, agent: string) =>
+    ((await who.ok('GET', `/agent-queue?agent=${encodeURIComponent(agent)}&listId=${listId}`)).queue as Json[]).map(t => t.id as string)
+  const readyTask = async (who: Awaited<ReturnType<typeof signIn>>, title: string, assigneeId: string) =>
+    (await who.ok('POST', '/tasks', { title, listIds: [listId], assigneeId, statusRole: 'ready', isPrivate: false })).task.id as string
+
+  let forAda = ''
+  await check("one person can hand work to the other person's own agent", async () => {
+    forAda = await readyTask(people.ben, "For Ada's agent", keys.ada.id)
+  })
+  await check("only that person's agent is offered it", async () => {
+    if (!(await queueOf(bots.ada, keys.ada.email)).includes(forAda)) throw new Error("Ada's agent was not offered it")
+    if ((await queueOf(bots.ben, keys.ben.email)).includes(forAda)) throw new Error("Ben's agent was offered it")
+  })
+  await check("nobody can read the queue of another person's agent", async () => {
+    const answer = await people.ben.send('GET', `/agent-queue?agent=${encodeURIComponent(keys.ada.email)}`)
+    same('status', answer.status, 400)
+  })
+  await check("another person's agent cannot claim it, and its own can", async () => {
+    const stolen = await bots.ben.send('POST', `/tasks/${forAda}/claim`, { action: 'claim' })
+    if (stolen.status < 400) throw new Error(`Ben's agent got ${stolen.body.outcome}`)
+    same('outcome', (await bots.ada.ok('POST', `/tasks/${forAda}/claim`, { action: 'claim' })).outcome, 'claimed')
+  })
+  await check('both agents appear in the assignee picker for the list', async () => {
+    const { users } = await people.ben.ok('GET', `/users/search?listIds=${listId}&includeAIAgents=true`)
+    const ids = (users as Json[]).map(u => u.id)
+    if (!ids.includes(keys.ada.id) || !ids.includes(keys.ben.id)) throw new Error('one is missing')
+    return (users as Json[]).filter(u => u.isAIAgent).map(u => u.name).join(', ')
+  })
+
+  // The built-in Claude is one account for the whole deployment, so an assignment to it does not
+  // say whose. A new server has no row for it until a picker asks, and it counts as connected for
+  // the person who owns the board once their tool has read its queue.
+  await check('the built-in Claude, when two people both run it', async () => {
+    await people.ada.ok('GET', '/users/search?includeAIAgents=true')
+    const { agent } = await people.ada.ok('GET', `/agent-queue?agent=claude&listId=${listId}`)
+    const member = await people.ada.send('POST', `/lists/${listId}/members`, { email: agent.email, role: 'member' })
+    if (member.status >= 300 && member.status !== 400 && member.status !== 409) throw new Error(`adding Claude answered ${member.status}`)
+    const shared = await readyTask(people.ada, "For Ada's Claude, on the built-in Claude", agent.id)
+    if (!(await queueOf(people.ada, 'claude')).includes(shared)) throw new Error("Ada's own Claude was not offered it")
+    if ((await queueOf(people.ben, 'claude')).includes(shared)) {
+      throw new KnownGap("a task Ada gives the built-in Claude is offered to Ben's Claude too; whichever asks first takes it")
+    }
+    return 'kept apart: turn this known gap into a check'
+  })
+
+  // Last, because it takes Ben off the list.
+  await check("a person's agent, after the person is taken off the list", async () => {
+    const left = await readyTask(people.ada, "For Ben's agent, then Ben leaves", keys.ben.id)
+    await people.ada.ok('DELETE', `/lists/${listId}/members/${person(state, 'ben').id}`)
+    if ((await queueOf(bots.ben, keys.ben.email)).includes(left)) {
+      throw new KnownGap("Ben is off the list, but Ben's agent can still read it and is offered its work")
+    }
+    return 'gone too: turn this known gap into a check'
+  })
+}
+
+async function main(): Promise<void> {
+  const phase = process.argv[2]
+  if (phase === 'sql') {
+    const people = newDrillPeople()
+    writeState({ people })
+    process.stdout.write(peopleSql(people))
+    return
+  }
+  const phases: Record<string, () => Promise<void>> = { seed, verify, agents }
+  if (!phase || !phases[phase]) throw new Error('Usage: white-label-drill.ts sql | seed | verify | agents')
+  await phases[phase]()
+  if (failures.length > 0) {
+    console.log(`\n${failures.length} failed`)
+    process.exitCode = 1
+  }
+}
+
+main().catch(error => {
+  console.error(error instanceof Error ? error.message : error)
+  process.exitCode = 1
+})
