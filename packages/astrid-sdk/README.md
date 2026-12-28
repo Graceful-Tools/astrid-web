@@ -161,8 +161,9 @@ Prints `{ mode, queued, attention, snapshot }` as JSON.
 
 ```bash
 astrid-agent chat --install                                  # Mac, Windows: start now and at every sign-in
+astrid-agent chat --install --model sonnet                   # the same, with another model
 astrid-agent chat --status | --uninstall
-astrid-agent chat [--folder <path> [--allow-commands]]       # run in this window
+astrid-agent chat [--model <name>] [--folder <path> [--allow-commands]]   # run in this window
 ```
 
 Answers your Astrid Messages with the Claude Code on this computer, when "I run it"
@@ -176,6 +177,17 @@ command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
 - **One reply per message**, also after a crash or with two computers.
 - **It remembers.** Each conversation has its own Claude Code session. If that cannot
   be resumed, a new one starts.
+- **The model.** Opus, unless you choose another with `--model`: a Claude Code alias such as
+  `opus` or `sonnet`, which follows new versions, or a full model name. Opus reasons better;
+  Sonnet is usually quicker and uses less of your plan's limit. The model in your own Claude
+  Code settings is not used here.
+  - To change it, run `--install --model sonnet`. It does not ask for the key again, and the
+    choice is kept across restarts and later `--install` runs until you change it or
+    `--uninstall`. If you set it up with `--folder`, add that again too.
+  - Without `--install`, `--model` applies to that window only.
+  - If your plan does not include the model, the reply says so and how to change it. Claude Code
+    does not switch to another one by itself. If your organization's rules replace the model,
+    the reply names the one that answered.
 - **What it is told.** Your name in Astrid, today's date and this computer's time zone, so
   "what is due today?" needs no explaining.
 - **What Claude Code may do.** By default it can use Astrid's tools and nothing else:
@@ -187,7 +199,7 @@ command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
 - **Starting at sign-in** works on a Mac and on Windows, where it needs no administrator
   rights and leaves no window open. On Linux, leave the window open.
 
-`--status` exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`
+`--status` names the model, and exits 0 when running and 3 when not. The log is `~/Library/Logs/astrid-chat.log`
 on a Mac and `%LOCALAPPDATA%\Astrid\chat\astrid-chat.log` on Windows.
 
 ### Example: a GitHub Actions gate

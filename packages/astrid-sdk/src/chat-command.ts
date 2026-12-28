@@ -10,7 +10,7 @@ import { Writable } from 'node:stream'
 
 import type { AstridClient } from './client.js'
 import { isKeyRefused, runChat } from './chat.js'
-import { claudeEnv, startClaude as startInstalledClaude, type ChatPermissions, type StartClaude } from './chat-claude.js'
+import { claudeEnv, DEFAULT_MODEL, isModelName, startClaude as startInstalledClaude, type ChatPermissions, type StartClaude } from './chat-claude.js'
 import { ChatService, type Exec } from './chat-service.js'
 import { limitToThisUser, WindowsChatService } from './chat-service-windows.js'
 import { ChatStore, defaultChatDir } from './chat-store.js'
@@ -34,6 +34,7 @@ export interface ChatCommandIO {
 export interface ChatCommandArgs {
   folder?: string
   commands: boolean
+  model?: string
   origin?: string
   action?: 'install' | 'status' | 'uninstall'
 }
@@ -86,9 +87,11 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
   if (args.action === 'status') {
     if (!service) return fail('--status is for starting at sign-in, on a Mac or Windows. Here, chat runs only while its command does.')
     const status = service.status()
+    // One set up before models were saved is still an older version, which leaves it to Claude Code.
+    const model = `Model: ${store.savedModel() ?? "Claude Code's own default. Run --install again to choose one"}.`
     io.stdout({
-      running: `Running. It starts by itself when you sign in. Log: ${service.log}`,
-      stopped: `Set up, but not running. Log: ${service.log}`,
+      running: `Running. It starts by itself when you sign in. ${model} Log: ${service.log}`,
+      stopped: `Set up, but not running. ${model} Log: ${service.log}`,
       'not-installed': 'Not set up. Run astrid-agent chat --install.',
     }[status])
     return status === 'running' ? 0 : 3
@@ -96,6 +99,7 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
   if (args.action === 'uninstall') {
     const stopped = service?.uninstall() ?? true
     store.forgetKey()
+    store.forgetModel()
     if (!stopped) return fail('It no longer starts when you sign in, and the saved Astrid key is gone, but it may still be running. Sign out of this computer to stop it.')
     io.stdout('Stopped. It no longer starts when you sign in, and the saved Astrid key is gone from this computer.')
     return 0
@@ -103,6 +107,8 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
 
   const permissions = permissionsFrom(args)
   if (typeof permissions === 'string') return fail(permissions)
+  if (args.model !== undefined && !isModelName(args.model)) return fail('--model needs a model name, such as opus or sonnet')
+  const model = args.model ?? store.savedModel() ?? DEFAULT_MODEL
   // Before anything secret is written there. Other systems do this with the file's own mode.
   if (platform === 'win32' && !limitToThisUser(store.dir, io.env, io.exec)) {
     return fail(`Could not make ${store.dir} private to you, so nothing was saved there`)
@@ -141,18 +147,20 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
   if (typed || args.action === 'install') store.saveKey(withOrigin(key))
 
   if (args.action === 'install') {
+    // The helper reads it at every start, so it does not need to be in the sign-in setup.
+    store.saveModel(model)
     if (service) {
       const [system, computer] = platform === 'darwin' ? ['macOS', 'Mac'] : ['Windows', 'PC']
       const folderArgs = permissions.folder ? ['--folder', permissions.folder, ...(permissions.commands ? ['--allow-commands'] : [])] : []
       if (!service.install(folderArgs)) return fail(`${system} did not start it. The setup is in ${service.setup}`)
-      io.stdout(`Done. This ${computer} now answers your Messages, and starts again when you sign in.\nLog: ${service.log}\nTo stop: astrid-agent chat --uninstall`)
+      io.stdout(`Done. This ${computer} now answers your Messages, and starts again when you sign in.\nModel: ${model}. To change it, run this again with --model <name>, such as --model sonnet.\nLog: ${service.log}\nTo stop: astrid-agent chat --uninstall`)
       return 0
     }
     io.stdout('Your key is saved. Starting by itself at sign-in works only on a Mac or Windows for now, so leave this window open.')
   }
 
   try {
-    await runChat({ computerName: identity.name, permissions }, { client, store, startClaude, env: io.env, log: io.stderr, signal: io.signal ?? untilStopped() })
+    await runChat({ computerName: identity.name, model, permissions }, { client, store, startClaude, env: io.env, log: io.stderr, signal: io.signal ?? untilStopped() })
     return 0
   } catch (error) {
     if (isKeyRefused(error)) return fail(KEY_REFUSED)

@@ -21,8 +21,8 @@ import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { useTranslations } from '@/lib/i18n/client'
 import type { ChatComputerStatus } from '@/types/chat'
 
-// 1.3 tells Claude Code who is asking and what day it is; a plain @1 could run an older copy already on the computer.
-const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1.3 astrid-agent chat --install'
+// 1.4 asks for Opus and keeps the model a person chose; a plain @1 could run an older copy already on the computer.
+const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1.4 astrid-agent chat --install'
 const OPTIONS: readonly Ownership[] = ['self', 'astrid']
 
 export function MessagesRunner({ children }: { children: ReactNode }) {

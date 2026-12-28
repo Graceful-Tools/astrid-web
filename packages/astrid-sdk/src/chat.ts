@@ -40,6 +40,7 @@ export interface ChatDeps {
 
 export interface ChatOptions {
   computerName?: string
+  model: string
   permissions: ChatPermissions
 }
 
@@ -108,7 +109,7 @@ type Outcome = 'answered' | 'gone' | 'released'
 async function askClaude(
   message: PendingChatMessage,
   senderName: string | null | undefined,
-  { permissions }: ChatOptions,
+  { model, permissions }: ChatOptions,
   { client, store, startClaude, env, log }: ChatDeps,
   stop: AbortSignal,
 ): Promise<ClaudeResult> {
@@ -123,14 +124,14 @@ async function askClaude(
     let timedOut = false
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const claude = startClaude(claudeArgs({ mcpConfig, resume, permissions, person }), { cwd, env: claudeEnv(env), input })
+      const claude = startClaude(claudeArgs({ mcpConfig, resume, model, permissions, person }), { cwd, env: claudeEnv(env), input })
       const kill = () => claude.kill()
       timer = setTimeout(() => { timedOut = true; kill() }, RUN_LIMIT_MS)
       if (stop.aborted) kill()
       stop.addEventListener('abort', kill, { once: true })
       const exit = await claude.finished
       stop.removeEventListener('abort', kill)
-      return timedOut ? { ok: false, problem: 'timeout', detail: '' } : readClaudeExit(exit)
+      return timedOut ? { ok: false, problem: 'timeout', detail: '' } : readClaudeExit(exit, model)
     } finally {
       clearTimeout(timer)
       store.removeMcpConfig(mcpConfig)
@@ -184,7 +185,7 @@ async function answer(
       log(`CHAT ${messageId}: ${result.problem}${result.detail ? ` — ${result.detail}` : ''}`)
       if (result.problem === 'failed' && failedBefore + 1 < MAX_FAILED_RUNS) return await giveBack()
     }
-    const content = result.ok ? result.text : problemReply(result.problem, result.detail)
+    const content = result.ok ? result.text : problemReply(result.problem, result.detail, options.model)
 
     for (let attempt = 1; attempt <= REPLY_ATTEMPTS && !lost.signal.aborted; attempt++) {
       try {

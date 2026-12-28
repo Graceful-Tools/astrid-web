@@ -12,6 +12,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { claudeCommand } from './chat-claude.js'
 import { chatLauncherScript } from './chat-service-windows.js'
+import { ChatStore } from './chat-store.js'
 import { runCli } from './cli.js'
 
 let home: string
@@ -164,6 +165,18 @@ describe('setting it up on Windows (ADEV-1308)', () => {
     expect(await pc.run('--uninstall')).toBe(0)
     expect(pc.state).toMatchObject({ launchers: [], runKey: null })
     expect(existsSync(pc.key) || existsSync(pc.launcher)).toBe(false)
+  })
+
+  it('keeps the chosen model for every start until it is removed, and names it (ADEV-1365)', async () => {
+    const pc = windows()
+    expect(await pc.run('--install', '--model', 'sonnet')).toBe(0)
+    expect(await pc.run('--status')).toBe(0)
+    expect(pc.lines.at(-1)).toContain('Model: sonnet')
+    expect(new ChatStore(join(pc.key, '..')).savedModel()).toBe('sonnet')
+    await pc.run('--uninstall')
+    await pc.run('--install')
+    await pc.run('--status')
+    expect(pc.lines.at(-1)).toContain('Model: opus')
   })
 
   it('makes the folder private to the user before the key is in it', async () => {

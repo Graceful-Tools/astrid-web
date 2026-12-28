@@ -1,6 +1,6 @@
 /**
  * What `astrid-agent chat` keeps on this computer (ADEV-1285): its id, the Astrid
- * key it was set up with, one Claude Code session id per conversation, and the
+ * key and model it was set up with, one Claude Code session id per conversation, and the
  * empty folder Claude Code runs in. Readable by this user only.
  *
  * No Claude login or token is ever read or stored here.
@@ -29,6 +29,7 @@ interface SavedSession {
 type Sessions = Record<string, SavedSession>
 
 const KEY_FILE = 'key.json'
+const MODEL_FILE = 'model.json'
 const SESSIONS_FILE = 'sessions.json'
 const COMPUTER_FILE = 'computer.json'
 
@@ -87,6 +88,20 @@ export class ChatStore {
 
   forgetKey(): void {
     rmSync(join(this.dir, KEY_FILE), { force: true })
+  }
+
+  /** The model it was set up with, or null when --install has not saved one. */
+  savedModel(): string | null {
+    const saved = this.read<{ model?: unknown }>(MODEL_FILE)?.model
+    return typeof saved === 'string' && saved ? saved : null
+  }
+
+  saveModel(model: string): void {
+    this.write(MODEL_FILE, { model })
+  }
+
+  forgetModel(): void {
+    rmSync(join(this.dir, MODEL_FILE), { force: true })
   }
 
   /** The Astrid server for one Claude Code run. It holds a token, so remove it afterwards. */
