@@ -133,6 +133,9 @@ vi.mock('@/lib/api-auth-middleware', () => {
     requireScopes: vi.fn(),
     requireTaskAccess: vi.fn(),
     requireTaskReadAccess: vi.fn(),
+    // The query answers from a stub here; who it matches is proven on real rows
+    // in mcp-task-write-access-adev-1405.test.ts.
+    taskWriteAccessWhere: vi.fn(() => ({})),
     getDeprecationWarning: vi.fn(() => null),
     UnauthorizedError, ForbiddenError,
   }
