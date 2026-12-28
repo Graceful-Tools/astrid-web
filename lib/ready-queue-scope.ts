@@ -348,7 +348,7 @@ const AWAITING_DEPLOY_LINE = /^\s*awaiting-deploy:\s*([0-9a-f]{7,40})\b/i
 
 /** Parse the CURRENT conditions from a task's comments (latest marker comment wins). */
 export function parseBlockedConditions(
-  comments: Array<{ content?: string | null; createdAt?: string | null }>,
+  comments: Array<{ content?: string | null; createdAt?: string | Date | null }>,
 ): BlockedConditions {
   const empty: BlockedConditions = { blockedBy: [], blockedOn: null, awaitingDeploy: null }
 
