@@ -66,7 +66,29 @@ describe("a person's own open tasks (ADEV-1364)", () => {
     expect(found.overdueOrDueToday.tasks[0]).toMatchObject({ due: '2026-12-27 10:00', overdue: true, lists: [expect.stringMatching(/^List /)] })
     expect(found.overdueOrDueToday.tasks[1]).not.toHaveProperty('overdue')
     expect(found.overdueOrDueToday.tasks[2].due).toBe('2026-12-28 21:00')
-    expect(JSON.stringify(found).length).toBeLessThan(8_000)
+    // Thirty-three tasks, each with a 5,000-character description to cut.
+    expect(JSON.stringify(found).length).toBeLessThan(16_000)
+  })
+
+  it('gives enough to weigh tasks that have no date, and all of them when there are few', async () => {
+    const owner = (await prisma.user.create({ data: buildUserCreate({ email: `${prefix}-few@example.test` }) })).id
+    const add = (title: string, data: object = {}) =>
+      prisma.task.create({ data: { title, creatorId: me, assigneeId: owner, priority: 0, ...data } })
+    const [key] = await Promise.all([
+      add('Answer the agent', { description: 'Which  plan?\nPick one.', attentionReason: 'agent_question' }),
+      ...Array.from({ length: 25 }, (_, i) => add(`Task ${i}`)),
+    ])
+    const [stuck, finished] = await Promise.all([add('Stuck'), add('Finished', { completed: true })])
+    await prisma.taskDependency.createMany({
+      data: [stuck, finished].map(blocked => ({ blockedTaskId: blocked.id, blockingTaskId: key.id })),
+    })
+
+    const { laterOrNoDate } = await lib.loadMyOpenTasks({ userId: owner, timeZone: LA, now: NOW })
+    expect(laterOrNoDate.tasks).toHaveLength(27)
+    const named = (title: string) => laterOrNoDate.tasks.find(task => task.title === title)
+    expect(named('Answer the agent')).toMatchObject({ about: 'Which plan? Pick one.', needsYou: 'agent_question', blocksOthers: 1 })
+    expect(named('Stuck')).toMatchObject({ waitsForOthers: 1 })
+    expect(named('Task 3')).not.toHaveProperty('about')
   })
 
   it('keeps later and undated tasks, by priority, with the full count', async () => {

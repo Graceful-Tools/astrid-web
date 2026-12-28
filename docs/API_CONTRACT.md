@@ -1329,7 +1329,7 @@ due time has its own route, `/api/v1/users/me/default-due-time`.
 ### GET `/api/v1/users/me/open-tasks`
 The caller's own open tasks (assigned to them) across every list, in a short form made for an
 assistant to read (ADEV-1364). Scope: `tasks:read`. Optional query: `timeZone` (IANA name, 400 when
-unknown; the caller's saved zone when absent), `limit` (tasks in each part, 1-50, default 15) and
+unknown; the caller's saved zone when absent), `limit` (tasks in each part, 1-50, default 30) and
 `listId` (only their tasks in that list).
 
 ```json
@@ -1338,7 +1338,7 @@ unknown; the caller's saved zone when absent), `limit` (tasks in each part, 1-50
   "timeZone": "America/New_York",
   "overdueOrDueToday": {
     "total": 1,
-    "tasks": [{ "id": "…", "title": "Pay rent", "priority": 3, "due": "2026-12-27", "overdue": true, "status": "ready", "lists": ["Home"] }]
+    "tasks": [{ "id": "…", "title": "Pay rent", "priority": 3, "due": "2026-12-27", "overdue": true, "status": "ready", "lists": ["Home"], "about": "Transfer to…", "needsYou": "agent_question", "blocksOthers": 2, "waitsForOthers": 1 }]
   },
   "laterOrNoDate": { "total": 0, "tasks": [] },
   "meta": { "apiVersion": "v1", "authSource": "oauth" }
@@ -1346,8 +1346,9 @@ unknown; the caller's saved zone when absent), `limit` (tasks in each part, 1-50
 ```
 
 Each part is sorted by priority, then due date. `due` is on the caller's clock: a day for an all-day
-task, `YYYY-MM-DD HH:mm` for a timed one, null for none. `overdue` and `status` are left out when they
-do not apply.
+task, `YYYY-MM-DD HH:mm` for a timed one, null for none. `about` is the first 200 characters of
+the description, `needsYou` the task's `attentionReason`, and `blocksOthers` and `waitsForOthers` count
+open tasks. Those four, `overdue` and `status` are left out when they do not apply.
 
 ### POST `/api/v1/users/me/verify-email?action={action}`
 Manage email verification.

@@ -3,7 +3,7 @@
  * (ADEV-1364, lib/tasks/my-open-tasks.ts).
  *
  * Query: `timeZone` (IANA name; the caller's saved zone when absent), `limit` (tasks in each part,
- * 1-50, default 15), `listId` (only the caller's tasks in that list).
+ * 1-50, default 30), `listId` (only the caller's tasks in that list).
  */
 
 import { NextResponse } from 'next/server'

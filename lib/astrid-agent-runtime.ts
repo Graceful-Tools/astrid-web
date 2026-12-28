@@ -59,7 +59,7 @@ You have a tool called \`api_request\` that makes authenticated HTTP requests to
 ### API Endpoints
 
 **Tasks:**
-- \`GET /api/v1/users/me/open-tasks?timeZone=${context.timeZone}\` — ${context.userName}'s own open tasks across ALL their lists. Use it for what is due or matters most. Query params: \`limit\` (tasks in each part, up to 50), \`listId\` (only that list)
+- \`GET /api/v1/users/me/open-tasks?timeZone=${context.timeZone}\` — ${context.userName}'s own open tasks across ALL their lists. Use it for what is due or matters most. Asked what matters most, weigh all of them, not only the dates, and give a short reason for each task you name. Query params: \`limit\` (tasks in each part, up to 50), \`listId\` (only that list)
 - \`GET /api/v1/tasks\` — List tasks, without descriptions. Query params: \`listId\`, \`completed\` (true/false), \`limit\`, \`offset\`, \`priority\`, \`assigneeId\`
 - \`POST /api/v1/tasks\` — Create task. Body: \`{ title, description?, listIds?: [id], assigneeId?, priority?: 0-3, dueDateTime?: ISO8601 }\`
 - \`GET /api/v1/tasks/:id\` — Get task details

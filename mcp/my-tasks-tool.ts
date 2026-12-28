@@ -10,7 +10,7 @@ export const MY_TASKS_TOOLS = [
   {
     name: "get_my_tasks",
     description:
-      "Get the signed-in person's own open tasks across ALL their lists, in a short form. Use it for questions such as \"what is due today?\" or \"what are my most important tasks?\"; no list ID is needed. overdueOrDueToday and laterOrNoDate are each sorted by priority (3 high, 2 medium, 1 low, 0 none), then due date, with a total. For what matters most today, start with overdueOrDueToday, then the high-priority tasks in laterOrNoDate. A task with status waiting cannot be worked on yet.",
+      "Get the signed-in person's own open tasks across ALL their lists, in a short form. Use it for questions such as \"what is due today?\" or \"what are my most important tasks?\"; no list ID is needed. overdueOrDueToday and laterOrNoDate are each sorted by priority (3 high, 2 medium, 1 low, 0 none), then due date, with a total. For what matters most today, weigh both parts, not only the dates: about (how the description starts), needsYou (it is waiting on the person), blocksOthers (how many open tasks wait for it) and status. A task with status waiting or with waitsForOthers cannot be worked on yet. When total is more than the tasks shown, pass a higher limit for the rest.",
     inputSchema: {
       type: "object",
       properties: {
@@ -19,7 +19,7 @@ export const MY_TASKS_TOOLS = [
           description:
             "The person's IANA time zone, e.g. America/New_York, which decides what \"today\" is. Default: the zone saved in their settings.",
         },
-        limit: { type: "integer", minimum: 1, maximum: 50, description: "Most tasks in each part. Default 15." },
+        limit: { type: "integer", minimum: 1, maximum: 50, description: "Most tasks in each part. Default 30." },
         listId: { type: "string", description: "Only the person's tasks in this list. Omit for all lists." },
       },
     },

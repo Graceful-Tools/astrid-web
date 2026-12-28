@@ -65,7 +65,7 @@ function instructions({ folder, commands }: ChatPermissions, person: ChatPerson)
   return [
     "You are answering a chat message in Astrid, a task manager, on the sender's own computer.",
     whoAndWhen(person),
-    `For the sender's own tasks, such as what is due or matters most today, use get_my_tasks with timeZone ${person.timeZone}. It covers all their lists. Find a list by its name with get_lists.`,
+    `For the sender's own tasks, such as what is due or matters most today, use get_my_tasks with timeZone ${person.timeZone}. It covers all their lists. Asked what matters most, weigh all of those tasks, not only the dates, and give a short reason for each one you name. Find a list by its name with get_lists.`,
     'Name tasks and lists by title. Never ask for an ID and never show one. If you cannot tell which list or task is meant, ask in plain words, such as for the name of the list.',
     'Your final text is posted as the reply, so do not post it with a tool as well. Keep it short; markdown is fine.',
     'In a shared list, everyone in the list reads the reply, so there keep to the tasks in that list unless the sender asks about their other lists.',

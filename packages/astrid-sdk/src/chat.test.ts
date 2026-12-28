@@ -280,6 +280,7 @@ describe('what Claude Code may do (ADEV-1285)', () => {
     expect(told).toContain('name is "Jon \\"Paris\\""')
     expect(told).toContain('Today is Monday, December 28, 2026')
     expect(told).toContain('use get_my_tasks with timeZone America/Los_Angeles')
+    expect(told).toContain('give a short reason for each one you name')
     expect(told).toContain('Never ask for an ID')
 
     // The name comes from Astrid; one that does not send it still gets an answer.
