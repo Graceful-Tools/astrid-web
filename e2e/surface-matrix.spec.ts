@@ -373,6 +373,36 @@ test.describe('choosing a list', () => {
   })
 })
 
+test.describe('the empty state\'s speech bubble', () => {
+  for (const surface of ['list', 'list-board', 'project-board'] as const) {
+    test(`its tail is one shape at the bubble's middle, on the ${surface} (ADEV-1360)`, async ({ page, request }, testInfo) => {
+      const s = await seed(request, surface)
+      // A plain list has to be empty to show it; a board's other columns already are.
+      if (surface === 'list') expect((await request.delete(`/api/v1/tasks/${s.taskId}`)).ok()).toBe(true)
+      await open(page, s)
+      const area = surface === 'list' ? page.locator('#task_list_area') : page.getByTestId(surface === 'project-board' ? 'project-board' : 'project-status-board')
+      const messages = area.getByTestId('empty-state').locator('p.empty-state-message')
+      await expect(messages.first()).toBeVisible()
+      await messages.first().scrollIntoViewIfNeeded()
+      const measured = await messages.evaluateAll(all => all.map(message => {
+        const middle = (el: Element) => {
+          const box = el.getBoundingClientRect()
+          return box.top + box.height / 2
+        }
+        const bubble = message.parentElement as HTMLElement
+        const pieces = Array.from(bubble.querySelectorAll(':scope > [aria-hidden="true"]'))
+        return pieces.map(piece => Math.round((middle(piece) - middle(bubble)) * 10) / 10)
+      }))
+      await page.screenshot({ path: testInfo.outputPath('empty-state.png'), animations: 'disabled' })
+      expect(measured.length).toBeGreaterThan(0)
+      for (const offsets of measured) {
+        expect(offsets, 'the outline and the fill').toHaveLength(2)
+        expect(offsets.filter(px => Math.abs(px) > 0.5), `px from the bubble's middle: ${offsets.join(', ')}`).toEqual([])
+      }
+    })
+  }
+})
+
 test.describe('a board column\'s header', () => {
   for (const surface of ['list-board', 'project-board'] as const) {
     test(`is as tall as its text on a phone, and one height side by side, on the ${surface} (ADEV-1325)`, async ({ page, request }, testInfo) => {

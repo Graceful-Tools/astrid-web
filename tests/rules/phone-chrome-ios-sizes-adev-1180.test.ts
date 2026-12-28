@@ -38,9 +38,7 @@ describe("phone web is drawn at the iPhone app's sizes (ADEV-1180)", () => {
     expect(rule(".quick-add-field:placeholder-shown")).toContain("white-space: nowrap;")
   })
 
-  it("points the empty list's tail from the bubble's middle", () => {
-    expect(rule(".empty-state-bubble > .speech-bubble-tail")).toContain("top: 50%;")
-  })
+  // The empty list's tail is measured in a browser: e2e/surface-matrix.spec.ts (ADEV-1360).
 
   it("reads the row's and the bubble's touch sizes from the tokens", () => {
     expect(touch).toContain("--row-title-leading: 1.2;")

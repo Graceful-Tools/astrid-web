@@ -476,10 +476,10 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
   line-height: 1.3;
 }
 
-/* The tail points at Astrid from the bubble's middle, as in the apps (ADEV-1180). */
-.empty-state-bubble > .speech-bubble-tail {
-  top: 50%;
-  transform: translateY(-50%);
+/* The tail points at Astrid from the bubble's middle, as in the apps (ADEV-1180), in a list and in
+   a board column alike (ADEV-1360). */
+.empty-state-row {
+  --speech-bubble-tail-middle: 50%;
 }
 
 
@@ -1317,11 +1317,14 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
    shape for the reminder popover, the reminder notification and the empty
    state. Two triangles, the outline (border-r-theme) and the fill drawn inside
    it (speech-bubble-arrow-fill, per theme), sized for a border-2 bubble.
-   components/ui/speech-bubble-tail.tsx draws both. */
+   components/ui/speech-bubble-tail.tsx draws both. Both hang from one middle,
+   near the bubble's top unless its surface sets another, so they can't come
+   apart (ADEV-1360). */
 .speech-bubble-tail {
   position: absolute;
   z-index: 10;
-  top: 1.5rem;
+  top: var(--speech-bubble-tail-middle, 2.25rem);
+  transform: translateY(-50%);
   left: -16px;
   width: 0;
   height: 0;
@@ -1332,13 +1335,13 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
 }
 
 .speech-bubble-tail.speech-bubble-tail-fill {
-  top: 27px;
   left: -12px;
-  border-width: 9px 13px 10px 0;
+  border-width: 9px 13px 9px 0;
 }
 
 /* The settings placeholder's smaller, fill-only tail, for its 1px bubble. */
 .speech-bubble-tail.speech-bubble-tail-small {
+  top: 2.125rem;
   left: -14px;
   border-width: 10px 14px 10px 0;
 }
