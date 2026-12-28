@@ -217,6 +217,16 @@ describe('AWTD-1556: a task becoming runnable wakes its agent', () => {
     expect(wakeJobs()).toHaveLength(1)
   })
 
+  it('ADEV-1420: a Dependabot fix in a repo the cloud cannot push to wakes no cloud run', async () => {
+    enroll()
+    state.task = storedTask({ title: '[dependabot] astrid-windows#151: Bump thing', description: null })
+    await wake.wakeAgentsForTaskWrite({ before, after })
+    expect(wakeJobs()).toHaveLength(0)
+    state.task = storedTask({ title: '[dependabot] astrid-web#12: Bump thing', description: null })
+    await wake.wakeAgentsForTaskWrite({ before, after })
+    expect(wakeJobs()).toHaveLength(1)
+  })
+
   it('AWTD-1556: queues a wake when a Ready task is assigned to a polling agent', async () => {
     enroll()
     await wake.wakeAgentsForTaskWrite({

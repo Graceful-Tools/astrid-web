@@ -32,12 +32,10 @@ import { existsSync, readFileSync } from 'node:fs'
 import { loadScriptEnv } from './lib/load-env'
 import {
   claimNextReady,
-  isCoreCandidate,
-  needsMac,
   needsMacFirst,
-  needsWorkflowPush,
   openPrBranches,
   runnerClaimedTask,
+  skipForThisRun,
   skipTasksWithOpenPr,
   type ClaimCandidate,
 } from './lib/claim-next'
@@ -67,7 +65,8 @@ async function main() {
   const agent = arg('--agent')
   const listId = arg('--list')
   const preflight = arg('--preflight') ?? '.agent-output/preflight.json'
-  // A cloud runner has no Mac: it passes over a `[mac]` task (ADEV-338).
+  // A cloud runner has no Mac: it passes over a `[mac]` task (ADEV-338), and a
+  // Dependabot fix in a repo its token cannot push to (ADEV-1420).
   const ephemeral = process.env.ASTRID_FIXALL_EPHEMERAL === '1'
   const noCore = process.argv.includes('--no-core') || process.env.ASTRID_CORE_PUSH === '0'
   if (!agent || !FIXALL_CLAIM_MAILBOXES.includes(agent) || !listId) {
@@ -119,11 +118,7 @@ async function main() {
       openBranches: branches,
       comments: task => client.getComments(task.id),
       log,
-      otherwise: async task =>
-        (noCore && isCoreCandidate(task)) ||
-        (ephemeral && (await needsMac(task, t => client.getComments(t.id)))) ||
-        // ADEV-655: no agent can push `.github/workflows/`; a person has to answer first.
-        (await needsWorkflowPush(task, t => client.getComments(t.id))),
+      otherwise: skipForThisRun({ ephemeral, noCore, comments: task => client.getComments(task.id) }),
     }),
     claim: async task => {
       const attempt = await requestFixallClaim({ client, taskId: task.id, action: 'ready', agent, listId: (task as { board?: { listId?: string } }).board?.listId ?? listId })
@@ -136,7 +131,7 @@ async function main() {
   if (!result.claimed) {
     console.log(
       `NO_READY_TASK: nothing left to claim (${result.conflicts.length} taken by peers` +
-        `${result.skipped.length ? `, ${result.skipped.length} skipped (core, needs a Mac, or an open PR)` : ''})`,
+        `${result.skipped.length ? `, ${result.skipped.length} skipped (core, needs a Mac, a repo this run cannot push to, or an open PR)` : ''})`,
     )
     process.exit(3)
   }
