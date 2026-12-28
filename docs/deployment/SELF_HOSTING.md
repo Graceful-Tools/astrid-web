@@ -327,6 +327,13 @@ tag soon after.
 A migration that removes something is written to take two releases, so the previous
 release keeps working against the migrated database while you roll.
 
+**What we test.** On changes to the image, and every Monday, CI starts the release this page
+documents from GHCR, creates people, a list, a task, a comment, a saved key, a file and agents
+on it, follows the steps above to the current commit, and checks that all of it survived
+(ADEV-1373, the `upgrade` job in `.github/workflows/self-host.yml`). It also runs the old
+release against the migrated database. `scripts/white-label-drill.ts` can rehearse your own
+upgrade the same way, on a **copy** of your deployment: it leaves test people behind.
+
 **Downgrades: migrations are forward-only.** There are no down migrations. Going back a
 release with the migrated database is safe only when the release notes say the migration
 was additive. Otherwise the only undo is restoring the backup taken in step 1, together
