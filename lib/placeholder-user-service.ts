@@ -110,7 +110,6 @@ export class PlaceholderUserService {
     userId: string,
     userData: {
       name?: string | null
-      password?: string | null
       emailVerified: Date
     }
   ): Promise<User> {

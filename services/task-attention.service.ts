@@ -100,7 +100,7 @@ export async function pushWaitingOnPerson(args: { taskId: string; targetId: stri
   if (!targetId || targetId === actorId) return false
   try {
     const [target, task, actor] = await Promise.all([
-      prisma.user.findUnique({ where: { id: targetId }, select: { isAIAgent: true, enablePushReminders: true } }),
+      prisma.user.findUnique({ where: { id: targetId }, select: { isAIAgent: true, reminderSettings: { select: { enablePushReminders: true } } } }),
       prisma.task.findUnique({
         where: { id: taskId },
         select: {
@@ -111,7 +111,7 @@ export async function pushWaitingOnPerson(args: { taskId: string; targetId: stri
       actorId ? prisma.user.findUnique({ where: { id: actorId }, select: { name: true } }) : null,
     ])
     if (!target || target.isAIAgent || !task) return false
-    if (!shouldDeliverExternally('assigned', target).push) return false
+    if (!shouldDeliverExternally('assigned', target.reminderSettings).push) return false
     const question = actorId ? questionFirstLine(task.comments[0]?.content) : null
     const { PushNotificationService } = await import('@/lib/push-notification-service')
     await new PushNotificationService().sendLocalizedNotification(targetId, t => ({

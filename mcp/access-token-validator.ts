@@ -50,7 +50,6 @@ async function validateAccessToken(
       list: {
         include: {
           owner: { select: { id: true, name: true, email: true } },
-          admins: { select: { id: true, name: true, email: true } },
           listMembers: {
             select: { userId: true, role: true, user: { select: { id: true, name: true, email: true } } },
           },
