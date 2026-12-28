@@ -40,6 +40,8 @@ describe('self-host.yml runs on every seam (AWTD-1463)', () => {
     'deploy/azure/main.bicep',
     'scripts/cron-runner.mjs',
     'scripts/job-worker.mjs',
+    'scripts/white-label-drill.ts',
+    'prisma/schema.prisma',
   ])('a PR touching only %s runs the smoke', file => {
     expect(triggers(file), `${file} is not in self-host.yml's pull_request.paths`).toBe(true)
   })
