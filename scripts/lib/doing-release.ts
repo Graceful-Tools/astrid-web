@@ -37,10 +37,10 @@ import {
   parseBlockedConditions,
   type TimestampedComment,
 } from '@/lib/ready-queue-scope'
-import { agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { REDO_CLAIM_MARKER } from '@/lib/fixall-claim'
 import { AGENT_HANDOVER_MARKER } from '@/lib/agent-handover'
 import { latestHandoff, parseAwaitingMerge } from './core-handoff'
+import { harnessMailbox, isHarnessAgent, type OwnAgent } from './own-agents'
 
 /** Every release comment starts with this, and counting them is how "twice" is known. */
 export const RELEASE_MARKER = '🔁 Released from Doing by the scheduled /fixall loop'
@@ -106,11 +106,14 @@ export type ReleaseOutcome =
   | { action: 'ready' }
   | { action: 'handback'; to: string | null }
 
-/** Is this task still a live claim of `agentEmail`'s that a release may touch? */
-export function isReleasableClaim(task: DoingTask, agentEmail: string): boolean {
+/**
+ * Is this task still a live claim of `agentEmail`'s that a release may touch? `ownAgents` are this
+ * key's personal agents: one of the same kind is claimed by the same loop (ADEV-1403).
+ */
+export function isReleasableClaim(task: DoingTask, agentEmail: string, ownAgents: readonly OwnAgent[] = []): boolean {
   if (task.completed) return false
   if ((task.statusRole ?? '').trim().toLowerCase() !== DOING_STATUS_ROLE) return false
-  return (task.assignee?.email ?? '').toLowerCase() === agentEmail.toLowerCase()
+  return isHarnessAgent(task.assignee?.email, agentEmail, ownAgents)
 }
 
 /**
@@ -390,6 +393,8 @@ export async function releaseDoingClaim(input: {
   why: string
   /** ADEV-236: the harness never started, and why. Back to Ready, never counted as a release. */
   couldNotStart?: string | null
+  /** This key's personal agents: their work is handed back under their kind, the name the loop runs as. */
+  ownAgents?: readonly OwnAgent[]
   api: DoingReleaseApi
 }): Promise<ReleaseOutcome> {
   const { task, comments, why, api } = input
@@ -407,7 +412,7 @@ export async function releaseDoingClaim(input: {
 
   if (countReleases(comments) >= 1) {
     const to = handbackTarget(task)
-    const mailbox = agentMailboxFromEmail(task.assignee?.email ?? '')
+    const mailbox = harnessMailbox(task.assignee?.email, input.ownAgents)
     await api.handBack(task, to)
     await api.comment(
       task,

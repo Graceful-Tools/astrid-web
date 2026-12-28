@@ -16,6 +16,7 @@ import { loadScriptEnv } from './lib/load-env'
 import { agentMailboxFrom, positionalArgs } from './lib/agent-author'
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { claimVerdict } from './lib/claim-still-held'
+import { readOwnAgents } from './lib/own-agents'
 
 loadScriptEnv()
 
@@ -46,7 +47,7 @@ async function main() {
   if (!response.ok) throw new Error(`Task read failed with HTTP ${response.status}`)
   const { task } = await response.json()
 
-  const verdict = claimVerdict(task, agentEmail(mailbox))
+  const verdict = claimVerdict(task, agentEmail(mailbox), await readOwnAgents({ accessToken: token }))
   if (verdict.held) {
     console.log(`CLAIM_HELD ${taskId}`)
     return

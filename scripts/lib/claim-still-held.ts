@@ -11,6 +11,8 @@
  * before it merges. Pure, so the rule is tested; scripts/check-claim.ts does the read.
  */
 
+import { isHarnessAgent, type OwnAgent } from './own-agents'
+
 export interface ClaimedTaskView {
   completed?: boolean | null
   statusRole?: string | null
@@ -22,14 +24,15 @@ export type ClaimVerdict = { held: true } | { held: false; reason: string }
 /** The statuses a held claim can be in: being worked, or finished and awaiting release. */
 const HELD_STATUSES = new Set(['doing', 'testing'])
 
-export function claimVerdict(task: ClaimedTaskView, agentEmail: string): ClaimVerdict {
+/** `ownAgents`: this key's personal agents, which the same loop runs (ADEV-1403). */
+export function claimVerdict(task: ClaimedTaskView, agentEmail: string, ownAgents: readonly OwnAgent[] = []): ClaimVerdict {
   if (task.completed) return { held: false, reason: 'the task is already complete' }
   const status = task.statusRole ?? null
   if (!status || !HELD_STATUSES.has(status)) {
     return { held: false, reason: `the task is in ${status ?? 'the Inbox'}, not Doing` }
   }
   const holder = task.assignee?.email?.trim().toLowerCase() ?? null
-  if (holder !== agentEmail.trim().toLowerCase()) {
+  if (!isHarnessAgent(holder, agentEmail, ownAgents)) {
     return { held: false, reason: `the task is assigned to ${holder ?? 'nobody'}, not ${agentEmail}` }
   }
   return { held: true }

@@ -109,6 +109,12 @@ things change:
   report, its Doing (or Testing) state, assignment, board and exact pushed head. An ordinary PR,
   a draft, a WIP branch and a stale report are not release permission.
 
+  **A personal agent counts as its harness** (ADEV-1403). When the loop's key belongs to somebody
+  with a Claude of their own, a task given to that agent is claimed, renewed, signed, released and
+  handed off as `claude`, on the same `agent/claude-code/<KEY>-…` branch. The ship bot lands its PR
+  only from a board the agent's own owner owns, and the marker must be that agent's. Anybody else's
+  personal agent is held. One helper decides: `scripts/lib/own-agents.ts`.
+
 ### Why this exists, and why the board lanes do not cover it
 
 On 2026-09-09 two Claude Code `/fixall` sessions ran in one checkout. The second
