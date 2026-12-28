@@ -48,11 +48,15 @@ const readState = () => JSON.parse(readFileSync(statePath, 'utf8')) as DrillStat
 const writeState = (state: DrillState) => writeFileSync(statePath, JSON.stringify(state, null, 2), { mode: 0o600 })
 
 const failures: string[] = []
+/** A limit we have measured and not fixed: reported, but not a failure. */
+class KnownGap extends Error {}
+
 async function check(name: string, run: () => Promise<string | void>): Promise<void> {
   try {
     const detail = await run()
     console.log(`✅ ${name}${detail ? ` — ${detail}` : ''}`)
   } catch (error) {
+    if (error instanceof KnownGap) return console.log(`⚠️ KNOWN GAP — ${error.message}`)
     failures.push(name)
     console.log(`❌ ${name} — ${error instanceof Error ? error.message : String(error)}`)
   }
@@ -220,10 +224,9 @@ async function agents(): Promise<void> {
     const shared = await readyTask(people.ada, "For Ada's Claude, on the built-in Claude", agent.id)
     if (!(await queueOf(people.ada, 'claude')).includes(shared)) throw new Error("Ada's own Claude was not offered it")
     if ((await queueOf(people.ben, 'claude')).includes(shared)) {
-      console.log("⚠️ KNOWN GAP — a task Ada gives the built-in Claude is offered to Ben's Claude too; whichever asks first takes it")
-    } else {
-      return 'kept apart: turn this known gap into a check'
+      throw new KnownGap("a task Ada gives the built-in Claude is offered to Ben's Claude too; whichever asks first takes it")
     }
+    return 'kept apart: turn this known gap into a check'
   })
 
   // Last, because it takes Ben off the list.
@@ -231,10 +234,9 @@ async function agents(): Promise<void> {
     const left = await readyTask(people.ada, "For Ben's agent, then Ben leaves", keys.ben.id)
     await people.ada.ok('DELETE', `/lists/${listId}/members/${person(state, 'ben').id}`)
     if ((await queueOf(bots.ben, keys.ben.email)).includes(left)) {
-      console.log("⚠️ KNOWN GAP — Ben is off the list, but Ben's agent can still read it and is offered its work")
-    } else {
-      return 'gone too: turn this known gap into a check'
+      throw new KnownGap("Ben is off the list, but Ben's agent can still read it and is offered its work")
     }
+    return 'gone too: turn this known gap into a check'
   })
 }
 
