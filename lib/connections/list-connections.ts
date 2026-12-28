@@ -20,6 +20,7 @@ import { listUserOAuthClients } from '@/lib/oauth/oauth-client-manager'
 import { decryptField } from '@/lib/field-encryption'
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { listMyCustomAgentUsers } from '@/lib/custom-agents/list-my-agents'
+import { agentDisplayName } from '@/lib/custom-agents/personal-agent'
 import { withTaxonomy } from '@/lib/connections/connection-taxonomy'
 import type { V1Connection } from '@/lib/api-contracts/v1-ios-shapes'
 import { explicitTokenScopes, tokenScopeEnforced } from '@/lib/token-scope-enforcement'
@@ -179,17 +180,21 @@ async function firstGrantByClient(userId: string): Promise<Map<string, string>> 
 async function customAgents(userId: string): Promise<ConnectionRow[]> {
   const agents = await listMyCustomAgentUsers(userId, 'connections')
   if (agents.length === 0) return []
-  const clients = await prisma.oAuthClient.findMany({
-    where: { userId: { in: agents.map(agent => agent.id) }, isActive: true },
-    select: { id: true, clientId: true, userId: true, scopes: true, grantTypes: true, createdAt: true, lastUsedAt: true },
-  })
+  const [clients, reader] = await Promise.all([
+    prisma.oAuthClient.findMany({
+      where: { userId: { in: agents.map(agent => agent.id) }, isActive: true },
+      select: { id: true, clientId: true, userId: true, scopes: true, grantTypes: true, createdAt: true, lastUsedAt: true },
+    }),
+    prisma.user.findUnique({ where: { id: userId }, select: { locale: true } }),
+  ])
   const clientByAgent = new Map(clients.map(client => [client.userId, client]))
-  return agents.map(agent => {
+  return Promise.all(agents.map(async (agent): Promise<ConnectionRow> => {
     const client = clientByAgent.get(agent.id)
     return {
       id: agent.id,
       kind: 'customAgent',
-      name: agent.config.agentName || agent.name || agent.email.split('.oc@')[0],
+      // "Grace's Claude", as everywhere else; `config.agentName` is only its address (ADEV-1423).
+      name: await agentDisplayName(agent, reader?.locale),
       actsAs: agent.email,
       scopes: client?.scopes ?? [],
       createdAt: new Date(agent.config.registeredAt ?? agent.createdAt ?? Date.now()).toISOString(),
@@ -200,7 +205,7 @@ async function customAgents(userId: string): Promise<ConnectionRow[]> {
       manageIn: 'agents',
       detail: { agentId: agent.id, clientId: client?.clientId, grantTypes: client?.grantTypes },
     }
-  })
+  }))
 }
 
 /**
