@@ -30,6 +30,7 @@ import { loadScriptEnv } from './lib/load-env'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { scriptClient } from './lib/script-client'
 import { DEFAULT_HEARTBEAT_INTERVAL_SECONDS, runHeartbeatLoop } from './lib/heartbeat-loop'
+import { readOwnAgents } from './lib/own-agents'
 import { claimsToRenew, nothingToRenewLine, type HeldClaimTask } from './lib/held-claims'
 
 loadScriptEnv()
@@ -75,11 +76,13 @@ async function tick(runStartedAt: Date): Promise<void> {
     return
   }
   const client = scriptClient({ clientId, clientSecret })
-  const agentId = await resolveAgentAuthorId({ mailbox, accessToken: await client.accessToken() })
+  const accessToken = await client.accessToken()
+  const agentId = await resolveAgentAuthorId({ mailbox, accessToken })
   if (!agentId) {
     console.error(`HEARTBEAT: could not resolve the ${mailbox} agent`)
     return
   }
+  const ownAgentIds = (await readOwnAgents({ accessToken })).filter(agent => agent.kind === mailbox).map(agent => agent.id)
   // Read before the board, so a claim made in between is new to the next quick step.
   const ownClaims = readOwnClaims()
   // A failed board read throws (`HTTP <n> from /api/v1/tasks`) and main() prints it.
@@ -87,9 +90,9 @@ async function tick(runStartedAt: Date): Promise<void> {
   const board = tasks as HeldClaimTask[]
   // The worker id this run claimed under (ADEV-448); none, and claims carrying one are skipped.
   const workerId = flag('--worker') ?? process.env.ASTRID_WORKER_ID?.trim() ?? undefined
-  const ids = claimsToRenew(board, { agentId, runStartedAt, now: new Date(), workerId, ownClaims })
+  const ids = claimsToRenew(board, { agentId, ownAgentIds, runStartedAt, now: new Date(), workerId, ownClaims })
   // One line when there is nothing to do, so a silent no-op shows in the log (ADEV-310).
-  if (ids.length === 0) console.log(nothingToRenewLine(board, agentId))
+  if (ids.length === 0) console.log(nothingToRenewLine(board, agentId, ownAgentIds))
   claimsSeen = ownClaims?.length ?? 0
   awaited.clear()
   renew = async id => {

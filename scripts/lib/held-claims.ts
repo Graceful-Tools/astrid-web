@@ -27,13 +27,22 @@ export interface HeldClaimTask {
  */
 export function claimsToRenew(
   tasks: HeldClaimTask[],
-  opts: { agentId: string; runStartedAt: Date; now: Date; workerId?: string | null; ownClaims?: readonly string[] },
+  opts: {
+    agentId: string
+    /** This key's personal agents of the same kind: the loop claims as them too (ADEV-1403). */
+    ownAgentIds?: readonly string[]
+    runStartedAt: Date
+    now: Date
+    workerId?: string | null
+    ownClaims?: readonly string[]
+  },
 ): string[] {
+  const holders = [opts.agentId, ...(opts.ownAgentIds ?? [])]
   const own = opts.ownClaims && new Set(opts.ownClaims.map(id => id.trim().toUpperCase()).filter(Boolean))
   return tasks
     .filter(task => (task.statusRole ?? '').toLowerCase() === 'doing')
     .filter(task => !own || own.has(task.id.toUpperCase()) || own.has((task.identifier ?? '').toUpperCase()))
-    .filter(task => task.claimHolderId === opts.agentId)
+    .filter(task => holders.includes(task.claimHolderId ?? ''))
     // Another worker's claim on this mailbox is not this run's to renew (ADEV-448).
     .filter(task => !task.claimWorkerId || task.claimWorkerId === (opts.workerId ?? null))
     .filter(task => task.claimLeaseExpiresAt && new Date(task.claimLeaseExpiresAt).getTime() > opts.now.getTime())
@@ -47,8 +56,8 @@ export function claimsToRenew(
  * ever matched and nothing was printed. "N doing, 0 mine" while this agent holds a claim
  * is that failure, visible in the run log.
  */
-export function nothingToRenewLine(tasks: HeldClaimTask[], agentId: string): string {
+export function nothingToRenewLine(tasks: HeldClaimTask[], agentId: string, ownAgentIds: readonly string[] = []): string {
   const doing = tasks.filter(task => (task.statusRole ?? '').toLowerCase() === 'doing')
-  const mine = doing.filter(task => task.claimHolderId === agentId)
+  const mine = doing.filter(task => [agentId, ...ownAgentIds].includes(task.claimHolderId ?? ''))
   return `HEARTBEAT: nothing to renew (${doing.length} doing, ${mine.length} mine)`
 }
