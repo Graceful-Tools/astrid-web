@@ -92,6 +92,8 @@ import { loadScriptEnv } from './lib/load-env'
 import type { OrchestrationPolicy } from '@/lib/orchestration-policy'
 import { storedGoalsAndGuardrails, type ProjectGuardrail } from '@/lib/goals-guardrails'
 import { SweepApi } from './lib/sweep-api'
+import { CommentCache, jobCommentCacheFile } from './lib/comment-cache'
+import { SCRIPT_TOKEN_ENV, scriptClient } from './lib/script-client'
 import {
   RUNNER_PR_MARKER,
   carriesTaskId,
@@ -191,6 +193,17 @@ function parseArgs(argv: string[]): Options {
 }
 
 const options = parseArgs(process.argv.slice(2))
+
+/**
+ * ADEV-1425: comments the lane sweeps already read, kept while the board's `commentStamp` stands,
+ * across the passes of one job. What decides a merge (openPullRequests, and the PR loop in
+ * landAndCompleteCore) never uses it: the live handoff marker is read just before landing.
+ */
+const commentCache = new CommentCache(jobCommentCacheFile())
+
+/** A SweepApi that reads lanes through the cache. Unsigned, so writes go through a signed one. */
+const laneReader = (auth: Record<string, string>) =>
+  new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')), null, fetch, API, commentCache)
 
 let ownAgentsRead: Promise<OwnAgent[]> | null = null
 /** This key's personal agents, read once a tick (ADEV-1403). */
@@ -294,6 +307,7 @@ interface BoardTask {
   identifier?: string | null
   statusRole?: string | null
   completed?: boolean
+  commentStamp?: string | null
   assignee?: { email?: string | null } | null
 }
 
@@ -345,24 +359,17 @@ function recoveryBranchHolding(sha: string): string | null {
 
 /** The board's tasks in the awaiting-deploy lane with a current `AWAITING-DEPLOY: <sha>`, or null when the board could not be read. */
 async function readAwaitingDeploy(listId: string) {
-  const tokenResponse = await fetch(`${API}/api/v1/oauth/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      grant_type: 'client_credentials',
-      client_id: process.env.ASTRID_OAUTH_CLIENT_ID,
-      client_secret: process.env.ASTRID_OAUTH_CLIENT_SECRET,
-    }),
-  })
-  if (!tokenResponse.ok) {
-    log(`  ⚠️  awaiting-deploy check skipped: OAuth token request failed with HTTP ${tokenResponse.status}`)
+  let session: Awaited<ReturnType<typeof astridAuth>>
+  try {
+    session = await astridAuth()
+  } catch (error) {
+    log(`  ⚠️  awaiting-deploy check skipped: ${(error as Error).message.split('\n')[0]}`)
     return null
   }
-  const { access_token: token } = (await tokenResponse.json()) as { access_token: string }
-  const auth = { 'X-OAuth-Token': token }
-  const api = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')))
+  const { token, auth } = session
+  const api = laneReader(auth)
 
-  const boardResponse = await fetch(boardTasksUrl({ boardId: listId, limit: 500 }), { headers: auth })
+  const boardResponse = await fetch(boardTasksUrl({ boardId: listId, limit: 500, commentStamps: true }), { headers: auth })
   if (!boardResponse.ok) {
     log(`  ⚠️  awaiting-deploy check skipped: board read failed with HTTP ${boardResponse.status}`)
     return null
@@ -605,15 +612,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
   let token: string | undefined
   for (const pr of listed.filter(pr => isCandidate(pr) && pr.headRefName.startsWith('agent/'))) {
     if (!options.listId || !pr.headRefOid) continue
-    if (!token) {
-      const response = await fetch(`${API}/api/v1/oauth/token`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ grant_type: 'client_credentials',
-          client_id: process.env.ASTRID_OAUTH_CLIENT_ID, client_secret: process.env.ASTRID_OAUTH_CLIENT_SECRET }),
-      })
-      if (!response.ok) throw new Error(`Cloud handoff authentication failed: HTTP ${response.status}`)
-      token = ((await response.json()) as { access_token: string }).access_token
-    }
+    token ??= (await astridAuth()).token
     const identifier = taskIdsInBranch(pr.headRefName)[0]
     if (!identifier) continue
     const auth = { 'X-OAuth-Token': token }
@@ -701,15 +700,16 @@ function ghSibling(args: string[]): string {
   }).toString()
 }
 
+let astridClient: ReturnType<typeof scriptClient> | null = null
+
+/** One login per process (ADEV-1425): the client keeps its token and renews it before it expires. */
 async function astridAuth(): Promise<{ token: string; auth: Record<string, string> }> {
-  const response = await fetch(`${API}/api/v1/oauth/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ grant_type: 'client_credentials',
-      client_id: process.env.ASTRID_OAUTH_CLIENT_ID, client_secret: process.env.ASTRID_OAUTH_CLIENT_SECRET }),
+  astridClient ??= scriptClient({
+    clientId: process.env.ASTRID_OAUTH_CLIENT_ID ?? '',
+    clientSecret: process.env.ASTRID_OAUTH_CLIENT_SECRET ?? '',
+    origin: API,
   })
-  if (!response.ok) throw new Error(`Astrid authentication failed: HTTP ${response.status}`)
-  const token = ((await response.json()) as { access_token: string }).access_token
+  const token = await astridClient.accessToken()
   return { token, auth: { 'X-OAuth-Token': token } }
 }
 
@@ -885,13 +885,13 @@ async function landAndCompleteCore(
   // ADEV-1362: live handoffs that may need the owner's tap, decided once their patches are read.
   const cardCandidates: Array<{ pr: CorePullRequest; task: CloudHandoffTask & { id: string }; comments: CloudHandoffComment[] }> = []
   type BoardTask = {
-    id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean
+    id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean; commentStamp?: string | null
     assignee?: { id?: string; email?: string | null } | null; lists?: Array<{ id: string; ownerId?: string | null }> }
   // ADEV-686: a sibling repo's handoffs may sit on its own board or the Web board; read each once.
   const readBoardTasks = async (): Promise<BoardTask[]> => {
     const byId = new Map<string, BoardTask>()
     for (const boardId of new Set(listIds)) {
-      const boardResponse = await fetch(boardTasksUrl({ boardId, limit: 500 }), { headers: auth })
+      const boardResponse = await fetch(boardTasksUrl({ boardId, limit: 500, commentStamps: true }), { headers: auth })
       if (!boardResponse.ok) {
         log(`  ⚠️  awaiting-merge check skipped for board ${boardId}: board read failed with HTTP ${boardResponse.status}`)
         continue
@@ -912,11 +912,10 @@ async function landAndCompleteCore(
   const holders = () => holdersRead ??= (async () => {
     try {
       const lane = (await readBoardTasks()).filter(inMergeLane)
+      const reader = laneReader(auth)
       const withComments = []
       for (const task of lane) {
-        const response = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
-        if (!response.ok) continue
-        const comments = ((await response.json()).comments ?? []) as CloudHandoffComment[]
+        const comments = (await reader.comments(task)) as CloudHandoffComment[]
         withComments.push({ task, comments, current: isAwaitingDeployLane(task) && isAwaitingMerge(comments) })
       }
       return mergeHandoffHolders(repo, withComments)
@@ -1114,7 +1113,7 @@ async function landAndCompleteCore(
   // Completion: every core handoff on the board whose PR has merged, this tick or by hand. Read
   // afresh, after landing and any reassignment above, never from the hold-reason read.
   const lane = (await readBoardTasks()).filter(inMergeLane)
-  const api = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')))
+  const api = laneReader(auth)
   const awaiting: AwaitingMergeTask[] = []
   // ADEV-548: who completes each task. An owner-held task's assignee is the owner, so it is signed
   // as the agent whose AWAITING-MERGE marker it is, under that marker's own authorId (coreCompletionSigner).
@@ -1515,6 +1514,8 @@ async function main() {
     }
   }
 
+  commentCache.save()
+
   // AWTD-1701: a web fixture change must not leave astrid-core's copy stale. Best effort, and
   // only with the core token; it opens at most one refresh PR per web commit.
   if (options.coreRepo && !options.dryRun && process.env.ASTRID_CORE_GH_TOKEN) {
@@ -1564,6 +1565,8 @@ async function main() {
           cwd: options.repo,
           encoding: 'utf8',
           timeout: 60_000,
+          // This pass's login, handed over in the environment and never written down.
+          env: { ...process.env, [SCRIPT_TOKEN_ENV]: (await astridAuth()).token },
         })
       } catch (error) {
         log(`  ⚠️  could not post to list chat: ${(error as Error).message.split('\n')[0]}`)

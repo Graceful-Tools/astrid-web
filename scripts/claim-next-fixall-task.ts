@@ -34,6 +34,7 @@ import {
   claimNextReady,
   needsMacFirst,
   openPrBranches,
+  readCommentsOnce,
   runnerClaimedTask,
   skipForThisRun,
   skipTasksWithOpenPr,
@@ -91,6 +92,7 @@ async function main() {
   // Idle only: the server offers one owner-approved standing item when every queue is empty (ADEV-638).
   const standing = process.argv.includes('--standing')
   const client = scriptClient({ clientId, clientSecret })
+  const comments = readCommentsOnce(task => client.getComments(task.id))
   const refresh = async (): Promise<ClaimCandidate[]> => {
     const { queue } = await client.getQueue({ agent, listId, includeUnassigned: true, ...(standing ? { standing: true } : {}) })
     return Array.isArray(queue) ? (queue as unknown as ClaimCandidate[]) : []
@@ -112,13 +114,13 @@ async function main() {
     // A cloud run skips `needs-mac` tasks; the local /fixall takes them first (ADEV-363).
     initial: ephemeral
       ? snapshotQueue(preflight)
-      : await needsMacFirst(snapshotQueue(preflight), t => client.getComments(t.id)),
+      : await needsMacFirst(snapshotQueue(preflight), comments),
     refresh,
     skip: skipTasksWithOpenPr({
       openBranches: branches,
-      comments: task => client.getComments(task.id),
+      comments,
       log,
-      otherwise: skipForThisRun({ ephemeral, noCore, comments: task => client.getComments(task.id) }),
+      otherwise: skipForThisRun({ ephemeral, noCore, comments }),
     }),
     claim: async task => {
       const attempt = await requestFixallClaim({ client, taskId: task.id, action: 'ready', agent, listId: (task as { board?: { listId?: string } }).board?.listId ?? listId })

@@ -220,8 +220,16 @@ export class OAuthAPIClient {
   }
 
   private fetchBackend(endpoint: string, options: RequestInit): Promise<Response> {
+    // ADEV-1425: named, so the server's metrics can tell this caller from every other `node`.
+    const named: RequestInit = {
+      ...options,
+      headers: {
+        ...(options.headers as Record<string, string>),
+        "User-Agent": this.hosted ? "astrid-mcp-hosted" : "astrid-mcp",
+      },
+    }
     return this.hosted
-      ? fetchMCPBackend(this.baseUrl, endpoint, options)
-      : fetch(`${this.baseUrl}${endpoint}`, options)
+      ? fetchMCPBackend(this.baseUrl, endpoint, named)
+      : fetch(`${this.baseUrl}${endpoint}`, named)
   }
 }

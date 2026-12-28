@@ -112,7 +112,7 @@ describe('claimNextReady with the open-PR skip (ADEV-310)', () => {
   it('claim-next-fixall-task.ts wires the guard in', () => {
     const src = readFileSync('scripts/claim-next-fixall-task.ts', 'utf8')
     expect(src).toContain('skip: skipTasksWithOpenPr({')
-    expect(src).toContain('comments: task => client.getComments(task.id)')
+    expect(src).toContain('const comments = readCommentsOnce(task => client.getComments(task.id))')
     expect(src).toMatch(/openPrBranches\(\(\) => \{/)
   })
 })

@@ -18,6 +18,7 @@ import fs from 'fs'
 import path from 'path'
 import { fillAscFromEnvFile } from './asc-env-file'
 import { fillOAuthSecretFromKeychain } from './keychain-secret'
+import { nameScriptRequests } from './script-user-agent'
 
 export interface LoadScriptEnvOptions {
   /** Directory to look for .env.local in. Defaults to process.cwd(). */
@@ -39,6 +40,14 @@ export interface LoadScriptEnvResult {
  * surface surprising shadowing.
  */
 export function loadScriptEnv(options: LoadScriptEnvOptions = {}): LoadScriptEnvResult {
+  const result = loadEnvFiles(options)
+  // ADEV-1425: name this script in its API calls. Last, because the env files may set the origin,
+  // and not under tests, which replace fetch themselves.
+  if (process.env.NODE_ENV !== 'test') nameScriptRequests()
+  return result
+}
+
+function loadEnvFiles(options: LoadScriptEnvOptions): LoadScriptEnvResult {
   const cwd = options.cwd ?? process.cwd()
   const envPath = path.resolve(cwd, '.env.local')
 

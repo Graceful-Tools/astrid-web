@@ -449,6 +449,7 @@ function clientFor(env: CliIO['env'], args: Parsed, io: CliIO): AstridClient {
   return new AstridClient({
     origin: args.flags.get('--origin') || env.ASTRID_API_URL || env.ASTRID_API_BASE_URL,
     auth: authFrom(env),
+    userAgent: `astrid-agent/${packageVersion()}`,
     ...(io.fetch ? { fetch: io.fetch } : {}),
   })
 }

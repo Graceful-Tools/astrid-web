@@ -14,6 +14,7 @@
  */
 
 import { agentMayComplete, blockedTasksToWake, type BlockedTaskRef } from './land-and-deploy'
+import type { CommentCache } from './comment-cache'
 import { scriptApiOrigin } from './script-client'
 
 /**
@@ -38,6 +39,8 @@ export class SweepApi {
     private readonly authorId: SweepAuthorId = null,
     private readonly fetchImpl: typeof fetch = fetch,
     private readonly apiBase: string = scriptApiOrigin(),
+    /** Comments already read (ADEV-1425), reused for a task whose `commentStamp` has not changed. */
+    private readonly commentCache: CommentCache | null = null,
   ) {}
 
   /**
@@ -163,15 +166,19 @@ export class SweepApi {
     return response.ok
   }
 
-  async comments(task: { id: string }): Promise<Array<{
+  /** Empty when they cannot be read. A task without a `commentStamp` is always read live. */
+  async comments(task: { id: string; commentStamp?: string | null }): Promise<Array<{
     content?: string | null
     systemEventType?: string | null
     createdAt?: string | null
     updatedAt?: string | null
   }>> {
-    const response = await this.fetchImpl(`${this.apiBase}/api/v1/tasks/${task.id}/comments`, { headers: this.auth })
-    if (!response.ok) return []
-    const body = await response.json()
-    return Array.isArray(body.comments) ? body.comments : []
+    const load = async () => {
+      const response = await this.fetchImpl(`${this.apiBase}/api/v1/tasks/${task.id}/comments`, { headers: this.auth })
+      if (!response.ok) return null
+      const body = await response.json()
+      return Array.isArray(body.comments) ? body.comments : []
+    }
+    return (await (this.commentCache ? this.commentCache.read(task, load) : load())) ?? []
   }
 }

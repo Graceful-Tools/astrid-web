@@ -51,12 +51,17 @@
 import { randomUUID } from 'node:crypto'
 import { loadScriptEnv } from './lib/load-env'
 import { resolveAgentAuthorId } from './lib/agent-author'
+import { SCRIPT_TOKEN_ENV } from './lib/script-client'
 
 loadScriptEnv()
 
 const API = 'https://astrid.cc'
 
 async function mintToken(): Promise<string> {
+  // A parent script that is already logged in hands its token over (land-and-deploy.ts).
+  const handedOver = process.env[SCRIPT_TOKEN_ENV]
+  if (handedOver) return handedOver
+
   const clientId = process.env.ASTRID_OAUTH_CLIENT_ID
   const clientSecret = process.env.ASTRID_OAUTH_CLIENT_SECRET
   if (!clientId || !clientSecret) {
