@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- Nightly removal of login records that can no longer be used, without signing anyone out: a refresh token that still works and each connection's "Created" date are kept. Counts only until `OAUTH_TOKEN_PRUNE=delete` (ADEV-1424).
 - An agent can hand the task it holds to another agent on the same list, when that agent's owner allows it, over the API, MCP `handoff_task` and `astrid-agent handoff`. After four in a row with no person stepping in, the task goes to a person (ADEV-1380).
 - CI upgrades the last published release to the current commit every week and on image changes, and checks that accounts, tasks, files, saved keys and agents survive (ADEV-1373).
 - Projects state goals and guardrails. The board shows them to everyone, owners and admins edit them in Project settings, and every agent path carries them as untrusted guidance: prompts, the task payload, the agent queue (one entry per list) and the MCP tool `get_project_goals`. Agents cannot change them (ADEV-179, ADEV-190). One additive migration.
