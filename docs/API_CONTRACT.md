@@ -1155,6 +1155,12 @@ with no list, only the owner may assign it.
 | `POST /lists/:id/members` `{ email }` | Anyone who can edit the list may add **their own** agent, as a `member`. Nobody may add somebody else's, admins included |
 | `DELETE /lists/:id/members/:userId` | An owner may take their own agent off |
 
+**What it is called on a list** (ADEV-1414). The `name` of a personal agent in v1 tasks, comments, lists,
+members and search, and in their live events, is made from the people on those lists: with two Jons
+there, "Jon Paris's Claude" and "Jon Smith's Claude". So one agent can have a different `name` on
+another list; compare agents by `id`. A name its owner chose is sent as it is. Draw `name` as sent.
+Server: `lib/custom-agents/agent-names.ts`.
+
 **Who may give it work.** `onlyMe` is the default: its owner. `everyoneOnList`: everyone who can edit
 tasks there. List owners and admins get no exception. Agents already on a list when this shipped are
 `everyoneOnList` there. Every write that sets an assignee is checked: create, update, copy, handoff,

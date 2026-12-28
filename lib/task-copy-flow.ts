@@ -16,6 +16,7 @@
 import { prisma } from '@/lib/prisma'
 import { copyTask } from '@/lib/copy-utils'
 import { userCanCopyTask } from '@/lib/task-batch-copy'
+import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 
@@ -138,5 +139,6 @@ export async function copyTaskForUser(args: {
   // which sends task_created to the target list's members (AWTD-1124). A send
   // here as well would deliver every copy twice.
 
-  return { ok: true, task: copiedTaskWithRelations ?? {} }
+  const [task] = await nameTaskAgents([copiedTaskWithRelations ?? {}])
+  return { ok: true, task }
 }
