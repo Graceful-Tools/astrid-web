@@ -236,7 +236,6 @@ async function agents(): Promise<void> {
   await check('two people register a Claude each, with no address to choose', async () => {
     claudes.ada = await claudeOf(people.ada)
     claudes.ben = await claudeOf(people.ben)
-    if (claudes.ada.name === claudes.ben.name) throw new Error(`both are called ${claudes.ada.name}`)
     return `${claudes.ada.name}, ${claudes.ben.name}`
   })
   await check("a task for one person's Claude is offered to that person's tool only", async () => {
@@ -255,16 +254,26 @@ async function agents(): Promise<void> {
     same("Ada's Claude, for Ben", agentOf(claudes.ada.id)?.canAssign, false)
     same("Ben's Claude, for Ben", agentOf(claudes.ben.id)?.canAssign, true)
     same('code', (await give(people.ben, claudes.ada.id)).body.code, 'AGENT_OWNER_ONLY')
+    // Both people's first name is Drill, so on a list they share the picker has to say more than that.
+    const ownerIn = (id: string) => agentOf(id)?.name?.owner as string | undefined
+    same("whose Ada's Claude is", ownerIn(claudes.ada.id), person(state, 'ada').name)
+    same("whose Ben's Claude is", ownerIn(claudes.ben.id), person(state, 'ben').name)
   })
 
   // Last, because it takes Ben off the list.
-  await check("a person's agent, after the person is taken off the list", async () => {
+  await check("a person's agent goes with them when they are taken off the list", async () => {
     const left = await readyTask(people.ada, "For Ben's agent, then Ben leaves", keys.ben.id)
+    if (!(await queueOf(bots.ben, keys.ben.email)).includes(left)) throw new Error("Ben's agent was not offered it to begin with")
     await people.ada.ok('DELETE', `/lists/${listId}/members/${person(state, 'ben').id}`)
-    if ((await queueOf(bots.ben, keys.ben.email)).includes(left)) {
-      throw new KnownGap("Ben is off the list, but Ben's agent can still read it and is offered its work")
-    }
-    return 'gone too: turn this known gap into a check'
+    same("the length of Ben's agent's queue", (await queueOf(bots.ben, keys.ben.email)).length, 0)
+    // A list you are not on reads as one that does not exist.
+    same("the list's answer to Ben's agent", (await bots.ben.send('GET', `/lists/${listId}`)).status, 404)
+    const { task } = await people.ada.ok('GET', `/tasks/${left}`)
+    same('the assignee of the task it held', task.assigneeId ?? null, null)
+    same('the column of the task it held', task.statusRole, 'ready')
+  })
+  await check("the other person's agent is still on the list", async () => {
+    await bots.ada.ok('GET', `/lists/${listId}`)
   })
 }
 

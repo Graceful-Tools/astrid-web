@@ -12,7 +12,8 @@ import { NextRequest } from 'next/server'
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn(), update: vi.fn() },
-    project: { findUnique: vi.fn() },
+    // findMany: whose agents to check when the list leaves the project (ADEV-1374); nobody here.
+    project: { findUnique: vi.fn(), findMany: async () => [] },
     user: { findMany: vi.fn() },
     listActivity: { create: vi.fn() },
     activityLog: { create: vi.fn() },

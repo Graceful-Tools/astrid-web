@@ -40,6 +40,8 @@ import {
   updateListWithImageOwnership,
 } from "@/lib/images/update-list-image"
 import { afterListUpdated, validateListUpdate } from "@/services/list-update.service"
+import { detachDepartedAgents, NO_DETACHED_AGENTS } from "@/services/departed-member-agents.service"
+import { announceDetachedAgents } from "@/services/departed-member-agents-announce"
 import { invalidatePublicListsCache } from "@/lib/public-lists-cache"
 import { LIST_CONFIGURE_ROUTE_SCOPES, listConfigureViolation } from '@/lib/list-configure-scope'
 
@@ -352,6 +354,12 @@ export const PUT = withAuth<RouteContext>(
       }
     }
 
+    // Moving a list out of a project ends the access of everyone who had it only through that
+    // project, so their own agents leave the list in the same transaction (ADEV-1374).
+    const leavesProject = updateData.projectId !== undefined && updateData.projectId !== (existingList.projectId ?? null)
+    const projectPeople = leavesProject ? await collectProjectMemberUserIds([existingList.projectId]) : []
+    let detachedAgents = NO_DETACHED_AGENTS
+
     let list
     try {
       list = await updateListWithImageOwnership({
@@ -359,11 +367,18 @@ export const PUT = withAuth<RouteContext>(
         previousImageUrl: existingList.imageUrl,
         nextImageUrl: body.imageUrl,
         userId: auth.userId,
-        update: client => client.taskList.update({
-          where: { id },
-          data: updateData,
-          include: V1_LIST_READ_INCLUDE,
-        }),
+        update: async client => {
+          const saved = await client.taskList.update({
+            where: { id },
+            data: updateData,
+            include: V1_LIST_READ_INCLUDE,
+          })
+          detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [id] })
+          // The roster just read still names the agents that left.
+          return detachedAgents.seats.length === 0
+            ? saved
+            : client.taskList.findUniqueOrThrow({ where: { id }, include: V1_LIST_READ_INCLUDE })
+        },
       })
     } catch (error) {
       if (error instanceof ListImageClaimError) {
@@ -390,6 +405,7 @@ export const PUT = withAuth<RouteContext>(
       sharedFieldsChanged: Object.keys(updateData).length > 0,
       actor: { id: auth.userId, name: auth.user?.name },
     })
+    await announceDetachedAgents(detachedAgents, { id: auth.userId, name: auth.user?.name })
 
     trackEventFromRequest(req, auth.userId, AnalyticsEventType.LIST_EDITED, { listId: id })
 

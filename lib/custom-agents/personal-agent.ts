@@ -7,7 +7,8 @@
  * who may put it on a list. The rules are core's alone. When core cannot answer, the answer is no.
  *
  * The owner is `agentOwnerId`. An agent registered before that column has its owner in
- * `aiAgentConfig.registeredBy`, so both are read here and nowhere else.
+ * `aiAgentConfig.registeredBy`, so both are read here. Registration writes both, and
+ * agent-list-seats.ts reads only the second: it also runs once the owner's account has gone.
  */
 import { AIAgentConfigSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
 import { coreRulesDoor } from '@/lib/core-rules/agent-connections'

@@ -1,11 +1,12 @@
 # Spec: team agents ("Jon's Claude", "Cathy's Copilot")
 
-Status: **steps 2 and 3 of the order are built on the server** (ADEV-1378): owner, kind and name; who
-may give an agent work; members adding their own agent; `claude` finding the caller's own Claude first;
-routing rules naming one agent. How to call it: `docs/API_CONTRACT.md` → *Personal agents*. The apps
-do not show it yet. The rest of *Proposal* is not built.
+Status: **steps 1 to 3 of the order are built on the server.** Step 1 (ADEV-1374): a person's agent
+leaves a list with them. Steps 2 and 3 (ADEV-1378): owner, kind and name; who may give an agent work;
+members adding their own agent; `claude` finding the caller's own Claude first; routing rules naming
+one agent. How to call it: `docs/API_CONTRACT.md` → *Personal agents*. The apps do not show it yet.
+The rest of *Proposal* is not built.
 
-The *Today* tables are the gap analysis (ADEV-1373, 2026-12-28), from before that work. They were
+The *Today* tables are the gap analysis (ADEV-1373, 2026-12-28), from before steps 2 and 3. They were
 measured on a running server with `scripts/white-label-drill.ts` or read from the code named beside
 them.
 
@@ -39,7 +40,7 @@ deployment, so a task assigned to Claude does not say whose, and any member's Cl
 | An ordinary member adds their own agent to a list | Refused (403). Only an owner or admin can add it |
 | A list admin gives work to someone else's agent | Allowed, without the agent's owner agreeing. It runs on that person's computer and plan |
 | One person's agent passes a task to another's by reassigning it | Refused (403) unless it created the task |
-| A person is removed from a list | **Their agent stays**, can still read the list and is still offered its work |
+| A person is removed from a list, leaves it, or deletes their account | Their agent goes too, unless they still have a role on the list another way. Its unfinished tasks go back to Ready with a comment (ADEV-1374). Agents left behind before that are counted by `scripts/count-left-behind-agents.ts` |
 | A list's routing rules | Name a mailbox (`claude`), so they cannot tell custom agents apart |
 
 ### Who answers Messages on a partner's deployment
@@ -93,7 +94,7 @@ and its payer; reuse that rather than adding a second one.
 
 | # | Step | Why here |
 |---|---|---|
-| 1 | Remove a person's agent when they leave a list | An access hole today |
+| 1 | Remove a person's agent when they leave a list | **Done** (ADEV-1374): it was an access hole |
 | 2 | Owner, kind and name on personal agents | Everything after needs it |
 | 3 | Owner's consent, and members adding their own agent | Before more people share lists |
 | 4 | Clients: picker, avatar and setup show "Jon's Claude" | Rules in core first, then each app |
