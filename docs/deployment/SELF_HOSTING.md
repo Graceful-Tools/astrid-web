@@ -274,7 +274,7 @@ release is a pair of images:
 | `ghcr.io/graceful-tools/astrid-web:<version>` | The app (also runs the cron runner) |
 | `ghcr.io/graceful-tools/astrid-web:<version>-migrator` | `prisma migrate deploy`, run before the app |
 
-`<version>` is a semver release such as `1.4.0`. Each image carries an SBOM and a
+`<version>` is a semver release such as `1.5.0`. Each image carries an SBOM and a
 provenance attestation (`docker buildx imagetools inspect <image> --format '{{json .SBOM}}'`).
 From 1.5.0, both images are multi-arch manifests for **linux/amd64 and linux/arm64** (Apple Silicon, Graviton and Ampere VMs, Raspberry Pi-class hosts), so `docker pull` picks the right one, and each platform carries its own SBOM and provenance (ADEV-125). 1.3.0 and 1.4.0 are linux/amd64 only. `:edge` is the latest build of `main`, published only when someone runs the workflow by
 hand. Do not run it in production.
@@ -287,7 +287,7 @@ To run a published release instead of building, set the image in `deploy/self-ho
 
 ```bash
 IMAGE=ghcr.io/graceful-tools/astrid-web
-IMAGE_TAG=1.4.0
+IMAGE_TAG=1.5.0
 ```
 
 Then pull and start without `--build`:
@@ -299,7 +299,7 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build
 
 ### Releases
 
-Releases are semver tags (`v1.4.0`) cut by hand from `main`, with `CHANGELOG.md` as the
+Releases are semver tags (`v1.5.0`) cut by hand from `main`, with `CHANGELOG.md` as the
 release notes. A tag triggers the workflow. The workflow then pulls the pair it just
 published and runs the smoke test against it, with nothing built locally. A major version
 means the upgrade needs something beyond the steps below, and the changelog says what.
