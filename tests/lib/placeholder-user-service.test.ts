@@ -194,7 +194,6 @@ describe('PlaceholderUserService', () => {
         name: 'Full User',
         isPlaceholder: false,
         invitedBy: null,
-        password: 'hashed-password',
         emailVerified: new Date(),
       }
 
@@ -202,7 +201,6 @@ describe('PlaceholderUserService', () => {
 
       const result = await placeholderUserService.upgradePlaceholderToFullUser('user-1', {
         name: 'Full User',
-        password: 'hashed-password',
         emailVerified: new Date(),
       })
 
