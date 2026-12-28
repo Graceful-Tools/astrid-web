@@ -13,6 +13,7 @@ import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-event
 import { hydrateSingleListFavorite, toggleFavorite } from '@/lib/favorites'
 import {
   hydrateSingleListViewPreferences,
+  isMemberListUpdate,
   parseListDefaultView,
   resetListViewPreferences,
   saveListViewPreferences,
@@ -47,15 +48,6 @@ import { LIST_CONFIGURE_ROUTE_SCOPES, listConfigureViolation } from '@/lib/list-
 const log = createLogger('api.v1.lists.id')
 
 type RouteContext = { params: Promise<{ id: string }> }
-
-const FILTER_FIELDS = [
-  'sortBy', 'manualSortOrder', 'filterPriority', 'filterAssignee',
-  'filterDueDate', 'filterCompletion', 'filterRepeating',
-  'filterAssignedBy', 'filterInLists', 'filterProjectField', 'filterHiddenStatuses', 'isFavorite',
-  // The list's default view (ADEV-697): `resetView` is any member's own view; `defaultView` is
-  // owner/admin only, refused with a 403 below rather than hidden behind the 404.
-  'defaultView', 'resetView',
-] as const
 
 /**
  * GET /api/v1/lists/:id
@@ -155,9 +147,7 @@ export const PUT = withAuth<RouteContext>(
       return NextResponse.json({ error: 'Forbidden', message: notPermitted }, { status: 403 })
     }
 
-    const isFilterOnlyUpdate = Object.keys(body).every(key =>
-      (FILTER_FIELDS as readonly string[]).includes(key)
-    )
+    const isFilterOnlyUpdate = isMemberListUpdate(body)
 
     // Filter-only updates: any member. Other updates: owner/admin only.
     const existingList = await prisma.taskList.findFirst({

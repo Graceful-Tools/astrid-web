@@ -10,7 +10,31 @@ import {
 } from "@/services/list-member.service"
 import crypto from "crypto"
 import { resolveMCPActor } from "./shared"
-import { getUserRoleInList } from "@/lib/list-permissions"
+import {
+  canUserManageMembers,
+  getUserRoleInList,
+  hasExplicitListRole,
+  PROJECT_ACCESS_INCLUDE,
+} from "@/lib/list-permissions"
+import { isCustomAgentRegisteredBy } from "@/lib/custom-agents/ownership"
+
+const NOT_ALLOWED = 'List not found or insufficient permissions (admin required)'
+
+/**
+ * The list with everything the permission rule reads. The query does not decide
+ * who may act: one that listed "any member" beside "any admin" let every member
+ * manage the roster (ADEV-1402).
+ */
+function loadListForMembers(listId: string) {
+  return prisma.taskList.findFirst({
+    where: { id: listId },
+    include: {
+      ...PROJECT_ACCESS_INCLUDE,
+      owner: true,
+      listMembers: { select: { userId: true, role: true } },
+    },
+  })
+}
 
 export async function getListMembers(accessToken: string, listId: string, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
@@ -67,23 +91,10 @@ export async function getListMembers(accessToken: string, listId: string, userId
 export async function addListMember(accessToken: string, listId: string, email: string, role: string, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
-  // Verify user is admin of the list
-  const list = await prisma.taskList.findFirst({
-    where: {
-      id: listId,
-      OR: [
-        { ownerId: mcpToken.userId },
-        { listMembers: { some: { userId: mcpToken.userId } } },
-        { listMembers: { some: { userId: mcpToken.userId, role: 'admin' } } }
-      ]
-    },
-    include: {
-      owner: true
-    }
-  })
-
-  if (!list) {
-    throw new Error('List not found or insufficient permissions (admin required)')
+  const list = await loadListForMembers(listId)
+  const caller = { id: mcpToken.userId }
+  if (!list || !hasExplicitListRole(caller, list as never)) {
+    throw new Error(NOT_ALLOWED)
   }
 
   if (!email) {
@@ -99,6 +110,13 @@ export async function addListMember(accessToken: string, listId: string, email: 
   const existingUser = await prisma.user.findUnique({
     where: { email }
   })
+
+  // A member may bring their own agent, as a member (ADEV-1378). Everything else
+  // gets one refusal, which does not say whether the address has an account.
+  const addsOwnAgent = memberRole === 'member' && isCustomAgentRegisteredBy(existingUser, caller.id)
+  if (!addsOwnAgent && !canUserManageMembers(caller, list as never)) {
+    throw new Error(NOT_ALLOWED)
+  }
 
   if (existingUser) {
     // Check if user is the list owner
@@ -194,20 +212,9 @@ export async function addListMember(accessToken: string, listId: string, email: 
 export async function updateListMember(accessToken: string, listId: string, memberId: string, role: string, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
-  // Verify user is admin of the list
-  const list = await prisma.taskList.findFirst({
-    where: {
-      id: listId,
-      OR: [
-        { ownerId: mcpToken.userId },
-        { listMembers: { some: { userId: mcpToken.userId } } },
-        { listMembers: { some: { userId: mcpToken.userId, role: 'admin' } } }
-      ]
-    }
-  })
-
-  if (!list) {
-    throw new Error('List not found or insufficient permissions (admin required)')
+  const list = await loadListForMembers(listId)
+  if (!list || !canUserManageMembers({ id: mcpToken.userId }, list as never)) {
+    throw new Error(NOT_ALLOWED)
   }
 
   if (!['admin', 'member'].includes(role)) {
@@ -255,20 +262,11 @@ export async function updateListMember(accessToken: string, listId: string, memb
 export async function removeListMember(accessToken: string, listId: string, memberId?: string, email?: string, isInvitation?: boolean, userId?: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
-  // Verify user is admin of the list
-  const list = await prisma.taskList.findFirst({
-    where: {
-      id: listId,
-      OR: [
-        { ownerId: mcpToken.userId },
-        { listMembers: { some: { userId: mcpToken.userId } } },
-        { listMembers: { some: { userId: mcpToken.userId, role: 'admin' } } }
-      ]
-    }
-  })
-
-  if (!list) {
-    throw new Error('List not found or insufficient permissions (admin required)')
+  const list = await loadListForMembers(listId)
+  // Anyone may leave; removing somebody else, or an invitation, takes an admin.
+  const isLeaving = !isInvitation && memberId === mcpToken.userId
+  if (!list || (!isLeaving && !canUserManageMembers({ id: mcpToken.userId }, list as never))) {
+    throw new Error(NOT_ALLOWED)
   }
 
   if (!memberId && !email) {
