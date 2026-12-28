@@ -452,6 +452,8 @@ The one empty state, iOS's `AstridSpeechBubble` (register DS36):
   shows a different picture per row). A board column's art is its cached empathy frame
   when there is one. Web does not follow the project-board rule yet: its empty cells show
   art at the column size, keyed per row list.
+- On a narrow phone the comfortable art gives way, down to `empty-art-min` 96, so the bubble
+  keeps `empty-bubble-min-width` 216 (core's `emptyArt` rule, ADEV-1356).
 - The bubble pads 16 (12 compact), radius 16, a 2 border, the message `body` semibold
   and an optional muted `caption1` line under it.
 - The message is the column's own, in Astrid's voice (`BoardColumnEmptyMessage`).

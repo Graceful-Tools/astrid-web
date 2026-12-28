@@ -54,6 +54,8 @@
       "detail-label-column": 80,
       "detail-panel-radius": 16,
       "empty-art": 160,
+      "empty-art-min": 96,
+      "empty-bubble-min-width": 216,
       "empty-column-min-height": 260,
       "header-control-gap": 16,
       "header-control-size": 44,

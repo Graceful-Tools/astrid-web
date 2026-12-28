@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { OUTSIDER_EMAIL, addMember, detail, freshList, listTasks, row, seat, seedTask } from './utils/v1-seed'
+import { OUTSIDER_EMAIL, addMember, detail, freshList, listTasks, postJson, row, seat, seedTask } from './utils/v1-seed'
 
 /**
  * The empty-list state: Astrid with a message that fits the list (AWTD-1419).
@@ -26,6 +26,36 @@ const splitWords = (message: Locator) => message.evaluate((p) => {
     return new Set([...range.getClientRects()].map((rect) => Math.round(rect.top))).size > 1
   }).map((word) => word[0])
 })
+
+/**
+ * Phone width, the row the art and the bubble share, and the art: the phone cases of astrid-core's
+ * contracts/fixtures/empty-art.json (ADEV-1356).
+ */
+const EMPTY_ART = [
+  [320, 272, 96],
+  [375, 327, 99],
+  [390, 342, 114],
+  [402, 354, 126],
+  [430, 382, 154],
+  [440, 392, 160],
+] as const
+
+const artInRow = (state: Locator) => state.locator('.empty-state-row').evaluate((row) => ({
+  rowWidth: Math.round(row.getBoundingClientRect().width),
+  art: Math.round(row.firstElementChild!.getBoundingClientRect().width),
+}))
+
+/** Steps the phone header's one button (list, messages, board) to a view. */
+async function showView(rotator: Locator, view: 'list' | 'board') {
+  await expect(rotator).toBeVisible()
+  for (let step = 0; step < 3; step++) {
+    const current = await rotator.getAttribute('data-current')
+    if (current === view) return
+    await rotator.click()
+    await expect(rotator).not.toHaveAttribute('data-current', current ?? '')
+  }
+  await expect(rotator).toHaveAttribute('data-current', view)
+}
 
 const PERSONAL = 'Ready to capture your thoughts? Tap add a task to create your first task!'
 
@@ -123,11 +153,49 @@ test.describe('Empty list state (AWTD-1419)', () => {
       await gotoWithRetry(page, '/ru')
       const message = emptyState(page).locator('p').first()
       await expect(message).toContainText('Проверьте подключение')
-      // 390 less 24 each side, the 160 art, the 12 gap and the bubble's 16 each side.
-      expect(await message.evaluate((p) => p.getBoundingClientRect().width)).toBeCloseTo(138, 0)
+      // The bubble's 216 less its 16 each side; the art gives up the rest of the room (ADEV-1357).
+      expect(await message.evaluate((p) => p.getBoundingClientRect().width)).toBeCloseTo(184, 0)
       expect(await splitWords(message)).toEqual([])
     } finally {
       await viewer.close()
+    }
+  })
+
+  test('on a narrow phone the art gives way, so a long German word stays whole (ADEV-1357)', async ({ browser, request }) => {
+    const list = await freshList(request, 'Empty narrow')
+    await addMember(request, list.id, OUTSIDER_EMAIL)
+    // A project gives the list a board, whose columns draw the same art.
+    await postJson(request, '/api/v1/projects/from-list', { listId: list.id })
+    const phone = await browser.newContext({
+      storageState: '.auth/user.json',
+      viewport: { width: 375, height: 844 },
+      isMobile: true,
+      hasTouch: true,
+    })
+    try {
+      const page = await phone.newPage()
+      await gotoWithRetry(page, `/de/lists/${list.id}`)
+      const rotator = page.getByTestId('header-view-rotator').first()
+      await showView(rotator, 'list')
+      const message = emptyState(page).locator('p').first()
+      await expect(message).toContainText('zusammenzuarbeiten')
+      expect(await splitWords(message)).toEqual([])
+
+      for (const [width, rowWidth, art] of EMPTY_ART) {
+        await page.setViewportSize({ width, height: 844 })
+        await expect.poll(() => artInRow(emptyState(page)), `a ${width} phone`).toEqual({ rowWidth, art })
+      }
+
+      // A board column has its own width, so its art is held to the rule by its own row.
+      await page.setViewportSize({ width: 390, height: 844 })
+      await showView(rotator, 'board')
+      const column = page.locator('.board-column').getByTestId('empty-state').first()
+      await expect(column).toBeVisible()
+      const drawn = await artInRow(column)
+      expect(drawn.art).toBe(Math.min(160, Math.max(96, drawn.rowWidth - 12 - 216)))
+      expect(drawn.art).toBeLessThan(160)
+    } finally {
+      await phone.close()
     }
   })
 

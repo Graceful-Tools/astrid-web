@@ -443,8 +443,9 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
 }
 
 /* The empty list (ADEV-842 L17, iOS AstridSpeechBubble): the art and the bubble centred on each
-   other, 12 apart; the art at the density's empty-art token. The art never shrinks, so on a 320 px
-   phone the bubble is what gives: it may shrink below its longest word and wrap inside it. */
+   other, 12 apart. On touch the words come first (ADEV-1357, core's `emptyArt` rule): the art gives
+   way on a narrow phone, from 160 down to 96, so the bubble keeps the room its longest word needs.
+   Below that the bubble gives: it may shrink below its longest word and wrap inside it. */
 .empty-state-row {
   display: flex;
   align-items: center;
@@ -928,7 +929,12 @@ body:has(.app-container):has(.task-panel-mobile-open[data-task-pane]) {
     --board-card-leading-padding: calc(
       var(--row-padding-x) - var(--board-column-wall) - var(--board-column-body-padding-x)
     );
-    --empty-art: var(--astrid-layout-comfortable-empty-art);
+    /* The percentage is of .empty-state-row, where the art's width reads this. */
+    --empty-art: clamp(
+      var(--astrid-layout-comfortable-empty-art-min),
+      100% - var(--astrid-space-12) - var(--astrid-layout-comfortable-empty-bubble-min-width),
+      var(--astrid-layout-comfortable-empty-art)
+    );
     --empty-bubble-padding: var(--astrid-space-16);
     --empty-column-min-height: var(--astrid-layout-comfortable-empty-column-min-height);
     --board-leading-control: var(--astrid-size-comfortable-leading-control);

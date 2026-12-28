@@ -218,7 +218,7 @@ describe('ADEV-842 L17: the empty list is the art at its token size, centred, no
     expect(decls).toContain('var(--astrid-space-12)')
   })
 
-  it('lets the bubble wrap long words beside the fixed art on a 320 px phone', () => {
+  it('lets the bubble wrap long words beside the smallest art on a 320 px phone', () => {
     expect(rule('.empty-state-row')).toMatch(/overflow-wrap:\s*anywhere/)
     expect(rule('.empty-state-bubble')).toMatch(/min-width:\s*0/)
   })
