@@ -16,6 +16,7 @@ import { offerableBoardPresets } from '@/lib/board-presets'
 import { canUseGoalSignals } from '@/lib/goal-signals'
 import { addCustomState, addPresetState, renameCustomState, renameBuiltinState, reorderCustomState, removeCustomState, type ReorderDirection } from '@/lib/project-custom-states'
 import { isDefaultStatusRole, type StatusState } from '@/lib/task-status'
+import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 
 /** Either the top-level client or a transaction client. */
 type PrismaLike = typeof prisma | Prisma.TransactionClient
@@ -244,8 +245,9 @@ export async function createProjectFromList(
  * the project and its status lists. Caller must have already verified that
  * the user owns the project.
  *
- * Returns the detached domain-list ids and the set of users whose list cache
- * should be invalidated.
+ * Returns the detached domain-list ids, the set of users whose list cache
+ * should be invalidated, and the agents that lost their seat, for the caller to
+ * announce (`announceDetachedAgents`).
  */
 export async function deleteProjectAndDetachLists(projectId: string) {
   const project = await prisma.project.findUnique({
@@ -269,7 +271,7 @@ export async function deleteProjectAndDetachLists(projectId: string) {
     ...project.members.map((member) => member.userId),
   ])
 
-  await prisma.$transaction(async (tx) => {
+  const detachedAgents = await prisma.$transaction(async (tx) => {
     if (domainListIds.length > 0) {
       await tx.taskList.updateMany({
         where: { id: { in: domainListIds } },
@@ -277,9 +279,14 @@ export async function deleteProjectAndDetachLists(projectId: string) {
       })
     }
     await tx.project.delete({ where: { id: projectId } })
-  })
+    // Whoever saw these lists through the project alone is off them now, and so are their agents (ADEV-1374).
+    return detachDepartedAgents(tx, {
+      personIds: Array.from(userIdsToInvalidate),
+      listIds: project.lists.map((list) => list.id),
+    })
+  }, DETACH_TRANSACTION)
 
-  return { project, detachedListIds: domainListIds, userIdsToInvalidate }
+  return { project, detachedListIds: domainListIds, userIdsToInvalidate, detachedAgents }
 }
 
 export type AddUserStatusResult =

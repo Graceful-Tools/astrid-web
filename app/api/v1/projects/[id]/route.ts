@@ -29,6 +29,7 @@ import {
 } from '@/lib/projects-service'
 import { isListColor } from '@/lib/brand/colors'
 import { renameProjectKey } from '@/lib/task-identifier'
+import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 
 const log = createLogger('v1.projects.id')
 
@@ -181,6 +182,7 @@ export const DELETE = withAuth<RouteContext>(
         }
       }),
     )
+    await announceDetachedAgents(result.detachedAgents, { id: auth.userId, name: auth.user?.name })
 
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)
