@@ -6,6 +6,7 @@ import { parseAgentResumeContext, type AgentResumeContext } from '@/lib/agent-ha
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { parseClaimOrigin } from '@/lib/agent-claim-origin'
 import { claimLeaseExpiry } from '@/lib/agent-task-claim'
+import { onlyMergeApprovalSince, type CloudHandoffComment, type CloudHandoffTask } from '@/lib/merge-approval'
 
 /**
  * The Copilot cloud identity — the DEFAULT claimant, not the only one.
@@ -295,15 +296,25 @@ export function buildFixallClaimData(input: {
  *
  * Only the newest comment counts. Anyone who wants the work redone says so on
  * the task, and that comment is newer than the marker.
+ *
+ * One exception, when `task` is given: an owner's "1 — Land it" on the agent's merge card asks for
+ * the work to land, not to be redone (ADEV-1389), so the marker before them still stands.
  */
 export function pendingDeployHandoff(
-  comments: Array<{ content?: string | null; createdAt?: string | Date | null }>,
+  comments: CloudHandoffComment[],
+  task?: CloudHandoffTask,
 ): string | null {
-  const newest = comments.reduce<(typeof comments)[number] | null>((latest, comment) =>
-    !latest || new Date(comment.createdAt ?? 0) > new Date(latest.createdAt ?? 0) ? comment : latest, null)
-  if (!newest) return null
-  const createdAt = newest.createdAt instanceof Date ? newest.createdAt.toISOString() : newest.createdAt
-  return parseBlockedConditions([{ content: newest.content, createdAt }]).awaitingDeploy
+  const newestFirst = [...comments].sort((a, b) =>
+    new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime())
+  const markedSha = (comment: CloudHandoffComment) =>
+    parseBlockedConditions([{ content: comment.content }]).awaitingDeploy
+  if (!newestFirst.length) return null
+  const newestSha = markedSha(newestFirst[0])
+  if (newestSha || !task) return newestSha
+  const handoff = newestFirst.find(comment => markedSha(comment))
+  return handoff && onlyMergeApprovalSince({ task, comments, since: handoff.createdAt ?? new Date(0) })
+    ? markedSha(handoff)
+    : null
 }
 
 /**

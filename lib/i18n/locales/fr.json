@@ -2947,6 +2947,7 @@
       "ownNote": "Les réponses prennent plus de temps et n'arrivent que si votre ordinateur est allumé. Utilise votre propre abonnement Claude.",
       "stepInstall": "Sur votre ordinateur, installez Claude Code et connectez-vous avec votre propre abonnement.",
       "stepRun": "Créez des identifiants, puis lancez cette commande sur cet ordinateur et collez-les quand elle les demande.",
+      "modelNote": "Utilise Claude Opus. Pour utiliser un autre modèle, ajoutez --model sonnet à la fin de la commande.",
       "stepTest": "Vérifiez que votre ordinateur est connecté.",
       "connected": "Connecté. Votre ordinateur répond aux messages.",
       "notSeen": "Votre ordinateur ne s'est pas manifesté. Vérifiez que la commande tourne, puis testez à nouveau."

@@ -2947,6 +2947,7 @@
       "ownNote": "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes Claude-Abo.",
       "stepInstall": "Installiere Claude Code auf deinem Computer und melde dich dort mit deinem eigenen Abo an.",
       "stepRun": "Erstelle Zugangsdaten, führe dann auf diesem Computer den Befehl aus und füge sie ein, wenn er danach fragt.",
+      "modelNote": "Nutzt Claude Opus. Für ein anderes Modell hänge --model sonnet an das Ende des Befehls an.",
       "stepTest": "Prüfe, ob dein Computer verbunden ist.",
       "connected": "Verbunden. Dein Computer beantwortet Nachrichten.",
       "notSeen": "Dein Computer hat sich nicht gemeldet. Prüfe, ob der Befehl läuft, und teste dann erneut."

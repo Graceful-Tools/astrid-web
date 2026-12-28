@@ -214,11 +214,20 @@ async function claimFixallTaskOnce(
   if (claim.action === 'ready') {
     const task = await prisma.task.findUnique({
       where: { id: taskId },
-      select: { comments: { orderBy: { createdAt: 'desc' }, take: 100, select: {
-        content: true, createdAt: true, remoteNodeId: true, author: { select: { isAIAgent: true } },
-      } } },
+      select: {
+        assigneeId: true,
+        lists: { select: { id: true, ownerId: true } },
+        comments: { orderBy: { createdAt: 'desc' }, take: 100, select: {
+          authorId: true, content: true, createdAt: true, remoteNodeId: true, author: { select: { isAIAgent: true } },
+        } },
+      },
     })
-    const sha = task ? pendingDeployHandoff(task.comments) : null
+    // An approved merge card keeps the handoff only for a task this agent may hold (ADEV-1389).
+    // Parked in Doing under its owner, the ship bot would neither hand it back nor land it.
+    const holdable = task && (task.assigneeId ?? agent.id) === agent.id
+    const sha = task
+      ? pendingDeployHandoff(task.comments, holdable ? { assignee: { id: agent.id }, lists: task.lists } : undefined)
+      : null
     redoOf = task && !sha ? parseBlockedConditions(task.comments.map(comment => ({
       content: comment.content, createdAt: comment.createdAt.toISOString(),
     }))).awaitingDeploy : null

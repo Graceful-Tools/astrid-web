@@ -69,6 +69,11 @@ describe("the choice on Astrid's row", () => {
     // ADEV-1308: the space before `astrid-agent` was lost once, and the version must be the one we publish.
     const [major, minor] = sdk.version.split('.')
     expect(steps[1]).toHaveTextContent(`npx --yes --package=@gracefultools/astrid-sdk@${major}.${minor} astrid-agent chat --install`)
+    // ADEV-1372: how to change the model, after the command it changes.
+    const note = screen.getByText('--model sonnet').parentElement!
+    expect(note).toHaveTextContent('Uses Claude Opus. To use another model, add --model sonnet to the end of the command.')
+    expect(steps[1]).toContainElement(note)
+    expect(screen.getByText(/astrid-agent chat --install$/).compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(steps[1].querySelector('button')).toHaveTextContent(/Create credentials/)
     expect(steps[steps.length - 1].querySelector('button')).toHaveTextContent('Test')
     await waitFor(() => expect(screen.getByRole('radio', { name: 'I run it' })).toBeEnabled())

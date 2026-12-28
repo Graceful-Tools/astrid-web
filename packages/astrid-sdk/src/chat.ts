@@ -1,6 +1,6 @@
 /**
- * `astrid-agent chat`: answers the person's Messages through the Claude Code on
- * this computer, for "I run it" (ADEV-1285, server side ADEV-1284).
+ * `astrid-agent chat`: answers the person's Messages through an agent on
+ * this computer (./chat-harness.ts), for "I run it" (ADEV-1285, server side ADEV-1284).
  *
  * It checks in on a timer, and at once when the live event stream says a message
  * is waiting, so anything sent while the computer was off is picked up too. The
@@ -9,15 +9,7 @@
  */
 
 import { AstridApiError, type AstridClient } from './client.js'
-import {
-  claudeArgs,
-  claudeEnv,
-  problemReply,
-  readClaudeExit,
-  type ChatPermissions,
-  type ClaudeResult,
-  type StartClaude,
-} from './chat-claude.js'
+import type { ChatHarness, ChatPermissions, ChatResult } from './chat-harness.js'
 import type { ChatStore } from './chat-store.js'
 import type { PendingChatMessage } from './types.js'
 
@@ -32,8 +24,7 @@ const MAX_RECONNECT_MS = 60_000
 export interface ChatDeps {
   client: AstridClient
   store: ChatStore
-  startClaude: StartClaude
-  env: Record<string, string | undefined>
+  harness: ChatHarness
   log: (line: string) => void
   signal: AbortSignal
 }
@@ -105,46 +96,45 @@ async function listen(doorbell: Doorbell, { client, signal, log }: ChatDeps): Pr
 
 type Outcome = 'answered' | 'gone' | 'released'
 
-/** Run Claude Code in the conversation's own session, or in a new one when that cannot be resumed. */
-async function askClaude(
+/** Run the agent in the conversation's own session, or in a new one when that cannot be resumed. */
+async function askAgent(
   message: PendingChatMessage,
   senderName: string | null | undefined,
   { model, permissions }: ChatOptions,
-  { client, store, startClaude, env, log }: ChatDeps,
+  { client, store, harness, log }: ChatDeps,
   stop: AbortSignal,
-): Promise<ClaudeResult> {
+): Promise<ChatResult> {
   const cwd = permissions.folder ?? store.workspace
   const input = message.listId ? `(Sent in the Astrid list with id ${message.listId}.)\n\n${message.content}` : message.content
 
   // This computer is the sender's, so its clock and time zone are theirs.
   const person = { name: senderName, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', now: new Date() }
 
-  const run = async (resume: string | null): Promise<ClaudeResult> => {
-    const mcpConfig = store.writeMcpConfig(client.origin, await client.accessToken())
+  const run = async (resume: string | null): Promise<ChatResult> => {
+    const astrid = { origin: client.origin, token: await client.accessToken() }
     let timedOut = false
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const claude = startClaude(claudeArgs({ mcpConfig, resume, model, permissions, person }), { cwd, env: claudeEnv(env), input })
-      const kill = () => claude.kill()
+      const agent = harness.start({ input, resume, model, permissions, person, cwd, astrid })
+      const kill = () => agent.kill()
       timer = setTimeout(() => { timedOut = true; kill() }, RUN_LIMIT_MS)
       if (stop.aborted) kill()
       stop.addEventListener('abort', kill, { once: true })
-      const exit = await claude.finished
+      const result = await agent.finished
       stop.removeEventListener('abort', kill)
-      return timedOut ? { ok: false, problem: 'timeout', detail: '' } : readClaudeExit(exit, model)
+      return timedOut ? { ok: false, problem: 'timeout', detail: '' } : result
     } finally {
       clearTimeout(timer)
-      store.removeMcpConfig(mcpConfig)
     }
   }
 
-  const resume = store.session(message.channelId, cwd)
+  const resume = store.session(message.channelId, cwd, harness.name)
   let result = await run(resume)
   if (resume && !result.ok && result.problem === 'failed' && !stop.aborted) {
     log(`CHAT ${message.messageId}: could not resume the conversation, starting a new one`)
     result = await run(null)
   }
-  if (result.ok && result.sessionId) store.saveSession(message.channelId, { sessionId: result.sessionId, folder: cwd })
+  if (result.ok && result.sessionId) store.saveSession(message.channelId, { sessionId: result.sessionId, folder: cwd }, harness.name)
   return result
 }
 
@@ -163,7 +153,7 @@ async function answer(
   const held = { computerId, claimToken: claim.claimToken }
   log(`CHAT ${messageId}: answering`)
 
-  // While Claude Code works: the renewals keep the claim and the "working" state.
+  // While the agent works: the renewals keep the claim and the "working" state.
   const lost = new AbortController()
   const heartbeat = setInterval(() => {
     client.chatRequest(messageId, { action: 'heartbeat', ...held })
@@ -178,14 +168,14 @@ async function answer(
   }
 
   try {
-    const result = await askClaude(message, senderName, options, deps, AbortSignal.any([signal, lost.signal]))
+    const result = await askAgent(message, senderName, options, deps, AbortSignal.any([signal, lost.signal]))
     if (lost.signal.aborted) return 'gone'
     if (signal.aborted) return await giveBack()
     if (!result.ok) {
       log(`CHAT ${messageId}: ${result.problem}${result.detail ? ` — ${result.detail}` : ''}`)
       if (result.problem === 'failed' && failedBefore + 1 < MAX_FAILED_RUNS) return await giveBack()
     }
-    const content = result.ok ? result.text : problemReply(result.problem, result.detail, options.model)
+    const content = result.ok ? result.text : deps.harness.problemReply(result.problem, result.detail, options.model)
 
     for (let attempt = 1; attempt <= REPLY_ATTEMPTS && !lost.signal.aborted; attempt++) {
       try {
