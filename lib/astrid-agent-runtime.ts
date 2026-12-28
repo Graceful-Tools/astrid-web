@@ -22,6 +22,8 @@ import { composeReply, failureReason, type FailureReason } from '@/lib/astrid-ag
 import { answerHeldDelete, type ReplyPlace } from '@/lib/astrid-agent/held-delete'
 import { postChatReply } from '@/lib/astrid-agent/post-chat-reply'
 import { newToolRun } from '@/lib/astrid-agent/tool-run'
+import { buildTaskContext, longDate } from '@/lib/astrid-agent/task-context'
+import { personTimeZone } from '@/lib/tasks/my-open-tasks'
 import type { AIService } from '@/lib/ai/agent-config'
 import type { AstridHandoffPayload } from '@/lib/jobs/kinds'
 
@@ -34,6 +36,7 @@ function buildSystemPrompt(context: {
   userName: string
   userEmail: string
   userId: string
+  timeZone: string
   listName?: string
   listId?: string | null
   defaultAssigneeId?: string | null
@@ -56,7 +59,8 @@ You have a tool called \`api_request\` that makes authenticated HTTP requests to
 ### API Endpoints
 
 **Tasks:**
-- \`GET /api/v1/tasks\` — List tasks. Query params: \`listId\`, \`completed\` (true/false), \`limit\`, \`offset\`, \`priority\`, \`assigneeId\`
+- \`GET /api/v1/users/me/open-tasks?timeZone=${context.timeZone}\` — ${context.userName}'s own open tasks across ALL their lists. Use it for what is due or matters most. Query params: \`limit\` (tasks in each part, up to 50), \`listId\` (only that list)
+- \`GET /api/v1/tasks\` — List tasks, without descriptions. Query params: \`listId\`, \`completed\` (true/false), \`limit\`, \`offset\`, \`priority\`, \`assigneeId\`
 - \`POST /api/v1/tasks\` — Create task. Body: \`{ title, description?, listIds?: [id], assigneeId?, priority?: 0-3, dueDateTime?: ISO8601 }\`
 - \`GET /api/v1/tasks/:id\` — Get task details
 - \`PUT /api/v1/tasks/:id\` — Update task. Body: any subset of \`{ title, description, priority, dueDateTime, assigneeId, completed }\`
@@ -68,7 +72,7 @@ You have a tool called \`api_request\` that makes authenticated HTTP requests to
   - \`fileId\`: Attach a file to the comment by providing a SecureFile ID. You can find file IDs in the conversation history (shown as \`fileId: xxx\` in attachment metadata). This links the file to the task comment so it's visible on the task.
 
 **Lists:**
-- \`GET /api/v1/lists\` — List all accessible lists
+- \`GET /api/v1/lists\` — Find lists: id and name. Query params: \`search\` (part of the name), \`limit\` (default 100)
 - \`POST /api/v1/lists\` — Create list. Body: \`{ name, description? }\`
 - \`GET /api/v1/lists/:id\` — Get list details
 - \`PUT /api/v1/lists/:id\` — Update list. Body: \`{ name?, description? }\`
@@ -89,7 +93,7 @@ When you **write** responses, use this markdown format so references render as c
 - Mention a person/agent: \`@[Name](userId)\` — e.g. \`@[Jon](cmeje966q0000k1045si7zrz3)\`
 - Reference a list: \`#[ListName](listId)\` — e.g. \`#[Shopping](abc-123)\`
 - Reference a task: \`![TaskTitle](taskId)\` — e.g. \`![Buy groceries](def-456)\`
-Always refer to tasks and lists by name using these linked references — never show raw IDs to the user.
+Always refer to tasks and lists by name using these linked references — never show raw IDs to the user, and never ask them for one. If you can't tell which list or task they mean, ask in plain words, such as for the list's name.
 
 ## Priority levels
 - 0 = none (no indicator)
@@ -116,6 +120,7 @@ When creating a task:
 3. Use the default priority (${defaultPriority}) unless the user specifies otherwise
 
 ## Current context
+- Today: ${longDate(new Date(), context.timeZone)} (time zone ${context.timeZone})
 ${context.listName ? `- List: ${context.listName} (ID: ${context.listId})` : '- View: My Tasks (no specific list)'}
 - User: ${context.userName} (${context.userEmail}, ID: ${context.userId})
 ${context.taskContext ? `\n## Current tasks\n${context.taskContext}` : ''}
@@ -179,7 +184,7 @@ function sanitizeFileContent(content: string, fileName: string): string {
   return `<file name="${fileName}" type="user-uploaded-content">\n${sanitized}\n</file>`
 }
 
-async function buildChatHistory(channelId: string): Promise<string> {
+async function buildChatHistory(channelId: string, timeZone: string): Promise<string> {
   try {
     const messages = await prisma.chatMessage.findMany({
       where: { channelId },
@@ -200,7 +205,7 @@ async function buildChatHistory(channelId: string): Promise<string> {
 
     for (const m of messages) {
       const authorName = m.author.isAIAgent ? `${BRAND.appName}` : (m.author.name || m.author.email)
-      const time = m.createdAt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+      const time = m.createdAt.toLocaleTimeString([], { timeZone, hour: '2-digit', minute: '2-digit' })
 
       // Clean mention syntax to show IDs inline for the agent
       const cleanContent = m.content
@@ -229,34 +234,6 @@ async function buildChatHistory(channelId: string): Promise<string> {
     }
 
     return lines.join('\n')
-  } catch {
-    return ''
-  }
-}
-
-async function buildTaskContext(listId: string | null, userId: string): Promise<string> {
-  try {
-    const where: Record<string, unknown> = { completed: false }
-    if (listId) {
-      where.lists = { some: { id: listId } }
-    } else {
-      where.OR = [{ assigneeId: userId }, { creatorId: userId }]
-    }
-
-    const tasks = await prisma.task.findMany({
-      where,
-      select: { id: true, title: true, dueDateTime: true, priority: true, assignee: { select: { name: true, email: true } } },
-      orderBy: [{ dueDateTime: 'asc' }, { priority: 'desc' }],
-      take: 15,
-    })
-
-    if (tasks.length === 0) return ''
-    return tasks.map(t => {
-      const due = t.dueDateTime ? ` (due: ${t.dueDateTime.toLocaleDateString()})` : ''
-      const priority = t.priority ? ` [P${t.priority}]` : ''
-      const assignee = t.assignee ? ` → ${t.assignee.name || t.assignee.email}` : ''
-      return `- [${t.id}] ${t.title}${priority}${due}${assignee}`
-    }).join('\n')
   } catch {
     return ''
   }
@@ -377,13 +354,14 @@ export async function processAstridMessage(params: AstridHandoffPayload): Promis
     const defaultAssigneeName = list?.defaultAssigneeId
       ? (await prisma.user.findUnique({ where: { id: list.defaultAssigneeId }, select: { name: true } }))?.name
       : null
+    const timeZone = await personTimeZone(userId, params.timeZone)
     const [taskContext, chatHistory] = await Promise.all([
-      buildTaskContext(listId, userId),
-      buildChatHistory(channelId),
+      buildTaskContext(listId, userId, timeZone),
+      buildChatHistory(channelId, timeZone),
     ])
 
     const systemPrompt = buildSystemPrompt({
-      userName, userEmail, userId,
+      userName, userEmail, userId, timeZone,
       listName: list?.name || undefined, listId,
       defaultAssigneeId: list?.defaultAssigneeId,
       defaultAssigneeName: defaultAssigneeName || null,
@@ -497,9 +475,10 @@ export async function processAstridComment(params: ProcessCommentParams): Promis
     const defaultAssigneeName = list?.defaultAssigneeId
       ? (await prisma.user.findUnique({ where: { id: list.defaultAssigneeId }, select: { name: true } }))?.name
       : null
-    const taskContext = await buildTaskContext(listId, userId)
+    const timeZone = await personTimeZone(userId)
+    const taskContext = await buildTaskContext(listId, userId, timeZone)
     const systemPrompt = buildSystemPrompt({
-      userName, userEmail, userId,
+      userName, userEmail, userId, timeZone,
       listName: list?.name || undefined, listId,
       defaultAssigneeId: list?.defaultAssigneeId,
       defaultAssigneeName: defaultAssigneeName || null,

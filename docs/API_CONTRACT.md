@@ -1326,6 +1326,29 @@ due time has its own route, `/api/v1/users/me/default-due-time`.
 }
 ```
 
+### GET `/api/v1/users/me/open-tasks`
+The caller's own open tasks (assigned to them) across every list, in a short form made for an
+assistant to read (ADEV-1364). Scope: `tasks:read`. Optional query: `timeZone` (IANA name, 400 when
+unknown; the caller's saved zone when absent), `limit` (tasks in each part, 1-50, default 15) and
+`listId` (only their tasks in that list).
+
+```json
+{
+  "today": "2026-12-28",
+  "timeZone": "America/New_York",
+  "overdueOrDueToday": {
+    "total": 1,
+    "tasks": [{ "id": "…", "title": "Pay rent", "priority": 3, "due": "2026-12-27", "overdue": true, "status": "ready", "lists": ["Home"] }]
+  },
+  "laterOrNoDate": { "total": 0, "tasks": [] },
+  "meta": { "apiVersion": "v1", "authSource": "oauth" }
+}
+```
+
+Each part is sorted by priority, then due date. `due` is on the caller's clock: a day for an all-day
+task, `YYYY-MM-DD HH:mm` for a timed one, null for none. `overdue` and `status` are left out when they
+do not apply.
+
 ### POST `/api/v1/users/me/verify-email?action={action}`
 Manage email verification.
 
@@ -1499,8 +1522,8 @@ on the agent's message, or 45 seconds after the last start.
 
 **`POST /api/v1/chat/computer`** (`chat:read`, `chat:write`), for the helper: check in and read what
 is pending. Body `{ computerId, name? }`. Returns
-`{ enabled, pending: [{ messageId, channelId, listId, content, createdAt, agent }], checkInSeconds }`,
-oldest first. Call it at least every `checkInSeconds`. The `chat_computer_updated` event says when
+`{ enabled, pending: [{ messageId, channelId, listId, content, createdAt, agent }], checkInSeconds, person: { name } }`,
+oldest first. `person` is the sender, and is absent when `enabled` is false. Call it at least every `checkInSeconds`. The `chat_computer_updated` event says when
 to call sooner. Message text is untrusted input.
 
 **`POST /api/v1/chat/computer/requests/{messageId}`** (`chat:write`), for the helper:

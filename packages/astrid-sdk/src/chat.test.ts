@@ -34,6 +34,7 @@ function fakeAstrid() {
     calls: [] as string[],
     replies: [] as Array<{ messageId: string; content: string }>,
     enabled: true,
+    person: undefined as undefined | { name: string | null },
     claimAnswer: 200,
     heartbeatAnswer: 200,
     replyFailures: 0,
@@ -58,7 +59,7 @@ function fakeAstrid() {
     }
     if (path === '/api/v1/chat/computer') {
       server.calls.push('check-in')
-      return json(200, { enabled: server.enabled, checkInSeconds: 45, pending: server.pending })
+      return json(200, { enabled: server.enabled, checkInSeconds: 45, pending: server.pending, person: server.person })
     }
     const messageId = path.split('/').pop()!
     server.calls.push(`${body.action} ${messageId}`)
@@ -263,10 +264,36 @@ describe('what Claude Code may do (ADEV-1285)', () => {
   })
 
   it('works on files, and runs commands, only where each was allowed', () => {
-    const tools = (permissions: object) => after(claudeArgs({ mcpConfig: 'm', resume: null, permissions }), '--tools').split(',')
+    const person = { timeZone: 'UTC', now: new Date(0) }
+    const tools = (permissions: object) => after(claudeArgs({ mcpConfig: 'm', resume: null, permissions, person }), '--tools').split(',')
     expect(tools({ folder: '/work' })).toEqual(['Read', 'Glob', 'Grep', 'Edit', 'Write'])
     expect(tools({ folder: '/work', commands: true })).toContain('Bash')
     expect(tools({ commands: true })).toEqual([''])
+  })
+
+  it("is told who is asking, their day and time zone, and never to ask for an ID (ADEV-1364)", async () => {
+    const now = new Date('2026-12-29T03:00:00Z')
+    const told = after(
+      claudeArgs({ mcpConfig: 'm', resume: null, permissions: {}, person: { name: 'Jon\n"Paris"', timeZone: 'America/Los_Angeles', now } }),
+      '--append-system-prompt',
+    )
+    expect(told).toContain('name is "Jon \\"Paris\\""')
+    expect(told).toContain('Today is Monday, December 28, 2026')
+    expect(told).toContain('use get_my_tasks with timeZone America/Los_Angeles')
+    expect(told).toContain('Never ask for an ID')
+
+    // The name comes from Astrid; one that does not send it still gets an answer.
+    for (const person of [{ name: 'Jon Paris' }, undefined]) {
+      const astrid = fakeAstrid()
+      astrid.server.person = person
+      const claude = fakeClaude(said('Pay rent.'))
+      astrid.server.say('m1', 'What are my three most important tasks today?')
+      const running = helper(astrid, claude)
+      await pass()
+      await running.stop()
+      expect(astrid.server.replies).toHaveLength(1)
+      expect(after(claude.runs[0].args, '--append-system-prompt').includes('"Jon Paris"')).toBe(!!person)
+    }
   })
 
   it('refuses commands without a folder, and a folder that is not there', async () => {

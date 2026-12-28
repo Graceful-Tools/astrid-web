@@ -116,7 +116,8 @@ const BUDGETS: Record<string, number> = {
   // lib/astrid-agent/, which paid for failure replies and the delete question.
   // 531: the reply takes the job's payload type instead of restating it (ADEV-1290).
   // 530: the handoff says whether she was mentioned (ADEV-1296).
-  'lib/astrid-agent-runtime.ts': 530,
+  // 509: the task context moved to lib/astrid-agent/task-context.ts (ADEV-1364).
+  'lib/astrid-agent-runtime.ts': 509,
 
   // Six more the threshold found that the filing did not list. Recording them
   // is not endorsing them — it is the difference between seven watched files
@@ -215,7 +216,8 @@ const BUDGETS: Record<string, number> = {
   // mcp/api-shapes.ts when the `agent` field pushed this past its budget, and the
   // mailbox lookup then moved to mcp/agent-identity.ts so the standalone stdio
   // build could still compile it. Taking pieces out, not raising the number.
-  'mcp/mcp-server-oauth.ts': 522,
+  // 511: get_lists shapes its answer in lib/lists/find-lists.ts (ADEV-1364).
+  'mcp/mcp-server-oauth.ts': 511,
   // 919 → 901: task 10f26dc6 added a card explaining when a manual client is
   // needed at all. Both that card and GRANT_TYPE_OPTIONS — the same question,
   // asked as a form field — moved to components/oauth-client-guide.tsx.

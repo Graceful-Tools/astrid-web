@@ -11,6 +11,7 @@ import { BRAND } from '@/lib/brand/config'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { getTokenForUser } from '@/lib/astrid-api-client'
 import { getBaseUrl } from '@/lib/base-url'
+import { findLists } from '@/lib/lists/find-lists'
 import { createLogger } from '@/lib/logger'
 import { recordAction, type RunAction, type RunItem, type ToolContext, type ToolRun } from '@/lib/astrid-agent/tool-run'
 
@@ -144,6 +145,12 @@ export async function executeTool(
 
     if (method === 'DELETE') return await holdDelete(url, context)
 
+    // Whole, these two outgrow the model on an account with many lists or long tasks (ADEV-1364).
+    const path = url.pathname.replace(/\/$/, '')
+    if (method === 'GET' && path === '/api/v1/tasks' && !url.searchParams.has('omit')) {
+      url.searchParams.set('omit', 'description,listMembers')
+    }
+
     const { run, userId } = context
     const request = `${method} ${url.pathname} ${body?.title ?? body?.name ?? ''}`
     const res = await callApi(userId, method, url.toString(), body).catch(error => {
@@ -159,6 +166,10 @@ export async function executeTool(
     }
 
     if (!res.ok) return JSON.stringify({ error: res.body.error || `HTTP ${res.status}`, status: res.status })
+    if (method === 'GET' && path === '/api/v1/lists' && Array.isArray(res.body.lists)) {
+      const { search, limit } = Object.fromEntries(url.searchParams)
+      return JSON.stringify(findLists(res.body.lists, { search, limit: limit ? Number(limit) : undefined }))
+    }
     return JSON.stringify(res.body)
   } catch (error) {
     log.error({ err: error }, `[${BRAND.appName}] api_request failed:`)

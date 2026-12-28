@@ -97,6 +97,8 @@ export async function handOffAstridReply(args: {
   content?: unknown
   /** Reply language, from the request's Accept-Language. */
   locale?: string
+  /** The time zone the request came from. */
+  timeZone?: string
   /** The caller is a person signed in to an app, not a tool holding their token. */
   sentInApp?: boolean
 }): Promise<AstridHandoffResult> {
@@ -208,6 +210,7 @@ export async function handOffAstridReply(args: {
         channelId,
         listId: channel?.listId || null,
         locale: args.locale,
+        ...(args.timeZone ? { timeZone: args.timeZone } : {}),
         service,
         replyClientRequestId: replyRequestId(messageId),
       },

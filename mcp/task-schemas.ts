@@ -11,6 +11,12 @@ import { z } from "zod"
 import { MIN_TASK_PRIORITY, MAX_TASK_PRIORITY } from "../lib/task-priority"
 import { CLOSED_REASONS } from "../lib/closed-reason"
 
+export const GetListsSchema = z.object({
+  search: z.string().optional(),
+  limit: z.number().int().min(1).max(1000).optional(),
+  full: z.boolean().optional(),
+})
+
 export const GetTasksSchema = z.object({
   listId: z.string().optional(),
   includeCompleted: z.boolean().default(false),

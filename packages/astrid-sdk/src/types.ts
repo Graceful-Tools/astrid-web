@@ -171,6 +171,8 @@ export interface ChatCheckIn {
   enabled: boolean
   pending: PendingChatMessage[]
   checkInSeconds: number
+  /** Whose messages these are; absent from servers older than ADEV-1364. */
+  person?: { name: string | null }
 }
 
 export type ChatRequestAction =

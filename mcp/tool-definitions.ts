@@ -26,6 +26,7 @@ import { ORCHESTRATION_TOOLS } from "./orchestration-policy-tool"
 import { DECISION_EVIDENCE_TOOLS } from "./decision-evidence-tool"
 import { PROJECT_GOALS_TOOLS } from "./project-goals-tool"
 import { GOAL_SIGNALS_TOOLS } from "./goal-signals-tool"
+import { MY_TASKS_TOOLS } from "./my-tasks-tool"
 
 /**
  * The Decision and trade-off grid formats, short enough for a tool description (AWTD-1531).
@@ -53,15 +54,28 @@ const DECISION_FORMAT_HINT =
 export const OAUTH_MCP_TOOLS = [
       {
         name: "get_lists",
-        description: "Get all task lists accessible to the authenticated user",
+        description: "Find the task lists the authenticated user can open, by name. Returns each list's id and name, with total and hasMore. Pass full: true for everything about them, including the description agents read as instructions.",
         inputSchema: {
           type: "object",
-          properties: {},
+          properties: {
+            search: { type: "string", description: "Part of the list's name, in any case. Omit for all lists." },
+            limit: {
+              type: "integer",
+              minimum: 1,
+              maximum: 1000,
+              description: "Maximum lists to return (default 100; no limit with full).",
+            },
+            full: {
+              type: "boolean",
+              description: "Return whole lists: description, members, settings. Large, so pass search too.",
+              default: false,
+            },
+          },
         },
       },
       {
         name: "get_tasks",
-        description: "Get a page of incomplete tasks from a specific list (or default list). Returns tasks, meta, nextCursor and hasMore. While hasMore is true, pass nextCursor as cursor with the same filters to fetch the next page. For agent work selection, prefer get_agent_queue.",
+        description: "Get a page of incomplete tasks from a specific list (or default list). For the person's own tasks across all lists, use get_my_tasks. Returns tasks, meta, nextCursor and hasMore. While hasMore is true, pass nextCursor as cursor with the same filters to fetch the next page. For agent work selection, prefer get_agent_queue.",
         inputSchema: {
           type: "object",
           properties: {
@@ -460,6 +474,7 @@ export const OAUTH_MCP_TOOLS = [
       ...PROJECT_GOALS_TOOLS,
       ...GOAL_SIGNALS_TOOLS,
       ...DECISION_EVIDENCE_TOOLS,
+      ...MY_TASKS_TOOLS,
 ] as const
 
 const CLAIM_TASK_TOOL = {

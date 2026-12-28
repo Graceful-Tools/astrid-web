@@ -25,6 +25,8 @@ export interface AstridHandoffPayload {
   channelId: string
   listId: string | null
   locale?: string
+  /** Where the message was sent from, for someone who saved no zone. IANA name, unchecked. */
+  timeZone?: string
   /** The provider powering Astrid here; absent means the person's preferred one. */
   service?: AIService
   /** The reply's unique clientRequestId: a re-run cannot post a second reply. */

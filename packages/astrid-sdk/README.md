@@ -176,6 +176,8 @@ command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
 - **One reply per message**, also after a crash or with two computers.
 - **It remembers.** Each conversation has its own Claude Code session. If that cannot
   be resumed, a new one starts.
+- **What it is told.** Your name in Astrid, today's date and this computer's time zone, so
+  "what is due today?" needs no explaining.
 - **What Claude Code may do.** By default it can use Astrid's tools and nothing else:
   no files, no commands, and none of your own hooks, settings or other MCP servers.
   `--folder` lets it read and change files in one folder. `--allow-commands` also lets

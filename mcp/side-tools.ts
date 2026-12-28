@@ -15,6 +15,7 @@ import { callOrchestrationTool, isOrchestrationTool } from "./orchestration-poli
 import { callDecisionEvidenceTool, isDecisionEvidenceTool } from "./decision-evidence-tool"
 import { callProjectGoalsTool, isProjectGoalsTool } from "./project-goals-tool"
 import { callGoalSignalsTool, isGoalSignalsTool } from "./goal-signals-tool"
+import { callMyTasksTool, isMyTasksTool } from "./my-tasks-tool"
 import type { ChatRequester } from "./list-chat"
 import type { OAuthAPIClient } from "./oauth-api-client"
 
@@ -32,6 +33,7 @@ export async function callSideTool(
   opts: { localIdentity?: boolean } = {},
 ) {
   if (name === "claim_task") return callClaimTaskTool(client, args, opts.localIdentity ? undefined : null)
+  if (isMyTasksTool(name)) return callMyTasksTool(client, args)
   if (isBlockerTool(name)) return callBlockerTool(client, name, args, signFor)
   if (isListTool(name)) return callListTool(client, name, args)
   if (isOrchestrationTool(name)) return callOrchestrationTool(client, name, args)

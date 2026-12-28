@@ -158,6 +158,7 @@
   "users/me/delete/route.ts": "all:user:write",
   "users/me/export/route.ts": "all:user:read",
   "users/me/my-tasks-preferences/route.ts": "all:user:read,user:write",
+  "users/me/open-tasks/route.ts": "all:tasks:read",
   "users/me/passkeys/[id]/route.ts": "all:user:write",
   "users/me/passkeys/route.ts": "all:user:read",
   "users/me/push-subscriptions/route.ts": "all:user:read,user:write",

@@ -172,6 +172,8 @@ export async function checkIn(args: { userId: string; computerId: string; name?:
   enabled: boolean
   pending: PendingMessage[]
   checkInSeconds: number
+  /** Whose messages these are, so the assistant there knows who it is answering (ADEV-1364). */
+  person?: { name: string | null }
 }> {
   const { userId, computerId, name } = args
   if (!(await ownComputerAnswers(userId))) return { enabled: false, pending: [], checkInSeconds: CHECK_IN_SECONDS }
@@ -202,9 +204,11 @@ export async function checkIn(args: { userId: string; computerId: string; name?:
     await prisma.chatComputerRequest.deleteMany({ where: { userId, answeredAt: null, channelId: { in: unreadable } } })
   }
 
+  const person = await prisma.user.findUnique({ where: { id: userId }, select: { name: true } })
   return {
     enabled: true,
     checkInSeconds: CHECK_IN_SECONDS,
+    person: { name: person?.name ?? null },
     pending: rows
       .filter(row => readable.get(row.channelId))
       .map(row => ({

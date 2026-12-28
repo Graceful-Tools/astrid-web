@@ -44,6 +44,8 @@ export const POST = withAuth<RouteContext>(
       messageId: body.message_id,
       content: body.content,
       locale: resolveRequestLocale(req.headers.get('accept-language')),
+      // Set by Vercel from the caller's address, so every client gets it without sending anything.
+      timeZone: req.headers.get('x-vercel-ip-timezone') ?? undefined,
       sentInApp: auth.source === 'session',
     })
 
