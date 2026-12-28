@@ -59,7 +59,9 @@ anyway. The runner re-mints the token, pushes the branch and opens the PR from y
 `AWAITING-DEPLOY: <full pushed HEAD sha>`, and leave the task incomplete and in
 Doing, assigned to you — never Waiting. The release step skips it, and the runner
 validates this handoff before making the PR eligible for deterministic shipping.
-Draft PRs remain held.
+Never hand off a draft: run `gh pr create` without `--draft`, since you cannot run `gh pr ready`.
+Always use the `agent/$ASTRID_FIXALL_HARNESS/<task-key>-<slug>` branch name, in astrid-core too: the
+ship bot lands no other name and sends the task back (ADEV-1362).
 
 **An astrid-core task** (titled `[core]`, or its fix belongs in the shared Rust core;
 docs/FIXALL_WEB.md → *astrid-core tasks on an ephemeral runner*) is done in the core

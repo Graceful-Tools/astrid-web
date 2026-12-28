@@ -97,7 +97,7 @@ export interface DoingReleaseApi {
    * scripts/lib/handback.ts. Null leaves the assignee as it is.
    */
   handBack(task: { id: string }, personId: string | null): Promise<void>
-  comment(task: { id: string }, content: string): Promise<void>
+  comment(task: { id: string }, content: string): Promise<unknown>
 }
 
 export type ReleaseOutcome =

@@ -200,21 +200,23 @@ export interface MergeHandoffHolder {
   assignee?: { email?: string | null } | null
   repo: string
   number: number
+  /** `isAwaitingMerge`: not released, reworked or sent back since. Only such a task is sent back (ADEV-1362). */
+  current?: boolean
 }
 
-/** The board tasks whose newest handoff is an AWAITING-MERGE on `repo`. */
+/** The board tasks whose newest handoff is an AWAITING-MERGE on `repo`, current ones first. */
 export function mergeHandoffHolders(
   repo: string,
-  tasks: Array<{ task: { id?: string; identifier?: string | null; assignee?: { email?: string | null } | null }; comments: CloudHandoffComment[] }>,
+  tasks: Array<{ task: { id?: string; identifier?: string | null; assignee?: { email?: string | null } | null }; comments: CloudHandoffComment[]; current?: boolean }>,
 ): MergeHandoffHolder[] {
   const holders: MergeHandoffHolder[] = []
-  for (const { task, comments } of tasks) {
+  for (const { task, comments, current } of tasks) {
     const handoff = latestHandoff(comments)
     if (handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase()) {
-      holders.push({ id: task.id, identifier: task.identifier, assignee: task.assignee, repo: handoff.repo, number: handoff.number })
+      holders.push({ id: task.id, identifier: task.identifier, assignee: task.assignee, repo: handoff.repo, number: handoff.number, current })
     }
   }
-  return holders
+  return holders.sort((a, b) => Number(b.current ?? false) - Number(a.current ?? false))
 }
 
 /**

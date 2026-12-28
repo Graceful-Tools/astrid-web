@@ -9,13 +9,14 @@
 
 import { REWORK_MARKER } from './doing-release'
 
-export type StuckKind = 'marker-mismatch' | 'branch-key'
+export type StuckKind = 'marker-mismatch' | 'branch-key' | 'draft'
 
 /** The kind of hold that waiting cannot fix, or null (still running, short sha, no marker...). */
 export function stuckHandoffKind(why: string | null | undefined): StuckKind | null {
   if (!why) return null
   if (/names another commit than head/.test(why)) return 'marker-mismatch'
   if (/the handoff is on [A-Z]+-\d+/.test(why)) return 'branch-key'
+  if (/^it is a draft\b/.test(why)) return 'draft'
   return null
 }
 
@@ -31,6 +32,13 @@ export function recoveryBranchFor(branches: string[]): string | null {
     if (/^agent\/[^/]+\/recovery-/.test(name)) return name
   }
   return null
+}
+
+/** What the agent does about each kind. A cloud run can neither rename a PR's branch nor run `gh pr ready`. */
+const FIX: Record<StuckKind, string> = {
+  'marker-mismatch': 'Fix the handoff: push the commit the marker names, then end the report with a fresh marker naming the pushed head.',
+  'branch-key': "Push the same work to a branch that carries this task's key, `agent/<agent>/<KEY>-<slug>`, and open a new PR from it. Then end the report with a fresh marker naming that PR's head.",
+  draft: 'Push the same work to a fresh `agent/<agent>/<KEY>-<slug>` branch and open a new PR from it without `--draft`. Then end the report with a fresh marker naming its head.',
 }
 
 export function stuckHandoffComment(input: {
@@ -51,7 +59,7 @@ export function stuckHandoffComment(input: {
     lines.push(`The runner saved the handed-off commit on \`${input.recoveryBranch}\`: resume from there.`)
   }
   lines.push(
-    "Fix the handoff (push the commit the marker names, or rename the branch to carry this task's key), then end the report with a fresh marker naming the pushed head.",
+    FIX[stuckHandoffKind(input.why) ?? 'marker-mismatch'],
     '',
     'Moved back to Ready, still assigned, so the next run picks it up.',
   )

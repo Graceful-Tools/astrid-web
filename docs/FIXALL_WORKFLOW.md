@@ -1035,6 +1035,20 @@ takes such a task resumes from the named branch**: merge `origin/main` and resol
 the same branch so the same PR updates, and end the report with a fresh `AWAITING-DEPLOY: <new
 head>`. Only a live handoff is sent back, so a run already reworking the task is left alone.
 
+**Never hand off a draft, and always use the `agent/<harness>/<KEY>-<slug>` branch name, in
+astrid-core and the sibling repos too (ADEV-1362).** On 2026-12-27 a draft PR and a `fix/adev-1346-…`
+branch each held finished work in Doing for hours. The ship bot now acts on such a hold, once
+(`scripts/lib/stalled-handoff.ts`):
+
+- **A draft with a current handoff** is marked ready for review by the ship job. If GitHub refuses,
+  the task goes back to Ready with the reason. A PR a person turned back into a draft stays held.
+- **A branch name it cannot land** sends the task holding the handoff back to Ready, naming the
+  branch to use. Push the same work there and open a new PR. On web this waits 30 minutes, and leaves
+  hand-opened `awtd-<n>` branches to the landing sweep below.
+- **A core or sibling-repo PR only a person can clear** (a `.github/` change, or a sensitive path in a
+  repo with no `agent-security-review`) gets the merge approval card once its checks are green, and
+  the task goes to the board's owner in Ready.
+
 **Finished work held for review gets reviewed by fixall: the landing sweep (ADEV-325, Jon
 2026-11-26: "That should be part of what we do in the fixall loops").** The ship bot is
 unattended and lands nothing a person should look at. It holds an agent PR that changes

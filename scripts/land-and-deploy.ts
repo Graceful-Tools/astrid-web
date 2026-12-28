@@ -71,6 +71,7 @@ import {
   type MergeHandoffHolder,
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
+import { mergeCardDue, refusedBranchPr, refusedBranchReason, settleDraft, stuckHolderFor } from './lib/stalled-handoff'
 import { foreignDeployMarker, markedShaIn, recoveryBranchFor, stuckHandoffComment, stuckHandoffKind } from './lib/stuck-handoff'
 import {
   markerAddsNothing,
@@ -471,6 +472,23 @@ async function completeDeployedTasks(listId: string, sentBack: string[]): Promis
         continue
       }
     }
+    // ADEV-1362: its PR is open at that commit, on a branch name nothing here can land. The same
+    // grace as unlanded work, so a session still finishing its own handoff is not interrupted.
+    const refused = refusedBranchPr(task.sha, markerPullRequests().openPrs ?? [])
+    if (refused?.headRefOid && task.identifier && unlandedIsDue({ ...task, handoffAt: task.handoffAt ?? 0, now: Date.now() })) {
+      const reason = refusedBranchReason(refused.headRefName, task.identifier)
+      if (!options.dryRun) {
+        const attributed = await attributedApi(board, task, name)
+        // Comment first, as in sendBackForRework: it ends the handoff.
+        await attributed.comment(task, handbackComment({
+          number: refused.number, branch: refused.headRefName, headSha: refused.headRefOid, reason,
+        }))
+        await attributed.setStatus(task, 'ready')
+      }
+      log(`  ${options.dryRun ? 'would send' : 'sent'} ${name} back to Ready — #${refused.number}: ${reason}`)
+      sentBack.push(name)
+      continue
+    }
     if (task.unlanded && notCore && unlandedIsDue({ ...task, handoffAt: task.handoffAt ?? 0, now: Date.now() })) {
       const pr = task.unlanded
       if (!options.dryRun) {
@@ -704,7 +722,7 @@ function handbackComment(input: { number: number; branch: string; headSha: strin
  * tick while its task sat in Doing, where neither the queue nor the stale sweep looks.
  * Returns the tasks sent back. Best effort, per task.
  */
-async function sendBackForRework(prs: PullRequestSummary[]): Promise<string[]> {
+async function sendBackForRework(prs: PullRequestSummary[], refusedDrafts: Map<number, string>): Promise<string[]> {
   let mergedPrs: MergedPullRequest[] | null = null
   // ADEV-1273: a marker that another PR of the task answers for says nothing about this one.
   const anothersMarker = (pr: PullRequestSummary) => {
@@ -721,7 +739,7 @@ async function sendBackForRework(prs: PullRequestSummary[]): Promise<string[]> {
     const stuck = pr.cloudHandoffValid !== true && pr.handoffCurrent === true && !pr.isDraft &&
       pr.headRefName.startsWith('agent/') && stuckHandoffKind(pr.cloudHandoffWhy) && !anothersMarker(pr)
       ? pr.cloudHandoffWhy ?? null : null
-    const reason = reworkReason(pr) ?? stuck
+    const reason = reworkReason(pr) ?? refusedDrafts.get(pr.number) ?? stuck
     return reason && pr.handoffTask ? [{ pr, reason, task: pr.handoffTask }] : []
   })
   if (!due.length) return []
@@ -751,6 +769,54 @@ async function sendBackForRework(prs: PullRequestSummary[]): Promise<string[]> {
     sent.push(name)
   }
   return sent
+}
+
+/**
+ * ADEV-1362: mark a finished draft ready for review. Updates `pr` in place, with its mergeability
+ * unknown so the next pass judges it afresh. Returns why GitHub refused, for the send-back, or null.
+ */
+function readyDraft(pr: PullRequestSummary, name: string, gh: (args: string[]) => string, repo?: string): string | null {
+  if (options.dryRun) {
+    if (pr.isDraft && pr.cloudHandoffValid && pr.handoffCurrent) log(`  would mark ${name} ready for review: its handoff is current`)
+    return null
+  }
+  const settled = settleDraft({ pr, gh, repo })
+  if (settled?.state === 'held') log(`  ${name} stays a draft — ${settled.why}`)
+  if (settled?.state === 'ready') {
+    log(`  marked ${name} ready for review: its handoff is current`)
+    pr.isDraft = false
+    pr.mergeable = 'UNKNOWN'
+  }
+  return settled?.state === 'refused' ? settled.reason : null
+}
+
+/**
+ * ADEV-1362: post the merge card, signed by the task's agent, then hand the task to the board's
+ * owner. Card first: the owner must never hold a task with nothing on it to answer.
+ */
+async function askOwner(
+  ref: string,
+  task: CloudHandoffTask & { id: string },
+  card: NonNullable<ReturnType<typeof mergeCardDue>>,
+  token: string,
+  auth: Record<string, string>,
+): Promise<void> {
+  const name = task.identifier ?? task.id
+  if (options.dryRun) {
+    log(`  would ask the board's owner to approve ${ref} on ${name}`)
+    return
+  }
+  const mailbox = agentMailboxFromEmail(task.assignee?.email ?? '')
+  const authorId = mailbox ? await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log }) : null
+  if (!authorId) {
+    // Only an agent's card counts (personApprovedMerge), so never sign it as anybody else.
+    log(`  ⚠️  not asking about ${ref}: ${name}'s agent could not be resolved`)
+    return
+  }
+  const api = new SweepApi(auth, false, (...args) => log(args.join(' ')), authorId)
+  if (card.comment && !(await api.comment(task, card.comment))) return
+  const handed = card.handover ? await api.handOver(task, card.handover) : false
+  log(`  ${ref} waits for the owner's answer on ${name}${handed ? ', now theirs in Ready' : ''}`)
 }
 
 /** ADEV-741: send a conflicted or red core handoff back to Ready, comment first. True when sent. */
@@ -810,6 +876,8 @@ async function landAndCompleteCore(
     'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
   const prs: CorePullRequest[] = []
   const coreRework: Array<{ pr: CorePullRequest; reason: string; task: { id: string; identifier?: string | null; assignee?: { email?: string | null } | null } }> = []
+  // ADEV-1362: live handoffs that may need the owner's tap, decided once their patches are read.
+  const cardCandidates: Array<{ pr: CorePullRequest; task: CloudHandoffTask & { id: string }; comments: CloudHandoffComment[] }> = []
   type BoardTask = {
     id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean
     assignee?: { id?: string; email?: string | null } | null; lists?: Array<{ id: string; ownerId?: string | null }> }
@@ -841,7 +909,9 @@ async function landAndCompleteCore(
       const withComments = []
       for (const task of lane) {
         const response = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
-        if (response.ok) withComments.push({ task, comments: ((await response.json()).comments ?? []) as CloudHandoffComment[] })
+        if (!response.ok) continue
+        const comments = ((await response.json()).comments ?? []) as CloudHandoffComment[]
+        withComments.push({ task, comments, current: isAwaitingDeployLane(task) && isAwaitingMerge(comments) })
       }
       return mergeHandoffHolders(repo, withComments)
     } catch (error) {
@@ -852,19 +922,21 @@ async function landAndCompleteCore(
   // ADEV-1131: a branch that names another task than the one holding its handoff can never land.
   // The holder is told once: the send-back comment supersedes its AWAITING-MERGE marker.
   const queueStuckHolder = (pr: CorePullRequest, why: string | null, heldBy: MergeHandoffHolder[]) => {
-    if (stuckHandoffKind(why) !== 'branch-key') return
-    const holder = heldBy.find(h => h.repo.toLowerCase() === repo.toLowerCase() && h.number === pr.number)
-    if (!holder?.id || coreRework.some(row => row.task.id === holder.id)) return
+    const holder = stuckHolderFor({ repo, number: pr.number, why, holders: heldBy })
+    if (!holder || coreRework.some(row => row.task.id === holder.id)) return
     coreRework.push({ pr, reason: why!, task: { id: holder.id, identifier: holder.identifier, assignee: holder.assignee } })
   }
   for (const pr of listed) {
     const identifier = AGENT_BRANCH.exec(pr.headRefName)?.[2]
     if (!identifier || pr.baseRefName !== 'main') {
       // ADEV-812: an agent-looking branch the bot cannot read (a uuid prefix) says what is wrong with it.
-      if (pr.headRefName.startsWith('agent/') && !routineCorePullRequest(pr)) {
+      // ADEV-1362: so does any other branch name on a PR a board task hands off (`fix/adev-1346-…`).
+      if (!routineCorePullRequest(pr) && !pr.isCrossRepository) {
         const heldBy = await holders()
-        pr.cloudHandoffWhy = coreHandoffHoldReason({ repo, pr, listId: listIds, holders: heldBy })
-        queueStuckHolder(pr, pr.cloudHandoffWhy, heldBy)
+        if (pr.headRefName.startsWith('agent/') || heldBy.some(h => h.number === pr.number)) {
+          pr.cloudHandoffWhy = coreHandoffHoldReason({ repo, pr, listId: listIds, holders: heldBy })
+          queueStuckHolder(pr, pr.cloudHandoffWhy, heldBy)
+        }
       }
       // ADEV-482: a fixtures-only or CONSUMERS-only PR needs its checks read like a handoff's.
       // Only on astrid-core: another repo's non-agent PR is never landed from here.
@@ -945,8 +1017,13 @@ async function landAndCompleteCore(
       const baseNote = baseRedNote(resolved)
       if (baseNote) log(`  ${ref(pr.number)}: ${baseNote}`)
       // ADEV-741: a live core handoff that cannot land goes back to its agent, as a web PR does.
-      const reason = coreReworkReason(resolved, { valid, current: isAwaitingMerge(comments) })
+      const current = isAwaitingMerge(comments)
+      resolved.handoffCurrent = current
+      // Without this repo's token `gh pr ready` can only fail, which is no reason to send work back.
+      const refused = process.env[tokenVar] || options.dryRun ? readyDraft(resolved, ref(pr.number), gh, repo) : null
+      const reason = coreReworkReason(resolved, { valid, current }) ?? refused
       if (reason) coreRework.push({ pr: resolved, reason, task })
+      else cardCandidates.push({ pr: resolved, task, comments })
     }
     prs.push(resolved)
   }
@@ -965,6 +1042,15 @@ async function landAndCompleteCore(
   }
   // Only astrid-core is in the lander token's scope; a sibling repo's workflow PR keeps its hold.
   const coreLander = canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase()
+  for (const { pr, task, comments } of cardCandidates) {
+    const card = mergeCardDue({ repo, pr, current: pr.handoffCurrent === true, task, comments, canMergeWorkflows: coreLander })
+    if (!card) continue
+    try {
+      await askOwner(ref(pr.number), task, card, token, auth)
+    } catch (error) {
+      log(`  ⚠️  ${ref(pr.number)} merge card failed: ${(error as Error).message.split('\n')[0]}`)
+    }
+  }
   const { land, skipped } = landableCorePullRequests(prs, { canMergeWorkflows: coreLander })
   result.waiting = waitingOnChecks(prs, skipped).length
   for (const skip of skipped) {
@@ -1131,6 +1217,11 @@ async function main() {
   if (mergeHold) log(`  not landing PRs — ${mergeHold}`)
 
   const open = await openPullRequests()
+  const refusedDrafts = new Map<number, string>()
+  for (const pr of open) {
+    const refused = readyDraft(pr, `#${pr.number}`, args => run('gh', args))
+    if (refused) refusedDrafts.set(pr.number, refused)
+  }
   const { land: landable, skipped } = landablePullRequests(open, {
     requireRunnerMarker: !options.includeHandOpened,
     only: options.only,
@@ -1144,7 +1235,7 @@ async function main() {
   // ADEV-200: a PR that cannot land goes back to its agent instead of being held forever.
   const reworked: string[] = []
   try {
-    reworked.push(...await sendBackForRework(open))
+    reworked.push(...await sendBackForRework(open, refusedDrafts))
   } catch (error) {
     log(`  ⚠️  rework handback failed: ${(error as Error).message.split('\n')[0]}`)
   }

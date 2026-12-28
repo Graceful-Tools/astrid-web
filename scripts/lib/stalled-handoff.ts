@@ -1,0 +1,163 @@
+/**
+ * ADEV-1362: finished work whose PR the ship bot holds for good, where waiting clears nothing.
+ *
+ * On 2026-12-27 two finished tasks sat in Doing for hours: one PR was a draft, the other's branch was
+ * `fix/adev-1346-…`. A third stall had not happened yet: a core `.github/` PR waits for an
+ * `agent-security-review` check that repo never runs. The ship log gave the reason on every tick and
+ * nothing moved the task. Each decision here acts once: what it does (ready the PR, a comment that
+ * supersedes the handoff, a merge card with the task handed over) is what makes the next tick return null.
+ */
+
+import {
+  AGENT_BRANCH,
+  MERGE_APPROVAL_REQUEST,
+  branchMailbox,
+  changesWorkflowFiles,
+  mergeApprovalRequestComment,
+  mergeCardForHead,
+  mergeCardHandover,
+  type CloudHandoffComment,
+  type CloudHandoffTask,
+} from './cloud-handoff'
+import { landableCorePullRequests, type CorePullRequest, type MergeHandoffHolder } from './core-handoff'
+import { SECURITY_REVIEW_CHECK, carriesTaskId, protectedPathHold, sensitivePaths } from './land-and-deploy'
+import type { PullRequestHead } from './marker-landing'
+import { stuckHandoffKind } from './stuck-handoff'
+
+type Gh = (args: string[]) => string
+
+const firstLine = (error: unknown) => (error instanceof Error ? error.message : String(error)).split('\n')[0]
+
+export type DraftOutcome =
+  /** The PR is no longer a draft; its merge state must be read again. */
+  | { state: 'ready' }
+  /** GitHub refused: `reason` goes to the agent with the task. */
+  | { state: 'refused'; reason: string }
+  /** Left as it is: a person made it a draft, or that could not be read. */
+  | { state: 'held'; why: string }
+
+/**
+ * A draft whose handoff is live is finished work somebody opened with `--draft`; cloud runs may not
+ * run `gh pr ready`, so the ship job does. A person who turned the PR back into a draft meant "not
+ * yet", and that stays. Null when there is nothing to settle.
+ */
+export function settleDraft(input: {
+  pr: { number: number; isDraft?: boolean; cloudHandoffValid?: boolean; handoffCurrent?: boolean }
+  gh: Gh
+  /** Omitted: the checkout's own repo. */
+  repo?: string
+}): DraftOutcome | null {
+  const { pr, gh, repo } = input
+  if (!pr.isDraft || pr.cloudHandoffValid !== true || pr.handoffCurrent !== true) return null
+  let last: string | undefined
+  try {
+    last = gh(['api', '--paginate', `repos/${repo ?? '{owner}/{repo}'}/issues/${pr.number}/timeline?per_page=100`, '--jq',
+      '.[] | select(.event == "convert_to_draft" or .event == "ready_for_review") | "\\(.event) \\(.actor.type)"'])
+      .trim().split('\n').pop()
+  } catch (error) {
+    return { state: 'held', why: `could not read who made it a draft (${firstLine(error)})` }
+  }
+  if (last === 'convert_to_draft User') return { state: 'held', why: 'a person turned it back into a draft' }
+  const ready = () => gh(['pr', 'ready', String(pr.number), ...(repo ? ['--repo', repo] : [])])
+  try {
+    ready()
+  } catch {
+    // A round trip through the agent costs a whole run, so one network failure does not cause it.
+    try {
+      ready()
+    } catch (error) {
+      return { state: 'refused', reason: `it is a draft and the ship job could not mark it ready (${firstLine(error)})` }
+    }
+  }
+  return { state: 'ready' }
+}
+
+/**
+ * The board task to send back because the PR's branch does not carry its key (ADEV-1131, and any
+ * branch name since ADEV-1362), or null. Only a CURRENT handoff: the send-back comment ends it, so
+ * the task is told once.
+ */
+export function stuckHolderFor(input: {
+  repo: string
+  number: number
+  why: string | null | undefined
+  holders: MergeHandoffHolder[]
+}): (MergeHandoffHolder & { id: string }) | null {
+  if (stuckHandoffKind(input.why) !== 'branch-key') return null
+  const holder = input.holders.find(h =>
+    h.current && h.id && h.repo.toLowerCase() === input.repo.toLowerCase() && h.number === input.number)
+  return holder?.id ? { ...holder, id: holder.id } : null
+}
+
+/**
+ * Web: the open PR at a handed-off head whose branch name nothing can land. The ship bot takes
+ * `agent/<agent>/<KEY>-…`, and the Mac's landing sweep takes a hand-opened `…awtd-<n>…`
+ * (carriesTaskId). GitHub's own Copilot agent names its branches itself. Null when any PR at that
+ * head can land, which is how it looks once the agent has pushed the commit under a proper name.
+ */
+export function refusedBranchPr<T extends PullRequestHead>(sha: string, openPrs: T[]): T | null {
+  const atHead = openPrs.filter(pr => pr.headRefOid?.startsWith(sha.toLowerCase()))
+  const refused = (branch: string) => {
+    if (branch.startsWith('copilot/')) return false
+    const agent = AGENT_BRANCH.exec(branch)?.[1]
+    return agent ? !branchMailbox(agent) : !carriesTaskId(branch)
+  }
+  return atHead.length && atHead.every(pr => refused(pr.headRefName)) ? atHead[0] : null
+}
+
+/** Why `refusedBranchPr`'s PR cannot land, in the words `stuckHandoffKind` reads. */
+export function refusedBranchReason(branch: string, identifier: string): string {
+  return `the ship bot does not take the branch name ${branch}, the handoff is on ${identifier}: ` +
+    `an agent branch is agent/<agent>/${identifier}-…`
+}
+
+/**
+ * A core or sibling-repo PR that everything but a person has cleared: post the merge card and hand
+ * the task to the board's owner. "Everything but a person" is asked of the landing rule itself: held
+ * now, landed if the owner had approved. `comment` is null when the card is already there and only
+ * the handover is owed. Null when there is nothing to ask.
+ */
+export function mergeCardDue(input: {
+  repo: string
+  pr: CorePullRequest
+  /** `isAwaitingMerge`: no release, rework or redo claim since the marker. */
+  current: boolean
+  task: CloudHandoffTask
+  comments: CloudHandoffComment[]
+  /** Whether the ship job's lander token may merge workflow files in this repo. */
+  canMergeWorkflows: boolean
+}): { comment: string | null; handover: ReturnType<typeof mergeCardHandover> } | null {
+  const { repo, task, comments, current, canMergeWorkflows } = input
+  const headSha = input.pr.headRefOid
+  if (input.pr.cloudHandoffValid !== true || !current || input.pr.personApproved || !headSha) return null
+
+  const unmergeable = !canMergeWorkflows && changesWorkflowFiles(input.pr.files).length > 0
+  // GitHub answers BLOCKED to a token that may not merge workflow files; the checks still count.
+  const pr = unmergeable && input.pr.mergeStateStatus === 'BLOCKED' ? { ...input.pr, mergeStateStatus: 'CLEAN' } : input.pr
+  const lands = (personApproved: boolean) =>
+    landableCorePullRequests([{ ...pr, personApproved }], { canMergeWorkflows: true }).land.length > 0
+  if (lands(false) || !lands(true)) return null
+
+  const handover = mergeCardHandover(task)
+  if (mergeCardForHead({ prNumber: pr.number, headSha, task, comments })) {
+    return handover && !answered(comments, pr.number, headSha) ? { comment: null, handover } : null
+  }
+  const paths = sensitivePaths(pr.files)
+  const hold = protectedPathHold(pr.files, pr.patches) ??
+    `changes ${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ', …' : ''}, and ${repo} runs no ${SECURITY_REVIEW_CHECK} to vouch for it`
+  const why = [
+    `[${repo}#${pr.number}](https://github.com/${repo}/pull/${pr.number}) is finished and green, but it needs a person: ${hold}.`,
+    unmergeable
+      ? `The ship bot cannot merge workflow files in this run, so if it stays open after your answer, merge it on GitHub.`
+      : 'Option 1 lets the ship bot merge it at this commit.',
+  ].join(' ')
+  return { comment: mergeApprovalRequestComment({ prNumber: pr.number, headSha, why }), handover }
+}
+
+/** Has a person commented since the newest card for this head? Then the task's place is their choice. */
+function answered(comments: CloudHandoffComment[], prNumber: number, headSha: string): boolean {
+  const at = (comment: CloudHandoffComment) => new Date(comment.createdAt ?? 0).getTime()
+  const card = Math.max(0, ...comments
+    .filter(comment => (comment.content ?? '').includes(`${MERGE_APPROVAL_REQUEST} #${prNumber} ${headSha}`)).map(at))
+  return comments.some(comment => at(comment) > card && Boolean(comment.authorId) && comment.author?.isAIAgent === false)
+}
