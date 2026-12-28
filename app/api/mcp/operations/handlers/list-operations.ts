@@ -324,7 +324,8 @@ export async function updateList(accessToken: string, listId: string, updates: a
       ...(updates.defaultAssigneeId !== undefined && { defaultAssigneeId: updates.defaultAssigneeId }),
       // AI agent settings
       ...(updates.aiAstridEnabled !== undefined && { aiAstridEnabled: updates.aiAstridEnabled }),
-      ...(updates.aiAgentConfiguredBy !== undefined && { aiAgentConfiguredBy: updates.aiAgentConfiguredBy }),
+      // Note: aiAgentConfiguredBy is read-only. It names whose AI key and GitHub
+      // connection agents on this list use, so no caller may pick it (ADEV-1405).
       ...(updates.preferredAiProvider !== undefined && { preferredAiProvider: updates.preferredAiProvider }),
       ...(updates.fallbackAiProvider !== undefined && { fallbackAiProvider: updates.fallbackAiProvider }),
       ...(updates.githubRepositoryId !== undefined && { githubRepositoryId: updates.githubRepositoryId }),
