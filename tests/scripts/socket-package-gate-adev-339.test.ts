@@ -167,11 +167,17 @@ describe('waiting out Socket’s quota (ADEV-1419)', () => {
     return { verdicts, waits, fetchImpl }
   }
 
-  it('waits as long as Socket says, asks again, and judges the answer', async () => {
-    const { verdicts, waits, fetchImpl } = ask(() => quota('113'), clean)
+  it.each([113, 286])('waits the %ss Socket asks for, asks again, and judges the answer', async (seconds) => {
+    const { verdicts, waits, fetchImpl } = ask(() => quota(String(seconds)), clean)
     expect(await verdicts).toEqual([{ package: 'thing@1.0.0', ok: true, reasons: [] }])
-    expect(waits).toEqual([113_000])
+    expect(waits).toEqual([seconds * 1000])
     expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses when a second wait would take the total past seven minutes', async () => {
+    const { verdicts, waits } = ask(() => quota('286'), () => quota('286'), clean)
+    await expect(verdicts).rejects.toThrow(/HTTP 429.*Refusing/)
+    expect(waits).toEqual([286_000])
   })
 
   it('still refuses a blocked package after the wait', async () => {

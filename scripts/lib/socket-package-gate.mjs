@@ -26,12 +26,12 @@ export const BATCH_SIZE = 500
 
 /**
  * ADEV-1419: every repo's gate shares one Socket quota, so a busy few minutes answers 429 with a
- * Retry-After of a minute or two. That says nothing about the packages, so the gate waits it out.
- * Two waits of at most three minutes fit the reusable workflow's 10-minute job; anything longer,
- * or a third 429, is still a refusal.
+ * Retry-After of a few minutes (113s and 286s on astrid-web#1637). That says nothing about the
+ * packages, so the gate waits it out. Two waits totalling at most seven minutes fit the reusable
+ * workflow's 10-minute job; anything longer, or a third 429, is still a refusal.
  */
 const QUOTA_WAITS = 2
-const MAX_QUOTA_WAIT_SEC = 180
+const QUOTA_WAIT_BUDGET_SEC = 420
 const DEFAULT_QUOTA_WAIT_SEC = 60
 
 /** Alert types that block whatever severity or policy action Socket attaches. */
@@ -309,6 +309,7 @@ export async function checkPackages(all, { token, org, fetchImpl = fetch, timeou
   /** @type {Verdict[]} */
   const verdicts = []
   let waitsLeft = QUOTA_WAITS
+  let waitBudgetSec = QUOTA_WAIT_BUDGET_SEC
   for (let start = 0; start < packages.length; start += BATCH_SIZE) {
     const batch = packages.slice(start, start + BATCH_SIZE)
     const asked = [CANARY, ...batch]
@@ -321,8 +322,9 @@ export async function checkPackages(all, { token, org, fetchImpl = fetch, timeou
     let response = await request()
     while (response.status === 429) {
       const wait = quotaWaitSec(response)
-      if (waitsLeft === 0 || wait > MAX_QUOTA_WAIT_SEC) throw new Error(`Socket answered HTTP 429 (quota; retry after ${wait}s). Refusing.`)
+      if (waitsLeft === 0 || wait > waitBudgetSec) throw new Error(`Socket answered HTTP 429 (quota; retry after ${wait}s). Refusing.`)
       waitsLeft--
+      waitBudgetSec -= wait
       console.log(`Socket gate: Socket answered HTTP 429 (quota). Asking again in ${wait}s.`)
       await sleep(wait * 1000)
       response = await request()

@@ -569,7 +569,7 @@ secrets). Organisation secrets reach every repo and astrid-web's `agent` environ
 one copy to renew. Each run with new packages is one request of 100 quota units; Socket's free
 plan allows 500 an hour, about five runs, shared by all five repos. On a 429
 the gate waits as long as Socket's `Retry-After` says and asks again, at most twice and at most
-three minutes each time (ADEV-1419). A longer wait or a third 429 is a refusal: re-run after the
+seven minutes in total (ADEV-1419). A longer wait or a third 429 is a refusal: re-run after the
 hour.
 
 **Verified 2026-11-28.** The org secrets reach both Actions and Dependabot: Dependabot's rebased
