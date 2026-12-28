@@ -14,7 +14,10 @@ vi.mock('@/lib/api-auth-middleware', async () => {
   return { ...actual, authenticateAPI: vi.fn(), requireScopes: vi.fn(), requireTaskAccess: vi.fn() }
 })
 vi.mock('@/services/fixall-claim.service', () => ({ claimFixallTask: vi.fn() }))
-vi.mock('@/services/agent-task-claim.service', () => ({ claimAgentTask: vi.fn() }))
+vi.mock('@/services/agent-task-claim.service', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/services/agent-task-claim.service')>()),
+  claimAgentTask: vi.fn(),
+}))
 vi.mock('@/lib/task-identifier', () => ({ resolveTaskIdOrIdentifier: vi.fn(async (id: string) => id) }))
 
 import { POST as claimFixall } from '@/app/api/v1/tasks/[id]/claim-fixall/route'

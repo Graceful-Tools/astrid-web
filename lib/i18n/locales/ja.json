@@ -6,6 +6,16 @@
     "photos": "写真から",
     "file": "ファイルを添付"
   },
+  "personalAgents": {
+    "name": "{owner}の{agent}",
+    "name_custom": "{owner}のエージェント",
+    "name_no_owner": "個人用{agent}",
+    "name_custom_no_owner": "個人用エージェント",
+    "cannot_edit_list": "このリストのタスクは変更できません",
+    "only_owner": "このエージェントに作業を依頼できるのは{owner}だけです",
+    "only_owner_no_name": "このエージェントに作業を依頼できるのは所有者だけです",
+    "not_your_agent": "追加できるのは自分のエージェントだけです"
+  },
   "navigation": {
     "myTasks": "マイタスク",
     "today": "今日",

@@ -48,6 +48,8 @@ const agentOf = async (ownerId: string) =>
       isAIAgent: true,
       aiAgentType: 'openclaw_worker',
       aiAgentConfig: JSON.stringify({ registeredBy: ownerId, agentName: 'bot' }),
+      agentOwner: { connect: { id: ownerId } },
+      agentKind: 'custom',
     }),
   })
 
@@ -113,6 +115,16 @@ describe("a person's own agent leaves a list with them (ADEV-1374)", () => {
 
   it('when they leave', async () => {
     const { ben, benBot, list } = await sharedList()
+    expect(await leaveList({ listId: list.id, userId: ben.id })).toEqual({ ok: true })
+    expect(await isMember(list.id, benBot.id)).toBe(false)
+  })
+
+  it.each([
+    ['registered before the owner column', { agentOwnerId: null, agentKind: null }],
+    ['with its owner in the column alone (ADEV-1378)', { aiAgentConfig: null }],
+  ])('when they leave, an agent %s', async (_which, data) => {
+    const { ben, benBot, list } = await sharedList()
+    await prisma.user.update({ where: { id: benBot.id }, data })
     expect(await leaveList({ listId: list.id, userId: ben.id })).toEqual({ ok: true })
     expect(await isMember(list.id, benBot.id)).toBe(false)
   })

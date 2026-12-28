@@ -6,6 +6,16 @@
     "photos": "Dalle foto",
     "file": "Allega file"
   },
+  "personalAgents": {
+    "name": "{agent} di {owner}",
+    "name_custom": "Agente di {owner}",
+    "name_no_owner": "{agent} personale",
+    "name_custom_no_owner": "Agente personale",
+    "cannot_edit_list": "Non puoi modificare le attività di questo elenco",
+    "only_owner": "Solo {owner} può assegnare lavoro a questo agente",
+    "only_owner_no_name": "Solo il proprietario può assegnare lavoro a questo agente",
+    "not_your_agent": "Puoi aggiungere solo il tuo agente"
+  },
   "navigation": {
     "myTasks": "I miei compiti",
     "today": "Oggi",

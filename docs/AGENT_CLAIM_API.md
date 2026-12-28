@@ -18,6 +18,11 @@ The request must use an authenticated credential that may write the task.
   and the caller must be allowed to put that agent on the task. That is the same rule
   as assigning an agent (`services/assignee-authorization.ts`), so naming an agent here
   grants nothing a task update would refuse. A browser session cannot claim as an agent.
+- **A personal agent** ("Jon's Claude", ADEV-1378). With Jon's key, `agentMailbox: "claude"` is
+  Jon's own Claude when the task is assigned to it, or is unassigned and a routing rule names it;
+  otherwise it is the shared one. The agent's own key may say `claude` too. Only its owner claims as
+  it, even when everyone on the list may give it work. `/claim-fixall` follows the same rule, and
+  what the run then writes on that task as the shared agent is signed by the personal one.
 
 ```json
 { "action": "claim", "agentMailbox": "codex", "leaseSeconds": 900 }

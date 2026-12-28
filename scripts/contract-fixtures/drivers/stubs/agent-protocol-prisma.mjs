@@ -24,6 +24,10 @@ export function projectSelectedFields(record, select) {
 
 const prisma = {
   user: {
+    // The caller has no Claude of their own (ADEV-1378), so the shared one answers.
+    async findMany() {
+      return []
+    },
     async findUnique({ where, select }) {
       if (where?.email) {
         if (!state.claim.agentAvailable) return null
@@ -34,6 +38,8 @@ const prisma = {
           isAIAgent: true,
           aiAgentType: 'claude',
           aiAgentConfig: null,
+          agentOwnerId: null,
+          agentKind: null,
           isActive: true,
         }, select)
       }

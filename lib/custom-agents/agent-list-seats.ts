@@ -7,11 +7,14 @@
  */
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { AIAgentConfigSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
+import { PERSONAL_AGENT_TYPE, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { hasExplicitListRole, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
 
-export const CUSTOM_AGENT_WHERE = { isAIAgent: true, aiAgentType: 'openclaw_worker' } as const
-export const AGENT_SEAT_SELECT = { id: true, name: true, email: true, aiAgentConfig: true } as const
+export const CUSTOM_AGENT_WHERE = { isAIAgent: true, aiAgentType: PERSONAL_AGENT_TYPE } as const
+/** The agent, and what `personalAgentOwnerId` reads to say whose it is. */
+export const AGENT_SEAT_SELECT = {
+  id: true, name: true, email: true, isAIAgent: true, aiAgentType: true, aiAgentConfig: true, agentOwnerId: true,
+} as const
 
 /** The list as the permission rule and the removal announcement read it. */
 export const SEAT_LIST_SELECT = {
@@ -23,8 +26,11 @@ export const SEAT_LIST_SELECT = {
 
 export type SeatList = Prisma.TaskListGetPayload<{ select: typeof SEAT_LIST_SELECT }>
 
-export const agentOwnerId = (agent: { aiAgentConfig: string | null }): string | null =>
-  parseUserAIConfig(agent.aiAgentConfig, AIAgentConfigSchema, 'custom agent owner').registeredBy ?? null
+/** SQL's half of "owned by one of these": the column, or the config text, which the parsed value then settles. */
+export const agentsOwnedByWhere = (personIds: string[]): Prisma.UserWhereInput => ({
+  ...CUSTOM_AGENT_WHERE,
+  OR: [{ agentOwnerId: { in: personIds } }, ...personIds.map(id => ({ aiAgentConfig: { contains: id } }))],
+})
 
 /** Does the owner still hold a role on this list? Reading a public list, as anyone can, is not one. */
 export const agentOwnerStillOnList = (ownerId: string, list: SeatList): boolean =>
@@ -44,7 +50,7 @@ export async function findLeftBehindAgents(): Promise<LeftBehindAgent[]> {
     select: { ...AGENT_SEAT_SELECT, listMemberships: { select: { list: { select: SEAT_LIST_SELECT } } } },
   })
   const owned = agents.flatMap(agent => {
-    const ownerId = agentOwnerId(agent)
+    const ownerId = personalAgentOwnerId(agent)
     return ownerId ? [{ agent, ownerId }] : []
   })
   const owners = await prisma.user.findMany({ where: { id: { in: owned.map(({ ownerId }) => ownerId) } }, select: { id: true } })

@@ -200,7 +200,8 @@ describe('legacy POST /api/lists batches list creation members', () => {
     }))
 
     expect(res.status).toBe(200)
-    expect(mockPrisma.user.findMany).toHaveBeenCalledTimes(1)
+    // Once for whether any is somebody else's agent (ADEV-1378), once for the members.
+    expect(mockPrisma.user.findMany).toHaveBeenCalledTimes(2)
     expect(mockPrisma.user.findUnique).not.toHaveBeenCalled()
     expect(mockPrisma.listMember.create).not.toHaveBeenCalled()
     expect(mockPrisma.listMember.createMany).toHaveBeenCalledTimes(1)
@@ -218,6 +219,7 @@ describe('legacy POST /api/lists batches list creation members', () => {
 
   it('creates missing email users in one race-safe batch and deduplicates invitations', async () => {
     mockPrisma.user.findMany
+      .mockResolvedValueOnce(rows([])) // somebody else's agents among them (ADEV-1378)
       .mockResolvedValueOnce(rows([]))
       .mockResolvedValueOnce(rows([
         { id: 'new-user', email: 'new@example.com' },
@@ -236,7 +238,7 @@ describe('legacy POST /api/lists batches list creation members', () => {
       data: [{ email: 'new@example.com', name: null }],
       skipDuplicates: true,
     })
-    expect(mockPrisma.user.findMany).toHaveBeenCalledTimes(2)
+    expect(mockPrisma.user.findMany).toHaveBeenCalledTimes(3)
     expect(mockPrisma.listInvite.create).toHaveBeenCalledTimes(1)
     expect(mockPrisma.listMember.createMany).toHaveBeenCalledWith({
       data: expect.arrayContaining([

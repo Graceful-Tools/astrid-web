@@ -11,6 +11,7 @@
  * judged on what they let through.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { customAgentEmail } from '@/lib/brand/agent-emails'
 
 const service = vi.hoisted(() => ({
   addListMember: vi.fn(),
@@ -18,7 +19,7 @@ const service = vi.hoisted(() => ({
   removeListMember: vi.fn(),
 }))
 const db = vi.hoisted(() => ({
-  taskList: { findFirst: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
+  taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   listMember: { findFirst: vi.fn(), count: vi.fn() },
   listInvite: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   user: { findUnique: vi.fn() },
@@ -51,7 +52,7 @@ const person = (id: string) => ({
   isAIAgent: false, aiAgentType: null, aiAgentConfig: null,
 })
 const customAgent = (id: string, registeredBy: string) => ({
-  ...person(id), isAIAgent: true, aiAgentType: 'openclaw_worker',
+  ...person(id), email: customAgentEmail(id), isAIAgent: true, aiAgentType: 'openclaw_worker',
   aiAgentConfig: JSON.stringify({ registeredBy }),
 })
 const USERS = [
@@ -99,6 +100,7 @@ beforeEach(() => {
   vi.clearAllMocks()
   db.taskList.findFirst.mockImplementation(async ({ where }) => (matches(where) ? list : null))
   db.taskList.findUnique.mockImplementation(async ({ where }) => (matches(where) ? list : null))
+  db.taskList.findMany.mockImplementation(async ({ where }) => (where.id.in.includes(LIST) ? [list] : []))
   db.taskList.update.mockResolvedValue({ ...list, _count: { tasks: 0 } })
   db.listMember.findFirst.mockImplementation(async ({ where }) =>
     list.listMembers.find(m => m.userId === where.userId) ?? null)
@@ -111,7 +113,7 @@ beforeEach(() => {
 
 const REFUSED = /insufficient permissions/
 const add = (as: string, who: string, role = 'member') =>
-  addListMember('', LIST, `${who}@example.com`, role, as)
+  addListMember('', LIST, USERS.find(u => u.id === who)?.email ?? `${who}@example.com`, role, as)
 
 const MANAGERS = ['owner', 'admin']
 const OTHERS = ['member', 'viewer', 'stranger']
@@ -144,6 +146,20 @@ describe('ADEV-1402: MCP add_list_member', () => {
   ])('%s may not add %s as %s', async (as, agent, role) => {
     await expect(add(as, agent, role)).rejects.toThrow(REFUSED)
     expect(service.addListMember).not.toHaveBeenCalled()
+  })
+})
+
+describe('ADEV-1378: a personal agent through MCP', () => {
+  it.each(MANAGERS)('%s may not add somebody else\'s', async as => {
+    await expect(add(as, 'members-agent')).rejects.toThrow()
+    expect(service.addListMember).not.toHaveBeenCalled()
+  })
+
+  it('a member may take their own off, and nobody else\'s', async () => {
+    db.listMember.findFirst.mockImplementation(async ({ where }) => ({ userId: where.userId, role: 'member' }))
+    await expect(removeListMember('', LIST, 'others-agent', undefined, false, 'member')).rejects.toThrow(REFUSED)
+    await expect(removeListMember('', LIST, 'members-agent', undefined, false, 'member')).resolves.toMatchObject({ success: true })
+    expect(service.removeListMember).toHaveBeenCalledOnce()
   })
 })
 

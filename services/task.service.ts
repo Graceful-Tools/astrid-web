@@ -39,7 +39,7 @@ import { prisma } from '@/lib/prisma'
 // tests/rules/assignee-rule-reaches-both-write-paths.test.ts).
 import { PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
 import { getListMemberIds } from '@/lib/list-member-utils'
-import { authorizeAssigneeWrite, authorizeNewTaskAssignee, resolveAssignee } from '@/services/assignee-authorization'
+import { authorizeAssigneeWrite, authorizeNewTaskAssignee, settleNewTaskAssignee } from '@/services/assignee-authorization'
 import { audienceForTask, recordDeletion } from '@/lib/deletion-log'
 import { cancelActiveCodingWorkflow } from '@/lib/tasks/cancel-active-coding-workflow'
 import { cancelCodingWorkflowForUpdate } from './coding-workflow-on-update'
@@ -388,7 +388,7 @@ export async function createTaskWithSideEffects(args: {
   }
 
   // ── Assignee ──────────────────────────────────────────────────────────────
-  const finalAssigneeId = resolveAssignee({
+  const finalAssigneeId = await settleNewTaskAssignee({
     requested: input.assigneeId,
     actorId,
     lists,

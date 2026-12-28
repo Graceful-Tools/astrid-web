@@ -6,6 +6,16 @@
     "photos": "Uit foto’s",
     "file": "Bestand bijvoegen"
   },
+  "personalAgents": {
+    "name": "{agent} van {owner}",
+    "name_custom": "Agent van {owner}",
+    "name_no_owner": "Persoonlijke {agent}",
+    "name_custom_no_owner": "Persoonlijke agent",
+    "cannot_edit_list": "Je kunt taken in deze lijst niet wijzigen",
+    "only_owner": "Alleen {owner} kan deze agent werk geven",
+    "only_owner_no_name": "Alleen de eigenaar kan deze agent werk geven",
+    "not_your_agent": "Je kunt alleen je eigen agent toevoegen"
+  },
   "navigation": {
     "myTasks": "Mijn taken",
     "today": "Vandaag",

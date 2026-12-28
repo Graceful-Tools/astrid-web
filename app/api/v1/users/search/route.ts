@@ -14,6 +14,7 @@
 
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { getAgentExecutionModes } from '@/lib/ai/agent-execution-mode'
+import { pickerAgents } from '@/lib/custom-agents/agent-picker'
 import { listMyCustomAgentUsers } from '@/lib/custom-agents/list-my-agents'
 import { resolveSearchListIds } from '@/lib/user-search-scope'
 import {
@@ -257,6 +258,7 @@ export const GET = withAuth(
 
       // Only people are capped; every agent stays in the answer (ADEV-1147).
       const agentCount = allUsers.filter(u => u.isAIAgent).length
+      const personal = await pickerAgents(allUsers, auth.userId, relevantListIds)
       const usersWithMetadata = allUsers.slice(0, agentCount + MAX_PEOPLE).map(user => {
         const isListMember = listMembers.some(m => m.id === user.id)
         const isAnyAIAgent = !!user.isAIAgent
@@ -266,6 +268,8 @@ export const GET = withAuth(
           ...user,
           ...(agentMailbox ? { image: `/api/v1/agent-icon/${agentMailbox}` } : {}),
           isListMember,
+          // Whose agent, which tool, and whether this caller may give it work (ADEV-1378).
+          ...(personal.has(user.id) ? { agent: personal.get(user.id) } : {}),
           ...(isAnyAIAgent
             ? {
                 isConnected: !notConnectedEmails.has(user.email),

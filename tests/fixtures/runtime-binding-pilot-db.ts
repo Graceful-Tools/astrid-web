@@ -230,6 +230,11 @@ export function createPilotDb(): PilotDb {
           const u = db.users.find(x => (where.id ? x.id === where.id : x.email === where.email))
           return u ? pick(u, select) : null
         },
+        // ADEV-1378: which agents of a kind are the caller's own. Nobody here has one.
+        findMany: async ({ where, select }: Row) => {
+          await tick()
+          return db.users.filter(x => matchRow(x, where, () => undefined)).map(u => pick(u, select))
+        },
       },
       comment: {
         create: async ({ data }: Row) => {

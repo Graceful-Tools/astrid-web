@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
+import { agentRefusalBody, refuseDefaultAssignee } from '@/lib/custom-agents/personal-agent'
 import { hydrateSingleListFavorite, toggleFavorite } from '@/lib/favorites'
 import {
   hydrateSingleListViewPreferences,
@@ -181,6 +182,12 @@ export const PUT = withAuth<RouteContext>(
     if (invalid) {
       return NextResponse.json({ error: invalid }, { status: 400 })
     }
+
+    // A personal agent becomes the default only by somebody it takes work from (ADEV-1378).
+    const refused = isOwnerOrAdmin
+      ? await refuseDefaultAssignee({ listId: id, before: existingList.defaultAssigneeId, after: body.defaultAssigneeId, actorId: auth.userId })
+      : null
+    if (refused) return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
 
     const updateData: any = {}
 

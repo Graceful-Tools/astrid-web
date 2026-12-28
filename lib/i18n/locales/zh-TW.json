@@ -6,6 +6,16 @@
     "photos": "從照片",
     "file": "附加檔案"
   },
+  "personalAgents": {
+    "name": "{owner} 的 {agent}",
+    "name_custom": "{owner} 的代理",
+    "name_no_owner": "個人 {agent}",
+    "name_custom_no_owner": "個人代理",
+    "cannot_edit_list": "你無法更改此清單中的任務",
+    "only_owner": "只有 {owner} 可以指派工作給此代理",
+    "only_owner_no_name": "只有擁有者可以指派工作給此代理",
+    "not_your_agent": "你只能新增自己的代理"
+  },
   "navigation": {
     "myTasks": "我的任務",
     "today": "今天",

@@ -263,7 +263,7 @@ export const PUT = withAuth<RouteContext>(
     // a move Jon never made). Same precedence, and the same shared helper, as
     // the comments route settled on in AWTD-878: it is the same question about
     // the same write.
-    const actor = await resolveAgentAuthor(auth, body.aiAgentId)
+    const actor = await resolveAgentAuthor(auth, body.aiAgentId, taskId)
     if (!actor.ok) {
       return NextResponse.json({ error: actor.error }, { status: 400 })
     }

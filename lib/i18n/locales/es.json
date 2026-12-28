@@ -6,6 +6,16 @@
     "photos": "Desde fotos",
     "file": "Adjuntar archivo"
   },
+  "personalAgents": {
+    "name": "{agent} de {owner}",
+    "name_custom": "Agente de {owner}",
+    "name_no_owner": "{agent} personal",
+    "name_custom_no_owner": "Agente personal",
+    "cannot_edit_list": "No puedes cambiar las tareas de esta lista",
+    "only_owner": "Solo {owner} puede dar trabajo a este agente",
+    "only_owner_no_name": "Solo su propietario puede dar trabajo a este agente",
+    "not_your_agent": "Solo puedes añadir tu propio agente"
+  },
   "navigation": {
     "myTasks": "Mis Tareas",
     "today": "Hoy",

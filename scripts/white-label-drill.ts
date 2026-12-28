@@ -190,8 +190,22 @@ async function agents(): Promise<void> {
   const readyTask = async (who: Awaited<ReturnType<typeof signIn>>, title: string, assigneeId: string) =>
     (await who.ok('POST', '/tasks', { title, listIds: [listId], assigneeId, statusRole: 'ready', isPrivate: false })).task.id as string
 
+  const workFrom = (choice: 'onlyMe' | 'everyoneOnList') =>
+    people.ada.ok('PATCH', `/custom-agents/agents/${keys.ada.id}`, { workFrom: { [listId]: choice } })
+  const give = (who: Awaited<ReturnType<typeof signIn>>, assigneeId: string) =>
+    who.send('POST', '/tasks', { title: 'Not theirs to give', listIds: [listId], assigneeId, isPrivate: false })
+
+  // Ben is an admin of the list, and that makes no difference. An agent seeded before ADEV-1378
+  // comes through the upgrade open to everyone on its lists, so Ada closes hers first.
+  await check("an agent set to \"only me\" takes no work from a list admin", async () => {
+    await workFrom('onlyMe')
+    const refused = await give(people.ben, keys.ada.id)
+    same('status', refused.status, 403)
+    same('code', refused.body.code, 'AGENT_OWNER_ONLY')
+  })
   let forAda = ''
-  await check("one person can hand work to the other person's own agent", async () => {
+  await check("one person can hand work to the other person's own agent, once its owner allows it", async () => {
+    await workFrom('everyoneOnList')
     forAda = await readyTask(people.ben, "For Ada's agent", keys.ada.id)
   })
   await check("only that person's agent is offered it", async () => {
@@ -214,25 +228,42 @@ async function agents(): Promise<void> {
     return (users as Json[]).filter(u => u.isAIAgent).map(u => u.name).join(', ')
   })
 
-  // The built-in Claude is one account for the whole deployment, so an assignment to it does not
-  // say whose. A new server has no row for it until a picker asks, and it counts as connected for
-  // the person who owns the board once their tool has read its queue.
-  await check('the built-in Claude, when two people both run it', async () => {
-    await people.ada.ok('GET', '/users/search?includeAIAgents=true')
-    const { agent } = await people.ada.ok('GET', `/agent-queue?agent=claude&listId=${listId}`)
-    const member = await people.ada.send('POST', `/lists/${listId}/members`, { email: agent.email, role: 'member' })
-    if (member.status >= 300 && member.status !== 400 && member.status !== 409) throw new Error(`adding Claude answered ${member.status}`)
-    const shared = await readyTask(people.ada, "For Ada's Claude, on the built-in Claude", agent.id)
-    if (!(await queueOf(people.ada, 'claude')).includes(shared)) throw new Error("Ada's own Claude was not offered it")
-    if ((await queueOf(people.ben, 'claude')).includes(shared)) {
-      throw new KnownGap("a task Ada gives the built-in Claude is offered to Ben's Claude too; whichever asks first takes it")
-    }
-    return 'kept apart: turn this known gap into a check'
+  // A Claude each (ADEV-1378). Both tools ask for plain `claude`, as every existing loop does, and
+  // each gets its own person's. The built-in Claude is still one account for the whole deployment.
+  const claudeOf = async (who: Awaited<ReturnType<typeof signIn>>) =>
+    (await who.ok('POST', '/custom-agents/register', { kind: 'claude', listIds: [listId] })).agent as { id: string; name: string }
+  const claudes = { ada: { id: '', name: '' }, ben: { id: '', name: '' } }
+  await check('two people register a Claude each, with no address to choose', async () => {
+    claudes.ada = await claudeOf(people.ada)
+    claudes.ben = await claudeOf(people.ben)
+    return `${claudes.ada.name}, ${claudes.ben.name}`
+  })
+  await check("a task for one person's Claude is offered to that person's tool only", async () => {
+    const task = await readyTask(people.ada, "For Ada's Claude", claudes.ada.id)
+    if (!(await queueOf(people.ada, 'claude')).includes(task)) throw new Error("Ada's tool was not offered it")
+    if ((await queueOf(people.ben, 'claude')).includes(task)) throw new Error("Ben's tool was offered it")
+    const stolen = await people.ben.send('POST', `/tasks/${task}/claim`, { action: 'claim', agentMailbox: 'claude' })
+    if (stolen.status < 400) throw new Error(`Ben's tool got ${stolen.body.outcome}`)
+    const claimed = await people.ada.ok('POST', `/tasks/${task}/claim`, { action: 'claim', agentMailbox: 'claude' })
+    same('outcome', claimed.outcome, 'claimed')
+    same('assignee', claimed.task.assigneeId, claudes.ada.id)
+  })
+  await check('the picker says whose each Claude is, and who may give it work', async () => {
+    const { users } = await people.ben.ok('GET', `/users/search?listIds=${listId}&includeAIAgents=true`)
+    const agentOf = (id: string) => (users as Json[]).find(u => u.id === id)?.agent
+    same("Ada's Claude, for Ben", agentOf(claudes.ada.id)?.canAssign, false)
+    same("Ben's Claude, for Ben", agentOf(claudes.ben.id)?.canAssign, true)
+    same('code', (await give(people.ben, claudes.ada.id)).body.code, 'AGENT_OWNER_ONLY')
+    // Both people's first name is Drill, so on a list they share the picker has to say more than that.
+    const ownerIn = (id: string) => agentOf(id)?.name?.owner as string | undefined
+    same("whose Ada's Claude is", ownerIn(claudes.ada.id), person(state, 'ada').name)
+    same("whose Ben's Claude is", ownerIn(claudes.ben.id), person(state, 'ben').name)
   })
 
   // Last, because it takes Ben off the list.
   await check("a person's agent goes with them when they are taken off the list", async () => {
-    const left = await readyTask(people.ada, "For Ben's agent, then Ben leaves", keys.ben.id)
+    // Ben gives it, because on a fresh install his agent takes work from him alone (ADEV-1378).
+    const left = await readyTask(people.ben, "For Ben's agent, then Ben leaves", keys.ben.id)
     if (!(await queueOf(bots.ben, keys.ben.email)).includes(left)) throw new Error("Ben's agent was not offered it to begin with")
     await people.ada.ok('DELETE', `/lists/${listId}/members/${person(state, 'ben').id}`)
     same("the length of Ben's agent's queue", (await queueOf(bots.ben, keys.ben.email)).length, 0)
