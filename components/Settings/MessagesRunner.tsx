@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
 import { apiGet, apiPut } from '@/lib/api'
 import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
+import { BRAND } from '@/lib/brand/config'
 import { useTranslations } from '@/lib/i18n/client'
 import type { ChatComputerStatus } from '@/types/chat'
 
@@ -29,13 +30,26 @@ export function MessagesRunner({ children }: { children: ReactNode }) {
   const { t } = useTranslations()
   const [mode, setMode] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [byService, setByService] = useState(false)
 
   useEffect(() => {
     apiGet('/api/v1/users/me/agent-modes')
       .then(response => response.json())
-      .then(data => setMode(data.modes?.[AGENT_MAILBOXES.astrid] ?? null))
+      .then(data => {
+        setMode(data.modes?.[AGENT_MAILBOXES.astrid] ?? null)
+        setByService(data.messagesAnsweredBy === 'service')
+      })
       .catch(() => {})
   }, [])
+
+  if (byService) {
+    // The organization's own service answers for everyone (ADEV-1377): a model picked here would do nothing.
+    return (
+      <p className="text-xs theme-text-muted" data-testid="messages-service-note">
+        {t('chat.messagesService.note', { agent: BRAND.agentIdentityName })}
+      </p>
+    )
+  }
 
   if (mode === null) return <>{children}</>
 

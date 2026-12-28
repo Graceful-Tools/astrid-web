@@ -2964,6 +2964,11 @@
       "connected": "Connecté. Votre ordinateur répond aux messages.",
       "notSeen": "Votre ordinateur ne s'est pas manifesté. Vérifiez que la commande tourne, puis testez à nouveau."
     },
+    "messagesService": {
+      "waiting": "En attente de {agent}…",
+      "offline": "{agent} ne répond pas pour le moment. Votre message attendra son retour.",
+      "note": "Votre organisation gère {agent} ici pour tout le monde : vous n'avez rien à configurer."
+    },
     "inputPlaceholder": "Message à la liste...",
     "empty": "Aucun message pour le moment",
     "emptyHint": "Lancez une conversation ou mentionnez un agent IA avec @",
@@ -3045,6 +3050,8 @@
         "credentialRef": "Référence d’identifiants",
         "billingAccountRef": "Référence du payeur"
       },
+      "answersMessages": "Répond aux messages de tout le monde",
+      "answersMessagesHint": "Agit pour chaque personne qui écrit, un message à la fois. Les tableaux peuvent rester vides.",
       "commaHint": "Séparez plusieurs valeurs par des virgules. Les références sont des ID d’enregistrements conservés ailleurs, jamais un secret."
     }
   },
@@ -3127,6 +3134,7 @@
     "comments_write": "Créer des commentaires",
     "comments_delete": "Supprimer des commentaires",
     "chat_read": "Lire les messages du chat",
+    "messages_answer": "Répondre aux messages de tout le monde, en tant que service approuvé",
     "chat_write": "Envoyer des messages dans le chat",
     "user_read": "Lire le profil et les réglages de l’utilisateur",
     "user_write": "Modifier les réglages de l’utilisateur",

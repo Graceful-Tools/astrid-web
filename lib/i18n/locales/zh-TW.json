@@ -2964,6 +2964,11 @@
       "connected": "已連線。你的電腦會回覆訊息。",
       "notSeen": "你的電腦尚未回應。請確認指令正在執行，然後再次測試。"
     },
+    "messagesService": {
+      "waiting": "正在等待 {agent}…",
+      "offline": "{agent} 目前無法回覆。你的訊息會一直等候，直到可以回覆。",
+      "note": "你的組織在這裡為所有人執行 {agent}，你不需要進行任何設定。"
+    },
     "inputPlaceholder": "傳訊息給列表...",
     "empty": "尚無訊息",
     "emptyHint": "開始對話，或 @提及 AI 代理",
@@ -3045,6 +3050,8 @@
         "credentialRef": "憑證參照",
         "billingAccountRef": "付款方參照"
       },
+      "answersMessages": "為所有人回覆訊息",
+      "answersMessagesHint": "代表每位傳訊息的人行事，每次處理一則訊息。看板可以留空。",
       "commaHint": "多個值請以逗號分隔。參照是存放在別處的紀錄 ID，絕不是密鑰。"
     }
   },
@@ -3127,6 +3134,7 @@
     "comments_write": "發表留言",
     "comments_delete": "刪除留言",
     "chat_read": "讀取聊天訊息",
+    "messages_answer": "以獲准服務的身分，為所有人回覆訊息",
     "chat_write": "傳送聊天訊息",
     "user_read": "讀取使用者個人資料與設定",
     "user_write": "更新使用者設定",

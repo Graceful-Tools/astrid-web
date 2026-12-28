@@ -25,6 +25,8 @@
   "chat/computer/requests/[messageId]/route.ts": "all:chat:write",
   "chat/computer/route.ts": "all:chat:read,chat:write",
   "chat/messages/[id]/route.ts": "all:chat:read,chat:write",
+  "chat/service/requests/[messageId]/route.ts": "all:messages:answer",
+  "chat/service/route.ts": "all:messages:answer",
   "comments/[id]/route.ts": "all:comments:delete,comments:read,comments:write",
   "contacts/recommended/route.ts": "all:contacts:read",
   "contacts/route.ts": "all:contacts:read,contacts:write",

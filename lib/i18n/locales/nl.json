@@ -2964,6 +2964,11 @@
       "connected": "Verbonden. Je computer beantwoordt berichten.",
       "notSeen": "Je computer heeft zich niet gemeld. Controleer of de opdracht draait en test opnieuw."
     },
+    "messagesService": {
+      "waiting": "Wachten op {agent}…",
+      "offline": "{agent} antwoordt nu niet. Je bericht wacht tot het weer kan.",
+      "note": "Je organisatie beheert {agent} hier voor iedereen, dus je hoeft niets in te stellen."
+    },
     "inputPlaceholder": "Bericht aan lijst...",
     "empty": "Nog geen berichten",
     "emptyHint": "Begin een gesprek of @vermeld een AI-agent",
@@ -3045,6 +3050,8 @@
         "credentialRef": "Referentie inloggegevens",
         "billingAccountRef": "Referentie betaler"
       },
+      "answersMessages": "Beantwoordt berichten voor iedereen",
+      "answersMessagesHint": "Handelt namens elke persoon die schrijft, één bericht tegelijk. Borden mogen leeg blijven.",
       "commaHint": "Scheid meerdere waarden met komma’s. Referenties zijn ID’s van gegevens die elders worden bewaard, nooit een geheim."
     }
   },
@@ -3127,6 +3134,7 @@
     "comments_write": "Opmerkingen plaatsen",
     "comments_delete": "Opmerkingen verwijderen",
     "chat_read": "Chatberichten lezen",
+    "messages_answer": "Berichten voor iedereen beantwoorden, als goedgekeurde dienst",
     "chat_write": "Chatberichten versturen",
     "user_read": "Gebruikersprofiel en instellingen lezen",
     "user_write": "Gebruikersinstellingen bijwerken",

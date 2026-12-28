@@ -20,6 +20,7 @@ import { ASTRID_EMAIL } from '@/lib/astrid-agent'
 import { AIAssistantSettingsSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
 import { ON_DEVICE_MODEL_IDS } from '@/lib/ai/agent-config'
 import { ownComputerAnswers } from '@/lib/messages-choice'
+import { messagesServiceBindingId } from '@/lib/messages-service-setting'
 
 type RouteContext = { params: Promise<{ channelId: string }> }
 
@@ -31,6 +32,11 @@ export const POST = withAuth<RouteContext>(
 
     if (!content || typeof content !== 'string') {
       return NextResponse.json({ error: 'content is required' }, { status: 400 })
+    }
+
+    // One approved service answers for everyone here, whatever this person's settings say (ADEV-1377).
+    if (messagesServiceBindingId()) {
+      return NextResponse.json({ error: `${BRAND.agentIdentityName} is answered by your organization` }, { status: 409 })
     }
 
     // Verify user has on-device model selected

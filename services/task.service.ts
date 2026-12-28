@@ -755,7 +755,7 @@ export type UpdateTaskResult =
  */
 export async function updateTaskWithSideEffects(args: {
   taskId: string
-  actorId: string
+  actorId: string; accessUserId?: string // whose access decides, when the actor signs for a person (ADEV-1377)
   actorName?: string
   /** Distinguishes agent traffic in the activity history. */
   actorType?: 'user' | 'agent'
@@ -795,7 +795,7 @@ export async function updateTaskWithSideEffects(args: {
 }): Promise<UpdateTaskResult> {
   const {
     taskId,
-    actorId,
+    actorId, accessUserId = args.actorId,
     actorName,
     actorType = 'user',
     platform,
@@ -864,7 +864,7 @@ export async function updateTaskWithSideEffects(args: {
         return { ok: false, status: 400, error: `Invalid list IDs: ${missing.join(', ')}` }
       }
 
-      const refusing = listRefusingTask(lists, actorId)
+      const refusing = listRefusingTask(lists, accessUserId)
       if (refusing) {
         return { ok: false, status: 403, error: `You don't have permission to add tasks to list: ${refusing.name}` }
       }
@@ -899,7 +899,7 @@ export async function updateTaskWithSideEffects(args: {
     // One decision for one assignee or several (AWTD-1190).
     const authorized = await authorizeAssigneeWrite({
       intent,
-      actorId,
+      actorId: accessUserId,
       task: existingTask,
       targetListIds: validatedListIds ?? currentListIds,
       requireListMembership: requireAssigneeListMembership === true,
@@ -1030,7 +1030,7 @@ export async function updateTaskWithSideEffects(args: {
     data,
     requestedCompleted,
     request: { keepAssignee: intent.keepAssignee, waitOnTaskId: intent.waitOnTaskId },
-    actorId,
+    actorId: accessUserId,
     platform,
     surface: actorType === 'agent' ? 'update:agent' : 'update',
   })

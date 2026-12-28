@@ -16,6 +16,7 @@ import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { normalizeStoredAgentMailbox, type ConsentAgentMailbox } from './agent-consent'
 import { scopesForReissue } from './scope-narrowing'
+import { MESSAGES_SERVICE_SCOPE } from '@/lib/messages-service-access'
 
 const log = createLogger('oauth.oauth-token-manager')
 
@@ -268,7 +269,9 @@ function shouldRecordClientUse(clientId: string, now = Date.now()): boolean {
  * Validate an access token and return token info
  */
 export async function validateAccessToken(
-  token: string
+  token: string,
+  /** Only a caller that then holds the token to the service's own routes may pass this (ADEV-1377). */
+  { allowMessagesService = false }: { allowMessagesService?: boolean } = {},
 ): Promise<{
   userId: string
   clientId: string
@@ -334,6 +337,8 @@ export async function validateAccessToken(
     }
     return null
   }
+
+  if (oauthToken.scopes.includes(MESSAGES_SERVICE_SCOPE) && !allowMessagesService) return null
 
   log.debug({ userId: oauthToken.userId }, '[OAuth] Token validated successfully for user')
 

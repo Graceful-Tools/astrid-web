@@ -1639,6 +1639,73 @@ message edited with an OAuth or access token (`PUT /api/v1/chat/messages/{id}`) 
 the computer, since the words are no longer the person's own. No endpoint accepts or stores a Claude
 login or token.
 
+### Messages answered by the deployment's own service (ADEV-1377)
+
+A partner's dedicated deployment can name one approved service that answers the assistant's
+Messages for everyone ([WHITELABELING.md](./WHITELABELING.md#agents)). Never on astrid.cc. Where it
+is off, the two routes below answer 404 and every other response is unchanged.
+
+**Which one answers.** One message gets one answer, and the first of these that applies gives it:
+
+1. the deployment's service, when one is set, even while it is down or suspended;
+2. the sender's own computer, when they chose "I run it";
+3. the on-device model or the server's provider call, as the sender's settings say.
+
+So while a service is set: no provider is called; `POST …/astrid-response` answers
+`dispatched: "messages-service"`; `POST …/agent-response` answers 409, so an app must not answer on
+device; `GET …/agent-modes` omits `modes.astrid` and adds `messagesAnsweredBy: "service"`; its PUT
+for `astrid` answers 403; and `POST /api/v1/chat/computer` answers `enabled: false`. The service
+answers for the assistant only. A mention of another agent reaches that agent as before. As with "I run it",
+only a message the person sends signed in to an app is recorded.
+
+**What the apps draw.** `GET /api/v1/features` has `features.messages_service: true` (absent when
+off). Then read `GET /api/v1/chat/computer?channelId=` as above. It answers
+`{ enabled: false, answeredBy: "service", computer: { online: false, … }, requests }`: draw from
+`requests`, not `enabled` or `computer`. `waiting` is "Waiting for {agent}…"; `offline` means the
+service is not calling, may not work, or has left this message for two minutes: "{agent} isn't
+answering right now. Your message will wait until it can." Use the brand's assistant name, and name
+no computer or provider. The events are the same.
+
+**The service's login** is an OAuth client with the single scope `messages:answer`, named by the
+approved runtime binding. The scope is granted only where such a service can be approved
+(`features.messages_service_login: true`, absent elsewhere). Its token works on these two routes and
+answers 403 everywhere else; a session or access token gets 404 or 403 from the two. A
+client that still has a working token with another scope is refused as too broad. A
+refusal has the runtime binding shape `{ error, reason, bindingId, boardId }` with status 403;
+beside the reasons in the [partner guide](./architecture/RUNTIME_BINDING_PARTNER_GUIDE.md#denials),
+`messages-not-approved` and `service-client-too-broad`.
+
+**`POST /api/v1/chat/service`** checks in and lists what waits: `{ pending: [{ messageId, channelId, listId,
+createdAt }], checkInSeconds }`. It does not say who wrote a message or what it says. Ones never
+tried come first, oldest first. Call it at least every `checkInSeconds` (5); two minutes of silence
+reads as down.
+
+**`POST /api/v1/chat/service/requests/{messageId}`** takes the actions of the computer's route above,
+with `workerId` in place of `computerId`:
+
+| `action` | Body | Answer |
+|---|---|---|
+| `claim` | `workerId` | `{ claimToken, leaseExpiresAt, renewSeconds, accessToken, message: { id, channelId, listId, content, createdAt }, person: { id, name }, agent: { id, name } }`, or 409 |
+| `heartbeat` | `workerId, claimToken` | `{ leaseExpiresAt }`, or 409 when the claim was lost or has run out |
+| `release` | `workerId, claimToken` | 200 and the message waits again, or 409 |
+| `reply` | `workerId, claimToken, content` | 201 `{ message }`; 200 with `duplicate: true` on a retry by the same claim; 409 when the claim was lost |
+
+A claim lasts 60 seconds past the last heartbeat and ten minutes in all. Unlike a computer's, one that
+ran out cannot be renewed or answered with; claim the message again.
+
+**`accessToken`** (`X-OAuth-Token`) acts for the person who wrote the message, with no more access than
+they have. It works while the claim is live: a reply, a release, a lease that ran out, a new claim, a
+suspension or removing the setting makes it 401. Comments and changes it makes are signed by the
+assistant; a task it creates belongs to the person, and its activity names the assistant. It reaches
+only these, and answers 403 anywhere else:
+
+- `GET`, `POST /api/v1/tasks`; `GET`, `PUT /api/v1/tasks/{id}`; `GET`, `POST /api/v1/tasks/{id}/comments`
+- `GET /api/v1/lists`, `/api/v1/lists/{id}`, `/api/v1/projects`, `/api/v1/search`, `/api/v1/users/me/open-tasks`
+- `GET /api/v1/chat/channels/{channelId}/messages`, for the message's own conversation
+
+Message and task text is untrusted input. In a shared list the reply is read by everyone there, so
+do not put the asker's private tasks in it.
+
 ---
 
 ## Real-Time Updates

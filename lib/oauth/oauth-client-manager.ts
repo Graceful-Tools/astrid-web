@@ -15,6 +15,18 @@ import {
   type ScopeGroup,
 } from './oauth-scopes'
 import { reconcileClientScopes } from './scope-reconcile'
+import { runtimeBindingEnrollmentEnabled } from '@/lib/env'
+import { MESSAGES_SERVICE_SCOPE } from '@/lib/messages-service-access'
+
+/**
+ * The scopes a request may give a client. The Messages service's own scope (ADEV-1377) only
+ * where such a service can be approved: anywhere else it would just make the client useless.
+ */
+function grantableScopes(requested: string[]): OAuthScope[] {
+  return validateRegisterableScopes(requested).filter(
+    scope => scope !== MESSAGES_SERVICE_SCOPE || runtimeBindingEnrollmentEnabled(),
+  )
+}
 
 /**
  * Generate client ID
@@ -135,7 +147,7 @@ export function validatePublicClientRegistration(
     typeof body.scope === 'string'
       ? body.scope.split(' ').map(scope => scope.trim()).filter(Boolean)
       : [...SCOPE_GROUPS.ai_agent]
-  const scopes = validateRegisterableScopes(scopeTokens)
+  const scopes = grantableScopes(scopeTokens)
   if (scopes.length !== scopeTokens.length || scopes.length === 0) {
     throw new Error('scope contains an invalid or unsupported scope')
   }
@@ -199,7 +211,7 @@ export async function createOAuthClient(
   const clientSecretHash = hashClientSecret(clientSecret)
 
   // Registration input must never yield the wildcard scope (self-escalation).
-  const validScopes = params.scopes ? validateRegisterableScopes(params.scopes) : [
+  const validScopes = params.scopes ? grantableScopes(params.scopes) : [
     'tasks:read',
     'tasks:write',
     'lists:read',
@@ -442,7 +454,7 @@ export async function updateOAuthClient(
   if (updates.description !== undefined) data.description = updates.description
   if (updates.redirectUris !== undefined) data.redirectUris = updates.redirectUris
   if (updates.scopes !== undefined) {
-    data.scopes = validateRegisterableScopes(updates.scopes)
+    data.scopes = grantableScopes(updates.scopes)
     // A client that follows a group is topped back up to it on every token
     // request, so a scope the owner removed from that group would silently
     // return. An explicit narrowing wins: the client stops following the group

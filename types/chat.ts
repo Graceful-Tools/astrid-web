@@ -47,6 +47,8 @@ export type ChatComputerRequestState = 'waiting' | 'working' | 'offline'
 export interface ChatComputerStatus {
   /** The person chose "I run it" for Messages. */
   enabled: boolean
+  /** Set when the deployment's own service answers everyone's Messages (ADEV-1377). */
+  answeredBy?: 'service'
   computer: { online: boolean; lastSeenAt: string | null; name: string | null }
   requests: Array<{
     messageId: string

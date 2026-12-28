@@ -50,6 +50,8 @@ export interface RuntimeBindingConfig {
   maxConcurrentRuns: number
   billingSource: string
   billingAccountRef: string | null
+  /** May answer Messages for everyone on the deployment (ADEV-1377). */
+  answersMessages?: boolean
 }
 
 export const CONFIG_FIELDS = [
@@ -66,6 +68,7 @@ export const CONFIG_FIELDS = [
   'maxConcurrentRuns',
   'billingSource',
   'billingAccountRef',
+  'answersMessages',
 ] as const satisfies ReadonlyArray<keyof RuntimeBindingConfig>
 
 type ConfigField = (typeof CONFIG_FIELDS)[number]
@@ -77,6 +80,7 @@ const isSetField = (field: ConfigField): field is SetField => (SET_FIELDS as rea
 export function configOf(row: RuntimeBindingConfig): RuntimeBindingConfig {
   const out = {} as Record<ConfigField, unknown>
   for (const field of CONFIG_FIELDS) out[field] = row[field]
+  out.answersMessages = row.answersMessages ?? false
   return out as unknown as RuntimeBindingConfig
 }
 
@@ -123,6 +127,7 @@ const configShape = {
   maxConcurrentRuns: z.number().int().positive().max(100),
   billingSource: z.enum(BILLING_SOURCES),
   billingAccountRef: optionalReference,
+  answersMessages: z.boolean().optional(),
 }
 
 const createSchema = z
@@ -176,7 +181,7 @@ export function parseUpdateInput(raw: unknown): Parsed<Partial<RuntimeBindingCon
  * a board for another broadens; the new board was never approved). Every other
  * field broadens on any change: a different runtime, transport, endpoint,
  * credential, custodian or payer is a different agreement, not a smaller one.
- * Concurrency broadens only upward.
+ * Concurrency broadens only upward, and answering Messages only when turned on.
  */
 export function classifyBindingChange(
   prev: RuntimeBindingConfig,
@@ -195,6 +200,9 @@ export function classifyBindingChange(
     } else if (field === 'maxConcurrentRuns') {
       if (prev.maxConcurrentRuns !== next.maxConcurrentRuns) changed.push(field)
       if (next.maxConcurrentRuns > prev.maxConcurrentRuns) broadened.push(field)
+    } else if (field === 'answersMessages') {
+      if (!!prev.answersMessages !== !!next.answersMessages) changed.push(field)
+      if (!prev.answersMessages && next.answersMessages) broadened.push(field)
     } else if ((prev[field] ?? null) !== (next[field] ?? null)) {
       changed.push(field)
       broadened.push(field)
@@ -230,7 +238,8 @@ export function pilotConfigurationProblems(config: RuntimeBindingConfig): PilotP
   if (config.billingSource !== PILOT_BILLING_SOURCE) problems.push('payer-not-business')
   if (!config.billingAccountRef?.trim()) problems.push('payer-missing')
   if (config.allowedAgentIds.length === 0) problems.push('agents-empty')
-  if (config.allowedBoardIds.length === 0) problems.push('boards-empty')
+  // A service that only answers Messages works no board.
+  if (config.allowedBoardIds.length === 0 && !config.answersMessages) problems.push('boards-empty')
   return problems
 }
 
@@ -240,6 +249,8 @@ export function pilotConfigurationProblems(config: RuntimeBindingConfig): PilotP
 export function snapshotOf(config: RuntimeBindingConfig): Record<string, unknown> {
   const out: Record<string, unknown> = {}
   for (const field of CONFIG_FIELDS) {
+    // Left out when off, so a revision snapshotted before the field existed still matches.
+    if (field === 'answersMessages' && !config.answersMessages) continue
     const value = config[field]
     out[field] = isSetField(field) ? [...(value as string[])].sort() : value ?? null
   }

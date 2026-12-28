@@ -183,6 +183,10 @@ export function withAuth<TContext = unknown>(
       if (err instanceof UnauthorizedError) {
         return NextResponse.json({ error: 'Unauthorized', message: err.message }, { status: 401 })
       }
+      // A Messages service token outside the routes it may use (ADEV-1377).
+      if (err instanceof ForbiddenError) {
+        return NextResponse.json({ error: 'Forbidden', message: err.message }, { status: 403 })
+      }
       log.error({ err }, 'Authentication threw unexpected error')
       return NextResponse.json({ error: 'Authentication error' }, { status: 500 })
     }

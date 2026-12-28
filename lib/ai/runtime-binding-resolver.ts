@@ -71,7 +71,7 @@ export type RuntimeBindingRecord = Pick<
   | 'state'
   | 'approvedBy'
   | 'approvedRevision'
->
+> & { answersMessages?: boolean }
 
 export const BINDING_SELECT = {
   id: true,
@@ -90,6 +90,7 @@ export const BINDING_SELECT = {
   state: true,
   approvedBy: true,
   approvedRevision: true,
+  answersMessages: true,
 } as const satisfies Record<keyof RuntimeBindingRecord, true>
 
 export type RuntimeBindingDenialReason =
@@ -111,6 +112,9 @@ export type RuntimeBindingDenialReason =
   | 'board-conflict'
   | 'principal-not-runtime'
   | 'capacity-exhausted'
+  // Raised for the service that answers Messages (ADEV-1377).
+  | 'messages-not-approved'
+  | 'service-client-too-broad'
 
 /** Operator-facing explanations. Server diagnostics, not UI copy. */
 const DENIAL_MESSAGES: Record<RuntimeBindingDenialReason, string> = {
@@ -130,6 +134,8 @@ const DENIAL_MESSAGES: Record<RuntimeBindingDenialReason, string> = {
   'board-conflict': 'This task sits on boards that do not agree on one runtime binding, so no runtime was chosen.',
   'principal-not-runtime': 'Only the runtime enrolled in this board\'s runtime binding may take its work.',
   'capacity-exhausted': 'The runtime binding is already running as many tasks as it allows.',
+  'messages-not-approved': 'This runtime binding is not approved to answer Messages.',
+  'service-client-too-broad': 'The service\'s OAuth client must hold the messages:answer scope and no other.',
 }
 
 export interface RuntimeBindingPlan {
@@ -229,6 +235,29 @@ export function evaluateRuntimeBinding(
   boardId: string,
   agentEmail: string | null | undefined,
 ): Exclude<AgentRuntimeResolution, { kind: 'legacy' }> {
+  return evaluateBinding(binding, boardId, agentEmail, () =>
+    binding.allowedBoardIds.includes(boardId) ? null : 'board-not-enrolled',
+  )
+}
+
+/**
+ * May this binding's service answer Messages as this agent (ADEV-1377)? The same
+ * approval, credential and payer checks as board work, with the Messages approval
+ * in place of a board's enrollment. The plan's `boardId` is empty.
+ */
+export function evaluateMessagesBinding(
+  binding: RuntimeBindingRecord,
+  agentEmail: string,
+): Exclude<AgentRuntimeResolution, { kind: 'legacy' }> {
+  return evaluateBinding(binding, '', agentEmail, () => (binding.answersMessages ? null : 'messages-not-approved'))
+}
+
+function evaluateBinding(
+  binding: RuntimeBindingRecord,
+  boardId: string,
+  agentEmail: string | null | undefined,
+  surfaceProblem: () => RuntimeBindingDenialReason | null,
+): Exclude<AgentRuntimeResolution, { kind: 'legacy' }> {
   const fail = (reason: RuntimeBindingDenialReason) => deny(binding.id, boardId, reason)
   const mailbox = agentMailboxFromEmail(agentEmail)
   const email = agentEmail?.trim().toLowerCase()
@@ -238,7 +267,8 @@ export function evaluateRuntimeBinding(
     return fail('revision-unapproved')
   }
   if (binding.managementScope !== PILOT_SCOPE) return fail('scope-not-business')
-  if (!binding.allowedBoardIds.includes(boardId)) return fail('board-not-enrolled')
+  const problem = surfaceProblem()
+  if (problem) return fail(problem)
   if (!mailbox || !binding.allowedAgentIds.some(id => id === mailbox || id.toLowerCase() === email)) {
     return fail('agent-not-allowed')
   }

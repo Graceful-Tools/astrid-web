@@ -2964,6 +2964,11 @@
       "connected": "Connected. Your computer answers Messages.",
       "notSeen": "Your computer hasn't checked in. Make sure the command is running, then test again."
     },
+    "messagesService": {
+      "waiting": "Waiting for {agent}…",
+      "offline": "{agent} isn't answering right now. Your message will wait until it can.",
+      "note": "Your organization runs {agent} here for everyone, so there's nothing to set up."
+    },
     "inputPlaceholder": "Message list...",
     "empty": "No messages yet",
     "emptyHint": "Start a conversation or @mention an AI agent",
@@ -3045,6 +3050,8 @@
         "credentialRef": "Credential reference",
         "billingAccountRef": "Payer reference"
       },
+      "answersMessages": "Answers Messages for everyone",
+      "answersMessagesHint": "It acts for each person who writes, one message at a time. Boards can stay empty.",
       "commaHint": "Separate several with commas. References are IDs of records kept elsewhere, never a secret."
     }
   },
@@ -3127,6 +3134,7 @@
     "comments_write": "Create comments",
     "comments_delete": "Delete comments",
     "chat_read": "Read chat messages",
+    "messages_answer": "Answer Messages for everyone, as the approved service",
     "chat_write": "Send chat messages",
     "user_read": "Read user profile and settings",
     "user_write": "Update user settings",
