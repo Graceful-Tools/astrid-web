@@ -10,7 +10,7 @@ export class ListImageClaimError extends Error {
 
 export type ListUpdateClient = Pick<
   Prisma.TransactionClient,
-  'taskList' | 'listMember' | 'task'
+  'taskList' | 'listMember' | 'task' | 'user' | 'comment'
 >
 export type ListDeleteClient = Pick<Prisma.TransactionClient, 'taskList'>
 export type ListCreateClient = Pick<Prisma.TransactionClient, 'taskList'>

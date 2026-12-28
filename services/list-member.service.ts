@@ -34,6 +34,7 @@ import type { SseEventType } from '@/lib/sse-event-types'
 import { recordDeletion } from '@/lib/deletion-log'
 import { getListMemberIds } from '@/lib/list-member-utils'
 import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
+import { announceDetachedAgents, DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 
 const log = createLogger('services.list-member')
 
@@ -231,7 +232,7 @@ export async function changeListMemberRole(args: {
 }
 
 /**
- * Remove a member.
+ * Remove a member, and with them the agents they registered (ADEV-1374).
  *
  * The audience is taken BEFORE the delete, so the person removed still hears
  * that they were — otherwise the one client that must react is the one client
@@ -246,12 +247,17 @@ export async function removeListMember(args: {
 
   // deleteMany for the same reason changeListMemberRole uses updateMany: the
   // count answers "did this membership exist" without throwing.
-  const result = await prisma.listMember.deleteMany({
-    where: { listId: list.id, userId: member.id },
-  })
-  if (result.count === 0) return false
+  const detached = await prisma.$transaction(async tx => {
+    const result = await tx.listMember.deleteMany({
+      where: { listId: list.id, userId: member.id },
+    })
+    if (result.count === 0) return null
+    return detachDepartedAgents(tx, { personIds: [member.id], listIds: [list.id] })
+  }, DETACH_TRANSACTION)
+  if (!detached) return false
 
   await announceListMemberRemoved({ list, member, actor })
+  await announceDetachedAgents(detached, actor)
   return true
 }
 

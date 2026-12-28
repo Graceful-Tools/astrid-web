@@ -21,6 +21,7 @@ import { getUserRoleInList } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 import type { V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import { announceListMemberRemoved } from '@/services/list-member.service'
+import { announceDetachedAgents, DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 
 const log = createLogger('list-ownership-transfer')
 
@@ -182,7 +183,7 @@ export async function transferListOwnership(args: {
     }
   }
 
-  await prisma.$transaction(async (tx) => {
+  const detached = await prisma.$transaction(async (tx) => {
     await tx.taskList.update({
       where: { id: listId },
       data: { ownerId: newOwnerId },
@@ -195,7 +196,10 @@ export async function transferListOwnership(args: {
     await tx.listMember.deleteMany({
       where: { listId, userId: { in: [newOwnerId, currentUserId] } },
     })
-  })
+
+    // The old owner's own agents leave with them (ADEV-1374).
+    return detachDepartedAgents(tx, { personIds: [currentUserId], listIds: [listId] })
+  }, DETACH_TRANSACTION)
 
   // Best-effort: the transfer is committed, so a cold cache must not be
   // reported to the caller as a failed transfer they should retry.
@@ -217,6 +221,7 @@ export async function transferListOwnership(args: {
   } catch (error) {
     log.error({ err: error, listId }, 'Failed to announce the old owner leaving after a transfer')
   }
+  await announceDetachedAgents(detached, { id: currentUserId })
 
   return { ok: true }
 }
