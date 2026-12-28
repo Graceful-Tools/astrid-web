@@ -135,8 +135,23 @@ export class SweepApi {
     return response.ok
   }
 
-  async comment(task: { id: string }, content: string): Promise<void> {
-    if (this.dryRun) return
+  /** Hand the task to a person, in the lane given, in one write (ADEV-1362). */
+  async handOver(task: { id: string }, to: { assigneeId: string; statusRole: string }): Promise<boolean> {
+    if (this.dryRun) return true
+    const response = await this.fetchImpl(`${this.apiBase}/api/v1/tasks/${task.id}`, {
+      method: "PUT",
+      headers: { ...this.auth, "Content-Type": "application/json" },
+      body: this.signed({ assigneeId: to.assigneeId, statusRole: to.statusRole }),
+    })
+    if (!response.ok) {
+      this.report(`  ⚠️ could not hand over ${task.id}: HTTP ${response.status}`)
+    }
+    return response.ok
+  }
+
+  /** Returns whether the server accepted the comment. */
+  async comment(task: { id: string }, content: string): Promise<boolean> {
+    if (this.dryRun) return true
     const response = await this.fetchImpl(`${this.apiBase}/api/v1/tasks/${task.id}/comments`, {
       method: "POST",
       headers: { ...this.auth, "Content-Type": "application/json" },
@@ -145,6 +160,7 @@ export class SweepApi {
     if (!response.ok) {
       this.report(`  ⚠️ could not comment on ${task.id}: HTTP ${response.status}`)
     }
+    return response.ok
   }
 
   async comments(task: { id: string }): Promise<Array<{
