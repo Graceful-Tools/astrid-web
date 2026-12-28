@@ -428,7 +428,8 @@ stdio server (`mcp/astrid-mcp-oauth`) remains for local clients.
 Once configured, AI assistants can use these tools:
 
 ### Task Management
-- `get_lists` - Get all accessible task lists
+- `get_my_tasks` - Your own open tasks across all lists: what is overdue or due today, then the rest, by priority
+- `get_lists` - Find lists by name. Returns id and name; `full: true` returns everything, including the description
 - `get_tasks` - Get tasks from a list (uses default list if not specified)
 - `get_task` - Get detailed information about a specific task
 - `create_task` - Create a new task

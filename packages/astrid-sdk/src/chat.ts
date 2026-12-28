@@ -107,6 +107,7 @@ type Outcome = 'answered' | 'gone' | 'released'
 /** Run Claude Code in the conversation's own session, or in a new one when that cannot be resumed. */
 async function askClaude(
   message: PendingChatMessage,
+  senderName: string | null | undefined,
   { permissions }: ChatOptions,
   { client, store, startClaude, env, log }: ChatDeps,
   stop: AbortSignal,
@@ -114,12 +115,15 @@ async function askClaude(
   const cwd = permissions.folder ?? store.workspace
   const input = message.listId ? `(Sent in the Astrid list with id ${message.listId}.)\n\n${message.content}` : message.content
 
+  // This computer is the sender's, so its clock and time zone are theirs.
+  const person = { name: senderName, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC', now: new Date() }
+
   const run = async (resume: string | null): Promise<ClaudeResult> => {
     const mcpConfig = store.writeMcpConfig(client.origin, await client.accessToken())
     let timedOut = false
     let timer: ReturnType<typeof setTimeout> | undefined
     try {
-      const claude = startClaude(claudeArgs({ mcpConfig, resume, permissions }), { cwd, env: claudeEnv(env), input })
+      const claude = startClaude(claudeArgs({ mcpConfig, resume, permissions, person }), { cwd, env: claudeEnv(env), input })
       const kill = () => claude.kill()
       timer = setTimeout(() => { timedOut = true; kill() }, RUN_LIMIT_MS)
       if (stop.aborted) kill()
@@ -145,6 +149,7 @@ async function askClaude(
 
 async function answer(
   message: PendingChatMessage,
+  senderName: string | null | undefined,
   failedBefore: number,
   options: ChatOptions,
   deps: ChatDeps,
@@ -172,7 +177,7 @@ async function answer(
   }
 
   try {
-    const result = await askClaude(message, options, deps, AbortSignal.any([signal, lost.signal]))
+    const result = await askClaude(message, senderName, options, deps, AbortSignal.any([signal, lost.signal]))
     if (lost.signal.aborted) return 'gone'
     if (signal.aborted) return await giveBack()
     if (!result.ok) {
@@ -217,7 +222,7 @@ export async function runChat(options: ChatOptions, deps: ChatDeps): Promise<voi
       let waitSeconds = DEFAULT_CHECK_IN_SECONDS
       let answered = false
       try {
-        const { enabled, pending, checkInSeconds } = await client.chatCheckIn(computer)
+        const { enabled, pending, checkInSeconds, person } = await client.chatCheckIn(computer)
         waitSeconds = checkInSeconds || DEFAULT_CHECK_IN_SECONDS
         if (enabled !== offered) {
           log(enabled ? 'CHAT: ready, waiting for messages' : 'CHAT: "I run it" is not chosen for Messages in Astrid settings, so nothing arrives here')
@@ -227,7 +232,7 @@ export async function runChat(options: ChatOptions, deps: ChatDeps): Promise<voi
           if (signal.aborted) break
           const earlier = givenBack.get(message.messageId)
           if (earlier && earlier.retryAt > Date.now()) continue
-          const outcome = await answer(message, earlier?.runs ?? 0, options, deps)
+          const outcome = await answer(message, person?.name, earlier?.runs ?? 0, options, deps)
           if (outcome === 'released') {
             givenBack.set(message.messageId, { runs: (earlier?.runs ?? 0) + 1, retryAt: Date.now() + RETRY_AFTER_MS })
           } else {

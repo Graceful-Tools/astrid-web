@@ -18,6 +18,7 @@ vi.mock('@/lib/prisma', () => ({
     chatMessage: { create: db.create, findMany: vi.fn().mockResolvedValue([]) },
     task: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(null) },
     taskList: { findUnique: vi.fn().mockResolvedValue(null) },
+    reminderSettings: { findUnique: vi.fn().mockResolvedValue(null) },
   },
 }))
 vi.mock('@/lib/api-key-cache', () => ({

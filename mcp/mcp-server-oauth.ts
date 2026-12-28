@@ -42,7 +42,8 @@ const log = createLogger("mcp.server-oauth")
 // in ./task-schemas. Re-exported so importers — including the parity test that
 // pins them against OAUTH_MCP_TOOLS — do not have to move with them.
 import type { Task, TaskList, Comment } from "./api-shapes"
-import { CreateTaskSchema, GetTasksSchema, UpdateTaskSchema } from "./task-schemas"
+import { findLists } from "../lib/lists/find-lists"
+import { CreateTaskSchema, GetListsSchema, GetTasksSchema, UpdateTaskSchema } from "./task-schemas"
 export { CreateTaskSchema, UpdateTaskSchema }
 
 const CreateCommentSchema = z.object({
@@ -175,7 +176,7 @@ export default class AstridMCPServerOAuth {
       try {
         switch (name) {
           case "get_lists":
-            return await this.getLists()
+            return await this.getLists(args)
           case "get_tasks":
             return await this.getTasks(args)
           case "get_agent_queue":
@@ -211,24 +212,12 @@ export default class AstridMCPServerOAuth {
     })
   }
 
-  private async getLists() {
+  /** Id and name unless `full`: whole, many lists are too large for a client to open (ADEV-1364). */
+  private async getLists(input: unknown) {
+    const args = GetListsSchema.parse(input ?? {})
     const data = await this.oauthClient.makeRequest<{ lists: TaskList[] }>("/api/v1/lists")
-
-    return {
-      content: [
-        {
-          type: "text",
-          text: JSON.stringify(
-            {
-              lists: data.lists,
-              defaultListId: this.defaultListId,
-            },
-            null,
-            2
-          ),
-        },
-      ],
-    }
+    const found = { ...findLists(data.lists, args), defaultListId: this.defaultListId }
+    return { content: [{ type: "text", text: toolJson(found, !args.full) }] }
   }
 
   /**

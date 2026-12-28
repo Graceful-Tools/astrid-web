@@ -13,8 +13,8 @@ type Env = Record<string, string | undefined>
 export type Exec = (command: string, args: string[]) => { code: number | null; stdout: string }
 
 export const CHAT_SERVICE_LABEL = 'cc.astrid.chat'
-/** The first version that starts at sign-in on Windows too; a plain @1 lets npx reuse an older copy it already has. */
-export const CHAT_PACKAGE = '@gracefultools/astrid-sdk@1.2'
+/** The first version that tells Claude Code who is asking and what day it is; a plain @1 lets npx reuse an older copy it already has. */
+export const CHAT_PACKAGE = '@gracefultools/astrid-sdk@1.3'
 const BOOTSTRAP_ATTEMPTS = 5
 
 export const systemExec: Exec = (command, args) => {
