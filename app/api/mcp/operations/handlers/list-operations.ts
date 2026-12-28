@@ -3,6 +3,7 @@
  */
 
 import { prisma } from "@/lib/prisma"
+import { refuseDefaultAssignee } from "@/lib/custom-agents/personal-agent"
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { broadcastToUsers } from "@/lib/sse-utils"
 import { getErrorMessage } from "@/lib/error-utils"
@@ -299,6 +300,11 @@ export async function updateList(accessToken: string, listId: string, updates: a
   if (!list || !(isMemberListUpdate(updates) || canEditListSettings(list as never, mcpToken.userId))) {
     throw new Error('List not found or insufficient permissions')
   }
+
+  const refused = await refuseDefaultAssignee({
+    listId, before: list.defaultAssigneeId, after: updates.defaultAssigneeId, actorId: mcpToken.userId,
+  })
+  if (refused) throw new Error(refused.error)
 
   // Handle isFavorite via per-user table
   if (updates.isFavorite !== undefined) {

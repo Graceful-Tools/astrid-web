@@ -6,6 +6,16 @@
     "photos": "Из фото",
     "file": "Прикрепить файл"
   },
+  "personalAgents": {
+    "name": "{agent} ({owner})",
+    "name_custom": "Агент ({owner})",
+    "name_no_owner": "Личный {agent}",
+    "name_custom_no_owner": "Личный агент",
+    "cannot_edit_list": "Вы не можете изменять задачи в этом списке",
+    "only_owner": "Давать работу этому агенту может только {owner}",
+    "only_owner_no_name": "Давать работу этому агенту может только его владелец",
+    "not_your_agent": "Можно добавить только своего агента"
+  },
   "navigation": {
     "myTasks": "Мои задачи",
     "today": "Сегодня",

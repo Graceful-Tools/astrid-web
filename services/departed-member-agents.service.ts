@@ -16,12 +16,12 @@ import { prisma } from '@/lib/prisma'
 import { TESTING_STATUS_ROLE } from '@/lib/board-presets'
 import {
   AGENT_SEAT_SELECT,
-  agentOwnerId,
   agentOwnerStillOnList,
-  CUSTOM_AGENT_WHERE,
+  agentsOwnedByWhere,
   SEAT_LIST_SELECT,
   type SeatList,
 } from '@/lib/custom-agents/agent-list-seats'
+import { personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { listVisibilityWhere } from '@/lib/list-permissions'
 import { assigneeIdsOf } from '@/lib/task-assignees'
 import { READY_STATUS_ROLE, WAITING_STATUS_ROLE } from '@/lib/task-status'
@@ -65,20 +65,17 @@ export async function detachDepartedAgents(
   if (personIds.length === 0 || listIds?.length === 0) return NO_DETACHED_AGENTS
   const onLists = listIds ? { listId: { in: listIds } } : {}
 
-  // The owner is recorded in the config text, so SQL narrows and the parsed value decides.
+  // SQL narrows and the parsed owner decides.
   const candidates = await tx.user.findMany({
-    where: {
-      ...CUSTOM_AGENT_WHERE,
-      listMemberships: { some: onLists },
-      OR: personIds.map(id => ({ aiAgentConfig: { contains: id } })),
-    },
+    where: { ...agentsOwnedByWhere(personIds), listMemberships: { some: onLists } },
     select: AGENT_SEAT_SELECT,
   })
   const people = new Set(personIds)
   const owned = new Map<string, { agent: SeatedAgent; ownerId: string }>()
-  for (const { aiAgentConfig, ...agent } of candidates) {
-    const ownerId = agentOwnerId({ aiAgentConfig })
-    if (ownerId && people.has(ownerId)) owned.set(agent.id, { agent, ownerId })
+  for (const candidate of candidates) {
+    const ownerId = personalAgentOwnerId(candidate)
+    const { id, name, email } = candidate
+    if (ownerId && people.has(ownerId)) owned.set(id, { agent: { id, name, email }, ownerId })
   }
   if (owned.size === 0) return NO_DETACHED_AGENTS
 
@@ -175,11 +172,10 @@ async function releaseAgentTasks(
 export async function deleteUserWithAgentSeats(userId: string): Promise<DetachedAgents> {
   return prisma.$transaction(async tx => {
     await tx.user.delete({ where: { id: userId } })
-    const agents = await tx.user.findMany({
-      where: { ...CUSTOM_AGENT_WHERE, aiAgentConfig: { contains: userId } },
-      select: AGENT_SEAT_SELECT,
-    })
-    const agentIds = agents.filter(agent => agentOwnerId(agent) === userId).map(agent => agent.id)
+    // The delete has just emptied their `agentOwnerId`; `registeredBy`, which registering always
+    // writes too, still names them.
+    const agents = await tx.user.findMany({ where: agentsOwnedByWhere([userId]), select: AGENT_SEAT_SELECT })
+    const agentIds = agents.filter(agent => personalAgentOwnerId(agent) === userId).map(agent => agent.id)
     if (agentIds.length > 0) {
       // Before the seats: a project role reaches the project's lists, and so the tasks on them.
       await tx.projectMember.deleteMany({

@@ -10,13 +10,14 @@ import {
 } from "@/services/list-member.service"
 import crypto from "crypto"
 import { resolveMCPActor } from "./shared"
+import { isCustomAgentEmail } from "@/lib/brand/agent-emails"
+import { agentMembership, agentRefusal, findPersonalAgent, personalAgentOwnerId } from "@/lib/custom-agents/personal-agent"
 import {
   canUserManageMembers,
   getUserRoleInList,
   hasExplicitListRole,
   PROJECT_ACCESS_INCLUDE,
 } from "@/lib/list-permissions"
-import { isCustomAgentRegisteredBy } from "@/lib/custom-agents/ownership"
 
 const NOT_ALLOWED = 'List not found or insufficient permissions (admin required)'
 
@@ -106,17 +107,18 @@ export async function addListMember(accessToken: string, listId: string, email: 
     throw new Error('Invalid role')
   }
 
+  // A personal agent is its owner's to add (ADEV-1378): any member who can edit may bring their
+  // own, as a member, and an admin may not add somebody else's. A non-admin gets one refusal for
+  // everything else, which does not say whether the address has an account.
+  const isAdmin = canUserManageMembers(caller, list as never)
+  const agentVerdict = isCustomAgentEmail(email) ? await agentMembership(email, listId, caller.id) : null
+  if (isAdmin && agentVerdict && !agentVerdict.allowed) throw new Error((await agentRefusal(agentVerdict)).error)
+  if (!isAdmin && !(agentVerdict?.allowed && memberRole === 'member')) throw new Error(NOT_ALLOWED)
+
   // Check if user already exists
   const existingUser = await prisma.user.findUnique({
     where: { email }
   })
-
-  // A member may bring their own agent, as a member (ADEV-1378). Everything else
-  // gets one refusal, which does not say whether the address has an account.
-  const addsOwnAgent = memberRole === 'member' && isCustomAgentRegisteredBy(existingUser, caller.id)
-  if (!addsOwnAgent && !canUserManageMembers(caller, list as never)) {
-    throw new Error(NOT_ALLOWED)
-  }
 
   if (existingUser) {
     // Check if user is the list owner
@@ -263,9 +265,11 @@ export async function removeListMember(accessToken: string, listId: string, memb
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
   const list = await loadListForMembers(listId)
-  // Anyone may leave; removing somebody else, or an invitation, takes an admin.
-  const isLeaving = !isInvitation && memberId === mcpToken.userId
-  if (!list || (!isLeaving && !canUserManageMembers({ id: mcpToken.userId }, list as never))) {
+  // Anyone may leave, or take their own agent off (ADEV-1378); removing somebody else, or an
+  // invitation, takes an admin.
+  const isRemovingOwn = async () => !isInvitation && !!memberId && (memberId === mcpToken.userId ||
+    personalAgentOwnerId(await findPersonalAgent({ id: memberId })) === mcpToken.userId)
+  if (!list || (!canUserManageMembers({ id: mcpToken.userId }, list as never) && !(await isRemovingOwn()))) {
     throw new Error(NOT_ALLOWED)
   }
 

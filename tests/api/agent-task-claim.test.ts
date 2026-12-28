@@ -20,6 +20,8 @@ vi.mock('@/lib/prisma', () => ({
       findUnique: vi.fn(),
       updateManyAndReturn: vi.fn(),
     },
+    // ADEV-1378: the caller has no agent of their own.
+    user: { findMany: vi.fn(async () => []) },
   },
 }))
 

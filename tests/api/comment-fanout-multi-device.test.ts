@@ -25,7 +25,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findUnique: vi.fn(), findFirst: vi.fn() },
     comment: { findUnique: vi.fn(), findFirst: vi.fn(), create: vi.fn(), delete: vi.fn() },
-    user: { findUnique: vi.fn() },
+    user: { findUnique: vi.fn(), findMany: vi.fn(async () => []) },
     secureFile: { findUnique: vi.fn(), update: vi.fn() },
   },
 }))

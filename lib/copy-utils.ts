@@ -4,6 +4,7 @@ import { createTasksInBulk, type BulkTaskInput } from "@/services/task-bulk-crea
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { getTaskCountInclude, getMultipleListTaskCounts } from "@/lib/task-count-utils"
 import { canAccessList } from "@/lib/list-member-utils"
+import { refuseOthersAgents } from "@/lib/custom-agents/personal-agent"
 import { getUserInstallationIds } from "@/lib/public-list-org-access"
 import { publicListOrgWhere, canSeePublicList } from "@/lib/public-list-org-scope"
 import type { TaskList, Task } from "@/types/task"
@@ -304,13 +305,16 @@ export async function copyListWithTasks(
         ? `${originalList.name} for ${options.newOwnerName}`
         : `Copy of ${originalList.name}`)
 
+    // Somebody else's personal agent is not carried onto the copier's list (ADEV-1378).
+    const keepsDefault = !(await refuseOthersAgents(options.newOwnerId, { ids: [originalList.defaultAssigneeId] }))
+
     const newListData: any = {
       name: newListName,
       description: originalList.description,
       color: originalList.color,
       privacy: "PRIVATE", // Copied lists are always private initially
       ownerId: options.newOwnerId,
-      defaultAssigneeId: options.preserveTaskAssignees ? originalList.defaultAssigneeId :
+      defaultAssigneeId: options.preserveTaskAssignees ? (keepsDefault ? originalList.defaultAssigneeId : 'unassigned') :
                          (options.assignToUser !== false ? options.newOwnerId : null),
       defaultPriority: originalList.defaultPriority,
       defaultRepeating: originalList.defaultRepeating,

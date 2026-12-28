@@ -279,7 +279,7 @@ export const POST = withAuth<RouteContext>(
 
     // AWTD-878. Shared with the v1 chat message route so the two rules cannot
     // drift — see lib/ai-agent-author.ts for the precedence and the why.
-    const author = await resolveAgentAuthor(auth, body.aiAgentId)
+    const author = await resolveAgentAuthor(auth, body.aiAgentId, taskId)
     if (!author.ok) {
       return NextResponse.json({ error: author.error }, { status: 400 })
     }

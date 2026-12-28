@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server"
 import { getUnifiedSession } from "@/lib/session-utils"
 import { prisma } from "@/lib/prisma"
 import crypto from "crypto"
+import { isCustomAgentEmail } from "@/lib/brand/agent-emails"
+import { agentMembership, agentRefusal, agentRefusalBody } from "@/lib/custom-agents/personal-agent"
 import { sendListInvitationEmail } from "@/lib/email"
 import { broadcastToUsers } from "@/lib/sse-utils"
 import {
@@ -216,8 +218,15 @@ export async function POST(
       return NextResponse.json({ error: "Invalid role" }, { status: 400 })
     }
 
-    // Check admin permissions
-    if (!(await isListAdmin(listId, session.user.id))) {
+    // Check admin permissions. A personal agent is its owner's to add (ADEV-1378): any member who
+    // can edit may bring their own, as a member, and an admin may not add somebody else's.
+    const isAdmin = await isListAdmin(listId, session.user.id)
+    const agentVerdict = isCustomAgentEmail(email) ? await agentMembership(email, listId, session.user.id) : null
+    if (isAdmin && agentVerdict && !agentVerdict.allowed) {
+      const refused = await agentRefusal(agentVerdict)
+      return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
+    }
+    if (!isAdmin && !(agentVerdict?.allowed && role === 'member')) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 })
     }
 

@@ -6,6 +6,16 @@
     "photos": "사진에서",
     "file": "파일 첨부"
   },
+  "personalAgents": {
+    "name": "{owner}의 {agent}",
+    "name_custom": "{owner}의 에이전트",
+    "name_no_owner": "개인 {agent}",
+    "name_custom_no_owner": "개인 에이전트",
+    "cannot_edit_list": "이 목록의 작업을 변경할 수 없습니다",
+    "only_owner": "이 에이전트에게 작업을 맡길 수 있는 사람: {owner}",
+    "only_owner_no_name": "소유자만 이 에이전트에게 작업을 맡길 수 있습니다",
+    "not_your_agent": "내 에이전트만 추가할 수 있습니다"
+  },
   "navigation": {
     "myTasks": "내 작업",
     "today": "오늘",

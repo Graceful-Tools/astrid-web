@@ -226,7 +226,8 @@ export function readyWakeReason(
 async function unassignedMailbox(list: WakeList, creatorId: string | null | undefined): Promise<string | null> {
   const routed = await routedAgentForList(list.id)
   if (!routed) return ANY_AGENT_MAILBOX
-  return pollingMailbox(agentEmail(routed), list, creatorId)
+  // A rule may name a personal agent by its whole address (ADEV-1378).
+  return pollingMailbox(routed.includes('@') ? routed : agentEmail(routed), list, creatorId)
 }
 
 /** Task create and update, and the Waiting rules' lane moves, call this after the write. Never throws. */

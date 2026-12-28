@@ -20,6 +20,7 @@
  *   someone who cannot open the task would reach nobody.
  */
 import { Prisma } from '@prisma/client'
+import { AGENT_MAILBOXES, agentEmail } from '@/lib/brand/agent-emails'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import {
@@ -41,6 +42,7 @@ import {
 import {
   defaultOrchestrationPolicy,
   parsePolicyOverride,
+  sameAgent,
   type MayAnswer,
   type MigrationKind,
   type OrchestrationAction,
@@ -210,6 +212,27 @@ async function storedFor(listId: string) {
   }
 }
 
+/**
+ * What a rule may call one personal agent (ADEV-1378): the part of its address before the `@`
+ * (`claude-3f9a1c72.oc`) or the whole address. `openclaw` is the name every custom agent shared
+ * before, and still means any of them.
+ */
+const ownNamesOf = (mailbox: string): string[] => (mailbox.endsWith('.oc') ? [mailbox, agentEmail(mailbox)] : [mailbox])
+
+/** The name `mailbox` goes by in these rules: its own when they use it, else the shared one. */
+function policyName(stored: { project: PolicyOverride | null; list: PolicyOverride | null }, mailbox: string): string {
+  if (!mailbox.endsWith('.oc')) return mailbox
+  const { assignTo, agents } = resolve(stored.project, stored.list).routing
+  const used = [assignTo, ...(agents ?? [])].filter((name): name is string => !!name)
+  return ownNamesOf(mailbox).find(own => used.some(name => sameAgent(name, own))) ?? AGENT_MAILBOXES.openclaw
+}
+
+/** Does this list send its unassigned Ready work to this very agent? */
+export async function routingNamesAgent(listId: string, mailbox: string): Promise<boolean> {
+  const routed = await routedAgentForList(listId)
+  return !!routed && ownNamesOf(mailbox).some(name => sameAgent(name, routed))
+}
+
 const ALLOW: RouteAnswer = { take: true, reason: 'anyAdmittedAgent' }
 
 /**
@@ -219,7 +242,7 @@ const ALLOW: RouteAnswer = { take: true, reason: 'anyAdmittedAgent' }
 export async function agentMayTakeUnassigned(listId: string, mailbox: string): Promise<RouteAnswer> {
   const stored = await storedFor(listId)
   if (!stored) return ALLOW
-  const answer = orchestrationRoute(stored, mailbox)
+  const answer = orchestrationRoute(stored, policyName(stored, mailbox))
   if (answer.ok) return answer.value
   log.error({ listId, message: answer.error.message }, 'Orchestration route did not resolve; allowing the default')
   return ALLOW
@@ -280,11 +303,12 @@ export async function listPolicyForAgent(listId: string, mailbox: string, viewer
     list: storedOverride(list.orchestrationPolicy, `list ${list.id}`),
   }
   const effective = resolve(stored.project, stored.list)
+  const name = policyName(stored, mailbox)
   const may = (action: OrchestrationAction, migration?: MigrationKind): MayAnswer => {
-    const answer = orchestrationMay(stored, mailbox, action, migration)
+    const answer = orchestrationMay(stored, name, action, migration)
     return answer.ok ? answer.value : { decision: 'never', mustAsk: false, reason: 'policy' }
   }
-  const route = orchestrationRoute(stored, mailbox)
+  const route = orchestrationRoute(stored, name)
   const escalate = orchestrationEscalate(stored, list.ownerId ?? '')
   return {
     listId: list.id,
@@ -311,7 +335,7 @@ export async function agentMayOnList(
   migration?: MigrationKind | null,
 ): Promise<MayAnswer & { notify: string[] }> {
   const stored = await storedFor(listId)
-  const answer = stored ? orchestrationMay(stored, mailbox, action, migration) : null
+  const answer = stored ? orchestrationMay(stored, policyName(stored, mailbox), action, migration) : null
   // Fails closed: an action the rules cannot answer needs a person, as the default says.
   const may: MayAnswer = answer?.ok ? answer.value : { decision: 'never', mustAsk: false, reason: 'policy' }
   const owner = await prisma.taskList.findUnique({ where: { id: listId }, select: { ownerId: true } })

@@ -3,10 +3,14 @@ import {
   DOING_STATUS_ROLE,
   READY_STATUS_ROLE,
 } from '@/lib/task-status'
-import { taskWriteAccessWhere } from '@/lib/api-auth-middleware'
+import { taskWriteAccessWhere, type AuthContext } from '@/lib/api-auth-middleware'
+import { agentLocalPart, personalClaimant } from '@/lib/custom-agents/agents-of-kind'
+import { isPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import {
   claimLeaseExpiry,
+  claimsOnBehalfOfAgent,
   claimWorkerAllows,
+  resolveAgentTaskClaimPrincipal,
   type AgentTaskClaimAction,
   type AgentTaskClaimPrincipal,
   type AgentTaskClaimResult,
@@ -306,6 +310,22 @@ export async function claimAgentTask(input: {
 }
 
 /**
+ * Which agent this request claims as. An agent's own credential acts as that agent, by its address
+ * or, for a personal agent, by its kind (ADEV-1378). A person's names the agent: `claude` is their
+ * own Claude when the task is that agent's, else the shared one.
+ */
+export async function resolveClaimPrincipal(auth: AuthContext, taskId: string, mailbox?: string): Promise<AgentTaskClaimPrincipal | null> {
+  const bound = resolveAgentTaskClaimPrincipal(auth, mailbox)
+  if (bound || !mailbox) return bound
+  const delegated = claimsOnBehalfOfAgent(auth)
+  const own = await personalClaimant({ userId: auth.agentUser?.id ?? auth.userId, mailbox, taskId })
+  if (own && (delegated || own.id === (auth.agentUser?.id ?? auth.userId))) {
+    return { agentId: own.id, agentEmail: own.email, agentMailbox: agentLocalPart(own) }
+  }
+  return delegated ? resolveDelegatedClaimPrincipal({ taskId, actorId: auth.userId, agentMailbox: mailbox }) : null
+}
+
+/**
  * The agent a person's credential claims for (AWTD-1688): a client-credentials
  * token, or any other token with no agent binding, names the agent with
  * `agentMailbox`. The named account must be an active agent of this brand, and
@@ -322,9 +342,11 @@ export async function resolveDelegatedClaimPrincipal(input: {
   if (!isBrandAgentEmail(email)) return null
   const agent = await prisma.user.findUnique({
     where: { email },
-    select: { id: true, email: true, isAIAgent: true, isActive: true },
+    select: { id: true, email: true, isAIAgent: true, isActive: true, aiAgentType: true, aiAgentConfig: true, agentOwnerId: true },
   })
   if (!agent?.isAIAgent || !agent.isActive || agent.email.toLowerCase() !== email) return null
+  // Giving a personal agent work is not running it: only its owner claims as it (ADEV-1378).
+  if (isPersonalAgent(agent) && personalAgentOwnerId(agent) !== input.actorId) return null
 
   const task = await prisma.task.findUnique({
     where: { id: input.taskId },

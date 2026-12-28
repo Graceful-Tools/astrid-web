@@ -13,6 +13,13 @@ import { canUserAssignAgentToTask, PROJECT_ACCESS_INCLUDE } from '@/lib/list-per
 import { taskBackendFor, GITHUB_PROJECT_BACKEND } from '@/lib/backends/resolve'
 import { assigneeIdsOf, nextAssigneeIds } from '@/lib/task-assignees'
 import { findNotConnectedAgentAssignees } from '@/lib/ai/assignable-agents'
+import {
+  PERSONAL_AGENT_SELECT,
+  findPersonalAgent,
+  isPersonalAgent,
+  refuseAgentWork,
+  type AgentRefusal,
+} from '@/lib/custom-agents/personal-agent'
 
 export const AGENT_NOT_CONNECTED = 'AGENT_NOT_CONNECTED'
 
@@ -41,9 +48,15 @@ export type AssigneeAuthorization =
    */
   | { ok: true; assigneeExists: boolean }
   | { ok: false; status: 400 | 403; error: string }
+  | AgentRefusal
 
 /**
  * May this actor put this assignee on this task?
+ *
+ * A PERSONAL AGENT HAS ITS OWN RULE (ADEV-1378). It runs on its owner's computer and plan, so its
+ * owner decides, list by list, and neither the task's creator nor a list admin gets an exception:
+ * astrid-core's `mayGiveWork`, asked through lib/custom-agents/personal-agent.ts. The two rules
+ * below are for people and for the shared built-in agents.
  *
  * TWO RULES, AND ONLY ONE OF THEM APPLIES TO A GIVEN ASSIGNEE (AWTD-887).
  *
@@ -85,15 +98,22 @@ export async function authorizeAssigneeChange(args: {
   targetListIds: string[]
   /** v1's rule. Legacy's assign-by-email path creates placeholder users who are members of nothing. */
   requireListMembership: boolean
+  /** The task is already theirs, and a client sent the whole task back. Only a personal agent's rule reads it. */
+  alreadyAssigned?: boolean
 }): Promise<AssigneeAuthorization> {
-  const { assigneeId, actorId, task, targetListIds, requireListMembership } = args
+  const { assigneeId, actorId, task, targetListIds, requireListMembership, alreadyAssigned } = args
 
   const assignee = await prisma.user.findUnique({
     where: { id: assigneeId },
-    select: { isAIAgent: true },
+    select: PERSONAL_AGENT_SELECT,
   })
 
   const assigneeExists = !!assignee
+
+  if (isPersonalAgent(assignee)) {
+    const refused = alreadyAssigned ? null : await refuseAgentWork(assignee!, actorId, targetListIds)
+    return refused ?? { ok: true, assigneeExists }
+  }
 
   // A person — or an id that matches no user at all, which must fall to the
   // people-rule's 400 rather than being waved through the agent path.
@@ -156,8 +176,9 @@ export async function authorizeAssigneeWrite(args: {
   task: { id: string; creatorId: string | null; assigneeId?: string | null; assigneeIds?: readonly string[] | null }
   targetListIds: string[]
   requireListMembership: boolean
-}): Promise<{ ok: true; assigneeIds: string[] } | { ok: false; status: 400 | 403; error: string } | NotConnectedRefusal> {
+}): Promise<{ ok: true; assigneeIds: string[] } | { ok: false; status: 400 | 403; error: string } | AgentRefusal | NotConnectedRefusal> {
   const { intent, actorId, task, targetListIds, requireListMembership } = args
+  const already = new Set(assigneeIdsOf(task))
 
   // Several assignees only where the backend has them: a GitHub board.
   // `assigneeId` alone replaces the first entry and keeps the rest (§9.5).
@@ -176,12 +197,12 @@ export async function authorizeAssigneeWrite(args: {
       task: { id: task.id, creatorId: task.creatorId },
       targetListIds,
       requireListMembership,
+      alreadyAssigned: already.has(assigneeId),
     })
     if (!authorized.ok) return authorized
   }
 
   // Agents the task already has are left alone, so a revoked connection never blocks other edits.
-  const already = new Set(assigneeIdsOf(task))
   const notConnected = await refuseNotConnected(actorId, [...toAuthorize].filter(id => !already.has(id)))
   if (notConnected) return notConnected
 
@@ -231,7 +252,7 @@ export async function authorizeNewTaskAssignee(args: {
   actorId: string
   targetListIds: string[]
   requireListMembership: boolean
-}): Promise<{ ok: true } | { ok: false; status: 400 | 403; error: string } | NotConnectedRefusal> {
+}): Promise<{ ok: true } | { ok: false; status: 400 | 403; error: string } | AgentRefusal | NotConnectedRefusal> {
   const { requested, resolved, actorId, targetListIds, requireListMembership } = args
 
   if (!resolved || resolved === actorId) return { ok: true }
@@ -266,6 +287,30 @@ export async function authorizeNewTaskAssignee(args: {
   }
 
   return { ok: true }
+}
+
+/**
+ * A list's default is a personal agent, and this person may not give it work (ADEV-1378). The task
+ * is theirs to create, so it is created with nobody on it rather than refused: the default was set
+ * for the people the agent does take work from.
+ */
+export async function defaultAssigneeFor(resolved: string | null, args: {
+  requested: string | null | undefined
+  actorId: string
+  targetListIds: string[]
+}): Promise<string | null> {
+  const { requested, actorId, targetListIds } = args
+  if (!resolved || requested !== undefined || resolved === actorId) return resolved
+  const agent = await findPersonalAgent({ id: resolved })
+  return agent && (await refuseAgentWork(agent, actorId, targetListIds)) ? null : resolved
+}
+
+/**
+ * Who a new task is given to: {@link resolveAssignee}'s answer, less a default the actor may not use.
+ */
+export async function settleNewTaskAssignee(args: Parameters<typeof resolveAssignee>[0]): Promise<string | null> {
+  const { requested, actorId, connectListIds } = args
+  return defaultAssigneeFor(resolveAssignee(args), { requested, actorId, targetListIds: connectListIds })
 }
 
 /**

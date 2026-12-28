@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { agentRefusalBody, refuseOthersAgents } from '@/lib/custom-agents/personal-agent'
 import { getMultipleListTaskCounts } from '@/lib/task-count-utils'
 import { resolveDefaultAssignees, pickDefaultAssignee } from '@/lib/default-assignee'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
@@ -300,6 +301,10 @@ export const POST = withAuth(
             )
       }
     }
+
+    // Only their own personal agents, as members or as the default assignee (ADEV-1378).
+    const refused = await refuseOthersAgents(auth.userId, { ids: [body.defaultAssigneeId, ...(body.memberIds ?? [])] })
+    if (refused) return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
 
     let list
     try {
