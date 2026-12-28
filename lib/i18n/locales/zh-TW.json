@@ -14,7 +14,19 @@
     "cannot_edit_list": "你無法更改此清單中的任務",
     "only_owner": "只有 {owner} 可以指派工作給此代理",
     "only_owner_no_name": "只有擁有者可以指派工作給此代理",
-    "not_your_agent": "你只能新增自己的代理"
+    "not_your_agent": "你只能新增自己的代理",
+    "work_from": {
+      "title": "誰可以指派工作給它",
+      "only_me": "僅自己",
+      "everyone_on_list": "此清單中的所有人"
+    },
+    "setup": {
+      "mine": "僅供我用",
+      "mine_hint": "以你的名字命名。除非你向某個清單開放，否則只有你能指派工作給它。",
+      "shared": "共用的 {agent}",
+      "shared_hint": "所有人共用一個 {agent}，身分為 {address}。",
+      "add_to_list": "要在清單中使用它，請在該清單設定的「成員」中新增。"
+    }
   },
   "navigation": {
     "myTasks": "我的任務",

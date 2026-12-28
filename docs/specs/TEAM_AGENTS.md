@@ -4,8 +4,11 @@ Status: **steps 1 to 3 of the order are built on the server**. Step 1 (ADEV-1374
 leaves a list with them. Steps 2 and 3 (ADEV-1378): owner, kind and name; who may give an agent work;
 members adding their own agent; `claude` finding the caller's own Claude first; routing rules naming
 one agent. Step 5 (ADEV-1380) is built too: an agent hands its task to another on the list. How to
-call it: `docs/API_CONTRACT.md` → *Personal agents*. The apps do not show it yet.
-The rest of *Proposal* is not built.
+call it: `docs/API_CONTRACT.md` → *Personal agents*. The web app shows personal agents
+(ADEV-1381): the picker names each agent for its owner and says why one cannot be given work,
+**I run it** offers "Just mine" in the Connect dialog, and a list's settings → Members holds the
+viewer's own agents with who may give them work. The other apps do not show them yet. The rest of
+*Proposal* is not built.
 
 The *Today* tables are the gap analysis (ADEV-1373, 2026-12-28), from before steps 2 and 3. They were
 measured on a running server with `scripts/white-label-drill.ts` or read from the code named beside

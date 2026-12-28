@@ -14,7 +14,19 @@
     "cannot_edit_list": "Non puoi modificare le attività di questo elenco",
     "only_owner": "Solo {owner} può assegnare lavoro a questo agente",
     "only_owner_no_name": "Solo il proprietario può assegnare lavoro a questo agente",
-    "not_your_agent": "Puoi aggiungere solo il tuo agente"
+    "not_your_agent": "Puoi aggiungere solo il tuo agente",
+    "work_from": {
+      "title": "Chi può assegnargli lavoro",
+      "only_me": "Solo io",
+      "everyone_on_list": "Tutti in questo elenco"
+    },
+    "setup": {
+      "mine": "Solo mio",
+      "mine_hint": "Porta il tuo nome. Solo tu gli assegni lavoro, a meno che tu non lo apra a un elenco.",
+      "shared": "{agent} condiviso",
+      "shared_hint": "Un solo {agent} per tutti, come {address}.",
+      "add_to_list": "Per usarlo in un elenco, aggiungilo nelle impostazioni di quell'elenco, in Membri."
+    }
   },
   "navigation": {
     "myTasks": "I miei compiti",
