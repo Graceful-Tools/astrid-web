@@ -8,7 +8,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const recordDeletion = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/prisma', () => ({
-  prisma: { listMember: { deleteMany: vi.fn() } },
+  prisma: {
+    // The member's own agents are looked up in the same transaction (ADEV-1374); none here.
+    async $transaction(run: (tx: unknown) => unknown) { return run(this) },
+    user: { findMany: async () => [] },
+    listMember: { deleteMany: vi.fn() },
+  },
 }))
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn(), sendEventToUser: vi.fn() }))
 vi.mock('@/lib/list-member-operations', () => ({

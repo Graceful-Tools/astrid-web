@@ -14,6 +14,7 @@ const projectFindUnique = vi.hoisted(() => vi.fn())
 const tx = vi.hoisted(() => ({
   taskList: { updateMany: vi.fn(), deleteMany: vi.fn(), delete: vi.fn() },
   project: { delete: vi.fn() },
+  user: { findMany: async () => [] },
 }))
 
 vi.mock('@/lib/api-auth-middleware', () => {
