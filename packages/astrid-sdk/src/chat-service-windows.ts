@@ -124,5 +124,8 @@ export function limitToThisUser(dir: string, env: Env, exec: Exec = systemExec):
   // By id, not name: a name can be shared by a local and a domain account.
   const user = /"(S-1-[\d-]+)"/.exec(exec(system(env, 'whoami.exe'), ['/user', '/fo', 'csv', '/nh']).stdout)?.[1]
   if (!user) return false
-  return exec(system(env, 'icacls.exe'), [dir, '/inheritance:r', '/grant:r', `*${user}:(OI)(CI)F`, '/Q']).code === 0
+  const icacls = (...args: string[]) => exec(system(env, 'icacls.exe'), [dir, ...args, '/Q']).code === 0
+  // Reset first. The second command removes inherited entries, but not those the folder has of its
+  // own, and Windows gives a new folder some for SYSTEM and Administrators (ADEV-1367).
+  return icacls('/reset') && icacls('/inheritance:r', '/grant:r', `*${user}:(OI)(CI)F`)
 }
