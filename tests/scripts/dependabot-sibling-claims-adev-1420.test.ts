@@ -2,7 +2,7 @@
  * ADEV-1420: a cloud worker's token pushes to astrid-web and astrid-core only, so a Dependabot
  * fix task for any other repo is not its work: not to claim, not to be woken for, not to be read.
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { claimNextReady, skipForThisRun, type ClaimCandidate } from '@/scripts/lib/claim-next'
 import { dependabotTaskTitle } from '@/scripts/lib/dependabot-landing'
 import { FLEET_WORKERS, eligibleReady } from '@/scripts/lib/fleet-heartbeat'
@@ -28,6 +28,8 @@ async function takenBy(run: { ephemeral: boolean; noCore?: boolean }): Promise<s
 }
 
 describe('ADEV-1420: Dependabot tasks for repos the cloud cannot push to', () => {
+  afterEach(() => vi.useRealTimers())
+
   it('a cloud claim skips astrid-windows and astrid-ios, and takes astrid-web and astrid-core', async () => {
     expect(await takenBy({ ephemeral: true })).toEqual(['astrid-web', 'astrid-core'])
   })
@@ -55,6 +57,8 @@ describe('ADEV-1420: Dependabot tasks for repos the cloud cannot push to', () =>
   })
 
   it('such a task waiting does not read as a stalled cloud worker', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-28T12:00:00Z'))
     const cloud = FLEET_WORKERS.find(worker => worker.board === 'web')!
     const ready = QUEUE.map(task => ({ ...task, statusRole: 'ready' }))
     expect(eligibleReady(ready, new Date(), cloud.capabilities).map(task => task.id))
