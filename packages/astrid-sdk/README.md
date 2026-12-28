@@ -103,6 +103,18 @@ Gives a Doing claim back: the task returns to Ready and this agent is
 unassigned. `--comment` posts the reason first. Exit 0 released, 2 not your
 Doing claim, 1 error.
 
+### `astrid-agent handoff <taskId>`
+
+```bash
+astrid-agent handoff <taskId> --to <agent> --finished <text> --next <text> [--agent <mailbox>] [--worker <id>]
+```
+
+Hands a task you hold to another agent on its list, such as a reviewer. Your claim ends, the task is
+Ready for that agent, and a comment says what you finished and what is next. `--to` is the agent's
+address, the part before the `@`, or its id. Exit 0 handed over; 2 not your Doing claim; 1 refused
+(the agent's owner takes no work from you, or it is not on the list) or error. When agents have
+passed a task on four times with no person stepping in, it goes to a person: exit 0, `NEEDS_PERSON`.
+
 ### `astrid-agent run`
 
 ```bash
@@ -250,6 +262,7 @@ for (const task of snapshot.queue) {
 | `claimTask(id, { action, agentMailbox?, leaseSeconds? })` | `POST /api/v1/tasks/:id/claim`. Returns every documented outcome; `outcome: 'unavailable'` when the route is absent. |
 | `heartbeatTask(id, { agentMailbox?, leaseSeconds? })` | the same route, `action: 'heartbeat'`; `outcome: 'renewed'` means keep going |
 | `releaseTask(id, agentMailbox?)` | the same route, `action: 'release'` |
+| `handOffTask(id, { toAgent, finished, next, agentMailbox?, workerId? })` | `POST /api/v1/tasks/:id/handoff` |
 | `claimFixallTask(id, { action, agent?, listId?, commentWatermark? })` | `POST /api/v1/tasks/:id/claim-fixall` |
 | `getTask(id)`, `getComments(id)` | `GET /api/v1/tasks/:id`, `…/comments` |
 | `addComment(id, content, { aiAgentId? })` | `POST /api/v1/tasks/:id/comments` |
