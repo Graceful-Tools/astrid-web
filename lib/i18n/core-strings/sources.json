@@ -335,6 +335,11 @@
         "chat.computer.connected"
       ]
     },
+    "chat.computer.model_note": {
+      "web": [
+        "chat.computer.modelNote"
+      ]
+    },
     "chat.computer.not_seen": {
       "web": [
         "chat.computer.notSeen"
