@@ -29,7 +29,7 @@ import {
 } from '@/lib/projects-service'
 import { isListColor } from '@/lib/brand/colors'
 import { renameProjectKey } from '@/lib/task-identifier'
-import { announceDetachedAgents } from '@/services/departed-member-agents.service'
+import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 
 const log = createLogger('v1.projects.id')
 

@@ -21,7 +21,8 @@ import { getUserRoleInList } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 import type { V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import { announceListMemberRemoved } from '@/services/list-member.service'
-import { announceDetachedAgents, DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
+import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
+import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 
 const log = createLogger('list-ownership-transfer')
 

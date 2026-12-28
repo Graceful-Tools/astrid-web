@@ -5,7 +5,7 @@
  * a list was a row of its own, so taking the person off left the agent reading the list and being
  * offered its work. Every path that ends a person's access calls `detachDepartedAgents` INSIDE the
  * transaction that ends it, so access never ends for one and not the other, and
- * `announceDetachedAgents` once that has committed.
+ * `announceDetachedAgents` (services/departed-member-agents-announce.ts) once that has committed.
  *
  * It only ever looks at the agents of the people who are leaving. Agents left behind before this
  * existed are counted by `findLeftBehindAgents` (lib/custom-agents/agent-list-seats.ts) and removed
@@ -13,9 +13,7 @@
  */
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
-import { wakeAgentsForTaskWrite } from '@/lib/agent-wake'
 import { TESTING_STATUS_ROLE } from '@/lib/board-presets'
-import { mapWithConcurrency } from '@/lib/concurrency'
 import {
   AGENT_SEAT_SELECT,
   agentOwnerId,
@@ -25,21 +23,12 @@ import {
   type SeatList,
 } from '@/lib/custom-agents/agent-list-seats'
 import { listVisibilityWhere } from '@/lib/list-permissions'
-import { createLogger } from '@/lib/logger'
 import { assigneeIdsOf } from '@/lib/task-assignees'
-import { diffTaskEvents, recordTaskEvents } from '@/lib/task-events'
-import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { READY_STATUS_ROLE, WAITING_STATUS_ROLE } from '@/lib/task-status'
 import { CLAIM_ORIGIN_CLEARED } from '@/lib/tasks/v1-task-working'
-import { announceListMemberRemoved, type MemberActor } from '@/services/list-member.service'
-import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
-
-const log = createLogger('services.departed-member-agents')
 
 /** Room for an agent holding many tasks; Prisma's default is five seconds. */
 export const DETACH_TRANSACTION = { timeout: 30_000 } as const
-
-const ANNOUNCE_CONCURRENCY = 5
 
 type DetachClient = Pick<Prisma.TransactionClient, 'user' | 'listMember' | 'taskList' | 'task' | 'comment'>
 
@@ -179,35 +168,12 @@ async function releaseAgentTasks(
 }
 
 /**
- * What follows the commit: caches, the list_member_removed event, the task history, the moved cards
- * and a wake for whoever can take the work. Best-effort, because the access has already ended.
- */
-export async function announceDetachedAgents(detached: DetachedAgents, actor: MemberActor): Promise<void> {
-  for (const { agent, list } of detached.seats) {
-    try {
-      await announceListMemberRemoved({ list, member: agent, actor })
-    } catch (err) {
-      log.error({ err, listId: list.id, agentId: agent.id }, 'Failed to announce an agent leaving with its owner')
-    }
-  }
-  await mapWithConcurrency(detached.tasks, ANNOUNCE_CONCURRENCY, async ({ before, after }) => {
-    try {
-      await recordTaskEvents({ taskId: before.id, actorId: null, actorType: 'system', events: diffTaskEvents(before, after) })
-      const task = await prisma.task.findUnique({ where: { id: before.id }, include: TASK_FULL_INCLUDE })
-      if (task) await broadcastServerTaskMove(task, before.assigneeId)
-      await wakeAgentsForTaskWrite({ before, after })
-    } catch (err) {
-      log.error({ err, taskId: before.id }, 'Failed to announce a task its departed agent was holding')
-    }
-  })
-}
-
-/**
  * Delete a person's account, and with it every list seat and project role their agents hold. The
- * agents' own accounts stay: deleting one deletes the lists it owns.
+ * agents' own accounts stay: deleting one deletes the lists it owns. Routes call
+ * `deleteUserAndDetachAgents`, which also announces it.
  */
-export async function deleteUserAndDetachAgents(userId: string): Promise<void> {
-  const detached = await prisma.$transaction(async tx => {
+export async function deleteUserWithAgentSeats(userId: string): Promise<DetachedAgents> {
+  return prisma.$transaction(async tx => {
     await tx.user.delete({ where: { id: userId } })
     const agents = await tx.user.findMany({
       where: { ...CUSTOM_AGENT_WHERE, aiAgentConfig: { contains: userId } },
@@ -222,5 +188,4 @@ export async function deleteUserAndDetachAgents(userId: string): Promise<void> {
     }
     return detachDepartedAgents(tx, { personIds: [userId] })
   }, DETACH_TRANSACTION)
-  await announceDetachedAgents(detached, { id: userId })
 }

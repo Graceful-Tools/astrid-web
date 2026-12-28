@@ -12,7 +12,7 @@ import { prisma } from '@/lib/prisma'
 import { deleteObject } from '@/lib/secure-storage'
 import { createLogger } from '@/lib/logger'
 import { ACCOUNT_DELETION_CONFIRMATION_PHRASE } from '@/lib/account-deletion'
-import { deleteUserAndDetachAgents } from '@/services/departed-member-agents.service'
+import { deleteUserAndDetachAgents } from '@/services/departed-member-agents-announce'
 
 const log = createLogger('v1.users.me.delete')
 

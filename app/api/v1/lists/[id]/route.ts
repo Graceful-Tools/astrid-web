@@ -39,7 +39,8 @@ import {
   updateListWithImageOwnership,
 } from "@/lib/images/update-list-image"
 import { afterListUpdated, validateListUpdate } from "@/services/list-update.service"
-import { announceDetachedAgents, detachDepartedAgents, NO_DETACHED_AGENTS } from "@/services/departed-member-agents.service"
+import { detachDepartedAgents, NO_DETACHED_AGENTS } from "@/services/departed-member-agents.service"
+import { announceDetachedAgents } from "@/services/departed-member-agents-announce"
 import { invalidatePublicListsCache } from "@/lib/public-lists-cache"
 import { LIST_CONFIGURE_ROUTE_SCOPES, listConfigureViolation } from '@/lib/list-configure-scope'
 

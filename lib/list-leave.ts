@@ -15,7 +15,8 @@
 
 import { prisma } from '@/lib/prisma'
 import { announceListMemberRemoved } from '@/services/list-member.service'
-import { announceDetachedAgents, DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
+import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
+import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 import { canUserManageList } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 

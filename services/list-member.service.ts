@@ -34,7 +34,8 @@ import type { SseEventType } from '@/lib/sse-event-types'
 import { recordDeletion } from '@/lib/deletion-log'
 import { getListMemberIds } from '@/lib/list-member-utils'
 import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
-import { announceDetachedAgents, DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
+import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
+import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 
 const log = createLogger('services.list-member')
 
