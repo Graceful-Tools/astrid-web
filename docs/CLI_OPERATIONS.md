@@ -561,14 +561,16 @@ any version Socket has not finished analyzing or does not know. Checked live on 
 against npm, crates.io, Maven Central and NuGet. To tighten the rule, change the
 security policy in the Socket dashboard: an alert set to `error` there blocks here.
 
-**It fails closed.** No token, a failed request, a quota 429 or an answer missing the canary
-package all exit 3, which is a refusal. It needs `SOCKET_API_TOKEN` (scope `packages:list`) and
+**It fails closed.** No token, a failed request, a quota 429 that outlasts the gate's waits (below)
+or an answer missing the canary package all exit 3, which is a refusal. It needs `SOCKET_API_TOKEN` (scope `packages:list`) and
 `SOCKET_ORG_SLUG`: in astrid-web's `.env.local` for local use, and as **Graceful-Tools
 organisation secrets**, both Actions and Dependabot (Dependabot's PRs cannot read Actions
 secrets). Organisation secrets reach every repo and astrid-web's `agent` environment, so there is
 one copy to renew. Each run with new packages is one request of 100 quota units; Socket's free
-plan allows 500 an hour, about five runs, shared by all five repos. A 429 is a refusal: re-run
-after the hour.
+plan allows 500 an hour, about five runs, shared by all five repos. On a 429
+the gate waits as long as Socket's `Retry-After` says and asks again, at most twice and at most
+seven minutes in total (ADEV-1419). A longer wait or a third 429 is a refusal: re-run after the
+hour.
 
 **Verified 2026-11-28.** The org secrets reach both Actions and Dependabot: Dependabot's rebased
 astrid-windows#31 regenerated its `packages.lock.json`, and its Socket check passed with 2 new
