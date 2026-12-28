@@ -2,8 +2,9 @@
 /**
  * ADEV-1308: the Messages helper on Windows. It starts at sign-in with no administrator and no
  * window, finds the `claude` that npm installed without using a shell, and keeps its key to the
- * signed-in user. Windows itself is a stand-in here.
+ * signed-in user. Windows itself is a stand-in here, except where a test says it is real.
  */
+import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -11,7 +12,7 @@ import { runInNewContext } from 'node:vm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { claudeCommand } from './chat-claude.js'
-import { chatLauncherScript } from './chat-service-windows.js'
+import { chatLauncherScript, limitToThisUser } from './chat-service-windows.js'
 import { runCli } from './cli.js'
 
 let home: string
@@ -102,7 +103,7 @@ describe('the launcher (ADEV-1308)', () => {
 
 describe('setting it up on Windows (ADEV-1308)', () => {
   /** Windows, as far as these commands can see it. */
-  function windows({ icacls = 0, unkillable = false } = {}) {
+  function windows({ icacls = 0, reset = icacls, unkillable = false } = {}) {
     const state = { launchers: [] as string[], runKey: null as string | null, commands: [] as string[][], keySavedBeforePrivate: false }
     const chatDir = join(home, 'Astrid', 'chat')
     const exec = (command: string, args: string[]) => {
@@ -112,7 +113,7 @@ describe('setting it up on Windows (ADEV-1308)', () => {
       if (program === 'whoami.exe') return answer('"pc\\zoe","S-1-5-21-1-2-3-1001"\r\n')
       if (program === 'icacls.exe') {
         state.keySavedBeforePrivate ||= existsSync(join(chatDir, 'key.json'))
-        return answer('', icacls)
+        return answer('', args.includes('/reset') ? reset : icacls)
       }
       if (program === 'reg.exe') {
         state.runKey = args[0] === 'add' ? args[args.indexOf('/d') + 1] : null
@@ -171,15 +172,32 @@ describe('setting it up on Windows (ADEV-1308)', () => {
     await pc.run('--install')
     expect(existsSync(pc.key)).toBe(true)
     expect(pc.state.keySavedBeforePrivate).toBe(false)
-    expect(pc.state.commands.find(([program]) => program.endsWith('icacls.exe'))!.slice(1))
-      .toEqual([join(pc.key, '..'), '/inheritance:r', '/grant:r', '*S-1-5-21-1-2-3-1001:(OI)(CI)F', '/Q'])
+    // Reset first: the second command leaves anyone who has an entry of their own (ADEV-1367).
+    expect(pc.state.commands.filter(([program]) => program.endsWith('icacls.exe')).map(([, ...args]) => args)).toEqual([
+      [join(pc.key, '..'), '/reset', '/Q'],
+      [join(pc.key, '..'), '/inheritance:r', '/grant:r', '*S-1-5-21-1-2-3-1001:(OI)(CI)F', '/Q'],
+    ])
+  })
+
+  it.runIf(process.platform === 'win32')('leaves nobody else on the folder, on real Windows (ADEV-1367)', () => {
+    const dir = join(home, 'real')
+    mkdirSync(dir)
+    const icacls = (...args: string[]) => execFileSync('C:\\Windows\\System32\\icacls.exe', args).toString()
+    // Everyone signed in to this PC, by id because the name is translated.
+    icacls(dir, '/grant', '*S-1-5-11:(OI)(CI)R', '/Q')
+    expect(limitToThisUser(dir, process.env)).toBe(true)
+    writeFileSync(join(dir, 'key.json'), '{}')
+    for (const path of [dir, join(dir, 'key.json')]) {
+      expect(icacls(path).match(/:\([^\r\n]*\)/g)).toHaveLength(1)
+    }
   })
 
   it('saves no key when the folder cannot be made private', async () => {
-    const pc = windows({ icacls: 5 })
-    expect(await pc.run('--install')).toBe(1)
-    expect(existsSync(pc.key)).toBe(false)
-    expect(pc.state.runKey).toBeNull()
+    for (const pc of [windows({ icacls: 5 }), windows({ icacls: 5, reset: 0 }), windows({ reset: 5 })]) {
+      expect(await pc.run('--install')).toBe(1)
+      expect(existsSync(pc.key)).toBe(false)
+      expect(pc.state.runKey).toBeNull()
+    }
   })
 
   it('says so when it could not be stopped', async () => {
