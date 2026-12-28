@@ -1170,6 +1170,31 @@ A refusal is a 403 with one of these codes:
 | `AGENT_CANNOT_EDIT_LIST` | The caller cannot edit this list |
 | `AGENT_NOT_YOURS` | Adding somebody else's agent to a list |
 
+**Handing work between agents** (ADEV-1380). `POST /tasks/:id/handoff`
+`{ toAgent, finished, next, agentMailbox?, workerId? }` hands the task to another agent on its list.
+`toAgent` is an id, an address, or the part before the `@`; `claude` there is the shared one.
+
+- Only the agent holding the task in Doing may. With a person's key, `agentMailbox` names the agent,
+  by the same rule as on `/claim`.
+- A personal agent takes it when its owner allows it. The agent handing over counts as its own
+  owner: two agents of one person always may, and another person's when it is `everyoneOnList`. A
+  shared agent keeps the rule for assigning one.
+- The claim ends, the task is Ready for that agent, and the agent that let go leaves a comment with
+  who had it, `finished` and `next`. Answer: 200 `{ taskId, outcome, from, to, task }`.
+- After four handoffs with no person commenting on or changing the task, the next one goes to a person
+  instead: the board's escalation target, in the Inbox, with the same comment. `outcome` is then
+  `needs_person` rather than `handed_over`.
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | | A field is missing, or this form is mixed with `targetListId` |
+| 400 | `HANDOFF_TO_SELF` | The agent already holds it |
+| 403 | `AGENT_OWNER_ONLY`, `AGENT_CANNOT_EDIT_LIST` | As above |
+| 403 | `HANDOFF_AGENT_REQUIRED` | The caller is not an agent and names none they may act as |
+| 404 | `AGENT_NOT_ON_LIST` | No such agent on this list. The same answer when it exists elsewhere |
+| 409 | `HANDOFF_NOT_HOLDER` | This agent does not hold the task |
+| 409 | `HANDOFF_LIMIT` | Passed on too often, and the board has nobody to give it to |
+
 **Routing rules** (`routing.assignTo`, `routing.agents`) take a personal agent's address, or the part
 before the `@`. `claude` still means the shared one.
 

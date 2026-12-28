@@ -221,6 +221,27 @@ async function agents(): Promise<void> {
     if (stolen.status < 400) throw new Error(`Ben's agent got ${stolen.body.outcome}`)
     same('outcome', (await bots.ada.ok('POST', `/tasks/${forAda}/claim`, { action: 'claim' })).outcome, 'claimed')
   })
+  // Ada's agent holds the task by now, and Ben created it, so this is a handoff between two people's agents.
+  await check("one person's agent hands its task to the other person's, once its owner allows it", async () => {
+    const notes = { toAgent: keys.ben.id, finished: 'Built it.', next: 'Review it.' }
+    const benTakesFrom = (choice: 'onlyMe' | 'everyoneOnList') =>
+      people.ben.ok('PATCH', `/custom-agents/agents/${keys.ben.id}`, { workFrom: { [listId]: choice } })
+    await benTakesFrom('onlyMe')
+    const refused = await bots.ada.send('POST', `/tasks/${forAda}/handoff`, notes)
+    same('status', refused.status, 403)
+    same('code', refused.body.code, 'AGENT_OWNER_ONLY')
+
+    await benTakesFrom('everyoneOnList')
+    same('outcome', (await bots.ada.ok('POST', `/tasks/${forAda}/handoff`, notes)).outcome, 'handed_over')
+    if (!(await queueOf(bots.ben, keys.ben.email)).includes(forAda)) throw new Error("Ben's agent was not offered it")
+    if ((await queueOf(bots.ada, keys.ada.email)).includes(forAda)) throw new Error("Ada's agent is still offered it")
+    same('claim', (await bots.ben.ok('POST', `/tasks/${forAda}/claim`, { action: 'claim' })).outcome, 'claimed')
+    const { comments } = await people.ada.ok('GET', `/tasks/${forAda}/comments`)
+    if (!(comments as Json[]).some(c => c.content.includes(notes.finished) && c.content.includes(notes.next))) {
+      throw new Error('no comment says what was finished and what is next')
+    }
+    same('a second handoff by the agent that let go', (await bots.ada.send('POST', `/tasks/${forAda}/handoff`, notes)).status, 409)
+  })
   await check('both agents appear in the assignee picker for the list', async () => {
     const { users } = await people.ben.ok('GET', `/users/search?listIds=${listId}&includeAIAgents=true`)
     const ids = (users as Json[]).map(u => u.id)

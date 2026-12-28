@@ -56,6 +56,9 @@ export const TASK_EVENT_KINDS = [
   // waking each other show up here as a run of rows, which is what makes a runaway visible.
   'agent_wake',
   'agent_wake_capped',
+  // One agent handed the task to another (ADEV-1380): `from` and `to` are the agents' ids. Counted
+  // by the guard that gives a task to a person when agents keep passing it between them.
+  'agent_handoff',
 ] as const
 
 export type TaskEventKind = (typeof TASK_EVENT_KINDS)[number]

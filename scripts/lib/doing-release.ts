@@ -39,6 +39,7 @@ import {
 } from '@/lib/ready-queue-scope'
 import { agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { REDO_CLAIM_MARKER } from '@/lib/fixall-claim'
+import { AGENT_HANDOVER_MARKER } from '@/lib/agent-handover'
 import { latestHandoff, parseAwaitingMerge } from './core-handoff'
 
 /** Every release comment starts with this, and counting them is how "twice" is known. */
@@ -251,7 +252,8 @@ function isCurrentMarker(comments: ReleaseComment[], isMarker: (comment: Release
   // A completion, a release, a redo claim (lib/fixall-claim.ts) or a rework (ADEV-200) starts a new attempt.
   const superseded = newest(comment => comment.systemEventType === 'COMPLETED' ||
     (comment.content ?? '').startsWith(RELEASE_MARKER) || (comment.content ?? '').startsWith(REDO_CLAIM_MARKER) ||
-    (comment.content ?? '').startsWith(REWORK_MARKER) || (comment.content ?? '').startsWith(START_FAILURE_MARKER))
+    (comment.content ?? '').startsWith(REWORK_MARKER) || (comment.content ?? '').startsWith(START_FAILURE_MARKER) ||
+    (comment.content ?? '').startsWith(AGENT_HANDOVER_MARKER))
   return marker > superseded
 }
 

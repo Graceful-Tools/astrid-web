@@ -5,6 +5,7 @@ import { DOING_STATUS_ROLE } from '@/lib/task-status'
 import { REDO_CLAIM_MARKER } from '@/lib/fixall-claim'
 import { EXPIRED_LEASE_MARKER, leaseExpiryEscalates } from '@/lib/task-attention'
 import { parseClaimOrigin } from '@/lib/agent-claim-origin'
+import { AGENT_HANDOVER_MARKER } from '@/lib/agent-handover'
 
 export const AGENT_TASK_CLAIM_ACTIONS = ['claim', 'resume', 'release', 'heartbeat'] as const
 
@@ -88,7 +89,7 @@ export function carriesHandoffMarker(content: string | null | undefined): boolea
 }
 
 /** Comments that start a new attempt, so an older marker no longer counts (scripts/lib/doing-release.ts). */
-const NEW_ATTEMPT_PREFIXES = ['🔁 Released from Doing', '🛠️ Sent back by the ship workflow', '🔌 Released: the run could not start']
+const NEW_ATTEMPT_PREFIXES = ['🔁 Released from Doing', '🛠️ Sent back by the ship workflow', '🔌 Released: the run could not start', AGENT_HANDOVER_MARKER]
 
 /**
  * Is the task's newest handoff marker (`AWAITING-DEPLOY: <sha>` or `AWAITING-MERGE: <repo>#<n> <sha>`)
