@@ -13,6 +13,8 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, isAbsolute, join } from 'node:path'
 
+import { CHAT_PACKAGE } from './chat-service.js'
+
 type Env = Record<string, string | undefined>
 
 /** What the person allowed beyond Astrid's own tools, in a folder they picked. */
@@ -43,11 +45,17 @@ export interface ClaudeProcess {
 
 export type StartClaude = (args: string[], options: { cwd: string; env: Env; input: string }) => ClaudeProcess
 
-export type ClaudeProblem = 'not-installed' | 'outdated' | 'signed-out' | 'limit' | 'timeout' | 'failed'
+export type ClaudeProblem = 'not-installed' | 'outdated' | 'signed-out' | 'model' | 'limit' | 'timeout' | 'failed'
 
 export type ClaudeResult =
   | { ok: true; text: string; sessionId: string | null }
   | { ok: false; problem: ClaudeProblem; detail: string }
+
+/** Claude Code's own name for the newest Opus, so a new version needs no change here (ADEV-1365). */
+export const DEFAULT_MODEL = 'opus'
+
+/** An alias or a full model name, a cloud provider's included. Never something Claude Code would read as an option. */
+export const isModelName = (name: string) => /^[a-z0-9][\w.:/@[\]-]*$/i.test(name)
 
 const FILE_TOOLS = ['Read', 'Glob', 'Grep', 'Edit', 'Write']
 const KILL_AFTER_MS = 5_000
@@ -78,6 +86,7 @@ function instructions({ folder, commands }: ChatPermissions, person: ChatPerson)
 export function claudeArgs(options: {
   mcpConfig: string
   resume: string | null
+  model: string
   permissions: ChatPermissions
   person: ChatPerson
 }): string[] {
@@ -86,6 +95,7 @@ export function claudeArgs(options: {
   return [
     '-p',
     '--output-format', 'json',
+    '--model', options.model,
     '--restricted',
     '--strict-mcp-config',
     '--mcp-config', options.mcpConfig,
@@ -98,9 +108,13 @@ export function claudeArgs(options: {
   ]
 }
 
-/** Claude Code's environment, without this helper's own Astrid key. */
+/**
+ * Claude Code's environment, without this helper's own Astrid key. A model the person's plan does
+ * not include is an error they can act on, not a quiet switch to another one (ADEV-1365).
+ */
 export function claudeEnv(env: Env): Env {
-  return Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('ASTRID_')))
+  const own = Object.fromEntries(Object.entries(env).filter(([name]) => !name.startsWith('ASTRID_')))
+  return { ...own, CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK: '1' }
 }
 
 /** PATH, which Windows usually spells `Path`. */
@@ -166,6 +180,8 @@ interface ResultMessage {
   result?: unknown
   session_id?: unknown
   permission_denials?: Array<{ tool_name?: unknown }>
+  /** What each model that worked on it used, by the model's name. */
+  modelUsage?: Record<string, unknown>
 }
 
 function resultMessage(stdout: string): ResultMessage | null {
@@ -180,21 +196,38 @@ function resultMessage(stdout: string): ResultMessage | null {
 }
 
 function problemIn(detail: string): ClaudeProblem {
-  if (/unknown option/i.test(detail)) return 'outdated'
+  if (/unknown option|does not support this model/i.test(detail)) return 'outdated'
+  // Before the sign-in check: this error suggests /login too, for a plan that just changed.
+  if (/is not available with the .* plan|issue with the selected model/i.test(detail)) return 'model'
   if (/\/login|not logged in|invalid api key|authentication_error|oauth token|failed to authenticate/i.test(detail)) return 'signed-out'
   if (/usage limit|limit reached|(hit|reached) your .*limit|out of .*usage/i.test(detail)) return 'limit'
   return 'failed'
 }
 
-export function readClaudeExit(exit: ClaudeExit): ClaudeResult {
+/** `opusplan` has none: it uses Sonnet as well, by design. */
+const familyOf = (model: string) => /(fable|opus|sonnet|haiku)(?!plan)/i.exec(model)?.[1].toLowerCase()
+
+/** The model that answered in place of the chosen one, which an organization's rules can still cause. */
+function replacementFor(model: string, used: string[]): string | undefined {
+  const wanted = familyOf(model)
+  if (!wanted || used.some(name => familyOf(name) === wanted)) return undefined
+  return used.find(name => familyOf(name))
+}
+
+export function readClaudeExit(exit: ClaudeExit, model = DEFAULT_MODEL): ClaudeResult {
   if (exit.notFound) return { ok: false, problem: 'not-installed', detail: '' }
   const message = resultMessage(exit.stdout)
   const text = typeof message?.result === 'string' ? message.result.trim() : ''
   if (message && !message.is_error && exit.code === 0 && text) {
     const denied = new Set((message.permission_denials ?? []).map(({ tool_name }) => tool_name).filter(name => typeof name === 'string'))
+    const replacement = replacementFor(model, Object.keys(message.modelUsage ?? {}))
     return {
       ok: true,
-      text: denied.size > 0 ? `${text}\n\n_Not allowed here, so not done: ${[...denied].join(', ')}._` : text,
+      text: [
+        text,
+        ...(denied.size > 0 ? [`_Not allowed here, so not done: ${[...denied].join(', ')}._`] : []),
+        ...(replacement ? [`_Answered by ${replacement}, because ${model} is not available to you here._`] : []),
+      ].join('\n\n'),
       sessionId: typeof message.session_id === 'string' ? message.session_id : null,
     }
   }
@@ -203,7 +236,7 @@ export function readClaudeExit(exit: ClaudeExit): ClaudeResult {
 }
 
 /** What the person reads in the chat. Never the raw error: others in the list can see it. */
-export function problemReply(problem: ClaudeProblem, detail = ''): string {
+export function problemReply(problem: ClaudeProblem, detail = '', model = DEFAULT_MODEL): string {
   switch (problem) {
     case 'not-installed':
       return "I couldn't find Claude Code on your computer. Install it, sign in, then send your message again."
@@ -211,6 +244,10 @@ export function problemReply(problem: ClaudeProblem, detail = ''): string {
       return 'Claude Code on your computer is too old to answer Messages. Run `claude update`, then send your message again.'
     case 'signed-out':
       return "Claude Code on your computer isn't signed in. Open `claude` there and sign in, then send your message again."
+    case 'model': {
+      const other = familyOf(model) === 'sonnet' ? 'opus' : 'sonnet'
+      return `Claude Code on your computer can't use the model \`${model}\`. Your plan may not include it, or the name may be wrong. To use another one, run this there, then send your message again:\n\n\`npx --yes --package=${CHAT_PACKAGE} astrid-agent chat --install --model ${other}\``
+    }
     case 'limit': {
       const resets = /resets?\s+(?:at\s+)?[\w:, ]{1,30}/i.exec(detail)?.[0].trim()
       return `Your Claude plan has reached its usage limit${resets ? ` (${resets})` : ''}. Send your message again once it resets.`

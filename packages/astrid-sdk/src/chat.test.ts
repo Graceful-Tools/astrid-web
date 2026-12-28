@@ -265,7 +265,7 @@ describe('what Claude Code may do (ADEV-1285)', () => {
 
   it('works on files, and runs commands, only where each was allowed', () => {
     const person = { timeZone: 'UTC', now: new Date(0) }
-    const tools = (permissions: object) => after(claudeArgs({ mcpConfig: 'm', resume: null, permissions, person }), '--tools').split(',')
+    const tools = (permissions: object) => after(claudeArgs({ mcpConfig: 'm', resume: null, model: 'opus', permissions, person }), '--tools').split(',')
     expect(tools({ folder: '/work' })).toEqual(['Read', 'Glob', 'Grep', 'Edit', 'Write'])
     expect(tools({ folder: '/work', commands: true })).toContain('Bash')
     expect(tools({ commands: true })).toEqual([''])
@@ -274,7 +274,7 @@ describe('what Claude Code may do (ADEV-1285)', () => {
   it("is told who is asking, their day and time zone, and never to ask for an ID (ADEV-1364)", async () => {
     const now = new Date('2026-12-29T03:00:00Z')
     const told = after(
-      claudeArgs({ mcpConfig: 'm', resume: null, permissions: {}, person: { name: 'Jon\n"Paris"', timeZone: 'America/Los_Angeles', now } }),
+      claudeArgs({ mcpConfig: 'm', resume: null, model: 'opus', permissions: {}, person: { name: 'Jon\n"Paris"', timeZone: 'America/Los_Angeles', now } }),
       '--append-system-prompt',
     )
     expect(told).toContain('name is "Jon \\"Paris\\""')
@@ -310,6 +310,67 @@ describe('what Claude Code may do (ADEV-1285)', () => {
   })
 })
 
+describe('which model answers (ADEV-1365)', () => {
+  /** One message answered by a helper started with these arguments. */
+  async function askedWith(argv: string[], exit = said('Done.')) {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(exit)
+    astrid.server.say('m1', 'Hello')
+    const running = helper(astrid, claude, argv)
+    await pass()
+    await running.stop()
+    const [{ args, env }] = claude.runs
+    return { model: args[args.indexOf('--model') + 1], env, reply: astrid.server.replies[0].content }
+  }
+
+  it('is Opus, or the one asked for, and Claude Code may not swap it by itself', async () => {
+    const usual = await askedWith([])
+    expect(usual.model).toBe('opus')
+    expect(usual.env).toMatchObject({ CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK: '1' })
+    expect((await askedWith(['--model', 'claude-sonnet-5-6[1m]'])).model).toBe('claude-sonnet-5-6[1m]')
+    // A choice for one window is not kept.
+    expect((await askedWith([])).model).toBe('opus')
+  })
+
+  it('keeps the model it was set up with across restarts and another --install, until it is changed', async () => {
+    expect((await askedWith(['--install', '--model', 'sonnet'])).model).toBe('sonnet')
+    expect((await askedWith([])).model).toBe('sonnet')
+    expect((await askedWith(['--install'])).model).toBe('sonnet')
+    expect((await askedWith(['--install', '--model', 'opus'])).model).toBe('opus')
+    expect((await askedWith([])).model).toBe('opus')
+  })
+
+  it('refuses a name that could be read as anything else', async () => {
+    for (const name of ['-p', 'opus --bare', '$(id)', '']) {
+      const run = helper(fakeAstrid(), fakeClaude(), ['--model', name])
+      expect(await run.exit).toBe(1)
+      expect(run.lines.join()).toContain('--model')
+    }
+  })
+
+  it.each([
+    'Claude Opus is not available with the Claude Pro plan. If you have updated your subscription plan recently, run /logout and /login for the plan to take effect.',
+    "There's an issue with the selected model (opus). It may not exist or you may not have access to it. Run --model to pick a different model.",
+  ])('says so, and how to change it, when it cannot be used: %s', async text => {
+    const { reply } = await askedWith([], { ...said(text, 's1', { is_error: true }), code: 1 })
+    expect(reply).toContain('`opus`')
+    expect(reply).toContain('astrid-agent chat --install --model sonnet')
+  })
+
+  it('names the model that answered when an organization replaced the chosen one', () => {
+    const read = (model: string, ...used: string[]) => {
+      const result = readClaudeExit(said('Hi.', 's1', { modelUsage: Object.fromEntries(used.map(name => [name, {}])) }), model)
+      return result.ok && result.text
+    }
+    expect(read('opus', 'claude-haiku-5-5')).toBe('Hi.\n\n_Answered by claude-haiku-5-5, because opus is not available to you here._')
+    // Claude Code uses a small model beside the chosen one, and some names say nothing about the model.
+    expect(read('opus', 'claude-haiku-5-5', 'claude-opus-5-6')).toBe('Hi.')
+    expect(read('opus', 'arn:aws:bedrock:us-east-1:1:application-inference-profile/x')).toBe('Hi.')
+    expect(read('opusplan', 'claude-sonnet-5-6')).toBe('Hi.')
+    expect(read('opus')).toBe('Hi.')
+  })
+})
+
 describe('errors a person can act on (ADEV-1285)', () => {
   const failed = (result: string) => ({ ...said(result, 's1', { is_error: true }), code: 1 })
   it.each([
@@ -318,6 +379,7 @@ describe('errors a person can act on (ADEV-1285)', () => {
     [failed("You've hit your limit · resets 3pm (Europe/Paris)"), 'limit'],
     [failed('Claude usage limit reached.'), 'limit'],
     [broke("error: unknown option '--restricted'"), 'outdated'],
+    [failed('Claude Code 2.1.0 does not support this model; version 2.1.300 or newer is required'), 'outdated'],
     [broke('boom'), 'failed'],
     [said(''), 'failed'],
   ])('reads %o as %s', (exit, problem) => {
@@ -372,6 +434,12 @@ describe('setting it up (ADEV-1285)', () => {
 
     const status = helper(fakeAstrid(), fakeClaude(), ['--status'], io)
     expect(await status.exit).toBe(0)
+    expect(status.lines.join()).toContain('Model: opus')
+    // The saved key is enough to change the model: nobody is here to type one (ADEV-1365).
+    expect(await helper(fakeAstrid(), fakeClaude(), ['--install', '--model', 'sonnet'], io).exit).toBe(0)
+    const changed = helper(fakeAstrid(), fakeClaude(), ['--status'], io)
+    expect(await changed.exit).toBe(0)
+    expect(changed.lines.join()).toContain('Model: sonnet')
     const removed = helper(fakeAstrid(), fakeClaude(), ['--uninstall'], io)
     expect(await removed.exit).toBe(0)
     expect(existsSync(key)).toBe(false)
