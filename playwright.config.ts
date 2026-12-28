@@ -17,6 +17,7 @@ export const AUTHENTICATED_UI_SPECS = [
   'decision-cards',
   'repeating-task',
   'agent-journey',
+  'shared-first-name-agents',
   'realtime-two-sessions',
   'list-drag-and-subtasks',
   'passkey-sign-in',

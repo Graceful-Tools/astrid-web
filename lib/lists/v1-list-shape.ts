@@ -22,6 +22,7 @@ import { prisma } from '@/lib/prisma'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import type { SseEventType } from '@/lib/sse-event-types'
+import { nameListAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import type { V1List, V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import { resolveDefaultAssignees, pickDefaultAssignee } from '@/lib/default-assignee'
@@ -181,13 +182,14 @@ export async function loadV1ListsForViewers(
     const favoriteOrderByUser = new Map((favorites ?? []).map(f => [f.userId, f.favoriteOrder]))
     const preferencesByUser = new Map((preferences ?? []).map(p => [p.userId, p as ListViewPreferences]))
 
-    for (const userId of viewers) {
+    const bodies = await nameListAgents(viewers.map(userId => {
       const row: V1ListRow = { ...list }
       row.isFavorite = favoriteOrderByUser.has(userId)
       row.favoriteOrder = favoriteOrderByUser.get(userId) ?? null
       overlayListViewPreferences(row, preferencesByUser.get(userId))
-      result.set(userId, shapeV1List(row, defaultAssignees, backendInfo, userId))
-    }
+      return shapeV1List(row, defaultAssignees, backendInfo, userId)
+    }))
+    viewers.forEach((userId, index) => result.set(userId, bodies[index]))
   } catch (err) {
     log.error({ err, listId }, 'Failed to load the v1 list for a list event')
     result.clear()

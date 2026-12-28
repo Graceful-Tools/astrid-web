@@ -553,10 +553,12 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
                     }}
                     showAvatar={true}
                     avatarSize="sm"
+                    className="min-w-0"
                   >
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-sm truncate">
+                        {/* Wraps, never cut: the end of an agent's name can be what tells it apart (ADEV-1414). */}
+                        <span className="text-sm min-w-0 break-words">
                           {member.name || member.email}
                         </span>
                         {member.isAIAgent && (

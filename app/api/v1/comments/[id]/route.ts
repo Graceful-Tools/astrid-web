@@ -18,6 +18,7 @@ import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { userCanAccessTask } from "@/services/task.service"
 import { canDeleteComment } from "@/lib/comment-permissions"
@@ -121,7 +122,8 @@ export const GET = withAuth<RouteContext>(
     if (deprecationWarning) headers['X-Deprecation-Warning'] = deprecationWarning
 
     // Remove task from response (don't expose task data in comment endpoint)
-    const { task: _task, ...commentData } = comment
+    const { task, ...rest } = comment
+    const [commentData] = await nameCommentAgents([rest], task.lists.map(list => list.id))
 
     return NextResponse.json(
       {

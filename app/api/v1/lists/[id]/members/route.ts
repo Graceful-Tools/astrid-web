@@ -15,6 +15,7 @@ import {
   SavedFilterHoldsTasksError,
 } from '@/services/list-member.service'
 import { isCustomAgentEmail } from '@/lib/brand/agent-emails'
+import { nameAgents, nameListAgents } from '@/lib/custom-agents/agent-names'
 import { agentMembership, agentRefusal, agentRefusalBody } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner } from '@/lib/list-member-utils'
 import { sendListInvitationEmail } from '@/lib/email'
@@ -102,6 +103,7 @@ export const GET = withAuth<RouteContext>(
       orderBy: { createdAt: 'desc' }
     })
 
+    const [{ listMembers }] = await nameListAgents([list])
     const members = [
       {
         id: list.owner.id,
@@ -118,7 +120,7 @@ export const GET = withAuth<RouteContext>(
         isAIAgent: list.owner.isAIAgent ?? false,
         type: 'member' as const,
       },
-      ...list.listMembers.map(member => ({
+      ...listMembers.map(member => ({
         id: member.user.id,
         name: member.user.name,
         email: member.user.email,
@@ -350,7 +352,7 @@ export const POST = withAuth<RouteContext>(
         message: 'Member added successfully',
         member: {
           id: user.id,
-          name: user.name,
+          name: (await nameAgents([user], [id]))[0].name,
           email: user.email,
           image: user.image,
           role,

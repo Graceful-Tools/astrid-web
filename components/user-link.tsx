@@ -64,7 +64,8 @@ export function UserLink({
           size={avatarSize}
         />
       )}
-      <span>{children || displayName}</span>
+      {/* Lets a caller's truncate or wrap work inside the flex row. */}
+      <span className="min-w-0">{children || displayName}</span>
     </Link>
   )
 }

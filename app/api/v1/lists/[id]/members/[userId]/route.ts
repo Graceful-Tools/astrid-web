@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { nameAgents } from '@/lib/custom-agents/agent-names'
 import { findPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner, getListMemberIds } from '@/lib/list-member-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
@@ -105,7 +106,7 @@ export const PUT = withAuth<RouteContext>(
         message: 'Member role updated successfully',
         member: {
           id: member.user.id,
-          name: member.user.name,
+          name: (await nameAgents([member.user], [id]))[0].name,
           email: member.user.email,
           image: member.user.image,
           role,

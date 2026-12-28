@@ -32,6 +32,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { listVisibilityWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
@@ -226,7 +227,7 @@ export const GET = withAuth(
       ])
 
       const hasMore = pageRows.length > limit
-      const tasks = hasMore ? pageRows.slice(0, limit) : pageRows
+      const tasks = await nameTaskAgents(hasMore ? pageRows.slice(0, limit) : pageRows)
       const nextCursor = hasMore ? String(offset + limit) : null
 
       /*

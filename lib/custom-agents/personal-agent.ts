@@ -135,8 +135,15 @@ export function loadAgentLists(listIds: readonly string[]) {
   return prisma.taskList.findMany({ where: { id: { in: [...listIds] } }, select: AGENT_LIST_SELECT })
 }
 
+/** As much of a list as says who is on it. */
+export interface PeopleList {
+  ownerId: string
+  owner: AgentPerson | null
+  listMembers: Array<{ user: (AgentPerson & { isAIAgent?: boolean | null }) | null }>
+}
+
 /** The people on a list, for a name that has to be told apart from theirs. */
-export function peopleOn(list: AgentList): AgentPerson[] {
+export function peopleOn(list: PeopleList): AgentPerson[] {
   const members = list.listMembers.flatMap(member => (member.user && !member.user.isAIAgent ? [member.user] : []))
   return [...(list.owner ? [list.owner] : []), ...members.filter(member => member.id !== list.ownerId)]
     .map(({ id, name, email }) => ({ id, name, email }))
@@ -182,7 +189,7 @@ export async function agentPhrase(
   return pattern?.replace(/\{(owner|agent)\}/g, (_match, name: 'owner' | 'agent') => phrase[name] ?? '') ?? null
 }
 
-/** The agent's name as text, for `User.name`, which every client already draws. */
+/** The agent's name as text, for `User.name`. On a list, agent-names.ts tells it from the others there. */
 export async function agentDisplayName(agent: PersonalAgentRow, locale?: string | null): Promise<string> {
   const name = personalAgentName(agent)
   return name.chosen ?? (await agentPhrase(name, locale)) ?? agent.name ?? agent.email

@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
+import { nameListAgents } from '@/lib/custom-agents/agent-names'
 import { agentRefusalBody, refuseDefaultAssignee } from '@/lib/custom-agents/personal-agent'
 import { hydrateSingleListFavorite, toggleFavorite } from '@/lib/favorites'
 import {
@@ -87,10 +88,11 @@ export const GET = withAuth<RouteContext>(
 
     const defaultAssignees = await resolveDefaultAssignees([list])
     await hydratePublicBoardStates(list)
+    const shaped = shapeV1List(list, defaultAssignees, await loadListBackendInfo([list]), auth.userId)
 
     return NextResponse.json(
       {
-        list: shapeV1List(list, defaultAssignees, await loadListBackendInfo([list]), auth.userId),
+        list: (await nameListAgents([shaped]))[0],
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }
@@ -407,10 +409,11 @@ export const PUT = withAuth<RouteContext>(
 
     const defaultAssignees = await resolveDefaultAssignees([list])
     await hydratePublicBoardStates(list)
+    const shaped = shapeV1List(list, defaultAssignees, await loadListBackendInfo([list]), auth.userId)
 
     return NextResponse.json(
       {
-        list: shapeV1List(list, defaultAssignees, await loadListBackendInfo([list]), auth.userId),
+        list: (await nameListAgents([shaped]))[0],
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }
