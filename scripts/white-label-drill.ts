@@ -236,7 +236,6 @@ async function agents(): Promise<void> {
   await check('two people register a Claude each, with no address to choose', async () => {
     claudes.ada = await claudeOf(people.ada)
     claudes.ben = await claudeOf(people.ben)
-    if (claudes.ada.name === claudes.ben.name) throw new Error(`both are called ${claudes.ada.name}`)
     return `${claudes.ada.name}, ${claudes.ben.name}`
   })
   await check("a task for one person's Claude is offered to that person's tool only", async () => {
@@ -255,6 +254,10 @@ async function agents(): Promise<void> {
     same("Ada's Claude, for Ben", agentOf(claudes.ada.id)?.canAssign, false)
     same("Ben's Claude, for Ben", agentOf(claudes.ben.id)?.canAssign, true)
     same('code', (await give(people.ben, claudes.ada.id)).body.code, 'AGENT_OWNER_ONLY')
+    // Both people's first name is Drill, so on a list they share the picker has to say more than that.
+    const ownerIn = (id: string) => agentOf(id)?.name?.owner as string | undefined
+    same("whose Ada's Claude is", ownerIn(claudes.ada.id), person(state, 'ada').name)
+    same("whose Ben's Claude is", ownerIn(claudes.ben.id), person(state, 'ben').name)
   })
 
   // Last, because it takes Ben off the list.

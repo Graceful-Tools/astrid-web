@@ -451,4 +451,18 @@ describe('/users/search (ADEV-1378)', () => {
     })
     expect(row(cathy.id)).not.toHaveProperty('agent')
   })
+
+  it('gives the full name when two people on the list share a first name', async () => {
+    const ada = await person('Drill Ada')
+    const ben = await person('Drill Ben')
+    const claudes = [await claudeOf(ada, 'drill-ada'), await claudeOf(ben, 'drill-ben')]
+    await prisma.listMember.createMany({
+      data: [ada, ben, ...claudes].map(({ id }) => ({ listId, userId: id, role: 'member' })),
+    })
+    as(ada)
+    const { GET } = await import('@/app/api/v1/users/search/route')
+    const response = await GET(new NextRequest(`http://localhost/api/v1/users/search?listIds=${listId}&includeAIAgents=true`, { headers: { authorization: 'Bearer test' } }), at({}))
+    const { users } = await response.json() as { users: Array<Record<string, any>> }
+    expect(claudes.map(({ id }) => users.find(user => user.id === id)?.agent.name.owner)).toEqual(['Drill Ada', 'Drill Ben'])
+  })
 })

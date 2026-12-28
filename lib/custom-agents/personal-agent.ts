@@ -7,7 +7,8 @@
  * who may put it on a list. The rules are core's alone. When core cannot answer, the answer is no.
  *
  * The owner is `agentOwnerId`. An agent registered before that column has its owner in
- * `aiAgentConfig.registeredBy`, so both are read here and nowhere else.
+ * `aiAgentConfig.registeredBy`, so both are read here and nowhere else. Registration
+ * writes both: deleting the owner's account empties the first, and the second still names them.
  */
 import { AIAgentConfigSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
 import { coreRulesDoor } from '@/lib/core-rules/agent-connections'
