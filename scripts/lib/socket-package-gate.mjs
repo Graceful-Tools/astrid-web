@@ -24,6 +24,16 @@ export const CANARY = { name: 'lodash', version: '4.17.21' }
 /** PURLs per request. The endpoint's limit is 1024; one request costs 100 quota units whatever its size. */
 export const BATCH_SIZE = 500
 
+/**
+ * ADEV-1419: every repo's gate shares one Socket quota, so a busy few minutes answers 429 with a
+ * Retry-After of a minute or two. That says nothing about the packages, so the gate waits it out.
+ * Two waits of at most three minutes fit the reusable workflow's 10-minute job; anything longer,
+ * or a third 429, is still a refusal.
+ */
+const QUOTA_WAITS = 2
+const MAX_QUOTA_WAIT_SEC = 180
+const DEFAULT_QUOTA_WAIT_SEC = 60
+
 /** Alert types that block whatever severity or policy action Socket attaches. */
 export const ALWAYS_BLOCK_TYPES = new Set(['malware', 'gptMalware', 'didYouMean'])
 
@@ -285,10 +295,10 @@ export function judge(requested, lines) {
  * Ask Socket about `packages` and judge them. Throws when the question could not be asked or the
  * answer cannot be trusted; callers treat a throw as a refusal.
  * @param {LockedPackage[]} packages
- * @param {{ token?: string, org?: string, fetchImpl?: typeof fetch, timeoutSec?: number }} options
+ * @param {{ token?: string, org?: string, fetchImpl?: typeof fetch, timeoutSec?: number, sleep?: (ms: number) => Promise<unknown> }} options
  * @returns {Promise<Verdict[]>}
  */
-export async function checkPackages(all, { token, org, fetchImpl = fetch, timeoutSec = 120 } = {}) {
+export async function checkPackages(all, { token, org, fetchImpl = fetch, timeoutSec = 120, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
   /** @type {Verdict[]} */
   const exempted = all.filter((pkg) => pkg.exempt).map((pkg) => ({ package: verdictLabel(pkg), ok: true, reasons: [], exempt: pkg.exempt }))
   const packages = all.filter((pkg) => !pkg.exempt)
@@ -298,19 +308,26 @@ export async function checkPackages(all, { token, org, fetchImpl = fetch, timeou
   }
   /** @type {Verdict[]} */
   const verdicts = []
+  let waitsLeft = QUOTA_WAITS
   for (let start = 0; start < packages.length; start += BATCH_SIZE) {
     const batch = packages.slice(start, start + BATCH_SIZE)
     const asked = [CANARY, ...batch]
     const url = `${SOCKET_API}/orgs/${encodeURIComponent(org)}/purl?alerts=true&purlErrors=true&poll=true&timeoutSec=${timeoutSec}`
-    const response = await fetchImpl(url, {
+    const request = () => fetchImpl(url, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/x-ndjson' },
       body: JSON.stringify({ components: asked.map((pkg) => ({ purl: purl(pkg) })) }),
     })
-    if (!response.ok) {
-      const retry = response.headers?.get?.('retry-after')
-      throw new Error(`Socket answered HTTP ${response.status}${response.status === 429 ? ` (quota; retry after ${retry ?? 'a while'}s)` : ''}. Refusing.`)
+    let response = await request()
+    while (response.status === 429) {
+      const wait = quotaWaitSec(response)
+      if (waitsLeft === 0 || wait > MAX_QUOTA_WAIT_SEC) throw new Error(`Socket answered HTTP 429 (quota; retry after ${wait}s). Refusing.`)
+      waitsLeft--
+      console.log(`Socket gate: Socket answered HTTP 429 (quota). Asking again in ${wait}s.`)
+      await sleep(wait * 1000)
+      response = await request()
     }
+    if (!response.ok) throw new Error(`Socket answered HTTP ${response.status}. Refusing.`)
     const [canary, ...rest] = judge(asked, parseNdjson(await response.text()))
     if (canary.reasons.some((reason) => reason.startsWith('not analyzed'))) {
       throw new Error(`Socket did not return an analysis for the canary ${canary.package}, so its answer is not trusted. Refusing.`)
@@ -318,6 +335,12 @@ export async function checkPackages(all, { token, org, fetchImpl = fetch, timeou
     verdicts.push(...rest)
   }
   return [...verdicts, ...exempted]
+}
+
+/** The seconds a 429 asks us to wait; a minute when Retry-After is missing or not a number of seconds. */
+function quotaWaitSec(response) {
+  const header = response.headers.get('retry-after')?.trim() ?? ''
+  return /^\d+$/.test(header) ? Number(header) : DEFAULT_QUOTA_WAIT_SEC
 }
 
 /** How a package is named in verdicts and the report: `name@version`, ecosystem-prefixed off npm. */
