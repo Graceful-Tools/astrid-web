@@ -37,6 +37,8 @@ on:
       - 'app/manifest.json/**'
       - 'scripts/self-host-smoke.ts'
       - 'scripts/lib/self-host-smoke-checks.ts'
+      - 'scripts/white-label-drill.ts'
+      - 'scripts/lib/white-label-drill.ts'
       - 'scripts/build-with-migrations.js'
       - 'next.config.mjs'
       - 'instrumentation.ts'
@@ -191,3 +193,89 @@ jobs:
       - name: Tear down
         if: always()
         run: docker compose -f deploy/self-host/docker-compose.yml -f deploy/self-host/brand.override.yml down -v
+
+  # A partner's deployment is upgraded far more often than it is installed (ADEV-1373). Start the
+  # release SELF_HOSTING.md tells them to run, from GHCR; use it as they would; then follow the
+  # guide's "Upgrades" to this commit and check nothing was lost.
+  upgrade:
+    name: 'Upgrade from the last release'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 40
+    env:
+      COMPOSE: docker compose -f deploy/self-host/docker-compose.yml -f deploy/self-host/brand.override.yml
+      DRILL_STATE: /tmp/white-label-drill.json
+      SMOKE_BASE_URL: http://localhost:3000
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Write the stack's settings
+        run: |
+          mkdir -p deploy/self-host/brand
+          cp brands/acme.brand.json deploy/self-host/brand/
+          printf 'services:\n  app:\n    volumes:\n      - ./brand:/brand:ro\n' > deploy/self-host/brand.override.yml
+          release="$(sed -n 's/^IMAGE_TAG=\([0-9.]*\)$/\1/p' docs/deployment/SELF_HOSTING.md | head -1)"
+          test -n "$release"
+          echo "Upgrading from $release"
+          {
+            echo "IMAGE=ghcr.io/graceful-tools/astrid-web"
+            echo "IMAGE_TAG=$release"
+            echo "BRAND_PROFILE=/brand/acme.brand.json"
+            echo "GIT_COMMIT_SHA=${GITHUB_SHA}"
+            echo "NEXTAUTH_URL=http://localhost:3000"
+            echo "NEXTAUTH_SECRET=$(openssl rand -base64 48)"
+            echo "ENCRYPTION_KEY=$(openssl rand -hex 32)"
+            echo "CRON_SECRET=$(openssl rand -hex 32)"
+            echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+            echo "STORAGE_DRIVER=local"
+          } > deploy/self-host/.env
+
+      # Independent, so side by side. The new images get their own tag: nothing of the old
+      # release is replaced until the upgrade steps below say so.
+      - name: Install, pull the release and build this commit
+        run: |
+          npm ci & install=$!
+          $COMPOSE pull --quiet migrate app & pull=$!
+          IMAGE=tasks-selfhost IMAGE_TAG=next $COMPOSE build --quiet migrate app & build=$!
+          wait $install; wait $pull; wait $build
+
+      - name: Run the last release and use it
+        run: |
+          set -a; . deploy/self-host/.env; set +a
+          $COMPOSE up -d --no-build --wait --wait-timeout 300
+          npx tsx scripts/white-label-drill.ts sql | $COMPOSE exec -T postgres psql -v ON_ERROR_STOP=1 -q -U tasks -d tasks
+          npx tsx scripts/white-label-drill.ts seed
+
+      # The guide promises the previous release keeps working against the migrated database
+      # while you roll. Old app, new schema.
+      - name: Migrate, with the last release still serving
+        run: |
+          set -a; . deploy/self-host/.env; set +a
+          IMAGE=tasks-selfhost IMAGE_TAG=next $COMPOSE run --rm --no-deps migrate
+          npx tsx scripts/white-label-drill.ts verify
+
+      - name: Roll the app to this commit
+        run: |
+          set -a; . deploy/self-host/.env; set +a
+          export IMAGE=tasks-selfhost IMAGE_TAG=next
+          $COMPOSE up -d --no-build --wait --wait-timeout 300
+          curl -sf http://localhost:3000/api/health | grep -q "$GITHUB_SHA"
+          npx tsx scripts/white-label-drill.ts verify
+          SMOKE_BRAND_PROFILE=brands/acme.brand.json npx tsx scripts/self-host-smoke.ts
+
+      - name: Two people, one list, an agent each
+        run: npx tsx scripts/white-label-drill.ts agents
+
+      - name: Logs
+        if: failure()
+        run: $COMPOSE logs --no-color --tail 300
+
+      - name: Tear down
+        if: always()
+        run: $COMPOSE down -v
