@@ -79,6 +79,22 @@ export const LIST_VIEW_PREFERENCE_FIELDS = [
   'filterHiddenStatuses',
 ] as const
 
+/** What any member may send in a list update. Every other key is a setting, for owner and admins. */
+const MEMBER_LIST_UPDATE_FIELDS: readonly string[] = [
+  ...LIST_VIEW_PREFERENCE_FIELDS,
+  'manualSortOrder',
+  'isFavorite',
+  // The list's default view (ADEV-697): `resetView` is any member's own view; `defaultView` is
+  // owner/admin only, refused with a 403 by the v1 route rather than hidden behind its 404.
+  'defaultView',
+  'resetView',
+]
+
+/** Does this update hold only what any member may change? */
+export function isMemberListUpdate(body: Record<string, unknown>): boolean {
+  return Object.keys(body).every(key => MEMBER_LIST_UPDATE_FIELDS.includes(key))
+}
+
 export type ListViewPreferenceField = (typeof LIST_VIEW_PREFERENCE_FIELDS)[number]
 
 export type ListViewPreferences = Partial<Record<ListViewPreferenceField, string | null>>

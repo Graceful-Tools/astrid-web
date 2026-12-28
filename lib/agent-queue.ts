@@ -24,7 +24,7 @@ import {
   isBrandAgentEmail,
   isCustomAgentEmail,
 } from '@/lib/brand/agent-emails'
-import { AIAgentConfigSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
+import { isCustomAgentRegisteredBy } from '@/lib/custom-agents/ownership'
 import { awaitsAgentReply } from '@/lib/ready-queue-scope'
 import { PAGE_LIMIT, selectAgentQueueTasks } from '@/lib/agent-queue-due-first'
 import { isModeLockedToPolling, pollableMailboxes } from '@/lib/ai/agent-execution-mode'
@@ -331,13 +331,7 @@ function callerMayPollCustomAgent(
   userId: string
 ): boolean {
   if (!agentUser?.isAIAgent || agentUser.aiAgentType !== 'openclaw_worker') return false
-  if (agentUser.id === userId) return true
-  const config = parseUserAIConfig(
-    agentUser.aiAgentConfig as string | null | undefined,
-    AIAgentConfigSchema,
-    'agent-queue custom agent registeredBy'
-  )
-  return config.registeredBy === userId
+  return agentUser.id === userId || isCustomAgentRegisteredBy(agentUser, userId)
 }
 
 export async function buildAgentQueue({
