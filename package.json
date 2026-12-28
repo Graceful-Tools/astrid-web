@@ -265,7 +265,7 @@
     "playwright": "^1.56.0",
     "postal-mime": "^4.3.0",
     "postcss": "^8.5.35",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
     "typescript": "^6",
