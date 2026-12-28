@@ -1,6 +1,6 @@
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { FIXALL_HARNESS_MAILBOXES, isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
-import type { CloudHandoffComment, CloudHandoffTask } from '@/lib/merge-approval'
+import { heldByOwner, mergeCardForHead, type CloudHandoffComment, type CloudHandoffTask } from '@/lib/merge-approval'
 
 // The merge card's rules live in lib/ because the claim route reads them too (ADEV-1389).
 export * from '@/lib/merge-approval'
@@ -103,8 +103,9 @@ export function cardedHandoffEligible(input: {
   const { branch, headSha, prNumber, listId, task, comments } = input
   if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return false
   const mailbox = branchMailbox(AGENT_BRANCH.exec(branch)?.[1] ?? '')
+  const writtenAt = (comment: CloudHandoffComment) => new Date(comment.createdAt ?? 0).getTime()
   const marker = [...comments]
-    .sort((a, b) => commentTime(b) - commentTime(a))
+    .sort((a, b) => writtenAt(b) - writtenAt(a))
     .find(comment => claimsCloudHandoff([comment]))
   if (!mailbox || !marker?.authorId || marker.author?.isAIAgent !== true ||
       marker.author.email?.toLowerCase() !== agentEmail(mailbox)) return false
