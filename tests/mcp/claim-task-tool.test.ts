@@ -174,7 +174,7 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
     // Re-pinned for ADEV-583: update_task takes optional closedReason (won't-do).
     // Re-pinned for ADEV-1364: get_my_tasks appended; get_lists answers id and name, with search, limit and full.
     expect(createHash('sha256').update(JSON.stringify(OAUTH_MCP_TOOLS)).digest('hex')).toBe(
-      '1497112b905b404ee917872eb2980d5fdb0bbab04c61a1db6735a8110a7cb932',
+      'ebeafb2d147db0a9f336a098b00dafd69f9a978ce2b0ebdef74a72c6ded3c0ce',
     )
   })
 

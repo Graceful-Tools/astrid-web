@@ -48,7 +48,7 @@ beforeEach(() => {
   apiUrls = []
   loadMyOpenTasks.mockResolvedValue({
     today: '2026-12-28', timeZone: 'America/Los_Angeles',
-    overdueOrDueToday: { total: 20, tasks: [{ id: 't1', title: 'Pay rent', priority: 3, due: '2026-12-27', overdue: true, lists: ['Home'] }] },
+    overdueOrDueToday: { total: 20, tasks: [{ id: 't1', title: 'Pay rent', priority: 3, due: '2026-12-27', overdue: true, lists: ['Home'], about: 'To Sam', needsYou: 'agent_question', blocksOthers: 2 }] },
     laterOrNoDate: { total: 0, tasks: [] },
   })
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
@@ -77,7 +77,8 @@ describe('hosted Astrid, asked about today (ADEV-1364)', () => {
     await ask('America/Los_Angeles')
     const [{ system }] = asked
     expect(system).toContain('Today: Monday, December 28, 2026 (time zone America/Los_Angeles)')
-    expect(system).toContain('Overdue or due today (20, the first 1 shown):\n- [t1] Pay rent [P3] (due: 2026-12-27) OVERDUE in Home')
+    expect(system).toContain('Overdue or due today (20, the first 1 shown):\n- [t1] Pay rent [P3] (due: 2026-12-27) OVERDUE in Home; needs the person (agent_question); blocks 2 open; about: To Sam')
+    expect(system).toContain('give a short reason for each task you name')
     expect(system).toContain('/api/v1/users/me/open-tasks?timeZone=America/Los_Angeles')
     expect(system).toContain('never ask them for one')
     expect(posted).toHaveBeenCalledWith(expect.objectContaining({ content: 'Pay rent.' }))

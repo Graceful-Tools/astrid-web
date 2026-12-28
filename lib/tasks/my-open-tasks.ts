@@ -16,11 +16,13 @@ import { prisma } from '@/lib/prisma'
 import { digestZone } from '@/lib/digest-schedule'
 import { instantOfWallClock, isKnownTimeZone, wallClockIn } from '@/types/repeating'
 
-export const DEFAULT_OPEN_TASKS_LIMIT = 15
+/** Enough for most people's every open task: when little is due today, the rest has to be weighed. */
+export const DEFAULT_OPEN_TASKS_LIMIT = 30
 export const MAX_OPEN_TASKS_LIMIT = 50
 
 const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_TITLE_CHARS = 200
+const MAX_ABOUT_CHARS = 200
 
 export interface OpenTask {
   id: string
@@ -34,6 +36,14 @@ export interface OpenTask {
   /** The board column, when it is on one. */
   status?: string
   lists: string[]
+  /** How the description starts. */
+  about?: string
+  /** Why the task needs the person now, such as a question an agent asked (lib/task-attention.ts). */
+  needsYou?: string
+  /** Open tasks that cannot start until this one is done. */
+  blocksOthers?: number
+  /** Open tasks this one has to wait for. */
+  waitsForOthers?: number
 }
 
 export interface OpenTasksPart {
@@ -70,9 +80,23 @@ export function dueOnClock(task: { dueDateTime: Date | null; isAllDay: boolean }
   return wallClockIn(task.dueDateTime, timeZone).toISOString().slice(0, 16).replace('T', ' ')
 }
 
+/** `text` on one line, cut to `max` characters. */
+function short(text: string, max: number): string {
+  const line = text.replace(/\s+/g, ' ').trim()
+  return line.length > max ? `${line.slice(0, max)}…` : line
+}
+
 const SELECT = {
   id: true,
   title: true,
+  description: true,
+  attentionReason: true,
+  _count: {
+    select: {
+      blocks: { where: { blockedTask: { completed: false } } },
+      blockedBy: { where: { blockingTask: { completed: false } } },
+    },
+  },
   priority: true,
   dueDateTime: true,
   isAllDay: true,
@@ -132,14 +156,19 @@ export async function loadMyOpenTasks(args: {
       total,
       tasks: rows.map(row => {
         const due = dueOnClock(row, timeZone)
+        const about = short(row.description ?? '', MAX_ABOUT_CHARS)
         return {
           id: row.id,
-          title: row.title.length > MAX_TITLE_CHARS ? `${row.title.slice(0, MAX_TITLE_CHARS)}…` : row.title,
+          title: short(row.title, MAX_TITLE_CHARS),
           priority: row.priority,
           due,
           ...(due && due.slice(0, 10) < today ? { overdue: true as const } : {}),
           ...(row.statusRole ? { status: row.statusRole } : {}),
           lists: row.lists.map(list => list.name),
+          ...(about ? { about } : {}),
+          ...(row.attentionReason ? { needsYou: row.attentionReason } : {}),
+          ...(row._count.blocks ? { blocksOthers: row._count.blocks } : {}),
+          ...(row._count.blockedBy ? { waitsForOthers: row._count.blockedBy } : {}),
         }
       }),
     }
