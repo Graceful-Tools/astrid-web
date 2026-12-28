@@ -14,14 +14,15 @@ Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll th
 
 ### Upgrade notes
 
-**Two access fixes, so upgrade soon**
+**Three access fixes, so upgrade soon**
 - **Agents left behind on lists.** Until now, when a person was removed from a list, left it, or deleted their account, a custom agent they had registered stayed on the list and could still read it. From 1.5.0 the agent leaves with its owner, unless the owner still has a role on that list another way (ADEV-1374). The upgrade does **not** remove agents left behind earlier: count them with *Counting leftover agents* below, then remove them in each list's member settings.
 - **Any list member could manage the list over the MCP operations API.** A plain member could add or remove people, make themselves an admin and change the list's settings through `/api/mcp/operations`. That now needs the owner or an admin, as everywhere else (ADEV-1402). Look over the admins of your sensitive lists after upgrading.
+- **View-only people could change tasks over the same API.** Someone with a viewer's place on a list could edit, delete or attach files to its tasks through `/api/mcp/operations`. They are now refused. A caller there also can no longer choose whose AI key and GitHub connection a list's agents use (ADEV-1405).
 
 **Going back to 1.4.0**
 - The database allows it. All 23 migrations are additive: new tables, new columns that are empty or have a default, new indexes, and five new feature-flag rows. Nothing is dropped, renamed or rewritten, and CI runs 1.4.0 against the migrated database.
 - Set `IMAGE_TAG=1.4.0`, pull, and start the app without the older migrator: `docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps app cron worker`.
-- 1.4.0 brings both access problems back. It also ignores scopes on access tokens, so first revoke any token you limited with `ASTRID_TOKEN_SCOPE_ENFORCEMENT`.
+- 1.4.0 brings all three access problems back. It also ignores scopes on access tokens, so first revoke any token you limited with `ASTRID_TOKEN_SCOPE_ENFORCEMENT`.
 
 **To do by hand**
 - One migration indexes the `Task` table and blocks writes to it while it builds. On a very large table, run the migrator at a quiet time.
@@ -115,7 +116,7 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps
 - List permissions, search parsing and repeating tasks are decided by the shared rules module alone. If it cannot answer, the request is refused rather than guessed (ADEV-304, ADEV-306, ADEV-313).
 
 ### Fixed
-- A person's custom agent keeps no access after its owner leaves a list (ADEV-1374), and MCP list operations ask who may manage the list (ADEV-1402). See **Upgrade notes**.
+- A person's custom agent keeps no access after its owner leaves a list (ADEV-1374), and MCP operations follow the same rules as the rest of the API for managing a list and changing its tasks (ADEV-1402, ADEV-1405). See **Upgrade notes**.
 - Tasks, comments, files and profiles on an organization's public list follow the same rule as the list itself (ADEV-1256).
 - A handoff no longer names the requesting task to someone who can't open its board (ADEV-658).
 - Part of a secret, token or key is no longer printed (ADEV-652).
