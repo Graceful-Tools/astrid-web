@@ -14,6 +14,13 @@ updates:
         update-types:
           - "minor"
           - "patch"
+    ignore:
+      # Prisma 8 is a migration, not a bump (ADEV-1409): it has no `prisma generate`, and there is
+      # no @prisma/client 8. 7.x updates still arrive. Remove these when the move starts (ADEV-1411).
+      - dependency-name: "prisma"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "@prisma/*"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
