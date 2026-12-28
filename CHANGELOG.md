@@ -7,31 +7,126 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [1.5.0] - 2026-12-28
+
+Projects can say what they are for, a person's own agent now leaves a list when they do, and the published image runs on ARM as well as x86.
+Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll the app (docs/deployment/SELF_HOSTING.md). Read **Upgrade notes** first.
+
+### Upgrade notes
+
+**Two access fixes, so upgrade soon**
+- **Agents left behind on lists.** Until now, when a person was removed from a list, left it, or deleted their account, a custom agent they had registered stayed on the list and could still read it. From 1.5.0 the agent leaves with its owner, unless the owner still has a role on that list another way (ADEV-1374). The upgrade does **not** remove agents left behind earlier: count them with *Counting leftover agents* below, then remove them in each list's member settings.
+- **Any list member could manage the list over the MCP operations API.** A plain member could add or remove people, make themselves an admin and change the list's settings through `/api/mcp/operations`. That now needs the owner or an admin, as everywhere else (ADEV-1402). Look over the admins of your sensitive lists after upgrading.
+
+**Going back to 1.4.0**
+- The database allows it. All 23 migrations are additive: new tables, new columns that are empty or have a default, new indexes, and five new feature-flag rows. Nothing is dropped, renamed or rewritten, and CI runs 1.4.0 against the migrated database.
+- Set `IMAGE_TAG=1.4.0`, pull, and start the app without the older migrator: `docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps app cron worker`.
+- 1.4.0 brings both access problems back. It also ignores scopes on access tokens, so first revoke any token you limited with `ASTRID_TOKEN_SCOPE_ENFORCEMENT`.
+
+**To do by hand**
+- One migration indexes the `Task` table and blocks writes to it while it builds. On a very large table, run the migrator at a quiet time.
+- **Two new scheduled jobs**, `/api/cron/goal-signals-poll` and `/api/cron/results-settle`, run every 15 minutes. The compose `cron` service picks them up by itself. With your own scheduler, generate its entries again (`--print-crontab`). On Azure, redeploy the template.
+- **If your own proxy sets a Content-Security-Policy**, its `script-src` must allow `'wasm-unsafe-eval'`. The browser now decides what a person may edit with a WebAssembly module, and without it the app is read-only with a notice. The app's own policy already allows it. If your proxy sets `Permissions-Policy`, allow `microphone=(self)` for spoken comments.
+- **Older browsers:** the styles now need Safari 16.4, Chrome 111 or Firefox 128, or later.
+
+**Removed**
+- The old MCP SSE transport: `POST /mcp/messages`, and the standalone MCP SSE server. An MCP client set to `"type": "sse"` changes to `"type": "http"` with the same `/mcp` URL.
+- Copilot run by the server. A task that would have run that way now gets a comment saying to run `astrid-agent run --harness copilot` instead. Copilot through GitHub Actions or GitHub's cloud agent is unchanged (docs/deployment/COPILOT_SELF_HOSTED.md).
+
+**Environment variables: removed.** Delete them; they do nothing.
+- `ASTRID_MCP_AUTH_TOKEN`, `ASTRID_MCP_HTTP_AUTH_TOKEN`, `ASTRID_MCP_HTTP_PORT`, `ASTRID_MCP_SSE_PATH`, `ASTRID_MCP_POST_PATH`, `ASTRID_MCP_HEALTH_PATH`, `ASTRID_MCP_ALLOWED_HOSTS`, `ASTRID_MCP_ALLOWED_ORIGINS` and `ASTRID_MCP_ENABLE_DNS_PROTECTION`: settings of the removed SSE server.
+- `ASTRID_AGENT_EXECUTION_MODE_SHADOW`: a measurement that has finished.
+
+**Environment variables: changed**
+- `NEXT_PUBLIC_ASTRID_CORE_RULES_BROWSER` is now on unless set to `off`, and `off` makes the app read-only. Remove it if you set it to `off`.
+- `ASTRID_CORE_RULES` no longer affects list permissions. The server does not start without the rules module, which is in the image.
+- `REDIS_URL` beside the Upstash REST settings now also allows instant updates. It must name the same database.
+
+**Environment variables: new.** All are optional.
+- Goal signals: `NEXT_PUBLIC_BRAND_ENABLE_GOAL_SIGNALS` (off unless `true`), `ASTRID_SIGNAL_SERVICES`, `ASTRID_SIGNALS_BUILTIN_ESTIMATOR`, `ASTRID_SIGNALS_ALLOW_CUSTOM_ENDPOINTS` (off unless `true`).
+- Apple push to your own branded app: `APNS_KEY_P8`, `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_BUNDLE_ID`. Set all four, or it stays off.
+- Voice input: `ASTRID_SPEECH_MODEL`. Unless it is set, a partner brand offers no model and shows no microphone.
+- Access tokens: `ASTRID_TOKEN_SCOPE_ENFORCEMENT` (`off`, `canary` or `on`; default `off`) and `ASTRID_TOKEN_SCOPE_ENFORCEMENT_USERS`.
+- Agents: `ASTRID_AGENT_EXECUTION_MODE_HONOR_OFF`, `ASTRID_QUEUE_SPILL`, `ASTRID_STANDING_LIST_ID`, `ASTRID_STANDING_DAILY_CAP`.
+- For Astrid's own operations, so leave them unset: `ASTRID_FLEET_HEARTBEAT_REPOSITORY`, `UITEST_MINT_SECRET` (unset keeps its route closed).
+
+**Behaviour that changes without a setting**
+- Reminders go only to the person a task is assigned to. An unassigned task reminds nobody; before, its creator was reminded.
+- A public list in a project connected to a GitHub organization is visible only to that organization's members. Other public lists stay public.
+- Turning an agent Off also takes it off the lists that person owns, and an agent with no working connection can't be given tasks.
+- An OAuth app that rotates its own secret must send its current `client_secret`.
+
+**Azure template** (`deploy/azure`)
+- It now creates **Azure Managed Redis** instead of Azure Cache for Redis, which Azure no longer offers to new customers. Redeploying an existing deployment creates the new instance and points `REDIS_URL` at it. The old one is left running and billed: delete it once the app is healthy. Redis holds only cache and a 15-minute window of live updates.
+- `redisSku` takes Managed Redis names (default `Balanced_B1`), and `redisCapacity` is gone. Change or remove them if your parameters file sets them. `redisHighAvailability` is new and on by default.
+- It allows the `pg_trgm` Postgres extension, which the migrations need, and names Premium SSD storage.
+- Run `az deployment group what-if` with your parameters before you redeploy.
+
+**New switches in Admin → Features**
+- These start off: *Instant updates* (for Upstash; `REALTIME_BUS=redis` is already instant), *Messages on your own computer*, and *Goal signals* (it needs its variable above too).
+- *Public lists* starts **on**. Turn it off to hide public list browsing for everyone; owners and members keep their lists.
+
+#### Counting leftover agents
+
+The script only reads. Upgrade first, then run it from a checkout of `v1.5.0`:
+
+```bash
+npm ci
+DATABASE_URL='postgresql://…' npx tsx scripts/count-left-behind-agents.ts
+```
+
+It prints how many places on lists are held by an agent whose owner has left, how many agents and lists that is, and how many open tasks those agents hold. Zero means there is nothing to do.
+
+The compose file's Postgres is not reachable from outside the stack. To run the script on that machine, publish it on loopback and close it again afterwards. Postgres restarts each time, so expect a few seconds of errors:
+
+```bash
+printf 'services:\n  postgres:\n    ports: ["127.0.0.1:5432:5432"]\n' > /tmp/pg-port.yml
+docker compose -f deploy/self-host/docker-compose.yml -f /tmp/pg-port.yml up -d --no-build --no-deps postgres
+# DATABASE_URL=postgresql://tasks:<POSTGRES_PASSWORD>@127.0.0.1:5432/tasks
+docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps postgres
+```
+
 ### Added
-- CI upgrades the last published release to the current commit every week and on image changes, and checks that accounts, tasks, files, saved keys and agents survive (ADEV-1373).
-- Projects state goals and guardrails. The board shows them to everyone, owners and admins edit them in Project settings, and every agent path carries them as untrusted guidance: prompts, the task payload, the agent queue (one entry per list) and the MCP tool `get_project_goals`. Agents cannot change them (ADEV-179, ADEV-190). One additive migration.
-- Board Done column: newest-completed first, a "✓ on Nov 19" date on each card, and a "15 ✓ This week" period picker that filters the cards and the count (ADEV-133).
-- The board follows the list's live Sort & Filters (ADEV-145).
-- The task details panel follows a card that changes column (ADEV-177).
-- Completed tasks open with their completion history showing (ADEV-129).
-- Release images are multi-arch, linux/amd64 and linux/arm64, each built natively with its own SBOM and provenance (ADEV-125). 1.4.0 and earlier are amd64 only.
-- The stock Astrid apps can sign in to a partner's server: `/auth/desktop` accepts the stock `astrid` scheme alongside the brand's own, and `GET /api/v1/capabilities` reports `meta.apiLevel` (ADEV-124).
-- A daily check, and a release's last job, confirm that the image tag SELF_HOSTING.md documents exists on GHCR (ADEV-126).
-- The SDK runner's prompt carries the task's list instructions and project goals from the queue (ADEV-186).
-- MCP `gather_decision_evidence` gives an agent the brief for filling a decision's traffic light with sourced cells, using the project's goals as criteria (ADEV-181).
+- **Goals and guardrails.** A project, or any list, can say what it is for and what must not happen. Everyone on it sees them, owners and admins edit them, and every agent receives them with its work. Agents cannot change them (ADEV-179, ADEV-190, ADEV-476).
+- **Goal signals**, off by default: read a goal's value from an outside service, estimate what a task would do for a goal, link tasks to experiments, and sort by a stated trade-off policy (ADEV-269 to ADEV-284).
+- **ARM images.** Releases are published for linux/amd64 and linux/arm64, each with its own SBOM and provenance. 1.4.0 and earlier are amd64 only (ADEV-125).
+- **The stock Astrid apps can sign in to your server**, so you need not ship apps of your own. `GET /api/v1/capabilities` reports `meta.apiLevel`, now 1 (ADEV-124, docs/deployment/WHITE_LABEL_COMPATIBILITY.md).
+- **A project view:** a project's lists on one board or in one list, with each person's own sort, filters and default list saved (ADEV-710, ADEV-735).
+- **Import from Linear or CSV**, with a dry run first: `POST /api/v1/import/tasks` (ADEV-715).
+- **Agents & Connections:** one settings page for every agent, app and token, each with Revoke (ADEV-413, ADEV-416).
+- OAuth client secrets and access tokens can be rotated. Access tokens show when they were last used and can be minted with limited scopes (ADEV-402, ADEV-403, ADEV-439, AWTD-1567).
+- Bulk edit by extending the selection (ADEV-705), a board-state filter in list view (ADEV-397), and search by a task's bare number (ADEV-486).
+- Speak a comment, transcribed by the browser on the device, where a speech model is offered (ADEV-1352).
+- Messages answered by your own computer (ADEV-1284, ADEV-1285) and instant updates on Upstash (ADEV-1293), each behind a switch that starts off.
+- Push notifications to branded Apple apps (ADEV-798), and a push to the person a task now waits on (ADEV-792).
+- Doing cards show whether an agent is still working and where. A task that keeps failing moves to a person and says why (ADEV-503, ADEV-506, ADEV-722).
+- Agent API: `GET /api/v1/users/me/open-tasks`, claims that name their worker, and MCP tools for goals, estimates, measures and `gather_decision_evidence` (ADEV-1364, ADEV-448, ADEV-181).
+- Board Done column: newest first, a completed date on each card, and a period picker (ADEV-133). Completed tasks open with their completion history showing (ADEV-129).
+- CI upgrades the last published release to the current commit every week and on image changes, and checks that accounts, tasks, files, saved keys and agents survive (ADEV-1373). A daily check confirms the documented image tag exists (ADEV-126).
+- The Azure template is deployed to a real subscription and smoke-tested once a month (ADEV-584, ADEV-602).
 
 ### Changed
-- Trade-off grids follow the Extreme Clarity method: `++` reads **Decisive** and `--` **Disqualifying** (both a high bar), and agents are taught to lead with the recommendation, include a Do nothing row, keep cells concrete and never add a score column (ADEV-178).
-- Shared labels say To-do / Done (ADEV-173, ADEV-174).
-- A completed task shows the checked checkbox whoever holds it (ADEV-147); the options sheet's "Mark as done" row shows the task's own checkbox, and confirming someone else's task is a line with Cancel and Complete (ADEV-146, 148, 158).
-- One confirm dialog replaces the hand-built confirms (ADEV-159).
-- The board reads core's board, pill and surface tokens, and both boards draw one shared card and column (ADEV-153, 156, 157, 168, 171).
-- Project boards show Waiting first and label the Inbox column "Ideas/Inbox" (ADEV-132, ADEV-137).
+- On phones, tablets and desktops the web app follows the layout of the iPhone, iPad and Mac apps: sidebar, list header, task rows, task details, pickers and boards.
+- Boards follow the list's Sort & Filters, show Waiting first, and label the Inbox column "Ideas/Inbox" (ADEV-145, ADEV-132, ADEV-137).
+- The board's Done period owns the Done column: "This week", "This month" and "All time" reach past the list's recently-completed window (ADEV-191).
+- List settings has four tabs: Membership, Insights, Agents and Admin. A project is a group of lists and has no settings screen of its own (ADEV-474, ADEV-477).
+- People pickers on a list offer only its members and the agents added to it (ADEV-1184, ADEV-1202).
+- Trade-off grids read **Decisive** for `++` and **Disqualifying** for `--` (ADEV-178).
+- List permissions, search parsing and repeating tasks are decided by the shared rules module alone. If it cannot answer, the request is refused rather than guessed (ADEV-304, ADEV-306, ADEV-313).
 
-- The board's Done period now owns the Done column: "This week", "This month" and "All time" reach past the list's recently-completed window, which bounds the list view only (ADEV-191).
+### Fixed
+- A person's custom agent keeps no access after its owner leaves a list (ADEV-1374), and MCP list operations ask who may manage the list (ADEV-1402). See **Upgrade notes**.
+- Tasks, comments, files and profiles on an organization's public list follow the same rule as the list itself (ADEV-1256).
+- A handoff no longer names the requesting task to someone who can't open its board (ADEV-658).
+- Part of a secret, token or key is no longer printed (ADEV-652).
+- A failed first load of tasks, a board, a public list or Messages says so and offers Retry (ADEV-1328, ADEV-1330, ADEV-1332, ADEV-1343).
+- A newly shared list and its tasks arrive in the next sync, and a list you lose access to is removed (ADEV-1257, ADEV-902).
+- A second change within half a second of the first is no longer dropped from live updates (ADEV-301).
+- A custom weekly repeat with no weekdays is refused, and a series set to repeat forever no longer ends on completion (ADEV-667).
+- Task details, the comment bar and quick add stay above the keyboard on iPad and phones (ADEV-1177, ADEV-1187, ADEV-1201).
 
 ### Removed
-- The legacy MCP SSE transport: `POST /mcp/messages` and its per-instance session map. The census recorded no `/mcp/messages` traffic since 2026-11-01. `/mcp` speaks Streamable HTTP only; a client configured with `"type": "sse"` switches to `"type": "http"` with the same URL. An authenticated `GET /mcp` still opens the (silent) Streamable HTTP listen stream (AWTD-1569).
+- The legacy MCP SSE transport (AWTD-1569, ADEV-303) and server-run Copilot (ADEV-566). See **Upgrade notes**.
 
 ## [1.4.0] - 2026-11-18
 
