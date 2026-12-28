@@ -29,7 +29,7 @@
  * oversized-files ratchet (task 9377bc2c).
  */
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -50,14 +50,24 @@ import {
   isScopeGroup,
   type ScopeGroup,
 } from '@/lib/oauth/oauth-scopes'
+import { MESSAGES_SERVICE_SCOPE } from '@/lib/messages-service-access'
+import { useFeatureFlags } from '@/contexts/feature-flag-context'
 import { apiCall, refusalReason } from '@/lib/api'
 import { useTranslations } from '@/lib/i18n/client'
 import { toast } from '@/hooks/use-toast'
 
 const PREFIX = 'settingsPages.connections.permissions'
 
-/** Every scope an owner may grant, in the canonical order of OAUTH_SCOPES. */
-const ASSIGNABLE = getAllScopes()
+/**
+ * Every scope an owner may grant, in the canonical order of OAUTH_SCOPES. The Messages
+ * service's (ADEV-1377) only where the server would grant it: see grantableScopes in
+ * lib/oauth/oauth-client-manager.ts.
+ */
+export function useGrantableScopes() {
+  const { isEnabled } = useFeatureFlags()
+  const service = isEnabled('messages_service_login')
+  return useMemo(() => getAllScopes().filter(scope => service || scope !== MESSAGES_SERVICE_SCOPE), [service])
+}
 
 interface ScopeGroupClient {
   clientId: string
@@ -81,6 +91,7 @@ export function OAuthScopeGroupDialog({
   onUpdated,
 }: OAuthScopeGroupDialogProps) {
   const { t } = useTranslations()
+  const assignable = useGrantableScopes()
   const [chosen, setChosen] = useState<ScopeGroup | null>(null)
   const [selected, setSelected] = useState<Set<string>>(new Set())
   const [saving, setSaving] = useState(false)
@@ -130,7 +141,7 @@ export function OAuthScopeGroupDialog({
 
   const apply = async () => {
     if (!client) return
-    const scopes = ASSIGNABLE.filter(scope => selected.has(scope))
+    const scopes = assignable.filter(scope => selected.has(scope))
 
     try {
       setSaving(true)
@@ -185,10 +196,10 @@ export function OAuthScopeGroupDialog({
   const held = new Set(client?.scopes ?? [])
   const sections = chosen
     ? [
-        { key: 'group', title: t(`${PREFIX}.inGroup`, { group: chosen }), scopes: ASSIGNABLE.filter(s => groupScopes.includes(s)) },
-        { key: 'other', title: t(`${PREFIX}.otherScopes`), scopes: ASSIGNABLE.filter(s => !groupScopes.includes(s)) },
+        { key: 'group', title: t(`${PREFIX}.inGroup`, { group: chosen }), scopes: assignable.filter(s => groupScopes.includes(s)) },
+        { key: 'other', title: t(`${PREFIX}.otherScopes`), scopes: assignable.filter(s => !groupScopes.includes(s)) },
       ]
-    : [{ key: 'all', title: t(`${PREFIX}.scopes`), scopes: ASSIGNABLE }]
+    : [{ key: 'all', title: t(`${PREFIX}.scopes`), scopes: assignable }]
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

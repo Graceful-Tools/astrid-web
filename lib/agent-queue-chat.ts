@@ -5,7 +5,9 @@
 
 import { prisma } from '@/lib/prisma'
 import type { AgentAttentionMessage } from '@/lib/agent-queue'
+import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { OWN_COMPUTER_MAILBOXES } from '@/lib/chat-computer-request'
+import { messagesServiceBindingId } from '@/lib/messages-service-setting'
 
 /** How much unanswered conversation one poll reports (see lib/agent-queue.ts). */
 export const ATTENTION_LIMIT = 100
@@ -51,6 +53,9 @@ export async function unansweredChatMessages({
     return []
   }
 
+  // The approved service alone answers as the assistant (ADEV-1377), recorded message or not.
+  if (mailbox === AGENT_MAILBOXES.astrid && messagesServiceBindingId()) return []
+
   // No board named, no channel to read. Not a skip — there is nothing there to
   // have missed.
   if (!listId) return []
@@ -74,9 +79,13 @@ export async function unansweredChatMessages({
       channelId: channel.id,
       authorId: { not: agentId },
       replies: { none: { authorId: agentId } },
-      // The sender's own computer answers these (ADEV-1285); a second answer from here would repeat it.
-      ...(OWN_COMPUTER_MAILBOXES.includes(mailbox) ? { computerRequest: null } : {}),
       AND: [
+        // The sender's own computer answers these (ADEV-1285); a second answer from here would repeat it.
+        // The approved service (ADEV-1377) answers for the assistant alone.
+        ...(mailbox === AGENT_MAILBOXES.astrid ? [{ computerRequest: null }] : []),
+        ...(mailbox !== AGENT_MAILBOXES.astrid && OWN_COMPUTER_MAILBOXES.includes(mailbox)
+          ? [{ OR: [{ computerRequest: null }, { computerRequest: { forService: true } }] }]
+          : []),
         { OR: [{ author: { isAIAgent: false } }, { content: { contains: `](${agentId})` } }] },
         ...(lastOwn
           ? [{ OR: [{ createdAt: { gte: REPLY_RULE_SINCE } }, { createdAt: { gt: lastOwn.createdAt } }] }]

@@ -2941,6 +2941,11 @@
       "connected": "Verbunden. Dein Computer beantwortet Nachrichten.",
       "notSeen": "Dein Computer hat sich nicht gemeldet. Prüfe, ob der Befehl läuft, und teste dann erneut."
     },
+    "messagesService": {
+      "waiting": "Warten auf {agent}…",
+      "offline": "{agent} antwortet gerade nicht. Deine Nachricht wartet, bis es wieder geht.",
+      "note": "Deine Organisation betreibt {agent} hier für alle. Du musst nichts einrichten."
+    },
     "inputPlaceholder": "Nachricht an Liste...",
     "empty": "Noch keine Nachrichten",
     "emptyHint": "Starte eine Unterhaltung oder erwähne einen KI-Agenten mit @",
@@ -3022,6 +3027,8 @@
         "credentialRef": "Zugangsdaten-Referenz",
         "billingAccountRef": "Zahler-Referenz"
       },
+      "answersMessages": "Beantwortet Nachrichten für alle",
+      "answersMessagesHint": "Handelt für jede Person, die schreibt, jeweils für eine Nachricht. Boards können leer bleiben.",
       "commaHint": "Mehrere Einträge durch Kommas trennen. Referenzen sind IDs von Einträgen an anderer Stelle, niemals ein Geheimnis."
     }
   },
@@ -3104,6 +3111,7 @@
     "comments_write": "Kommentare erstellen",
     "comments_delete": "Kommentare löschen",
     "chat_read": "Chatnachrichten lesen",
+    "messages_answer": "Nachrichten für alle beantworten, als genehmigter Dienst",
     "chat_write": "Chatnachrichten senden",
     "user_read": "Benutzerprofil und Einstellungen lesen",
     "user_write": "Benutzereinstellungen ändern",

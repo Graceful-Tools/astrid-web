@@ -6,6 +6,7 @@ import { ChatMessageBubble } from './ChatMessageBubble'
 import { TypingIndicator } from './TypingIndicator'
 import { Loader2 } from 'lucide-react'
 import { AstridEmptyState } from '@/components/ui/astrid-empty-state'
+import { BRAND } from '@/lib/brand/config'
 import type { ChatComputerState } from '@/hooks/use-chat-computer'
 import type { ChatMessage } from '@/types/chat'
 import type { IdentifierLinkContext } from '@/lib/task-identifier-links'
@@ -38,6 +39,9 @@ export const ChatMessageList = React.memo(function ChatMessageList({
   const working = computerState ? computerState.state === 'working' : !!agentTyping?.isTyping
   const workingName = (computerState ?? agentTyping)?.agentName ?? null
   const waiting = computerState && computerState.state !== 'working' ? computerState.state : null
+  const waitingKey = computerState?.answeredBy === 'service'
+    ? (waiting === 'waiting' ? 'chat.messagesService.waiting' : 'chat.messagesService.offline')
+    : `chat.computer.${waiting}`
   const scrollContainerRef = useRef<HTMLDivElement>(null)
   const isAtBottomRef = useRef(true)
   const prevMessageCountRef = useRef(0)
@@ -135,7 +139,7 @@ export const ChatMessageList = React.memo(function ChatMessageList({
         {working && <TypingIndicator agentName={workingName} />}
         {waiting && (
           <p role="status" data-testid="chat-computer-status" className="px-1 text-xs theme-text-muted">
-            {t(`chat.computer.${waiting}`)}
+            {t(waitingKey, { agent: BRAND.agentIdentityName })}
           </p>
         )}
       </div>

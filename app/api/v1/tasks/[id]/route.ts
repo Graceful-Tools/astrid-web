@@ -272,6 +272,8 @@ export const PUT = withAuth<RouteContext>(
     const result = await updateTaskWithSideEffects({
       taskId,
       actorId: actor.authorId,
+      // The assistant signs, but may do only what the person who asked it may (ADEV-1377).
+      ...(auth.actsForMessage ? { accessUserId: auth.userId } : {}),
       actorName: actingAsAgent
         ? actor.agentName || actor.agentEmail || 'Agent'
         : auth.user?.name || auth.user?.email || 'Someone',

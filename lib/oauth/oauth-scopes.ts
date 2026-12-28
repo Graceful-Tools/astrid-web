@@ -32,6 +32,10 @@ export const OAUTH_SCOPES = {
   'chat:read': 'Read chat messages',
   'chat:write': 'Send chat messages',
 
+  // The one service approved to answer Messages (ADEV-1377). A token holding it works
+  // on the /api/v1/chat/service routes and nowhere else (lib/messages-service-access.ts).
+  'messages:answer': 'Answer Messages for everyone, as the approved service',
+
   // User scopes
   'user:read': 'Read user profile and settings',
   'user:write': 'Update user settings',

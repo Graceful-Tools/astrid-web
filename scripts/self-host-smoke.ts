@@ -25,15 +25,19 @@
  * and is not Astrid's. With SMOKE_BRAND_ASSETS_DIR (the directory mounted as the
  * container's BRAND_ASSETS_DIR), artwork under /brand-assets/ must be those files.
  *
+ * On CI's throwaway stack only, a small test service also answers two people's Messages
+ * (ADEV-1377, scripts/lib/messages-service-smoke.ts).
+ *
  * Pages are followed redirect by redirect, so a redirect loop is a failure with the
  * hops named, not a fetch that gives up.
  */
 
 import { randomUUID } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { createUploadToken } from '../lib/storage/upload-token'
 import { astridFileForGenerated, parseGeneratedIconFile } from '../lib/brand/icons'
+import { composeStack, messagesServiceSmoke } from './lib/messages-service-smoke'
 import { mcpSurfaceProbes, resourceMetadataUrl } from './lib/self-host-smoke-checks'
 
 const base = (process.env.SMOKE_BASE_URL || 'http://localhost:3000').replace(/\/+$/, '')
@@ -331,6 +335,12 @@ async function main() {
       }
       throw new Error('the sink never received it')
     })
+  }
+
+  // One approved service answering everyone's Messages (ADEV-1377). It creates people and
+  // restarts the app, so only on CI's throwaway stack, never on an operator's.
+  if (process.env.CI === 'true' && existsSync('deploy/self-host/brand.override.yml')) {
+    await messagesServiceSmoke({ base, secret: process.env.NEXTAUTH_SECRET ?? '', stack: composeStack(base), check })
   }
 
   if (failures.length > 0) {

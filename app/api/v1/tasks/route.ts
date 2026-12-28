@@ -360,6 +360,11 @@ export const POST = withAuth(
         waitOnTaskId: typeof body.waitOnTaskId === 'string' && body.waitOnTaskId ? body.waitOnTaskId : null,
       },
       actorId: auth.userId,
+      // The person's task, but written by the assistant answering them (ADEV-1377): its
+      // activity says so, and an agent it wakes counts as woken by an agent.
+      ...(auth.actsForMessage && auth.agentUser
+        ? { actorName: auth.agentUser.name ?? undefined, wakeActor: { id: auth.agentUser.id, type: 'agent' as const } }
+        : {}),
       ...analyticsFromRequest(req),
       // v1's own rule: an assignee must already hold a role on one of the
       // task's lists, or arbitrary users could be assigned work. Legacy cannot

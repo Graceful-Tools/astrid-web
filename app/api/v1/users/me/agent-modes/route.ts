@@ -22,6 +22,7 @@ import {
 } from '@/lib/ai/agent-execution-mode'
 import { AGENT_MAILBOXES, agentEmail } from '@/lib/brand/agent-emails'
 import { chooseMessagesMode, offeredMessagesMode } from '@/lib/messages-choice'
+import { messagesServiceBindingId } from '@/lib/messages-service-setting'
 import { removeAgentFromOwnedLists } from '@/lib/ai/agent-list-membership'
 import { loadAgentLastWorkedAt } from '@/services/agent-presence.service'
 import { createLogger } from '@/lib/logger'
@@ -57,6 +58,8 @@ export const GET = withAuth(
       return NextResponse.json({
         agents: describeAgents(modes),
         modes: await withMessagesMode(auth.userId, modes),
+        // This deployment's own service answers everyone's Messages (ADEV-1377). Absent when off.
+        ...(messagesServiceBindingId() ? { messagesAnsweredBy: 'service' as const } : {}),
         lastWorkedAt,
         meta: { apiVersion: 'v1' as const, authSource: auth.source },
       })

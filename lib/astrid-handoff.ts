@@ -61,7 +61,7 @@ const claimKey = (messageId: string) => `astrid-handoff:${messageId}`
 export { replyRequestId }
 
 export type AstridHandoffResult =
-  | { ok: true; dispatched: 'astrid' | 'external-agent' | 'own-computer' }
+  | { ok: true; dispatched: 'astrid' | 'external-agent' | 'own-computer' | 'messages-service' }
   | { ok: true; dispatched: 'none'; reason: 'duplicate' | 'no-agent' }
   | { ok: false; status: 400 | 403 | 404; error: string }
 
@@ -136,10 +136,11 @@ export async function handOffAstridReply(args: {
   // "I run it" (ADEV-1284): the sender's own computer answers, so no provider
   // is called, whatever model or default agent is set. The message is normally
   // recorded already, when it was posted; the row is keyed on it either way.
+  // A deployment's approved service takes the same place for everyone (ADEV-1377).
   const own = await recordForOwnComputer({ messageId, userId, sentInApp: args.sentInApp === true })
   if (own.chosen) {
     return own.recorded
-      ? { ok: true, dispatched: 'own-computer' }
+      ? { ok: true, dispatched: own.by === 'service' ? 'messages-service' : 'own-computer' }
       : { ok: true, dispatched: 'none', reason: 'no-agent' }
   }
 

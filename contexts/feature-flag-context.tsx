@@ -6,15 +6,17 @@ import dynamic from 'next/dynamic'
 import { featureRefreshPolicy, FEATURE_CACHE_TTL_MS } from '@/lib/feature-flag-lifecycle'
 import type { FeatureKey } from '@/lib/feature-flags'
 
-type EffectiveFeatures = Record<FeatureKey, boolean>
+/** The `messages_service` pair is the deployment's setting, not a flag anyone is granted (ADEV-1377). */
+type ClientFeatureKey = FeatureKey | 'messages_service' | 'messages_service_login'
+type EffectiveFeatures = Record<ClientFeatureKey, boolean>
 type Cache = { version: number; features: EffectiveFeatures; updatedAt: number; etag?: string }
 // Every key defaults to false except public_lists, which is on until an admin turns it off (ADEV-884), so a client that has not yet loaded flags draws
 // no gated UI. Record<FeatureKey, boolean> makes adding a key to FEATURE_KEYS a
 // compile error here rather than a silently-missing default.
-const DEFAULTS: EffectiveFeatures = { google_tasks: false, project_mode: false, task_cost: false, goal_signals: false, public_lists: true, instant_updates: false, messages_own_computer: false }
+const DEFAULTS: EffectiveFeatures = { google_tasks: false, project_mode: false, task_cost: false, goal_signals: false, public_lists: true, instant_updates: false, messages_own_computer: false, messages_service: false, messages_service_login: false }
 // isReady is false until the first refresh settles (or none is due), so a caller can tell "off" from "not loaded yet" (ADEV-1084).
-interface FeatureFlagContextValue { isEnabled: (key: FeatureKey) => boolean; isReady: boolean }
-const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (key: FeatureKey) => DEFAULTS[key], isReady: true })
+interface FeatureFlagContextValue { isEnabled: (key: ClientFeatureKey) => boolean; isReady: boolean }
+const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (key: ClientFeatureKey) => DEFAULTS[key], isReady: true })
 // The SSE subscription, loaded after hydration so the SSE manager is not first-load JS (AWTD-1604).
 // Mounted only while signed in, exactly when the subscription used to be enabled.
 const FeatureFlagSSEListener = dynamic(() => import('./feature-flag-sse-listener').then(m => m.FeatureFlagSSEListener), { ssr: false })
@@ -92,7 +94,7 @@ export function FeatureFlagProvider({ children }: { children: React.ReactNode })
     if (version > (cacheRef.current?.version ?? 0)) void refresh(true)
   }, [refresh])
 
-  const value = useMemo(() => ({ isEnabled: (key: FeatureKey) => features[key] ?? DEFAULTS[key], isReady }), [features, isReady])
+  const value = useMemo(() => ({ isEnabled: (key: ClientFeatureKey) => features[key] ?? DEFAULTS[key], isReady }), [features, isReady])
   return (
     <FeatureFlagContext.Provider value={value}>
       {userId && <FeatureFlagSSEListener onVersion={onFlagsVersion} />}

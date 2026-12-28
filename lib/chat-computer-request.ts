@@ -18,10 +18,12 @@ export type ComputerRequestBody =
 
 export function parseComputerRequestBody(
   body: unknown,
+  /** The approved service calls its machines workers (ADEV-1377). */
+  idField: 'computerId' | 'workerId' = 'computerId',
 ): { ok: true; value: ComputerRequestBody } | { ok: false; error: string } {
-  const { action, computerId: rawId, claimToken, content } = (body ?? {}) as Record<string, unknown>
+  const { action, [idField]: rawId, claimToken, content } = (body ?? {}) as Record<string, unknown>
   const computerId = parseComputerId(rawId)
-  if (!computerId) return { ok: false, error: 'computerId is required (up to 128 characters)' }
+  if (!computerId) return { ok: false, error: `${idField} is required (up to 128 characters)` }
   if (action === 'claim') return { ok: true, value: { action, computerId } }
   if (action !== 'heartbeat' && action !== 'release' && action !== 'reply') {
     return { ok: false, error: 'action must be one of: claim, heartbeat, release, reply' }

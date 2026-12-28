@@ -2941,6 +2941,11 @@
       "connected": "Connesso. Il tuo computer risponde ai messaggi.",
       "notSeen": "Il tuo computer non si è fatto sentire. Controlla che il comando sia in esecuzione, poi riprova."
     },
+    "messagesService": {
+      "waiting": "In attesa di {agent}…",
+      "offline": "{agent} non sta rispondendo in questo momento. Il tuo messaggio resterà in attesa.",
+      "note": "La tua organizzazione gestisce {agent} qui per tutti: non devi configurare nulla."
+    },
     "inputPlaceholder": "Messaggio alla lista...",
     "empty": "Ancora nessun messaggio",
     "emptyHint": "Avvia una conversazione o menziona un agente IA con @",
@@ -3022,6 +3027,8 @@
         "credentialRef": "Riferimento credenziali",
         "billingAccountRef": "Riferimento pagatore"
       },
+      "answersMessages": "Risponde ai messaggi di tutti",
+      "answersMessagesHint": "Agisce per ogni persona che scrive, un messaggio alla volta. Le bacheche possono restare vuote.",
       "commaHint": "Separa più valori con virgole. I riferimenti sono ID di record conservati altrove, mai un segreto."
     }
   },
@@ -3104,6 +3111,7 @@
     "comments_write": "Creare commenti",
     "comments_delete": "Eliminare commenti",
     "chat_read": "Leggere i messaggi della chat",
+    "messages_answer": "Rispondere ai messaggi di tutti, come servizio approvato",
     "chat_write": "Inviare messaggi in chat",
     "user_read": "Leggere profilo e impostazioni dell’utente",
     "user_write": "Aggiornare le impostazioni dell’utente",
