@@ -85,12 +85,12 @@ To build it in, build in Azure from a checkout of the release tag, with no local
 needed:
 
 ```bash
-git checkout v1.5.0
-az acr build -r <registry> -t tasks:1.5.0 \
+git checkout v1.4.0
+az acr build -r <registry> -t tasks:1.4.0 \
   --build-arg BRAND=whitelabel-partner \
   --build-arg GIT_COMMIT_SHA=$(git rev-parse HEAD) \
   --build-arg NEXT_PUBLIC_VAPID_PUBLIC_KEY=<your VAPID public key, or empty> .
-az acr build -r <registry> -t tasks:1.5.0-migrator --target migrator .
+az acr build -r <registry> -t tasks:1.4.0-migrator --target migrator .
 ```
 
 `GIT_COMMIT_SHA` is what `GET /api/health` reports as `commitSha`. It is how you confirm
@@ -138,8 +138,8 @@ recovered for 90 days. Keep your own copy as well.
 
 ```bash
 az group create -n tasks-wlp -l westeurope
-export APP_IMAGE=<registry>.azurecr.io/tasks:1.5.0
-export MIGRATOR_IMAGE=<registry>.azurecr.io/tasks:1.5.0-migrator
+export APP_IMAGE=<registry>.azurecr.io/tasks:1.4.0
+export MIGRATOR_IMAGE=<registry>.azurecr.io/tasks:1.4.0-migrator
 export EMAIL_TRANSPORT=smtp                                    # leave unset to log mail instead
 export SMTP_URL='smtp://<user>:<pass>@smtp.azurecomm.net:587'
 export FROM_EMAIL='Tasks <noreply@tasks.partner.example>'      # optional: default noreply@<brand domain>
