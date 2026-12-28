@@ -368,7 +368,24 @@ const PR_EVENT = /^astrid:pr:([^:]+):(opened|reopened|merged|closed)(?::|$)/
 export function openPullRequestCarryingTask(
   comments: readonly PullRequestEventComment[],
 ): { number: number | null } | null {
-  const at = (c: PullRequestEventComment) => new Date(c.createdAt ?? 0).getTime()
+  const open = openPullRequestOn(comments)
+  return open && !open.personSince ? { number: open.number } : null
+}
+
+/**
+ * True when the task's events show an open pull request and a person has commented since it
+ * opened. claim-next-fixall-task.ts lifts its open-PR skip on this, so it and the claim
+ * route follow one rule (ADEV-1408).
+ */
+export function personAnsweredSinceOpenPullRequest(comments: readonly PullRequestEventComment[]): boolean {
+  return openPullRequestOn(comments)?.personSince === true
+}
+
+/** The newest pull request the task's events show as open, and whether a person commented after it. */
+function openPullRequestOn(
+  comments: readonly PullRequestEventComment[],
+): { number: number | null; personSince: boolean } | null {
+  const at =(c: PullRequestEventComment) => new Date(c.createdAt ?? 0).getTime()
   const latest = new Map<string, { event: string; at: number; number: number | null }>()
   for (const comment of comments) {
     const match = PR_EVENT.exec(comment.remoteNodeId ?? '')
@@ -385,7 +402,7 @@ export function openPullRequestCarryingTask(
     .sort((a, b) => b.at - a.at)[0]
   if (!open) return null
   const personSince = comments.some(c => c.author && !c.author.isAIAgent && at(c) > open.at)
-  return personSince ? null : { number: open.number }
+  return { number: open.number, personSince }
 }
 
 /** The note a claim refused over an open pull request leaves (ADEV-480). */

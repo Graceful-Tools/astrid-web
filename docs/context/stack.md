@@ -31,7 +31,7 @@
 ## UI & Styling
 - **Styling**: Tailwind CSS 4.3.5
 - **Components**: Radix UI primitives (Shadcn/ui)
-- **Icons**: Lucide React 1.94.0 (brand glyphs in `components/ui/brand-icons.tsx` — v1 dropped them)
+- **Icons**: Lucide React 1.96.0 (brand glyphs in `components/ui/brand-icons.tsx` — v1 dropped them)
 - **Forms**: Zod 4.6.6 for validation (no form library)
 
 ## Build & Development
@@ -49,7 +49,7 @@
 - **GitHub Integration**: Octokit for repository access
 
 ## Email & Notifications
-- **Outbound Email**: Resend 6.49.0
+- **Outbound Email**: Resend 6.51.2
 - **Inbound Email**: Cloudflare Email Workers / Mailgun / Resend webhooks
 - **Email Parsing**: TurndownService (HTML to Markdown)
 - **Push Notifications**: web-push 4.0.0 (VAPID-based)
