@@ -1,0 +1,135 @@
+/**
+ * ADEV-1389: "1 — Land it" assigns the task to the agent and leaves it in Ready until the ship bot
+ * moves it. A claim in between posted "🔁 Claimed again to redo it", which cancelled the
+ * AWAITING-DEPLOY marker the ship bot needs (ADEV-1373, PR #1612, 2026-12-28).
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/lib/prisma', () => ({
+  prisma: {
+    user: { findUnique: vi.fn() },
+    task: { updateMany: vi.fn(), findUnique: vi.fn() },
+    comment: { create: vi.fn() },
+    $transaction: vi.fn(),
+  },
+}))
+vi.mock('@/services/agent-presence.service', () => ({ recordAgentHeartbeat: vi.fn() }))
+vi.mock('@/services/agent-claim-origin.service', () => ({ postClaimOriginComment: vi.fn() }))
+vi.mock('@/services/orchestration-policy.service', () => ({ routingRefusal: vi.fn(async () => null) }))
+
+import { claimFixallTask } from '@/services/fixall-claim.service'
+import { parseFixallClaimRequest, REDO_CLAIM_MARKER } from '@/lib/fixall-claim'
+import { mergeApprovalRequestComment, personApprovedMerge } from '@/scripts/lib/cloud-handoff'
+import { claimNextReady } from '@/scripts/lib/claim-next'
+import { agentEmail } from '@/lib/brand/agent-emails'
+import { prisma } from '@/lib/prisma'
+
+const sha = '9350d3f510a42d49d6de5a39dfb167ee76627ca9'
+const claude = 'ai-agent-claude'
+const jon = 'jon-1'
+
+let minute = 0
+const comment = (authorId: string | null, content: string) => ({
+  authorId,
+  content,
+  remoteNodeId: null,
+  createdAt: new Date(Date.UTC(2026, 11, 28, 16, minute++)),
+  author: authorId ? { isAIAgent: authorId.startsWith('ai-agent') } : null,
+})
+type ThreadComment = ReturnType<typeof comment>
+
+const marker = () => comment(claude, `Done and checked.\n\nAWAITING-DEPLOY: ${sha}`)
+const card = (by = claude) =>
+  comment(by, mergeApprovalRequestComment({ prNumber: 1612, headSha: sha, why: 'It changes a workflow.' }))
+/** The lines the hand-over and the tap write: nobody's comment. */
+const reassigned = () => comment(null, 'Jon Paris reassigned from Jon Paris to Claude Agent')
+
+const claim = async (comments: ThreadComment[], assigneeId: string | null = claude) => {
+  vi.mocked(prisma.task.findUnique).mockResolvedValue({
+    assigneeId,
+    lists: [{ id: 'web', ownerId: jon }],
+    comments: [...comments].reverse(),
+  } as never)
+  // As the database would: the claiming update (the one with an OR on the assignee) matches only a
+  // task that is unassigned or already the agent's.
+  vi.mocked(prisma.task.updateMany).mockImplementation((async (args: { where: { OR?: unknown } }) => {
+    const heldByAnother = assigneeId !== null && assigneeId !== claude
+    return { count: args.where.OR && heldByAnother ? 0 : 1 }
+  }) as never)
+  return claimFixallTask('task-1', parseFixallClaimRequest({ action: 'ready', agent: 'claude' }))
+}
+const notes = () => vi.mocked(prisma.comment.create).mock.calls.map(([args]) => String(args.data.content))
+
+describe('a Ready claim after the owner tapped "Land it" (ADEV-1389)', () => {
+  afterEach(() => vi.useRealTimers())
+  beforeEach(() => {
+    vi.clearAllMocks()
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-28T17:00:00Z'))
+    minute = 0
+    vi.mocked(prisma.user.findUnique).mockResolvedValue({
+      id: claude, email: agentEmail('claude'), isAIAgent: true, isActive: true,
+    } as never)
+    vi.mocked(prisma.$transaction).mockImplementation((async (work: (db: unknown) => unknown) => work(prisma)) as never)
+  })
+
+  it("replays ADEV-1373's thread: the claim is refused, and the task goes to Doing with its marker", async () => {
+    const thread = [marker(), card(), reassigned(), comment(jon, '1 — Land it'), reassigned()]
+
+    expect(await claim(thread)).toEqual({ status: 'handed-off', sha })
+
+    expect(prisma.task.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { statusRole: 'doing' } }))
+    expect(notes()).toHaveLength(1)
+    expect(notes()[0].split('\n')).toContain(`AWAITING-DEPLOY: ${sha}`)
+    // The note does not void the approval the ship bot reads next.
+    const after = [...thread, comment(claude, notes()[0])]
+      .map(c => ({ ...c, createdAt: c.createdAt.toISOString() }))
+    expect(personApprovedMerge({
+      prNumber: 1612, headSha: sha, comments: after,
+      task: { assignee: { id: claude }, lists: [{ id: 'web', ownerId: jon }] },
+    })).toBe(true)
+  })
+
+  it('counts the typed label, a card posted before the marker, and a task nobody holds', async () => {
+    expect((await claim([marker(), card(), comment(jon, 'Land it')])).status).toBe('handed-off')
+    expect((await claim([card(), marker(), comment(jon, '1 — Land it')])).status).toBe('handed-off')
+    expect((await claim([marker(), card(), comment(jon, '1 — Land it')], null)).status).toBe('handed-off')
+  })
+
+  const claimable: Array<[string, () => ThreadComment[]]> = [
+    ['"2 — Not yet"', () => [marker(), card(), comment(jon, '2 — Not yet')]],
+    ['words instead of a tap', () => [marker(), card(), comment(jon, 'The drill is wrong, redo it.')]],
+    ['words after the tap', () => [marker(), card(), comment(jon, '1 — Land it'), comment(jon, 'Wait, redo it.')]],
+    ['no answer yet', () => [marker(), card()]],
+    ['a tap by somebody who does not own the board', () => [marker(), card(), comment('member-2', '1 — Land it')]],
+    ['a tap by an agent', () => [marker(), card(), comment(claude, '1 — Land it')]],
+    ["another person's card", () => [marker(), card('member-2'), comment(jon, '1 — Land it')]],
+    ['a tap with no card', () => [marker(), comment(jon, '1 — Land it')]],
+  ]
+  it.each(claimable)('still lets the claim through on %s', async (_name, thread) => {
+    expect((await claim(thread())).status).toBe('claimed')
+    expect(notes()[0]).toContain(REDO_CLAIM_MARKER)
+  })
+
+  it('moves nothing while somebody else holds the task', async () => {
+    // Parked in Doing under the owner, the ship bot could neither hand it back nor land it.
+    expect(await claim([marker(), card(), comment(jon, 'Land it')], jon)).toEqual({ status: 'conflict' })
+    expect(notes()).toEqual([])
+    expect(prisma.task.updateMany).not.toHaveBeenCalledWith(expect.objectContaining({ data: { statusRole: 'doing' } }))
+  })
+
+  it('claim-next passes over the approved task and takes the next one', async () => {
+    const approved = [marker(), card(), comment(jon, '1 — Land it')]
+    const result = await claimNextReady({
+      initial: [{ id: 'approved' }, { id: 'next' }],
+      refresh: async () => [],
+      // The route answers 409 for every refusal, which requestFixallClaim reports as a conflict.
+      claim: async task => {
+        const answer = await claim(task.id === 'approved' ? approved : [])
+        return answer.status === 'claimed' ? 'claimed' : 'conflict'
+      },
+    })
+    expect(result.claimed?.id).toBe('next')
+    expect(result.conflicts).toEqual(['approved'])
+  })
+})
