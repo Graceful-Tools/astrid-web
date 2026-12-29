@@ -40,6 +40,17 @@ const edge = async (locator: Locator, side: 'left' | 'right') => {
   return side === 'left' ? box!.x : box!.x + box!.width
 }
 
+/**
+ * The same edge of every one that shows, read in one go. Row by row, a list added or removed by
+ * another session moves the rows between reads, and an account with many lists runs out the clock.
+ */
+const edges = (all: Locator, side: 'left' | 'right') =>
+  all.evaluateAll((elements, which) => elements
+    .filter(element => element.checkVisibility({ visibilityProperty: true }))
+    .map(element => element.getBoundingClientRect())
+    .filter(box => box.width > 0 && box.height > 0)
+    .map(box => box[which]), side)
+
 test.describe('Sidebar alignment (ADEV-893)', () => {
   for (const [name, viewport] of Object.entries(VIEWPORTS)) {
     test(`${name} (${viewport.width}px): icon columns share a left edge, counts a right edge, and rows have no gear`, async ({ page }) => {
@@ -48,24 +59,16 @@ test.describe('Sidebar alignment (ADEV-893)', () => {
 
       // Left: every icon column starts at the same x, as does the logo.
       const columns = sidebar.getByTestId('sidebar-icon-column')
-      const count = await columns.count()
-      expect(count).toBeGreaterThanOrEqual(1) // My Tasks; Search (ADEV-907) and Add list (ADEV-908) left the icon column
-      const lefts: number[] = []
-      for (let i = 0; i < count; i++) {
-        if (await columns.nth(i).isVisible()) lefts.push(await edge(columns.nth(i), 'left'))
-      }
+      const lefts = await edges(columns, 'left')
+      expect(lefts.length).toBeGreaterThanOrEqual(1) // My Tasks; Search (ADEV-907) and Add list (ADEV-908) left the icon column
       const logo = sidebar.locator('img[alt]').first()
       lefts.push(await edge(logo, 'left'))
       for (const x of lefts) expect(Math.abs(x - lefts[0])).toBeLessThanOrEqual(1)
 
       // Right: every count slot ends at the same x.
       const pills = sidebar.locator('.board-header-badge')
-      const pillCount = await pills.count()
-      expect(pillCount).toBeGreaterThan(0)
-      const rights: number[] = []
-      for (let i = 0; i < pillCount; i++) {
-        if (await pills.nth(i).isVisible()) rights.push(await edge(pills.nth(i), 'right'))
-      }
+      const rights = await edges(pills, 'right')
+      expect(rights.length).toBeGreaterThan(0)
       for (const x of rights) expect(Math.abs(x - rights[0])).toBeLessThanOrEqual(1)
 
       // No gear on a list row: the footer's is the only one in the sidebar.
