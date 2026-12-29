@@ -60,6 +60,7 @@ vi.mock('@/components/TaskManager/lazy-panels', async importOriginal => ({
   ...(await importOriginal<typeof import('@/components/TaskManager/lazy-panels')>()),
   LazyPriorityAssigneePicker: (await import('@/components/priority-assignee-picker')).PriorityAssigneePicker,
   LazyTaskOptionsSheet: (await import('@/components/task-options-sheet')).TaskOptionsSheet,
+  LazyCompletionConfirmation: (await import('@/components/completion-confirmation-dialog')).CompletionConfirmation,
 }))
 
 
