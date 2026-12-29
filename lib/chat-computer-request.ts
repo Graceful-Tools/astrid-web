@@ -5,6 +5,10 @@ import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 /** The agents a person's own computer answers for, when they chose "I run it" for Messages. */
 export const OWN_COMPUTER_MAILBOXES: readonly string[] = [AGENT_MAILBOXES.astrid, AGENT_MAILBOXES.claude]
 
+/** The programs `astrid-agent chat` can answer with, by the mailbox whose name the reply carries (ADEV-1391). */
+export const COMPUTER_HARNESSES = [AGENT_MAILBOXES.claude, AGENT_MAILBOXES.copilot] as const
+export type ComputerHarness = (typeof COMPUTER_HARNESSES)[number]
+
 const COMPUTER_ID = /^[A-Za-z0-9._:-]{1,128}$/
 
 export function parseComputerId(value: unknown): string | null {
@@ -12,7 +16,7 @@ export function parseComputerId(value: unknown): string | null {
 }
 
 export type ComputerRequestBody =
-  | { action: 'claim'; computerId: string }
+  | { action: 'claim'; computerId: string; harness?: ComputerHarness }
   | { action: 'heartbeat' | 'release';computerId: string; claimToken: string }
   | { action: 'reply'; computerId: string; claimToken: string; content: string }
 
@@ -24,7 +28,12 @@ export function parseComputerRequestBody(
   const { action, [idField]: rawId, claimToken, content } = (body ?? {}) as Record<string, unknown>
   const computerId = parseComputerId(rawId)
   if (!computerId) return { ok: false, error: `${idField} is required (up to 128 characters)` }
-  if (action === 'claim') return { ok: true, value: { action, computerId } }
+  if (action === 'claim') {
+    // Older helpers name none, and a newer one may name one this server does not know. Both
+    // still answer, as the agent the message was for.
+    const harness = COMPUTER_HARNESSES.find(name => name === (body as { harness?: unknown }).harness)
+    return { ok: true, value: { action, computerId, ...(harness ? { harness } : {}) } }
+  }
   if (action !== 'heartbeat' && action !== 'release' && action !== 'reply') {
     return { ok: false, error: 'action must be one of: claim, heartbeat, release, reply' }
   }

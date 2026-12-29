@@ -27,6 +27,7 @@ async function answeredBy(result: ChatResult, store: ChatStore) {
     name: 'other' as ChatHarnessName,
     program: 'Other Agent',
     defaultModel: 'other-1',
+    allowsFolder: false,
     installed: async () => true,
     start: ask => {
       asked.push(ask)
@@ -36,18 +37,20 @@ async function answeredBy(result: ChatResult, store: ChatStore) {
   }
   const stop = new AbortController()
   let reply = ''
+  let claimedAs: string | undefined
   const client = {
     origin: 'https://astrid.test',
     accessToken: async () => 'token-1',
     chatCheckIn: async () => ({ enabled: true, checkInSeconds: 45, pending: [{ messageId: 'm1', channelId: 'c1', listId: null, content: 'Hello' }] }),
-    chatRequest: async (_id: string, body: { action: string; content?: string }) => {
+    chatRequest: async (_id: string, body: { action: string; content?: string; harness?: string }) => {
+      if (body.action === 'claim') claimedAs = body.harness
       if (body.action === 'reply') { reply = body.content!; stop.abort() }
       return { ok: true, claimToken: 'claim-1', renewSeconds: 20 }
     },
     followEvents: (_on: unknown, signal: AbortSignal) => new Promise<void>(done => signal.addEventListener('abort', () => done())),
   } as unknown as AstridClient
   await runChat({ model: 'other-1', permissions: {} }, { client, store, harness, log: () => undefined, signal: stop.signal })
-  return { reply, asked }
+  return { reply, asked, claimedAs }
 }
 
 describe('any agent behind the same runner (ADEV-1366)', () => {
@@ -57,6 +60,8 @@ describe('any agent behind the same runner (ADEV-1366)', () => {
 
     const first = await answeredBy({ ok: true, text: 'Hi.', sessionId: 'other-session' }, store)
     expect(first.reply).toBe('Hi.')
+    // The server names the reply's author from this (ADEV-1391).
+    expect(first.claimedAs).toBe('other')
     expect(first.asked[0]).toMatchObject({
       input: 'Hello', resume: null, model: 'other-1', cwd: store.workspace,
       astrid: { origin: 'https://astrid.test', token: 'token-1' },
@@ -89,6 +94,7 @@ describe('choosing the agent (ADEV-1366)', () => {
         String(input).endsWith('/token') ? { access_token: 't', expires_in: 3600 } : { enabled: true, checkInSeconds: 45, pending: [] },
       ))) as typeof fetch,
       startClaude,
+      loadCopilot: async () => ({}) as never,
       platform: 'darwin',
       exec: () => ({ code: 0, stdout: 'state = running' }),
       stdout: line => lines.push(line),
@@ -97,11 +103,21 @@ describe('choosing the agent (ADEV-1366)', () => {
     return { code, started, text: lines.join('\n') }
   }
 
-  it.each(['copilot', 'codex', 'muse', 'custom', ''])('refuses %j, starting and saving nothing', async name => {
+  it.each(['codex', 'muse', 'custom', ''])('refuses %j, starting and saving nothing', async name => {
     const run = await chat('--install', '--harness', name)
     expect(run).toMatchObject({ code: 1, started: 0 })
-    expect(run.text).toContain('must be one of: claude')
+    expect(run.text).toContain('must be one of: claude, copilot')
     expect((await chat('--status')).code).toBe(3)
+  })
+
+  it('takes Copilot with its own default model, and never with a folder (ADEV-1391)', async () => {
+    const folder = await chat('--install', '--harness', 'copilot', '--folder', home)
+    expect(folder.code).toBe(1)
+    expect(folder.text).toContain('--folder does not work with GitHub Copilot')
+    expect((await chat('--status')).code).toBe(3)
+
+    expect(await chat('--install', '--harness', 'copilot')).toMatchObject({ code: 0, started: 0 })
+    expect((await chat('--status')).text).toContain('Agent: copilot. Model: auto.')
   })
 
   it('keeps the agent and its model together until they are removed', async () => {

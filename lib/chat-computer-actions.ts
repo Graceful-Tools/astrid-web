@@ -13,7 +13,7 @@ function perform(caller: ComputerCaller, messageId: string, body: ComputerReques
   const who = { ...caller, messageId, computerId: body.computerId }
   switch (body.action) {
     case 'claim':
-      return claimRequest(who)
+      return claimRequest(body.harness ? { ...who, harness: body.harness } : who)
     case 'heartbeat':
       return renewClaim({ ...who, claimToken: body.claimToken })
     case 'release':
