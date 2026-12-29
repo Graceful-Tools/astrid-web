@@ -14,6 +14,7 @@ import {
   CORE_REPO,
   awaitingMergeMarker,
   coreHandoffEligible,
+  coreHandoffHoldReason,
   coreTasksMerged,
   landableCorePullRequests,
   latestHandoff,
@@ -194,6 +195,47 @@ describe('AWTD-1682: completing a core task once its PR is merged', () => {
     expect(news).toContain(`Landed ${CORE_REPO}#41`)
     expect(news).toContain('AWTD-1700')
     expect(news).toContain(`${CORE_REPO}#40 — red: core (linux)`)
+  })
+})
+
+describe('ADEV-1480: a short sha names the head it starts with, as on web (ADEV-756)', () => {
+  const longHead = 'a1b2c3d4'.padEnd(40, '0')
+  const repos = [CORE_REPO, 'Graceful-Tools/astrid-android']
+  const handoff = (repo: string, sha: string) => ({
+    repo, pr: pr({ headRefOid: longHead }), listId: 'web', task,
+    comments: [{ ...marker, content: `AWAITING-MERGE: ${repo}#41 ${sha}` }],
+  })
+  const merged = (repo: string, sha: string) => coreTasksMerged({
+    awaiting: [{ id: 't1', identifier: 'AWTD-1700', repo, number: 41, sha }],
+    pullRequest: () => ({ state: 'MERGED', headRefOid: longHead, mergeCommit: { oid: 'e'.repeat(40) } }),
+  })
+
+  it.each(repos)('ADEV-1480: %s lands a PR whose handoff names its head by a short sha', repo => {
+    for (const sha of ['a1b2c3d', 'a1b2c3d4', 'A1B2C3D4', longHead]) {
+      expect(coreHandoffEligible(handoff(repo, sha)), sha).toBe(true)
+      expect(coreHandoffHoldReason(handoff(repo, sha)), sha).toBeNull()
+    }
+  })
+
+  it.each(repos)('ADEV-1480: %s still holds a sha the head does not start with, and says so', repo => {
+    for (const sha of ['a1b2c3d5', 'b2c3d40', other]) {
+      expect(coreHandoffEligible(handoff(repo, sha)), sha).toBe(false)
+      expect(coreHandoffHoldReason(handoff(repo, sha)), sha)
+        .toContain(`handoff names ${sha.slice(0, 12)}, the head is a1b2c3d40000`)
+    }
+  })
+
+  it('ADEV-1480: the assignee must still have written the marker, and the hold says that', () => {
+    const base = handoff(CORE_REPO, 'a1b2c3d4')
+    const spoofed = { ...base, comments: [{ ...base.comments[0], authorId: 'human' }] }
+    expect(coreHandoffEligible(spoofed)).toBe(false)
+    expect(coreHandoffHoldReason(spoofed)).toContain('assignee has not written their own current handoff')
+  })
+
+  it.each(repos)('ADEV-1480: reports a merged %s PR that was handed off with a short sha', repo => {
+    expect(merged(repo, 'a1b2c3d4').done).toEqual([expect.objectContaining({ id: 't1', mergeSha: 'e'.repeat(40) })])
+    expect(merged(repo, 'a1b2c3d5').done).toEqual([])
+    expect(merged(repo, 'a1b2c3d5').waiting).toHaveLength(1)
   })
 })
 
