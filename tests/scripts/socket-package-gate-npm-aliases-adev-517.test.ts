@@ -65,9 +65,12 @@ describe('the gate judges the package an alias really installs (ADEV-517)', () =
     expect(judge([pkg], [clean('thing', '1.0.0')])[0].ok).toBe(false)
   })
 
-  it('still sees a bad download when the base, or a second entry, has the same name and version', () => {
+  it.each([
+    ['another package', 'https://registry.npmjs.org/evil/-/evil-7.1.2.tgz'],
+    ['an empty string', ''],
+  ])('still sees a bad download (%s) when the base, or a second entry, has the same name and version', (_label, resolved) => {
     const good = { name: 'typescript', version: '7.1.2', resolved: TS7 }
-    const bad = { ...good, resolved: 'https://registry.npmjs.org/evil/-/evil-7.1.2.tgz' }
+    const bad = { ...good, resolved }
     const base = locked({ 'node_modules/typescript': good })
     for (const head of [
       locked({ 'node_modules/typescript': bad }),

@@ -87,7 +87,7 @@ export function packageKey(pkg) {
 function wrongDownload(name, version, resolved, isAlias) {
   if (resolved === undefined) return isAlias ? 'none recorded' : undefined
   const expected = `${REGISTRY_PREFIX}${name}/-/${name.split('/').pop()}-${version}.tgz`
-  return resolved === expected ? undefined : resolved
+  return resolved === expected ? undefined : resolved || 'an empty URL'
 }
 
 /**
