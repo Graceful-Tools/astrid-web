@@ -82,6 +82,7 @@ import {
   refusedBranchPr,
   refusedBranchReason,
   settleDraft,
+  staleCoreHandoff,
   stuckHolderFor,
   webMergeCardDue,
   type MergeCardDue,
@@ -97,6 +98,7 @@ import {
   type MergedPullRequest,
   type PullRequestHead,
 } from './lib/marker-landing'
+import { remoteContains } from './lib/remote-history'
 import { baseRedNote, coreReworkReason, reworkComment, reworkReason } from './lib/pr-rework'
 import { markAwaitingRerun, readBaseRedChecks, readPrChecks, rereadForMerger } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
@@ -1001,6 +1003,7 @@ async function landAndCompleteCore(
     if (!holder || coreRework.some(row => row.task.id === holder.id)) return
     coreRework.push({ pr, reason: why!, task: { id: holder.id, identifier: holder.identifier, assignee: holder.assignee } })
   }
+  const contains = remoteContains(gh, repo)
   for (const pr of listed) {
     const identifier = AGENT_BRANCH.exec(pr.headRefName)?.[2]
     if (!identifier || pr.baseRefName !== 'main') {
@@ -1066,14 +1069,23 @@ async function landAndCompleteCore(
       canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase())
     const evidence = { repo, pr, listId: listIds, task, comments, ownAgents: own, movedOnlyByMainMerge: movedByMain }
     const valid = coreHandoffEligible(evidence)
+    let heldWhy: string | null = null
     if (!valid) {
       const heldBy = await holders()
-      queueStuckHolder(pr, coreHandoffHoldReason({ ...evidence, holders: heldBy }), heldBy)
+      heldWhy = coreHandoffHoldReason({ ...evidence, holders: heldBy })
+      queueStuckHolder(pr, heldWhy, heldBy)
+      // ADEV-1481: a marker naming another commit is never cleared by waiting, as on web (ADEV-1131).
+      const stale = staleCoreHandoff({
+        pr, why: heldWhy, current: isAwaitingMerge(comments), identifier: task.identifier, openPrs: listed,
+        contains, mainMergeUnknown: movedByMain.unknown,
+      })
+      if (stale.why) log(`  ${ref(pr.number)}: ${stale.why}`)
+      if (stale.sendBack && !coreRework.some(row => row.task.id === task.id)) coreRework.push({ pr, reason: stale.sendBack, task })
     }
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
       ...pr, cloudHandoffValid: valid,
-      cloudHandoffWhy: valid ? null : coreHandoffHoldReason({ ...evidence, holders: await holders() }),
+      cloudHandoffWhy: heldWhy,
       personApproved: personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid ?? '', task, comments }),
     }
     if (valid) {

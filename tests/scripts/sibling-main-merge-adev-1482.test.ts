@@ -71,6 +71,7 @@ describe('ADEV-1482: a clean merge of main is proven without a checkout', () => 
     git('merge', '-q', '--no-ff', '--no-commit', 'main')
     const moved = commit('task.txt', 'slipped into the merge')
     expect(check()(marked, moved)).toBe(false)
+    expect(check().unknown(marked, moved)).toBe(false)
     expect(check()(marked, moved, land())).toBe(false)
   })
 
@@ -83,6 +84,8 @@ describe('ADEV-1482: a clean merge of main is proven without a checkout', () => 
   it('refuses, and says so, when the repository cannot be read', () => {
     const unreachable = siblingMainMerge({ repo: 'o/sibling', url: join(sibling, 'nowhere'), git: gitIn, log })
     expect(unreachable(marked, 'a'.repeat(40))).toBe(false)
+    // ADEV-1481: not a "no", so nobody is told their handoff is stale.
+    expect(unreachable.unknown(marked, 'a'.repeat(40))).toBe(true)
     expect(log).toHaveBeenCalledWith(expect.stringContaining('o/sibling: could not check whether aaaaaaaa only merged main'))
   })
 

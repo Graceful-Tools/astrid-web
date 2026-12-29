@@ -82,15 +82,10 @@ const CASES: Recorded[] = [
   {
     name: 'stale marker: it names another commit',
     given: { marked: OTHER },
-    today: {
-      web: [
-        noHandoff('marker sha <other> names another commit than head <head>'),
-        'sent back: marker sha <other> names another commit than head <head>',
-      ],
-      core: [noHandoff("the task's handoff names <other>, the head is <head>")],
-      android: [noHandoff("the task's handoff names <other>, the head is <head>")],
-    },
-    differs: 'looks unintended: ADEV-1481',
+    today: [
+      noHandoff('marker sha <other> names another commit than head <head>'),
+      'sent back: marker sha <other> names another commit than head <head>',
+    ],
   },
   {
     name: 'short sha that the head starts with',
@@ -103,6 +98,14 @@ const CASES: Recorded[] = [
     given: { marked: OTHER, headIsMainMergeOfMarked: true },
     today: ownToken,
     differs: 'intended: each repository is merged with its own token',
+  },
+  {
+    name: 'the head is the marked commit plus a merge of main with a hand edit in it',
+    given: { marked: OTHER, headIsMainMergeOfMarked: true, mergeHasHandEdit: true },
+    today: [
+      noHandoff('marker sha <other> names another commit than head <head>'),
+      'sent back: marker sha <other> names another commit than head <head>',
+    ],
   },
   {
     name: 'a failed check',

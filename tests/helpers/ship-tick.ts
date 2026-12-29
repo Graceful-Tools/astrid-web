@@ -59,6 +59,8 @@ export interface ShipCase {
   marked?: string | null
   /** `git` says the head is the marked commit plus one clean merge of main. */
   headIsMainMergeOfMarked?: boolean
+  /** Somebody edited that merge: its tree is not the one git makes of its parents. */
+  mergeHasHandEdit?: boolean
   /** The owner tapped "1 — Land it" on the agent's card for this head. */
   ownerApproved?: boolean
   /** GitHub refuses the merge because the head moved after its checks were read. */
@@ -238,7 +240,8 @@ export async function shipTick(
     if (command.startsWith('rev-list --parents')) return given.headIsMainMergeOfMarked ? `${HEAD} ${marked} main-tip` : ''
     if (command.startsWith('rev-list --count')) return given.migrations ? '1' : '0'
     if (command === 'rev-parse origin/main') return MERGE_COMMIT
-    // Every tree is the same tree, so a merge of main is a clean one.
+    if (given.mergeHasHandEdit && command.startsWith('merge-tree')) return 'tree-2'
+    // Every other tree is the same tree, so a merge of main is a clean one.
     if (/^(merge-tree|rev-parse)/.test(command)) return 'tree-1'
     if (command.startsWith('diff --name-only')) {
       return Object.keys(given.migrations ?? {}).map(name => `prisma/migrations/${name}/migration.sql`).join('\n')

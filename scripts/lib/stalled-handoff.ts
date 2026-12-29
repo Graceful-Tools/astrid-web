@@ -28,8 +28,9 @@ import {
   sensitivePaths,
   type PullRequestSummary,
 } from './land-and-deploy'
-import type { PullRequestHead } from './marker-landing'
-import { stuckHandoffKind } from './stuck-handoff'
+import { markerOfAnotherPr, type PullRequestHead } from './marker-landing'
+import type { RemoteContains } from './remote-history'
+import { markedShaIn, stuckHandoffKind } from './stuck-handoff'
 
 type Gh = (args: string[]) => string
 
@@ -94,6 +95,45 @@ export function stuckHolderFor(input: {
   const holder = input.holders.find(h =>
     h.current && h.id && h.repo.toLowerCase() === input.repo.toLowerCase() && h.number === input.number)
   return holder?.id ? { ...holder, id: holder.id } : null
+}
+
+/**
+ * ADEV-1481: astrid-core and the sibling repos, the web rule of `sendBackForRework`: a live handoff
+ * whose marker names a commit that is not the PR's head goes back to its agent. `sendBack` is the
+ * reason, or null with `why` when there is something to say in the log.
+ *
+ * Left alone: a superseded marker, a draft, and a marker another PR of the task answers for
+ * (ADEV-1273). Merged PRs are not asked about: AWAITING-MERGE names its PR, and web skips those only
+ * because its unlanded report covers them, which core does not have. A head that only merged main is
+ * an eligible handoff and has no hold reason (ADEV-1482). Unreadable history holds the PR until the
+ * next tick.
+ */
+export function staleCoreHandoff(input: {
+  pr: CorePullRequest
+  why: string | null | undefined
+  /** `isAwaitingMerge`: no release, rework or redo claim since the marker. */
+  current: boolean
+  identifier?: string | null
+  openPrs: PullRequestHead[]
+  contains: RemoteContains
+  /** `siblingMainMerge`'s: it could not tell whether the head only merged main. */
+  mainMergeUnknown: (marked: string, head: string) => boolean
+}): { sendBack: string | null; why?: string } {
+  const { pr, why, current, identifier, openPrs, contains, mainMergeUnknown } = input
+  const marked = markedShaIn(why)
+  if (!why || !marked || stuckHandoffKind(why) !== 'marker-mismatch' || !current || pr.isDraft || !pr.headRefOid) return { sendBack: null }
+  const name = marked.slice(0, 8)
+  if (mainMergeUnknown(marked, pr.headRefOid)) {
+    return { sendBack: null, why: `could not check whether the head is ${name} plus merges of main — left for the next tick` }
+  }
+  try {
+    if (markerOfAnotherPr({ marked, identifier, number: pr.number, headSha: pr.headRefOid, openPrs, mergedPrs: [], contains })) {
+      return { sendBack: null, why: `${name} is not this PR's handoff — its task is not sent back over it` }
+    }
+  } catch (error) {
+    return { sendBack: null, why: `could not compare ${name} with the head (${firstLine(error)}) — left for the next tick` }
+  }
+  return { sendBack: why }
 }
 
 /**

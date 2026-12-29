@@ -218,11 +218,14 @@ describe('ADEV-1480: a short sha names the head it starts with, as on web (ADEV-
   })
 
   it.each(repos)('ADEV-1480: %s still holds a sha the head does not start with, and says so', repo => {
-    for (const sha of ['a1b2c3d5', 'b2c3d40', other]) {
+    for (const sha of ['a1b2c3d5', 'b2c3d40']) {
       expect(coreHandoffEligible(handoff(repo, sha)), sha).toBe(false)
       expect(coreHandoffHoldReason(handoff(repo, sha)), sha)
-        .toContain(`handoff names ${sha.slice(0, 12)}, the head is a1b2c3d40000`)
+        .toContain(`handoff names ${sha}, the head is a1b2c3d40000`)
     }
+    // A full sha is worded as on web, so the task can be sent back (ADEV-1481).
+    expect(coreHandoffEligible(handoff(repo, other))).toBe(false)
+    expect(coreHandoffHoldReason(handoff(repo, other))).toBe(`marker sha ${other} names another commit than head ${longHead}`)
   })
 
   it('ADEV-1480: the assignee must still have written the marker, and the hold says that', () => {

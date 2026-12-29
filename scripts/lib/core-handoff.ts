@@ -19,7 +19,7 @@
  */
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
-import { AGENT_BRANCH, branchMailbox, heldByOwner, markerNamesHead, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, heldByOwner, markerNamesHead, staleMarkerReason, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
 import { isHarnessAgent, mayLandFrom, type OwnAgent } from './own-agents'
 import { MERGED_REPORT_PREFIX, baseBranchHold, landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
 import type { SiblingMainMerge } from './sibling-main-merge'
@@ -292,7 +292,10 @@ export function coreHandoffHoldReason(input: {
   if (handoff.repo.toLowerCase() !== repo.toLowerCase() || handoff.number !== pr.number) {
     return `${key}'s handoff names ${handoff.repo}#${handoff.number}, not ${repo}#${pr.number}`
   }
-  if (!markerNamesHead(handoff.sha, pr.headRefOid ?? '')) return `${key}'s handoff names ${handoff.sha.slice(0, 12)}, the head is ${(pr.headRefOid ?? '').slice(0, 12)}`
+  if (!markerNamesHead(handoff.sha, pr.headRefOid ?? '')) {
+    if (handoff.sha.length === 40 && pr.headRefOid) return staleMarkerReason(handoff.sha, pr.headRefOid)
+    return `${key}'s handoff names ${handoff.sha.slice(0, 12)}, the head is ${(pr.headRefOid ?? '').slice(0, 12)}`
+  }
   return `${key}'s assignee has not written their own current handoff for ${repo}#${pr.number}`
 }
 

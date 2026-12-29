@@ -32,16 +32,21 @@ const GH_CREDENTIALS = {
   GIT_TERMINAL_PROMPT: '0',
 }
 
-/** Each question is answered once, so ask freely. False, with a log line, when git cannot say. */
+/**
+ * Each question is answered once, so ask freely. False, with a log line, when git cannot say;
+ * `unknown` then tells that apart from a "no" (ADEV-1481).
+ */
 export function siblingMainMerge(input: {
   repo: string
   git: GitIn
   log: (line: string) => void
   /** Where to fetch from. Omitted: the repository on GitHub. */
   url?: string
-}): SiblingMainMerge {
+}): SiblingMainMerge & { unknown: (marked: string, head: string) => boolean } {
   const { repo, git, log, url = `https://github.com/${repo}.git` } = input
   const answers = new Map<string, boolean>()
+  const unanswered = new Set<string>()
+  const keyOf = (marked: string, head: string, mergedAs?: string) => [marked, head, mergedAs].join(' ')
 
   const ask: SiblingMainMerge = (marked, head, mergedAs) => {
     const dir = mkdtempSync(join(tmpdir(), 'ship-main-merge-'))
@@ -53,17 +58,21 @@ export function siblingMainMerge(input: {
       return movedOnlyByMainMerge(here, marked, head)
     } catch (error) {
       log(`  ⚠️  ${repo}: could not check whether ${head.slice(0, 8)} only merged main (${(error as Error).message.split('\n')[0]})`)
+      unanswered.add(keyOf(marked, head, mergedAs))
       return false
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   }
 
-  return (marked, head, mergedAs) => {
+  const movedByMain: SiblingMainMerge = (marked, head, mergedAs) => {
     if (marked === head || ![marked, head, ...(mergedAs ? [mergedAs] : [])].every(sha => FULL_SHA.test(sha))) return false
-    const key = [marked, head, mergedAs].join(' ')
+    const key = keyOf(marked, head, mergedAs)
     const answer = answers.get(key) ?? ask(marked, head, mergedAs)
     answers.set(key, answer)
     return answer
   }
+  return Object.assign(movedByMain, {
+    unknown: (marked: string, head: string) => !movedByMain(marked, head) && unanswered.has(keyOf(marked, head)),
+  })
 }
