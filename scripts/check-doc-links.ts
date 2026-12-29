@@ -68,7 +68,7 @@ problems.push(...findDocumentationOwnerProblems(root, activeFiles))
 const canonicalVersionReferences = [
   ['next', 'Next.js'],
   ['react', 'React'],
-  ['typescript', 'TypeScript'],
+  ['@typescript/native', 'TypeScript'], // what `tsc` runs; `typescript` is the 6 API (ADEV-517)
   ['prisma', 'Prisma'],
   ['@prisma/client', '@prisma/client'],
   ['dexie', 'Dexie'],
@@ -87,7 +87,7 @@ const canonicalVersionReferences = [
 const stackSource = readFileSync(join(docsRoot, 'context/stack.md'), 'utf8')
 for (const [packageName, label] of canonicalVersionReferences) {
   const range = packageJson.dependencies[packageName] ?? packageJson.devDependencies[packageName]
-  const version = range?.replace(/^[~^]/, '')
+  const version = range?.replace(/^(npm:.+@)?[~^]?/, '')
   if (!version || !stackSource.includes(`${label} ${version}`)) {
     problems.push(
       `docs/context/stack.md -> ${label} must match package.json (${version ?? 'missing package'})`,
