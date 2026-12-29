@@ -17,6 +17,7 @@ const clientFindMany = vi.hoisted(() => vi.fn())
 const mcpFindMany = vi.hoisted(() => vi.fn())
 const webhookFindUnique = vi.hoisted(() => vi.fn())
 const userFindMany = vi.hoisted(() => vi.fn())
+const userFindUnique = vi.hoisted(() => vi.fn())
 const listClients = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/prisma', () => ({
@@ -25,7 +26,7 @@ vi.mock('@/lib/prisma', () => ({
     oAuthClient: { findMany: clientFindMany },
     mCPToken: { findMany: mcpFindMany },
     userWebhookConfig: { findUnique: webhookFindUnique },
-    user: { findMany: userFindMany },
+    user: { findMany: userFindMany, findUnique: userFindUnique },
   },
 }))
 vi.mock('@/lib/oauth/oauth-client-manager', () => ({ listUserOAuthClients: listClients }))
@@ -57,6 +58,7 @@ describe('listConnections', () => {
     mcpFindMany.mockResolvedValue([])
     webhookFindUnique.mockResolvedValue(null)
     userFindMany.mockResolvedValue([])
+    userFindUnique.mockResolvedValue({ locale: null })
   })
 
   it('lists an owned client as oauthClient, revocable, managed here', async () => {
@@ -150,6 +152,35 @@ describe('listConnections', () => {
       detail: { agentId: 'agent-1', clientId: 'astrid_client_agent' },
     })
     expect(clientFindMany.mock.calls[0][0].where.userId).toEqual({ in: ['agent-1'] })
+  })
+
+  describe('ADEV-1423: a personal agent is listed by its shown name, not its address', () => {
+    const claude = {
+      id: 'agent-1', email: `claude-2073b409.oc@${BRAND.domain}`, name: "Grace's Claude", image: null, createdAt: EARLIER,
+      isAIAgent: true, aiAgentType: 'openclaw_worker', agentOwnerId: 'user-1', agentKind: 'claude', agentChosenName: null,
+      agentOwner: { id: 'user-1', name: 'Grace Hopper', email: 'grace@example.test' },
+      aiAgentConfig: JSON.stringify({ registeredBy: 'user-1', agentName: 'claude-2073b409' }),
+    }
+
+    it('says whose it is and which tool, and keeps the address in actsAs', async () => {
+      userFindMany.mockResolvedValue([claude])
+      const [row] = await listConnections('user-1')
+      expect(row).toMatchObject({ id: 'agent-1', name: "Grace's Claude", actsAs: claude.email })
+    })
+
+    it('says it in the language of the person reading', async () => {
+      userFindMany.mockResolvedValue([claude])
+      userFindUnique.mockResolvedValue({ locale: 'de' })
+      const [row] = await listConnections('user-1')
+      expect(row.name).toBe('Claude von Grace')
+      expect(userFindUnique).toHaveBeenCalledWith({ where: { id: 'user-1' }, select: { locale: true } })
+    })
+
+    it('uses the name its owner chose', async () => {
+      userFindMany.mockResolvedValue([{ ...claude, name: 'Night shift', agentChosenName: 'Night shift' }])
+      const [row] = await listConnections('user-1')
+      expect(row.name).toBe('Night shift')
+    })
   })
 
   it('lists a user-level access token with the identity it is bound to, and never its plaintext', async () => {

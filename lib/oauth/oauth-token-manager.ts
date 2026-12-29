@@ -554,43 +554,6 @@ export async function exchangeAuthorizationCode(
 }
 
 /**
- * Clean up expired tokens and auth codes
- * Should be called periodically (e.g., via cron job)
- */
-export async function cleanupExpiredTokens(): Promise<{
-  deletedTokens: number
-  deletedCodes: number
-}> {
-  const now = new Date()
-
-  // Delete expired access tokens (keep for 7 days after expiry for audit)
-  const sevenDaysAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
-  const deletedTokens = await prisma.oAuthToken.deleteMany({
-    where: {
-      expiresAt: {
-        lt: sevenDaysAgo,
-      },
-    },
-  })
-
-  // Delete expired/used auth codes (keep for 1 day after expiry)
-  const oneDayAgo = new Date(now.getTime() - 24 * 60 * 60 * 1000)
-  const deletedCodes = await prisma.oAuthAuthorizationCode.deleteMany({
-    where: {
-      OR: [
-        { expiresAt: { lt: oneDayAgo } },
-        { usedAt: { lt: oneDayAgo } },
-      ],
-    },
-  })
-
-  return {
-    deletedTokens: deletedTokens.count,
-    deletedCodes: deletedCodes.count,
-  }
-}
-
-/**
  * Validate required scopes for an operation
  * @throws Error if scopes are insufficient
  */
