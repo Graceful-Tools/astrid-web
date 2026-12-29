@@ -19,6 +19,10 @@ import { loadCoreRules } from '@/lib/core-rules/wasm'
 import { listConnections } from '@/lib/connections/list-connections'
 import { loadAgentLastWorkedAt } from '@/services/agent-presence.service'
 import { assigneeIdsOf } from '@/lib/task-assignees'
+import { AgentConnectionUnknownError } from '@/lib/ai/agent-connection-unknown'
+import { createLogger } from '@/lib/logger'
+
+const log = createLogger('ai.assignable-agents')
 
 /**
  * Every assignable agent address this deployment supports.
@@ -36,21 +40,24 @@ export function getAssignableAgentEmails(): string[] {
   ]
 }
 
+/** The agents Astrid can run on a provider key, with the service that key is for. */
+function keyedAgentCandidates() {
+  // Not the generic Custom Agent: a Custom Agent is one the user registered
+  // (listMyCustomAgentUsers), and a gateway key left over from before registration
+  // offered an agent that agent settings does not show (ADEV-1190).
+  return ENABLED_AGENT_MAILBOXES
+    .filter((mailbox) => mailbox !== 'astrid' && mailbox !== AGENT_MAILBOXES.openclaw)
+    .map((mailbox) => ({ email: agentEmail(mailbox), service: getAgentConfig(agentEmail(mailbox))?.service }))
+}
+
 /**
  * The subset of the above the user holds a valid API key for.
  *
  * Key lookups run concurrently, matching the `Promise.all` fan-out this replaces.
  */
 export async function getKeyedAgentEmails(userId: string): Promise<string[]> {
-  // Not the generic Custom Agent: a Custom Agent is one the user registered
-  // (listMyCustomAgentUsers), and a gateway key left over from before registration
-  // offered an agent that agent settings does not show (ADEV-1190).
-  const candidates = ENABLED_AGENT_MAILBOXES
-    .filter((mailbox) => mailbox !== 'astrid' && mailbox !== AGENT_MAILBOXES.openclaw)
-    .map((mailbox) => ({ email: agentEmail(mailbox), service: getAgentConfig(agentEmail(mailbox))?.service }))
-
   const keyed = await Promise.all(
-    candidates.map(async ({ email, service }) =>
+    keyedAgentCandidates().map(async ({ email, service }) =>
       // Key off the agent's configured service, not its mailbox — they happen to
       // match for today's built-ins, but the registry is the authority.
       service && (await hasValidApiKey(userId, service)) ? email : null
@@ -148,44 +155,108 @@ function agentMailboxOf(email: string): string | null {
  * the vendored core cannot answer: the server does not start without it (list
  * permissions, instrumentation.ts), and a guess here would let work be assigned
  * to an agent that never picks it up, or refuse one that would.
+ *
+ * A read that FAILED is not evidence of no connection (ADEV-1478). The rule is then asked twice:
+ * with what was read, and as if every failed read had been good for the agent. Not connected
+ * either way is `notConnected`; not connected only for want of the read is `unknown`.
  */
-export async function getNotConnectedAgentEmails(userId: string): Promise<string[]> {
-  const [keyed, modes] = await Promise.all([
-    getKeyedAgentEmails(userId),
-    getAgentExecutionModes(userId),
+async function checkAgentConnections(userId: string): Promise<AgentConnectionCheck> {
+  const [modes, keys] = await Promise.all([
+    readOrLog(userId, 'agent modes', getAgentExecutionModes(userId, { onReadError: 'throw' })),
+    Promise.all(keyedAgentCandidates().map(async ({ email, service }) => ({
+      mailbox: agentMailboxOf(email),
+      keyed: !!service && await readOrLog(userId, `${service} key`, hasValidApiKey(userId, service, { onReadError: 'throw' })),
+    }))),
   ])
+  if (!modes) return { notConnected: [], unknown: getAssignableAgentEmails() }
 
   // The connections and work evidence matter only for an agent the user runs (ADEV-437).
   const polling = Object.values(modes).some((mode) => mode === 'polling')
   const [connections, lastWorkedAt] = polling
     ? await Promise.all([
-        listConnections(userId).catch(() => []),
-        loadAgentLastWorkedAt(userId).catch(() => ({} as Record<string, string>)),
+        readOrLog(userId, 'connections', listConnections(userId)),
+        readOrLog(userId, 'agent work evidence', loadAgentLastWorkedAt(userId)),
       ])
-    : [[], {} as Record<string, string>]
+    : [[], {}]
 
   const harness = new Set(LOCAL_HARNESS_AGENT_MAILBOXES.map((mailbox) => mailbox.toLowerCase()))
-  const keyedMailboxes = keyed.map(agentMailboxOf).filter((m): m is string => m !== null && !harness.has(m))
-  const activeActsAs = connections
+  const mailboxesKeyed = (counts: (keyed: boolean | undefined) => boolean) => keys
+    .filter(({ keyed }) => counts(keyed))
+    .map(({ mailbox }) => mailbox)
+    .filter((m): m is string => m !== null && !harness.has(m))
+  const activeActsAs = (connections ?? [])
     .filter((connection) => connection.status === 'active' && connection.actsAs)
     .map((connection) => agentMailboxOf(connection.actsAs!))
     .filter((m): m is string => m !== null)
   const workedByMailbox: Record<string, string> = {}
-  for (const [email, at] of Object.entries(lastWorkedAt)) {
+  for (const [email, at] of Object.entries(lastWorkedAt ?? {})) {
     const mailbox = agentMailboxOf(email)
     if (mailbox && (!workedByMailbox[mailbox] || at > workedByMailbox[mailbox])) workedByMailbox[mailbox] = at
   }
 
-  const answer = askAgentNotConnected(loadCoreRules()?.runJson ?? null, {
-    modes,
-    keyed: keyedMailboxes,
-    harness: [...harness],
-    activeActsAs,
-    lastWorkedAt: workedByMailbox,
-    now: new Date().toISOString(),
-  })
-  if (!answer) throw new Error('astrid-core could not answer agentNotConnected')
-  return answer.map((mailbox) => agentEmail(mailbox))
+  const ask = (evidence: { keyed: string[]; activeActsAs: string[] }): string[] => {
+    const answer = askAgentNotConnected(loadCoreRules()?.runJson ?? null, {
+      modes,
+      harness: [...harness],
+      lastWorkedAt: workedByMailbox,
+      now: new Date().toISOString(),
+      ...evidence,
+    })
+    if (!answer) throw new Error('astrid-core could not answer agentNotConnected')
+    return answer.map((mailbox) => agentEmail(mailbox))
+  }
+
+  const asRead = ask({ keyed: mailboxesKeyed((keyed) => keyed === true), activeActsAs })
+  const evidenceUnread = !connections || !lastWorkedAt
+  if (!evidenceUnread && keys.every(({ keyed }) => keyed !== undefined)) {
+    rememberNotConnected(userId, asRead)
+    return { notConnected: asRead, unknown: [] }
+  }
+
+  const atBest = new Set(ask({
+    keyed: mailboxesKeyed((keyed) => keyed !== false),
+    activeActsAs: evidenceUnread ? Object.keys(modes) : activeActsAs,
+  }))
+  return {
+    notConnected: asRead.filter((email) => atBest.has(email)),
+    unknown: asRead.filter((email) => !atBest.has(email)),
+  }
+}
+
+interface AgentConnectionCheck {
+  notConnected: string[]
+  /** A read failed, and without it nobody can say. */
+  unknown: string[]
+}
+
+/** The read's answer, or undefined when it failed: logged, so production says which read and why. */
+async function readOrLog<T>(userId: string, what: string, read: Promise<T>): Promise<T | undefined> {
+  try {
+    return await read
+  } catch (err) {
+    log.error({ err, userId, read: what }, 'could not read whether agents are connected')
+    return undefined
+  }
+}
+
+/** Each user's last answer read in full, by this server instance; the oldest go first past the cap. */
+const lastNotConnected = new Map<string, ReadonlySet<string>>()
+const LAST_NOT_CONNECTED_MAX = 1000
+
+function rememberNotConnected(userId: string, emails: readonly string[]): void {
+  lastNotConnected.delete(userId)
+  lastNotConnected.set(userId, new Set(emails))
+  if (lastNotConnected.size > LAST_NOT_CONNECTED_MAX) lastNotConnected.delete(lastNotConnected.keys().next().value!)
+}
+
+/**
+ * The agents to SHOW as not connected ("Connect to use"). One that could not be checked keeps its
+ * last known state, and with none known it is not called disconnected (ADEV-1478): the assign API
+ * still decides, through {@link findNotConnectedAgentAssignees}.
+ */
+export async function getNotConnectedAgentEmails(userId: string): Promise<string[]> {
+  const { notConnected, unknown } = await checkAgentConnections(userId)
+  return [...notConnected, ...unknown.filter((email) => lastNotConnected.get(userId)?.has(email))]
 }
 
 /**
@@ -222,7 +293,11 @@ export async function countTasksAssignedToNotConnectedAgents(userId: string): Pr
   return counts
 }
 
-/** Of these user ids, the agents that have no connection for this user (ADEV-414). */
+/**
+ * Of these user ids, the agents that have no connection for this user (ADEV-414). Throws
+ * {@link AgentConnectionUnknownError} when none is known to be disconnected but one could not be
+ * checked (ADEV-1478).
+ */
 export async function findNotConnectedAgentAssignees(
   userId: string,
   assigneeIds: readonly string[],
@@ -233,6 +308,9 @@ export async function findNotConnectedAgentAssignees(
     select: { id: true, name: true, email: true },
   })
   if (agents.length === 0) return []
-  const notConnected = new Set(await getNotConnectedAgentEmails(userId))
-  return agents.filter((agent) => notConnected.has(agent.email))
+  const { notConnected, unknown } = await checkAgentConnections(userId)
+  const refused = agents.filter((agent) => notConnected.includes(agent.email))
+  const unchecked = agents.find((agent) => unknown.includes(agent.email))
+  if (refused.length === 0 && unchecked) throw new AgentConnectionUnknownError(unchecked)
+  return refused
 }
