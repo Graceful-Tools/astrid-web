@@ -220,7 +220,7 @@ check is the backstop that stops a mis-classified one.
 When you do ask, batch it into **one standing task**, "Jon's setup checklist", on the web board,
 assigned to Jon in the Inbox. Add a checklist item with the exact command or click to that task
 (find it with `get_tasks` by title; create it only if none is open) instead of filing a new task
-for each thing. Link the task the item unblocks, and make that task wait on the checklist. Jon
+for each thing. Keep a line starting `**Why you:**` in it (*A person must act*, below). Link the task the item unblocks, and make that task wait on the checklist. Jon
 clears the stack in one sitting rather than being interrupted once per credential (2026-11-28
 session analysis: five credential tasks in three days, each its own interruption).
 
@@ -254,6 +254,8 @@ own attention items**, on every board the run covers:
      not answered, or they have and the resume path below owns the reply;
    - a public-intake copy (`[public-intake:…]`), which a person still promotes (*Public requests*,
      above);
+   - an action filed for a person, which has a line starting `**Why you:**` (*A person must act*,
+     below; ADEV-1454);
    - every note on a board the caller is not a member of, or a private board the agent is not a
      member of. The bound is the one `includeUnassigned` already uses (`lib/inbox-ideas.ts`,
      `lib/agent-queue.ts`).
@@ -1164,7 +1166,8 @@ hand-backs of one step on one long thread). Instead:
 1. **Check first** that no open task already asks for the same step; if one does, block on it.
 2. **Create a new task** on the same board with MCP `create_task`, assigned to that person, in
    the **Inbox** (no status). The title is the action. The description holds only the steps, what
-   to do if they fail, and one line on why it needs them.
+   to do if they fail, and one line on why it needs them. Start that line with exactly
+   `**Why you:**`: it is what keeps the task out of `inbox.ideas` (ADEV-1454).
 3. **Block the original on it and move it to Waiting**, in one call. Completing the new task
    wakes the original:
 
