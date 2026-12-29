@@ -92,14 +92,19 @@ export function NotificationBellPopover({
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent align={align} className="w-popover-wide p-0">
-        <div className="flex items-center justify-between border-b px-3 py-2">
-          <div className="text-sm font-medium">{t('settings.notifications')}</div>
+      {/* No taller than the room below the bell: on a short screen the list gives way and scrolls. */}
+      <PopoverContent
+        align={align}
+        collisionPadding={8}
+        className="flex max-h-(--radix-popover-content-available-height) w-popover-wide flex-col overflow-hidden p-0"
+      >
+        <div className="flex shrink-0 items-center justify-between border-b py-2 pl-5 pr-3">
+          <div className="text-base font-semibold">{t('settings.notifications')}</div>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-8 px-2 text-xs"
+            className="h-8 px-2 text-sm"
             onClick={onMarkAllRead}
             disabled={unreadCount === 0}
           >
@@ -108,16 +113,16 @@ export function NotificationBellPopover({
           </Button>
         </div>
 
-        <div className="max-h-96 overflow-y-auto">
+        <div className="max-h-144 min-h-0 overflow-y-auto">
           {loading ? (
             <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
               <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               {t('messages.loading')}
             </div>
           ) : error ? (
-            <div className="px-3 py-4 text-sm text-danger">{t(error.key, error.status ? { status: error.status } : undefined)}</div>
+            <div className="px-5 py-4 text-sm text-danger">{t(error.key, error.status ? { status: error.status } : undefined)}</div>
           ) : notifications.length === 0 ? (
-            <div className="px-3 py-8 text-center text-sm text-muted-foreground">
+            <div className="px-5 py-8 text-center text-sm text-muted-foreground">
               {t('notificationBell.allCaughtUp')}
             </div>
           ) : (
@@ -126,29 +131,28 @@ export function NotificationBellPopover({
                 const href = notificationTaskHref(notification.task)
                 const fromKey = NOTIFICATION_FROM_KEYS[notification.kind]
                 const row = (
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="break-words font-medium">
-                        {fromKey && notification.actor?.name
-                          ? t(fromKey, { name: notification.actor.name })
-                          : t(NOTIFICATION_KIND_KEYS[notification.kind])}
-                      </div>
-                      <div className="truncate text-muted-foreground">
-                        {notification.task
-                          ? `${notification.task.identifier ? `${notification.task.identifier} · ` : ""}${notification.task.title}`
-                          : t('notificationBell.taskUpdate')}
-                      </div>
+                  <>
+                    <div className="break-words font-medium">
+                      {fromKey && notification.actor?.name
+                        ? t(fromKey, { name: notification.actor.name })
+                        : t(NOTIFICATION_KIND_KEYS[notification.kind])}
                     </div>
-                    <div className="whitespace-nowrap text-xs text-muted-foreground">
+                    <div className="line-clamp-2 break-words text-muted-foreground">
+                      {notification.task
+                        ? `${notification.task.identifier ? `${notification.task.identifier} · ` : ""}${notification.task.title}`
+                        : t('notificationBell.taskUpdate')}
+                    </div>
+                    <div className="mt-1 text-xs text-muted-foreground">
                       {formatCreatedAt(notification.createdAt)}
                     </div>
-                  </div>
+                  </>
                 )
                 return (
                   <li
                     key={notification.id}
                     className={cn(
-                      "text-sm",
+                      // A task comment's own text class, so the two stay one size (ADEV-1432).
+                      "chat-bubble-text leading-snug",
                       notification.readAt ? "bg-background" : "bg-muted/40"
                     )}
                   >
@@ -162,12 +166,12 @@ export function NotificationBellPopover({
                           event.preventDefault()
                           onNavigate(href)
                         }}
-                        className="block px-3 py-3 hover:bg-muted"
+                        className="block px-5 py-4 hover:bg-muted"
                       >
                         {row}
                       </a>
                     ) : (
-                      <div className="px-3 py-3">{row}</div>
+                      <div className="px-5 py-4">{row}</div>
                     )}
                   </li>
                 )
