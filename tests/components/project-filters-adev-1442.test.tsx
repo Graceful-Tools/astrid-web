@@ -10,7 +10,7 @@
  */
 import React from 'react'
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react'
+import { cleanup, render, screen, fireEvent, waitFor, within } from '@testing-library/react'
 import type { Task, TaskList, User } from '@/types/task'
 
 vi.mock('@/contexts/feature-flag-context', () => ({
@@ -19,7 +19,7 @@ vi.mock('@/contexts/feature-flag-context', () => ({
 vi.mock('@/lib/brand/capabilities', () => ({ CAPABILITIES: { projectMode: true } }))
 
 const projects = vi.hoisted(() => [
-  { id: 'p1', name: 'Astrid', customStates: [], lists: [{ id: 'web' }, { id: 'ios' }] },
+  { id: 'p1', name: 'Astrid', customStates: [{ role: 'custom-review', name: 'Review', order: 0 }], lists: [{ id: 'web' }, { id: 'ios' }] },
 ])
 vi.mock('@/lib/client-projects', () => ({
   loadProjectsOnce: vi.fn(async () => projects),
@@ -220,6 +220,7 @@ describe('a project\'s Sort & Filters (ADEV-1442)', () => {
       filterDueDate: null,
       filterAssignee: null,
       filterAssignedBy: null,
+      filterHiddenStatuses: null,
       filterRepeating: null,
       filterInLists: null,
     })
@@ -232,5 +233,75 @@ describe('a project\'s Sort & Filters (ADEV-1442)', () => {
     renderProject({ filterPriority: '3' })
     expect(await screen.findByText('Task keep')).toBeInTheDocument()
     await waitFor(() => expect(screen.queryByText('Task drop')).toBeNull())
+  })
+})
+
+describe('Board state in a project\'s Sort & Filters (ADEV-1443)', () => {
+  const waiting = task('waiting', [web], { statusRole: 'waiting' } as Partial<Task>)
+  const review = task('review', [ios], { statusRole: 'custom-review' } as Partial<Task>)
+
+  /** Opens the Board state menu of `row` and answers its choices' names. */
+  async function openStates(row: string) {
+    fireEvent.keyDown(within(screen.getByTestId(row)).getByRole('button'), { key: 'Enter' })
+    return (await screen.findAllByRole('menuitemcheckbox')).map(item => item.textContent)
+  }
+
+  it('offers the project\'s own states with the built-in ones, as its list\'s panel does', async () => {
+    renderProject()
+    await openSheet()
+    const onProject = await openStates('project-status-filter-row')
+    expect(onProject).toContain('Review')
+    expect(onProject.length).toBeGreaterThan(4)
+    cleanup()
+    render(<ListSortAndFilters list={web} currentUser={me} onUpdate={vi.fn()} />)
+    expect(await openStates('status-filter-row')).toEqual(onProject)
+  })
+
+  it('hiding a state saves it, takes its cards off the lanes and lights the funnel', async () => {
+    renderProject({}, [drop, waiting, review])
+    expect(await screen.findByText('Task waiting')).toBeInTheDocument()
+    await openSheet()
+    await openStates('project-status-filter-row')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Waiting' }))
+    expect(api.apiPut).toHaveBeenLastCalledWith(VIEW_URL, { filterHiddenStatuses: 'waiting' })
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Review' }))
+    expect(api.apiPut).toHaveBeenLastCalledWith(VIEW_URL, { filterHiddenStatuses: 'waiting,custom-review' })
+    await waitFor(() => expect(screen.queryByText('Task waiting')).toBeNull())
+    expect(screen.queryByText('Task review')).toBeNull()
+    expect(screen.getByText('Task drop')).toBeInTheDocument()
+    expect(screen.getByTestId('list-sort-filters-on')).toBeInTheDocument()
+  })
+
+  it('showing every state again saves null, not an empty string', async () => {
+    renderProject({ filterHiddenStatuses: 'waiting' }, [drop, waiting])
+    await screen.findByTestId('list-sort-filters-on')
+    await openSheet()
+    await openStates('project-status-filter-row')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Waiting' }))
+    expect(api.apiPut).toHaveBeenLastCalledWith(VIEW_URL, { filterHiddenStatuses: null })
+    expect(await screen.findByText('Task waiting')).toBeInTheDocument()
+  })
+
+  it.each(['list', 'board'])('a saved choice narrows the flat %s view when the project opens', async viewMode => {
+    renderProject({ viewMode, sortBy: 'priority', filterHiddenStatuses: 'waiting' }, [drop, waiting])
+    await screen.findByTestId(viewMode === 'list' ? 'project-list-view' : 'project-board-flat')
+    expect(await screen.findByText('Task drop')).toBeInTheDocument()
+    expect(screen.queryByText('Task waiting')).toBeNull()
+  })
+
+  it('narrows the lanes before core has loaded too', async () => {
+    setProjectViewCore(null)
+    renderProject({ filterHiddenStatuses: 'waiting' }, [drop, waiting])
+    expect(await screen.findByText('Task drop')).toBeInTheDocument()
+    await waitFor(() => expect(screen.queryByText('Task waiting')).toBeNull())
+  })
+
+  it('a list still saves its own choice on the list', async () => {
+    api.apiGet.mockResolvedValue(jsonResponse({}))
+    const onUpdate = vi.fn()
+    render(<ListSortAndFilters list={{ ...web, filterHiddenStatuses: 'waiting' }} currentUser={me} onUpdate={onUpdate} />)
+    await openStates('status-filter-row')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Waiting' }))
+    expect(onUpdate).toHaveBeenCalledWith(expect.objectContaining({ id: 'web', filterHiddenStatuses: null }))
   })
 })

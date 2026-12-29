@@ -7,6 +7,7 @@
  * this file imports no door). Until then `askProjectView` answers null and the board stays the
  * lane board it has always been; a list view waits for the door.
  */
+import { noSavedFilters, VIEW_FILTER_KEYS, VIEW_NO_FILTER, type ViewFilterKey } from '@/lib/view-filters'
 import type { Task, TaskList } from '@/types/task'
 
 /** The sort that groups by list; offered only on a project (core `project_view::LIST_SORT`). */
@@ -36,23 +37,8 @@ export interface ProjectViewAnswer {
   defaultListId: string | null
 }
 
-/** Each filter's value for "not filtering": what an unset one shows as (core `rows::filter_picks`). */
-export const PROJECT_VIEW_NO_FILTER = {
-  filterCompletion: 'default',
-  filterPriority: 'all',
-  filterDueDate: 'all',
-  filterAssignee: 'all',
-  filterAssignedBy: 'all',
-  filterRepeating: 'all',
-  filterInLists: 'dont_filter',
-} as const
-
-export type ProjectViewFilterKey = keyof typeof PROJECT_VIEW_NO_FILTER
-
-export const PROJECT_VIEW_FILTER_KEYS = Object.keys(PROJECT_VIEW_NO_FILTER) as ProjectViewFilterKey[]
-
 /** What a person saved of the project view (`GET …/board-rows` → `view`); null = nothing saved. */
-export interface ProjectViewSaved extends Record<ProjectViewFilterKey, string | null> {
+export interface ProjectViewSaved extends Record<ViewFilterKey, string | null> {
   viewMode: 'list' | 'board' | null
   sortBy: string | null
   defaultListId: string | null
@@ -61,19 +47,13 @@ export interface ProjectViewSaved extends Record<ProjectViewFilterKey, string | 
 export const NO_SAVED_VIEW: ProjectViewSaved = {
   viewMode: null,
   sortBy: null,
-  filterCompletion: null,
-  filterPriority: null,
-  filterDueDate: null,
-  filterAssignee: null,
-  filterAssignedBy: null,
-  filterRepeating: null,
-  filterInLists: null,
   defaultListId: null,
+  ...noSavedFilters(),
 }
 
 /** Whether any filter narrows the view: what the funnel's dot says. The sort is not a filter. */
 export function projectViewIsFiltered(view: ProjectViewSaved): boolean {
-  return PROJECT_VIEW_FILTER_KEYS.some(key => Boolean(view[key]) && view[key] !== PROJECT_VIEW_NO_FILTER[key])
+  return VIEW_FILTER_KEYS.some(key => Boolean(view[key]) && view[key] !== VIEW_NO_FILTER[key])
 }
 
 type RunJson = (request: string) => string
@@ -136,7 +116,7 @@ export function askProjectView(input: ProjectViewInput): ProjectViewAnswer | nul
       id: 'project-view',
       name: '',
       sortBy: input.saved.sortBy,
-      ...Object.fromEntries(PROJECT_VIEW_FILTER_KEYS.map(key => [key, input.saved[key]])),
+      ...Object.fromEntries(VIEW_FILTER_KEYS.map(key => [key, input.saved[key]])),
     },
     viewMode: input.saved.viewMode,
     defaultListId: input.saved.defaultListId,
