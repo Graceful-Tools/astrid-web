@@ -168,8 +168,10 @@ One approved service can answer the assistant's Messages for the whole organizat
    `answersMessages` on later is a broadening, so it needs a new approval.
 4. Set `ASTRID_MESSAGES_SERVICE_BINDING` to the binding's id and restart.
 5. Run the service: check in, claim, do the work with the claim's token, reply.
-   `scripts/lib/messages-service-smoke.ts` is a complete small one, run on the self-hosted
-   stack in CI.
+   [`deploy/messages-agent`](../../deploy/messages-agent/README.md) is a complete one to run or
+   copy (ADEV-1379). It answers with the Copilot SDK, or with an agent you write one file for,
+   and its README goes through all five steps, from nothing to an answered message.
+   CI runs it on the self-hosted stack.
 
 **The setting names who answers; the binding decides whether it may.** While the setting is
 on, a missing, suspended or revoked binding means that nobody answers. It never means that

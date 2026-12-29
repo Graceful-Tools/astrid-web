@@ -10,6 +10,7 @@
     "skipLibCheck": true,
     "strict": true,
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "esModuleInterop": true,
     "module": "esnext",
     "moduleResolution": "bundler",
@@ -42,6 +43,7 @@
     "archived/**/*",
     "scripts/archive/**/*",
     "packages/**/*",
+    "deploy/messages-agent/**/*",
     "mcp/mcp-server-v2.ts",
     "mcp/mcp-server-v2.js"
   ]

@@ -9,6 +9,11 @@
     "node": ">=22.18.0"
   },
   "scripts": {
-    "start": "node src/index.ts"
+    "start": "node src/index.ts",
+    "check:copilot": "node check/copilot.ts",
+    "check:reply": "node check/reply.ts"
+  },
+  "dependencies": {
+    "@microsoft/copilot-sdk": "^2.0.4"
   }
 }

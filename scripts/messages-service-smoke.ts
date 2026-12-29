@@ -32,14 +32,18 @@ const base = `http://localhost:${port}`
 const prisma = createScriptPrisma()
 let server: ChildProcess | null = null
 
+async function end(child: ChildProcess | null): Promise<void> {
+  if (!child || child.exitCode !== null) return
+  await new Promise(resolve => {
+    child.once('exit', resolve)
+    child.kill('SIGTERM')
+  })
+}
+
 async function stop(): Promise<void> {
   const running = server
   server = null
-  if (!running || running.exitCode !== null) return
-  await new Promise(resolve => {
-    running.once('exit', resolve)
-    running.kill('SIGTERM')
-  })
+  await end(running)
 }
 
 const stack: StackControl = {
@@ -62,6 +66,13 @@ const stack: StackControl = {
       },
     })
     await waitUntilHealthy(base)
+  },
+  async startExample(settings) {
+    const example = spawn(process.execPath, ['deploy/messages-agent/src/index.ts'], {
+      stdio: 'inherit',
+      env: { NODE_ENV: 'production', PATH: process.env.PATH, APP_URL: base, ...settings },
+    })
+    return { stop: () => end(example) }
   },
 }
 
