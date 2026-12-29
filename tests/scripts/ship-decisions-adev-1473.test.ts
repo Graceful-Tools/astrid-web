@@ -91,7 +91,7 @@ const CASES: Recorded[] = [
     name: 'short sha that the head starts with',
     given: { marked: HEAD.slice(0, 8) },
     today: ownToken,
-    differs: 'intended: each repository is merged with its own token',
+    differs: 'intended: each repository is merged with its own token (ADEV-1480: a short sha names the head)',
   },
   {
     name: 'the head is the marked commit plus a clean merge of main',
