@@ -195,6 +195,9 @@ mcp/astrid-mcp-oauth-http
 *.jks
 *.keystore
 
+# Settings of the example Messages service, keys included (deploy/messages-agent/README.md).
+deploy/self-host/messages.env
+
 # Cloud agent credentials (docs/AGENT_FLEET.md). Never commit any form of it.
 .env.cloud*
 

@@ -42,6 +42,10 @@ export interface PullRequestSummary {
   personApproved?: boolean
   /** ADEV-491: the assignee's merge card names this head, open or approved (`mergeCardForHead`). */
   mergeCardForHead?: boolean
+  /** ADEV-1399: the security review passed this head but rated it high risk, so only a person can clear it. */
+  reviewRatedHighRisk?: boolean
+  /** `gh pr list --json url`. */
+  url?: string
   /** The handoff's AWAITING-DEPLOY marker is current: no release, redo claim or rework since (ADEV-200). */
   handoffCurrent?: boolean
   /** The board task an agent branch names, read with the handoff check (ADEV-200). */

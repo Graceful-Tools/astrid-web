@@ -14,7 +14,19 @@
     "cannot_edit_list": "你无法更改此列表中的任务",
     "only_owner": "只有 {owner} 可以给此智能体分配工作",
     "only_owner_no_name": "只有所有者可以给此智能体分配工作",
-    "not_your_agent": "你只能添加自己的智能体"
+    "not_your_agent": "你只能添加自己的智能体",
+    "work_from": {
+      "title": "谁可以给它分配工作",
+      "only_me": "仅自己",
+      "everyone_on_list": "此列表中的所有人"
+    },
+    "setup": {
+      "mine": "仅归我用",
+      "mine_hint": "以你的名字命名。除非你向某个列表开放，否则只有你能给它分配工作。",
+      "shared": "共享的 {agent}",
+      "shared_hint": "所有人共用一个 {agent}，身份为 {address}。",
+      "add_to_list": "要在列表中使用它，请在该列表设置的“成员”中添加。"
+    }
   },
   "navigation": {
     "myTasks": "我的任务",
@@ -2162,6 +2174,7 @@
       "auto": "自动",
       "priority": "优先级",
       "date": "日期",
+      "createdDate": "创建日期",
       "who": "负责人",
       "completed": "完成优先",
       "incomplete": "待办优先",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "重复筛选",
       "listFilter": "列表筛选",
       "alsoInList": "同时在 {name} 中",
+      "alsoInUnavailable": "同时在你无法查看的列表中",
       "favorite": "收藏"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "你的电脑似乎已离线。等它恢复后我会回复。",
       "choice": "由谁回复消息",
       "serverNote": "几秒内回复。使用你的 API 密钥。",
-      "ownNote": "回复需要更长时间，且仅在你的电脑开机时可用。使用你自己的 Claude 订阅。",
-      "stepInstall": "在你的电脑上安装 Claude Code，并用你自己的订阅登录。",
+      "whichAgent": "使用哪个智能体",
+      "agentNote": "回复需要更长时间，且仅在你的电脑开机时可用。使用你自己的 {agent} 订阅。",
+      "installAgent": "在你的电脑上安装 {agent}，并用你自己的订阅登录。",
+      "installCopilot": "在你的电脑上安装 GitHub 命令行工具 (gh)。然后运行 gh auth login，并用拥有 Copilot 的账户登录。",
       "stepRun": "创建凭据，然后在那台电脑上运行此命令，并在提示时粘贴。",
       "modelNote": "使用 Claude Opus。要使用其他模型，请在命令末尾添加 --model sonnet。",
       "stepTest": "检查你的电脑是否已连接。",
       "connected": "已连接。你的电脑会回复消息。",
       "notSeen": "你的电脑尚未响应。请确认命令正在运行，然后再次测试。"
+    },
+    "messagesService": {
+      "waiting": "正在等待 {agent}…",
+      "offline": "{agent} 目前无法回复。你的消息会一直等待，直到可以回复。",
+      "note": "你的组织在这里为所有人运行 {agent}，你无需进行任何设置。"
     },
     "inputPlaceholder": "给列表发消息...",
     "empty": "还没有消息",
@@ -2979,6 +3000,12 @@
       "commented": "已评论",
       "statusChanged": "状态已更改",
       "agentQuiet": "智能体已失去响应"
+    },
+    "from": {
+      "assigned": "由{name}分配",
+      "mentioned": "{name}提到了你",
+      "replied": "{name}的回复",
+      "commented": "{name}的评论"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "凭据引用",
         "billingAccountRef": "付款方引用"
       },
+      "answersMessages": "为所有人回复消息",
+      "answersMessagesHint": "代表每位发消息的人行事，每次处理一条消息。看板可以留空。",
       "commaHint": "多个值用逗号分隔。引用是存放在别处的记录 ID，绝不是密钥。"
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "发表评论",
     "comments_delete": "删除评论",
     "chat_read": "读取聊天消息",
+    "messages_answer": "作为获批准的服务，为所有人回复消息",
     "chat_write": "发送聊天消息",
     "user_read": "读取用户资料和设置",
     "user_write": "更新用户设置",

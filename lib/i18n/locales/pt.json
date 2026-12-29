@@ -14,7 +14,19 @@
     "cannot_edit_list": "Você não pode alterar tarefas nesta lista",
     "only_owner": "Só {owner} pode dar trabalho a este agente",
     "only_owner_no_name": "Só o proprietário pode dar trabalho a este agente",
-    "not_your_agent": "Você só pode adicionar seu próprio agente"
+    "not_your_agent": "Você só pode adicionar seu próprio agente",
+    "work_from": {
+      "title": "Quem pode dar trabalho a ele",
+      "only_me": "Só eu",
+      "everyone_on_list": "Todos nesta lista"
+    },
+    "setup": {
+      "mine": "Só meu",
+      "mine_hint": "Leva o seu nome. Só você dá trabalho a ele, a menos que o abra para uma lista.",
+      "shared": "{agent} compartilhado",
+      "shared_hint": "Um só {agent} para todos, como {address}.",
+      "add_to_list": "Para usá-lo em uma lista, adicione-o nas configurações dessa lista, em Membros."
+    }
   },
   "navigation": {
     "myTasks": "Minhas Tarefas",
@@ -2162,6 +2174,7 @@
       "auto": "Automático",
       "priority": "Prioridade",
       "date": "Data",
+      "createdDate": "Data de criação",
       "who": "Quem",
       "completed": "Feitas primeiro",
       "incomplete": "A fazer primeiro",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "Filtro de repetição",
       "listFilter": "Filtro de lista",
       "alsoInList": "Também em {name}",
+      "alsoInUnavailable": "Também numa lista que não pode ver",
       "favorite": "Favorita"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "Seu computador parece estar offline. Vou responder quando ele voltar.",
       "choice": "Quem responde às mensagens",
       "serverNote": "Responde em segundos. Usa sua chave de API.",
-      "ownNote": "As respostas demoram mais e só chegam enquanto seu computador está ligado. Usa seu próprio plano do Claude.",
-      "stepInstall": "No seu computador, instale o Claude Code e entre com seu próprio plano.",
+      "whichAgent": "Qual agente",
+      "agentNote": "As respostas demoram mais e só chegam enquanto seu computador está ligado. Usa seu próprio plano do {agent}.",
+      "installAgent": "No seu computador, instale o {agent} e entre com seu próprio plano.",
+      "installCopilot": "No seu computador, instale a linha de comando do GitHub (gh). Depois execute gh auth login e entre com a conta que tem o Copilot.",
       "stepRun": "Crie as credenciais, execute este comando nesse computador e cole-as quando ele pedir.",
       "modelNote": "Usa o Claude Opus. Para usar outro modelo, adicione --model sonnet ao final do comando.",
       "stepTest": "Verifique se seu computador está conectado.",
       "connected": "Conectado. Seu computador responde às mensagens.",
       "notSeen": "Seu computador não deu sinal. Confira se o comando está rodando e teste de novo."
+    },
+    "messagesService": {
+      "waiting": "Aguardando {agent}…",
+      "offline": "{agent} não está respondendo agora. Sua mensagem vai esperar até que possa.",
+      "note": "Sua organização mantém {agent} aqui para todos, então não há nada para configurar."
     },
     "inputPlaceholder": "Mensagem para a lista...",
     "empty": "Ainda não há mensagens",
@@ -2979,6 +3000,12 @@
       "commented": "Comentário",
       "statusChanged": "Status alterado",
       "agentQuiet": "Um agente parou de responder"
+    },
+    "from": {
+      "assigned": "Atribuída por {name}",
+      "mentioned": "{name} mencionou você",
+      "replied": "Resposta de {name}",
+      "commented": "Comentário de {name}"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "Referência da credencial",
         "billingAccountRef": "Referência do pagador"
       },
+      "answersMessages": "Responde às mensagens de todos",
+      "answersMessagesHint": "Age em nome de cada pessoa que escreve, uma mensagem por vez. Os quadros podem ficar vazios.",
       "commaHint": "Separe vários com vírgulas. Referências são IDs de registros guardados em outro lugar, nunca um segredo."
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "Criar comentários",
     "comments_delete": "Excluir comentários",
     "chat_read": "Ler mensagens do chat",
+    "messages_answer": "Responder às mensagens de todos, como serviço aprovado",
     "chat_write": "Enviar mensagens no chat",
     "user_read": "Ler perfil e configurações do usuário",
     "user_write": "Atualizar configurações do usuário",

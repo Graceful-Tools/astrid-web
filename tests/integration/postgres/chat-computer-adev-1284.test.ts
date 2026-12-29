@@ -17,7 +17,7 @@ vi.mock('@/lib/feature-flags', () => ({ isFeatureEnabled: async () => flag.on })
 
 let prisma: PrismaClient
 let computer: typeof import('@/lib/chat-computer')
-let agents: Record<'astrid' | 'claude' | 'codex', string>
+let agents: Record<'astrid' | 'claude' | 'codex' | 'copilot', string>
 const prefix = runPrefix('chatcomputer')
 
 beforeAll(async () => {
@@ -36,6 +36,7 @@ beforeAll(async () => {
     astrid: await ensure('astrid', 'Astrid'),
     claude: await ensure('claude', 'Claude Agent'),
     codex: await ensure('codex', 'Codex Agent'),
+    copilot: await ensure('copilot', 'GitHub Copilot Agent'),
   }
 })
 
@@ -215,6 +216,34 @@ describe('claiming and answering (ADEV-1284)', () => {
     expect(retry).toMatchObject({ ok: true, duplicate: true, message: { content: 'Two things.', authorId: agents.astrid } })
     expect(await prisma.chatMessage.count({ where: { channelId, authorId: agents.astrid } })).toBe(1)
     expect((await computer.getComputerStatus(userId, channelId)).requests).toEqual([])
+  })
+
+  it('names the agent that answers, in the working line, the typing events and the reply (ADEV-1391)', async () => {
+    const { userId, channelId, messageId } = await waitingMessage()
+    broadcastToUsers.mockClear()
+    const claim = await computer.claimRequest({ userId, computerId: 'mac', messageId, harness: 'copilot' })
+    if (!claim.ok) throw new Error('not claimed')
+
+    const [working] = (await computer.getComputerStatus(userId, channelId)).requests
+    expect(working.state).toBe('working')
+    expect(working.agentName).toMatch(/Copilot/)
+    expect(broadcastToUsers).toHaveBeenCalledWith(
+      [userId],
+      expect.objectContaining({
+        type: 'agent_typing_start',
+        data: expect.objectContaining({ agentId: agents.copilot, agentName: working.agentName }),
+      }),
+    )
+    expect(
+      await computer.replyToRequest({ userId, computerId: 'mac', messageId, claimToken: claim.claimToken, content: 'Hi' }),
+    ).toMatchObject({ ok: true, message: { authorId: agents.copilot } })
+  })
+
+  it('does not rename a message for a computer that lost the claim (ADEV-1391)', async () => {
+    const { userId, messageId } = await waitingMessage()
+    await computer.claimRequest({ userId, computerId: 'mac', messageId, harness: 'claude' })
+    expect(await computer.claimRequest({ userId, computerId: 'pc', messageId, harness: 'copilot' })).toMatchObject({ status: 409 })
+    expect((await prisma.chatComputerRequest.findUniqueOrThrow({ where: { messageId } })).agentId).toBe(agents.claude)
   })
 
   it('lets another computer take over after a crash, and refuses the late first one', async () => {

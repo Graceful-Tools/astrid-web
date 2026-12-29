@@ -531,7 +531,7 @@ no blocking risk (Jon, 2026-11-27). Use the gate, not `npm install <package>`:
 
 | Command | What it does |
 |---------|--------------|
-| `npm run deps:add -- <name>@<version> [--save-dev]` | Resolves into `package.json` and the lockfile only, asks Socket about every package version that would be new (transitive ones included), and runs `npm ci` only if all pass. A refusal restores both files. Registry names only: no git, URL, alias or path specs |
+| `npm run deps:add -- <name>@<version> [--save-dev]` | Resolves into `package.json` and the lockfile only, asks Socket about every package version that would be new (transitive ones included), and runs `npm ci` only if all pass. A refusal restores both files. Registry packages only: no git, URL or path specs. An npm alias (`<alias>@npm:<name>@<version>`) is accepted, and Socket is asked about the real package behind it (ADEV-517) |
 | `npm run deps:check -- [--base <ref>]` | The same gate over the diff of every package file against `<ref>` (default `origin/main`): `package-lock.json`, `Cargo.lock`, Gradle `*gradle.lockfile` and NuGet `packages.lock.json`. The `socket-package-gate` job in `security-gates.yml` runs it on every PR, before anything is installed, so Dependabot and hand-made changes are covered too |
 | `node ../astrid-web/scripts/deps-gate.mjs check` | The same check from a sibling repo (astrid-core, astrid-ios, astrid-android, astrid-windows), run in that repo after `cargo add`, or after a version-catalog or `PackageReference` change once the lockfiles are regenerated. It finds the token in astrid-web's `.env.local` |
 
@@ -556,19 +556,21 @@ scans it; re-run the check a few minutes later.
 
 **What is refused** (`scripts/lib/socket-package-gate.mjs`): known or AI-detected malware and
 possible typosquats, always; any alert the Socket security policy marks `error`; any `critical`
-alert; any `high` supply-chain alert; a version that does not come from the npm registry; and
-any version Socket has not finished analyzing or does not know. Checked live on 2026-11-27
+alert; any `high` supply-chain alert; a version that does not come from the npm registry;
+an npm lockfile entry whose download is not the package and version it names (ADEV-517); and any version Socket has not finished analyzing or does not know. Checked live on 2026-11-27
 against npm, crates.io, Maven Central and NuGet. To tighten the rule, change the
 security policy in the Socket dashboard: an alert set to `error` there blocks here.
 
-**It fails closed.** No token, a failed request, a quota 429 or an answer missing the canary
-package all exit 3, which is a refusal. It needs `SOCKET_API_TOKEN` (scope `packages:list`) and
+**It fails closed.** No token, a failed request, a quota 429 that outlasts the gate's waits (below)
+or an answer missing the canary package all exit 3, which is a refusal. It needs `SOCKET_API_TOKEN` (scope `packages:list`) and
 `SOCKET_ORG_SLUG`: in astrid-web's `.env.local` for local use, and as **Graceful-Tools
 organisation secrets**, both Actions and Dependabot (Dependabot's PRs cannot read Actions
 secrets). Organisation secrets reach every repo and astrid-web's `agent` environment, so there is
 one copy to renew. Each run with new packages is one request of 100 quota units; Socket's free
-plan allows 500 an hour, about five runs, shared by all five repos. A 429 is a refusal: re-run
-after the hour.
+plan allows 500 an hour, about five runs, shared by all five repos. On a 429
+the gate waits as long as Socket's `Retry-After` says and asks again, at most twice and at most
+seven minutes in total (ADEV-1419). A longer wait or a third 429 is a refusal: re-run after the
+hour.
 
 **Verified 2026-11-28.** The org secrets reach both Actions and Dependabot: Dependabot's rebased
 astrid-windows#31 regenerated its `packages.lock.json`, and its Socket check passed with 2 new

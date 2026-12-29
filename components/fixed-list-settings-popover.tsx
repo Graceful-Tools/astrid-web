@@ -40,8 +40,8 @@ interface FixedListSettingsPopoverProps {
   setFilterDueDate: (dueDate: DueDateWindow) => void
   filterCompletion: "completed" | "incomplete" | "all" | "default"
   setFilterCompletion: (completion: "completed" | "incomplete" | "all" | "default") => void
-  sortBy: "auto" | "priority" | "when" | "completedAt" | "manual" | "policy"
-  setSortBy: (sort: "auto" | "priority" | "when" | "completedAt" | "manual" | "policy") => void
+  sortBy: "auto" | "priority" | "when" | "completedAt" | "manual" | "createdAt" | "policy"
+  setSortBy: (sort: "auto" | "priority" | "when" | "completedAt" | "manual" | "createdAt" | "policy") => void
   hasActiveFilters: boolean
   clearAllFilters: () => void
 }

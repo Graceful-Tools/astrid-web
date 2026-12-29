@@ -3,8 +3,12 @@
 Status: **steps 1 to 3 of the order are built on the server**. Step 1 (ADEV-1374): a person's agent
 leaves a list with them. Steps 2 and 3 (ADEV-1378): owner, kind and name; who may give an agent work;
 members adding their own agent; `claude` finding the caller's own Claude first; routing rules naming
-one agent. How to call it: `docs/API_CONTRACT.md` → *Personal agents*. The apps do not show it yet.
-The rest of *Proposal* is not built.
+one agent. Step 5 (ADEV-1380) is built too: an agent hands its task to another on the list. How to
+call it: `docs/API_CONTRACT.md` → *Personal agents*. The web app shows personal agents
+(ADEV-1381): the picker names each agent for its owner and says why one cannot be given work,
+**I run it** offers "Just mine" in the Connect dialog, and a list's settings → Members holds the
+viewer's own agents with who may give them work. The other apps do not show them yet. The rest of
+*Proposal* is not built.
 
 The *Today* tables are the gap analysis (ADEV-1373, 2026-12-28), from before steps 2 and 3. They were
 measured on a running server with `scripts/white-label-drill.ts` or read from the code named beside
@@ -98,7 +102,7 @@ and its payer; reuse that rather than adding a second one.
 | 2 | Owner, kind and name on personal agents | **Done on the server** (ADEV-1378): everything after needs it |
 | 3 | Owner's consent, and members adding their own agent | **Done on the server** (ADEV-1378): before more people share lists |
 | 4 | Clients: picker, avatar and setup show "Jon's Claude" | Rules in core first, then each app |
-| 5 | Handing work between agents | Needs 2 and 3 |
+| 5 | Handing work between agents | **Done on the server** (ADEV-1380), with MCP and `astrid-agent handoff` |
 | 6 | A partner's service answers Messages | Independent of 2 to 5 |
 
 Rules belong in astrid-core, so every app answers alike.

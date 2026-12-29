@@ -24,6 +24,16 @@ export const CANARY = { name: 'lodash', version: '4.17.21' }
 /** PURLs per request. The endpoint's limit is 1024; one request costs 100 quota units whatever its size. */
 export const BATCH_SIZE = 500
 
+/**
+ * ADEV-1419: every repo's gate shares one Socket quota, so a busy few minutes answers 429 with a
+ * Retry-After of a few minutes (113s and 286s on astrid-web#1637). That says nothing about the
+ * packages, so the gate waits it out. Two waits totalling at most seven minutes fit the reusable
+ * workflow's 10-minute job; anything longer, or a third 429, is still a refusal.
+ */
+const QUOTA_WAITS = 2
+const QUOTA_WAIT_BUDGET_SEC = 420
+const DEFAULT_QUOTA_WAIT_SEC = 60
+
 /** Alert types that block whatever severity or policy action Socket attaches. */
 export const ALWAYS_BLOCK_TYPES = new Set(['malware', 'gptMalware', 'didYouMean'])
 
@@ -33,34 +43,56 @@ export const UNANALYZED_TYPES = new Set(['pendingScan', 'notFound'])
 const REGISTRY_PREFIX = 'https://registry.npmjs.org/'
 
 /**
- * Registry names only: `name`, `name@1.2.3`, `@scope/name@^1`. A git URL, tarball URL, alias or
- * file path would install code Socket never saw under that name.
+ * Registry packages only: `name`, `name@1.2.3`, `@scope/name@^1`, or an npm alias of one of those,
+ * `alias@npm:name@1.2.3` (ADEV-517, Jon 2026-12-29: Socket checks the real package behind it). A git
+ * URL, tarball URL or file path would install code Socket never saw under that name.
  * @param {string} spec
  * @returns {string | null} why the spec is refused, or null
  */
 export function specProblem(spec) {
-  const match = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*(?:@(.+))?$/.exec(spec)
+  const match = REGISTRY_SPEC.exec(spec)
   if (!match) return `"${spec}" is not a registry package name`
-  const range = match[2]
-  if (range !== undefined && /[:/\s]/.test(range)) return `"${spec}" is not a registry version (no URLs, git refs, aliases or paths)`
+  // An alias is judged by what follows `npm:`, which must itself be a plain registry spec.
+  const target = match[2]?.startsWith('npm:') ? REGISTRY_SPEC.exec(match[2].slice('npm:'.length)) : match
+  if (!target) return `"${spec}" is an alias of something that is not a registry package name`
+  const range = target[2]
+  if (range !== undefined && /[:/\s]/.test(range)) return `"${spec}" is not a registry version (no URLs, git refs, nested aliases or paths)`
   return null
 }
 
+/** `name` or `@scope/name`, then an optional `@version`. */
+const REGISTRY_SPEC = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*(?:@(.+))?$/
+
 /**
  * @typedef {'npm' | 'cargo' | 'maven' | 'nuget'} Ecosystem
- * @typedef {{ name: string, version: string, resolved?: string, ecosystem?: Ecosystem, notRegistry?: string, exempt?: string }} LockedPackage
+ * @typedef {{ name: string, version: string, resolved?: string, ecosystem?: Ecosystem, notRegistry?: string, wrongDownload?: string, exempt?: string }} LockedPackage
  * `ecosystem` defaults to npm. A Maven name is `group:artifact`. `notRegistry` names a source
- * Socket's analysis of the registry version does not cover (someone else's git repo). `exempt`
- * says why a version is not sent to Socket at all (ADEV-355); it passes, and the report lists it.
+ * Socket's analysis of the registry version does not cover (someone else's git repo).
+ * `wrongDownload` is an npm entry's download when it is not the package it names. `exempt` says why a version is not sent to Socket at all (ADEV-355); it passes, and the report lists it.
  */
 
-/** The key a package is compared and matched by: its ecosystem, name and version, lowercased. */
+/**
+ * The key a package is compared and matched by: its ecosystem, name and version, lowercased. A wrong
+ * download is part of the key, so a good entry of the same version never hides it.
+ */
 export function packageKey(pkg) {
-  return `${pkg.ecosystem ?? 'npm'}:${pkg.name}@${pkg.version}`.toLowerCase()
+  return `${pkg.ecosystem ?? 'npm'}:${pkg.name}@${pkg.version}${pkg.wrongDownload ? ` ${pkg.wrongDownload}` : ''}`.toLowerCase()
 }
 
 /**
- * Every installed package in a lockfile (v2/v3 `packages` map), keyed `name@version`.
+ * An npm entry's download when it is not the registry tarball of the name and version Socket is
+ * asked about, else undefined. Only an alias must name its download: npm leaves it out for a package
+ * bundled inside another's tarball.
+ */
+function wrongDownload(name, version, resolved, isAlias) {
+  if (resolved === undefined) return isAlias ? 'none recorded' : undefined
+  const expected = `${REGISTRY_PREFIX}${name}/-/${name.split('/').pop()}-${version}.tgz`
+  return resolved === expected ? undefined : resolved || 'an empty URL'
+}
+
+/**
+ * Every installed package in a lockfile (v2/v3 `packages` map), keyed `name@version`. An alias
+ * records the real package in `name`, so that is what is read, compared and sent to Socket.
  * Workspace members and links are the repo's own code and are skipped.
  * @param {{ packages?: Record<string, { version?: string, resolved?: string, link?: boolean, name?: string }> }} lock
  * @returns {Map<string, LockedPackage>}
@@ -70,8 +102,13 @@ export function lockfilePackages(lock) {
   for (const [path, entry] of Object.entries(lock.packages ?? {})) {
     const at = path.lastIndexOf('node_modules/')
     if (at < 0 || entry.link || !entry.version) continue
-    const name = entry.name ?? path.slice(at + 'node_modules/'.length)
-    found.set(`${name}@${entry.version}`, { name, version: entry.version, resolved: entry.resolved })
+    const installedAs = path.slice(at + 'node_modules/'.length)
+    const name = entry.name ?? installedAs
+    /** @type {LockedPackage} */
+    const pkg = { name, version: entry.version, resolved: entry.resolved }
+    const wrong = wrongDownload(name, entry.version, entry.resolved, name !== installedAs)
+    if (wrong) pkg.wrongDownload = wrong
+    found.set(`${name}@${entry.version}${wrong ? ` ${wrong}` : ''}`, pkg)
   }
   return found
 }
@@ -250,6 +287,8 @@ export function judge(requested, lines) {
     const foreign = pkg.notRegistry ?? (pkg.resolved !== undefined && !pkg.resolved.startsWith(REGISTRY_PREFIX) ? pkg.resolved : undefined)
     if (foreign !== undefined) {
       reasons.push(`not from the ${ecosystem} registry (${foreign.split('#')[0].slice(0, 80)}), so Socket's analysis does not cover it`)
+    } else if (pkg.wrongDownload) {
+      reasons.push(`the lockfile's download is not this package (${pkg.wrongDownload.slice(0, 120)}), so Socket's analysis does not cover it`)
     }
     const error = errors.get(key)
     const artifact = artifacts.get(key)
@@ -285,10 +324,10 @@ export function judge(requested, lines) {
  * Ask Socket about `packages` and judge them. Throws when the question could not be asked or the
  * answer cannot be trusted; callers treat a throw as a refusal.
  * @param {LockedPackage[]} packages
- * @param {{ token?: string, org?: string, fetchImpl?: typeof fetch, timeoutSec?: number }} options
+ * @param {{ token?: string, org?: string, fetchImpl?: typeof fetch, timeoutSec?: number, sleep?: (ms: number) => Promise<unknown> }} options
  * @returns {Promise<Verdict[]>}
  */
-export async function checkPackages(all, { token, org, fetchImpl = fetch, timeoutSec = 120 } = {}) {
+export async function checkPackages(all, { token, org, fetchImpl = fetch, timeoutSec = 120, sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)) } = {}) {
   /** @type {Verdict[]} */
   const exempted = all.filter((pkg) => pkg.exempt).map((pkg) => ({ package: verdictLabel(pkg), ok: true, reasons: [], exempt: pkg.exempt }))
   const packages = all.filter((pkg) => !pkg.exempt)
@@ -298,19 +337,28 @@ export async function checkPackages(all, { token, org, fetchImpl = fetch, timeou
   }
   /** @type {Verdict[]} */
   const verdicts = []
+  let waitsLeft = QUOTA_WAITS
+  let waitBudgetSec = QUOTA_WAIT_BUDGET_SEC
   for (let start = 0; start < packages.length; start += BATCH_SIZE) {
     const batch = packages.slice(start, start + BATCH_SIZE)
     const asked = [CANARY, ...batch]
     const url = `${SOCKET_API}/orgs/${encodeURIComponent(org)}/purl?alerts=true&purlErrors=true&poll=true&timeoutSec=${timeoutSec}`
-    const response = await fetchImpl(url, {
+    const request = () => fetchImpl(url, {
       method: 'POST',
       headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json', accept: 'application/x-ndjson' },
       body: JSON.stringify({ components: asked.map((pkg) => ({ purl: purl(pkg) })) }),
     })
-    if (!response.ok) {
-      const retry = response.headers?.get?.('retry-after')
-      throw new Error(`Socket answered HTTP ${response.status}${response.status === 429 ? ` (quota; retry after ${retry ?? 'a while'}s)` : ''}. Refusing.`)
+    let response = await request()
+    while (response.status === 429) {
+      const wait = quotaWaitSec(response)
+      if (waitsLeft === 0 || wait > waitBudgetSec) throw new Error(`Socket answered HTTP 429 (quota; retry after ${wait}s). Refusing.`)
+      waitsLeft--
+      waitBudgetSec -= wait
+      console.log(`Socket gate: Socket answered HTTP 429 (quota). Asking again in ${wait}s.`)
+      await sleep(wait * 1000)
+      response = await request()
     }
+    if (!response.ok) throw new Error(`Socket answered HTTP ${response.status}. Refusing.`)
     const [canary, ...rest] = judge(asked, parseNdjson(await response.text()))
     if (canary.reasons.some((reason) => reason.startsWith('not analyzed'))) {
       throw new Error(`Socket did not return an analysis for the canary ${canary.package}, so its answer is not trusted. Refusing.`)
@@ -318,6 +366,12 @@ export async function checkPackages(all, { token, org, fetchImpl = fetch, timeou
     verdicts.push(...rest)
   }
   return [...verdicts, ...exempted]
+}
+
+/** The seconds a 429 asks us to wait; a minute when Retry-After is missing or not a number of seconds. */
+function quotaWaitSec(response) {
+  const header = response.headers.get('retry-after')?.trim() ?? ''
+  return /^\d+$/.test(header) ? Number(header) : DEFAULT_QUOTA_WAIT_SEC
 }
 
 /** How a package is named in verdicts and the report: `name@version`, ecosystem-prefixed off npm. */

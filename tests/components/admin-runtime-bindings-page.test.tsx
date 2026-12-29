@@ -2,7 +2,7 @@
  * AWTD-1668 — the admin runtime-bindings page shows the deployment gate, each
  * binding's state, and only the lifecycle actions the server says are legal.
  */
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('@/lib/api', async () => {
@@ -10,10 +10,13 @@ vi.mock('@/lib/api', async () => {
   return { ...actual, apiGet: vi.fn(), apiPost: vi.fn(), apiDelete: vi.fn() }
 })
 
-import { apiGet } from '@/lib/api'
+import { apiGet, apiPost } from '@/lib/api'
 import RuntimeBindingsAdminPage from '@/app/[locale]/admin/runtime-bindings/page'
 
-const respond = (body: unknown) => vi.mocked(apiGet).mockResolvedValue(new Response(JSON.stringify(body)))
+// Radix measures its checkbox; jsdom has no ResizeObserver.
+vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} })
+
+const respond =(body: unknown) => vi.mocked(apiGet).mockImplementation(async () => new Response(JSON.stringify(body)))
 
 const view = {
   binding: {
@@ -54,5 +57,24 @@ describe('AWTD-1668 admin runtime-bindings page', () => {
     expect(screen.getByRole('button', { name: 'Detach' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Attach' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Enroll' })).toBeInTheDocument()
+  })
+
+  it('enrolls a service to answer Messages only when that is ticked (ADEV-1377)', async () => {
+    respond({ enrollmentEnabled: true, bindings: [{ ...view, binding: { ...view.binding, answersMessages: true } }] })
+    vi.mocked(apiPost).mockResolvedValue(new Response('{}'))
+    render(<RuntimeBindingsAdminPage />)
+    const enroll = await screen.findByRole('button', { name: 'Enroll' })
+    // On the binding's card, and as the form's checkbox label.
+    expect(screen.getAllByText('Answers Messages for everyone')).toHaveLength(2)
+
+    fireEvent.click(enroll)
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(1))
+    expect(vi.mocked(apiPost).mock.calls[0][1]).not.toHaveProperty('answersMessages')
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Answers Messages for everyone' }))
+    await waitFor(() => expect(enroll).toBeEnabled())
+    fireEvent.click(enroll)
+    await waitFor(() => expect(apiPost).toHaveBeenCalledTimes(2))
+    expect(vi.mocked(apiPost).mock.calls[1][1]).toMatchObject({ answersMessages: true })
   })
 })

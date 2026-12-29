@@ -31,7 +31,7 @@ import { parseBlockedConditions } from '@/lib/ready-queue-scope'
  */
 export function isFinishedWork(
   task: { completed?: boolean | null },
-  comments: Array<{ content?: string | null; createdAt?: string | null }>,
+  comments: Array<{ content?: string | null; createdAt?: string | Date | null }>,
 ): boolean {
   return Boolean(task.completed) || parseBlockedConditions(comments).awaitingDeploy !== null
 }

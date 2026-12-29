@@ -14,7 +14,19 @@
     "cannot_edit_list": "このリストのタスクは変更できません",
     "only_owner": "このエージェントに作業を依頼できるのは{owner}だけです",
     "only_owner_no_name": "このエージェントに作業を依頼できるのは所有者だけです",
-    "not_your_agent": "追加できるのは自分のエージェントだけです"
+    "not_your_agent": "追加できるのは自分のエージェントだけです",
+    "work_from": {
+      "title": "作業を依頼できる人",
+      "only_me": "自分のみ",
+      "everyone_on_list": "このリストの全員"
+    },
+    "setup": {
+      "mine": "自分専用",
+      "mine_hint": "あなたの名前が付きます。リストに開放しない限り、作業を依頼できるのは自分だけです。",
+      "shared": "共有の{agent}",
+      "shared_hint": "全員で使う1つの{agent}（{address}）です。",
+      "add_to_list": "リストで使うには、そのリストの設定の「メンバー」で追加してください。"
+    }
   },
   "navigation": {
     "myTasks": "マイタスク",
@@ -2162,6 +2174,7 @@
       "auto": "自動",
       "priority": "優先度",
       "date": "日付",
+      "createdDate": "作成日",
       "who": "担当者",
       "completed": "完了を先に",
       "incomplete": "やることを先に",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "繰り返しフィルター",
       "listFilter": "リストフィルター",
       "alsoInList": "{name} にも含まれる",
+      "alsoInUnavailable": "表示できないリストにも含まれる",
       "favorite": "お気に入り"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "あなたのコンピュータはオフラインのようです。復帰したらお答えします。",
       "choice": "メッセージに答えるのは",
       "serverNote": "数秒で返信します。あなたのAPIキーを使います。",
-      "ownNote": "返信には時間がかかり、コンピュータの電源が入っている間だけ届きます。あなた自身のClaudeプランを使います。",
-      "stepInstall": "コンピュータにClaude Codeをインストールし、自分のプランでサインインします。",
+      "whichAgent": "使用するエージェント",
+      "agentNote": "返信には時間がかかり、コンピュータの電源が入っている間だけ届きます。あなた自身の{agent}プランを使います。",
+      "installAgent": "コンピュータに{agent}をインストールし、自分のプランでサインインします。",
+      "installCopilot": "コンピュータにGitHubのコマンドライン (gh) をインストールします。次に gh auth login を実行し、Copilotを利用できるアカウントでサインインします。",
       "stepRun": "認証情報を作成し、そのコンピュータでこのコマンドを実行して、求められたら貼り付けます。",
       "modelNote": "Claude Opusを使います。別のモデルを使うには、コマンドの末尾に --model sonnet を追加します。",
       "stepTest": "コンピュータが接続されているか確認します。",
       "connected": "接続済みです。あなたのコンピュータがメッセージに答えます。",
       "notSeen": "コンピュータからの応答がありません。コマンドが動いていることを確かめて、もう一度テストしてください。"
+    },
+    "messagesService": {
+      "waiting": "{agent}の返信を待っています…",
+      "offline": "{agent}は今、返信できません。返信できるようになるまでメッセージは保留されます。",
+      "note": "ここでは組織が全員のために{agent}を運用しているため、設定は必要ありません。"
     },
     "inputPlaceholder": "リストにメッセージ...",
     "empty": "まだメッセージはありません",
@@ -2979,6 +3000,12 @@
       "commented": "コメント",
       "statusChanged": "ステータス変更",
       "agentQuiet": "エージェントが応答しなくなりました"
+    },
+    "from": {
+      "assigned": "{name}さんが割り当てました",
+      "mentioned": "{name}さんがあなたをメンションしました",
+      "replied": "{name}さんからの返信",
+      "commented": "{name}さんからのコメント"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "認証情報の参照",
         "billingAccountRef": "支払者の参照"
       },
+      "answersMessages": "全員のメッセージに返信する",
+      "answersMessagesHint": "メッセージを書いた人に代わって、1件ずつ動作します。ボードは空のままでかまいません。",
       "commaHint": "複数ある場合はカンマで区切ってください。参照は別の場所に保管された記録のIDで、秘密情報ではありません。"
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "コメントの作成",
     "comments_delete": "コメントの削除",
     "chat_read": "チャットメッセージの読み取り",
+    "messages_answer": "承認済みサービスとして全員のメッセージに返信",
     "chat_write": "チャットメッセージの送信",
     "user_read": "ユーザープロフィールと設定の読み取り",
     "user_write": "ユーザー設定の更新",

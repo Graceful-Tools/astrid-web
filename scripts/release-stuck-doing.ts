@@ -34,6 +34,7 @@ import { existsSync, readFileSync } from 'fs'
 import { loadScriptEnv } from './lib/load-env'
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { SweepApi } from './lib/sweep-api'
+import { ownAgentAt, readOwnAgents } from './lib/own-agents'
 import { harnessStartFailure } from './lib/harness-start'
 import { boardTasksUrl } from './lib/board-read-url'
 import { readCheckout, releaseCheckouts } from './lib/release-checkouts'
@@ -158,7 +159,9 @@ async function main() {
   const report = (...args: unknown[]) => console.log(...args)
   const authorId = await resolveAgentAuthorId({ mailbox, accessToken: token, warn: report })
   const sweep = new SweepApi(auth, dryRun, report, authorId)
-  const api = {
+  const ownAgents = await readOwnAgents({ accessToken: token, warn: report })
+  // Signed as whoever held the task: a reply to a handback resumes the agent that wrote it (ADEV-1403).
+  const apiSignedBy = (authorId: string | null, sweep: SweepApi) => ({
     setStatus: (task: { id: string }, role: string) => sweep.setStatus(task, role),
     comment: (task: { id: string }, content: string) => sweep.comment(task, content),
     // R4: the Inbox, assigned to the person, in one write (scripts/lib/handback.ts).
@@ -175,7 +178,7 @@ async function main() {
       })
       if (!response.ok) report(`  ⚠️ could not hand back ${task.id}: HTTP ${response.status}`)
     },
-  }
+  })
 
   const getTask = async (id: string): Promise<DoingTask | null> => {
     const response = await fetch(`${API}/api/v1/tasks/${encodeURIComponent(id)}`, { headers: auth })
@@ -217,7 +220,7 @@ async function main() {
     const task = await getTask(id)
     // An unassigned Doing task on the board is nobody's claim, so the idle backstop
     // takes it too (AWTD-1409); a run's own claims are always assigned.
-    const releasable = task && (isReleasableClaim(task, email) || (mode === 'stale' && isOrphanedDoing(task)))
+    const releasable = task && (isReleasableClaim(task, email, ownAgents) || (mode === 'stale' && isOrphanedDoing(task)))
     if (!task || !releasable) continue
     // ADEV-26: a live lease is a runner heartbeating this task now, whoever's mailbox it is,
     // unless it is this run's own claim and the run is over (ADEV-1094).
@@ -225,6 +228,8 @@ async function main() {
       console.log(`  RELEASE: ${task.identifier ?? task.id} kept — its claim lease is live until ${task.claimLeaseExpiresAt}`)
       continue
     }
+    const holder = ownAgentAt(task.assignee?.email, ownAgents)
+    const api = holder ? apiSignedBy(holder.id, new SweepApi(auth, dryRun, report, holder.id)) : apiSignedBy(authorId, sweep)
     const comments = await sweep.comments(task)
     // Done and pushed: it waits for its build (iOS, close-built-tasks closes it) or its
     // production deploy (web, R6: land-and-deploy completes it) or its astrid-core merge
@@ -252,6 +257,7 @@ async function main() {
       savedBranch: mode === 'claims' ? savedBranch : null,
       why,
       couldNotStart: mode === 'claims' ? couldNotStart : null,
+      ownAgents,
       api,
     })
     released += 1

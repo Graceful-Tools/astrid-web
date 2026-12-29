@@ -25,3 +25,6 @@ data
 # never built in (AWTD-1606).
 deploy/self-host/brand
 deploy/self-host/brand.override.yml
+# The example Messages service has its own image, and its keys belong in none (ADEV-1379).
+deploy/self-host/messages.env
+deploy/messages-agent

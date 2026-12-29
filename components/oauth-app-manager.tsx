@@ -13,7 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
 import { Trash2, Plus, Copy, Check, AlertTriangle, FlaskConical, Pencil, ShieldPlus } from 'lucide-react'
-import { OAUTH_SCOPES, SCOPE_GROUPS, localizedScopeDescription, type OAuthScope } from '@/lib/oauth/oauth-scopes'
+import { SCOPE_GROUPS, localizedScopeDescription, type OAuthScope } from '@/lib/oauth/oauth-scopes'
 import {
   grantTypesForRedirectUris,
   mergeOAuthRedirectUris,
@@ -23,7 +23,7 @@ import { useTranslations } from '@/lib/i18n/client'
 import { apiCall } from '@/lib/api'
 import { RichMessage, fillMessage } from '@/components/shared/RichMessage'
 import { OAuthNewClientCredentialsDialog } from '@/components/oauth-new-client-credentials-dialog'
-import { OAuthScopeGroupDialog } from '@/components/oauth-scope-group-dialog'
+import { OAuthScopeGroupDialog, useGrantableScopes } from '@/components/oauth-scope-group-dialog'
 import { OAuthClientEditDialog } from '@/components/oauth-client-edit-dialog'
 import { OAuthRotateSecretButton } from '@/components/oauth-rotate-secret-dialog'
 import { rotateRequestBody } from '@/lib/oauth/secret-overlap-options'
@@ -56,7 +56,7 @@ interface OAuthClientWithSecret extends OAuthClient {
 
 export function OAuthAppManager() {
   const router = useRouter()
-  const { t } = useTranslations()
+  const { t } = useTranslations(), scopeChoices = useGrantableScopes()
   const [clients, setClients] = useState<OAuthClient[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -644,12 +644,12 @@ export function OAuthAppManager() {
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 mt-4">
-                  {Object.entries(OAUTH_SCOPES).filter(([scope]) => scope !== '*').map(([scope]) => (
+                  {scopeChoices.map(scope => (
                     <div key={scope} className="flex items-center space-x-2">
                       <Checkbox
                         id={scope}
-                        checked={selectedScopes.includes(scope as OAuthScope)}
-                        onCheckedChange={() => toggleScope(scope as OAuthScope)}
+                        checked={selectedScopes.includes(scope)}
+                        onCheckedChange={() => toggleScope(scope)}
                       />
                       <label
                         htmlFor={scope}

@@ -17,6 +17,7 @@ import { prisma } from '@/lib/prisma'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
+import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
@@ -151,7 +152,7 @@ export const GET = withAuth<RouteContext>(
       orderBy: { createdAt: 'desc' },
       take: TASK_COMMENTS_LIST_LIMIT,
     })
-    const comments = [...newestFirst].reverse()
+    const comments = await nameCommentAgents([...newestFirst].reverse(), task.lists.map(list => list.id))
 
     // A short page IS the whole collection; only a full page is worth the
     // count query that tells the client how much it did not get.

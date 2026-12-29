@@ -31,7 +31,9 @@ self-hosting the product means self-hosting this one image.
 
 Nothing else is required. Email (SMTP or Resend), web push (VAPID), Google, Apple and GitHub
 sign-in, the GitHub integrations and AI providers are all optional, each configured the
-same way as on hosted Astrid.
+same way as on hosted Astrid. So is a service of your own that answers Messages for everyone:
+`docker-compose.messages.yml` adds the example in
+[`deploy/messages-agent`](../../deploy/messages-agent/README.md).
 
 ## Quick start
 

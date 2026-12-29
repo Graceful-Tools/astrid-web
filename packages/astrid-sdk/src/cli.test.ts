@@ -337,6 +337,45 @@ describe('astrid-agent release (AWTD-1691)', () => {
   })
 })
 
+describe('astrid-agent handoff (ADEV-1380)', () => {
+  const argv = ['handoff', 'task-1', '--to', 'cathys-copilot.oc', '--finished', 'Built it.', '--next', 'Review it.']
+  const answer = (outcome: string, name: string) => ({
+    status: 200, body: { outcome, from: { id: 'a', name: "Jon's Claude" }, to: { id: 'b', name }, task: { id: 'task-1' } },
+  })
+
+  it('exits 0 and says who has the task now', async () => {
+    const fetchImpl = fakeFetch(answer('handed_over', "Cathy's Copilot"))
+    const h = harness(fetchImpl)
+
+    expect(await h.run([...argv, '--agent', 'claude@astrid.test', '--worker', 'mac/1'])).toBe(EXIT.WORK)
+    expect(String(fetchImpl.mock.calls[0][0])).toBe('https://astrid.test/api/v1/tasks/task-1/handoff')
+    expect(JSON.parse(String(fetchImpl.mock.calls[0][1]?.body))).toEqual({
+      toAgent: 'cathys-copilot.oc', finished: 'Built it.', next: 'Review it.', agentMailbox: 'claude', workerId: 'mac/1',
+    })
+    expect(h.out).toEqual(["HANDED_OFF task-1 to Cathy's Copilot"])
+  })
+
+  it('exits 0 and says so when the task went to a person instead', async () => {
+    const h = harness(fakeFetch(answer('needs_person', 'Jon')))
+    expect(await h.run(argv)).toBe(EXIT.WORK)
+    expect(h.out).toEqual(['NEEDS_PERSON task-1: now with Jon'])
+  })
+
+  it('exits 2 when this agent does not hold it, and 1 with the reason when the owner says no', async () => {
+    const lost = harness(fakeFetch({ status: 409, body: { error: 'Not yours', code: 'HANDOFF_NOT_HOLDER' } }))
+    expect(await lost.run(argv)).toBe(EXIT.CONFLICT)
+    const refused = harness(fakeFetch({ status: 403, body: { error: 'Only Cathy can give work to this agent', code: 'AGENT_OWNER_ONLY' } }))
+    expect(await refused.run(argv)).toBe(EXIT.ERROR)
+    expect(refused.err.join('\n')).toContain('Only Cathy can give work to this agent')
+  })
+
+  it('needs an agent, what is finished and what is next, before any request', async () => {
+    const h = harness(fakeFetch())
+    expect(await h.run(['handoff', 'task-1', '--to', 'codex', '--finished', 'Built it.'])).toBe(EXIT.ERROR)
+    expect(h.err.join('\n')).toContain('--next')
+  })
+})
+
 describe('astrid-agent usage (AWTD-1691)', () => {
   it('exits 1 on an unknown command and prints usage', async () => {
     const h = harness(fakeFetch())

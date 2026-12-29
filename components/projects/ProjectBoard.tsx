@@ -28,13 +28,14 @@ import { ProjectSortAndFiltersPopover } from "@/components/projects/ProjectSortA
 import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ProjectHeaderSidebarToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
 import { useQuickAddListPicker } from "@/hooks/use-quick-add-list-picker"
 import { setProjectHeaderActions } from "@/hooks/use-project-header-actions"
-import { inListsFilterListId } from "@/lib/in-lists-filter"
+import { filterProjectViewTasks } from "@/lib/project-view-filters"
 import {
   askProjectView,
   NO_SAVED_VIEW,
   PROJECT_LIST_SORT,
   projectViewCoreReady,
   projectViewFallback,
+  projectViewIsFiltered,
   subscribeProjectViewCore,
 } from "@/lib/project-view"
 import { BoardCard } from "@/components/board-card"
@@ -46,7 +47,6 @@ import { useDoneSince } from "@/hooks/use-done-since"
 import { useFirstLoad } from "@/hooks/use-first-load"
 import { FirstLoadGate } from "@/components/TaskManager/FirstLoadGate"
 import { filterDoneSince } from "@/lib/board-done-since"
-import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -105,8 +105,6 @@ export interface ProjectBoardProps {
   isOneColumn?: boolean
   /** The top header is showing and carries the funnel and gear for this project (ADEV-905). */
   headerHasControls?: boolean
-  /** The Sort & Filters set on the view, applied to every row (ADEV-145, ADEV-156). */
-  liveFilters?: BoardLiveFilters & { sortBy?: string }
   /**
    * What list settings need (ADEV-477). With it the gear opens the list's own settings when the
    * board shows one list; without it the gear always opens the group dialog.
@@ -153,7 +151,6 @@ export function ProjectBoard({
   selectedTaskId = null,
   isOneColumn = false,
   headerHasControls = false,
-  liveFilters,
   listSettings,
 }: ProjectBoardProps) {
   const { t } = useTranslations()
@@ -172,38 +169,35 @@ export function ProjectBoard({
 
   const rows = React.useMemo(() => resolveBoardRows(listIds, projectId, lists), [listIds, projectId, lists])
   const rowIds = React.useMemo(() => rows.map(row => row.id), [rows])
-  // The list the view is filtered to joins the Sort & Filters set on the header (ADEV-710).
-  const filters = React.useMemo(() => {
-    const inLists = view.filterInLists ?? liveFilters?.inLists ?? null
-    if (!liveFilters) return inLists ? { priority: [], assignee: [], dueDate: "all" as const, inLists } : undefined
-    return { ...liveFilters, inLists }
-  }, [liveFilters, view.filterInLists])
-  const lanes = React.useMemo(() => buildSwimlanes(rows, allTasks, columns, { liveFilters: filters }), [rows, allTasks, columns, filters])
-
   const coreReady = React.useSyncExternalStore(subscribeProjectViewCore, projectViewCoreReady, () => false)
   // The board is the web default at every width, as it was before the view switch (ADEV-710).
   const wide = true
-  const viewTasks = React.useMemo(() => applyBoardLiveFilters(allTasks, filters), [allTasks, filters])
+  // The project's own saved filters and no list's (ADEV-1442). The lanes are drawn from these;
+  // `answer` is core's, which applies the filters itself.
+  const viewTasks = React.useMemo(
+    () => filterProjectViewTasks({ projectId, savedListIds: listIds, lists, tasks: allTasks, saved: view, customStates, currentUserId: currentUser?.id, wide }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- coreReady: core replaces the stand-in once it has loaded
+    [coreReady, projectId, listIds, lists, allTasks, view, customStates, currentUser?.id, wide],
+  )
+  const lanes = React.useMemo(() => buildSwimlanes(rows, viewTasks, columns), [rows, viewTasks, columns])
   const answer = React.useMemo(
     () => (coreReady && loaded
       ? askProjectView({
           projectId,
           savedListIds: listIds,
           lists,
-          tasks: viewTasks,
-          // The filter is already applied above, in the header's own terms.
-          saved: { ...view, filterInLists: null },
+          tasks: allTasks,
+          saved: view,
           customStates,
           currentUserId: currentUser?.id,
           wide,
         })
       : null),
-    [coreReady, loaded, projectId, listIds, lists, viewTasks, view, customStates, currentUser?.id, wide],
+    [coreReady, loaded, projectId, listIds, lists, allTasks, view, customStates, currentUser?.id, wide],
   )
   const mode = view.viewMode ?? answer?.viewMode ?? (wide ? "board" : "list")
   const sortBy = view.sortBy ?? answer?.sortBy ?? (wide ? PROJECT_LIST_SORT : null)
-  // The view's own "in lists" pick: one of the project's lists, or none (spec rule 4).
-  const projectListFilter = inListsFilterListId(view.filterInLists) ? view.filterInLists ?? null : null
+  const filtersOn = projectViewIsFiltered(view)
   const defaultListId = view.defaultListId ?? answer?.defaultListId ?? rows[0]?.id ?? null
   // The quick-add sheet's List row and the list a new task joins (ADEV-930, iOS ADEV-927).
   const { listId: newTaskListId, listPicker } = useQuickAddListPicker({
@@ -211,7 +205,7 @@ export function ProjectBoard({
     lists,
     savedListIds: listIds,
     rowIds,
-    filterInLists: filters?.inLists,
+    filterInLists: view.filterInLists,
     viewDefaultListId: view.defaultListId,
     defaultListId,
   })
@@ -250,7 +244,7 @@ export function ProjectBoard({
     setProjectHeaderActions({
       openSortFilters: () => setSortFiltersOpen(true),
       openSettings: hasGear ? openGear : undefined,
-      filtersOn: Boolean(projectListFilter),
+      filtersOn,
       viewMode: mode,
       onViewModeChange: segment => { if (mode !== segment) void saveView({ viewMode: segment }) },
     })
@@ -353,7 +347,7 @@ export function ProjectBoard({
             onTaskViewModeChange={segment => { if (mode !== segment) void saveView({ viewMode: segment }) }}
             isSearching={false}
           />
-          <ListSortFiltersButton filtersOn={Boolean(projectListFilter)} onOpen={() => setSortFiltersOpen(true)} />
+          <ListSortFiltersButton filtersOn={filtersOn} onOpen={() => setSortFiltersOpen(true)} />
           {hasGear && (
             <ListSettingsButton
               label={t("projectMode.boardSettings")}
@@ -613,11 +607,11 @@ export function ProjectBoard({
         <ProjectSortAndFiltersPopover
           open
           onOpenChange={setSortFiltersOpen}
-          sortBy={sortBy ?? "auto"}
-          onSortByChange={value => void saveView({ sortBy: value })}
-          filterInLists={projectListFilter}
-          onFilterInListsChange={value => void saveView({ filterInLists: value })}
+          view={{ ...view, sortBy: sortBy ?? "auto" }}
+          onChange={patch => void saveView(patch)}
           projectLists={rows}
+          projectId={projectId}
+          currentUser={currentUser}
         />
       )}
       {listSettings && settingsList && currentUser && (

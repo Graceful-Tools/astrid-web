@@ -59,6 +59,13 @@ describe('awaitsClarification (ADEV-227)', () => {
     expect(awaitsClarification({ description: '', comments: [reply, question] })).toBe(false)
   })
 
+  it('ADEV-1434: an agent comment after its own question does not make the note an idea again', () => {
+    const strategy = comment({ ...question, id: 's', content: '**Strategy:** small.', createdAt: at('2026-11-23T11:02:00Z') })
+    expect(awaitsClarification({ description: '', comments: [strategy, question] })).toBe(false)
+    const reply = comment({ id: 'r', content: '1 — Small', createdAt: at('2026-11-23T12:00:00Z') })
+    expect(awaitsClarification({ description: '', comments: [reply, strategy, question] })).toBe(false)
+  })
+
   it('a quoted marker is not a question', () => {
     const quoted = comment({ ...question, content: 'Earlier I wrote AGENT-HANDBACK: claude' })
     expect(awaitsClarification({ description: '', comments: [quoted] })).toBe(true)
@@ -66,6 +73,17 @@ describe('awaitsClarification (ADEV-227)', () => {
 
   it('leaves public-intake copies to the person who promotes them', () => {
     expect(awaitsClarification({ description: 'Crash on save\n\n[public-intake:abc]', comments: [] })).toBe(false)
+  })
+
+  it('ADEV-1454: a task filed for a person to act on is not an idea', () => {
+    const action = '1. Click **Run workflow**.\n2. Complete this task.\n\n**Why you:** a cloud agent cannot start workflows.\n\nRelease task: ADEV-1404'
+    expect(awaitsClarification({ description: action, comments: [] })).toBe(false)
+    expect(awaitsClarification({ description: action.replace(/\n/g, '\r\n'), comments: [comment()] })).toBe(false)
+  })
+
+  it('ADEV-1454: a note that only mentions the words is still an idea', () => {
+    expect(awaitsClarification({ description: 'Onboarding page: say why you: the reader, should care', comments: [] })).toBe(true)
+    expect(awaitsClarification({ description: 'Agents end with "**Why you:**" — make that a chip?', comments: [] })).toBe(true)
   })
 })
 

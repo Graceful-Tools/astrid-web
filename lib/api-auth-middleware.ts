@@ -15,6 +15,12 @@ import { getServerSession } from 'next-auth'
 import { authConfig } from '@/lib/auth-config'
 import { prisma } from '@/lib/prisma'
 import { sessionFromCookieValue } from '@/lib/auth/session-cookie'
+import {
+  isMessagesServicePath,
+  MESSAGE_TOKEN_PREFIX,
+  MESSAGES_SERVICE_SCOPE,
+  messageTokenAllows,
+} from '@/lib/messages-service-access'
 import { validateAccessToken } from './oauth/oauth-token-manager'
 import { hasRequiredScopes, SCOPE_GROUPS } from './oauth/oauth-scopes'
 import { createLogger } from '@/lib/logger'
@@ -49,6 +55,11 @@ export interface AuthContext {
   /** MCPToken row id (access tokens only); hash-labels shadow telemetry and is never logged raw. */
   tokenId?: string
   clientId?: string
+  /**
+   * A message token (ADEV-1377): `userId` is the person who asked and `agentUser` only
+   * signs. Access is always decided for `userId`, never for the assistant.
+   */
+  actsForMessage?: true
   isAIAgent: boolean
   user: {
     id: string
@@ -214,9 +225,23 @@ export async function authenticateAPI(
 ): Promise<AuthContext> {
   // Priority 1: OAuth token (new standard)
   const oauthToken = extractOAuthToken(req)
+  if (oauthToken?.startsWith(MESSAGE_TOKEN_PREFIX)) {
+    // Acts for the person whose message the approved service is answering, only
+    // while it holds that claim (ADEV-1377). Never falls through to a session.
+    const { authenticateMessageToken } = await import('@/lib/messages-service')
+    const messageAuth = await authenticateMessageToken(oauthToken)
+    if (!messageAuth) throw new UnauthorizedError('No valid authentication found')
+    if (!messageTokenAllows(req.method, new URL(req.url).pathname, messageAuth.channelId)) {
+      throw new ForbiddenError('This token cannot be used here')
+    }
+    return messageAuth.auth
+  }
   if (oauthToken) {
-    const validated = await validateAccessToken(oauthToken)
+    const validated = await validateAccessToken(oauthToken, { allowMessagesService: true })
     if (validated) {
+      if (validated.scopes?.includes(MESSAGES_SERVICE_SCOPE) && !isMessagesServicePath(new URL(req.url).pathname)) {
+        throw new ForbiddenError('This token only answers Messages')
+      }
       return {
         userId: validated.userId,
         source: 'oauth',

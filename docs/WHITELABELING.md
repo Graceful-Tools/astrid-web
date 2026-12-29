@@ -474,6 +474,36 @@ credential and payer and no personal fallback. It is built but parked, inert beh
 `ASTRID_RUNTIME_BINDING_RESOLVER` and `ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS`. See the
 [runtime binding partner guide](./architecture/RUNTIME_BINDING_PARTNER_GUIDE.md).
 
+**One service of yours answers Messages for everyone** (ADEV-1377). Off by default. On a
+dedicated single-organization deployment with its own brand, one service you run can answer
+the assistant's Messages for the whole organization, signed with your assistant's name.
+
+| Setting | Value |
+|---|---|
+| `ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS` | `true` |
+| `ASTRID_MESSAGES_SERVICE_BINDING` | the id of the runtime binding you approved for Messages |
+
+Set up the login and the approval first: [partner guide §10](./architecture/RUNTIME_BINDING_PARTNER_GUIDE.md#10-answering-messages-for-everyone).
+Both settings are read at start, so a change needs a restart. They are ignored on the shared
+hosted service. An example service to run or copy, with the Copilot SDK or your own agent:
+[`deploy/messages-agent`](../deploy/messages-agent/README.md).
+
+- **The service has no access of its own.** With each message it claims, it gets a token that
+  acts for the person who wrote it and can read and change only what they can. The token stops
+  when the reply is posted or the claim ends, and after ten minutes at most.
+- **Nothing else answers.** While the setting is on, no personal key, on-device model or
+  personal computer answers Messages, and Settings offers nobody a model for them.
+- **If the service is down,** the person sees that their message is waiting, then after about two
+  minutes that your assistant isn't answering right now. The message waits; it is never
+  answered some other way.
+- **When you turn it on,** messages still waiting for someone's own computer are not handed to the
+  service. Ask those people to send them again.
+- **To stop it,** suspend the binding: new claims, replies and tokens are refused at once and
+  messages wait. To go back to everyone's own choice, unset `ASTRID_MESSAGES_SERVICE_BINDING`.
+  Messages already waiting for the service stay unanswered then, so ask people to send them again.
+- It covers Messages only. An `@mention` in a task comment, and tasks assigned to an agent, work
+  as they did before.
+
 **Voice add-task's speech model** (ADEV-768). The apps transcribe speech on the device with a
 WhisperKit model they download only after the person agrees, from the address your server
 names in `speech` on `/api/v1/capabilities`. A partner brand offers none by default, so its

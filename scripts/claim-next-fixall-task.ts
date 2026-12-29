@@ -32,12 +32,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import { loadScriptEnv } from './lib/load-env'
 import {
   claimNextReady,
-  isCoreCandidate,
-  needsMac,
   needsMacFirst,
-  needsWorkflowPush,
   openPrBranches,
+  readCommentsOnce,
   runnerClaimedTask,
+  skipForThisRun,
   skipTasksWithOpenPr,
   type ClaimCandidate,
 } from './lib/claim-next'
@@ -67,7 +66,8 @@ async function main() {
   const agent = arg('--agent')
   const listId = arg('--list')
   const preflight = arg('--preflight') ?? '.agent-output/preflight.json'
-  // A cloud runner has no Mac: it passes over a `[mac]` task (ADEV-338).
+  // A cloud runner has no Mac: it passes over a `[mac]` task (ADEV-338), and a
+  // Dependabot fix in a repo its token cannot push to (ADEV-1420).
   const ephemeral = process.env.ASTRID_FIXALL_EPHEMERAL === '1'
   const noCore = process.argv.includes('--no-core') || process.env.ASTRID_CORE_PUSH === '0'
   if (!agent || !FIXALL_CLAIM_MAILBOXES.includes(agent) || !listId) {
@@ -92,6 +92,7 @@ async function main() {
   // Idle only: the server offers one owner-approved standing item when every queue is empty (ADEV-638).
   const standing = process.argv.includes('--standing')
   const client = scriptClient({ clientId, clientSecret })
+  const comments = readCommentsOnce(task => client.getComments(task.id))
   const refresh = async (): Promise<ClaimCandidate[]> => {
     const { queue } = await client.getQueue({ agent, listId, includeUnassigned: true, ...(standing ? { standing: true } : {}) })
     return Array.isArray(queue) ? (queue as unknown as ClaimCandidate[]) : []
@@ -113,17 +114,13 @@ async function main() {
     // A cloud run skips `needs-mac` tasks; the local /fixall takes them first (ADEV-363).
     initial: ephemeral
       ? snapshotQueue(preflight)
-      : await needsMacFirst(snapshotQueue(preflight), t => client.getComments(t.id)),
+      : await needsMacFirst(snapshotQueue(preflight), comments),
     refresh,
     skip: skipTasksWithOpenPr({
       openBranches: branches,
-      comments: task => client.getComments(task.id),
+      comments,
       log,
-      otherwise: async task =>
-        (noCore && isCoreCandidate(task)) ||
-        (ephemeral && (await needsMac(task, t => client.getComments(t.id)))) ||
-        // ADEV-655: no agent can push `.github/workflows/`; a person has to answer first.
-        (await needsWorkflowPush(task, t => client.getComments(t.id))),
+      otherwise: skipForThisRun({ ephemeral, noCore, comments }),
     }),
     claim: async task => {
       const attempt = await requestFixallClaim({ client, taskId: task.id, action: 'ready', agent, listId: (task as { board?: { listId?: string } }).board?.listId ?? listId })
@@ -136,7 +133,7 @@ async function main() {
   if (!result.claimed) {
     console.log(
       `NO_READY_TASK: nothing left to claim (${result.conflicts.length} taken by peers` +
-        `${result.skipped.length ? `, ${result.skipped.length} skipped (core, needs a Mac, or an open PR)` : ''})`,
+        `${result.skipped.length ? `, ${result.skipped.length} skipped (core, needs a Mac, a repo this run cannot push to, or an open PR)` : ''})`,
     )
     process.exit(3)
   }

@@ -398,6 +398,8 @@ model ProjectBoardView {
   userId    String
   projectId String
   listIds   String[] @default([])
+  /// Whether the person ever chose the rows. False: only the view was saved, so an empty `listIds` is not "removed every list". Null: saved before this column (ADEV-1442).
+  rowsSaved Boolean?
   /// The person's project view (ADEV-735, core `project_view`): `list` or `board`; null = the platform default.
   viewMode         String?
   /// Same names and values as `UserListViewPreference`, plus `list` (group by list).
@@ -409,6 +411,8 @@ model ProjectBoardView {
   filterRepeating  String?
   filterAssignedBy String?
   filterInLists    String?
+  /// Comma-separated board-column ids hidden in the view, as on `UserListViewPreference` (ADEV-1443).
+  filterHiddenStatuses String?
   /// Where a new task goes when the view has no group of its own. Not a relation: the list may be deleted or hidden, and a read drops it then.
   defaultListId    String?
   createdAt DateTime @default(now())
@@ -1553,7 +1557,17 @@ model ChatComputerRequest {
   user           User        @relation("ChatComputerRequestOwner", fields: [userId], references: [id], onDelete: Cascade)
   agent          User        @relation("ChatComputerRequestAgent", fields: [agentId], references: [id], onDelete: Cascade)
 
+  /// Waiting for the deployment's approved service, not the sender's computer (ADEV-1377).
+  forService       Boolean   @default(false)
+  /// The runtime binding whose service holds the claim. A plain id: the audit rows are the history.
+  serviceBindingId String?
+  claimedAt        DateTime?
+  /// SHA-256 of the token that acts for the sender while the service holds the claim. Valid
+  /// only through that live claim, so it needs no expiry or revocation of its own.
+  accessTokenHash  String?   @unique
+
   @@index([userId, answeredAt, createdAt])
+  @@index([forService, answeredAt, createdAt])
   @@index([channelId])
   @@index([agentId])
 }
@@ -2101,6 +2115,11 @@ model RuntimeBinding {
   billingSource          String
   /// Opaque payer/grant reference. Never payment details.
   billingAccountRef      String?
+  /// May answer Messages for everyone on a single-organisation deployment (ADEV-1377).
+  /// Counts only for the binding ASTRID_MESSAGES_SERVICE_BINDING names.
+  answersMessages        Boolean                    @default(false)
+  /// When its service last checked in. Telemetry, not configuration: no revision.
+  messagesSeenAt         DateTime?
   /// "pending" | "verified" | "active" | "suspended" | "revoked". Only
   /// "active" may obtain new work; every other state is a visible denial.
   state                  String                     @default("pending")

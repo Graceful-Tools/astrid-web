@@ -20,7 +20,9 @@
 
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { runtimeBindingEnrollmentEnabled } from '@/lib/env'
 import { getEffectiveFeatures } from '@/lib/feature-flags'
+import { messagesServiceBindingId } from '@/lib/messages-service-setting'
 
 export const dynamic = 'force-dynamic'
 
@@ -30,9 +32,20 @@ export const GET = withAuth(
   // what it is allowed to do — the opposite of what this endpoint is for.
   { scopes: [], tag: 'v1.features' },
   async (req, auth) => {
-    const effective = await getEffectiveFeatures(auth.userId)
+    const flags = await getEffectiveFeatures(auth.userId)
+    // Not a grant: this deployment's own service answers everyone's Messages (ADEV-1377). Absent when off.
+    // `messages_service_login`: such a service can be approved here, so its OAuth scope may be offered.
+    const effective = {
+      ...flags,
+      features: {
+        ...flags.features,
+        ...(messagesServiceBindingId() ? { messages_service: true } : {}),
+        ...(runtimeBindingEnrollmentEnabled() ? { messages_service_login: true } : {}),
+      },
+    }
 
-    const etag = `"features-${effective.version}-${Object.values(effective.features).map(Number).join('')}"`
+    const service = 'messages_service' in effective.features ? '-service' : ''
+    const etag = `"features-${effective.version}-${Object.values(effective.features).map(Number).join('')}${service}"`
     if (req.headers.get('if-none-match') === etag) {
       return new NextResponse(null, { status: 304, headers: { ETag: etag } }) as never
     }

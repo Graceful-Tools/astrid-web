@@ -13,8 +13,11 @@ import { Globe, Lock, Bot, Sparkles, ExternalLink } from "lucide-react"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import { UserLink } from "./user-link"
 import Link from "next/link"
-import { canUserDeleteList } from "@/lib/list-permissions"
+import { apiGet } from "@/lib/api"
+import { CAPABILITIES } from "@/lib/brand/capabilities"
+import { canUserDeleteList, canUserEditTasks } from "@/lib/list-permissions"
 import { LeaveListConfirm } from "./list-admin/LeaveListConfirm"
+import { MyListAgents } from "./list-admin/MyListAgents"
 
 // AI agent type from the database
 interface AIAgent {
@@ -24,6 +27,8 @@ interface AIAgent {
   image: string | null
   isAIAgent: boolean
   aiAgentType: string | null
+  /** Present on a person's own agent (ADEV-1378). */
+  agent?: object
 }
 
 interface ListMembershipProps {
@@ -53,6 +58,25 @@ export function ListMembership({
   // panel's Leave List button and the roster row's Leave come through here.
   const [confirmingLeave, setConfirmingLeave] = useState(false)
   const requestLeave = onLeave ? () => setConfirmingLeave(true) : undefined
+
+  // Whoever can edit the list's tasks brings their own agents (ADEV-1381). They have their own
+  // section, so the admins' list of shared agents leaves them out.
+  const offersOwnAgents =
+    CAPABILITIES.integrationCustomAgents && !list.isVirtual && canUserEditTasks(currentUser, list as never)
+  const sharedAgents = offersOwnAgents ? availableAiAgents.filter(agent => !agent.agent) : availableAiAgents
+  const [rosterVersion, setRosterVersion] = useState(0)
+  const handleOwnAgentsChanged = async () => {
+    setRosterVersion(version => version + 1)
+    // Only someone who edits the list's settings hands the list back: that saves it.
+    if (!canEditSettings) return
+    try {
+      const freshList = unwrapList<TaskList>(await (await apiGet(`/api/v1/lists/${list.id}`)).json())
+      if (freshList) onUpdate(freshList)
+    } catch (error) {
+      // The agent's place on the list is saved; only this copy of the list is behind.
+      console.error('Failed to refresh the list:', error)
+    }
+  }
 
   // Load AI agents on mount - fetch actual agents from database based on user's API keys
   useEffect(() => {
@@ -208,6 +232,7 @@ export function ListMembership({
       <div>
         <h3 className="text-sm font-medium theme-text-primary mb-3">{t('lists.members')}</h3>
         <ListMembersManager
+          key={rosterVersion}
           list={list}
           currentUser={currentUser}
           onUpdate={onUpdate}
@@ -215,8 +240,10 @@ export function ListMembership({
         />
       </div>
 
+      {offersOwnAgents && <MyListAgents listId={list.id} onMembersChanged={handleOwnAgentsChanged} />}
+
       {/* AI Agents Section - Shown when user has AI agents available */}
-      {canEditSettings && availableAiAgents.length > 0 && (
+      {canEditSettings && sharedAgents.length > 0 && (
         <div className="border-t theme-border pt-4">
           <div className="space-y-4">
             <div className="flex items-center space-x-2 mb-3">
@@ -231,7 +258,7 @@ export function ListMembership({
               {loadingAiProviders ? (
                 <p className="text-xs theme-text-muted">{t('lists.membershipPanel.loadingAgents')}</p>
               ) : (
-                availableAiAgents.map((agent) => {
+                sharedAgents.map((agent) => {
                   const agentDescription = t(
                     isGitHubConnected ? 'lists.membershipPanel.agentForCoding' : 'lists.membershipPanel.agentForTasks',
                     { name: agent.name },

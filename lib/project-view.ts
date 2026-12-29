@@ -7,6 +7,8 @@
  * this file imports no door). Until then `askProjectView` answers null and the board stays the
  * lane board it has always been; a list view waits for the door.
  */
+import { readableHiddenStatuses } from '@/lib/status-filter'
+import { noSavedFilters, VIEW_FILTER_KEYS, VIEW_NO_FILTER, type ViewFilterKey } from '@/lib/view-filters'
 import type { Task, TaskList } from '@/types/task'
 
 /** The sort that groups by list; offered only on a project (core `project_view::LIST_SORT`). */
@@ -36,15 +38,24 @@ export interface ProjectViewAnswer {
   defaultListId: string | null
 }
 
-/** What a person saved of the project view (`GET …/board-rows` → `view`). */
-export interface ProjectViewSaved {
+/** What a person saved of the project view (`GET …/board-rows` → `view`); null = nothing saved. */
+export interface ProjectViewSaved extends Record<ViewFilterKey, string | null> {
   viewMode: 'list' | 'board' | null
   sortBy: string | null
-  filterInLists: string | null
   defaultListId: string | null
 }
 
-export const NO_SAVED_VIEW: ProjectViewSaved = { viewMode: null, sortBy: null, filterInLists: null, defaultListId: null }
+export const NO_SAVED_VIEW: ProjectViewSaved = {
+  viewMode: null,
+  sortBy: null,
+  defaultListId: null,
+  ...noSavedFilters(),
+}
+
+/** Whether any filter narrows the view: what the funnel's dot says. The sort is not a filter. */
+export function projectViewIsFiltered(view: ProjectViewSaved): boolean {
+  return VIEW_FILTER_KEYS.some(key => Boolean(view[key]) && view[key] !== VIEW_NO_FILTER[key])
+}
 
 type RunJson = (request: string) => string
 
@@ -68,7 +79,8 @@ export function subscribeProjectViewCore(listener: () => void): () => void {
   }
 }
 
-function ask(request: Record<string, unknown>): unknown {
+/** One question to the door; null while it is not there or cannot answer. Sort & Filters asks here too. */
+export function askViewCore(request: Record<string, unknown>): unknown {
   if (!door) return null
   try {
     const reply = JSON.parse(door(JSON.stringify(request))) as { ok?: boolean; value?: unknown }
@@ -94,15 +106,21 @@ export interface ProjectViewInput {
 /** The view as core draws it, or null while the door cannot answer. */
 export function askProjectView(input: ProjectViewInput): ProjectViewAnswer | null {
   const now = input.now ?? new Date()
-  const answer = ask({
+  const answer = askViewCore({
     kind: 'projectView',
     projectId: input.projectId,
     // null when nothing is saved: the default order is core's (ADEV-1279).
     savedListIds: input.savedListIds,
     lists: input.lists,
     tasks: input.tasks,
-    // The saved sort and list filter, under the names a list has them.
-    view: { id: 'project-view', name: '', sortBy: input.saved.sortBy, filterInLists: input.saved.filterInLists },
+    // The saved sort and filters, under the names a list has them.
+    view: {
+      id: 'project-view',
+      name: '',
+      sortBy: input.saved.sortBy,
+      ...Object.fromEntries(VIEW_FILTER_KEYS.map(key => [key, input.saved[key]])),
+      filterHiddenStatuses: readableHiddenStatuses(input.saved.filterHiddenStatuses),
+    },
     viewMode: input.saved.viewMode,
     defaultListId: input.saved.defaultListId,
     customStates: input.customStates ?? null,
@@ -162,7 +180,7 @@ export function askNewTask(input: {
   filterInLists?: string | null
   defaultListId?: string | null
 }): ProjectNewTask | null {
-  const answer = ask({
+  const answer = askViewCore({
     kind: 'projectViewNewTask',
     projectId: input.projectId,
     savedListIds: input.savedListIds,

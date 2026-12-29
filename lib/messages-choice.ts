@@ -9,9 +9,12 @@
 import { prisma } from '@/lib/prisma'
 import { getMessagesMode, setMessagesMode, type MessagesMode } from '@/lib/ai/agent-execution-mode'
 import { isFeatureEnabled } from '@/lib/feature-flags'
+import { messagesServiceBindingId } from '@/lib/messages-service-setting'
 
 /** The person's choice, or null where it is not offered to them. Fails closed. */
 export async function offeredMessagesMode(userId: string): Promise<MessagesMode | null> {
+  // One approved service answers for everyone here, so there is nothing to choose (ADEV-1377).
+  if (messagesServiceBindingId()) return null
   const offered = await isFeatureEnabled('messages_own_computer', userId).catch(() => false)
   return offered ? getMessagesMode(userId) : null
 }
@@ -32,7 +35,7 @@ export async function chooseMessagesMode(userId: string, mode: MessagesMode): Pr
   if (mode === 'api') {
     // Nothing will collect these now. One a computer is already answering keeps its row.
     await prisma.chatComputerRequest.deleteMany({
-      where: { userId, answeredAt: null, ...claimable(new Date()) },
+      where: { userId, forService: false, answeredAt: null, ...claimable(new Date()) },
     })
   }
   return true

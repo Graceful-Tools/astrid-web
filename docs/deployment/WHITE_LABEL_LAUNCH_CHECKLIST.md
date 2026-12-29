@@ -108,6 +108,15 @@ and release compatibility. Treat each as an operator check below. In particular,
   ([compatibility](./WHITE_LABEL_COMPATIBILITY.md)).
   Follow [Whitelabeling — native apps](../WHITELABELING.md#native-apps-per-platform) and
   the [compatibility matrix](./WHITE_LABEL_COMPATIBILITY.md).
+- [ ] **Your own service answers Messages:** only if one service of yours should answer the
+  assistant's Messages for everyone. Create its login, enroll and approve it, set
+  `ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS` and `ASTRID_MESSAGES_SERVICE_BINDING`, and restart
+  ([partner guide §10](../architecture/RUNTIME_BINDING_PARTNER_GUIDE.md#10-answering-messages-for-everyone)).
+  [`deploy/messages-agent`](../../deploy/messages-agent/README.md) is one to run or copy.
+  Then check four things: two people each get an answer about their own tasks only; with the
+  service stopped, a message says it is waiting and then that the assistant isn't answering;
+  suspending the binding stops the service at once; and someone is watching that the service
+  is up, because nothing else will answer.
 - [ ] **Azure field verification:** Azure is documented, **not field-verified**. The Bicep
   template has not been run against a real subscription; use
   [Azure — status and remaining checks](./AZURE.md#still-to-do) before relying on it.

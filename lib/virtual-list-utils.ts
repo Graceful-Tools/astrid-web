@@ -157,6 +157,8 @@ export function applyVirtualListFilter(
     filtered = filtered.filter(task => {
       if (list.filterAssignedBy === "current_user") {
         return task.creatorId === currentUserId
+      } else if (list.filterAssignedBy === "not_current_user") {
+        return task.creatorId !== currentUserId
       } else {
         // Specific user ID
         return task.creatorId === list.filterAssignedBy

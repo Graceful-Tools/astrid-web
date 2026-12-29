@@ -97,6 +97,28 @@ export interface ClaimResult {
   renewSeconds?: number
 }
 
+/** `POST /api/v1/tasks/:id/handoff` with `toAgent`: hand a held task to another agent on its list. */
+export interface HandOffRequest {
+  /** The next agent: its id, its address, or the part before the @. */
+  toAgent: string
+  /** What this agent finished, for the next one. Markdown. */
+  finished: string
+  /** What the next agent should do. Markdown. */
+  next: string
+  /** As on a claim: names the agent when the key is a person's. */
+  agentMailbox?: string
+  /** The worker the claim was made with, when it was made with one. */
+  workerId?: string
+}
+
+export interface HandOffResult {
+  /** `needs_person`: agents had passed the task on too often, so `to` is a person. */
+  outcome: 'handed_over' | 'needs_person'
+  from: { id: string; name: string | null }
+  to: { id: string; name: string | null }
+  task: ClaimTaskSnapshot
+}
+
 /** `POST /api/v1/tasks/:id/claim-fixall`: Astrid's own allowlisted boards and harnesses. */
 export type FixallClaimAction = 'ready' | 'resume' | 'pause'
 
@@ -176,7 +198,7 @@ export interface ChatCheckIn {
 }
 
 export type ChatRequestAction =
-  | { action: 'claim'; computerId: string }
+  | { action: 'claim'; computerId: string; harness?: string }
   | { action: 'heartbeat' | 'release'; computerId: string; claimToken: string }
   | { action: 'reply'; computerId: string; claimToken: string; content: string }
 

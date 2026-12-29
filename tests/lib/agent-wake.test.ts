@@ -217,6 +217,16 @@ describe('AWTD-1556: a task becoming runnable wakes its agent', () => {
     expect(wakeJobs()).toHaveLength(1)
   })
 
+  it('ADEV-1420: a Dependabot fix in a repo the cloud cannot push to wakes no cloud run', async () => {
+    enroll()
+    state.task = storedTask({ title: '[dependabot] astrid-windows#151: Bump thing', description: null })
+    await wake.wakeAgentsForTaskWrite({ before, after })
+    expect(wakeJobs()).toHaveLength(0)
+    state.task = storedTask({ title: '[dependabot] astrid-web#12: Bump thing', description: null })
+    await wake.wakeAgentsForTaskWrite({ before, after })
+    expect(wakeJobs()).toHaveLength(1)
+  })
+
   it('AWTD-1556: queues a wake when a Ready task is assigned to a polling agent', async () => {
     enroll()
     await wake.wakeAgentsForTaskWrite({
@@ -282,6 +292,15 @@ describe('AWTD-1556: a human reply wakes the agent it was said to', () => {
     await wake.wakeAgentsForComment({ taskId: 'task-1', comment: { id: 'c-reply', content: reply.content }, commenter })
     expect(wakeJobs()).toHaveLength(1)
     expect(wakeJobs()[0].payload).toMatchObject({ listId: BOARD, mailbox: 'claude', reason: 'handback-reply' })
+  })
+
+  it('ADEV-1434: the reply still wakes an agent that commented again after its own question', async () => {
+    enroll()
+    const strategy = { ...handback, id: 'c-strategy', content: '**Strategy:** small.',
+      createdAt: new Date('2026-11-14T11:02:00.000Z'), updatedAt: new Date('2026-11-14T11:02:00.000Z') }
+    state.task = storedTask({ statusRole: null, assigneeId: 'jon', assignee: human, comments: [reply, strategy, handback] })
+    await wake.wakeAgentsForComment({ taskId: 'task-1', comment: { id: 'c-reply', content: reply.content }, commenter })
+    expect(wakeJobs()[0]?.payload).toMatchObject({ listId: BOARD, mailbox: 'claude', reason: 'handback-reply' })
   })
 
   it('AWTD-1556: a human comment on a task a polling agent holds queues a wake', async () => {

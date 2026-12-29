@@ -199,6 +199,25 @@ describe('AWTD-1668 pilot limits (shared with the resolver)', () => {
   })
 })
 
+describe('ADEV-1377 answering Messages', () => {
+  it('needs a new approval to turn on, and not to turn off', () => {
+    const on = { ...BASE, answersMessages: true }
+    expect(classifyBindingChange(BASE, on)).toEqual({ changed: ['answersMessages'], broadened: ['answersMessages'] })
+    expect(classifyBindingChange(on, BASE)).toEqual({ changed: ['answersMessages'], broadened: [] })
+    expect(classifyBindingChange(BASE, { ...BASE, answersMessages: false })).toEqual({ changed: [], broadened: [] })
+  })
+
+  it('needs no board', () => {
+    expect(pilotConfigurationProblems({ ...BASE, allowedBoardIds: [], answersMessages: true })).toEqual([])
+  })
+
+  it('is in the snapshot only when on, so a revision from before it existed still matches', () => {
+    expect(snapshotOf({ ...BASE, answersMessages: false })).toEqual(snapshotOf(BASE))
+    expect(snapshotOf(BASE)).not.toHaveProperty('answersMessages')
+    expect(snapshotOf({ ...BASE, answersMessages: true })).toMatchObject({ answersMessages: true })
+  })
+})
+
 describe('AWTD-1668 snapshots', () => {
   it('are canonical: set order does not matter', () => {
     const a = snapshotOf({ ...BASE, allowedBoardIds: ['b', 'a'] })

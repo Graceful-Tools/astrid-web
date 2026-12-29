@@ -1,5 +1,16 @@
 /**
- * POST /api/v1/tasks/:id/handoff — hand a task's other half to another list (AWTD-1686).
+ * POST /api/v1/tasks/:id/handoff — hand work on, in one of two forms.
+ *
+ * TO ANOTHER AGENT ON THIS LIST (ADEV-1380), the task itself:
+ *
+ *   { toAgent, finished, next, agentMailbox? | aiAgentId?, workerId? }
+ *
+ * Only the agent holding the task may. Its claim is released, the task is Ready for the next agent,
+ * and a comment says who had it, what they finished and what is next
+ * (services/agent-task-handover.service.ts). 200 with `outcome`: `handed_over`, or `needs_person`
+ * when agents had already passed it on too often.
+ *
+ * TO ANOTHER LIST (AWTD-1686), the task's other half:
  *
  *   { targetListId, title, description?, priority?, assigneeId?, aiAgentId? }
  *
@@ -18,6 +29,8 @@ import { requireTaskAccess } from '@/lib/api-auth-middleware'
 import { analyticsFromRequest } from '@/lib/analytics-events'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
+import { parseAgentHandover } from '@/lib/agent-handover'
+import { handOverTask } from '@/services/agent-task-handover.service'
 import { handoffTask } from '@/services/task-handoff.service'
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -41,6 +54,20 @@ export const POST = withAuth<RouteContext>(
     // names itself with `aiAgentId`. Permissions stay the authenticated caller's.
     const agentSelectionError = validateMcpAgentSelection(auth, body.aiAgentId)
     if (agentSelectionError) return NextResponse.json({ error: agentSelectionError }, { status: 400 })
+
+    if (body.toAgent !== undefined) {
+      const parsed = parseAgentHandover(body)
+      if (typeof parsed === 'string') return NextResponse.json({ error: parsed }, { status: 400 })
+      const handed = await handOverTask({
+        taskId, auth, request: parsed, aiAgentId: typeof body.aiAgentId === 'string' ? body.aiAgentId : null,
+      })
+      if (!handed.ok) {
+        const { error, code, reason, status } = handed
+        return NextResponse.json({ error, ...(code ? { code } : {}), ...(reason ? { reason } : {}) }, { status })
+      }
+      const { outcome, from, to, task } = handed
+      return NextResponse.json({ taskId, outcome, from, to, task, meta: { apiVersion: 'v1', authSource: auth.source } })
+    }
     const actor = await resolveAgentAuthor(auth, typeof body.aiAgentId === 'string' ? body.aiAgentId : null, taskId)
     if (!actor.ok) return NextResponse.json({ error: actor.error }, { status: 400 })
     const actingAsAgent = actor.authorId !== auth.userId

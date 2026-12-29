@@ -1,3 +1,4 @@
+import { isClaimOriginComment } from '@/lib/agent-claim-origin'
 import { handbackMailboxOf, latestCommentWatermark } from '@/lib/ready-queue-scope'
 
 export interface AgentResumeContext {
@@ -26,6 +27,44 @@ export interface HandbackTask {
   comments: HandbackComment[]
 }
 
+/** An exact marker line; a quoted marker is not one. */
+const HANDBACK_LINE = /^AGENT-HANDBACK:\s*\S+$/
+
+/** Does this comment end a handback — an exact `AGENT-HANDBACK: <mailbox>` line? */
+export function carriesHandbackMarker(content: string): boolean {
+  return content.split(/\r?\n/).some(line => HANDBACK_LINE.test(line.trim()))
+}
+
+const time = (value: Date | string): number => value instanceof Date ? value.getTime() : Date.parse(value)
+
+/**
+ * The agent question on a task that is still open, answered or not (ADEV-1434): the newest agent
+ * comment that carries the marker. An agent comment posted after it, before anyone replies, does
+ * not close it. Two things do:
+ *   - an agent commented after a person replied, so the conversation moved on;
+ *   - an agent claimed the task again (its "Picked up on …" comment).
+ * Any person's reply counts here, not only the assignee's: the assignee may have changed since,
+ * and an old question must never reopen.
+ */
+export function openHandbackQuestion<C extends {
+  authorId: string | null
+  author?: { isAIAgent: boolean } | null
+  content: string
+  createdAt: Date | string
+}>(comments: C[]): C | null {
+  const authored = comments.filter(comment => comment.authorId)
+    .sort((a, b) => time(b.createdAt) - time(a.createdAt))
+  const index = authored.findIndex(comment => comment.author?.isAIAgent && carriesHandbackMarker(comment.content))
+  if (index < 0) return null
+
+  let replied = false
+  for (const comment of authored.slice(0, index).reverse()) {
+    if (!comment.author?.isAIAgent) replied = true
+    else if (replied || isClaimOriginComment(comment.content)) return null
+  }
+  return authored[index]
+}
+
 /**
  * A reply resumes an explicit agent handback, never an unrelated human task.
  *
@@ -46,7 +85,7 @@ export function pendingAgentHandback(input: {
   const authored = task.comments.filter(comment => comment.authorId)
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
   const reply = authored[0]
-  const question = authored.find(comment => comment.author?.isAIAgent)
+  const question = openHandbackQuestion(authored)
   if (!reply || reply.authorId !== task.assigneeId || reply.author?.isAIAgent !== false ||
       !question || question.authorId !== agentId || reply.createdAt <= question.createdAt ||
       reply.createdAt < question.updatedAt) return null

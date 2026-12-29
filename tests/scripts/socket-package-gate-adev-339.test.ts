@@ -22,7 +22,7 @@ const canaryLine = artifact(CANARY.name, CANARY.version)
 const ndjson = (...lines: unknown[]) => lines.map((line) => JSON.stringify(line)).join('\n')
 const respond = (body: string, status = 200) =>
   vi.fn(async () => new Response(body, { status, headers: status === 429 ? { 'retry-after': '120' } : {} })) as unknown as typeof fetch
-const options = (fetchImpl: typeof fetch) => ({ token: 't', org: 'acme', fetchImpl })
+const options = (fetchImpl: typeof fetch) => ({ token: 't', org: 'acme', fetchImpl, sleep: async () => {} })
 
 describe('which package versions a change adds', () => {
   const lock = (packages: Record<string, unknown>) => lockfilePackages({ packages } as never)
@@ -53,7 +53,7 @@ describe('deps:add accepts registry names only', () => {
   it.each(['left-pad', 'left-pad@1.3.0', '@scope/name@^2', 'next@latest'])('accepts %s', (spec) => {
     expect(specProblem(spec)).toBeNull()
   })
-  it.each(['git+https://github.com/a/b.git', 'https://example.com/x.tgz', 'a/b', './local', 'alias@npm:other@1', 'x@github:a/b', '../x'])(
+  it.each(['git+https://github.com/a/b.git', 'https://example.com/x.tgz', 'a/b', './local', 'x@github:a/b', '../x'])(
     'refuses %s',
     (spec) => {
       expect(specProblem(spec)).toMatch(/not a registry/)
@@ -145,6 +145,70 @@ describe('asking Socket fails closed', () => {
 
   it('refuses an empty 200', async () => {
     await expect(checkPackages(packages, options(respond('')))).rejects.toThrow(/canary/)
+  })
+})
+
+// ADEV-1419: Dependabot's astrid-web#1637 went red on one 429 that said "retry after 113s", though
+// Socket had nothing against any of its packages.
+describe('waiting out Socket’s quota (ADEV-1419)', () => {
+  const packages = [{ name: 'thing', version: '1.0.0' }]
+  const quota = (retryAfter?: string) =>
+    new Response('', { status: 429, headers: retryAfter === undefined ? undefined : { 'retry-after': retryAfter } })
+  const clean = () => new Response(ndjson(canaryLine, artifact('thing', '1.0.0')))
+  /** Answers in order, repeating the last one. */
+  const ask = (...answers: Array<() => Response>) => {
+    const waits: number[] = []
+    let asked = 0
+    const fetchImpl = vi.fn(async () => answers[Math.min(asked++, answers.length - 1)]())
+    const verdicts = checkPackages(packages, {
+      ...options(fetchImpl as unknown as typeof fetch),
+      sleep: async (ms: number) => { waits.push(ms) },
+    })
+    return { verdicts, waits, fetchImpl }
+  }
+
+  it.each([113, 286])('waits the %ss Socket asks for, asks again, and judges the answer', async (seconds) => {
+    const { verdicts, waits, fetchImpl } = ask(() => quota(String(seconds)), clean)
+    expect(await verdicts).toEqual([{ package: 'thing@1.0.0', ok: true, reasons: [] }])
+    expect(waits).toEqual([seconds * 1000])
+    expect(fetchImpl).toHaveBeenCalledTimes(2)
+  })
+
+  it('refuses when a second wait would take the total past seven minutes', async () => {
+    const { verdicts, waits } = ask(() => quota('286'), () => quota('286'), clean)
+    await expect(verdicts).rejects.toThrow(/HTTP 429.*Refusing/)
+    expect(waits).toEqual([286_000])
+  })
+
+  it('still refuses a blocked package after the wait', async () => {
+    const malware = artifact('thing', '1.0.0', { alerts: [{ type: 'malware', severity: 'critical' }] })
+    const { verdicts } = ask(() => quota('5'), () => new Response(ndjson(canaryLine, malware)))
+    expect((await verdicts)[0].ok).toBe(false)
+  })
+
+  it('refuses after two waits when the quota is still spent', async () => {
+    const { verdicts, waits, fetchImpl } = ask(() => quota('60'))
+    await expect(verdicts).rejects.toThrow(/HTTP 429.*Refusing/)
+    expect(waits).toEqual([60_000, 60_000])
+    expect(fetchImpl).toHaveBeenCalledTimes(3)
+  })
+
+  it('refuses at once when the wait would outlast the CI job', async () => {
+    const { verdicts, waits } = ask(() => quota('3600'), clean)
+    await expect(verdicts).rejects.toThrow(/retry after 3600s/)
+    expect(waits).toEqual([])
+  })
+
+  it.each([[undefined], ['soon']])('waits a minute when Retry-After is %s', async (header) => {
+    const { verdicts, waits } = ask(() => quota(header), clean)
+    await verdicts
+    expect(waits).toEqual([60_000])
+  })
+
+  it.each([401, 500])('does not retry HTTP %s', async (status) => {
+    const { verdicts, fetchImpl } = ask(() => new Response('', { status }), clean)
+    await expect(verdicts).rejects.toThrow(new RegExp(`HTTP ${status}`))
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 })
 

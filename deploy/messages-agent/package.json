@@ -1,0 +1,19 @@
+{
+  "name": "messages-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Example service that answers Messages for a self-hosted deployment, with the Copilot SDK or an agent of your own (ADEV-1379).",
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node src/index.ts",
+    "check:copilot": "node check/copilot.ts",
+    "check:reply": "node check/reply.ts"
+  },
+  "dependencies": {
+    "@microsoft/copilot-sdk": "^2.0.4"
+  }
+}

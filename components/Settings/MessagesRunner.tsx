@@ -13,29 +13,52 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { Loader2 } from 'lucide-react'
 import { AgentCredentialsCard } from '@/components/agent-credentials-card'
 import { CopyBlock } from '@/components/agent-runtime-settings'
-import { OwnershipControl, type Ownership } from '@/components/agent-hub'
+import { ChoiceControl, OwnershipControl, type Ownership } from '@/components/agent-hub'
 import { Button } from '@/components/ui/button'
 import { toast } from '@/hooks/use-toast'
 import { apiGet, apiPut } from '@/lib/api'
 import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
+import { BRAND } from '@/lib/brand/config'
 import { useTranslations } from '@/lib/i18n/client'
+import { CHAT_HARNESSES, DEFAULT_CHAT_HARNESS, type ChatHarnessName } from '@/packages/astrid-sdk/src/chat-harness'
 import type { ChatComputerStatus } from '@/types/chat'
 
-// 1.4 asks for Opus and keeps the model a person chose; a plain @1 could run an older copy already on the computer.
-const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1.4 astrid-agent chat --install'
+// 1.5 can answer with Copilot too, and the reply names the agent; a plain @1 could run an older copy already on the computer.
+const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1.5 astrid-agent chat --install'
 const OPTIONS: readonly Ownership[] = ['self', 'astrid']
+
+/** The program to install, and whose plan pays for it. An agent added to the SDK's list needs its names here. */
+const AGENTS: Record<ChatHarnessName, { program: string; plan: string }> = {
+  claude: { program: 'Claude Code', plan: 'Claude' },
+  copilot: { program: 'GitHub Copilot', plan: 'GitHub Copilot' },
+}
 
 export function MessagesRunner({ children }: { children: ReactNode }) {
   const { t } = useTranslations()
   const [mode, setMode] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [byService, setByService] = useState(false)
+  // Not saved: the command carries it, and that computer remembers it.
+  const [agent, setAgent] = useState<ChatHarnessName>(DEFAULT_CHAT_HARNESS)
 
   useEffect(() => {
     apiGet('/api/v1/users/me/agent-modes')
       .then(response => response.json())
-      .then(data => setMode(data.modes?.[AGENT_MAILBOXES.astrid] ?? null))
+      .then(data => {
+        setMode(data.modes?.[AGENT_MAILBOXES.astrid] ?? null)
+        setByService(data.messagesAnsweredBy === 'service')
+      })
       .catch(() => {})
   }, [])
+
+  if (byService) {
+    // The organization's own service answers for everyone (ADEV-1377): a model picked here would do nothing.
+    return (
+      <p className="text-xs theme-text-muted" data-testid="messages-service-note">
+        {t('chat.messagesService.note', { agent: BRAND.agentIdentityName })}
+      </p>
+    )
+  }
 
   if (mode === null) return <>{children}</>
 
@@ -65,14 +88,34 @@ export function MessagesRunner({ children }: { children: ReactNode }) {
           disabled={saving}
           onSelect={choose}
         />
-        <p className="text-xs theme-text-muted">{t(ownComputer ? 'chat.computer.ownNote' : 'chat.computer.serverNote')}</p>
+        {ownComputer && (
+          <>
+            <p className="text-sm theme-text-primary" aria-hidden="true">{t('chat.computer.whichAgent')}</p>
+            <ChoiceControl
+              label={t('chat.computer.whichAgent')}
+              options={CHAT_HARNESSES}
+              optionLabel={option => AGENTS[option].program}
+              value={agent}
+              onSelect={setAgent}
+            />
+          </>
+        )}
+        <p className="text-xs theme-text-muted">
+          {ownComputer ? t('chat.computer.agentNote', { agent: AGENTS[agent].plan }) : t('chat.computer.serverNote')}
+        </p>
       </div>
-      {ownComputer ? <OwnComputerSetup /> : children}
+      {ownComputer ? <OwnComputerSetup agent={agent} /> : children}
     </div>
   )
 }
 
-function OwnComputerSetup() {
+/** What a person types stays in one piece: a line may otherwise break between an option's two hyphens. */
+function TextWithCode({ text }: { text: string }) {
+  return text.split(/(--model [\w.-]+|gh auth login)/).map((part, i) =>
+    i % 2 ? <code key={i} className="whitespace-nowrap font-mono">{part}</code> : part)
+}
+
+function OwnComputerSetup({ agent }: { agent: ChatHarnessName }) {
   const { t } = useTranslations()
   const [computer, setComputer] = useState<ChatComputerStatus['computer'] | null>(null)
   const [testing, setTesting] = useState(false)
@@ -103,16 +146,22 @@ function OwnComputerSetup() {
   return (
     <div className="space-y-3">
       <ol className="list-decimal space-y-3 pl-5 text-sm theme-text-primary" data-testid="messages-computer-steps">
-        <li>{t('chat.computer.stepInstall')}</li>
+        <li>
+          {/* The helper signs in to Copilot through GitHub's command line (ADEV-1435). */}
+          {agent === 'copilot'
+            ? <TextWithCode text={t('chat.computer.installCopilot')} />
+            : t('chat.computer.installAgent', { agent: AGENTS[agent].program })}
+        </li>
         <li className="space-y-2">
           <span className="block">{t('chat.computer.stepRun')}</span>
           <AgentCredentialsCard preset="ownComputer" agent={AGENT_MAILBOXES.claude} />
-          <CopyBlock label={t('settingsPages.agentsConnections.flows.snippet')} code={CHAT_COMMAND} />
-          <p className="text-xs theme-text-muted">
-            {/* The option stays in one piece: a line may otherwise break between its two hyphens. */}
-            {t('chat.computer.modelNote').split(/(--model [\w.-]+)/).map((part, i) =>
-              i % 2 ? <code key={i} className="whitespace-nowrap font-mono">{part}</code> : part)}
-          </p>
+          <CopyBlock label={t('settingsPages.agentsConnections.flows.snippet')} code={`${CHAT_COMMAND} --harness ${agent}`} />
+          {/* The note names Claude's models; Copilot chooses its own. */}
+          {agent === 'claude' && (
+            <p className="text-xs theme-text-muted">
+              <TextWithCode text={t('chat.computer.modelNote')} />
+            </p>
+          )}
         </li>
         <li className="space-y-2">
           <span className="block">{t('chat.computer.stepTest')}</span>

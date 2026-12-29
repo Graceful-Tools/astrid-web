@@ -147,3 +147,54 @@ partner goes live:
 
 **First-party astrid.cc enrollment is a separate decision for Jon.** Never enroll it as
 a next step.
+
+## 10. Answering Messages for everyone
+
+One approved service can answer the assistant's Messages for the whole organization
+(ADEV-1377). It uses a binding's approval, suspension and audit trail, but not its boards:
+`ASTRID_RUNTIME_BINDING_RESOLVER` is not needed. What people see and how to turn it off:
+[WHITELABELING.md](../WHITELABELING.md#agents). Wire contract:
+[API_CONTRACT.md](../API_CONTRACT.md) (search "ADEV-1377").
+
+**Set it up:**
+
+1. Set `ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS=true` and restart.
+2. As an admin, create an OAuth client for the service with the one scope `messages:answer`
+   and the `client_credentials` grant. A client with any other scope is refused: it would give
+   the service its owner's own lists.
+3. Enroll a binding (§5) whose `runtimeSubjectId` is that client's id, with your assistant
+   (`astrid`) in `allowedAgentIds` and *Answers Messages for everyone* ticked
+   (`answersMessages: true`). Boards may be empty. Verify, approve and activate it. Turning
+   `answersMessages` on later is a broadening, so it needs a new approval.
+4. Set `ASTRID_MESSAGES_SERVICE_BINDING` to the binding's id and restart.
+5. Run the service: check in, claim, do the work with the claim's token, reply.
+   [`deploy/messages-agent`](../../deploy/messages-agent/README.md) is a complete one to run or
+   copy (ADEV-1379). It answers with the Copilot SDK, or with an agent you write one file for,
+   and its README goes through all five steps, from nothing to an answered message.
+   CI runs it on the self-hosted stack.
+
+**The setting names who answers; the binding decides whether it may.** While the setting is
+on, a missing, suspended or revoked binding means that nobody answers. It never means that
+another way to answer comes back.
+
+**What the audit trail holds:** `run-started`, `run-finished` and `run-cancelled` for each
+message, with the message's id, the person it acted for and the worker, and `claim-denied` for
+each refusal. Never the words. The service learns what a message says only by claiming it, so
+each message it reads is recorded.
+
+**`maxConcurrentRuns`** limits board tasks, not Messages. A message has one claim, and different
+messages can be worked at the same time.
+
+**Which gaps in §9 this path closes, for Messages only:** 1 (the claim and the suspension run
+against real Postgres in `tests/integration/postgres/messages-service-adev-1377.test.ts`) and 3
+(a claim lasts 60 seconds without a heartbeat and ten minutes at most, so a dead worker frees its
+message by itself). Gaps 2, 4 and 6 are about boards and do not apply. Gaps 5, 7 and 8 are still
+open: agree with the partner on rotating the client's secret, on who watches the service, and run
+the rollback drill before going live.
+
+| Concern | File |
+|---|---|
+| Whether the setting counts here | `lib/messages-service-setting.ts` |
+| Who may call, approval, and a message token's life | `lib/messages-service.ts` |
+| The routes each token may use | `lib/messages-service-access.ts` |
+| Claim, heartbeat, release, reply (shared with "I run it") | `lib/chat-computer.ts` |

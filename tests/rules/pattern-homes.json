@@ -30,6 +30,13 @@
       "internals": ["components/person-choice"],
       "home": ["components/person-choice.tsx", "components/priority-assignee-picker.tsx", "components/user-picker.tsx"],
       "allowed": []
+    },
+    {
+      "id": "sort-and-filters",
+      "description": "the sort and filter rows (ADEV-1442); a list's panel and a project's sheet draw them, nothing else does",
+      "internals": ["components/list-settings/SortAndFilterRows"],
+      "home": ["components/list-settings/SortAndFilterRows.tsx", "components/list-sort-and-filters.tsx", "components/projects/ProjectSortAndFiltersPopover.tsx"],
+      "allowed": []
     }
   ],
   "coreRuleShadows": {

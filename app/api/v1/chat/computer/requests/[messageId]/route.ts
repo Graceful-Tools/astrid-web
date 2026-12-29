@@ -7,24 +7,10 @@
 
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
-import { claimRequest, releaseClaim, renewClaim, replyToRequest } from '@/lib/chat-computer'
-import { parseComputerRequestBody, type ComputerRequestBody } from '@/lib/chat-computer-request'
+import { performRequestAction } from '@/lib/chat-computer-actions'
+import { parseComputerRequestBody } from '@/lib/chat-computer-request'
 
 type RouteContext = { params: Promise<{ messageId: string }> }
-
-function perform(body: ComputerRequestBody, userId: string, messageId: string) {
-  const who = { userId, messageId, computerId: body.computerId }
-  switch (body.action) {
-    case 'claim':
-      return claimRequest(who)
-    case 'heartbeat':
-      return renewClaim({ ...who, claimToken: body.claimToken })
-    case 'release':
-      return releaseClaim({ ...who, claimToken: body.claimToken })
-    case 'reply':
-      return replyToRequest({ ...who, claimToken: body.claimToken, content: body.content })
-  }
-}
 
 export const POST = withAuth<RouteContext>(
   { scopes: ['chat:write'], tag: 'v1.chat.computer.requests' },
@@ -33,13 +19,10 @@ export const POST = withAuth<RouteContext>(
     const parsed = parseComputerRequestBody(await req.json().catch(() => null))
     if (!parsed.ok) return NextResponse.json({ error: parsed.error }, { status: 400 })
 
-    const result = await perform(parsed.value, auth.userId, messageId)
-    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
-    const { ok: _ok, ...answer } = result
-    const created = 'duplicate' in answer && !answer.duplicate
+    const { status, body } = await performRequestAction({ userId: auth.userId }, messageId, parsed.value)
     return NextResponse.json(
-      { ...answer, meta: { apiVersion: 'v1' as const, authSource: auth.source } },
-      { status: created ? 201 : 200 }
+      'error' in body ? body : { ...body, meta: { apiVersion: 'v1' as const, authSource: auth.source } },
+      { status }
     )
   }
 )

@@ -280,10 +280,7 @@ export function findDependabotTask<T extends { title: string; completed?: boolea
 }
 
 /** The task ids (repo + number) that board tasks name, for completing tasks whose PR has gone. */
-export function dependabotTaskRef(title: string): { repoName: string; number: number } | null {
-  const match = /^\[dependabot\] ([\w.-]+)#(\d+):/.exec(title)
-  return match ? { repoName: match[1], number: Number(match[2]) } : null
-}
+export { dependabotTaskRef } from '@/lib/task-needs'
 
 export function dependabotTaskDescription(input: {
   repo: string

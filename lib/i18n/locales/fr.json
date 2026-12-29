@@ -14,7 +14,19 @@
     "cannot_edit_list": "Vous ne pouvez pas modifier les tâches de cette liste",
     "only_owner": "Seul le propriétaire ({owner}) peut confier du travail à cet agent",
     "only_owner_no_name": "Seul son propriétaire peut confier du travail à cet agent",
-    "not_your_agent": "Vous ne pouvez ajouter que votre propre agent"
+    "not_your_agent": "Vous ne pouvez ajouter que votre propre agent",
+    "work_from": {
+      "title": "Qui peut lui confier du travail",
+      "only_me": "Moi uniquement",
+      "everyone_on_list": "Tous les membres de cette liste"
+    },
+    "setup": {
+      "mine": "Rien qu'à moi",
+      "mine_hint": "Il porte votre nom. Vous seul lui confiez du travail, sauf si vous l'ouvrez à une liste.",
+      "shared": "{agent} partagé",
+      "shared_hint": "Un seul {agent} pour tout le monde, en tant que {address}.",
+      "add_to_list": "Pour l'utiliser dans une liste, ajoutez-le dans les paramètres de cette liste, sous Membres."
+    }
   },
   "navigation": {
     "myTasks": "Mes Tâches",
@@ -2162,6 +2174,7 @@
       "auto": "Automatique",
       "priority": "Priorité",
       "date": "Date",
+      "createdDate": "Date de création",
       "who": "Qui",
       "completed": "Terminées d'abord",
       "incomplete": "À faire d'abord",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "Filtre de répétition",
       "listFilter": "Filtre de liste",
       "alsoInList": "Aussi dans {name}",
+      "alsoInUnavailable": "Aussi dans une liste que vous ne pouvez pas voir",
       "favorite": "Favoris"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "Votre ordinateur semble hors ligne. Je répondrai à son retour.",
       "choice": "Qui répond aux messages",
       "serverNote": "Répond en quelques secondes. Utilise votre clé API.",
-      "ownNote": "Les réponses prennent plus de temps et n'arrivent que si votre ordinateur est allumé. Utilise votre propre abonnement Claude.",
-      "stepInstall": "Sur votre ordinateur, installez Claude Code et connectez-vous avec votre propre abonnement.",
+      "whichAgent": "Quel agent",
+      "agentNote": "Les réponses prennent plus de temps et n'arrivent que si votre ordinateur est allumé. Utilise votre propre abonnement {agent}.",
+      "installAgent": "Sur votre ordinateur, installez {agent} et connectez-vous avec votre propre abonnement.",
+      "installCopilot": "Sur votre ordinateur, installez la ligne de commande de GitHub (gh). Exécutez ensuite gh auth login et connectez-vous avec le compte qui dispose de Copilot.",
       "stepRun": "Créez des identifiants, puis lancez cette commande sur cet ordinateur et collez-les quand elle les demande.",
       "modelNote": "Utilise Claude Opus. Pour utiliser un autre modèle, ajoutez --model sonnet à la fin de la commande.",
       "stepTest": "Vérifiez que votre ordinateur est connecté.",
       "connected": "Connecté. Votre ordinateur répond aux messages.",
       "notSeen": "Votre ordinateur ne s'est pas manifesté. Vérifiez que la commande tourne, puis testez à nouveau."
+    },
+    "messagesService": {
+      "waiting": "En attente de {agent}…",
+      "offline": "{agent} ne répond pas pour le moment. Votre message attendra son retour.",
+      "note": "Votre organisation gère {agent} ici pour tout le monde : vous n'avez rien à configurer."
     },
     "inputPlaceholder": "Message à la liste...",
     "empty": "Aucun message pour le moment",
@@ -2979,6 +3000,12 @@
       "commented": "Commentaire",
       "statusChanged": "Statut modifié",
       "agentQuiet": "Un agent ne répond plus"
+    },
+    "from": {
+      "assigned": "Assignée par {name}",
+      "mentioned": "{name} vous a mentionné",
+      "replied": "Réponse de {name}",
+      "commented": "Commentaire de {name}"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "Référence d’identifiants",
         "billingAccountRef": "Référence du payeur"
       },
+      "answersMessages": "Répond aux messages de tout le monde",
+      "answersMessagesHint": "Agit pour chaque personne qui écrit, un message à la fois. Les tableaux peuvent rester vides.",
       "commaHint": "Séparez plusieurs valeurs par des virgules. Les références sont des ID d’enregistrements conservés ailleurs, jamais un secret."
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "Créer des commentaires",
     "comments_delete": "Supprimer des commentaires",
     "chat_read": "Lire les messages du chat",
+    "messages_answer": "Répondre aux messages de tout le monde, en tant que service approuvé",
     "chat_write": "Envoyer des messages dans le chat",
     "user_read": "Lire le profil et les réglages de l’utilisateur",
     "user_write": "Modifier les réglages de l’utilisateur",

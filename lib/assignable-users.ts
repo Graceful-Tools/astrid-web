@@ -6,6 +6,7 @@
  * its own comparator. One builder and one order, so a new parameter or a new
  * rule about who comes first is written once.
  */
+import type { PickerAgent } from '@/lib/custom-agents/agent-picker'
 
 /** A person or agent the search route returns. */
 export interface AssignableUser {
@@ -24,6 +25,8 @@ export interface AssignableUser {
    * task on no list.
    */
   isOnList?: boolean
+  /** A person's own agent: whose, which tool, and whether the viewer may give it work (ADEV-1378). */
+  agent?: PickerAgent
 }
 
 export interface AssignableUsersQuery {
@@ -43,11 +46,13 @@ export function assignableUsersUrl({ query = '', taskId, listIds, includeAIAgent
   return `/api/v1/users/search?${params.toString()}`
 }
 
-/** Agents first, then the viewer, then everyone else by name. Returns a new array. */
+/** Agents first, the viewer's own before the rest, then the viewer, then everyone else by name. Returns a new array. */
 export function sortAssignableUsers<T extends AssignableUser>(users: readonly T[], currentUserId?: string | null): T[] {
   return [...users].sort((a, b) => {
     if (a.isAIAgent && !b.isAIAgent) return -1
     if (!a.isAIAgent && b.isAIAgent) return 1
+    const mine = Number(b.agent?.isMine ?? false) - Number(a.agent?.isMine ?? false)
+    if (mine !== 0) return mine
     if (a.id === currentUserId) return -1
     if (b.id === currentUserId) return 1
     return (a.name || a.email).localeCompare(b.name || b.email)
@@ -63,7 +68,10 @@ export function offerableUsers<T extends AssignableUser>(users: readonly T[]): T
   return users.filter(u => !u.isAIAgent || (u.isOnList ?? u.isConnected !== false))
 }
 
-/** Can a task be given to this one? An agent with no connection cannot (ADEV-414). */
-export function isAssignable(user: Pick<AssignableUser, 'isConnected'>): boolean {
-  return user.isConnected !== false
+/**
+ * Can the viewer give a task to this one? Not to an agent with no connection (ADEV-414), nor to
+ * somebody's own agent that takes work from its owner only (ADEV-1381).
+ */
+export function isAssignable(user: Pick<AssignableUser, 'isConnected' | 'agent'>): boolean {
+  return user.isConnected !== false && user.agent?.canAssign !== false
 }

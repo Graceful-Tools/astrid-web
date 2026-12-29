@@ -109,6 +109,12 @@ things change:
   report, its Doing (or Testing) state, assignment, board and exact pushed head. An ordinary PR,
   a draft, a WIP branch and a stale report are not release permission.
 
+  **A personal agent counts as its harness** (ADEV-1403). When the loop's key belongs to somebody
+  with a Claude of their own, a task given to that agent is claimed, renewed, signed, released and
+  handed off as `claude`, on the same `agent/claude-code/<KEY>-…` branch. The ship bot lands its PR
+  only from a board the agent's own owner owns, and the marker must be that agent's. Anybody else's
+  personal agent is held. One helper decides: `scripts/lib/own-agents.ts`.
+
 ### Why this exists, and why the board lanes do not cover it
 
 On 2026-09-09 two Claude Code `/fixall` sessions ran in one checkout. The second
@@ -214,7 +220,7 @@ check is the backstop that stops a mis-classified one.
 When you do ask, batch it into **one standing task**, "Jon's setup checklist", on the web board,
 assigned to Jon in the Inbox. Add a checklist item with the exact command or click to that task
 (find it with `get_tasks` by title; create it only if none is open) instead of filing a new task
-for each thing. Link the task the item unblocks, and make that task wait on the checklist. Jon
+for each thing. Keep a line starting `**Why you:**` in it (*A person must act*, below). Link the task the item unblocks, and make that task wait on the checklist. Jon
 clears the stack in one sitting rather than being interrupted once per credential (2026-11-28
 session analysis: five credential tasks in three days, each its own interruption).
 
@@ -244,10 +250,12 @@ own attention items**, on every board the run covers:
 1. **Find the ideas.** `get_agent_queue { …, includeUnassigned: true }` returns them as
    `inbox.ideas`. These are open Inbox notes (no status, not completed) on the named board, not
    assigned to an agent. Each carries its `creatorId`. The server leaves out:
-   - a note whose latest agent comment is an `AGENT-HANDBACK:` question. Either the person has
+   - a note with an open `AGENT-HANDBACK:` question. Either the person has
      not answered, or they have and the resume path below owns the reply;
    - a public-intake copy (`[public-intake:…]`), which a person still promotes (*Public requests*,
      above);
+   - an action filed for a person, which has a line starting `**Why you:**` (*A person must act*,
+     below; ADEV-1454);
    - every note on a board the caller is not a member of, or a private board the agent is not a
      member of. The bound is the one `includeUnassigned` already uses (`lib/inbox-ideas.ts`,
      `lib/agent-queue.ts`).
@@ -484,8 +492,9 @@ session's claim expires in 15 minutes; the next cron tick puts the task back in 
 scheduled loop takes it, so the work is done twice (2026-11-21: two tasks were rebuilt in
 parallel this way). A session that cannot heartbeat should claim with `claim-fixall-task.ts`
 instead (no lease). Cloud runs need not do this by hand: `agent-run.yml` runs
-`scripts/heartbeat-held-claims.ts --agent <mailbox> --list <board>` every five minutes with
-`ASTRID_RUN_STARTED_AT` set to the run's start, renewing only leases taken since then. Without
+`scripts/heartbeat-held-claims.ts --agent <mailbox> --list <board>` with
+`ASTRID_RUN_STARTED_AT` set to the run's start, renewing only leases taken since then. Started by
+that step it stays up, on one login, and renews every five minutes until the step ends (ADEV-1430). Without
 that variable the script renews nothing, so it is not for interactive sessions. Before merging,
 read the task's comments too: `claim_task resume` can answer `already_yours` after a loop has
 worked the task.
@@ -1077,10 +1086,15 @@ it takes Ready work**:
 want to be able to work on Astrid. Not go to GitHub!").** For a PR the ship bot holds so that "a
 person decides" (a `.github/` change, or an `agent-security-review` that failed or rated it high
 risk), the task's assigned agent posts the card from `mergeApprovalRequestComment`
-(`scripts/lib/cloud-handoff.ts`). That's a Decision ending in `MERGE-APPROVAL-REQUEST: #<n> <full head
+(`scripts/lib/cloud-handoff.ts`). When the review passed the change but rated it high risk, the ship
+bot posts the card itself, on web as on core (`webMergeCardDue`, ADEV-1399), and does not send the
+task back; a review that failed the change still sends it back. The card is a Decision ending in `MERGE-APPROVAL-REQUEST: #<n> <full head
 sha>`. **Then hand the task to the board's owner, in Ready** (`mergeCardHandover`, ADEV-520; Jon,
 2026-12-01: "Those should be on me reassigned to me to provide feedback and moved to ready"): a task
-waiting on Jon's tap is his, not Doing with the agent. Keep the `AWAITING-DEPLOY`/`AWAITING-MERGE`
+waiting on Jon's tap is his, not Doing with the agent. **A cloud run leaves that handover to the ship
+bot:** it keeps the task in Doing, and the bot hands over any task whose card is up once nothing else
+holds the PR. A run that handed it over itself passes the register step too
+(`cardedHandoffEligible`). Keep the `AWAITING-DEPLOY`/`AWAITING-MERGE`
 marker before the card. When an owner of the task's board taps **1 — Land it**, the ship bot hands the
 task back to the agent that wrote the card, in Doing (`mergeCardReturn`), and lands that PR at that
 head (`personApprovedMerge`), web and core alike. "2 — Not yet" or a comment leaves it with Jon.
@@ -1152,7 +1166,8 @@ hand-backs of one step on one long thread). Instead:
 1. **Check first** that no open task already asks for the same step; if one does, block on it.
 2. **Create a new task** on the same board with MCP `create_task`, assigned to that person, in
    the **Inbox** (no status). The title is the action. The description holds only the steps, what
-   to do if they fail, and one line on why it needs them.
+   to do if they fail, and one line on why it needs them. Start that line with exactly
+   `**Why you:**`: it is what keeps the task out of `inbox.ideas` (ADEV-1454).
 3. **Block the original on it and move it to Waiting**, in one call. Completing the new task
    wakes the original:
 
@@ -1190,7 +1205,9 @@ column; [DECISIONS.md](./DECISIONS.md) → *The method*). Keep the `AGENT-HANDBA
 
 On a named board, `attention.tasks[].resume` appears only when the **current human
 assignee** has replied after the question, the task is incomplete and still in the
-Inbox, and the latest agent comment is the marked question from this mailbox.
+Inbox, and the newest marked question is from this mailbox and still open. An agent comment
+posted after the question, before anyone replies, leaves it open. An agent comment after a
+person's reply closes it, and so does a new claim (ADEV-1434).
 System activity does not swallow a reply. Another agent's marker, a quoted
 marker, a bystander's comment and unrelated human tasks do not qualify.
 

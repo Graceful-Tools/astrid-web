@@ -86,7 +86,11 @@ describe('the three-way choice is on every agent row (ADEV-1221)', () => {
     await waitFor(() =>
       expect(putMock).toHaveBeenCalledWith('/api/v1/users/me/agent-modes', { agent: 'claude', mode })
     )
-    await waitFor(() => expect(choice(row, label)).toHaveAttribute('aria-checked', 'true'))
+    // "I run it" also opens the setup steps over the row (ADEV-1381), so the row is behind a dialog.
+    await waitFor(() =>
+      expect(within(row).getByRole('radio', { name: label, hidden: true })).toHaveAttribute('aria-checked', 'true')
+    )
+    expect(screen.queryAllByTestId('connect-agent-dialog')).toHaveLength(mode === 'polling' ? 1 : 0)
   })
 
   it('asks for the key right on the row once Astrid runs it', async () => {

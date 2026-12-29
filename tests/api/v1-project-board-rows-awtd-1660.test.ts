@@ -141,8 +141,8 @@ describe('PUT /api/v1/projects/:id/board-rows (AWTD-1660)', () => {
     await expect(res.json()).resolves.toMatchObject({ listIds: ['l2', 'l1'] })
     expect(prismaMock.projectBoardView.upsert).toHaveBeenCalledWith(expect.objectContaining({
       where: { userId_projectId: { userId: 'u1', projectId: 'p1' } },
-      create: { userId: 'u1', projectId: 'p1', listIds: ['l2', 'l1'] },
-      update: { listIds: ['l2', 'l1'] },
+      create: { userId: 'u1', projectId: 'p1', listIds: ['l2', 'l1'], rowsSaved: true },
+      update: { listIds: ['l2', 'l1'], rowsSaved: true },
     }))
   })
 
@@ -163,7 +163,7 @@ describe('PUT /api/v1/projects/:id/board-rows (AWTD-1660)', () => {
   })
 
   it('removing every row saves an empty board', async () => {
-    prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: [] })
+    prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: [], rowsSaved: true })
     const res = await PUT(req('PUT', { listIds: [] }), context as never)
     expect(res.status).toBe(200)
     expect(prismaMock.taskList.findMany).not.toHaveBeenCalled()
@@ -174,7 +174,7 @@ describe('PUT /api/v1/projects/:id/board-rows (AWTD-1660)', () => {
     prismaMock.taskList.findMany.mockResolvedValue([{ id: 'l1' }])
     prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: ['l1'] })
     await PUT(req('PUT', { listIds: ['l1', 'l1'] }), context as never)
-    expect(prismaMock.projectBoardView.upsert.mock.calls[0][0].update).toEqual({ listIds: ['l1'] })
+    expect(prismaMock.projectBoardView.upsert.mock.calls[0][0].update).toEqual({ listIds: ['l1'], rowsSaved: true })
 
     expect((await PUT(req('PUT', { listIds: 'l1' }), context as never)).status).toBe(400)
     expect((await PUT(req('PUT', { listIds: [42] }), context as never)).status).toBe(400)
@@ -189,6 +189,40 @@ describe('PUT /api/v1/projects/:id/board-rows (AWTD-1660)', () => {
     const body = await res.json()
     expect(body.listIds).toEqual(['l1'])
     expect(body.view).toMatchObject({ viewMode: 'board', sortBy: 'list', filterPriority: '2', filterDueDate: null, defaultListId: null })
+  })
+
+  // Saving a filter used to create the row with no lists, which read back as "every list removed":
+  // the project opened empty after a reload.
+  it('ADEV-1442: a first save of only the view does not say the rows were chosen', async () => {
+    prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: [], rowsSaved: false, filterPriority: '3' })
+    const res = await PUT(req('PUT', { filterPriority: '3' }), context as never)
+    const { create, update } = prismaMock.projectBoardView.upsert.mock.calls[0][0]
+    expect(create).toEqual({ userId: 'u1', projectId: 'p1', rowsSaved: false, filterPriority: '3' })
+    expect(update).toEqual({ filterPriority: '3' })
+    await expect(res.json()).resolves.toMatchObject({ listIds: null, view: { filterPriority: '3' } })
+  })
+
+  it.each([
+    ['only the view was ever saved', { listIds: [], rowsSaved: false }, null],
+    ['every row was removed on purpose', { listIds: [], rowsSaved: true }, []],
+    ['an empty row predates rowsSaved', { listIds: [], rowsSaved: null }, null],
+    ['chosen rows predate rowsSaved', { listIds: ['l1'], rowsSaved: null }, ['l1']],
+  ])('ADEV-1442: GET when %s', async (_name, row, expected) => {
+    prismaMock.projectBoardView.findUnique.mockResolvedValue({ ...row, sortBy: 'priority' })
+    prismaMock.taskList.findMany.mockResolvedValue([{ id: 'l1' }])
+    const body = await (await GET(req('GET'), context as never)).json()
+    expect(body.listIds).toEqual(expected)
+    expect(body.view.sortBy).toBe('priority')
+  })
+
+  it('ADEV-1443: saves and returns the hidden board states', async () => {
+    prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: [], rowsSaved: false, filterHiddenStatuses: 'waiting,__done__' })
+    const res = await PUT(req('PUT', { filterHiddenStatuses: 'waiting,__done__' }), context as never)
+    expect(res.status).toBe(200)
+    const { update, select } = prismaMock.projectBoardView.upsert.mock.calls[0][0]
+    expect(update).toEqual({ filterHiddenStatuses: 'waiting,__done__' })
+    expect(select).toMatchObject({ filterHiddenStatuses: true })
+    await expect(res.json()).resolves.toMatchObject({ view: { filterHiddenStatuses: 'waiting,__done__' } })
   })
 
   it('ADEV-735: null clears a view field', async () => {

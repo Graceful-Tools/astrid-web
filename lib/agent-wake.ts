@@ -55,7 +55,7 @@ import type { AgentWakePayload } from '@/lib/jobs/kinds'
 import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { getAgentExecutionMode, resolveAgentRunOwnerId } from '@/lib/ai/agent-execution-mode'
 import { awaitsAgentReply, handbackMailboxOf, hasReadyStatus } from '@/lib/ready-queue-scope'
-import { pendingAgentAnswer, pendingAgentHandback } from '@/lib/agent-handback'
+import { openHandbackQuestion, pendingAgentAnswer, pendingAgentHandback } from '@/lib/agent-handback'
 import { recordTaskEvents, type TaskEventActorType } from '@/lib/task-events'
 import { routedAgentForList } from '@/services/orchestration-policy.service'
 import { SYSTEM_GENERATED_MARKER } from '@/lib/comments/post-comment-side-effects'
@@ -417,7 +417,7 @@ export async function wakeAgentsForComment(args: {
     }
 
     // A reply to an agent's explicit handback (the task sits with the person).
-    const question = task.comments.find(comment => comment.author?.isAIAgent && comment.authorId)
+    const question = openHandbackQuestion(task.comments)
     const mailbox = handbackMailboxOf(question?.content)
     if (!question?.authorId || !mailbox) return
     for (const list of lists) {

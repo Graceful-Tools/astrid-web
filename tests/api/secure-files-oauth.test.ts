@@ -128,7 +128,7 @@ describe('GET /api/v1/secure-files/[fileId] with an OAuth token (AWTD-982)', () 
     expect(res.status).not.toBe(401)
     expect(res.status).toBe(307)
     expect(res.headers.get('location')).toBe('https://blob.example/screenshot.png?signed=1')
-    expect(vi.mocked(validateAccessToken)).toHaveBeenCalledWith(TOKEN)
+    expect(vi.mocked(validateAccessToken).mock.calls[0][0]).toBe(TOKEN)
   })
 
   it('accepts the token as an Authorization: Bearer header too', async () => {

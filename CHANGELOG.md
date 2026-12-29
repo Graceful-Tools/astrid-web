@@ -20,7 +20,7 @@ Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll th
 - **View-only people could change tasks over the same API.** Someone with a viewer's place on a list could edit, delete or attach files to its tasks through `/api/mcp/operations`. They are now refused. A caller there also can no longer choose whose AI key and GitHub connection a list's agents use (ADEV-1405).
 
 **Going back to 1.4.0**
-- The database allows it. All 24 migrations are additive: new tables, new columns that are empty or have a default, new indexes, new links between tables, and five new feature-flag rows. Nothing is dropped, renamed or rewritten, and CI runs 1.4.0 against the migrated database.
+- The database allows it. All 27 migrations are additive: new tables, new columns that are empty or have a default, new indexes, new links between tables, and five new feature-flag rows. Nothing is dropped, renamed or rewritten, and CI runs 1.4.0 against the migrated database.
 - Set `IMAGE_TAG=1.4.0`, pull, and start the app without the older migrator: `docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps app cron worker`.
 - 1.4.0 brings all three access problems back. It also ignores scopes on access tokens, so first revoke any token you limited with `ASTRID_TOKEN_SCOPE_ENFORCEMENT`. It does not know whom an agent takes work from either, so an agent set to "only me" can be given work by others again.
 
@@ -49,6 +49,8 @@ Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll th
 - Voice input: `ASTRID_SPEECH_MODEL`. Unless it is set, a partner brand offers no model and shows no microphone.
 - Access tokens: `ASTRID_TOKEN_SCOPE_ENFORCEMENT` (`off`, `canary` or `on`; default `off`) and `ASTRID_TOKEN_SCOPE_ENFORCEMENT_USERS`.
 - Agents: `ASTRID_AGENT_EXECUTION_MODE_HONOR_OFF`, `ASTRID_QUEUE_SPILL`, `ASTRID_STANDING_LIST_ID`, `ASTRID_STANDING_DAILY_CAP`.
+- Messages answered by one service of yours: `ASTRID_MESSAGES_SERVICE_BINDING` (docs/WHITELABELING.md).
+- Login records: `OAUTH_TOKEN_PRUNE`. Set to `delete`, the nightly job removes records that can no longer be used; unset, it only counts them.
 - For Astrid's own operations, so leave them unset: `ASTRID_FLEET_HEARTBEAT_REPOSITORY`, `UITEST_MINT_SECRET` (unset keeps its route closed).
 
 **Behaviour that changes without a setting**
@@ -109,6 +111,8 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps
 - Board Done column: newest first, a completed date on each card, and a period picker (ADEV-133). Completed tasks open with their completion history showing (ADEV-129).
 - CI upgrades the last published release to the current commit every week and on image changes, and checks that accounts, tasks, files, saved keys and agents survive (ADEV-1373). A daily check confirms the documented image tag exists (ADEV-126).
 - The Azure template is deployed to a real subscription and smoke-tested once a month (ADEV-584, ADEV-602).
+- Nightly removal of login records that can no longer be used, without signing anyone out: a refresh token that still works and each connection's "Created" date are kept. Counts only until `OAUTH_TOKEN_PRUNE=delete` (ADEV-1424).
+- An agent can hand the task it holds to another agent on the same list, when that agent's owner allows it, over the API, MCP `handoff_task` and `astrid-agent handoff`. After four in a row with no person stepping in, the task goes to a person (ADEV-1380).
 
 ### Changed
 - On phones, tablets and desktops the web app follows the layout of the iPhone, iPad and Mac apps: sidebar, list header, task rows, task details, pickers and boards.

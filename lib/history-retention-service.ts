@@ -55,20 +55,34 @@ interface PrunableDelegate {
   deleteMany(args: { where: { id: { in: string[] } } }): Promise<{ count: number }>
 }
 
-async function pruneTable(
+/** The expired rows of one table: how many, the next few, and how to remove them. */
+export interface PrunableRows {
+  count(): Promise<number>
+  findIds(take: number): Promise<Array<{ id: string }>>
+  deleteIds(ids: string[]): Promise<{ count: number }>
+}
+
+const matching = (delegate: PrunableDelegate, where: unknown): PrunableRows => ({
+  count: () => delegate.count({ where }),
+  findIds: take => delegate.findMany({ where, select: { id: true }, take }),
+  deleteIds: ids => delegate.deleteMany({ where: { id: { in: ids } } }),
+})
+
+/** Count (dry-run) or delete in capped batches. A failure is logged and reads as zero. */
+export async function pruneTable(
   table: string,
-  delegate: PrunableDelegate,
-  where: unknown,
+  expired: PrunableRows,
   mode: HistoryPruneMode,
+  maxBatches = HISTORY_PRUNE_MAX_BATCHES,
 ): Promise<number> {
   try {
-    if (mode === 'dry-run') return await delegate.count({ where })
+    if (mode === 'dry-run') return await expired.count()
 
     let deleted = 0
-    for (let batch = 0; batch < HISTORY_PRUNE_MAX_BATCHES; batch++) {
-      const rows = await delegate.findMany({ where, select: { id: true }, take: HISTORY_PRUNE_BATCH_SIZE })
+    for (let batch = 0; batch < maxBatches; batch++) {
+      const rows = await expired.findIds(HISTORY_PRUNE_BATCH_SIZE)
       if (rows.length === 0) break
-      const { count } = await delegate.deleteMany({ where: { id: { in: rows.map(row => row.id) } } })
+      const { count } = await expired.deleteIds(rows.map(row => row.id))
       deleted += count
       if (rows.length < HISTORY_PRUNE_BATCH_SIZE) break
     }
@@ -89,20 +103,20 @@ export async function pruneHistoryTables(
     mode,
     taskEvents: await pruneTable(
       'TaskEvent',
-      prisma.taskEvent as unknown as PrunableDelegate,
-      taskEventPruneWhere(cutoffs.taskEvent),
+      matching(prisma.taskEvent as unknown as PrunableDelegate, taskEventPruneWhere(cutoffs.taskEvent)),
       mode,
     ),
     analyticsEvents: await pruneTable(
       'AnalyticsEvent',
-      prisma.analyticsEvent as unknown as PrunableDelegate,
-      analyticsEventPruneWhere(cutoffs.analyticsEvent),
+      matching(prisma.analyticsEvent as unknown as PrunableDelegate, analyticsEventPruneWhere(cutoffs.analyticsEvent)),
       mode,
     ),
     notifications: await pruneTable(
       'Notification',
-      prisma.notification as unknown as PrunableDelegate,
-      notificationPruneWhere(cutoffs.notificationRead, cutoffs.notification),
+      matching(
+        prisma.notification as unknown as PrunableDelegate,
+        notificationPruneWhere(cutoffs.notificationRead, cutoffs.notification),
+      ),
       mode,
     ),
   }

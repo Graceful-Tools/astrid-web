@@ -29,7 +29,8 @@ describe('ADEV-156: both boards render the shared BoardColumn and BoardCard', ()
     const board = read('components/projects/ProjectBoard.tsx')
     expect(board).toMatch(/useDoneSince\(/)
     expect(board).toMatch(/filterDoneSince\(/)
-    expect(board).toMatch(/liveFilters/)
+    // The project's own saved filters; what they do is project-filters-adev-1442.test.tsx.
+    expect(board).toMatch(/filterProjectViewTasks\(/)
     // The Done sort is the swimlane builder's; the empty-state art is the shared column's.
     expect(read('lib/project-board-rows.ts')).toMatch(/sortDoneColumnTasks/)
     expect(read('components/board-column.tsx')).toMatch(/empathyBoardArt\(/)

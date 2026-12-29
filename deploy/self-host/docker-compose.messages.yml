@@ -1,0 +1,20 @@
+# The example service that answers Messages for everyone (ADEV-1379), beside the stack of
+# docker-compose.yml. It needs an approved login first: deploy/messages-agent/README.md.
+#
+#   docker compose -f deploy/self-host/docker-compose.yml -f deploy/self-host/docker-compose.messages.yml up -d --build messages
+#
+# Its settings are in a file of their own, so the app never holds its keys and it never
+# holds the app's.
+
+services:
+  messages:
+    build: ../messages-agent
+    restart: unless-stopped
+    env_file: messages.env
+    environment:
+      APP_URL: http://app:3000
+    # Time to hand back the messages it has not finished.
+    stop_grace_period: 30s
+    depends_on:
+      app:
+        condition: service_healthy

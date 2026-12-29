@@ -14,7 +14,19 @@
     "cannot_edit_list": "Je kunt taken in deze lijst niet wijzigen",
     "only_owner": "Alleen {owner} kan deze agent werk geven",
     "only_owner_no_name": "Alleen de eigenaar kan deze agent werk geven",
-    "not_your_agent": "Je kunt alleen je eigen agent toevoegen"
+    "not_your_agent": "Je kunt alleen je eigen agent toevoegen",
+    "work_from": {
+      "title": "Wie het werk kan geven",
+      "only_me": "Alleen ik",
+      "everyone_on_list": "Iedereen in deze lijst"
+    },
+    "setup": {
+      "mine": "Alleen van mij",
+      "mine_hint": "Draagt jouw naam. Alleen jij geeft hem werk, tenzij je hem voor een lijst openstelt.",
+      "shared": "Gedeelde {agent}",
+      "shared_hint": "Eén {agent} voor iedereen, als {address}.",
+      "add_to_list": "Wil je hem in een lijst gebruiken, voeg hem dan toe in de instellingen van die lijst, onder Leden."
+    }
   },
   "navigation": {
     "myTasks": "Mijn taken",
@@ -2162,6 +2174,7 @@
       "auto": "Automatisch",
       "priority": "Prioriteit",
       "date": "Datum",
+      "createdDate": "Aanmaakdatum",
       "who": "Wie",
       "completed": "Klaar eerst",
       "incomplete": "Te doen eerst",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "Herhalingsfilter",
       "listFilter": "Lijstfilter",
       "alsoInList": "Ook in {name}",
+      "alsoInUnavailable": "Ook in een lijst die je niet kunt zien",
       "favorite": "Favoriet"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "Je computer lijkt offline. Ik antwoord zodra hij terug is.",
       "choice": "Wie berichten beantwoordt",
       "serverNote": "Antwoordt binnen enkele seconden. Gebruikt je API-sleutel.",
-      "ownNote": "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen Claude-abonnement.",
-      "stepInstall": "Installeer Claude Code op je computer en log in met je eigen abonnement.",
+      "whichAgent": "Welke agent",
+      "agentNote": "Antwoorden duren langer en komen alleen als je computer aanstaat. Gebruikt je eigen {agent}-abonnement.",
+      "installAgent": "Installeer {agent} op je computer en log in met je eigen abonnement.",
+      "installCopilot": "Installeer de opdrachtregel van GitHub (gh) op je computer. Voer daarna gh auth login uit en log in met het account dat Copilot heeft.",
       "stepRun": "Maak inloggegevens aan, voer dan deze opdracht uit op die computer en plak ze wanneer erom wordt gevraagd.",
       "modelNote": "Gebruikt Claude Opus. Voeg --model sonnet toe aan het einde van de opdracht om een ander model te gebruiken.",
       "stepTest": "Controleer of je computer verbonden is.",
       "connected": "Verbonden. Je computer beantwoordt berichten.",
       "notSeen": "Je computer heeft zich niet gemeld. Controleer of de opdracht draait en test opnieuw."
+    },
+    "messagesService": {
+      "waiting": "Wachten op {agent}…",
+      "offline": "{agent} antwoordt nu niet. Je bericht wacht tot het weer kan.",
+      "note": "Je organisatie beheert {agent} hier voor iedereen, dus je hoeft niets in te stellen."
     },
     "inputPlaceholder": "Bericht aan lijst...",
     "empty": "Nog geen berichten",
@@ -2979,6 +3000,12 @@
       "commented": "Opmerking",
       "statusChanged": "Status gewijzigd",
       "agentQuiet": "Agent reageert niet meer"
+    },
+    "from": {
+      "assigned": "Toegewezen door {name}",
+      "mentioned": "{name} heeft je vermeld",
+      "replied": "Reactie van {name}",
+      "commented": "Opmerking van {name}"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "Referentie inloggegevens",
         "billingAccountRef": "Referentie betaler"
       },
+      "answersMessages": "Beantwoordt berichten voor iedereen",
+      "answersMessagesHint": "Handelt namens elke persoon die schrijft, één bericht tegelijk. Borden mogen leeg blijven.",
       "commaHint": "Scheid meerdere waarden met komma’s. Referenties zijn ID’s van gegevens die elders worden bewaard, nooit een geheim."
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "Opmerkingen plaatsen",
     "comments_delete": "Opmerkingen verwijderen",
     "chat_read": "Chatberichten lezen",
+    "messages_answer": "Berichten voor iedereen beantwoorden, als goedgekeurde dienst",
     "chat_write": "Chatberichten versturen",
     "user_read": "Gebruikersprofiel en instellingen lezen",
     "user_write": "Gebruikersinstellingen bijwerken",

@@ -12,7 +12,7 @@
  */
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext, ElementHandle, Page } from '@playwright/test'
-import { freshList, seedTask, postJson, readTask, row, detail } from './utils/v1-seed'
+import { freshList, seedTask, postJson, readTask, row, detail, detailSettled } from './utils/v1-seed'
 import { gotoWithRetry } from './utils/test-helpers'
 import { SURFACES, type Surface } from './utils/surface-matrix'
 import boardFixture from '../packages/astrid-rules/fixtures/board.json'
@@ -259,6 +259,8 @@ test.describe('task details', () => {
     const field = composer.getByRole('textbox')
     await field.fill('Typed and')
     const mic = composer.getByRole('button', { name: 'Comment by voice' })
+    await expect(mic).toBeVisible()
+    await detailSettled(page)
     const [inner, outer] = [(await mic.boundingBox())!, (await field.boundingBox())!]
     expect(inner.x + inner.width).toBeLessThanOrEqual(outer.x + outer.width + 1)
     expect(Math.abs(inner.y + inner.height / 2 - outer.y - outer.height / 2), 'the mic is centred on a one-line field').toBeLessThanOrEqual(1)
@@ -401,6 +403,70 @@ test.describe('the empty state\'s speech bubble', () => {
       }
     })
   }
+})
+
+test.describe('a project\'s Sort & Filters', () => {
+  test('offers every filter, narrows the project, and is still set after a reload (ADEV-1442)', async ({ page, request }, testInfo) => {
+    const s = await seed(request, 'project-board')
+    const urgent = await seedTask(request, [s.listId], `Urgent ${Date.now()}`, { priority: 3 })
+    await open(page, s)
+    // One phone column at a time, so this asks which cards are drawn, not which are on screen.
+    const card = (title: string) => page.getByTestId('project-board').getByText(title)
+    await expect(card(s.taskTitle)).toHaveCount(1)
+
+    await funnel(page).click()
+    const rows = ['sort-by', 'show-tasks', 'priority-filter', 'due-date-filter', 'assignee-filter', 'assigned-by-filter', 'repeating-filter', 'in-lists']
+    for (const id of rows) {
+      const picker = page.getByTestId(`project-${id}-row`).getByRole('combobox')
+      await picker.scrollIntoViewIfNeeded()
+      await expect(picker).toBeInViewport({ ratio: 1 })
+    }
+    await page.getByTestId('project-sort-by-row').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('project-sort-and-filters-open.png'), animations: 'disabled' })
+    const saved = page.waitForResponse(response => response.url().includes('/board-rows') && response.request().method() === 'PUT')
+    await page.getByTestId('project-priority-filter-row').getByRole('combobox').click()
+    await page.getByRole('option', { name: /highest/i }).click()
+    expect((await saved).ok()).toBe(true)
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await page.getByTestId('settings-modal-card').evaluate(sheet => Promise.all(sheet.getAnimations().map(animation => animation.finished)))
+    await page.screenshot({ path: testInfo.outputPath('project-sort-and-filters.png') })
+    await page.keyboard.press('Escape')
+
+    await expect(card(s.taskTitle)).toHaveCount(0)
+    await expect(card(urgent.title)).toHaveCount(1)
+    await page.reload()
+    await expect(page.getByTestId('list-sort-filters-on')).toBeVisible()
+    await expect(card(urgent.title)).toHaveCount(1)
+    await expect(card(s.taskTitle)).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('project-filtered.png') })
+  })
+
+  test('hides a board state, and still does after a reload (ADEV-1443)', async ({ page, request }, testInfo) => {
+    const s = await seed(request, 'project-board')
+    const waiting = await seedTask(request, [s.listId], `Doing ${Date.now()}`, { statusRole: 'doing' })
+    await open(page, s)
+    const card = (title: string) => page.getByTestId('project-board').getByText(title)
+    await expect(card(waiting.title)).toHaveCount(1)
+
+    await funnel(page).click()
+    const row = page.getByTestId('project-status-filter-row')
+    await row.scrollIntoViewIfNeeded()
+    await row.getByRole('button').click()
+    const saved = page.waitForResponse(response => response.url().includes('/board-rows') && response.request().method() === 'PUT')
+    await page.getByRole('menuitemcheckbox', { name: 'Doing' }).click()
+    expect((await saved).ok()).toBe(true)
+    await page.getByTestId('settings-modal-card').evaluate(sheet => Promise.all(sheet.getAnimations().map(animation => animation.finished)))
+    await page.screenshot({ path: testInfo.outputPath('project-board-state.png') })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menuitemcheckbox')).toHaveCount(0)
+
+    await expect(card(waiting.title)).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByTestId('list-sort-filters-on')).toBeVisible()
+    await expect(card(s.taskTitle)).toHaveCount(1)
+    await expect(card(waiting.title)).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('project-board-state-hidden.png') })
+  })
 })
 
 test.describe('a board column\'s header', () => {
@@ -651,6 +717,70 @@ async function findTask(request: APIRequestContext, listId: string, title: strin
   expect(task, `no task titled ${title} in the list`).toBeTruthy()
   return task!
 }
+
+test.describe('the notifications list', () => {
+  // The app's service worker answers these fetches itself, out of page.route's reach.
+  test.use({ serviceWorkers: 'block' })
+
+  test('reads like comments: their text size, the title on up to two lines, the time under it, and room (ADEV-1432)', async ({ page }, testInfo) => {
+    const kinds = ['commented', 'replied', 'mentioned', 'assigned', 'status_changed', 'completed', 'agent_quiet', 'commented']
+    const long = 'Plan the summer trip with everyone, book the trains, and ask the neighbours about feeding the cat while the house is empty'
+    await page.route(/\/api\/v1\/notifications/, route => route.fulfill({
+      json: {
+        unreadCount: 2,
+        notifications: kinds.map((kind, i) => ({
+          id: `matrix-${i}`, kind, readAt: i < 2 ? null : '2026-12-28T12:00:00.000Z', createdAt: '2026-12-28T12:00:00.000Z',
+          actor: { id: 'matrix-sam', name: 'Sam Rivera' },
+          task: { id: `matrix-task-${i}`, identifier: `MTX-${i + 1}`, title: i === 0 ? long : 'Water the plants', completed: false },
+        })),
+      },
+    }))
+    await gotoWithRetry(page, '/')
+    const bell = page.getByTitle('Notifications').locator('visible=true').first()
+    const menu = page.locator('[data-hamburger-button]').locator('visible=true').first()
+    await expect(bell.or(menu).first()).toBeVisible()
+    if (await menu.count()) await menu.click()
+    await bell.click()
+
+    const popover = page.getByRole('dialog').filter({ hasText: 'Mark all read' })
+    const rows = popover.getByRole('link')
+    await expect(rows).toHaveCount(kinds.length)
+    await page.waitForTimeout(400) // the popover zooms in; measure it settled
+    await page.screenshot({ path: testInfo.outputPath('notifications.png') })
+
+    const measured = await rows.first().evaluate(link => {
+      const style = getComputedStyle(link)
+      return {
+        body: getComputedStyle(document.documentElement).getPropertyValue('--astrid-type-comfortable-body-size').trim(),
+        padding: [style.paddingTop, style.paddingRight, style.paddingBottom, style.paddingLeft],
+        lines: Array.from(link.querySelectorAll('div')).filter(el => !el.children.length).map(el => {
+          const box = el.getBoundingClientRect()
+          const text = getComputedStyle(el)
+          return { size: text.fontSize, top: box.top, bottom: box.bottom, tall: Math.round(box.height / parseFloat(text.lineHeight)) }
+        }),
+      }
+    })
+    const [what, title, time] = measured.lines
+    expect([what.size, title.size], 'the size a task comment is drawn at').toEqual([measured.body, measured.body])
+    expect(title.tall, 'a long title takes two lines, and no more').toBe(2)
+    expect(time.top, 'the time is under the title').toBeGreaterThanOrEqual(title.bottom)
+    expect(measured.padding).toEqual(['16px', '20px', '16px', '20px'])
+
+    const insideScreen = async () => {
+      const box = (await popover.boundingBox())!
+      const screen = page.viewportSize()!
+      return box.x >= 0 && box.y >= 0 && box.x + box.width <= screen.width && box.y + box.height <= screen.height
+    }
+    expect(await insideScreen()).toBe(true)
+    await expect(rows.nth(4), 'about five rows show').toBeInViewport({ ratio: 0.5 })
+
+    // A short screen: the list gives way and scrolls, so its last row can still be reached.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 })
+    await expect.poll(insideScreen).toBe(true)
+    await rows.last().scrollIntoViewIfNeeded()
+    await expect(rows.last()).toBeInViewport({ ratio: 0.9 })
+  })
+})
 
 test.describe('the phone add bar', () => {
   for (const theme of ['ocean', 'light', 'dark']) {

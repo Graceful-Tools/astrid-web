@@ -14,7 +14,19 @@
     "cannot_edit_list": "Du kannst Aufgaben in dieser Liste nicht ändern",
     "only_owner": "Nur {owner} kann diesem Agenten Arbeit geben",
     "only_owner_no_name": "Nur wem dieser Agent gehört, kann ihm Arbeit geben",
-    "not_your_agent": "Du kannst nur deinen eigenen Agenten hinzufügen"
+    "not_your_agent": "Du kannst nur deinen eigenen Agenten hinzufügen",
+    "work_from": {
+      "title": "Wer ihm Arbeit geben kann",
+      "only_me": "Nur ich",
+      "everyone_on_list": "Alle in dieser Liste"
+    },
+    "setup": {
+      "mine": "Nur meiner",
+      "mine_hint": "Trägt deinen Namen. Nur du gibst ihm Arbeit, außer du gibst ihn für eine Liste frei.",
+      "shared": "Gemeinsamer {agent}",
+      "shared_hint": "Ein {agent} für alle, als {address}.",
+      "add_to_list": "Um ihn in einer Liste zu nutzen, füge ihn in den Einstellungen der Liste unter „Mitglieder“ hinzu."
+    }
   },
   "navigation": {
     "myTasks": "Meine Aufgaben",
@@ -2162,6 +2174,7 @@
       "auto": "Automatisch",
       "priority": "Priorität",
       "date": "Datum",
+      "createdDate": "Erstellungsdatum",
       "who": "Wer",
       "completed": "Erledigt zuerst",
       "incomplete": "Offen zuerst",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "Wiederholungsfilter",
       "listFilter": "Listenfilter",
       "alsoInList": "Auch in {name}",
+      "alsoInUnavailable": "Auch in einer Liste, die du nicht sehen kannst",
       "favorite": "Favorit"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "Dein Computer scheint offline zu sein. Ich antworte, sobald er wieder da ist.",
       "choice": "Wer Nachrichten beantwortet",
       "serverNote": "Antwortet in Sekunden. Nutzt deinen API-Schlüssel.",
-      "ownNote": "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes Claude-Abo.",
-      "stepInstall": "Installiere Claude Code auf deinem Computer und melde dich dort mit deinem eigenen Abo an.",
+      "whichAgent": "Welcher Agent",
+      "agentNote": "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes {agent}-Abo.",
+      "installAgent": "Installiere {agent} auf deinem Computer und melde dich dort mit deinem eigenen Abo an.",
+      "installCopilot": "Installiere auf deinem Computer die Befehlszeile von GitHub (gh). Führe dann gh auth login aus und melde dich mit dem Konto an, das Copilot hat.",
       "stepRun": "Erstelle Zugangsdaten, führe dann auf diesem Computer den Befehl aus und füge sie ein, wenn er danach fragt.",
       "modelNote": "Nutzt Claude Opus. Für ein anderes Modell hänge --model sonnet an das Ende des Befehls an.",
       "stepTest": "Prüfe, ob dein Computer verbunden ist.",
       "connected": "Verbunden. Dein Computer beantwortet Nachrichten.",
       "notSeen": "Dein Computer hat sich nicht gemeldet. Prüfe, ob der Befehl läuft, und teste dann erneut."
+    },
+    "messagesService": {
+      "waiting": "Warten auf {agent}…",
+      "offline": "{agent} antwortet gerade nicht. Deine Nachricht wartet, bis es wieder geht.",
+      "note": "Deine Organisation betreibt {agent} hier für alle. Du musst nichts einrichten."
     },
     "inputPlaceholder": "Nachricht an Liste...",
     "empty": "Noch keine Nachrichten",
@@ -2979,6 +3000,12 @@
       "commented": "Kommentiert",
       "statusChanged": "Status geändert",
       "agentQuiet": "Agent ist verstummt"
+    },
+    "from": {
+      "assigned": "Zugewiesen von {name}",
+      "mentioned": "{name} hat dich erwähnt",
+      "replied": "Antwort von {name}",
+      "commented": "Kommentar von {name}"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "Zugangsdaten-Referenz",
         "billingAccountRef": "Zahler-Referenz"
       },
+      "answersMessages": "Beantwortet Nachrichten für alle",
+      "answersMessagesHint": "Handelt für jede Person, die schreibt, jeweils für eine Nachricht. Boards können leer bleiben.",
       "commaHint": "Mehrere Einträge durch Kommas trennen. Referenzen sind IDs von Einträgen an anderer Stelle, niemals ein Geheimnis."
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "Kommentare erstellen",
     "comments_delete": "Kommentare löschen",
     "chat_read": "Chatnachrichten lesen",
+    "messages_answer": "Nachrichten für alle beantworten, als genehmigter Dienst",
     "chat_write": "Chatnachrichten senden",
     "user_read": "Benutzerprofil und Einstellungen lesen",
     "user_write": "Benutzereinstellungen ändern",

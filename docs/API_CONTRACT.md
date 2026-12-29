@@ -625,13 +625,17 @@ platform's default view):
 ```json
 { "listIds": null, "view": { "viewMode": "board", "sortBy": "list", "filterPriority": null,
   "filterAssignee": null, "filterDueDate": null, "filterCompletion": null, "filterRepeating": null,
-  "filterAssignedBy": null, "filterInLists": null, "defaultListId": "list-a" },
+  "filterAssignedBy": null, "filterInLists": null, "filterHiddenStatuses": null,
+  "defaultListId": "list-a" },
   "meta": { "apiVersion": "v1" } }
 ```
 `PUT` takes any of these keys beside, or without, `listIds`. A key left out stays as saved; `null`
-clears it. `viewMode` is `list` or `board`. `sortBy` is a list's order (`auto`, `priority`, `when`,
+clears it. Saving only view keys does not choose rows: `listIds` stays `null`, in the `PUT` answer too
+(ADEV-1442). `viewMode` is `list` or `board`. `sortBy` is a list's order (`auto`, `priority`, `when`,
 `completedAt`, `manual`, `createdAt`, `policy`) or `list` (group by list); anything else is 400. The
-`filter*` keys are the strings `UserListViewPreference` stores, at most 500 characters.
+`filter*` keys are the strings `UserListViewPreference` stores, at most 2000 characters.
+`filterHiddenStatuses` (ADEV-1443) is the board columns to hide, comma-separated: a state role,
+`__inbox__` or `__done__`.
 `defaultListId` is a list the caller can see (else 403, named in `listIds`); a saved one that later
 becomes invisible reads as `null`. A body with none of these and no `listIds` is 400.
 
@@ -830,6 +834,12 @@ because the full task response is near its wire budget and only that sort reads 
 on a project with no policy. `sortKey` is a list of integers compared lexicographically, smaller first; a client
 compares it and never derives it (astrid-core `sort_by_setting`, the `policy` arm). A list saved as `sortBy:
 "policy"` reads as Auto on a client that does not know it.
+
+### GET `/api/v1/tasks?include=commentStamp`
+Each task's `commentStamp` (ADEV-1425): an opaque string that changes when a comment is added, edited or
+deleted. A comment does not move its task's `updatedAt`, so `updatedSince` misses it. A poller keeps the stamp
+with the comments it read and reads them again only when the stamp differs. Opt-in and combinable. **Absent**
+means unknown (not asked for, or the read failed): read the comments.
 
 ### `assignedBy` / `assignedAt` on task reads (ADEV-393)
 Who gave a task its **current** assignee, and when — so "Reply, Reassign & Ready" (web
@@ -1094,6 +1104,39 @@ Snooze a reminder.
 
 ---
 
+## Notification Endpoints
+
+### GET `/api/v1/notifications?unread=1&limit=50`
+The caller's inbox, newest first, at most 100 rows: `{ notifications, unreadCount, meta }`. Scope `user:read`.
+
+```json
+{
+  "id": "notification id",
+  "userId": "the caller",
+  "kind": "commented",
+  "taskId": "task UUID",
+  "commentId": null,
+  "actorId": "user id",
+  "actor": { "id": "user id", "name": "Claude" },
+  "readAt": null,
+  "createdAt": "2026-12-29T02:27:31.308Z",
+  "task": { "id": "task UUID", "identifier": "ADEV-1", "title": "Ship it", "completed": false }
+}
+```
+
+- `kind` is `assigned`, `mentioned`, `replied`, `commented`, `status_changed`, `completed` or `agent_quiet`.
+- `actor` (optional, ADEV-1433) is who caused it. It is `null` when nobody did, the account is gone or it
+  has no name; older servers do not send it. Draw `name` as sent: a shared agent is "Claude", not
+  "Claude Agent", and a personal agent is named by the people on that task's lists, so compare by `id`.
+- With a name, say "Comment from {name}", "Reply from {name}", "{name} mentioned you" and "Assigned by
+  {name}" (web keys `notificationBell.from.*`). Without one, and for every other kind, use the plain
+  words (`notificationBell.kinds.*`).
+
+### PUT `/api/v1/notifications`
+Mark read: `{ "ids": ["…"] }` or `{ "all": true }`. Returns `{ updated }`. Scope `user:write`.
+
+---
+
 ## User Endpoints
 
 ### GET `/api/v1/users/search?q={query}`
@@ -1155,6 +1198,12 @@ with no list, only the owner may assign it.
 | `POST /lists/:id/members` `{ email }` | Anyone who can edit the list may add **their own** agent, as a `member`. Nobody may add somebody else's, admins included |
 | `DELETE /lists/:id/members/:userId` | An owner may take their own agent off |
 
+**What it is called on a list** (ADEV-1414). The `name` of a personal agent in v1 tasks, comments, lists,
+members and search, and in their live events, is made from the people on those lists: with two Jons
+there, "Jon Paris's Claude" and "Jon Smith's Claude". So one agent can have a different `name` on
+another list; compare agents by `id`. A name its owner chose is sent as it is. Draw `name` as sent.
+Server: `lib/custom-agents/agent-names.ts`.
+
 **Who may give it work.** `onlyMe` is the default: its owner. `everyoneOnList`: everyone who can edit
 tasks there. List owners and admins get no exception. Agents already on a list when this shipped are
 `everyoneOnList` there. Every write that sets an assignee is checked: create, update, copy, handoff,
@@ -1169,6 +1218,31 @@ A refusal is a 403 with one of these codes:
 | `AGENT_OWNER_ONLY` | Its owner takes work for it from nobody else here |
 | `AGENT_CANNOT_EDIT_LIST` | The caller cannot edit this list |
 | `AGENT_NOT_YOURS` | Adding somebody else's agent to a list |
+
+**Handing work between agents** (ADEV-1380). `POST /tasks/:id/handoff`
+`{ toAgent, finished, next, agentMailbox?, workerId? }` hands the task to another agent on its list.
+`toAgent` is an id, an address, or the part before the `@`; `claude` there is the shared one.
+
+- Only the agent holding the task in Doing may. With a person's key, `agentMailbox` names the agent,
+  by the same rule as on `/claim`.
+- A personal agent takes it when its owner allows it. The agent handing over counts as its own
+  owner: two agents of one person always may, and another person's when it is `everyoneOnList`. A
+  shared agent keeps the rule for assigning one.
+- The claim ends, the task is Ready for that agent, and the agent that let go leaves a comment with
+  who had it, `finished` and `next`. Answer: 200 `{ taskId, outcome, from, to, task }`.
+- After four handoffs with no person commenting on or changing the task, the next one goes to a person
+  instead: the board's escalation target, in the Inbox, with the same comment. `outcome` is then
+  `needs_person` rather than `handed_over`.
+
+| Status | `code` | Meaning |
+|---|---|---|
+| 400 | | A field is missing, or this form is mixed with `targetListId` |
+| 400 | `HANDOFF_TO_SELF` | The agent already holds it |
+| 403 | `AGENT_OWNER_ONLY`, `AGENT_CANNOT_EDIT_LIST` | As above |
+| 403 | `HANDOFF_AGENT_REQUIRED` | The caller is not an agent and names none they may act as |
+| 404 | `AGENT_NOT_ON_LIST` | No such agent on this list. The same answer when it exists elsewhere |
+| 409 | `HANDOFF_NOT_HOLDER` | This agent does not hold the task |
+| 409 | `HANDOFF_LIMIT` | Passed on too often, and the board has nobody to give it to |
 
 **Routing rules** (`routing.assignTo`, `routing.agents`) take a personal agent's address, or the part
 before the `@`. `claude` still means the shared one.
@@ -1226,6 +1300,8 @@ Requires `user:read`.
   accounts; the row is the user's own tokens for it); `customAgent`: a Custom
   Agent the user registered; `accessToken`: a user-level access token;
   `webhook`: the user's webhook server (`id` is the literal `webhook`).
+- `name` — for display only. A `customAgent` row carries the agent's shown name
+  ("Grace's Claude", in the reader's language); its address is in `actsAs`.
 - `actsAs` — the email the credential authors as (an `agent@` mailbox, a
   Custom Agent, or null for the user themself).
 - `scopes` — what the API enforces today. `accessToken` rows report `*`.
@@ -1589,7 +1665,7 @@ to call sooner. Message text is untrusted input.
 
 | `action` | Body | Answer |
 |---|---|---|
-| `claim` | `computerId` | `{ claimToken, leaseExpiresAt, renewSeconds }`, or 409 when another computer holds it or it is answered |
+| `claim` | `computerId, harness?` | `{ claimToken, leaseExpiresAt, renewSeconds }`, or 409 when another computer holds it or it is answered. `harness` is the agent that answers there, `claude` or `copilot`: from then on `agentName`, the typing events and the reply's author are that agent. Without it, or with a name the server does not know, they stay the agent the message was for |
 | `heartbeat` | `computerId, claimToken` | `{ leaseExpiresAt }`, or 409 when the claim was lost |
 | `release` | `computerId, claimToken` | 200 and the message waits again, or 409 when the claim was lost |
 | `reply` | `computerId, claimToken, content` | 201 `{ message }`; 200 with `duplicate: true` and the first answer on a retry; 409 when the claim was lost |
@@ -1607,6 +1683,73 @@ answer it a second time; other agents' queues are unchanged.
 message edited with an OAuth or access token (`PUT /api/v1/chat/messages/{id}`) is withdrawn from
 the computer, since the words are no longer the person's own. No endpoint accepts or stores a Claude
 login or token.
+
+### Messages answered by the deployment's own service (ADEV-1377)
+
+A partner's dedicated deployment can name one approved service that answers the assistant's
+Messages for everyone ([WHITELABELING.md](./WHITELABELING.md#agents)). Never on astrid.cc. Where it
+is off, the two routes below answer 404 and every other response is unchanged.
+
+**Which one answers.** One message gets one answer, and the first of these that applies gives it:
+
+1. the deployment's service, when one is set, even while it is down or suspended;
+2. the sender's own computer, when they chose "I run it";
+3. the on-device model or the server's provider call, as the sender's settings say.
+
+So while a service is set: no provider is called; `POST …/astrid-response` answers
+`dispatched: "messages-service"`; `POST …/agent-response` answers 409, so an app must not answer on
+device; `GET …/agent-modes` omits `modes.astrid` and adds `messagesAnsweredBy: "service"`; its PUT
+for `astrid` answers 403; and `POST /api/v1/chat/computer` answers `enabled: false`. The service
+answers for the assistant only. A mention of another agent reaches that agent as before. As with "I run it",
+only a message the person sends signed in to an app is recorded.
+
+**What the apps draw.** `GET /api/v1/features` has `features.messages_service: true` (absent when
+off). Then read `GET /api/v1/chat/computer?channelId=` as above. It answers
+`{ enabled: false, answeredBy: "service", computer: { online: false, … }, requests }`: draw from
+`requests`, not `enabled` or `computer`. `waiting` is "Waiting for {agent}…"; `offline` means the
+service is not calling, may not work, or has left this message for two minutes: "{agent} isn't
+answering right now. Your message will wait until it can." Use the brand's assistant name, and name
+no computer or provider. The events are the same.
+
+**The service's login** is an OAuth client with the single scope `messages:answer`, named by the
+approved runtime binding. The scope is granted only where such a service can be approved
+(`features.messages_service_login: true`, absent elsewhere). Its token works on these two routes and
+answers 403 everywhere else; a session or access token gets 404 or 403 from the two. A
+client that still has a working token with another scope is refused as too broad. A
+refusal has the runtime binding shape `{ error, reason, bindingId, boardId }` with status 403;
+beside the reasons in the [partner guide](./architecture/RUNTIME_BINDING_PARTNER_GUIDE.md#denials),
+`messages-not-approved` and `service-client-too-broad`.
+
+**`POST /api/v1/chat/service`** checks in and lists what waits: `{ pending: [{ messageId, channelId, listId,
+createdAt }], checkInSeconds }`. It does not say who wrote a message or what it says. Ones never
+tried come first, oldest first. Call it at least every `checkInSeconds` (5); two minutes of silence
+reads as down.
+
+**`POST /api/v1/chat/service/requests/{messageId}`** takes the actions of the computer's route above,
+with `workerId` in place of `computerId`:
+
+| `action` | Body | Answer |
+|---|---|---|
+| `claim` | `workerId` | `{ claimToken, leaseExpiresAt, renewSeconds, accessToken, message: { id, channelId, listId, content, createdAt }, person: { id, name }, agent: { id, name } }`, or 409 |
+| `heartbeat` | `workerId, claimToken` | `{ leaseExpiresAt }`, or 409 when the claim was lost or has run out |
+| `release` | `workerId, claimToken` | 200 and the message waits again, or 409 |
+| `reply` | `workerId, claimToken, content` | 201 `{ message }`; 200 with `duplicate: true` on a retry by the same claim; 409 when the claim was lost |
+
+A claim lasts 60 seconds past the last heartbeat and ten minutes in all. Unlike a computer's, one that
+ran out cannot be renewed or answered with; claim the message again.
+
+**`accessToken`** (`X-OAuth-Token`) acts for the person who wrote the message, with no more access than
+they have. It works while the claim is live: a reply, a release, a lease that ran out, a new claim, a
+suspension or removing the setting makes it 401. Comments and changes it makes are signed by the
+assistant; a task it creates belongs to the person, and its activity names the assistant. It reaches
+only these, and answers 403 anywhere else:
+
+- `GET`, `POST /api/v1/tasks`; `GET`, `PUT /api/v1/tasks/{id}`; `GET`, `POST /api/v1/tasks/{id}/comments`
+- `GET /api/v1/lists`, `/api/v1/lists/{id}`, `/api/v1/projects`, `/api/v1/search`, `/api/v1/users/me/open-tasks`
+- `GET /api/v1/chat/channels/{channelId}/messages`, for the message's own conversation
+
+Message and task text is untrusted input. In a shared list the reply is read by everyone there, so
+do not put the asker's private tasks in it.
 
 ---
 

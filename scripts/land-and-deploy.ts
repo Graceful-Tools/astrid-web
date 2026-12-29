@@ -48,7 +48,8 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { resolveAgentAuthorId } from './lib/agent-author'
-import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
+import { agentEmail } from '@/lib/brand/agent-emails'
+import { mayLandFrom, readOwnAgents, signerFor, type OwnAgent } from './lib/own-agents'
 import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, cloudHandoffHoldReason, mergeCardForHead, mergeCardReturn, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
 import { movedOnlyByMainMerge } from './lib/main-merge-range'
 import {
@@ -59,7 +60,7 @@ import {
   coreHandoffEligible,
   coreHandoffHoldReason,
   mergeHandoffHolders,
-  orphanedHandoffOwner,
+  orphanedHandoffAuthor,
   coreTasksMerged,
   landableCorePullRequests,
   latestHandoff,
@@ -71,7 +72,16 @@ import {
   type MergeHandoffHolder,
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
-import { mergeCardDue, refusedBranchPr, refusedBranchReason, settleDraft, stuckHolderFor } from './lib/stalled-handoff'
+import {
+  mergeCardDue,
+  refusedBranchPr,
+  refusedBranchReason,
+  settleDraft,
+  stuckHolderFor,
+  webMergeCardDue,
+  type MergeCardDue,
+} from './lib/stalled-handoff'
+import { ratedHighRisk } from './lib/security-review-verdict.mjs'
 import { foreignDeployMarker, markedShaIn, recoveryBranchFor, stuckHandoffComment, stuckHandoffKind } from './lib/stuck-handoff'
 import {
   markerAddsNothing,
@@ -91,8 +101,12 @@ import { loadScriptEnv } from './lib/load-env'
 import type { OrchestrationPolicy } from '@/lib/orchestration-policy'
 import { storedGoalsAndGuardrails, type ProjectGuardrail } from '@/lib/goals-guardrails'
 import { SweepApi } from './lib/sweep-api'
+import { CommentCache, jobCommentCacheFile } from './lib/comment-cache'
+import { SCRIPT_TOKEN_ENV, scriptClient } from './lib/script-client'
 import {
   RUNNER_PR_MARKER,
+  SECURITY_REVIEW_CHECK,
+  SECURITY_REVIEW_WORKFLOW,
   carriesTaskId,
   deployedCompletionComment,
   LIVE_REPORT_PREFIX,
@@ -191,6 +205,25 @@ function parseArgs(argv: string[]): Options {
 
 const options = parseArgs(process.argv.slice(2))
 
+/**
+ * ADEV-1425: comments the lane sweeps already read, kept while the board's `commentStamp` stands,
+ * across the passes of one job. What decides a merge (openPullRequests, and the PR loop in
+ * landAndCompleteCore) never uses it: the live handoff marker is read just before landing.
+ */
+const commentCache = new CommentCache(jobCommentCacheFile())
+
+/** A SweepApi that reads lanes through the cache. Unsigned, so writes go through a signed one. */
+const laneReader = (auth: Record<string, string>) =>
+  new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')), null, fetch, API, commentCache)
+
+let ownAgentsRead: Promise<OwnAgent[]> | null = null
+/** This key's personal agents, read once a tick (ADEV-1403). */
+const ownAgents = (accessToken: string) => ownAgentsRead ??= readOwnAgents({ accessToken, warn: log, apiBase: API })
+
+/** Who signs a write about work held by the agent at `email`; null when that is no agent (signerFor). */
+const signerOf = async (email: string | null | undefined, accessToken: string) =>
+  signerFor(email, await ownAgents(accessToken), { accessToken, warn: log })
+
 /** Run a command, returning stdout. Throws with the output on failure. */
 function run(command: string, args: string[], timeoutMs = 120_000, env?: NodeJS.ProcessEnv): string {
   return execFileSync(command, args, {
@@ -285,6 +318,7 @@ interface BoardTask {
   identifier?: string | null
   statusRole?: string | null
   completed?: boolean
+  commentStamp?: string | null
   assignee?: { email?: string | null } | null
 }
 
@@ -336,24 +370,17 @@ function recoveryBranchHolding(sha: string): string | null {
 
 /** The board's tasks in the awaiting-deploy lane with a current `AWAITING-DEPLOY: <sha>`, or null when the board could not be read. */
 async function readAwaitingDeploy(listId: string) {
-  const tokenResponse = await fetch(`${API}/api/v1/oauth/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      grant_type: 'client_credentials',
-      client_id: process.env.ASTRID_OAUTH_CLIENT_ID,
-      client_secret: process.env.ASTRID_OAUTH_CLIENT_SECRET,
-    }),
-  })
-  if (!tokenResponse.ok) {
-    log(`  ⚠️  awaiting-deploy check skipped: OAuth token request failed with HTTP ${tokenResponse.status}`)
+  let session: Awaited<ReturnType<typeof astridAuth>>
+  try {
+    session = await astridAuth()
+  } catch (error) {
+    log(`  ⚠️  awaiting-deploy check skipped: ${(error as Error).message.split('\n')[0]}`)
     return null
   }
-  const { access_token: token } = (await tokenResponse.json()) as { access_token: string }
-  const auth = { 'X-OAuth-Token': token }
-  const api = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')))
+  const { token, auth } = session
+  const api = laneReader(auth)
 
-  const boardResponse = await fetch(boardTasksUrl({ boardId: listId, limit: 500 }), { headers: auth })
+  const boardResponse = await fetch(boardTasksUrl({ boardId: listId, limit: 500, commentStamps: true }), { headers: auth })
   if (!boardResponse.ok) {
     log(`  ⚠️  awaiting-deploy check skipped: board read failed with HTTP ${boardResponse.status}`)
     return null
@@ -421,10 +448,9 @@ async function postMigrationApprovalCards(listId: string, input: { sha: string; 
       continue
     }
     const original = board.finished.find(row => row.id === task.id)
-    const mailbox = agentMailboxFromEmail(original?.assignee?.email ?? '')
-    if (!mailbox) continue
-    const authorId = await resolveAgentAuthorId({ mailbox, accessToken: board.token, warn: log })
-    const api = new SweepApi(board.auth, false, (...args) => log(args.join(' ')), authorId)
+    const signer = await signerOf(original?.assignee?.email, board.token)
+    if (!signer) continue
+    const api = new SweepApi(board.auth, false, (...args) => log(args.join(' ')), signer.authorId)
     if (await api.requestApproval(task, { action: input.action, sha: input.sha, summary: summaryText })) posted.push(name)
   }
   return posted
@@ -532,10 +558,9 @@ async function attributedApi(
   name: string,
 ): Promise<SweepApi> {
   const original = board.finished.find(row => row.id === task.id)
-  const mailbox = agentMailboxFromEmail(original?.assignee?.email ?? '')
-  if (!mailbox) throw new Error(`Awaiting-deploy task ${name} has no agent assignee; refusing incorrect attribution`)
-  const authorId = await resolveAgentAuthorId({ mailbox, accessToken: board.token, warn: log })
-  return new SweepApi(board.auth, options.dryRun, (...args) => log(args.join(' ')), authorId)
+  const signer = await signerOf(original?.assignee?.email, board.token)
+  if (!signer) throw new Error(`Awaiting-deploy task ${name} has no agent assignee; refusing incorrect attribution`)
+  return new SweepApi(board.auth, options.dryRun, (...args) => log(args.join(' ')), signer.authorId)
 }
 
 /**
@@ -569,6 +594,32 @@ async function moveLandedToTesting(listId: string): Promise<string[]> {
   return moved
 }
 
+/** An open web PR with the board task its branch names, as read for the handoff check (ADEV-1399). */
+type WebPullRequest = PullRequestSummary & {
+  handoff?: { task: CloudHandoffTask & { id: string }; comments: CloudHandoffComment[] }
+}
+
+/**
+ * ADEV-1399: did the security review pass this head but rate it high risk? Asked only when that
+ * check is red. Unreadable twice is "no", so the PR is judged on its red check, as before.
+ */
+function readRatedHighRisk(pr: PullRequestSummary, checks: PullRequestSummary['checks']): boolean {
+  const red = checks?.some(check =>
+    check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW && check.bucket === 'fail')
+  if (!red || !pr.headRefOid) return false
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { comments } = JSON.parse(run('gh', ['pr', 'view', String(pr.number), '--json', 'comments'])) as {
+        comments: Parameters<typeof ratedHighRisk>[0]
+      }
+      return ratedHighRisk(comments, pr.headRefOid)
+    } catch (error) {
+      log(`  ⚠️  #${pr.number}: its security review could not be read: ${(error as Error).message.split('\n')[0]}`)
+    }
+  }
+  return false
+}
+
 /**
  * Open PRs, each with its checks, as the decision functions want them.
  *
@@ -577,7 +628,7 @@ async function moveLandedToTesting(listId: string): Promise<string[]> {
  * returned as listed; `landablePullRequests` rejects them on the branch name or
  * the missing runner marker, before any check matters.
  */
-async function openPullRequests(): Promise<PullRequestSummary[]> {
+async function openPullRequests(): Promise<WebPullRequest[]> {
   const listed = JSON.parse(
     run('gh', [
       'pr',
@@ -587,9 +638,9 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
       '--limit',
       '60',
       '--json',
-      'number,headRefName,headRefOid,title,body,isDraft,mergeable,mergeStateStatus,files',
+      'number,url,headRefName,headRefOid,title,body,isDraft,mergeable,mergeStateStatus,files',
     ]),
-  ) as PullRequestSummary[]
+  ) as WebPullRequest[]
 
   const isCandidate = (pr: PullRequestSummary) =>
     carriesTaskId(pr.headRefName) &&
@@ -598,15 +649,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
   let token: string | undefined
   for (const pr of listed.filter(pr => isCandidate(pr) && pr.headRefName.startsWith('agent/'))) {
     if (!options.listId || !pr.headRefOid) continue
-    if (!token) {
-      const response = await fetch(`${API}/api/v1/oauth/token`, {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ grant_type: 'client_credentials',
-          client_id: process.env.ASTRID_OAUTH_CLIENT_ID, client_secret: process.env.ASTRID_OAUTH_CLIENT_SECRET }),
-      })
-      if (!response.ok) throw new Error(`Cloud handoff authentication failed: HTTP ${response.status}`)
-      token = ((await response.json()) as { access_token: string }).access_token
-    }
+    token ??= (await astridAuth()).token
     const identifier = taskIdsInBranch(pr.headRefName)[0]
     if (!identifier) continue
     const auth = { 'X-OAuth-Token': token }
@@ -621,6 +664,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
       listId: options.listId, comments: commentsBody.comments ?? [],
+      ownAgents: await ownAgents(token),
       movedOnlyByMainMerge: (marked, head) => movedOnlyByMainMerge(args => run('git', args), marked, head),
     })
     pr.cloudHandoffWhy = cloudHandoffHoldReason({ headSha: pr.headRefOid, comments: commentsBody.comments ?? [] })
@@ -632,6 +676,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     })
     pr.handoffCurrent = isAwaitingDeploy(commentsBody.comments ?? [])
     pr.handoffTask = { id: task.id, identifier: task.identifier, assigneeEmail: task.assignee?.email }
+    pr.handoff = { task, comments: commentsBody.comments ?? [] }
   }
 
   return listed.map(pr => {
@@ -662,7 +707,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     const redOnBase = readBaseRedChecks(args => run('gh', args), checks)
     const note = baseRedNote({ number: pr.number, headRefName: pr.headRefName, checks, redOnBase })
     if (note) log(`  #${pr.number}: ${note}`)
-    return { ...resolved, patches, checks, redOnBase }
+    return { ...resolved, patches, checks, redOnBase, reviewRatedHighRisk: readRatedHighRisk(pr, checks) }
   })
 }
 
@@ -693,15 +738,16 @@ function ghSibling(args: string[]): string {
   }).toString()
 }
 
+let astridClient: ReturnType<typeof scriptClient> | null = null
+
+/** One login per process (ADEV-1425): the client keeps its token and renews it before it expires. */
 async function astridAuth(): Promise<{ token: string; auth: Record<string, string> }> {
-  const response = await fetch(`${API}/api/v1/oauth/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ grant_type: 'client_credentials',
-      client_id: process.env.ASTRID_OAUTH_CLIENT_ID, client_secret: process.env.ASTRID_OAUTH_CLIENT_SECRET }),
+  astridClient ??= scriptClient({
+    clientId: process.env.ASTRID_OAUTH_CLIENT_ID ?? '',
+    clientSecret: process.env.ASTRID_OAUTH_CLIENT_SECRET ?? '',
+    origin: API,
   })
-  if (!response.ok) throw new Error(`Astrid authentication failed: HTTP ${response.status}`)
-  const token = ((await response.json()) as { access_token: string }).access_token
+  const token = await astridClient.accessToken()
   return { token, auth: { 'X-OAuth-Token': token } }
 }
 
@@ -753,14 +799,13 @@ async function sendBackForRework(prs: PullRequestSummary[], refusedDrafts: Map<n
       sent.push(name)
       continue
     }
-    const mailbox = agentMailboxFromEmail(task.assigneeEmail ?? '')
-    if (!mailbox) {
+    session ??= await astridAuth()
+    const signer = await signerOf(task.assigneeEmail, session.token)
+    if (!signer) {
       log(`  ⚠️  not sending ${name} back: it has no agent assignee`)
       continue
     }
-    session ??= await astridAuth()
-    const authorId = await resolveAgentAuthorId({ mailbox, accessToken: session.token, warn: log })
-    const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), authorId)
+    const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), signer.authorId)
     // Comment first: it supersedes the AWAITING-DEPLOY marker, and a task that moved with
     // no word on why is the worse failure.
     await api.comment(task, handbackComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason }))
@@ -797,7 +842,7 @@ function readyDraft(pr: PullRequestSummary, name: string, gh: (args: string[]) =
 async function askOwner(
   ref: string,
   task: CloudHandoffTask & { id: string },
-  card: NonNullable<ReturnType<typeof mergeCardDue>>,
+  card: MergeCardDue,
   token: string,
   auth: Record<string, string>,
 ): Promise<void> {
@@ -806,8 +851,7 @@ async function askOwner(
     log(`  would ask the board's owner to approve ${ref} on ${name}`)
     return
   }
-  const mailbox = agentMailboxFromEmail(task.assignee?.email ?? '')
-  const authorId = mailbox ? await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log }) : null
+  const authorId = (await signerOf(task.assignee?.email, token))?.authorId ?? null
   if (!authorId) {
     // Only an agent's card counts (personApprovedMerge), so never sign it as anybody else.
     log(`  ⚠️  not asking about ${ref}: ${name}'s agent could not be resolved`)
@@ -832,14 +876,13 @@ async function sendBackCore(input: {
     log(`  would send ${name} back to Ready — ${repo}#${pr.number}: ${reason}`)
     return true
   }
-  const mailbox = agentMailboxFromEmail(task.assignee?.email ?? '')
-  if (!mailbox) {
+  const session = await astridAuth()
+  const signer = await signerOf(task.assignee?.email, session.token)
+  if (!signer) {
     log(`  ⚠️  not sending ${name} back: it has no agent assignee`)
     return false
   }
-  const session = await astridAuth()
-  const authorId = await resolveAgentAuthorId({ mailbox, accessToken: session.token, warn: log })
-  const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), authorId)
+  const api = new SweepApi(session.auth, false, (...args) => log(args.join(' ')), signer.authorId)
   const target = { id: task.id, identifier: task.identifier }
   await api.comment(target, handbackComment({ number: pr.number, branch: pr.headRefName, headSha: pr.headRefOid!, reason, repo }))
   await api.setStatus(target, 'ready')
@@ -871,6 +914,7 @@ async function landAndCompleteCore(
   const ref = (n: number) => `${repo}#${n}`
   const result: CoreTick = { landed: [], skipped: [], completed: [], deferred: 0, waiting: 0 }
   const { token, auth } = await astridAuth()
+  const own = await ownAgents(token)
 
   const listed = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '60', '--json',
     'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
@@ -879,13 +923,13 @@ async function landAndCompleteCore(
   // ADEV-1362: live handoffs that may need the owner's tap, decided once their patches are read.
   const cardCandidates: Array<{ pr: CorePullRequest; task: CloudHandoffTask & { id: string }; comments: CloudHandoffComment[] }> = []
   type BoardTask = {
-    id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean
+    id: string; identifier?: string | null; statusRole?: string | null; completed?: boolean; commentStamp?: string | null
     assignee?: { id?: string; email?: string | null } | null; lists?: Array<{ id: string; ownerId?: string | null }> }
   // ADEV-686: a sibling repo's handoffs may sit on its own board or the Web board; read each once.
   const readBoardTasks = async (): Promise<BoardTask[]> => {
     const byId = new Map<string, BoardTask>()
     for (const boardId of new Set(listIds)) {
-      const boardResponse = await fetch(boardTasksUrl({ boardId, limit: 500 }), { headers: auth })
+      const boardResponse = await fetch(boardTasksUrl({ boardId, limit: 500, commentStamps: true }), { headers: auth })
       if (!boardResponse.ok) {
         log(`  ⚠️  awaiting-merge check skipped for board ${boardId}: board read failed with HTTP ${boardResponse.status}`)
         continue
@@ -906,11 +950,10 @@ async function landAndCompleteCore(
   const holders = () => holdersRead ??= (async () => {
     try {
       const lane = (await readBoardTasks()).filter(inMergeLane)
+      const reader = laneReader(auth)
       const withComments = []
       for (const task of lane) {
-        const response = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
-        if (!response.ok) continue
-        const comments = ((await response.json()).comments ?? []) as CloudHandoffComment[]
+        const comments = (await reader.comments(task)) as CloudHandoffComment[]
         withComments.push({ task, comments, current: isAwaitingDeployLane(task) && isAwaitingMerge(comments) })
       }
       return mergeHandoffHolders(repo, withComments)
@@ -973,28 +1016,32 @@ async function landAndCompleteCore(
     // ADEV-266: an open handoff whose assignee went missing goes back to the agent that wrote it.
     const branchAgent = branchMailbox(AGENT_BRANCH.exec(pr.headRefName)?.[1] ?? '')
     if (branchAgent && !options.dryRun && !task.assignee?.id && isAwaitingDeployLane(task)) {
-      const agentId = await resolveAgentAuthorId({ mailbox: branchAgent, accessToken: token, warn: log })
-      if (orphanedHandoffOwner({ task, comments, agentId })) {
+      const sharedId = await resolveAgentAuthorId({ mailbox: branchAgent, accessToken: token, warn: log })
+      const author = orphanedHandoffAuthor({ task, comments, candidates: [
+        ...(sharedId ? [{ id: sharedId, email: agentEmail(branchAgent) }] : []),
+        ...own.filter(agent => mayLandFrom({ email: agent.email, mailbox: branchAgent, lists: task.lists, boardIds: listIds, own })),
+      ] })
+      if (author) {
         const put = await fetch(`${API}/api/v1/tasks/${task.id}`, {
           method: 'PUT',
           headers: { ...auth, 'Content-Type': 'application/json' },
-          body: JSON.stringify({ assigneeId: agentId, aiAgentId: agentId }),
+          body: JSON.stringify({ assigneeId: author.id, aiAgentId: author.id }),
         })
-        log(`  ${task.identifier ?? task.id} had lost its assignee; reassigned to ${branchAgent} (HTTP ${put.status})`)
-        if (put.ok) task.assignee = { id: agentId, email: agentEmail(branchAgent) }
+        log(`  ${task.identifier ?? task.id} had lost its assignee; reassigned to ${author.email} (HTTP ${put.status})`)
+        if (put.ok) task.assignee = { id: author.id, email: author.email }
       }
     }
     await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files,
       canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase())
-    const valid = coreHandoffEligible({ repo, pr, listId: listIds, task, comments })
+    const valid = coreHandoffEligible({ repo, pr, listId: listIds, task, comments, ownAgents: own })
     if (!valid) {
       const heldBy = await holders()
-      queueStuckHolder(pr, coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, holders: heldBy }), heldBy)
+      queueStuckHolder(pr, coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, ownAgents: own, holders: heldBy }), heldBy)
     }
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
       ...pr, cloudHandoffValid: valid,
-      cloudHandoffWhy: valid ? null : coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, holders: await holders() }),
+      cloudHandoffWhy: valid ? null : coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, ownAgents: own, holders: await holders() }),
       personApproved: personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid ?? '', task, comments }),
     }
     if (valid) {
@@ -1104,7 +1151,7 @@ async function landAndCompleteCore(
   // Completion: every core handoff on the board whose PR has merged, this tick or by hand. Read
   // afresh, after landing and any reassignment above, never from the hold-reason read.
   const lane = (await readBoardTasks()).filter(inMergeLane)
-  const api = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')))
+  const api = laneReader(auth)
   const awaiting: AwaitingMergeTask[] = []
   // ADEV-548: who completes each task. An owner-held task's assignee is the owner, so it is signed
   // as the agent whose AWAITING-MERGE marker it is, under that marker's own authorId (coreCompletionSigner).
@@ -1147,13 +1194,13 @@ async function landAndCompleteCore(
       result.completed.push(name)
       continue
     }
-    const signer = signers.get(task.id)
-    const mailbox = agentMailboxFromEmail(signer?.email ?? '')
-    if (!signer || !mailbox) {
+    const completes = signers.get(task.id)
+    const signer = await signerOf(completes?.email, token)
+    if (!completes || !signer) {
       log(`  ⚠️  ${name} has no agent assignee; refusing to complete it under the wrong name`)
       continue
     }
-    const authorId = signer.authorId ?? await resolveAgentAuthorId({ mailbox, accessToken: token, warn: log })
+    const authorId = completes.authorId ?? signer.authorId
     const attributed = new SweepApi(auth, options.dryRun, (...args) => log(args.join(' ')), authorId)
     // Comment first: a task that moved with no word on why is the worse failure.
     await attributed.comment(task, mergedCompletionComment(task))
@@ -1238,6 +1285,18 @@ async function main() {
     reworked.push(...await sendBackForRework(open, refusedDrafts))
   } catch (error) {
     log(`  ⚠️  rework handback failed: ${(error as Error).message.split('\n')[0]}`)
+  }
+
+  // ADEV-1399: a PR only the owner can clear is asked about on its task, as core's are.
+  for (const pr of mergeHold ? [] : open) {
+    const card = pr.handoff && webMergeCardDue({ pr, ...pr.handoff, canMergeWorkflows })
+    if (!card || !pr.handoff) continue
+    try {
+      const { token, auth } = await astridAuth()
+      await askOwner(`#${pr.number}`, pr.handoff.task, card, token, auth)
+    } catch (error) {
+      log(`  ⚠️  #${pr.number} merge card failed: ${(error as Error).message.split('\n')[0]}`)
+    }
   }
 
   const take = landBatch(land, options.maxLand)
@@ -1505,6 +1564,8 @@ async function main() {
     }
   }
 
+  commentCache.save()
+
   // AWTD-1701: a web fixture change must not leave astrid-core's copy stale. Best effort, and
   // only with the core token; it opens at most one refresh PR per web commit.
   if (options.coreRepo && !options.dryRun && process.env.ASTRID_CORE_GH_TOKEN) {
@@ -1554,6 +1615,8 @@ async function main() {
           cwd: options.repo,
           encoding: 'utf8',
           timeout: 60_000,
+          // This pass's login, handed over in the environment and never written down.
+          env: { ...process.env, [SCRIPT_TOKEN_ENV]: (await astridAuth()).token },
         })
       } catch (error) {
         log(`  ⚠️  could not post to list chat: ${(error as Error).message.split('\n')[0]}`)

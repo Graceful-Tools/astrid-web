@@ -14,7 +14,19 @@
     "cannot_edit_list": "You can't change tasks in this list",
     "only_owner": "Only {owner} can give work to this agent",
     "only_owner_no_name": "Only its owner can give work to this agent",
-    "not_your_agent": "You can only add your own agent"
+    "not_your_agent": "You can only add your own agent",
+    "work_from": {
+      "title": "Who can give it work",
+      "only_me": "Only me",
+      "everyone_on_list": "Everyone on this list"
+    },
+    "setup": {
+      "mine": "Just mine",
+      "mine_hint": "Named after you. Only you give it work, unless you open it to a list.",
+      "shared": "Shared {agent}",
+      "shared_hint": "One {agent} for everyone, as {address}.",
+      "add_to_list": "To use it on a list, add it in that list's settings, under Members."
+    }
   },
   "navigation": {
     "myTasks": "My Tasks",
@@ -2162,6 +2174,7 @@
       "auto": "Auto",
       "priority": "Priority",
       "date": "Date",
+      "createdDate": "Created date",
       "who": "Who",
       "completed": "Done First",
       "incomplete": "To-do First",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "Repeating filter",
       "listFilter": "List filter",
       "alsoInList": "Also in {name}",
+      "alsoInUnavailable": "Also in a list you can't see",
       "favorite": "Favorite"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "Your computer looks offline. I'll answer when it's back.",
       "choice": "Who answers Messages",
       "serverNote": "Replies in seconds. Uses your API key.",
-      "ownNote": "Replies take longer, and only while your computer is on. Uses your own Claude plan.",
-      "stepInstall": "On your computer, install Claude Code and sign in to it with your own plan.",
+      "whichAgent": "Which agent",
+      "agentNote": "Replies take longer, and only while your computer is on. Uses your own {agent} plan.",
+      "installAgent": "On your computer, install {agent} and sign in to it with your own plan.",
+      "installCopilot": "On your computer, install GitHub's command line (gh). Then run gh auth login and sign in with the account that has Copilot.",
       "stepRun": "Create credentials, then run this command on that computer and paste them when it asks.",
       "modelNote": "Uses Claude Opus. To use another model, add --model sonnet to the end of the command.",
       "stepTest": "Check that your computer is connected.",
       "connected": "Connected. Your computer answers Messages.",
       "notSeen": "Your computer hasn't checked in. Make sure the command is running, then test again."
+    },
+    "messagesService": {
+      "waiting": "Waiting for {agent}…",
+      "offline": "{agent} isn't answering right now. Your message will wait until it can.",
+      "note": "Your organization runs {agent} here for everyone, so there's nothing to set up."
     },
     "inputPlaceholder": "Message list...",
     "empty": "No messages yet",
@@ -2979,6 +3000,12 @@
       "commented": "Commented",
       "statusChanged": "Status changed",
       "agentQuiet": "Agent went quiet"
+    },
+    "from": {
+      "assigned": "Assigned by {name}",
+      "mentioned": "{name} mentioned you",
+      "replied": "Reply from {name}",
+      "commented": "Comment from {name}"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "Credential reference",
         "billingAccountRef": "Payer reference"
       },
+      "answersMessages": "Answers Messages for everyone",
+      "answersMessagesHint": "It acts for each person who writes, one message at a time. Boards can stay empty.",
       "commaHint": "Separate several with commas. References are IDs of records kept elsewhere, never a secret."
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "Create comments",
     "comments_delete": "Delete comments",
     "chat_read": "Read chat messages",
+    "messages_answer": "Answer Messages for everyone, as the approved service",
     "chat_write": "Send chat messages",
     "user_read": "Read user profile and settings",
     "user_write": "Update user settings",

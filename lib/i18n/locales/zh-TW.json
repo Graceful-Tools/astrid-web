@@ -14,7 +14,19 @@
     "cannot_edit_list": "你無法更改此清單中的任務",
     "only_owner": "只有 {owner} 可以指派工作給此代理",
     "only_owner_no_name": "只有擁有者可以指派工作給此代理",
-    "not_your_agent": "你只能新增自己的代理"
+    "not_your_agent": "你只能新增自己的代理",
+    "work_from": {
+      "title": "誰可以指派工作給它",
+      "only_me": "僅自己",
+      "everyone_on_list": "此清單中的所有人"
+    },
+    "setup": {
+      "mine": "僅供我用",
+      "mine_hint": "以你的名字命名。除非你向某個清單開放，否則只有你能指派工作給它。",
+      "shared": "共用的 {agent}",
+      "shared_hint": "所有人共用一個 {agent}，身分為 {address}。",
+      "add_to_list": "要在清單中使用它，請在該清單設定的「成員」中新增。"
+    }
   },
   "navigation": {
     "myTasks": "我的任務",
@@ -2162,6 +2174,7 @@
       "auto": "自動",
       "priority": "優先順序",
       "date": "日期",
+      "createdDate": "建立日期",
       "who": "負責人",
       "completed": "完成優先",
       "incomplete": "待辦優先",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "重複篩選",
       "listFilter": "列表篩選",
       "alsoInList": "同時在 {name} 中",
+      "alsoInUnavailable": "同時在你無法查看的清單中",
       "favorite": "收藏"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "你的電腦似乎已離線。等它恢復後我會回覆。",
       "choice": "由誰回覆訊息",
       "serverNote": "幾秒內回覆。使用你的 API 金鑰。",
-      "ownNote": "回覆需要較長時間，且僅在你的電腦開機時可用。使用你自己的 Claude 訂閱。",
-      "stepInstall": "在你的電腦上安裝 Claude Code，並用你自己的訂閱登入。",
+      "whichAgent": "使用哪個代理",
+      "agentNote": "回覆需要較長時間，且僅在你的電腦開機時可用。使用你自己的 {agent} 訂閱。",
+      "installAgent": "在你的電腦上安裝 {agent}，並用你自己的訂閱登入。",
+      "installCopilot": "在你的電腦上安裝 GitHub 命令列工具 (gh)。然後執行 gh auth login，並用擁有 Copilot 的帳號登入。",
       "stepRun": "建立憑證，然後在那台電腦上執行此指令，並在提示時貼上。",
       "modelNote": "使用 Claude Opus。若要使用其他模型，請在指令結尾加上 --model sonnet。",
       "stepTest": "檢查你的電腦是否已連線。",
       "connected": "已連線。你的電腦會回覆訊息。",
       "notSeen": "你的電腦尚未回應。請確認指令正在執行，然後再次測試。"
+    },
+    "messagesService": {
+      "waiting": "正在等待 {agent}…",
+      "offline": "{agent} 目前無法回覆。你的訊息會一直等候，直到可以回覆。",
+      "note": "你的組織在這裡為所有人執行 {agent}，你不需要進行任何設定。"
     },
     "inputPlaceholder": "傳訊息給列表...",
     "empty": "尚無訊息",
@@ -2979,6 +3000,12 @@
       "commented": "已留言",
       "statusChanged": "狀態已變更",
       "agentQuiet": "代理已無回應"
+    },
+    "from": {
+      "assigned": "由{name}指派",
+      "mentioned": "{name}提及了你",
+      "replied": "{name}的回覆",
+      "commented": "{name}的留言"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "憑證參照",
         "billingAccountRef": "付款方參照"
       },
+      "answersMessages": "為所有人回覆訊息",
+      "answersMessagesHint": "代表每位傳訊息的人行事，每次處理一則訊息。看板可以留空。",
       "commaHint": "多個值請以逗號分隔。參照是存放在別處的紀錄 ID，絕不是密鑰。"
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "發表留言",
     "comments_delete": "刪除留言",
     "chat_read": "讀取聊天訊息",
+    "messages_answer": "以獲准服務的身分，為所有人回覆訊息",
     "chat_write": "傳送聊天訊息",
     "user_read": "讀取使用者個人資料與設定",
     "user_write": "更新使用者設定",

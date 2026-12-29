@@ -157,12 +157,12 @@ describe('the project header is the list header (ADEV-832)', () => {
     expect(api.apiPut).toHaveBeenCalledWith('/api/v1/projects/p1/board-rows', { viewMode: 'list' })
   })
 
-  it('Sort & Filters offers List as a sort, first, and saves the sort picked (ADEV-832)', async () => {
+  it('Sort & Filters offers List as a sort, after Auto as core orders it, and saves the sort picked (ADEV-832, ADEV-1450)', async () => {
     renderBoard()
     await openSortAndFilters()
     const sortRow = await screen.findByTestId('project-sort-by-row')
     const values = optionValues(sortRow)
-    expect(values[0]).toBe('list')
+    expect(values.slice(0, 2)).toEqual(['auto', 'list'])
     expect(values).toContain('priority')
     expect(values).not.toContain('policy')
     fireEvent.change(within(sortRow).getByRole('combobox'), { target: { value: 'priority' } })
@@ -173,7 +173,9 @@ describe('the project header is the list header (ADEV-832)', () => {
     renderBoard()
     await openSortAndFilters()
     const filterRow = await screen.findByTestId('project-in-lists-row')
-    expect(optionValues(filterRow)).toEqual(['dont_filter', 'list:web', 'list:ios'])
+    // The list's own any/none values too, as on iOS (ADEV-1442); never a list outside the project.
+    // The lists by name, as core orders them (ADEV-1450).
+    expect(optionValues(filterRow)).toEqual(['dont_filter', 'in_list', 'not_in_list', 'list:ios', 'list:web'])
     expect(screen.queryByTestId('list-sort-filters-on')).toBeNull()
     fireEvent.change(within(filterRow).getByRole('combobox'), { target: { value: 'list:ios' } })
     expect(api.apiPut).toHaveBeenCalledWith('/api/v1/projects/p1/board-rows', { filterInLists: 'list:ios' })

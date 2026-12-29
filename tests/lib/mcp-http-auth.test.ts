@@ -110,7 +110,7 @@ describe('AITD-447 hosted credential validation', () => {
       userId: user.id, clientId: 'fixture-client', scopes: ['tasks:read'], user, agentUser: null,
     })
     await expect(validateMCPAuthContext({ accessToken: 'astrid_fixture_valid' })).resolves.toBeUndefined()
-    expect(validateAccessToken).toHaveBeenCalledWith('astrid_fixture_valid')
+    expect(vi.mocked(validateAccessToken).mock.calls[0][0]).toBe('astrid_fixture_valid')
   })
 
   it('accepts a valid legacy MCP bearer through the existing validator', async () => {

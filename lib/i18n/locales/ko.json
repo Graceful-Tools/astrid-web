@@ -14,7 +14,19 @@
     "cannot_edit_list": "이 목록의 작업을 변경할 수 없습니다",
     "only_owner": "이 에이전트에게 작업을 맡길 수 있는 사람: {owner}",
     "only_owner_no_name": "소유자만 이 에이전트에게 작업을 맡길 수 있습니다",
-    "not_your_agent": "내 에이전트만 추가할 수 있습니다"
+    "not_your_agent": "내 에이전트만 추가할 수 있습니다",
+    "work_from": {
+      "title": "작업을 맡길 수 있는 사람",
+      "only_me": "나만",
+      "everyone_on_list": "이 목록의 모든 사람"
+    },
+    "setup": {
+      "mine": "나만 사용",
+      "mine_hint": "내 이름이 붙습니다. 목록에 공개하지 않는 한 나만 작업을 맡길 수 있습니다.",
+      "shared": "공유 {agent}",
+      "shared_hint": "모두가 함께 쓰는 {agent}({address})입니다.",
+      "add_to_list": "목록에서 사용하려면 해당 목록 설정의 멤버에서 추가하세요."
+    }
   },
   "navigation": {
     "myTasks": "내 작업",
@@ -2162,6 +2174,7 @@
       "auto": "자동",
       "priority": "우선순위",
       "date": "날짜",
+      "createdDate": "생성일",
       "who": "담당자",
       "completed": "완료 먼저",
       "incomplete": "할 일 먼저",
@@ -2321,6 +2334,7 @@
       "repeatingFilter": "반복 필터",
       "listFilter": "목록 필터",
       "alsoInList": "{name}에도 포함",
+      "alsoInUnavailable": "볼 수 없는 목록에도 포함",
       "favorite": "즐겨찾기"
     },
     "fixed": {
@@ -2944,13 +2958,20 @@
       "offline": "컴퓨터가 오프라인인 것 같습니다. 다시 연결되면 답변하겠습니다.",
       "choice": "메시지에 답하는 주체",
       "serverNote": "몇 초 안에 답합니다. 내 API 키를 사용합니다.",
-      "ownNote": "답변이 더 오래 걸리며 컴퓨터가 켜져 있을 때만 옵니다. 내 Claude 요금제를 사용합니다.",
-      "stepInstall": "컴퓨터에 Claude Code를 설치하고 내 요금제로 로그인하세요.",
+      "whichAgent": "사용할 에이전트",
+      "agentNote": "답변이 더 오래 걸리며 컴퓨터가 켜져 있을 때만 옵니다. 내 {agent} 요금제를 사용합니다.",
+      "installAgent": "컴퓨터에 {agent}을(를) 설치하고 내 요금제로 로그인하세요.",
+      "installCopilot": "컴퓨터에 GitHub 명령줄 도구(gh)를 설치하세요. 그런 다음 gh auth login 명령을 실행하고 Copilot을 사용할 수 있는 계정으로 로그인하세요.",
       "stepRun": "자격 증명을 만든 다음 그 컴퓨터에서 이 명령을 실행하고, 요청하면 붙여넣으세요.",
       "modelNote": "Claude Opus를 사용합니다. 다른 모델을 사용하려면 명령 끝에 --model sonnet 옵션을 추가하세요.",
       "stepTest": "컴퓨터가 연결되었는지 확인하세요.",
       "connected": "연결되었습니다. 내 컴퓨터가 메시지에 답합니다.",
       "notSeen": "컴퓨터의 응답이 없습니다. 명령이 실행 중인지 확인한 다음 다시 테스트하세요."
+    },
+    "messagesService": {
+      "waiting": "{agent}의 답변을 기다리는 중…",
+      "offline": "지금은 {agent}의 답변을 받을 수 없습니다. 답변할 수 있을 때까지 메시지가 대기합니다.",
+      "note": "조직에서 모두를 위해 {agent} 서비스를 운영하므로 설정할 것이 없습니다."
     },
     "inputPlaceholder": "목록에 메시지 보내기...",
     "empty": "아직 메시지가 없습니다",
@@ -2979,6 +3000,12 @@
       "commented": "댓글",
       "statusChanged": "상태 변경됨",
       "agentQuiet": "에이전트가 응답하지 않습니다"
+    },
+    "from": {
+      "assigned": "{name}님이 할당했습니다",
+      "mentioned": "{name}님이 회원님을 멘션했습니다",
+      "replied": "{name}님의 답글",
+      "commented": "{name}님의 댓글"
     }
   },
   "admin": {
@@ -3033,6 +3060,8 @@
         "credentialRef": "자격 증명 참조",
         "billingAccountRef": "결제자 참조"
       },
+      "answersMessages": "모두의 메시지에 답변",
+      "answersMessagesHint": "메시지를 보낸 사람을 대신해 한 번에 한 메시지씩 처리합니다. 보드는 비워 두어도 됩니다.",
       "commaHint": "여러 개는 쉼표로 구분하세요. 참조는 다른 곳에 보관된 기록의 ID이며 비밀 값이 아닙니다."
     }
   },
@@ -3115,6 +3144,7 @@
     "comments_write": "댓글 작성",
     "comments_delete": "댓글 삭제",
     "chat_read": "채팅 메시지 읽기",
+    "messages_answer": "승인된 서비스로서 모두의 메시지에 답변",
     "chat_write": "채팅 메시지 보내기",
     "user_read": "사용자 프로필 및 설정 읽기",
     "user_write": "사용자 설정 수정",

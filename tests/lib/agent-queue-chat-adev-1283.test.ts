@@ -6,12 +6,15 @@
  * the query's own `where`, so the assertion is on who is left waiting.
  */
 
-import { describe, it, expect, beforeEach } from 'vitest'
+import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { mockPrisma } from '@/tests/setup'
 import { isMessageInChannel } from '@/lib/chat-access'
 import { REPLY_RULE_SINCE, unansweredChatMessages } from '@/lib/agent-queue-chat'
 
-interface Row { id: string; authorId: string; content: string; createdAt: Date; replyToId?: string; ownComputer?: boolean }
+const service = vi.hoisted(() => ({ id: null as string | null }))
+vi.mock('@/lib/messages-service-setting', () => ({ messagesServiceBindingId: () => service.id }))
+
+interface Row { id: string; authorId: string; content: string; createdAt: Date; replyToId?: string; ownComputer?: boolean; forService?: boolean }
 
 const AGENTS = ['agent-claude', 'agent-copilot']
 const after = (minutes: number) => new Date(REPLY_RULE_SINCE.getTime() + minutes * 60_000)
@@ -30,7 +33,7 @@ function matches(row: Row, where: Record<string, any>): boolean {
       case 'createdAt': return test.gt ? row.createdAt > test.gt : row.createdAt >= test.gte
       case 'replies': return !rows.some(r => r.replyToId === row.id && matches(r, test.none))
       case 'OR': return test.some((t: Record<string, any>) => matches(row, t))
-      case 'computerRequest': return test === null && !row.ownComputer
+      case 'computerRequest': return test === null ? !row.ownComputer && !row.forService : test.forService && !!row.forService
       case 'AND': return test.every((t: Record<string, any>) => matches(row, t))
       default: throw new Error(`unsupported where: ${key}`)
     }
@@ -39,6 +42,7 @@ function matches(row: Row, where: Record<string, any>): boolean {
 
 beforeEach(() => {
   rows = []
+  service.id = null
   const query = ({ where }: { where: Record<string, any> }) => rows
     .filter(row => matches(row, where))
     .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
@@ -57,6 +61,22 @@ describe("a message the sender's own computer answers (ADEV-1285)", () => {
     rows = [{ ...question, ownComputer: true }, { ...question, id: 'q2' }]
     expect(await waiting()).toEqual(['q2'])
     expect(await waiting('copilot')).toEqual(['q2', 'q'])
+  })
+})
+
+describe('a message the approved service answers (ADEV-1377)', () => {
+  it("leaves the assistant's queue only: the service answers for nobody else", async () => {
+    rows = [{ ...question, forService: true }]
+    expect(await waiting('astrid')).toEqual([])
+    expect(await waiting('claude')).toEqual(['q'])
+  })
+
+  it("keeps even an unrecorded message out of the assistant's queue while a service is set", async () => {
+    rows = [question]
+    expect(await waiting('astrid')).toEqual(['q'])
+    service.id = 'binding-1'
+    expect(await waiting('astrid')).toEqual([])
+    expect(await waiting('claude')).toEqual(['q'])
   })
 })
 

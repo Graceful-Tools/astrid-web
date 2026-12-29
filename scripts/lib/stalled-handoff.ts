@@ -20,7 +20,14 @@ import {
   type CloudHandoffTask,
 } from './cloud-handoff'
 import { landableCorePullRequests, type CorePullRequest, type MergeHandoffHolder } from './core-handoff'
-import { SECURITY_REVIEW_CHECK, carriesTaskId, protectedPathHold, sensitivePaths } from './land-and-deploy'
+import {
+  SECURITY_REVIEW_CHECK,
+  carriesTaskId,
+  landablePullRequests,
+  protectedPathHold,
+  sensitivePaths,
+  type PullRequestSummary,
+} from './land-and-deploy'
 import type { PullRequestHead } from './marker-landing'
 import { stuckHandoffKind } from './stuck-handoff'
 
@@ -111,6 +118,12 @@ export function refusedBranchReason(branch: string, identifier: string): string 
     `an agent branch is agent/<agent>/${identifier}-…`
 }
 
+/** What the ship bot owes the board's owner: the card to post (null when it is up) and the handover. */
+export interface MergeCardDue {
+  comment: string | null
+  handover: ReturnType<typeof mergeCardHandover>
+}
+
 /**
  * A core or sibling-repo PR that everything but a person has cleared: post the merge card and hand
  * the task to the board's owner. "Everything but a person" is asked of the landing rule itself: held
@@ -126,27 +139,70 @@ export function mergeCardDue(input: {
   comments: CloudHandoffComment[]
   /** Whether the ship job's lander token may merge workflow files in this repo. */
   canMergeWorkflows: boolean
-}): { comment: string | null; handover: ReturnType<typeof mergeCardHandover> } | null {
-  const { repo, task, comments, current, canMergeWorkflows } = input
+}): MergeCardDue | null {
+  const { repo, pr } = input
+  return cardDue({
+    ...input,
+    lands: candidate => landableCorePullRequests([candidate], { canMergeWorkflows: true }).land.length > 0,
+    link: `[${repo}#${pr.number}](https://github.com/${repo}/pull/${pr.number})`,
+    hold: () => {
+      const paths = sensitivePaths(pr.files)
+      return protectedPathHold(pr.files, pr.patches) ??
+        `changes ${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ', …' : ''}, and ${repo} runs no ${SECURITY_REVIEW_CHECK} to vouch for it`
+    },
+  })
+}
+
+/**
+ * ADEV-1399: the same for a web PR. The bot writes the card itself only when the security review
+ * passed the change and rated it high risk; a review that failed it goes back to the agent
+ * (`reworkReason`). Where the agent already posted a card, for any hold, only the handover is owed.
+ * A `.github/` change with no card is the landing sweep's to read first (ADEV-325).
+ */
+export function webMergeCardDue(input: {
+  pr: PullRequestSummary
+  task: CloudHandoffTask
+  comments: CloudHandoffComment[]
+  canMergeWorkflows: boolean
+}): MergeCardDue | null {
+  const { pr } = input
+  if (!pr.reviewRatedHighRisk && !pr.mergeCardForHead) return null
+  return cardDue({
+    ...input,
+    current: pr.handoffCurrent === true,
+    lands: candidate => landablePullRequests([candidate], { canMergeWorkflows: true }).land.length > 0,
+    link: pr.url ? `[PR #${pr.number}](${pr.url})` : `PR #${pr.number}`,
+    hold: () => `the ${SECURITY_REVIEW_CHECK} check passed the change but rated it high risk. Its findings are in a comment on the PR`,
+  })
+}
+
+/** The shared decision. The repos differ only in their landing rule and in how the hold is worded. */
+function cardDue<T extends PullRequestSummary>(input: {
+  pr: T
+  current: boolean
+  task: CloudHandoffTask
+  comments: CloudHandoffComment[]
+  canMergeWorkflows: boolean
+  /** The repo's own landing rule. */
+  lands: (pr: T) => boolean
+  link: string
+  hold: () => string
+}): MergeCardDue | null {
+  const { task, comments, current, canMergeWorkflows } = input
   const headSha = input.pr.headRefOid
   if (input.pr.cloudHandoffValid !== true || !current || input.pr.personApproved || !headSha) return null
 
   const unmergeable = !canMergeWorkflows && changesWorkflowFiles(input.pr.files).length > 0
   // GitHub answers BLOCKED to a token that may not merge workflow files; the checks still count.
   const pr = unmergeable && input.pr.mergeStateStatus === 'BLOCKED' ? { ...input.pr, mergeStateStatus: 'CLEAN' } : input.pr
-  const lands = (personApproved: boolean) =>
-    landableCorePullRequests([{ ...pr, personApproved }], { canMergeWorkflows: true }).land.length > 0
-  if (lands(false) || !lands(true)) return null
+  if (input.lands({ ...pr, personApproved: false }) || !input.lands({ ...pr, personApproved: true })) return null
 
   const handover = mergeCardHandover(task)
   if (mergeCardForHead({ prNumber: pr.number, headSha, task, comments })) {
     return handover && !answered(comments, pr.number, headSha) ? { comment: null, handover } : null
   }
-  const paths = sensitivePaths(pr.files)
-  const hold = protectedPathHold(pr.files, pr.patches) ??
-    `changes ${paths.slice(0, 3).join(', ')}${paths.length > 3 ? ', …' : ''}, and ${repo} runs no ${SECURITY_REVIEW_CHECK} to vouch for it`
   const why = [
-    `[${repo}#${pr.number}](https://github.com/${repo}/pull/${pr.number}) is finished and green, but it needs a person: ${hold}.`,
+    `${input.link} is finished, and nothing else holds it, but it needs a person: ${input.hold()}.`,
     unmergeable
       ? `The ship bot cannot merge workflow files in this run, so if it stays open after your answer, merge it on GitHub.`
       : 'Option 1 lets the ship bot merge it at this commit.',

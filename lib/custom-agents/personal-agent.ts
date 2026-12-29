@@ -14,17 +14,12 @@ import { AIAgentConfigSchema, parseUserAIConfig } from '@/lib/ai/user-config-sch
 import { coreRulesDoor } from '@/lib/core-rules/agent-connections'
 import { coreAccessListFor } from '@/lib/core-rules/list-permissions-decider'
 import { PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
+import { isAgentKind, type AgentKind } from '@/lib/custom-agents/agent-kinds'
 import { prisma } from '@/lib/prisma'
 
 export const PERSONAL_AGENT_TYPE = 'openclaw_worker'
 
-export const AGENT_KINDS = ['claude', 'copilot', 'codex', 'gemini', 'muse', 'custom'] as const
-export type AgentKind = (typeof AGENT_KINDS)[number]
-export const isAgentKind = (value: unknown): value is AgentKind => AGENT_KINDS.includes(value as AgentKind)
-
-export const WORK_FROM = ['onlyMe', 'everyoneOnList'] as const
-export type WorkFrom = (typeof WORK_FROM)[number]
-export const isWorkFrom = (value: unknown): value is WorkFrom => WORK_FROM.includes(value as WorkFrom)
+export { AGENT_KINDS, WORK_FROM, isAgentKind, isWorkFrom, type AgentKind, type WorkFrom } from '@/lib/custom-agents/agent-kinds'
 
 export interface AgentPerson { id: string; name?: string | null; email?: string | null }
 
@@ -135,8 +130,15 @@ export function loadAgentLists(listIds: readonly string[]) {
   return prisma.taskList.findMany({ where: { id: { in: [...listIds] } }, select: AGENT_LIST_SELECT })
 }
 
+/** As much of a list as says who is on it. */
+export interface PeopleList {
+  ownerId: string
+  owner: AgentPerson | null
+  listMembers: Array<{ user: (AgentPerson & { isAIAgent?: boolean | null }) | null }>
+}
+
 /** The people on a list, for a name that has to be told apart from theirs. */
-export function peopleOn(list: AgentList): AgentPerson[] {
+export function peopleOn(list: PeopleList): AgentPerson[] {
   const members = list.listMembers.flatMap(member => (member.user && !member.user.isAIAgent ? [member.user] : []))
   return [...(list.owner ? [list.owner] : []), ...members.filter(member => member.id !== list.ownerId)]
     .map(({ id, name, email }) => ({ id, name, email }))
@@ -166,7 +168,8 @@ export function personalAgentName(agent: PersonalAgentRow, people: AgentPerson[]
   return ask<AgentName>('personalAgentName', { agent: coreAgent(agent), people }) ?? { chosen: agent.name ?? undefined }
 }
 
-type AgentStrings = Record<string, string>
+/** The patterns; the screens' own words sit beside them in nested groups. */
+type AgentStrings = Record<string, string | object>
 
 /** Core's key (`agents.personal.only_owner`) in a language, with its arguments. */
 export async function agentPhrase(
@@ -179,10 +182,11 @@ export async function agentPhrase(
   const { loadMessages, renderLocale } = await import('@/lib/i18n/user-locale')
   const messages = await loadMessages(renderLocale(locale))
   const pattern = (messages.personalAgents as AgentStrings)[key]
-  return pattern?.replace(/\{(owner|agent)\}/g, (_match, name: 'owner' | 'agent') => phrase[name] ?? '') ?? null
+  if (typeof pattern !== 'string') return null
+  return pattern.replace(/\{(owner|agent)\}/g, (_match, name: 'owner' | 'agent') => phrase[name] ?? '')
 }
 
-/** The agent's name as text, for `User.name`, which every client already draws. */
+/** The agent's name as text, for `User.name`. On a list, agent-names.ts tells it from the others there. */
 export async function agentDisplayName(agent: PersonalAgentRow, locale?: string | null): Promise<string> {
   const name = personalAgentName(agent)
   return name.chosen ?? (await agentPhrase(name, locale)) ?? agent.name ?? agent.email
