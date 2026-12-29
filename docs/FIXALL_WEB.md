@@ -178,8 +178,18 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   It leaves unassigned work to the existing Claude worker. Its default manual
   dry-run neither claims nor triggers. See [activation and remaining boundaries](./AGENT_FLEET.md#cloud-activation-checklist):
   setup/MCP configuration and an authorized live smoke test remain required.
+- **PRs are tested together before any of them merges** (ADEV-1502, `scripts/lib/ship-batch.ts`).
+  The ship bot merges `main` plus up to 4 landable PRs onto a `ship-batch/…` branch and starts
+  `predeploy.yml` (standard) and `e2e-tests.yml` on it. Green: it lands exactly those heads, each only
+  while `main` is still the tree that was tested, and deploys once. Red, after one rerun for flakes:
+  it tests the shorter combinations side by side, lands the longest green one, and sends back only the
+  PR that broke the next. If `main` is red by itself, nobody is sent back and the list chat says so.
+  A lone PR that already contains `main` skips this, because its own checks ran on that tree. Not
+  covered: a PR that changes `.github/workflows/` lands alone, because the job's token may not push
+  one; and `fixall:land-reviewed` lands the PR it names at once, which is also the way out if the
+  batch check itself breaks. Never delete or push a `ship-batch/` branch by hand.
 - **Deterministic shipping is separately opt-in.** `agent-ship.yml` runs
-  `land-and-deploy.ts` with at most one eligible PR per tick. It does not run a
+  `land-and-deploy.ts` with one tested batch per tick. It does not run a
   harness or hold production secrets; the production workflow retains its own
   merged-source quality and migration gates. Drafts/held handoffs stay held,
   cloud eligibility is revalidated against Astrid, merge commits preserve

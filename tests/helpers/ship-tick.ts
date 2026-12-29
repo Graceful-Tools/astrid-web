@@ -19,6 +19,8 @@ export const OTHER = 'feedface'.padEnd(40, '0')
 /** The head of the second PR in the same tick (`withReadyNeighbour`). */
 const NEIGHBOUR_HEAD = 'c0ffee11'.padEnd(40, '0')
 const MERGE_COMMIT = 'beefcafe'.padEnd(40, '0')
+/** The merges a ship batch tests (ADEV-1502). */
+const BATCH_COMMIT = 'ba7c4000'.padEnd(40, '0')
 
 const OWNER = 'owner-1'
 const AGENT = 'agent-1'
@@ -67,6 +69,10 @@ export interface ShipCase {
   commentsStatus?: number
   /** A second PR, #8, is listed after this one and is ready to land. */
   withReadyNeighbour?: boolean
+  /** `main` moved after the branch was cut, so its checks did not run on what would land. */
+  behindMain?: boolean
+  /** Git cannot list the ship batch's branches. */
+  batchBranchesUnreadable?: boolean
   /** Pending migrations on the merged main, name to SQL. */
   migrations?: Record<string, string>
 }
@@ -152,6 +158,11 @@ export async function shipTick(
     const asked = (row: Record<string, unknown>) =>
       Object.fromEntries(Object.entries(row).filter(([key]) => flag('--json').split(',').includes(key)))
     const ours = (args.includes('--repo') ? flag('--repo') : REPOS.web) === repo
+    if (command.startsWith('run list') && args.includes('--branch')) return '[]'
+    if (command.startsWith('workflow run')) {
+      did.push(`started ${args[2]} on ${flag('--ref')}`)
+      return ''
+    }
     if (command.startsWith('pr list')) {
       return JSON.stringify(ours ? prs.filter(row => (row.state === 'OPEN') === (flag('--state') === 'open')).map(asked) : [])
     }
@@ -205,8 +216,20 @@ export async function shipTick(
     const command = args.join(' ')
     // `init` and `update-ref` are the temporary copy of a sibling repository (ADEV-1482).
     if (/^(fetch|cat-file|branch -r|init --quiet --bare|update-ref)/.test(command)) return ''
+    // The ship batch's branches (ADEV-1502): none yet, and a push of one is something done.
+    if (command.startsWith('ls-remote')) {
+      if (given.batchBranchesUnreadable) throw failsWith('could not read from remote')
+      return ''
+    }
+    if (command.includes(' commit-tree ')) return BATCH_COMMIT
+    if (command.startsWith('push')) {
+      did.push(`pushed ${args[args.length - 1].replace(/^.*refs\/heads\//, '')}`)
+      return ''
+    }
     if (command.startsWith('merge-base --is-ancestor')) {
       const [, , commit, tip] = args
+      // Both branches already hold today's main, so their own checks ran on what lands (ADEV-1502).
+      if (commit === MERGE_COMMIT && (tip === HEAD || tip === NEIGHBOUR_HEAD) && !given.behindMain) return ''
       if (commit === NEIGHBOUR_HEAD && tip === 'origin/main' && neighbour.state === 'MERGED') return ''
       const inHead = HEAD.startsWith(commit) || (given.headIsMainMergeOfMarked === true && commit === marked)
       if (tip === 'origin/main' ? commit === 'main-tip' || (pr.state === 'MERGED' && inHead) : tip === HEAD && inHead) return ''
