@@ -86,7 +86,7 @@ describe('the suites walk those lists on every device (ADEV-1466)', () => {
     const projects = config.default.projects ?? []
     for (const [name] of config.SURFACE_MATRIX_DEVICES) {
       const match = projects.find(project => project.name === name)?.testMatch as RegExp
-      expect(suites.filter(suite => !match.test(join(ROOT, 'e2e', suite))), `not run by ${name}`).toEqual([])
+      expect(suites.filter(suite => !match.test(`/e2e/${suite}`)), `not run by ${name}`).toEqual([])
     }
   })
 })
