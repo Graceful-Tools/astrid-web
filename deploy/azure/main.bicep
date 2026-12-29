@@ -32,10 +32,10 @@ param name string
 
 param location string = resourceGroup().location
 
-@description('The app image: one built with this brand (--build-arg BRAND=<brand>), e.g. myregistry.azurecr.io/tasks:1.4.0. AZURE.md, "Images".')
+@description('The app image: one built with this brand (--build-arg BRAND=<brand>), e.g. myregistry.azurecr.io/tasks:1.5.0. AZURE.md, "Images".')
 param appImage string
 
-@description('The migrator image of the SAME release: e.g. ghcr.io/graceful-tools/astrid-web:1.4.0-migrator. Brand-independent.')
+@description('The migrator image of the SAME release: e.g. ghcr.io/graceful-tools/astrid-web:1.5.0-migrator. Brand-independent.')
 param migratorImage string
 
 @description('Registry login server for private images, e.g. myregistry.azurecr.io. Empty for public images.')

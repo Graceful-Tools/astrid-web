@@ -276,9 +276,9 @@ release is a pair of images:
 | `ghcr.io/graceful-tools/astrid-web:<version>` | The app (also runs the cron runner) |
 | `ghcr.io/graceful-tools/astrid-web:<version>-migrator` | `prisma migrate deploy`, run before the app |
 
-`<version>` is a semver release such as `1.4.0`. Each image carries an SBOM and a
+`<version>` is a semver release such as `1.5.0`. Each image carries an SBOM and a
 provenance attestation (`docker buildx imagetools inspect <image> --format '{{json .SBOM}}'`).
-From the first release after 1.4.0, both images are multi-arch manifests for **linux/amd64 and linux/arm64** (Apple Silicon, Graviton and Ampere VMs, Raspberry Pi-class hosts), so `docker pull` picks the right one, and each platform carries its own SBOM and provenance (ADEV-125). 1.3.0 and 1.4.0 are linux/amd64 only. `:edge` is the latest build of `main`, published only when someone runs the workflow by
+From 1.5.0, both images are multi-arch manifests for **linux/amd64 and linux/arm64** (Apple Silicon, Graviton and Ampere VMs, Raspberry Pi-class hosts), so `docker pull` picks the right one, and each platform carries its own SBOM and provenance (ADEV-125). 1.3.0 and 1.4.0 are linux/amd64 only. `:edge` is the latest build of `main`, published only when someone runs the workflow by
 hand. Do not run it in production.
 
 The published images are built with **Astrid's default brand**, and they take any brand at
@@ -289,7 +289,7 @@ To run a published release instead of building, set the image in `deploy/self-ho
 
 ```bash
 IMAGE=ghcr.io/graceful-tools/astrid-web
-IMAGE_TAG=1.4.0
+IMAGE_TAG=1.5.0
 ```
 
 Then pull and start without `--build`:
@@ -301,7 +301,7 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build
 
 ### Releases
 
-Releases are semver tags (`v1.4.0`) cut by hand from `main`, with `CHANGELOG.md` as the
+Releases are semver tags (`v1.5.0`) cut by hand from `main`, with `CHANGELOG.md` as the
 release notes. A tag triggers the workflow. The workflow then pulls the pair it just
 published and runs the smoke test against it, with nothing built locally. A major version
 means the upgrade needs something beyond the steps below, and the changelog says what.
@@ -390,7 +390,7 @@ universal links are in [WHITELABELING.md](../WHITELABELING.md), *Native apps, pe
 
 - **Only one SSO provider (OIDC) per deployment.** Per-organisation SSO is a partner build:
   WHITELABELING §3.
-- **Images are published for linux/amd64 and, from the release after 1.4.0, linux/arm64.** CI (`self-host.yml`) boots and
+- **Images are published for linux/amd64 and, from 1.5.0, linux/arm64.** CI (`self-host.yml`) boots and
   smoke-tests amd64 only. A release checks that both platforms are in the manifest; arm64
   is built natively but not booted.
 - **Default-locale paths do not redirect-loop in the image.** A standalone `next start`
