@@ -1,7 +1,7 @@
 "use client"
 
-import { useEffect, Suspense } from "react"
-import { useRouter, useSearchParams } from "next/navigation"
+import { Suspense } from "react"
+import { useSearchParams } from "next/navigation"
 import { AuthenticatedApp } from "@/components/authenticated-app"
 
 // App shell skeleton — large enough to be the LCP element instead of small text
@@ -31,22 +31,7 @@ function AppSkeleton() {
 }
 
 function PageContent() {
-  const router = useRouter()
   const searchParams = useSearchParams()
-
-  useEffect(() => {
-    // Check for return URL after authentication
-    const checkReturnTo = searchParams?.get('checkReturnTo')
-    if (checkReturnTo) {
-      const returnTo = sessionStorage.getItem('returnTo')
-      if (returnTo) {
-        sessionStorage.removeItem('returnTo')
-        router.replace(returnTo)
-      } else {
-        router.replace('/')
-      }
-    }
-  }, [searchParams, router])
 
   // Extract task ID from search params for My Tasks view
   const taskId = searchParams?.get('task')

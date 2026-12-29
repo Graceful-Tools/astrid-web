@@ -10,6 +10,7 @@ import { useSession } from "next-auth/react"
 import { AuthenticatedApp } from "@/components/authenticated-app"
 import { LoadingScreen } from "@/components/loading-screen"
 import { createLogger } from '@/lib/logger'
+import { signInHrefForCurrentPage } from '@/lib/sign-in-href'
 import { useTranslations } from '@/lib/i18n/client'
 
 const log = createLogger('[locale].list.[id].page.tsx')
@@ -72,9 +73,7 @@ export default function ListPage() {
     if (status === "authenticated") {
       fetchList()
     } else if (status === "unauthenticated") {
-      // Store the intended destination and redirect to signin without callback
-      sessionStorage.setItem('returnTo', window.location.href)
-      router.replace('/auth/signin')
+      router.replace(signInHrefForCurrentPage())
     }
   }, [session, listId, status, router])
 

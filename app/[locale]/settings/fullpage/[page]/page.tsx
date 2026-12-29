@@ -10,6 +10,7 @@ import { ArrowLeft } from "lucide-react"
 import { SettingsPageContent, SETTINGS_PAGE_TITLES } from "@/components/Settings/settings-pages"
 import { scrollShellClassName } from "@/components/scroll-shell"
 import { useTranslations } from "@/lib/i18n/client"
+import { signInHrefForCurrentPage } from "@/lib/sign-in-href"
 
 /**
  * The header title of each page, as an i18n key. SETTINGS_PAGE_TITLES holds the
@@ -43,7 +44,7 @@ export default function SettingsFullPage() {
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.push("/auth/signin")
+      router.push(signInHrefForCurrentPage())
     }
   }, [status, router])
 
