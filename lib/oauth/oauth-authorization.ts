@@ -1,3 +1,4 @@
+import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { supportsGrantType, validateRedirectUri } from './oauth-client-manager'
 import {
@@ -8,6 +9,8 @@ import {
 } from './oauth-scopes'
 import { generateAuthorizationCode } from './oauth-token-manager'
 import { resolveConsentAgentMailbox, type ConsentAgentMailbox } from './agent-consent'
+
+const log = createLogger('oauth.oauth-authorization')
 
 export class OAuthAuthorizationError extends Error {
   public readonly code: string
@@ -57,6 +60,40 @@ export interface AuthorizationContext {
 
 function normalizeScopeString(scopes: OAuthScope[]): string {
   return formatScopeString(scopes)
+}
+
+/** A SHA-256 digest in unpadded base64url is always exactly 43 characters. */
+const S256_CHALLENGE = /^[A-Za-z0-9_-]{43}$/
+
+/**
+ * Some MCP clients may send an S256 challenge and leave the method out (ADEV-1462).
+ * RFC 7636 reads that as `plain`, which we never accept, so S256 is assumed
+ * instead. This grants nothing: the code exchange hashes the verifier, so a
+ * client that really meant `plain` is refused there. An explicit method is
+ * returned untouched for the caller to judge.
+ */
+function effectiveChallengeMethod(challenge?: string, method?: string): string | undefined {
+  return !method && challenge && S256_CHALLENGE.test(challenge) ? 'S256' : method
+}
+
+/**
+ * Record why PKCE was refused. Never the challenge, state or code. The method is
+ * caller-supplied, so a value too long to be a method name is not written out:
+ * it may be a challenge in the wrong field.
+ */
+function logPkceRefusal(method: string | undefined, clientName: string, redirectUri: string) {
+  let codeChallengeMethod = method || '(missing)'
+  if (codeChallengeMethod.length > 16) {
+    codeChallengeMethod = `(${codeChallengeMethod.length} characters)`
+  }
+  log.warn(
+    {
+      codeChallengeMethod,
+      clientName,
+      redirectHost: URL.canParse(redirectUri) ? new URL(redirectUri).host : '(unparseable)',
+    },
+    'Refused an OAuth authorization request over its PKCE parameters',
+  )
 }
 
 export async function validateAuthorizationRequest(
@@ -127,7 +164,9 @@ export async function validateAuthorizationRequest(
   }
 
   const isPublicClient = clientRecord.tokenEndpointAuthMethod === 'none'
-  if (codeChallenge && codeChallengeMethod !== 'S256') {
+  const challengeMethod = effectiveChallengeMethod(codeChallenge, codeChallengeMethod)
+  if (codeChallenge && challengeMethod !== 'S256') {
+    logPkceRefusal(codeChallengeMethod, clientRecord.name, redirectUri)
     throw new OAuthAuthorizationError(
       'invalid_request',
       'Only code_challenge_method=S256 is supported',
@@ -136,9 +175,10 @@ export async function validateAuthorizationRequest(
   if (
     isPublicClient &&
     (!codeChallenge ||
-      codeChallengeMethod !== 'S256' ||
+      challengeMethod !== 'S256' ||
       !/^[A-Za-z0-9_-]{43,128}$/.test(codeChallenge))
   ) {
+    logPkceRefusal(codeChallengeMethod, clientRecord.name, redirectUri)
     throw new OAuthAuthorizationError(
       'invalid_request',
       'Public OAuth clients require an S256 PKCE code challenge',
