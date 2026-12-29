@@ -68,7 +68,7 @@ The organization is billed.
 3. The organization must allow Copilot requests from GitHub App installations. If it does not,
    GitHub answers 403 and says so.
 4. In `messages.env`, set `AGENT=copilot`, `GITHUB_APP_ID`, `GITHUB_APP_INSTALLATION_ID` and
-   `GITHUB_APP_PRIVATE_KEY_BASE64` (`base64 -w0 private-key.pem`).
+   `GITHUB_APP_PRIVATE_KEY_BASE64` (`base64 < private-key.pem | tr -d '\n'`).
 
 **Do not use one person's GitHub token.** GitHub's terms say that a login may not be shared by
 several people, and every answer would count against that person's seat. The service has no
@@ -104,6 +104,8 @@ const createAgent: CreateAgent = env => ({
 
 export default createAgent
 ```
+
+Its settings go in `messages.env`. Rebuild with `docker compose up -d --build --no-deps messages`.
 
 [`src/agents/tasks.ts`](./src/agents/tasks.ts) is the smallest complete one. An agent that uses a
 language model can take its wording from [`src/instructions.ts`](./src/instructions.ts). To
