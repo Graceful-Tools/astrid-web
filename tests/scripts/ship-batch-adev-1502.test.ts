@@ -9,7 +9,7 @@ import { shipTick } from '../helpers/ship-tick'
 interface FakeRun { databaseId: number; workflowName: string; branch: string; sha: string; status: string; conclusion: string | null; attempt: number }
 
 /**
- * Real git, with a bare repository as GitHub's. Only the checks are pretend: `verdict` reads the
+ * Real git, with a bare repository as GitHub's. Only the checks are pretend: `ciAnswer` reads the
  * files of the commit under test, as the real ones do.
  */
 describe('ADEV-1502: PRs are tested together before any of them merges', () => {
@@ -17,7 +17,7 @@ describe('ADEV-1502: PRs are tested together before any of them merges', () => {
   let work: string
   let runs: FakeRun[]
   let said: string[]
-  let verdict: (files: string[], run: FakeRun) => 'success' | 'failure' | 'cancelled'
+  let ciAnswer: (files: string[], run: FakeRun) => 'success' | 'failure' | 'cancelled'
 
   const git = (args: string[], cwd = work) => execFileSync('git', args, {
     cwd, encoding: 'utf8', stdio: 'pipe',
@@ -54,7 +54,7 @@ describe('ADEV-1502: PRs are tested together before any of them merges', () => {
   const ciFinishes = () => {
     for (const run of runs.filter(row => row.status !== 'completed')) {
       const files = git(['ls-tree', '-r', '--name-only', run.sha]).trim().split('\n')
-      Object.assign(run, { status: 'completed', conclusion: verdict(files, run) })
+      Object.assign(run, { status: 'completed', conclusion: ciAnswer(files, run) })
     }
   }
 
@@ -98,7 +98,7 @@ describe('ADEV-1502: PRs are tested together before any of them merges', () => {
     git(['checkout', '-q', '-B', 'main'])
     runs = []
     said = []
-    verdict = () => 'success'
+    ciAnswer = () => 'success'
     writeFileSync(join(work, 'base.txt'), 'base')
     git(['add', '-A'])
     git(['commit', '-q', '-m', 'base'])
@@ -108,7 +108,7 @@ describe('ADEV-1502: PRs are tested together before any of them merges', () => {
 
   it('replays #1675 with #1676: green apart, red together, caught before merging, and the others land', () => {
     const prs = [pr(1674, 'a.txt'), pr(1675, 'recorded-answer.test'), pr(1676, 'new-answer.ts'), pr(1677, 'b.txt')]
-    verdict = files => (files.includes('recorded-answer.test') && files.includes('new-answer.ts') ? 'failure' : 'success')
+    ciAnswer = files => (files.includes('recorded-answer.test') && files.includes('new-answer.ts') ? 'failure' : 'success')
 
     const plan = settle(prs)
     expect(numbers(plan)).toEqual([1674, 1675])
@@ -141,7 +141,7 @@ describe('ADEV-1502: PRs are tested together before any of them merges', () => {
   it('finds a PR that alone breaks a main it was not tested on', () => {
     const prs = [pr(1, 'a.txt'), pr(2, 'b.txt')]
     mainMoves()
-    verdict = files => (files.includes('a.txt') && files.includes('elsewhere.txt') ? 'failure' : 'success')
+    ciAnswer = files => (files.includes('a.txt') && files.includes('elsewhere.txt') ? 'failure' : 'success')
     const plan = settle(prs)
     expect(numbers(plan)).toEqual([])
     expect(plan.blamed?.pr.number).toBe(1)
@@ -159,25 +159,25 @@ describe('ADEV-1502: PRs are tested together before any of them merges', () => {
 
   it('blames nobody for a flake', () => {
     const prs = [pr(1, 'a.txt'), pr(2, 'b.txt')]
-    verdict = (_files, run) => (run.attempt === 1 ? 'failure' : 'success')
+    ciAnswer = (_files, run) => (run.attempt === 1 ? 'failure' : 'success')
     expect(numbers(settle(prs))).toEqual([1, 2])
   })
 
   it('blames nobody for a check that never ran', () => {
     const prs = [pr(1, 'a.txt'), pr(2, 'b.txt')]
-    verdict = () => 'cancelled'
+    ciAnswer = () => 'cancelled'
     pass(prs)
     ciFinishes()
     pass(prs)
     ciFinishes()
     expect(pass(prs)).toMatchObject({ land: [], blamed: null, waiting: true })
-    verdict = () => 'success'
+    ciAnswer = () => 'success'
     expect(numbers(settle(prs))).toEqual([1, 2])
   })
 
   it('blames nobody when main is red by itself, says so once, and still lands the PR that fixes it', () => {
     const prs = [pr(1, 'a.txt'), pr(2, 'b.txt')]
-    verdict = files => (files.includes('fix.txt') ? 'success' : 'failure')
+    ciAnswer = files => (files.includes('fix.txt') ? 'success' : 'failure')
     const plan = settle(prs)
     expect(plan).toMatchObject({ land: [], blamed: null, waiting: false })
     expect(plan.news).toContain('is red by itself')
