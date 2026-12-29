@@ -55,7 +55,7 @@ function ask(copilot: ReturnType<typeof fakeCopilot>, extra: Partial<ChatAsk> = 
     resume: null,
     model: 'auto',
     permissions: {},
-    person: { name: 'Ana', timeZone: 'UTC', now: new Date('2026-12-28T12:00:00Z') },
+    person: { name: 'Ana', timeZone: 'UTC', now: new Date() },
     cwd: store.workspace,
     astrid: { origin: 'https://astrid.test', token: 'token-1' },
     ...extra,
