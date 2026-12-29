@@ -155,6 +155,8 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   current marker naming exactly that PR and head, Doing or Testing, this board, base `main`,
   green checks, a merge commit pinned to the head). Then it completes every task whose PR is
   merged at its recorded head, a PR a person merged included, and comments the merge sha.
+  A clean merge of `main` pushed after the marker keeps the handoff, as on web; the bot proves it
+  in a temporary bare fetch of the repository, and a merge with a hand edit does not count (ADEV-1482).
   A live core handoff whose PR is `CONFLICTING`, or whose required checks finished red, goes
   back to Ready under the same rework comment as a web PR (ADEV-741); a job cancelled
   less than 30 minutes ago is not red yet, since core's `rerun-unacquired.yml` may re-run it (ADEV-1345). To stop core PRs colliding in

@@ -203,7 +203,8 @@ export async function shipTick(
 
   const git = (args: string[]): string => {
     const command = args.join(' ')
-    if (/^(fetch|cat-file|branch -r)/.test(command)) return ''
+    // `init` and `update-ref` are the temporary copy of a sibling repository (ADEV-1482).
+    if (/^(fetch|cat-file|branch -r|init --quiet --bare|update-ref)/.test(command)) return ''
     if (command.startsWith('merge-base --is-ancestor')) {
       const [, , commit, tip] = args
       if (commit === NEIGHBOUR_HEAD && tip === 'origin/main' && neighbour.state === 'MERGED') return ''
