@@ -126,11 +126,13 @@ Astrid, and only the person who set the computer up can reach it. The computer r
 connection because a scheduled loop cannot hear a message arrive. It asks Claude Code for Opus
 unless the person set another model with `--model`, which `--install` keeps (ADEV-1365). A model
 their plan does not include is said in the reply, with how to change it, never replaced
-silently. `--harness` names the agent, and `--install` keeps it (ADEV-1366). **Only `claude` is
-offered.** Copilot, Codex and Muse each need an adapter and proof, with the real program, that by
-default they use Astrid's tools and nothing else: no files, no commands, none of the person's own
-tools, settings or hooks. Until then the command refuses them, and the setup steps name Claude Code
-and ask no "which agent" question. Endpoints: [API_CONTRACT.md](../API_CONTRACT.md).
+silently. `--harness` names the agent, and `--install` keeps it (ADEV-1366). **`claude`, the
+default, and `copilot` are offered** (ADEV-1391). GitHub Copilot answers with Astrid's tools only and
+takes no `--folder`; Copilot chooses its model unless the person does. The reply and "… is working"
+name the agent that answered. Codex and Muse each still need an adapter and proof, with the real
+program, that by default they use Astrid's tools and nothing else: no files, no commands, none of
+the person's own tools, settings or hooks. Until then the command refuses them. The setup steps name
+Claude Code and ask no "which agent" question. Endpoints: [API_CONTRACT.md](../API_CONTRACT.md).
 
 **How a tool hears about work** is a setting on the connection, not a second connection:
 on a schedule, instantly over a live link the tool opens, or instantly at a URL the user

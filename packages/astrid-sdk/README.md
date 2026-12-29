@@ -174,30 +174,39 @@ Prints `{ mode, queued, attention, snapshot }` as JSON.
 ```bash
 astrid-agent chat --install                                  # Mac, Windows: start now and at every sign-in
 astrid-agent chat --install --model sonnet                   # the same, with another model
+astrid-agent chat --install --harness copilot                # the same, with GitHub Copilot
 astrid-agent chat --status | --uninstall
-astrid-agent chat [--harness claude] [--model <name>] [--folder <path> [--allow-commands]]   # run in this window
+astrid-agent chat [--harness claude|copilot] [--model <name>] [--folder <path> [--allow-commands]]   # run in this window
 ```
 
-Answers your Astrid Messages with the Claude Code on this computer, when "I run it"
-is chosen for Messages. You install Claude Code and sign in to it yourself; this
-command never sees, asks for or stores that sign-in. Needs Node 20.3 or later.
+Answers your Astrid Messages with the Claude Code or GitHub Copilot on this computer, when
+"I run it" is chosen for Messages. You sign in to that agent yourself; this command never
+sees, asks for or stores that sign-in. Needs Node 20.3 or later.
 
 - **The key.** The first time, it asks for an Astrid client ID and secret and keeps
   them in a file only you can read. The variables above work too.
 - **When it answers.** At once over a live connection, or within 45 seconds without
   one. Messages sent while the computer was off are answered when it is back.
 - **One reply per message**, also after a crash or with two computers.
-- **It remembers.** Each conversation has its own Claude Code session. If that cannot
+- **It remembers.** Each conversation has its own session with the agent. If that cannot
   be resumed, a new one starts.
-- **The agent.** `--harness` names it, with the names `run` uses. Only `claude` answers Messages
-  so far, and it is the default. `--install` keeps the agent and its model until you change them
-  or `--uninstall`. Each agent has its own default model and its own conversations, so a model
-  chosen for one is never passed to another.
-  - `copilot`, `codex` and `muse` are refused here, although `run` takes the first two. An agent is
-    added once the real program is shown to use Astrid's tools and nothing else by default. The
-    flags the task loops use allow far more than a chat may.
+- **The agent.** `--harness` names it, with the names `run` uses: `claude`, the default, or
+  `copilot`. `--install` keeps the agent and its model until you change them or `--uninstall`.
+  Each agent has its own default model and its own conversations, so a model chosen for one is
+  never passed to another. The reply and "… is working" name the agent that answered.
+  - `codex` and `muse` are refused here, although `run` takes the first. An agent is added once
+    the real program is shown to use Astrid's tools and nothing else by default. The flags the
+    task loops use allow far more than a chat may.
   - To add one, write an adapter for the interface in `src/chat-harness.ts`.
-- **The model.** Opus, unless you choose another with `--model`: a Claude Code alias such as
+- **GitHub Copilot.** You need a Copilot plan. Nothing else has to be installed: this package
+  brings Copilot's own program with it.
+  - Sign in with GitHub's command line, `gh auth login`. Copilot finds that sign-in by itself. A
+    sign-in made only with `copilot login` may not be found, because Copilot does not open the
+    system's password store when it is limited this way.
+  - It gets Astrid's tools and nothing else: no files, no commands, no web pages, and none of your
+    own Copilot instructions, hooks or MCP servers. `--folder` and `--allow-commands` are refused.
+  - The model is `auto`, which lets Copilot choose, unless you name one your plan includes.
+- **Claude Code's model.** Opus, unless you choose another with `--model`: a Claude Code alias such as
   `opus` or `sonnet`, which follows new versions, or a full model name. Opus reasons better;
   Sonnet is usually quicker and uses less of your plan's limit. The model in your own Claude
   Code settings is not used here.

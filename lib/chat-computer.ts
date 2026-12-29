@@ -28,10 +28,12 @@
 import { randomUUID } from 'node:crypto'
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { ensureAstridAgent } from '@/lib/astrid-agent'
 import { spokenAgentName, startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
 import { AGENT_MAILBOXES, agentEmail } from '@/lib/brand/agent-emails'
 import { canAccessChatChannel, getChatChannelRecipients } from '@/lib/chat-access'
+import type { ComputerHarness } from '@/lib/chat-computer-request'
 import { mentionedUserIds } from '@/lib/chat-mentions'
 import { MESSAGE_AUTHOR_SELECT, SECURE_FILE_SELECT } from '@/lib/chat-message-page'
 import { replyRequestId } from '@/lib/chat-reply-key'
@@ -337,7 +339,7 @@ async function changeRow(
   request: OwnRequest,
   event: 'run-started' | 'run-finished' | 'run-cancelled',
   where: Prisma.ChatComputerRequestWhereInput,
-  data: Prisma.ChatComputerRequestUpdateManyMutationInput,
+  data: Prisma.ChatComputerRequestUncheckedUpdateManyInput,
 ): Promise<boolean> {
   const plan = action.service ? await assertServiceUsable(tx, action.service) : null
   const { count } = await tx.chatComputerRequest.updateMany({ where, data })
@@ -359,7 +361,12 @@ export interface ServiceClaim {
   agent: { id: string; name: string | null }
 }
 
-export async function claimRequest(action: ComputerAction): Promise<
+/**
+ * `harness` is the program a person's computer answers with. The row then belongs to that
+ * agent, so "… is working" and the reply name the one that answered (ADEV-1391). The approved
+ * service answers as the assistant, whatever it runs.
+ */
+export async function claimRequest(action: ComputerAction & { harness?: ComputerHarness }): Promise<
   | ({ ok: true; claimToken: string; leaseExpiresAt: string; renewSeconds: number } & Partial<ServiceClaim>)
   | Refusal
 > {
@@ -371,6 +378,7 @@ export async function claimRequest(action: ComputerAction): Promise<
   const claimToken = randomUUID()
   const leaseExpiresAt = new Date(now.getTime() + CLAIM_LEASE_MS)
   const minted = action.service ? mintMessageToken() : null
+  const answering = !action.service && action.harness ? await ensureAgentUser(agentEmail(action.harness)) : null
   const given = await prisma.$transaction(async tx => {
     const claimed = await changeRow(
       tx,
@@ -382,6 +390,7 @@ export async function claimRequest(action: ComputerAction): Promise<
         claimToken,
         computerId: action.computerId,
         leaseExpiresAt,
+        ...(answering ? { agentId: answering.id } : {}),
         ...(action.service && minted
           ? { serviceBindingId: action.service.bindingId, claimedAt: now, accessTokenHash: minted.hash }
           : {}),
@@ -394,8 +403,8 @@ export async function claimRequest(action: ComputerAction): Promise<
 
   if (!action.service) await markSeen(action.userId, action.computerId)
   await announce(request.userId, request.channelId, action.messageId, 'working')
-  await showTyping(request, true)
-  return { ok: true, claimToken, leaseExpiresAt: leaseExpiresAt.toISOString(), renewSeconds: RENEW_SECONDS, ...given }
+  await showTyping(answering ? { ...request, agentId: answering.id, agent: answering } : request, true)
+  return { ok: true, claimToken,leaseExpiresAt: leaseExpiresAt.toISOString(), renewSeconds: RENEW_SECONDS, ...given }
 }
 
 async function serviceClaim(tx: Prisma.TransactionClient, messageId: string, accessToken: string): Promise<ServiceClaim> {

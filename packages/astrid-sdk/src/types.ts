@@ -198,7 +198,7 @@ export interface ChatCheckIn {
 }
 
 export type ChatRequestAction =
-  | { action: 'claim'; computerId: string }
+  | { action: 'claim'; computerId: string; harness?: string }
   | { action: 'heartbeat' | 'release'; computerId: string; claimToken: string }
   | { action: 'reply'; computerId: string; claimToken: string; content: string }
 

@@ -1,6 +1,6 @@
 /**
  * What `astrid-agent chat` needs from an agent on this computer (ADEV-1366). One adapter per
- * agent; Claude Code's is ./chat-claude.ts. The runner (./chat.ts) knows no agent by name.
+ * agent: ./chat-claude.ts and ./chat-copilot.ts. The runner (./chat.ts) knows no agent by name.
  *
  * An agent belongs in CHAT_HARNESSES only once the real program has been shown to use Astrid's
  * tools and nothing else by default: no files, no commands, and none of the person's own tools,
@@ -10,7 +10,7 @@
 export type Env = Record<string, string | undefined>
 
 /** The agents that can answer Messages, by the names `astrid-agent run --harness` uses. */
-export const CHAT_HARNESSES = ['claude'] as const
+export const CHAT_HARNESSES = ['claude', 'copilot'] as const
 export type ChatHarnessName = (typeof CHAT_HARNESSES)[number]
 export const DEFAULT_CHAT_HARNESS: ChatHarnessName = 'claude'
 
@@ -59,6 +59,8 @@ export interface ChatHarness {
   /** The program's own name, as the person knows it. */
   program: string
   defaultModel: string
+  /** Whether it is proven to keep to a folder the person picks (`--folder`). */
+  allowsFolder: boolean
   /** Whether the program is on this computer. It may still be signed out. */
   installed: () => Promise<boolean>
   start: (ask: ChatAsk) => ChatRun

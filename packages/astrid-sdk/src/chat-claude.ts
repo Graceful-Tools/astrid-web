@@ -228,6 +228,7 @@ export function claudeChat({ store, env, start = startClaude }: { store: ChatSto
     name: 'claude',
     program: 'Claude Code',
     defaultModel: DEFAULT_MODEL,
+    allowsFolder: true,
     installed: async () => {
       const probe = await start(['--version'], { cwd: store.workspace, env: claudeEnv(env), input: '' }).finished
       return !probe.notFound
