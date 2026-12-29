@@ -1,6 +1,8 @@
 /**
- * The end-to-end proof of ADEV-1377 on a running stack: a small test service answers two
- * people's messages, each with only that person's tasks.
+ * The end-to-end proof of ADEV-1377 and ADEV-1379 on a running stack: an approved service
+ * answers two people's messages, each with only that person's tasks. First a few calls made
+ * here, which also try what must be refused; then the example service partners copy
+ * (deploy/messages-agent), with its adapter that needs no model.
  *
  * It follows the partner's own steps (docs/architecture/RUNTIME_BINDING_PARTNER_GUIDE.md
  * §10) over HTTP: enroll and approve the service, name it in the deployment's settings,
@@ -23,6 +25,8 @@ export interface StackControl {
   sql(statements: string): Promise<void>
   /** Restart the app with these settings on top of its own, and return once it answers. */
   restart(settings: Record<string, string>): Promise<void>
+  /** Run the example service of deploy/messages-agent with these settings, until `stop`. */
+  startExample(settings: Record<string, string>): Promise<{ stop(): Promise<void> }>
 }
 
 type Check = (name: string, run: () => Promise<string | void>) => Promise<void>
@@ -39,7 +43,10 @@ export async function waitUntilHealthy(base: string): Promise<void> {
 }
 
 /** The compose stack of deploy/self-host, with the override CI mounts its brand by. */
-export function composeStack(base: string): StackControl {
+export function composeStack(base: string): StackControl & {
+  /** The example's own check of what the real Copilot SDK may do, in the image a partner runs. */
+  checkCopilot(): void
+} {
   const dir = join(process.cwd(), 'deploy', 'self-host')
   const override = join(dir, 'messages-service.override.yml')
   const compose = (args: string[], input?: string) =>
@@ -47,6 +54,11 @@ export function composeStack(base: string): StackControl {
       input,
       stdio: [input === undefined ? 'ignore' : 'pipe', 'inherit', 'inherit'],
     })
+  // The example as a partner starts it. `wx`: never over an operator's own settings.
+  const messagesEnv = join(dir, 'messages.env')
+  const writeMessagesEnv = (settings: Record<string, string>) =>
+    writeFileSync(messagesEnv, Object.entries(settings).map(([name, value]) => `${name}=${value}\n`).join(''), { mode: 0o600, flag: 'wx' })
+  const messages = (...args: string[]) => compose(['-f', join(dir, 'docker-compose.messages.yml'), ...args])
   return {
     async sql(statements) {
       // The container's own user and database, whatever .env named them.
@@ -64,6 +76,27 @@ export function composeStack(base: string): StackControl {
       } finally {
         compose(['start', 'worker', 'cron'])
         rmSync(override, { force: true })
+      }
+    },
+    async startExample(settings) {
+      writeMessagesEnv(settings)
+      messages('up', '-d', '--build', '--no-deps', 'messages')
+      return {
+        async stop() {
+          messages('stop', 'messages')
+          messages('logs', '--no-color', 'messages')
+          messages('rm', '--force', 'messages')
+          rmSync(messagesEnv)
+        },
+      }
+    },
+    checkCopilot() {
+      writeMessagesEnv({})
+      try {
+        messages('build', 'messages')
+        messages('run', '--rm', '--no-deps', 'messages', 'node', 'check/copilot.ts')
+      } finally {
+        rmSync(messagesEnv)
       }
     },
   }
@@ -107,7 +140,7 @@ export async function messagesServiceSmoke({ base, secret, stack, check }: {
     if (actual !== wanted) throw new Error(`${what}: ${JSON.stringify(actual)}, not ${JSON.stringify(wanted)}`)
   }
 
-  await check('one approved service answers two people, each with only their own tasks (ADEV-1377)', async () => {
+  await check('one approved service answers two people, each with only their own tasks (ADEV-1377, ADEV-1379)', async () => {
     const rows = [admin, ...people].map(p => `('${p.id}', '${p.email}', '${p.name}', now(), now())`)
     await stack.sql(
       `INSERT INTO "User" ("id", "email", "name", "emailVerified", "updatedAt") VALUES ${rows.join(', ')};\n` +
@@ -134,11 +167,13 @@ export async function messagesServiceSmoke({ base, secret, stack, check }: {
     await stack.restart({ ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS: 'true', ASTRID_MESSAGES_SERVICE_BINDING: binding.id })
 
     // 3. Two people each have a task, and ask about it.
-    const conversations = []
+    const conversations: Array<{
+      person: Person; session: { cookie: string }; taskId: string; channelId: string; messageId: string
+    }> = []
     for (const person of people) {
       const session = await signedIn(person)
       const { list } = await must('/api/v1/lists', session, { name: `${person.name}'s list` })
-      const { task } = await must('/api/v1/tasks', session, { title: person.task, listIds: [list.id] })
+      const { task } = await must('/api/v1/tasks', session, { title: person.task, listIds: [list.id], assigneeId: person.id })
       const { channel } = await must('/api/v1/chat/channels', session, { virtualKey: `virtual-chat:${person.id}:my-tasks` })
       const { message } = await must(`/api/v1/chat/channels/${channel.id}/messages`, session, { content: 'What is on my list?' })
       const status = await must(`/api/v1/chat/computer?channelId=${channel.id}`, session)
@@ -168,16 +203,45 @@ export async function messagesServiceSmoke({ base, secret, stack, check }: {
     }
 
     // 5. Each person sees one answer, with their own task and nothing of the other's.
-    for (const { person, session, channelId } of conversations) {
+    const answersTo = async ({ session, channelId }: (typeof conversations)[number]): Promise<string[]> => {
       const { messages } = await must(`/api/v1/chat/channels/${channelId}/messages`, session)
-      const answers = (messages as Array<{ content: string; author: { isAIAgent: boolean } }>).filter(m => m.author.isAIAgent)
-      expect(answers.length, 1, `answers to ${person.name}`)
-      expect(answers[0].content, person.task, `the answer to ${person.name}`)
+      return (messages as Array<{ content: string; author: { isAIAgent: boolean } }>).filter(m => m.author.isAIAgent).map(m => m.content)
     }
+    const expectAnswers = async (count: number) => {
+      for (const conversation of conversations) {
+        const { name, task } = conversation.person
+        expect((await answersTo(conversation)).join(' | '), Array(count).fill(task).join(' | '), `the answers to ${name}`)
+      }
+    }
+    const askAgain = async () => {
+      for (const { session, channelId } of conversations) {
+        await must(`/api/v1/chat/channels/${channelId}/messages`, session, { content: 'And now?' })
+      }
+    }
+    await expectAnswers(1)
 
-    // 6. Suspending it stops it at once.
-    await lifecycle('suspend')
-    expect((await request('/api/v1/chat/service', service, {})).status, 403, 'the service once suspended')
+    // 6. The example service answers their next messages the same way.
+    const example = await stack.startExample({
+      AGENT: 'tasks', SERVICE_CLIENT_ID: client.clientId, SERVICE_CLIENT_SECRET: client.clientSecret,
+    })
+    try {
+      await askAgain()
+      for (let attempt = 0; attempt < 120; attempt++) {
+        const answers = await Promise.all(conversations.map(answersTo))
+        if (answers.every(each => each.length > 1)) break
+        await new Promise(resolve => setTimeout(resolve, 500))
+      }
+      await expectAnswers(2)
+
+      // 7. Suspending it stops it at once, though it is still running and still asking.
+      await lifecycle('suspend')
+      expect((await request('/api/v1/chat/service', service, {})).status, 403, 'the service once suspended')
+      await askAgain()
+      await new Promise(resolve => setTimeout(resolve, 12_000))
+      await expectAnswers(2)
+    } finally {
+      await example.stop()
+    }
 
     await stack.restart({})
     return conversations.map(c => c.person.name).join(' and ')

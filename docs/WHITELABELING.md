@@ -485,7 +485,8 @@ the assistant's Messages for the whole organization, signed with your assistant'
 
 Set up the login and the approval first: [partner guide §10](./architecture/RUNTIME_BINDING_PARTNER_GUIDE.md#10-answering-messages-for-everyone).
 Both settings are read at start, so a change needs a restart. They are ignored on the shared
-hosted service.
+hosted service. An example service to run or copy, with the Copilot SDK or your own agent:
+[`deploy/messages-agent`](../deploy/messages-agent/README.md).
 
 - **The service has no access of its own.** With each message it claims, it gets a token that
   acts for the person who wrote it and can read and change only what they can. The token stops

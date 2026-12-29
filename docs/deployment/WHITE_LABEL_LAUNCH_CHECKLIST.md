@@ -112,6 +112,7 @@ and release compatibility. Treat each as an operator check below. In particular,
   assistant's Messages for everyone. Create its login, enroll and approve it, set
   `ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS` and `ASTRID_MESSAGES_SERVICE_BINDING`, and restart
   ([partner guide §10](../architecture/RUNTIME_BINDING_PARTNER_GUIDE.md#10-answering-messages-for-everyone)).
+  [`deploy/messages-agent`](../../deploy/messages-agent/README.md) is one to run or copy.
   Then check four things: two people each get an answer about their own tasks only; with the
   service stopped, a message says it is waiting and then that the assistant isn't answering;
   suspending the binding stops the service at once; and someone is watching that the service

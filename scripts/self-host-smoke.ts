@@ -340,7 +340,11 @@ async function main() {
   // One approved service answering everyone's Messages (ADEV-1377). It creates people and
   // restarts the app, so only on CI's throwaway stack, never on an operator's.
   if (process.env.CI === 'true' && existsSync('deploy/self-host/brand.override.yml')) {
-    await messagesServiceSmoke({ base, secret: process.env.NEXTAUTH_SECRET ?? '', stack: composeStack(base), check })
+    const stack = composeStack(base)
+    await check('the example Messages service gives the real Copilot SDK the task tools and nothing else (ADEV-1379)', async () => {
+      stack.checkCopilot()
+    })
+    await messagesServiceSmoke({ base, secret: process.env.NEXTAUTH_SECRET ?? '', stack, check })
   }
 
   if (failures.length > 0) {

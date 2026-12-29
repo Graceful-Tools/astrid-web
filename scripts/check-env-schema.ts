@@ -57,6 +57,8 @@ function readsInSource(): Map<string, string> {
     const rel = repoRelativePath(ROOT, file)
     // tests/ may reference anything while arranging a fixture.
     if (rel.startsWith('tests/')) continue
+    // A separate program with settings of its own, listed in its README (ADEV-1379).
+    if (rel.startsWith('deploy/messages-agent/')) continue
     const src = readFileSync(file, 'utf8')
     for (const m of src.matchAll(/process\.env\.([A-Z0-9_]+)/g)) {
       if (!found.has(m[1])) found.set(m[1], rel)
