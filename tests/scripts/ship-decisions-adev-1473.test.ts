@@ -4,7 +4,7 @@
  * (astrid-core, and astrid-android as a repository the lander token does not cover).
  *
  * This is a record, not a wish. Where the paths disagree the case says so in `differs`, with the task
- * that will settle it when the difference looks unintended. A change that moves a verdict or a reason
+ * that will settle it when the difference looks unintended. A change that moves an answer or a reason
  * fails here on every path it moved, and on no path it missed, which is the point: a fix to one path
  * shows whether the other got it too.
  */
@@ -14,7 +14,7 @@ import { HEAD, OTHER, shipTick, type Check, type ShipCase, type ShipPath, type T
 const PATHS: ShipPath[] = ['web', 'core', 'android']
 
 /** The tick's answer about the PR, in one vocabulary for every path. */
-function verdict({ said, did, outputs, exitCode, report }: TickResult): string[] {
+function answersOf({ said, did, outputs, exitCode, report }: TickResult): string[] {
   const answers = [
     ...did.flatMap(line => /^merged with .*/.exec(line) ?? []),
     ...said.flatMap(line => /could not land.*?: (.*)/.exec(line)?.slice(1).map(why => `not merged: ${why}`) ?? []),
@@ -271,7 +271,7 @@ const onPath = (today: Recorded['today'], path: ShipPath) => (Array.isArray(toda
 describe('ADEV-1473: the ship bot decides this today', () => {
   describe.each(CASES)('$name', ({ given, lander, today, differs }) => {
     it.each(PATHS)('on the %s path', async path => {
-      expect(verdict(await shipTick(path, given, { lander }))).toEqual(onPath(today, path))
+      expect(answersOf(await shipTick(path, given, { lander }))).toEqual(onPath(today, path))
     })
 
     it('changes nothing in a dry run', async () => {
