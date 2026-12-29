@@ -9,6 +9,7 @@ import { landablePullRequests, rereadForMerger, type PullRequestSummary } from '
 const workflowPr: PullRequestSummary = {
   number: 1470,
   headRefName: 'agent/claude-code/ADEV-1137-workflow',
+  baseRefName: 'main',
   headRefOid: 'a'.repeat(40),
   cloudHandoffValid: true,
   handoffCurrent: true,

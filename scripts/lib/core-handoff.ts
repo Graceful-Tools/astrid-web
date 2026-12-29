@@ -21,7 +21,7 @@ import { agentEmail } from '@/lib/brand/agent-emails'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { AGENT_BRANCH, branchMailbox, heldByOwner, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
 import { isHarnessAgent, mayLandFrom, type OwnAgent } from './own-agents'
-import { MERGED_REPORT_PREFIX, landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
+import { MERGED_REPORT_PREFIX, baseBranchHold, landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
 
 /** The core repository the web board's cloud worker opens PRs on. */
 export const CORE_REPO = 'Graceful-Tools/astrid-core'
@@ -167,7 +167,6 @@ export function orphanedHandoffAuthor<T extends { id: string }>(input: {
 
 /** A core PR as `gh pr list --repo <core> --json` reports it. */
 export interface CorePullRequest extends PullRequestSummary {
-  baseRefName?: string
   /** `gh pr list --json isCrossRepository`: the PR comes from a fork. */
   isCrossRepository?: boolean
 }
@@ -265,7 +264,8 @@ export function coreHandoffHoldReason(input: {
     return `branch names no task identifier (${pr.headRefName}): an agent branch is agent/<agent>/<IDENTIFIER>-…, never a uuid prefix`
   }
   if (!branchMailbox(parts[1])) return `branch agent "${parts[1]}" is not a known agent mailbox`
-  if (pr.baseRefName !== 'main') return `PR targets ${pr.baseRefName ?? 'an unknown base'}, not main`
+  const wrongBase = baseBranchHold(pr)
+  if (wrongBase) return wrongBase
   const task = input.task
   if (!task) return `task ${key} could not be read`
   if (task.identifier?.toUpperCase() !== key) return `branch names ${key}, the task read is ${task.identifier ?? 'unidentified'}`

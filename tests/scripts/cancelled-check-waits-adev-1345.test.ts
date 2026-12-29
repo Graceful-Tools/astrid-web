@@ -23,7 +23,7 @@ const ghWith = (rows: unknown) => () => { throw Object.assign(new Error('exit 1'
 const mark = (rows: Array<{ name: string; bucket: string; completedAt: string }>, now: number) =>
   markAwaitingRerun(ghWith(rows), ['313'], plain(rows), now)
 const pr = (checks: PrCheck[], mergeStateStatus = 'BLOCKED') => ({
-  number: 313, title: 'core work', headRefName: 'agent/claude-code/ADEV-1331-x', headRefOid: HEAD, isDraft: false,
+  number: 313, title: 'core work', headRefName: 'agent/claude-code/ADEV-1331-x', baseRefName: 'main', headRefOid: HEAD, isDraft: false,
   mergeable: 'MERGEABLE', mergeStateStatus, cloudHandoffValid: true, files: [{ path: 'src/lib.rs' }], checks,
 })
 

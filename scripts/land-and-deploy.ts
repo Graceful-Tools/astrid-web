@@ -638,7 +638,7 @@ async function openPullRequests(): Promise<WebPullRequest[]> {
       '--limit',
       '60',
       '--json',
-      'number,url,headRefName,headRefOid,title,body,isDraft,mergeable,mergeStateStatus,files',
+      'number,url,headRefName,headRefOid,baseRefName,title,body,isDraft,mergeable,mergeStateStatus,files',
     ]),
   ) as WebPullRequest[]
 
@@ -985,7 +985,10 @@ async function landAndCompleteCore(
       // Only on astrid-core: another repo's non-agent PR is never landed from here.
       if (repo.toLowerCase() !== CORE_REPO.toLowerCase()) {
         const detail = pr.cloudHandoffWhy ? `: ${pr.cloudHandoffWhy}` : ''
-        result.skipped.push({ ref: ref(pr.number), why: `not an agent handoff into main (${pr.headRefName})${detail}` })
+        const why = `not an agent handoff into main (${pr.headRefName})${detail}`
+        // ADEV-1483: said here, because the closing report leaves this reason out.
+        log(`  ${ref(pr.number)} held back — ${why}`)
+        result.skipped.push({ ref: ref(pr.number), why })
         continue
       }
       if (routineCorePullRequest(pr)) {

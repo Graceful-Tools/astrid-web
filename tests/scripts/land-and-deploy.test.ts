@@ -46,6 +46,7 @@ const green = [
 const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
   number: 418,
   headRefName: 'agent/claude-code/AWTD-1248-secure-cookie-over-http',
+  baseRefName: 'main',
   cloudHandoffValid: true,
   body: 'Opened by the runner (`scripts/open-fixall-prs.ts`) because a scheduled session cannot run `gh`.',
   isDraft: false,
@@ -187,6 +188,24 @@ describe('a PR has to be actually green', () => {
 
   it('leaves a draft alone', () => {
     expect(landablePullRequests([pr({ isDraft: true })]).land).toHaveLength(0)
+  })
+})
+
+describe('ADEV-1483: only a PR into main lands', () => {
+  it('holds a PR into another branch and names it, whoever vouches for it', () => {
+    const stacked = pr({ baseRefName: 'feature', personApproved: true })
+    for (const options of [{}, { requireRunnerMarker: false }, { only: [418], reviewed: true }]) {
+      const decision = landablePullRequests([stacked], options)
+      expect(decision.land).toHaveLength(0)
+      expect(decision.skipped).toEqual([{ number: 418, why: 'PR targets feature, not main' }])
+      expect(waitingOnChecks([stacked], decision.skipped)).toEqual([])
+    }
+  })
+
+  it('holds a PR whose base was not read', () => {
+    const { land, skipped } = landablePullRequests([pr({ baseRefName: undefined })])
+    expect(land).toHaveLength(0)
+    expect(skipped[0].why).toBe('PR targets an unknown base, not main')
   })
 })
 

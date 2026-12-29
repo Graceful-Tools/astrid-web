@@ -57,7 +57,7 @@ describe('cloud lifecycle release handoff', () => {
     }] })).toBe(false)
   })
   it('never lands a cloud PR solely because its body carries the legacy runner marker', () => {
-    const pr = { number: 1, headRefName: input.branch, body: RUNNER_PR_MARKER,
+    const pr = { number: 1, headRefName: input.branch, baseRefName: 'main', body: RUNNER_PR_MARKER,
       checks: [{ name: 'predeploy', bucket: 'pass' }], mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
       files: [{ path: 'lib/x.ts' }] }
     expect(landablePullRequests([pr]).land).toHaveLength(0)

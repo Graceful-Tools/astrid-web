@@ -23,6 +23,7 @@ const review = (bucket: string, workflow = SECURITY_REVIEW_WORKFLOW) => ({ name:
 const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
   number: 500,
   headRefName: 'agent/claude-code/ADEV-372-x',
+  baseRefName: 'main',
   cloudHandoffValid: true,
   isDraft: false,
   mergeable: 'MERGEABLE',
