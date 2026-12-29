@@ -22,6 +22,7 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findUnique: vi.fn(), update: taskUpdate },
     taskList: { findMany: taskListFindMany },
+    taskDependency: { findMany: vi.fn(async () => []) },
     comment: { create: vi.fn() },
     user: { findUnique: vi.fn(async () => ({ isAIAgent: false })) },
   },
@@ -88,15 +89,31 @@ async function moveTo(listIds: string[], task: ReturnType<typeof existing>, extr
   return taskUpdate.mock.calls[0][0].data as Record<string, unknown>
 }
 
-describe('a task that leaves its board leaves its column (AWTD-1007)', () => {
-  beforeEach(() => {
-    vi.clearAllMocks()
-    taskListFindMany.mockImplementation(async ({ where }: { where: { id?: { in: string[] } } }) =>
-      ALL_LISTS.filter(list => where.id?.in.includes(list.id))
-    )
-    taskUpdate.mockImplementation(async () => ({ ...existing([], null), comments: [] }))
+beforeEach(() => {
+  vi.clearAllMocks()
+  taskListFindMany.mockImplementation(async ({ where }: { where: { id?: { in: string[] } } }) =>
+    ALL_LISTS.filter(list => where.id?.in.includes(list.id))
+  )
+  taskUpdate.mockImplementation(async () => ({ ...existing([], null), comments: [] }))
+})
+
+describe('ADEV-1445: a future date on a board task writes Waiting, by the lists the write leaves', () => {
+  const dueDateTime = '2099-01-01T00:00:00.000Z'
+
+  it('a task on the board moves, and one leaving it does not', async () => {
+    expect((await moveTo(['board'], existing([ALL_LISTS[0]], null), { dueDateTime })).statusRole).toBe('waiting')
+    taskUpdate.mockClear()
+    expect((await moveTo(['plain'], existing([ALL_LISTS[0]], 'ready'), { dueDateTime })).statusRole).toBeNull()
   })
 
+  it('an edit that sends no lists reads the ones the task is on', async () => {
+    await updateTaskWithSideEffects({ taskId: 'task-1', actorId: 'user-1', intent: { dueDateTime }, existingTask: existing([ALL_LISTS[0]], 'ready') })
+    expect(taskUpdate.mock.calls[0][0].data).toMatchObject({ statusRole: 'waiting' })
+    expect(taskUpdate.mock.calls[0][0].data).not.toHaveProperty('assigneeId')
+  })
+})
+
+describe('a task that leaves its board leaves its column (AWTD-1007)', () => {
   it('moving from a board to a plain list clears the role (AWTD-1007)', async () => {
     const data = await moveTo(['plain'], existing([ALL_LISTS[0]], 'waiting'))
     expect(data.statusRole).toBeNull()

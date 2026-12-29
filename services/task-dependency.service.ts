@@ -420,7 +420,7 @@ export async function addBlocker(args: {
 
   const blocked = await prisma.task.findUnique({
     where: { id: taskId },
-    select: { id: true, statusRole: true },
+    select: { id: true, statusRole: true, lists: { select: { projectId: true } } },
   })
   if (!blocked) return { ok: false, status: 404, error: 'Task not found' }
 
@@ -431,13 +431,17 @@ export async function addBlocker(args: {
   const created = await attachBlocker({ taskId, blockingTaskId, userId, actorType })
 
   // Ready means "actionable now", and a blocked task is not: a Ready task given an open blocker
-  // enters Waiting — through the Waiting rules, so it is unassigned as any entry is (R2). A Doing
-  // task, or one in a custom column, is left where it is.
-  if (created && before && shouldDemoteOnBlockerAdded(blocked.statusRole) && !candidate.completed) {
+  // enters Waiting — through the Waiting rules, so it is unassigned as any entry is (R2). So does an
+  // Inbox task on a project board, which keeps its assignee (R10, ADEV-1445). A Doing task, or one
+  // in a custom column, is left where it is.
+  if (created && before && !candidate.completed) {
+    const addBlockers = [{ id: blockingTaskId, completed: false }]
     await applyWaitingWrite({
       taskId,
       blockers: before.blockers,
-      change: { statusRole: WAITING_STATUS_ROLE, addBlockers: [{ id: blockingTaskId, completed: false }] },
+      change: shouldDemoteOnBlockerAdded(blocked.statusRole)
+        ? { statusRole: WAITING_STATUS_ROLE, addBlockers }
+        : { onBoard: blocked.lists.some(list => list.projectId), addBlockers },
       kind: 'status_changed',
       actorId: userId,
       actorType,
