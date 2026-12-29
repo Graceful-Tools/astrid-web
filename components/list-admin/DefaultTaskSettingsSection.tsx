@@ -59,6 +59,8 @@ export function DefaultTaskSettingsSection({
   // Somebody else's agent cannot be the default unless its owner opened it to the list (ADEV-1381).
   // Asked for when the choice opens, so it is greyed with the reason instead of refused on save.
   const [refusals, setRefusals] = useState<Record<string, string>>({})
+  // The agents the search offers this viewer: one they turned Off is not among them (ADEV-1468).
+  const [offeredAgentIds, setOfferedAgentIds] = useState<ReadonlySet<string>>(new Set())
   const tRef = useRef(t)
   useEffect(() => { tRef.current = t })
   useEffect(() => {
@@ -71,7 +73,9 @@ export function DefaultTaskSettingsSection({
           const reason = user.agent && !isAssignable(user) ? agentRefusalText(tRef.current, user.agent) : null
           return reason ? [[user.id, reason]] : []
         })
-        if (current) setRefusals(Object.fromEntries(refused))
+        if (!current) return
+        setRefusals(Object.fromEntries(refused))
+        setOfferedAgentIds(new Set((data.users ?? []).filter(user => user.isAIAgent).map(user => user.id)))
       })
       .catch(() => {}) // The server still refuses it.
     return () => {
@@ -166,7 +170,10 @@ export function DefaultTaskSettingsSection({
 
   // Get all users who can be assigned to tasks (anyone who has access to this list)
   const getDefaultAssigneeOptions = () => {
-    const allMembers = getAllListMembers(list)
+    const agentIds = new Set(list.listMembers?.filter(member => member.user?.isAIAgent).map(member => member.userId))
+    // The current default stays listed, or the menu would show nothing chosen.
+    const allMembers = getAllListMembers(list).filter(member =>
+      !agentIds.has(member.id) || offeredAgentIds.has(member.id) || member.id === list.defaultAssigneeId)
 
     // Convert ListMemberDefinition to User format for the dropdown
     return allMembers.map(member => ({
