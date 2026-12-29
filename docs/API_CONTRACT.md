@@ -564,6 +564,14 @@ Optional. Creates the list **in** that project in the same write (no create-then
 caller must be the project's owner, admin or member, else 403 `PROJECT_CREATE_FORBIDDEN`;
 unknown project is 404. Gated by Project Mode like `/api/v1/projects`.
 
+### POST `/api/v1/lists` — `memberIds`, `adminIds`, `memberEmails`
+Optional string arrays: who is on the new list (ADEV-1488). `memberIds` and `adminIds` are user
+ids; somebody in both is an admin. An address in `memberEmails` that has an account joins as a
+member; one that has none is sent an invitation, pending until they accept it. Nothing is created
+when a value is malformed (400), when somebody else's personal agent is named (403), or when the
+invitations pass the hourly limit (429). `color`, when sent, must be `#rrggbb` (400). The legacy
+`POST /api/lists` follows the same rules.
+
 ### DELETE `/api/lists/{id}`
 Delete a list.
 
