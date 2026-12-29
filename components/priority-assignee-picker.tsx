@@ -245,8 +245,9 @@ export function PriorityAssigneePicker({
     if (hasFetched && fetchedUsers.length > 0) {
       return fetchedUsers
     }
-    // Fallback to prop-based users (for backwards compatibility)
-    return availableUsers
+    // Until the answer arrives, or if it fails, the caller's people. Not its agents: only the
+    // answer knows which of them the viewer turned Off (ADEV-1468).
+    return availableUsers.filter(user => !user.isAIAgent)
   }, [hasFetched, fetchedUsers, availableUsers])
 
   // Agents first, then the viewer, then by name (lib/assignable-users.ts).
