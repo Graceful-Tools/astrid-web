@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test'
 import type { APIRequestContext, Browser, BrowserContext, Page } from '@playwright/test'
 import path from 'path'
+import { settled } from './settled'
 
 /**
  * Seeding and read-back for the signed-in specs, through the v1 API only.
@@ -111,16 +112,9 @@ export const detail = (page: Page) => page.locator('[data-task-detail-panel]')
 
 /**
  * Waits until the open detail pane has stopped sliding in. Two boundingBox() reads are two round
- * trips, so measured mid-slide they disagree (ADEV-1413). The slide is on the pane or a wrapper
- * around it; an animation inside the pane (a spinner) does not move it, so it is not waited for.
+ * trips, so measured mid-slide they disagree (ADEV-1413).
  */
-export async function detailSettled(page: Page) {
-  await expect.poll(() => detail(page).evaluate(pane => {
-    let moving = 0
-    for (let el: Element | null = pane; el; el = el.parentElement) moving += el.getAnimations().length
-    return moving
-  }), { message: 'the details panel is still sliding' }).toBe(0)
-}
+export const detailSettled = (page: Page) => settled(detail(page), 'the details panel')
 
 const escapeRegex = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
