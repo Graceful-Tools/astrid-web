@@ -185,7 +185,10 @@ interface StoredAgentSettings {
   credentialedServices: Set<string>
 }
 
-async function readAgentSettings(userId: string | null | undefined): Promise<StoredAgentSettings> {
+/** `throw`: a failed read is the caller's to handle, not "nothing saved" (ADEV-1478). */
+interface ReadOptions { onReadError?: 'throw' }
+
+async function readAgentSettings(userId: string | null | undefined, options: ReadOptions = {}): Promise<StoredAgentSettings> {
   const empty: StoredAgentSettings = { modes: {}, credentialedServices: new Set() }
   if (!userId) return empty
 
@@ -205,6 +208,7 @@ async function readAgentSettings(userId: string | null | undefined): Promise<Sto
     )
     return { modes: (settings.agentModes ?? {}) as Record<string, unknown>, credentialedServices }
   } catch (err) {
+    if (options.onReadError === 'throw') throw err
     // A settings read that fails must not decide the mode by accident. Falling
     // through to the defaults keeps a database blip from silently firing paid API
     // calls for someone who had turned them off.
@@ -281,9 +285,10 @@ export function isAgentOffered(mode: AgentExecutionMode, hasKey: boolean): boole
 
 /** Every pollable agent's mode for one user, for the settings screen. */
 export async function getAgentExecutionModes(
-  userId: string
+  userId: string,
+  options: ReadOptions = {}
 ): Promise<Record<string, AgentExecutionMode>> {
-  const { modes, credentialedServices } = await readAgentSettings(userId)
+  const { modes, credentialedServices } = await readAgentSettings(userId, options)
   const resolved: Record<string, AgentExecutionMode> = {}
 
   for (const mailbox of CODING_AGENT_MAILBOXES) {

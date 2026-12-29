@@ -84,6 +84,11 @@ There is no third "both" section. A two-way service is filed by this rule and st
     left alone. "Connected" here means the agent's mode and key allow it to work
     (`lib/ai/assignable-agents.ts` → `getNotConnectedAgentEmails`); a polling agent with no
     sign of life is not yet "Not connected" (last-seen is not tracked).
+  - **Now (ADEV-1478):** a check that could not be made is not "Not connected". When Astrid
+    cannot read the modes, keys, connections or work evidence, and the answer depends on it, every
+    path that sets an assignee answers `503 AGENT_CONNECTION_UNKNOWN` ("Try again in a moment"),
+    the failed read is logged, and pickers keep the agent's last known state. The connections read
+    are the signed-in person's, also when an agent signs the change for them.
   - **Now (ADEV-419):** tasks already assigned to an agent whose connection was revoked stay
     assigned and are flagged on the task's assignee row and on the agent row in Settings
     ("N tasks assigned while not connected"), from `GET /api/v1/users/me/unconnected-agent-tasks`

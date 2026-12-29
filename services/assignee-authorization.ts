@@ -13,6 +13,7 @@ import { canUserAssignAgentToTask, PROJECT_ACCESS_INCLUDE } from '@/lib/list-per
 import { taskBackendFor, GITHUB_PROJECT_BACKEND } from '@/lib/backends/resolve'
 import { assigneeIdsOf, nextAssigneeIds } from '@/lib/task-assignees'
 import { findNotConnectedAgentAssignees } from '@/lib/ai/assignable-agents'
+import { AgentConnectionUnknownError } from '@/lib/ai/agent-connection-unknown'
 import {
   PERSONAL_AGENT_SELECT,
   findPersonalAgent,
@@ -23,7 +24,12 @@ import {
 
 export const AGENT_NOT_CONNECTED = 'AGENT_NOT_CONNECTED'
 
-export type NotConnectedRefusal = { ok: false; status: 422; error: string; code: typeof AGENT_NOT_CONNECTED }
+/** The check itself failed (ADEV-1478): temporary, and no reason to reconnect the agent. */
+export const AGENT_CONNECTION_UNKNOWN = 'AGENT_CONNECTION_UNKNOWN'
+
+export type NotConnectedRefusal =
+  | { ok: false; status: 422; error: string; code: typeof AGENT_NOT_CONNECTED }
+  | { ok: false; status: 503; error: string; code: typeof AGENT_CONNECTION_UNKNOWN }
 
 /**
  * An agent with no connection cannot be given tasks (ADEV-414, ADEV-422). One
@@ -34,8 +40,13 @@ export function notConnectedMessage(agent: { name: string | null; email: string 
 }
 
 async function refuseNotConnected(userId: string, assigneeIds: readonly string[]): Promise<NotConnectedRefusal | null> {
-  const [agent] = await findNotConnectedAgentAssignees(userId, assigneeIds)
-  return agent ? { ok: false, status: 422, error: notConnectedMessage(agent), code: AGENT_NOT_CONNECTED } : null
+  try {
+    const [agent] = await findNotConnectedAgentAssignees(userId, assigneeIds)
+    return agent ? { ok: false, status: 422, error: notConnectedMessage(agent), code: AGENT_NOT_CONNECTED } : null
+  } catch (error) {
+    if (!(error instanceof AgentConnectionUnknownError)) throw error
+    return { ok: false, status: 503, error: error.message, code: AGENT_CONNECTION_UNKNOWN }
+  }
 }
 
 export type AssigneeAuthorization =
@@ -173,11 +184,16 @@ export async function authorizeAssigneeChange(args: {
 export async function authorizeAssigneeWrite(args: {
   intent: { assigneeId?: string | null; assigneeIds?: unknown }
   actorId: string
+  /**
+   * Whose connections decide whether an agent is connected: the signed-in person, when an agent
+   * signs for them (ADEV-1478). The agent's own account has none, so asking it refused them all.
+   */
+  connectionUserId?: string
   task: { id: string; creatorId: string | null; assigneeId?: string | null; assigneeIds?: readonly string[] | null }
   targetListIds: string[]
   requireListMembership: boolean
 }): Promise<{ ok: true; assigneeIds: string[] } | { ok: false; status: 400 | 403; error: string } | AgentRefusal | NotConnectedRefusal> {
-  const { intent, actorId, task, targetListIds, requireListMembership } = args
+  const { intent, actorId, connectionUserId = actorId, task, targetListIds, requireListMembership } = args
   const already = new Set(assigneeIdsOf(task))
 
   // Several assignees only where the backend has them: a GitHub board.
@@ -188,8 +204,8 @@ export async function authorizeAssigneeWrite(args: {
 
   // Self-assignment needs no permission: the actor is already the one who can
   // see the task, and nobody is being handed anything they did not ask for.
-  const toAuthorize = new Set([...(intent.assigneeId ? [intent.assigneeId] : []), ...next.added])
-  toAuthorize.delete(actorId)
+  const named = new Set([...(intent.assigneeId ? [intent.assigneeId] : []), ...next.added])
+  const toAuthorize = new Set([...named].filter(id => id !== actorId))
   for (const assigneeId of toAuthorize) {
     const authorized = await authorizeAssigneeChange({
       assigneeId,
@@ -203,7 +219,7 @@ export async function authorizeAssigneeWrite(args: {
   }
 
   // Agents the task already has are left alone, so a revoked connection never blocks other edits.
-  const notConnected = await refuseNotConnected(actorId, [...toAuthorize].filter(id => !already.has(id)))
+  const notConnected = await refuseNotConnected(connectionUserId, [...named].filter(id => id !== connectionUserId && !already.has(id)))
   if (notConnected) return notConnected
 
   // An agent run is keyed on `assigneeId`, so an agent further down the list
