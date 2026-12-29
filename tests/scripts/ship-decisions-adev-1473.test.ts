@@ -95,12 +95,8 @@ const CASES: Recorded[] = [
   {
     name: 'short sha that the head starts with',
     given: { marked: HEAD.slice(0, 8) },
-    today: {
-      web: ownToken.web,
-      core: [noHandoff("the task's handoff names <head>, the head is <head>")],
-      android: [noHandoff("the task's handoff names <head>, the head is <head>")],
-    },
-    differs: 'looks unintended: ADEV-1480',
+    today: ownToken,
+    differs: 'intended: each repository is merged with its own token (ADEV-1480: a short sha names the head)',
   },
   {
     name: 'the head is the marked commit plus a clean merge of main',
