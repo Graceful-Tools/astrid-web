@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import type { Task, User } from '@/types/task'
 
 vi.mock('@/lib/client-reminder-sync', () => ({
@@ -42,27 +42,27 @@ const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
 
 describe('ADEV-1494: in-app reminders load on demand', () => {
   beforeEach(() => {
-    vi.useFakeTimers({ shouldAdvanceTime: true })
+    // Only the clock: the two import()s settle in real time, which waitFor and findBy poll for.
+    vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)
     reminderManager.clearAllReminders()
   })
   afterEach(() => {
     vi.useRealTimers()
+    vi.restoreAllMocks()
   })
 
   it('shows a reminder for a task that was there before the host loaded', async () => {
+    const schedule = vi.spyOn(reminderManager, 'updateTaskReminders')
     render(<LazyReminderHost currentUser={user} tasks={[task]} onTaskComplete={vi.fn()} onTaskUpdate={vi.fn()} />)
-    // Let the host's import() settle and its effects schedule the reminder.
-    await act(async () => { await vi.advanceTimersByTimeAsync(500) })
+    // The host arrives by import(), then schedules the task it was given.
+    await waitFor(() => expect(schedule).toHaveBeenCalledWith(task, 'me'))
+    act(() => reminderManager.checkNow())
     expect(screen.queryByRole('dialog')).toBeNull()
 
     vi.setSystemTime(new Date(NOW.getTime() + 61_000))
-    // The popover is a chunk of its own, so give its import() a turn too.
-    await act(async () => {
-      reminderManager.checkNow()
-      await vi.advanceTimersByTimeAsync(500)
-    })
-    expect(screen.getByRole('dialog').textContent).toBe('Water the plants')
+    act(() => reminderManager.checkNow())
+    expect((await screen.findByRole('dialog')).textContent).toBe('Water the plants')
   })
 
   it('no first-load module imports the reminder engine statically', () => {
