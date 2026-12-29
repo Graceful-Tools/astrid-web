@@ -65,6 +65,17 @@ export const LazySettingsSecondPane = dynamic(
   { ssr: false, loading: () => <div className="flex-1 min-w-pane-min border-l theme-border" /> },
 )
 
+/**
+ * The in-app reminders: their scheduler, the service worker's copy of them, and the popover. They
+ * draw nothing until a reminder fires and work only in effects, so they load after the view is up
+ * (ADEV-1494). A task that arrives first is not missed: the host schedules every task it is given
+ * when it mounts.
+ */
+export const LazyReminderHost = dynamic(
+  () => import("../reminder-provider").then(module => module.ReminderHost),
+  { ssr: false, loading: () => null },
+)
+
 const loadTaskDetail = () => import("../task-detail")
 const TaskDetailPanel = dynamic(
   () => loadTaskDetail().then(module => module.TaskDetail),
