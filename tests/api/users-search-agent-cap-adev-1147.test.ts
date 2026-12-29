@@ -27,12 +27,12 @@ vi.mock('@/lib/api-auth-middleware', () => {
   }
 })
 vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: vi.fn() }))
-vi.mock('@/lib/ai/assignable-agents', async () => {
+vi.mock('@/lib/ai/assignable-agents', async importOriginal => {
   const { agentEmail: email } = await import('@/lib/brand/agent-emails')
   const all = ['claude', 'codex', 'copilot', 'gemini', 'muse', 'neo', 'aria', 'zed'].map(m => email(m))
   return {
+    ...(await importOriginal<typeof import('@/lib/ai/assignable-agents')>()),
     getAssignableAgentEmails: () => all,
-    getKeyedAgentEmails: () => [],
     getOfferableAgentEmails: vi.fn(async () => all),
     getNotConnectedAgentEmails: vi.fn(async () => []),
   }

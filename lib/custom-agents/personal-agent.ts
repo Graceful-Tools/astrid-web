@@ -224,17 +224,20 @@ export const agentRefusalBody = ({ error, code, reason }: AgentRefusal) => ({ er
 
 /**
  * May `actorId` give this agent work on every one of these lists? One no is enough. On no list there
- * is nobody but the owner to say yes.
+ * is nobody but the owner to say yes. The picker shows this answer and the server enforces it.
  */
+export function mayGiveWorkOn(agent: PersonalAgentRow, lists: readonly AgentList[], actorId: string): AgentVerdict {
+  if (lists.length === 0) return { allowed: actorId === personalAgentOwnerId(agent) }
+  return lists.map(list => mayGiveWork(agent, list, actorId)).find(verdict => !verdict.allowed) ?? { allowed: true }
+}
+
+/** The server's refusal, or null when {@link mayGiveWorkOn} says yes. */
 export async function refuseAgentWork(agent: PersonalAgentRow, actorId: string, listIds: readonly string[]): Promise<AgentRefusal | null> {
-  if (listIds.length === 0) return actorId === personalAgentOwnerId(agent) ? null : agentRefusal({ allowed: false })
-  const lists = await loadAgentLists(listIds)
-  if (lists.length === 0) return agentRefusal({ allowed: false })
-  for (const list of lists) {
-    const verdict = mayGiveWork(agent, list, actorId)
-    if (!verdict.allowed) return agentRefusal(verdict)
-  }
-  return null
+  const lists = listIds.length > 0 ? await loadAgentLists(listIds) : []
+  // Lists were named and none exists: not the same as a task on no list.
+  if (listIds.length > 0 && lists.length === 0) return agentRefusal({ allowed: false })
+  const verdict = mayGiveWorkOn(agent, lists, actorId)
+  return verdict.allowed ? null : agentRefusal(verdict)
 }
 
 /** The personal agent with this id or address, or null when it is a person or a shared agent. */

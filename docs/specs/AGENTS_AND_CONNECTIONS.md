@@ -104,6 +104,13 @@ There is no third "both" section. A two-way service is filed by this rule and st
     A harness that signs in as the user and names the agent per call has no `agentMailbox`, so
     that evidence is its only sign. The evidence also feeds "last seen". Not yet done: naming on
     the agent row which connection it uses.
+  - **Now (ADEV-1476):** one decision says whether an agent is shown and whether it can be given
+    work, with a reason: `off`, `notConnected`, `connectionUnknown`, `notYours`, `notOnList`. It is
+    `decideAgent` (`lib/assignable-users.ts`), asked by the search route and the assign API through
+    `agentEligibility` (`lib/ai/assignable-agents.ts`) and by the pickers directly. The assign API
+    refuses an Off agent with the same `422 AGENT_NOT_CONNECTED`, and the message says it is turned
+    off. Turning Codex/OpenAI Off refuses both addresses. `notOnList` only hides an agent from that
+    list's picker; the API still takes a shared agent the list does not have (AWTD-887).
 - When a connection is revoked while tasks are assigned to its agent, the tasks stay
   assigned and are flagged on the task and the agent row. They are not silently unassigned.
 - One connection per agent at a time, as today (one mode per agent).

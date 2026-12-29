@@ -78,13 +78,13 @@ describe('assigning when the connections cannot be read (ADEV-1478)', () => {
   })
 
   it('still refuses an agent that is not connected', async () => {
-    expect(await findNotConnectedAgentAssignees(user, [CLAUDE.id])).toEqual([CLAUDE])
+    expect(await findNotConnectedAgentAssignees(user, [CLAUDE.id])).toEqual([{ ...CLAUDE, reason: 'notConnected' }])
   })
 
   it('still refuses an Off agent when the connections cannot be read: they could not change the answer', async () => {
     settings({ gemini: 'off' })
     listConnections.mockImplementation(down)
-    expect(await findNotConnectedAgentAssignees(user, [GEMINI.id])).toEqual([GEMINI])
+    expect(await findNotConnectedAgentAssignees(user, [GEMINI.id])).toEqual([{ ...GEMINI, reason: 'off' }])
   })
 })
 

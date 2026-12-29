@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { NextRequest } from 'next/server'
 import { agentEmail } from '@/lib/brand/agent-emails'
+import { matchesWhere } from '@/tests/helpers/prisma-where'
 import type { TaskList, User } from '@/types/task'
 
 vi.mock('@/lib/prisma', () => ({
@@ -74,21 +75,6 @@ const roster = [
 ]
 let rows: Row[] = roster
 
-/** Enough of Prisma's `where` to answer the route's queries from the roster. */
-function matches(record: Record<string, unknown>, where: Record<string, unknown>): boolean {
-  return Object.entries(where).every(([key, want]) => {
-    if (key === 'AND') return (want as Record<string, unknown>[]).every(w => matches(record, w))
-    if (key === 'OR') return (want as Record<string, unknown>[]).some(w => matches(record, w))
-    const value = record[key]
-    if (want === null || typeof want !== 'object') return value === want
-    const filter = want as { in?: unknown[]; contains?: string; some?: Record<string, unknown> }
-    if (filter.in) return filter.in.includes(value)
-    if (filter.contains !== undefined) return String(value).toLowerCase().includes(filter.contains.toLowerCase())
-    if (filter.some) return (value as Record<string, unknown>[]).some(v => matches(v, filter.some!))
-    throw new Error(`unsupported filter on ${key}: ${JSON.stringify(want)}`)
-  })
-}
-
 type FindMany = { where: Record<string, unknown>; select: Record<string, boolean>; take?: number }
 
 beforeEach(() => {
@@ -102,7 +88,7 @@ beforeEach(() => {
   vi.mocked(prisma.user.findUnique).mockResolvedValue(
     { id: viewer.id, name: viewer.name, email: viewer.email, image: null } as never)
   vi.mocked(prisma.user.findMany).mockImplementation((async ({ where, select, take }: FindMany) =>
-    rows.filter(r => matches(r as never, where)).slice(0, take)
+    rows.filter(r => matchesWhere(r as never, where)).slice(0, take)
       // Only the selected columns come back, as from the database.
       .map(r => Object.fromEntries(Object.keys(select).map(key => [key, r[key as keyof Row]])))) as never)
   global.fetch = vi.fn(async (url: string) => GET(new NextRequest(new URL(url, 'http://localhost')))) as never

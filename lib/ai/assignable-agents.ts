@@ -12,7 +12,9 @@ import { prisma } from '@/lib/prisma'
 import { hasValidApiKey } from '@/lib/api-key-cache'
 import { AGENT_MAILBOXES, agentEmail, LOCAL_HARNESS_AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { ENABLED_AGENT_MAILBOXES, getAgentConfig } from '@/lib/ai/agent-config'
-import { getAgentExecutionModes } from '@/lib/ai/agent-execution-mode'
+import { defaultAgentExecutionModes, getAgentExecutionModes, type AgentExecutionMode } from '@/lib/ai/agent-execution-mode'
+import { decideAgent, type AgentConnection, type AgentDecision } from '@/lib/assignable-users'
+import type { PickerAgent } from '@/lib/custom-agents/agent-picker'
 import { BRAND } from '@/lib/brand/config'
 import { askAgentNotConnected } from '@/lib/core-rules/agent-connections'
 import { loadCoreRules } from '@/lib/core-rules/wasm'
@@ -51,41 +53,45 @@ function keyedAgentCandidates() {
 }
 
 /**
- * The subset of the above the user holds a valid API key for.
- *
- * Key lookups run concurrently, matching the `Promise.all` fan-out this replaces.
+ * One person's agent settings, read once and passed to everything below (ADEV-1476). The search
+ * route used to read them again for each question it asked.
  */
-export async function getKeyedAgentEmails(userId: string): Promise<string[]> {
-  const keyed = await Promise.all(
-    keyedAgentCandidates().map(async ({ email, service }) =>
+export interface AgentSettings {
+  userId: string
+  modes: Record<string, AgentExecutionMode>
+  /** The modes could not be read, so `modes` holds the defaults. */
+  modesUnread: boolean
+  /** Does each agent Astrid can run have a key? Undefined when that could not be read. */
+  keys: Array<{ email: string; keyed: boolean | undefined }>
+}
+
+export async function loadAgentSettings(userId: string): Promise<AgentSettings> {
+  const [modes, keys] = await Promise.all([
+    readOrLog(userId, 'agent modes', getAgentExecutionModes(userId, { onReadError: 'throw' })),
+    Promise.all(keyedAgentCandidates().map(async ({ email, service }) => ({
+      email,
       // Key off the agent's configured service, not its mailbox — they happen to
       // match for today's built-ins, but the registry is the authority.
-      service && (await hasValidApiKey(userId, service)) ? email : null
-    )
-  )
-
-  return [
-    ...keyed.filter((email): email is string => email !== null),
-    ...LOCAL_HARNESS_AGENT_MAILBOXES.map(agentEmail),
-  ]
+      keyed: !!service && await readOrLog(userId, `${service} key`, hasValidApiKey(userId, service, { onReadError: 'throw' })),
+    }))),
+  ])
+  return { userId, modes: modes ?? defaultAgentExecutionModes(), modesUnread: !modes, keys }
 }
 
 /**
- * The subset a user can actually hand work to: keyed agents PLUS every agent
+ * The agents a user can actually hand work to: keyed agents PLUS every agent
  * whose resolved execution mode is `polling` or `webhook`.
  *
- * `getKeyedAgentEmails` was the whole answer when the server ran every agent —
+ * Keyed agents were the whole answer when the server ran every agent —
  * no key, no runtime, nothing to offer. Polling mode broke that equivalence:
  * a keyless claude@ is a perfectly working agent whose runtime is the user's
  * own Claude Code loop, and hiding it from the assignee picker made the new
  * workflow's step two ("assign it a task") impossible. The picker should offer
  * what can WORK, not what the server can bill.
  */
-export async function getOfferableAgentEmails(userId: string): Promise<string[]> {
-  const [keyed, modes] = await Promise.all([
-    getKeyedAgentEmails(userId),
-    getAgentExecutionModes(userId),
-  ])
+export async function getOfferableAgentEmails(userId: string, settings?: AgentSettings): Promise<string[]> {
+  const loaded = settings ?? await loadAgentSettings(userId)
+  const { modes, keys } = loaded
 
   // polling and webhook both mean "a runtime the user provides" — the user's
   // harness reads the queue, or their own server is pushed the work. Neither
@@ -94,30 +100,31 @@ export async function getOfferableAgentEmails(userId: string): Promise<string[]>
     .filter(([, mode]) => mode === 'polling' || mode === 'webhook')
     .map(([mailbox]) => agentEmail(mailbox))
 
-  const offered = new Set([...keyed, ...selfRun])
+  const offered = new Set([
+    ...keys.filter(({ keyed }) => keyed).map(({ email }) => email),
+    ...LOCAL_HARNESS_AGENT_MAILBOXES.map(agentEmail),
+    ...selfRun,
+  ])
 
   // "Don't use" means exactly that: an off agent is out of every picker, even
   // when a key for its provider is still saved. The key survives so turning
   // the agent back on needs no re-setup; hiding is the whole feature.
-  for (const [mailbox, mode] of Object.entries(modes)) {
-    if (mode === 'off') offered.delete(agentEmail(mailbox))
-  }
+  for (const email of offAgentEmails(loaded)) offered.delete(email)
 
   // Codex and OpenAI are ONE option in the product with two identities under
   // it, and the user's chosen mode picks which one is real: server-run work is
   // openai@ (it has the executor), harness work is codex@ (it has the queue).
   // Offering both would put two names for the same agent in every picker.
-  if (modes.openai === 'off') {
-    // One option, so off silences both identities.
-    offered.delete(agentEmail('openai'))
-    offered.delete(agentEmail('codex'))
-  } else if (modes.openai === 'polling') {
-    offered.delete(agentEmail('openai'))
-  } else {
-    offered.delete(agentEmail('codex'))
-  }
+  offered.delete(agentEmail(modes.openai === 'polling' ? 'openai' : 'codex'))
 
   return [...offered]
+}
+
+function offAgentEmails({ modes }: AgentSettings): string[] {
+  const off = Object.entries(modes).filter(([, mode]) => mode === 'off').map(([mailbox]) => agentEmail(mailbox))
+  // Codex and OpenAI are one option: off silences both identities.
+  if (modes.openai === 'off') off.push(agentEmail('codex'))
+  return off
 }
 
 /**
@@ -125,12 +132,52 @@ export async function getOfferableAgentEmails(userId: string): Promise<string[]>
  * an agent the user runs or has a key for but that has no connection yet is shown as
  * "Connect to use".
  */
-export async function getOffAgentEmails(userId: string): Promise<string[]> {
-  const modes = await getAgentExecutionModes(userId)
-  const off = Object.entries(modes).filter(([, mode]) => mode === 'off').map(([mailbox]) => agentEmail(mailbox))
-  // Codex and OpenAI are one option: off silences both identities.
-  if (modes.openai === 'off') off.push(agentEmail('codex'))
-  return off
+export async function getOffAgentEmails(userId: string, settings?: AgentSettings): Promise<string[]> {
+  return offAgentEmails(settings ?? await loadAgentSettings(userId))
+}
+
+/** What is known about a person's agents, by address. */
+export interface KnownAgents {
+  off?: ReadonlySet<string>
+  notConnected?: ReadonlySet<string>
+  /** A read failed, and without it nobody can say whether these are connected. */
+  unknown?: ReadonlySet<string>
+}
+
+export async function loadKnownAgents(settings: AgentSettings): Promise<KnownAgents> {
+  const { notConnected, unknown } = await checkAgentConnections(settings)
+  return { off: new Set(offAgentEmails(settings)), notConnected: new Set(notConnected), unknown: new Set(unknown) }
+}
+
+export interface AgentEligibility extends AgentDecision {
+  id: string
+  email: string
+  /** Whose agent it is; null for a shared one. */
+  owner: PickerAgent['owner']
+  connection: AgentConnection
+}
+
+/**
+ * May this agent be offered, and given work, and if not, why (ADEV-1476)? The search route and the
+ * server's assignment check ask here; the pickers ask `decideAgent`, the rule underneath, about what
+ * the route told them. `personal` is what `pickerAgents` says of a personal agent.
+ */
+export function agentEligibility(
+  agent: { id: string; email: string },
+  known: KnownAgents & { onList?: boolean; personal?: Pick<PickerAgent, 'owner' | 'canAssign'> },
+): AgentEligibility {
+  const connection = known.notConnected?.has(agent.email) ? 'notConnected'
+    : known.unknown?.has(agent.email) ? 'unknown'
+    : 'connected'
+  return {
+    id: agent.id,
+    email: agent.email,
+    owner: known.personal?.owner ?? null,
+    connection,
+    ...decideAgent({
+      off: known.off?.has(agent.email), connection, onList: known.onList, mayGiveWork: known.personal?.canAssign,
+    }),
+  }
 }
 
 /** The local part of an address on the brand's agent domain, lowercased; null for any other address. */
@@ -160,15 +207,8 @@ function agentMailboxOf(email: string): string | null {
  * with what was read, and as if every failed read had been good for the agent. Not connected
  * either way is `notConnected`; not connected only for want of the read is `unknown`.
  */
-async function checkAgentConnections(userId: string): Promise<AgentConnectionCheck> {
-  const [modes, keys] = await Promise.all([
-    readOrLog(userId, 'agent modes', getAgentExecutionModes(userId, { onReadError: 'throw' })),
-    Promise.all(keyedAgentCandidates().map(async ({ email, service }) => ({
-      mailbox: agentMailboxOf(email),
-      keyed: !!service && await readOrLog(userId, `${service} key`, hasValidApiKey(userId, service, { onReadError: 'throw' })),
-    }))),
-  ])
-  if (!modes) return { notConnected: [], unknown: getAssignableAgentEmails() }
+async function checkAgentConnections({ userId, modes, modesUnread, keys }: AgentSettings): Promise<AgentConnectionCheck> {
+  if (modesUnread) return { notConnected: [], unknown: getAssignableAgentEmails() }
 
   // The connections and work evidence matter only for an agent the user runs (ADEV-437).
   const polling = Object.values(modes).some((mode) => mode === 'polling')
@@ -182,7 +222,7 @@ async function checkAgentConnections(userId: string): Promise<AgentConnectionChe
   const harness = new Set(LOCAL_HARNESS_AGENT_MAILBOXES.map((mailbox) => mailbox.toLowerCase()))
   const mailboxesKeyed = (counts: (keyed: boolean | undefined) => boolean) => keys
     .filter(({ keyed }) => counts(keyed))
-    .map(({ mailbox }) => mailbox)
+    .map(({ email }) => agentMailboxOf(email))
     .filter((m): m is string => m !== null && !harness.has(m))
   const activeActsAs = (connections ?? [])
     .filter((connection) => connection.status === 'active' && connection.actsAs)
@@ -254,8 +294,8 @@ function rememberNotConnected(userId: string, emails: readonly string[]): void {
  * last known state, and with none known it is not called disconnected (ADEV-1478): the assign API
  * still decides, through {@link findNotConnectedAgentAssignees}.
  */
-export async function getNotConnectedAgentEmails(userId: string): Promise<string[]> {
-  const { notConnected, unknown } = await checkAgentConnections(userId)
+export async function getNotConnectedAgentEmails(userId: string, settings?: AgentSettings): Promise<string[]> {
+  const { notConnected, unknown } = await checkAgentConnections(settings ?? await loadAgentSettings(userId))
   return [...notConnected, ...unknown.filter((email) => lastNotConnected.get(userId)?.has(email))]
 }
 
@@ -294,23 +334,26 @@ export async function countTasksAssignedToNotConnectedAgents(userId: string): Pr
 }
 
 /**
- * Of these user ids, the agents that have no connection for this user (ADEV-414). Throws
- * {@link AgentConnectionUnknownError} when none is known to be disconnected but one could not be
- * checked (ADEV-1478).
+ * Of these user ids, the agents that cannot work for this user, and why: Off, or no connection
+ * (ADEV-414). Throws {@link AgentConnectionUnknownError} when none is known to be refused but one
+ * could not be checked (ADEV-1478). Whether this person may give a personal agent work is
+ * `mayGiveWorkOn`'s answer (lib/custom-agents/personal-agent.ts), for the picker and the server.
  */
 export async function findNotConnectedAgentAssignees(
   userId: string,
   assigneeIds: readonly string[],
-): Promise<Array<{ id: string; name: string | null; email: string }>> {
+): Promise<Array<{ id: string; name: string | null; email: string; reason?: AgentDecision['reason'] }>> {
   if (assigneeIds.length === 0) return []
   const agents = await prisma.user.findMany({
     where: { id: { in: [...assigneeIds] }, isAIAgent: true },
     select: { id: true, name: true, email: true },
   })
   if (agents.length === 0) return []
-  const { notConnected, unknown } = await checkAgentConnections(userId)
-  const refused = agents.filter((agent) => notConnected.includes(agent.email))
-  const unchecked = agents.find((agent) => unknown.includes(agent.email))
-  if (refused.length === 0 && unchecked) throw new AgentConnectionUnknownError(unchecked)
-  return refused
+  const known = await loadKnownAgents(await loadAgentSettings(userId))
+  const refused = agents
+    .map((agent) => ({ ...agent, reason: agentEligibility(agent, known).reason }))
+    .filter(({ reason }) => reason)
+  const certain = refused.filter(({ reason }) => reason !== 'connectionUnknown')
+  if (certain.length === 0 && refused.length > 0) throw new AgentConnectionUnknownError(refused[0])
+  return certain
 }

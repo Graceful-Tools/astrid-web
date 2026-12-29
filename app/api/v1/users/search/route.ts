@@ -12,23 +12,23 @@
  *   includeAIAgents — include AI agents the user has API keys for (My Tasks flow)
  */
 
-import { agentEmail, agentMailboxFromEmail } from '@/lib/brand/agent-emails'
-import { getAgentExecutionModes } from '@/lib/ai/agent-execution-mode'
+import { agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { pickerAgents } from '@/lib/custom-agents/agent-picker'
 import { listMyCustomAgentUsers } from '@/lib/custom-agents/list-my-agents'
 import { resolveSearchListIds } from '@/lib/user-search-scope'
 import {
+  agentEligibility,
   getAssignableAgentEmails,
   getNotConnectedAgentEmails,
   getOffAgentEmails,
   getOfferableAgentEmails,
+  loadAgentSettings,
 } from '@/lib/ai/assignable-agents'
 import { ensureOfferedAgentUsers } from '@/lib/ai/ensure-agent-user'
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
 import { isCodingAgent } from '@/lib/ai-agent-utils'
-import { hasValidApiKey } from '@/lib/api-key-cache'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('v1.users.search')
@@ -110,16 +110,12 @@ export const GET = withAuth(
         })
       }
 
+      // The caller's agent settings, read once and handed to every question below (ADEV-1476).
+      const settings = relevantListIds.length > 0 || includeAIAgents ? await loadAgentSettings(auth.userId) : null
+      const off = new Set(settings ? await getOffAgentEmails(auth.userId, settings) : [])
+
       let aiAgents: UserSearchResult[] = []
       if (relevantListIds.length > 0) {
-        // An agent the viewer turned Off is out of every picker, even as a list member
-        // (ADEV-1184). Custom Agents are matched by type, never by address suffix.
-        const modes = await getAgentExecutionModes(auth.userId)
-        const offEmails = new Set(
-          Object.entries(modes).filter(([, mode]) => mode === 'off').map(([mailbox]) => agentEmail(mailbox)),
-        )
-        if (modes.openai === 'off') offEmails.add(agentEmail('codex'))
-        const memberAgentEmails = AI_AGENT_EMAILS.filter(email => !offEmails.has(email))
         const conds: object[] = []
         if (query && query.length >= 2) {
           conds.push({
@@ -138,7 +134,8 @@ export const GET = withAuth(
                 { isAIAgent: true }, { isActive: true },
                 {
                   OR: [
-                    { email: { in: memberAgentEmails } },
+                    { email: { in: AI_AGENT_EMAILS } },
+                    // Custom Agents are matched by type, never by address suffix (ADEV-1184).
                     { aiAgentType: 'openclaw_worker' },
                     // The built-in assistant: not a configured agent address, and never Off.
                     { aiAgentType: 'astrid_agent' },
@@ -151,6 +148,8 @@ export const GET = withAuth(
             select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true },
             orderBy: AGENT_ORDER,
           })
+          // An agent the viewer turned Off is out of every picker, even as a list member (ADEV-1184).
+          aiAgents = aiAgents.filter(agent => agentEligibility(agent, { off }).reason !== 'off')
         }
       }
 
@@ -165,8 +164,8 @@ export const GET = withAuth(
         take: 1,
       })).length > 0
 
-      if (includeAIAgents && !listScoped) {
-        const availableEmails = await getOfferableAgentEmails(auth.userId)
+      if (settings && includeAIAgents && !listScoped) {
+        const availableEmails = await getOfferableAgentEmails(auth.userId, settings)
 
         // An agent this user may be offered but that has no User row yet is
         // invisible here, and looks to them like the agent does not exist.
@@ -213,16 +212,12 @@ export const GET = withAuth(
 
       // ADEV-414: an agent with no connection stays visible but is not assignable.
       // The picker shows it as "Connect to use", so it is flagged rather than dropped.
-      const notConnectedEmails = new Set<string>()
-      if (includeAIAgents || aiAgents.length > 0) {
-        for (const email of await getNotConnectedAgentEmails(auth.userId)) notConnectedEmails.add(email)
-      }
+      const notConnected = new Set(
+        settings && (includeAIAgents || aiAgents.length > 0) ? await getNotConnectedAgentEmails(auth.userId, settings) : [],
+      )
       // An Off agent is out of every picker (ADEV-1184): "Connect to use" is for agents the
       // user has not turned off.
-      const offEmails = includeAIAgents && notConnectedEmails.size > 0
-        ? new Set(await getOffAgentEmails(auth.userId))
-        : new Set<string>()
-      const unconnectedOffered = [...notConnectedEmails].filter(email => !offEmails.has(email))
+      const unconnectedOffered = [...notConnected].filter(email => !off.has(email))
       if (includeAIAgents && !listScoped && unconnectedOffered.length > 0) {
         await ensureOfferedAgentUsers(unconnectedOffered)
         const unconnected = await prisma.user.findMany({
@@ -279,7 +274,7 @@ export const GET = withAuth(
           ...(personal.has(user.id) ? { agent: personal.get(user.id) } : {}),
           ...(isAnyAIAgent
             ? {
-                isConnected: !notConnectedEmails.has(user.email),
+                isConnected: agentEligibility(user, { off, notConnected }).connection === 'connected',
                 // On a list, every agent found is a member of it; elsewhere there is no list to be on.
                 ...(listScoped ? { isOnList: true } : {}),
               }

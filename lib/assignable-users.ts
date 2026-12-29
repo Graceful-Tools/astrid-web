@@ -59,13 +59,66 @@ export function sortAssignableUsers<T extends AssignableUser>(users: readonly T[
   })
 }
 
+/** `unknown`: it could not be checked (ADEV-1478). */
+export type AgentConnection = 'connected' | 'notConnected' | 'unknown'
+
+/** Why an agent cannot be given work. `notYours`: it is somebody's own, and takes no work from this person. */
+export type AgentRefusedReason = 'off' | 'notYours' | 'notConnected' | 'connectionUnknown'
+
+export interface AgentFacts {
+  off?: boolean
+  connection?: AgentConnection
+  /** Is it a member of the list being looked at? Absent on no list, a saved filter included. */
+  onList?: boolean
+  /** A personal agent's own rule (astrid-core `mayGiveWork`). Absent for a shared agent. */
+  mayGiveWork?: boolean
+}
+
+export interface AgentDecision {
+  /** Does a picker show it? */
+  visible: boolean
+  /** Can it be given work? */
+  assignable: boolean
+  /**
+   * Why not. `notOnList` only hides an agent from that list's picker: the API still takes a shared
+   * agent the list does not have (AWTD-887).
+   */
+  reason?: AgentRefusedReason | 'notOnList'
+}
+
+/**
+ * The one decision about an agent (ADEV-1476). The server asks it through `agentEligibility`
+ * (lib/ai/assignable-agents.ts) and the pickers ask it below. A picker hiding an agent is never the
+ * only protection: services/assignee-authorization.ts refuses it as well.
+ */
+export function decideAgent({ off, connection = 'connected', onList, mayGiveWork }: AgentFacts): AgentDecision {
+  const refused: AgentRefusedReason | undefined = off ? 'off'
+    : mayGiveWork === false ? 'notYours'
+    : connection === 'notConnected' ? 'notConnected'
+    : connection === 'unknown' ? 'connectionUnknown'
+    : undefined
+  const reason = refused ?? (onList === false ? 'notOnList' : undefined)
+  return {
+    visible: !off && (onList ?? connection !== 'notConnected'),
+    assignable: !refused,
+    ...(reason ? { reason } : {}),
+  }
+}
+
+/** What the search route said about an agent. It never returns one that is Off. */
+const decide = (user: Pick<AssignableUser, 'isConnected' | 'isOnList' | 'agent'>) => decideAgent({
+  connection: user.isConnected === false ? 'notConnected' : 'connected',
+  onList: user.isOnList,
+  mayGiveWork: user.agent?.canAssign,
+})
+
 /**
  * Who the picker offers (ADEV-1190, astrid-core CONTRACTS D47). People stay. On a list, only the
  * agents added in its settings do, connected or not; one with no connection keeps its "Connect to
  * use" row. A task on no list is offered the viewer's connected agents.
  */
 export function offerableUsers<T extends AssignableUser>(users: readonly T[]): T[] {
-  return users.filter(u => !u.isAIAgent || (u.isOnList ?? u.isConnected !== false))
+  return users.filter(u => !u.isAIAgent || decide(u).visible)
 }
 
 /**
@@ -73,5 +126,5 @@ export function offerableUsers<T extends AssignableUser>(users: readonly T[]): T
  * somebody's own agent that takes work from its owner only (ADEV-1381).
  */
 export function isAssignable(user: Pick<AssignableUser, 'isConnected' | 'agent'>): boolean {
-  return user.isConnected !== false && user.agent?.canAssign !== false
+  return decide(user).assignable
 }
