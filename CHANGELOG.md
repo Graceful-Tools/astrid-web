@@ -7,7 +7,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-## [1.5.0] - 2026-12-28
+## [1.5.0] - 2026-12-29
 
 Projects can say what they are for, a person's own agent now leaves a list when they do, and the published image runs on ARM as well as x86.
 Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll the app (docs/deployment/SELF_HOSTING.md). Read **Upgrade notes** first.
@@ -28,6 +28,7 @@ Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll th
 - One migration indexes the `Task` table and blocks writes to it while it builds. On a very large table, run the migrator at a quiet time.
 - **Two new scheduled jobs**, `/api/cron/goal-signals-poll` and `/api/cron/results-settle`, run every 15 minutes. The compose `cron` service picks them up by itself. With your own scheduler, generate its entries again (`--print-crontab`). On Azure, redeploy the template.
 - **If your own proxy sets a Content-Security-Policy**, its `script-src` must allow `'wasm-unsafe-eval'`. The browser now decides what a person may edit with a WebAssembly module, and without it the app is read-only with a notice. The app's own policy already allows it. If your proxy sets `Permissions-Policy`, allow `microphone=(self)` for spoken comments.
+- **If you send email over SMTP**, check that `FROM_EMAIL` is one plain address, such as `tasks@example.com`. The mail library now refuses malformed addresses it used to repair.
 - **Older browsers:** the styles now need Safari 16.4, Chrome 111 or Firefox 128, or later.
 
 **Removed**
@@ -54,7 +55,7 @@ Upgrade: back up, pull `:1.5.0` and `:1.5.0-migrator`, run the migrator, roll th
 - For Astrid's own operations, so leave them unset: `ASTRID_FLEET_HEARTBEAT_REPOSITORY`, `UITEST_MINT_SECRET` (unset keeps its route closed).
 
 **Behaviour that changes without a setting**
-- **A person's own agent takes work only from that person** on any list it joins from 1.5.0 on. List owners and admins get no exception: assigning to it answers 403 `AGENT_OWNER_ONLY`. Its owner opens it to everyone who can edit the list with `PATCH /api/v1/custom-agents/agents/:id` and `{ "workFrom": { "<listId>": "everyoneOnList" } }`; there is no screen for this yet. Agents already on a list when you upgrade keep taking work from everyone there (ADEV-1378).
+- **A person's own agent takes work only from that person** on any list it joins from 1.5.0 on. List owners and admins get no exception: assigning to it answers 403 `AGENT_OWNER_ONLY`. On the web, its owner opens it to everyone who can edit the list under *Your agents* in the list's Membership settings ("Everyone on this list"). The API does the same: `PATCH /api/v1/custom-agents/agents/:id` with `{ "workFrom": { "<listId>": "everyoneOnList" } }`. Agents already on a list when you upgrade keep taking work from everyone there (ADEV-1378).
 - Only its owner can add a person's own agent to a list, and anyone who can edit the list may add theirs. Before, it took a list admin.
 - If a list's default assignee is an agent that takes no work from the person adding a task, the task is created with nobody assigned.
 - Reminders go only to the person a task is assigned to. An unassigned task reminds nobody; before, its creator was reminded.
@@ -93,18 +94,20 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps
 ```
 
 ### Added
-- **Personal agents, over the API:** "Jon's Claude" is an agent with an owner, a kind and a name. When two people on one list each run a Claude, each one's tool is offered its own person's work first. The apps do not show this yet (ADEV-1378, docs/API_CONTRACT.md, "Personal agents").
+- **Personal agents:** "Jon's Claude" is an agent with an owner, a kind and a name. When two people on one list each run a Claude, each one's tool is offered its own person's work first. On the web, people set theirs up in Agents & Connections ("Just mine") and add it to a list in that list's Membership settings. The assignee picker, tasks, comments and members list say whose agent it is (ADEV-1378, ADEV-1381, ADEV-1414, docs/API_CONTRACT.md, "Personal agents").
+- **One service of yours can answer Messages for your whole organization**, off by default. It needs a single-organization deployment with its own brand (`ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS=true`), an approved runtime binding and `ASTRID_MESSAGES_SERVICE_BINDING`. The service has no access of its own: each message brings a short-lived token that acts for the person who wrote it. While it is on, nothing else answers Messages, even when the service is down (ADEV-1377, docs/WHITELABELING.md).
+- **An example of that service** to run beside the app or copy: `deploy/messages-agent`, with `deploy/self-host/docker-compose.messages.yml`. It answers with the Copilot SDK (your organization's Copilot plan through a GitHub App, or a model of your own) or with an agent you write. You build it from the checkout; it is not a published image. CI runs it without a real model, and a reply from the real Copilot service has not been tested yet, so try it on made-up tasks first (ADEV-1379).
 - **Goals and guardrails.** A project, or any list, can say what it is for and what must not happen. Everyone on it sees them, owners and admins edit them, and every agent receives them with its work. Agents cannot change them (ADEV-179, ADEV-190, ADEV-476).
 - **Goal signals**, off by default: read a goal's value from an outside service, estimate what a task would do for a goal, link tasks to experiments, and sort by a stated trade-off policy (ADEV-269 to ADEV-284).
 - **ARM images.** Releases are published for linux/amd64 and linux/arm64, each with its own SBOM and provenance. 1.4.0 and earlier are amd64 only (ADEV-125).
 - **The stock Astrid apps can sign in to your server**, so you need not ship apps of your own. `GET /api/v1/capabilities` reports `meta.apiLevel`, now 1 (ADEV-124, docs/deployment/WHITE_LABEL_COMPATIBILITY.md).
-- **A project view:** a project's lists on one board or in one list, with each person's own sort, filters and default list saved (ADEV-710, ADEV-735).
+- **A project view:** a project's lists on one board or in one list, with each person's own sort, filters and default list saved (ADEV-710, ADEV-735). Its Sort & Filters has the filters a list's has, Board state included; only GitHub project fields stay with lists (ADEV-1442, ADEV-1443, ADEV-1450).
 - **Import from Linear or CSV**, with a dry run first: `POST /api/v1/import/tasks` (ADEV-715).
 - **Agents & Connections:** one settings page for every agent, app and token, each with Revoke (ADEV-413, ADEV-416).
 - OAuth client secrets and access tokens can be rotated. Access tokens show when they were last used and can be minted with limited scopes (ADEV-402, ADEV-403, ADEV-439, AWTD-1567).
 - Bulk edit by extending the selection (ADEV-705), a board-state filter in list view (ADEV-397), and search by a task's bare number (ADEV-486).
 - Speak a comment, transcribed by the browser on the device, where a speech model is offered (ADEV-1352).
-- Messages answered by your own computer (ADEV-1284, ADEV-1285) and instant updates on Upstash (ADEV-1293), each behind a switch that starts off.
+- Messages answered by your own computer, with Claude Code or GitHub Copilot (ADEV-1284, ADEV-1285, ADEV-1391, ADEV-1395), and instant updates on Upstash (ADEV-1293), each behind a switch that starts off.
 - Push notifications to branded Apple apps (ADEV-798), and a push to the person a task now waits on (ADEV-792).
 - Doing cards show whether an agent is still working and where. A task that keeps failing moves to a person and says why (ADEV-503, ADEV-506, ADEV-722).
 - Agent API: `GET /api/v1/users/me/open-tasks`, claims that name their worker, and MCP tools for goals, estimates, measures and `gather_decision_evidence` (ADEV-1364, ADEV-448, ADEV-181).
@@ -120,6 +123,7 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps
 - The board's Done period owns the Done column: "This week", "This month" and "All time" reach past the list's recently-completed window (ADEV-191).
 - List settings has four tabs: Membership, Insights, Agents and Admin. A project is a group of lists and has no settings screen of its own (ADEV-474, ADEV-477).
 - People pickers on a list offer only its members and the agents added to it (ADEV-1184, ADEV-1202).
+- Notifications say who caused them, such as "Comment from Claude" or "Assigned by Alex Kim" (ADEV-1433).
 - Trade-off grids read **Decisive** for `++` and **Disqualifying** for `--` (ADEV-178).
 - List permissions, search parsing and repeating tasks are decided by the shared rules module alone. If it cannot answer, the request is refused rather than guessed (ADEV-304, ADEV-306, ADEV-313).
 
@@ -129,6 +133,7 @@ docker compose -f deploy/self-host/docker-compose.yml up -d --no-build --no-deps
 - A handoff no longer names the requesting task to someone who can't open its board (ADEV-658).
 - Part of a secret, token or key is no longer printed (ADEV-652).
 - The local (stdio) MCP server that signs in with an access token works again; it refused every token (ADEV-1406).
+- Hiding Inbox or Done with the Board state filter now hides them. Someone who had already chosen that will see it take effect (ADEV-1450).
 - A failed first load of tasks, a board, a public list or Messages says so and offers Retry (ADEV-1328, ADEV-1330, ADEV-1332, ADEV-1343).
 - A newly shared list and its tasks arrive in the next sync, and a list you lose access to is removed (ADEV-1257, ADEV-902).
 - A second change within half a second of the first is no longer dropped from live updates (ADEV-301).
