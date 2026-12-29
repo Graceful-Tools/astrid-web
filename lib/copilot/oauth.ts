@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma'
 import { decryptFieldStrict, encryptField } from '@/lib/field-encryption'
 import { ENABLED_AGENT_MAILBOXES } from '@/lib/ai/agent-config'
 import { mintOAuthState, verifyOAuthState } from '@/lib/sync/oauth-state'
+import type { KeyReadOptions } from '@/lib/api-key-cache'
 
 /**
  * GitHub Copilot per-user OAuth — server-side helpers.
@@ -177,9 +178,9 @@ export async function revokeCopilotCredential(userId: string) {
  * of `gh auth token`) authenticates against the Copilot API. This keeps Copilot
  * usable on servers where no GitHub OAuth App has been registered.
  */
-async function pastedCopilotToken(userId: string): Promise<string | null> {
+async function pastedCopilotToken(userId: string, options: KeyReadOptions = {}): Promise<string | null> {
   const { getCachedApiKey } = await import('@/lib/api-key-cache')
-  return getCachedApiKey(userId, 'copilot')
+  return getCachedApiKey(userId, 'copilot', options)
 }
 
 /**
@@ -200,9 +201,9 @@ export async function hasCopilotCredential(userId: string): Promise<boolean> {
  * has expired and a refresh token is on file. Prefers a connected OAuth account
  * and falls back to a pasted token. Returns null when neither source has one.
  */
-export async function copilotTokenFor(userId: string): Promise<string | null> {
+export async function copilotTokenFor(userId: string, options: KeyReadOptions = {}): Promise<string | null> {
   const cred = await prisma.copilotCredential.findUnique({ where: { userId } })
-  if (!cred?.accessToken || cred.revokedAt) return pastedCopilotToken(userId)
+  if (!cred?.accessToken || cred.revokedAt) return pastedCopilotToken(userId, options)
 
   const expired = !!cred.expiresAt && cred.expiresAt.getTime() - REFRESH_SKEW_MS <= Date.now()
   if (expired) {

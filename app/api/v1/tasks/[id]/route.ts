@@ -28,7 +28,6 @@ import { validateV1TaskUpdate, type V1TaskUpdateRequest } from '@/lib/api-contra
 import { audienceForTask, recordDeletion } from "@/lib/deletion-log"
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
 import { assigneeIdsOf } from '@/lib/task-assignees'
-import { findNewNotConnectedAssignee } from '@/lib/ai/new-assignee-connection'
 import { withTaskRemote } from '@/lib/backends/task-remote'
 import { loadRequestedFrom } from '@/lib/handoff-origin'
 import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
@@ -180,18 +179,6 @@ export const PUT = withAuth<RouteContext>(
     const agentSelectionError = validateMcpAgentSelection(auth, body.aiAgentId)
     if (agentSelectionError) return NextResponse.json({ error: agentSelectionError }, { status: 400 })
 
-    // ADEV-414: an agent with no connection cannot be given tasks.
-    const unconnected = await findNewNotConnectedAssignee(auth.userId, taskId, body)
-    if (unconnected) {
-      return NextResponse.json(
-        {
-          error: `${unconnected.name || unconnected.email} is not connected, so it cannot be given tasks. Connect it in Settings first.`,
-          code: 'AGENT_NOT_CONNECTED',
-        },
-        { status: 422 }
-      )
-    }
-
     // Subtasks: re-parent or promote to top-level (null). Validates existence,
     // self-parenting and cycles. Parsing is shared with the web route so the
     // two cannot disagree about what "no parent" looks like (task b00a1f94).
@@ -275,6 +262,8 @@ export const PUT = withAuth<RouteContext>(
       actorId: actor.authorId,
       // The assistant signs, but may do only what the person who asked it may (ADEV-1377).
       ...(auth.actsForMessage ? { accessUserId: auth.userId } : {}),
+      // An agent that signs has no connections of its own: the caller's decide (ADEV-1478).
+      connectionUserId: auth.userId,
       actorName: actingAsAgent
         ? actor.agentName || actor.agentEmail || 'Agent'
         : auth.user?.name || auth.user?.email || 'Someone',

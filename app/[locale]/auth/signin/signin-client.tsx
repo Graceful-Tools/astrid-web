@@ -140,7 +140,7 @@ export function SignInContent() {
       // Show email prompt to create new account with passkey
       setShowPasskeyEmailPrompt(true)
     }
-    // If success, authenticateWithPasskey already redirects to home
+    // If success, authenticateWithPasskey already redirects
   }
 
   const handlePasskeySignUp = async () => {

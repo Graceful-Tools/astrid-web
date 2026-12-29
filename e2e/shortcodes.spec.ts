@@ -116,4 +116,24 @@ test.describe('Share links (AWTD-1419)', () => {
       await signedOut.close()
     }
   })
+
+  for (const route of ['lists', 'list']) {
+    test(`signed out, a /${route} link goes to sign-in with its own address (ADEV-1464)`, async ({
+      browser,
+      request,
+    }) => {
+      const list = await freshList(request, 'Signed out list link')
+      const address = `/${route}/${list.id}?task=some-task`
+
+      const signedOut = await browser.newContext({ storageState: { cookies: [], origins: [] } })
+      try {
+        const page = await signedOut.newPage()
+        await gotoWithRetry(page, address)
+        await expect(page).toHaveURL(/\/auth\/signin\?/)
+        expect(new URL(page.url()).searchParams.get('callbackUrl')).toBe(address)
+      } finally {
+        await signedOut.close()
+      }
+    })
+  }
 })

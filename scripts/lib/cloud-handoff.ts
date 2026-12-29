@@ -54,6 +54,16 @@ export function handoffAlreadyOnMain(comments: CloudHandoffComment[], onMain: (s
 }
 
 /**
+ * ADEV-756: whether a handoff marker's sha names this head. The marker parsers take 7–40 hex
+ * characters, so a short sha the head starts with names that head. ADEV-747's
+ * `AWAITING-DEPLOY: ed6587fe` sat green and unlanded for 5 hours. AWAITING-MERGE uses the same
+ * rule (core-handoff.ts, ADEV-1480).
+ */
+export function markerNamesHead(marked: string, headSha: string): boolean {
+  return marked === headSha || (/^[0-9a-f]{7,39}$/i.test(marked) && headSha.startsWith(marked.toLowerCase()))
+}
+
+/**
  * May the runner release this agent branch to the ship workflow? Only for a live
  * handoff: the task is incomplete, still in Doing (or the optional Testing column —
  * finished work awaiting its deploy stays there, R6), assigned to the branch's agent,
@@ -78,12 +88,8 @@ export function cloudHandoffEligible(input: {
       !/^[0-9a-f]{40}$/.test(headSha) || !isAwaitingDeployLane(task) ||
       !task.assignee?.id ||
       !mayLandFrom({ email: task.assignee.email, mailbox, lists: task.lists, boardIds: [listId], own: input.ownAgents })) return false
-  // ADEV-756: the marker parser takes 7–40 hex characters, so a short sha the head starts with
-  // names that head. ADEV-747's `AWAITING-DEPLOY: ed6587fe` sat green and unlanded for 5 hours.
-  const isHead = (marked: string) =>
-    marked === headSha || (/^[0-9a-f]{7,39}$/i.test(marked) && headSha.startsWith(marked.toLowerCase()))
   const namesHead = (marked: string | null | undefined) =>
-    Boolean(marked) && (isHead(marked as string) || input.movedOnlyByMainMerge?.(marked as string, headSha) === true)
+    Boolean(marked) && (markerNamesHead(marked as string, headSha) || input.movedOnlyByMainMerge?.(marked as string, headSha) === true)
   return namesHead(parseBlockedConditions(comments).awaitingDeploy) &&
     namesHead(parseBlockedConditions(comments.filter(comment => comment.authorId === task.assignee?.id)).awaitingDeploy)
 }

@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef, useCallback } from "react"
+import { useState, useEffect, useRef } from "react"
+import { useAsyncData } from "@/hooks/useAsyncData"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -60,10 +61,10 @@ export function UserPicker({
 }: UserPickerProps) {
   const { t } = useTranslations()
   const [searchTerm, setSearchTerm] = useState("")
-  const [searchResults, setSearchResults] = useState<SearchUser[]>([])
+  /** What is searched for: `searchTerm` once typing pauses, or at once when it is cleared. */
+  const [query, setQuery] = useState("")
   const [showSuggestions, setShowSuggestions] = useState(false)
   const [selectedIndex, setSelectedIndex] = useState(-1)
-  const [isSearching, setIsSearching] = useState(false)
   const [inviteMessage, setInviteMessage] = useState("")
   const [showInviteForm, setShowInviteForm] = useState(false)
   const [showAccessWarning, setShowAccessWarning] = useState(false)
@@ -71,76 +72,43 @@ export function UserPicker({
   
   const searchRef = useRef<HTMLDivElement | null>(null)
   const inputRef = useRef<HTMLInputElement | null>(null)
-  const debounceRef = useRef<NodeJS.Timeout | null>(null)
-  const isMountedRef = useRef(true)
-
-  // Track mount status for cleanup
-  useEffect(() => {
-    isMountedRef.current = true
-    return () => {
-      isMountedRef.current = false
-    }
-  }, [])
 
   // Check if search term is a valid email
   const isValidEmail = (email: string) => {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
   }
 
-  // Search for users
-  const searchUsers = useCallback(async (query: string) => {
-    // For task assignment, show list members even with empty query
-    // Also allow empty query when includeAIAgents is true (for My Tasks)
-    const shouldSearch = query.length >= 2 || (taskId || (listIds && listIds.length > 0)) || includeAIAgents
-
-    if (!shouldSearch) {
-      if (isMountedRef.current) {
-        setSearchResults([])
-      }
-      return
-    }
-
-    if (isMountedRef.current) {
-      setIsSearching(true)
-    }
-    try {
-      const response = await fetch(assignableUsersUrl({ query, taskId, listIds, includeAIAgents }))
-      if (response.ok && isMountedRef.current) {
-        const data = await response.json()
-        setSearchResults(offerableUsers<AssignableUser>(data.users || []) as typeof data.users)
-      }
-    } catch (error) {
-      console.error("Error searching users:", error)
-    } finally {
-      if (isMountedRef.current) {
-        setIsSearching(false)
-      }
-    }
-  }, [taskId, listIds, includeAIAgents])
-
   // Debounced search
   useEffect(() => {
-    if (debounceRef.current) {
-      clearTimeout(debounceRef.current)
+    if (searchTerm === "") {
+      setQuery("")
+      return
     }
+    const timer = setTimeout(() => setQuery(searchTerm), debounceMs)
+    return () => clearTimeout(timer)
+  }, [searchTerm, debounceMs])
 
-    debounceRef.current = setTimeout(() => {
-      searchUsers(searchTerm)
-    }, debounceMs)
+  // For task assignment, show list members even with empty query
+  // Also allow empty query when includeAIAgents is true (for My Tasks)
+  const hasMembers = Boolean(taskId || (listIds && listIds.length > 0))
+  const shouldSearch = query.length >= 2 || hasMembers || includeAIAgents
 
-    return () => {
-      if (debounceRef.current) {
-        clearTimeout(debounceRef.current)
-      }
+  // The people belong to the task and lists they were asked for. The term is a dep, not part of
+  // the key: while typing, the last results stay until the next ones arrive.
+  const { data, isLoading, refetch } = useAsyncData<SearchUser[]>(
+    async signal => {
+      const response = await fetch(assignableUsersUrl({ query, taskId, listIds, includeAIAgents }), { signal })
+      if (!response.ok) throw new Error(`User search failed: ${response.status}`)
+      return offerableUsers<SearchUser>((await response.json()).users || [])
+    },
+    {
+      queryKey: shouldSearch ? assignableUsersUrl({ taskId, listIds, includeAIAgents }) : "",
+      skip: !shouldSearch,
+      deps: [query],
+      onError: error => console.error("Error searching users:", error),
     }
-  }, [searchTerm, searchUsers, debounceMs])
-
-  // Initial load of list members when component mounts
-  useEffect(() => {
-    if ((taskId || (listIds && listIds.length > 0)) && searchTerm === "") {
-      searchUsers("")
-    }
-  }, [taskId, listIds, searchTerm, searchUsers])
+  )
+  const searchResults = data ?? []
 
   // Auto-focus and show suggestions when autoFocus is true
   useEffect(() => {
@@ -149,12 +117,8 @@ export function UserPicker({
       inputRef.current.focus()
       // Show suggestions immediately
       setShowSuggestions(true)
-      // Trigger initial search for list members
-      if (taskId || (listIds && listIds.length > 0)) {
-        searchUsers("")
-      }
     }
-  }, [autoFocus, taskId, listIds, searchUsers])
+  }, [autoFocus])
 
   // Handle click outside
   useEffect(() => {
@@ -338,9 +302,9 @@ export function UserPicker({
           onFocus={() => {
             setShowSuggestions(true)
             setSelectedIndex(-1)
-            // Trigger search for list members if we have no search term
-            if (searchTerm === "" && (taskId || (listIds && listIds.length > 0))) {
-              searchUsers("")
+            // Read the list members again if we have no search term, unless that is under way
+            if (searchTerm === "" && hasMembers && !isLoading) {
+              void refetch()
             }
           }}
           onKeyDown={handleKeyDown}

@@ -19,7 +19,7 @@
  */
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
-import { AGENT_BRANCH, branchMailbox, heldByOwner, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
+import { AGENT_BRANCH, branchMailbox, heldByOwner, markerNamesHead, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
 import { isHarnessAgent, mayLandFrom, type OwnAgent } from './own-agents'
 import { MERGED_REPORT_PREFIX, landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
 import type { SiblingMainMerge } from './sibling-main-merge'
@@ -177,7 +177,8 @@ export interface CorePullRequest extends PullRequestSummary {
  * May the ship workflow merge this core PR? The web rule (cloudHandoffEligible) with the
  * core marker: an agent branch naming the task, the task incomplete in Doing or Testing,
  * assigned to that branch's agent, on the board, and both the newest handoff overall and
- * the assignee's own newest handoff name exactly this repo, this PR and its full head sha.
+ * the assignee's own newest handoff name exactly this repo, this PR and its head (in full, or
+ * by a short sha it starts with: markerNamesHead, ADEV-1480).
  *
  * ADEV-686: `listId` may name several boards. A sibling repo (astrid-android, astrid-code)
  * accepts its own board and the Web board, where its core-owned tasks are filed.
@@ -205,7 +206,7 @@ export function coreHandoffEligible(input: {
   const names = (handoff: Handoff | null) =>
     handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase() &&
     handoff.number === pr.number &&
-    (handoff.sha === head || input.movedOnlyByMainMerge?.(handoff.sha, head) === true)
+    (markerNamesHead(handoff.sha, head) || input.movedOnlyByMainMerge?.(handoff.sha, head) === true)
   return names(latestHandoff(comments)) &&
     names(latestHandoff(comments.filter(comment => comment.authorId === task.assignee?.id)))
 }
@@ -291,7 +292,7 @@ export function coreHandoffHoldReason(input: {
   if (handoff.repo.toLowerCase() !== repo.toLowerCase() || handoff.number !== pr.number) {
     return `${key}'s handoff names ${handoff.repo}#${handoff.number}, not ${repo}#${pr.number}`
   }
-  if (handoff.sha !== pr.headRefOid) return `${key}'s handoff names ${handoff.sha.slice(0, 12)}, the head is ${(pr.headRefOid ?? '').slice(0, 12)}`
+  if (!markerNamesHead(handoff.sha, pr.headRefOid ?? '')) return `${key}'s handoff names ${handoff.sha.slice(0, 12)}, the head is ${(pr.headRefOid ?? '').slice(0, 12)}`
   return `${key}'s assignee has not written their own current handoff for ${repo}#${pr.number}`
 }
 
@@ -366,7 +367,7 @@ export function coreTasksMerged(input: {
     const pr = input.pullRequest(task.repo, task.number)
     const mergeSha = pr?.mergeCommit?.oid
     const head = (pr?.headRefOid ?? '').toLowerCase()
-    const handedOff = () => head === task.sha ||
+    const handedOff = () => markerNamesHead(task.sha, head) ||
       Boolean(mergeSha) && input.movedOnlyByMainMerge?.(task.sha, head, mergeSha as string) === true
     if (!pr) waiting.push({ task, why: 'its PR could not be read' })
     else if (pr.state !== 'MERGED') waiting.push({ task, why: `its PR is ${pr.state.toLowerCase()}` })

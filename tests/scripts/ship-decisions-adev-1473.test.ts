@@ -4,7 +4,7 @@
  * (astrid-core, and astrid-android as a repository the lander token does not cover).
  *
  * This is a record, not a wish. Where the paths disagree the case says so in `differs`, with the task
- * that will settle it when the difference looks unintended. A change that moves a decision or a reason
+ * that will settle it when the difference looks unintended. A change that moves an answer or a reason
  * fails here on every path it moved, and on no path it missed, which is the point: a fix to one path
  * shows whether the other got it too.
  */
@@ -14,7 +14,7 @@ import { HEAD, OTHER, shipTick, type Check, type ShipCase, type ShipPath, type T
 const PATHS: ShipPath[] = ['web', 'core', 'android']
 
 /** The tick's answer about the PR, in one vocabulary for every path. */
-function decision({ said, did, outputs, exitCode, report }: TickResult): string[] {
+function answersOf({ said, did, outputs, exitCode, report }: TickResult): string[] {
   const answers = [
     ...did.flatMap(line => /^merged with .*/.exec(line) ?? []),
     ...said.flatMap(line => /could not land.*?: (.*)/.exec(line)?.slice(1).map(why => `not merged: ${why}`) ?? []),
@@ -95,12 +95,8 @@ const CASES: Recorded[] = [
   {
     name: 'short sha that the head starts with',
     given: { marked: HEAD.slice(0, 8) },
-    today: {
-      web: ownToken.web,
-      core: [noHandoff("the task's handoff names <head>, the head is <head>")],
-      android: [noHandoff("the task's handoff names <head>, the head is <head>")],
-    },
-    differs: 'looks unintended: ADEV-1480',
+    today: ownToken,
+    differs: 'intended: each repository is merged with its own token (ADEV-1480: a short sha names the head)',
   },
   {
     name: 'the head is the marked commit plus a clean merge of main',
@@ -244,11 +240,21 @@ const CASES: Recorded[] = [
     name: 'the task the branch names cannot be read',
     given: { taskStatus: 404 },
     today: {
-      web: ['exit 1'],
+      web: [noHandoff('task the task could not be read (HTTP 404)')],
       core: ['skipped: task the task could not be read (HTTP 404)'],
       android: ['skipped: task the task could not be read (HTTP 404)'],
     },
-    differs: 'looks unintended: ADEV-1484',
+    differs: 'intended: one reason, which web logs as a hold and the sibling path lists in its report',
+  },
+  {
+    name: 'the comments of the task cannot be read',
+    given: { commentsStatus: 500 },
+    today: {
+      web: [noHandoff('the comments of task the task could not be read (HTTP 500)')],
+      core: ['skipped: the comments of task the task could not be read (HTTP 500)'],
+      android: ['skipped: the comments of task the task could not be read (HTTP 500)'],
+    },
+    differs: 'intended: one reason, which web logs as a hold and the sibling path lists in its report',
   },
 ]
 
@@ -257,7 +263,7 @@ const onPath = (today: Recorded['today'], path: ShipPath) => (Array.isArray(toda
 describe('ADEV-1473: the ship bot decides this today', () => {
   describe.each(CASES)('$name', ({ given, lander, today, differs }) => {
     it.each(PATHS)('on the %s path', async path => {
-      expect(decision(await shipTick(path, given, { lander }))).toEqual(onPath(today, path))
+      expect(answersOf(await shipTick(path, given, { lander }))).toEqual(onPath(today, path))
     })
 
     it('changes nothing in a dry run', async () => {
@@ -312,6 +318,21 @@ describe('ADEV-1473: what follows the decision', () => {
   it.each(PATHS)('a dry run says what it would send back on the %s path', async path => {
     const { said } = await shipTick(path, { mergeable: 'CONFLICTING' }, { dryRun: true })
     expect(said).toContain('would send the task back to Ready — the PR: it conflicts with main')
+  })
+})
+
+describe('ADEV-1484: a PR whose task or comments cannot be read holds only itself', () => {
+  describe.each<[string, ShipCase]>([
+    ['task', { taskStatus: 404 }],
+    ['comments', { commentsStatus: 500 }],
+  ])('unreadable %s', (_what, given) => {
+    it.each(PATHS)('a ready PR in the same run still lands on the %s path', async path => {
+      const { did, report, exitCode } = await shipTick(path, { ...given, withReadyNeighbour: true })
+      expect(exitCode).toBe(0)
+      // Nothing is merged, commented or moved for the unreadable one.
+      expect(did).toEqual(['merged the neighbour'])
+      expect(report).toContain('could not be read (HTTP')
+    })
   })
 })
 

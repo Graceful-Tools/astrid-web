@@ -15,12 +15,16 @@ const log = createLogger('api-key-cache')
 const apiKeyCache = new Map<string, { key: string; timestamp: number }>()
 const CACHE_TTL = 5 * 60 * 1000 // 5 minutes
 
+/** `throw`: a failed database read is the caller's to handle, not "no key" (ADEV-1478). */
+export interface KeyReadOptions { onReadError?: 'throw' }
+
 /**
  * Get cached API key for a user and AI service
  */
 export async function getCachedApiKey(
   userId: string,
-  service: AIService
+  service: AIService,
+  options: KeyReadOptions = {}
 ): Promise<string | null> {
   try {
     const cacheKey = `${userId}-${service}`
@@ -80,6 +84,7 @@ export async function getCachedApiKey(
     }
 
   } catch (error) {
+    if (options.onReadError === 'throw') throw error
     log.error({ err: error }, `Error getting ${service} API key for user ${userId}:`)
     return null
   }
@@ -101,13 +106,14 @@ export async function getCachedApiKey(
  */
 export async function getAIServiceCredential(
   userId: string,
-  service: AIService
+  service: AIService,
+  options: KeyReadOptions = {}
 ): Promise<string | null> {
   if (service === 'copilot') {
     const { copilotTokenFor } = await import('@/lib/copilot/oauth')
-    return copilotTokenFor(userId)
+    return copilotTokenFor(userId, options)
   }
-  return getCachedApiKey(userId, service)
+  return getCachedApiKey(userId, service, options)
 }
 
 
@@ -126,12 +132,14 @@ export function clearApiKeyCache(userId: string): void {
  */
 export async function hasValidApiKey(
   userId: string,
-  service: AIService
+  service: AIService,
+  options: KeyReadOptions = {}
 ): Promise<boolean> {
   try {
-    const key = await getAIServiceCredential(userId, service)
+    const key = await getAIServiceCredential(userId, service, options)
     return key !== null && key.length > 0
   } catch (error) {
+    if (options.onReadError === 'throw') throw error
     // If we can't get the API key (e.g., decryption failed), it's not valid
     return false
   }
