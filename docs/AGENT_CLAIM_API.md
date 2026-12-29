@@ -165,7 +165,7 @@ existing task updates or assignments, and the claim route works on every board e
   - `claim --fixall`: still calls `/claim-fixall`.
 - Astrid's cloud runner (`agent-run.yml`) renews every lease the run took with
   `scripts/heartbeat-held-claims.ts` every five minutes; it needs `ASTRID_RUN_STARTED_AT` and
-  renews only leases taken since then (ADEV-37). An interactive session has no such loop and must
+  renews only leases taken since then (ADEV-37), from one process per run (ADEV-1430). An interactive session has no such loop and must
   heartbeat itself (MCP `claim_task { action: "heartbeat" }`).
 
 ## Rollback

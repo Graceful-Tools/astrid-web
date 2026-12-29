@@ -4,10 +4,11 @@
  *
  *   npx tsx scripts/heartbeat-held-claims.ts --agent <mailbox> --list <boardId>
  *
- * agent-run.yml runs it every 5 minutes while the agent works, with
- * ASTRID_RUN_STARTED_AT set to the run's start. It renews only leases taken or
- * renewed since then (scripts/lib/held-claims.ts). It never fails the run:
- * every error is printed and the next tick tries again.
+ * agent-run.yml starts it while the agent works, with ASTRID_RUN_STARTED_AT set to
+ * the run's start. It renews only leases taken or renewed since then
+ * (scripts/lib/held-claims.ts). It never fails the run: every error is printed and
+ * the next tick tries again. Started by that step, it stays up until the step's shell
+ * loop ends, so a run logs in once (ADEV-1430). If it dies, that loop starts it again.
  *
  * Sidecar mode (ADEV-449) is the same tick on a timer, for a device loop or an interactive
  * session, which have no workflow step to run it:
@@ -31,6 +32,7 @@ import { resolveAgentAuthorId } from './lib/agent-author'
 import { scriptClient } from './lib/script-client'
 import { DEFAULT_HEARTBEAT_INTERVAL_SECONDS, runHeartbeatLoop } from './lib/heartbeat-loop'
 import { readOwnAgents } from './lib/own-agents'
+import { workflowStepShellPid } from './lib/workflow-step-shell'
 import { claimsToRenew, nothingToRenewLine, type HeldClaimTask } from './lib/held-claims'
 
 loadScriptEnv()
@@ -107,13 +109,15 @@ async function tick(runStartedAt: Date): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  const loop = process.argv.includes('--loop') || flag('--until-pid') !== undefined
+  const pidFlag = flag('--until-pid')
+  const asked = process.argv.includes('--loop') || pidFlag !== undefined
+  const stepShell = asked ? undefined : workflowStepShellPid(process.pid)
+  const loop = asked || stepShell !== undefined
   const startedRaw = process.env.ASTRID_RUN_STARTED_AT
   // A sidecar started by hand has no run start but its own.
   const runStartedAt = startedRaw ? new Date(startedRaw) : loop ? new Date() : new Date(NaN)
   if (!loop) return tick(runStartedAt)
-  const pidFlag = flag('--until-pid')
-  const untilPid = pidFlag === undefined ? undefined : Number(pidFlag)
+  const untilPid = pidFlag === undefined ? stepShell : Number(pidFlag)
   const interval = Number(flag('--interval') ?? DEFAULT_HEARTBEAT_INTERVAL_SECONDS)
   const maxHoursFlag = flag('--max-hours')
   // ADEV-691: nothing to watch means nothing ends it, so bound it.
@@ -123,6 +127,7 @@ async function main(): Promise<void> {
     console.error('HEARTBEAT: --until-pid must be a pid, and --interval and --max-hours positive numbers')
     return
   }
+  if (stepShell !== undefined) console.log(`HEARTBEAT: staying up until the step's shell loop (pid ${stepShell}) ends`)
   if (untilPid === undefined) console.log(`HEARTBEAT: no --until-pid, so this sidecar stops after ${maxHours}h`)
   await runHeartbeatLoop({
     // A failed tick logs in afresh next time, in case the token itself was refused.
