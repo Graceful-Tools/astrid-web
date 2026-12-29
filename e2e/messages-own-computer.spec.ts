@@ -19,7 +19,7 @@ test.afterEach(async ({ request }) => {
 })
 
 const shot = async (page: Page, testInfo: TestInfo, name: string) =>
-  testInfo.attach(name, { body: await page.screenshot({ path: testInfo.outputPath(`${name}.png`) }), contentType: 'image/png' })
+  testInfo.attach(name, { body: await page.screenshot({ path: testInfo.outputPath(`${name}.png`), animations: 'disabled' }), contentType: 'image/png' })
 
 for (const [layout, viewport] of [
   ['desktop', { width: 1280, height: 900 }],
@@ -46,6 +46,14 @@ for (const [layout, viewport] of [
     expect(await option.evaluate(element => element.getClientRects().length)).toBe(1)
     await runner.scrollIntoViewIfNeeded()
     await shot(page, testInfo, `settings-i-run-it-${layout}`)
+
+    // ADEV-1395: another agent is named in the steps and the command.
+    const copilot = runner.getByRole('radiogroup', { name: 'Which agent' }).getByRole('radio', { name: 'GitHub Copilot' })
+    await copilot.click()
+    await expect(copilot).toHaveAttribute('aria-checked', 'true')
+    await expect(runner.getByText('On your computer, install GitHub Copilot and sign in to it with your own plan.')).toBeVisible()
+    await expect(runner.getByText(/astrid-agent chat --install --harness copilot$/)).toBeVisible()
+    await shot(page, testInfo, `settings-i-run-it-copilot-${layout}`)
 
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)
     expect(overflow).toBeLessThanOrEqual(0)

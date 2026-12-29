@@ -8,7 +8,7 @@
  */
 
 import type { ComponentProps } from 'react'
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn() }))
@@ -26,6 +26,7 @@ import { ChatMessageList } from '@/components/chat/ChatMessageList'
 import { MessagesRunner } from '@/components/Settings/MessagesRunner'
 import { useChatComputer } from '@/hooks/use-chat-computer'
 import sdk from '@/packages/astrid-sdk/package.json'
+import { CHAT_HARNESSES } from '@/packages/astrid-sdk/src/chat-harness'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
 let modes: Record<string, string>
@@ -68,15 +69,39 @@ describe("the choice on Astrid's row", () => {
     // The command asks for a key, so the step that shows it also makes one (ADEV-1285).
     // ADEV-1308: the space before `astrid-agent` was lost once, and the version must be the one we publish.
     const [major, minor] = sdk.version.split('.')
-    expect(steps[1]).toHaveTextContent(`npx --yes --package=@gracefultools/astrid-sdk@${major}.${minor} astrid-agent chat --install`)
+    expect(steps[1]).toHaveTextContent(`npx --yes --package=@gracefultools/astrid-sdk@${major}.${minor} astrid-agent chat --install --harness claude`)
     // ADEV-1372: how to change the model, after the command it changes.
     const note = screen.getByText('--model sonnet').parentElement!
     expect(note).toHaveTextContent('Uses Claude Opus. To use another model, add --model sonnet to the end of the command.')
     expect(steps[1]).toContainElement(note)
-    expect(screen.getByText(/astrid-agent chat --install$/).compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
+    expect(screen.getByText(/astrid-agent chat --install --harness claude$/).compareDocumentPosition(note)).toBe(Node.DOCUMENT_POSITION_FOLLOWING)
     expect(steps[1].querySelector('button')).toHaveTextContent(/Create credentials/)
     expect(steps[steps.length - 1].querySelector('button')).toHaveTextContent('Test')
     await waitFor(() => expect(screen.getByRole('radio', { name: 'I run it' })).toBeEnabled())
+  })
+
+  it('asks which agent, and names it in the steps, the command and the note (ADEV-1395)', async () => {
+    modes = { astrid: 'polling' }
+    renderRow()
+    const agents = within(await screen.findByRole('radiogroup', { name: 'Which agent' })).getAllByRole('radio')
+    // Every agent the published helper accepts, and no other. Claude Code is first and chosen.
+    expect(agents).toHaveLength(CHAT_HARNESSES.length)
+    expect(agents.map(agent => agent.textContent)).toEqual(['Claude Code', 'GitHub Copilot'])
+    expect(agents[0]).toBeChecked()
+    const row = screen.getByTestId('messages-runner')
+    expect(row).toHaveTextContent('install Claude Code and sign in')
+    expect(row).toHaveTextContent('Uses your own Claude plan.')
+
+    fireEvent.click(agents[1])
+
+    expect(agents[1]).toBeChecked()
+    expect(row).toHaveTextContent('install GitHub Copilot and sign in')
+    expect(row).toHaveTextContent('Uses your own GitHub Copilot plan.')
+    expect(screen.getByText(/astrid-agent chat --install --harness copilot$/)).toBeInTheDocument()
+    // The model note is about Claude's models; nothing else names Claude either.
+    expect(screen.getByTestId('messages-computer-steps')).not.toHaveTextContent(/Claude|--model/)
+    // Which agent answers is for that computer to know: nothing is saved here.
+    expect(api.apiPut).not.toHaveBeenCalled()
   })
 
   it('puts the choice back when saving fails', async () => {
