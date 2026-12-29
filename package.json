@@ -42,6 +42,7 @@
     "check:agent-docs": "node scripts/check-agent-docs.mjs",
     "fleet:stats": "tsx scripts/fleet-stats.ts",
     "fleet:throughput": "tsx scripts/fleet-throughput-report.ts",
+    "live:connections": "tsx scripts/live-connections.ts",
     "check:reuse": "tsx scripts/check-reuse.ts --strict && tsx scripts/check-pattern-homes.ts && npm run check:api-boundaries",
     "check:pattern-homes": "tsx scripts/check-pattern-homes.ts",
     "ui:shots": "tsx scripts/ui-shots.ts",

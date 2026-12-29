@@ -195,6 +195,15 @@ function createUpstashAdapter(upstash: UpstashRedis): any {
       return await upstash.pttl(key)
     },
 
+    // The live-connection census (lib/realtime/connection-census.ts, ADEV-1426).
+    async hIncrBy(key: string, field: string, amount: number) {
+      return await upstash.hincrby(key, field, amount)
+    },
+
+    async hGetAll(key: string) {
+      return (await upstash.hgetall(key)) ?? {}
+    },
+
     async quit() {
       // Upstash is HTTP-based, no persistent connection to close
       upstashRedis = null
