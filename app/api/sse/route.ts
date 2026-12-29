@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { authenticateAPI, type AuthContext } from "@/lib/api-auth-middleware"
 import { hasRequiredScopes } from "@/lib/oauth/oauth-scopes"
 import { registerConnection, removeConnection, updateConnectionPing } from "@/lib/sse-utils"
+import { countConnection } from "@/lib/realtime/connection-census"
 import { createLogger } from "@/lib/logger"
 
 const log = createLogger('SSE')
@@ -135,6 +136,9 @@ export async function GET(request: NextRequest) {
   // Which client this is, so its own edits are not echoed back (AWTD-1497).
   const clientId = parseClientId(request.nextUrl.searchParams.get(CLIENT_ID_QUERY_PARAM))
 
+  // Who holds this open, and for how long (ADEV-1426). /api/v1/sse is this handler too.
+  const connectionEnded = countConnection(request, request.nextUrl.pathname === '/api/v1/sse' ? '/api/v1/sse' : '/api/sse')
+
   // Create a ReadableStream for Server-Sent Events
   const encoder = new TextEncoder()
 
@@ -174,6 +178,7 @@ export async function GET(request: NextRequest) {
         clearInterval(pingInterval)
         clearTimeout(connectionTimeout)
         removeConnection(userId, connectionId)
+        connectionEnded()
       }
 
       const pingInterval = setInterval(async () => {

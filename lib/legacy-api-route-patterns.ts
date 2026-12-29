@@ -20,6 +20,7 @@ export const LEGACY_API_ROUTE_PATTERNS: readonly string[] = [
   '/api/admin/encryption-rotation',
   '/api/admin/feature-requests',
   '/api/admin/features',
+  '/api/admin/live-connections',
   '/api/admin/waiting-report',
   '/api/ai-agent/webhook',
   '/api/auth/[...nextauth]',

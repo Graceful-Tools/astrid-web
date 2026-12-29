@@ -26,6 +26,7 @@ import {
 import { registerConnection, removeConnection, getMissedEvents } from '@/lib/sse-utils'
 import { AGENT_RATE_LIMITS } from '@/lib/agent-rate-limiter'
 import { createRateLimitHeaders } from '@/lib/rate-limiter'
+import { countConnection } from '@/lib/realtime/connection-census'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('v1.agent.events')
@@ -74,6 +75,9 @@ export async function GET(request: NextRequest) {
   const userId = auth.userId
   const sinceParam = request.nextUrl.searchParams.get('since')
   const sinceTimestamp = sinceParam ? new Date(sinceParam).getTime() : null
+
+  // Who holds this open, and for how long (ADEV-1426).
+  const connectionEnded = countConnection(request, '/api/v1/agent/events')
 
   const encoder = new TextEncoder()
   const decoder = new TextDecoder()
@@ -162,12 +166,14 @@ export async function GET(request: NextRequest) {
         } catch {}
         clearInterval(pollInterval)
         try { controller.close() } catch {}
+        connectionEnded()
       }, (300 - 15) * 1000)
 
       const cleanup = () => {
         clearInterval(pollInterval)
         clearTimeout(refreshTimeout)
         removeConnection(userId, connectionId)
+        connectionEnded()
       }
 
       request.signal.addEventListener('abort', cleanup)
