@@ -159,8 +159,9 @@ async function authorizedApps(userId: string): Promise<ConnectionRow[]> {
  * therefore exactly the ones to count: they are the earlier links of the same
  * chain, not withdrawn consent.
  *
- * `cleanupExpiredTokens` drops rows seven days after they expire, so this is
- * "connected at least since", never earlier than the truth.
+ * The nightly `cleanupExpiredTokens` (lib/oauth/login-record-retention.ts)
+ * deletes the dead rows of that chain but never its first, so this date does
+ * not move (ADEV-1424).
  */
 async function firstGrantByClient(userId: string): Promise<Map<string, string>> {
   const grants = await prisma.oAuthToken.groupBy({

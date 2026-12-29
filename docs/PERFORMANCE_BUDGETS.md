@@ -672,6 +672,8 @@ window someone reads, nothing errors: the oldest days just come back empty.
 | `TaskEvent` | 365 days; lane-history kinds (`status_changed`, `unblocked`, `completed`, `closed`, `reopened`) **never** | `TASK_EVENT_RETENTION_DAYS` / `TASK_EVENT_KEPT_KINDS`, `lib/history-retention.ts` (AWTD-1455) |
 | `AnalyticsEvent` | 120 days (`/admin/analytics`' 90-day max + 30) | `ANALYTICS_EVENT_RETENTION_DAYS`, `lib/history-retention.ts` (AWTD-1455) |
 | `Notification` | 90 days after it is read; 180 days after it is created, read or not | `NOTIFICATION_READ_RETENTION_DAYS` / `NOTIFICATION_RETENTION_DAYS`, `lib/history-retention.ts` (AWTD-1455) |
+| `OAuthToken` | 7 days after nothing in the row can be used again (access token expired, and any refresh token expired or revoked); each person and app's oldest refresh-token row **never** | `OAUTH_TOKEN_RETENTION_DAYS`, `lib/oauth/login-record-retention.ts` (ADEV-1424) |
+| `OAuthAuthorizationCode` | 1 day after it expires or is used | `OAUTH_CODE_RETENTION_DAYS`, `lib/oauth/login-record-retention.ts` (ADEV-1424) |
 
 **The AWTD-1455 rows are DRY-RUN until switched on.** Unless the production env var
 `HISTORY_RETENTION_PRUNE=delete` is set, the cron only counts what each window
@@ -680,6 +682,10 @@ as `taskEventsPruned` / `analyticsEventsPruned` / `notificationsPruned` with
 `historyRetentionMode: "dry-run"`. Read a night's counts first, then flip the
 switch. Deletes run in batches of 5,000 ids, at most 20 batches per table per
 night, so a backlog drains over several nights.
+
+**The ADEV-1424 rows have their own switch**, `OAUTH_TOKEN_PRUNE=delete`, and are
+DRY-RUN without it. The cron reports `loginRecordMode`, `loginTokensPruned` and
+`loginCodesPruned`, and deletes at most 5 batches of 5,000 per table per night.
 
 ## 2026-08-31 structural baseline
 

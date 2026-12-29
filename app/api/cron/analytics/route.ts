@@ -14,12 +14,16 @@ import { pruneDeletionLog } from '@/lib/deletion-log'
 import { pruneWebVitalSamples } from '@/lib/web-vitals-service'
 import { pruneCacheMetricBuckets } from '@/lib/cache-metrics-service'
 import { pruneHistoryTables } from '@/lib/history-retention-service'
+import { cleanupExpiredTokens } from '@/lib/oauth/login-record-retention'
 import { ensureInitialAdmin } from '@/lib/admin-auth'
 import { createLogger } from '@/lib/logger'
 import { requireCronSecret } from '@/lib/cron-auth'
 import { runCronJob } from '@/lib/cron-observability'
 
 const log = createLogger('cron.analytics')
+
+/** The prunes delete in batches, and a backlog can outlast the 30 s default. */
+export const maxDuration = 60
 
 
 export async function GET(request: NextRequest) {
@@ -65,6 +69,10 @@ export async function GET(request: NextRequest) {
     // `delete` — see lib/history-retention.ts for the windows and why.
     const historyRetention = await pruneHistoryTables()
 
+    // OAuthToken gets a row per login (ADEV-1424). Removes only rows nothing can
+    // use again. DRY-RUN unless OAUTH_TOKEN_PRUNE is `delete`.
+    const loginRecords = await cleanupExpiredTokens()
+
     return {
       date: yesterday.toISOString().split('T')[0],
       deletionTombstonesPruned,
@@ -76,6 +84,9 @@ export async function GET(request: NextRequest) {
       taskEventsPruned: historyRetention.taskEvents,
       analyticsEventsPruned: historyRetention.analyticsEvents,
       notificationsPruned: historyRetention.notifications,
+      loginRecordMode: loginRecords.mode,
+      loginTokensPruned: loginRecords.deletedTokens,
+      loginCodesPruned: loginRecords.deletedCodes,
     }
   })
 }
