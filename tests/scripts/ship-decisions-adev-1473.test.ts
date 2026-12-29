@@ -234,11 +234,11 @@ const CASES: Recorded[] = [
     name: 'a PR into a branch other than main',
     given: { base: 'feature' },
     today: {
-      web: ownToken.web,
+      web: ['held: PR targets feature, not main'],
       core: ['held: not an agent handoff into main (agent/claude-code/ADEV-1-work): PR targets feature, not main'],
-      android: ['skipped: without a word'],
+      android: ['held: not an agent handoff into main (agent/claude-code/ADEV-1-work): PR targets feature, not main'],
     },
-    differs: 'looks unintended: ADEV-1483',
+    differs: 'intended: the same hold (ADEV-1483); the sibling path names the branch as well',
   },
   {
     name: 'the task the branch names cannot be read',

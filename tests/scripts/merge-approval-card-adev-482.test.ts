@@ -71,7 +71,7 @@ describe('personApprovedMerge typed replies (ADEV-866)', () => {
 
 describe('the ship bot honours the approval (ADEV-482)', () => {
   const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
-    number: 1142, headRefName: 'agent/claude-code/ADEV-482', headRefOid: head, body: RUNNER_PR_MARKER,
+    number: 1142, headRefName: 'agent/claude-code/ADEV-482', baseRefName: 'main', headRefOid: head, body: RUNNER_PR_MARKER,
     cloudHandoffValid: true, isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE',
     files: [{ path: 'scripts/lib/land-and-deploy.ts' }],
     checks: [{ name: 'Typecheck, Lint & Unit Tests', bucket: 'pass' },
