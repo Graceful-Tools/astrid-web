@@ -39,6 +39,8 @@ on:
       - 'scripts/lib/self-host-smoke-checks.ts'
       - 'scripts/white-label-drill.ts'
       - 'scripts/lib/white-label-drill.ts'
+      - 'scripts/upgrade-start-tag.ts'
+      - 'scripts/lib/image-tag-published.ts'
       - 'scripts/build-with-migrations.js'
       - 'next.config.mjs'
       - 'instrumentation.ts'
@@ -220,9 +222,10 @@ jobs:
           mkdir -p deploy/self-host/brand
           cp brands/acme.brand.json deploy/self-host/brand/
           printf 'services:\n  app:\n    volumes:\n      - ./brand:/brand:ro\n' > deploy/self-host/brand.override.yml
-          release="$(sed -n 's/^IMAGE_TAG=\([0-9.]*\)$/\1/p' docs/deployment/SELF_HOSTING.md | head -1)"
+          # The tag SELF_HOSTING.md documents, or the newest published release while that one
+          # is not cut yet (ADEV-1456). It prints which. Plain node: npm ci has not run.
+          release="$(node scripts/upgrade-start-tag.ts)"
           test -n "$release"
-          echo "Upgrading from $release"
           {
             echo "IMAGE=ghcr.io/graceful-tools/astrid-web"
             echo "IMAGE_TAG=$release"
