@@ -31,6 +31,11 @@ vi.mock('@/lib/i18n/client', () => ({
 }))
 const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn() }))
 vi.mock('@/lib/api', () => api)
+// The real dialog, there at once: a lazy one would let "never asks" pass by being late.
+vi.mock('@/components/TaskManager/lazy-panels', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/components/TaskManager/lazy-panels')>()),
+  LazyCompletionConfirmation: (await import('@/components/completion-confirmation-dialog')).CompletionConfirmation,
+}))
 
 import { ProjectStatusBoard } from '@/components/project-status-board'
 import { TaskLeadingControl } from '@/components/task-leading-control'
