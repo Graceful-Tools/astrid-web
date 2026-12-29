@@ -1,8 +1,7 @@
 import type React from "react"
 import type { Metadata, Viewport } from "next"
 import { Inter } from "next/font/google"
-import { Analytics } from '@vercel/analytics/next'
-import { SpeedInsights } from '@vercel/speed-insights/next'
+import { DeferredVercelInsights } from '@/components/deferred-vercel-insights'
 import { notFound } from 'next/navigation'
 import { NextIntlClientProvider, hasLocale } from 'next-intl'
 import { getMessages, setRequestLocale } from 'next-intl/server'
@@ -153,8 +152,7 @@ export default async function LocaleLayout({ children, params }: Props) {
           <Providers>{children}</Providers>
         </NextIntlClientProvider>
         {/* Vercel-hosted only: elsewhere both load /_vercel/insights/*, which 404s (AWTD-1286). */}
-        {process.env.VERCEL && <Analytics />}
-        {process.env.VERCEL && <SpeedInsights />}
+        {process.env.VERCEL && <DeferredVercelInsights />}
       </body>
     </html>
   )
