@@ -16,7 +16,7 @@
  * next run claims and builds it.
  */
 
-import { carriesHandbackMarker } from '@/lib/inbox-ideas'
+import { carriesHandbackMarker } from '@/lib/agent-handback'
 
 export const PROMOTE_IDEA_USAGE =
   'Usage: npx tsx scripts/promote-inbox-idea.ts <taskId> (--scope "<markdown>" | --scope-file <path>) ' +

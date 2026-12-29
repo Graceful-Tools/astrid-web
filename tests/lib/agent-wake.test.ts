@@ -294,6 +294,15 @@ describe('AWTD-1556: a human reply wakes the agent it was said to', () => {
     expect(wakeJobs()[0].payload).toMatchObject({ listId: BOARD, mailbox: 'claude', reason: 'handback-reply' })
   })
 
+  it('ADEV-1434: the reply still wakes an agent that commented again after its own question', async () => {
+    enroll()
+    const strategy = { ...handback, id: 'c-strategy', content: '**Strategy:** small.',
+      createdAt: new Date('2026-11-14T11:02:00.000Z'), updatedAt: new Date('2026-11-14T11:02:00.000Z') }
+    state.task = storedTask({ statusRole: null, assigneeId: 'jon', assignee: human, comments: [reply, strategy, handback] })
+    await wake.wakeAgentsForComment({ taskId: 'task-1', comment: { id: 'c-reply', content: reply.content }, commenter })
+    expect(wakeJobs()[0]?.payload).toMatchObject({ listId: BOARD, mailbox: 'claude', reason: 'handback-reply' })
+  })
+
   it('AWTD-1556: a human comment on a task a polling agent holds queues a wake', async () => {
     enroll()
     state.task = storedTask({ statusRole: 'doing', comments: [reply] })

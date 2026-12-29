@@ -250,7 +250,7 @@ own attention items**, on every board the run covers:
 1. **Find the ideas.** `get_agent_queue { …, includeUnassigned: true }` returns them as
    `inbox.ideas`. These are open Inbox notes (no status, not completed) on the named board, not
    assigned to an agent. Each carries its `creatorId`. The server leaves out:
-   - a note whose latest agent comment is an `AGENT-HANDBACK:` question. Either the person has
+   - a note with an open `AGENT-HANDBACK:` question. Either the person has
      not answered, or they have and the resume path below owns the reply;
    - a public-intake copy (`[public-intake:…]`), which a person still promotes (*Public requests*,
      above);
@@ -1201,7 +1201,9 @@ column; [DECISIONS.md](./DECISIONS.md) → *The method*). Keep the `AGENT-HANDBA
 
 On a named board, `attention.tasks[].resume` appears only when the **current human
 assignee** has replied after the question, the task is incomplete and still in the
-Inbox, and the latest agent comment is the marked question from this mailbox.
+Inbox, and the newest marked question is from this mailbox and still open. An agent comment
+posted after the question, before anyone replies, leaves it open. An agent comment after a
+person's reply closes it, and so does a new claim (ADEV-1434).
 System activity does not swallow a reply. Another agent's marker, a quoted
 marker, a bystander's comment and unrelated human tasks do not qualify.
 

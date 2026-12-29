@@ -35,8 +35,35 @@ describe('Astrid lifecycle reply routing', () => {
     expect(pending({ comments: [{ ...reply, authorId: 'bystander' }, question] })).toBeNull()
     expect(pending({ comments: [question] })).toBeNull()
     expect(pending({ comments: [reply] })).toBeNull()
-    expect(pending({ comments: [reply, { ...question, id: 'answered', content: 'Already answered',
-      createdAt: new Date('2026-10-25T10:30:00Z') }, question] })).toBeNull()
+  })
+
+  describe('ADEV-1434: an agent comment after its own question', () => {
+    const at = (time: string) => ({ createdAt: new Date(`2026-10-25T${time}Z`), updatedAt: new Date(`2026-10-25T${time}Z`) })
+    const remark = { ...question, id: 'remark', content: '**Strategy:** small fix.', ...at('10:30:00') }
+    const later = { ...reply, id: 'later', content: 'One more thing.', ...at('13:00:00') }
+
+    it('ADEV-1434: does not close it: the reply still resumes the question', () => {
+      expect(pending({ comments: [reply, remark, question] }))
+        .toMatchObject({ handbackCommentId: 'question', replyCommentId: 'reply' })
+      expect(pending({ comments: [reply, { ...remark, authorId: 'other-agent' }, question] }))
+        .toMatchObject({ handbackCommentId: 'question', replyCommentId: 'reply' })
+    })
+
+    it('ADEV-1434: an answered question an agent has moved on from does not reopen', () => {
+      expect(pending({ comments: [later, { ...remark, ...at('12:00:00') }, reply, question] })).toBeNull()
+    })
+
+    it('ADEV-1434: a later claim closes it, even when nobody replied in a comment', () => {
+      const claim = { ...remark, content: 'Picked up on cloud · run 1 · slot 2.' }
+      expect(pending({ comments: [reply, claim, question] })).toBeNull()
+    })
+
+    it('ADEV-1434: only the newest question is open, whoever asked it', () => {
+      const next = { ...question, id: 'next', ...at('10:30:00') }
+      expect(pending({ comments: [reply, next, question] })).toMatchObject({ handbackCommentId: 'next' })
+      const codex = { ...next, authorId: 'codex', content: 'Q?\nAGENT-HANDBACK: codex' }
+      expect(pending({ comments: [reply, codex, question] })).toBeNull()
+    })
   })
 
   it('never widens task state or board scope', () => {
