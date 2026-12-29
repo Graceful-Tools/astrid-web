@@ -375,6 +375,11 @@
         "chat.computer.installAgent"
       ]
     },
+    "chat.computer.install_copilot": {
+      "web": [
+        "chat.computer.installCopilot"
+      ]
+    },
     "chat.computer.model_note": {
       "web": [
         "chat.computer.modelNote"
@@ -1795,6 +1800,26 @@
         "common.none",
         "priority.none",
         "tasks.projectFields.clear"
+      ]
+    },
+    "notification_bell.from.assigned": {
+      "web": [
+        "notificationBell.from.assigned"
+      ]
+    },
+    "notification_bell.from.commented": {
+      "web": [
+        "notificationBell.from.commented"
+      ]
+    },
+    "notification_bell.from.mentioned": {
+      "web": [
+        "notificationBell.from.mentioned"
+      ]
+    },
+    "notification_bell.from.replied": {
+      "web": [
+        "notificationBell.from.replied"
       ]
     },
     "notifications": {

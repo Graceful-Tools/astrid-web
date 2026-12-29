@@ -2959,6 +2959,7 @@
       "whichAgent": "Which agent",
       "agentNote": "Replies take longer, and only while your computer is on. Uses your own {agent} plan.",
       "installAgent": "On your computer, install {agent} and sign in to it with your own plan.",
+      "installCopilot": "On your computer, install GitHub's command line (gh). Then run gh auth login and sign in with the account that has Copilot.",
       "stepRun": "Create credentials, then run this command on that computer and paste them when it asks.",
       "modelNote": "Uses Claude Opus. To use another model, add --model sonnet to the end of the command.",
       "stepTest": "Check that your computer is connected.",

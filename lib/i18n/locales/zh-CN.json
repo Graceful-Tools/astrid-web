@@ -2959,6 +2959,7 @@
       "whichAgent": "使用哪个智能体",
       "agentNote": "回复需要更长时间，且仅在你的电脑开机时可用。使用你自己的 {agent} 订阅。",
       "installAgent": "在你的电脑上安装 {agent}，并用你自己的订阅登录。",
+      "installCopilot": "在你的电脑上安装 GitHub 命令行工具 (gh)。然后运行 gh auth login，并用拥有 Copilot 的账户登录。",
       "stepRun": "创建凭据，然后在那台电脑上运行此命令，并在提示时粘贴。",
       "modelNote": "使用 Claude Opus。要使用其他模型，请在命令末尾添加 --model sonnet。",
       "stepTest": "检查你的电脑是否已连接。",

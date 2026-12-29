@@ -2959,6 +2959,7 @@
       "whichAgent": "Quale agente",
       "agentNote": "Le risposte richiedono più tempo e arrivano solo mentre il computer è acceso. Usa il tuo piano {agent}.",
       "installAgent": "Sul tuo computer, installa {agent} e accedi con il tuo piano.",
+      "installCopilot": "Sul tuo computer, installa la riga di comando di GitHub (gh). Poi esegui gh auth login e accedi con l'account che ha Copilot.",
       "stepRun": "Crea le credenziali, poi esegui questo comando su quel computer e incollale quando le chiede.",
       "modelNote": "Usa Claude Opus. Per usare un altro modello, aggiungi --model sonnet alla fine del comando.",
       "stepTest": "Verifica che il tuo computer sia connesso.",

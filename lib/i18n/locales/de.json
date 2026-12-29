@@ -2959,6 +2959,7 @@
       "whichAgent": "Welcher Agent",
       "agentNote": "Antworten dauern länger und kommen nur, solange dein Computer an ist. Nutzt dein eigenes {agent}-Abo.",
       "installAgent": "Installiere {agent} auf deinem Computer und melde dich dort mit deinem eigenen Abo an.",
+      "installCopilot": "Installiere auf deinem Computer die Befehlszeile von GitHub (gh). Führe dann gh auth login aus und melde dich mit dem Konto an, das Copilot hat.",
       "stepRun": "Erstelle Zugangsdaten, führe dann auf diesem Computer den Befehl aus und füge sie ein, wenn er danach fragt.",
       "modelNote": "Nutzt Claude Opus. Für ein anderes Modell hänge --model sonnet an das Ende des Befehls an.",
       "stepTest": "Prüfe, ob dein Computer verbunden ist.",

@@ -51,7 +51,11 @@ for (const [layout, viewport] of [
     const copilot = runner.getByRole('radiogroup', { name: 'Which agent' }).getByRole('radio', { name: 'GitHub Copilot' })
     await copilot.click()
     await expect(copilot).toHaveAttribute('aria-checked', 'true')
-    await expect(runner.getByText('On your computer, install GitHub Copilot and sign in to it with your own plan.')).toBeVisible()
+    // ADEV-1436: Copilot's first step is GitHub's own sign-in, its command unbroken on a phone.
+    await expect(page.getByTestId('messages-computer-steps').locator('> li').first()).toContainText("install GitHub's command line (gh)")
+    const signIn = runner.getByText('gh auth login', { exact: true })
+    await expect(signIn).toBeVisible()
+    expect(await signIn.evaluate(element => element.getClientRects().length)).toBe(1)
     await expect(runner.getByText(/astrid-agent chat --install --harness copilot$/)).toBeVisible()
     await shot(page, testInfo, `settings-i-run-it-copilot-${layout}`)
 
