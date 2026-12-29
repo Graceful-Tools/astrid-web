@@ -65,8 +65,12 @@ export const NOISE_KIB = 1
  * reminders wrapped the task view although they draw nothing until one fires; they now load
  * through lazy-panels' LazyReminderHost. `/[locale]/lists/[listId]` went 328.0 → 325.2 KiB
  * locally; rounded up plus NOISE_KIB.
+ *
+ * 2026-12-29 (ADEV-1496): the measurement code (Next's `web-vitals` and our reporter, Vercel
+ * Analytics, Speed Insights) now loads after hydration. `/[locale]/lists/[listId]` went 327.9 →
+ * 322.0 KiB on a cloud runner, and 319.2 KiB with ADEV-1494 merged in; rounded up plus NOISE_KIB.
  */
-export const CEILING_KIB = 327
+export const CEILING_KIB = 321
 
 export interface RouteBundleStat {
   route: string

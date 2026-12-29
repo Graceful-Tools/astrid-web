@@ -13,7 +13,6 @@ import { SmartAppBanner } from "@/components/smart-app-banner"
 import { PWAStatus } from "@/components/pwa-status"
 import { FeatureFlagProvider } from "@/contexts/feature-flag-context"
 import { EditingSessionProvider } from "@/hooks/use-editing-session"
-import { WebVitalsReporter } from "@/components/web-vitals-reporter"
 import { LocaleSync } from "@/components/locale-sync"
 import dynamic from "next/dynamic"
 
@@ -35,6 +34,9 @@ const Toaster = dynamic(() => import("@/components/ui/toaster").then(m => m.Toas
 // - Service-worker registration: draws nothing and only acts in an effect (ADEV-304 freed the
 //   first-load bytes the permissions gate needed this way).
 const PWARegistration = dynamic(() => import("@/components/pwa-registration").then(m => m.PWARegistration), { ssr: false })
+// - The Core Web Vitals reporter, and with it Next's copy of `web-vitals` (ADEV-1496). Its
+//   observers ask for buffered entries, so a paint before this chunk arrives is still reported.
+const WebVitalsReporter = dynamic(() => import("@/components/web-vitals-reporter").then(m => m.WebVitalsReporter), { ssr: false })
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
