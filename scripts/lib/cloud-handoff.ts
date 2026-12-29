@@ -1,5 +1,5 @@
 import { FIXALL_HARNESS_MAILBOXES, isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-scope'
-import type { CloudHandoffComment, CloudHandoffTask } from '@/lib/merge-approval'
+import { heldByOwner, mergeCardForHead, type CloudHandoffComment, type CloudHandoffTask } from '@/lib/merge-approval'
 import { mayLandFrom, type OwnAgent } from './own-agents'
 
 // The merge card's rules live in lib/ because the claim route reads them too (ADEV-1389).
@@ -86,6 +86,37 @@ export function cloudHandoffEligible(input: {
     Boolean(marked) && (isHead(marked as string) || input.movedOnlyByMainMerge?.(marked as string, headSha) === true)
   return namesHead(parseBlockedConditions(comments).awaitingDeploy) &&
     namesHead(parseBlockedConditions(comments.filter(comment => comment.authorId === task.assignee?.id)).awaitingDeploy)
+}
+
+/**
+ * ADEV-1399: the same handoff once its merge card is up and the board's owner holds the task, in
+ * Ready (`mergeCardHandover`). `cloudHandoffEligible` refuses that lane on purpose, so following
+ * ADEV-520 failed the cloud run that finished the work. True only when the branch's own agent wrote
+ * the newest marker, it names this head, and a card for this PR at this head stands. The register
+ * step reads this; it is not permission to land, which still needs the owner's answer.
+ */
+export function cardedHandoffEligible(input: {
+  branch: string
+  headSha: string
+  prNumber: number
+  listId: string
+  task: CloudHandoffTask
+  comments: CloudHandoffComment[]
+  /** This key's personal agents, as in `cloudHandoffEligible`. */
+  ownAgents?: readonly OwnAgent[]
+}): boolean {
+  const { branch, headSha, prNumber, listId, task, comments, ownAgents } = input
+  if (task.completed || (task.statusRole ?? '').trim().toLowerCase() !== 'ready' || !heldByOwner(task)) return false
+  const writtenAt = (comment: CloudHandoffComment) => new Date(comment.createdAt ?? 0).getTime()
+  const marker = [...comments]
+    .sort((a, b) => writtenAt(b) - writtenAt(a))
+    .find(comment => claimsCloudHandoff([comment]))
+  if (!marker?.authorId || marker.author?.isAIAgent !== true) return false
+  // Everything else, whose branch it is included, is the ordinary rule, asked as if the marker's
+  // agent still held the task in Doing.
+  const asAgents = { ...task, statusRole: 'doing', assignee: { id: marker.authorId, email: marker.author.email } }
+  return cloudHandoffEligible({ branch, headSha, listId, task: asAgents, comments, ownAgents }) &&
+    mergeCardForHead({ prNumber, headSha, task, comments })
 }
 
 /**

@@ -72,7 +72,16 @@ import {
   type MergeHandoffHolder,
 } from './lib/core-handoff'
 import { isAwaitingDeploy, isAwaitingMerge } from './lib/doing-release'
-import { mergeCardDue, refusedBranchPr, refusedBranchReason, settleDraft, stuckHolderFor } from './lib/stalled-handoff'
+import {
+  mergeCardDue,
+  refusedBranchPr,
+  refusedBranchReason,
+  settleDraft,
+  stuckHolderFor,
+  webMergeCardDue,
+  type MergeCardDue,
+} from './lib/stalled-handoff'
+import { ratedHighRisk } from './lib/security-review-verdict.mjs'
 import { foreignDeployMarker, markedShaIn, recoveryBranchFor, stuckHandoffComment, stuckHandoffKind } from './lib/stuck-handoff'
 import {
   markerAddsNothing,
@@ -96,6 +105,8 @@ import { CommentCache, jobCommentCacheFile } from './lib/comment-cache'
 import { SCRIPT_TOKEN_ENV, scriptClient } from './lib/script-client'
 import {
   RUNNER_PR_MARKER,
+  SECURITY_REVIEW_CHECK,
+  SECURITY_REVIEW_WORKFLOW,
   carriesTaskId,
   deployedCompletionComment,
   LIVE_REPORT_PREFIX,
@@ -583,6 +594,32 @@ async function moveLandedToTesting(listId: string): Promise<string[]> {
   return moved
 }
 
+/** An open web PR with the board task its branch names, as read for the handoff check (ADEV-1399). */
+type WebPullRequest = PullRequestSummary & {
+  handoff?: { task: CloudHandoffTask & { id: string }; comments: CloudHandoffComment[] }
+}
+
+/**
+ * ADEV-1399: did the security review pass this head but rate it high risk? Asked only when that
+ * check is red. Unreadable twice is "no", so the PR is judged on its red check, as before.
+ */
+function readRatedHighRisk(pr: PullRequestSummary, checks: PullRequestSummary['checks']): boolean {
+  const red = checks?.some(check =>
+    check.name === SECURITY_REVIEW_CHECK && check.workflow === SECURITY_REVIEW_WORKFLOW && check.bucket === 'fail')
+  if (!red || !pr.headRefOid) return false
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const { comments } = JSON.parse(run('gh', ['pr', 'view', String(pr.number), '--json', 'comments'])) as {
+        comments: Parameters<typeof ratedHighRisk>[0]
+      }
+      return ratedHighRisk(comments, pr.headRefOid)
+    } catch (error) {
+      log(`  ⚠️  #${pr.number}: its security review could not be read: ${(error as Error).message.split('\n')[0]}`)
+    }
+  }
+  return false
+}
+
 /**
  * Open PRs, each with its checks, as the decision functions want them.
  *
@@ -591,7 +628,7 @@ async function moveLandedToTesting(listId: string): Promise<string[]> {
  * returned as listed; `landablePullRequests` rejects them on the branch name or
  * the missing runner marker, before any check matters.
  */
-async function openPullRequests(): Promise<PullRequestSummary[]> {
+async function openPullRequests(): Promise<WebPullRequest[]> {
   const listed = JSON.parse(
     run('gh', [
       'pr',
@@ -601,9 +638,9 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
       '--limit',
       '60',
       '--json',
-      'number,headRefName,headRefOid,title,body,isDraft,mergeable,mergeStateStatus,files',
+      'number,url,headRefName,headRefOid,title,body,isDraft,mergeable,mergeStateStatus,files',
     ]),
-  ) as PullRequestSummary[]
+  ) as WebPullRequest[]
 
   const isCandidate = (pr: PullRequestSummary) =>
     carriesTaskId(pr.headRefName) &&
@@ -639,6 +676,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     })
     pr.handoffCurrent = isAwaitingDeploy(commentsBody.comments ?? [])
     pr.handoffTask = { id: task.id, identifier: task.identifier, assigneeEmail: task.assignee?.email }
+    pr.handoff = { task, comments: commentsBody.comments ?? [] }
   }
 
   return listed.map(pr => {
@@ -669,7 +707,7 @@ async function openPullRequests(): Promise<PullRequestSummary[]> {
     const redOnBase = readBaseRedChecks(args => run('gh', args), checks)
     const note = baseRedNote({ number: pr.number, headRefName: pr.headRefName, checks, redOnBase })
     if (note) log(`  #${pr.number}: ${note}`)
-    return { ...resolved, patches, checks, redOnBase }
+    return { ...resolved, patches, checks, redOnBase, reviewRatedHighRisk: readRatedHighRisk(pr, checks) }
   })
 }
 
@@ -804,7 +842,7 @@ function readyDraft(pr: PullRequestSummary, name: string, gh: (args: string[]) =
 async function askOwner(
   ref: string,
   task: CloudHandoffTask & { id: string },
-  card: NonNullable<ReturnType<typeof mergeCardDue>>,
+  card: MergeCardDue,
   token: string,
   auth: Record<string, string>,
 ): Promise<void> {
@@ -1247,6 +1285,18 @@ async function main() {
     reworked.push(...await sendBackForRework(open, refusedDrafts))
   } catch (error) {
     log(`  ⚠️  rework handback failed: ${(error as Error).message.split('\n')[0]}`)
+  }
+
+  // ADEV-1399: a PR only the owner can clear is asked about on its task, as core's are.
+  for (const pr of mergeHold ? [] : open) {
+    const card = pr.handoff && webMergeCardDue({ pr, ...pr.handoff, canMergeWorkflows })
+    if (!card || !pr.handoff) continue
+    try {
+      const { token, auth } = await astridAuth()
+      await askOwner(`#${pr.number}`, pr.handoff.task, card, token, auth)
+    } catch (error) {
+      log(`  ⚠️  #${pr.number} merge card failed: ${(error as Error).message.split('\n')[0]}`)
+    }
   }
 
   const take = landBatch(land, options.maxLand)

@@ -28,7 +28,10 @@ import {
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { RUNNER_PR_MARKER } from './lib/land-and-deploy'
 import { readOwnAgents } from './lib/own-agents'
-import { claimsCloudHandoff, cloudHandoffEligible, handoffAlreadyOnMain, pickHandoffPr } from './lib/cloud-handoff'
+import {
+  cardedHandoffEligible, claimsCloudHandoff, cloudHandoffEligible, handoffAlreadyOnMain, heldByOwner, pickHandoffPr,
+  type CloudHandoffComment,
+} from './lib/cloud-handoff'
 
 loadScriptEnv()
 
@@ -58,6 +61,15 @@ function onMain(repo: string, sha: string): boolean {
   } catch {
     return false
   }
+}
+
+/** ADEV-1399: does the branch's open PR at `headSha` wait on the board owner's answer to a merge card? */
+function waitsOnOwner(repo: string, handoff: Omit<Parameters<typeof cardedHandoffEligible>[0], 'prNumber'>): boolean {
+  if (!heldByOwner(handoff.task)) return false
+  const open = JSON.parse(
+    run('gh', ['pr', 'list', '--head', handoff.branch, '--state', 'open', '--json', 'number,headRefOid'], repo),
+  ) as Array<{ number: number; headRefOid: string }>
+  return open.some(pr => pr.headRefOid === handoff.headSha && cardedHandoffEligible({ ...handoff, prNumber: pr.number }))
 }
 
 /** Every origin branch main lacks commits from, with those commits' messages. */
@@ -124,7 +136,7 @@ async function main() {
 
     const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
     if (!commentsResponse.ok) throw new Error(`Could not read claimed task comments: HTTP ${commentsResponse.status}`)
-    const comments: Array<{ authorId?: string | null; content?: string | null; createdAt?: string }> =
+    const comments: CloudHandoffComment[] =
       commentsResponse.ok ? ((await commentsResponse.json()).comments ?? []) : []
 
     // Only finished work is up for review — completed, or awaiting its deploy
@@ -132,11 +144,13 @@ async function main() {
     if (!isFinishedWork(task, comments)) continue
     const awaitingSha = parseBlockedConditions(comments).awaitingDeploy
     branches ??= unmergedBranches(repo)
-    const matches = branchesForCompletedTask(task.identifier, branches).filter(branch =>
-      !cloudAgent || (listId && cloudHandoffEligible({
-        branch, headSha: git(repo, 'rev-parse', `origin/${branch}`).trim(), listId, task, comments, ownAgents,
-      })),
-    )
+    const matches = branchesForCompletedTask(task.identifier, branches).filter(branch => {
+      if (!cloudAgent) return true
+      if (!listId) return false
+      const headSha = git(repo, 'rev-parse', `origin/${branch}`).trim()
+      const handoff = { branch, headSha, listId, task, comments, ownAgents }
+      return cloudHandoffEligible(handoff) || waitsOnOwner(repo, handoff)
+    })
     if (matches.length === 0) {
       if (cloudAgent && handoffAlreadyOnMain(comments, sha => onMain(repo, sha))) {
         console.log(`  PR: ${task.identifier} — its fix is already on main; the runner completes it once deployed`)

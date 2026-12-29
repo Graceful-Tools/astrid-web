@@ -107,6 +107,30 @@ export function decide(raw) {
   return { green: true, verdict, risk, summary, findings, reason: 'passed' }
 }
 
+/** The comment's first two lines, which `ratedHighRisk` reads back. */
+const heading = (verdict, risk) => `### agent-security-review: ${verdict} (risk: ${risk})`
+const headLine = headSha => `Head \`${headSha}\`.`
+
+/**
+ * ADEV-1399: did the newest review of `headSha` pass the change and rate it high risk? The check is
+ * red for that and for a failed review alike; only this comment tells them apart. A pass has nothing
+ * for the agent to fix, so the ship bot asks the owner instead of sending the work back.
+ * @param {Array<{ author?: { login?: string } | null, body?: string | null, createdAt?: string | null }>} comments
+ *   `gh pr view --json comments`
+ * @param {string} headSha
+ * @returns {boolean}
+ */
+export function ratedHighRisk(comments, headSha) {
+  const newest = comments
+    .filter(({ author, body }) => {
+      const [first, second] = (body ?? '').split('\n')
+      return author?.login === 'github-actions' && first.startsWith('### agent-security-review: ') &&
+        (second ?? '').startsWith(headLine(headSha))
+    })
+    .sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)))[0]
+  return newest?.body?.split('\n')[0].trim() === heading('pass', 'high')
+}
+
 /**
  * The PR comment. The reviewer had no tools and no secret in its context, so nothing it writes
  * can carry a credential. Mentions are still defused and every field is length-capped.
@@ -116,8 +140,8 @@ export function decide(raw) {
 export function comment(decision, meta) {
   const defuse = text => text.replace(/@/g, '@​').replace(/\r/g, '')
   const lines = [
-    `### agent-security-review: ${decision.verdict} (risk: ${decision.risk})`,
-    `Head \`${meta.headSha}\`. ${decision.reason}. A second agent read the diff as data, with no tools; this is advice to the ship bot, not a merge. [Run](${meta.runUrl})`,
+    heading(decision.verdict, decision.risk),
+    `${headLine(meta.headSha)} ${decision.reason}. A second agent read the diff as data, with no tools; this is advice to the ship bot, not a merge. [Run](${meta.runUrl})`,
   ]
   if (decision.summary) lines.push('', defuse(decision.summary))
   if (decision.findings.length) lines.push('', ...decision.findings.map(f => `- ${defuse(f).replace(/\n/g, ' ')}`))
