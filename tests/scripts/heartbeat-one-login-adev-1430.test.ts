@@ -47,7 +47,8 @@ describe.runIf(process.platform === 'linux')('with real processes, shaped like t
   let dir: string | undefined
   let shell: ChildProcess | undefined
   afterEach(() => {
-    shell?.kill('SIGKILL')
+    // Each step runs detached, in its own process group, so its children go with it.
+    if (shell?.pid) try { process.kill(-shell.pid, 'SIGKILL') } catch { /* already gone */ }
     if (dir) rmSync(dir, { recursive: true, force: true })
   })
 
@@ -64,7 +65,7 @@ describe.runIf(process.platform === 'linux')('with real processes, shaped like t
       `trap 'kill "\${HEARTBEAT}" 2>/dev/null || true' EXIT`,
       'read -r _',
     ].join('\n'))
-    shell = spawn('bash', ['-e', script], { stdio: ['pipe', 'pipe', 'inherit'] })
+    shell = spawn('bash', ['-e', script], { detached: true, stdio: ['pipe', 'pipe', 'inherit'] })
     let out = ''
     shell.stdout!.on('data', chunk => { out += String(chunk) })
     await expect.poll(() => /child \d+/.test(out) && /subshell \d+/.test(out), { timeout: 5000 }).toBe(true)
@@ -75,14 +76,30 @@ describe.runIf(process.platform === 'linux')('with real processes, shaped like t
     expect(isProcessAlive(subshell)).toBe(true)
     shell.stdin!.end('\n')
     await expect.poll(() => isProcessAlive(subshell), { timeout: 5000 }).toBe(false)
-    process.kill(child, 'SIGKILL')
   }, 15_000)
-})
 
-describe('heartbeat-held-claims.ts uses it (ADEV-1430)', () => {
-  it('watches the step shell when no --until-pid was passed', async () => {
-    const { readFileSync } = await import('node:fs')
-    const src = readFileSync('scripts/heartbeat-held-claims.ts', 'utf8')
-    expect(src).toContain('workflowStepShellPid(process.pid)')
-  })
+  it('keeps the real script up, so the shell loop starts it once', async () => {
+    dir = mkdtempSync(join(tmpdir(), 'adev-1430-'))
+    const script = join(dir, 'step.sh')
+    // No --agent, so a tick only prints what it needs: no login and no network.
+    writeFileSync(script, [
+      '( while sleep 0.1; do',
+      '    echo START',
+      '    node_modules/.bin/tsx scripts/heartbeat-held-claims.ts 2>&1 || true',
+      '  done ) &',
+      'HEARTBEAT=$!',
+      `trap 'kill "\${HEARTBEAT}" 2>/dev/null || true' EXIT`,
+      'read -r _',
+    ].join('\n'))
+    shell = spawn('bash', ['-e', script], {
+      detached: true, stdio: ['pipe', 'pipe', 'inherit'], env: { ...process.env, GITHUB_ACTIONS: 'true', RUNNER_TEMP: dir },
+    })
+    let out = ''
+    shell.stdout!.on('data', chunk => { out += String(chunk) })
+    await expect.poll(() => out, { timeout: 20_000 }).toContain('HEARTBEAT: needs --agent')
+    // Before ADEV-1430 the script had exited by now and the loop was starting it again.
+    await new Promise(resolve => setTimeout(resolve, 1500))
+    expect(out.match(/^START$/gm)).toHaveLength(1)
+    expect(out).toContain("staying up until the step's shell loop")
+  }, 30_000)
 })
