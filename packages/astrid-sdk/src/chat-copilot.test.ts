@@ -113,6 +113,24 @@ describe("GitHub Copilot with Astrid's tools only (ADEV-1391)", () => {
     expect(copilot.calls).toContain('force-stop')
   })
 
+  it('says whether it may have changed something before it failed (ADEV-1485)', async () => {
+    const afterUsing = async (...tools: Array<string | undefined>) => {
+      const copilot = fakeCopilot({
+        send: async () => {
+          for (const toolName of tools) copilot.seen.options!.permissions.onRequest({ kind: 'mcp', serverName: 'astrid', toolName })
+          throw new Error('socket hang up')
+        },
+      })
+      const result = await ask(copilot).run.finished
+      return !result.ok && result.changed
+    }
+    expect(await afterUsing()).toBe(false)
+    expect(await afterUsing('get_my_tasks', 'get_lists')).toBe(false)
+    expect(await afterUsing('get_lists', 'create_task')).toBe(true)
+    // A call that does not say which tool it is could be any.
+    expect(await afterUsing(undefined)).toBe(true)
+  })
+
   it('does not post an empty answer', async () => {
     expect(await ask(fakeCopilot({ send: async () => ' ' })).run.finished).toMatchObject({ ok: false, problem: 'failed' })
     expect(await ask(fakeCopilot({ send: async () => undefined })).run.finished).toMatchObject({ ok: false, problem: 'failed' })

@@ -15,6 +15,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 
 import {
   chatInstructions,
+  onlyReads,
   withoutAstridKey,
   type ChatHarness,
   type ChatPermissions,
@@ -58,7 +59,8 @@ export function claudeArgs(options: {
   const tools = folder ? [...FILE_TOOLS, ...(commands ? ['Bash'] : [])] : []
   return [
     '-p',
-    '--output-format', 'json',
+    // Every message as it comes, so a run that fails still shows which tools it used (ADEV-1485).
+    '--output-format', 'stream-json', '--verbose',
     '--model', options.model,
     '--restricted',
     '--strict-mcp-config',
@@ -147,15 +149,39 @@ interface ResultMessage {
   modelUsage?: Record<string, unknown>
 }
 
-function resultMessage(stdout: string): ResultMessage | null {
-  try {
-    const parsed: unknown = JSON.parse(stdout)
-    // One object, or every message when verbose output is on.
-    const messages = (Array.isArray(parsed) ? parsed : [parsed]) as Array<ResultMessage | null>
-    return messages.reverse().find(message => message?.type === 'result') ?? null
-  } catch {
-    return null
+interface StreamMessage extends ResultMessage {
+  message?: { content?: unknown }
+}
+
+/** What Claude Code printed: a JSON message on each line, and `plain` for any line that is not one. */
+function readStream(stdout: string): { messages: StreamMessage[]; plain: string } {
+  const messages: StreamMessage[] = []
+  const plain: string[] = []
+  for (const line of stdout.split('\n')) {
+    if (!line.trimStart().startsWith('{')) {
+      plain.push(line)
+      continue
+    }
+    try {
+      messages.push(JSON.parse(line) as StreamMessage)
+    } catch {
+      // Cut off when it was stopped. It may hold part of the conversation, so it is not kept.
+    }
   }
+  return { messages, plain: plain.join('\n').trim() }
+}
+
+const ASTRID_TOOL = 'mcp__astrid__'
+const READING_TOOLS = ['Read', 'Glob', 'Grep', 'ToolSearch']
+
+function mayHaveChanged(messages: StreamMessage[]): boolean {
+  return messages.some(({ type, message }) =>
+    type === 'assistant' && Array.isArray(message?.content) &&
+    message.content.some((block: { type?: unknown; name?: unknown } | null) => {
+      if (block?.type !== 'tool_use') return false
+      const name = String(block.name)
+      return !(name.startsWith(ASTRID_TOOL) ? onlyReads(name.slice(ASTRID_TOOL.length)) : READING_TOOLS.includes(name))
+    }))
 }
 
 function problemIn(detail: string): ChatProblem {
@@ -179,7 +205,8 @@ function replacementFor(model: string, used: string[]): string | undefined {
 
 export function readClaudeExit(exit: ClaudeExit, model = DEFAULT_MODEL): ChatResult {
   if (exit.notFound) return { ok: false, problem: 'not-installed', detail: '' }
-  const message = resultMessage(exit.stdout)
+  const { messages, plain } = readStream(exit.stdout)
+  const message = messages.filter(({ type }) => type === 'result').at(-1)
   const text = typeof message?.result === 'string' ? message.result.trim() : ''
   if (message && !message.is_error && exit.code === 0 && text) {
     const denied = new Set((message.permission_denials ?? []).map(({ tool_name }) => tool_name).filter(name => typeof name === 'string'))
@@ -194,8 +221,8 @@ export function readClaudeExit(exit: ClaudeExit, model = DEFAULT_MODEL): ChatRes
       sessionId: typeof message.session_id === 'string' ? message.session_id : null,
     }
   }
-  const detail = text || exit.stderr.trim() || exit.stdout.trim().slice(0, 500)
-  return { ok: false, problem: problemIn(detail), detail }
+  const detail = text || exit.stderr.trim() || plain.slice(0, 500)
+  return { ok: false, problem: problemIn(detail), detail, changed: mayHaveChanged(messages) }
 }
 
 /** What the person reads in the chat. Never the raw error: others in the list can see it. */
