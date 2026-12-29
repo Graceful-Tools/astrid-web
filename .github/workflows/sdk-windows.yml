@@ -1,0 +1,56 @@
+name: 'Astrid SDK on Windows'
+
+# ADEV-1467: the Messages helper keeps its key in a folder only the signed-in user can read, and the
+# test that proves it needs real Windows. Every other job runs on Ubuntu, where that test is skipped.
+# Kept apart from publish-astrid-sdk.yml: no secrets, no id-token, and only read access.
+on:
+  pull_request:
+    paths:
+      - 'packages/astrid-sdk/**'
+      - '.github/workflows/sdk-windows.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    name: 'SDK Windows Tests'
+    runs-on: windows-2025
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: packages/astrid-sdk
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Install Dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Make a temporary folder for the tests
+        run: New-Item -ItemType Directory -Force "${{ runner.temp }}\astrid-sdk"
+
+      - name: Run the Windows tests
+        run: npx --no-install vitest run src/chat-windows.test.ts --reporter=default --reporter=json --outputFile.json="${{ runner.temp }}\astrid-sdk\report.json"
+        env:
+          TEMP: ${{ runner.temp }}\astrid-sdk
+          TMP: ${{ runner.temp }}\astrid-sdk
+
+      # A skipped test leaves the step above green.
+      - name: Require the real Windows test to have passed
+        run: node scripts/require-test-passed.mjs "${{ runner.temp }}\astrid-sdk\report.json" "leaves nobody else on the folder, on real Windows (ADEV-1367)"
+
+      - name: Remove the temporary folder
+        if: always()
+        run: Remove-Item -Recurse -Force -ErrorAction SilentlyContinue "${{ runner.temp }}\astrid-sdk"
