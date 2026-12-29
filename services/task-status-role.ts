@@ -84,6 +84,13 @@ export type StatusRoleWriteResult =
   | { ok: true; data: { statusRole?: string | null } }
   | { ok: false; status: 400; error: string }
 
+/** Is a task with these memberships on a project board? Only a list says so, never a role alone. */
+export async function isOnProjectBoard(listIds: string[]): Promise<boolean> {
+  if (listIds.length === 0) return false
+  const lists = await prisma.taskList.findMany({ where: { id: { in: listIds } }, select: { projectId: true } })
+  return lists.some(list => Boolean(list.projectId))
+}
+
 export async function resolveStatusRoleWrite(args: {
   /** Did the request name `statusRole` at all? */
   setsRole: boolean

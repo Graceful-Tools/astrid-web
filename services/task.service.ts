@@ -1025,9 +1025,10 @@ export async function updateTaskWithSideEffects(args: {
   // The Waiting rules (services/task-waiting.ts): may this write land in Waiting, what role it
   // stores, and whether the assignee is cleared. Imported here for the reason the dependency
   // service is in the delete verb: it reads this module's access rule.
+  const lists = validatedListIds ?? (existingTask.lists ?? []).map((list: { id: string }) => list.id)
   const waiting = await (await import('@/services/task-waiting')).resolveWaitingForUpdate({
     existingTask,
-    data,
+    data, listIds: lists,
     requestedCompleted,
     request: { keepAssignee: intent.keepAssignee, waitOnTaskId: intent.waitOnTaskId },
     actorId: accessUserId,
@@ -1051,7 +1052,6 @@ export async function updateTaskWithSideEffects(args: {
   // List memberships, and the identifier a move onto a project mints (services/task-list-membership.ts).
   Object.assign(data, await resolveListMembershipWrite({ validatedListIds, requestedCompleted, existingTask }))
   Object.assign(data, await (await import('@/services/task-attention.service')).attentionWriteFor(existingTask, data, actorType, actorId)) // last: reads the settled status and assignee
-  const lists = validatedListIds ?? (existingTask.lists ?? []).map((list: { id: string }) => list.id)
   const accepted = await (await taskBackendFor(listsBeforeAndAfter(existingTask.lists, lists))).updateTask({ actorId }, taskId, data)
   if (!accepted.ok) return { ok: false, status: accepted.status, error: accepted.error, retryAfter: accepted.retryAfter, ssoUrl: accepted.ssoUrl }
   if (waiting.attachBlockerId) {
