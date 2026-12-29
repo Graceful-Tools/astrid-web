@@ -3,11 +3,12 @@
  */
 import { spawnSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { parse } from 'yaml'
 
+const yaml = createRequire(import.meta.url)('js-yaml')
 const root = process.cwd()
 const sdk = join(root, 'packages/astrid-sdk')
 const TITLE = 'leaves nobody else on the folder, on real Windows (ADEV-1367)'
@@ -41,12 +42,12 @@ describe('ADEV-1467: require-test-passed', () => {
 })
 
 describe('ADEV-1467: the Windows job', () => {
-  const text = readFileSync(join(root, '.github/workflows/sdk-windows.yml'), 'utf8')
-  const workflow = parse(text)
+  const workflow = yaml.load(readFileSync(join(root, '.github/workflows/sdk-windows.yml'), 'utf8'))
 
   it('runs on pull requests that touch the SDK, on a pinned Windows', () => {
     expect(Object.keys(workflow.on)).toEqual(['pull_request'])
-    expect(workflow.on.pull_request.paths).toContain('packages/astrid-sdk/**')
+    // .nvmrc too: it chooses the Node version this job runs.
+    expect(workflow.on.pull_request.paths).toEqual(expect.arrayContaining(['packages/astrid-sdk/**', '.nvmrc']))
     expect(workflow.jobs.windows['runs-on']).toMatch(/^windows-\d{4}$/)
   })
 
@@ -54,7 +55,10 @@ describe('ADEV-1467: the Windows job', () => {
     expect(workflow.permissions).toEqual({ contents: 'read' })
     expect(workflow.jobs.windows).not.toHaveProperty('permissions')
     expect(workflow.jobs.windows).not.toHaveProperty('environment')
-    expect(text).not.toMatch(/\bsecrets\s*[.[]/)
+    // Any expression that names them, so toJSON(secrets) counts as well as secrets.NAME.
+    const expressions = JSON.stringify(workflow).match(/\$\{\{.*?\}\}/g) ?? []
+    expect(expressions.length).toBeGreaterThan(0)
+    expect(expressions.filter(expression => /\bsecrets\b/i.test(expression))).toEqual([])
   })
 
   it('requires the test by the title it has', () => {

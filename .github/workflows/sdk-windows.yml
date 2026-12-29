@@ -8,6 +8,7 @@ on:
     paths:
       - 'packages/astrid-sdk/**'
       - '.github/workflows/sdk-windows.yml'
+      - '.nvmrc'
 
 permissions:
   contents: read
