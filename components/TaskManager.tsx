@@ -6,9 +6,8 @@ import { createPortal } from "react-dom"
 import { useTaskManagerController } from "@/hooks/useTaskManagerController"
 import { useTaskManagerLayout } from "@/hooks/useTaskManagerLayout"
 import { useTaskManagerModals } from "@/hooks/useTaskManagerModals"
-import { ReminderProvider } from "@/components/reminder-provider"
 import { BulkSelectionProvider } from "@/hooks/task-manager/bulk-selection-context"
-import { LazyImagePicker, LazyOwnerLeaveDialog, usePreloadTaskDetail } from "@/components/TaskManager/lazy-panels"
+import { LazyImagePicker, LazyOwnerLeaveDialog, LazyReminderHost, usePreloadTaskDetail } from "@/components/TaskManager/lazy-panels"
 import { TaskManagerView } from "./TaskManagerView"
 import { ListDefaultViewContext } from "@/hooks/list-default-view-context"
 import { getAllListMembers } from "@/lib/list-member-utils"
@@ -320,12 +319,6 @@ export function TaskManager({
     <ListDefaultViewContext.Provider value={controller.handleListDefaultView}>
     <ListChatAvailableContext.Provider value={chatAvailable}>
     <BulkSelectionProvider ids={controller.bulkSelectedIds}>
-    <ReminderProvider
-      currentUser={controller.effectiveSession?.user}
-      tasks={controller.tasks}
-      onTaskComplete={controller.handleToggleTaskComplete}
-      onTaskUpdate={controller.handleUpdateTask}
-    >
       <TaskManagerView
       // Core data
       tasks={controller.tasks}
@@ -546,7 +539,13 @@ export function TaskManager({
 
       {/* Delete with several selected asks once, with the count (ADEV-705). */}
       {controller.bulkDeleteDialog}
-    </ReminderProvider>
+
+      <LazyReminderHost
+        currentUser={controller.effectiveSession?.user}
+        tasks={controller.tasks}
+        onTaskComplete={controller.handleToggleTaskComplete}
+        onTaskUpdate={controller.handleUpdateTask}
+      />
     </BulkSelectionProvider>
     </ListChatAvailableContext.Provider>
     </ListDefaultViewContext.Provider>

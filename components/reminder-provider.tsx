@@ -12,21 +12,23 @@ const AstridReminderPopover = dynamic(
   { ssr: false, loading: () => null },
 )
 
-interface ReminderProviderProps {
+interface ReminderHostProps {
   currentUser: User
   tasks: Task[]
   onTaskComplete: (taskId: string) => void
   onTaskUpdate: (task: Task) => void
-  children: React.ReactNode
 }
 
-export function ReminderProvider({ 
-  currentUser, 
-  tasks, 
-  onTaskComplete, 
+/**
+ * Schedules the in-app reminders and draws the one that is due. Mounted beside the task view, not
+ * around it, so LazyReminderHost (TaskManager/lazy-panels) can load it on demand (ADEV-1494).
+ */
+export function ReminderHost({
+  currentUser,
+  tasks,
+  onTaskComplete,
   onTaskUpdate,
-  children 
-}: ReminderProviderProps) {
+}: ReminderHostProps) {
   const { 
     activeReminders, 
     snoozeReminder, 
@@ -139,8 +141,6 @@ export function ReminderProvider({
 
   return (
     <>
-      {children}
-      
       {/* Render reminder popovers */}
       {displayedReminders.map(reminder => {
         const fullTask = getTaskForReminder(reminder)
