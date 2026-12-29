@@ -63,7 +63,8 @@ test('editing the list title with details open rewrites the address once', async
 
   await page.locator('h1.desktop-list-title').first().click()
   await expect(page.locator('input.desktop-list-title')).toBeVisible()
-  await page.waitForTimeout(1500)
+  // The rewriting ran until the details had slid shut, so once they are gone the count is final.
+  await expect(page.getByTestId('task-detail-title')).toHaveCount(0)
   const count = await page.evaluate(() => (window as unknown as Counted).__replaceCount)
   expect(count, 'history.replaceState calls after tapping the title').toBeLessThanOrEqual(2)
   await expect(page.getByText(/couldn.t load/i)).toHaveCount(0)
