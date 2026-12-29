@@ -441,13 +441,13 @@ export function useTaskManagerController({
     navigationState.navigateToSettings(page)
   }, [selectedTaskId, taskPaneState, navigationState])
 
-  // Close task detail
+  // Close task detail. ADEV-1187: effects re-run this every render; WebKit throws after 100 replaceState calls
   const closeTaskDetail = useCallback(() => {
-    // Use animated close on desktop, instant on mobile
+    if (taskPaneState.isTaskPaneClosing) return
     taskPaneState.closeTaskPaneAnimated()
-
-    if (selectedTaskId) {
-      window.history.replaceState(null, '', taskDetailPath(navigationState.selectedListId))
+    const target = taskDetailPath(navigationState.selectedListId)
+    if (selectedTaskId && window.location.pathname + window.location.search !== target) {
+      window.history.replaceState(null, '', target)
     }
   }, [taskPaneState, selectedTaskId, navigationState.selectedListId])
 

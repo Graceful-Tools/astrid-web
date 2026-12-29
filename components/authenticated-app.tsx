@@ -5,6 +5,7 @@ import { TaskManager } from "@/components/TaskManager"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import { offlineDB } from "@/lib/offline-db"
+import { signInHrefForCurrentPage } from "@/lib/sign-in-href"
 import { applyIPadKeyboardViewport, trackIPadKeyboardInset } from "@/lib/ipad-keyboard-viewport"
 import { useListPermissionsState } from "@/hooks/useBrowserCoreRules"
 import dynamic from "next/dynamic"
@@ -62,7 +63,7 @@ export function AuthenticatedApp({
 
   useEffect(() => {
     if (status === "unauthenticated") {
-      router.replace("/auth/signin")
+      router.replace(signInHrefForCurrentPage())
     }
   }, [status, router])
 

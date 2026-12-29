@@ -25,7 +25,7 @@ import { createTasksInBulk } from '@/services/task-bulk-create'
 
 export type BatchCopyResult =
   | { ok: true; task: Record<string, unknown> }
-  | { ok: false; status: 400 | 403 | 404 | 422; error: string; code?: string }
+  | { ok: false; status: 400 | 403 | 404 | 422 | 503; error: string; code?: string }
 
 /**
  * Whether a user may copy a task they hold: the source-side rule for every copy, single or batch.

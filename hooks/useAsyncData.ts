@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react"
+import { useState, useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from "react"
 
 /**
  * Status of the async data fetch
@@ -19,6 +19,11 @@ export interface AsyncDataResult<T> {
   status: AsyncStatus
   /** Manually trigger a refetch */
   refetch: () => Promise<void>
+  /**
+   * Change the data here, after a write whose result is already known. With a
+   * `queryKey`, an answer still on its way is dropped: it was read before the change.
+   */
+  setData: Dispatch<SetStateAction<T | null>>
   /** Reset state to initial values */
   reset: () => void
   /** Whether fetch has completed at least once (success or error) */
@@ -45,6 +50,18 @@ export interface AsyncDataOptions<T> {
   deps?: unknown[]
   /** Whether to fetch immediately on mount (default: true) */
   immediate?: boolean
+  /**
+   * What the data is about: a list, a channel, a URL. Passing one opts in to (ADEV-1471):
+   * - the latest request wins, and one that is replaced, skipped or unmounted is cancelled
+   *   through the signal the fetcher receives;
+   * - data belongs to its key: under a new key the hook starts from `initialData`, so one
+   *   list's answer never shows under another;
+   * - `data` and `error` stay as they were while a refresh runs, and data survives one that fails.
+   *
+   * Something that refines the same question (a search term) goes in `deps` instead: the
+   * previous answer then stays on screen until the new one arrives.
+   */
+  queryKey?: string
 }
 
 /**
@@ -87,9 +104,16 @@ export interface AsyncDataOptions<T> {
  *     onError: (error) => toast.error(error.message)
  *   }
  * )
+ *
+ * @example
+ * // With a query key: no late answers, and never one list's members under another
+ * const { data } = useAsyncData(
+ *   signal => apiGet(membersUrl(listId), { signal }).then(r => r.json()),
+ *   { queryKey: listId }
+ * )
  */
 export function useAsyncData<T>(
-  fetcher: () => Promise<T>,
+  fetcher: (signal?: AbortSignal) => Promise<T>,
   options: AsyncDataOptions<T> = {}
 ): AsyncDataResult<T> {
   const {
@@ -98,8 +122,10 @@ export function useAsyncData<T>(
     onSuccess,
     onError,
     deps = [],
-    immediate = true
+    immediate = true,
+    queryKey
   } = options
+  const keyed = queryKey !== undefined
 
   const [data, setData] = useState<T | null>(initialData)
   const [isLoading, setIsLoading] = useState(!skip && immediate)
@@ -108,67 +134,107 @@ export function useAsyncData<T>(
     skip ? "idle" : immediate ? "loading" : "idle"
   )
 
-  // Track if component is mounted to prevent state updates after unmount
-  const mountedRef = useRef(true)
-  // Track the fetcher to handle stale closures
-  const fetcherRef = useRef(fetcher)
-  fetcherRef.current = fetcher
-
-  const execute = useCallback(async () => {
-    if (skip) {
-      setStatus("idle")
-      setIsLoading(false)
-      return
-    }
-
-    setIsLoading(true)
-    setError(null)
-    setStatus("loading")
-
-    try {
-      const result = await fetcherRef.current()
-
-      if (mountedRef.current) {
-        setData(result)
-        setStatus("success")
-        onSuccess?.(result)
-      }
-    } catch (err) {
-      if (mountedRef.current) {
-        const error = err instanceof Error ? err : new Error(String(err))
-        setError(error)
-        setStatus("error")
-        onError?.(error)
-      }
-    } finally {
-      if (mountedRef.current) {
-        setIsLoading(false)
-      }
-    }
-  }, [skip, onSuccess, onError])
-
-  const reset = useCallback(() => {
+  // A new key starts over during render, so the old key's data is never drawn under it.
+  const [dataKey, setDataKey] = useState(queryKey)
+  if (dataKey !== queryKey) {
+    setDataKey(queryKey)
     setData(initialData)
     setError(null)
-    setStatus("idle")
-    setIsLoading(false)
-  }, [initialData])
+    setIsLoading(!skip && immediate)
+    setStatus(!skip && immediate ? "loading" : "idle")
+  }
 
-  // Initial fetch and refetch on deps change
-  useEffect(() => {
-    if (immediate && !skip) {
-      execute()
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [skip, immediate, ...deps])
-
-  // Cleanup on unmount
+  // Track if component is mounted to prevent state updates after unmount
+  const mountedRef = useRef(true)
+  // Before the fetch effect, which must find a remounted component mounted.
   useEffect(() => {
     mountedRef.current = true
     return () => {
       mountedRef.current = false
     }
   }, [])
+  // Track the fetcher to handle stale closures
+  const fetcherRef = useRef(fetcher)
+  fetcherRef.current = fetcher
+  // With a query key, a refetch kept from an earlier render obeys the current `skip`.
+  const skipRef = useRef(skip)
+  skipRef.current = skip
+  // With a query key, the one request whose answer counts.
+  const requestRef = useRef<AbortController | null>(null)
+  const cancel = useCallback(() => {
+    requestRef.current?.abort()
+    requestRef.current = null
+  }, [])
+
+  const execute = useCallback(async () => {
+    if (keyed && !mountedRef.current) return
+    if (keyed ? skipRef.current : skip) {
+      setStatus("idle")
+      setIsLoading(false)
+      return
+    }
+
+    let request: AbortController | null = null
+    if (keyed) {
+      cancel()
+      request = requestRef.current = new AbortController()
+    }
+    const counts = () => (request ? requestRef.current === request : mountedRef.current)
+
+    setIsLoading(true)
+    if (!keyed) setError(null)
+    setStatus("loading")
+
+    try {
+      const result = await (request ? fetcherRef.current(request.signal) : fetcherRef.current())
+
+      if (counts()) {
+        setData(result)
+        if (keyed) setError(null)
+        setStatus("success")
+        onSuccess?.(result)
+      }
+    } catch (err) {
+      if (counts()) {
+        const error = err instanceof Error ? err : new Error(String(err))
+        setError(error)
+        setStatus("error")
+        onError?.(error)
+      }
+    } finally {
+      if (counts()) {
+        setIsLoading(false)
+      }
+    }
+  }, [skip, onSuccess, onError, keyed, cancel])
+
+  const changeData = useCallback<Dispatch<SetStateAction<T | null>>>(change => {
+    if (keyed) {
+      cancel()
+      setIsLoading(false)
+      setError(null)
+      setStatus("success")
+    }
+    setData(change)
+  }, [keyed, cancel])
+
+  const reset = useCallback(() => {
+    if (keyed) cancel()
+    setData(initialData)
+    setError(null)
+    setStatus("idle")
+    setIsLoading(false)
+  }, [initialData, keyed, cancel])
+
+  // Initial fetch and refetch on deps change
+  useEffect(() => {
+    // Skipping a keyed query also settles the request it cancelled.
+    if (skip ? keyed : immediate) {
+      execute()
+    }
+    return keyed ? cancel : undefined
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [skip, immediate, queryKey, ...deps])
 
   return {
     data,
@@ -176,6 +242,7 @@ export function useAsyncData<T>(
     error,
     status,
     refetch: execute,
+    setData: changeData,
     reset,
     isSettled: status === "success" || status === "error",
     isSuccess: status === "success",
