@@ -340,6 +340,9 @@ Notes:
   repository MCP configuration to paste into GitHub.
 - OAuth clients that support RFC 7591 use
   `/api/v1/oauth/register`, then complete authorization-code OAuth with S256 PKCE.
+  A client that sends an S256 `code_challenge` but leaves out `code_challenge_method`
+  is treated as S256 (ADEV-1462). An explicit `plain` is refused, and the server logs
+  the method, client name and redirect host.
   Confidential server integrations can continue using a manually created client
   and `client_credentials`; the two client types remain separate.
 - **Either host works.** `astrid.cc/mcp` and `www.astrid.cc/mcp` are both fine —

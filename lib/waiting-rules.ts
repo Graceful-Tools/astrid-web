@@ -24,6 +24,9 @@
  * - R8: a handoff (AWTD-1686) files the other half Ready on another list and parks the source in
  *   Waiting on it, unassigned, remembering its holder; when the source wakes by rule with nobody
  *   assigned, the answer is `assignee: "return"` with that holder (`returnAssigneeId`).
+ * - R10: an edit that gives an Inbox or Ready task on a project board (`change.onBoard`) a new
+ *   future date or a new open blocker moves it to Waiting (ADEV-1445). The assignee is kept, except
+ *   for a Ready task given only a blocker (R2). A lane named in the same write wins.
  *
  * Imports only lib/lazy-value.ts and lib/board-presets.ts, so client components may use it.
  */
@@ -70,6 +73,8 @@ export interface WaitingChange {
   addBlockers?: WaitingBlocker[]
   removeBlockerIds?: string[]
   keepAssignee?: boolean
+  /** R10: an edit to a task on a project board, so a condition it adds may move the task itself. */
+  onBoard?: boolean
 }
 
 /** `return`: write the assignee back to the holder a handoff remembered (R8), `returnAssigneeId`. */
@@ -156,7 +161,29 @@ function holderToReturn(task: WaitingTask, returnTo: string | null | undefined):
   return returnTo ? returnTo : undefined
 }
 
-/** R1/R2/R8: the TypeScript answer to `waitingWrite`; `returnTo` is the holder a handoff remembered. */
+/** R10's lanes: only Inbox (no role) and Ready move when an edit adds a condition. */
+export function movesWhenConditionAdded(statusRole: string | null | undefined): boolean {
+  return !statusRole || statusRole === READY_ROLE
+}
+
+/** R10: the assignee write of an edit that moves the task by adding a condition, or null. */
+function entersByEdit(
+  task: WaitingTask,
+  blockers: readonly WaitingBlocker[],
+  change: WaitingChange,
+  now: Date,
+): 'keep' | 'clear' | null {
+  if (!change.onBoard || Object.hasOwn(change, 'statusRole') || task.completed) return null
+  if (!movesWhenConditionAdded(task.statusRole)) return null
+  const due = instant(change.dueDateTime)
+  const dated = Object.hasOwn(change, 'dueDateTime') && due !== instant(task.dueDateTime) && !isDueToStartAt(due, now)
+  const heldOpen = new Set(blockers.filter(held => !held.completed).map(held => held.id))
+  const blocked = (change.addBlockers ?? []).some(added => !added.completed && !heldOpen.has(added.id))
+  if (!dated && !blocked) return null
+  return task.statusRole && !dated && !change.keepAssignee && task.assigneeId ? 'clear' : 'keep'
+}
+
+/** R1/R2/R8/R10: the TypeScript answer to `waitingWrite`; `returnTo` is the holder a handoff remembered. */
 export function resolveWaitingWriteTs(
   task: WaitingTask,
   blockers: readonly WaitingBlocker[],
@@ -176,6 +203,8 @@ function resolveWaitingWriteNoReturn(
   change: WaitingChange,
   now: Date,
 ): WaitingWriteAnswer {
+  const byEdit = entersByEdit(task, blockers, change, now)
+  if (byEdit) return { ok: true, value: { statusRole: WAITING_ROLE, assignee: byEdit, transition: 'enter' } }
   const wasWaiting = isWaitingTask(task)
   const setsRole = Object.hasOwn(change, 'statusRole')
   const asked = setsRole ? (change.statusRole ? change.statusRole : null) : roleOf(task)

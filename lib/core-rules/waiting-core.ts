@@ -72,6 +72,7 @@ function wireChange(change: WaitingChange) {
   if (change.addBlockers?.length) wire.addBlockers = change.addBlockers.map(({ id, completed }) => ({ id, completed }))
   if (change.removeBlockerIds?.length) wire.removeBlockerIds = [...change.removeBlockerIds]
   if (change.keepAssignee) wire.keepAssignee = true
+  if (change.onBoard) wire.onBoard = true
   return wire
 }
 
