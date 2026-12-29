@@ -297,7 +297,7 @@ export function defaultAgentExecutionModes(): Record<string, AgentExecutionMode>
 }
 
 function resolveModes({ modes, credentialedServices }: StoredAgentSettings): Record<string, AgentExecutionMode> {
-  const resolved:Record<string, AgentExecutionMode> = {}
+  const resolved: Record<string, AgentExecutionMode> = {}
 
   for (const mailbox of CODING_AGENT_MAILBOXES) {
     const credentialKey = MAILBOX_CREDENTIAL_KEYS[mailbox]
