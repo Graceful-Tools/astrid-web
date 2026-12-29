@@ -52,6 +52,8 @@ export interface PullRequestSummary {
   handoffTask?: { id: string; identifier?: string | null; assigneeEmail?: string | null }
   number: number
   headRefName: string
+  /** The branch it merges into. Unread is not `main` (`baseBranchHold`). */
+  baseRefName?: string
   title?: string
   body?: string
   isDraft?: boolean
@@ -139,6 +141,14 @@ export function protectedPathHold(files: Array<{ path: string }> | undefined, pa
 /** Does this PR touch `.github/` or a guard file, so its patches decide its tier? */
 export function needsWorkflowPatches(files: Array<{ path: string }> | undefined): boolean {
   return (files ?? []).some(file => file.path.startsWith('.github/') || WORKFLOW_GUARD_PATHS.includes(file.path))
+}
+
+/**
+ * ADEV-1483: a PR into any other branch (a stacked PR) never reaches `main`, so merging it ships
+ * nothing. GitHub retargets it to `main` once its base branch is merged and deleted.
+ */
+export function baseBranchHold(pr: { baseRefName?: string }): string | null {
+  return pr.baseRefName === 'main' ? null : `PR targets ${pr.baseRefName ?? 'an unknown base'}, not main`
 }
 
 /** The check `.github/workflows/agent-security-review.yml` posts on the head SHA (ADEV-372). */
@@ -247,6 +257,7 @@ export function taskIdsInBranch(branch: string): string[] {
  * Deliberately strict, and every clause has a reason:
  *
  * - **a task id in the branch** — only the loop's own work (above).
+ * - **into `main`** — anything else is merged where production never sees it.
  * - **not a draft** — a draft is an explicit "not yet".
  * - **MERGEABLE / CLEAN** — `DIRTY` means conflicts, and `BEHIND` or `BLOCKED`
  *   means a required check or review has not been satisfied. Landing either
@@ -293,6 +304,9 @@ export function landablePullRequests(
     } else if (pr.headRefName.startsWith('agent/') && pr.cloudHandoffValid !== true) {
       const detail = pr.cloudHandoffWhy ? ` (${pr.cloudHandoffWhy})` : ''
       skipped.push({ number: pr.number, why: `cloud handoff is absent, stale, or no longer eligible on the Astrid board${detail}` })
+    } else if (baseBranchHold(pr)) {
+      // Before every hold a person can lift: no approval makes this one reach main.
+      skipped.push({ number: pr.number, why: baseBranchHold(pr)! })
     } else if (workflowFileHold(pr.files, options.canMergeWorkflows) && pr.personApproved === true) {
       skipped.push({ number: pr.number, why: workflowFileHold(pr.files, options.canMergeWorkflows)! })
     } else if (workflowFileHold(pr.files, options.canMergeWorkflows) && !protectedPathHold(pr.files, pr.patches)) {

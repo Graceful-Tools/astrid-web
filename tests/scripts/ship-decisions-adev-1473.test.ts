@@ -95,12 +95,8 @@ const CASES: Recorded[] = [
   {
     name: 'short sha that the head starts with',
     given: { marked: HEAD.slice(0, 8) },
-    today: {
-      web: ownToken.web,
-      core: [noHandoff("the task's handoff names <head>, the head is <head>")],
-      android: [noHandoff("the task's handoff names <head>, the head is <head>")],
-    },
-    differs: 'looks unintended: ADEV-1480',
+    today: ownToken,
+    differs: 'intended: each repository is merged with its own token (ADEV-1480: a short sha names the head)',
   },
   {
     name: 'the head is the marked commit plus a clean merge of main',
@@ -238,11 +234,11 @@ const CASES: Recorded[] = [
     name: 'a PR into a branch other than main',
     given: { base: 'feature' },
     today: {
-      web: ownToken.web,
+      web: ['held: PR targets feature, not main'],
       core: ['held: not an agent handoff into main (agent/claude-code/ADEV-1-work): PR targets feature, not main'],
-      android: ['skipped: without a word'],
+      android: ['held: not an agent handoff into main (agent/claude-code/ADEV-1-work): PR targets feature, not main'],
     },
-    differs: 'looks unintended: ADEV-1483',
+    differs: 'intended: the same hold (ADEV-1483); the sibling path names the branch as well',
   },
   {
     name: 'the task the branch names cannot be read',
