@@ -192,6 +192,36 @@
         "common.add"
       ]
     },
+    "agents.personal.setup.add_to_list": {
+      "web": [
+        "personalAgents.setup.add_to_list"
+      ]
+    },
+    "agents.personal.setup.mine": {
+      "web": [
+        "personalAgents.setup.mine"
+      ]
+    },
+    "agents.personal.setup.mine_hint": {
+      "web": [
+        "personalAgents.setup.mine_hint"
+      ]
+    },
+    "agents.personal.setup.shared": {
+      "web": [
+        "personalAgents.setup.shared"
+      ]
+    },
+    "agents.personal.setup.shared_hint": {
+      "web": [
+        "personalAgents.setup.shared_hint"
+      ]
+    },
+    "agents.personal.your_agents": {
+      "web": [
+        "settingsPages.aiAgents.yourAgents.title"
+      ]
+    },
     "appearance": {
       "ios": "appearance",
       "web": [
@@ -325,6 +355,11 @@
         "chat.agentWorking"
       ]
     },
+    "chat.computer.agent_note": {
+      "web": [
+        "chat.computer.agentNote"
+      ]
+    },
     "chat.computer.choice": {
       "web": [
         "chat.computer.choice"
@@ -333,6 +368,11 @@
     "chat.computer.connected": {
       "web": [
         "chat.computer.connected"
+      ]
+    },
+    "chat.computer.install_agent": {
+      "web": [
+        "chat.computer.installAgent"
       ]
     },
     "chat.computer.model_note": {
@@ -380,10 +420,30 @@
         "chat.computer.waiting"
       ]
     },
+    "chat.computer.which_agent": {
+      "web": [
+        "chat.computer.whichAgent"
+      ]
+    },
     "chat.hide_messages": {
       "ios": "chat.hide_messages",
       "web": [
         "navigation.hideMessages"
+      ]
+    },
+    "chat.messages_service.note": {
+      "web": [
+        "chat.messagesService.note"
+      ]
+    },
+    "chat.messages_service.offline": {
+      "web": [
+        "chat.messagesService.offline"
+      ]
+    },
+    "chat.messages_service.waiting": {
+      "web": [
+        "chat.messagesService.waiting"
       ]
     },
     "chat.send": {

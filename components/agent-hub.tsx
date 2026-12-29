@@ -144,24 +144,33 @@ const OWNERSHIP_LINE_KEY: Record<Ownership, string> = {
   off: 'settingsPages.aiAgents.hub.offModeDescription',
 }
 
+interface ChoiceControlProps<T extends string> {
+  label: string
+  options: readonly T[]
+  optionLabel: (option: T) => string
+  value: T
+  disabled?: boolean
+  onSelect: (option: T) => void
+  /** Clicked, selected already or not. Arrow keys only select, so moving through opens nothing. */
+  onPick?: (option: T) => void
+}
+
 /** The choice on every row: I run it, Astrid runs it, Off. Astrid's own row offers the first two. */
-export function OwnershipControl({
+export function OwnershipControl(props: Omit<ChoiceControlProps<Ownership>, 'optionLabel'>) {
+  const { t } = useTranslations()
+  return <ChoiceControl {...props} optionLabel={option => t(OWNERSHIP_LABEL_KEY[option])} />
+}
+
+/** One of a few, side by side. */
+export function ChoiceControl<T extends string>({
   label,
   options,
+  optionLabel,
   value,
   disabled,
   onSelect,
   onPick,
-}: {
-  label: string
-  options: readonly Ownership[]
-  value: Ownership
-  disabled: boolean
-  onSelect: (ownership: Ownership) => void
-  /** Clicked, selected already or not. Arrow keys only select, so moving through opens nothing. */
-  onPick?: (ownership: Ownership) => void
-}) {
-  const { t } = useTranslations()
+}: ChoiceControlProps<T>) {
   const buttons = useRef<Record<string, HTMLButtonElement | null>>({})
   // Roving tabindex: the group is one Tab stop, and the arrow keys move within it.
   const stop = options.includes(value) ? value : options[0]
@@ -198,7 +207,7 @@ export function OwnershipControl({
             option === value ? 'theme-bg-primary font-medium theme-text-primary shadow-sm' : 'theme-text-muted'
           }`}
         >
-          {t(OWNERSHIP_LABEL_KEY[option])}
+          {optionLabel(option)}
         </button>
       ))}
     </div>
