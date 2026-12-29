@@ -40,7 +40,7 @@ async function seedAddSurface(request: APIRequestContext, surface: AddSurface): 
 
 for (const surface of ADD_SURFACES) {
   test.describe(`surface: ${surface}`, () => {
-    test(`an add field adds to this surface's list and column, and nowhere else (ADEV-982)`, async ({ page, request }) => {
+    test(`an add field adds to this surface's list and column, and nowhere else (ADEV-982)`, async ({ page, request }, testInfo) => {
       const { s, otherId } = await seedAddSurface(request, surface)
       const me = ((await (await request.get('/api/auth/session')).json()) as { user: { id: string } }).user.id
       await open(page, s)
@@ -80,6 +80,7 @@ for (const surface of ADD_SURFACES) {
         await expect(boardColumn(page, s, column).getByText(title), `${title} is in the ${column} column`).toHaveCount(1)
         await expect(wholeBoard(page, s).getByText(title)).toHaveCount(1)
       }
+      await page.screenshot({ path: testInfo.outputPath(`${surface}-added.png`) })
     })
   })
 }
