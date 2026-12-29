@@ -59,6 +59,13 @@ describe('awaitsClarification (ADEV-227)', () => {
     expect(awaitsClarification({ description: '', comments: [reply, question] })).toBe(false)
   })
 
+  it('ADEV-1434: an agent comment after its own question does not make the note an idea again', () => {
+    const strategy = comment({ ...question, id: 's', content: '**Strategy:** small.', createdAt: at('2026-11-23T11:02:00Z') })
+    expect(awaitsClarification({ description: '', comments: [strategy, question] })).toBe(false)
+    const reply = comment({ id: 'r', content: '1 — Small', createdAt: at('2026-11-23T12:00:00Z') })
+    expect(awaitsClarification({ description: '', comments: [reply, strategy, question] })).toBe(false)
+  })
+
   it('a quoted marker is not a question', () => {
     const quoted = comment({ ...question, content: 'Earlier I wrote AGENT-HANDBACK: claude' })
     expect(awaitsClarification({ description: '', comments: [quoted] })).toBe(true)
