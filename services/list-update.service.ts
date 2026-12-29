@@ -1,9 +1,12 @@
 /**
- * The rules a list save carries beyond writing its columns (AWTD-1401).
+ * Creating, changing and deleting a list, for every transport (AWTD-1401, ADEV-1469, ADEV-1479).
  *
- * The legacy PUT /api/lists/:id enforced these inline; PUT /api/v1/lists/:id —
- * the route every client saves through — never learned them. They live here so
- * the route asks one place before the write and one place after it.
+ * REST (/api/v1/lists, /api/lists and the image upload), the MCP handlers and the legacy members
+ * route call this: `refuseListUpdate` before a save, then `updateListWithSideEffects` or
+ * `deleteListWithSideEffects` for the write and everything that follows it. A route that creates
+ * a list writes the row itself, since each accepts its own fields, then calls `afterListCreated`. A
+ * transport keeps its authentication, scopes, permission check, the fields it
+ * accepts and its response shape. A new side effect goes here, once.
  *
  * Clients PUT the WHOLE list object on every save (web's settings panels, every
  * iOS/Mac build), so each guard acts only on a field that CHANGES. An unchanged
@@ -11,34 +14,60 @@
  * `listType` — must not turn an unrelated rename into a 400.
  */
 
-import { createLogger } from '@/lib/logger'
+import type { Prisma } from '@prisma/client'
+import { isListColor } from '@/lib/brand/colors'
+import { agentRefusalBody, refuseDefaultAssignee } from '@/lib/custom-agents/personal-agent'
 import { isRealAssigneeId } from '@/lib/default-assignee'
+import { audienceForList, recordDeletion } from '@/lib/deletion-log'
+import { deleteListWithImageRelease, updateListWithImageOwnership } from '@/lib/images/update-list-image'
 import { canConvertListFlavor } from '@/lib/list-flavors'
 import { hasListAccess } from '@/lib/list-member-utils'
-import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
-import { audienceForList } from '@/lib/deletion-log'
+import { broadcastListEvent, V1_LIST_READ_INCLUDE } from '@/lib/lists/v1-list-shape'
+import { createLogger } from '@/lib/logger'
+import { prisma } from '@/lib/prisma'
+import { collectProjectMemberUserIds } from '@/lib/projects-service'
+import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
+import { RedisCache } from '@/lib/redis'
+import { normalizeAgentEnabledConfig } from '@/lib/resolve-default-agent'
+import { broadcastToUsers } from '@/lib/sse-utils'
+import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
+import { detachDepartedAgents, NO_DETACHED_AGENTS } from '@/services/departed-member-agents.service'
 import { unassignTasksOnListGoingPublic } from '@/services/list-public-unassign'
 
 const log = createLogger('services.list-update')
 
-/** The stored list as the route loads it before the write. */
+/** What a caller is told when a colour is not `#rrggbb`, on a create or a save. */
+export const INVALID_LIST_COLOR = 'Invalid color (must be #rrggbb)'
+
+/** The stored list as the caller loads it before the write. */
 export interface ListBeforeUpdate {
   id: string
   ownerId: string
   privacy?: string | null
   listType?: string | null
   defaultAssigneeId?: string | null
+  projectId?: string | null
+  imageUrl?: string | null
   listMembers: Array<{ userId: string; role: string }>
+}
+
+export interface ListActor {
+  id: string
+  name?: string | null
+}
+
+/** The fields of a save that have rules. */
+interface GuardedListFields {
+  defaultAssigneeId?: unknown
+  listType?: unknown
+  color?: unknown
 }
 
 /**
  * Reject a save that would break the list's invariants. Returns the 400 message,
  * or null when the save may proceed.
  */
-export function validateListUpdate(
-  before: ListBeforeUpdate,
-  body: { defaultAssigneeId?: unknown; listType?: unknown },
-): string | null {
+export function validateListUpdate(before: ListBeforeUpdate, body: GuardedListFields): string | null {
   const assignee = body.defaultAssigneeId
   if (
     typeof assignee === 'string' &&
@@ -60,19 +89,186 @@ export function validateListUpdate(
     return 'Only regular and label lists can be converted between each other'
   }
 
+  if (body.color !== undefined && !isListColor(body.color)) {
+    return INVALID_LIST_COLOR
+  }
+
   return null
 }
 
 /**
- * Everything that follows a committed save: unassign a newly public list's
- * tasks, then tell the other members. Best-effort — the list IS saved, so
- * nothing here may become the reason the caller is told it failed.
+ * Why a settings save may not proceed, or null. Ask it once the transport has decided the caller
+ * may change this list's settings, and before anything is written.
  */
-export async function afterListUpdated(args: {
+export async function refuseListUpdate(args: {
+  before: ListBeforeUpdate
+  body: GuardedListFields
+  actorId: string
+}): Promise<{ status: number; body: { error: string } } | null> {
+  const { before, body, actorId } = args
+  const invalid = validateListUpdate(before, body)
+  if (invalid) return { status: 400, body: { error: invalid } }
+
+  // A personal agent becomes the default only by somebody it takes work from (ADEV-1378).
+  const refused = await refuseDefaultAssignee({
+    listId: before.id,
+    before: before.defaultAssigneeId,
+    after: body.defaultAssigneeId,
+    actorId,
+  })
+  return refused ? { status: refused.status, body: agentRefusalBody(refused) } : null
+}
+
+/**
+ * What the `aiAgentsEnabled` column holds after any write: the object form
+ * with EVERY key present, so the reader (lib/resolve-default-agent.ts) and the
+ * serializer (serializeListAgentFields) see one shape, never `undefined`.
+ *
+ * `allowMemberAssignment` is carried through rather than rebuilt from the two
+ * keys this used to know about. It is a security opt-in with no UI yet, so
+ * dropping it here would mean any list edit silently REVOKED it — the failure
+ * would look like the setting never worked (task 0672b69b). It is the one key
+ * written only when set, since absence already means "not opted in".
+ */
+function storedAgentConfig(
+  value: unknown,
+  previous?: unknown,
+): { enabledTypes: string[]; defaultAgentId: string | null; allowMemberAssignment?: true } {
+  const config = normalizeAgentEnabledConfig(value)
+  const carried = normalizeAgentEnabledConfig(previous)
+  // A write that NAMES the key decides it — the list settings switch sends
+  // true or false (AWTD-1493). Only a write that omits it carries the old
+  // value, so an old client still cannot revoke it by accident.
+  const named =
+    typeof value === 'object' && value !== null && !Array.isArray(value) &&
+    typeof (value as Record<string, unknown>).allowMemberAssignment === 'boolean'
+  const allowMemberAssignment = named ? config.allowMemberAssignment : carried.allowMemberAssignment
+  return {
+    enabledTypes: config.enabledTypes,
+    defaultAgentId: config.defaultAgentId ?? null,
+    // Written only when actually granted. Absent already means "not opted in"
+    // to normalizeAgentEnabledConfig, so persisting `false` would add a key to
+    // every list on the system to say what its absence already says.
+    ...(allowMemberAssignment ? { allowMemberAssignment: true as const } : {}),
+  }
+}
+
+/**
+ * The `aiAgentsEnabled` value a save writes, or undefined when it names neither field.
+ *
+ * On the wire `aiAgentsEnabled` is a plain string[] (see serializeListAgentFields) and the
+ * default agent rides in `aiAgentConfig`. A client that sends `aiAgentConfig` is speaking the
+ * full shape, so it wins. A client that sends only the array — every iOS/Mac build in the field
+ * round-trips whole lists that way — has no field for the default agent, so its write must not
+ * wipe the one chosen on the web. Only an explicit object/null clears it.
+ */
+export function agentConfigForUpdate(
+  body: { aiAgentConfig?: unknown; aiAgentsEnabled?: unknown },
+  previous: unknown,
+): ReturnType<typeof storedAgentConfig> | undefined {
+  if (body.aiAgentConfig !== undefined) return storedAgentConfig(body.aiAgentConfig, previous)
+  if (Array.isArray(body.aiAgentsEnabled)) {
+    return {
+      ...storedAgentConfig(previous),
+      enabledTypes: storedAgentConfig(body.aiAgentsEnabled).enabledTypes,
+    }
+  }
+  return body.aiAgentsEnabled === undefined ? undefined : storedAgentConfig(body.aiAgentsEnabled, previous)
+}
+
+/**
+ * Everything that follows creating a list, once: the cached list sets and public pages, and the
+ * live event to everyone else on it. Call it when the list and its first members are written. The
+ * creator is not sent the event, as for the other list changes: their app has the response.
+ *
+ * Best-effort: the list IS created, so nothing here may tell the caller it failed.
+ */
+export async function afterListCreated(args: { listId: string; actor: ListActor }): Promise<void> {
+  const { listId, actor } = args
+
+  let list: Prisma.TaskListGetPayload<{ include: typeof V1_LIST_READ_INCLUDE }> | null = null
+  try {
+    list = await prisma.taskList.findUnique({ where: { id: listId }, include: V1_LIST_READ_INCLUDE })
+  } catch (err) {
+    log.error({ err, listId }, 'Failed to read who can see a new list')
+  }
+
+  const audience = list ? audienceForList(list) : [actor.id]
+  await invalidateListAudience(audience, [list?.projectId])
+  // Unread means unknown: clear the public pages rather than leave a new list off them.
+  await invalidatePublicListsCache(null, list ? list.privacy : 'PUBLIC')
+
+  const recipients = audience.filter(id => id !== actor.id)
+  if (!list || recipients.length === 0) return
+  try {
+    await broadcastListEvent({ listId, recipients, type: 'list_created', data: list })
+  } catch (err) {
+    log.error({ err, listId }, 'Failed to broadcast list_created')
+  }
+}
+
+/**
+ * Write a list's columns, then do everything that follows, once: agents that leave with their
+ * people, the cached list sets and public pages, the going-public unassign, and the live events.
+ *
+ * Throws ListImageClaimError when `data.imageUrl` belongs to another list. Returns the saved row
+ * read with V1_LIST_READ_INCLUDE, before any viewer's own state is laid over it.
+ */
+export async function updateListWithSideEffects(args: {
+  before: ListBeforeUpdate
+  data: Prisma.TaskListUncheckedUpdateInput
+  actor: ListActor
+}) {
+  const { before, data, actor } = args
+  const listId = before.id
+  const projectBefore = before.projectId ?? null
+  const projectAfter = data.projectId === undefined ? projectBefore : (data.projectId as string | null)
+
+  // Moving a list out of a project ends the access of everyone who had it only through that
+  // project, so their own agents leave the list in the same transaction (ADEV-1374).
+  const projectPeople = projectAfter === projectBefore ? [] : await collectProjectMemberUserIds([projectBefore])
+  let detachedAgents = NO_DETACHED_AGENTS
+
+  const list = await updateListWithImageOwnership({
+    listId,
+    previousImageUrl: before.imageUrl ?? null,
+    nextImageUrl: data.imageUrl as string | null | undefined,
+    userId: actor.id,
+    update: async client => {
+      const saved = await client.taskList.update({
+        where: { id: listId },
+        data,
+        include: V1_LIST_READ_INCLUDE,
+      })
+      detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [listId] })
+      // The roster just read still names the agents that left.
+      return detachedAgents.seats.length === 0
+        ? saved
+        : client.taskList.findUniqueOrThrow({ where: { id: listId }, include: V1_LIST_READ_INCLUDE })
+    },
+  })
+
+  // Everyone who sees this list — its members, and the members of its project
+  // before and after a move (board sub-task #3) — must stop reading a cached
+  // list set that predates the write (AWTD-1319).
+  await invalidateListAudience(audienceForList(before), [projectBefore, projectAfter])
+  await invalidatePublicListsCache(before.privacy, list.privacy)
+  await afterListUpdated({ before, list, sharedFieldsChanged: Object.keys(data).length > 0, actor })
+  await announceDetachedAgents(detachedAgents, actor)
+
+  return list
+}
+
+/**
+ * Unassign a newly public list's tasks, then tell the other members (AWTD-1401).
+ * Best-effort — the list IS saved, so nothing here may become the reason the
+ * caller is told it failed.
+ */
+async function afterListUpdated(args: {
   before: ListBeforeUpdate
   list: Record<string, unknown> & { privacy?: string | null }
   sharedFieldsChanged: boolean
-  actor: { id: string; name?: string | null }
+  actor: ListActor
 }): Promise<void> {
   const { before, list, sharedFieldsChanged, actor } = args
 
@@ -106,5 +302,103 @@ export async function afterListUpdated(args: {
     await broadcastListEvent({ listId: before.id, recipients, type: 'list_updated', data })
   } catch (err) {
     log.error({ err, listId: before.id }, 'Failed to broadcast list_updated')
+  }
+}
+
+/**
+ * Delete a list, then do everything that follows, once: the sync opt-outs, the tombstone, the
+ * cached list sets and public pages, and the live event. The caller has checked that the actor
+ * may delete it.
+ */
+export async function deleteListWithSideEffects(args: { listId: string; actor: ListActor }): Promise<void> {
+  const { listId, actor } = args
+
+  // Best-effort sync bookkeeping — must never block the delete itself.
+  try { await recordGoogleOptOutsForDeletedList(listId) } catch { /* tombstoning is belt-and-braces */ }
+
+  // Who could see the list, read before the relations disappear. Wrapped
+  // because bookkeeping must never be the reason a delete fails.
+  let before: { name: string; privacy: string } | null = null
+  let audience: string[] = []
+  let projectMembers: string[] = []
+  try {
+    const list = await prisma.taskList.findUnique({
+      where: { id: listId },
+      select: { name: true, privacy: true, ownerId: true, projectId: true, listMembers: { select: { userId: true } } },
+    })
+    if (list) {
+      before = list
+      audience = audienceForList(list)
+      projectMembers = await collectProjectMemberUserIds([list.projectId])
+    }
+  } catch (err) {
+    log.error({ err, listId }, 'Failed to read who could see a list before deleting it')
+  }
+
+  await deleteListWithImageRelease(
+    listId,
+    client => client.taskList.delete({ where: { id: listId } }),
+  )
+
+  await recordDeletion('list', listId, audience)
+  await invalidateListAudience([...audience, ...projectMembers], [])
+  // Unread means unknown: clear the public pages rather than leave a deleted list on them.
+  await invalidatePublicListsCache(before ? before.privacy : 'PUBLIC', null)
+
+  const recipients = audience.filter(id => id !== actor.id)
+  if (recipients.length === 0) return
+  try {
+    await broadcastToUsers(recipients, {
+      type: 'list_deleted',
+      timestamp: new Date().toISOString(),
+      // Web's list state reads `id`; its cache and astrid-core read `listId`.
+      data: {
+        id: listId,
+        listId,
+        listName: before?.name ?? null,
+        deleterName: actor.name ?? null,
+        userId: actor.id,
+      },
+    })
+  } catch (err) {
+    log.error({ err, listId }, 'Failed to broadcast list_deleted')
+  }
+}
+
+/**
+ * Clear every cached list set — legacy and v1 — for a list's audience plus the
+ * members of the given projects. GET /api/v1/lists caches for five minutes, so
+ * a write that skips this stays invisible to iOS/Android/Windows that long
+ * (AWTD-1319). Best effort: a Redis outage must not fail the write.
+ */
+async function invalidateListAudience(audience: string[], projectIds: Array<string | null | undefined>) {
+  try {
+    const userIds = new Set([...audience, ...(await collectProjectMemberUserIds(projectIds))])
+    await Promise.all(Array.from(userIds, userId => RedisCache.invalidate.userListsAllVersions(userId)))
+  } catch (error) {
+    log.error({ err: error }, 'Failed to invalidate list caches after a list write')
+  }
+}
+
+/**
+ * A deleted list may mirror a Google tasklist that survives the delete — a
+ * client in an all-lists auto-link mode would faithfully resurrect the list
+ * from it. Record the tasklist as opted-out on every affected user's
+ * integration BEFORE the cascade removes the link rows.
+ */
+async function recordGoogleOptOutsForDeletedList(listId: string) {
+  const googleLinks = await prisma.externalListLink.findMany({
+    where: { astridListId: listId, provider: 'GOOGLE_TASKS' },
+  })
+  for (const link of googleLinks) {
+    const integration = await prisma.integration.findUnique({ where: { id: link.integrationId } })
+    if (!integration || integration.revokedAt) continue
+    const meta = (integration.metadata as Record<string, string> | null) || {}
+    const excluded = new Set(String(meta.excludedTasklists || '').split(',').filter(Boolean))
+    excluded.add(link.remoteContainerId)
+    await prisma.integration.update({
+      where: { id: integration.id },
+      data: { metadata: { ...meta, excludedTasklists: Array.from(excluded).slice(-500).join(',') } },
+    })
   }
 }

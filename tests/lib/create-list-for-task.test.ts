@@ -21,7 +21,8 @@ import { inheritedListAdminIds, inheritedListPrivacy } from '@/lib/task-detail/c
 
 const list = (privacy: 'PRIVATE' | 'SHARED' | 'PUBLIC', admins: string[] = []) => ({
   privacy,
-  admins: admins.map(id => ({ id })),
+  // What v1 sends: a roster with roles. It has never sent `admins` (ADEV-1488).
+  listMembers: admins.map(userId => ({ userId, role: 'admin' })),
 })
 
 describe('inheritedListPrivacy (AWTD-1227)', () => {
@@ -64,6 +65,21 @@ describe('inheritedListAdminIds (AWTD-1227)', () => {
       'a',
       'b',
     ])
+  })
+
+  it('carries over the owner and the admins, not plain members or agents (ADEV-1488)', () => {
+    const shared = {
+      privacy: 'SHARED' as const,
+      ownerId: 'owner',
+      listMembers: [
+        { userId: 'owner', role: 'admin' },
+        { userId: 'admin', role: 'admin', user: { isAIAgent: false } },
+        { userId: 'member', role: 'member' },
+        // The create refuses somebody else's agent, which would lose the whole list.
+        { userId: 'agent', role: 'admin', user: { isAIAgent: true } },
+      ],
+    }
+    expect(inheritedListAdminIds([shared], 'SHARED')).toEqual(['owner', 'admin'])
   })
 
   it('is an empty array when the shared siblings have no admins', () => {

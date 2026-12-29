@@ -1,7 +1,7 @@
 /**
- * The centre surfaces and add fields e2e/surface-matrix.spec.ts walks (ADEV-982).
+ * The centre surfaces and add fields the e2e/surface-*.spec.ts suites walk (ADEV-982).
  *
- * Kept apart from the spec so tests/rules/surface-matrix-names-every-surface.test.ts can read it
+ * Kept apart from the specs so tests/rules/surface-matrix-names-every-surface.test.ts can read it
  * under vitest: a spec cannot be imported outside Playwright.
  */
 
@@ -10,12 +10,19 @@ export const SURFACES = ['list', 'list-board', 'project-list', 'project-board'] 
 export type Surface = (typeof SURFACES)[number]
 
 /**
- * Every `TaskComposer` `context.surface`, and the matrix surfaces that draw it. A new add field
- * must be named here, and then the spec has to type into it.
+ * The surfaces e2e/surface-add-task.spec.ts types into. A project's board is two: grouped, a row of
+ * columns per list (`project-board`), and flat, one row for the whole project (ADEV-1466).
  */
-export const COMPOSER_SURFACES: Record<string, readonly Surface[]> = {
+export const ADD_SURFACES = [...SURFACES, 'project-board-flat'] as const
+export type AddSurface = (typeof ADD_SURFACES)[number]
+
+/**
+ * Every `TaskComposer` `context.surface`, and the add surfaces that draw it. A new add field
+ * must be named here, and then e2e/surface-add-task.spec.ts has to type into it.
+ */
+export const COMPOSER_SURFACES: Record<string, readonly AddSurface[]> = {
   list: ['list'],
   project: ['project-list'],
-  // One bar for a column on either board: a list's own board and a project's.
-  projectBoardColumn: ['list-board', 'project-board'],
+  // One bar for a column on every board: a list's own, and a project's grouped and flat ones.
+  projectBoardColumn: ['list-board', 'project-board', 'project-board-flat'],
 }

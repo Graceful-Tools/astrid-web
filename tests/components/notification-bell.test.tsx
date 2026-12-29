@@ -124,7 +124,7 @@ describe('NotificationBell', () => {
     ])
   })
 
-  // Sizes and wrapping are measured in a browser: e2e/surface-matrix.spec.ts.
+  // Sizes and wrapping are measured in a browser: e2e/surface-notifications.spec.ts.
   it('reads what happened, then the task, then the time underneath (ADEV-1432)', async () => {
     fetchMock.mockImplementation(async () => ({
       ok: true,

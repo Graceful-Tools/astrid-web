@@ -137,6 +137,10 @@ is *healthy* only while the app lets it in, so watch that: nothing else answers 
 | `refused`, `binding-not-active` | Suspended, or not activated yet |
 | `refused`, `service-client-too-broad` | The application has another scope as well. Create a new one |
 | `answer-failed` | The agent failed; the reason follows. After two failures, or one that had already changed a task, the person gets an apology |
+| `reply-not-delivered` | The app could not be reached with the answer. The message was given back, and is answered again |
+
+What the service promises about a message, and what it does when a step fails, is in
+[the lifecycle contract](../../docs/specs/MESSAGES_RUNNER_LIFECYCLE.md).
 
 ## Settings
 

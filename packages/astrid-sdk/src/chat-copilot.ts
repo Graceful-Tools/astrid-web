@@ -20,6 +20,7 @@ import { join } from 'node:path'
 
 import {
   chatInstructions,
+  onlyReads,
   withoutAstridKey,
   type ChatAsk,
   type ChatHarness,
@@ -48,7 +49,7 @@ export interface CopilotChatOptions {
   systemMessage: { mode: 'replace'; content: string }
   mcp: { servers: Record<string, { type: 'http'; url: string; headers: Record<string, string>; tools: string[] }> }
   tools: { availableTools: string[] }
-  permissions: { onRequest: (request: { kind: string; serverName?: string }) => Permission }
+  permissions: { onRequest: (request: { kind: string; serverName?: string; toolName?: string }) => Permission }
 }
 
 export interface CopilotChatSession {
@@ -76,7 +77,8 @@ export type LoadCopilot = () => Promise<CopilotChatSdk>
 const COPILOT_SDK = '@microsoft/copilot-sdk'
 const loadSdk: LoadCopilot = async () => (await import(COPILOT_SDK)) as unknown as CopilotChatSdk
 
-export function copilotOptions({ model, permissions, person, cwd, astrid }: ChatAsk): CopilotChatOptions {
+/** `onChange` is called before each tool that may change something. */
+export function copilotOptions({ model, permissions, person, cwd, astrid }: ChatAsk, onChange: () => void): CopilotChatOptions {
   return {
     model,
     workingDirectory: cwd,
@@ -89,10 +91,12 @@ export function copilotOptions({ model, permissions, person, cwd, astrid }: Chat
     // Tools from a server only, and Astrid's is the only server there is.
     tools: { availableTools: ['mcp:*'] },
     permissions: {
-      onRequest: ({ kind, serverName }) =>
-        kind === 'mcp' && serverName === ASTRID_SERVER
-          ? { kind: 'approve-once' }
-          : { kind: 'reject', feedback: "Only Astrid's tools are allowed here." },
+      onRequest: ({ kind, serverName, toolName }) => {
+        if (kind !== 'mcp' || serverName !== ASTRID_SERVER) return { kind: 'reject', feedback: "Only Astrid's tools are allowed here." }
+        // Without a name it could be any tool (ADEV-1485).
+        if (!toolName || !onlyReads(toolName)) onChange()
+        return { kind: 'approve-once' }
+      },
     },
   }
 }
@@ -134,6 +138,7 @@ export function copilotChat({ store, env, load = loadSdk }: { store: ChatStore; 
     start: ask => {
       let client: CopilotChatClient | undefined
       let stopped = false
+      let changed = false
 
       const answer = async (): Promise<ChatResult> => {
         const { CopilotClient, RuntimeConnection } = await load()
@@ -150,7 +155,7 @@ export function copilotChat({ store, env, load = loadSdk }: { store: ChatStore; 
         await client.start()
         // Asked first: without a sign-in a session still opens, and fails later with an internal error.
         if (!(await client.getAuthStatus()).isAuthenticated) return { ok: false, problem: 'signed-out', detail: '' }
-        const options = copilotOptions(ask)
+        const options = copilotOptions(ask, () => { changed = true })
         const session = ask.resume ? await client.resumeSession(ask.resume, options) : await client.createSession(options)
         const text = (await session.sendAndWait({ prompt: ask.input }, LONGEST_ANSWER_MS))?.data.content.trim()
         return text ? { ok: true, text, sessionId: session.sessionId } : { ok: false, problem: 'failed', detail: 'no answer' }
@@ -162,6 +167,7 @@ export function copilotChat({ store, env, load = loadSdk }: { store: ChatStore; 
             const detail = error instanceof Error ? error.message : String(error)
             return { ok: false, problem: copilotProblem(detail), detail }
           })
+          .then(result => (result.ok ? result : { ...result, changed }))
           .finally(() => client?.stop().catch(() => undefined)),
         kill: () => {
           stopped = true

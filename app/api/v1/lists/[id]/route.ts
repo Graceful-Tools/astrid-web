@@ -11,7 +11,6 @@ import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
 import { nameListAgents } from '@/lib/custom-agents/agent-names'
-import { agentRefusalBody, refuseDefaultAssignee } from '@/lib/custom-agents/personal-agent'
 import { hydrateSingleListFavorite, toggleFavorite } from '@/lib/favorites'
 import {
   hydrateSingleListViewPreferences,
@@ -22,32 +21,23 @@ import {
   splitListViewPreferences,
 } from '@/lib/list-view-preferences'
 import { withAuth } from '@/lib/api-auth-wrapper'
-import { authorizeProjectListMove, collectProjectMemberUserIds } from '@/lib/projects-service'
-import { RedisCache } from '@/lib/redis'
-import { createLogger } from '@/lib/logger'
+import { authorizeProjectListMove } from '@/lib/projects-service'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
 import { canUserManageList, canUserSetListDefaultView, listReadByIdWhere, listVisibilityWhere } from "@/lib/list-permissions"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
-import { normalizeAgentEnabledConfig } from "@/lib/resolve-default-agent"
 import { hydratePublicBoardStates } from "@/lib/lists/public-board-states"
 import { shapeV1List, V1_LIST_READ_INCLUDE } from "@/lib/lists/v1-list-shape"
 import { loadListBackendInfo } from "@/lib/backends/list-wire"
-import { audienceForList, recordDeletion } from "@/lib/deletion-log"
-import { isListColor } from "@/lib/brand/colors"
+import { ListImageClaimError } from "@/lib/images/update-list-image"
 import {
-  deleteListWithImageRelease,
-  ListImageClaimError,
-  updateListWithImageOwnership,
-} from "@/lib/images/update-list-image"
-import { afterListUpdated, validateListUpdate } from "@/services/list-update.service"
-import { detachDepartedAgents, NO_DETACHED_AGENTS } from "@/services/departed-member-agents.service"
-import { announceDetachedAgents } from "@/services/departed-member-agents-announce"
-import { invalidatePublicListsCache } from "@/lib/public-lists-cache"
+  agentConfigForUpdate,
+  deleteListWithSideEffects,
+  refuseListUpdate,
+  updateListWithSideEffects,
+} from "@/services/list-update.service"
 import { LIST_CONFIGURE_ROUTE_SCOPES, listConfigureViolation } from '@/lib/list-configure-scope'
-
-const log = createLogger('api.v1.lists.id')
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -101,40 +91,6 @@ export const GET = withAuth<RouteContext>(
 )
 
 /**
- * What the `aiAgentsEnabled` column holds after any v1 write: the object form
- * with EVERY key present, so the reader (lib/resolve-default-agent.ts) and the
- * serializer (serializeListAgentFields) see one shape, never `undefined`.
- *
- * `allowMemberAssignment` is carried through rather than rebuilt from the two
- * keys this used to know about. It is a security opt-in with no UI yet, so
- * dropping it here would mean any list edit silently REVOKED it — the failure
- * would look like the setting never worked (task 0672b69b). It is the one key
- * written only when set, since absence already means "not opted in".
- */
-function storedAgentConfig(
-  value: unknown,
-  previous?: unknown,
-): { enabledTypes: string[]; defaultAgentId: string | null; allowMemberAssignment?: true } {
-  const config = normalizeAgentEnabledConfig(value)
-  const carried = normalizeAgentEnabledConfig(previous)
-  // A write that NAMES the key decides it — the list settings switch sends
-  // true or false (AWTD-1493). Only a write that omits it carries the old
-  // value, so an old client still cannot revoke it by accident.
-  const named =
-    typeof value === 'object' && value !== null && !Array.isArray(value) &&
-    typeof (value as Record<string, unknown>).allowMemberAssignment === 'boolean'
-  const allowMemberAssignment = named ? config.allowMemberAssignment : carried.allowMemberAssignment
-  return {
-    enabledTypes: config.enabledTypes,
-    defaultAgentId: config.defaultAgentId ?? null,
-    // Written only when actually granted. Absent already means "not opted in"
-    // to normalizeAgentEnabledConfig, so persisting `false` would add a key to
-    // every list on the system to say what its absence already says.
-    ...(allowMemberAssignment ? { allowMemberAssignment: true as const } : {}),
-  }
-}
-
-/**
  * PUT /api/v1/lists/:id
  * Update a list
  */
@@ -180,16 +136,10 @@ export const PUT = withAuth<RouteContext>(
 
     const isOwnerOrAdmin = canUserManageList({ id: auth.userId }, existingList as never)
 
-    const invalid = isOwnerOrAdmin ? validateListUpdate(existingList, body) : null
-    if (invalid) {
-      return NextResponse.json({ error: invalid }, { status: 400 })
-    }
-
-    // A personal agent becomes the default only by somebody it takes work from (ADEV-1378).
     const refused = isOwnerOrAdmin
-      ? await refuseDefaultAssignee({ listId: id, before: existingList.defaultAssigneeId, after: body.defaultAssigneeId, actorId: auth.userId })
+      ? await refuseListUpdate({ before: existingList, body, actorId: auth.userId })
       : null
-    if (refused) return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
+    if (refused) return NextResponse.json(refused.body, { status: refused.status })
 
     const updateData: any = {}
 
@@ -214,12 +164,7 @@ export const PUT = withAuth<RouteContext>(
     if (isOwnerOrAdmin) {
       if (body.name !== undefined) updateData.name = body.name
       if (body.description !== undefined) updateData.description = body.description
-      if (body.color !== undefined) {
-        if (!isListColor(body.color)) {
-          return NextResponse.json({ error: 'Invalid color (must be #rrggbb)' }, { status: 400 })
-        }
-        updateData.color = body.color
-      }
+      if (body.color !== undefined) updateData.color = body.color
       if (body.imageUrl !== undefined) updateData.imageUrl = body.imageUrl
       if (body.privacy !== undefined) updateData.privacy = body.privacy
       if (body.defaultAssigneeId !== undefined) updateData.defaultAssigneeId = body.defaultAssigneeId
@@ -237,24 +182,8 @@ export const PUT = withAuth<RouteContext>(
       // and sprang back on reload. Normalized because clients still send the
       // legacy string[] shape, and stored in the object form so the one real
       // reader (lib/resolve-default-agent.ts) sees a stable shape.
-      //
-      // On the wire `aiAgentsEnabled` is a plain string[] (see
-      // serializeListAgentFields) and the default agent rides in
-      // `aiAgentConfig`. A client that sends `aiAgentConfig` is speaking the
-      // full shape, so it wins. A client that sends only the array — every
-      // iOS/Mac build in the field round-trips whole lists that way — has no
-      // field for the default agent, so its write must not wipe the one chosen
-      // on the web. Only an explicit object/null clears it.
-      if (body.aiAgentConfig !== undefined) {
-        updateData.aiAgentsEnabled = storedAgentConfig(body.aiAgentConfig, existingList.aiAgentsEnabled)
-      } else if (Array.isArray(body.aiAgentsEnabled)) {
-        updateData.aiAgentsEnabled = {
-          ...storedAgentConfig(existingList.aiAgentsEnabled),
-          enabledTypes: storedAgentConfig(body.aiAgentsEnabled).enabledTypes,
-        }
-      } else if (body.aiAgentsEnabled !== undefined) {
-        updateData.aiAgentsEnabled = storedAgentConfig(body.aiAgentsEnabled, existingList.aiAgentsEnabled)
-      }
+      const agentConfig = agentConfigForUpdate(body, existingList.aiAgentsEnabled)
+      if (agentConfig) updateData.aiAgentsEnabled = agentConfig
       // Attach / detach the list to a project status board. iOS's
       // "Create Board" flow POSTs a project then PUTs the list here
       // with { projectId } to attach it; passing null detaches.
@@ -346,31 +275,12 @@ export const PUT = withAuth<RouteContext>(
       }
     }
 
-    // Moving a list out of a project ends the access of everyone who had it only through that
-    // project, so their own agents leave the list in the same transaction (ADEV-1374).
-    const leavesProject = updateData.projectId !== undefined && updateData.projectId !== (existingList.projectId ?? null)
-    const projectPeople = leavesProject ? await collectProjectMemberUserIds([existingList.projectId]) : []
-    let detachedAgents = NO_DETACHED_AGENTS
-
     let list
     try {
-      list = await updateListWithImageOwnership({
-        listId: id,
-        previousImageUrl: existingList.imageUrl,
-        nextImageUrl: body.imageUrl,
-        userId: auth.userId,
-        update: async client => {
-          const saved = await client.taskList.update({
-            where: { id },
-            data: updateData,
-            include: V1_LIST_READ_INCLUDE,
-          })
-          detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [id] })
-          // The roster just read still names the agents that left.
-          return detachedAgents.seats.length === 0
-            ? saved
-            : client.taskList.findUniqueOrThrow({ where: { id }, include: V1_LIST_READ_INCLUDE })
-        },
+      list = await updateListWithSideEffects({
+        before: existingList,
+        data: updateData,
+        actor: { id: auth.userId, name: auth.user?.name },
       })
     } catch (error) {
       if (error instanceof ListImageClaimError) {
@@ -383,21 +293,6 @@ export const PUT = withAuth<RouteContext>(
 
     await hydrateSingleListFavorite(list, auth.userId)
     await hydrateSingleListViewPreferences(list, auth.userId)
-
-    // Everyone who sees this list — its members, and the members of its project
-    // before and after a move (board sub-task #3) — must stop reading a cached
-    // list set that predates the write (AWTD-1319).
-    await invalidateListAudience(audienceForList(existingList), [existingList.projectId, updateData.projectId])
-    await invalidatePublicListsCache(existingList.privacy, list.privacy)
-
-    // Going public unassigns the list's tasks; members hear list_updated (AWTD-1401).
-    await afterListUpdated({
-      before: existingList,
-      list,
-      sharedFieldsChanged: Object.keys(updateData).length > 0,
-      actor: { id: auth.userId, name: auth.user?.name },
-    })
-    await announceDetachedAgents(detachedAgents, { id: auth.userId, name: auth.user?.name })
 
     trackEventFromRequest(req, auth.userId, AnalyticsEventType.LIST_EDITED, { listId: id })
 
@@ -441,28 +336,7 @@ export const DELETE = withAuth<RouteContext>(
       )
     }
 
-    // Best-effort sync bookkeeping — must never block the delete itself.
-    try { await recordGoogleOptOutsForDeletedList(id) } catch { /* tombstoning is belt-and-braces */ }
-    // Capture who could see the list before the relations disappear. Wrapped
-    // because tombstoning must never be the reason a delete fails.
-    let listAudience: string[] = []
-    let projectMembers: string[] = []
-    try {
-      const listForAudience = await prisma.taskList.findUnique({
-        where: { id },
-        select: { ownerId: true, projectId: true, listMembers: { select: { userId: true } } },
-      })
-      if (listForAudience) listAudience = audienceForList(listForAudience)
-      projectMembers = await collectProjectMemberUserIds([listForAudience?.projectId])
-    } catch { /* best effort */ }
-
-    await deleteListWithImageRelease(
-      id,
-      client => client.taskList.delete({ where: { id } }),
-    )
-    await recordDeletion('list', id, listAudience)
-    await invalidateListAudience([...listAudience, ...projectMembers], [])
-    await invalidatePublicListsCache(existingList.privacy, null)
+    await deleteListWithSideEffects({ listId: id, actor: { id: auth.userId, name: auth.user?.name } })
 
     trackEventFromRequest(req, auth.userId, AnalyticsEventType.LIST_DELETED, { listId: id })
 
@@ -481,41 +355,3 @@ export const DELETE = withAuth<RouteContext>(
     )
   }
 )
-
-/**
- * Clear every cached list set — legacy and v1 — for a list's audience plus the
- * members of the given projects. GET /api/v1/lists caches for five minutes, so
- * a write that skips this stays invisible to iOS/Android/Windows that long
- * (AWTD-1319). Best effort: a Redis outage must not fail the write.
- */
-async function invalidateListAudience(audience: string[], projectIds: Array<string | null | undefined>) {
-  try {
-    const userIds = new Set([...audience, ...(await collectProjectMemberUserIds(projectIds))])
-    await Promise.all(Array.from(userIds, userId => RedisCache.invalidate.userListsAllVersions(userId)))
-  } catch (error) {
-    log.error({ err: error }, 'Failed to invalidate list caches after a list write')
-  }
-}
-
-/**
- * A deleted list may mirror a Google tasklist that survives the delete — a
- * client in an all-lists auto-link mode would faithfully resurrect the list
- * from it. Record the tasklist as opted-out on every affected user's
- * integration BEFORE the cascade removes the link rows.
- */
-async function recordGoogleOptOutsForDeletedList(listId: string) {
-  const googleLinks = await prisma.externalListLink.findMany({
-    where: { astridListId: listId, provider: 'GOOGLE_TASKS' },
-  })
-  for (const link of googleLinks) {
-    const integration = await prisma.integration.findUnique({ where: { id: link.integrationId } })
-    if (!integration || integration.revokedAt) continue
-    const meta = (integration.metadata as Record<string, string> | null) || {}
-    const excluded = new Set(String(meta.excludedTasklists || '').split(',').filter(Boolean))
-    excluded.add(link.remoteContainerId)
-    await prisma.integration.update({
-      where: { id: integration.id },
-      data: { metadata: { ...meta, excludedTasklists: Array.from(excluded).slice(-500).join(',') } },
-    })
-  }
-}
