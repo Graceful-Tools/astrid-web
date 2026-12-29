@@ -74,6 +74,17 @@ describe('awaitsClarification (ADEV-227)', () => {
   it('leaves public-intake copies to the person who promotes them', () => {
     expect(awaitsClarification({ description: 'Crash on save\n\n[public-intake:abc]', comments: [] })).toBe(false)
   })
+
+  it('ADEV-1454: a task filed for a person to act on is not an idea', () => {
+    const action = '1. Click **Run workflow**.\n2. Complete this task.\n\n**Why you:** a cloud agent cannot start workflows.\n\nRelease task: ADEV-1404'
+    expect(awaitsClarification({ description: action, comments: [] })).toBe(false)
+    expect(awaitsClarification({ description: action.replace(/\n/g, '\r\n'), comments: [comment()] })).toBe(false)
+  })
+
+  it('ADEV-1454: a note that only mentions the words is still an idea', () => {
+    expect(awaitsClarification({ description: 'Onboarding page: say why you: the reader, should care', comments: [] })).toBe(true)
+    expect(awaitsClarification({ description: 'Agents end with "**Why you:**" — make that a chip?', comments: [] })).toBe(true)
+  })
 })
 
 describe('buildAgentQueue inbox.ideas (ADEV-227)', () => {
