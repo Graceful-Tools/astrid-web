@@ -9,6 +9,7 @@
  * nothing here can reach a network or need a token.
  */
 import { vi } from 'vitest'
+import { agentEmail } from '@/lib/brand/agent-emails'
 
 export type ShipPath = 'web' | 'core' | 'android'
 
@@ -111,7 +112,7 @@ export async function shipTick(
   }
 
   const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
-  const agent = { id: AGENT, email: 'claude@astrid.cc', isAIAgent: true }
+  const agent = { id: AGENT, email: agentEmail('claude'), isAIAgent: true }
   const marker = path === 'web' ? `AWAITING-DEPLOY: ${marked}` : `AWAITING-MERGE: ${repo}#${number} ${marked}`
   const comments: Array<Record<string, unknown>> = [
     { content: marked ? `Done.\n${marker}` : 'Done.', createdAt: at(60), authorId: AGENT, author: agent },
