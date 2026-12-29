@@ -1,8 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
-import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
+import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
 import { prisma } from "@/lib/prisma"
-import { agentRefusalBody, refuseOthersAgents } from "@/lib/custom-agents/personal-agent"
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { listVisibilityWhere } from "@/lib/list-permissions"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
@@ -23,6 +22,7 @@ import {
   ListImageClaimError,
 } from '@/lib/images/update-list-image'
 import { createSafeErrorResponse } from '@/lib/logging/error-sanitizer'
+import { inviteNewListPeople, resolveNewListPeople } from '@/services/list-create-people.service'
 
 const log = createLogger('api.lists')
 
@@ -184,13 +184,6 @@ export async function POST(request: NextRequest) {
     }
 
     const data: CreateListData = await request.json()
-    const memberEmails = Array.isArray(data.memberEmails)
-      ? [...new Set(
-        data.memberEmails
-          .map(email => email.trim().toLowerCase())
-          .filter(Boolean)
-      )]
-      : []
 
     // Validate required fields
     if (!data.name?.trim()) {
@@ -220,12 +213,12 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Only their own personal agents, as members or as the default assignee (ADEV-1378).
-    const refused = await refuseOthersAgents(session.user.id, {
-      ids: [data.defaultAssigneeId, ...(data.adminIds ?? []), ...(data.memberIds ?? [])],
-      emails: memberEmails,
-    })
-    if (refused) return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
+    if (data.color && !isListColor(data.color)) {
+      return NextResponse.json({ error: 'Invalid color (must be #rrggbb)' }, { status: 400 })
+    }
+
+    const people = await resolveNewListPeople(session.user.id, data)
+    if (!people.ok) return NextResponse.json(people.body, { status: people.status })
 
     // Create the list first to get the ID, then assign consistent default image
     const listData: any = {
@@ -318,73 +311,9 @@ export async function POST(request: NextRequest) {
       defaultAssignee
     }
 
-    // Also populate the new ListMember table for the unified member management
-    const memberEntries = []
-    let memberEmailUsers: Array<{ id: string; email: string }> = []
-    
-    // Add the list creator as an admin member
-    memberEntries.push({
-      listId: listWithDefaultAssignee.id,
-      userId: session.user.id,
-      role: 'admin'
-    })
-    
-    if (data.adminIds) {
-      for (const adminId of data.adminIds) {
-        // Skip the creator since we already added them
-        if (adminId !== session.user.id) {
-          memberEntries.push({
-            listId: listWithDefaultAssignee.id,
-            userId: adminId,
-            role: 'admin'
-          })
-        }
-      }
-    }
-    
-    if (data.memberIds) {
-      for (const memberId of data.memberIds) {
-        // Skip the creator since we already added them as admin
-        if (memberId !== session.user.id) {
-          memberEntries.push({
-            listId: listWithDefaultAssignee.id,
-            userId: memberId,
-            role: 'member'
-          })
-        }
-      }
-    }
-    
-    if (memberEmails.length > 0) {
-      memberEmailUsers = await prisma.user.findMany({
-        where: { email: { in: memberEmails } },
-        select: { id: true, email: true },
-      })
-
-      const existingEmails = new Set(memberEmailUsers.map(user => user.email))
-      const missingEmails = memberEmails.filter(email => !existingEmails.has(email))
-      if (missingEmails.length > 0) {
-        await prisma.user.createMany({
-          data: missingEmails.map(email => ({ email, name: null })),
-          skipDuplicates: true,
-        })
-        const createdOrRacedUsers = await prisma.user.findMany({
-          where: { email: { in: missingEmails } },
-          select: { id: true, email: true },
-        })
-        memberEmailUsers.push(...createdOrRacedUsers)
-      }
-
-      for (const user of memberEmailUsers) {
-        if (user.id !== session.user.id) {
-          memberEntries.push({
-            listId: listWithDefaultAssignee.id,
-            userId: user.id,
-            role: 'member'
-          })
-        }
-      }
-    }
+    // The creator is an admin member of their own list, beside the people they named.
+    const memberEntries = [{ userId: session.user.id, role: 'admin' }, ...people.members]
+      .map(member => ({ listId: listWithDefaultAssignee.id, ...member }))
 
     try {
       await prisma.listMember.createMany({
@@ -396,60 +325,18 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(createSafeErrorResponse(error, 'Failed to create list'), { status: 400 })
     }
 
-    // Send invitations for member emails
-    if (memberEmails.length > 0) {
-      const { sendListInvitationEmail } = await import("@/lib/email")
-      const crypto = await import("crypto")
-      
-      for (const email of memberEmails) {
-        if (email === session.user.email?.toLowerCase()) continue
-        
-        try {
-          // Generate invitation token
-          const token = crypto.randomBytes(32).toString('hex')
-          
-          // Create invitation record
-          await prisma.listInvite.create({
-            data: {
-              listId: listWithDefaultAssignee.id,
-              email,
-              token,
-              role: 'member',
-              createdBy: session.user.id
-            }
-          })
-
-          // Send invitation email
-          await sendListInvitationEmail({
-            to: email,
-            inviterName: session.user.name || session.user.email || "Someone",
-            listName: listWithDefaultAssignee.name,
-            role: "member",
-            invitationUrl: `${process.env.NEXTAUTH_URL}/invite/${token}`,
-          })
-        } catch (emailError) {
-          log.error({ err: emailError }, `Failed to send invitation to ${email}:`)
-          // Continue with other invitations even if one fails
-        }
-      }
-    }
+    await inviteNewListPeople({
+      list: listWithDefaultAssignee,
+      inviter: session.user,
+      emails: people.newEmails,
+    })
 
     // Invalidate cache for all users who now have access to this list
-    const userIdsToInvalidate = [
-      session.user.id, // Creator
-      ...(data.adminIds || []), // Admins
-      ...(data.memberIds || []), // Members
-    ]
-    
-    for (const user of memberEmailUsers) {
-      if (!userIdsToInvalidate.includes(user.id)) {
-        userIdsToInvalidate.push(user.id)
-      }
-    }
+    const userIdsToInvalidate = memberEntries.map(member => member.userId)
 
     log.info({ userCount: userIdsToInvalidate.length }, "🗄️ Invalidating cache for users after list creation")
     await Promise.all(
-      [...new Set(userIdsToInvalidate)].map(async (userId) => { // Remove duplicates with Set
+      userIdsToInvalidate.map(async (userId) => {
         try {
           await RedisCache.invalidate.userListsAllVersions(userId)
           log.info(`✅ Cache invalidated for user: ${userId}`)

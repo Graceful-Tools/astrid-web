@@ -7,11 +7,10 @@
  */
 
 import { NextResponse } from 'next/server'
-import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
+import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { nameListAgents } from '@/lib/custom-agents/agent-names'
-import { agentRefusalBody, refuseOthersAgents } from '@/lib/custom-agents/personal-agent'
 import { getMultipleListTaskCounts } from '@/lib/task-count-utils'
 import { resolveDefaultAssignees, pickDefaultAssignee } from '@/lib/default-assignee'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
@@ -28,7 +27,7 @@ import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-
 import { listVisibilityWhere, listAccessGainedSinceWhere } from '@/lib/list-permissions'
 import { authorizeProjectAttach, collectProjectMemberUserIds } from '@/lib/projects-service'
 import { projectModeGate } from '@/lib/project-mode'
-import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
+import { broadcastListEvent, invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
 import { DEFAULT_LIST_SHOW_SUBTASKS } from '@/lib/list-subtask-visibility'
 import { getDeletionsSince } from '@/lib/deletion-log'
 import { serializeListAgentFields } from '@/lib/resolve-default-agent'
@@ -38,6 +37,7 @@ import {
   createListWithImageOwnership,
   ListImageClaimError,
 } from '@/lib/images/update-list-image'
+import { inviteNewListPeople, resolveNewListPeople } from '@/services/list-create-people.service'
 
 const log = createLogger('v1.lists')
 
@@ -303,9 +303,13 @@ export const POST = withAuth(
       }
     }
 
-    // Only their own personal agents, as members or as the default assignee (ADEV-1378).
-    const refused = await refuseOthersAgents(auth.userId, { ids: [body.defaultAssigneeId, ...(body.memberIds ?? [])] })
-    if (refused) return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
+    // As on every later save, which would refuse a list created with anything else.
+    if (body.color && !isListColor(body.color)) {
+      return NextResponse.json({ error: 'Invalid color (must be #rrggbb)' }, { status: 400 })
+    }
+
+    const people = await resolveNewListPeople(auth.userId, body)
+    if (!people.ok) return NextResponse.json(people.body, { status: people.status })
 
     let list
     try {
@@ -330,14 +334,7 @@ export const POST = withAuth(
             defaultDueDate: body.defaultDueDate,
             githubRepositoryId: body.githubRepositoryId,
             preferredAiProvider: body.preferredAiProvider,
-            listMembers: body.memberIds?.length
-              ? {
-                  create: body.memberIds.map((userId: string) => ({
-                    userId,
-                    role: 'member' as const,
-                  })),
-                }
-              : undefined,
+            listMembers: { create: people.members },
           },
           include: {
             owner: {
@@ -358,11 +355,13 @@ export const POST = withAuth(
       throw error
     }
 
+    await inviteNewListPeople({ list, inviter: auth.user, emails: people.newEmails })
+    const memberIds = people.members.map(member => member.userId)
+
     // Invalidate user-lists cache for everyone who can see the new list.
     // Pattern delete (`lists:user:${userId}*`) wipes both the legacy
     // `/api/lists` cache and the v1 cache key in one shot.
     try {
-      const memberIds: string[] = body.memberIds || []
       // A list created in a project is visible to the whole project at once.
       const projectMemberIds = projectId ? await collectProjectMemberUserIds([projectId]) : []
       const userIdsToInvalidate = Array.from(new Set([auth.userId, ...memberIds, ...projectMemberIds]))
@@ -378,6 +377,15 @@ export const POST = withAuth(
     }
 
     await invalidatePublicListsCache(null, list.privacy)
+
+    // The people put on it hear now, not at their next sync. Best-effort: the list exists.
+    if (memberIds.length > 0) {
+      try {
+        await broadcastListEvent({ listId: list.id, recipients: memberIds, type: 'list_created', data: list })
+      } catch (broadcastError) {
+        log.error({ err: broadcastError }, 'Failed to broadcast list_created')
+      }
+    }
 
     trackEventFromRequest(req, auth.userId, AnalyticsEventType.LIST_ADDED, { listId: list.id })
 
