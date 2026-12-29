@@ -3,9 +3,7 @@
  */
 
 import { prisma } from "@/lib/prisma"
-import { refuseDefaultAssignee } from "@/lib/custom-agents/personal-agent"
-import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
-import { broadcastToUsers } from "@/lib/sse-utils"
+import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { getErrorMessage } from "@/lib/error-utils"
 import { hydrateListFavorites, hydrateSingleListFavorite, toggleFavorite } from "@/lib/favorites"
 import {
@@ -19,20 +17,26 @@ import { canEditListSettings } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 import { arePublicListsEnabled } from '@/lib/feature-flags'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
-import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
+import { createListWithImageOwnership } from "@/lib/images/update-list-image"
 import {
-  createListWithImageOwnership,
-  deleteListWithImageRelease,
-} from "@/lib/images/update-list-image"
+  afterListCreated,
+  agentConfigForUpdate,
+  deleteListWithSideEffects,
+  INVALID_LIST_COLOR,
+  refuseListUpdate,
+  updateListWithSideEffects,
+} from "@/services/list-update.service"
 import {
   resolveMCPActor,
-  getListMemberIdsByListId,
   getTokenAccessLevel,
   determinePermissions,
   maskToken
 } from "./shared"
 
 const log = createLogger('mcp.list-operations')
+
+/** The fields of a person `update_list` answers with. */
+const mcpPerson = ({ id, name, email }: { id: string; name: string | null; email: string }) => ({ id, name, email })
 
 export async function getSharedLists(accessToken: string, userId: string) {
   log.info({ token: maskToken(accessToken) }, 'MCP [getSharedLists] called')
@@ -216,6 +220,11 @@ export async function createList(accessToken: string, listData: any, userId: str
     throw new Error('MCP access not enabled for user')
   }
 
+  // An empty colour means the default, as in updateList.
+  if (listData.color && !isListColor(listData.color)) {
+    throw new Error(INVALID_LIST_COLOR)
+  }
+
   // Create the list first to get the ID, then assign consistent default image
   let list = await createListWithImageOwnership(
     listData.imageUrl,
@@ -241,8 +250,6 @@ export async function createList(accessToken: string, listData: any, userId: str
     }),
   )
 
-  await invalidatePublicListsCache(null, list.privacy)
-
   // If no imageUrl was provided, assign a consistent default based on the list ID
   if (!list.imageUrl) {
     const { getConsistentDefaultImage } = await import('@/lib/default-images')
@@ -260,6 +267,8 @@ export async function createList(accessToken: string, listData: any, userId: str
       }
     })
   }
+
+  await afterListCreated({ listId: list.id, actor: { id: mcpToken.userId, name: mcpToken.user.name } })
 
   return {
     success: true,
@@ -301,18 +310,24 @@ export async function updateList(accessToken: string, listId: string, updates: a
     throw new Error('List not found or insufficient permissions')
   }
 
-  const refused = await refuseDefaultAssignee({
-    listId, before: list.defaultAssigneeId, after: updates.defaultAssigneeId, actorId: mcpToken.userId,
+  const refused = await refuseListUpdate({
+    before: list,
+    // An empty colour is ignored below, as it always was here.
+    body: { defaultAssigneeId: updates.defaultAssigneeId, color: updates.color || undefined },
+    actorId: mcpToken.userId,
   })
-  if (refused) throw new Error(refused.error)
+  if (refused) throw new Error(refused.body.error)
 
   // Handle isFavorite via per-user table
   if (updates.isFavorite !== undefined) {
     await toggleFavorite(mcpToken.userId, listId, updates.isFavorite)
   }
 
-  const updatedList = await prisma.taskList.update({
-    where: { id: listId },
+  const agentConfig = agentConfigForUpdate({ aiAgentsEnabled: updates.aiAgentsEnabled }, list.aiAgentsEnabled)
+
+  const updatedList = await updateListWithSideEffects({
+    before: list,
+    actor: { id: mcpToken.userId, name: mcpToken.user.name },
     data: {
       ...(updates.name && { name: updates.name }),
       ...(updates.description !== undefined && { description: updates.description }),
@@ -340,23 +355,10 @@ export async function updateList(accessToken: string, listId: string, updates: a
       ...(updates.preferredAiProvider !== undefined && { preferredAiProvider: updates.preferredAiProvider }),
       ...(updates.fallbackAiProvider !== undefined && { fallbackAiProvider: updates.fallbackAiProvider }),
       ...(updates.githubRepositoryId !== undefined && { githubRepositoryId: updates.githubRepositoryId }),
-      ...(updates.aiAgentsEnabled !== undefined && { aiAgentsEnabled: updates.aiAgentsEnabled }),
+      ...(agentConfig && { aiAgentsEnabled: agentConfig }),
       // Note: copyCount is read-only (auto-incremented by copy operation)
       // Note: mcpAccessLevel is now controlled at the token level, not list level
     },
-    include: {
-      owner: {
-        select: { id: true, name: true, email: true }
-      },
-      listMembers: {
-        include: {
-          user: { select: { id: true, name: true, email: true } }
-        }
-      },
-      _count: {
-        select: { tasks: true }
-      }
-    }
   })
 
   // Hydrate per-user favorite state
@@ -368,8 +370,6 @@ export async function updateList(accessToken: string, listId: string, updates: a
       preferences: viewPreferences,
     })
   }
-
-  await invalidatePublicListsCache(list.privacy, updatedList.privacy)
 
   await hydrateSingleListFavorite(updatedList, mcpToken.userId)
   await hydrateSingleListViewPreferences(updatedList, mcpToken.userId)
@@ -384,8 +384,8 @@ export async function updateList(accessToken: string, listId: string, updates: a
       privacy: updatedList.privacy,
       isFavorite: updatedList.isFavorite,
       favoriteOrder: updatedList.favoriteOrder,
-      owner: updatedList.owner,
-      listMembers: updatedList.listMembers,
+      owner: mcpPerson(updatedList.owner),
+      listMembers: updatedList.listMembers.map(member => ({ ...member, user: mcpPerson(member.user) })),
       taskCount: updatedList._count.tasks,
       mcpEnabled: true, // Token-level permissions control access
       mcpAccessLevel: getTokenAccessLevel(determinePermissions(updatedList, mcpToken.userId)),
@@ -431,45 +431,17 @@ export async function deleteList(accessToken: string, listId: string, userId: st
       id: listId,
       ownerId: mcpToken.userId
     },
-    include: {
-      _count: {
-        select: { tasks: true }
-      }
-    }
+    select: { id: true }
   })
 
   if (!list) {
     throw new Error('List not found or you must be the owner to delete it')
   }
 
-  // Delete the list (cascades to tasks via Prisma schema)
-  await deleteListWithImageRelease(
+  await deleteListWithSideEffects({
     listId,
-    client => client.taskList.delete({ where: { id: listId } }),
-  )
-  await invalidatePublicListsCache(list.privacy, null)
-
-  // Broadcast SSE event for real-time updates
-  try {
-    const userIds = await getListMemberIdsByListId(listId)
-
-    if (userIds.length > 0) {
-      log.info(`[MCP SSE] Broadcasting list_deleted to ${userIds.length} users`)
-      await broadcastToUsers(userIds, {
-        type: 'list_deleted',
-        timestamp: new Date().toISOString(),
-        data: {
-          listId: list.id,
-          listName: list.name,
-          deleterName: mcpToken.user.name || mcpToken.user.email || "MCP Agent",
-          userId: mcpToken.userId
-        }
-      })
-    }
-  } catch (error) {
-    log.error({ err: error }, '[MCP SSE] Failed to broadcast list_deleted:')
-    // Don't fail the operation if SSE fails
-  }
+    actor: { id: mcpToken.userId, name: mcpToken.user.name },
+  })
 
   return {
     success: true,

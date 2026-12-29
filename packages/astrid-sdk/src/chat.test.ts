@@ -79,6 +79,10 @@ function fakeAstrid() {
 type Run = { args: string[]; cwd: string; env: Record<string, string | undefined>; input: string; mcp: string; killed: boolean }
 const said = (result: string, session = 's1', extra: object = {}): ClaudeExit =>
   ({ code: 0, stdout: JSON.stringify({ type: 'result', result, session_id: session, ...extra }), stderr: '' })
+/** What Claude Code has printed, a line for each message, once it used these tools. */
+const used = (...tools: string[]) => tools
+  .map(name => JSON.stringify({ type: 'assistant', message: { content: [{ type: 'text', text: 'Hm.' }, { type: 'tool_use', name, input: {} }] } }))
+  .join('\n')
 const broke = (stderr: string): ClaudeExit => ({ code: 1, stdout: '', stderr })
 
 /** Claude Code giving these answers in order; one that is null works until it is stopped. */
@@ -219,6 +223,19 @@ describe('answering (ADEV-1285)', () => {
     await pass(130_000)
     expect(astrid.server.replies).toEqual([{ messageId: 'm1', content: problemReply('failed') }])
     expect(astrid.server.replies[0].content).not.toContain('/Users/x')
+    await running.stop()
+  })
+
+  it('does not start over in a new session once a task may have changed (ADEV-1485)', async () => {
+    const astrid = fakeAstrid()
+    const claude = fakeClaude(said('One.'), { ...broke('overloaded'), stdout: used('mcp__astrid__get_lists', 'mcp__astrid__create_task') })
+    astrid.server.say('m1', 'First')
+    const running = helper(astrid, claude)
+    await pass()
+    astrid.server.say('m2', 'Add milk')
+    await pass(200_000)
+    expect(claude.runs).toHaveLength(2)
+    expect(astrid.server.replies.at(-1)!.content).toContain('may have changed some of your tasks')
     await running.stop()
   })
 
@@ -368,6 +385,31 @@ describe('which model answers (ADEV-1365)', () => {
     expect(read('opus', 'arn:aws:bedrock:us-east-1:1:application-inference-profile/x')).toBe('Hi.')
     expect(read('opusplan', 'claude-sonnet-5-6')).toBe('Hi.')
     expect(read('opus')).toBe('Hi.')
+  })
+})
+
+describe('what Claude Code changed before it failed (ADEV-1485)', () => {
+  const changed = (stdout: string) => {
+    const result = readClaudeExit({ code: null, stdout, stderr: '' })
+    return !result.ok && result.changed
+  }
+
+  it('is read from every message it prints, which it is asked for', () => {
+    const args = claudeArgs({ mcpConfig: 'm', resume: null, model: 'opus', permissions: {}, person: { timeZone: 'UTC', now: new Date(0) } })
+    expect(args.slice(0, 4)).toEqual(['-p', '--output-format', 'stream-json', '--verbose'])
+    expect(changed(used('mcp__astrid__get_my_tasks', 'mcp__astrid__get_lists', 'Read', 'Grep'))).toBe(false)
+    for (const tool of ['mcp__astrid__create_task', 'mcp__astrid__add_comment', 'mcp__astrid__made_up_later', 'Edit', 'Bash']) {
+      expect(changed(used('Read', tool)), tool).toBe(true)
+    }
+    // Stopped in the middle of a line.
+    expect(changed(`${used('mcp__astrid__update_task')}\n{"type":"assis`)).toBe(true)
+  })
+
+  it('leaves the answer and the error as they were, and keeps the conversation out of the log', () => {
+    const stream = used('mcp__astrid__create_task')
+    expect(readClaudeExit({ ...said('Added.'), stdout: `${stream}\n${said('Added.').stdout}\n` })).toMatchObject({ ok: true, text: 'Added.', sessionId: 's1' })
+    expect(readClaudeExit({ code: 1, stdout: `${stream}\n`, stderr: '' })).toMatchObject({ ok: false, problem: 'failed', detail: '' })
+    expect(readClaudeExit({ code: 1, stdout: 'Not logged in', stderr: '' })).toMatchObject({ problem: 'signed-out' })
   })
 })
 
