@@ -28,7 +28,9 @@ describe('the white label upgrade test (ADEV-1373)', () => {
 
   it('starts from the published release the guide documents, not from source', () => {
     expect(runs).toContain('IMAGE=ghcr.io/graceful-tools/astrid-web')
-    expect(runs).toContain('docs/deployment/SELF_HOSTING.md')
+    // Or the newest published release while the documented tag is not cut yet (ADEV-1456).
+    expect(runs).toContain('release="$(node scripts/upgrade-start-tag.ts)"')
+    expect(runs).toContain('IMAGE_TAG=$release')
     expect(read('docs/deployment/SELF_HOSTING.md')).toMatch(/^IMAGE_TAG=\d+\.\d+\.\d+$/m)
   })
 

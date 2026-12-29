@@ -311,7 +311,8 @@ release workflow's last job, and daily by `image-tag-published.yml`, which opens
 if the tag is missing (ADEV-126). The self-host env example and
 `deploy/azure/whitelabel-partner.bicepparam` must name the same tag
 (`tests/rules/documented-image-tag-agrees.test.ts`). Bump all three in one PR, and cut the
-tag soon after.
+tag soon after. Until it is cut, the upgrade test starts from the newest published release
+instead (`scripts/upgrade-start-tag.ts`, ADEV-1456).
 
 ## Upgrades
 
