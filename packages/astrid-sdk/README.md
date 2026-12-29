@@ -188,6 +188,8 @@ sees, asks for or stores that sign-in. Needs Node 20.3 or later.
 - **When it answers.** At once over a live connection, or within 45 seconds without
   one. Messages sent while the computer was off are answered when it is back.
 - **One reply per message**, also after a crash or with two computers.
+- **When an answer fails**, it is tried once more, unless the agent may already have changed
+  something. Then nothing is repeated, and the reply asks you to check your tasks.
 - **It remembers.** Each conversation has its own session with the agent. If that cannot
   be resumed, a new one starts.
 - **The agent.** `--harness` names it, with the names `run` uses: `claude`, the default, or

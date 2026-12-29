@@ -8,10 +8,11 @@ import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
+import { getOAuthMcpTools } from '@/mcp/tool-definitions'
 import { createService } from '../../deploy/messages-agent/src/service'
 import { runChat } from '../../packages/astrid-sdk/src/chat'
 import { problemReply } from '../../packages/astrid-sdk/src/chat-claude'
-import type { ChatResult } from '../../packages/astrid-sdk/src/chat-harness'
+import { onlyReads, type ChatResult } from '../../packages/astrid-sdk/src/chat-harness'
 import { ChatStore } from '../../packages/astrid-sdk/src/chat-store'
 import { AstridClient } from '../../packages/astrid-sdk/src/client'
 import { FakeMessagesServer } from '../support/messages-lifecycle/fake-server'
@@ -40,9 +41,10 @@ const ownComputer: RunnerKit = {
         problemReply,
         start: () => {
           const killed = new AbortController()
-          const finished = agent(killed.signal).then(
+          let changed = false
+          const finished = agent(killed.signal, async () => { changed = true }).then(
             (text): ChatResult => ({ ok: true, text, sessionId: null }),
-            (error: Error): ChatResult => ({ ok: false, problem: 'failed', detail: error.message }),
+            (error: Error): ChatResult => ({ ok: false, problem: 'failed', detail: error.message, changed }),
           )
           return { finished, kill: () => killed.abort() }
         },
@@ -60,7 +62,10 @@ const service: RunnerKit = {
     vi.stubGlobal('fetch', server.fetch)
     const running = createService(
       { appUrl: 'https://astrid.test', clientId: 'c', clientSecret: 'service-secret', workerId, atOnce: 2, answerSeconds: ANSWER_SECONDS },
-      { answer: ({ signal }) => agent(signal) },
+      {
+        answer: ({ signal, tools }) =>
+          agent(signal, () => tools.find(tool => tool.name === 'create_task')!.run({ title: 'Buy milk', listId: 'l1' })),
+      },
       () => {},
     )
     return { stop: () => running.stop(), stopped: running.run() }
@@ -94,6 +99,26 @@ describe('what astrid-agent chat does its own way (ADEV-1474)', () => {
     await bench.pass(10 * 60_000 + 1_000)
     expect([agent.asked, agent.stopped]).toEqual([1, 1])
     expect(await bench.server.replies(messageId)).toEqual([problemReply('timeout')])
+  })
+
+  it('keeps an answer it could not deliver and sends that, so nothing its agent changed is repeated (ADEV-1485)', async () => {
+    const messageId = await bench.server.waiting()
+    for (let i = 0; i < 5; i++) bench.server.faults.push({ action: 'reply', refuse: 503 })
+    const agent = scripted({ changesThen: 'Added it.' })
+    bench.start('first', agent)
+    await bench.pass(35_000 + ownComputer.retryAfterMs)
+    expect(bench.server.accepted('release')).toHaveLength(1)
+    expect(agent.asked).toBe(1)
+    expect(await bench.server.replies(messageId)).toEqual(['Added it.'])
+  })
+
+  it("knows Astrid's tools that only read, and takes every other one for a change (ADEV-1485)", () => {
+    // Only a tool that changes nothing may be added here. One that does needs a name without get_ or list_.
+    const reading = getOAuthMcpTools().map(tool => tool.name).filter(name => onlyReads(name))
+    expect(reading.sort()).toEqual([
+      'get_agent_queue', 'get_experiment_status', 'get_list_messages', 'get_lists', 'get_my_tasks', 'get_orchestration_policy',
+      'get_project_goals', 'get_task', 'get_task_comments', 'get_task_estimate', 'get_tasks', 'list_project_connectors',
+    ])
   })
 
   it('leaves a message it gave back alone for a minute', async () => {

@@ -6,8 +6,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FakeMessagesServer } from './fake-server'
 
-/** The agent behind a runner. It rejects when it is stopped. */
-export type Script = (stop: AbortSignal) => Promise<string>
+/** The agent behind a runner. It rejects when it is stopped. `change` uses a tool that changes a task. */
+export type Script = (stop: AbortSignal, change: () => Promise<unknown>) => Promise<string>
 
 export interface RunnerKit {
   /** Start one runner. `stopped` resolves once it has shut down. */
@@ -17,17 +17,22 @@ export interface RunnerKit {
 }
 
 const UNTIL_STOPPED = 'works until stopped'
-type Step = string | Error | { text: string; afterMs: number }
+type Answer = string | Error | { text: string; afterMs: number }
+type Step = Answer | { changesThen: Answer }
 
 /** An agent giving these answers in order. */
 export function scripted(...steps: Step[]) {
   const agent = {
     asked: 0,
     stopped: 0,
-    async run(stop: AbortSignal): Promise<string> {
+    async run(stop: AbortSignal, change: () => Promise<unknown>): Promise<string> {
       agent.asked++
-      const step = steps.shift()
+      let step = steps.shift()
       if (step === undefined) throw new Error('asked more often than the test expects')
+      if (typeof step === 'object' && 'changesThen' in step) {
+        await change()
+        step = step.changesThen
+      }
       if (step instanceof Error) throw step
       return new Promise<string>((resolve, reject) => {
         const end = () => {
@@ -174,6 +179,33 @@ export function describeRunnerLifecycle(name: string, kit: RunnerKit) {
       const replies = await bench.server.replies(messageId)
       expect(replies).toHaveLength(1)
       expect(replies[0]).not.toContain('/Users/x')
+    })
+
+    it.each([
+      ['fails', new Error('overloaded')],
+      ['takes too long', scripted.untilStopped],
+    ])('does not ask again when its agent changed a task and then %s, but says so (ADEV-1485)', async (_how, end) => {
+      const messageId = await bench.server.waiting()
+      const agent = scripted({ changesThen: end })
+      start('first', agent)
+      await pass(10 * 60_000 + kit.retryAfterMs)
+      expect(agent.asked).toBe(1)
+      expect(bench.server.tried('release')).toEqual([])
+      expect(await bench.server.replies(messageId)).toEqual([expect.stringContaining('may have changed some of your tasks')])
+    })
+
+    it('says so when it shuts down after its agent changed a task, so no other runner starts again (ADEV-1485)', async () => {
+      const messageId = await bench.server.waiting()
+      const first = start('first', scripted({ changesThen: scripted.untilStopped }))
+      await pass(1_000)
+      first.stop()
+      await pass()
+      await first.stopped
+      const other = scripted()
+      start('second', other)
+      await pass(kit.retryAfterMs)
+      expect(other.asked).toBe(0)
+      expect(await bench.server.replies(messageId)).toEqual([expect.stringContaining('may have changed some of your tasks')])
     })
 
     it('gives an unfinished message back when it shuts down, and another runner answers it', async () => {

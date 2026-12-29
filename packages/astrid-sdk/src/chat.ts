@@ -94,7 +94,17 @@ async function listen(doorbell: Doorbell, { client, signal, log }: ChatDeps): Pr
   }
 }
 
-type Outcome = 'answered' | 'gone' | 'released'
+/** A message that waits again. `unsent` is its answer, when that is ready but could not be delivered. */
+interface Released {
+  unsent?: string
+}
+type Outcome = 'answered' | 'gone' | Released
+/** How often a released message's run failed, and when to try it again. */
+type GivenBack = Released & { runs: number; retryAt: number }
+
+/** Said instead of trying again, which could repeat what was changed (ADEV-1485). */
+const halfDone = ({ folder }: ChatPermissions) =>
+  `Sorry, something went wrong before I finished. I may have changed some of your ${folder ? 'tasks or files' : 'tasks'} already, so please check them before you ask again.`
 
 /** Run the agent in the conversation's own session, or in a new one when that cannot be resumed. */
 async function askAgent(
@@ -122,7 +132,7 @@ async function askAgent(
       stop.addEventListener('abort', kill, { once: true })
       const result = await agent.finished
       stop.removeEventListener('abort', kill)
-      return timedOut ? { ok: false, problem: 'timeout', detail: '' } : result
+      return timedOut && !result.ok ? { ...result, problem: 'timeout', detail: '' } : result
     } finally {
       clearTimeout(timer)
     }
@@ -130,18 +140,25 @@ async function askAgent(
 
   const resume = store.session(message.channelId, cwd, harness.name)
   let result = await run(resume)
-  if (resume && !result.ok && result.problem === 'failed' && !stop.aborted) {
+  if (resume && !result.ok && result.problem === 'failed' && !result.changed && !stop.aborted) {
     log(`CHAT ${message.messageId}: could not resume the conversation, starting a new one`)
     result = await run(null)
   }
-  if (result.ok && result.sessionId) store.saveSession(message.channelId, { sessionId: result.sessionId, folder: cwd }, harness.name)
+  if (result.ok && result.sessionId) {
+    try {
+      store.saveSession(message.channelId, { sessionId: result.sessionId, folder: cwd }, harness.name)
+    } catch (error) {
+      // The answer still counts; only the next message starts a new conversation.
+      log(`CHAT ${message.messageId}: could not save the conversation (${describe(error)})`)
+    }
+  }
   return result
 }
 
 async function answer(
   message: PendingChatMessage,
   senderName: string | null | undefined,
-  failedBefore: number,
+  earlier: GivenBack | undefined,
   options: ChatOptions,
   deps: ChatDeps,
 ): Promise<Outcome> {
@@ -166,20 +183,25 @@ async function answer(
       })
   }, (claim.renewSeconds ?? 20) * 1000)
 
-  const giveBack = async (): Promise<Outcome> => {
+  const giveBack = async (unsent?: string): Promise<Outcome> => {
     await client.chatRequest(messageId, { action: 'release', ...held }).catch(() => undefined)
-    return 'released'
+    return { unsent }
   }
 
   try {
-    const result = await askAgent(message, senderName, options, deps, AbortSignal.any([signal, lost.signal]))
-    if (lost.signal.aborted) return 'gone'
-    if (signal.aborted) return await giveBack()
-    if (!result.ok) {
-      log(`CHAT ${messageId}: ${result.problem}${result.detail ? ` — ${result.detail}` : ''}`)
-      if (result.problem === 'failed' && failedBefore + 1 < MAX_FAILED_RUNS) return await giveBack()
+    let content = earlier?.unsent
+    if (content === undefined) {
+      const result = await askAgent(message, senderName, options, deps, AbortSignal.any([signal, lost.signal]))
+      if (lost.signal.aborted) return 'gone'
+      if (result.ok) {
+        content = result.text
+      } else {
+        log(`CHAT ${messageId}: ${result.problem}${result.detail ? ` — ${result.detail}` : ''}`)
+        const mayTryAgain = signal.aborted || (result.problem === 'failed' && (earlier?.runs ?? 0) + 1 < MAX_FAILED_RUNS)
+        if (mayTryAgain && !result.changed) return await giveBack()
+        content = result.changed ? halfDone(options.permissions) : harness.problemReply(result.problem, result.detail, options.model)
+      }
     }
-    const content = result.ok ? result.text : deps.harness.problemReply(result.problem, result.detail, options.model)
 
     for (let attempt = 1; attempt <= REPLY_ATTEMPTS && !lost.signal.aborted; attempt++) {
       try {
@@ -192,7 +214,7 @@ async function answer(
         await sleep(attempt * 2_000, signal)
       }
     }
-    return await giveBack()
+    return await giveBack(content)
   } catch (error) {
     log(`CHAT ${messageId}: ${describe(error)}`)
     return await giveBack()
@@ -208,8 +230,7 @@ export async function runChat(options: ChatOptions, deps: ChatDeps): Promise<voi
   const doorbell = new Doorbell()
   const ended = new AbortController()
   const listening = listen(doorbell, { ...deps, signal: AbortSignal.any([signal, ended.signal]) })
-  /** Messages given back: how often a run failed, and when to try again. */
-  const givenBack = new Map<string, { runs: number; retryAt: number }>()
+  const givenBack = new Map<string, GivenBack>()
   let offered: boolean | null = null
 
   try {
@@ -227,9 +248,9 @@ export async function runChat(options: ChatOptions, deps: ChatDeps): Promise<voi
           if (signal.aborted) break
           const earlier = givenBack.get(message.messageId)
           if (earlier && earlier.retryAt > Date.now()) continue
-          const outcome = await answer(message, person?.name, earlier?.runs ?? 0, options, deps)
-          if (outcome === 'released') {
-            givenBack.set(message.messageId, { runs: (earlier?.runs ?? 0) + 1, retryAt: Date.now() + RETRY_AFTER_MS })
+          const outcome = await answer(message, person?.name, earlier, options, deps)
+          if (typeof outcome === 'object') {
+            givenBack.set(message.messageId, { ...outcome, runs: (earlier?.runs ?? 0) + 1, retryAt: Date.now() + RETRY_AFTER_MS })
           } else {
             givenBack.delete(message.messageId)
             answered ||= outcome === 'answered'
