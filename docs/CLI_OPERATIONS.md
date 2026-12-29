@@ -522,7 +522,9 @@ explicitly requires it. Do not stack every gate by default, and do not report a
 targeted pass as the final gate.
 
 The manually dispatched `predeploy.yml` workflow defaults to `predeploy:full` and runs
-on GitHub-hosted `ubuntu-26.04` (the Mac's `astrid-web` runner was retired, AWTD-1363).
+on GitHub-hosted `ubuntu-26.04` (the Mac's `astrid-web` runner was retired, AWTD-1363). The ship
+bot starts it in `standard` mode on every batch branch it tests, where it applies no auto-fix
+(ADEV-1502, docs/FIXALL_WEB.md → *PRs are tested together*).
 
 ### Adding or upgrading packages, on every platform: the Socket gate (ADEV-339)
 

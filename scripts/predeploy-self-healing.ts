@@ -25,6 +25,7 @@ import { loadScriptEnv } from './lib/load-env'
 // Who files, comments on and resolves these tasks (AWTD-1311). Run from the
 // runner, so unsigned they all arrive under the OAuth client owner's name.
 import { agentSignature } from './lib/agent-author'
+import { SHIP_BATCH_PREFIX } from './lib/ship-batch'
 import { classifyVitestFailure, isVitestCheck } from './lib/vitest-starvation'
 import {
   PREDEPLOY_REPORT_TAG,
@@ -1299,6 +1300,9 @@ All predeploy checks are now passing.${note ? `\n\n${note}` : ''}
         console.log('\n⚙️  No check could start - this machine cannot launch processes right now, not a code failure')
         break
       }
+
+      // A ship batch is judged as it stands (ADEV-1502): what lands is the commit, not the repair.
+      if (process.env.GITHUB_REF_NAME?.startsWith(SHIP_BATCH_PREFIX)) break
 
       // Attempt auto-fixes if not dry run and not last attempt
       if (!options.dryRun && attempt < CONFIG.maxRetries) {

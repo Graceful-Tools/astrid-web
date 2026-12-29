@@ -23,6 +23,9 @@
  * its recorded head is then completed, whoever merged it. Writes to that repo use
  * `ASTRID_CORE_GH_TOKEN`; without it the merge is skipped and the completions still run.
  *
+ * Unattended, it first tests the web PRs it would land together, on a `ship-batch/` branch, and
+ * lands them on a later pass once that is green (ADEV-1502, scripts/lib/ship-batch.ts).
+ *
  * Usage:
  *   npx tsx scripts/land-and-deploy.ts [--repo <path>] [--list-id <id>]
  *                                      [--dry-run] [--gate] [--max-land <n>]
@@ -53,6 +56,7 @@ import { mayLandFrom, readOwnAgents, signerFor, type OwnAgent } from './lib/own-
 import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, cloudHandoffHoldReason, mergeCardForHead, mergeCardReturn, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
 import { movedOnlyByMainMerge } from './lib/main-merge-range'
 import { siblingMainMerge } from './lib/sibling-main-merge'
+import { mainHasTree, planBatch, type BatchPlan } from './lib/ship-batch'
 import {
   CORE_REPO,
   awaitingDeployCompletionHandoff,
@@ -783,7 +787,7 @@ function handbackComment(input: { number: number; branch: string; headSha: strin
  * tick while its task sat in Doing, where neither the queue nor the stale sweep looks.
  * Returns the tasks sent back. Best effort, per task.
  */
-async function sendBackForRework(prs: PullRequestSummary[], refusedDrafts: Map<number, string>): Promise<string[]> {
+async function sendBackForRework(prs: PullRequestSummary[], otherReasons: Map<number, string>): Promise<string[]> {
   let mergedPrs: MergedPullRequest[] | null = null
   // ADEV-1273: a marker that another PR of the task answers for says nothing about this one.
   const anothersMarker = (pr: PullRequestSummary) => {
@@ -800,7 +804,7 @@ async function sendBackForRework(prs: PullRequestSummary[], refusedDrafts: Map<n
     const stuck = pr.cloudHandoffValid !== true && pr.handoffCurrent === true && !pr.isDraft &&
       pr.headRefName.startsWith('agent/') && stuckHandoffKind(pr.cloudHandoffWhy) && !anothersMarker(pr)
       ? pr.cloudHandoffWhy ?? null : null
-    const reason = reworkReason(pr) ?? refusedDrafts.get(pr.number) ?? stuck
+    const reason = reworkReason(pr) ?? otherReasons.get(pr.number) ?? stuck
     return reason && pr.handoffTask ? [{ pr, reason, task: pr.handoffTask }] : []
   })
   if (!due.length) return []
@@ -1328,18 +1332,40 @@ async function main() {
     }
   }
 
-  const take = landBatch(land, options.maxLand)
-  const deferred = land.slice(take.length).map(pr => pr.number)
+  // ADEV-1502: an unattended tick lands only what passed together on today's main. A session that
+  // names its PRs (--pr) lands them at once, which is also the way past a batch check that is broken.
+  let batch: BatchPlan<PullRequestSummary> | null = null
+  let batchFailed: string | null = null
+  if (!options.dryRun && !options.only.length) {
+    try {
+      const pending = open.filter(pr => waiting.includes(pr.number)).flatMap(pr => pr.headRefOid ?? [])
+      batch = planBatch({
+        git: args => run('git', args), gh: args => run('gh', args), log, pending,
+        ready: land, base: run('git', ['rev-parse', 'origin/main']).trim(),
+        pick: prs => landBatch(prs, options.maxLand),
+      })
+    } catch (error) {
+      batchFailed = (error as Error).message.split('\n')[0]
+      log(`::error title=Nothing lands::the PRs could not be tested together: ${batchFailed}`)
+    }
+  }
+  const take = batchFailed ? [] : batch?.land ?? landBatch(land, options.maxLand).map(pr => ({ pr, onto: null }))
+  const deferred = land.filter(pr => pr !== batch?.blamed?.pr && !take.some(next => next.pr === pr)).map(pr => pr.number)
   if (deferred.length) {
     log(`  ${deferred.length} more green PR(s) left for the next tick: ${deferred.map(n => `#${n}`).join(', ')}`)
   }
 
   const landed: number[] = []
-  for (const pr of take) {
+  for (const { pr, onto } of take) {
     if (options.dryRun) {
       log(`  would land #${pr.number} (${pr.headRefName})`)
       landed.push(pr.number)
       continue
+    }
+    if (onto && !await mainHasTree(args => run('git', args), onto, () => new Promise(resolve => setTimeout(resolve, 3_000)))) {
+      log(`  main is no longer what #${pr.number} was tested on — it is tested again next tick`)
+      if (batch) batch.waiting = true
+      break
     }
     try {
       // No `--delete-branch`: it merges server-side and then does LOCAL git
@@ -1372,6 +1398,17 @@ async function main() {
       }
     }
   }
+
+  // ADEV-1502: only the PR that broke the combination goes back, after the others are in, so its
+  // agent finds them on main.
+  if (batch?.blamed) {
+    try {
+      reworked.push(...await sendBackForRework([batch.blamed.pr], new Map([[batch.blamed.pr.number, batch.blamed.reason]])))
+    } catch (error) {
+      log(`  ⚠️  rework handback failed: ${(error as Error).message.split('\n')[0]}`)
+    }
+  }
+  batch?.finish()
 
   run('git', ['fetch', 'origin', '--quiet'])
 
@@ -1629,7 +1666,9 @@ async function main() {
   })
   const report = [
     news,
-    ...(reworked.length ? [`Sent back (conflict with main, red checks, or a commit that never landed):${reworked.join(', ')}`] : []),
+    ...(batch?.news ? [batch.news] : []),
+    ...(batch?.blamed ? [`#${batch.blamed.pr.number} did not land: ${batch.blamed.reason}`] : []),
+    ...(reworked.length ? [`Sent back (conflict with main, red checks, broke the batch, or a commit that never landed): ${reworked.join(', ')}`] : []),
     ...(published.length ? [`Started npm publish: ${published.join(', ')}`] : []),
   ].join('\n\n')
   log('')
@@ -1637,7 +1676,7 @@ async function main() {
 
   if (options.listId && !options.dryRun) {
     const worthPosting = verdict.deploy || verdict.code !== 0 || completedTasks.length > 0 ||
-      core.landed.length > 0 || core.completed.length > 0 || reworked.length > 0 || published.length > 0
+      core.landed.length > 0 || core.completed.length > 0 || reworked.length > 0 || published.length > 0 || Boolean(batch?.news)
     if (worthPosting) {
       try {
         execFileSync('npx', ['tsx', 'scripts/post-list-message.ts', options.listId, report], {
@@ -1659,12 +1698,15 @@ async function main() {
   // is still running; the workflow waits a little and looks again, up to a chain-depth cap.
   const progressed = landed.length > 0 || core.landed.length > 0
   const more = progressed && (deferred.length > 0 || core.deferred > 0)
-  const wait = waiting.length > 0 || core.waiting > 0
+  const wait = waiting.length > 0 || core.waiting > 0 || batch?.waiting === true
   if (!options.dryRun && process.env.GITHUB_OUTPUT && (more || wait)) {
     appendFileSync(process.env.GITHUB_OUTPUT, `${more ? 'more=true\n' : ''}${wait ? 'wait=true\n' : ''}`)
     if (more) log('  more eligible PRs remain — the workflow will chain another run')
-    if (wait) log(`  ${waiting.length + core.waiting} handoff(s) still in CI — the workflow will look again shortly`)
+    if (wait) log(`  ${waiting.length + core.waiting} handoff(s) still in CI${batch?.waiting ? ', and a batch being tested together' : ''} — the workflow will look again shortly`)
   }
+
+  // A batch check that cannot run stops all landing, so the job goes red rather than quiet.
+  if (batchFailed) process.exit(1)
 
   // A run still going is not a failure: exit clean and let the next tick verify (ADEV-268).
   if (verdict.deploy) process.exit(verified || runStillRunning ? 0 : 5)

@@ -45,6 +45,7 @@ that every agent run reads.
   `workflow_dispatch` only and has four modes (standard / quick / full / simple). Its
   typecheck, lint and unit tests repeat `unit-tests.yml` and its "full" mode repeats
   `e2e-tests.yml`. Question: does anything still dispatch it? If not, delete it.
+  Answered 2026-12-29: yes, the ship bot, on every batch it tests (ADEV-1502). Keep `standard`.
 - **`fixstuff.yml` vs `fixall.yml`.** Both `workflow_dispatch`. `fixstuff` is the interactive
   "let's fix stuff" flow; `fixall` is the unattended one. Question: who still dispatches
   `fixstuff` on a runner?
