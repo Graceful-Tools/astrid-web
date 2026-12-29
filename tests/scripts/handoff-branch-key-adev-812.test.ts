@@ -76,7 +76,7 @@ describe('ADEV-812: the ship bot says which task holds a held PR\'s handoff', ()
     expect(on({ assignee: { id: 'jon', email: 'jon@example.com' } })).toMatch(/assigned to jon@example.com/)
     expect(on({ lists: [{ id: 'ios' }] })).toBe('ADEV-797 is not on an accepted board')
     expect(on({}, [])).toMatch(/newest handoff is missing/)
-    expect(on({}, [{ ...childMarker, content: `AWAITING-MERGE: ${CORE_REPO}#237 ${'d'.repeat(40)}` }])).toMatch(/the head is cccccccccccc/)
+    expect(on({}, [{ ...childMarker, content: `AWAITING-MERGE: ${CORE_REPO}#237 ${'d'.repeat(40)}` }])).toMatch(/marker sha d{40} names another commit than head c{40}/)
   })
 })
 

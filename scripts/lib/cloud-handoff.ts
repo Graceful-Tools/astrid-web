@@ -133,7 +133,12 @@ export function cloudHandoffHoldReason(input: {
   if (marked.length < 40) {
     return input.headSha.startsWith(marked) ? null : `marker sha is short: ${marked}`
   }
-  return `marker sha ${marked} names another commit than head ${input.headSha}`
+  return staleMarkerReason(marked, input.headSha)
+}
+
+/** Why a full marker sha that is not the head holds a PR, in the words `stuckHandoffKind` reads (web and core, ADEV-1481). */
+export function staleMarkerReason(marked: string, headSha: string): string {
+  return `marker sha ${marked} names another commit than head ${headSha}`
 }
 
 /**
