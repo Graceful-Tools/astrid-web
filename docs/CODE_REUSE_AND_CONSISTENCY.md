@@ -51,6 +51,21 @@ the hand-rolled-visibility rule.
   `lib/core-rules/`). Both fail in the other direction too: a budget that could be lower must be
   lowered in the same change. `tests/rules/pattern-homes-check.test.ts` holds a failing and a
   passing fixture for each rule.
+- The same check holds a third register, **stale responses** (ADEV-1475): only
+  `hooks/useAsyncData.ts` may drop a late answer. In files that import React it finds a flag or
+  mounted ref the effect's cleanup flips, a ref compared with a captured value once an answer is
+  back (a request counter, a latest-key ref), and an `AbortController` aborted by the cleanup or
+  by the next request. Read the data with `useAsyncData` and a `queryKey` instead. Places older
+  than the rule, and the few the hook does not fit (a read the whole page shares, a write, a
+  device), are in `staleResponses.allowed` with a count and a reason. The counts only go down:
+  when you move one to the hook, lower its count or remove it. A new exception is a visible edit
+  with its own reason. The detection is `scripts/lib/stale-responses.ts`, with fixtures in
+  `tests/rules/stale-responses-adev-1475.test.ts`.
+- `tests/rules/oversized-files-ratchet.test.ts` holds a line limit for each file over 800 lines
+  and fails when one grows or a new one appears. It also fails when a file shrank and its limit
+  did not: run `npm run sizes:lower`, which lowers those limits (ADEV-1475).
+  The command never raises a limit. It lists a file that is over and exits 1; take a piece out of
+  the file, or raise the number by hand with the reason in the commit message.
 - ESLint's `no-restricted-syntax` rules are the machine-enforced source; the
   script is the human-readable rollup.
 - ESLint's `no-restricted-imports` keeps each vendor SDK (Upstash, Vercel Blob,

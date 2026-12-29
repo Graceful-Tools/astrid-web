@@ -52,5 +52,44 @@
       "lib/parse-task-input.ts",
       "components/keyboard-shortcuts-menu.tsx"
     ]
+  },
+  "staleResponses": {
+    "description": "A late answer is dropped in this file and nowhere else (ADEV-1475). The counts only go down.",
+    "home": "hooks/useAsyncData.ts",
+    "allowed": [
+      { "path": "components/Settings/SyncServicesCard.tsx", "count": 1, "reason": "One read, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "components/WaitingConditionPrompt.tsx", "count": 2, "reason": "A read per task and a debounced search, older than the rule. Fit the hook: move them when this file next changes." },
+      { "path": "components/list-admin/BoardViewSection.tsx", "count": 2, "reason": "Two reads, older than the rule. Fit the hook: move them when this file next changes." },
+      { "path": "components/list-admin/DefaultTaskSettingsSection.tsx", "count": 1, "reason": "A read per list, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "components/list-admin/ListAgentRoster.tsx", "count": 1, "reason": "A read per list, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "components/list-admin/OrchestrationPolicySection.tsx", "count": 1, "reason": "A read per list, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "components/list-insights/ListInsightsPanel.tsx", "count": 1, "reason": "A read per list and period, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "components/locale-sync.tsx", "count": 1, "reason": "Not a read: it reports the language and remembers that it did. The hook does not fit a write." },
+      { "path": "components/projects/EstimateControl.tsx", "count": 1, "reason": "Waits on a read the whole page shares; the hook has no shared read." },
+      { "path": "components/projects/ExperimentLinkForm.tsx", "count": 1, "reason": "A read per project, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "components/projects/GoalChips.tsx", "count": 1, "reason": "A read per item, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "components/projects/ProjectListsSection.tsx", "count": 1, "reason": "A read per project, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "components/task-detail/TaskDetailBlockersRow.tsx", "count": 1, "reason": "A debounced search, older than the rule. Fits the hook with the debounced term in deps: move it when this file next changes." },
+      { "path": "hooks/task-manager/useBulkSelection.ts", "count": 1, "reason": "Waits for a code chunk to load, not for a server answer." },
+      { "path": "hooks/task-manager/useTaskDetailHydration.ts", "count": 1, "reason": "Merges the answer into the shared task list and the cache; the hook keeps its own copy of the data." },
+      { "path": "hooks/task-manager/useTaskListState.ts", "count": 1, "reason": "Merges the answer into the shared task list; the hook keeps its own copy of the data." },
+      { "path": "hooks/use-chat-mentions.ts", "count": 1, "reason": "A debounced search, older than the rule. Fits the hook with the debounced term in deps: move it when this file next changes." },
+      { "path": "hooks/use-core-words.ts", "count": 1, "reason": "Waits for a language file bundled with the app, not for a server answer." },
+      { "path": "hooks/use-dictation.ts", "count": 2, "reason": "Waits for the device's speech recogniser and its download, not for a server answer." },
+      { "path": "hooks/use-identifier-link-context.ts", "count": 1, "reason": "Waits on the projects read the whole page shares; the hook has no shared read." },
+      { "path": "hooks/use-list-chat-channel.ts", "count": 1, "reason": "Finds or creates the channel (a POST) and remembers a refusal per list (ADEV-1341, ADEV-1343). Move it only together with those tests." },
+      { "path": "hooks/use-list-tradeoff-policy.ts", "count": 1, "reason": "A read per list, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "hooks/use-loaded-projects.ts", "count": 1, "reason": "Follows the projects read the whole page shares; the hook has no shared read." },
+      { "path": "hooks/use-policy-estimates.ts", "count": 1, "reason": "A read per list, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "hooks/use-project-board-rows.ts", "count": 1, "reason": "A read per project whose rows a save then changes, older than the rule. Fits the hook (setData): move it when this file next changes." },
+      { "path": "hooks/use-project-field-values.ts", "count": 1, "reason": "A read per list, older than the rule. Fits the hook: move it when this file next changes." },
+      { "path": "hooks/use-project-fields.ts", "count": 1, "reason": "Several panes share one cached read per project; the hook has no shared read." },
+      { "path": "hooks/use-project-goals.ts", "count": 2, "reason": "One is a cached read per project that several surfaces share, which the hook has not. The other is a read per list that fits it: move that one when this file next changes." },
+      { "path": "hooks/use-project-sources.ts", "count": 1, "reason": "A read per project that saves then change, older than the rule. Fits the hook (setData): move it when this file next changes." },
+      { "path": "hooks/use-task-experiments.ts", "count": 1, "reason": "Several surfaces share one cached read per task; the hook has no shared read." },
+      { "path": "hooks/use-task-search.ts", "count": 1, "reason": "A debounced search that already cancels its request, older than the rule. Fits the hook with the debounced term in deps: move it when this file next changes." },
+      { "path": "hooks/use-unconnected-agent-task-counts.ts", "count": 1, "reason": "Follows counts the whole page shares and the event stream refreshes; the hook has no shared read." },
+      { "path": "hooks/useProjectCustomStates.ts", "count": 1, "reason": "Several boards share one cached read per project; the hook has no shared read." }
+    ]
   }
 }

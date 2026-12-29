@@ -23,6 +23,7 @@ const register: PatternHomesRegister = {
     },
   ],
   coreRuleShadows: { description: 'x', budget: 1, files: ['lib/old-rules.ts'] },
+  staleResponses: { description: 'x', home: 'hooks/useAsyncData.ts', allowed: [] },
 }
 const file = (path: string, source: string): SourceFile => ({ path, source })
 const run = (files: SourceFile[], reg = register) => checkPatternHomes(reg, files, () => true)
