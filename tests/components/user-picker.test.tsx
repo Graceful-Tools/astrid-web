@@ -299,7 +299,8 @@ describe('UserPicker', () => {
 
       await waitFor(() => {
         expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining('taskId=task-123')
+          expect.stringContaining('taskId=task-123'),
+          expect.anything()
         )
       })
     })
@@ -320,7 +321,8 @@ describe('UserPicker', () => {
 
       await waitFor(() => {
         expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining('listIds=list-1%2Clist-2')
+          expect.stringContaining('listIds=list-1%2Clist-2'),
+          expect.anything()
         )
       })
     })
@@ -393,10 +395,12 @@ describe('UserPicker', () => {
       // Should have triggered search with empty query
       await waitFor(() => {
         expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining('q=')
+          expect.stringContaining('q='),
+          expect.anything()
         )
         expect(global.fetch).toHaveBeenCalledWith(
-          expect.stringContaining('taskId=task-123')
+          expect.stringContaining('taskId=task-123'),
+          expect.anything()
         )
       })
     })

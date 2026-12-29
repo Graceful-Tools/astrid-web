@@ -333,16 +333,9 @@ const authConfig: NextAuthOptions = {
         log.info({ url, baseUrl }, "[Auth] Redirect callback:")
       }
 
-      // Avoid redirect loops - if URL already has checkReturnTo, go to base
-      if (url.includes('checkReturnTo=1')) {
-        return baseUrl
-      }
-
-      // After successful OAuth authentication, check for stored return URL
-      // Only apply to OAuth callbacks - NOT sign-out redirects to /auth/signin
+      // A provider's callback endpoint is never a page to return to.
       if (url.includes('/api/auth/callback/')) {
-        // For client-side sessionStorage access, we'll redirect to a special page that handles it
-        return `${baseUrl}?checkReturnTo=1`
+        return baseUrl
       }
 
       // Handle relative URLs (e.g., "/auth/signin" from sign-out)

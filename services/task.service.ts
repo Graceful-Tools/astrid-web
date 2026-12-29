@@ -249,7 +249,7 @@ export interface CreateTaskInput extends CreateCompletionInput {
 
 export type CreateTaskResult =
   | { ok: true; task: CreatedTask; idempotent: boolean }
-  | { ok: false; status: 400 | 403 | 404 | 409 | 422 | 429 | 502; error: string; code?: string }
+  | { ok: false; status: 400 | 403 | 404 | 409 | 422 | 429 | 502 | 503; error: string; code?: string }
 
 /**
  * Create a task, with every side effect the create implies.
@@ -712,7 +712,7 @@ export interface UpdateTaskIntent {
  */
 export type UpdateTaskResult =
   | { ok: true; task: any; rolledForward: boolean; stateChangeComment?: any }
-  | { ok: false; status: 400 | 403 | 404 | 409 | 412 | 422 | 429 | 502; error: string; code?: string; conflict?: any; retryAfter?: number; ssoUrl?: string }
+  | { ok: false; status: 400 | 403 | 404 | 409 | 412 | 422 | 429 | 502 | 503; error: string; code?: string; conflict?: any; retryAfter?: number; ssoUrl?: string }
 
 
 /**
@@ -755,7 +755,8 @@ export type UpdateTaskResult =
  */
 export async function updateTaskWithSideEffects(args: {
   taskId: string
-  actorId: string; accessUserId?: string // whose access decides, when the actor signs for a person (ADEV-1377)
+  // Whose access, and whose agent connections, decide when the actor signs for a person (ADEV-1377, ADEV-1478).
+  actorId: string; accessUserId?: string; connectionUserId?: string
   actorName?: string
   /** Distinguishes agent traffic in the activity history. */
   actorType?: 'user' | 'agent'
@@ -896,10 +897,9 @@ export async function updateTaskWithSideEffects(args: {
   // ── Assignee ──────────────────────────────────────────────────────────────
   if (has('assigneeId') || has('assigneeIds')) {
     const currentListIds = (existingTask.lists ?? []).map((list: any) => list.id)
-    // One decision for one assignee or several (AWTD-1190).
     const authorized = await authorizeAssigneeWrite({
       intent,
-      actorId: accessUserId,
+      actorId: accessUserId, connectionUserId: args.connectionUserId,
       task: existingTask,
       targetListIds: validatedListIds ?? currentListIds,
       requireListMembership: requireAssigneeListMembership === true,

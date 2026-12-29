@@ -18,6 +18,8 @@ export const backgroundMock = {
   runAfterResponse: (_label: string, work: () => Promise<unknown>) => {
     pending.push(work)
   },
+  // The work is already running, and a test has no response for it to outlive.
+  keepAliveUntilSettled: () => {},
 }
 
 /** Run everything deferred so far, and anything that work defers in turn. */

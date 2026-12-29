@@ -34,7 +34,8 @@ const apiCall = vi.hoisted(() => vi.fn())
 const keyRequests = vi.hoisted(() => ({ answer: null as null | (() => Promise<Response>) }))
 vi.mock('@/lib/api', () => ({
   apiGet: async (url: string) =>
-    url.includes('ai-credentials') && keyRequests.answer ? keyRequests.answer() : new Response(
+    url.includes('agent-modes') ? global.fetch(url)
+    : url.includes('ai-credentials') && keyRequests.answer ? keyRequests.answer() : new Response(
       JSON.stringify(
         url.includes('ai-credentials')
           ? { keys: { gemini: { hasKey: true, isValid: true }, ...keysMock.extra } }
@@ -224,6 +225,72 @@ describe('Agents & Connections page (ADEV-413)', () => {
 
     expect(keyRow('gemini')).toBeInTheDocument()
     expect(keyRow('openclaw')).toBeNull()
+  })
+
+  describe('ADEV-1471: the page reads the provider keys once', () => {
+    const listed = () => document.querySelector('[data-provider-key="gemini"]')
+    const geminiRow = () => document.querySelector('[data-agent-row="gemini"]') as HTMLElement
+    const answer = (keys: object) => new Response(JSON.stringify({ keys }))
+
+    /** Opens the Gemini row and removes its key there. */
+    const removeOnRow = () =>
+      fireEvent.click(geminiRow().querySelector('.lucide-trash-2, .lucide-trash2')?.closest('button') as HTMLElement)
+
+    it('one request serves the agent rows and the list of keys', async () => {
+      const read = vi.fn(async () => answer({ gemini: { hasKey: true } }))
+      keyRequests.answer = read
+      render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+      await screen.findByText('Used by Gemini')
+      fireEvent.click(await screen.findByText(`gemini@${BRAND.agentEmailDomain}`))
+      expect(await within(geminiRow()).findByRole('button', { name: 'Test' })).toBeInTheDocument()
+      expect(read).toHaveBeenCalledTimes(1)
+    })
+
+    it('a key removed on the row leaves both, though an older answer still has it', async () => {
+      const pending: Array<(response: Response) => void> = []
+      keyRequests.answer = async () => answer({ gemini: { hasKey: true } })
+      apiCall.mockImplementation(async () => new Response('{}'))
+      render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+      await screen.findByText('Used by Gemini')
+      fireEvent.click(await screen.findByText(`gemini@${BRAND.agentEmailDomain}`))
+      await within(geminiRow()).findByRole('button', { name: 'Test' })
+
+      // Replace the key, then remove it before the refresh after the first has answered.
+      keyRequests.answer = () => new Promise<Response>(resolve => pending.push(resolve))
+      fireEvent.change(geminiRow().querySelector('input[type="password"]') as HTMLInputElement, { target: { value: 'new' } })
+      fireEvent.click(within(geminiRow()).getByRole('button', { name: 'Save' }))
+      await waitFor(() => expect(pending).toHaveLength(1))
+      await waitFor(() => expect(within(geminiRow()).getByRole('button', { name: 'Test' })).toBeEnabled())
+      removeOnRow()
+
+      // Gone from both before the refresh after the removal has answered.
+      await waitFor(() => expect(listed()).toBeNull())
+      expect(within(geminiRow()).queryByRole('button', { name: 'Test' })).toBeNull()
+      expect(pending).toHaveLength(2)
+
+      await act(async () => pending[1](answer({})))
+      await act(async () => pending[0](answer({ gemini: { hasKey: true } })))
+      expect(listed()).toBeNull()
+      expect(within(geminiRow()).queryByRole('button', { name: 'Test' })).toBeNull()
+    })
+
+    it('a key removed on the row stays removed when the refresh after it fails', async () => {
+      keyRequests.answer = async () => answer({ gemini: { hasKey: true }, openclaw: { hasKey: true } })
+      apiCall.mockImplementation(async () => new Response('{}'))
+      render(<AgentsAndConnectionsSettings onNavigate={vi.fn()} />)
+      await screen.findByText('Used by Gemini')
+      fireEvent.click(await screen.findByText(`gemini@${BRAND.agentEmailDomain}`))
+      await within(geminiRow()).findByRole('button', { name: 'Test' })
+
+      const refresh = vi.fn(() => Promise.reject(new Error('offline')))
+      keyRequests.answer = refresh
+      removeOnRow()
+      await waitFor(() => expect(refresh).toHaveBeenCalled())
+      await act(async () => {})
+
+      expect(listed()).toBeNull()
+      expect(document.querySelector('[data-provider-key="openclaw"]')).toBeInTheDocument()
+    })
   })
 
   describe('ADEV-1220: a stored key with no agent row', () => {

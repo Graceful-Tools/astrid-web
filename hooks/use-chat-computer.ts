@@ -1,7 +1,8 @@
 "use client"
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect } from 'react'
 import { useFeatureFlags } from '@/contexts/feature-flag-context'
+import { useAsyncData } from '@/hooks/useAsyncData'
 import { useSSESubscription } from '@/hooks/use-sse-subscription'
 import { apiGet } from '@/lib/api'
 import type { ChatComputerStatus } from '@/types/chat'
@@ -24,27 +25,14 @@ const EVENTS = ['chat_computer_updated'] as const
 export function useChatComputer(channelId: string | null, lastMessageId?: string): ChatComputerState | null {
   const { isEnabled } = useFeatureFlags()
   const enabled = (isEnabled('messages_own_computer') || isEnabled('messages_service')) && !!channelId
-  const [answer, setAnswer] = useState<
-    ({ channelId: string } & Pick<ChatComputerStatus, 'requests' | 'answeredBy'>) | null
-  >(null)
-  const latest = useRef(0)
-
-  const refresh = useCallback(async () => {
-    if (!enabled || !channelId) return
-    const request = ++latest.current
-    try {
-      const response = await apiGet(`/api/v1/chat/computer?channelId=${encodeURIComponent(channelId)}`)
-      const status: ChatComputerStatus = await response.json()
-      // Only the newest read counts: an older one would bring an answered message back.
-      if (request === latest.current) setAnswer({ channelId, requests: status.requests, answeredBy: status.answeredBy })
-    } catch {
-      // Keep the last answer; the next event or refresh tries again.
-    }
-  }, [enabled, channelId])
-
-  useEffect(() => {
-    void refresh()
-  }, [refresh, lastMessageId])
+  // A failed read keeps the last answer; the next event or refresh tries again.
+  const { data: answer, refetch: refresh } = useAsyncData<ChatComputerStatus>(
+    async signal => {
+      const response = await apiGet(`/api/v1/chat/computer?channelId=${encodeURIComponent(channelId ?? '')}`, { signal })
+      return response.json()
+    },
+    { queryKey: channelId ?? '', skip: !enabled, deps: [lastMessageId] },
+  )
 
   useSSESubscription(
     EVENTS,
@@ -54,8 +42,7 @@ export function useChatComputer(channelId: string | null, lastMessageId?: string
     { componentName: 'useChatComputer', enabled, onReconnection: () => void refresh() },
   )
 
-  // An answer for the channel this panel showed before is not this one's.
-  const requests = enabled && answer?.channelId === channelId ? answer.requests : []
+  const requests = (enabled && answer?.requests) || []
   const isOpen = requests.length > 0
   useEffect(() => {
     if (!isOpen) return

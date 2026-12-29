@@ -34,8 +34,9 @@ async function addVirtualAuthenticator(page: Page): Promise<{ cdp: CDPSession; a
   return { cdp, authenticatorId }
 }
 
-async function openPasskeyDialog(page: Page) {
-  await page.goto('/auth/signin')
+async function openPasskeyDialog(page: Page, callbackUrl?: string) {
+  const query = callbackUrl ? `?callbackUrl=${encodeURIComponent(callbackUrl)}` : ''
+  await page.goto(`/auth/signin${query}`)
   await expect(page.getByText('Sign in to get started!')).toBeVisible({ timeout: 15_000 })
   const passkey = page.getByRole('button', { name: /continue with passkey/i })
   await expect(passkey).toBeEnabled()
@@ -73,9 +74,12 @@ test.describe('Passkey sign-in (ADEV-297)', () => {
     await context.clearCookies()
     expect(await currentUserEmail(page)).toBeUndefined()
 
-    // Returning user: no email, and the discoverable credential signs them in.
-    await openPasskeyDialog(page)
+    // Returning user: no email, and the discoverable credential signs them in, back on the page
+    // that asked for the sign-in (ADEV-1463).
+    const cameFrom = '/settings?from=passkey&next=a%26b'
+    await openPasskeyDialog(page, cameFrom)
     await page.getByRole('button', { name: /continue with passkey/i }).click()
     await expect.poll(() => currentUserEmail(page), { timeout: 30_000 }).toBe(email)
+    await expect(page).toHaveURL((url) => url.pathname + url.search === cameFrom)
   })
 })

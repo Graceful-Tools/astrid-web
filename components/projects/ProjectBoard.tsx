@@ -210,6 +210,9 @@ export function ProjectBoard({
     defaultListId,
   })
   const tasksById = React.useMemo(() => new Map(allTasks.map(task => [task.id, task])), [allTasks])
+  // Shift+click reaches within a column; Cmd/Ctrl+click may add a card from any (ADEV-705). Built once
+  // per board, and `columnIds` once per column, never per card (ADEV-1470).
+  const visibleIds = React.useMemo(() => allTasks.map(task => task.id), [allTasks])
   const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
   // Sorted by List the board is the lane board; any other sort is one board for the project.
   const flatGroup = mode === "board" && sortBy !== PROJECT_LIST_SORT && answer && !answer.grouped ? answer.groups[0] : undefined
@@ -440,6 +443,7 @@ export function ProjectBoard({
                   .filter((task): task is Task => Boolean(task))
                 const tasksForColumn = column.kind === "done" ? filterDoneSince(cell, doneSince)
                   : column.kind === "inbox" || column.id === "ready" ? floatAttentionFirst(cell) : cell
+                const columnIds = tasksForColumn.map(task => task.id)
                 return (
                   <BoardColumn
                     key={column.id}
@@ -481,7 +485,7 @@ export function ProjectBoard({
                         isMobile={isOneColumn}
                         onCopyPublic={() => onCopyTask?.(task.id)}
                         onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
-                        selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
+                        selectionScope={{ columnIds, visibleIds }}
                         onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
                         onOpenOptions={
                           taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
@@ -523,6 +527,7 @@ export function ProjectBoard({
                   // Inbox cards the server escalated come first (lib/task-attention.ts).
                   const tasksForColumn = column.kind === "done" ? filterDoneSince(cell, doneSince)
                     : column.kind === "inbox" || column.id === "ready" ? floatAttentionFirst(cell) : cell
+                  const columnIds = tasksForColumn.map(task => task.id)
                   return (
                     <BoardColumn
                       key={column.id}
@@ -567,7 +572,7 @@ export function ProjectBoard({
                           isMobile={isOneColumn}
                           onCopyPublic={() => onCopyTask?.(task.id)}
                           onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
-                          selectionScope={{ columnIds: tasksForColumn.map(candidate => candidate.id), visibleIds: allTasks.map(candidate => candidate.id) }}
+                          selectionScope={{ columnIds, visibleIds }}
                           onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
                           onOpenOptions={
                             taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })

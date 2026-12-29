@@ -24,7 +24,8 @@ vi.mock('@/components/webhook-settings-manager', () => ({ WebhookSettingsManager
 vi.mock('@/components/custom-agent-manager', () => ({ CustomAgentManager: () => null }))
 vi.mock('@/components/github-copilot-mcp-setup', () => ({ GitHubCopilotMcpSetup: () => null }))
 vi.mock('@/lib/api', () => ({
-  apiGet: async () => new Response(JSON.stringify({ connections: [] })),
+  apiGet: async (url: string) =>
+    url.includes('/agent-modes') ? global.fetch(url) : new Response(JSON.stringify({ connections: [] })),
   apiPut: vi.fn(),
   apiPost: vi.fn(),
   apiCall: vi.fn(),

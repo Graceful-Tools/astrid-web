@@ -25,7 +25,14 @@ describe('ADEV-1425: the ship bot', () => {
     ['core', '  for (const pr of listed) {', '  for (const { pr, reason, task } of coreRework)'],
   ])('ADEV-1425: reads the handoff live for each %s PR it may land', (_repo, from, to) => {
     const decides = between(from, to)
-    expect(decides).toContain('await fetch(`${API}/api/v1/tasks/${task.id}/comments`')
+    // ADEV-1484: both paths read the task and its comments through one helper, checked below.
+    expect(decides).toContain('await readHandoffTask(identifier, auth)')
     expect(decides).not.toMatch(/laneReader|commentCache/)
+  })
+
+  it('ADEV-1425: the read both paths share is live, not a kept copy', () => {
+    const reads = between('async function readHandoffTask', ' * Open PRs, each with its checks')
+    expect(reads).toContain('await fetch(`${API}/api/v1/tasks/${task.id}/comments`')
+    expect(reads).not.toMatch(/laneReader|commentCache/)
   })
 })

@@ -31,7 +31,9 @@ import { AgentLoopRecipes, CopyBlock } from '@/components/agent-runtime-settings
 import { AgentCredentialsCard } from '@/components/agent-credentials-card'
 import { CustomAgentManager } from '@/components/custom-agent-manager'
 import { WebhookSettingsManager } from '@/components/webhook-settings-manager'
-import { ProviderKeyEditor, type KeyStatus, type ProviderKeyTarget } from '@/components/Settings/ProviderKeyEditor'
+import { ProviderKeyEditor, type ProviderKeyTarget } from '@/components/Settings/ProviderKeyEditor'
+import { useAsyncData } from '@/hooks/useAsyncData'
+import { useProviderStatus, type ProviderStatusSource } from '@/hooks/use-provider-status'
 import { BRAND } from '@/lib/brand/config'
 import { apiGet, apiPost } from '@/lib/api'
 import { isAgentKind } from '@/lib/custom-agents/agent-kinds'
@@ -89,19 +91,18 @@ function StepList({ entry }: { entry: ConnectionEntry }) {
   )
 }
 
-/** Provider key entry for the Add flow: reads what is stored, then the shared key editor. */
-function ProviderKeyFlow({ entry, onChanged }: { entry: ConnectionEntry; onChanged: () => void }) {
-  const [status, setStatus] = useState<KeyStatus | undefined>()
+/** Provider key entry for the Add flow: what is stored, in the shared key editor. */
+function ProviderKeyFlow({
+  entry,
+  onChanged,
+  providerStatus,
+}: {
+  entry: ConnectionEntry
+  onChanged: () => void
+  providerStatus?: ProviderStatusSource
+}) {
+  const providers = useProviderStatus(providerStatus)
   const service = entry.service ?? entry.id
-  const refresh = () =>
-    apiGet('/api/v1/users/me/ai-credentials')
-      .then(response => response.json())
-      .then(data => setStatus(data.keys?.[service]))
-      .catch(() => {})
-  useEffect(() => {
-    refresh()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [service])
   const target: ProviderKeyTarget = {
     service,
     label: entry.name,
@@ -111,10 +112,14 @@ function ProviderKeyFlow({ entry, onChanged }: { entry: ConnectionEntry; onChang
   return (
     <ProviderKeyEditor
       row={target}
-      status={status}
+      status={providers.keys?.[service]}
       copilotConnected={false}
       onChanged={() => {
-        refresh()
+        providers.reload()
+        onChanged()
+      }}
+      onRemoved={() => {
+        providers.keyRemoved(service)
         onChanged()
       }}
     />
@@ -131,6 +136,7 @@ export function ConnectionSteps({
   worksAs,
   onChanged,
   onOpenGithub,
+  providerStatus,
 }: {
   entry: ConnectionEntry
   /** The agent the connection works as, or null when it works as the user. */
@@ -139,6 +145,8 @@ export function ConnectionSteps({
   worksAs?: string | null
   onChanged: () => void
   onOpenGithub?: () => void
+  /** The page's provider status, so a key shows the same here as on the page. */
+  providerStatus?: ProviderStatusSource
 }) {
   const { t } = useTranslations()
   const origin = useOrigin()
@@ -149,7 +157,7 @@ export function ConnectionSteps({
     return (
       <div className="space-y-3" data-connection-flow={entry.id}>
         <StepList entry={entry} />
-        <ProviderKeyFlow entry={entry} onChanged={onChanged} />
+        <ProviderKeyFlow entry={entry} onChanged={onChanged} providerStatus={providerStatus} />
       </div>
     )
   }
@@ -264,25 +272,18 @@ type Whose = { is: 'loading' } | { is: 'asking' } | { is: 'shared' } | { is: 'mi
 function useWhose(mailbox: string) {
   const { t } = useTranslations()
   const kind = CAPABILITIES.integrationCustomAgents && isAgentKind(mailbox) ? mailbox : null
-  const [whose, setWhose] = useState<Whose>({ is: kind ? 'loading' : 'shared' })
   const [creating, setCreating] = useState(false)
-
-  useEffect(() => {
-    if (!kind) return
-    let current = true
-    apiGet('/api/v1/custom-agents/agents')
-      .then(response => response.json())
-      .then((data: { agents: Array<{ name: string; kind: string }> }) => {
-        const own = data.agents.find(agent => agent.kind === kind)
-        if (current) setWhose(own ? { is: 'mine', name: own.name, isNew: false } : { is: 'asking' })
-      })
-      .catch(() => {
-        if (current) setWhose({ is: 'shared' })
-      })
-    return () => {
-      current = false
-    }
-  }, [kind])
+  // What the user picks replaces what was read, so both are this one answer.
+  const { data, isError, setData: setWhose } = useAsyncData<Whose>(
+    async signal => {
+      const response = await apiGet('/api/v1/custom-agents/agents', { signal })
+      const { agents } = (await response.json()) as { agents: Array<{ name: string; kind: string }> }
+      const own = agents.find(agent => agent.kind === kind)
+      return own ? { is: 'mine', name: own.name, isNew: false } : { is: 'asking' }
+    },
+    { queryKey: kind ?? '', skip: !kind }
+  )
+  const whose: Whose = data ?? { is: !kind || isError ? 'shared' : 'loading' }
 
   const chooseMine = async () => {
     setCreating(true)
@@ -306,11 +307,13 @@ export function ConnectAgentDialog({
   onOpenChange,
   agent,
   onChanged,
+  providerStatus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   agent: ConnectAgentTarget
   onChanged: () => void
+  providerStatus?: ProviderStatusSource
 }) {
   const { t } = useTranslations()
   const entry = connectionForAgent(agent.mailbox)
@@ -354,6 +357,7 @@ export function ConnectAgentDialog({
               mailbox={agent.mailbox}
               worksAs={whose.is === 'mine' ? whose.name : null}
               onChanged={onChanged}
+              providerStatus={providerStatus}
             />
             {whose.is === 'mine' && whose.isNew && (
               <p className="text-xs theme-text-muted">{t('personalAgents.setup.add_to_list')}</p>
@@ -397,6 +401,7 @@ export function AddConnectionDialog({
   onChanged,
   onOpenGithub,
   onOpenOAuthApp,
+  providerStatus,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -408,6 +413,7 @@ export function AddConnectionDialog({
   onOpenGithub?: () => void
   /** "Something else" → the hand-made OAuth app form. */
   onOpenOAuthApp?: () => void
+  providerStatus?: ProviderStatusSource
 }) {
   const { t } = useTranslations()
   const [query, setQuery] = useState('')
@@ -557,6 +563,7 @@ export function AddConnectionDialog({
               entry={current}
               mailbox={stage.mailbox}
               onChanged={onChanged}
+              providerStatus={providerStatus}
               onOpenGithub={
                 onOpenGithub
                   ? () => {

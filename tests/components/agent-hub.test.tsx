@@ -30,8 +30,12 @@ vi.mock('@/components/custom-agent-manager', () => ({
 
 const putMock = vi.fn()
 vi.mock('@/lib/api', () => ({
-  // The hub reads the account's connections for each row's Connected status (ADEV-413).
-  apiGet: async () => new Response(JSON.stringify({ connections: [] })),
+  // The hub reads the account's connections for each row's Connected status (ADEV-413), and the
+  // agent modes and provider status, which each test answers through `mockFetches` (ADEV-1471).
+  apiGet: async (url: string) =>
+    /agent-modes|ai-credentials|copilot\/status/.test(url)
+      ? global.fetch(url)
+      : new Response(JSON.stringify({ connections: [] })),
   apiPut: (...args: unknown[]) => putMock(...args),
   apiPost: vi.fn(),
   apiCall: vi.fn(),

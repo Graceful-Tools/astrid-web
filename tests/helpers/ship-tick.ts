@@ -16,6 +16,8 @@ export type ShipPath = 'web' | 'core' | 'android'
 export const HEAD = 'a1b2c3d4'.padEnd(40, '0')
 /** Another commit: what a stale marker names. */
 export const OTHER = 'feedface'.padEnd(40, '0')
+/** The head of the second PR in the same tick (`withReadyNeighbour`). */
+const NEIGHBOUR_HEAD = 'c0ffee11'.padEnd(40, '0')
 const MERGE_COMMIT = 'beefcafe'.padEnd(40, '0')
 
 const OWNER = 'owner-1'
@@ -61,6 +63,10 @@ export interface ShipCase {
   headMovedBeforeMerge?: boolean
   /** The HTTP status of the task read, when it is not 200. */
   taskStatus?: number
+  /** The HTTP status of the task's comments read, when it is not 200. */
+  commentsStatus?: number
+  /** A second PR, #8, is listed after this one and is ready to land. */
+  withReadyNeighbour?: boolean
   /** Pending migrations on the merged main, name to SQL. */
   migrations?: Record<string, string>
 }
@@ -111,11 +117,17 @@ export async function shipTick(
     files: files.map(name => ({ path: name })), mergeCommit: null as { oid: string } | null,
   }
 
+  const neighbour = {
+    ...pr, number: 8, url: `https://github.com/${repo}/pull/8`, headRefName: 'agent/claude-code/ADEV-2-next', headRefOid: NEIGHBOUR_HEAD,
+    baseRefName: 'main', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', files: [{ path: 'lib/b.ts' }],
+  }
+  const prs = given.withReadyNeighbour ? [pr, neighbour] : [pr]
+
   const at = (minutesAgo: number) => new Date(Date.now() - minutesAgo * 60_000).toISOString()
   const agent = { id: AGENT, email: agentEmail('claude'), isAIAgent: true }
-  const marker = path === 'web' ? `AWAITING-DEPLOY: ${marked}` : `AWAITING-MERGE: ${repo}#${number} ${marked}`
+  const markerFor = (n: number, sha: string) => path === 'web' ? `AWAITING-DEPLOY: ${sha}` : `AWAITING-MERGE: ${repo}#${n} ${sha}`
   const comments: Array<Record<string, unknown>> = [
-    { content: marked ? `Done.\n${marker}` : 'Done.', createdAt: at(60), authorId: AGENT, author: agent },
+    { content: marked ? `Done.\n${markerFor(number, marked)}` : 'Done.', createdAt: at(60), authorId: AGENT, author: agent },
   ]
   if (given.ownerApproved) {
     comments.push(
@@ -128,6 +140,11 @@ export async function shipTick(
     lists: [{ id: BOARD, ownerId: OWNER }], blocks: [],
   }
 
+  const neighbourTask: Record<string, unknown> = { ...task, id: 'task-2', identifier: 'ADEV-2' }
+  const neighbourComments: Array<Record<string, unknown>> = [
+    { content: `Done.\n${markerFor(neighbour.number, NEIGHBOUR_HEAD)}`, createdAt: at(60), authorId: AGENT, author: agent },
+  ]
+
   const gh = (args: string[], token: string | undefined): string => {
     const command = args.join(' ')
     const flag = (name: string) => args[args.indexOf(name) + 1]
@@ -136,9 +153,18 @@ export async function shipTick(
       Object.fromEntries(Object.entries(row).filter(([key]) => flag('--json').split(',').includes(key)))
     const ours = (args.includes('--repo') ? flag('--repo') : REPOS.web) === repo
     if (command.startsWith('pr list')) {
-      return JSON.stringify(ours && (pr.state === 'OPEN') === (flag('--state') === 'open') ? [asked(pr)] : [])
+      return JSON.stringify(ours ? prs.filter(row => (row.state === 'OPEN') === (flag('--state') === 'open')).map(asked) : [])
     }
     if (args[0] === 'pr' && !ours) return refuse(`command: gh ${command}`)
+    if (args[0] === 'pr' && args[2] === String(neighbour.number)) {
+      if (args[1] === 'checks') return JSON.stringify([{ name: 'unit', bucket: 'pass', workflow: '' }])
+      if (args[1] === 'view') return JSON.stringify(asked({ ...neighbour, comments: [] }))
+      if (args[1] !== 'merge') return refuse(`command: gh ${command}`)
+      did.push('merged the neighbour')
+      neighbour.state = 'MERGED'
+      neighbour.mergeCommit = { oid: MERGE_COMMIT }
+      return ''
+    }
     if (command.startsWith('pr checks')) {
       const rows = checks.map(({ endedMinutesAgo, ...check }) => ({
         workflow: '', ...check, ...(command.includes('completedAt') ? { completedAt: at(endedMinutesAgo ?? 60) } : {}),
@@ -193,6 +219,7 @@ export async function shipTick(
     if (/^(fetch|cat-file|branch -r)/.test(command)) return ''
     if (command.startsWith('merge-base --is-ancestor')) {
       const [, , commit, tip] = args
+      if (commit === NEIGHBOUR_HEAD && tip === 'origin/main' && neighbour.state === 'MERGED') return ''
       const inHead = HEAD.startsWith(commit) || (given.headIsMainMergeOfMarked === true && commit === marked)
       if (tip === 'origin/main' ? commit === 'main-tip' || (pr.state === 'MERGED' && inHead) : tip === HEAD && inHead) return ''
       throw failsWith('exit 1')
@@ -228,9 +255,19 @@ export async function shipTick(
     if (pathname === '/api/v1/custom-agents/agents') return json({ agents: [] })
     // Nothing stored: the tick falls back to the documented Astrid policy.
     if (/\/(orchestration-policy|goals)$/.test(pathname)) return json({})
-    if (pathname === '/api/v1/tasks') return json({ tasks: searchParams.get('listId') === BOARD ? [task] : [] })
+    if (pathname === '/api/v1/tasks') {
+      const onBoard = given.withReadyNeighbour ? [task, neighbourTask] : [task]
+      return json({ tasks: searchParams.get('listId') === BOARD ? onBoard : [] })
+    }
+    if (/^\/api\/v1\/tasks\/(task-2|ADEV-2)(\/comments)?$/.test(pathname)) {
+      const onComments = pathname.endsWith('/comments')
+      if (method === 'GET') return json(onComments ? { comments: neighbourComments } : { task: neighbourTask })
+      if (onComments) neighbourComments.push({ content: body.content, createdAt: at(0), authorId: body.aiAgentId, author: agent })
+      else if (body.statusRole) neighbourTask.statusRole = body.statusRole
+      return json({ task: neighbourTask })
+    }
     if (pathname.endsWith('/comments')) {
-      if (method === 'GET') return json({ comments })
+      if (method === 'GET') return given.commentsStatus ? json({}, given.commentsStatus) : json({ comments })
       did.push(`commented: ${String(body.content).split('\n')[0]}`)
       comments.push({ content: body.content, createdAt: at(0), authorId: body.aiAgentId, author: agent })
       return json({})

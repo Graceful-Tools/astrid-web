@@ -16,6 +16,7 @@ import { connectionEntry, type ConnectionDirection } from "@/lib/connections/cat
 import { useSearchParams } from "next/navigation"
 import { agentServiceLabel } from "@/lib/ai/agent-config"
 import { apiCall, apiGet, apiPatch } from "@/lib/api"
+import { useProviderStatus, type ProviderStatusSource } from "@/hooks/use-provider-status"
 import { toast } from "@/hooks/use-toast"
 import { useTranslations } from "@/lib/i18n/client"
 import { Brain, Bot, Check, Plus } from "lucide-react"
@@ -118,11 +119,6 @@ function AstridAgentSelector() {
   )
 }
 
-interface KeyStatus {
-  hasKey: boolean
-  isValid?: boolean
-}
-
 /**
  * The provider keys Astrid holds, under "Astrid can access". Each names the
  * agent it runs, and opens that agent's row to change it: the key is edited
@@ -134,16 +130,13 @@ interface KeyStatus {
  */
 function ProviderKeys({
   onManage,
-  version,
+  providerStatus: { keys, keyRemoved },
 }: {
   onManage: (rowKey: string) => void
-  /** Changes when a key was saved or removed on an agent's row. */
-  version: number
+  providerStatus: ProviderStatusSource
 }) {
   const { t } = useTranslations()
-  const [keys, setKeys] = useState<Record<string, KeyStatus> | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
-  const [removals, setRemovals] = useState(0)
 
   const remove = async (service: string) => {
     setRemoving(service)
@@ -152,12 +145,7 @@ function ProviderKeys({
         method: 'DELETE',
         body: JSON.stringify({ serviceId: service }),
       })
-      setKeys(current => {
-        const rest = { ...current }
-        delete rest[service]
-        return rest
-      })
-      setRemovals(count => count + 1)
+      keyRemoved(service)
       toast.success(t('settingsPages.aiAgents.hub.keyRemoved', { agent: agentServiceLabel(service) }))
     } catch {
       toast.error(t('settingsPages.aiAgents.hub.keyRemoveFailed'))
@@ -165,23 +153,6 @@ function ProviderKeys({
       setRemoving(null)
     }
   }
-
-  useEffect(() => {
-    // A newer refresh replaces this one: an older answer would bring a removed key back.
-    let current = true
-    apiGet('/api/v1/users/me/ai-credentials')
-      .then(r => r.json())
-      .then(data => {
-        if (current) setKeys(data.keys || {})
-      })
-      .catch(() => {
-        // A failed refresh keeps the list it had.
-        if (current) setKeys(known => known ?? {})
-      })
-    return () => {
-      current = false
-    }
-  }, [version, removals])
 
   if (keys === null) return <div className="h-10 theme-bg-tertiary rounded animate-pulse" />
 
@@ -252,7 +223,7 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
   const { t } = useTranslations()
   const source = useConnectionsSource()
   const [openRequest, setOpenRequest] = useState<{ key: string; at: number } | null>(null)
-  const [keysVersion, setKeysVersion] = useState(0)
+  const providerStatus = useProviderStatus()
   const [adding, setAdding] = useState<{ direction: ConnectionDirection; entryId: string | null } | null>(null)
   const [somethingElseRequest, setSomethingElseRequest] = useState<number | null>(null)
   const appName = BRAND.appName
@@ -294,7 +265,7 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
           <AgentHubView
             source={source}
             openRequest={openRequest}
-            onKeysChanged={() => setKeysVersion(v => v + 1)}
+            providerStatus={providerStatus}
           />
 
           {/* Astrid — default agent for private lists */}
@@ -329,7 +300,7 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
               {t("settingsPages.agentsConnections.providerKeys.title")}
             </h3>
             <ProviderKeys
-              version={keysVersion}
+              providerStatus={providerStatus}
               onManage={key => setOpenRequest({ key, at: Date.now() })}
             />
           </div>
@@ -344,6 +315,7 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
           }}
           direction={adding?.direction ?? 'inbound'}
           initialEntryId={adding?.entryId}
+          providerStatus={providerStatus}
           onChanged={() => source.reload()}
           onOpenGithub={openGithub}
           onOpenOAuthApp={() => setSomethingElseRequest(Date.now())}

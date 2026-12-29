@@ -24,7 +24,11 @@ vi.mock('@/components/oauth-app-manager', () => ({ OAuthAppManager: () => <div d
 
 const putMock = vi.fn()
 vi.mock('@/lib/api', () => ({
-  apiGet: async () => new Response(JSON.stringify({ connections: [], keys: {}, agents: [] })),
+  // The hub's modes come from `mockModes`; Astrid's own row asks with no answer of its own here.
+  apiGet: async (url: string) =>
+    url.includes('agent-modes')
+      ? global.fetch(url)
+      : new Response(JSON.stringify({ connections: [], keys: {}, agents: [] })),
   apiPut: (...args: unknown[]) => putMock(...args),
   apiPost: vi.fn(),
   apiPatch: vi.fn(),

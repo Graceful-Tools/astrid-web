@@ -88,7 +88,8 @@ const APP_STORE_URL = 'https://apps.apple.com/us/app/astrid-tasks/id6755752694'
  * 2026-09-14 (AWTD-924) and re-verified against the iTunes lookup API for
  * id 6755752694 on 2026-09-17, which reported 1.9.3 with a
  * currentVersionReleaseDate of 2026-09-16 (AWTD-953). Bumped to 1.9.6 on
- * 2026-12-23 (ADEV-1176) from astrid-ios predeploy's store lookup.
+ * 2026-12-23 (ADEV-1176) from astrid-ios predeploy's store lookup, and to
+ * 1.9.8 on 2026-12-29 (ADEV-1465) once App Store Connect read READY_FOR_SALE.
  *
  * Verify before bumping, every time. A number ahead of the real listing is the
  * AWTD-942 failure in miniature: an update card pointing at a download that is
@@ -101,7 +102,7 @@ const APP_STORE_URL = 'https://apps.apple.com/us/app/astrid-tasks/id6755752694'
  * endpoint.
  */
 export const RELEASED_APP_VERSIONS: Readonly<Record<AppPlatform, AppVersionInfo>> = {
-  ios: { latestVersion: '1.9.6', updateUrl: APP_STORE_URL },
+  ios: { latestVersion: '1.9.8', updateUrl: APP_STORE_URL },
   /**
    * EMPTY ON PURPOSE — Mac is resolved at request time, not hardcoded.
    *

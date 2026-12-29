@@ -21,6 +21,7 @@ vi.mock('@/lib/backends/resolve', () => ({
   GITHUB_PROJECT_BACKEND: 'github-project',
 }))
 
+import { AgentConnectionUnknownError } from '@/lib/ai/agent-connection-unknown'
 import { authorizeAssigneeWrite, authorizeNewTaskAssignee } from '@/services/assignee-authorization'
 
 const ACTOR = 'actor'
@@ -73,6 +74,36 @@ describe('not-connected agents are refused on every assignee path (ADEV-422)', (
     })
     expect(result).toMatchObject({ ok: false, status: 422, code: 'AGENT_NOT_CONNECTED' })
     expect(findNotConnected).toHaveBeenCalledWith(ACTOR, [AGENT])
+  })
+
+  it('ADEV-1478: "could not check" is a temporary 503 that says to try again, on create and update', async () => {
+    findNotConnected.mockRejectedValue(new AgentConnectionUnknownError(GEMINI))
+    const refused = { ok: false, status: 503, code: 'AGENT_CONNECTION_UNKNOWN', error: expect.stringContaining('Try again') }
+    expect(await authorizeNewTaskAssignee({
+      requested: AGENT, resolved: AGENT, actorId: ACTOR, targetListIds: [], requireListMembership: false,
+    })).toMatchObject(refused)
+    expect(await authorizeAssigneeWrite({
+      intent: { assigneeId: AGENT },
+      actorId: ACTOR,
+      task: { id: 't1', creatorId: ACTOR, assigneeId: null },
+      targetListIds: [],
+      requireListMembership: false,
+    })).toMatchObject(refused)
+  })
+
+  it('ADEV-1478: an agent signing for a person is judged on the person\'s connections, itself included', async () => {
+    for (const actorId of ['ai-agent-copilot', AGENT]) {
+      findNotConnected.mockClear()
+      await authorizeAssigneeWrite({
+        intent: { assigneeId: AGENT },
+        actorId,
+        connectionUserId: 'person',
+        task: { id: 't1', creatorId: actorId, assigneeId: null },
+        targetListIds: [],
+        requireListMembership: false,
+      })
+      expect(findNotConnected).toHaveBeenCalledWith('person', [AGENT])
+    }
   })
 
   it('update: an agent the task already has never blocks other edits', async () => {
