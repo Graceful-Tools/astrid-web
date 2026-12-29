@@ -438,6 +438,33 @@ test.describe('a project\'s Sort & Filters', () => {
     await expect(card(s.taskTitle)).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('project-filtered.png') })
   })
+
+  test('hides a board state, and still does after a reload (ADEV-1443)', async ({ page, request }, testInfo) => {
+    const s = await seed(request, 'project-board')
+    const waiting = await seedTask(request, [s.listId], `Doing ${Date.now()}`, { statusRole: 'doing' })
+    await open(page, s)
+    const card = (title: string) => page.getByTestId('project-board').getByText(title)
+    await expect(card(waiting.title)).toHaveCount(1)
+
+    await funnel(page).click()
+    const row = page.getByTestId('project-status-filter-row')
+    await row.scrollIntoViewIfNeeded()
+    await row.getByRole('button').click()
+    const saved = page.waitForResponse(response => response.url().includes('/board-rows') && response.request().method() === 'PUT')
+    await page.getByRole('menuitemcheckbox', { name: 'Doing' }).click()
+    expect((await saved).ok()).toBe(true)
+    await page.getByTestId('settings-modal-card').evaluate(sheet => Promise.all(sheet.getAnimations().map(animation => animation.finished)))
+    await page.screenshot({ path: testInfo.outputPath('project-board-state.png') })
+    await page.keyboard.press('Escape')
+    await expect(page.getByRole('menuitemcheckbox')).toHaveCount(0)
+
+    await expect(card(waiting.title)).toHaveCount(0)
+    await page.reload()
+    await expect(page.getByTestId('list-sort-filters-on')).toBeVisible()
+    await expect(card(s.taskTitle)).toHaveCount(1)
+    await expect(card(waiting.title)).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('project-board-state-hidden.png') })
+  })
 })
 
 test.describe('a board column\'s header', () => {

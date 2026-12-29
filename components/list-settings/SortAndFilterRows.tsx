@@ -22,21 +22,16 @@ import {
   SORT_BY_OPTIONS,
   visibleOptions,
 } from "@/components/list-settings/filter-options"
+import { StatusFilterSelect } from "@/components/list-settings/StatusFilterSelect"
 import { inListsFilterFor, inListsFilterListId } from "@/lib/in-lists-filter"
 import { PROJECT_LIST_SORT } from "@/lib/project-view"
 import { useTranslations } from "@/lib/i18n/client"
+import type { ViewFilterValues } from "@/lib/view-filters"
 import type { User } from "@/types/task"
 
 /** Every value the rows show, under the names a list and a project view both save them. */
-export interface SortAndFilterValues {
+export interface SortAndFilterValues extends ViewFilterValues {
   sortBy: string
-  filterCompletion: string
-  filterPriority: string
-  filterDueDate: string
-  filterAssignee: string
-  filterAssignedBy: string
-  filterRepeating: string
-  filterInLists: string
 }
 
 /** [value, colour class, i18n key] of each option in the Repeating filter. */
@@ -79,7 +74,9 @@ export interface SortAndFilterRowsProps {
   namedLists: ReadonlyArray<{ id: string; name: string }>
   /** The Policy sort is offered only where a trade-off policy is stated (ADEV-281). */
   policyStated?: boolean
-  /** Filters only a list saves (board state, GitHub field), drawn after Assigned by. */
+  /** The project whose board states Board state offers. */
+  projectId?: string | null
+  /** The GitHub field filter, which only a list saves (lib/view-filters.ts), drawn after Board state. */
   listOnlyFilters?: React.ReactNode
   /** Draws Clear all when there is something to clear. */
   onClear?: () => void
@@ -95,6 +92,7 @@ export function SortAndFilterRows({
   members,
   namedLists,
   policyStated = false,
+  projectId,
   listOnlyFilters,
   onClear,
   children,
@@ -152,6 +150,12 @@ export function SortAndFilterRows({
           {members.map(member => <MemberItem key={member.id} member={member} />)}
         </FilterRow>
 
+        {/* Hide one or more board states, custom ones included (ADEV-397, ADEV-1443) */}
+        <StatusFilterSelect
+          projectId={projectId}
+          {...row("filterHiddenStatuses", "status-filter-row")}
+          onChange={value => onChange({ filterHiddenStatuses: value ?? "" })}
+        />
         {listOnlyFilters}
 
         <FilterRow label={t("listSettings.filters.repeatingFilter")} {...row("filterRepeating", "repeating-filter-row")}>

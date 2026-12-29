@@ -7,8 +7,8 @@
  *
  * Two things are the project's (docs/specs/PROJECT_VIEW.md): **List** is a sort, first (rule 5), and
  * "in lists" names only the project's lists (rule 4). Every pick is the person's own view of the
- * project, saved with it (`saveView`, ProjectBoardView), not on any list. Board state and GitHub
- * field filters are a list's: a project view has nowhere to save them.
+ * project, saved with it (`saveView`, ProjectBoardView), not on any list. The one filter a
+ * project lacks is a list's GitHub field filter (lib/view-filters.ts).
  */
 
 import React from "react"
@@ -19,11 +19,10 @@ import { coreDueDateWindow } from "@/lib/date-filter-utils"
 import { getAllListMembers } from "@/lib/list-member-utils"
 import {
   NO_SAVED_VIEW,
-  PROJECT_VIEW_FILTER_KEYS,
-  PROJECT_VIEW_NO_FILTER,
   projectViewIsFiltered,
   type ProjectViewSaved,
 } from "@/lib/project-view"
+import { noSavedFilters, VIEW_FILTER_KEYS, VIEW_NO_FILTER, viewFilterValues } from "@/lib/view-filters"
 import { useTranslations } from "@/lib/i18n/client"
 import type { TaskList, User } from "@/types/task"
 
@@ -36,6 +35,8 @@ export interface ProjectSortAndFiltersPopoverProps {
   onChange: (patch: Partial<ProjectViewSaved>) => void
   /** The project's lists, in the project's order: the only ones "in lists" offers. */
   projectLists: readonly TaskList[]
+  /** Its board states, custom ones included, are the ones Board state offers. */
+  projectId: string
   currentUser?: User | null
 }
 
@@ -45,12 +46,12 @@ export function ProjectSortAndFiltersPopover({
   view,
   onChange,
   projectLists,
+  projectId,
   currentUser,
-}: ProjectSortAndFiltersPopoverProps) {
+}:ProjectSortAndFiltersPopoverProps) {
   const { t } = useTranslations()
 
-  const values = { sortBy: view.sortBy } as SortAndFilterValues
-  for (const key of PROJECT_VIEW_FILTER_KEYS) values[key] = view[key] || PROJECT_VIEW_NO_FILTER[key]
+  const values: SortAndFilterValues = { sortBy: view.sortBy, ...viewFilterValues(view) }
   values.filterDueDate = coreDueDateWindow(values.filterDueDate)
 
   // Everyone on any of the project's lists, once.
@@ -61,17 +62,13 @@ export function ProjectSortAndFiltersPopover({
 
   const save = (patch: Partial<SortAndFilterValues>) => {
     const saved: Partial<ProjectViewSaved> = { ...patch }
-    for (const key of PROJECT_VIEW_FILTER_KEYS) {
-      if (saved[key] === PROJECT_VIEW_NO_FILTER[key]) saved[key] = null
+    for (const key of VIEW_FILTER_KEYS) {
+      if (saved[key] === VIEW_NO_FILTER[key]) saved[key] = null
     }
     onChange(saved)
   }
 
-  const clear = () => {
-    const cleared: Partial<ProjectViewSaved> = { sortBy: NO_SAVED_VIEW.sortBy }
-    for (const key of PROJECT_VIEW_FILTER_KEYS) cleared[key] = null
-    onChange(cleared)
-  }
+  const clear = () => onChange({ sortBy: NO_SAVED_VIEW.sortBy, ...noSavedFilters() })
 
   return (
     <SettingsModalShell
@@ -94,6 +91,7 @@ export function ProjectSortAndFiltersPopover({
           currentUser={currentUser}
           members={members}
           namedLists={projectLists}
+          projectId={projectId}
           onClear={projectViewIsFiltered(view) ? clear : undefined}
         />
       </div>

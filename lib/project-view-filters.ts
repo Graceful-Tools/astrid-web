@@ -10,6 +10,7 @@
 import type { Task, TaskList } from '@/types/task'
 import { askProjectView, projectViewIsFiltered, type ProjectViewInput } from '@/lib/project-view'
 import { matchesInListsFilter } from '@/lib/in-lists-filter'
+import { matchesStatusFilter, parseHiddenStatuses } from '@/lib/status-filter'
 import { applyVirtualListFilter } from '@/lib/virtual-list-utils'
 
 export function filterProjectViewTasks(input: ProjectViewInput): Task[] {
@@ -25,7 +26,8 @@ export function filterProjectViewTasks(input: ProjectViewInput): Task[] {
     const kept = new Set(answer.groups.flatMap(group => group.taskIds))
     return input.tasks.filter(task => kept.has(task.id))
   }
+  const hidden = parseHiddenStatuses(saved.filterHiddenStatuses)
   const asSavedList = { ...saved, id: 'project-view', isVirtual: true } as unknown as TaskList
   return applyVirtualListFilter(input.tasks, asSavedList, input.currentUserId ?? '')
-    .filter(task => matchesInListsFilter(task, saved.filterInLists))
+    .filter(task => matchesInListsFilter(task, saved.filterInLists) && matchesStatusFilter(task, hidden))
 }

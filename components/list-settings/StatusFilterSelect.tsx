@@ -15,7 +15,6 @@ import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
 import { useTranslations } from "@/lib/i18n/client"
 import { getProjectBoardColumns } from "@/lib/project-status"
 import { formatHiddenStatuses, parseHiddenStatuses, toggleHiddenStatus } from "@/lib/status-filter"
-import type { TaskList } from "@/types/task"
 import { FILTER_TRIGGER_CLASS } from "./filter-options"
 
 /**
@@ -24,16 +23,22 @@ import { FILTER_TRIGGER_CLASS } from "./filter-options"
  * states are listed with the built-in ones, because the columns are the board's own.
  */
 export function StatusFilterSelect({
-  list,
+  projectId,
+  value,
   onChange,
+  testId,
 }: {
-  list: TaskList
+  /** The project whose board states are offered; without one, the built-in states. */
+  projectId: string | null | undefined
+  /** The hidden columns, as saved. */
+  value: string
   onChange: (value: string | null) => void
+  testId: string
 }) {
   const { t } = useTranslations()
-  const customStates = useProjectCustomStates(list.projectId)
+  const customStates = useProjectCustomStates(projectId)
   const columns = React.useMemo(() => getProjectBoardColumns(customStates), [customStates])
-  const hidden = parseHiddenStatuses(list.filterHiddenStatuses)
+  const hidden = parseHiddenStatuses(value)
   const shown = columns.filter(column => !hidden.includes(column.id))
   const label = t("listSettings.filters.statusFilter")
 
@@ -45,7 +50,7 @@ export function StatusFilterSelect({
         : t("listSettings.filters.statusesShown", { shown: String(shown.length), total: String(columns.length) })
 
   return (
-    <div className="flex items-center justify-between gap-3" data-testid="status-filter-row">
+    <div className="flex items-center justify-between gap-3" data-testid={testId}>
       <Label className="text-sm theme-text-secondary">{label}</Label>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
