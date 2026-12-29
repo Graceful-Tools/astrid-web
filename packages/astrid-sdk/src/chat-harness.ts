@@ -34,7 +34,11 @@ export type ChatProblem = 'not-installed' | 'outdated' | 'signed-out' | 'model' 
 
 export type ChatResult =
   | { ok: true; text: string; sessionId: string | null }
-  | { ok: false; problem: ChatProblem; detail: string }
+  /** `changed`: it may have changed something before it failed, so asking again could repeat that. */
+  | { ok: false; problem: ChatProblem; detail: string; changed?: boolean }
+
+/** Whether one of Astrid's tools only reads. Any other name counts as a change, so a tool added later is safe. */
+export const onlyReads = (tool: string) => /^(get|list)_/.test(tool)
 
 /** One message to answer. */
 export interface ChatAsk {

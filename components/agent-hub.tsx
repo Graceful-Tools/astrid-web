@@ -32,6 +32,8 @@
  */
 
 import { useTranslations } from '@/lib/i18n/client'
+import { useAsyncAction, useAsyncData } from '@/hooks/useAsyncData'
+import { useProviderStatus, type ProviderStatusSource } from '@/hooks/use-provider-status'
 import { useUnconnectedAgentTaskCounts } from '@/hooks/use-unconnected-agent-task-counts'
 import { RichMessage } from '@/components/shared/RichMessage'
 import { BRAND } from '@/lib/brand/config'
@@ -43,7 +45,7 @@ import { WebhookSettingsManager } from '@/components/webhook-settings-manager'
 import { CustomAgentManager } from '@/components/custom-agent-manager'
 import { AgentCredentialsCard } from '@/components/agent-credentials-card'
 import { ConnectAgentDialog } from '@/components/Settings/ConnectionFlows'
-import { ProviderKeyEditor, type KeyStatus } from '@/components/Settings/ProviderKeyEditor'
+import { ProviderKeyEditor } from '@/components/Settings/ProviderKeyEditor'
 import { ConnectionsListView, useConnectionsSource, type ConnectionsSource } from '@/components/connections-list'
 import {
   CUSTOM_AGENTS_ROW_KEY,
@@ -57,7 +59,7 @@ import {
 import type { V1Connection } from '@/lib/api-contracts/v1-ios-shapes'
 import { Bot, Check, ChevronDown, ChevronUp, Loader2 } from "lucide-react"
 import { toast } from '@/hooks/use-toast'
-import { apiPut } from '@/lib/api'
+import { apiGet, apiPut } from '@/lib/api'
 
 type Mode = AgentMode
 
@@ -225,51 +227,34 @@ interface AgentHubViewProps {
   source: ConnectionsSource
   /** Ask the hub to open one row (a row key); a new "at" re-opens the same row. */
   openRequest?: { key: string; at: number } | null
-  /** A provider key was saved or removed on a row, for the page's own list of keys. */
-  onKeysChanged?: () => void
+  /** The page-wide provider status. Without one the hub reads its own. */
+  providerStatus?: ProviderStatusSource
 }
 
-export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubViewProps) {
+interface AgentModes {
+  modes: Record<string, string>
+  lastWorkedAt: Record<string, string>
+}
+
+export function AgentHubView({ source, openRequest, providerStatus }: AgentHubViewProps) {
   const { t } = useTranslations()
-  const latestSave = useRef(0)
-  const [modes, setModes] = useState<Record<string, string>>({})
-  const [keys, setKeys] = useState<Record<string, KeyStatus>>({})
-  const [lastWorkedAt, setLastWorkedAt] = useState<Record<string, string>>({})
-  const [copilotConnected, setCopilotConnected] = useState(false)
-  const [loading, setLoading] = useState(true)
-  const [savingMode, setSavingMode] = useState<string | null>(null)
+  const providers = useProviderStatus(providerStatus)
+  const { copilotConnected } = providers
+  const keys = providers.keys ?? {}
+  const agentModes = useAsyncData<AgentModes>(
+    async signal => {
+      const response = await apiGet('/api/v1/users/me/agent-modes', { signal })
+      const data = await response.json()
+      return { modes: data.modes || {}, lastWorkedAt: data.lastWorkedAt || {} }
+    },
+    { queryKey: 'agent-modes', onError: () => toast.error(t('settingsPages.aiAgents.hub.loadFailed')) }
+  )
+  const { modes, lastWorkedAt } = agentModes.data ?? { modes: {}, lastWorkedAt: {} }
+  const loading = agentModes.isLoading
+  const modeSaves = useAsyncAction<string>()
   const [expanded, setExpanded] = useState<string | null>(null)
   const unconnectedTaskCounts = useUnconnectedAgentTaskCounts()
   const [connecting, setConnecting] = useState<string | null>(null)
-
-  // Only the newest refresh counts: an older answer would bring a removed key back (ADEV-1226).
-  const latestRefresh = useRef(0)
-  const refreshCredentials = () => {
-    const refresh = ++latestRefresh.current
-    fetch('/api/v1/users/me/ai-credentials')
-      .then(r => r.json())
-      .then(data => {
-        if (refresh === latestRefresh.current) setKeys(data.keys || {})
-      })
-      .catch(() => {})
-    fetch('/api/v1/integrations/copilot/status')
-      .then(r => r.json())
-      .then(data => setCopilotConnected(data.connected === true))
-      .catch(() => {})
-  }
-
-  useEffect(() => {
-    fetch('/api/v1/users/me/agent-modes')
-      .then(r => r.json())
-      .then(data => {
-        setModes(data.modes || {})
-        setLastWorkedAt(data.lastWorkedAt || {})
-      })
-      .catch(() => toast.error(t('settingsPages.aiAgents.hub.loadFailed')))
-      .finally(() => setLoading(false))
-
-    refreshCredentials()
-  }, [])
 
   useEffect(() => {
     if (openRequest) setExpanded(openRequest.key)
@@ -302,26 +287,27 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
   const lastSeenLabel = (lastSeen: string) =>
     t('settingsPages.agentsConnections.lastSeen', { date: new Date(lastSeen).toLocaleDateString() })
 
-  const setMode = async (row: AgentRowConfig, mode: Mode) => {
+  // A save changes its own row only. The answer lists every agent as it was when the server read
+  // it, which may be before another row's newer save, so nothing is copied from it (ADEV-1225).
+  // The row's control is disabled until its save ends, so one row never has two in flight.
+  const setMode = (row: AgentRowConfig, mode: Mode) => {
     const previous = modes[row.modeMailbox]
-    const request = ++latestSave.current
-    setSavingMode(row.key)
-    setModes(prev => ({ ...prev, [row.modeMailbox]: mode }))
-
-    try {
-      const response = await apiPut('/api/v1/users/me/agent-modes', {
-        agent: row.modeMailbox,
-        mode,
-      })
-      const data = await response.json()
-      // A newer save has started since: this answer predates it, so it must not replace it.
-      if (request === latestSave.current) setModes(data.modes || {})
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : t('settingsPages.aiAgents.hub.saveFailed'))
-      setModes(prev => ({ ...prev, [row.modeMailbox]: previous }))
-    } finally {
-      if (request === latestSave.current) setSavingMode(null)
-    }
+    const show = (value: string) =>
+      agentModes.setData(known => ({
+        lastWorkedAt: known?.lastWorkedAt ?? {},
+        modes: { ...known?.modes, [row.modeMailbox]: value },
+      }))
+    show(mode)
+    return modeSaves.execute(
+      row.key,
+      () => apiPut('/api/v1/users/me/agent-modes', { agent: row.modeMailbox, mode }),
+      {
+        onError: error => {
+          toast.error(error.message || t('settingsPages.aiAgents.hub.saveFailed'))
+          show(previous)
+        },
+      }
+    )
   }
 
   if (loading) {
@@ -396,7 +382,7 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
               </div>
 
               <div className="flex shrink-0 items-center gap-2" onClick={e => e.stopPropagation()}>
-                {savingMode === row.key && <Loader2 className="w-4 h-4 animate-spin theme-text-muted" />}
+                {modeSaves.isLoading(row.key) && <Loader2 className="w-4 h-4 animate-spin theme-text-muted" />}
                 {status.connected ? (
                   <Button variant="outline" size="sm" onClick={() => setExpanded(isExpanded ? null : row.key)}>
                     {t('settingsPages.agentsConnections.flows.manage')}
@@ -422,7 +408,7 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
                 label={row.label}
                 options={isHarnessOnly(row) ? OWNERSHIPS.filter(option => option !== 'astrid') : OWNERSHIPS}
                 value={ownership}
-                disabled={savingMode === row.key}
+                disabled={modeSaves.isLoading(row.key)}
                 onSelect={choice => setMode(row, choice === 'astrid' ? 'api' : choice === 'off' ? 'off' : 'polling')}
                 // Whose it is and how to connect it, straight away (ADEV-1381).
                 onPick={choice => {
@@ -464,10 +450,8 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
                       row={{ ...row, service: row.service }}
                       status={keyStatus}
                       copilotConnected={copilotConnected}
-                      onChanged={() => {
-                        refreshCredentials()
-                        onKeysChanged?.()
-                      }}
+                      onChanged={providers.reload}
+                      onRemoved={() => providers.keyRemoved(row.service)}
                     />
                   </div>
                 )}
@@ -495,6 +479,7 @@ export function AgentHubView({ source, openRequest, onKeysChanged }: AgentHubVie
           }}
           agent={{ mailbox: connectingRow.pollMailbox, label: connectingRow.label }}
           onChanged={() => source.reload()}
+          providerStatus={providers}
         />
       )}
 

@@ -621,6 +621,24 @@ function readRatedHighRisk(pr: PullRequestSummary, checks: PullRequestSummary['c
 }
 
 /**
+ * The board task a PR's branch names, with its comments. ADEV-1484: a refused read answers with the
+ * reason instead of throwing, on every path. Without the task there is no handoff, so that PR is
+ * held, but one deleted task or mistyped key must not stop every other PR from landing.
+ */
+async function readHandoffTask(identifier: string, auth: Record<string, string>): Promise<
+  | { task: CloudHandoffTask & { id: string }; comments: CloudHandoffComment[]; unread?: undefined }
+  | { unread: string }
+> {
+  const response = await fetch(`${API}/api/v1/tasks/${encodeURIComponent(identifier)}`, { headers: auth })
+  if (!response.ok) return { unread: `task ${identifier} could not be read (HTTP ${response.status})` }
+  const body = await response.json()
+  const task = body.task ?? body
+  const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
+  if (!commentsResponse.ok) return { unread: `the comments of task ${identifier} could not be read (HTTP ${commentsResponse.status})` }
+  return { task, comments: (await commentsResponse.json()).comments ?? [] }
+}
+
+/**
  * Open PRs, each with its checks, as the decision functions want them.
  *
  * Checks are fetched only for the PRs that could possibly be landed — one `gh
@@ -653,30 +671,26 @@ async function openPullRequests(): Promise<WebPullRequest[]> {
     const identifier = taskIdsInBranch(pr.headRefName)[0]
     if (!identifier) continue
     const auth = { 'X-OAuth-Token': token }
-    const response = await fetch(`${API}/api/v1/tasks/${encodeURIComponent(identifier)}`, { headers: auth })
-    if (!response.ok) throw new Error(`Cloud handoff task read failed: HTTP ${response.status}`)
-    const body = await response.json()
-    const task = body.task ?? body
-    const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
-    if (!commentsResponse.ok) throw new Error(`Cloud handoff comments failed: HTTP ${commentsResponse.status}`)
-    const commentsBody = await commentsResponse.json()
-    await returnApprovedTask(task, commentsBody.comments ?? [], auth, options.dryRun, pr.number, pr.headRefOid, pr.files, canMergeWorkflows)
+    const read = await readHandoffTask(identifier, auth)
+    if (read.unread !== undefined) {
+      pr.cloudHandoffValid = false
+      pr.cloudHandoffWhy = read.unread
+      continue
+    }
+    const { task, comments } = read
+    await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid, pr.files, canMergeWorkflows)
     pr.cloudHandoffValid = cloudHandoffEligible({
       branch: pr.headRefName, headSha: pr.headRefOid, task,
-      listId: options.listId, comments: commentsBody.comments ?? [],
+      listId: options.listId, comments,
       ownAgents: await ownAgents(token),
       movedOnlyByMainMerge: (marked, head) => movedOnlyByMainMerge(args => run('git', args), marked, head),
     })
-    pr.cloudHandoffWhy = cloudHandoffHoldReason({ headSha: pr.headRefOid, comments: commentsBody.comments ?? [] })
-    pr.personApproved = personApprovedMerge({
-      prNumber: pr.number, headSha: pr.headRefOid, task, comments: commentsBody.comments ?? [],
-    })
-    pr.mergeCardForHead = mergeCardForHead({
-      prNumber: pr.number, headSha: pr.headRefOid, task, comments: commentsBody.comments ?? [],
-    })
-    pr.handoffCurrent = isAwaitingDeploy(commentsBody.comments ?? [])
+    pr.cloudHandoffWhy = cloudHandoffHoldReason({ headSha: pr.headRefOid, comments })
+    pr.personApproved = personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid, task, comments })
+    pr.mergeCardForHead = mergeCardForHead({ prNumber: pr.number, headSha: pr.headRefOid, task, comments })
+    pr.handoffCurrent = isAwaitingDeploy(comments)
     pr.handoffTask = { id: task.id, identifier: task.identifier, assigneeEmail: task.assignee?.email }
-    pr.handoff = { task, comments: commentsBody.comments ?? [] }
+    pr.handoff = { task, comments }
   }
 
   return listed.map(pr => {
@@ -1003,16 +1017,12 @@ async function landAndCompleteCore(
       } else prs.push(pr)
       continue
     }
-    const taskResponse = await fetch(`${API}/api/v1/tasks/${encodeURIComponent(identifier)}`, { headers: auth })
-    if (!taskResponse.ok) {
-      result.skipped.push({ ref: ref(pr.number), why: `task ${identifier} could not be read (HTTP ${taskResponse.status})` })
+    const read = await readHandoffTask(identifier, auth)
+    if (read.unread !== undefined) {
+      result.skipped.push({ ref: ref(pr.number), why: read.unread })
       continue
     }
-    const body = await taskResponse.json()
-    const task = body.task ?? body
-    const commentsResponse = await fetch(`${API}/api/v1/tasks/${task.id}/comments`, { headers: auth })
-    if (!commentsResponse.ok) throw new Error(`Core handoff comments failed: HTTP ${commentsResponse.status}`)
-    const comments = (await commentsResponse.json()).comments ?? []
+    const { task, comments } = read
     // ADEV-266: an open handoff whose assignee went missing goes back to the agent that wrote it.
     const branchAgent = branchMailbox(AGENT_BRANCH.exec(pr.headRefName)?.[1] ?? '')
     if (branchAgent && !options.dryRun && !task.assignee?.id && isAwaitingDeployLane(task)) {

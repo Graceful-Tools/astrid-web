@@ -19,6 +19,7 @@ import { PriorityRowIcon } from "@/components/task-detail/TaskDetailPriorityRow"
 import { QuickAddListMenu } from "@/components/quick-add-list-menu"
 import type { QuickAddListPicker } from "@/lib/quick-add"
 import { apiGet } from "@/lib/api"
+import { useAsyncData } from "@/hooks/useAsyncData"
 import { PriorityPicker } from "@/components/ui/priority-picker"
 import { PersonChoice } from "@/components/person-choice"
 import { assignableUsersUrl, isAssignable, offerableUsers, sortAssignableUsers, type AssignableUser } from "@/lib/assignable-users"
@@ -157,16 +158,22 @@ export function PriorityAssigneePicker({
   const [tempAssignee, setTempAssignee] = useState<User | null>(selectedAssignee)
   /** The people list folds out behind the assignee row, as iOS draws it (ADEV-977). */
   const [assigneesOpen, setAssigneesOpen] = useState(false)
-  const [fetchedUsers, setFetchedUsers] = useState<(User & { isAIAgent?: boolean })[]>([])
   /**
-   * The request whose answer `fetchedUsers` holds. A List row pick changes whose members are
-   * offered, so the fetch is per task and list; an answer for a list no longer picked is dropped
-   * (ADEV-934).
+   * List members and AI agents, asked for each time the picker opens. A List row pick changes
+   * whose members are offered, so the answer belongs to its task and lists (ADEV-934).
    */
-  const [fetchedKey, setFetchedKey] = useState<string | null>(null)
-  const listKey = listIds?.join(',') ?? ''
-  const fetchKey = `${taskId ?? ''}|${listKey}`
-  const hasFetched = fetchedKey === fetchKey
+  const usersUrl = assignableUsersUrl({ taskId, listIds, includeAIAgents: true })
+  const { data: fetchedUsers } = useAsyncData<User[]>(
+    async signal => {
+      const response = await apiGet(usersUrl, { signal })
+      return (await response.json()).users || []
+    },
+    {
+      queryKey: usersUrl,
+      skip: !isOpen,
+      onError: err => console.error('Failed to fetch users:', err),
+    }
+  )
   /**
    * Completing a task that is not yours asks first (AWTD-877, widened to
    * unassigned tasks by ADEV-56). Jon: "show confirmation before completing a
@@ -197,26 +204,6 @@ export function PriorityAssigneePicker({
     completed,
   })
 
-  // Fetch list members and AI agents when the picker opens, and again when the list changes.
-  useEffect(() => {
-    if (!isOpen) {
-      setFetchedKey(null)
-      return
-    }
-    let current = true
-    apiGet(assignableUsersUrl({ taskId, listIds: listKey ? listKey.split(',') : null, includeAIAgents: true }))
-      .then(res => res.json())
-      .then(data => {
-        if (!current) return
-        setFetchedUsers(data.users || [])
-        setFetchedKey(fetchKey)
-      })
-      .catch(err => console.error('Failed to fetch users:', err))
-    return () => {
-      current = false
-    }
-  }, [isOpen, taskId, listKey, fetchKey])
-
   // Sync temp state when picker opens
   useEffect(() => {
     if (isOpen) {
@@ -239,16 +226,9 @@ export function PriorityAssigneePicker({
     onSelect(tempPriority, user)
   }, [onSelect, tempPriority])
 
-  // Use fetched users (list members + AI agents) if available, fallback to availableUsers
-  const allUsers = React.useMemo(() => {
-    // If we have fetched users from API, use those (they're list-specific)
-    if (hasFetched && fetchedUsers.length > 0) {
-      return fetchedUsers
-    }
-    // Until the answer arrives, or if it fails, the caller's people. Not its agents: only the
-    // answer knows which of them the viewer turned Off (ADEV-1468).
-    return availableUsers.filter(user => !user.isAIAgent)
-  }, [hasFetched, fetchedUsers, availableUsers])
+  // The fetched list members and agents. Until they arrive, or if the fetch fails, the caller's
+  // people. Not its agents: only the answer knows which of them the viewer turned Off (ADEV-1468).
+  const allUsers = fetchedUsers?.length ? fetchedUsers : availableUsers.filter(user => !user.isAIAgent)
 
   // Agents first, then the viewer, then by name (lib/assignable-users.ts).
   const sortedUsers = sortAssignableUsers(offerableUsers(allUsers as AssignableUser[]), currentUser?.id) as (User & AssignableUser)[]

@@ -16,9 +16,7 @@ import {
 } from "@/services/list-member.service"
 import { getListMemberIds } from "@/lib/list-member-utils"
 import { RedisCache } from "@/lib/redis"
-import { invalidatePublicListsCache } from "@/lib/public-lists-cache"
 import {
-  invalidateMemberCache,
   invalidateMemberCaches,
   loadListWithMembers,
   isLastAdminInList,
@@ -29,7 +27,7 @@ import {
   getUserRoleInList,
   canUserManageList,
 } from "@/lib/list-permissions"
-import { deleteListWithImageRelease } from "@/lib/images/update-list-image"
+import { deleteListWithSideEffects } from "@/services/list-update.service"
 import { leaveList } from '@/lib/list-leave'
 import { transferListOwnership } from '@/lib/list-ownership-transfer'
 
@@ -587,7 +585,7 @@ async function leaveWithSharedRules(
   listId: string,
   user: { id: string; email?: string | null },
 ): Promise<NextResponse> {
-  const list = await prisma.taskList.findUnique({ where: { id: listId }, select: { id: true, ownerId: true, privacy: true } })
+  const list = await prisma.taskList.findUnique({ where: { id: listId }, select: { id: true, ownerId: true } })
   if (!list) {
     return NextResponse.json({ error: "List not found" }, { status: 404 })
   }
@@ -605,9 +603,8 @@ async function leaveWithSharedRules(
 
   if (others.length === 0) {
     // Nobody else is in it: leaving means the list goes.
-    await deleteListWithImageRelease(listId, client => client.taskList.delete({ where: { id: listId } }))
-    await invalidatePublicListsCache(list.privacy, null)
-    await invalidateMemberCache(user.id)
+    await deleteListWithSideEffects({ listId, actor: { id: user.id } })
+    await RedisCache.del(RedisCache.keys.userTasks(user.id))
     return NextResponse.json({ message: "Successfully left the list", deleted: true })
   }
 

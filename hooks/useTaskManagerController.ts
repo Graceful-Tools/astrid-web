@@ -441,13 +441,13 @@ export function useTaskManagerController({
     navigationState.navigateToSettings(page)
   }, [selectedTaskId, taskPaneState, navigationState])
 
-  // Close task detail
+  // Close task detail. ADEV-1187: effects re-run this every render; WebKit throws after 100 replaceState calls
   const closeTaskDetail = useCallback(() => {
-    // Use animated close on desktop, instant on mobile
+    if (taskPaneState.isTaskPaneClosing) return
     taskPaneState.closeTaskPaneAnimated()
-
-    if (selectedTaskId) {
-      window.history.replaceState(null, '', taskDetailPath(navigationState.selectedListId))
+    const target = taskDetailPath(navigationState.selectedListId)
+    if (selectedTaskId && window.location.pathname + window.location.search !== target) {
+      window.history.replaceState(null, '', target)
     }
   }, [taskPaneState, selectedTaskId, navigationState.selectedListId])
 
@@ -506,9 +506,9 @@ export function useTaskManagerController({
 
   // === TASK MANAGEMENT METHODS ===
 
-  const handleUpdateTask = useCallback(async (requestedTask: Task) => {
-    try {
-      const originalTask = listState.tasks.find(task => task.id === requestedTask.id)
+  const handleUpdateTask = useCallback(async (requestedTask: Task, known?: Task) => {
+    try { // `known`: the task as saved, when it is newer than this render's list (ADEV-1466)
+      const originalTask = known ?? listState.tasks.find(task => task.id === requestedTask.id)
       if (!originalTask) {
         throw new Error("Task not found")
       }
@@ -722,7 +722,7 @@ export function useTaskManagerController({
 
       const created = await newTaskOperations.createTask(apiTaskData)
       listState.setTasks(prev => created ? settleOptimisticTask(prev, optimistic.id, created) : removeOptimisticTask(prev, optimistic.id))
-      if (created && options?.completed) await handleUpdateTask({ ...created, completed: true }) // create has no completed field (ADEV-1006)
+      if (created && options?.completed) await handleUpdateTask({ ...created, completed: true }, created) // create has no completed field (ADEV-1006)
       // Through the click path, so the selection and `?task=` agree (AWTD-1351).
       if (created && shouldOpenCreatedTask(options, getColumnCount())) {
         handleTaskClick(created.id)

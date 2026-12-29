@@ -87,13 +87,18 @@ npm run test:e2e:report
 - Session management
 - Error handling
 
-### Surface matrix (`surface-matrix-desktop`, `-ipad`, `-phone` projects, ADEV-982)
-`surface-matrix.spec.ts` runs once per device (all Chromium, one sign-in each) over the four centre
-surfaces: a list, a list's board, a project's list view and a project's board. Per surface it checks
-one sidebar reopen control, one gear and one funnel in one row, that each add field adds to its own
-list and column and nowhere else, and that a card's checkbox completes without opening details. It also
-checks the comment-attachment viewer, the board-state chips (against core's `board.json`), the messages
-pane and touch scrolling of list and project settings. `e2e/utils/surface-matrix.ts` lists the surfaces and
+### Surface suites (`surface-matrix-desktop`, `-ipad`, `-phone` projects, ADEV-982, ADEV-1466)
+Every `surface-*.spec.ts` runs once per device (all Chromium, one sign-in each) over the four centre
+surfaces: a list, a list's board, a project's list view and a project's board. A new suite joins by its name.
+- `surface-add-task.spec.ts` — a task typed into each add field lands in one list, one column and with one
+  person, on screen and as saved; a project's board is tested grouped by list and flat
+- `surface-access.spec.ts` — a shared list's member, a read-only viewer, an agent that is not connected
+- `surface-header.spec.ts` — the sidebar button, gear, funnel, icon sizes, menu and messages switch
+- `surface-task-details.spec.ts` — opening, completing, comments, and board-state chips (core's `board.json`)
+- `surface-board.spec.ts` — column widths, headers and snapping
+- `surface-project-filters.spec.ts`, `surface-sheets.spec.ts`, `surface-loading.spec.ts`, `surface-notifications.spec.ts`
+
+`e2e/utils/surface-fixtures.ts` seeds and opens a surface. `e2e/utils/surface-matrix.ts` lists the surfaces and
 add fields; `tests/rules/surface-matrix-names-every-surface.test.ts` fails when a new add field is not named.
 
 ### Signed-in journeys (`authenticated-ui` project)
@@ -278,7 +283,9 @@ Test results and traces are uploaded as artifacts and retained for 30 days.
 2. Add it to a project in `playwright.config.ts` (signed in: `AUTHENTICATED_UI_SPECS`)
 3. Seed with `./utils/v1-seed`, navigate with `gotoWithRetry`
 4. After each UI action, assert the server state with `expect.poll` on `/api/v1/...`
-5. No `waitForTimeout`, no `networkidle` (SSE never idles), no `if (await x.isVisible())` early returns
+5. No `waitForTimeout`, no `networkidle` (SSE never idles), no `if (await x.isVisible())` early returns.
+   Before measuring something that slides or scrolls, use `settled(locator)` or `scrollSettled(locator)`
+   from `./utils/settled` (`tests/rules/e2e-fixed-waits-ratchet.test.ts` caps the fixed waits)
 
 Example:
 

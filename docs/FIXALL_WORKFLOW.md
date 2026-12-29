@@ -741,7 +741,7 @@ work. Three habits let regressions through. The landing sweep **holds** a PR tha
    types, presses Enter or clicks, then asserts the outcome, on every surface that mounts the
    pattern. A class-name or source-text assertion (`w-5`, a `role` attribute, `touch-pan-y`) alone is
    not the RED test. Where jsdom cannot see it (size, scroll, touch, keyboard), the test goes in the
-   surface-matrix browser spec (`e2e/surface-matrix.spec.ts`, ADEV-982). A refactor that replaces
+   surface browser suites (`e2e/surface-*.spec.ts`, ADEV-982). A refactor that replaces
    call sites writes that per-surface behaviour test first, against the old code, and it must pass
    unchanged afterwards; a test edited in the same change as the behaviour proves nothing. **Hold a
    visible or interactive fix whose only test reads source text.**

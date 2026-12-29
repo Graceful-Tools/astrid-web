@@ -540,6 +540,9 @@ describe('PUT /api/v1/tasks/:id refuses a Not connected agent as assignee (ADEV-
     taskFindUnique.mockResolvedValue(TASK)
     taskUpdate.mockResolvedValue({ ...TASK, comments: [] })
     notConnectedAssignees.mockImplementation(async (_userId, ids) => (ids.includes(GEMINI.id) ? [GEMINI] : []))
+    // The assignee gate (services/assignee-authorization.ts) looks both of these up.
+    prisma.user.findUnique.mockResolvedValue({ id: GEMINI.id, isAIAgent: true })
+    prisma.taskList.findMany.mockResolvedValue(TASK.lists)
   })
 
   it('answers 422 AGENT_NOT_CONNECTED and writes nothing', async () => {
@@ -548,6 +551,13 @@ describe('PUT /api/v1/tasks/:id refuses a Not connected agent as assignee (ADEV-
     expect(status).toBe(422)
     expect(body.code).toBe('AGENT_NOT_CONNECTED')
     expect(taskUpdate).not.toHaveBeenCalled()
+  })
+
+  it('checks the caller\'s connections once per update (ADEV-1478)', async () => {
+    notConnectedAssignees.mockReset().mockResolvedValue([])
+    expect((await put({ assigneeId: GEMINI.id })).status).toBe(200)
+
+    expect(notConnectedAssignees.mock.calls).toEqual([['user-1', [GEMINI.id]]])
   })
 
   it('only asks about agents the task is not already assigned to', async () => {

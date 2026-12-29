@@ -1,6 +1,7 @@
 import { test, expect, devices } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
+import { settled } from './utils/settled'
 
 // Pixel 5 so the touch flick can be synthesised over CDP (Chromium only).
 // The same layout fails the same way in WebKit — measured with
@@ -72,8 +73,9 @@ test.describe('Mobile: the app shell never scrolls the floating header away', ()
     })
     await gotoWithRetry(page, `/lists/${list.id}`)
     await page.locator('[data-hamburger-button]').click()
-    await expect(page.locator('.ios-drawer-content-open')).toBeVisible()
-    await page.waitForTimeout(500) // the 300ms drawer transition
+    const content = page.locator('.ios-drawer-content-open')
+    await expect(content).toBeVisible()
+    await settled(content, 'the content beside the drawer')
 
     const open = await shell(page)
     // Before the fix: scrollLeft 320, and the header slid from x=328 back over the menu.

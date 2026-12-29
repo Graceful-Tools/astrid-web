@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { Locator, Page, TestInfo } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { detail, freshList, postJson, row, seedTask } from './utils/v1-seed'
+import { detail, detailSettled, freshList, postJson, row, seedTask } from './utils/v1-seed'
 import { IPAD_USER_AGENT, KEYBOARD_HEIGHT, fakeIPadKeyboard } from './utils/ipad-keyboard'
 
 /**
@@ -61,7 +61,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await gotoWithRetry(page, `/lists/${list.id}`)
       await row(page, 'Tall task').click()
       await expect(detail(page)).toBeVisible()
-      await page.waitForTimeout(600)
+      await detailSettled(page)
       await shoot(page, testInfo, `${name}-list-details`)
       const box = (await detail(page).boundingBox())!
       expect.soft(box.y, 'gap above the details').toBeLessThanOrEqual(name === 'portrait' ? 80 : 12)
@@ -103,7 +103,7 @@ for (const [name, viewport] of Object.entries(SIZES)) {
       await gotoWithRetry(page, `/lists/${list.id}`)
       await board.locator(`[data-task-id="${task.id}"]`).getByText('Tall card').click()
       await expect(detail(page)).toBeVisible()
-      await page.waitForTimeout(600)
+      await detailSettled(page)
       await shoot(page, testInfo, `${name}-board-details`)
       const box = (await detail(page).boundingBox())!
       expect.soft(viewport.height - box.y - box.height, 'gap below the details').toBeLessThanOrEqual(12)
@@ -123,7 +123,7 @@ test.describe('desktop', () => {
     await gotoWithRetry(page, `/lists/${list.id}`)
     await row(page, 'Tall task').click()
     await expect(detail(page)).toBeVisible()
-    await page.waitForTimeout(600)
+    await detailSettled(page)
     await shoot(page, testInfo, 'desktop-list-details')
     const box = (await detail(page).boundingBox())!
     expect.soft(box.y).toBeLessThanOrEqual(12)

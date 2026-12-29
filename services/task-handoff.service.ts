@@ -63,7 +63,7 @@ export type HandoffResult =
       /** Who gets the source back when the half is done; null when nobody held it. */
       returnAssigneeId: string | null
     }
-  | { ok: false; status: 400 | 403 | 404 | 409 | 422 | 429 | 502; error: string; code?: string }
+  | { ok: false; status: 400 | 403 | 404 | 409 | 422 | 429 | 502 | 503; error: string; code?: string }
 
 /** The refusal sentence for a finished source, in the caller's language (i18n `waiting.handoff.sourceDone`). */
 async function sourceDoneMessage(userId: string): Promise<string> {

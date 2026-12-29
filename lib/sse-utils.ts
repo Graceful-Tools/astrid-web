@@ -1,3 +1,4 @@
+import { keepAliveUntilSettled } from '@/lib/background'
 import { createLogger } from '@/lib/logger'
 import { applyCommentActorRule } from '@/lib/comment-permissions'
 import type { SseOutboundEvent } from '@/lib/sse-event-types'
@@ -258,7 +259,11 @@ export async function broadcastToUsers(
   // Local connections are written synchronously inside publish; the shared
   // write is awaited so poll-based consumers on other instances see the event
   // once this resolves. Ephemeral events are never replayed.
-  await getRealtimeBus().publish(userIds, fullEvent, { persist: !EPHEMERAL_EVENT_TYPES.has(event.type) })
+  const sending = getRealtimeBus().publish(userIds, fullEvent, { persist: !EPHEMERAL_EVENT_TYPES.has(event.type) })
+  // Many callers do not await this. Without it the send can freeze with the
+  // function once the response is out, and arrive 20 s late or more (ADEV-1489).
+  keepAliveUntilSettled(sending)
+  await sending
 }
 
 // Helper function to broadcast to all connected users
