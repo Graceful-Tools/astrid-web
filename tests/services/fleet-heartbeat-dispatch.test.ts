@@ -13,7 +13,7 @@ vi.mock('@/lib/github/app', () => ({
   }),
 }))
 
-import { dispatchFleetHeartbeat, isDispatchTick } from '@/services/fleet-heartbeat-dispatch.service'
+import { dispatchFleetHeartbeat, dispatchLandingWatch, isDispatchTick, isLandingWatchTick } from '@/services/fleet-heartbeat-dispatch.service'
 
 /** A time at `minute` past some hour, derived from now (only the minute matters). */
 const at = (minute: number) => { const date = new Date(); date.setUTCMinutes(minute, 12, 0); return date }
@@ -40,6 +40,18 @@ describe('fleet heartbeat dispatch (ADEV-676)', () => {
 
   it('sends nothing on the other ticks', async () => {
     expect(await dispatchFleetHeartbeat(at(35))).toBe('not-this-tick')
+    expect(m.request).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-1501: starts the landing watch every ten minutes', async () => {
+    const ticks = Array.from({ length: 12 }, (_, i) => i * 5).filter(minute => isLandingWatchTick(at(minute)))
+    expect(ticks).toEqual([0, 10, 20, 30, 40, 50])
+    expect(await dispatchLandingWatch(at(11))).toBe('sent')
+    expect(m.request).toHaveBeenCalledWith('POST /repos/{owner}/{repo}/dispatches', {
+      owner: 'Graceful-Tools', repo: 'astrid-web', event_type: 'landing-watch',
+    })
+    m.request.mockClear()
+    expect(await dispatchLandingWatch(at(16))).toBe('not-this-tick')
     expect(m.request).not.toHaveBeenCalled()
   })
 

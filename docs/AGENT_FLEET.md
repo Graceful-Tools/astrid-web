@@ -154,6 +154,15 @@ last queue check and the likely fix, and updates that task while the stall lasts
 completes itself once the worker claims again. A board with no eligible Ready work is idle and
 never alerts. Rules: `scripts/lib/fleet-heartbeat.ts`.
 
+**Stuck web deploys turn one task red (ADEV-1501).** The waiting-settle cron starts
+`landing-watch.yml` every ten minutes. When the last two decided `agent-ship.yml` runs failed, the
+last two production deploys failed, or a PR the ship bot could land has waited more than an hour, it
+files one priority 3 "Web deploys are stuck" task for Claude on the web board and says so once in the
+list chat. The task names the failing step, its first error line and the waiting PRs, updates in place
+and completes itself once none of the three holds. Skipped and cancelled runs are ignored. Rules:
+`scripts/lib/landing-watch.ts`; `npx tsx scripts/check-landing.ts --replay <from> <until>` shows what
+it would have done over past runs.
+
 **Ready work with no run for 30 minutes sends one wake (ADEV-1096).** The five-minute
 waiting-settle cron (not a GitHub schedule) checks each wake-enrolled board: Ready tasks a cloud run
 can take (`[core]` and NEEDS-MAC work excluded) that have waited 30 minutes with no queue check or
