@@ -145,10 +145,11 @@ async function answer(
   options: ChatOptions,
   deps: ChatDeps,
 ): Promise<Outcome> {
-  const { client, store, log, signal } = deps
+  const { client, store, harness, log, signal } = deps
   const { messageId } = message
   const computerId = store.computerId()
-  const claim = await client.chatRequest(messageId, { action: 'claim', computerId })
+  // The reply and "… is working" carry the name of the agent that answers here (ADEV-1391).
+  const claim = await client.chatRequest(messageId, { action: 'claim', computerId, harness: harness.name })
   if (!claim.ok || !claim.claimToken) return 'gone'
   const held = { computerId, claimToken: claim.claimToken }
   log(`CHAT ${messageId}: answering`)

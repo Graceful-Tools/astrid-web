@@ -11,6 +11,7 @@ import { Writable } from 'node:stream'
 import type { AstridClient } from './client.js'
 import { isKeyRefused, runChat } from './chat.js'
 import { claudeChat, type StartClaude } from './chat-claude.js'
+import { copilotChat, type LoadCopilot } from './chat-copilot.js'
 import { CHAT_HARNESSES, isChatHarness, isModelName, type ChatHarness, type ChatHarnessName, type ChatPermissions } from './chat-harness.js'
 import { ChatService, type Exec } from './chat-service.js'
 import { limitToThisUser, WindowsChatService } from './chat-service-windows.js'
@@ -27,6 +28,7 @@ export interface ChatCommandIO {
   /** Asks the person at the terminal; absent when nobody is there. */
   ask?: Ask
   startClaude?: StartClaude
+  loadCopilot?: LoadCopilot
   exec?: Exec
   platform?: NodeJS.Platform
   signal?: AbortSignal
@@ -75,6 +77,7 @@ const notOffered = (name: string) =>
 function harnessNamed(name: ChatHarnessName, store: ChatStore, io: ChatCommandIO): ChatHarness {
   const adapters: Record<ChatHarnessName, () => ChatHarness> = {
     claude: () => claudeChat({ store, env: io.env, start: io.startClaude }),
+    copilot: () => copilotChat({ store, env: io.env, load: io.loadCopilot }),
   }
   return adapters[name]()
 }
@@ -125,6 +128,7 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
   const harnessName = args.harness ?? savedHarness
   if (!isChatHarness(harnessName)) return fail(notOffered(harnessName))
   const harness = harnessNamed(harnessName, store, io)
+  if (permissions.folder && !harness.allowsFolder) return fail(`--folder does not work with ${harness.program} yet: it answers with Astrid's tools only`)
   // A saved model belongs to the saved agent; another one starts from its own default.
   const model = args.model ?? (harnessName === savedHarness ? store.savedModel() : null) ?? harness.defaultModel
   // Before anything secret is written there. Other systems do this with the file's own mode.

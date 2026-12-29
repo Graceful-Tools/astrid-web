@@ -88,15 +88,15 @@ Commands:
            1 harness failed or error, 2 the claim was lost mid-run.
   status   --agent <mailbox> [--list <listId>] [--include-unassigned]
            Print the queue and the agent's mode as JSON. Exit 1 if it cannot tell.
-  chat     [--install | --status | --uninstall] [--harness claude] [--model <name>]
+  chat     [--install | --status | --uninstall] [--harness claude|copilot] [--model <name>]
            [--folder <path> [--allow-commands]]
-           Answer your Astrid Messages with the Claude Code on this computer, when
+           Answer your Astrid Messages with the agent on this computer, when
            "I run it" is chosen for Messages. Asks for the key the first time.
            --install starts it now and at every sign-in (Mac, Windows); --status and
-           --uninstall check and stop that. --harness picks the agent; claude is the only
-           one so far. --model picks its model (opus unless set). --install keeps
-           both. Claude Code gets Astrid's tools only,
-           unless --folder lets it read and change files there, and
+           --uninstall check and stop that. --harness picks the agent: claude (Claude Code,
+           unless set) or copilot (GitHub Copilot). --model picks its model (opus for
+           claude, auto for copilot). --install keeps both. The agent gets Astrid's
+           tools only. With claude, --folder lets it read and change files there, and
            --allow-commands lets it run commands, which can reach beyond the folder.
 
 Options:
