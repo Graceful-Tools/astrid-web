@@ -36,6 +36,13 @@ describe('board state filter (ADEV-397)', () => {
     expect(parseHiddenStatuses(undefined)).toEqual([])
   })
 
+  it('ADEV-1450: reads the board\'s own ids, which web used to save, as Inbox and Done', () => {
+    const hidden = parseHiddenStatuses('__virtual_inbox__,doing,__virtual_done__')
+    expect(hidden).toEqual([INBOX_COLUMN_ID, 'doing', DONE_COLUMN_ID])
+    expect(matchesStatusFilter({ completed: true }, hidden)).toBe(false)
+    expect(matchesStatusFilter({}, hidden)).toBe(false)
+  })
+
   it('hides the same states on the board', () => {
     const tasks = [
       { id: 'a', statusRole: 'waiting' },

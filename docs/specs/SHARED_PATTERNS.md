@@ -169,8 +169,14 @@ same change that adds the mount.** A change to the pattern attaches a screenshot
 | List: the funnel's sheet, and the list settings tab | `components/list-sort-and-filters.tsx` | ? | ? | ? |
 | Project: the funnel's sheet | `components/projects/ProjectSortAndFiltersPopover.tsx` | sheet | sheet | sheet |
 
-The filters are named once, in `lib/view-filters.ts`: the rows, Clear all, the funnel's dot and both
-saved views read it, so a filter added there is on a list and on a project (ADEV-1443).
+astrid-core decides the rows, their choices and their order (`listFilterOptions`,
+`projectViewFilterOptions`; ADEV-1450), so a choice added there is on a list and on a project with no
+web change. `sort-and-filter-groups.ts` asks it and holds the same rows for before it has loaded.
+Web adds its words and colours, the people Assignee and Assigned by name, the GitHub field filter
+(lists only), and draws Sort first. A new **filter** also needs somewhere to be saved: a column on
+both saved views and its name in `lib/view-filters.ts`, which Clear all, the funnel's dot and both
+views read (ADEV-1443). `tests/rules/view-filters-parity-adev-1443.test.ts` fails on the re-pin until
+it has them.
 
 My Tasks and the other system lists offer fewer values (`components/fixed-list-settings-popover.tsx`)
 and share the options and the row (`filter-options.tsx`), not this component.

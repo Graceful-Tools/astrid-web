@@ -272,6 +272,27 @@ describe('Board state in a project\'s Sort & Filters (ADEV-1443)', () => {
     expect(screen.getByTestId('list-sort-filters-on')).toBeInTheDocument()
   })
 
+  it.each([['core answers', true], ['core has loaded', false]])('hiding Done takes finished cards off the lanes, %s or before (ADEV-1450)', async (_name, ready) => {
+    if (!ready) setProjectViewCore(null)
+    const done = task('done', [web], { completed: true, completedAt: new Date() } as Partial<Task>)
+    renderProject({}, [drop, done])
+    expect(await screen.findByText('Task done')).toBeInTheDocument()
+    await openSheet()
+    await openStates('project-status-filter-row')
+    fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Done' }))
+    expect(api.apiPut).toHaveBeenLastCalledWith(VIEW_URL, { filterHiddenStatuses: '__done__' })
+    await waitFor(() => expect(screen.queryByText('Task done')).toBeNull())
+    expect(screen.getByText('Task drop')).toBeInTheDocument()
+  })
+
+  it('a hidden Done saved under the board\'s own id hides it too (ADEV-1450)', async () => {
+    const done = task('done', [web], { completed: true, completedAt: new Date() } as Partial<Task>)
+    renderProject({ filterHiddenStatuses: '__virtual_done__' }, [drop, done])
+    await screen.findByTestId('list-sort-filters-on')
+    await waitFor(() => expect(screen.queryByText('Task done')).toBeNull())
+    expect(screen.getByText('Task drop')).toBeInTheDocument()
+  })
+
   it('showing every state again saves null, not an empty string', async () => {
     renderProject({ filterHiddenStatuses: 'waiting' }, [drop, waiting])
     await screen.findByTestId('list-sort-filters-on')

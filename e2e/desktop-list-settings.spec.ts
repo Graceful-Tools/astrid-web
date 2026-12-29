@@ -31,7 +31,7 @@ test.describe('List Settings from the list header gear', () => {
     ['desktop', { width: 1920, height: 1080 }],
     ['phone', { width: 390, height: 844 }],
   ] as const) {
-    test(`the owner gets the full settings dialog (${layout})`, async ({ page, request }) => {
+    test(`the owner gets the full settings dialog (${layout})`, async ({ page, request }, testInfo) => {
       await page.setViewportSize(viewport)
       const list = await ownerList(request, `Owner settings ${layout}`)
       await gotoWithRetry(page, `/lists/${list.id}`)
@@ -41,6 +41,7 @@ test.describe('List Settings from the list header gear', () => {
       await expect(dialog.getByRole('tab')).toHaveText(['Filters', 'Members', 'Insights', 'Admin', 'Project & Agents'])
       await expect(dialog.getByRole('tab', { name: 'Filters', exact: true })).toHaveAttribute('aria-selected', 'true')
       await expect(dialog.getByTestId('sort-by-row')).toBeVisible()
+      await page.screenshot({ path: testInfo.outputPath('list-sort-and-filters.png'), animations: 'disabled' })
 
       // ADEV-1233: the iPad sheet's width on a wide window, the whole screen on a phone.
       const card = await dialog.getByTestId('settings-modal-card').boundingBox()
