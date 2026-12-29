@@ -1,6 +1,6 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NotificationBell } from "@/components/notification-bell"
 
@@ -122,5 +122,24 @@ describe('NotificationBell', () => {
       "Status changed", "Done", "Agent went quiet",
       "Commented", "Replied", "Mentioned", "Assigned", "Status changed", "Done", "Agent went quiet",
     ])
+  })
+
+  // Sizes and wrapping are measured in a browser: e2e/surface-matrix.spec.ts.
+  it('reads what happened, then the task, then the time underneath (ADEV-1432)', async () => {
+    fetchMock.mockImplementation(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => notificationResponse,
+    }) as Response)
+
+    const user = userEvent.setup()
+    render(<NotificationBell />)
+    await user.click(screen.getByTitle('Notifications'))
+
+    const link = await screen.findByRole('link', { name: /Ship the thing/ })
+    const title = within(link).getByText('AST-1 · Ship the thing')
+    const time = within(link).getByText(/Aug 2\d/)
+    expect(within(link).getByText('Assigned').nextElementSibling).toBe(title)
+    expect(title.nextElementSibling).toBe(time)
   })
 })
