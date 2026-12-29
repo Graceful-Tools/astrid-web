@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { Locator, Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
+import { settled } from './utils/settled'
 
 /**
  * ADEV-893: the sidebar's icons, names, headings and right-hand controls line up
@@ -24,7 +25,7 @@ async function openSidebar(page: Page, viewport: { width: number; height: number
     await expect(drawer).toBeVisible()
     // The drawer slides in; measure only once it has settled at the screen edge.
     await expect.poll(async () => (await drawer.boundingBox())?.x ?? -999).toBeGreaterThanOrEqual(-0.5)
-    await page.waitForTimeout(400)
+    await settled(drawer, 'the drawer')
     return drawer
   }
   const sidebar = page.locator('.app-sidebar')

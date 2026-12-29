@@ -13,6 +13,7 @@
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext, ElementHandle, Page } from '@playwright/test'
 import { freshList, seedTask, postJson, readTask, row, detail, detailSettled } from './utils/v1-seed'
+import { settled } from './utils/settled'
 import { gotoWithRetry } from './utils/test-helpers'
 import { SURFACES, type Surface } from './utils/surface-matrix'
 import boardFixture from '../packages/astrid-rules/fixtures/board.json'
@@ -745,7 +746,7 @@ test.describe('the notifications list', () => {
     const popover = page.getByRole('dialog').filter({ hasText: 'Mark all read' })
     const rows = popover.getByRole('link')
     await expect(rows).toHaveCount(kinds.length)
-    await page.waitForTimeout(400) // the popover zooms in; measure it settled
+    await settled(popover, 'the notifications popover') // the popover zooms in; measure it settled
     await page.screenshot({ path: testInfo.outputPath('notifications.png') })
 
     const measured = await rows.first().evaluate(link => {
