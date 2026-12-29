@@ -87,10 +87,10 @@ for (const [layout, viewport] of [
       await expect(otherField.getByText(OUTSIDERS, { exact: true })).toBeVisible()
       await expect(otherField.getByText('Only Playwright Owner can give work to this agent')).toBeVisible()
 
-      // Their own takes the task, and the task says whose it is.
+      // Their own takes the task, and the task says whose it is, told apart from the other's (ADEV-1414).
       await field.getByText(OWNERS, { exact: true }).click()
       await expect.poll(async () => (await readTask(request, task.id))?.assigneeId).toBe(mine.id)
-      await expect(detail(page).getByTestId('task-detail-assignee')).toContainText("Playwright's Claude")
+      await expect(detail(page).getByTestId('task-detail-assignee')).toContainText(OWNERS)
       await page.screenshot({ path: testInfo.outputPath(`task-${layout}.png`) })
 
       // Opened to everyone on the list, the member can use the owner's too.
@@ -110,6 +110,34 @@ for (const [layout, viewport] of [
     }
   })
 }
+
+test("Agents & Connections calls it by its owner's name, not its address (ADEV-1423)", async ({ page, request }, testInfo) => {
+  const mine = await ownClaude(request)
+  // The native apps draw this row's `name` as it is sent.
+  const response = await request.get('/api/v1/users/me/connections')
+  expect(response.ok(), await response.text()).toBeTruthy()
+  const { connections } = (await response.json()) as { connections: Array<{ id: string; kind: string; name: string; actsAs: string }> }
+  expect(connections.find(connection => connection.id === mine.id)).toMatchObject({
+    kind: 'customAgent',
+    name: "Playwright's Claude",
+    actsAs: mine.email,
+  })
+
+  for (const [layout, viewport] of [
+    ['phone', { width: 390, height: 844 }],
+    ['ipad', { width: 1024, height: 1366 }],
+    ['desktop', { width: 1440, height: 900 }],
+  ] as const) {
+    await page.setViewportSize(viewport)
+    await gotoWithRetry(page, '/settings/agents-connections')
+    await page.getByText('Custom Agents', { exact: true }).click()
+    // In the row with its address: the Astrid card below can name it as well.
+    const name = page.getByText(mine.email, { exact: true }).locator('..').getByText("Playwright's Claude", { exact: true })
+    await expect(name).toBeVisible()
+    await name.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath(`connections-${layout}.png`) })
+  }
+})
 
 test('Connect asks whose agent it is, at phone width too', async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 390, height: 844 })

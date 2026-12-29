@@ -1257,6 +1257,8 @@ Requires `user:read`.
   accounts; the row is the user's own tokens for it); `customAgent`: a Custom
   Agent the user registered; `accessToken`: a user-level access token;
   `webhook`: the user's webhook server (`id` is the literal `webhook`).
+- `name` — for display only. A `customAgent` row carries the agent's shown name
+  ("Grace's Claude", in the reader's language); its address is in `actsAs`.
 - `actsAs` — the email the credential authors as (an `agent@` mailbox, a
   Custom Agent, or null for the user themself).
 - `scopes` — what the API enforces today. `accessToken` rows report `*`.
