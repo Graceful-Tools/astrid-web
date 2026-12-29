@@ -30,12 +30,15 @@ export interface BoardReadOptions {
   limit: number
   /** Overridable for tests and for a caller that already resolved its origin. */
   origin?: string
+  /** Ask for each task's `commentStamp`, for a reader that keeps comments (comment-cache.ts). */
+  commentStamps?: boolean
 }
 
 export function boardTasksUrl({
   boardId,
   limit,
   origin = `https://${BRAND.domain}`,
+  commentStamps = false,
 }: BoardReadOptions): string {
   const params = new URLSearchParams({
     listId: boardId,
@@ -45,6 +48,7 @@ export function boardTasksUrl({
     leanListMembers: '1',
     omit: 'description',
     limit: String(limit),
+    ...(commentStamps ? { include: 'commentStamp' } : {}),
   })
   return `${origin}/api/v1/tasks?${params.toString()}`
 }

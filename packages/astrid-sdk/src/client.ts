@@ -40,6 +40,8 @@ export interface AstridClientOptions {
   /** Origin, e.g. `https://www.astrid.cc`. Defaults to ASTRID_API_URL, then production. */
   origin?: string
   auth: AstridAuth
+  /** How the client names itself to the server. Defaults to `astrid-sdk`. Put no personal data here. */
+  userAgent?: string
   /** Injected for tests and non-global runtimes. */
   fetch?: typeof fetch
 }
@@ -79,11 +81,13 @@ export class AstridClient {
   readonly origin: string
   private readonly auth: AstridAuth
   private readonly fetchImpl: typeof fetch
+  private readonly userAgent: string
   private exchanged: { token: string; expiresAt: number } | null = null
 
   constructor(options: AstridClientOptions) {
     this.origin = resolveOrigin(options.origin)
     this.auth = options.auth
+    this.userAgent = options.userAgent ?? 'astrid-sdk'
     this.fetchImpl = options.fetch ?? globalThis.fetch
   }
 
@@ -92,7 +96,7 @@ export class AstridClient {
     if (!this.exchanged || Date.now() >= this.exchanged.expiresAt) {
       const response = await this.fetchImpl(`${this.origin}/api/v1/oauth/token`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'User-Agent': this.userAgent },
         body: JSON.stringify({
           grant_type: 'client_credentials',
           client_id: this.auth.clientId,
@@ -114,7 +118,7 @@ export class AstridClient {
 
   /** One request; returns status and parsed body without judging either. */
   private async send(path: string, init: { method?: string; body?: unknown } = {}): Promise<{ status: number; ok: boolean; body: unknown }> {
-    const headers: Record<string, string> = { ...(await this.authHeaders()) }
+    const headers: Record<string, string> = { ...(await this.authHeaders()), 'User-Agent': this.userAgent }
     if (init.body !== undefined) headers['Content-Type'] = 'application/json'
     const response = await this.fetchImpl(`${this.origin}${path}`, {
       method: init.method ?? 'GET',
@@ -345,7 +349,7 @@ export class AstridClient {
     let silence = setTimeout(abort, STREAM_SILENCE_MS)
     try {
       const response = await this.fetchImpl(`${this.origin}/api/sse`, {
-        headers: { Authorization: `Bearer ${await this.accessToken()}`, Accept: 'text/event-stream' },
+        headers: { Authorization: `Bearer ${await this.accessToken()}`, Accept: 'text/event-stream', 'User-Agent': this.userAgent },
         signal: stop.signal,
       })
       if (!response.ok || !response.body) throw new AstridApiError(response.status, `HTTP ${response.status} from /api/sse`)

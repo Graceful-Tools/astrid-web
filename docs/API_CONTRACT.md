@@ -831,6 +831,12 @@ on a project with no policy. `sortKey` is a list of integers compared lexicograp
 compares it and never derives it (astrid-core `sort_by_setting`, the `policy` arm). A list saved as `sortBy:
 "policy"` reads as Auto on a client that does not know it.
 
+### GET `/api/v1/tasks?include=commentStamp`
+Each task's `commentStamp` (ADEV-1425): an opaque string that changes when a comment is added, edited or
+deleted. A comment does not move its task's `updatedAt`, so `updatedSince` misses it. A poller keeps the stamp
+with the comments it read and reads them again only when the stamp differs. Opt-in and combinable. **Absent**
+means unknown (not asked for, or the read failed): read the comments.
+
 ### `assignedBy` / `assignedAt` on task reads (ADEV-393)
 Who gave a task its **current** assignee, and when — so "Reply, Reassign & Ready" (web
 `lib/reply-hand-back.ts`, iOS `ReplyHandBack.swift`) can hand a task back to an agent that assigned

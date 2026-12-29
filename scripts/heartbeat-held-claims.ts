@@ -51,6 +51,8 @@ function readOwnClaims(): string[] | undefined {
 let renew: ((id: string) => Promise<void>) | undefined
 const awaited = new Set<string>()
 let claimsSeen = 0
+/** One login for a sidecar's life (ADEV-1425), not one per tick: the client renews its own token. */
+let session: ReturnType<typeof scriptClient> | undefined
 
 /**
  * Between ticks: a new claim of this session gets a tick now, and a task where a person's comment
@@ -75,7 +77,7 @@ async function tick(runStartedAt: Date): Promise<void> {
     console.error('HEARTBEAT: no OAuth client in the environment')
     return
   }
-  const client = scriptClient({ clientId, clientSecret })
+  const client = (session ??= scriptClient({ clientId, clientSecret }))
   const accessToken = await client.accessToken()
   const agentId = await resolveAgentAuthorId({ mailbox, accessToken })
   if (!agentId) {
@@ -123,7 +125,8 @@ async function main(): Promise<void> {
   }
   if (untilPid === undefined) console.log(`HEARTBEAT: no --until-pid, so this sidecar stops after ${maxHours}h`)
   await runHeartbeatLoop({
-    tick: () => tick(runStartedAt), quick, intervalSeconds: interval, untilPid,
+    // A failed tick logs in afresh next time, in case the token itself was refused.
+    tick: () => tick(runStartedAt).catch(error => { session = undefined; throw error }), quick, intervalSeconds: interval, untilPid,
     ...(maxHours !== undefined ? { maxSeconds: maxHours * 3600 } : {}),
   })
 }

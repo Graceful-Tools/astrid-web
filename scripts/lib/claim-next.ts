@@ -99,6 +99,22 @@ export function touchesWorkflowFiles(paths: readonly string[]): boolean {
   return paths.some(p => p.replace(/^\.?\//, '').startsWith('.github/workflows/'))
 }
 
+/**
+ * One read per task for a whole walk (ADEV-1425): several rules ask about the same comments, seconds
+ * apart. A read that fails is not kept.
+ */
+export function readCommentsOnce<T>(read: CommentReaderOf<T>): CommentReaderOf<T> {
+  const reads = new Map<string, Promise<readonly T[]>>()
+  return task => {
+    const known = reads.get(task.id)
+    if (known) return known
+    const started = read(task)
+    reads.set(task.id, started)
+    started.catch(() => reads.delete(task.id))
+    return started
+  }
+}
+
 /** FAIL-OPEN: a comment read that errors does not hold the task. */
 export async function needsWorkflowPush(task: ClaimCandidate, comments: CommentReaderOf<WorkflowPushComment>): Promise<boolean> {
   try {
