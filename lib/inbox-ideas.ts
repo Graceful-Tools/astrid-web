@@ -17,6 +17,9 @@
  *   - it is a public-intake copy (`[public-intake:<id>]`, scripts/lib/public-intake.ts).
  *     Those are untrusted text that a person reads and promotes. Clarifying them
  *     would let an anonymous submitter's words reach Ready without that person.
+ *   - it is an action an agent filed for a person to do, marked by its
+ *     `**Why you:**` line (ADEV-1454; docs/FIXALL_WORKFLOW.md → *A person must
+ *     act*). There is nothing to clarify, and only that person can do it.
  */
 
 import { prisma } from '@/lib/prisma'
@@ -29,6 +32,9 @@ const IDEAS_LIMIT = 50
 /** The tag every public-intake copy carries (scripts/lib/public-intake.ts `INTAKE_TAG`). */
 const PUBLIC_INTAKE_TAG = '[public-intake:'
 
+/** The line every action task filed for a person carries. Only at a line's start: a mention is not a marker. */
+const PERSON_ACTION_LINE = /^\*\*Why you:\*\*/m
+
 export interface IdeaComment {
   authorId: string | null
   author?: { isAIAgent: boolean } | null
@@ -39,6 +45,7 @@ export interface IdeaComment {
 /** True when an open Inbox note still waits on an agent to clarify it. */
 export function awaitsClarification(note: { description: string | null; comments: IdeaComment[] }): boolean {
   if (note.description?.includes(PUBLIC_INTAKE_TAG)) return false
+  if (note.description && PERSON_ACTION_LINE.test(note.description)) return false
   return !openHandbackQuestion(note.comments)
 }
 
