@@ -22,6 +22,7 @@ import { isAwaitingDeployLane, parseBlockedConditions } from '@/lib/ready-queue-
 import { AGENT_BRANCH, branchMailbox, heldByOwner, type CloudHandoffComment, type CloudHandoffTask } from './cloud-handoff'
 import { isHarnessAgent, mayLandFrom, type OwnAgent } from './own-agents'
 import { MERGED_REPORT_PREFIX, landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
+import type { SiblingMainMerge } from './sibling-main-merge'
 
 /** The core repository the web board's cloud worker opens PRs on. */
 export const CORE_REPO = 'Graceful-Tools/astrid-core'
@@ -189,6 +190,8 @@ export function coreHandoffEligible(input: {
   comments: CloudHandoffComment[]
   /** This key's personal agents (ADEV-1403), as in cloudHandoffEligible. */
   ownAgents?: readonly OwnAgent[]
+  /** ADEV-1482: true when the head differs from the marked sha only by clean merges of main. */
+  movedOnlyByMainMerge?: SiblingMainMerge
 }): boolean {
   const { repo, pr, task, comments } = input
   const boards: readonly string[] = typeof input.listId === 'string' ? [input.listId] : input.listId
@@ -201,7 +204,8 @@ export function coreHandoffEligible(input: {
       !mayLandFrom({ email: task.assignee.email, mailbox, lists: task.lists, boardIds: boards, own: input.ownAgents })) return false
   const names = (handoff: Handoff | null) =>
     handoff?.kind === 'merge' && handoff.repo.toLowerCase() === repo.toLowerCase() &&
-    handoff.number === pr.number && handoff.sha === head
+    handoff.number === pr.number &&
+    (handoff.sha === head || input.movedOnlyByMainMerge?.(handoff.sha, head) === true)
   return names(latestHandoff(comments)) &&
     names(latestHandoff(comments.filter(comment => comment.authorId === task.assignee?.id)))
 }
@@ -249,6 +253,8 @@ export function coreHandoffHoldReason(input: {
   comments?: CloudHandoffComment[]
   holders?: MergeHandoffHolder[]
   ownAgents?: readonly OwnAgent[]
+  /** As in coreHandoffEligible. */
+  movedOnlyByMainMerge?: SiblingMainMerge
 }): string | null {
   const { repo, pr } = input
   const parts = AGENT_BRANCH.exec(pr.headRefName)
@@ -269,7 +275,7 @@ export function coreHandoffHoldReason(input: {
   const task = input.task
   if (!task) return `task ${key} could not be read`
   if (task.identifier?.toUpperCase() !== key) return `branch names ${key}, the task read is ${task.identifier ?? 'unidentified'}`
-  if (coreHandoffEligible({ repo, pr, listId: input.listId, task, comments: input.comments ?? [], ownAgents: input.ownAgents })) return null
+  if (coreHandoffEligible({ ...input, task, comments: input.comments ?? [] })) return null
   if (!isAwaitingDeployLane(task)) return `${key} is ${task.completed ? 'completed' : `in ${task.statusRole || 'no status'}`}, not Doing or Testing`
   const mailbox = branchMailbox(parts[1])!
   if (!task.assignee?.id || !isHarnessAgent(task.assignee.email, agentEmail(mailbox), input.ownAgents)) {
@@ -345,22 +351,26 @@ export interface CorePullRequestState {
 }
 
 /**
- * Which awaiting-merge tasks are done: their PR is MERGED, at the head the marker recorded.
- * A PR merged after more commits were pushed is not the work that was handed off, so its
- * task waits for a person, as a squash-merged web PR does.
+ * Which awaiting-merge tasks are done: their PR is MERGED, at the head the marker recorded or at
+ * one that only merged main since (ADEV-1482). A PR merged after more commits were pushed is not
+ * the work that was handed off, so its task waits for a person, as a squash-merged web PR does.
  */
 export function coreTasksMerged(input: {
   awaiting: AwaitingMergeTask[]
   pullRequest: (repo: string, number: number) => CorePullRequestState | null
+  movedOnlyByMainMerge?: SiblingMainMerge
 }): { done: Array<AwaitingMergeTask & { mergeSha: string }>; waiting: Array<{ task: AwaitingMergeTask; why: string }> } {
   const done: Array<AwaitingMergeTask & { mergeSha: string }> = []
   const waiting: Array<{ task: AwaitingMergeTask; why: string }> = []
   for (const task of input.awaiting) {
     const pr = input.pullRequest(task.repo, task.number)
     const mergeSha = pr?.mergeCommit?.oid
+    const head = (pr?.headRefOid ?? '').toLowerCase()
+    const handedOff = () => head === task.sha ||
+      Boolean(mergeSha) && input.movedOnlyByMainMerge?.(task.sha, head, mergeSha as string) === true
     if (!pr) waiting.push({ task, why: 'its PR could not be read' })
     else if (pr.state !== 'MERGED') waiting.push({ task, why: `its PR is ${pr.state.toLowerCase()}` })
-    else if ((pr.headRefOid ?? '').toLowerCase() !== task.sha) {
+    else if (!handedOff()) {
       waiting.push({ task, why: `its PR merged at ${(pr.headRefOid ?? '?').slice(0, 8)}, not the handed-off ${task.sha.slice(0, 8)}` })
     } else if (!mergeSha) waiting.push({ task, why: 'its PR reports no merge commit' })
     else done.push({ ...task, mergeSha })
