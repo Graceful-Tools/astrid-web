@@ -1,0 +1,31 @@
+/**
+ * The tasks a project view's saved filters keep, completion aside (ADEV-1442): what the lanes are
+ * drawn from. A board decides completion by its Done column and period, as a list's own board does.
+ *
+ * astrid-core answers it: its flat `projectView`, asked to show every completion state, names the
+ * tasks every other filter keeps. A subtask is asked about as a task of its own, since core's view
+ * holds top-level tasks only and the lanes do not. Until the browser door has loaded the saved
+ * list's matcher (`applyVirtualListFilter`) stands in, so a filtered board never opens unfiltered.
+ */
+import type { Task, TaskList } from '@/types/task'
+import { askProjectView, projectViewIsFiltered, type ProjectViewInput } from '@/lib/project-view'
+import { matchesInListsFilter } from '@/lib/in-lists-filter'
+import { applyVirtualListFilter } from '@/lib/virtual-list-utils'
+
+export function filterProjectViewTasks(input: ProjectViewInput): Task[] {
+  const saved = { ...input.saved, filterCompletion: null }
+  if (!projectViewIsFiltered(saved)) return input.tasks
+
+  const answer = askProjectView({
+    ...input,
+    tasks: input.tasks.map(task => (task.parentTaskId ? { ...task, parentTaskId: null } : task)),
+    saved: { ...saved, viewMode: 'list', sortBy: 'auto', filterCompletion: 'all' },
+  })
+  if (answer) {
+    const kept = new Set(answer.groups.flatMap(group => group.taskIds))
+    return input.tasks.filter(task => kept.has(task.id))
+  }
+  const asSavedList = { ...saved, id: 'project-view', isVirtual: true } as unknown as TaskList
+  return applyVirtualListFilter(input.tasks, asSavedList, input.currentUserId ?? '')
+    .filter(task => matchesInListsFilter(task, saved.filterInLists))
+}

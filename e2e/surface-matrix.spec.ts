@@ -405,6 +405,41 @@ test.describe('the empty state\'s speech bubble', () => {
   }
 })
 
+test.describe('a project\'s Sort & Filters', () => {
+  test('offers every filter, narrows the project, and is still set after a reload (ADEV-1442)', async ({ page, request }, testInfo) => {
+    const s = await seed(request, 'project-board')
+    const urgent = await seedTask(request, [s.listId], `Urgent ${Date.now()}`, { priority: 3 })
+    await open(page, s)
+    // One phone column at a time, so this asks which cards are drawn, not which are on screen.
+    const card = (title: string) => page.getByTestId('project-board').getByText(title)
+    await expect(card(s.taskTitle)).toHaveCount(1)
+
+    await funnel(page).click()
+    const rows = ['sort-by', 'show-tasks', 'priority-filter', 'due-date-filter', 'assignee-filter', 'assigned-by-filter', 'repeating-filter', 'in-lists']
+    for (const id of rows) {
+      const picker = page.getByTestId(`project-${id}-row`).getByRole('combobox')
+      await picker.scrollIntoViewIfNeeded()
+      await expect(picker).toBeInViewport({ ratio: 1 })
+    }
+    const saved = page.waitForResponse(response => response.url().includes('/board-rows') && response.request().method() === 'PUT')
+    await page.getByTestId('project-priority-filter-row').getByRole('combobox').click()
+    await page.getByRole('option', { name: /highest/i }).click()
+    expect((await saved).ok()).toBe(true)
+    await expect(page.getByRole('listbox')).toHaveCount(0)
+    await page.getByTestId('settings-modal-card').evaluate(sheet => Promise.all(sheet.getAnimations().map(animation => animation.finished)))
+    await page.screenshot({ path: testInfo.outputPath('project-sort-and-filters.png') })
+    await page.keyboard.press('Escape')
+
+    await expect(card(s.taskTitle)).toHaveCount(0)
+    await expect(card(urgent.title)).toHaveCount(1)
+    await page.reload()
+    await expect(page.getByTestId('list-sort-filters-on')).toBeVisible()
+    await expect(card(urgent.title)).toHaveCount(1)
+    await expect(card(s.taskTitle)).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('project-filtered.png') })
+  })
+})
+
 test.describe('a board column\'s header', () => {
   for (const surface of ['list-board', 'project-board'] as const) {
     test(`is as tall as its text on a phone, and one height side by side, on the ${surface} (ADEV-1325)`, async ({ page, request }, testInfo) => {

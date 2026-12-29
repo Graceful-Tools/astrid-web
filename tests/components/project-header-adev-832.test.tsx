@@ -173,7 +173,8 @@ describe('the project header is the list header (ADEV-832)', () => {
     renderBoard()
     await openSortAndFilters()
     const filterRow = await screen.findByTestId('project-in-lists-row')
-    expect(optionValues(filterRow)).toEqual(['dont_filter', 'list:web', 'list:ios'])
+    // The list's own any/none values too, as on iOS (ADEV-1442); never a list outside the project.
+    expect(optionValues(filterRow)).toEqual(['dont_filter', 'in_list', 'not_in_list', 'list:web', 'list:ios'])
     expect(screen.queryByTestId('list-sort-filters-on')).toBeNull()
     fireEvent.change(within(filterRow).getByRole('combobox'), { target: { value: 'list:ios' } })
     expect(api.apiPut).toHaveBeenCalledWith('/api/v1/projects/p1/board-rows', { filterInLists: 'list:ios' })

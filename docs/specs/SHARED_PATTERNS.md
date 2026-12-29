@@ -162,6 +162,16 @@ same change that adds the mount.** A change to the pattern attaches a screenshot
 | Board column (list board and project board) | `components/board-column-quick-add.tsx` | in the column | in the column | in the column |
 | Task details | none: subtasks use their own row | — | — | — |
 
+### Sort & Filters (rows: `components/list-settings/SortAndFilterRows`)
+
+| Surface | Drawn by | Phone | iPad | Desktop |
+|---|---|---|---|---|
+| List: the funnel's sheet, and the list settings tab | `components/list-sort-and-filters.tsx` | ? | ? | ? |
+| Project: the funnel's sheet | `components/projects/ProjectSortAndFiltersPopover.tsx` | sheet | sheet | sheet |
+
+My Tasks and the other system lists offer fewer values (`components/fixed-list-settings-popover.tsx`)
+and share the options and the row (`filter-options.tsx`), not this component.
+
 Fill in a cell you have looked at; leave `?` for one you have not, rather than guessing.
 
 ## 5. Order
