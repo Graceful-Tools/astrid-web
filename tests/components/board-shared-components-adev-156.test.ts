@@ -10,10 +10,17 @@ const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
 const BOARDS = ['components/project-status-board.tsx', 'components/projects/ProjectBoard.tsx']
 
 describe('ADEV-156: both boards render the shared BoardColumn and BoardCard', () => {
-  it.each(BOARDS)('%s renders the shared components', (file) => {
+  it.each(['components/board-columns.tsx', 'components/projects/ProjectBoard.tsx'])('%s renders the shared components', (file) => {
     const source = read(file)
     expect(source).toMatch(/<BoardColumn\b/)
     expect(source).toMatch(/<BoardCard\b/)
+  })
+
+  it("the list's board draws through the one column renderer and assembles nothing itself (ADEV-1477)", () => {
+    const source = read('components/project-status-board.tsx')
+    expect(source).toMatch(/<BoardColumns\b/)
+    expect(source).not.toMatch(/<(BoardColumn|BoardCard|TaskOptionsSheet)\b/)
+    expect(source).not.toMatch(/filterDoneSince|floatAttentionFirst|resolveProjectColumnMove/)
   })
 
   it.each(BOARDS)('%s declares no card or column markup of its own', (file) => {
@@ -31,8 +38,10 @@ describe('ADEV-156: both boards render the shared BoardColumn and BoardCard', ()
     expect(board).toMatch(/filterDoneSince\(/)
     // The project's own saved filters; what they do is project-filters-adev-1442.test.tsx.
     expect(board).toMatch(/filterProjectViewTasks\(/)
-    // The Done sort is the swimlane builder's; the empty-state art is the shared column's.
-    expect(read('lib/project-board-rows.ts')).toMatch(/sortDoneColumnTasks/)
+    // The Done sort is the shared presentation's, for a list's board and a lane alike (ADEV-1477);
+    // the empty-state art is the shared column's.
+    expect(board).toMatch(/buildSwimlanes\(/)
+    expect(read('lib/board-presentation.ts')).toMatch(/sortDoneColumnTasks/)
     expect(read('components/board-column.tsx')).toMatch(/empathyBoardArt\(/)
   })
 })

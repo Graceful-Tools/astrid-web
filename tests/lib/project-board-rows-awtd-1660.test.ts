@@ -9,10 +9,10 @@
 import { describe, it, expect } from 'vitest'
 import type { Task, TaskList } from '@/types/task'
 import { getProjectBoardColumns, VIRTUAL_DONE_COLUMN_ID, VIRTUAL_INBOX_COLUMN_ID } from '@/lib/project-status'
+import { buildSwimlanes } from '@/lib/board-presentation'
 import {
   addBoardRow,
   boardRowCandidates,
-  buildSwimlanes,
   defaultBoardRowListIds,
   readDraggedListId,
   removeBoardRow,

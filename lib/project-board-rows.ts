@@ -2,27 +2,22 @@
  * The multi-list project board (AWTD-1660): each chosen list is a row (a
  * swimlane) and the board's status columns stay columns.
  *
- * Pure and client-safe. Which column a card is in is NOT decided here: it is
- * `getTaskProjectColumnId` against `getProjectBoardColumns`, the same pair the
- * single-list board uses, so a card cannot sit in one column on a list's board
- * and another on its project's board.
+ * Pure and client-safe. Which lists are rows is decided here; which cards each
+ * row and column holds is lib/board-presentation.ts, for every board.
  *
  * Which lists are rows is saved per person per project on the server
  * (`ProjectBoardView`, GET/PUT /api/v1/projects/:id/board-rows). `null` means
  * nothing saved yet, and the board shows the project's own lists; `[]` is a
  * board the person emptied on purpose.
  */
-import type { Task, TaskList } from '@/types/task'
+import type { TaskList } from '@/types/task'
 import { isDomainList } from '@/lib/list-flavors'
-import { getTaskProjectColumnId, type ProjectBoardColumn } from '@/lib/project-status'
 import {
   DEFAULT_RECENTLY_COMPLETED_WINDOW,
   type RecentlyCompletedWindow,
 } from '@/lib/recently-completed-window'
 import { contrast } from '@/lib/design/contrast'
 import type { Rgb } from '@/lib/design/tokens'
-import { sortTasksForList } from '@/lib/task-sort'
-import { sortDoneColumnTasks } from '@/lib/board-done-column'
 
 export { PROJECT_BOARD_LIST_DRAG_TYPE, readDraggedListId } from '@/lib/project-board-list-drag'
 
@@ -86,41 +81,6 @@ export function boardRowCandidates(lists: TaskList[], rowIds: string[]): TaskLis
     .filter(list => isDomainList(list) && !list.isVirtual && !rows.has(list.id))
     .filter(list => (seen.has(list.id) ? false : (seen.add(list.id), true)))
     .sort((a, b) => (a.name || '').localeCompare(b.name || ''))
-}
-
-export interface BoardSwimlane {
-  list: TaskList
-  /** Column id → the row's cards in that column, sorted the list's way (Done: newest completed first). */
-  cells: Record<string, Task[]>
-  total: number
-}
-
-/**
- * Group cards into rows × columns. A card on two row lists shows in both rows.
- * Done is not cut to the row list's "recently completed" window: the board's
- * Done period bounds it (ADEV-191).
- */
-export function buildSwimlanes(
-  rows: TaskList[],
-  tasks: Task[],
-  columns: ProjectBoardColumn[],
-): BoardSwimlane[] {
-  return rows.map(list => {
-    // `tasks` are already the ones the project's filters keep (lib/project-view-filters.ts).
-    const inRow = tasks.filter(task => task.lists?.some(member => member.id === list.id))
-    const manualOrder = Array.isArray(list.manualSortOrder)
-      ? (list.manualSortOrder as unknown[]).filter((id): id is string => typeof id === 'string')
-      : undefined
-    const sorted = sortTasksForList(inRow, list.sortBy || 'auto', manualOrder)
-
-    const cells: Record<string, Task[]> = Object.fromEntries(columns.map(column => [column.id, [] as Task[]]))
-    for (const task of sorted) cells[getTaskProjectColumnId(task, columns)]?.push(task)
-    // Done is newest-completed first whatever the list's sort (lib/board-done-column.ts).
-    for (const column of columns) {
-      if (column.kind === 'done') cells[column.id] = sortDoneColumnTasks(cells[column.id])
-    }
-    return { list, cells, total: sorted.length }
-  })
 }
 
 /** The row header's text colour on a list's colour: whichever of white or near-black reads better. */

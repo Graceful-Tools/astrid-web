@@ -72,9 +72,9 @@ import {
   getProjectBoardColumns,
   type ProjectBoardColumn,
 } from "@/lib/project-status"
+import { buildSwimlanes } from "@/lib/board-presentation"
 import {
   addBoardRow,
-  buildSwimlanes,
   PROJECT_BOARD_LIST_DRAG_TYPE,
   readDraggedListId,
   removeBoardRow,

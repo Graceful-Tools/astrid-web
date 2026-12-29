@@ -25,10 +25,11 @@ import { describe, it, expect } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 
-const src = readFileSync(
-  join(process.cwd(), 'components/project-status-board.tsx'),
-  'utf8',
-)
+const read = (file: string) => readFileSync(join(process.cwd(), file), 'utf8')
+const src = read('components/project-status-board.tsx')
+// The shared renderer and its moves, which the board draws through (ADEV-1477).
+const renderer = read('components/board-columns.tsx')
+const actions = read('hooks/use-board-card-actions.tsx')
 
 describe('the project board has no project layout any more (ADEV-56)', () => {
   it('does not read or pass a display mode', () => {
@@ -50,27 +51,30 @@ describe('the project board has no project layout any more (ADEV-56)', () => {
     // The only route to reassign, reprioritise or complete-with-confirmation.
     // The compact-mode half of this condition went with the layout.
     // The gate is the one every surface asks (ADEV-947); a card says only that it is a card.
-    expect(src).toMatch(/onOpenOptions=\{\s*taskOptionsSheetOpens\(\{ task, currentUserId: currentUser\?\.id, surface: 'boardCard' \}\)/)
+    expect(renderer).toMatch(/onOpenOptions=\{\s*taskOptionsSheetOpens\(\{ task, currentUserId: currentUser\?\.id, surface: "boardCard" \}\)/)
+    expect(src).toMatch(/onOpenOptions=\{openOptions\}/)
   })
 })
 
 describe("the sheet gets the board's own columns (task ffa5bbb5)", () => {
   it('passes the project columns, so custom states appear', () => {
+    expect(actions).toMatch(/boardColumns=\{columns\}/)
     expect(
       src,
       'the sheet\'s columns must come from the board\'s getProjectBoardColumns memo',
-    ).toMatch(/boardColumns=\{columns\}/)
+    ).toMatch(/useBoardCardActions\(\{[^}]*\bcolumns\b/)
   })
 
   it('does NOT fall back to the projectless column set', () => {
     // boardColumnsFor(null) is right for a list row and wrong here: it silently
     // drops every custom state, which is the one thing this wiring exists for.
-    expect(src).not.toMatch(/boardColumnsFor\(\s*null\s*\)/)
+    for (const source of [src, renderer, actions]) expect(source).not.toMatch(/boardColumnsFor\(\s*null\s*\)/)
   })
 
   it('moves through the same function drag-and-drop uses', () => {
     // Two paths interpreting "done" differently is exactly the drift
     // lib/task-status.ts was written to prevent.
-    expect(src).toMatch(/moveTaskToColumn\(task\.id, column, \{ fromSheet: true \}\)/)
+    expect(actions).toMatch(/moveCard\(optionsTask\.id, column, \{ fromSheet: true \}\)/)
+    expect(src).toMatch(/onDropCard=\{moveCard\}/)
   })
 })
