@@ -53,7 +53,7 @@ describe('deps:add accepts registry names only', () => {
   it.each(['left-pad', 'left-pad@1.3.0', '@scope/name@^2', 'next@latest'])('accepts %s', (spec) => {
     expect(specProblem(spec)).toBeNull()
   })
-  it.each(['git+https://github.com/a/b.git', 'https://example.com/x.tgz', 'a/b', './local', 'alias@npm:other@1', 'x@github:a/b', '../x'])(
+  it.each(['git+https://github.com/a/b.git', 'https://example.com/x.tgz', 'a/b', './local','x@github:a/b', '../x'])(
     'refuses %s',
     (spec) => {
       expect(specProblem(spec)).toMatch(/not a registry/)

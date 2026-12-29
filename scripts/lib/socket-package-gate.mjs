@@ -43,34 +43,56 @@ export const UNANALYZED_TYPES = new Set(['pendingScan', 'notFound'])
 const REGISTRY_PREFIX = 'https://registry.npmjs.org/'
 
 /**
- * Registry names only: `name`, `name@1.2.3`, `@scope/name@^1`. A git URL, tarball URL, alias or
- * file path would install code Socket never saw under that name.
+ * Registry packages only: `name`, `name@1.2.3`, `@scope/name@^1`, or an npm alias of one of those,
+ * `alias@npm:name@1.2.3` (ADEV-517, Jon 2026-12-29: Socket checks the real package behind it). A git
+ * URL, tarball URL or file path would install code Socket never saw under that name.
  * @param {string} spec
  * @returns {string | null} why the spec is refused, or null
  */
 export function specProblem(spec) {
-  const match = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*(?:@(.+))?$/.exec(spec)
+  const match = REGISTRY_SPEC.exec(spec)
   if (!match) return `"${spec}" is not a registry package name`
-  const range = match[2]
-  if (range !== undefined && /[:/\s]/.test(range)) return `"${spec}" is not a registry version (no URLs, git refs, aliases or paths)`
+  // An alias is judged by what follows `npm:`, which must itself be a plain registry spec.
+  const target = match[2]?.startsWith('npm:') ? REGISTRY_SPEC.exec(match[2].slice('npm:'.length)) : match
+  if (!target) return `"${spec}" is an alias of something that is not a registry package name`
+  const range = target[2]
+  if (range !== undefined && /[:/\s]/.test(range)) return `"${spec}" is not a registry version (no URLs, git refs, nested aliases or paths)`
   return null
 }
 
+/** `name` or `@scope/name`, then an optional `@version`. */
+const REGISTRY_SPEC = /^(@[a-z0-9~-][a-z0-9._~-]*\/)?[a-z0-9~-][a-z0-9._~-]*(?:@(.+))?$/
+
 /**
  * @typedef {'npm' | 'cargo' | 'maven' | 'nuget'} Ecosystem
- * @typedef {{ name: string, version: string, resolved?: string, ecosystem?: Ecosystem, notRegistry?: string, exempt?: string }} LockedPackage
+ * @typedef {{ name: string, version: string, resolved?: string, ecosystem?: Ecosystem, notRegistry?: string, wrongDownload?: string, exempt?: string }} LockedPackage
  * `ecosystem` defaults to npm. A Maven name is `group:artifact`. `notRegistry` names a source
- * Socket's analysis of the registry version does not cover (someone else's git repo). `exempt`
- * says why a version is not sent to Socket at all (ADEV-355); it passes, and the report lists it.
+ * Socket's analysis of the registry version does not cover (someone else's git repo).
+ * `wrongDownload` is an npm entry's download when it is not the package it names. `exempt` says why a version is not sent to Socket at all (ADEV-355); it passes, and the report lists it.
  */
 
-/** The key a package is compared and matched by: its ecosystem, name and version, lowercased. */
+/**
+ * The key a package is compared and matched by: its ecosystem, name and version, lowercased. A wrong
+ * download is part of the key, so a good entry of the same version never hides it.
+ */
 export function packageKey(pkg) {
-  return `${pkg.ecosystem ?? 'npm'}:${pkg.name}@${pkg.version}`.toLowerCase()
+  return `${pkg.ecosystem ?? 'npm'}:${pkg.name}@${pkg.version}${pkg.wrongDownload ? ` ${pkg.wrongDownload}` : ''}`.toLowerCase()
 }
 
 /**
- * Every installed package in a lockfile (v2/v3 `packages` map), keyed `name@version`.
+ * An npm entry's download when it is not the registry tarball of the name and version Socket is
+ * asked about, else undefined. Only an alias must name its download: npm leaves it out for a package
+ * bundled inside another's tarball.
+ */
+function wrongDownload(name, version, resolved, isAlias) {
+  if (resolved === undefined) return isAlias ? 'none recorded' : undefined
+  const expected = `${REGISTRY_PREFIX}${name}/-/${name.split('/').pop()}-${version}.tgz`
+  return resolved === expected ? undefined : resolved
+}
+
+/**
+ * Every installed package in a lockfile (v2/v3 `packages` map), keyed `name@version`. An alias
+ * records the real package in `name`, so that is what is read, compared and sent to Socket.
  * Workspace members and links are the repo's own code and are skipped.
  * @param {{ packages?: Record<string, { version?: string, resolved?: string, link?: boolean, name?: string }> }} lock
  * @returns {Map<string, LockedPackage>}
@@ -80,8 +102,13 @@ export function lockfilePackages(lock) {
   for (const [path, entry] of Object.entries(lock.packages ?? {})) {
     const at = path.lastIndexOf('node_modules/')
     if (at < 0 || entry.link || !entry.version) continue
-    const name = entry.name ?? path.slice(at + 'node_modules/'.length)
-    found.set(`${name}@${entry.version}`, { name, version: entry.version, resolved: entry.resolved })
+    const installedAs = path.slice(at + 'node_modules/'.length)
+    const name = entry.name ?? installedAs
+    /** @type {LockedPackage} */
+    const pkg = { name, version: entry.version, resolved: entry.resolved }
+    const wrong = wrongDownload(name, entry.version, entry.resolved, name !== installedAs)
+    if (wrong) pkg.wrongDownload = wrong
+    found.set(`${name}@${entry.version}${wrong ? ` ${wrong}` : ''}`, pkg)
   }
   return found
 }
@@ -260,6 +287,8 @@ export function judge(requested, lines) {
     const foreign = pkg.notRegistry ?? (pkg.resolved !== undefined && !pkg.resolved.startsWith(REGISTRY_PREFIX) ? pkg.resolved : undefined)
     if (foreign !== undefined) {
       reasons.push(`not from the ${ecosystem} registry (${foreign.split('#')[0].slice(0, 80)}), so Socket's analysis does not cover it`)
+    } else if (pkg.wrongDownload) {
+      reasons.push(`the lockfile's download is not this package (${pkg.wrongDownload.slice(0, 120)}), so Socket's analysis does not cover it`)
     }
     const error = errors.get(key)
     const artifact = artifacts.get(key)
