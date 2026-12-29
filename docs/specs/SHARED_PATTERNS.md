@@ -162,6 +162,19 @@ same change that adds the mount.** A change to the pattern attaches a screenshot
 | Board column (list board and project board) | `components/board-column-quick-add.tsx` | in the column | in the column | in the column |
 | Task details | none: subtasks use their own row | — | — | — |
 
+### Board columns (renderer: `components/board-columns.tsx`)
+
+`lib/board-presentation.ts` decides each column's cards and their order (Done period, attention
+first), and `hooks/use-board-card-actions.tsx` moves a card and opens its options. Fix a board there.
+The layouts move over one PR at a time (ADEV-1477); `e2e/surface-board-behaviour.spec.ts` holds all
+three to one behaviour on a desktop, an iPad and a phone.
+
+| Layout | Drawn by | Uses the one renderer |
+|---|---|---|
+| A list's board | `components/project-status-board.tsx` | yes |
+| Project board, flat | `components/projects/ProjectBoard.tsx` | not yet |
+| Project board, a row per list | `components/projects/ProjectBoard.tsx` | not yet |
+
 ### Sort & Filters (rows: `components/list-settings/SortAndFilterRows`)
 
 | Surface | Drawn by | Phone | iPad | Desktop |
