@@ -66,7 +66,9 @@ exists.
 ### 3. Who picks the key
 
 The key is still derived from the project name, as today (`deriveProjectKey`). Collisions
-get a digit, so "Astrid Windows To-do" became `AWTD2`. A project owner may **set the key
+get a digit, so "Astrid Windows To-do" became `AWTD2`. A prefix that existing ids already
+use counts as taken even when no project holds it, and a derived key is saved only while the
+project has none, so tasks created at once all share it (ADEV-1495). A project owner may **set the key
 when the project is created**, before any task is minted. Changing it afterwards is a rename
 (W4, AWTD-1024): the tasks become `NEW-N`, and the old key stays behind as an alias.
 
