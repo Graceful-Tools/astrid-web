@@ -278,7 +278,9 @@ Test results and traces are uploaded as artifacts and retained for 30 days.
 2. Add it to a project in `playwright.config.ts` (signed in: `AUTHENTICATED_UI_SPECS`)
 3. Seed with `./utils/v1-seed`, navigate with `gotoWithRetry`
 4. After each UI action, assert the server state with `expect.poll` on `/api/v1/...`
-5. No `waitForTimeout`, no `networkidle` (SSE never idles), no `if (await x.isVisible())` early returns
+5. No `waitForTimeout`, no `networkidle` (SSE never idles), no `if (await x.isVisible())` early returns.
+   Before measuring something that slides or scrolls, use `settled(locator)` or `scrollSettled(locator)`
+   from `./utils/settled` (`tests/rules/e2e-fixed-waits-ratchet.test.ts` caps the fixed waits)
 
 Example:
 

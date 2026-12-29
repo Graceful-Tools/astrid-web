@@ -12,6 +12,7 @@
 import { test, expect, devices } from '@playwright/test'
 import type { APIRequestContext, Locator } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
+import { detailSettled } from './utils/v1-seed'
 
 test.use({ ...devices['Pixel 5'] })
 
@@ -55,7 +56,7 @@ test.describe('Long unbroken strings wrap in the task detail (AWTD2-176)', () =>
     await page.getByText(title).first().tap()
     const textBubble = page.locator('.chat-bubble').filter({ hasText: 'Look:' }).first()
     await expect(textBubble).toBeVisible()
-    await page.waitForTimeout(500) // the panel's slide-in
+    await detailSettled(page) // the panel's slide-in
 
     const comment = await widths(textBubble.locator('.prose'))
     expect(comment.scroll, 'comment text fits its bubble').toBeLessThanOrEqual(comment.client + 1)

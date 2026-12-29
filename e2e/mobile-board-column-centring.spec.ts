@@ -22,6 +22,7 @@
 import { test, expect, devices } from '@playwright/test'
 import type { APIRequestContext } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
+import { scrollSettled } from './utils/settled'
 
 // 402×874 is the device in the screenshot, not the 390 of the iPhone 12 profile
 // the other mobile specs use. The first investigation measured 390 and found
@@ -96,7 +97,7 @@ test.describe('Mobile board — columns rest where snap-start puts them (AWTD-13
       await board.evaluate((scroller, left) => {
         scroller.scrollLeft = left
       }, offset)
-      await page.waitForTimeout(400)
+      await scrollSettled(board)
 
       const restingEdges = await board.evaluate(scroller =>
         [...scroller.querySelectorAll<HTMLElement>('[data-column-index]')].map(column =>
