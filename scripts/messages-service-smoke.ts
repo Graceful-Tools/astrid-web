@@ -70,7 +70,7 @@ const stack: StackControl = {
   async startExample(settings) {
     const example = spawn(process.execPath, ['deploy/messages-agent/src/index.ts'], {
       stdio: 'inherit',
-      env: { NODE_ENV: 'production', PATH: process.env.PATH, APP_URL: base, ...settings },
+      env: { NODE_ENV: 'production', APP_URL: base, ...settings },
     })
     return { stop: () => end(example) }
   },
