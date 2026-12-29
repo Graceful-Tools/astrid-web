@@ -9,7 +9,9 @@ import {
   documentedTag,
   failures,
   manifestUrl,
+  releaseVersions,
   tagsToCheck,
+  upgradeStartTag,
 } from '../../scripts/lib/image-tag-published'
 
 // LF-normalised: a Windows checkout with core.autocrlf has CRLF files, and the
@@ -35,6 +37,36 @@ describe('ADEV-126 image-tag-published helpers', () => {
     expect(out).toHaveLength(1)
     expect(out[0]).toContain('1.4.0-migrator')
     expect(failures([{ tag: 'x', status: 0 }])[0]).toContain('no response')
+  })
+})
+
+describe('ADEV-1456 the release an upgrade starts from', () => {
+  const remote = ['v1.3.0', 'v1.10.0', 'v1.9.0', 'v1.11.0-rc.1', 'v1.12.0']
+    .map(tag => `abc123\trefs/tags/${tag}`)
+    .join('\n')
+  const registry = (...published: string[]) => async (tag: string) =>
+    published.flatMap(tagsToCheck).includes(tag) ? 200 : 404
+
+  it('orders releases by version and leaves pre-releases out', () => {
+    expect(releaseVersions(remote)).toEqual(['1.12.0', '1.10.0', '1.9.0', '1.3.0'])
+  })
+
+  it('is the documented tag when that is published', async () => {
+    expect(await upgradeStartTag('1.9.0', () => remote, registry('1.9.0', '1.10.0'))).toBe('1.9.0')
+  })
+
+  it('is the newest published release when the documented tag is not cut yet', async () => {
+    expect(await upgradeStartTag('1.13.0', () => remote, registry('1.3.0', '1.9.0', '1.10.0'))).toBe('1.10.0')
+  })
+
+  it('skips a release whose migrator is missing', async () => {
+    const statusOf = async (tag: string) => (tag === '1.12.0' ? 200 : registry('1.10.0')(tag))
+    expect(await upgradeStartTag('1.13.0', () => remote, statusOf)).toBe('1.10.0')
+  })
+
+  it('fails when GHCR answers neither 200 nor 404, and when nothing is published', async () => {
+    await expect(upgradeStartTag('1.13.0', () => remote, async () => 503)).rejects.toThrow('503')
+    await expect(upgradeStartTag('1.13.0', () => remote, registry())).rejects.toThrow('1.13.0')
   })
 })
 
