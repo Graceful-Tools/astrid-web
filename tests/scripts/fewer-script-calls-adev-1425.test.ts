@@ -4,7 +4,7 @@
  * itself instead of calling itself `node`.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs'
+import { mkdtempSync, rmSync, writeFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
 import { CommentCache, jobCommentCacheFile } from '../../scripts/lib/comment-cache'
@@ -67,7 +67,10 @@ describe('ADEV-1425: comments are read again only when the stamp changed', () =>
     expect(await second.read({ id: 'a', commentStamp: '1:10' }, load)).toEqual(['a'])
     expect(load).not.toHaveBeenCalled()
     second.save()
-    expect(Object.keys(JSON.parse(readFileSync(file, 'utf8')))).toEqual(['a'])
+
+    const third = new CommentCache(file)
+    expect(await third.read({ id: 'a', commentStamp: '1:10' }, load)).toEqual(['a'])
+    expect(await third.read({ id: 'gone', commentStamp: '1:10' }, load)).toEqual(['fresh'])
   })
 
   it('ADEV-1425: a damaged file is an empty cache', async () => {
