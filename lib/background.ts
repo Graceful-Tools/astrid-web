@@ -43,3 +43,20 @@ export function runAfterResponse(label: string, work: () => Promise<unknown>): v
     void run()
   }
 }
+
+/**
+ * Keep the function alive until work that has ALREADY started settles.
+ *
+ * For a send that must go out now but that its caller may not await (ADEV-1489):
+ * runAfterResponse would hold it back until the response is sent. The platform
+ * gets the in-flight promise itself; whoever awaits `started` still sees its
+ * result and its failure.
+ */
+export function keepAliveUntilSettled(started: Promise<unknown>): void {
+  try {
+    after(started.then(() => {}, () => {}))
+  } catch {
+    // Outside a request scope there is no response to outlive; the work is
+    // already running.
+  }
+}
