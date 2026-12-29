@@ -135,7 +135,10 @@ export function createService(
       .map(m => ({ from: m.author?.name ?? 'Someone', byAssistant: m.author?.isAIAgent === true, text: m.content }))
   }
 
-  /** True once the reply is posted. A retry by the same claim posts nothing twice. */
+  /**
+   * True once the reply is posted. A retry by the same claim posts nothing twice. One that does
+   * not get through gives the message back, so it does not wait for the claim to run out.
+   */
   async function post(messageId: string, claimToken: string, content: string): Promise<boolean> {
     for (let attempt = 0; attempt < 5; attempt++) {
       const reply = await act(messageId, { action: 'reply', claimToken, content }).catch(() => null)
@@ -144,9 +147,11 @@ export function createService(
         log('warn', 'reply-refused', { messageId, status: reply.status })
         return false
       }
-      await new Promise(resolve => setTimeout(resolve, 1000 * 2 ** attempt))
+      if (stopping.signal.aborted) break
+      await pause(2 ** attempt)
     }
     log('warn', 'reply-not-delivered', { messageId })
+    await act(messageId, { action: 'release', claimToken })
     return false
   }
 

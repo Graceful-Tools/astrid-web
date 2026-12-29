@@ -24,7 +24,7 @@ describe("phone web is drawn at the iPhone app's sizes (ADEV-1180)", () => {
     expect(quickAdd).toContain("bottom: 'max(env(safe-area-inset-bottom, 0px), var(--keyboard-inset, 0px))'")
   })
 
-  // At exactly 50% a row's edge showed beside the bar on a 2.75x phone (surface-matrix's add bar test).
+  // At exactly 50% a row's edge showed beside the bar on a 2.75x phone (surface-add-task's add bar test).
   it("starts the cover behind the add bar above the bar's middle", () => {
     expect(rule(".quick-add-dock::before")).toContain("top: calc(50% - var(--astrid-space-2));")
   })
@@ -38,7 +38,7 @@ describe("phone web is drawn at the iPhone app's sizes (ADEV-1180)", () => {
     expect(rule(".quick-add-field:placeholder-shown")).toContain("white-space: nowrap;")
   })
 
-  // The empty list's tail is measured in a browser: e2e/surface-matrix.spec.ts (ADEV-1360).
+  // The empty list's tail is measured in a browser: e2e/surface-loading.spec.ts (ADEV-1360).
 
   it("reads the row's and the bubble's touch sizes from the tokens", () => {
     expect(touch).toContain("--row-title-leading: 1.2;")

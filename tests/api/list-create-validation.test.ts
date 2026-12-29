@@ -24,7 +24,7 @@ vi.mock('@/lib/prisma', () => ({
     taskList: { create: vi.fn(), findMany: vi.fn(), update: vi.fn() },
     task: { findMany: vi.fn() },
     listMember: { create: vi.fn(), createMany: vi.fn() },
-    listInvite: { create: vi.fn() },
+    invitation: { create: vi.fn() },
     user: {
       create: vi.fn(),
       createMany: vi.fn(),
@@ -189,7 +189,6 @@ describe('legacy POST /api/lists batches list creation members', () => {
       return null
     }) as never)
     mockPrisma.listMember.create.mockResolvedValue(row({ id: 'membership' }))
-    mockPrisma.listInvite.create.mockResolvedValue(row({ id: 'invite' }))
 
     const res = await legacyPOST(legacyReq({
       name: 'Work',
@@ -217,15 +216,10 @@ describe('legacy POST /api/lists batches list creation members', () => {
     })
   })
 
-  it('creates missing email users in one race-safe batch and deduplicates invitations', async () => {
-    mockPrisma.user.findMany
-      .mockResolvedValueOnce(rows([])) // somebody else's agents among them (ADEV-1378)
-      .mockResolvedValueOnce(rows([]))
-      .mockResolvedValueOnce(rows([
-        { id: 'new-user', email: 'new@example.com' },
-      ]))
-    mockPrisma.user.createMany.mockResolvedValue(row({ count: 1 }))
-    mockPrisma.listInvite.create.mockResolvedValue(row({ id: 'invite' }))
+  // It used to make an account for the address, and mail a link that nothing accepts (ADEV-1488).
+  it('invites an address with no account once, without making an account for it', async () => {
+    mockPrisma.user.findMany.mockResolvedValue(rows([]))
+    mockPrisma.invitation.create.mockResolvedValue(row({ id: 'invite', token: 'inv_1' }))
 
     const res = await legacyPOST(legacyReq({
       name: 'Work',
@@ -234,16 +228,13 @@ describe('legacy POST /api/lists batches list creation members', () => {
     }))
 
     expect(res.status).toBe(200)
-    expect(mockPrisma.user.createMany).toHaveBeenCalledWith({
-      data: [{ email: 'new@example.com', name: null }],
-      skipDuplicates: true,
+    expect(mockPrisma.user.createMany).not.toHaveBeenCalled()
+    expect(mockPrisma.invitation.create).toHaveBeenCalledTimes(1)
+    expect(mockPrisma.invitation.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({ email: 'new@example.com', listId: 'list-1', type: 'LIST_SHARING' }),
     })
-    expect(mockPrisma.user.findMany).toHaveBeenCalledTimes(3)
-    expect(mockPrisma.listInvite.create).toHaveBeenCalledTimes(1)
     expect(mockPrisma.listMember.createMany).toHaveBeenCalledWith({
-      data: expect.arrayContaining([
-        { listId: 'list-1', userId: 'new-user', role: 'member' },
-      ]),
+      data: [{ listId: 'list-1', userId: USER, role: 'admin' }],
       skipDuplicates: true,
     })
   })

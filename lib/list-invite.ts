@@ -70,6 +70,54 @@ export function generateInvitationToken(): string {
   return `${INVITE_TOKEN_PREFIX}${randomBytes(INVITE_TOKEN_BYTES).toString('hex')}`
 }
 
+/**
+ * Write the invitation the emailed link accepts, then send it. The caller has decided that
+ * `inviter` may invite `email` with this role, and has applied the rate limit.
+ */
+export async function createListInvitation(args: {
+  list: { id: string; name: string }
+  inviter: { id: string; email?: string | null; name?: string | null }
+  email: string
+  role: 'admin' | 'member'
+  message?: string
+  receiverId?: string
+}) {
+  const { list, inviter, email, role, message, receiverId } = args
+
+  const invitation = await prisma.invitation.create({
+    data: {
+      email,
+      token: generateInvitationToken(),
+      type: 'LIST_SHARING',
+      listId: list.id,
+      role,
+      message,
+      senderId: inviter.id,
+      receiverId,
+      expiresAt: new Date(Date.now() + INVITE_TTL_MS),
+    },
+  })
+
+  // Best-effort: the invitation row is what makes the link work, so a mail
+  // outage must not fail the request or leave the caller thinking nothing
+  // happened. They can resend.
+  try {
+    await sendListInvitationEmail({
+      to: email,
+      inviterName: inviter.name || inviter.email || 'Someone',
+      listName: list.name,
+      // "manager" reads better than "admin" to someone being invited.
+      role: role === 'admin' ? 'manager' : 'member',
+      invitationUrl: `${process.env.NEXTAUTH_URL}/invite/${invitation.token}`,
+      message,
+    })
+  } catch (emailError) {
+    log.error({ err: emailError }, 'Failed to send invitation email')
+  }
+
+  return invitation
+}
+
 export async function inviteToList(args: {
   listId: string
   inviter: InviterIdentity
@@ -152,36 +200,14 @@ export async function inviteToList(args: {
     return { ok: false, status: 400, error: 'Invitation already pending for this user' }
   }
 
-  const invitation = await prisma.invitation.create({
-    data: {
-      email,
-      token: generateInvitationToken(),
-      type: 'LIST_SHARING',
-      listId,
-      role,
-      message,
-      senderId: inviter.id,
-      receiverId: existingUser?.id,
-      expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-    },
+  const invitation = await createListInvitation({
+    list: { id: listId, name: list.name },
+    inviter,
+    email,
+    role,
+    message,
+    receiverId: existingUser?.id,
   })
-
-  // Best-effort: the invitation row is what makes the link work, so a mail
-  // outage must not fail the request or leave the caller thinking nothing
-  // happened. They can resend.
-  try {
-    await sendListInvitationEmail({
-      to: email,
-      inviterName: inviter.name || inviter.email || 'Someone',
-      listName: list.name,
-      // "manager" reads better than "admin" to someone being invited.
-      role: role === 'admin' ? 'manager' : 'member',
-      invitationUrl: `${process.env.NEXTAUTH_URL}/invite/${invitation.token}`,
-      message,
-    })
-  } catch (emailError) {
-    log.error({ err: emailError }, 'Failed to send invitation email')
-  }
 
   return {
     ok: true,
