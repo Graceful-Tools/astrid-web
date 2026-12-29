@@ -79,7 +79,7 @@ describe('ADEV-1445: an edit that adds a condition moves a board task to Waiting
   })
 
   it('a past or cleared date, and the date it already had, move nothing', async () => {
-    const past = new Date('2026-11-01T00:00:00.000Z')
+    const past = new Date(NOW.getTime() - 60_000)
     expect(await update({ ...onBoard, data: { dueDateTime: past } })).toMatchObject({ data: {}, transition: 'none' })
     const dated = { ...ready, dueDateTime: FUTURE }
     expect(await update({ ...onBoard, existingTask: dated, data: { dueDateTime: null } })).toMatchObject({ data: {}, transition: 'none' })
