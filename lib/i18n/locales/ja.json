@@ -2174,6 +2174,7 @@
       "auto": "自動",
       "priority": "優先度",
       "date": "日付",
+      "createdDate": "作成日",
       "who": "担当者",
       "completed": "完了を先に",
       "incomplete": "やることを先に",
@@ -2333,6 +2334,7 @@
       "repeatingFilter": "繰り返しフィルター",
       "listFilter": "リストフィルター",
       "alsoInList": "{name} にも含まれる",
+      "alsoInUnavailable": "表示できないリストにも含まれる",
       "favorite": "お気に入り"
     },
     "fixed": {

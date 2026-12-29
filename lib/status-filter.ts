@@ -10,12 +10,27 @@
  * Pure, so the rule is pinned by tests and shared by the list view and the board.
  */
 
-import { taskColumnId, type TaskLike } from '@/lib/task-status'
+import { VIRTUAL_DONE_COLUMN_ID, VIRTUAL_INBOX_COLUMN_ID } from '@/lib/board-core-hook'
+import { DONE_COLUMN_ID, INBOX_COLUMN_ID, taskColumnId, type TaskLike } from '@/lib/task-status'
+
+/**
+ * The project board's ids for Inbox and Done. Web saved these until ADEV-1450, and no matcher knows
+ * them, so hiding either column hid nothing. A saved one reads as the column the person picked.
+ */
+const SAVED_BOARD_IDS: Record<string, string> = {
+  [VIRTUAL_INBOX_COLUMN_ID]: INBOX_COLUMN_ID,
+  [VIRTUAL_DONE_COLUMN_ID]: DONE_COLUMN_ID,
+}
 
 /** The column ids a stored preference hides. Tolerant: anything unreadable hides nothing. */
 export function parseHiddenStatuses(value: string | null | undefined): string[] {
   if (typeof value !== 'string') return []
-  return [...new Set(value.split(',').map(id => id.trim()).filter(Boolean))]
+  return [...new Set(value.split(',').map(id => id.trim()).filter(Boolean).map(id => SAVED_BOARD_IDS[id] ?? id))]
+}
+
+/** A stored preference under the ids every matcher reads, astrid-core's included. */
+export function readableHiddenStatuses(value: string | null | undefined): string | null {
+  return formatHiddenStatuses(parseHiddenStatuses(value))
 }
 
 /** The preference to store for a set of hidden column ids; `null` clears it. */

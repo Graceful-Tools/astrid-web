@@ -859,6 +859,374 @@
       "answer": {
         "ok": true,
         "value": {
+          "assignee": "keep",
+          "statusRole": "waiting",
+          "transition": "enter"
+        }
+      },
+      "name": "edit/a-future-date-moves-ready-to-waiting-keeping-the-assignee",
+      "request": {
+        "blockers": [],
+        "change": {
+          "dueDateTime": "2026-11-20T09:00:00.000Z",
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t",
+          "statusRole": "ready"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "waiting",
+          "transition": "enter"
+        }
+      },
+      "name": "edit/a-future-date-moves-inbox-to-waiting-keeping-the-assignee",
+      "request": {
+        "blockers": [],
+        "change": {
+          "dueDateTime": "2026-11-20T09:00:00.000Z",
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "waiting",
+          "transition": "enter"
+        }
+      },
+      "name": "edit/an-open-blocker-moves-inbox-to-waiting-keeping-the-assignee",
+      "request": {
+        "blockers": [],
+        "change": {
+          "addBlockers": [
+            {
+              "completed": false,
+              "id": "b1"
+            }
+          ],
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "clear",
+          "statusRole": "waiting",
+          "transition": "enter"
+        }
+      },
+      "name": "edit/an-open-blocker-moves-ready-to-waiting-unassigned",
+      "request": {
+        "blockers": [],
+        "change": {
+          "addBlockers": [
+            {
+              "completed": false,
+              "id": "b1"
+            }
+          ],
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "agent",
+          "id": "t",
+          "statusRole": "ready"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "waiting",
+          "transition": "enter"
+        }
+      },
+      "name": "edit/a-date-and-a-blocker-together-keep-the-assignee",
+      "request": {
+        "blockers": [],
+        "change": {
+          "addBlockers": [
+            {
+              "completed": false,
+              "id": "b1"
+            }
+          ],
+          "dueDateTime": "2026-11-20T09:00:00.000Z",
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t",
+          "statusRole": "ready"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": null,
+          "transition": "none"
+        }
+      },
+      "name": "edit/a-complete-blocker-moves-nothing",
+      "request": {
+        "blockers": [],
+        "change": {
+          "addBlockers": [
+            {
+              "completed": true,
+              "id": "b1"
+            }
+          ],
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "ready",
+          "transition": "none"
+        }
+      },
+      "name": "edit/a-date-exactly-now-moves-nothing",
+      "request": {
+        "blockers": [],
+        "change": {
+          "dueDateTime": "2026-11-12T12:00:00.000Z",
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t",
+          "statusRole": "ready"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "ready",
+          "transition": "none"
+        }
+      },
+      "name": "edit/the-date-it-already-had-moves-nothing",
+      "request": {
+        "blockers": [],
+        "change": {
+          "dueDateTime": "2026-11-20T09:00:00.000Z",
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "dueDateTime": "2026-11-20T09:00:00.000Z",
+          "id": "t",
+          "statusRole": "ready"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "ready",
+          "transition": "none"
+        }
+      },
+      "name": "edit/a-blocker-it-already-had-moves-nothing",
+      "request": {
+        "blockers": [
+          {
+            "completed": false,
+            "id": "b1"
+          }
+        ],
+        "change": {
+          "addBlockers": [
+            {
+              "completed": false,
+              "id": "b1"
+            }
+          ],
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "id": "t",
+          "statusRole": "ready"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "doing",
+          "transition": "none"
+        }
+      },
+      "name": "edit/a-future-date-leaves-doing-alone",
+      "request": {
+        "blockers": [],
+        "change": {
+          "dueDateTime": "2026-11-20T09:00:00.000Z",
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t",
+          "statusRole": "doing"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "custom-review",
+          "transition": "none"
+        }
+      },
+      "name": "edit/a-custom-column-stays-put",
+      "request": {
+        "blockers": [],
+        "change": {
+          "addBlockers": [
+            {
+              "completed": false,
+              "id": "b1"
+            }
+          ],
+          "onBoard": true
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t",
+          "statusRole": "custom-review"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": "ready",
+          "transition": "none"
+        }
+      },
+      "name": "edit/a-lane-named-in-the-write-wins",
+      "request": {
+        "blockers": [],
+        "change": {
+          "dueDateTime": "2026-11-20T09:00:00.000Z",
+          "onBoard": true,
+          "statusRole": "ready"
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "assignee": "keep",
+          "statusRole": null,
+          "transition": "none"
+        }
+      },
+      "name": "edit/off-a-board-a-future-date-moves-nothing",
+      "request": {
+        "blockers": [],
+        "change": {
+          "dueDateTime": "2026-11-20T09:00:00.000Z"
+        },
+        "kind": "waitingWrite",
+        "now": "2026-11-12T12:00:00.000Z",
+        "task": {
+          "assigneeId": "jon",
+          "id": "t"
+        }
+      },
+      "rule": "R10"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
           "action": "wakeToReady"
         }
       },

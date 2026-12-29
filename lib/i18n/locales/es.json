@@ -2174,6 +2174,7 @@
       "auto": "Automático",
       "priority": "Prioridad",
       "date": "Fecha",
+      "createdDate": "Fecha de creación",
       "who": "Quién",
       "completed": "Hechas primero",
       "incomplete": "Por hacer primero",
@@ -2333,6 +2334,7 @@
       "repeatingFilter": "Filtro de repetición",
       "listFilter": "Filtro de lista",
       "alsoInList": "También en {name}",
+      "alsoInUnavailable": "También en una lista que no puedes ver",
       "favorite": "Favorita"
     },
     "fixed": {

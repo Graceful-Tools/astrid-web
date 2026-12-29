@@ -7,6 +7,7 @@
  * this file imports no door). Until then `askProjectView` answers null and the board stays the
  * lane board it has always been; a list view waits for the door.
  */
+import { readableHiddenStatuses } from '@/lib/status-filter'
 import { noSavedFilters, VIEW_FILTER_KEYS, VIEW_NO_FILTER, type ViewFilterKey } from '@/lib/view-filters'
 import type { Task, TaskList } from '@/types/task'
 
@@ -78,7 +79,8 @@ export function subscribeProjectViewCore(listener: () => void): () => void {
   }
 }
 
-function ask(request: Record<string, unknown>): unknown {
+/** One question to the door; null while it is not there or cannot answer. Sort & Filters asks here too. */
+export function askViewCore(request: Record<string, unknown>): unknown {
   if (!door) return null
   try {
     const reply = JSON.parse(door(JSON.stringify(request))) as { ok?: boolean; value?: unknown }
@@ -104,7 +106,7 @@ export interface ProjectViewInput {
 /** The view as core draws it, or null while the door cannot answer. */
 export function askProjectView(input: ProjectViewInput): ProjectViewAnswer | null {
   const now = input.now ?? new Date()
-  const answer = ask({
+  const answer = askViewCore({
     kind: 'projectView',
     projectId: input.projectId,
     // null when nothing is saved: the default order is core's (ADEV-1279).
@@ -117,6 +119,7 @@ export function askProjectView(input: ProjectViewInput): ProjectViewAnswer | nul
       name: '',
       sortBy: input.saved.sortBy,
       ...Object.fromEntries(VIEW_FILTER_KEYS.map(key => [key, input.saved[key]])),
+      filterHiddenStatuses: readableHiddenStatuses(input.saved.filterHiddenStatuses),
     },
     viewMode: input.saved.viewMode,
     defaultListId: input.saved.defaultListId,
@@ -177,7 +180,7 @@ export function askNewTask(input: {
   filterInLists?: string | null
   defaultListId?: string | null
 }): ProjectNewTask | null {
-  const answer = ask({
+  const answer = askViewCore({
     kind: 'projectViewNewTask',
     projectId: input.projectId,
     savedListIds: input.savedListIds,

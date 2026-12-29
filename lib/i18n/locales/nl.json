@@ -2174,6 +2174,7 @@
       "auto": "Automatisch",
       "priority": "Prioriteit",
       "date": "Datum",
+      "createdDate": "Aanmaakdatum",
       "who": "Wie",
       "completed": "Klaar eerst",
       "incomplete": "Te doen eerst",
@@ -2333,6 +2334,7 @@
       "repeatingFilter": "Herhalingsfilter",
       "listFilter": "Lijstfilter",
       "alsoInList": "Ook in {name}",
+      "alsoInUnavailable": "Ook in een lijst die je niet kunt zien",
       "favorite": "Favoriet"
     },
     "fixed": {

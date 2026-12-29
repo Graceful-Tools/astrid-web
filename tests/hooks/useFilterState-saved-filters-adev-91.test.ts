@@ -25,6 +25,13 @@ describe('useFilterState saved filters (ADEV-91)', () => {
     expect(result.current.filters.dueDate).toBe('today')
   })
 
+  it('sorts by the created date core offers, rather than reading it as Auto (ADEV-1450)', () => {
+    const { result } = renderHook(() =>
+      useFilterState({ selectedListId: 'l1', currentList: list({ sortBy: 'createdAt' }) }),
+    )
+    expect(result.current.filters.sortBy).toBe('createdAt')
+  })
+
   it('reads "all" and retired windows', () => {
     const { result } = renderHook(() =>
       useFilterState({

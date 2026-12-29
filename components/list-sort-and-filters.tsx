@@ -61,9 +61,9 @@ function valuesOf(list: TaskList): SortAndFilterValues {
   }
 }
 
-/** The rows' values as the list saves them: hiding no board state is null, not "". */
+/** The rows' values as the list saves them: a multi-select hiding nothing is null, not "". */
 const asSaved = (patch: Partial<SortAndFilterValues>) =>
-  patch.filterHiddenStatuses === "" ? { ...patch, filterHiddenStatuses: null } : patch
+  Object.fromEntries(Object.entries(patch).map(([key, value]) => [key, value === "" ? null : value]))
 
 const CLEARED: SortAndFilterValues = { sortBy: "auto", ...VIEW_NO_FILTER }
 

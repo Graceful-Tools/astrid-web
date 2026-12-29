@@ -1,10 +1,10 @@
 /**
  * The filters of Sort & Filters, once, for a list and for a project (ADEV-1443).
  *
- * The rows, Clear all, the funnel's dot and both saved views (a person's view of a list and of a
- * project) all read this, so a filter added here is on both. It also needs a column of the same name
- * on `UserListViewPreference` and `ProjectBoardView`, and a row in `SortAndFilterRows`;
- * tests/rules/view-filters-parity-adev-1443.test.ts fails until it has the columns.
+ * Clear all, the funnel's dot and both saved views (a person's view of a list and of a project) all
+ * read this. The rows themselves are astrid-core's (ADEV-1450). A filter core adds needs its name
+ * here and a column of that name on `UserListViewPreference` and `ProjectBoardView`;
+ * tests/rules/view-filters-parity-adev-1443.test.ts fails until it has them.
  *
  * A list's GitHub field filter (`filterProjectField`) is not here: astrid-core does not know it, so
  * a project would be narrowed on the web and not in the apps.

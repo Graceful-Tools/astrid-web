@@ -421,6 +421,8 @@ test.describe('a project\'s Sort & Filters', () => {
       await picker.scrollIntoViewIfNeeded()
       await expect(picker).toBeInViewport({ ratio: 1 })
     }
+    await page.getByTestId('project-sort-by-row').scrollIntoViewIfNeeded()
+    await page.screenshot({ path: testInfo.outputPath('project-sort-and-filters-open.png'), animations: 'disabled' })
     const saved = page.waitForResponse(response => response.url().includes('/board-rows') && response.request().method() === 'PUT')
     await page.getByTestId('project-priority-filter-row').getByRole('combobox').click()
     await page.getByRole('option', { name: /highest/i }).click()
