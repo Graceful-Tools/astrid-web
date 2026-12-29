@@ -109,6 +109,12 @@ export function MessagesRunner({ children }: { children: ReactNode }) {
   )
 }
 
+/** What a person types stays in one piece: a line may otherwise break between an option's two hyphens. */
+function TextWithCode({ text }: { text: string }) {
+  return text.split(/(--model [\w.-]+|gh auth login)/).map((part, i) =>
+    i % 2 ? <code key={i} className="whitespace-nowrap font-mono">{part}</code> : part)
+}
+
 function OwnComputerSetup({ agent }: { agent: ChatHarnessName }) {
   const { t } = useTranslations()
   const [computer, setComputer] = useState<ChatComputerStatus['computer'] | null>(null)
@@ -140,7 +146,12 @@ function OwnComputerSetup({ agent }: { agent: ChatHarnessName }) {
   return (
     <div className="space-y-3">
       <ol className="list-decimal space-y-3 pl-5 text-sm theme-text-primary" data-testid="messages-computer-steps">
-        <li>{t('chat.computer.installAgent', { agent: AGENTS[agent].program })}</li>
+        <li>
+          {/* The helper signs in to Copilot through GitHub's command line (ADEV-1435). */}
+          {agent === 'copilot'
+            ? <TextWithCode text={t('chat.computer.installCopilot')} />
+            : t('chat.computer.installAgent', { agent: AGENTS[agent].program })}
+        </li>
         <li className="space-y-2">
           <span className="block">{t('chat.computer.stepRun')}</span>
           <AgentCredentialsCard preset="ownComputer" agent={AGENT_MAILBOXES.claude} />
@@ -148,9 +159,7 @@ function OwnComputerSetup({ agent }: { agent: ChatHarnessName }) {
           {/* The note names Claude's models; Copilot chooses its own. */}
           {agent === 'claude' && (
             <p className="text-xs theme-text-muted">
-              {/* The option stays in one piece: a line may otherwise break between its two hyphens. */}
-              {t('chat.computer.modelNote').split(/(--model [\w.-]+)/).map((part, i) =>
-                i % 2 ? <code key={i} className="whitespace-nowrap font-mono">{part}</code> : part)}
+              <TextWithCode text={t('chat.computer.modelNote')} />
             </p>
           )}
         </li>

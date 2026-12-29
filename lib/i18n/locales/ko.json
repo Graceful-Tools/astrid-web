@@ -2959,6 +2959,7 @@
       "whichAgent": "사용할 에이전트",
       "agentNote": "답변이 더 오래 걸리며 컴퓨터가 켜져 있을 때만 옵니다. 내 {agent} 요금제를 사용합니다.",
       "installAgent": "컴퓨터에 {agent}을(를) 설치하고 내 요금제로 로그인하세요.",
+      "installCopilot": "컴퓨터에 GitHub 명령줄 도구(gh)를 설치하세요. 그런 다음 gh auth login 명령을 실행하고 Copilot을 사용할 수 있는 계정으로 로그인하세요.",
       "stepRun": "자격 증명을 만든 다음 그 컴퓨터에서 이 명령을 실행하고, 요청하면 붙여넣으세요.",
       "modelNote": "Claude Opus를 사용합니다. 다른 모델을 사용하려면 명령 끝에 --model sonnet 옵션을 추가하세요.",
       "stepTest": "컴퓨터가 연결되었는지 확인하세요.",

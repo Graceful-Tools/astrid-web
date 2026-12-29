@@ -2959,6 +2959,7 @@
       "whichAgent": "使用哪個代理",
       "agentNote": "回覆需要較長時間，且僅在你的電腦開機時可用。使用你自己的 {agent} 訂閱。",
       "installAgent": "在你的電腦上安裝 {agent}，並用你自己的訂閱登入。",
+      "installCopilot": "在你的電腦上安裝 GitHub 命令列工具 (gh)。然後執行 gh auth login，並用擁有 Copilot 的帳號登入。",
       "stepRun": "建立憑證，然後在那台電腦上執行此指令，並在提示時貼上。",
       "modelNote": "使用 Claude Opus。若要使用其他模型，請在指令結尾加上 --model sonnet。",
       "stepTest": "檢查你的電腦是否已連線。",

@@ -95,13 +95,28 @@ describe("the choice on Astrid's row", () => {
     fireEvent.click(agents[1])
 
     expect(agents[1]).toBeChecked()
-    expect(row).toHaveTextContent('install GitHub Copilot and sign in')
     expect(row).toHaveTextContent('Uses your own GitHub Copilot plan.')
     expect(screen.getByText(/astrid-agent chat --install --harness copilot$/)).toBeInTheDocument()
     // The model note is about Claude's models; nothing else names Claude either.
     expect(screen.getByTestId('messages-computer-steps')).not.toHaveTextContent(/Claude|--model/)
     // Which agent answers is for that computer to know: nothing is saved here.
     expect(api.apiPut).not.toHaveBeenCalled()
+  })
+
+  it("asks for Copilot's own sign-in first, and Claude Code's again when it is chosen back (ADEV-1436)", async () => {
+    modes = { astrid: 'polling' }
+    renderRow()
+    const firstStep = () => screen.getByTestId('messages-computer-steps').querySelector('li')
+    fireEvent.click(await screen.findByRole('radio', { name: 'GitHub Copilot' }))
+
+    // The helper signs in through GitHub's command line, not through the Copilot program.
+    expect(firstStep()).toHaveTextContent("On your computer, install GitHub's command line (gh). Then run gh auth login and sign in with the account that has Copilot.")
+    expect(firstStep()).toContainElement(screen.getByText('gh auth login', { selector: 'code' }))
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Claude Code' }))
+
+    expect(firstStep()).toHaveTextContent('On your computer, install Claude Code and sign in to it with your own plan.')
+    expect(screen.queryByText('gh auth login')).toBeNull()
   })
 
   it('puts the choice back when saving fails', async () => {
