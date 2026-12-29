@@ -41,6 +41,7 @@ import {
 import { BoardCard } from "@/components/board-card"
 import { floatAttentionFirst } from "@/lib/task-attention"
 import { BoardColumn } from "@/components/board-column"
+import { BoardColumns } from "@/components/board-columns"
 import { BoardScroller } from "@/components/board-scroller"
 import { isIPadDevice } from "@/lib/layout-detection"
 import { useDoneSince } from "@/hooks/use-done-since"
@@ -61,27 +62,22 @@ const ListSettingsPopover = dynamic(
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { updateLoadedProject } from "@/lib/client-projects"
 import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
-import { TaskOptionsSheet } from "@/components/task-options-sheet"
 import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
-import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import { useTranslations } from "@/lib/i18n/client"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
 import { useProjectBoardRows } from "@/hooks/use-project-board-rows"
-import {
-  applyProjectColumnTo,
-  getProjectBoardColumns,
-  type ProjectBoardColumn,
-} from "@/lib/project-status"
-import { buildSwimlanes } from "@/lib/board-presentation"
+import { getProjectBoardColumns } from "@/lib/project-status"
+import { buildSwimlanes, presentBoardColumns, type BoardCells } from "@/lib/board-presentation"
+import { taskWriteAccess } from "@/lib/list-permissions"
+import { useBoardCardActions } from "@/hooks/use-board-card-actions"
 import {
   addBoardRow,
-  PROJECT_BOARD_LIST_DRAG_TYPE,
   readDraggedListId,
   removeBoardRow,
   resolveBoardRows,
 } from "@/lib/project-board-rows"
+import { isListDrag } from "@/lib/project-board-list-drag"
 import type { ClickModifiers } from "@/lib/selection"
-import { useCarriedColumnMove } from "@/hooks/task-manager/useCarriedColumnMove"
 import type { Task, TaskList, User } from "@/types/task"
 import { ProjectEmptyState } from "./ProjectEmptyState"
 
@@ -163,9 +159,9 @@ export function ProjectBoard({
   const [sortFiltersOpen, setSortFiltersOpen] = React.useState(false)
   const [settingsListId, setSettingsListId] = React.useState<string | null>(null)
   // The same fields as Settings → Projects: the colour comes from the loaded project.
-  const loadedProject = useLoadedProjects().find(project => project.id === projectId)
+  const loadedProjects = useLoadedProjects()
+  const loadedProject = loadedProjects.find(project => project.id === projectId)
   const [isListDragOver, setIsListDragOver] = React.useState(false)
-  const [optionsTaskId, setOptionsTaskId] = React.useState<string | null>(null)
 
   const rows = React.useMemo(() => resolveBoardRows(listIds, projectId, lists), [listIds, projectId, lists])
   const rowIds = React.useMemo(() => rows.map(row => row.id), [rows])
@@ -216,6 +212,11 @@ export function ProjectBoard({
   const listsById = React.useMemo(() => new Map(lists.map(list => [list.id, list])), [lists])
   // Sorted by List the board is the lane board; any other sort is one board for the project.
   const flatGroup = mode === "board" && sortBy !== PROJECT_LIST_SORT && answer && !answer.grouped ? answer.groups[0] : undefined
+  // The flat board's columns and their order, Done's included, are core's.
+  const flatCells: BoardCells = Object.fromEntries((flatGroup?.columns ?? []).map(column => [
+    column.id,
+    column.taskIds.map(id => tasksById.get(id)).filter((task): task is Task => Boolean(task)),
+  ]))
   // With no cards and nothing loaded, the columns would each say they are empty (ADEV-1332).
   const hasCards = flatGroup
     ? flatGroup.columns.some(column => column.taskIds.length > 0)
@@ -261,23 +262,14 @@ export function ProjectBoard({
   }
   const removeRow = (listId: string) => void save(removeBoardRow(rowIds, listId))
 
-  // A drop on Done asks first when the task is someone else's, and nothing
-  // moves until the answer (ADEV-71). The sheet's Done does not (ADEV-977).
-  const completion = useCompletionConfirmation(currentUser?.id)
-  const carriedMove = useCarriedColumnMove({ tasks: allTasks, lists, currentUser })
-  const moveTask = (taskId: string, column: ProjectBoardColumn, { fromSheet = false } = {}) => {
-    const task = allTasks.find(candidate => candidate.id === taskId)
-    // Dragging one of several selected cards carries the rest (ADEV-705).
-    if (task && carriedMove(taskId, column, picked => applyProjectColumnTo(picked, column.id, columns, lists, onUpdateTask))) return
-    if (!task) return
-    const apply = () => applyProjectColumnTo(task, column.id, columns, lists, onUpdateTask)
-    if (fromSheet) apply()
-    else completion.requestColumnMove(task, column, apply)
-  }
-
-  const optionsTask = optionsTaskId ? allTasks.find(candidate => candidate.id === optionsTaskId) : undefined
-
-  const isListDrag = (event: React.DragEvent) => Array.from(event.dataTransfer.types).includes(PROJECT_BOARD_LIST_DRAG_TYPE)
+  // A project's board can hold a list the person may only view: added as a row, or a card of it (ADEV-1497).
+  const canMove = React.useMemo(
+    () => (currentUser ? taskWriteAccess(currentUser, lists, loadedProjects) : () => false),
+    [currentUser, lists, loadedProjects],
+  )
+  const { moveCard, openOptions, overlays } = useBoardCardActions({
+    cards: allTasks, allTasks, lists, columns, currentUser, canMove, onUpdateTask,
+  })
 
   const rowLabel = (lane: (typeof lanes)[number]) => {
     return (
@@ -315,7 +307,7 @@ export function ProjectBoard({
       // The list view's iPad margin (MainContent), so a list's board is as wide here as on its own.
       style={{ marginRight: !isOneColumn && isIPadDevice() ? "16px" : undefined }}
       onDragOver={(event) => {
-        if (!isListDrag(event)) return
+        if (!isListDrag(event.dataTransfer)) return
         event.preventDefault()
         event.dataTransfer.dropEffect = "copy"
         setIsListDragOver(true)
@@ -437,66 +429,33 @@ export function ProjectBoard({
         ) : flatGroup ? (
           <div className={`flex flex-col ${isOneColumn ? "gap-3" : "h-full"}`} data-testid="project-board-flat">
             <BoardLane isOneColumn={isOneColumn} phoneClassName="">
-              {columns.map(column => {
-                const cell = (flatGroup.columns.find(candidate => candidate.id === column.id)?.taskIds ?? [])
-                  .map(id => tasksById.get(id))
-                  .filter((task): task is Task => Boolean(task))
-                const tasksForColumn = column.kind === "done" ? filterDoneSince(cell, doneSince)
-                  : column.kind === "inbox" || column.id === "ready" ? floatAttentionFirst(cell) : cell
-                const columnIds = tasksForColumn.map(task => task.id)
-                return (
-                  <BoardColumn
-                    key={column.id}
-                    column={column}
-                    tasks={tasksForColumn}
-                    isOneColumn={isOneColumn}
-                    testId={`project-board-cell-flat-${column.id}`}
-                    headerTestId={`project-board-cell-header-flat-${column.id}`}
-                    bodyClassName={isOneColumn ? "board-column-body h-96 shrink-0 overflow-y-auto scrollbar-hide" : undefined}
-                    bodyTestId={`project-board-cell-body-flat-${column.id}`}
-                    doneSince={doneSince}
-                    onDoneSinceChange={setDoneSince}
-                    onDragOver={(event) => {
-                      if (!isListDrag(event)) event.preventDefault()
-                    }}
-                    onDrop={(event) => {
-                      if (isListDrag(event)) return
-                      event.preventDefault()
-                      event.stopPropagation()
-                      moveTask(event.dataTransfer.getData("text/plain"), column)
-                    }}
-                    quickAdd={{
-                      listId: newTaskListId ?? undefined,
-                      lists,
-                      currentUser,
-                      onCreateTask,
-                      listPicker,
-                      testId: `project-board-add-flat-${column.id}`,
-                    }}
-                    renderCard={(task) => (
-                      <BoardCard
-                        // The chips are core's: every list the viewer can see, the project's first.
-                        task={{ ...task, lists: (flatGroup.chips[task.id] ?? []).map(id => listsById.get(id)).filter((list): list is TaskList => Boolean(list)) }}
-                        lists={lists}
-                        currentUserId={currentUser?.id}
-                        currentListId=""
-                        isSelected={selectedTaskId === task.id}
-                        isDone={column.kind === "done"}
-                        isMobile={isOneColumn}
-                        onCopyPublic={() => onCopyTask?.(task.id)}
-                        onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
-                        selectionScope={{ columnIds, visibleIds }}
-                        onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
-                        onOpenOptions={
-                          taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
-                            ? () => setOptionsTaskId(task.id)
-                            : undefined
-                        }
-                      />
-                    )}
-                  />
-                )
-              })}
+              <BoardColumns
+                columns={presentBoardColumns(columns, flatCells, doneSince)}
+                currentListId=""
+                lists={lists}
+                currentUser={currentUser}
+                selectedTaskId={selectedTaskId}
+                visibleIds={visibleIds}
+                isOneColumn={isOneColumn}
+                doneSince={doneSince}
+                onDoneSinceChange={setDoneSince}
+                columnTestId={column => `project-board-cell-flat-${column.id}`}
+                headerTestId={column => `project-board-cell-header-flat-${column.id}`}
+                bodyTestId={column => `project-board-cell-body-flat-${column.id}`}
+                bodyClassName={isOneColumn ? "board-column-body h-96 shrink-0 overflow-y-auto scrollbar-hide" : undefined}
+                // The chips are core's: every list the viewer can see, the project's first.
+                chipLists={task => (flatGroup.chips[task.id] ?? []).map(id => listsById.get(id)).filter((list): list is TaskList => Boolean(list))}
+                quickAddTestId={column => `project-board-add-flat-${column.id}`}
+                quickAddListId={newTaskListId ?? undefined}
+                listPicker={listPicker}
+                canMove={canMove}
+                onDropCard={moveCard}
+                onOpenOptions={openOptions}
+                onOpenTask={onOpenTask}
+                onUpdateTask={onUpdateTask}
+                onCopyTask={onCopyTask}
+                onCreateTask={onCreateTask}
+              />
             </BoardLane>
           </div>
         ) : loaded && lanes.length === 0 ? (
@@ -546,13 +505,13 @@ export function ProjectBoard({
                         </div>
                       ) : null}
                       onDragOver={(event) => {
-                        if (!isListDrag(event)) event.preventDefault()
+                        if (!isListDrag(event.dataTransfer)) event.preventDefault()
                       }}
                       onDrop={(event) => {
-                        if (isListDrag(event)) return
+                        if (isListDrag(event.dataTransfer)) return
                         event.preventDefault()
                         event.stopPropagation()
-                        moveTask(event.dataTransfer.getData("text/plain"), column)
+                        moveCard(event.dataTransfer.getData("text/plain"), column)
                       }}
                       quickAdd={{
                         listId: lane.list.id,
@@ -570,13 +529,14 @@ export function ProjectBoard({
                           isSelected={selectedTaskId === task.id}
                           isDone={column.kind === "done"}
                           isMobile={isOneColumn}
+                          canMove={canMove(task)}
                           onCopyPublic={() => onCopyTask?.(task.id)}
                           onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
                           selectionScope={{ columnIds, visibleIds }}
                           onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
                           onOpenOptions={
                             taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
-                              ? () => setOptionsTaskId(task.id)
+                              ? () => openOptions(task.id)
                               : undefined
                           }
                         />
@@ -592,22 +552,7 @@ export function ProjectBoard({
       </div>
       )}
 
-      {optionsTask && (
-        <TaskOptionsSheet
-          task={optionsTask}
-          isOpen
-          onClose={() => setOptionsTaskId(null)}
-          currentUser={currentUser ?? undefined}
-          boardColumns={columns}
-          onUpdateTask={onUpdateTask}
-          onMoveToColumn={columnId => {
-            const column = columns.find(candidate => candidate.id === columnId)
-            if (column) moveTask(optionsTask.id, column, { fromSheet: true })
-          }}
-          onToggleComplete={() => onUpdateTask({ ...optionsTask, completed: !optionsTask.completed })}
-        />
-      )}
-      {completion.dialog}
+      {overlays}
       {sortFiltersOpen && (
         <ProjectSortAndFiltersPopover
           open

@@ -423,6 +423,40 @@ export function canUserEditTask(user: UserLike, task: TaskLike, list: ListLike):
 }
 
 /**
+ * Would the server take this person's change to a task? The client's reading of
+ * `taskWriteAccessWhere` (lib/api-auth-middleware.ts): its creator, its assignee, or somebody with a
+ * real role on any of its lists. For a surface that holds tasks of several lists, a project's board.
+ *
+ * A synced list does not carry its project, so `projects` are the caller's own, joined here: without
+ * them a project member would be refused a card the server lets them move (ADEV-1497). The answer is
+ * a function so each list is asked about once, however many cards it has.
+ */
+export function taskWriteAccess(
+  user: UserLike,
+  lists: ReadonlyArray<ListLike>,
+  projects: ReadonlyArray<{ id: string; ownerId?: string | null; members?: Array<{ userId: string; role?: string | null }> | null }>,
+): (task: { creatorId?: string | null; assigneeId?: string | null; lists?: ReadonlyArray<ListLike> | null }) => boolean {
+  const answers = new Map<string | undefined, boolean>()
+  const mayWriteOn = (held: ListLike): boolean => {
+    const known = answers.get(held.id)
+    if (known !== undefined) return known
+    const list = lists.find(candidate => candidate.id === held.id) ?? held
+    const project = projects.find(candidate => candidate.id === list.projectId)
+    const answer = hasExplicitListRole(user, !project ? list : {
+      ...list,
+      project: {
+        id: project.id,
+        ownerId: project.ownerId ?? undefined,
+        members: project.members?.map(member => ({ userId: member.userId, role: member.role ?? "member" })),
+      },
+    })
+    answers.set(held.id, answer)
+    return answer
+  }
+  return task => task.creatorId === user.id || task.assigneeId === user.id || Boolean(task.lists?.some(mayWriteOn))
+}
+
+/**
  * Does the user hold an explicit role on this list (owner, admin or member)?
  *
  * Distinct from canUserEditTasks, which additionally grants viewers on public

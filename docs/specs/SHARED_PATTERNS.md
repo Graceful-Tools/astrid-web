@@ -172,8 +172,12 @@ three to one behaviour on a desktop, an iPad and a phone.
 | Layout | Drawn by | Uses the one renderer |
 |---|---|---|
 | A list's board | `components/project-status-board.tsx` | yes |
-| Project board, flat | `components/projects/ProjectBoard.tsx` | not yet |
-| Project board, a row per list | `components/projects/ProjectBoard.tsx` | not yet |
+| Project board, flat | `components/projects/ProjectBoard.tsx` | yes (ADEV-1497) |
+| Project board, a row per list | `components/projects/ProjectBoard.tsx` | `useBoardCardActions` only; its columns not yet |
+
+A board says who may move a card with `canMove`; a card it refuses is read-only: it opens, but does
+not drag, open the options sheet or complete. A project's board asks `taskWriteAccess`
+(`lib/list-permissions.ts`), because it can hold a card of a list the person may only view.
 
 ### Sort & Filters (rows: `components/list-settings/SortAndFilterRows`)
 

@@ -5,8 +5,8 @@
  * options, drops and quick add are wired here and nowhere else. A board says what it shows
  * (`presentBoardColumns`), whose it is, and what its cards may do.
  *
- * The list's own board draws with it. The project board's grouped and flat layouts still assemble
- * `BoardColumn` themselves and move here next, one at a time.
+ * The list's own board and the project's flat board draw with it. The project board with a row per
+ * list still assembles `BoardColumn` itself and moves here next.
  */
 import React from "react"
 import { BoardCard } from "@/components/board-card"
@@ -14,6 +14,7 @@ import { BoardColumn } from "@/components/board-column"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import type { DoneSince } from "@/lib/board-done-since"
 import type { PresentedColumn } from "@/lib/board-presentation"
+import { isListDrag } from "@/lib/project-board-list-drag"
 import type { ProjectBoardColumn } from "@/lib/project-status"
 import type { QuickAddListPicker } from "@/lib/quick-add"
 import type { ClickModifiers } from "@/lib/selection"
@@ -45,6 +46,12 @@ interface BoardColumnsProps {
   doneSince: DoneSince
   onDoneSinceChange: (next: DoneSince) => void
   columnTestId: (column: ProjectBoardColumn) => string
+  headerTestId?: (column: ProjectBoardColumn) => string
+  bodyTestId?: (column: ProjectBoardColumn) => string
+  /** Replaces the fill-the-column body: a project's flat board on a phone is a fixed height. */
+  bodyClassName?: string
+  /** The lists a card names, when core picks them. Absent, the task's own. Drawn only, never saved. */
+  chipLists?: (task: Task) => TaskList[]
   cardTestId?: (task: Task) => string
   quickAddTestId: (column: ProjectBoardColumn) => string
   /** The list a card typed here joins, and the sheet's List row when there is a choice. */
@@ -73,6 +80,10 @@ export function BoardColumns({
   doneSince,
   onDoneSinceChange,
   columnTestId,
+  headerTestId,
+  bodyTestId,
+  bodyClassName,
+  chipLists,
   cardTestId,
   quickAddTestId,
   quickAddListId,
@@ -94,12 +105,20 @@ export function BoardColumns({
           column={column}
           columnIndex={columnIndex}
           testId={columnTestId(column)}
+          headerTestId={headerTestId?.(column)}
+          bodyTestId={bodyTestId?.(column)}
+          bodyClassName={bodyClassName}
           isOneColumn={isOneColumn}
           tasks={tasks}
           list={list}
           doneSince={doneSince}
           onDoneSinceChange={onDoneSinceChange}
+          // A list dragged from the sidebar is the board's to take as a row, never a column's.
+          onDragOver={(event) => {
+            if (!isListDrag(event.dataTransfer)) event.preventDefault()
+          }}
           onDrop={(event) => {
+            if (isListDrag(event.dataTransfer)) return
             event.preventDefault()
             onDropCard(event.dataTransfer.getData("text/plain"), column)
           }}
@@ -114,7 +133,7 @@ export function BoardColumns({
           }}
           renderCard={(task) => (
             <BoardCard
-              task={task}
+              task={chipLists ? { ...task, lists: chipLists(task) } : task}
               lists={lists}
               testId={cardTestId?.(task)}
               currentUserId={currentUser?.id}
