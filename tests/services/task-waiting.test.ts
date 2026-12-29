@@ -9,9 +9,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const blockers = vi.hoisted(() => ({ rows: [] as Array<{ blockingTaskId: string; blockingTask: { completed: boolean } }> }))
 const checkBlockerCandidate = vi.hoisted(() => vi.fn())
+/** 'board' belongs to a project; every other list is a plain one. */
+const taskListFindMany = vi.hoisted(() =>
+  vi.fn(async ({ where }: { where: { id: { in: string[] } } }) => where.id.in.map(id => ({ id, projectId: id === 'board' ? 'p1' : null }))),
+)
 
 vi.mock('@/lib/prisma', () => ({
-  prisma: { taskDependency: { findMany: vi.fn(async () => blockers.rows) }, task: { update: taskUpdate } },
+  prisma: {
+    taskDependency: { findMany: vi.fn(async () => blockers.rows) },
+    task: { update: taskUpdate },
+    taskList: { findMany: taskListFindMany },
+  },
 }))
 vi.mock('@/lib/task-identifier', () => ({ resolveTaskIdOrIdentifier: vi.fn(async (value: string) => value) }))
 const attachBlocker = vi.hoisted(() => vi.fn())
@@ -35,11 +43,66 @@ async function update(over: Partial<Parameters<typeof import('@/services/task-wa
     data: { statusRole: 'waiting' },
     requestedCompleted: undefined,
     request: {},
+    listIds: ['plain'],
     actorId: 'u1',
     now: NOW,
     ...over,
   })
 }
+
+describe('ADEV-1445: an edit that adds a condition moves a board task to Waiting', () => {
+  const onBoard = { listIds: ['plain', 'board'] }
+  const inbox = { ...ready, statusRole: null, assigneeId: 'jon' }
+
+  it.each([['Ready', ready], ['Inbox', inbox]])('a new future date moves %s, keeping the assignee', async (_lane, existingTask) => {
+    const result = await update({ ...onBoard, existingTask, data: { dueDateTime: FUTURE } })
+    expect(result).toEqual({ ok: true, data: { statusRole: 'waiting' }, attachBlockerId: undefined, transition: 'enter' })
+  })
+
+  it('a web edit that echoes the lane it read is not a person choosing a lane', async () => {
+    expect(await update({ ...onBoard, data: { statusRole: 'ready', dueDateTime: FUTURE } })).toMatchObject({ data: { statusRole: 'waiting' }, transition: 'enter' })
+  })
+
+  it('a lane chosen in the same write wins', async () => {
+    expect(await update({ ...onBoard, data: { statusRole: 'doing', dueDateTime: FUTURE } })).toMatchObject({ ok: true, data: {}, transition: 'none' })
+    expect(await update({ ...onBoard, existingTask: inbox, data: { statusRole: 'ready', dueDateTime: FUTURE } })).toMatchObject({ ok: true, data: {}, transition: 'none' })
+  })
+
+  it('waitOnTaskId with no lane moves Inbox, keeping the assignee, and Ready, clearing it', async () => {
+    const request = { waitOnTaskId: 'b1' }
+    expect(await update({ ...onBoard, existingTask: inbox, data: {}, request })).toEqual({ ok: true, data: { statusRole: 'waiting' }, attachBlockerId: 'b1', transition: 'enter' })
+    expect(await update({ ...onBoard, data: {}, request })).toEqual({ ok: true, data: { statusRole: 'waiting', assigneeId: null, assigneeIds: [] }, attachBlockerId: 'b1', transition: 'enter' })
+  })
+
+  it.each(['doing', 'testing', 'results', 'custom-review'])('%s stays put', async statusRole => {
+    expect(await update({ ...onBoard, existingTask: { ...ready, statusRole }, data: { dueDateTime: FUTURE } })).toMatchObject({ ok: true, data: {}, transition: 'none' })
+  })
+
+  it('a past or cleared date, and the date it already had, move nothing', async () => {
+    const past = new Date('2026-11-01T00:00:00.000Z')
+    expect(await update({ ...onBoard, data: { dueDateTime: past } })).toMatchObject({ data: {}, transition: 'none' })
+    const dated = { ...ready, dueDateTime: FUTURE }
+    expect(await update({ ...onBoard, existingTask: dated, data: { dueDateTime: null } })).toMatchObject({ data: {}, transition: 'none' })
+    expect(await update({ ...onBoard, existingTask: dated, data: { dueDateTime: new Date(FUTURE), title: 'x' } })).toMatchObject({ data: {}, transition: 'none' })
+  })
+
+  it('a task off every project board is untouched', async () => {
+    expect(await update({ data: { dueDateTime: FUTURE } })).toMatchObject({ ok: true, data: {}, transition: 'none' })
+    expect(await update({ listIds: [], existingTask: inbox, data: { dueDateTime: FUTURE } })).toMatchObject({ ok: true, data: {}, transition: 'none' })
+  })
+
+  it('completing or reopening with a date is not adding one', async () => {
+    expect(await update({ ...onBoard, data: { dueDateTime: FUTURE }, requestedCompleted: true })).toMatchObject({ data: {}, transition: 'none' })
+    const done = { ...ready, statusRole: null, completed: true }
+    expect(await update({ ...onBoard, existingTask: done, data: { dueDateTime: FUTURE }, requestedCompleted: false })).toMatchObject({ data: {}, transition: 'none' })
+  })
+
+  it('an edit that changes no date or blocker asks nothing of the database', async () => {
+    taskListFindMany.mockClear()
+    await update({ ...onBoard, data: { title: 'x', dueDateTime: null } })
+    expect(taskListFindMany).not.toHaveBeenCalled()
+  })
+})
 
 describe('a move into Waiting (update)', () => {
   it('with no condition is refused with a sentence a person can act on', async () => {
@@ -93,10 +156,6 @@ describe('edits that are not a move', () => {
   it('a title edit that echoes the same role and date is not asked about', async () => {
     const waiting = { ...ready, statusRole: 'waiting', assigneeId: null }
     expect(await update({ existingTask: waiting, data: { statusRole: 'waiting', dueDateTime: null, title: 'x' } })).toMatchObject({ ok: true, data: {}, transition: 'none' })
-  })
-
-  it('a date change on a Ready task is not the rules\' business', async () => {
-    expect(await update({ data: { dueDateTime: FUTURE } })).toMatchObject({ ok: true, data: {}, transition: 'none' })
   })
 
   it('clearing the date of a dated Waiting task wakes it to Ready', async () => {

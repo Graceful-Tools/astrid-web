@@ -23,7 +23,7 @@ type FakeTask = {
   dueDateTime: Date | null
   creatorId: string | null
   assigneeId: string | null
-  lists: Array<{ id: string; ownerId: string; listMembers: Array<{ userId: string }> }>
+  lists: Array<{ id: string; ownerId: string; listMembers: Array<{ userId: string }>; projectId?: string | null }>
 }
 type FakeEdge = { blockedTaskId: string; blockingTaskId: string; createdAt: Date }
 
@@ -247,6 +247,40 @@ describe('AWTD-1002 the board moves while you look at it', () => {
     expect(call).toBeDefined()
     expect(call[0]).toContain('u-actor')
     expect(call[1].data.v1Task?.statusRole).toBe('waiting')
+  })
+
+  describe('ADEV-1445: adding a blocker to a task in Inbox', () => {
+    const PROJECT_BOARD = { ...BOARD, projectId: 'p1' }
+    async function block(overrides: Partial<FakeTask>, blocker: Partial<FakeTask> = {}) {
+      seed([task('blocker', blocker), task('dependent', overrides)], [])
+      const { addBlocker } = await import('@/services/task-dependency.service')
+      const result = await addBlocker({ taskId: 'dependent', blockingTaskId: 'blocker', userId: 'u-actor' })
+      expect(result.ok).toBe(true)
+      return db.tasks.get('dependent')
+    }
+
+    it('moves it to Waiting on every open board, still assigned', async () => {
+      const moved = await block({ creatorId: 'u-actor', lists: [PROJECT_BOARD] })
+      expect(moved.statusRole).toBe('waiting')
+      expect(moved.assigneeId).toBe('u-assignee')
+      const [call] = broadcastsFor('dependent')
+      expect(call[0]).toContain('u-actor')
+      expect(call[1].data.v1Task?.statusRole).toBe('waiting')
+    })
+
+    it('leaves it alone off a project board, or when the blocker is already done', async () => {
+      expect((await block({})).statusRole).toBeNull()
+      expect((await block({ lists: [PROJECT_BOARD] }, { completed: true })).statusRole).toBeNull()
+      expect(broadcastsFor('dependent')).toHaveLength(0)
+    })
+
+    it.each(['doing', 'testing', 'custom-review'])('leaves %s alone', async statusRole => {
+      expect((await block({ statusRole, lists: [PROJECT_BOARD] })).statusRole).toBe(statusRole)
+    })
+
+    it('leaves a finished task alone', async () => {
+      expect((await block({ completed: true, lists: [PROJECT_BOARD] })).statusRole).toBeNull()
+    })
   })
 
   it('reopening a blocker sends a Ready card back to Waiting, and says so', async () => {

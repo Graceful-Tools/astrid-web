@@ -386,6 +386,25 @@ are connected (as well as due date)."* Implemented as `shouldDemoteOnBlockerAdde
 entry into Waiting is (R2), and a card wakes when its blockers are done and its date has come
 (`waitingSettle`, R3). Removing a Waiting card's last blocker wakes it to Ready.
 
+**Since ADEV-1445 (2026-12-29) Inbox moves too, and so does a due date.** Rule R10 of the
+Waiting rules (`waitingWrite` with `change.onBoard`): on a project board, an open task in
+**Inbox or Ready** goes to Waiting when an edit adds an open blocker, or changes its due date to
+one in the future.
+
+| The edit adds | From Inbox | From Ready |
+|---|---|---|
+| a future due date | Waiting, assignee kept | Waiting, assignee kept |
+| an open blocker | Waiting, assignee kept | Waiting, unassigned (R2, unchanged) |
+
+- `Doing`, `Testing`, `Results` and custom columns stay put, and so does a task on no project board.
+- A write that also moves the task to another lane wins: the person chose the lane. Sending back
+  the lane the task already has is not a choice.
+- Creating a task, completing or reopening one, and a repeating task's rollover do not count as
+  adding a date.
+- `services/task-waiting.ts` applies it to task updates and `addBlocker` in
+  `services/task-dependency.service.ts` to the blocker route, so every client follows. R3 wakes the
+  task as usual.
+
 That answer carried a second instruction the question had not asked about, and it is the
 one with the wider reach: **the feature is called "waiting on"**, not "blocked on", so that
 the tasks a card waits for and the date it waits for read as two halves of one question.

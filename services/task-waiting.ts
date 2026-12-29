@@ -15,6 +15,8 @@
  *   holder its handoff remembered (`handoffReturnAssigneeId`). Leaving Waiting forgets that holder.
  * - **`transition` other than `none`**: the role the rules say (Waiting, Ready on a wake, Inbox for
  *   legacy data) replaces the one asked for.
+ * - **An edit that adds a condition** (R10, ADEV-1445): a future date or an open blocker on an Inbox
+ *   or Ready task of a project board moves it to Waiting, unless the write names a lane.
  *
  * `keepAssignee` and `waitOnTaskId` are the two request fields this adds. `waitOnTaskId` is checked
  * here (read access, cycles) and attached by the caller after its row is written
@@ -24,6 +26,7 @@ import type { AnalyticsPlatformValue } from '@/lib/analytics-events'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import {
+  movesWhenConditionAdded,
   waitingWrite,
   WAITING_NEEDS_CONDITION,
   WAITING_ROLE,
@@ -40,6 +43,7 @@ import {
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 import { BLOCKER_CLEARED_SELECT, isBlockerCleared } from '@/lib/task-dependencies'
 import { attachBlocker, checkBlockerCandidate } from '@/services/task-dependency.service'
+import { isOnProjectBoard } from '@/services/task-status-role'
 
 const log = createLogger('services.task-waiting')
 
@@ -144,6 +148,8 @@ export async function resolveWaitingForUpdate(args: {
   data: Record<string, unknown>
   requestedCompleted: boolean | undefined
   request: WaitingRequest
+  /** The task's lists as this write leaves them: whether it is on a project board (R10). */
+  listIds: string[]
   actorId: string
   platform?: AnalyticsPlatformValue
   surface?: string
@@ -174,12 +180,18 @@ export async function resolveWaitingForUpdate(args: {
   if (!Object.hasOwn(change, 'statusRole') && !Object.hasOwn(change, 'dueDateTime') && !change.addBlockers) {
     return { ok: true, data: {}, attachBlockerId, transition: 'none' }
   }
+  const wasWaiting = !existingTask.completed && existingTask.statusRole === WAITING_ROLE
+  const movesElsewhere = Object.hasOwn(change, 'statusRole') && change.statusRole !== WAITING_ROLE
+  // R10 (ADEV-1445): an Inbox or Ready task on a project board that this edit gives a future date or
+  // an open blocker goes to Waiting by itself. Only such an edit pays for the board lookup.
+  const addsCondition = (time(change.dueDateTime) ?? 0) > now.getTime() || Boolean(added.blocker && !added.blocker.completed)
+  if (addsCondition && !Object.hasOwn(change, 'statusRole') && !existingTask.completed && movesWhenConditionAdded(existingTask.statusRole)) {
+    change.onBoard = await isOnProjectBoard(args.listIds)
+  }
   // Neither in Waiting nor moving into it: the rules answer `none` whatever the date or blockers,
   // so they are not asked (and the blockers not read) — the common edit costs nothing.
   // Likewise a move OUT of Waiting (to any other lane): the rules answer `none`.
-  const wasWaiting = !existingTask.completed && existingTask.statusRole === WAITING_ROLE
-  const movesElsewhere = Object.hasOwn(change, 'statusRole') && change.statusRole !== WAITING_ROLE
-  if (movesElsewhere || (!wasWaiting && change.statusRole !== WAITING_ROLE)) {
+  if (movesElsewhere || (!wasWaiting && !change.onBoard && change.statusRole !== WAITING_ROLE)) {
     return { ok: true, data: wasWaiting && movesElsewhere ? forgetHolder(existingTask) : {}, attachBlockerId, transition: 'none' }
   }
   if (request.keepAssignee) change.keepAssignee = true
