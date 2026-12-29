@@ -48,7 +48,7 @@ for (const layout of BOARD_LAYOUTS) {
   test.describe(`board: ${layout}`, () => {
     test('Done shows its period, newest first, and All time shows the rest (ADEV-1477)', async ({ page, request }) => {
       const s = await seedBoard(request, layout)
-      // One at a time: a project's first tasks made at once can cost another project its key.
+      // One at a time: a project's first tasks made at once can cost another project its key (ADEV-1495).
       const older = await seedTask(request, [s.listId], 'Done older')
       const newer = await seedTask(request, [s.listId], 'Done newer')
       const old = await seedTask(request, [s.listId], 'Done old')
