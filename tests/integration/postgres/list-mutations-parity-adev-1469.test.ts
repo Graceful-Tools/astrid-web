@@ -20,6 +20,10 @@ vi.mock('@/lib/api-auth-middleware', async importOriginal => ({
 vi.mock('@/lib/session-utils', () => ({
   getUnifiedSession: vi.fn(async () => ({ user: { id: caller.userId, email: 'caller@example.test', name: 'Caller' } })),
 }))
+vi.mock('@/lib/project-mode', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/project-mode')>()),
+  projectModeGate: vi.fn(async () => null),
+}))
 const broadcasts = vi.hoisted(() => [] as Array<{ userIds: string[]; event: { type: string; data: any } }>)
 vi.mock('@/lib/sse-utils', async importOriginal => ({
   ...(await importOriginal<typeof import('@/lib/sse-utils')>()),
@@ -255,6 +259,133 @@ describe('agent settings are stored in one form (ADEV-1469)', () => {
     expect((await prisma.taskList.findUniqueOrThrow({ where: { id: listId } })).aiAgentsEnabled).toEqual({
       enabledTypes: ['claude', 'codex'], defaultAgentId: 'agent-1', allowMemberAssignment: true,
     })
+  })
+})
+
+const post = async (handler: (req: NextRequest) => Promise<Response>, path: string, body: Change) => {
+  caller.userId = people.owner
+  const res = await handler(new NextRequest(`http://localhost${path}`, {
+    method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'application/json' },
+  }))
+  return res.json()
+}
+/** Creates a list as the owner and answers its id. MCP names neither a roster nor a project. */
+const creators: Record<'REST' | 'legacy REST' | 'MCP', { shared: boolean; create(change: Change): Promise<string> }> = {
+  REST: {
+    shared: true,
+    create: async change => {
+      const { POST } = await import('@/app/api/v1/lists/route')
+      return (await post(req => POST(req, undefined as never) as Promise<Response>, '/api/v1/lists', change)).list.id
+    },
+  },
+  'legacy REST': {
+    shared: true,
+    create: async change => {
+      const { POST } = await import('@/app/api/lists/route')
+      return (await post(POST, '/api/lists', change)).id
+    },
+  },
+  MCP: { shared: false, create: async change => (await mcp.createList('', change, people.owner)).list.id },
+}
+
+describe('creating a list does the same on every route (ADEV-1479)', () => {
+  const rows = (Object.keys(creators) as Array<keyof typeof creators>).flatMap(via => [
+    { via, privacy: 'PRIVATE', publicPagesCleared: 0 },
+    { via, privacy: 'PUBLIC', publicPagesCleared: 1 },
+  ])
+  it.each(rows)('a $privacy list through $via', async ({ via, privacy, publicPagesCleared }) => {
+    const { shared, create } = creators[via]
+    const project = await prisma.project.create({
+      data: {
+        name: `${prefix} new list project`, color: '#3b82f6', ownerId: people.owner,
+        members: { create: { userId: people.projectMember, role: 'member' } },
+      },
+    })
+    broadcasts.length = 0
+    clearedUsers.mockClear()
+    clearedPatterns.mockClear()
+
+    const listId = await create({
+      name: 'New', color: '#10b981', privacy,
+      ...(shared && { memberIds: [people.admin, people.member], projectId: project.id }),
+    })
+
+    // Data
+    expect(await prisma.taskList.findUnique({ where: { id: listId } })).toMatchObject({
+      name: 'New', color: '#10b981', privacy, ownerId: people.owner,
+    })
+
+    // Notifications: everyone else on the list, once each, with their own view of it
+    const others = shared ? [people.admin, people.member].sort() : []
+    expect(heard()).toEqual(others)
+    for (const { event } of listEvents()) {
+      expect(event).toMatchObject({ type: 'list_created', data: { id: listId, name: 'New', v1List: { id: listId } } })
+    }
+
+    // Caches
+    expect(clearedFor().sort()).toEqual([people.owner, ...others, ...(shared ? [people.projectMember] : [])].sort())
+    expect(clearedPatterns.mock.calls.filter(([p]) => p === 'public_lists:*')).toHaveLength(publicPagesCleared)
+  })
+
+  it.each(['REST', 'legacy REST'] as const)('a live stream that is down does not fail it through %s', async via => {
+    const { broadcastToUsers } = await import('@/lib/sse-utils')
+    vi.mocked(broadcastToUsers).mockRejectedValueOnce(new Error('stream down'))
+    const listId = await creators[via].create({ name: 'New', memberIds: [people.member] })
+    expect(await prisma.taskList.count({ where: { id: listId } })).toBe(1)
+  })
+
+  it('MCP refuses a colour that is not one, as its update does', async () => {
+    const before = await prisma.taskList.count({ where: { ownerId: people.owner } })
+    await expect(mcp.createList('', { name: 'New', color: 'tomato' }, people.owner)).rejects.toThrow(/Invalid color/)
+    expect(await prisma.taskList.count({ where: { ownerId: people.owner } })).toBe(before)
+  })
+})
+
+describe("uploading a list's image is a list change like any other (ADEV-1479)", () => {
+  const upload = async (listId: string, as: string) => {
+    caller.userId = as
+    const { POST } = await import('@/app/api/lists/[id]/upload-image/route')
+    const form = new FormData()
+    form.append('image', new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'a.png', { type: 'image/png' }))
+    return POST(
+      new NextRequest(`http://localhost/api/lists/${listId}/upload-image`, { method: 'POST', body: form }),
+      { params: Promise.resolve({ id: listId }) },
+    )
+  }
+
+  it('stores it, clears the caches and tells the others once', async () => {
+    const { listId } = await seed({
+      privacy: 'PUBLIC',
+      defaultAssigneeId: people.member,
+      listInvites: {
+        create: { email: `${prefix}-invited@example.test`, token: `${prefix}-token`, role: 'member', createdBy: people.owner },
+      },
+    })
+    const res = await upload(listId, people.admin)
+    const body = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(body).toMatchObject({
+      success: true,
+      imageUrl: 'data:image/png;base64,iVBORw==',
+      list: { id: listId, owner: { id: people.owner }, _count: { tasks: 1 }, defaultAssignee: { id: people.member } },
+    })
+    // People are named, never sent as whole account rows, and invite tokens stay on the server.
+    for (const person of [body.list.owner, body.list.defaultAssignee]) expect(person).not.toHaveProperty('mcpSettings')
+    expect(JSON.stringify(body)).not.toContain(`${prefix}-token`)
+
+    expect(await prisma.taskList.findUnique({ where: { id: listId } })).toMatchObject({ imageUrl: body.imageUrl })
+    expect(new Set(listEvents().map(b => b.event.type))).toEqual(new Set(['list_updated']))
+    expect(heard()).toEqual([people.owner, people.member].sort())
+    expect(clearedFor().sort()).toEqual([people.owner, people.admin, people.member, people.projectMember].sort())
+    expect(clearedPatterns.mock.calls.filter(([p]) => p === 'public_lists:*')).toHaveLength(1)
+  })
+
+  it('refuses a member who may not change the list', async () => {
+    const { listId } = await seed()
+    expect((await upload(listId, people.member)).status).toBe(403)
+    expect(listEvents()).toEqual([])
+    expect(clearedUsers).not.toHaveBeenCalled()
   })
 })
 

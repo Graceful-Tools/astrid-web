@@ -3,7 +3,7 @@
  */
 
 import { prisma } from "@/lib/prisma"
-import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
+import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { getErrorMessage } from "@/lib/error-utils"
 import { hydrateListFavorites, hydrateSingleListFavorite, toggleFavorite } from "@/lib/favorites"
 import {
@@ -17,11 +17,12 @@ import { canEditListSettings } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 import { arePublicListsEnabled } from '@/lib/feature-flags'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
-import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
 import { createListWithImageOwnership } from "@/lib/images/update-list-image"
 import {
+  afterListCreated,
   agentConfigForUpdate,
   deleteListWithSideEffects,
+  INVALID_LIST_COLOR,
   refuseListUpdate,
   updateListWithSideEffects,
 } from "@/services/list-update.service"
@@ -219,6 +220,11 @@ export async function createList(accessToken: string, listData: any, userId: str
     throw new Error('MCP access not enabled for user')
   }
 
+  // An empty colour means the default, as in updateList.
+  if (listData.color && !isListColor(listData.color)) {
+    throw new Error(INVALID_LIST_COLOR)
+  }
+
   // Create the list first to get the ID, then assign consistent default image
   let list = await createListWithImageOwnership(
     listData.imageUrl,
@@ -244,8 +250,6 @@ export async function createList(accessToken: string, listData: any, userId: str
     }),
   )
 
-  await invalidatePublicListsCache(null, list.privacy)
-
   // If no imageUrl was provided, assign a consistent default based on the list ID
   if (!list.imageUrl) {
     const { getConsistentDefaultImage } = await import('@/lib/default-images')
@@ -263,6 +267,8 @@ export async function createList(accessToken: string, listData: any, userId: str
       }
     })
   }
+
+  await afterListCreated({ listId: list.id, actor: { id: mcpToken.userId, name: mcpToken.user.name } })
 
   return {
     success: true,

@@ -8,8 +8,7 @@ import { listVisibilityWhere } from "@/lib/list-permissions"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import type { CreateListData } from "@/types"
 import { RedisCache } from "@/lib/redis"
-import { invalidatePublicListsCache } from "@/lib/public-lists-cache"
-import { broadcastListEvent } from "@/lib/lists/v1-list-shape"
+import { afterListCreated } from "@/services/list-update.service"
 import { getListMemberIds } from "@/lib/list-member-utils"
 import { getUnifiedSession } from "@/lib/session-utils"
 import { trackEventFromRequest, AnalyticsEventType } from "@/lib/analytics-events"
@@ -434,47 +433,10 @@ export async function POST(request: NextRequest) {
       }
     }
 
-    // Invalidate cache for all users who now have access to this list
-    const userIdsToInvalidate = [
-      session.user.id, // Creator
-      ...(data.adminIds || []), // Admins
-      ...(data.memberIds || []), // Members
-    ]
-    
-    for (const user of memberEmailUsers) {
-      if (!userIdsToInvalidate.includes(user.id)) {
-        userIdsToInvalidate.push(user.id)
-      }
-    }
-
-    log.info({ userCount: userIdsToInvalidate.length }, "🗄️ Invalidating cache for users after list creation")
-    await Promise.all(
-      [...new Set(userIdsToInvalidate)].map(async (userId) => { // Remove duplicates with Set
-        try {
-          await RedisCache.invalidate.userListsAllVersions(userId)
-          log.info(`✅ Cache invalidated for user: ${userId}`)
-        } catch (error) {
-          log.error({ err: error }, `❌ Failed to invalidate cache for user ${userId}:`)
-        }
-      })
-    )
-
-    // Broadcast SSE event for list creation
-    try {
-      log.info(`[SSE] Broadcasting list creation to ${userIdsToInvalidate.length} users`)
-      // Each recipient also gets the list as their own GET returns it (AWTD-1046).
-      await broadcastListEvent({
-        listId: listWithDefaultAssignee.id,
-        recipients: userIdsToInvalidate,
-        type: 'list_created',
-        data: listWithDefaultAssignee,
-      })
-    } catch (sseError) {
-      log.error({ err: sseError }, 'Failed to broadcast list creation SSE event:')
-      // Don't fail the request if SSE fails
-    }
-
-    await invalidatePublicListsCache(null, data.privacy)
+    await afterListCreated({
+      listId: listWithDefaultAssignee.id,
+      actor: { id: session.user.id, name: session.user.name },
+    })
 
     // Track analytics event (fire-and-forget)
     trackEventFromRequest(request, session.user.id, AnalyticsEventType.LIST_ADDED, { listId: listWithDefaultAssignee.id })

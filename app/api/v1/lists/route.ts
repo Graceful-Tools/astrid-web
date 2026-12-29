@@ -18,7 +18,7 @@ import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-event
 import { hydrateListFavorites } from '@/lib/favorites'
 import { hydrateListViewPreferences } from '@/lib/list-view-preferences'
 import { RedisCache } from '@/lib/redis'
-import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
+import { afterListCreated } from '@/services/list-update.service'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { conditionalJson } from '@/lib/conditional-get'
 import { createLogger } from '@/lib/logger'
@@ -26,7 +26,7 @@ import type { V1List, V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import type { V1ListCreateRequest } from '@/lib/api-contracts/v1-request-shapes'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
 import { listVisibilityWhere, listAccessGainedSinceWhere } from '@/lib/list-permissions'
-import { authorizeProjectAttach, collectProjectMemberUserIds } from '@/lib/projects-service'
+import { authorizeProjectAttach } from '@/lib/projects-service'
 import { projectModeGate } from '@/lib/project-mode'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
 import { DEFAULT_LIST_SHOW_SUBTASKS } from '@/lib/list-subtask-visibility'
@@ -51,8 +51,8 @@ const LISTS_CACHE_TTL_SECONDS = 300 // matches the legacy /api/lists cache
  * - updatedSince (ISO 8601): if set, return only lists updated after this
  *   timestamp and skip the cache (incremental sync). Without this param the
  *   response is cached in Redis for 5 minutes; mutation paths invalidate
- *   via RedisCache.invalidate.userLists which wipes both this and the
- *   legacy cache key (pattern: `lists:user:${userId}*`).
+ *   via RedisCache.invalidate.userListsAllVersions, which clears both this
+ *   and the legacy cache key.
  */
 export const GET = withAuth(
   { scopes: ['lists:read'], tag: 'v1.lists' },
@@ -358,26 +358,7 @@ export const POST = withAuth(
       throw error
     }
 
-    // Invalidate user-lists cache for everyone who can see the new list.
-    // Pattern delete (`lists:user:${userId}*`) wipes both the legacy
-    // `/api/lists` cache and the v1 cache key in one shot.
-    try {
-      const memberIds: string[] = body.memberIds || []
-      // A list created in a project is visible to the whole project at once.
-      const projectMemberIds = projectId ? await collectProjectMemberUserIds([projectId]) : []
-      const userIdsToInvalidate = Array.from(new Set([auth.userId, ...memberIds, ...projectMemberIds]))
-      // Pass the list id: userLists used to wipe `members:list:*` for every
-      // list on the platform, and now clears only the lists it is told about
-      // (task 21dc1119). This is a brand-new list, so there is nothing cached
-      // for it yet, but naming it keeps the call correct if that changes.
-      await Promise.all(
-        userIdsToInvalidate.map(uid => RedisCache.invalidate.userLists(uid, [list.id])),
-      )
-    } catch (invalidateError) {
-      log.error({ err: invalidateError }, 'Failed to invalidate user-lists cache after POST')
-    }
-
-    await invalidatePublicListsCache(null, list.privacy)
+    await afterListCreated({ listId: list.id, actor: { id: auth.userId, name: auth.user.name } })
 
     trackEventFromRequest(req, auth.userId, AnalyticsEventType.LIST_ADDED, { listId: list.id })
 

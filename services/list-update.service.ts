@@ -1,9 +1,10 @@
 /**
- * Changing and deleting a list, for every transport (AWTD-1401, ADEV-1469).
+ * Creating, changing and deleting a list, for every transport (AWTD-1401, ADEV-1469, ADEV-1479).
  *
- * REST (/api/v1/lists/:id), the MCP handlers and the legacy members route call
- * this: `refuseListUpdate` before a save, then `updateListWithSideEffects` or
- * `deleteListWithSideEffects` for the write and everything that follows it. A
+ * REST (/api/v1/lists, /api/lists and the image upload), the MCP handlers and the legacy members
+ * route call this: `refuseListUpdate` before a save, then `updateListWithSideEffects` or
+ * `deleteListWithSideEffects` for the write and everything that follows it. A route that creates
+ * a list writes the row itself, since each accepts its own fields, then calls `afterListCreated`. A
  * transport keeps its authentication, scopes, permission check, the fields it
  * accepts and its response shape. A new side effect goes here, once.
  *
@@ -34,6 +35,9 @@ import { detachDepartedAgents, NO_DETACHED_AGENTS } from '@/services/departed-me
 import { unassignTasksOnListGoingPublic } from '@/services/list-public-unassign'
 
 const log = createLogger('services.list-update')
+
+/** What a caller is told when a colour is not `#rrggbb`, on a create or a save. */
+export const INVALID_LIST_COLOR = 'Invalid color (must be #rrggbb)'
 
 /** The stored list as the caller loads it before the write. */
 export interface ListBeforeUpdate {
@@ -86,7 +90,7 @@ export function validateListUpdate(before: ListBeforeUpdate, body: GuardedListFi
   }
 
   if (body.color !== undefined && !isListColor(body.color)) {
-    return 'Invalid color (must be #rrggbb)'
+    return INVALID_LIST_COLOR
   }
 
   return null
@@ -170,6 +174,37 @@ export function agentConfigForUpdate(
     }
   }
   return body.aiAgentsEnabled === undefined ? undefined : storedAgentConfig(body.aiAgentsEnabled, previous)
+}
+
+/**
+ * Everything that follows creating a list, once: the cached list sets and public pages, and the
+ * live event to everyone else on it. Call it when the list and its first members are written. The
+ * creator is not sent the event, as for the other list changes: their app has the response.
+ *
+ * Best-effort: the list IS created, so nothing here may tell the caller it failed.
+ */
+export async function afterListCreated(args: { listId: string; actor: ListActor }): Promise<void> {
+  const { listId, actor } = args
+
+  let list: Prisma.TaskListGetPayload<{ include: typeof V1_LIST_READ_INCLUDE }> | null = null
+  try {
+    list = await prisma.taskList.findUnique({ where: { id: listId }, include: V1_LIST_READ_INCLUDE })
+  } catch (err) {
+    log.error({ err, listId }, 'Failed to read who can see a new list')
+  }
+
+  const audience = list ? audienceForList(list) : [actor.id]
+  await invalidateListAudience(audience, [list?.projectId])
+  // Unread means unknown: clear the public pages rather than leave a new list off them.
+  await invalidatePublicListsCache(null, list ? list.privacy : 'PUBLIC')
+
+  const recipients = audience.filter(id => id !== actor.id)
+  if (!list || recipients.length === 0) return
+  try {
+    await broadcastListEvent({ listId, recipients, type: 'list_created', data: list })
+  } catch (err) {
+    log.error({ err, listId }, 'Failed to broadcast list_created')
+  }
 }
 
 /**
