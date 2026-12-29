@@ -2996,6 +2996,12 @@
       "commented": "Commentaire",
       "statusChanged": "Statut modifié",
       "agentQuiet": "Un agent ne répond plus"
+    },
+    "from": {
+      "assigned": "Assignée par {name}",
+      "mentioned": "{name} vous a mentionné",
+      "replied": "Réponse de {name}",
+      "commented": "Commentaire de {name}"
     }
   },
   "admin": {

@@ -2996,6 +2996,12 @@
       "commented": "已留言",
       "statusChanged": "狀態已變更",
       "agentQuiet": "代理已無回應"
+    },
+    "from": {
+      "assigned": "由{name}指派",
+      "mentioned": "{name}提及了你",
+      "replied": "{name}的回覆",
+      "commented": "{name}的留言"
     }
   },
   "admin": {

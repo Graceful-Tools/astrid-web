@@ -24,11 +24,21 @@ const NOTIFICATION_KIND_KEYS: Record<NotificationKind, string> = {
   agent_quiet: "notificationBell.kinds.agentQuiet",
 }
 
+/** The same, naming who did it (ADEV-1433). A kind that is not here keeps its plain words. */
+const NOTIFICATION_FROM_KEYS: Partial<Record<NotificationKind, string>> = {
+  assigned: "notificationBell.from.assigned",
+  mentioned: "notificationBell.from.mentioned",
+  replied: "notificationBell.from.replied",
+  commented: "notificationBell.from.commented",
+}
+
 export type NotificationItem = {
   id: string
   kind: NotificationKind
   readAt: string | null
   createdAt: string
+  /** Who caused it, named as the server says to draw it. Null when it cannot say. */
+  actor?: { id: string; name: string } | null
   task?: {
     id: string
     identifier: string | null
@@ -114,10 +124,15 @@ export function NotificationBellPopover({
             <ul className="divide-y">
               {notifications.map(notification => {
                 const href = notificationTaskHref(notification.task)
+                const fromKey = NOTIFICATION_FROM_KEYS[notification.kind]
                 const row = (
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <div className="font-medium">{t(NOTIFICATION_KIND_KEYS[notification.kind])}</div>
+                      <div className="break-words font-medium">
+                        {fromKey && notification.actor?.name
+                          ? t(fromKey, { name: notification.actor.name })
+                          : t(NOTIFICATION_KIND_KEYS[notification.kind])}
+                      </div>
                       <div className="truncate text-muted-foreground">
                         {notification.task
                           ? `${notification.task.identifier ? `${notification.task.identifier} · ` : ""}${notification.task.title}`

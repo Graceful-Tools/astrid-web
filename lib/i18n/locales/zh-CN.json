@@ -2996,6 +2996,12 @@
       "commented": "已评论",
       "statusChanged": "状态已更改",
       "agentQuiet": "智能体已失去响应"
+    },
+    "from": {
+      "assigned": "由{name}分配",
+      "mentioned": "{name}提到了你",
+      "replied": "{name}的回复",
+      "commented": "{name}的评论"
     }
   },
   "admin": {
