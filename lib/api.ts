@@ -157,8 +157,9 @@ export const apiCall = async <TError = unknown>(
 
     return response
   } catch (error) {
-    // Only invalidate cache on network errors (not API errors which were already handled above)
-    if (error instanceof Error && !(error instanceof ApiError)) {
+    // Only invalidate cache on network errors (not API errors which were already handled above).
+    // A request its caller cancelled is not a failure (ADEV-1471).
+    if (error instanceof Error && !(error instanceof ApiError) && !options.signal?.aborted) {
       triggerCacheInvalidation(endpoint, error)
     }
     throw error
