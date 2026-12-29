@@ -490,8 +490,9 @@ session's claim expires in 15 minutes; the next cron tick puts the task back in 
 scheduled loop takes it, so the work is done twice (2026-11-21: two tasks were rebuilt in
 parallel this way). A session that cannot heartbeat should claim with `claim-fixall-task.ts`
 instead (no lease). Cloud runs need not do this by hand: `agent-run.yml` runs
-`scripts/heartbeat-held-claims.ts --agent <mailbox> --list <board>` every five minutes with
-`ASTRID_RUN_STARTED_AT` set to the run's start, renewing only leases taken since then. Without
+`scripts/heartbeat-held-claims.ts --agent <mailbox> --list <board>` with
+`ASTRID_RUN_STARTED_AT` set to the run's start, renewing only leases taken since then. Started by
+that step it stays up, on one login, and renews every five minutes until the step ends (ADEV-1430). Without
 that variable the script renews nothing, so it is not for interactive sessions. Before merging,
 read the task's comments too: `claim_task resume` can answer `already_yours` after a loop has
 worked the task.
