@@ -629,7 +629,8 @@ platform's default view):
   "meta": { "apiVersion": "v1" } }
 ```
 `PUT` takes any of these keys beside, or without, `listIds`. A key left out stays as saved; `null`
-clears it. `viewMode` is `list` or `board`. `sortBy` is a list's order (`auto`, `priority`, `when`,
+clears it. Saving only view keys does not choose rows: `listIds` stays `null`, in the `PUT` answer too
+(ADEV-1442). `viewMode` is `list` or `board`. `sortBy` is a list's order (`auto`, `priority`, `when`,
 `completedAt`, `manual`, `createdAt`, `policy`) or `list` (group by list); anything else is 400. The
 `filter*` keys are the strings `UserListViewPreference` stores, at most 500 characters.
 `defaultListId` is a list the caller can see (else 403, named in `listIds`); a saved one that later

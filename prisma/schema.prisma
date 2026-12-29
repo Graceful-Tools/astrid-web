@@ -398,6 +398,8 @@ model ProjectBoardView {
   userId    String
   projectId String
   listIds   String[] @default([])
+  /// Whether the person ever chose the rows. False: only the view was saved, so an empty `listIds` is not "removed every list". Null: saved before this column (ADEV-1442).
+  rowsSaved Boolean?
   /// The person's project view (ADEV-735, core `project_view`): `list` or `board`; null = the platform default.
   viewMode         String?
   /// Same names and values as `UserListViewPreference`, plus `list` (group by list).

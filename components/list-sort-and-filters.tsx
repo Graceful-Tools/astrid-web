@@ -9,23 +9,15 @@
  * show subtasks) last. Every filter is the same kind of control at the same
  * width, so the column of dropdowns lines up; Assignee and Assigned-by used to
  * be text links that only turned into dropdowns once tapped.
+ *
+ * The rows themselves are `SortAndFilterRows`, which a project's panel draws too (ADEV-1442).
  */
 
 import React, { useContext, useState, useEffect } from "react"
 import { ListDefaultViewContext } from "@/hooks/list-default-view-context"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { SelectItem } from "@/components/ui/select"
-import {
-  COMPLETION_FILTER_OPTIONS,
-  DUE_DATE_FILTER_OPTIONS,
-  FilterRow,
-  FilterSelectItems,
-  PRIORITY_FILTER_OPTIONS,
-  SORT_BY_OPTIONS,
-  visibleOptions,
-} from "./list-settings/filter-options"
+import { SortAndFilterRows, type SortAndFilterValues } from "./list-settings/SortAndFilterRows"
 import { useListTradeoffPolicyStated } from "@/hooks/use-list-tradeoff-policy"
 import { Checkbox } from "@/components/ui/checkbox"
 import type { TaskList, User } from "../types/task"
@@ -41,7 +33,6 @@ import { coreDueDateWindow } from "@/lib/date-filter-utils"
 import { coreSortBy } from "@/lib/task-sort"
 import { canUserSetListDefaultView } from "@/lib/list-permissions"
 import { followsListDefaultView } from "@/lib/list-default-view"
-import { inListsFilterFor, inListsFilterListId } from "@/lib/in-lists-filter"
 
 interface ListSortAndFiltersProps {
   list: TaskList
@@ -59,31 +50,29 @@ interface ListSortAndFiltersProps {
   lists?: TaskList[]
 }
 
-/** [value, colour class, i18n key] of each option in the Repeating filter. */
-const REPEATING_FILTER_ITEMS = [
-  ["all", "text-category-blue", "listSettings.show.allTasks"],
-  ["not_repeating", "text-theme-muted", "listSettings.filters.notRepeating"],
-  ["daily", "text-category-green", "repeating.daily"],
-  ["weekly", "text-category-blue", "repeating.weekly"],
-  ["monthly", "text-category-purple", "repeating.monthly"],
-  ["yearly", "text-category-orange", "repeating.yearly"],
-  ["custom", "text-category-pink", "repeating.custom"],
-] as const
+/** The list's saved view as the rows show it. A retired window or order shows as the one it now means (AWTD-1583). */
+function valuesOf(list: TaskList): SortAndFilterValues {
+  return {
+    sortBy: coreSortBy(list.sortBy || "auto"),
+    filterCompletion: list.filterCompletion || "all",
+    filterPriority: list.filterPriority || "all",
+    filterDueDate: coreDueDateWindow(list.filterDueDate || "all"),
+    filterAssignee: list.filterAssignee || "all",
+    filterAssignedBy: list.filterAssignedBy || "all",
+    filterRepeating: list.filterRepeating || "all",
+    filterInLists: list.filterInLists || "dont_filter",
+  }
+}
 
-function MemberItem({ member }: { member: User }) {
-  return (
-    <SelectItem value={member.id}>
-      <div className="flex items-center space-x-2 min-w-0">
-        <Avatar className="w-4 h-4 shrink-0">
-          <AvatarImage src={member.image || "/placeholder.svg"} />
-          <AvatarFallback className="text-xs">
-            {member.name?.charAt(0) || member.email.charAt(0)}
-          </AvatarFallback>
-        </Avatar>
-        <span className="truncate">{member.name || member.email}</span>
-      </div>
-    </SelectItem>
-  )
+const CLEARED: SortAndFilterValues = {
+  sortBy: "auto",
+  filterCompletion: "default",
+  filterPriority: "all",
+  filterDueDate: "all",
+  filterAssignee: "all",
+  filterAssignedBy: "all",
+  filterRepeating: "all",
+  filterInLists: "dont_filter",
 }
 
 export function ListSortAndFilters({
@@ -100,33 +89,17 @@ export function ListSortAndFilters({
   // a list had a default (ADEV-697).
   const onDefaultView = useContext(ListDefaultViewContext)
 
-  // Filter states loaded from list settings
-  const [filterPriority, setFilterPriority] = useState<string>(list.filterPriority || "all")
-  const [filterAssignee, setFilterAssignee] = useState<string>(list.filterAssignee || "all")
-  const [filterDueDate, setFilterDueDate] = useState<string>(coreDueDateWindow(list.filterDueDate || "all"))
-  const [filterCompletion, setFilterCompletion] = useState<string>(list.filterCompletion || "all")
-  const [filterAssignedBy, setFilterAssignedBy] = useState<string>(list.filterAssignedBy || "all")
-  const [filterRepeating, setFilterRepeating] = useState<string>(list.filterRepeating || "all")
-  const [filterInLists, setFilterInLists] = useState<string>(list.filterInLists || "dont_filter")
+  // The saved view, shown at once when a row changes and re-read when the list does.
+  const [values, setValues] = useState<SortAndFilterValues>(() => valuesOf(list))
   const [isVirtual, setIsVirtual] = useState<boolean>(list.isVirtual || false)
-  const [sortBy, setSortBy] = useState<string>(coreSortBy(list.sortBy || "auto"))
   const [isToggleFavorite, setIsToggleFavorite] = useState(false)
   // The Policy sort is offered only where a trade-off policy is stated (ADEV-281). Until that is
   // known it is not offered, and a saved `policy` on a list with none reads as Auto.
   const policyStated = useListTradeoffPolicyStated(list.id)
 
-  // Update filter states when list changes
   useEffect(() => {
-    setFilterCompletion(list.filterCompletion || "all")
-    // A retired window or order shows as the one it now means (AWTD-1583).
-    setFilterDueDate(coreDueDateWindow(list.filterDueDate || "all"))
-    setFilterAssignee(list.filterAssignee || "all")
-    setFilterAssignedBy(list.filterAssignedBy || "all")
-    setFilterRepeating(list.filterRepeating || "all")
-    setFilterPriority(list.filterPriority || "all")
-    setFilterInLists(list.filterInLists || "dont_filter")
+    setValues(valuesOf(list))
     setIsVirtual(list.isVirtual || false)
-    setSortBy(coreSortBy(list.sortBy || "auto"))
   }, [
     list.id,
     list.filterCompletion,
@@ -145,7 +118,7 @@ export function ListSortAndFilters({
     const allMembers = getAllListMembers(list)
 
     // Convert ListMemberDefinition to User format for the dropdown
-    // MemberItem reads only these four.
+    // The member rows read only these four.
     return allMembers.map(({ id, name, email, image }) => ({ id, name, email, image } as User))
   }
 
@@ -190,192 +163,47 @@ export function ListSortAndFilters({
       void onDefaultView?.(list.id, 'return')
       return
     }
-    const resetFilters = {
-      filterCompletion: "default",
-      filterDueDate: "all",
-      filterAssignee: "all",
-      filterAssignedBy: "all",
-      filterRepeating: "all",
-      filterPriority: "all",
-      filterInLists: "dont_filter",
-      filterProjectField: null,
-      filterHiddenStatuses: null,
-      sortBy: "auto"
-    }
-
-    setFilterCompletion("default")
-    setFilterDueDate("all")
-    setFilterAssignee("all")
-    setFilterAssignedBy("all")
-    setFilterRepeating("all")
-    setFilterPriority("all")
-    setFilterInLists("dont_filter")
-    setSortBy("auto")
-
-    onUpdate({ ...list, ...resetFilters })
+    setValues(CLEARED)
+    onUpdate({ ...list, ...CLEARED, filterProjectField: null, filterHiddenStatuses: null } as TaskList)
   }
 
-  const hasActiveFilters = (
-    filterCompletion !== "default" ||
-    filterDueDate !== "all" ||
-    filterAssignee !== "all" ||
-    filterAssignedBy !== "all" ||
-    filterRepeating !== "all" ||
-    filterPriority !== "all" ||
-    filterInLists !== "dont_filter" ||
+  const hasActiveFilters =
+    (Object.keys(CLEARED) as (keyof SortAndFilterValues)[]).some(key => key !== "sortBy" && values[key] !== CLEARED[key]) ||
     Boolean(list.filterProjectField) ||
     Boolean(list.filterHiddenStatuses)
-  )
 
-  // Every other list this person can see, regular or label (a label is a flavour of list). A value
-  // naming a list that is no longer visible stays selectable so the row never reads blank.
+  // Every other list this person can see, regular or label (a label is a flavour of list).
   const namedLists = lists.filter(other => other.id !== list.id && !other.virtualListType && other.listType !== "status")
-  const pickedListId = inListsFilterListId(filterInLists)
-  if (pickedListId && !namedLists.some(other => other.id === pickedListId)) {
-    namedLists.push({ id: pickedListId, name: pickedListId } as TaskList)
-  }
-
-  const members = getDefaultAssigneeOptions()
-  const currentUserLabel = t('listSettings.filters.me', { name: currentUser.name || currentUser.email })
 
   return (
     <div className="space-y-4">
-      {/* Most used first: how the list is ordered, and whether completed tasks show. */}
-      <div className="space-y-3">
-        <FilterRow
-          label={t("listSettings.sortBy")}
-          value={sortBy === "policy" && !policyStated ? "auto" : sortBy}
-          onChange={(value) => {
-            setSortBy(value)
-            onUpdate({ ...list, sortBy: value })
-          }}
-          testId="sort-by-row"
-        >
-          <FilterSelectItems options={visibleOptions(SORT_BY_OPTIONS, policyStated)} />
-        </FilterRow>
-
-        <FilterRow
-          label={t("listSettings.showTasks")}
-          value={filterCompletion}
-          onChange={(value) => {
-            setFilterCompletion(value)
-            onUpdate({ ...list, filterCompletion: value })
-          }}
-          testId="show-tasks-row"
-        >
-          <FilterSelectItems options={COMPLETION_FILTER_OPTIONS} />
-        </FilterRow>
-      </div>
-
-      {/* The rest of the filters */}
-      <div className="border-t theme-border pt-4 space-y-3">
-        <FilterRow
-          label={t("listSettings.priorityFilter")}
-          value={filterPriority}
-          onChange={(value) => {
-            setFilterPriority(value)
-            onUpdate({ ...list, filterPriority: value })
-          }}
-          testId="priority-filter-row"
-        >
-          <FilterSelectItems options={PRIORITY_FILTER_OPTIONS} />
-        </FilterRow>
-
-        <FilterRow
-          label={t("listSettings.dueDateFilter")}
-          value={filterDueDate}
-          onChange={(value) => {
-            setFilterDueDate(value)
-            onUpdate({ ...list, filterDueDate: value })
-          }}
-        >
-          <FilterSelectItems options={DUE_DATE_FILTER_OPTIONS} />
-        </FilterRow>
-
-        <FilterRow
-          label={t("listSettings.assigneeFilter")}
-          value={filterAssignee}
-          onChange={(value) => {
-            setFilterAssignee(value)
-            onUpdate({ ...list, filterAssignee: value })
-          }}
-        >
-          <SelectItem value="all">{t('listSettings.filters.allAssignees')}</SelectItem>
-          <SelectItem value="current_user">{currentUserLabel}</SelectItem>
-          <SelectItem value="not_current_user">{t('listSettings.filters.notMe')}</SelectItem>
-          <SelectItem value="unassigned">{t('tasks.unassigned')}</SelectItem>
-          {members.map(member => <MemberItem key={member.id} member={member} />)}
-        </FilterRow>
-
-        <FilterRow
-          label={t("listSettings.filters.assignedByFilter")}
-          value={filterAssignedBy}
-          onChange={(value) => {
-            setFilterAssignedBy(value)
-            onUpdate({ ...list, filterAssignedBy: value })
-          }}
-        >
-          <SelectItem value="all">{t('listSettings.filters.allCreators')}</SelectItem>
-          <SelectItem value="current_user">{currentUserLabel}</SelectItem>
-          {members.map(member => <MemberItem key={member.id} member={member} />)}
-        </FilterRow>
-
-        {/* Hide one or more board states, custom ones included (ADEV-397) */}
-        <StatusFilterSelect
-          list={list}
-          onChange={(value) => onUpdate({ ...list, filterHiddenStatuses: value })}
-        />
-
-        {/* Filter by a GitHub project field — only renders on a GitHub board (AWTD-1259) */}
-        <ProjectFieldFilterSelect
-          list={list}
-          onChange={(value) => onUpdate({ ...list, filterProjectField: value })}
-        />
-
-        <FilterRow
-          label={t("listSettings.filters.repeatingFilter")}
-          value={filterRepeating}
-          onChange={(value) => {
-            setFilterRepeating(value)
-            onUpdate({ ...list, filterRepeating: value })
-          }}
-        >
-          {REPEATING_FILTER_ITEMS.map(([value, color, key]) => (
-            <SelectItem key={value} value={value}><span className={color}>{t(key)}</span></SelectItem>
-          ))}
-        </FilterRow>
-
-        <FilterRow
-          label={t("listSettings.filters.listFilter")}
-          value={filterInLists}
-          onChange={(value) => {
-            setFilterInLists(value)
-            onUpdate({ ...list, filterInLists: value })
-          }}
-        >
-          <SelectItem value="dont_filter"><span className="text-category-blue">{t('listSettings.show.allTasks')}</span></SelectItem>
-          <SelectItem value="in_list"><span className="text-category-green">{t('listSettings.filters.inAnyList')}</span></SelectItem>
-          <SelectItem value="not_in_list"><span className="text-category-orange">{t('listSettings.filters.notInAnyList')}</span></SelectItem>
-          {namedLists.map(other => (
-            <SelectItem key={other.id} value={inListsFilterFor(other.id)}>
-              <span className="text-category-purple">{t('listSettings.filters.alsoInList', { name: other.name })}</span>
-            </SelectItem>
-          ))}
-        </FilterRow>
-
-        {(clearsToDefault ? !followsDefault : hasActiveFilters) && (
-          <div className="flex justify-end">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={clearAllFilters}
-              className="text-xs text-brand hover:text-brand-hover"
-            >
-              {t('common.clearAll')}
-            </Button>
-          </div>
-        )}
-
+      <SortAndFilterRows
+        surface="list"
+        values={values}
+        onChange={patch => {
+          setValues(current => ({ ...current, ...patch }))
+          onUpdate({ ...list, ...patch } as TaskList)
+        }}
+        currentUser={currentUser}
+        members={getDefaultAssigneeOptions()}
+        namedLists={namedLists}
+        policyStated={policyStated}
+        listOnlyFilters={
+          <>
+            {/* Hide one or more board states, custom ones included (ADEV-397) */}
+            <StatusFilterSelect
+              list={list}
+              onChange={(value) => onUpdate({ ...list, filterHiddenStatuses: value })}
+            />
+            {/* Filter by a GitHub project field — only renders on a GitHub board (AWTD-1259) */}
+            <ProjectFieldFilterSelect
+              list={list}
+              onChange={(value) => onUpdate({ ...list, filterProjectField: value })}
+            />
+          </>
+        }
+        onClear={(clearsToDefault ? !followsDefault : hasActiveFilters) ? clearAllFilters : undefined}
+      >
         {canMakeDefault && (
           <div className="flex items-center justify-between gap-3" data-testid="make-default-view-row">
             <span className="text-xs theme-text-muted">{t('listSettings.makeDefaultForEveryoneHint')}</span>
@@ -390,7 +218,7 @@ export function ListSortAndFilters({
             </Button>
           </div>
         )}
-      </div>
+      </SortAndFilterRows>
 
       {/* List options — set once, so they sit below the filters people reach for. */}
       <div className="border-t theme-border pt-4 space-y-3" data-testid="list-options-section">

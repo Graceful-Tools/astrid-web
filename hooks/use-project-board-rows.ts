@@ -6,15 +6,15 @@
  * them across devices.
  *
  * The same row also holds the person's project view (ADEV-710): list or board,
- * the sort, the list the view is filtered to and the default list. `saveView`
- * writes any of them.
+ * the sort, every filter (ADEV-1442) and the default list. `saveView` writes
+ * any of them.
  *
  * Saves are optimistic: the board redraws at once and goes back to what it
  * had if the write fails, with `saveFailed` set so the board can say so.
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, apiPut } from '@/lib/api'
-import { NO_SAVED_VIEW, type ProjectViewSaved } from '@/lib/project-view'
+import { NO_SAVED_VIEW, PROJECT_VIEW_FILTER_KEYS, type ProjectViewSaved } from '@/lib/project-view'
 
 export interface ProjectBoardRowsState {
   /** null = nothing saved, draw the project's own lists. */
@@ -31,12 +31,15 @@ const endpoint = (projectId: string) => `/api/v1/projects/${encodeURIComponent(p
 
 function savedViewFrom(value: unknown): ProjectViewSaved {
   const view = (value ?? {}) as Partial<ProjectViewSaved>
-  return {
+  const saved: ProjectViewSaved = {
+    ...NO_SAVED_VIEW,
     viewMode: view.viewMode === 'list' || view.viewMode === 'board' ? view.viewMode : null,
-    sortBy: typeof view.sortBy === 'string' ? view.sortBy : null,
-    filterInLists: typeof view.filterInLists === 'string' ? view.filterInLists : null,
-    defaultListId: typeof view.defaultListId === 'string' ? view.defaultListId : null,
   }
+  for (const key of ['sortBy', 'defaultListId', ...PROJECT_VIEW_FILTER_KEYS] as const) {
+    const value = view[key]
+    if (typeof value === 'string') saved[key] = value
+  }
+  return saved
 }
 
 export function useProjectBoardRows(projectId: string): ProjectBoardRowsState {

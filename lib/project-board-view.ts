@@ -114,6 +114,15 @@ export function parseProjectViewPatch(body: unknown): { patch: ProjectViewPatch 
 }
 
 /**
+ * The rows the person chose, or null when they never chose any. A row saved for the view alone holds
+ * no lists, which must not read as "removed every list" (ADEV-1442). A row older than `rowsSaved`
+ * cannot say which it was when it is empty, so it reads as never chosen: the lists come back.
+ */
+function chosenRows(saved: { listIds: string[]; rowsSaved?: boolean | null }): string[] | null {
+  return (saved.rowsSaved ?? saved.listIds.length > 0) ? saved.listIds : null
+}
+
+/**
  * The saved rows and view, minus any list the person can no longer see. `listIds` is `null` when
  * nothing has been saved, which the client draws as the project's own lists.
  */
@@ -126,7 +135,7 @@ export async function readProjectBoardRows(
 
   const saved = await prisma.projectBoardView.findUnique({
     where: { userId_projectId: { userId, projectId } },
-    select: { listIds: true, ...VIEW_COLUMNS },
+    select: { listIds: true, rowsSaved: true, ...VIEW_COLUMNS },
   })
   if (!saved) return { listIds: null, view: { ...EMPTY_VIEW } }
 
@@ -136,7 +145,8 @@ export async function readProjectBoardRows(
   }
   // A default list the person can no longer see reads as none, as a hidden row does.
   if (view.defaultListId) view.defaultListId = (await visibleListIds(userId, [view.defaultListId]))[0] ?? null
-  return { listIds: await visibleListIds(userId, saved.listIds), view }
+  const chosen = chosenRows(saved)
+  return { listIds: chosen && await visibleListIds(userId, chosen), view }
 }
 
 /**
@@ -159,7 +169,7 @@ export async function saveProjectBoardRows(
   projectId: string,
   listIds: string[] | undefined,
   view: ProjectViewPatch = {},
-): Promise<BoardViewRefusal | { listIds: string[]; view: ProjectViewSettings }> {
+): Promise<BoardViewRefusal | { listIds: string[] | null; view: ProjectViewSettings }> {
   const access = await authorizeProjectAttach(projectId, userId)
   if ('error' in access) return access
 
@@ -168,16 +178,16 @@ export async function saveProjectBoardRows(
   const unreadable = asked.filter(id => !visible.has(id))
   if (unreadable.length > 0) return { error: 'unreadable', listIds: unreadable }
 
-  const data = { ...(listIds === undefined ? {} : { listIds }), ...view }
+  const data = { ...(listIds === undefined ? {} : { listIds, rowsSaved: true }), ...view }
   const saved = await prisma.projectBoardView.upsert({
     where: { userId_projectId: { userId, projectId } },
-    create: { userId, projectId, ...data },
+    create: { userId, projectId, rowsSaved: false, ...data },
     update: data,
-    select: { listIds: true, ...VIEW_COLUMNS },
+    select: { listIds: true, rowsSaved: true, ...VIEW_COLUMNS },
   })
   const savedView: ProjectViewSettings = { ...EMPTY_VIEW }
   for (const key of Object.keys(EMPTY_VIEW) as (keyof ProjectViewSettings)[]) {
     ;(savedView as unknown as Record<string, unknown>)[key] = (saved as Record<string, unknown>)[key] ?? null
   }
-  return { listIds: saved.listIds, view: savedView }
+  return { listIds: chosenRows(saved), view: savedView }
 }
