@@ -23,4 +23,10 @@ describe("ADEV-1245 sidebar heading spacing", () => {
     expect(read("components/TaskManager/Sidebar/ProjectsSection.tsx")).toContain("sidebar-heading-row")
     expect(read("components/TaskManager/Sidebar/LeftSidebar.tsx")).not.toMatch(/sidebar-section p-3 mt-4/)
   })
+
+  it("the wrapper above Favorites has no bottom padding, so the gap after Favorites matches the others", () => {
+    const src = read("components/TaskManager/Sidebar/LeftSidebar.tsx")
+    expect(src).not.toMatch(/<div className="p-3">\s*<div className="space-y-1">/)
+    expect(src).toMatch(/<div className="px-3 pt-3">\s*<div className="space-y-1">/)
+  })
 })
