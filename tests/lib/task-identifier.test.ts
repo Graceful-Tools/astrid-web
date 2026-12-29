@@ -157,7 +157,11 @@ describe('toBranchName (12f54df4)', () => {
 describe('ensureProjectKey / allocateTaskIdentifier across owners (AWTD-1016)', () => {
   type FakeProject = { id: string; name: string; ownerId: string; key: string | null; nextSequence: number }
 
-  function fakeClient(projects: FakeProject[], lists: Array<{ id: string; projectId: string }>) {
+  function fakeClient(
+    projects: FakeProject[],
+    lists: Array<{ id: string; projectId: string }>,
+    mintedIdentifiers: string[] = []
+  ) {
     const matches = (project: FakeProject, where: Record<string, unknown> = {}) =>
       Object.entries(where).every(([field, condition]) => {
         const value = project[field as keyof FakeProject]
@@ -169,8 +173,11 @@ describe('ensureProjectKey / allocateTaskIdentifier across owners (AWTD-1016)', 
 
     return {
       project: {
-        findUnique: async ({ where }: { where: { id: string } }) =>
-          projects.find(project => project.id === where.id) ?? null,
+        // A copy, as Prisma returns: the caller's read must not change under it.
+        findUnique: async ({ where }: { where: { id: string } }) => {
+          const found = projects.find(project => project.id === where.id)
+          return found ? { ...found } : null
+        },
         findMany: async ({ where }: { where?: Record<string, unknown> }) =>
           projects.filter(project => matches(project, where)),
         update: async ({ where, data }: { where: { id: string }; data: { key: string } }) => {
@@ -180,6 +187,20 @@ describe('ensureProjectKey / allocateTaskIdentifier across owners (AWTD-1016)', 
           const project = projects.find(candidate => candidate.id === where.id)!
           project.key = data.key
           return project
+        },
+        updateMany: async ({ where, data }: { where: Record<string, unknown>; data: { key: string } }) => {
+          const rows = projects.filter(project => matches(project, where))
+          if (rows.length && projects.some(project => project.key === data.key && !rows.includes(project))) {
+            throw Object.assign(new Error('Unique constraint failed on key'), { code: 'P2002' })
+          }
+          for (const project of rows) project.key = data.key
+          return { count: rows.length }
+        },
+      },
+      task: {
+        findFirst: async ({ where }: { where: { identifier: { startsWith: string } } }) => {
+          const hit = mintedIdentifiers.find(identifier => identifier.startsWith(where.identifier.startsWith))
+          return hit ? { id: hit } : null
         },
       },
       // No project here has been renamed, so no key is held as an alias (AWTD-1024).
@@ -223,6 +244,49 @@ describe('ensureProjectKey / allocateTaskIdentifier across owners (AWTD-1016)', 
     // Alice's first task is ASTRI-1; Bob's must not be.
     expect(minted?.identifier).not.toBe('ASTRI-1')
     expect(minted).toEqual({ identifier: 'ASTR2-1', sequence: 1 })
+  })
+
+  it('keeps the key another request saved after this one read none (ADEV-1495)', async () => {
+    const projects: FakeProject[] = [
+      { id: 'p-new', name: 'Astrid', ownerId: 'alice', key: null, nextSequence: 1 },
+    ]
+    const client = fakeClient(projects, [])
+    // The other request saves its key after this one's first read, before it lists the taken keys.
+    const listKeys = client.project.findMany
+    client.project.findMany = async args => {
+      projects[0].key ??= 'ASTRI'
+      return listKeys(args)
+    }
+
+    expect(await ensureProjectKey('p-new', client as never)).toBe('ASTRI')
+    expect(projects[0].key).toBe('ASTRI')
+  })
+
+  it('picks again when another project takes the chosen key first (ADEV-1495)', async () => {
+    const projects: FakeProject[] = [
+      { id: 'p-alice', name: 'Astrid', ownerId: 'alice', key: null, nextSequence: 1 },
+      { id: 'p-bob', name: 'Astrid', ownerId: 'bob', key: null, nextSequence: 1 },
+    ]
+    const client = fakeClient(projects, [])
+    // Alice's project saves ASTRI just after Bob's request listed the taken keys.
+    const listKeys = client.project.findMany
+    client.project.findMany = async args => {
+      const listed = await listKeys(args)
+      projects[0].key ??= 'ASTRI'
+      return listed
+    }
+
+    expect(await ensureProjectKey('p-bob', client as never)).toBe('ASTR2')
+    expect(projects.map(project => project.key)).toEqual(['ASTRI', 'ASTR2'])
+  })
+
+  it('skips a key that minted identifiers already use, though no project holds it (ADEV-1495)', async () => {
+    const projects: FakeProject[] = [
+      { id: 'p-new', name: 'Astrid', ownerId: 'alice', key: null, nextSequence: 1 },
+    ]
+    const client = fakeClient(projects, [], ['ASTRI-1', 'ASTR2-1'])
+
+    expect(await ensureProjectKey('p-new', client as never)).toBe('ASTR3')
   })
 })
 

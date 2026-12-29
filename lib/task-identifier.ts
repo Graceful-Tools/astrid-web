@@ -154,6 +154,11 @@ async function isProjectKeyTaken(
   if (holder) return holder.id !== forProjectId
   const alias = await client.projectKeyAlias.findUnique({ where: { key }, select: { projectId: true } })
   if (alias) return alias.projectId !== forProjectId
+  return hasMintedIdentifiers(key, client)
+}
+
+/** Does any task already carry a `KEY-N`, whether or not a project still holds KEY? */
+async function hasMintedIdentifiers(key: string, client: PrismaLike): Promise<boolean> {
   const minted = await client.task.findFirst({
     where: { identifier: { startsWith: `${key}-` } },
     select: { id: true },
@@ -161,13 +166,6 @@ async function isProjectKeyTaken(
   return Boolean(minted)
 }
 
-/**
- * Ensure a project has a key, deriving one from its name if it doesn't.
- *
- * Idempotent, and safe under concurrency: a unique violation on `key` means
- * another request just picked the same key, so we re-read rather than fail the
- * task creation that triggered this.
- */
 /**
  * Check a key the owner typed at project creation (AWTD-1018, spec §3).
  *
@@ -191,41 +189,66 @@ export async function checkRequestedProjectKey(
   return { key }
 }
 
+/** The first key derived from `candidate` that nothing uses, or null when none is left. */
+async function pickFreeProjectKey(candidate: string, client: PrismaLike): Promise<string | null> {
+  // Every key on astrid.cc, not just this owner's (AWTD-1016), and every key a
+  // rename left behind as an alias (AWTD-1024).
+  const [projects, aliases] = await Promise.all([
+    client.project.findMany({ where: { key: { not: null } }, select: { key: true } }),
+    client.projectKeyAlias.findMany({ select: { key: true } }),
+  ])
+  const taken = new Set([
+    ...projects.map(other => other.key as string),
+    ...aliases.map(alias => alias.key),
+  ])
+
+  for (;;) {
+    const key = resolveProjectKeyCollision(candidate, taken)
+    if (taken.has(key)) return null
+    // Tasks can outlive the project that numbered them (ADEV-1495).
+    if (!(await hasMintedIdentifiers(key, client))) return key
+    taken.add(key)
+  }
+}
+
+/** Tries at a key before giving up; each retry means another project just took the one chosen. */
+const MAX_KEY_ATTEMPTS = 10
+
+/**
+ * Ensure a project has a key, deriving one from its name if it doesn't.
+ *
+ * Idempotent, and safe under concurrency (ADEV-1495). The key is written only
+ * while it is still null, so requests racing on one project all return the key
+ * the first of them saved: overwriting it would orphan the ids already minted.
+ * A unique violation means another project took the key first, so pick again.
+ */
 export async function ensureProjectKey(
   projectId: string,
   client: PrismaLike = prisma
 ): Promise<string | null> {
-  const project = await client.project.findUnique({
-    where: { id: projectId },
-    select: { id: true, key: true, name: true },
-  })
-  if (!project) return null
-  if (project.key) return project.key
-
-  const candidate = deriveProjectKey(project.name)
-  if (!candidate) return null
-
-  // Every key on astrid.cc, not just this owner's (AWTD-1016), and every key a
-  // rename left behind as an alias (AWTD-1024).
-  const [taken, aliases] = await Promise.all([
-    client.project.findMany({ where: { key: { not: null } }, select: { key: true } }),
-    client.projectKeyAlias.findMany({ select: { key: true } }),
-  ])
-  const key = resolveProjectKeyCollision(candidate, [
-    ...taken.map(other => other.key as string),
-    ...aliases.map(alias => alias.key),
-  ])
-
-  try {
-    await client.project.update({ where: { id: projectId }, data: { key } })
-    return key
-  } catch {
-    const reread = await client.project.findUnique({
+  for (let attempt = 0; attempt < MAX_KEY_ATTEMPTS; attempt++) {
+    const project = await client.project.findUnique({
       where: { id: projectId },
-      select: { key: true },
+      select: { key: true, name: true },
     })
-    return reread?.key ?? null
+    if (!project) return null
+    if (project.key) return project.key
+
+    const candidate = deriveProjectKey(project.name)
+    const key = candidate && (await pickFreeProjectKey(candidate, client))
+    if (!key) return null
+
+    try {
+      const { count } = await client.project.updateMany({
+        where: { id: projectId, key: null },
+        data: { key },
+      })
+      if (count > 0) return key
+    } catch (err) {
+      if ((err as { code?: string })?.code !== 'P2002') throw err
+    }
   }
+  return null
 }
 
 /**
