@@ -121,3 +121,25 @@ export function sameOrigin(url: string, baseUrl: string): boolean {
     return false
   }
 }
+
+/**
+ * Where to send someone who has just signed in: the sign-in page's `callbackUrl` when it
+ * is on this site or the brand's domain, else home. For the browser-side sign-in that
+ * NextAuth's redirect callback never sees, passkeys (ADEV-1463).
+ *
+ * An OPEN-REDIRECT boundary. The value is resolved as the browser would, and the resolved
+ * URL is both what is checked and what is returned: `//evil.test` starts with a slash, and
+ * the path of `/.//evil.test` alone is `//evil.test`.
+ */
+export function postSignInUrl(callbackUrl: string | null, origin: string): string {
+  if (!callbackUrl) return '/'
+  let target: URL
+  try {
+    target = new URL(callbackUrl, origin)
+  } catch {
+    return '/'
+  }
+  // A blob: URL reports the origin that made it, so the origin alone is not enough.
+  if (target.protocol !== 'https:' && target.protocol !== 'http:') return '/'
+  return sameOrigin(target.href, origin) || isAstridSubdomainUrl(target.href) ? target.href : '/'
+}

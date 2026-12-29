@@ -5,6 +5,7 @@ import { startRegistration, startAuthentication } from "@simplewebauthn/browser"
 import { safeResponseJson, hasRequiredFields } from "@/lib/safe-parse"
 import { useTranslations } from "@/lib/i18n/client"
 import { REGISTRATION_NOT_ALLOWED } from "@/lib/auth/registration-allowlist"
+import { postSignInUrl } from "@/lib/auth-host"
 
 /**
  * A browser refusal (NotAllowedError, InvalidStateError, …) carries the
@@ -23,6 +24,15 @@ export function isBrowserError(err: unknown): boolean {
   if (isDomException(err.cause)) return true
   const code = (err as { code?: unknown }).code
   return err.name === "WebAuthnError" || (typeof code === "string" && code.startsWith("ERROR_"))
+}
+
+/**
+ * Go back to the page that asked for the sign-in, else home (ADEV-1463).
+ * A full page load: router.push() doesn't reliably pick up the new session cookie.
+ */
+function leaveSignIn() {
+  const callbackUrl = new URLSearchParams(window.location.search).get("callbackUrl")
+  window.location.href = postSignInUrl(callbackUrl, window.location.origin)
 }
 
 export function useWebAuthn() {
@@ -149,8 +159,7 @@ export function useWebAuthn() {
           throw new Error(verifyData.error || t("passkeyErrors.authenticationFailed"))
         }
 
-        // Success — redirect to home
-        window.location.href = "/"
+        leaveSignIn()
         return { success: true, existingUser: true }
       }
 
@@ -159,10 +168,9 @@ export function useWebAuthn() {
         throw new Error(result.error || t("passkeyErrors.registrationFailed"))
       }
 
-      // For new users, they're now logged in - redirect to home
-      // Use window.location.href to ensure session cookie is picked up
+      // New users are now logged in
       if (result.isNewUser) {
-        window.location.href = "/"
+        leaveSignIn()
         return { success: true, isNewUser: true }
       }
 
@@ -243,11 +251,7 @@ export function useWebAuthn() {
         user?: any
       }>(verifyRes, {})
 
-      // Track successful login
-
-      // Full page redirect to ensure session cookie is picked up
-      // router.refresh() + router.push() doesn't reliably pick up new cookies
-      window.location.href = "/"
+      leaveSignIn()
 
       return { success: true, user: result.user }
     } catch (err: unknown) {
