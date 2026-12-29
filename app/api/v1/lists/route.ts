@@ -7,26 +7,24 @@
  */
 
 import { NextResponse } from 'next/server'
-import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
+import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { nameListAgents } from '@/lib/custom-agents/agent-names'
-import { agentRefusalBody, refuseOthersAgents } from '@/lib/custom-agents/personal-agent'
 import { getMultipleListTaskCounts } from '@/lib/task-count-utils'
 import { resolveDefaultAssignees, pickDefaultAssignee } from '@/lib/default-assignee'
 import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-events'
 import { hydrateListFavorites } from '@/lib/favorites'
 import { hydrateListViewPreferences } from '@/lib/list-view-preferences'
 import { RedisCache } from '@/lib/redis'
-import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
+import { afterListCreated, INVALID_LIST_COLOR } from '@/services/list-update.service'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { conditionalJson } from '@/lib/conditional-get'
-import { createLogger } from '@/lib/logger'
 import type { V1List, V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import type { V1ListCreateRequest } from '@/lib/api-contracts/v1-request-shapes'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
 import { listVisibilityWhere, listAccessGainedSinceWhere } from '@/lib/list-permissions'
-import { authorizeProjectAttach, collectProjectMemberUserIds } from '@/lib/projects-service'
+import { authorizeProjectAttach } from '@/lib/projects-service'
 import { projectModeGate } from '@/lib/project-mode'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
 import { DEFAULT_LIST_SHOW_SUBTASKS } from '@/lib/list-subtask-visibility'
@@ -38,8 +36,7 @@ import {
   createListWithImageOwnership,
   ListImageClaimError,
 } from '@/lib/images/update-list-image'
-
-const log = createLogger('v1.lists')
+import { inviteNewListPeople, resolveNewListPeople } from '@/services/list-create-people.service'
 
 const LISTS_CACHE_TTL_SECONDS = 300 // matches the legacy /api/lists cache
 
@@ -51,8 +48,8 @@ const LISTS_CACHE_TTL_SECONDS = 300 // matches the legacy /api/lists cache
  * - updatedSince (ISO 8601): if set, return only lists updated after this
  *   timestamp and skip the cache (incremental sync). Without this param the
  *   response is cached in Redis for 5 minutes; mutation paths invalidate
- *   via RedisCache.invalidate.userLists which wipes both this and the
- *   legacy cache key (pattern: `lists:user:${userId}*`).
+ *   via RedisCache.invalidate.userListsAllVersions, which clears both this
+ *   and the legacy cache key.
  */
 export const GET = withAuth(
   { scopes: ['lists:read'], tag: 'v1.lists' },
@@ -303,9 +300,13 @@ export const POST = withAuth(
       }
     }
 
-    // Only their own personal agents, as members or as the default assignee (ADEV-1378).
-    const refused = await refuseOthersAgents(auth.userId, { ids: [body.defaultAssigneeId, ...(body.memberIds ?? [])] })
-    if (refused) return NextResponse.json(agentRefusalBody(refused), { status: refused.status })
+    // As on every later save, which would refuse a list created with anything else.
+    if (body.color && !isListColor(body.color)) {
+      return NextResponse.json({ error: INVALID_LIST_COLOR }, { status: 400 })
+    }
+
+    const people = await resolveNewListPeople(auth.userId, body)
+    if (!people.ok) return NextResponse.json(people.body, { status: people.status })
 
     let list
     try {
@@ -330,14 +331,7 @@ export const POST = withAuth(
             defaultDueDate: body.defaultDueDate,
             githubRepositoryId: body.githubRepositoryId,
             preferredAiProvider: body.preferredAiProvider,
-            listMembers: body.memberIds?.length
-              ? {
-                  create: body.memberIds.map((userId: string) => ({
-                    userId,
-                    role: 'member' as const,
-                  })),
-                }
-              : undefined,
+            listMembers: { create: people.members },
           },
           include: {
             owner: {
@@ -358,26 +352,8 @@ export const POST = withAuth(
       throw error
     }
 
-    // Invalidate user-lists cache for everyone who can see the new list.
-    // Pattern delete (`lists:user:${userId}*`) wipes both the legacy
-    // `/api/lists` cache and the v1 cache key in one shot.
-    try {
-      const memberIds: string[] = body.memberIds || []
-      // A list created in a project is visible to the whole project at once.
-      const projectMemberIds = projectId ? await collectProjectMemberUserIds([projectId]) : []
-      const userIdsToInvalidate = Array.from(new Set([auth.userId, ...memberIds, ...projectMemberIds]))
-      // Pass the list id: userLists used to wipe `members:list:*` for every
-      // list on the platform, and now clears only the lists it is told about
-      // (task 21dc1119). This is a brand-new list, so there is nothing cached
-      // for it yet, but naming it keeps the call correct if that changes.
-      await Promise.all(
-        userIdsToInvalidate.map(uid => RedisCache.invalidate.userLists(uid, [list.id])),
-      )
-    } catch (invalidateError) {
-      log.error({ err: invalidateError }, 'Failed to invalidate user-lists cache after POST')
-    }
-
-    await invalidatePublicListsCache(null, list.privacy)
+    await inviteNewListPeople({ list, inviter: auth.user, emails: people.newEmails })
+    await afterListCreated({ listId: list.id, actor: { id: auth.userId, name: auth.user.name } })
 
     trackEventFromRequest(req, auth.userId, AnalyticsEventType.LIST_ADDED, { listId: list.id })
 

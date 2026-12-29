@@ -5,7 +5,8 @@ import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
 import { validateUploadFile, IMAGE_FILE_TYPES } from '@/lib/upload-validation'
 import { canUserManageList, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
-import { updateListWithImageOwnership } from "@/lib/images/update-list-image"
+import { pickDefaultAssignee, resolveDefaultAssignees } from "@/lib/default-assignee"
+import { updateListWithSideEffects } from "@/services/list-update.service"
 
 const log = createLogger('lists.[id].upload-image')
 
@@ -68,34 +69,19 @@ export async function POST(
     }
 
     // Update the list with the new image URL
-    const updatedList = await updateListWithImageOwnership({
-      listId,
-      previousImageUrl: list.imageUrl,
-      nextImageUrl: imageUrl,
-      userId: session.user.id,
-      update: client => client.taskList.update({
-        where: { id: listId },
-        data: { imageUrl },
-        include: {
-          owner: true,
-          _count: {
-            select: { tasks: true }
-          }
-        }
-      }),
+    // The saved row also carries the roster and the pending invites, tokens included. This
+    // response never had them.
+    const { listMembers: _listMembers, listInvites: _listInvites, ...updatedList } = await updateListWithSideEffects({
+      before: list,
+      data: { imageUrl },
+      actor: { id: session.user.id, name: session.user.name },
     })
 
-    // Manually fetch defaultAssignee if it's a valid user ID (not "unassigned")
-    let defaultAssignee = null
-    if (updatedList.defaultAssigneeId && updatedList.defaultAssigneeId !== "unassigned") {
-      defaultAssignee = await prisma.user.findUnique({
-        where: { id: updatedList.defaultAssigneeId }
-      })
-    }
+    const defaultAssignees = await resolveDefaultAssignees([updatedList])
 
     const listWithDefaultAssignee = {
       ...updatedList,
-      defaultAssignee
+      defaultAssignee: pickDefaultAssignee(updatedList.defaultAssigneeId, defaultAssignees)
     }
 
     return NextResponse.json({

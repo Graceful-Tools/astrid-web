@@ -365,6 +365,13 @@ export interface V1ListCreateRequest {
 
   /** Members to seed the list with, added alongside the owner at creation. */
   memberIds?: string[]
+  /** Admins to seed the list with. Somebody named here and as a member is an admin. */
+  adminIds?: string[]
+  /**
+   * People to share the list with, by email (ADEV-1488). An account joins as a member; an address
+   * without one is sent an invitation. 429 when that passes the hourly invitation limit.
+   */
+  memberEmails?: string[]
 
   /**
    * Create the list inside this project, in the same write (AWTD-1702). The caller
