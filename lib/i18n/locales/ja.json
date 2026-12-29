@@ -2997,6 +2997,12 @@
       "commented": "コメント",
       "statusChanged": "ステータス変更",
       "agentQuiet": "エージェントが応答しなくなりました"
+    },
+    "from": {
+      "assigned": "{name}さんが割り当てました",
+      "mentioned": "{name}さんがあなたをメンションしました",
+      "replied": "{name}さんからの返信",
+      "commented": "{name}さんからのコメント"
     }
   },
   "admin": {

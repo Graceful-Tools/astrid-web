@@ -2997,6 +2997,12 @@
       "commented": "Комментарий",
       "statusChanged": "Статус изменён",
       "agentQuiet": "Агент перестал отвечать"
+    },
+    "from": {
+      "assigned": "{name} назначил(а) вам задачу",
+      "mentioned": "{name} упомянул(а) вас",
+      "replied": "Ответ: {name}",
+      "commented": "Комментарий: {name}"
     }
   },
   "admin": {

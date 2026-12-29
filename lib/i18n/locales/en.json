@@ -2997,6 +2997,12 @@
       "commented": "Commented",
       "statusChanged": "Status changed",
       "agentQuiet": "Agent went quiet"
+    },
+    "from": {
+      "assigned": "Assigned by {name}",
+      "mentioned": "{name} mentioned you",
+      "replied": "Reply from {name}",
+      "commented": "Comment from {name}"
     }
   },
   "admin": {

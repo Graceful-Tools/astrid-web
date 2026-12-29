@@ -2997,6 +2997,12 @@
       "commented": "Kommentiert",
       "statusChanged": "Status geändert",
       "agentQuiet": "Agent ist verstummt"
+    },
+    "from": {
+      "assigned": "Zugewiesen von {name}",
+      "mentioned": "{name} hat dich erwähnt",
+      "replied": "Antwort von {name}",
+      "commented": "Kommentar von {name}"
     }
   },
   "admin": {

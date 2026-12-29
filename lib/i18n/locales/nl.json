@@ -2997,6 +2997,12 @@
       "commented": "Opmerking",
       "statusChanged": "Status gewijzigd",
       "agentQuiet": "Agent reageert niet meer"
+    },
+    "from": {
+      "assigned": "Toegewezen door {name}",
+      "mentioned": "{name} heeft je vermeld",
+      "replied": "Reactie van {name}",
+      "commented": "Opmerking van {name}"
     }
   },
   "admin": {

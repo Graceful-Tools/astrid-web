@@ -2997,6 +2997,12 @@
       "commented": "Comentario",
       "statusChanged": "Cambio de estado",
       "agentQuiet": "Un agente dejó de responder"
+    },
+    "from": {
+      "assigned": "Asignada por {name}",
+      "mentioned": "{name} te mencionó",
+      "replied": "Respuesta de {name}",
+      "commented": "Comentario de {name}"
     }
   },
   "admin": {

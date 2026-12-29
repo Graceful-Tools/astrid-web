@@ -1100,6 +1100,39 @@ Snooze a reminder.
 
 ---
 
+## Notification Endpoints
+
+### GET `/api/v1/notifications?unread=1&limit=50`
+The caller's inbox, newest first, at most 100 rows: `{ notifications, unreadCount, meta }`. Scope `user:read`.
+
+```json
+{
+  "id": "notification id",
+  "userId": "the caller",
+  "kind": "commented",
+  "taskId": "task UUID",
+  "commentId": null,
+  "actorId": "user id",
+  "actor": { "id": "user id", "name": "Claude" },
+  "readAt": null,
+  "createdAt": "2026-12-29T02:27:31.308Z",
+  "task": { "id": "task UUID", "identifier": "ADEV-1", "title": "Ship it", "completed": false }
+}
+```
+
+- `kind` is `assigned`, `mentioned`, `replied`, `commented`, `status_changed`, `completed` or `agent_quiet`.
+- `actor` (optional, ADEV-1433) is who caused it. It is `null` when nobody did, the account is gone or it
+  has no name; older servers do not send it. Draw `name` as sent: a shared agent is "Claude", not
+  "Claude Agent", and a personal agent is named by the people on that task's lists, so compare by `id`.
+- With a name, say "Comment from {name}", "Reply from {name}", "{name} mentioned you" and "Assigned by
+  {name}" (web keys `notificationBell.from.*`). Without one, and for every other kind, use the plain
+  words (`notificationBell.kinds.*`).
+
+### PUT `/api/v1/notifications`
+Mark read: `{ "ids": ["…"] }` or `{ "all": true }`. Returns `{ updated }`. Scope `user:write`.
+
+---
+
 ## User Endpoints
 
 ### GET `/api/v1/users/search?q={query}`

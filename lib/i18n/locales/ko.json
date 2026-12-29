@@ -2997,6 +2997,12 @@
       "commented": "댓글",
       "statusChanged": "상태 변경됨",
       "agentQuiet": "에이전트가 응답하지 않습니다"
+    },
+    "from": {
+      "assigned": "{name}님이 할당했습니다",
+      "mentioned": "{name}님이 회원님을 멘션했습니다",
+      "replied": "{name}님의 답글",
+      "commented": "{name}님의 댓글"
     }
   },
   "admin": {
