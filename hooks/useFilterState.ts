@@ -23,7 +23,7 @@ export interface FilterState {
   dueDate: DueDateWindow
   /** Board columns the list view hides (ADEV-397). */
   hiddenStatuses: string[]
-  sortBy: "auto" | "priority" | "when" | "completedAt" | "manual" | "policy"
+  sortBy: "auto" | "priority" | "when" | "completedAt" | "manual" | "createdAt" | "policy"
 }
 
 interface UseFilterStateProps {
@@ -60,6 +60,7 @@ const getValidSortBy = (value?: string | null): FilterState['sortBy'] => {
     case "when":
     case "completedAt":
     case "manual":
+    case "createdAt":
     case "policy":
       return value
     // "assignee", "completed" and "incomplete" were web-only orders, retired in AWTD-1583

@@ -3,7 +3,7 @@
 ## Runtime & Framework
 - **Runtime**: Node.js 24 — declared once in `.nvmrc` and `engines.node`; CI and Vercel both read it
 - **Framework**: Next.js 16.5.3 (App Router)
-- **Language**: TypeScript 6
+- **Language**: TypeScript 7.1.2 is what `tsc` runs (`@typescript/native`). `import 'typescript'` is still the 6 API (`@typescript/typescript6`), because typescript-eslint does not accept 7 there yet. Go back to one plain `typescript` when it does (ADEV-517)
 - **Package Manager**: npm
 - **React**: React 19.3.1
 

@@ -411,6 +411,8 @@ model ProjectBoardView {
   filterRepeating  String?
   filterAssignedBy String?
   filterInLists    String?
+  /// Comma-separated board-column ids hidden in the view, as on `UserListViewPreference` (ADEV-1443).
+  filterHiddenStatuses String?
   /// Where a new task goes when the view has no group of its own. Not a relation: the list may be deleted or hidden, and a read drops it then.
   defaultListId    String?
   createdAt DateTime @default(now())

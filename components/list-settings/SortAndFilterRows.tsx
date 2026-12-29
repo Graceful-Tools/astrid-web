@@ -6,49 +6,58 @@
  * saves each change: on the list (`ListSortAndFilters`) or with the person's project view
  * (`ProjectSortAndFiltersPopover`).
  *
- * `surface` is the only difference. A project also sorts by List, first
- * (docs/specs/PROJECT_VIEW.md rule 5), and its rows' test ids start with `project-`.
+ * Which rows there are, their choices and their order are astrid-core's (ADEV-1450,
+ * ./sort-and-filter-groups). This file adds what core leaves to the client: the words and colours,
+ * the people Assignee and Assigned by name, and Sort drawn first (AWTD-1271).
  */
 import React from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { SelectItem } from "@/components/ui/select"
+import { useCoreWords } from "@/hooks/use-core-words"
+import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
+import { FILTER_ROWS, FilterRow } from "@/components/list-settings/filter-options"
+import { FilterToggleRow } from "@/components/list-settings/FilterToggleRow"
 import {
-  COMPLETION_FILTER_OPTIONS,
-  DUE_DATE_FILTER_OPTIONS,
-  FilterRow,
-  FilterSelectItems,
-  PRIORITY_FILTER_OPTIONS,
-  SORT_BY_OPTIONS,
-  visibleOptions,
-} from "@/components/list-settings/filter-options"
-import { inListsFilterFor, inListsFilterListId } from "@/lib/in-lists-filter"
-import { PROJECT_LIST_SORT } from "@/lib/project-view"
+  ALSO_IN_KEY,
+  ALSO_IN_UNAVAILABLE_KEY,
+  sortAndFilterGroups,
+  STATES_ALL_KEY,
+  STATES_SHOW_ALL_KEY,
+  STATES_SHOWN_KEY,
+  type FilterGroup,
+  type FilterPick,
+  type SortAndFilterValues,
+} from "@/components/list-settings/sort-and-filter-groups"
+import { projectViewCoreReady, subscribeProjectViewCore } from "@/lib/project-view"
 import { useTranslations } from "@/lib/i18n/client"
 import type { User } from "@/types/task"
 
-/** Every value the rows show, under the names a list and a project view both save them. */
-export interface SortAndFilterValues {
-  sortBy: string
-  filterCompletion: string
-  filterPriority: string
-  filterDueDate: string
-  filterAssignee: string
-  filterAssignedBy: string
-  filterRepeating: string
-  filterInLists: string
+export type { SortAndFilterValues }
+
+/** Web's words for the core keys that are not one fixed choice of a row. */
+const WEB_KEYS: Record<string, string> = {
+  [ALSO_IN_KEY]: "listSettings.filters.alsoInList",
+  [ALSO_IN_UNAVAILABLE_KEY]: "listSettings.filters.alsoInUnavailable",
+  [STATES_ALL_KEY]: "listSettings.filters.allStatuses",
+  [STATES_SHOWN_KEY]: "listSettings.filters.statusesShown",
+  [STATES_SHOW_ALL_KEY]: "listSettings.filters.showAllStatuses",
 }
 
-/** [value, colour class, i18n key] of each option in the Repeating filter. */
-const REPEATING_FILTER_ITEMS = [
-  ["all", "text-category-blue", "listSettings.show.allTasks"],
-  ["not_repeating", "text-theme-muted", "listSettings.filters.notRepeating"],
-  ["daily", "text-category-green", "repeating.daily"],
-  ["weekly", "text-category-blue", "repeating.weekly"],
-  ["monthly", "text-category-purple", "repeating.monthly"],
-  ["yearly", "text-category-orange", "repeating.yearly"],
-  ["custom", "text-category-pink", "repeating.custom"],
-] as const
+/** The rows that also name people. */
+const PEOPLE_FIELDS = ["filterAssignee", "filterAssignedBy"]
+
+const optionFor = (field: string, value: string) => FILTER_ROWS[field]?.options.find(option => option.value === value)
+
+/** The web string for a pick, or undefined for one only core has words for. */
+const webKeyOf = (field: string, pick: FilterPick) => optionFor(field, pick.value)?.labelKey ?? WEB_KEYS[pick.titleKey]
+
+/** Whether web has its own words for everything a group says. */
+function hasWebWords(group: FilterGroup): boolean {
+  if (!FILTER_ROWS[group.field]) return false
+  if (group.kind === "single") return group.picks.every(pick => webKeyOf(group.field, pick))
+  return [group.multi.summary.titleKey, group.multi.showAll?.titleKey].every(key => !key || WEB_KEYS[key])
+}
 
 type FilterMember = Pick<User, "id" | "name" | "email" | "image">
 
@@ -79,7 +88,9 @@ export interface SortAndFilterRowsProps {
   namedLists: ReadonlyArray<{ id: string; name: string }>
   /** The Policy sort is offered only where a trade-off policy is stated (ADEV-281). */
   policyStated?: boolean
-  /** Filters only a list saves (board state, GitHub field), drawn after Assigned by. */
+  /** The project whose board states Board state offers. */
+  projectId?: string | null
+  /** The GitHub field filter, which only a list saves (lib/view-filters.ts), drawn after Board state. */
   listOnlyFilters?: React.ReactNode
   /** Draws Clear all when there is something to clear. */
   onClear?: () => void
@@ -95,80 +106,92 @@ export function SortAndFilterRows({
   members,
   namedLists,
   policyStated = false,
+  projectId,
   listOnlyFilters,
   onClear,
   children,
 }: SortAndFilterRowsProps) {
   const { t } = useTranslations()
-  const row = (field: keyof SortAndFilterValues, testId: string) => ({
-    value: values[field],
-    onChange: (value: string) => onChange({ [field]: value }),
-    testId: surface === "project" ? `project-${testId}` : testId,
-  })
-  const currentUserLabel = t("listSettings.filters.me", { name: currentUser?.name || currentUser?.email || "" })
+  const customStates = useProjectCustomStates(projectId)
+  // Core's answer replaces the stand-in once the browser build has loaded.
+  React.useSyncExternalStore(subscribeProjectViewCore, projectViewCoreReady, () => false)
+  const groups = sortAndFilterGroups({ surface, values, namedLists, projectId, customStates, policyStated })
+  const coreWord = useCoreWords(!groups.every(hasWebWords))
 
-  // A value naming a list that is no longer offered stays selectable, so the row never reads blank.
-  const pickedListId = inListsFilterListId(values.filterInLists)
-  const offeredLists = pickedListId && !namedLists.some(list => list.id === pickedListId)
-    ? [...namedLists, { id: pickedListId, name: pickedListId }]
-    : namedLists
+  /** A core key in web's words, else core's; null until those have loaded. */
+  const say = (coreKey: string, webKey: string | undefined, args: Record<string, string> = {}): string | null => {
+    if (webKey) return t(webKey, args)
+    const word = coreWord(coreKey)
+    return word && Object.entries(args).reduce((text, [name, value]) => text.replace(`{${name}}`, () => value), word)
+  }
+
+  const row = (group: FilterGroup) => {
+    const { field } = group
+    const label = say(group.titleKey, FILTER_ROWS[field]?.labelKey)
+    if (!label) return null
+    const rowId = FILTER_ROWS[field]?.testId ?? `${field}-row`
+    const testId = surface === "project" ? `project-${rowId}` : rowId
+    const save = (value: string | null) => onChange({ [field]: value ?? "" })
+
+    if (group.kind === "multi") {
+      const { summary, showAll } = group.multi
+      return (
+        <FilterToggleRow
+          key={field}
+          label={label}
+          testId={testId}
+          multi={group.multi}
+          summary={
+            summary.title ??
+            say(summary.titleKey ?? "", WEB_KEYS[summary.titleKey ?? ""], { shown: String(summary.shown), total: String(summary.total) }) ??
+            `${summary.shown}/${summary.total}`
+          }
+          showAllLabel={showAll ? say(showAll.titleKey, WEB_KEYS[showAll.titleKey]) : null}
+          onChange={save}
+        />
+      )
+    }
+
+    // Core names no people, so a person picked is ticked by the saved value.
+    const selected = group.picks.find(pick => pick.isSelected)?.value ?? (values as unknown as Record<string, string>)[field] ?? ""
+    return (
+      <FilterRow key={field} label={label} value={selected} onChange={save} testId={testId}>
+        {group.picks.map(pick => {
+          const args: Record<string, string> = pick.title === undefined
+            ? { name: currentUser?.name || currentUser?.email || "" }
+            : { name: pick.title, list: pick.title }
+          const text = say(pick.titleKey, webKeyOf(field, pick), args)
+          if (!text) return null
+          const color = optionFor(field, pick.value)?.className ?? (pick.titleKey === ALSO_IN_KEY ? "text-category-purple" : undefined)
+          return (
+            <SelectItem key={pick.value} value={pick.value}>
+              {color ? <span className={color}>{text}</span> : text}
+            </SelectItem>
+          )
+        })}
+        {PEOPLE_FIELDS.includes(field) && members.map(member => <MemberItem key={member.id} member={member} />)}
+      </FilterRow>
+    )
+  }
+
+  // Most used first: how the tasks are ordered, and whether completed tasks show (AWTD-1271).
+  const leading = ["sortBy", "filterCompletion"]
+  const rest = groups.filter(group => !leading.includes(group.field))
 
   return (
     <>
-      {/* Most used first: how the tasks are ordered, and whether completed tasks show. */}
       <div className="space-y-3">
-        <FilterRow
-          label={t("listSettings.sortBy")}
-          {...row("sortBy", "sort-by-row")}
-          value={values.sortBy === "policy" && !policyStated ? "auto" : values.sortBy}
-        >
-          {surface === "project" && <SelectItem value={PROJECT_LIST_SORT}>{t("lists.list")}</SelectItem>}
-          <FilterSelectItems options={visibleOptions(SORT_BY_OPTIONS, policyStated)} />
-        </FilterRow>
-        <FilterRow label={t("listSettings.showTasks")} {...row("filterCompletion", "show-tasks-row")}>
-          <FilterSelectItems options={COMPLETION_FILTER_OPTIONS} />
-        </FilterRow>
+        {leading.map(field => groups.find(group => group.field === field)).map(group => group && row(group))}
       </div>
 
       {/* The rest of the filters */}
       <div className="border-t theme-border pt-4 space-y-3">
-        <FilterRow label={t("listSettings.priorityFilter")} {...row("filterPriority", "priority-filter-row")}>
-          <FilterSelectItems options={PRIORITY_FILTER_OPTIONS} />
-        </FilterRow>
-        <FilterRow label={t("listSettings.dueDateFilter")} {...row("filterDueDate", "due-date-filter-row")}>
-          <FilterSelectItems options={DUE_DATE_FILTER_OPTIONS} />
-        </FilterRow>
-        <FilterRow label={t("listSettings.assigneeFilter")} {...row("filterAssignee", "assignee-filter-row")}>
-          <SelectItem value="all">{t("listSettings.filters.allAssignees")}</SelectItem>
-          <SelectItem value="current_user">{currentUserLabel}</SelectItem>
-          <SelectItem value="not_current_user">{t("listSettings.filters.notMe")}</SelectItem>
-          <SelectItem value="unassigned">{t("tasks.unassigned")}</SelectItem>
-          {members.map(member => <MemberItem key={member.id} member={member} />)}
-        </FilterRow>
-        <FilterRow label={t("listSettings.filters.assignedByFilter")} {...row("filterAssignedBy", "assigned-by-filter-row")}>
-          <SelectItem value="all">{t("listSettings.filters.allCreators")}</SelectItem>
-          <SelectItem value="current_user">{currentUserLabel}</SelectItem>
-          <SelectItem value="not_current_user">{t("listSettings.filters.notMe")}</SelectItem>
-          {members.map(member => <MemberItem key={member.id} member={member} />)}
-        </FilterRow>
-
-        {listOnlyFilters}
-
-        <FilterRow label={t("listSettings.filters.repeatingFilter")} {...row("filterRepeating", "repeating-filter-row")}>
-          {REPEATING_FILTER_ITEMS.map(([value, color, key]) => (
-            <SelectItem key={value} value={value}><span className={color}>{t(key)}</span></SelectItem>
-          ))}
-        </FilterRow>
-        <FilterRow label={t("listSettings.filters.listFilter")} {...row("filterInLists", "in-lists-row")}>
-          <SelectItem value="dont_filter"><span className="text-category-blue">{t("listSettings.show.allTasks")}</span></SelectItem>
-          <SelectItem value="in_list"><span className="text-category-green">{t("listSettings.filters.inAnyList")}</span></SelectItem>
-          <SelectItem value="not_in_list"><span className="text-category-orange">{t("listSettings.filters.notInAnyList")}</span></SelectItem>
-          {offeredLists.map(list => (
-            <SelectItem key={list.id} value={inListsFilterFor(list.id)}>
-              <span className="text-category-purple">{t("listSettings.filters.alsoInList", { name: list.name })}</span>
-            </SelectItem>
-          ))}
-        </FilterRow>
+        {rest.map(group => (
+          <React.Fragment key={group.field}>
+            {row(group)}
+            {group.field === "filterHiddenStatuses" && listOnlyFilters}
+          </React.Fragment>
+        ))}
 
         {onClear && (
           <div className="flex justify-end">

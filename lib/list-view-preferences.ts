@@ -53,6 +53,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { LIST_DEFAULT_VIEW_FIELDS, type ListDefaultViewField } from '@/lib/list-default-view'
+import { VIEW_FILTER_KEYS } from '@/lib/view-filters'
 
 
 /**
@@ -65,18 +66,11 @@ import { LIST_DEFAULT_VIEW_FIELDS, type ListDefaultViewField } from '@/lib/list-
  */
 export const LIST_VIEW_PREFERENCE_FIELDS = [
   'sortBy',
-  'filterPriority',
-  'filterAssignee',
-  'filterDueDate',
-  'filterCompletion',
-  'filterRepeating',
-  'filterAssignedBy',
-  'filterInLists',
-  // "<fieldId>:<valueId>" on a GitHub board (AWTD-1259). Per-user only: unlike
-  // the fields above it has no TaskList column, so a user with no row reads null.
+  // Every filter a list and a project share. `filterHiddenStatuses` (ADEV-397) is per-user only:
+  // unlike the others it has no TaskList column, so a user with no row reads null.
+  ...VIEW_FILTER_KEYS,
+  // "<fieldId>:<valueId>" on a GitHub board (AWTD-1259). Per-user only too, and a list's only.
   'filterProjectField',
-  // Comma-separated board-column ids the list view hides (ADEV-397). Per-user only, like it.
-  'filterHiddenStatuses',
 ] as const
 
 /** What any member may send in a list update. Every other key is a setting, for owner and admins. */

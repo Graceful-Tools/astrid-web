@@ -32,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { priorityTextClass } from "@/lib/design/priority"
 import { useTranslations } from "@/lib/i18n/client"
 import { MY_TASKS_DUE_DATE_VALUES, MY_TASKS_SORT_VALUES } from "@/lib/my-tasks-preferences"
+import { PROJECT_LIST_SORT } from "@/lib/project-view"
 
 export interface FilterOption {
   value: string
@@ -96,13 +97,22 @@ export function FilterRow({
  * "Who", "Completed" and "Incomplete" were web-only and retired in AWTD-1583 (astrid-core D33).
  */
 export const SORT_BY_OPTIONS: readonly FilterOption[] = [
+  // Core's order (ADEV-1450), which is iOS's.
   { value: "auto", labelKey: "listSettings.sort.auto", label: "Auto" },
-  { value: "priority", labelKey: "listSettings.sort.priority", label: "Priority" },
-  { value: "when", labelKey: "listSettings.sort.date", label: "Date" },
-  { value: "completedAt", labelKey: "listSettings.sort.recentlyCompleted", label: "Recently completed" },
   { value: "manual", labelKey: "listSettings.sort.manual", label: "Manual" },
+  { value: "when", labelKey: "listSettings.sort.date", label: "Date" },
+  { value: "priority", labelKey: "listSettings.sort.priority", label: "Priority" },
+  { value: "createdAt", labelKey: "listSettings.sort.createdDate", label: "Created date" },
+  { value: "completedAt", labelKey: "listSettings.sort.recentlyCompleted", label: "Recently completed" },
   // The trade-off policy's order (ADEV-281, astrid-core D75): the label, then the owner's stated priorities.
   { value: "policy", labelKey: "listSettings.sort.policy", label: "Policy", requiresPolicy: true },
+]
+
+/** A project's sorts: a list's, with List second (docs/specs/PROJECT_VIEW.md rule 5). */
+export const PROJECT_SORT_BY_OPTIONS: readonly FilterOption[] = [
+  SORT_BY_OPTIONS[0],
+  { value: PROJECT_LIST_SORT, labelKey: "lists.list", label: "List" },
+  ...SORT_BY_OPTIONS.slice(1),
 ]
 
 /** Which tasks are shown at all. */
@@ -142,6 +152,57 @@ export const DUE_DATE_FILTER_OPTIONS: readonly FilterOption[] = [
   { value: "this_month", labelKey: "listSettings.due.next30Days", label: "Next 30 days", className: "text-category-purple" },
   { value: "no_date", labelKey: "listSettings.due.noDate", label: "No date", className: "text-theme-muted" },
 ]
+
+const ME: FilterOption = { value: "current_user", labelKey: "listSettings.filters.me", label: "Me" }
+const NOT_ME: FilterOption = { value: "not_current_user", labelKey: "listSettings.filters.notMe", label: "Not me (others)" }
+
+/** Assignee, before the people `SortAndFilterRows` adds. */
+export const ASSIGNEE_FILTER_OPTIONS: readonly FilterOption[] = [
+  { value: "all", labelKey: "listSettings.filters.allAssignees", label: "All assignees" },
+  ME,
+  NOT_ME,
+  { value: "unassigned", labelKey: "tasks.unassigned", label: "Unassigned" },
+]
+
+export const ASSIGNED_BY_FILTER_OPTIONS: readonly FilterOption[] = [
+  { value: "all", labelKey: "listSettings.filters.allCreators", label: "All creators" },
+  ME,
+  NOT_ME,
+]
+
+export const REPEATING_FILTER_OPTIONS: readonly FilterOption[] = [
+  { value: "all", labelKey: "listSettings.show.allTasks", label: "All tasks", className: "text-category-blue" },
+  { value: "not_repeating", labelKey: "listSettings.filters.notRepeating", label: "Not repeating", className: "text-theme-muted" },
+  { value: "daily", labelKey: "repeating.daily", label: "Daily", className: "text-category-green" },
+  { value: "weekly", labelKey: "repeating.weekly", label: "Weekly", className: "text-category-blue" },
+  { value: "monthly", labelKey: "repeating.monthly", label: "Monthly", className: "text-category-purple" },
+  { value: "yearly", labelKey: "repeating.yearly", label: "Yearly", className: "text-category-orange" },
+  { value: "custom", labelKey: "repeating.custom", label: "Custom", className: "text-category-pink" },
+]
+
+/** "In lists", before the lists it names. */
+export const IN_LISTS_FILTER_OPTIONS: readonly FilterOption[] = [
+  { value: "dont_filter", labelKey: "listSettings.show.allTasks", label: "All tasks", className: "text-category-blue" },
+  { value: "in_list", labelKey: "listSettings.filters.inAnyList", label: "Tasks in any list", className: "text-category-green" },
+  { value: "not_in_list", labelKey: "listSettings.filters.notInAnyList", label: "Tasks not in any list", className: "text-category-orange" },
+]
+
+/**
+ * Web's label, test id and words for each row astrid-core answers, by the field it saves
+ * (ADEV-1450). Words only: which rows and choices are offered is core's. One missing here is drawn
+ * in core's own words.
+ */
+export const FILTER_ROWS: Record<string, { testId: string; labelKey: string; options: readonly FilterOption[] }> = {
+  sortBy: { testId: "sort-by-row", labelKey: "listSettings.sortBy", options: PROJECT_SORT_BY_OPTIONS },
+  filterCompletion: { testId: "show-tasks-row", labelKey: "listSettings.showTasks", options: COMPLETION_FILTER_OPTIONS },
+  filterAssignee: { testId: "assignee-filter-row", labelKey: "listSettings.assigneeFilter", options: ASSIGNEE_FILTER_OPTIONS },
+  filterDueDate: { testId: "due-date-filter-row", labelKey: "listSettings.dueDateFilter", options: DUE_DATE_FILTER_OPTIONS },
+  filterPriority: { testId: "priority-filter-row", labelKey: "listSettings.priorityFilter", options: PRIORITY_FILTER_OPTIONS },
+  filterAssignedBy: { testId: "assigned-by-filter-row", labelKey: "listSettings.filters.assignedByFilter", options: ASSIGNED_BY_FILTER_OPTIONS },
+  filterHiddenStatuses: { testId: "status-filter-row", labelKey: "listSettings.filters.statusFilter", options: [] },
+  filterRepeating: { testId: "repeating-filter-row", labelKey: "listSettings.filters.repeatingFilter", options: REPEATING_FILTER_OPTIONS },
+  filterInLists: { testId: "in-lists-row", labelKey: "listSettings.filters.listFilter", options: IN_LISTS_FILTER_OPTIONS },
+}
 
 /**
  * The subsets My Tasks offers: exactly what its preferences API stores

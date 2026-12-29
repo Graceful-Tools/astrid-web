@@ -625,14 +625,17 @@ platform's default view):
 ```json
 { "listIds": null, "view": { "viewMode": "board", "sortBy": "list", "filterPriority": null,
   "filterAssignee": null, "filterDueDate": null, "filterCompletion": null, "filterRepeating": null,
-  "filterAssignedBy": null, "filterInLists": null, "defaultListId": "list-a" },
+  "filterAssignedBy": null, "filterInLists": null, "filterHiddenStatuses": null,
+  "defaultListId": "list-a" },
   "meta": { "apiVersion": "v1" } }
 ```
 `PUT` takes any of these keys beside, or without, `listIds`. A key left out stays as saved; `null`
 clears it. Saving only view keys does not choose rows: `listIds` stays `null`, in the `PUT` answer too
 (ADEV-1442). `viewMode` is `list` or `board`. `sortBy` is a list's order (`auto`, `priority`, `when`,
 `completedAt`, `manual`, `createdAt`, `policy`) or `list` (group by list); anything else is 400. The
-`filter*` keys are the strings `UserListViewPreference` stores, at most 500 characters.
+`filter*` keys are the strings `UserListViewPreference` stores, at most 2000 characters.
+`filterHiddenStatuses` (ADEV-1443) is the board columns to hide, comma-separated: a state role,
+`__inbox__` or `__done__`.
 `defaultListId` is a list the caller can see (else 403, named in `listIds`); a saved one that later
 becomes invisible reads as `null`. A body with none of these and no `listIds` is 400.
 

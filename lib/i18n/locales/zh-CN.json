@@ -2174,6 +2174,7 @@
       "auto": "自动",
       "priority": "优先级",
       "date": "日期",
+      "createdDate": "创建日期",
       "who": "负责人",
       "completed": "完成优先",
       "incomplete": "待办优先",
@@ -2333,6 +2334,7 @@
       "repeatingFilter": "重复筛选",
       "listFilter": "列表筛选",
       "alsoInList": "同时在 {name} 中",
+      "alsoInUnavailable": "同时在你无法查看的列表中",
       "favorite": "收藏"
     },
     "fixed": {

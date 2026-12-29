@@ -2174,6 +2174,7 @@
       "auto": "Авто",
       "priority": "Приоритет",
       "date": "Дата",
+      "createdDate": "Дата создания",
       "who": "Кто",
       "completed": "Сначала готовые",
       "incomplete": "Сначала к выполнению",
@@ -2333,6 +2334,7 @@
       "repeatingFilter": "Фильтр по повторению",
       "listFilter": "Фильтр по списку",
       "alsoInList": "Также в {name}",
+      "alsoInUnavailable": "Также в списке, который вам недоступен",
       "favorite": "Избранное"
     },
     "fixed": {
