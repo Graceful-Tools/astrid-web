@@ -28,7 +28,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { DEFAULT_LIST_SHOW_SUBTASKS } from "@/lib/list-subtask-visibility"
 import { apiPatch } from '@/lib/api'
 import { ProjectFieldFilterSelect } from "./list-settings/ProjectFieldFilterSelect"
-import { StatusFilterSelect } from "./list-settings/StatusFilterSelect"
+import { VIEW_FILTER_KEYS, VIEW_NO_FILTER, viewFilterValues } from "@/lib/view-filters"
 import { coreDueDateWindow } from "@/lib/date-filter-utils"
 import { coreSortBy } from "@/lib/task-sort"
 import { canUserSetListDefaultView } from "@/lib/list-permissions"
@@ -52,28 +52,20 @@ interface ListSortAndFiltersProps {
 
 /** The list's saved view as the rows show it. A retired window or order shows as the one it now means (AWTD-1583). */
 function valuesOf(list: TaskList): SortAndFilterValues {
+  const filters = viewFilterValues(list as Parameters<typeof viewFilterValues>[0])
   return {
+    ...filters,
     sortBy: coreSortBy(list.sortBy || "auto"),
     filterCompletion: list.filterCompletion || "all",
-    filterPriority: list.filterPriority || "all",
-    filterDueDate: coreDueDateWindow(list.filterDueDate || "all"),
-    filterAssignee: list.filterAssignee || "all",
-    filterAssignedBy: list.filterAssignedBy || "all",
-    filterRepeating: list.filterRepeating || "all",
-    filterInLists: list.filterInLists || "dont_filter",
+    filterDueDate: coreDueDateWindow(filters.filterDueDate),
   }
 }
 
-const CLEARED: SortAndFilterValues = {
-  sortBy: "auto",
-  filterCompletion: "default",
-  filterPriority: "all",
-  filterDueDate: "all",
-  filterAssignee: "all",
-  filterAssignedBy: "all",
-  filterRepeating: "all",
-  filterInLists: "dont_filter",
-}
+/** The rows' values as the list saves them: hiding no board state is null, not "". */
+const asSaved = (patch: Partial<SortAndFilterValues>) =>
+  patch.filterHiddenStatuses === "" ? { ...patch, filterHiddenStatuses: null } : patch
+
+const CLEARED: SortAndFilterValues = { sortBy: "auto", ...VIEW_NO_FILTER }
 
 export function ListSortAndFilters({
   list,
@@ -109,6 +101,7 @@ export function ListSortAndFilters({
     list.filterRepeating,
     list.filterPriority,
     list.filterInLists,
+    list.filterHiddenStatuses,
     list.isVirtual,
     list.sortBy
   ])
@@ -164,13 +157,11 @@ export function ListSortAndFilters({
       return
     }
     setValues(CLEARED)
-    onUpdate({ ...list, ...CLEARED, filterProjectField: null, filterHiddenStatuses: null } as TaskList)
+    onUpdate({ ...list, ...asSaved(CLEARED), filterProjectField: null } as TaskList)
   }
 
   const hasActiveFilters =
-    (Object.keys(CLEARED) as (keyof SortAndFilterValues)[]).some(key => key !== "sortBy" && values[key] !== CLEARED[key]) ||
-    Boolean(list.filterProjectField) ||
-    Boolean(list.filterHiddenStatuses)
+    VIEW_FILTER_KEYS.some(key => values[key] !== VIEW_NO_FILTER[key]) || Boolean(list.filterProjectField)
 
   // Every other list this person can see, regular or label (a label is a flavour of list).
   const namedLists = lists.filter(other => other.id !== list.id && !other.virtualListType && other.listType !== "status")
@@ -182,25 +173,19 @@ export function ListSortAndFilters({
         values={values}
         onChange={patch => {
           setValues(current => ({ ...current, ...patch }))
-          onUpdate({ ...list, ...patch } as TaskList)
+          onUpdate({ ...list, ...asSaved(patch) } as TaskList)
         }}
         currentUser={currentUser}
         members={getDefaultAssigneeOptions()}
         namedLists={namedLists}
         policyStated={policyStated}
+        projectId={list.projectId}
         listOnlyFilters={
-          <>
-            {/* Hide one or more board states, custom ones included (ADEV-397) */}
-            <StatusFilterSelect
-              list={list}
-              onChange={(value) => onUpdate({ ...list, filterHiddenStatuses: value })}
-            />
-            {/* Filter by a GitHub project field — only renders on a GitHub board (AWTD-1259) */}
-            <ProjectFieldFilterSelect
-              list={list}
-              onChange={(value) => onUpdate({ ...list, filterProjectField: value })}
-            />
-          </>
+          // Filter by a GitHub project field — only renders on a GitHub board (AWTD-1259)
+          <ProjectFieldFilterSelect
+            list={list}
+            onChange={(value) => onUpdate({ ...list, filterProjectField: value })}
+          />
         }
         onClear={(clearsToDefault ? !followsDefault : hasActiveFilters) ? clearAllFilters : undefined}
       >

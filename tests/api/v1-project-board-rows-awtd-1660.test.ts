@@ -215,6 +215,16 @@ describe('PUT /api/v1/projects/:id/board-rows (AWTD-1660)', () => {
     expect(body.view.sortBy).toBe('priority')
   })
 
+  it('ADEV-1443: saves and returns the hidden board states', async () => {
+    prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: [], rowsSaved: false, filterHiddenStatuses: 'waiting,__done__' })
+    const res = await PUT(req('PUT', { filterHiddenStatuses: 'waiting,__done__' }), context as never)
+    expect(res.status).toBe(200)
+    const { update, select } = prismaMock.projectBoardView.upsert.mock.calls[0][0]
+    expect(update).toEqual({ filterHiddenStatuses: 'waiting,__done__' })
+    expect(select).toMatchObject({ filterHiddenStatuses: true })
+    await expect(res.json()).resolves.toMatchObject({ view: { filterHiddenStatuses: 'waiting,__done__' } })
+  })
+
   it('ADEV-735: null clears a view field', async () => {
     prismaMock.projectBoardView.upsert.mockResolvedValue({ listIds: [] })
     await PUT(req('PUT', { sortBy: null }), context as never)

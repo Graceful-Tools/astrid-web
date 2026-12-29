@@ -610,6 +610,7 @@ export function ProjectBoard({
           view={{ ...view, sortBy: sortBy ?? "auto" }}
           onChange={patch => void saveView(patch)}
           projectLists={rows}
+          projectId={projectId}
           currentUser={currentUser}
         />
       )}

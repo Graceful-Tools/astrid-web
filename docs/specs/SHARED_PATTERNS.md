@@ -169,6 +169,9 @@ same change that adds the mount.** A change to the pattern attaches a screenshot
 | List: the funnel's sheet, and the list settings tab | `components/list-sort-and-filters.tsx` | ? | ? | ? |
 | Project: the funnel's sheet | `components/projects/ProjectSortAndFiltersPopover.tsx` | sheet | sheet | sheet |
 
+The filters are named once, in `lib/view-filters.ts`: the rows, Clear all, the funnel's dot and both
+saved views read it, so a filter added there is on a list and on a project (ADEV-1443).
+
 My Tasks and the other system lists offer fewer values (`components/fixed-list-settings-popover.tsx`)
 and share the options and the row (`filter-options.tsx`), not this component.
 

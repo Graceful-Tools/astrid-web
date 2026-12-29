@@ -14,6 +14,7 @@ import { prisma } from '@/lib/prisma'
 import { listVisibilityWhere } from '@/lib/list-permissions'
 import { authorizeProjectAttach } from '@/lib/projects-service'
 import { PROJECT_BOARD_MAX_ROWS } from '@/lib/project-board-rows'
+import { noSavedFilters, type ViewFilterKey } from '@/lib/view-filters'
 
 export type BoardViewRefusal =
   | { error: 'not_found' }
@@ -41,32 +42,12 @@ export const PROJECT_VIEW_MODES = ['list', 'board'] as const
 export const PROJECT_VIEW_SORTS = ['auto', 'priority', 'when', 'completedAt', 'manual', 'createdAt', 'policy', 'list'] as const
 
 /** The filter values are the strings `UserListViewPreference` stores; this bounds their size. */
-const MAX_FILTER_LENGTH = 500
-
-/** Filter columns, named as on `UserListViewPreference`. */
-export const PROJECT_VIEW_FILTER_FIELDS = [
-  'filterPriority',
-  'filterAssignee',
-  'filterDueDate',
-  'filterCompletion',
-  'filterRepeating',
-  'filterAssignedBy',
-  'filterInLists',
-] as const
-
-export type ProjectViewFilterField = (typeof PROJECT_VIEW_FILTER_FIELDS)[number]
+const MAX_FILTER_LENGTH = 2000
 
 /** What the person saved of the project view. Null = nothing saved, the platform's default. */
-export interface ProjectViewSettings {
+export interface ProjectViewSettings extends Record<ViewFilterKey, string | null> {
   viewMode: (typeof PROJECT_VIEW_MODES)[number] | null
   sortBy: string | null
-  filterPriority: string | null
-  filterAssignee: string | null
-  filterDueDate: string | null
-  filterCompletion: string | null
-  filterRepeating: string | null
-  filterAssignedBy: string | null
-  filterInLists: string | null
   defaultListId: string | null
 }
 
@@ -76,14 +57,8 @@ export type ProjectViewPatch = Partial<ProjectViewSettings>
 const EMPTY_VIEW: ProjectViewSettings = {
   viewMode: null,
   sortBy: null,
-  filterPriority: null,
-  filterAssignee: null,
-  filterDueDate: null,
-  filterCompletion: null,
-  filterRepeating: null,
-  filterAssignedBy: null,
-  filterInLists: null,
   defaultListId: null,
+  ...noSavedFilters(),
 }
 
 const VIEW_COLUMNS = Object.fromEntries(Object.keys(EMPTY_VIEW).map(key => [key, true])) as Record<keyof ProjectViewSettings, true>

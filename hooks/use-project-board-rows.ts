@@ -14,7 +14,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { apiGet, apiPut } from '@/lib/api'
-import { NO_SAVED_VIEW, PROJECT_VIEW_FILTER_KEYS, type ProjectViewSaved } from '@/lib/project-view'
+import { NO_SAVED_VIEW, type ProjectViewSaved } from '@/lib/project-view'
+import { VIEW_FILTER_KEYS } from '@/lib/view-filters'
 
 export interface ProjectBoardRowsState {
   /** null = nothing saved, draw the project's own lists. */
@@ -35,7 +36,7 @@ function savedViewFrom(value: unknown): ProjectViewSaved {
     ...NO_SAVED_VIEW,
     viewMode: view.viewMode === 'list' || view.viewMode === 'board' ? view.viewMode : null,
   }
-  for (const key of ['sortBy', 'defaultListId', ...PROJECT_VIEW_FILTER_KEYS] as const) {
+  for (const key of ['sortBy', 'defaultListId', ...VIEW_FILTER_KEYS] as const) {
     const value = view[key]
     if (typeof value === 'string') saved[key] = value
   }
