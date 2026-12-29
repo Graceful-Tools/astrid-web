@@ -53,6 +53,12 @@ function fakeClient(state: {
         project.key = data.key
         return project
       },
+      // ensureProjectKey's write: only a project that still has no key takes one.
+      updateMany: async ({ where, data }: { where: { id: string; key: null }; data: { key: string } }) => {
+        const project = projects.find(candidate => candidate.id === where.id && candidate.key === where.key)
+        if (project) project.key = data.key
+        return { count: project ? 1 : 0 }
+      },
     },
     projectKeyAlias: {
       findUnique: async ({ where }: { where: { key: string } }) => {

@@ -151,6 +151,7 @@ describe('Users Search API', () => {
       // Verify list members query - no AND wrapper when no query string
       expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
         where: {
+          isAIAgent: false,
           OR: [
             { ownedLists: { some: { id: { in: ['list-1', 'list-2'] } } } },
             { listMemberships: { some: { listId: { in: ['list-1', 'list-2'] } } } }
@@ -220,6 +221,7 @@ describe('Users Search API', () => {
       expect(mockPrisma.user.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
+            isAIAgent: false,
             AND: [
               {
                 OR: [
@@ -273,6 +275,7 @@ describe('Users Search API', () => {
       // Verify list members query - no AND wrapper when no query string
       expect(mockPrisma.user.findMany).toHaveBeenCalledWith({
         where: {
+          isAIAgent: false,
           OR: [
             { ownedLists: { some: { id: { in: ['list-1', 'list-2'] } } } },
             { listMemberships: { some: { listId: { in: ['list-1', 'list-2'] } } } }

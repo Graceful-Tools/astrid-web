@@ -33,7 +33,7 @@ const doc = join(root, "docs/specs/SHARED_PATTERNS.md")
 const problems = checkPatternHomes(register, files, (p) => existsSync(join(root, p)), existsSync(doc) ? readFileSync(doc, "utf8") : undefined)
 console.log("\n🏠 check:pattern-homes — one home per pattern, one decider per core rule (ADEV-949)\n")
 if (problems.length === 0) {
-  console.log(`✅ ${register.patterns.length} pattern homes held; ${register.coreRuleShadows.files.length}/${register.coreRuleShadows.budget} core-rule shadows.`)
+  console.log(`✅ ${register.patterns.length} pattern homes held; ${register.coreRuleShadows.files.length}/${register.coreRuleShadows.budget} core-rule shadows; ${register.staleResponses.allowed.length} files still guard late answers by hand.`)
   process.exit(0)
 }
 for (const problem of problems) console.log(`⚠️  ${problem}`)

@@ -16,6 +16,10 @@ export type Surface = (typeof SURFACES)[number]
 export const ADD_SURFACES = [...SURFACES, 'project-board-flat'] as const
 export type AddSurface = (typeof ADD_SURFACES)[number]
 
+/** The three board layouts e2e/surface-board-behaviour.spec.ts holds to one behaviour (ADEV-1477). */
+export const BOARD_LAYOUTS = ['list-board', 'project-board', 'project-board-flat'] as const
+export type BoardLayout = (typeof BOARD_LAYOUTS)[number]
+
 /**
  * Every `TaskComposer` `context.surface`, and the add surfaces that draw it. A new add field
  * must be named here, and then e2e/surface-add-task.spec.ts has to type into it.

@@ -86,7 +86,8 @@ change that makes it better lowers the budget in the same commit.
   path stops matching a file.
 - **Design metrics**: `npm run check:design` counts hand-written colours, sizes and copy
   ([design system](../specs/DESIGN_SYSTEM.md)).
-- **Oversized files**: `tests/rules/oversized-files-ratchet.test.ts`.
+- **Oversized files**: `tests/rules/oversized-files-ratchet.test.ts`; `npm run sizes:lower`
+  lowers its limits when files shrank.
 - **Every route has a test**: `tests/rules/every-route-has-a-test.test.ts` holds a
   shrink-only allowlist of untested routes.
 - **Reuse**: `npm run check:reuse`.

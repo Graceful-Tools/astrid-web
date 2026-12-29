@@ -52,6 +52,7 @@ import { agentEmail } from '@/lib/brand/agent-emails'
 import { mayLandFrom, readOwnAgents, signerFor, type OwnAgent } from './lib/own-agents'
 import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, cloudHandoffHoldReason, mergeCardForHead, mergeCardReturn, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
 import { movedOnlyByMainMerge } from './lib/main-merge-range'
+import { siblingMainMerge } from './lib/sibling-main-merge'
 import {
   CORE_REPO,
   awaitingDeployCompletionHandoff,
@@ -929,6 +930,19 @@ async function landAndCompleteCore(
   const result: CoreTick = { landed: [], skipped: [], completed: [], deferred: 0, waiting: 0 }
   const { token, auth } = await astridAuth()
   const own = await ownAgents(token)
+  const repoToken = process.env[tokenVar]
+  // ADEV-1482: this job has no checkout of `repo`, so the commits are fetched to be asked about.
+  const movedByMain = siblingMainMerge({
+    repo,
+    log,
+    git: (args, cwd, env) => execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      timeout: 120_000,
+      env: { ...process.env, ...(repoToken ? { GH_TOKEN: repoToken } : {}), ...env },
+    }),
+  })
 
   const listed = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '60', '--json',
     'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
@@ -1046,15 +1060,16 @@ async function landAndCompleteCore(
     }
     await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files,
       canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase())
-    const valid = coreHandoffEligible({ repo, pr, listId: listIds, task, comments, ownAgents: own })
+    const evidence = { repo, pr, listId: listIds, task, comments, ownAgents: own, movedOnlyByMainMerge: movedByMain }
+    const valid = coreHandoffEligible(evidence)
     if (!valid) {
       const heldBy = await holders()
-      queueStuckHolder(pr, coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, ownAgents: own, holders: heldBy }), heldBy)
+      queueStuckHolder(pr, coreHandoffHoldReason({ ...evidence, holders: heldBy }), heldBy)
     }
     // ADEV-520: the owner's tap on a merge card lifts a core PR's "a person decides" hold too.
     let resolved: CorePullRequest = {
       ...pr, cloudHandoffValid: valid,
-      cloudHandoffWhy: valid ? null : coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, ownAgents: own, holders: await holders() }),
+      cloudHandoffWhy: valid ? null : coreHandoffHoldReason({ ...evidence, holders: await holders() }),
       personApproved: personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid ?? '', task, comments }),
     }
     if (valid) {
@@ -1191,6 +1206,7 @@ async function landAndCompleteCore(
 
   const { done, waiting } = coreTasksMerged({
     awaiting,
+    movedOnlyByMainMerge: movedByMain,
     pullRequest: (prRepo, number): CorePullRequestState | null => {
       try {
         return JSON.parse(gh(['pr', 'view', String(number), '--repo', prRepo, '--json', 'state,headRefOid,mergeCommit']))

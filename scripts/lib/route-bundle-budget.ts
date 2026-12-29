@@ -61,11 +61,16 @@ export const NOISE_KIB = 1
  * went 326.7 → 323.9 KiB locally; 328.5 → 327.0 KiB on CI (with
  * main's row swipe merged in between), so the ceiling stays.
  *
+ * 2026-12-29 (ADEV-1494): main reached 328.0 KiB, a few bytes over, on CI and locally. The in-app
+ * reminders wrapped the task view although they draw nothing until one fires; they now load
+ * through lazy-panels' LazyReminderHost. `/[locale]/lists/[listId]` went 328.0 → 325.2 KiB
+ * locally; rounded up plus NOISE_KIB.
+ *
  * 2026-12-29 (ADEV-1496): the measurement code (Next's `web-vitals` and our reporter, Vercel
  * Analytics, Speed Insights) now loads after hydration. `/[locale]/lists/[listId]` went 327.9 →
- * 322.0 KiB on a cloud runner; rounded up plus NOISE_KIB.
+ * 322.0 KiB on a cloud runner, and 319.2 KiB with ADEV-1494 merged in; rounded up plus NOISE_KIB.
  */
-export const CEILING_KIB = 324
+export const CEILING_KIB = 321
 
 export interface RouteBundleStat {
   route: string
