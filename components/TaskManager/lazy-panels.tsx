@@ -37,6 +37,15 @@ export const LazyPriorityAssigneePicker = dynamic(
 )
 
 /**
+ * "Complete this task?", drawn only after someone completes another person's task where no sheet
+ * opens. Out of the first load, which had reached its ceiling (ADEV-1493).
+ */
+export const LazyCompletionConfirmation = dynamic(
+  () => import("../completion-confirmation-dialog").then(module => module.CompletionConfirmation),
+  { ssr: false, loading: () => null },
+)
+
+/**
  * What an empty list says (ADEV-952). It draws only when a list has no tasks, so its words and
  * astrid-core's `emptyState` fail-safe stay out of the first load, which is at its ceiling.
  */
