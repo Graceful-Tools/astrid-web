@@ -37,11 +37,14 @@ export function ProviderKeyEditor({
   status,
   copilotConnected,
   onChanged,
+  onRemoved,
 }: {
   row: ProviderKeyTarget
   status: KeyStatus | undefined
   copilotConnected: boolean
   onChanged: () => void
+  /** The key was deleted. */
+  onRemoved: () => void
 }) {
   const { t } = useTranslations()
   const [key, setKey] = useState('')
@@ -173,7 +176,7 @@ export function ProviderKeyEditor({
                     body: JSON.stringify({ serviceId: row.service }),
                   })
                   toast.success(t('settingsPages.aiAgents.hub.keyRemoved', { agent: row.label }))
-                  onChanged()
+                  onRemoved()
                 } catch {
                   toast.error(t('settingsPages.aiAgents.hub.keyRemoveFailed'))
                 } finally {
