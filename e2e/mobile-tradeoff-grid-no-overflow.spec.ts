@@ -13,6 +13,8 @@
 import { test, expect, devices } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
+import { scrollSettled } from './utils/settled'
+import { detailSettled } from './utils/v1-seed'
 
 test.use({ ...devices['Pixel 5'] })
 
@@ -75,7 +77,7 @@ test.describe('Mobile: a trade-off grid never widens the task detail (AITD-589)'
     await page.getByText(`Sample: a decision matrix in comments ${suffix}`).first().tap()
     const grid = page.locator('.tradeoff-grid').first()
     await expect(grid).toBeVisible()
-    await page.waitForTimeout(500) // the panel's slide-in
+    await detailSettled(page) // the panel's slide-in
 
     const viewport = page.viewportSize()!.width
     const bubble = page.locator('.chat-bubble').filter({ has: grid })
@@ -91,7 +93,7 @@ test.describe('Mobile: a trade-off grid never widens the task detail (AITD-589)'
     // scrolled the grid locally but not on the CI runner, so it proved nothing there.)
     const scroller = bubble.locator('.tradeoff-scroll').first()
     await grid.locator('th').last().evaluate(el => el.scrollIntoView({ block: 'nearest', inline: 'end' }))
-    await page.waitForTimeout(300)
+    await scrollSettled(scroller)
     // The grid really did scroll, so the checks below are about a scrolled grid.
     expect(await scroller.evaluate(el => el.scrollLeft), 'the grid scrolled').toBeGreaterThan(0)
     expect(await sidewaysOverflow(page), 'after the swipe, only the grid may have scrolled').toEqual([])

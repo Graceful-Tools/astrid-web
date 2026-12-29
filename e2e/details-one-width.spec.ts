@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { Page, TestInfo } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { detail, freshList, postJson, row, seedTask } from './utils/v1-seed'
+import { detail, detailSettled, freshList, postJson, row, seedTask } from './utils/v1-seed'
 import { IPAD_USER_AGENT } from './utils/ipad-keyboard'
 
 /**
@@ -10,7 +10,7 @@ import { IPAD_USER_AGENT } from './utils/ipad-keyboard'
  */
 async function detailsWidth(page: Page, testInfo: TestInfo, name: string): Promise<number> {
   await expect(detail(page)).toBeVisible()
-  await page.waitForTimeout(600) // the reveal scales the panel
+  await detailSettled(page) // the reveal scales the panel
   await testInfo.attach(name, { body: await page.screenshot({ path: testInfo.outputPath(`${name}.png`) }), contentType: 'image/png' })
   const box = (await detail(page).boundingBox())!
   expect(box.x, `${name}: on screen`).toBeGreaterThanOrEqual(0)
