@@ -170,6 +170,19 @@ export async function shipTick(
     }
     // Nobody turned the PR into a draft by hand; the merged branch is tidied away.
     if (url.includes('/timeline') || args.includes('DELETE')) return ''
+    // A sibling repository's history, which only GitHub can be asked about (ADEV-1481).
+    if (path !== 'web' && given.headIsMainMergeOfMarked && url.startsWith(`repos/${repo}/compare/`)) {
+      const work = { sha: marked, parents: ['main-before'] }
+      const merge = { sha: HEAD, parents: [marked, 'main-tip'] }
+      const answers: Record<string, { status: string; commits: unknown[] }> = {
+        [`${marked}...main`]: { status: 'diverged', commits: [] },
+        [`${marked}...${HEAD}`]: { status: 'ahead', commits: [merge] },
+        [`main...${marked}`]: { status: 'diverged', commits: [work] },
+        [`main...${HEAD}`]: { status: 'ahead', commits: [work, merge] },
+      }
+      const answer = answers[url.split('/compare/')[1]]
+      if (answer) return JSON.stringify({ ...answer, total: answer.commits.length })
+    }
     // Is a marker's commit astrid-core's? Here it never is.
     if (url.includes('/compare/')) throw failsWith('HTTP 404')
     return refuse(`command: gh ${command}`)

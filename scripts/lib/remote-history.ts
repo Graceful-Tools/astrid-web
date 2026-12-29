@@ -34,7 +34,7 @@ export function remoteHistory(gh: (args: string[]) => string, repo: string): Rem
     try {
       answer = JSON.parse(gh(['api', `repos/${repo}/compare/${range}`, '--jq', COMPARISON])) as Comparison
     } catch (error) {
-      if (!/\(HTTP (404|422)\)/.test(error instanceof Error ? error.message : String(error))) throw error
+      if (!/\bHTTP (404|422)\b/.test(error instanceof Error ? error.message : String(error))) throw error
       answer = null
     }
     read.set(range, answer)
