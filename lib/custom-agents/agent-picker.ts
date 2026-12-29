@@ -6,7 +6,7 @@ import {
   PERSONAL_AGENT_SELECT,
   PERSONAL_AGENT_TYPE,
   loadAgentLists,
-  mayGiveWork,
+  mayGiveWorkOn,
   peopleOn,
   personalAgentKind,
   personalAgentName,
@@ -44,16 +44,15 @@ export async function pickerAgents(
 
   return new Map(agents.map(agent => {
     const ownerId = personalAgentOwnerId(agent)
-    const isMine = ownerId === viewerId
-    const refused = lists.map(list => mayGiveWork(agent, list, viewerId)).find(verdict => !verdict.allowed)
+    const verdict = mayGiveWorkOn(agent, lists, viewerId)
     const owner = agent.agentOwner ?? people.find(person => person.id === ownerId) ?? null
     return [agent.id, {
       kind: personalAgentKind(agent),
       owner: ownerId ? { id: ownerId, name: owner?.name ?? null } : null,
       name: personalAgentName(agent, people),
-      isMine,
-      canAssign: lists.length > 0 ? !refused : isMine,
-      ...(refused?.reason ? { reason: refused.reason } : {}),
+      isMine: ownerId === viewerId,
+      canAssign: verdict.allowed,
+      ...(verdict.reason ? { reason: verdict.reason } : {}),
     }]
   }))
 }

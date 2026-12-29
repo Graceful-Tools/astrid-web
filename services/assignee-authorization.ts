@@ -13,6 +13,7 @@ import { canUserAssignAgentToTask, PROJECT_ACCESS_INCLUDE } from '@/lib/list-per
 import { taskBackendFor, GITHUB_PROJECT_BACKEND } from '@/lib/backends/resolve'
 import { assigneeIdsOf, nextAssigneeIds } from '@/lib/task-assignees'
 import { findNotConnectedAgentAssignees } from '@/lib/ai/assignable-agents'
+import type { AgentDecision } from '@/lib/assignable-users'
 import { AgentConnectionUnknownError } from '@/lib/ai/agent-connection-unknown'
 import {
   PERSONAL_AGENT_SELECT,
@@ -35,7 +36,11 @@ export type NotConnectedRefusal =
  * An agent with no connection cannot be given tasks (ADEV-414, ADEV-422). One
  * message for every write path: update, create, copy and handoff.
  */
-export function notConnectedMessage(agent: { name: string | null; email: string }): string {
+export function notConnectedMessage(agent: { name: string | null; email: string; reason?: AgentDecision['reason'] }): string {
+  // The code is the one clients already read for an agent that cannot work; the words say why (ADEV-1476).
+  if (agent.reason === 'off') {
+    return `${agent.name || agent.email} is turned off, so it cannot be given tasks. Turn it on in Settings first.`
+  }
   return `${agent.name || agent.email} is not connected, so it cannot be given tasks. Connect it in Settings first.`
 }
 

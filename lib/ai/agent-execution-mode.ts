@@ -288,7 +288,15 @@ export async function getAgentExecutionModes(
   userId: string,
   options: ReadOptions = {}
 ): Promise<Record<string, AgentExecutionMode>> {
-  const { modes, credentialedServices } = await readAgentSettings(userId, options)
+  return resolveModes(await readAgentSettings(userId, options))
+}
+
+/** Every pollable agent's mode for somebody who has saved nothing. */
+export function defaultAgentExecutionModes(): Record<string, AgentExecutionMode> {
+  return resolveModes({ modes: {}, credentialedServices: new Set() })
+}
+
+function resolveModes({ modes, credentialedServices }: StoredAgentSettings): Record<string, AgentExecutionMode> {
   const resolved: Record<string, AgentExecutionMode> = {}
 
   for (const mailbox of CODING_AGENT_MAILBOXES) {

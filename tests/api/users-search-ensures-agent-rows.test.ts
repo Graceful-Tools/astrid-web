@@ -39,9 +39,9 @@ vi.mock('@/lib/api-auth-middleware', () => {
 })
 
 vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: vi.fn() }))
-vi.mock('@/lib/ai/assignable-agents', () => ({
+vi.mock('@/lib/ai/assignable-agents', async importOriginal => ({
+  ...(await importOriginal<typeof import('@/lib/ai/assignable-agents')>()),
   getAssignableAgentEmails: () => [],
-  getKeyedAgentEmails: () => [],
   getOfferableAgentEmails: vi.fn(async () => [MUSE, CLAUDE]),
   getNotConnectedAgentEmails: vi.fn(async () => []),
 }))
