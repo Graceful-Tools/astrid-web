@@ -23,7 +23,8 @@ import type { TaskList } from '@/types/task'
 /** The part of a sibling list this decision reads. */
 export interface SiblingList {
   privacy: TaskList['privacy']
-  admins?: { id: string }[]
+  ownerId?: string
+  listMembers?: Array<{ userId: string; role: string; user?: { isAIAgent?: boolean } }>
 }
 
 /**
@@ -41,8 +42,9 @@ export function inheritedListPrivacy(siblings: SiblingList[]): TaskList['privacy
 }
 
 /**
- * The admins a new SHARED list starts with: every admin of the task's shared
- * lists, deduplicated.
+ * The admins a new SHARED list starts with: the owner and every admin of the
+ * task's shared lists, deduplicated. People only: the server refuses a list that
+ * names somebody else's agent (ADEV-1378).
  *
  * Undefined — not an empty array — for a private or public list, so the field
  * is absent from the request rather than sent empty, which the API would read
@@ -57,7 +59,12 @@ export function inheritedListAdminIds(
     new Set(
       siblings
         .filter(list => list.privacy === 'SHARED')
-        .flatMap(list => (list.admins ?? []).map(admin => admin.id)),
+        .flatMap(list => [
+          ...(list.ownerId ? [list.ownerId] : []),
+          ...(list.listMembers ?? [])
+            .filter(member => member.role === 'admin' && !member.user?.isAIAgent)
+            .map(member => member.userId),
+        ]),
     ),
   )
 }
