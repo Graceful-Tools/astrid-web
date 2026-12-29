@@ -52,6 +52,7 @@ import { agentEmail } from '@/lib/brand/agent-emails'
 import { mayLandFrom, readOwnAgents, signerFor, type OwnAgent } from './lib/own-agents'
 import { AGENT_BRANCH, branchMailbox, changesWorkflowFiles, cloudHandoffEligible, cloudHandoffHoldReason, mergeCardForHead, mergeCardReturn, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
 import { movedOnlyByMainMerge } from './lib/main-merge-range'
+import { siblingMainMerge } from './lib/sibling-main-merge'
 import {
   CORE_REPO,
   awaitingDeployCompletionHandoff,
@@ -93,7 +94,7 @@ import {
   type MergedPullRequest,
   type PullRequestHead,
 } from './lib/marker-landing'
-import { remoteHistory } from './lib/remote-history'
+import { remoteContains } from './lib/remote-history'
 import { baseRedNote, coreReworkReason, reworkComment, reworkReason } from './lib/pr-rework'
 import { markAwaitingRerun, readBaseRedChecks, readPrChecks, rereadForMerger } from './lib/land-and-deploy'
 import type { PullRequestPatch } from './lib/workflow-tier'
@@ -658,7 +659,7 @@ async function openPullRequests(): Promise<WebPullRequest[]> {
       '--limit',
       '60',
       '--json',
-      'number,url,headRefName,headRefOid,title,body,isDraft,mergeable,mergeStateStatus,files',
+      'number,url,headRefName,headRefOid,baseRefName,title,body,isDraft,mergeable,mergeStateStatus,files',
     ]),
   ) as WebPullRequest[]
 
@@ -931,6 +932,19 @@ async function landAndCompleteCore(
   const result: CoreTick = { landed: [], skipped: [], completed: [], deferred: 0, waiting: 0 }
   const { token, auth } = await astridAuth()
   const own = await ownAgents(token)
+  const repoToken = process.env[tokenVar]
+  // ADEV-1482: this job has no checkout of `repo`, so the commits are fetched to be asked about.
+  const movedByMain = siblingMainMerge({
+    repo,
+    log,
+    git: (args, cwd, env) => execFileSync('git', args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: 'pipe',
+      timeout: 120_000,
+      env: { ...process.env, ...(repoToken ? { GH_TOKEN: repoToken } : {}), ...env },
+    }),
+  })
 
   const listed = JSON.parse(gh(['pr', 'list', '--repo', repo, '--state', 'open', '--limit', '60', '--json',
     'number,headRefName,headRefOid,baseRefName,title,isDraft,mergeable,mergeStateStatus,files,isCrossRepository'])) as CorePullRequest[]
@@ -985,7 +999,7 @@ async function landAndCompleteCore(
     if (!holder || coreRework.some(row => row.task.id === holder.id)) return
     coreRework.push({ pr, reason: why!, task: { id: holder.id, identifier: holder.identifier, assignee: holder.assignee } })
   }
-  const history = remoteHistory(gh, repo)
+  const contains = remoteContains(gh, repo)
   for (const pr of listed) {
     const identifier = AGENT_BRANCH.exec(pr.headRefName)?.[2]
     if (!identifier || pr.baseRefName !== 'main') {
@@ -1002,7 +1016,10 @@ async function landAndCompleteCore(
       // Only on astrid-core: another repo's non-agent PR is never landed from here.
       if (repo.toLowerCase() !== CORE_REPO.toLowerCase()) {
         const detail = pr.cloudHandoffWhy ? `: ${pr.cloudHandoffWhy}` : ''
-        result.skipped.push({ ref: ref(pr.number), why: `not an agent handoff into main (${pr.headRefName})${detail}` })
+        const why = `not an agent handoff into main (${pr.headRefName})${detail}`
+        // ADEV-1483: said here, because the closing report leaves this reason out.
+        log(`  ${ref(pr.number)} held back — ${why}`)
+        result.skipped.push({ ref: ref(pr.number), why })
         continue
       }
       if (routineCorePullRequest(pr)) {
@@ -1046,15 +1063,17 @@ async function landAndCompleteCore(
     }
     await returnApprovedTask(task, comments, auth, options.dryRun, pr.number, pr.headRefOid ?? '', pr.files,
       canMergeWorkflows && repo.toLowerCase() === CORE_REPO.toLowerCase())
-    const valid = coreHandoffEligible({ repo, pr, listId: listIds, task, comments, ownAgents: own })
+    const evidence = { repo, pr, listId: listIds, task, comments, ownAgents: own, movedOnlyByMainMerge: movedByMain }
+    const valid = coreHandoffEligible(evidence)
     let heldWhy: string | null = null
     if (!valid) {
       const heldBy = await holders()
-      heldWhy = coreHandoffHoldReason({ repo, pr, listId: listIds, task, comments, ownAgents: own, holders: heldBy })
+      heldWhy = coreHandoffHoldReason({ ...evidence, holders: heldBy })
       queueStuckHolder(pr, heldWhy, heldBy)
       // ADEV-1481: a marker naming another commit is never cleared by waiting, as on web (ADEV-1131).
       const stale = staleCoreHandoff({
-        pr, why: heldWhy, current: isAwaitingMerge(comments), identifier: task.identifier, openPrs: listed, history,
+        pr, why: heldWhy, current: isAwaitingMerge(comments), identifier: task.identifier, openPrs: listed,
+        contains, mainMergeUnknown: movedByMain.unknown,
       })
       if (stale.why) log(`  ${ref(pr.number)}: ${stale.why}`)
       if (stale.sendBack && !coreRework.some(row => row.task.id === task.id)) coreRework.push({ pr, reason: stale.sendBack, task })
@@ -1199,6 +1218,7 @@ async function landAndCompleteCore(
 
   const { done, waiting } = coreTasksMerged({
     awaiting,
+    movedOnlyByMainMerge: movedByMain,
     pullRequest: (prRepo, number): CorePullRequestState | null => {
       try {
         return JSON.parse(gh(['pr', 'view', String(number), '--repo', prRepo, '--json', 'state,headRefOid,mergeCommit']))

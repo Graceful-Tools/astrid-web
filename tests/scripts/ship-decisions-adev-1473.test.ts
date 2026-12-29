@@ -96,12 +96,16 @@ const CASES: Recorded[] = [
   {
     name: 'the head is the marked commit plus a clean merge of main',
     given: { marked: OTHER, headIsMainMergeOfMarked: true },
-    today: {
-      web: ownToken.web,
-      core: [noHandoff('marker sha <other> names another commit than head <head>')],
-      android: [noHandoff('marker sha <other> names another commit than head <head>')],
-    },
-    differs: 'looks unintended: ADEV-1482',
+    today: ownToken,
+    differs: 'intended: each repository is merged with its own token',
+  },
+  {
+    name: 'the head is the marked commit plus a merge of main with a hand edit in it',
+    given: { marked: OTHER, headIsMainMergeOfMarked: true, mergeHasHandEdit: true },
+    today: [
+      noHandoff('marker sha <other> names another commit than head <head>'),
+      'sent back: marker sha <other> names another commit than head <head>',
+    ],
   },
   {
     name: 'a failed check',
@@ -229,11 +233,11 @@ const CASES: Recorded[] = [
     name: 'a PR into a branch other than main',
     given: { base: 'feature' },
     today: {
-      web: ownToken.web,
+      web: ['held: PR targets feature, not main'],
       core: ['held: not an agent handoff into main (agent/claude-code/ADEV-1-work): PR targets feature, not main'],
-      android: ['skipped: without a word'],
+      android: ['held: not an agent handoff into main (agent/claude-code/ADEV-1-work): PR targets feature, not main'],
     },
-    differs: 'looks unintended: ADEV-1483',
+    differs: 'intended: the same hold (ADEV-1483); the sibling path names the branch as well',
   },
   {
     name: 'the task the branch names cannot be read',
@@ -288,8 +292,14 @@ describe('ADEV-1473: what follows the decision', () => {
     expect(did).toEqual(['merged with the job token, pinned to <head>', 'moved the task to testing'])
   })
 
-  it.each(['core', 'android'] as const)('a landed %s PR is reported merged, because nothing deploys it', async path => {
-    const { said, did, exitCode } = await shipTick(path, {})
+  it.each([
+    { path: 'core', how: 'at the marked commit', given: {} },
+    { path: 'android', how: 'at the marked commit', given: {} },
+    // ADEV-1482: landing it is half the job; its task must not stay in Doing.
+    { path: 'core', how: 'at a clean merge of main', given: { marked: OTHER, headIsMainMergeOfMarked: true } },
+    { path: 'android', how: 'at a clean merge of main', given: { marked: OTHER, headIsMainMergeOfMarked: true } },
+  ] as const)('a $path PR landed $how is reported merged, because nothing deploys it', async ({ path, given }) => {
+    const { said, did, exitCode } = await shipTick(path, given)
     expect(exitCode).toBe(0)
     expect(said).toEqual([
       'landed the PR (agent/claude-code/ADEV-1-work)',

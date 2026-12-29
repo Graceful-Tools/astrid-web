@@ -2,7 +2,7 @@
  * The logic behind `npm run check:pattern-homes` (ADEV-949).
  *
  * `check:reuse` is lexical: it cannot see two components doing one job, or a
- * TypeScript file that re-decides a rule astrid-core already answers. Two
+ * TypeScript file that re-decides a rule astrid-core already answers. Three
  * registers (tests/rules/pattern-homes.json) make the machine hold that:
  *
  *  1. Single-home imports. A UI pattern has one home; only files in that home
@@ -11,10 +11,14 @@
  *  2. Core-rule shadows. Files that still decide a core rule in TypeScript are
  *     counted, and the count never rises. A new file whose header names a core
  *     rule must call lib/core-rules/ or it fails.
+ *  3. Stale responses (ADEV-1475). A late answer is dropped in hooks/useAsyncData.ts
+ *     only. The detection is in ./stale-responses.ts.
  *
  * Pure functions over `{ path, source }` so the tests can feed fixtures.
  */
 import { posix } from "node:path"
+
+import { checkStaleResponses, type StaleResponseRegister } from "./stale-responses"
 
 export interface SourceFile {
   path: string
@@ -48,6 +52,7 @@ export interface PatternHomesRegister {
   version: 1
   patterns: PatternHome[]
   coreRuleShadows: ShadowRegister
+  staleResponses: StaleResponseRegister
 }
 
 const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(["'])([^"'\n]+)\1/g
@@ -188,5 +193,6 @@ export function checkPatternHomes(
   for (const path of unregisteredShadows(shadows, files)) {
     problems.push(`[core-rule-shadows] ${path} names a core rule in its header but never calls lib/core-rules/. Ask the core, do not decide it again in TypeScript.`)
   }
+  problems.push(...checkStaleResponses(register.staleResponses, files))
   return problems
 }

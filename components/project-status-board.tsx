@@ -9,15 +9,13 @@ import { useFirstLoad } from "@/hooks/use-first-load"
 import { foreignListIdFor } from "@/lib/task-list-scope"
 import { FirstLoadGate } from "@/components/TaskManager/FirstLoadGate"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
-import { BoardCard } from "@/components/board-card"
-import { BoardColumn } from "@/components/board-column"
+import { BoardColumns } from "@/components/board-columns"
 import { BoardScroller } from "@/components/board-scroller"
+import { boardCells, presentBoardColumns } from "@/lib/board-presentation"
 import { sortTasksForList } from "@/lib/task-sort"
 import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
-import { sortDoneColumnTasks } from "@/lib/board-done-column"
-import { floatAttentionFirst } from "@/lib/task-attention"
 import { useDoneSince } from "@/hooks/use-done-since"
-import { filterDoneSince } from "@/lib/board-done-since"
+import { useBoardCardActions } from "@/hooks/use-board-card-actions"
 import type { Task, TaskList, User } from "@/types/task"
 import {
   type ProjectBoardColumn,
@@ -26,19 +24,13 @@ import {
   getProjectBoardColumns,
   getProjectDomainTasks,
   getProjectIdForBoard,
-  getTaskProjectColumnId,
-  resolveProjectColumnMove,
 } from "@/lib/project-status"
-import { TaskOptionsSheet } from "@/components/task-options-sheet"
-import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
-import { useCompletionConfirmation } from "@/components/completion-confirmation"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
 import { useQuickAddListPicker } from "@/hooks/use-quick-add-list-picker"
 import { defaultBoardRowListIds } from "@/lib/project-board-rows"
 import { useProjectFields } from "@/hooks/use-project-fields"
 import { useProjectFieldValues } from "@/hooks/use-project-field-values"
 import type { ClickModifiers } from "@/lib/selection"
-import { useCarriedColumnMove } from "@/hooks/task-manager/useCarriedColumnMove"
 import {
   githubBoardListFor,
   matchesProjectFieldFilter,
@@ -94,9 +86,6 @@ export function ProjectStatusBoard({
   // it of the viewer's own would refuse a project member whom the server lets move cards.
   const canMove = (task: Task) =>
     !foreignList || Boolean(currentUser && canUserEditTask(currentUser, task, foreignList))
-  const [optionsTaskId, setOptionsTaskId] = React.useState<string | null>(null)
-  const completion = useCompletionConfirmation(currentUser?.id)
-  const carriedMove = useCarriedColumnMove({ tasks: allTasks, lists, currentUser })
 
   const projectId = getProjectIdForBoard(lists, selectedListId)
   // Custom columns live on the project (task b346e377). Undefined while the
@@ -167,6 +156,10 @@ export function ProjectStatusBoard({
     return sortTasksForList(applyBoardLiveFilters(trimmed, liveFilters), liveFilters?.sortBy || sortBy, manualOrder)
   }, [allTasks, lists, projectId, selectedList, fieldFilter, fieldValues, liveFilters])
 
+  const { moveCard, openOptions, overlays } = useBoardCardActions({
+    cards: boardTasks, allTasks, lists, columns, currentUser, canMove, onUpdateTask,
+  })
+
   // With no cards and nothing loaded, the columns would each say they are empty (ADEV-1332). Once the
   // account has loaded, a list that is not one of the viewer's own answers by its own read (ADEV-1330).
   const accountLoaded = useFirstLoad().phase === "ready"
@@ -231,46 +224,6 @@ export function ProjectStatusBoard({
     column?.scrollIntoView({ behavior: scrollBehavior(), block: "nearest", inline: "center" })
   }
 
-  const moveTaskToColumn = (taskId: string, column: ProjectBoardColumn, { fromSheet = false } = {}) => {
-    const task = boardTasks.find(candidate => candidate.id === taskId)
-    if (!task || !canMove(task)) return
-    // The sheet is the confirmation and acts on the one task it shows, never on the
-    // rest of a selection (ADEV-977).
-    if (fromSheet) {
-      applyMove(task, column)
-      return
-    }
-    // Dragging one of several selected cards carries the rest (ADEV-705).
-    if (carriedMove(taskId, column, picked => applyMove(picked, column))) return
-    // A drop or a touch drag onto Done asks when the task is someone else's
-    // (ADEV-71). Nothing moves until the answer: a cancelled drop leaves the
-    // card in its column.
-    completion.requestColumnMove(task, column, () => applyMove(task, column))
-  }
-
-  const applyMove = (task: Task, column: ProjectBoardColumn) => {
-    const result = resolveProjectColumnMove(task, column, lists)
-    const listById = new Map(lists.map(list => [list.id, list]))
-    const nextLists = result.listIds
-      .map(listId => listById.get(listId))
-      .filter((list): list is TaskList => Boolean(list))
-
-    onUpdateTask({
-      ...task,
-      completed: result.completed,
-      lists: nextLists,
-      // Status is a state on the task (AWTD-562). Written alongside the list
-      // membership so web is authoritative while iOS still reads the list.
-      statusRole: result.statusRole,
-    } as typeof task)
-  }
-
-  const handleDrop = (event: React.DragEvent<HTMLDivElement>, column: ProjectBoardColumn) => {
-    event.preventDefault()
-    const taskId = event.dataTransfer.getData("text/plain")
-    moveTaskToColumn(taskId, column)
-  }
-
   const clearLongPress = () => {
     if (longPressTimerRef.current !== null) {
       window.clearTimeout(longPressTimerRef.current)
@@ -333,7 +286,7 @@ export function ProjectStatusBoard({
 
     const targetColumn = columns[drag.columnIndex]
     if (targetColumn) {
-      moveTaskToColumn(drag.taskId, targetColumn)
+      moveCard(drag.taskId, targetColumn)
     }
 
     window.setTimeout(() => {
@@ -343,13 +296,6 @@ export function ProjectStatusBoard({
     }, 0)
   }
 
-  // A card opens task details exactly as a list row does — the same handler,
-  // the same detail view — and never expands in place (core DS30, AWTD-1653,
-  // AITD-679). Where the details appear is the layout's call, not the board's.
-  const activateCard = (taskId: string, card: HTMLElement, modifiers?: ClickModifiers) => {
-    onOpenTask?.(taskId, card, modifiers)
-  }
-  // Shift+click reaches within a column; Cmd/Ctrl+click may add a card from any (ADEV-705).
   const visibleIds = boardTasks.map(task => task.id)
 
   const columnTestId = (column: ProjectBoardColumn) => {
@@ -366,113 +312,44 @@ export function ProjectStatusBoard({
     <div className="flex h-full flex-col">
       {/* Board status management lives in the list-settings "Statuses" tab. */}
       <BoardScroller scrollRef={scrollRef} isOneColumn={isOneColumn} testId="project-status-board">
-        {columns.map((column, columnIndex) => {
-          const isDoneColumn = column.kind === 'done'
-          const inColumn = boardTasks.filter(task =>
-            getTaskProjectColumnId(task, columns) === column.id
-          )
-          // Done is newest-completed first whatever the list's sort — the
-          // same on every client (lib/board-done-column.ts).
-          // The period filters the cards as well as the count (ADEV-133).
-          // Inbox cards the server escalated come first, whatever the list's sort (lib/task-attention.ts).
-          const tasksForColumn = isDoneColumn
-            ? sortDoneColumnTasks(filterDoneSince(inColumn, doneSince))
-            : column.kind === 'inbox' || column.id === 'ready' ? floatAttentionFirst(inColumn) : inColumn
-
-          const columnIds = tasksForColumn.map(task => task.id)
-
-          return (
-            <BoardColumn
-              key={column.id}
-              column={column}
-              columnIndex={columnIndex}
-              testId={columnTestId(column)}
-              isOneColumn={isOneColumn}
-              tasks={tasksForColumn}
-              list={selectedList}
-              doneSince={doneSince}
-              onDoneSinceChange={setDoneSince}
-              onDrop={(event) => handleDrop(event, column)}
-              isTouchDragTarget={touchTargetIndex === columnIndex}
-              quickAdd={{
-                listId: quickAddListId ?? undefined,
-                listPicker,
-                lists,
-                currentUser,
-                onCreateTask,
-                testId: `status-add-${column.id}`,
-              }}
-              renderCard={(task) => (
-                <BoardCard
-                  task={task}
-                  lists={lists}
-                  testId={`status-card-${task.id}`}
-                  currentUserId={currentUser?.id}
-                  currentListId={selectedListId}
-                  isSelected={selectedTaskId === task.id}
-                  isMobile={isOneColumn}
-                  isDone={isDoneColumn}
-                  canMove={canMove(task)}
-                  onActivate={activateCard}
-                  selectionScope={{ columnIds, visibleIds }}
-                  onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
-                  onCopyPublic={async () => {
-                    if (onCopyTask) await onCopyTask(task.id)
-                  }}
-                  onPointerDown={(event) => handlePointerDown(event, task.id, columnIndex)}
-                  onPointerMove={handlePointerMove}
-                  onPointerEnd={handlePointerEnd}
-                  consumeSuppressedClick={(taskId) => {
-                    if (suppressClickTaskIdRef.current !== taskId) return false
-                    suppressClickTaskIdRef.current = null
-                    return true
-                  }}
-                  /* Every card opens the sheet, as on iOS (ADEV-977). */
-                  onOpenOptions={
-                    taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
-                      ? () => setOptionsTaskId(task.id)
-                      : undefined
-                  }
-                />
-              )}
-            />
-          )
-        })}
+        <BoardColumns
+          columns={presentBoardColumns(columns, boardCells(boardTasks, columns), doneSince)}
+          list={selectedList}
+          currentListId={selectedListId}
+          lists={lists}
+          currentUser={currentUser}
+          selectedTaskId={selectedTaskId}
+          visibleIds={visibleIds}
+          isOneColumn={isOneColumn}
+          doneSince={doneSince}
+          onDoneSinceChange={setDoneSince}
+          columnTestId={columnTestId}
+          cardTestId={task => `status-card-${task.id}`}
+          quickAddTestId={column => `status-add-${column.id}`}
+          quickAddListId={quickAddListId ?? undefined}
+          listPicker={listPicker}
+          canMove={canMove}
+          onDropCard={moveCard}
+          onOpenOptions={openOptions}
+          onOpenTask={onOpenTask}
+          onUpdateTask={onUpdateTask}
+          onCopyTask={onCopyTask}
+          onCreateTask={onCreateTask}
+          touchDrag={{
+            targetIndex: touchTargetIndex,
+            onPointerDown: handlePointerDown,
+            onPointerMove: handlePointerMove,
+            onPointerEnd: handlePointerEnd,
+            consumeSuppressedClick: (taskId) => {
+              if (suppressClickTaskIdRef.current !== taskId) return false
+              suppressClickTaskIdRef.current = null
+              return true
+            },
+          }}
+        />
       </BoardScroller>
 
-      {/* The leading control on a card opens this instead of completing the
-          task (AWTD-877, ADEV-977; the project layout that also opened
-          it, task ffa5bbb5, left web in ADEV-56).
-
-          THE BOARD PASSES ITS OWN COLUMNS, which is the whole reason this is
-          wired separately from the list rows. getProjectBoardColumns carries
-          the project's CUSTOM states and the list ids that back the defaults —
-          "custom states if relevant", in Jon's words. A list row has no project
-          and gets the plain trio; here they finally appear.
-
-          Selection routes through moveTaskToColumn, the same function
-          drag-and-drop uses, so a state set from the sheet and a card dragged
-          into a column cannot disagree about what the move means. */}
-      {optionsTaskId && (() => {
-        const task = boardTasks.find(candidate => candidate.id === optionsTaskId)
-        if (!task) return null
-        return (
-          <TaskOptionsSheet
-            task={task}
-            isOpen
-            onClose={() => setOptionsTaskId(null)}
-            currentUser={currentUser ?? undefined}
-            boardColumns={columns}
-            onUpdateTask={onUpdateTask}
-            onMoveToColumn={columnId => {
-              const column = columns.find(candidate => candidate.id === columnId)
-              if (column) moveTaskToColumn(task.id, column, { fromSheet: true })
-            }}
-            onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
-          />
-        )
-      })()}
-      {completion.dialog}
+      {overlays}
     </div>
   )
 }

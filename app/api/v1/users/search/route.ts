@@ -83,26 +83,30 @@ export const GET = withAuth(
         taskId,
       })
 
+      const listAccessCondition = {
+        OR: [
+          { ownedLists: { some: { id: { in: relevantListIds } } } },
+          { listMemberships: { some: { listId: { in: relevantListIds } } } },
+        ],
+      }
+
       if (relevantListIds.length > 0) {
-        const listAccessCondition = {
-          OR: [
-            { ownedLists: { some: { id: { in: relevantListIds } } } },
-            { listMemberships: { some: { listId: { in: relevantListIds } } } },
-          ],
-        }
         const nameSearch = query ? {
           OR: [
             { name: { contains: query, mode: 'insensitive' as const } },
             { email: { contains: query, mode: 'insensitive' as const } },
           ],
         } : {}
-        const where = query
-          ? { AND: [listAccessCondition, nameSearch] }
-          : listAccessCondition
+        // People only. Agents come from the agent query below, which leaves out the ones the viewer
+        // turned Off; found here they carried no `isAIAgent` and read as people (ADEV-1468).
+        const where = {
+          isAIAgent: false,
+          ...(query ? { AND: [listAccessCondition, nameSearch] } : listAccessCondition),
+        }
         listMembers = await prisma.user.findMany({
           where,
           select: { id: true, name: true, email: true, image: true },
-          take: 10,
+          take: MAX_PEOPLE,
         })
       }
 
@@ -136,9 +140,11 @@ export const GET = withAuth(
                   OR: [
                     { email: { in: memberAgentEmails } },
                     { aiAgentType: 'openclaw_worker' },
+                    // The built-in assistant: not a configured agent address, and never Off.
+                    { aiAgentType: 'astrid_agent' },
                   ],
                 },
-                { listMemberships: { some: { listId: { in: relevantListIds } } } },
+                listAccessCondition,
                 ...conds,
               ],
             },
@@ -147,6 +153,8 @@ export const GET = withAuth(
           })
         }
       }
+
+      const memberIds = new Set([...listMembers, ...aiAgents].map(member => member.id))
 
       // Scoped to a task or list, the picker offers its members only (ADEV-1184). Offering agents
       // beyond the list is for the pickers with no list, such as adding an agent to one. A saved
@@ -260,14 +268,13 @@ export const GET = withAuth(
       const agentCount = allUsers.filter(u => u.isAIAgent).length
       const personal = await pickerAgents(allUsers, auth.userId, relevantListIds)
       const usersWithMetadata = allUsers.slice(0, agentCount + MAX_PEOPLE).map(user => {
-        const isListMember = listMembers.some(m => m.id === user.id)
         const isAnyAIAgent = !!user.isAIAgent
         // An agent row seeded without an image still shows its brand icon (ADEV-55).
         const agentMailbox = isAnyAIAgent && !user.image ? agentMailboxFromEmail(user.email) : null
         return {
           ...user,
           ...(agentMailbox ? { image: `/api/v1/agent-icon/${agentMailbox}` } : {}),
-          isListMember,
+          isListMember: memberIds.has(user.id),
           // Whose agent, which tool, and whether this caller may give it work (ADEV-1378).
           ...(personal.has(user.id) ? { agent: personal.get(user.id) } : {}),
           ...(isAnyAIAgent
@@ -283,7 +290,7 @@ export const GET = withAuth(
 
       return NextResponse.json({
         users: usersWithMetadata,
-        listMemberCount: listMembers.length,
+        listMemberCount: memberIds.size,
         meta: { apiVersion: 'v1' as const, authSource: auth.source },
       })
     } catch (error) {

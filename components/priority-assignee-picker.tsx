@@ -226,8 +226,9 @@ export function PriorityAssigneePicker({
     onSelect(tempPriority, user)
   }, [onSelect, tempPriority])
 
-  // Use fetched users (list members + AI agents) if available, fallback to availableUsers
-  const allUsers = fetchedUsers?.length ? fetchedUsers : availableUsers
+  // The fetched list members and agents. Until they arrive, or if the fetch fails, the caller's
+  // people. Not its agents: only the answer knows which of them the viewer turned Off (ADEV-1468).
+  const allUsers = fetchedUsers?.length ? fetchedUsers : availableUsers.filter(user => !user.isAIAgent)
 
   // Agents first, then the viewer, then by name (lib/assignable-users.ts).
   const sortedUsers = sortAssignableUsers(offerableUsers(allUsers as AssignableUser[]), currentUser?.id) as (User & AssignableUser)[]

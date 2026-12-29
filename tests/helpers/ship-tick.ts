@@ -57,6 +57,8 @@ export interface ShipCase {
   marked?: string | null
   /** `git` says the head is the marked commit plus one clean merge of main. */
   headIsMainMergeOfMarked?: boolean
+  /** Somebody edited that merge: its tree is not the one git makes of its parents. */
+  mergeHasHandEdit?: boolean
   /** The owner tapped "1 — Land it" on the agent's card for this head. */
   ownerApproved?: boolean
   /** GitHub refuses the merge because the head moved after its checks were read. */
@@ -196,19 +198,6 @@ export async function shipTick(
     }
     // Nobody turned the PR into a draft by hand; the merged branch is tidied away.
     if (url.includes('/timeline') || args.includes('DELETE')) return ''
-    // A sibling repository's history, which only GitHub can be asked about (ADEV-1481).
-    if (path !== 'web' && given.headIsMainMergeOfMarked && url.startsWith(`repos/${repo}/compare/`)) {
-      const work = { sha: marked, parents: ['main-before'] }
-      const merge = { sha: HEAD, parents: [marked, 'main-tip'] }
-      const answers: Record<string, { status: string; commits: unknown[] }> = {
-        [`${marked}...main`]: { status: 'diverged', commits: [] },
-        [`${marked}...${HEAD}`]: { status: 'ahead', commits: [merge] },
-        [`main...${marked}`]: { status: 'diverged', commits: [work] },
-        [`main...${HEAD}`]: { status: 'ahead', commits: [work, merge] },
-      }
-      const answer = answers[url.split('/compare/')[1]]
-      if (answer) return JSON.stringify({ ...answer, total: answer.commits.length })
-    }
     // Is a marker's commit astrid-core's? Here it never is.
     if (url.includes('/compare/')) throw failsWith('HTTP 404')
     return refuse(`command: gh ${command}`)
@@ -216,7 +205,8 @@ export async function shipTick(
 
   const git = (args: string[]): string => {
     const command = args.join(' ')
-    if (/^(fetch|cat-file|branch -r)/.test(command)) return ''
+    // `init` and `update-ref` are the temporary copy of a sibling repository (ADEV-1482).
+    if (/^(fetch|cat-file|branch -r|init --quiet --bare|update-ref)/.test(command)) return ''
     if (command.startsWith('merge-base --is-ancestor')) {
       const [, , commit, tip] = args
       if (commit === NEIGHBOUR_HEAD && tip === 'origin/main' && neighbour.state === 'MERGED') return ''
@@ -227,7 +217,8 @@ export async function shipTick(
     if (command.startsWith('rev-list --parents')) return given.headIsMainMergeOfMarked ? `${HEAD} ${marked} main-tip` : ''
     if (command.startsWith('rev-list --count')) return given.migrations ? '1' : '0'
     if (command === 'rev-parse origin/main') return MERGE_COMMIT
-    // Every tree is the same tree, so a merge of main is a clean one.
+    if (given.mergeHasHandEdit && command.startsWith('merge-tree')) return 'tree-2'
+    // Every other tree is the same tree, so a merge of main is a clean one.
     if (/^(merge-tree|rev-parse)/.test(command)) return 'tree-1'
     if (command.startsWith('diff --name-only')) {
       return Object.keys(given.migrations ?? {}).map(name => `prisma/migrations/${name}/migration.sql`).join('\n')

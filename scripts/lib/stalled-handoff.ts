@@ -29,7 +29,7 @@ import {
   type PullRequestSummary,
 } from './land-and-deploy'
 import { markerOfAnotherPr, type PullRequestHead } from './marker-landing'
-import type { RemoteHistory } from './remote-history'
+import type { RemoteContains } from './remote-history'
 import { markedShaIn, stuckHandoffKind } from './stuck-handoff'
 
 type Gh = (args: string[]) => string
@@ -105,7 +105,8 @@ export function stuckHolderFor(input: {
  * Left alone: a superseded marker, a draft, and a marker another PR of the task answers for
  * (ADEV-1273). Merged PRs are not asked about: AWAITING-MERGE names its PR, and web skips those only
  * because its unlanded report covers them, which core does not have. A head that only merged main is
- * ADEV-1482's. Unreadable history holds the PR until the next tick.
+ * an eligible handoff and has no hold reason (ADEV-1482). Unreadable history holds the PR until the
+ * next tick.
  */
 export function staleCoreHandoff(input: {
   pr: CorePullRequest
@@ -114,18 +115,20 @@ export function staleCoreHandoff(input: {
   current: boolean
   identifier?: string | null
   openPrs: PullRequestHead[]
-  history: RemoteHistory
+  contains: RemoteContains
+  /** `siblingMainMerge`'s: it could not tell whether the head only merged main. */
+  mainMergeUnknown: (marked: string, head: string) => boolean
 }): { sendBack: string | null; why?: string } {
-  const { pr, why, current, identifier, openPrs, history } = input
+  const { pr, why, current, identifier, openPrs, contains, mainMergeUnknown } = input
   const marked = markedShaIn(why)
   if (!why || !marked || stuckHandoffKind(why) !== 'marker-mismatch' || !current || pr.isDraft || !pr.headRefOid) return { sendBack: null }
   const name = marked.slice(0, 8)
+  if (mainMergeUnknown(marked, pr.headRefOid)) {
+    return { sendBack: null, why: `could not check whether the head is ${name} plus merges of main — left for the next tick` }
+  }
   try {
-    if (markerOfAnotherPr({ marked, identifier, number: pr.number, headSha: pr.headRefOid, openPrs, mergedPrs: [], contains: history.contains })) {
+    if (markerOfAnotherPr({ marked, identifier, number: pr.number, headSha: pr.headRefOid, openPrs, mergedPrs: [], contains })) {
       return { sendBack: null, why: `${name} is not this PR's handoff — its task is not sent back over it` }
-    }
-    if (history.movedOnlyByMerges(marked, pr.headRefOid)) {
-      return { sendBack: null, why: `the head is ${name} plus merges of main — its task is not sent back over it` }
     }
   } catch (error) {
     return { sendBack: null, why: `could not compare ${name} with the head (${firstLine(error)}) — left for the next tick` }

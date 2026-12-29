@@ -7,7 +7,7 @@ import { agentEmail } from '@/lib/brand/agent-emails'
 import type { CloudHandoffComment } from '@/scripts/lib/cloud-handoff'
 import { CORE_REPO, coreHandoffHoldReason, type CorePullRequest } from '@/scripts/lib/core-handoff'
 import { isAwaitingMerge } from '@/scripts/lib/doing-release'
-import { remoteHistory } from '@/scripts/lib/remote-history'
+import { remoteContains } from '@/scripts/lib/remote-history'
 import { staleCoreHandoff } from '@/scripts/lib/stalled-handoff'
 import { stuckHandoffComment, stuckHandoffKind } from '@/scripts/lib/stuck-handoff'
 
@@ -29,28 +29,19 @@ const pr: CorePullRequest = {
   isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN', files: [{ path: 'src/x.rs' }],
 }
 
-type Commits = Array<{ sha: string; parents: string[] }>
 /** A `gh` that knows these `base...tip` ranges and answers 404 for any other, as GitHub does for an unknown commit. */
-const ghKnowing = (ranges: Record<string, { status: string; commits?: Commits; total?: number }>) =>
+const ghKnowing = (ranges: Record<string, string>) =>
   vi.fn((args: string[]) => {
-    const range = args[1].split('/compare/')[1]
-    const answer = ranges[range]
-    if (!answer) throw new Error('Command failed: gh api\ngh: Not Found (HTTP 404)')
-    const commits = answer.commits ?? []
-    return JSON.stringify({ status: answer.status, total: answer.total ?? commits.length, commits })
+    const status = ranges[args[1].split('/compare/')[1]]
+    if (!status) throw new Error('Command failed: gh api\ngh: Not Found (HTTP 404)')
+    return `${status}\n`
   })
-const own: Commits = [{ sha: MARKED, parents: ['m0'] }]
 /** The agent pushed one more commit after its marker. */
-const pushedOn = {
-  [`${MARKED}...main`]: { status: 'diverged' },
-  [`${MARKED}...${HEAD}`]: { status: 'ahead' },
-  [`main...${MARKED}`]: { status: 'ahead', commits: own },
-  [`main...${HEAD}`]: { status: 'ahead', commits: [...own, { sha: HEAD, parents: [MARKED] }] },
-}
+const pushedOn = { [`${MARKED}...main`]: 'diverged', [`${MARKED}...${HEAD}`]: 'ahead' }
 
 const judge = (over: {
   repo?: string; comments?: CloudHandoffComment[]; pr?: CorePullRequest
-  openPrs?: CorePullRequest[]; gh?: (args: string[]) => string
+  openPrs?: CorePullRequest[]; gh?: (args: string[]) => string; mainMergeUnknown?: () => boolean
 } = {}) => {
   const repo = over.repo ?? CORE_REPO
   const comments = over.comments ?? [marker(repo)]
@@ -58,7 +49,8 @@ const judge = (over: {
   const why = coreHandoffHoldReason({ repo, pr: judged, listId: 'web', task, comments })
   return staleCoreHandoff({
     pr: judged, why, current: isAwaitingMerge(comments), identifier: task.identifier,
-    openPrs: over.openPrs ?? [judged], history: remoteHistory(over.gh ?? ghKnowing(pushedOn), repo),
+    openPrs: over.openPrs ?? [judged], contains: remoteContains(over.gh ?? ghKnowing(pushedOn), repo),
+    mainMergeUnknown: over.mainMergeUnknown ?? (() => false),
   })
 }
 
@@ -83,23 +75,13 @@ describe('ADEV-1481: a stale AWAITING-MERGE marker', () => {
   })
 
   it('is left alone when it is already on main (ADEV-1273)', () => {
-    expect(judge({ gh: ghKnowing({ ...pushedOn, [`${MARKED}...main`]: { status: 'ahead' } }) }).sendBack).toBeNull()
+    expect(judge({ gh: ghKnowing({ ...pushedOn, [`${MARKED}...main`]: 'ahead' }) }).sendBack).toBeNull()
   })
 
-  it('is left alone when the head only merged main (ADEV-1482)', () => {
-    const merged = (extra: Commits) => ghKnowing({
-      ...pushedOn, [`main...${HEAD}`]: { status: 'ahead', commits: [...own, ...extra, { sha: HEAD, parents: [MARKED, 'm1'] }] },
-    })
-    expect(judge({ gh: merged([]) })).toEqual({ sendBack: null, why: expect.stringContaining('merges of main') })
-    // A merge of some other branch brings that branch's own commits with it.
-    expect(judge({ gh: merged([{ sha: 'x1', parents: ['m0'] }]) }).sendBack).toContain(MARKED)
-  })
-
-  it('waits for the next tick when GitHub cannot answer, or truncates the commits', () => {
+  it('waits for the next tick when GitHub cannot answer, or git could not check for a merge of main (ADEV-1482)', () => {
     const down = () => { throw new Error('gh: Bad Gateway (HTTP 502)') }
     expect(judge({ gh: down })).toEqual({ sendBack: null, why: expect.stringContaining('next tick') })
-    const truncated = ghKnowing({ ...pushedOn, [`main...${HEAD}`]: { status: 'ahead', commits: own, total: 300 } })
-    expect(judge({ gh: truncated })).toEqual({ sendBack: null, why: expect.stringContaining('next tick') })
+    expect(judge({ mainMergeUnknown: () => true })).toEqual({ sendBack: null, why: expect.stringContaining('next tick') })
   })
 
   it('asks GitHub nothing about a draft, a short sha or a marker naming the head', () => {
