@@ -23,13 +23,22 @@ const db = vi.hoisted(() => ({
   listMember: { findFirst: vi.fn(), count: vi.fn() },
   listInvite: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
   user: { findUnique: vi.fn() },
+  project: { findMany: vi.fn(async () => []) },
+  task: { findMany: vi.fn(async () => []) },
+  // The save runs in a transaction, on this same client (ADEV-1469).
+  async $transaction(run: (tx: unknown) => unknown) { return run(this) },
 }))
+const broadcastListEvent = vi.hoisted(() => vi.fn(async (_event: { type: string; recipients: string[] }) => {}))
 const toggleFavorite = vi.hoisted(() => vi.fn())
 const saveListViewPreferences = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/prisma', () => ({ prisma: db }))
 vi.mock('@/services/list-member.service', () => service)
 vi.mock('@/lib/public-lists-cache', () => ({ invalidatePublicListsCache: vi.fn() }))
+vi.mock('@/lib/lists/v1-list-shape', async importOriginal => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  broadcastListEvent,
+}))
 vi.mock('@/lib/favorites', () => ({
   toggleFavorite,
   hydrateListFavorites: vi.fn(),
@@ -101,7 +110,9 @@ beforeEach(() => {
   db.taskList.findFirst.mockImplementation(async ({ where }) => (matches(where) ? list : null))
   db.taskList.findUnique.mockImplementation(async ({ where }) => (matches(where) ? list : null))
   db.taskList.findMany.mockImplementation(async ({ where }) => (where.id.in.includes(LIST) ? [list] : []))
-  db.taskList.update.mockResolvedValue({ ...list, _count: { tasks: 0 } })
+  db.taskList.update.mockResolvedValue({
+    ...list, listMembers: list.listMembers.map(m => ({ ...m, user: person(m.userId) })), _count: { tasks: 0 },
+  })
   db.listMember.findFirst.mockImplementation(async ({ where }) =>
     list.listMembers.find(m => m.userId === where.userId) ?? null)
   db.listMember.count.mockResolvedValue(1)
@@ -198,6 +209,21 @@ describe('ADEV-1402: MCP update_list', () => {
   it.each(MANAGERS)('%s may change settings', async as => {
     await updateList('', LIST, { name: 'New', privacy: 'PUBLIC' }, as)
     expect(db.taskList.update.mock.calls[0][0].data).toEqual({ name: 'New', privacy: 'PUBLIC' })
+    // Everyone else on the list hears it once, as after PUT /api/v1/lists/:id (ADEV-1469).
+    expect(broadcastListEvent).toHaveBeenCalledOnce()
+    const [event] = broadcastListEvent.mock.calls[0]
+    expect(event.type).toBe('list_updated')
+    expect([...event.recipients].sort()).toEqual(['admin', 'member', 'other', 'owner', 'viewer'].filter(id => id !== as))
+  })
+
+  it('answers with a person\'s id, name and email only (ADEV-1469)', async () => {
+    const full = { ...person('owner'), image: 'https://example.test/o.png' }
+    db.taskList.update.mockResolvedValue({
+      ...list, owner: full, listMembers: [{ userId: 'admin', role: 'admin', user: person('admin') }], _count: { tasks: 0 },
+    })
+    const { list: answer } = await updateList('', LIST, { name: 'New' }, 'owner')
+    expect(answer.owner).toEqual({ id: 'owner', name: 'owner', email: 'owner@example.com' })
+    expect(answer.listMembers[0].user).toEqual({ id: 'admin', name: 'admin', email: 'admin@example.com' })
   })
 
   it.each(OTHERS)('%s may not change settings', async as => {
