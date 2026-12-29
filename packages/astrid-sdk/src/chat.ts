@@ -159,8 +159,11 @@ async function answer(
   const heartbeat = setInterval(() => {
     client.chatRequest(messageId, { action: 'heartbeat', ...held })
       .then(renewed => { if (!renewed.ok) lost.abort() })
-      // A renewal that did not get through is not a lost claim; the next one tries again.
-      .catch(error => log(`CHAT ${messageId}: could not renew (${describe(error)})`))
+      .catch(error => {
+        log(`CHAT ${messageId}: could not renew (${describe(error)})`)
+        // A renewal that did not get through is not a lost claim; the next one tries again.
+        if (isKeyRefused(error)) lost.abort()
+      })
   }, (claim.renewSeconds ?? 20) * 1000)
 
   const giveBack = async (): Promise<Outcome> => {
