@@ -38,7 +38,7 @@ export async function GET(request: NextRequest) {
   return runCronJob('waiting-settle', async () => {
     // Counts only: the cron summary is logged, and it names no task.
     // The lease sweep runs whatever the settle job does, and its failure never fails the settle.
-    const [settled, expired, quiet, fleet, heartbeat, stalled, landing] =await Promise.allSettled([
+    const [settled, expired, quiet, fleet, heartbeat, stalled, landing] = await Promise.allSettled([
       runWaitingSettleJob(),
       expireAgentClaimLeases(),
       notifyQuietAgents(),
