@@ -19,8 +19,8 @@
  *     piece out of it. The whole point is that "just a bit more" is what got
  *     these files here.
  *   - a file shrank below its budget → good news, and the only failure in this
- *     file that is. Lower the budget to lock the gain in, or the next slice
- *     silently gives it back.
+ *     file that is. Run `npm run sizes:lower` to lock the gain in, or the next
+ *     slice silently gives it back. The command never raises a number (ADEV-1475).
  *
  * NEW oversized files fail too. Otherwise the problem simply relocates: a
  * 1,600-line hook split into two 900-line hooks is not progress, and without
@@ -39,8 +39,9 @@ const THRESHOLD = 800
 /**
  * Line counts as of 2026-09-09, the day this ratchet was added.
  *
- * Lower these as extractions land. Raising one is a deliberate act with a
- * reason in the commit message, not a reflex.
+ * `npm run sizes:lower` lowers these as extractions land, and rewrites this list
+ * in place, so keep one `'file': number,` per line. Raising one is a deliberate
+ * edit by hand with a reason in the commit message, not a reflex.
  */
 const BUDGETS: Record<string, number> = {
   // The seven the task named.
@@ -292,7 +293,7 @@ describe('oversized files do not grow (task 9377bc2c)', () => {
 
     expect(
       slack,
-      `Good news — these shrank. Lower their budgets in this file to lock it in:\n` +
+      `Good news — these shrank. Run \`npm run sizes:lower\` to lock it in:\n` +
         slack.map(s => `  ${s.file}: ${s.budget} → ${s.actual}`).join('\n')
     ).toEqual([])
   })
