@@ -55,9 +55,9 @@ describe('the gate judges the package an alias really installs (ADEV-517)', () =
     ['no download at all', undefined],
   ])('refuses an alias whose lockfile entry downloads %s', (_label, resolved) => {
     const [pkg] = locked({ 'node_modules/@typescript/native': { name: 'typescript', version: '7.1.2', resolved } }).values()
-    const [verdict] = judge([pkg], [clean('typescript', '7.1.2')])
-    expect(verdict.ok).toBe(false)
-    expect(verdict.reasons.join(' ')).toMatch(/download/)
+    const [judged] = judge([pkg], [clean('typescript', '7.1.2')])
+    expect(judged.ok).toBe(false)
+    expect(judged.reasons.join(' ')).toMatch(/download/)
   })
 
   it('refuses the same mismatch on a package installed under its own name', () => {
@@ -87,7 +87,7 @@ describe('the download rule fits the lockfiles in this repo (ADEV-517)', () => {
   it.each(files)('refuses nothing in %s for its download', (file) => {
     const packages = [...lockfilePackages(JSON.parse(readFileSync(file, 'utf8'))).values()]
     expect(packages.length).toBeGreaterThan(0)
-    const refused = judge(packages, packages.map((pkg) => clean(pkg.name, pkg.version))).filter((verdict) => !verdict.ok)
+    const refused = judge(packages, packages.map((pkg) => clean(pkg.name, pkg.version))).filter((judged) => !judged.ok)
     expect(refused).toEqual([])
   })
 })
