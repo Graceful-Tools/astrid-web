@@ -99,7 +99,7 @@ describe('the ship bot with the lander token', () => {
   const reviewed = [{ name: 'Typecheck, Lint & Unit Tests', bucket: 'pass' },
     { name: 'agent-security-review', bucket: 'pass', workflow: 'Agent Security Review' }]
   const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
-    number: 1200, headRefName: 'agent/claude-code/ADEV-600', headRefOid: head, body: RUNNER_PR_MARKER,
+    number: 1200, headRefName: 'agent/claude-code/ADEV-600', baseRefName: 'main', headRefOid: head, body: RUNNER_PR_MARKER,
     cloudHandoffValid: true, isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'CLEAN',
     files: [{ path: wf }], patches: [{ path: wf, patch: patch('+    timeout-minutes: 5') }],
     checks: reviewed as PullRequestSummary['checks'], ...over,

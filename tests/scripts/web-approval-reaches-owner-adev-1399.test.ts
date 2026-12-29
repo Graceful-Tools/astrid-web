@@ -36,7 +36,7 @@ const card = (sha = head, minute = 1) => says(mergeApprovalRequestComment({ prNu
 const green = { name: 'Typecheck, Lint & Unit Tests', bucket: 'pass', workflow: 'CI' }
 const redReview = { name: SECURITY_REVIEW_CHECK, bucket: 'fail', workflow: SECURITY_REVIEW_WORKFLOW }
 const pr = (over: Partial<PullRequestSummary> = {}): PullRequestSummary => ({
-  number: 1613, headRefName: 'agent/claude-code/ADEV-1377-messages-service', headRefOid: head,
+  number: 1613, headRefName: 'agent/claude-code/ADEV-1377-messages-service', baseRefName: 'main', headRefOid: head,
   url: 'https://github.com/o/r/pull/1613', isDraft: false, mergeable: 'MERGEABLE', mergeStateStatus: 'UNSTABLE',
   files: [{ path: 'prisma/schema.prisma' }], checks: [green, redReview],
   cloudHandoffValid: true, handoffCurrent: true, reviewRatedHighRisk: true, ...over,
@@ -101,6 +101,10 @@ describe('ADEV-1399: the ship bot asks the owner instead of sending the work bac
     expect(due({ pr: pr({ mergeable: 'CONFLICTING' }) })).toBeNull()
     expect(due({ pr: pr({ personApproved: true }) })).toBeNull()
     expect(due({ pr: pr({ handoffCurrent: false }) })).toBeNull()
+  })
+
+  it('ADEV-1483: does not ask about a PR into another branch, which approval cannot land', () => {
+    expect(due({ pr: pr({ baseRefName: 'feature' }) })).toBeNull()
   })
 })
 
