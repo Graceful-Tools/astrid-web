@@ -60,8 +60,12 @@ export const NOISE_KIB = 1
  * a few durations and distances. Client code now reads tokens.client.json. `/[locale]/lists/[listId]`
  * went 326.7 → 323.9 KiB locally; 328.5 → 327.0 KiB on CI (with
  * main's row swipe merged in between), so the ceiling stays.
+ *
+ * 2026-12-29 (ADEV-1496): the measurement code (Next's `web-vitals` and our reporter, Vercel
+ * Analytics, Speed Insights) now loads after hydration. `/[locale]/lists/[listId]` went 327.9 →
+ * 322.0 KiB on a cloud runner; rounded up plus NOISE_KIB.
  */
-export const CEILING_KIB = 328
+export const CEILING_KIB = 324
 
 export interface RouteBundleStat {
   route: string

@@ -33,13 +33,16 @@ import { join } from 'node:path'
 
 const ROOT = process.cwd()
 const LAYOUT = join(ROOT, 'app/[locale]/layout.tsx')
+/** The layout mounts this, and it loads the collectors after hydration (ADEV-1496). */
+const INSIGHTS = join(ROOT, 'components/deferred-vercel-insights.tsx')
 const BUDGETS = join(ROOT, 'docs/PERFORMANCE_BUDGETS.md')
 
 /** Is Vercel's Core Web Vitals collector actually deployed? */
 function speedInsightsIsMounted(): boolean {
-  if (!existsSync(LAYOUT)) return false
-  const source = readFileSync(LAYOUT, 'utf8')
-  return /@vercel\/speed-insights/.test(source) && /<SpeedInsights\s*\/?>/.test(source)
+  if (!existsSync(LAYOUT) || !existsSync(INSIGHTS)) return false
+  if (!/<DeferredVercelInsights\s*\/>/.test(readFileSync(LAYOUT, 'utf8'))) return false
+  const source = readFileSync(INSIGHTS, 'utf8')
+  return/@vercel\/speed-insights/.test(source) && /<SpeedInsights\s*\/?>/.test(source)
 }
 
 /** The row for Core Web Vitals in the budget table. */
