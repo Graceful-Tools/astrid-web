@@ -26,6 +26,7 @@ import { WEBHOOK_SIGNATURE_HEADER, WEBHOOK_TIMESTAMP_HEADER, WEBHOOK_EVENT_HEADE
 import { assertPublicOutboundUrl } from '@/lib/security/outbound-url'
 import { BRAND } from '@/lib/brand/config'
 import type { PrismaClient } from '@prisma/client'
+import { LIST_PEOPLE_SELECT, listPeopleIds } from "@/lib/list-people"
 import { mcpTokenStorageFields, resolveMCPPlaintext } from "@/lib/mcp-token"
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { getBaseUrl, getTaskUrl } from '@/lib/base-url'
@@ -500,20 +501,11 @@ export async function sendSSENotification(
     const listsWithMembers = listIds.length > 0
       ? await prisma.taskList.findMany({
           where: { id: { in: listIds } },
-          select: {
-            id: true,
-            ownerId: true,
-            listMembers: { select: { userId: true } },
-          },
+          select: { id: true, ...LIST_PEOPLE_SELECT },
         })
       : []
 
-    for (const list of listsWithMembers) {
-      if (list.ownerId) {
-        notifyUserIds.add(list.ownerId)
-      }
-      list.listMembers.forEach(listMember => notifyUserIds.add(listMember.userId))
-    }
+    for (const id of listsWithMembers.flatMap(listPeopleIds)) notifyUserIds.add(id)
 
     notifyUserIds.delete(task.assigneeId!)
 

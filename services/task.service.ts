@@ -38,7 +38,8 @@ import { prisma } from '@/lib/prisma'
 // be a third answer to one question (AWTD-891, ratcheted by
 // tests/rules/assignee-rule-reaches-both-write-paths.test.ts).
 import { PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
-import { getListMemberIds } from '@/lib/list-member-utils'
+import { LIST_PEOPLE_SELECT } from '@/lib/list-people'
+import { readPeopleOnAnyList } from '@/lib/list-people-read'
 import { authorizeAssigneeWrite, authorizeNewTaskAssignee, settleNewTaskAssignee } from '@/services/assignee-authorization'
 import { audienceForTask, recordDeletion } from '@/lib/deletion-log'
 import { cancelActiveCodingWorkflow } from '@/lib/tasks/cancel-active-coding-workflow'
@@ -137,8 +138,7 @@ export async function deleteTaskWithSideEffects(args: {
         select: {
           id: true,
           name: true,
-          ownerId: true,
-          listMembers: { select: { userId: true } },
+          ...LIST_PEOPLE_SELECT,
         },
       },
     },
@@ -148,7 +148,7 @@ export async function deleteTaskWithSideEffects(args: {
     return { deleted: false, audience: [] }
   }
 
-  const audience = audienceForTask(task as never)
+  const audience = audienceForTask(task)
   const previousListIds = (task.lists ?? []).map(list => list.id)
   const listNames = (task.lists ?? []).map(list => list.name)
 
@@ -1187,11 +1187,7 @@ async function runUpdateSideEffects(args: {
   try {
     if (task.assigneeId) viewers.add(task.assigneeId)
     if (task.creatorId) viewers.add(task.creatorId)
-    for (const list of task.lists ?? []) {
-      for (const memberId of getListMemberIds(list as never) ?? []) {
-        viewers.add(memberId)
-      }
-    }
+    for (const memberId of await readPeopleOnAnyList(task.lists ?? [])) viewers.add(memberId)
     viewers.forEach(id => audience.add(id))
     if (existingTask.assigneeId) audience.add(existingTask.assigneeId)
   } catch (err) {

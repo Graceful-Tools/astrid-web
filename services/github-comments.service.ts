@@ -19,6 +19,7 @@ import {
   planInboundComment,
   type InboundCommentPlan,
 } from '@/lib/github/projects/comments'
+import { LIST_PEOPLE_SELECT } from '@/lib/list-people'
 import {
   COMMENT_INCLUDE,
   broadcastCommentCreated,
@@ -35,7 +36,7 @@ const TASK_CONTEXT_SELECT = {
   title: true,
   creatorId: true,
   assigneeId: true,
-  lists: { select: { id: true, name: true, ownerId: true, listMembers: { select: { userId: true } } } },
+  lists: { select: { id: true, name: true, ...LIST_PEOPLE_SELECT } },
 } as const
 
 /** Who a change made on GitHub is attributed to when nobody in Astrid made it. */
@@ -78,7 +79,7 @@ export async function syncRemoteComment(
       : []
 
   const plan = planInboundComment({ remote, mirrored, authorId: author?.id ?? null, candidates, now })
-  const context = task as CommentTaskContext
+  const context: CommentTaskContext = task
 
   switch (plan.kind) {
     case 'none':

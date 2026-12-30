@@ -64,13 +64,24 @@ async function prepare(userId: string, format: ImportFormat, content: string): P
           name: true,
           owner: { select: { id: true, email: true, name: true } },
           listMembers: { select: { user: { select: { id: true, email: true, name: true } } } },
+          // On the list through its project, so they can be assigned too (ADEV-1580).
+          project: {
+            select: {
+              owner: { select: { id: true, email: true, name: true } },
+              members: { select: { user: { select: { id: true, email: true, name: true } } } },
+            },
+          },
         },
       })
     : []
   const existingLists: Prepared['existingLists'] = new Map()
   for (const list of owned) {
     if (!wanted.includes(key(list.name)) || existingLists.has(key(list.name))) continue
-    const people = [list.owner, ...list.listMembers.map(m => m.user)].filter(Boolean)
+    const people = [
+      list.owner,
+      ...list.listMembers.map(m => m.user),
+      ...(list.project ? [list.project.owner, ...list.project.members.map(m => m.user)] : []),
+    ].filter(Boolean)
     existingLists.set(key(list.name), { id: list.id, name: list.name, people })
   }
 

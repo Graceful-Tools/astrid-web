@@ -21,6 +21,7 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
 import { canUserEditTasks, listVisibilityWhere } from '@/lib/list-permissions'
 import type { RemoteProjectItem } from '@/lib/github/projects/apply'
 import { fetchProjectSchema } from '@/lib/github/projects/bind'
@@ -369,7 +370,7 @@ export async function setProjectFieldValue(
     where: { id: taskId, lists: { some: listVisibilityWhere(userId, { includePublic: false }) } },
     select: {
       id: true,
-      lists: { select: { id: true, backend: true, projectId: true, ownerId: true, listMembers: true, privacy: true } },
+      lists: { select: { id: true, backend: true, projectId: true, ownerId: true, listMembers: true, privacy: true, project: LIST_PROJECT_PEOPLE } },
     },
   })
   if (!task) return { error: 'not_found' }

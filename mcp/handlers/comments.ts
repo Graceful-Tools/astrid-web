@@ -9,6 +9,7 @@
  */
 import { prisma } from "../../lib/prisma"
 import type { Prisma } from "@prisma/client"
+import { LIST_PEOPLE_SELECT } from "../../lib/list-people"
 import { createCommentWithSideEffects } from "../../services/comment.service"
 /**
  * MCP comment handlers — addComment + getTaskComments.
@@ -59,10 +60,9 @@ async function addComment(args: any) {
         select: {
           id: true,
           name: true,
-          ownerId: true,
+          ...LIST_PEOPLE_SELECT,
           githubRepositoryId: true,
           aiAgentConfiguredBy: true,
-          listMembers: { select: { userId: true } },
         },
       },
     },

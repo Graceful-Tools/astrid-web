@@ -11,6 +11,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { toggleFavorite, hydrateSingleListFavorite } from '@/lib/favorites'
+import { onListWhere } from '@/lib/list-people'
 import { hydrateSingleListViewPreferences } from '@/lib/list-view-preferences'
 
 /** `defaultAssigneeId` may hold this sentinel instead of a user id. */
@@ -27,15 +28,9 @@ export async function setListFavorite(args: {
 }): Promise<SetListFavoriteResult> {
   const { userId, listId, isFavorite } = args
 
-  // Owner or member — a list the caller cannot see must not gain a favorite row.
+  // Somebody on the list — a list the caller cannot see must not gain a favorite row.
   const list = await prisma.taskList.findFirst({
-    where: {
-      id: listId,
-      OR: [
-        { ownerId: userId },
-        { listMembers: { some: { userId } } },
-      ],
-    },
+    where: { id: listId, ...onListWhere(userId) },
   })
 
   if (!list) {

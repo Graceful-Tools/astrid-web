@@ -62,6 +62,8 @@ describe('ReminderService', () => {
     // Default: the claim in processDueReminders succeeds, and the stale-claim
     // sweep releases nothing (task 134bf288).
     mockPrisma.reminderQueue.updateMany.mockResolvedValue({ count: 1 })
+    // Nobody is on these lists through a project (ADEV-1580).
+    mockPrisma.user.findMany.mockResolvedValue([])
     // Mock current time to a fixed date for predictable testing
     mockDate = new Date('2024-01-15T10:00:00Z') // Monday 10:00 AM UTC
     vi.useFakeTimers()

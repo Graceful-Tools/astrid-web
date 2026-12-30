@@ -44,6 +44,13 @@ export const GET = withAuth(
           listMembers: {
             include: { user: { select: { email: true } } }
           },
+          // On the list through its project (ADEV-1580)
+          project: {
+            select: {
+              owner: { select: { email: true } },
+              members: { select: { user: { select: { email: true } } } }
+            }
+          },
           listInvites: { select: { email: true } }
         }
       })
@@ -52,6 +59,8 @@ export const GET = withAuth(
         excludeEmails = [
           list.owner.email,
           ...list.listMembers.map(m => m.user.email),
+          list.project?.owner.email,
+          ...(list.project?.members ?? []).map(m => m.user.email),
           ...list.listInvites.map(i => i.email),
         ].filter(Boolean) as string[]
       }

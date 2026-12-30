@@ -11,6 +11,7 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
+import { listsReachedThroughProjects } from '@/lib/project-list-memberships'
 import { createLogger } from '@/lib/logger'
 import { escapeCsvValue } from '@/lib/csv'
 
@@ -143,9 +144,12 @@ export const GET = withAuth(
               user: m.user, role: m.role, joinedAt: m.createdAt,
             })),
           })),
-          memberOf: userData.listMemberships.map(m => ({
-            list: m.list, role: m.role, joinedAt: m.createdAt,
-          })),
+          memberOf: [
+            ...userData.listMemberships.map(m => ({
+              list: m.list, role: m.role, joinedAt: m.createdAt,
+            })),
+            ...(await listsReachedThroughProjects(auth.userId)),
+          ],
         },
         comments: userData.comments.map(c => ({
           id: c.id, content: c.content, type: c.type,

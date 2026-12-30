@@ -382,6 +382,12 @@ export async function requireListAccess(
             },
           },
         },
+        // Through the project (ADEV-1580): a member of it is on the list, and its owner and admins
+        // are admins there. Never the list's owner.
+        ...(requiredRole === 'owner' ? [] : [
+          { project: { ownerId: userId } },
+          { project: { members: { some: { userId, ...(requiredRole === 'admin' && { role: { in: ['owner', 'admin'] } }) } } } },
+        ]),
       ],
     },
   })

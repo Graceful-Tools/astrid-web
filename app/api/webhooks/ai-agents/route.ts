@@ -1,6 +1,7 @@
 import { BRAND } from '@/lib/brand/config'
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
+import { LIST_PROJECT_PEOPLE, listPeopleIds } from "@/lib/list-people"
 import { mcpTokenLookup } from "@/lib/mcp-token"
 import { aiAgentWebhookService } from "@/lib/ai-agent-webhook-service"
 import { broadcastToUsers } from "@/lib/sse-utils"
@@ -97,7 +98,8 @@ async function sendAIAgentActivitySSE(task: any, payload: any, aiAgent: any) {
             owner: { select: { id: true } },
             listMembers: {
               include: { user: { select: { id: true } } }
-            }
+            },
+            project: LIST_PROJECT_PEOPLE
           }
         }
       }
@@ -113,11 +115,8 @@ async function sendAIAgentActivitySSE(task: any, payload: any, aiAgent: any) {
       notifyUserIds.add(taskWithLists.creator.id)
     }
 
-    // Add list members
-    for (const list of taskWithLists.lists) {
-      if (list.ownerId) notifyUserIds.add(list.ownerId)
-      list.listMembers.forEach(listMember => notifyUserIds.add(listMember.user.id))
-    }
+    // Add everyone on the lists
+    for (const id of taskWithLists.lists.flatMap(listPeopleIds)) notifyUserIds.add(id)
 
     // Remove AI agent from notifications
     notifyUserIds.delete(aiAgent.id)

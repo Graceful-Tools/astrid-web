@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { inviteRateLimiter } from "@/lib/rate-limiter"
 import { getUnifiedSession } from "@/lib/session-utils"
+import { onListWhere } from "@/lib/list-people"
 import { prisma } from "@/lib/prisma"
 import { sendInvitationEmail } from "@/lib/email"
 import { createLogger } from '@/lib/logger'
@@ -64,12 +65,7 @@ export async function POST(request: NextRequest) {
               { assigneeId: session.user.id },
               {
                 lists: {
-                  some: {
-                    OR: [
-                      { ownerId: session.user.id },
-                      { listMembers: { some: { userId: session.user.id } } }
-                    ]
-                  }
+                  some: onListWhere(session.user.id)
                 }
               }
             ]
@@ -124,12 +120,7 @@ export async function POST(request: NextRequest) {
             { assigneeId: session.user.id },
             {
               lists: {
-                some: {
-                  OR: [
-                    { ownerId: session.user.id },
-                    { listMembers: { some: { userId: session.user.id } } }
-                  ]
-                }
+                some: onListWhere(session.user.id)
               }
             }
           ]
@@ -148,10 +139,7 @@ export async function POST(request: NextRequest) {
       const list = await prisma.taskList.findFirst({
         where: {
           id: data.listId,
-          OR: [
-            { ownerId: session.user.id },
-            { listMembers: { some: { userId: session.user.id } } }
-          ]
+          ...onListWhere(session.user.id)
         }
       })
 

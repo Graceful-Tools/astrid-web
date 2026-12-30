@@ -1,3 +1,4 @@
+import { LIST_PROJECT_PEOPLE } from "../lib/list-people"
 import { hasExplicitListRole } from "../lib/list-permissions"
 import { mcpTokenLookup } from "../lib/mcp-token"
 /**
@@ -53,6 +54,7 @@ async function validateAccessToken(
           listMembers: {
             select: { userId: true, role: true, user: { select: { id: true, name: true, email: true } } },
           },
+          project: LIST_PROJECT_PEOPLE,
         },
       },
     },

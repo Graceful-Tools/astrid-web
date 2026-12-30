@@ -329,6 +329,20 @@ export class ReminderService {
           email: member.user.email
         })
       })
+
+      // People on the list through its project (ADEV-1580). Without their address: the reader may be
+      // a guest on this one list, who sees them by name only.
+      const inProject = { lists: { some: { id: { in: listIds } } } }
+      const projectPeople = await this.prisma.user.findMany({
+        where: {
+          id: { not: reminder.userId },
+          OR: [{ ownedProjects: { some: inProject } }, { projectMemberships: { some: { project: inProject } } }],
+        },
+        select: { id: true, name: true },
+      })
+      for (const { id, name } of projectPeople) {
+        if (!collaboratorsMap.has(id)) collaboratorsMap.set(id, { id, name: name ?? '', email: '' })
+      }
     }
 
     const reminderData: TaskReminderData = {

@@ -25,6 +25,7 @@
 import { prisma } from '@/lib/prisma'
 import { getTaskUrl } from '@/lib/base-url'
 import { openHandbackQuestion } from '@/lib/agent-handback'
+import { onListWhere } from '@/lib/list-people'
 
 /** How many Inbox notes one poll reads for `inbox.ideas` (ADEV-227); the bound is reported. */
 const IDEAS_LIMIT = 50
@@ -101,7 +102,8 @@ export async function buildInboxIdeas({
         some: {
           id: listId,
           AND: [
-            { OR: [{ ownerId: userId }, { listMembers: { some: { userId } } }] },
+            onListWhere(userId),
+            // The agent needs a seat of its own: agents are never project members (ADEV-1578, R8).
             { OR: [{ listMembers: { some: { userId: agentId } } }, { privacy: 'PUBLIC' as const }] },
           ],
         },

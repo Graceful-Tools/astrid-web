@@ -17,7 +17,8 @@ import {
   type PullRequestShape,
   type ReviewShape,
 } from '@/lib/github/webhooks/pull-requests'
-import { broadcastCommentCreated, COMMENT_INCLUDE, type CommentTaskContext } from '@/services/comment.service'
+import { LIST_PEOPLE_SELECT } from '@/lib/list-people'
+import { broadcastCommentCreated, COMMENT_INCLUDE } from '@/services/comment.service'
 
 const log = createLogger('github.pull-requests')
 
@@ -27,7 +28,7 @@ const TASK_CONTEXT_SELECT = {
   creatorId: true,
   assigneeId: true,
   lists: {
-    select: { id: true, name: true, ownerId: true, githubRepositoryId: true, listMembers: { select: { userId: true } } },
+    select: { id: true, name: true, githubRepositoryId: true, ...LIST_PEOPLE_SELECT },
   },
 } as const
 
@@ -79,7 +80,7 @@ export async function handlePullRequestTaskWebhook(
         },
         include: COMMENT_INCLUDE,
       })
-      broadcastCommentCreated(created, task as CommentTaskContext, '')
+      broadcastCommentCreated(created, task, '')
       written++
     } catch (err) {
       // Already written for this delivery (a redelivery, or two events racing).

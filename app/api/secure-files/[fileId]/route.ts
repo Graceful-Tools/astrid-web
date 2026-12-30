@@ -10,11 +10,10 @@ import { authenticateAPI, hasApiTokenCredential } from "@/lib/api-auth-middlewar
 import { hasRequiredScopes } from "@/lib/oauth/oauth-scopes"
 import { getUserInstallationIds } from "@/lib/public-list-org-access"
 import { canSeePublicList } from "@/lib/public-list-org-scope"
+// The project's people, and the organization a public list belongs to (ADEV-886, ADEV-1580).
+import { TASK_ACCESS_PROJECT } from "@/services/task-access"
 
 const log = createLogger('secure-files.[fileId]')
-
-/** The organization a list's project belongs to, for the public-list read rule (ADEV-886). */
-const ORG_SCOPE_SELECT = { select: { githubInstallationId: true } } as const
 
 
 // Helper to get session from either JWT (web) or database (mobile)
@@ -135,7 +134,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
           include: {
             lists: {
               include: {
-                project: ORG_SCOPE_SELECT,
+                project: TASK_ACCESS_PROJECT,
                 owner: true,
                 listMembers: {
                   include: {
@@ -148,7 +147,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
         },
         list: {
           include: {
-            project: ORG_SCOPE_SELECT,
+            project: TASK_ACCESS_PROJECT,
             owner: true,
             listMembers: {
               include: {
@@ -163,7 +162,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
               include: {
                 lists: {
                   include: {
-                    project: ORG_SCOPE_SELECT,
+                    project: TASK_ACCESS_PROJECT,
                     owner: true,
                     listMembers: {
                       include: {
@@ -182,7 +181,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ fi
               include: {
                 list: {
                   include: {
-                    project: ORG_SCOPE_SELECT,
+                    project: TASK_ACCESS_PROJECT,
                     listMembers: true
                   }
                 }

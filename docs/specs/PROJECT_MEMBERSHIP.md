@@ -28,8 +28,9 @@ The access rule already works this way (`docs/PRODUCT_CONTRACT.md` §1, core's `
    tool or screen adds anyone; the tests write the row straight to the database.
 2. **The Membership tab does not show project people**, and `GET /api/v1/lists/:id/members` does not
    return them.
-3. **Many server paths look only at the list's own seats**, so a project member could open a list but
-   not take full part in it. Read from the code on 2026-12-30:
+3. **Many server paths looked only at the list's own seats**, so a project member could open a list but
+   not take full part in it. ADEV-1580 fixed these, and the ones listed to check: they all ask
+   `lib/list-people.ts` now. As read from the code on 2026-12-30:
 
 | Path | What a project member would meet |
 |---|---|

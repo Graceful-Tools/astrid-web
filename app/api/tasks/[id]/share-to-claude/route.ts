@@ -102,7 +102,10 @@ export async function POST(
                     role: { in: ['admin', 'member'] }
                   }
                 }
-              }
+              },
+              // Or is in its project (ADEV-1580)
+              { project: { ownerId: session.user.id } },
+              { project: { members: { some: { userId: session.user.id } } } }
             ]
           }
         }

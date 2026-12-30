@@ -9,6 +9,7 @@
 
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { onListWhere } from '@/lib/list-people'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { isTaskDisplayMode } from '@/lib/task-display-mode'
@@ -128,10 +129,7 @@ export const PATCH = withAuth(
         const list = await prisma.taskList.findFirst({
           where: {
             id: updateData.emailToTaskListId as string,
-            OR: [
-              { ownerId: auth.userId },
-              { listMembers: { some: { userId: auth.userId } } },
-            ],
+            ...onListWhere(auth.userId),
           },
         })
         if (!list) {

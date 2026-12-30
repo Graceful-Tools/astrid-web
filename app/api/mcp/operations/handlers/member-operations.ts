@@ -9,6 +9,7 @@ import {
   removeListMember as removeListMemberService,
 } from "@/services/list-member.service"
 import crypto from "crypto"
+import { onListWhere } from "@/lib/list-people"
 import { resolveMCPActor } from "./shared"
 import { isCustomAgentEmail } from "@/lib/brand/agent-emails"
 import { agentMembership, agentRefusal, findPersonalAgent, personalAgentOwnerId } from "@/lib/custom-agents/personal-agent"
@@ -41,13 +42,7 @@ export async function getListMembers(accessToken: string, listId: string, userId
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
   const list = await prisma.taskList.findFirst({
-    where: {
-      id: listId,
-      OR: [
-        { ownerId: mcpToken.userId },
-        { listMembers: { some: { userId: mcpToken.userId } } }
-      ]
-    },
+    where: { id: listId, ...onListWhere(mcpToken.userId) },
     include: {
       owner: {
         select: { id: true, name: true, email: true }

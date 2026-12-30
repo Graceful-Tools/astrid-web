@@ -1,7 +1,7 @@
 import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { RedisCache } from '@/lib/redis'
-import { getListMemberIds } from '@/lib/list-member-utils'
+import { readPeopleOnAnyList } from '@/lib/list-people-read'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import { createLogger } from '@/lib/logger'
 
@@ -57,7 +57,7 @@ export async function syncManualSortMemberships({
           listMembers: { select: { userId: true, role: true } },
         },
       })
-      const memberIds = getListMemberIds(updatedList)
+      const memberIds = await readPeopleOnAnyList([updatedList])
       await Promise.all(
         memberIds.map(userId => RedisCache.invalidate.userListsAllVersions(userId)),
       )

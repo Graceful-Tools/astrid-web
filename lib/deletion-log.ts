@@ -21,6 +21,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { listPeopleIds, taskPeopleIds, type ListWithPeople, type TaskWithPeople } from '@/lib/list-people'
 
 const log = createLogger('deletion-log')
 
@@ -29,34 +30,14 @@ export type DeletableEntity = 'task' | 'list'
 /** How long tombstones are kept. Must comfortably exceed the sync cursor's 24h validity. */
 export const DELETION_LOG_RETENTION_DAYS = 30
 
-interface TaskAudienceSource {
-  creatorId?: string | null
-  assigneeId?: string | null
-  lists?: Array<{ ownerId?: string | null; listMembers?: Array<{ userId?: string | null }> | null }> | null
+/** Everyone who could see a task: its creator, assignee, and everyone on each of its lists. */
+export function audienceForTask(task: TaskWithPeople): string[] {
+  return taskPeopleIds(task)
 }
 
-interface ListAudienceSource {
-  ownerId?: string | null
-  listMembers?: Array<{ userId?: string | null }> | null
-}
-
-function compact(ids: Array<string | null | undefined>): string[] {
-  return Array.from(new Set(ids.filter((id): id is string => typeof id === 'string' && id.length > 0)))
-}
-
-/** Everyone who could see a task: its creator, assignee, and each list's owner and members. */
-export function audienceForTask(task: TaskAudienceSource): string[] {
-  const ids: Array<string | null | undefined> = [task.creatorId, task.assigneeId]
-  for (const list of task.lists ?? []) {
-    ids.push(list?.ownerId)
-    for (const member of list?.listMembers ?? []) ids.push(member?.userId)
-  }
-  return compact(ids)
-}
-
-/** Everyone who could see a list: its owner and members. */
-export function audienceForList(list: ListAudienceSource): string[] {
-  return compact([list.ownerId, ...(list.listMembers ?? []).map(m => m?.userId)])
+/** Everyone who could see a list: its own people and its project's (ADEV-1580). */
+export function audienceForList(list: ListWithPeople): string[] {
+  return listPeopleIds(list)
 }
 
 /**

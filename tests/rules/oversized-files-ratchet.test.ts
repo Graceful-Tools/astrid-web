@@ -120,7 +120,7 @@ const BUDGETS: Record<string, number> = {
   // 531: the reply takes the job's payload type instead of restating it (ADEV-1290).
   // 530: the handoff says whether she was mentioned (ADEV-1296).
   // 509: the task context moved to lib/astrid-agent/task-context.ts (ADEV-1364).
-  'lib/astrid-agent-runtime.ts': 509,
+  'lib/astrid-agent-runtime.ts': 504,
 
   // Six more the threshold found that the filing did not list. Recording them
   // is not endorsing them — it is the difference between seven watched files
@@ -176,7 +176,7 @@ const BUDGETS: Record<string, number> = {
   // 1269 → 1268: ADEV-279 added the Pending results step to the update path,
   // paid for by moving the list-membership write to services/task-list-membership.ts.
   // 1249 → 1227: ADEV-1508 moved the add check's select to lib/list-add-permission.ts.
-  'services/task.service.ts': 1226,
+  'services/task.service.ts': 1222,
   // 1078 → 1039: AWTD-945 added the board-state row, which this budget
   // refused. Rather than raise it, the new row went straight into its own
   // TaskDetailBoardStateRow.tsx and the DESCRIPTION row — the largest

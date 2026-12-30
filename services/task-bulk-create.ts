@@ -36,7 +36,7 @@ import { computeAutomaticReminders, type ReminderScheduleEntry } from '@/lib/rem
 import { taskBackendFor } from '@/lib/backends/resolve'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { actorHearsOwnChange } from '@/services/task-event-audience'
-import { getListMemberIds } from '@/lib/list-member-utils'
+import { readPeopleOnLists, type LoadedList } from '@/lib/list-people-read'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import { enrichTaskForAgent } from '@/lib/agent-protocol'
 import { loadV1TasksForEvent } from '@/lib/tasks/v1-task-shape'
@@ -294,11 +294,12 @@ async function runBulkCreateSideEffects(args: {
   }
 
   // The manual orders changed: each viewer gets the list, as one create does.
+  const manualListPeople = await readPeopleOnLists(manualLists as never)
   for (const list of manualLists) {
     try {
       await broadcastListEvent({
         listId: list.id,
-        recipients: getListMemberIds(list as never),
+        recipients: manualListPeople.get(list.id) ?? [],
         type: 'list_updated',
         data: list as never,
       })
@@ -327,9 +328,7 @@ async function runBulkCreateSideEffects(args: {
     if (await isRedisAvailable()) {
       const affected = new Set<string>([actorId, ...memberIds])
       tasks.forEach(task => task.assigneeId && affected.add(task.assigneeId))
-      if (manualLists.length > 0) {
-        manualLists.forEach(list => getListMemberIds(list as never).forEach(id => affected.add(id)))
-      }
+      for (const people of manualListPeople.values()) people.forEach(id => affected.add(id))
       await Promise.all(
         Array.from(affected).map(userId => RedisCache.invalidate.userTasks(userId))
       )
@@ -371,11 +370,13 @@ export async function broadcastBulkCreated(args: {
   // its own write. Same rule as services/task-create-broadcast.ts.
   const actorHears = await actorHearsOwnChange(actorId)
   const audiences = new Map<string, string[]>()
+  // One read for the whole batch: its tasks share their lists.
+  const listsOf = (task: CreatedTask) => ((task as unknown as Record<string, any>).lists ?? []) as LoadedList[]
+  const listPeople = await readPeopleOnLists([...new Map(tasks.flatMap(listsOf).map(list => [list.id, list])).values()])
   for (const task of tasks) {
-    const anyTask = task as unknown as Record<string, any>
     const members = new Set<string>()
-    for (const list of anyTask.lists ?? []) {
-      getListMemberIds(list as never).forEach(id => {
+    for (const list of listsOf(task)) {
+      listPeople.get(list.id)?.forEach(id => {
         members.add(id)
         memberIds.add(id)
       })

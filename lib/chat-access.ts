@@ -4,13 +4,15 @@
 
 import { parseVirtualChatKey } from '@/lib/chat-channel-eligibility'
 import { prisma } from '@/lib/prisma'
+import { LIST_PEOPLE_SELECT, listPeopleIds } from '@/lib/list-people'
+import { TASK_ACCESS_PROJECT } from '@/services/task-access'
 import { hasExplicitListRole } from "@/lib/list-permissions"
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
 
 /**
  * Check if a user can access a chat channel.
- * - Real list channels: user must be list owner or member
+ * - Real list channels: user must be on the list, by a seat or through its project
  * - Virtual channels: user must own the virtual key
  */
 export async function canAccessChatChannel(
@@ -23,7 +25,7 @@ export async function canAccessChatChannel(
       list: {
         include: {
           listMembers: true,
-          project: { select: { githubInstallationId: true } },
+          project: TASK_ACCESS_PROJECT,
         },
       },
     },
@@ -70,11 +72,7 @@ export async function getChatChannelRecipients(channelId: string): Promise<strin
   const channel = await prisma.chatChannel.findUnique({
     where: { id: channelId },
     include: {
-      list: {
-        include: {
-          listMembers: true,
-        },
-      },
+      list: { select: LIST_PEOPLE_SELECT },
     },
   })
 
@@ -86,13 +84,5 @@ export async function getChatChannelRecipients(channelId: string): Promise<strin
     return parsed ? [parsed.userId] : []
   }
 
-  // Real list channel: all list members + owner
-  if (channel.list) {
-    const userIds = new Set<string>()
-    userIds.add(channel.list.ownerId)
-    channel.list.listMembers?.forEach(m => userIds.add(m.userId))
-    return Array.from(userIds)
-  }
-
-  return []
+  return channel.list ? listPeopleIds(channel.list) : []
 }

@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { safeUserSelect } from '@/lib/user-select'
 import { getUnifiedSession } from "@/lib/session-utils"
+import { LIST_PROJECT_PEOPLE } from "@/lib/list-people"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import { hasListAccess } from "@/lib/list-member-utils"
@@ -35,6 +36,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ id
             user: true
           }
         },
+        project: LIST_PROJECT_PEOPLE,
       }
     })
 

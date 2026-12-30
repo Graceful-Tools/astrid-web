@@ -10,6 +10,7 @@ import {
 import { resolveMCPActor, getListMemberIdsByListId } from "./shared"
 import { createLogger } from '@/lib/logger'
 import { canDeleteComment } from "@/lib/comment-permissions"
+import { LIST_PROJECT_PEOPLE, onListWhere } from "@/lib/list-people"
 import { listVisibilityWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 
@@ -37,12 +38,7 @@ export async function addComment(accessToken: string, taskId: string, commentDat
         // Or user has access via lists
         {
           lists: {
-            some: {
-              OR: [
-                { ownerId: userId },
-                { listMembers: { some: { userId } } }
-              ]
-            }
+            some: onListWhere(userId)
           }
         }
       ]
@@ -66,7 +62,8 @@ export async function addComment(accessToken: string, taskId: string, commentDat
             include: {
               user: { select: { id: true, name: true, email: true } }
             }
-          }
+          },
+          project: LIST_PROJECT_PEOPLE
         }
       }
     }
@@ -201,6 +198,7 @@ export async function deleteComment(accessToken: string, commentId: string, user
             include: {
               owner: true,
               listMembers: true,
+              project: LIST_PROJECT_PEOPLE,
             },
           },
         },
