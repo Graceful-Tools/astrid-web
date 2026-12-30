@@ -153,9 +153,9 @@ const offline = () => Promise.reject(new Error('offline'))
 const account = (tasks: Task[] = []) => ({
   tasks, lists: [web], deletedTaskIds: [], deletedListIds: [], tasksIsDelta: false, listsIsDelta: false,
 })
-/** Makes the read this surface waits for answer with `tasks`, fail or hang. */
-function reads(surface: Surface, answer: Task[] | 'fails' | 'hangs') {
-  const run = (body: unknown) => () => (answer === 'fails' ? offline() : answer === 'hangs' ? never() : Promise.resolve(body))
+/** Makes the read this surface waits for answer with `tasks` (once `after` is done), fail or hang. */
+function reads(surface: Surface, answer: Task[] | 'fails' | 'hangs', after: Promise<void> = Promise.resolve()) {
+  const run = (body: unknown) => () => (answer === 'fails' ? offline() : answer === 'hangs' ? never() : after.then(() => body))
   if (isPublic(surface)) readList.mockImplementation(run(answer))
   else if (surface === 'search') readSearch.mockImplementation(run(answer))
   else fetchSyncPayload.mockImplementation(run(account(answer as Task[])))
@@ -203,9 +203,13 @@ describe.each<Surface>([...ACCOUNT, ...PUBLIC, 'search'])('the states of a %s (A
     const calls = () => [fetchSyncPayload, readList, readSearch].map(read => read.mock.calls.length)
     const before = calls()
     // The answer the search looks through is the account's, already loaded.
-    reads(surface, surface === 'search' ? [{ id: 'milk' } as Task] : [taskFor(surface)])
+    let answer = () => {}
+    reads(surface, surface === 'search' ? [{ id: 'milk' } as Task] : [taskFor(surface)], new Promise<void>(resolve => { answer = resolve }))
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
-    expect(screen.getByRole('status', { name: 'Loading...' })).toBeInTheDocument()
+    // Waited for, with the read held open: a click between React's paint and its effects starts the
+    // load at once but is drawn a moment later (ADEV-1532).
+    expect(await screen.findByRole('status', { name: 'Loading...' })).toBeInTheDocument()
+    answer()
 
     // A flat board draws its rows until core has its saved view, so the card is looked for afresh.
     await waitFor(() => expect(screen.getByText('Buy milk')).toBeInTheDocument())
@@ -213,6 +217,26 @@ describe.each<Surface>([...ACCOUNT, ...PUBLIC, 'search'])('the states of a %s (A
     expect(calls().map((count, index) => count - before[index])).toEqual(
       [fetchSyncPayload, readList, readSearch].map(read => (read === readOf(surface) ? 1 : 0)),
     )
+  })
+
+  it('failed: Retry works from the instant it is drawn (ADEV-1532)', async () => {
+    reads(surface, 'fails')
+    const clicked = new Promise<void>(resolve => {
+      const observer = new MutationObserver(() => {
+        const retry = screen.queryByRole('button', { name: 'Retry' })
+        if (!retry) return
+        observer.disconnect()
+        reads(surface, 'hangs')
+        fireEvent.click(retry)
+        resolve()
+      })
+      observer.observe(document.body, { childList: true, subtree: true })
+    })
+    open(surface)
+    await clicked
+
+    expect(await screen.findByRole('status', { name: 'Loading...' })).toBeInTheDocument()
+    expect(screen.queryByText(FAILED)).toBeNull()
   })
 
   it('no tasks: a search that found nothing is filtered, anything else is empty', async () => {
