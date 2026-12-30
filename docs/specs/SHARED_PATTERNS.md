@@ -221,7 +221,7 @@ never asks for a task it offers no box for.
 |---|---|---|---|---|
 | List: the funnel's sheet, and the list settings tab | `components/list-sort-and-filters.tsx` | ? | ? | ? |
 | Project: the funnel's sheet | `components/projects/ProjectSortAndFiltersPopover.tsx` | sheet | sheet | sheet |
-| My Tasks: the funnel's sheet | `components/fixed-list-settings-popover.tsx` | ? | ? | ? |
+| My Tasks: the funnel's sheet | `components/fixed-list-settings-popover.tsx` | sheet | sheet | sheet |
 
 astrid-core decides the rows, their choices and their order (`listFilterOptions`,
 `projectViewFilterOptions`; ADEV-1450), so a choice added there is on a list, on My Tasks and on a
