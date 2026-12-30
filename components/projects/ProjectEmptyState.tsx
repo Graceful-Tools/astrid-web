@@ -8,7 +8,7 @@ import { emptyStateAnswer, webKeyForEmptyMessage } from "@/lib/empty-state-rule"
 
 interface ProjectEmptyStateProps {
   listCount: number
-  /** Whether a filter is on. */
+  /** Whether a filter hides the project's tasks; a project with none is not filtered (ADEV-1519). */
   filtered?: boolean
   children?: ReactNode
 }

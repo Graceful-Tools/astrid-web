@@ -5,7 +5,9 @@ import { FirstLoadGate } from "../FirstLoadGate"
 import { useSurfaceState } from "@/hooks/use-first-load"
 import { emptyStateAnswer, emptySystemListFor, webKeyForEmptyMessage } from "@/lib/empty-state-rule"
 import { getAllListMembers } from "@/lib/list-member-utils"
-import type { TaskList } from "@/types/task"
+import { filtersHideTasks } from "@/lib/filters-hide-tasks"
+import type { CompletionFilterMode } from "@/lib/recently-completed-window"
+import type { Task, TaskList } from "@/types/task"
 
 interface ListEmptyStateProps {
   selectedListId: string
@@ -14,8 +16,12 @@ interface ListEmptyStateProps {
   isViewingFromFeatured?: boolean
   /** What is being searched for, if anything. */
   search?: string
-  /** Whether a filter is on. */
-  filtered?: boolean
+  /** Whether a filter is on, and the completion filter in use. */
+  filterOn?: boolean
+  completion?: CompletionFilterMode
+  /** Every task the app holds, for whether a filter hides any of this list's. */
+  tasks?: Task[]
+  currentUserId?: string
 }
 
 /**
@@ -24,9 +30,12 @@ interface ListEmptyStateProps {
  * the first load is at its ceiling. Until the tasks have been read, FirstLoadGate answers instead
  * (ADEV-1328).
  */
-export function ListEmptyState({ selectedListId, lists, isViewingFromFeatured, search, filtered }: ListEmptyStateProps) {
-  const surface = useSurfaceState({ listId: selectedListId, lists, search, hasTasks: false, filtered })
+export function ListEmptyState({
+  selectedListId, lists, isViewingFromFeatured, search, filterOn = false, completion = "default", tasks = [], currentUserId = "",
+}: ListEmptyStateProps) {
   const list = lists.find(item => item.id === selectedListId)
+  const filtered = filterOn && filtersHideTasks({ tasks, selectedListId, list, userId: currentUserId, completion })
+  const surface = useSurfaceState({ listId: selectedListId, lists, search, hasTasks: false, filtered })
   const answer = emptyStateAnswer({
     surface: "list",
     system: emptySystemListFor(selectedListId),
