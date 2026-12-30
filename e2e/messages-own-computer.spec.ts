@@ -14,7 +14,11 @@ const MODES = '/api/v1/users/me/agent-modes'
 const COMPUTER = '/api/v1/chat/computer'
 
 test.describe.configure({ mode: 'serial' })
+/** Lets go of the claim a test holds. A claimed message outlives the choice, so a retry would still show it (ADEV-1573). */
+let letGo: (() => Promise<unknown>) | null = null
 test.afterEach(async ({ request }) => {
+  await letGo?.()
+  letGo = null
   await request.put(MODES, { data: { agent: 'astrid', mode: 'api' } })
 })
 
@@ -93,6 +97,8 @@ test('a message waits for the computer and gets one answer', async ({ page, requ
   const act = (data: object) => postJson<{ claimToken: string }>(request, `${COMPUTER}/requests/${messageId}`, { computerId: 'e2e-computer', ...data })
 
   const { claimToken } = await act({ action: 'claim' })
+  // Refused once the message is answered, which is as good.
+  letGo = () => request.post(`${COMPUTER}/requests/${messageId}`, { data: { action: 'release', computerId: 'e2e-computer', claimToken } })
   // By its event, or by the 20-second refresh where the test server has no Redis.
   const working = page.getByTestId('chat-agent-working')
   await expect(working).toHaveText('Astrid is working…', { timeout: 30_000 })
