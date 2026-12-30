@@ -45,7 +45,8 @@ const TOKEN_VARIABLE = 'ASTRID_CHAT_TOKEN'
 const NEEDED_FEATURE = 'code_mode_host'
 const EDITING_TOOL = 'apply_patch_tool_type'
 
-type Symlink = (target: string, path: string) => void
+/** Where it runs and how it makes a link; injected by tests. */
+interface Computer { symlink?: (target: string, path: string) => void; platform?: NodeJS.Platform }
 
 const startCodex: StartProgram = (args, options) => startProgram('codex', args, options)
 
@@ -85,9 +86,9 @@ export function dropSignInLink(store: ChatStore, which: 'hard' | 'any'): void {
 
 /**
  * The helper's home for Codex, with the person's sign-in linked into it when they have one.
- * Null when this computer does not allow the link.
+ * Null when Windows does not let this person make the link; any other failure is thrown.
  */
-export function prepareCodexHome(store: ChatStore, env: Env, symlink: Symlink = symlinkSync): string | null {
+export function prepareCodexHome(store: ChatStore, env: Env, { symlink = symlinkSync, platform = process.platform }: Computer = {}): string | null {
   const home = codexHome(store)
   mkdirSync(home, { recursive: true, mode: 0o700 })
   const theirs = join(env.CODEX_HOME || join(env.HOME || env.USERPROFILE || homedir(), '.codex'), 'auth.json')
@@ -98,9 +99,10 @@ export function prepareCodexHome(store: ChatStore, env: Env, symlink: Symlink = 
   if (existsSync(theirs)) {
     try {
       symlink(theirs, linked)
-    } catch {
+    } catch (error) {
       // Windows allows it to administrators, and to everyone in Developer Mode.
-      return null
+      if (platform === 'win32' && (error as NodeJS.ErrnoException).code === 'EPERM') return null
+      throw error
     }
   }
   return home
@@ -262,7 +264,7 @@ export function codexProblemReply(problem: ChatProblem, _detail = '', model = CO
 }
 
 /** Codex as an agent that answers Messages. */
-export function codexChat({ store, env, start = startCodex, symlink }: { store: ChatStore; env: Env; start?: StartProgram; symlink?: Symlink }): ChatHarness {
+export function codexChat({ store, env, start = startCodex, ...computer }: { store: ChatStore; env: Env; start?: StartProgram } & Computer): ChatHarness {
   return {
     name: 'codex',
     program: 'Codex',
@@ -281,7 +283,7 @@ export function codexChat({ store, env, start = startCodex, symlink }: { store: 
       }
 
       const answer = async (): Promise<ChatResult> => {
-        const home = prepareCodexHome(store, env, symlink)
+        const home = prepareCodexHome(store, env, computer)
         if (!home) return { ok: false, problem: 'unlinked', detail: 'the sign-in could not be linked' }
         const plain = { env: codexEnv(env, home) }
         // Asked each time: Codex may have been updated, set up or signed out since the last message.

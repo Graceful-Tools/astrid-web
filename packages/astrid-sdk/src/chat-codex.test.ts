@@ -72,9 +72,9 @@ function fakeCodex(answers: Partial<Record<'login' | 'features' | 'debug' | 'exe
   return { start, calls, killed, exec: () => calls.find(({ args }) => args[0] === 'exec') }
 }
 
-function ask(codex: ReturnType<typeof fakeCodex>, extra: Partial<ChatAsk> = {}, symlink?: () => void) {
+function ask(codex: ReturnType<typeof fakeCodex>, extra: Partial<ChatAsk> = {}, computer: { symlink?: () => void; platform?: NodeJS.Platform } = {}) {
   const store = new ChatStore(join(home, 'chat'))
-  const run = codexChat({ store, env: { HOME: home, PATH: '/bin', ASTRID_CLIENT_SECRET: 'hush' }, start: codex.start, symlink }).start({
+  const run = codexChat({ store, env: { HOME: home, PATH: '/bin', ASTRID_CLIENT_SECRET: 'hush' }, start: codex.start, ...computer }).start({
     input: 'What is due today?',
     resume: null,
     model: 'auto',
@@ -183,11 +183,20 @@ describe("Codex with Astrid's tools only (ADEV-1393)", () => {
     expect(check.until!(settingsReport())).toBe(true)
   })
 
+  const refuse = (code: string) => () => { throw Object.assign(new Error(`${code}: symlink`), { code }) }
+
+  it.each([['darwin', 'EPERM'], ['linux', 'EACCES'], ['win32', 'ENOSPC']] as const)(
+    'on %s, %s is not about Developer Mode, and the log keeps the cause (ADEV-1551)', async (platform, code) => {
+      const codex = fakeCodex()
+      const result = await ask(codex, {}, { platform, symlink: refuse(code) }).run.finished
+      expect(result).toEqual({ ok: false, problem: 'failed', detail: `${code}: symlink` })
+      expect(codex.exec()).toBeUndefined()
+    })
+
   it('never hard-links the sign-in, which stops Codex saving a renewed one, and says what to do (ADEV-1551)', async () => {
     const theirs = join(home, '.codex', 'auth.json')
     const codex = fakeCodex()
-    const refuse = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }) }
-    const { store, run } = ask(codex, {}, refuse)
+    const { store, run } = ask(codex, {}, { platform: 'win32', symlink: refuse('EPERM') })
     expect(await run.finished).toMatchObject({ ok: false, problem: 'unlinked' })
     expect(codex.exec()).toBeUndefined()
     expect(statSync(theirs).nlink).toBe(1)
