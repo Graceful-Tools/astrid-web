@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from 'react'
 import type { ChatMessage } from '@/types/chat'
+import type { TaskList } from '@/types/task'
 import { apiPost } from '@/lib/api'
 import { BRAND } from '@/lib/brand/config'
 import { astridReply } from '@/lib/astrid-reply'
@@ -12,6 +13,8 @@ interface UseChatChannelProps {
   enabled?: boolean
   /** The channel's list; null for a personal channel (My Tasks). */
   listId?: string | null
+  /** That list, for who is in the conversation; undefined while it is not loaded. */
+  list?: TaskList
   /** The message was sent, but Astrid could not be asked to answer it. */
   onReplyNotRequested?: () => void
 }
@@ -50,9 +53,11 @@ export function useChatChannel({
   currentUserId,
   enabled = true,
   listId,
+  list,
   onReplyNotRequested,
 }:UseChatChannelProps): UseChatChannelReturn {
   const [messages, setMessages] = useState<ChatMessage[]>([])
+  const lastMessage = messages.at(-1)
   const [isLoading, setIsLoading] = useState(false)
   const [hasMore, setHasMore] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -209,7 +214,12 @@ export function useChatChannel({
     setMessages(prev => [...prev, optimisticMessage])
     // Asked before sending, so the dots show at once (ADEV-1284). An undefined list
     // is a channel of unknown kind; core would read it as My Tasks, so it is not asked.
-    const reply = listId === undefined ? undefined : astridReply(content, listId)
+    const reply = listId === undefined ? undefined : astridReply(content, listId, {
+      // Without its members a list would read as a list of one.
+      list: list?.listMembers ? list : undefined,
+      // The last conversation's messages stay until this one's have loaded.
+      previous: lastMessage?.channelId === channelId ? lastMessage : undefined,
+    })
     const forAstrid = reply?.responder === 'server'
     if (forAstrid) showAstridWorking(channelId, true)
 
@@ -268,7 +278,7 @@ export function useChatChannel({
       )
       throw err
     }
-  }, [channelId, currentUserId, listId, onReplyNotRequested])
+  }, [channelId, currentUserId, listId, list, lastMessage, onReplyNotRequested])
 
   return {
     messages,
