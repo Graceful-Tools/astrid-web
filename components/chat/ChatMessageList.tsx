@@ -43,36 +43,44 @@ export const ChatMessageList = React.memo(function ChatMessageList({
     ? (waiting === 'waiting' ? 'chat.messagesService.waiting' : 'chat.messagesService.offline')
     : `chat.computer.${waiting}`
   const scrollContainerRef = useRef<HTMLDivElement>(null)
+  const contentRef = useRef<HTMLDivElement>(null)
   const isAtBottomRef = useRef(true)
-  const prevMessageCountRef = useRef(0)
+  const lastScrollTopRef = useRef(0)
 
-  // Check if scrolled to bottom
+  // Only the reader leaves the bottom, by scrolling up. A scroll event can also arrive after the
+  // conversation has grown, and must not read as that (ADEV-1573).
   const checkIfAtBottom = useCallback(() => {
     const el = scrollContainerRef.current
     if (!el) return
-    isAtBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 50
+    if (el.scrollHeight - el.scrollTop - el.clientHeight < 50) isAtBottomRef.current = true
+    else if (el.scrollTop < lastScrollTopRef.current) isAtBottomRef.current = false
+    lastScrollTopRef.current = el.scrollTop
   }, [])
 
-  // Auto-scroll to bottom when new messages arrive or typing indicator appears
-  useEffect(() => {
+  const stayAtBottom = useCallback(() => {
     const el = scrollContainerRef.current
-    if (!el) return
+    if (!el || !isAtBottomRef.current) return
+    el.scrollTop = el.scrollHeight
+    lastScrollTopRef.current = el.scrollTop
+  }, [])
 
-    const newCount = messages.length
-    const isNewMessage = newCount > prevMessageCountRef.current
-    prevMessageCountRef.current = newCount
+  // A new message, or the status line
+  useEffect(stayAtBottom, [messages.length, working, waiting, stayAtBottom])
 
-    if ((isNewMessage || working || waiting) && isAtBottomRef.current) {
-      el.scrollTop = el.scrollHeight
-    }
-  }, [messages.length, working, waiting])
-
-  // Initial scroll to bottom
+  // Anything else that moves the last line: a picture that loads late, a composer that grows, a
+  // keyboard or a rotation (ADEV-1573)
   useEffect(() => {
-    const el = scrollContainerRef.current
-    if (el && messages.length > 0) {
-      el.scrollTop = el.scrollHeight
-    }
+    if (typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(stayAtBottom)
+    for (const el of [scrollContainerRef.current, contentRef.current]) if (el) observer.observe(el)
+    return () => observer.disconnect()
+  }, [stayAtBottom])
+
+  // A conversation opens at its newest message
+  useEffect(() => {
+    if (messages.length === 0) return
+    isAtBottomRef.current = true
+    stayAtBottom()
   }, [messages.length > 0]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Scroll handler for loading more
@@ -126,7 +134,7 @@ export const ChatMessageList = React.memo(function ChatMessageList({
       )}
 
       {/* Messages */}
-      <div className="space-y-4">
+      <div ref={contentRef} className="space-y-4">
         {messages.map((message, index) => (
           <ChatMessageBubble
             key={message.id}
