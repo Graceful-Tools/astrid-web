@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderHook } from '@testing-library/react'
 import * as glue from '@/packages/astrid-rules/web/astrid_rules_wasm.js'
 import { useFilterState } from '@/hooks/useFilterState'
-import { applyBoardLiveFilters } from '@/lib/board-live-filters'
+import { applyBoardLiveFilters, type BoardLiveFilters } from '@/lib/board-live-filters'
 import { setProjectViewCore } from '@/lib/project-view'
 import type { Task, TaskList } from '@/types/task'
 import { buildTask, buildTaskList } from '../fixtures/domain'
@@ -54,6 +54,9 @@ const render = (saved: Partial<TaskList>) => {
   )
   return { list, state: result.current }
 }
+/** What the list's board draws, handed the hook's filters as MainContent does. */
+const onBoard = (cards: Task[], saved: Partial<TaskList>) =>
+  ids(applyBoardLiveFilters(cards, render(saved).state.filters as BoardLiveFilters, 'me'))
 
 describe.each(['web matchers', 'core'])('a named list\'s saved filters, decided by %s (ADEV-1565)', decider => {
   const runJson = vi.fn(glue.runJson)
@@ -74,7 +77,7 @@ describe.each(['web matchers', 'core'])('a named list\'s saved filters, decided 
   })
 
   it.each(CASES)('the list\'s board: %j', (saved, expected) => {
-    expect(ids(applyBoardLiveFilters(tasks, render(saved).state.filters, 'me'))).toEqual(expected)
+    expect(onBoard(tasks, saved)).toEqual(expected)
   })
 
   it('asks core only when one of them is set, and core answers', () => {
@@ -93,8 +96,7 @@ describe.each(['web matchers', 'core'])('a named list\'s saved filters, decided 
       buildTask({ id: 'done', repeating: 'daily', completed: true, lists: [home], createdAt, updatedAt: createdAt }),
       buildTask({ id: 'part', repeating: 'daily', parentTaskId: 'once', lists: [home], createdAt }),
     ]
-    const { state } = render({ filterRepeating: 'daily' })
-    expect(ids(applyBoardLiveFilters([...tasks, ...extra], state.filters, 'me'))).toEqual(['daily', 'done', 'part'])
+    expect(onBoard([...tasks, ...extra], { filterRepeating: 'daily' })).toEqual(['daily', 'done', 'part'])
   })
 })
 
