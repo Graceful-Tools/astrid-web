@@ -28,7 +28,10 @@ interface BoardCardProps {
   isSelected: boolean
   isMobile?: boolean
   isDone: boolean
-  /** May this person move the card? False draws it read-only: it opens, and never drags (ADEV-1333). */
+  /**
+   * May this person move the card? False draws it read-only: it opens, never drags (ADEV-1333), and
+   * its mark neither opens the options sheet nor completes it (ADEV-1497).
+   */
   canMove?: boolean
   testId?: string
   /** A card opens task details as a list row does, anchored to itself (AITD-679). */
@@ -118,7 +121,7 @@ export function BoardCard({
         currentUserId={currentUserId}
         isSelected={isSelected}
         isMobile={isMobile}
-        onToggleComplete={onToggleComplete}
+        onToggleComplete={canMove ? onToggleComplete : () => {}}
         onCopyPublic={onCopyPublic ?? (() => {})}
         identifier={shouldShowTaskIdentifier(task, "row-board", lists) ? task.identifier : null}
         currentListId={currentListId}
@@ -143,7 +146,7 @@ export function BoardCard({
             <PendingResultsLine taskId={task.id} statusRole={task.statusRole} />
           )
         }
-        onOpenOptions={onOpenOptions}
+        onOpenOptions={canMove ? onOpenOptions : undefined}
         onBoard
       />
     </div>
