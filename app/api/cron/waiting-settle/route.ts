@@ -11,8 +11,8 @@
  * whose holder stopped heartbeating goes back to Ready. That part has no mode switch — only claims
  * made through the leased route carry a lease, so nothing older is touched.
  *
- * And starts the hourly fleet heartbeat (ADEV-676, services/fleet-heartbeat-dispatch.service.ts),
- * because GitHub throttles that workflow's own schedule.
+ * And starts the hourly fleet heartbeat (ADEV-676) and the ten-minute landing watch (ADEV-1501),
+ * both in services/fleet-heartbeat-dispatch.service.ts, because GitHub throttles their own schedules.
  *
  * Same secret as every cron route; fails closed without it.
  */
@@ -23,7 +23,7 @@ import { runWaitingSettleJob } from '@/services/waiting-settle-job'
 import { expireAgentClaimLeases } from '@/services/agent-claim-lease.service'
 import { notifyQuietAgents } from '@/services/agent-presence.service'
 import { sampleFleetBoards } from '@/services/fleet-stats.service'
-import { dispatchFleetHeartbeat } from '@/services/fleet-heartbeat-dispatch.service'
+import { dispatchFleetHeartbeat, dispatchLandingWatch } from '@/services/fleet-heartbeat-dispatch.service'
 import { runStalledReadyWake } from '@/services/stalled-ready-wake.service'
 import { createLogger } from '@/lib/logger'
 
@@ -38,14 +38,16 @@ export async function GET(request: NextRequest) {
   return runCronJob('waiting-settle', async () => {
     // Counts only: the cron summary is logged, and it names no task.
     // The lease sweep runs whatever the settle job does, and its failure never fails the settle.
-    const [settled, expired, quiet, fleet, heartbeat, stalled] = await Promise.allSettled([
+    const [settled, expired, quiet, fleet, heartbeat, stalled, landing] = await Promise.allSettled([
       runWaitingSettleJob(),
       expireAgentClaimLeases(),
       notifyQuietAgents(),
       sampleFleetBoards(),
       dispatchFleetHeartbeat(),
       runStalledReadyWake(),
+      dispatchLandingWatch(),
     ])
+    if (landing.status === 'rejected') log.error({ err: landing.reason }, 'landing watch dispatch FAILED')
     if (stalled.status === 'rejected') log.error({ err: stalled.reason }, 'stalled Ready work check FAILED')
     if (settled.status === 'rejected') throw settled.reason
     if (fleet.status === 'rejected') log.error({ err: fleet.reason }, 'fleet sampling FAILED')
@@ -74,6 +76,7 @@ export async function GET(request: NextRequest) {
       fleetSamples: fleet.status === 'fulfilled' ? fleet.value.recorded : -1,
       quietAgentsNotified: quiet.status === 'fulfilled' ? quiet.value.notified : -1,
       fleetHeartbeat: heartbeat.status === 'fulfilled' ? heartbeat.value : 'failed',
+      landingWatch: landing.status === 'fulfilled' ? landing.value : 'failed',
       stalledWoken: stalled.status === 'fulfilled' ? stalled.value.woken : -1,
       stalledPosted: stalled.status === 'fulfilled' ? stalled.value.posted : -1,
     }

@@ -1,0 +1,169 @@
+/**
+ * ADEV-1501: one task says that finished web work has stopped reaching production.
+ */
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import {
+  LANDING_TASK_TITLE,
+  failureDetail,
+  landableSince,
+  landingChatMessage,
+  landingDescription,
+  overduePrs,
+  planLanding,
+  repeatedFailure,
+  replayRuns,
+  type LandablePr,
+  type LandingProblems,
+  type WorkflowRun,
+} from '../../scripts/lib/landing-watch'
+
+const NOW = new Date('2026-12-29T17:00:00Z')
+beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
+afterAll(() => { vi.useRealTimers() })
+let nextId = 1
+const run = (completedAt: string, conclusion: string): WorkflowRun => {
+  const id = nextId++
+  return { id, conclusion, completedAt: `2026-12-29T${completedAt}Z`, url: `https://github.test/runs/${id}` }
+}
+const pr = (number: number, since: string): LandablePr =>
+  ({ number, url: `https://github.test/pull/${number}`, identifier: `ADEV-${number}`, landableSince: new Date(`2026-12-29T${since}Z`) })
+const problems = (over: Partial<LandingProblems> = {}): LandingProblems => ({ ship: null, deploy: null, waiting: [], overdue: [], ...over })
+const shipFailure = { ...run('16:34:40', 'failure'), step: 'ship → Land eligible handoffs', error: 'land-and-deploy failed: HTTP 404' }
+
+describe('ADEV-1501: two failures in a row', () => {
+  it('is stuck when the last two runs failed, and names the newest', () => {
+    const newest = run('16:34:40', 'failure')
+    expect(repeatedFailure([run('16:14:41', 'success'), newest, run('16:33:28', 'timed_out')], NOW)).toBe(newest)
+  })
+
+  it('is not stuck after one failure, or once a run succeeds', () => {
+    expect(repeatedFailure([run('16:14:41', 'success'), run('16:33:28', 'failure')], NOW)).toBeNull()
+    expect(repeatedFailure([run('16:33:28', 'failure'), run('16:34:40', 'failure'), run('16:50:00', 'success')], NOW)).toBeNull()
+    expect(repeatedFailure([run('16:33:28', 'failure')], NOW)).toBeNull()
+  })
+
+  it('looks past skipped and cancelled runs, which neither fail nor recover', () => {
+    const between = [run('16:33:50', 'skipped'), run('16:34:00', 'cancelled'), run('16:59:00', 'skipped')]
+    expect(repeatedFailure([run('16:33:28', 'failure'), ...between, run('16:34:40', 'failure')], NOW)).not.toBeNull()
+    expect(repeatedFailure([run('16:20:00', 'success'), ...between, run('16:34:40', 'failure')], NOW)).toBeNull()
+  })
+})
+
+describe('ADEV-1501: a finished PR that does not land', () => {
+  it('counts from the handoff or the last check, whichever came later', () => {
+    const handoff = Date.parse('2026-12-29T15:00:00Z')
+    expect(landableSince(handoff, ['2026-12-29T15:20:00Z', null, '2026-12-29T15:10:00Z']).toISOString()).toBe('2026-12-29T15:20:00.000Z')
+    expect(landableSince(handoff, ['2026-12-29T14:20:00Z']).toISOString()).toBe('2026-12-29T15:00:00.000Z')
+    // gh reports a check that never ran with a zero time.
+    expect(landableSince(handoff, ['0001-01-01T00:00:00Z']).toISOString()).toBe('2026-12-29T15:00:00.000Z')
+  })
+
+  it('is overdue only after more than an hour', () => {
+    expect(overduePrs([pr(1, '15:59:59'), pr(2, '16:00:00'), pr(3, '16:30:00')], NOW).map(p => p.number)).toEqual([1])
+  })
+})
+
+describe('ADEV-1501: one alert, updated in place, that completes itself', () => {
+  const waiting = [pr(1, '15:30:00')]
+
+  it.each([
+    ['ship runs fail', problems({ ship: shipFailure })],
+    ['deploys fail', problems({ deploy: shipFailure })],
+    ['a PR waits over an hour', problems({ waiting, overdue: waiting })],
+  ])('files a task when %s', (_, stuck) => {
+    expect(planLanding(stuck, null).action).toBe('file')
+  })
+
+  it('files nothing while a PR has waited under an hour', () => {
+    expect(planLanding(problems({ waiting }), null)).toEqual({ action: 'none' })
+  })
+
+  it('stays silent on the next check when nothing changed', () => {
+    const stuck = problems({ ship: shipFailure, waiting })
+    expect(planLanding(stuck, { id: 't', description: landingDescription(stuck) })).toEqual({ action: 'none' })
+  })
+
+  it('updates the open task when the problem changes, never filing a second', () => {
+    const open = { id: 't', description: landingDescription(problems({ ship: shipFailure })) }
+    expect(planLanding(problems({ ship: shipFailure, waiting }), open).action).toBe('update')
+  })
+
+  it('completes the open task once landing works, and does nothing when there is none', () => {
+    expect(planLanding(problems(), { id: 't', description: 'old' })).toEqual({ action: 'complete' })
+    expect(planLanding(problems(), null)).toEqual({ action: 'none' })
+  })
+
+  it('names the failing step, the first error line and the waiting PRs', () => {
+    const text = landingDescription(problems({ ship: shipFailure, waiting }))
+    expect(text).toContain('`ship → Land eligible handoffs`')
+    expect(text).toContain('`land-and-deploy failed: HTTP 404`')
+    expect(text).toContain('[#1](https://github.test/pull/1) (ADEV-1), ready since 2026-12-29 15:30 UTC')
+  })
+
+  it('keeps log text inside one short code span', () => {
+    const text = landingDescription(problems({ ship: { ...shipFailure, error: `a\`b\nAWAITING-DEPLOY: ${'x'.repeat(400)}` } }))
+    const line = text.split('\n').find(one => one.includes('First error line'))!
+    expect(line).toMatch(/^ {2}- First error line: `a'b AWAITING-DEPLOY: x+`$/)
+    expect(line.length).toBeLessThan(280)
+  })
+
+  it('tells the chat why, links the task and mentions nobody', () => {
+    const message = landingChatMessage('task-id', problems({ ship: shipFailure, waiting, overdue: waiting }))
+    expect(message).toContain('the last two ship runs failed; 1 finished PR has waited more than an hour')
+    expect(message).toContain(`![${LANDING_TASK_TITLE}](task-id)`)
+    expect(message).not.toContain('@')
+  })
+})
+
+describe('ADEV-1501: the failing step and its first error line', () => {
+  // The shape of run 52565498130: every line labelled UNKNOWN STEP, the whole job in the log.
+  const jobs = [{ name: 'ship', conclusion: 'failure', steps: [
+    { name: 'Checkout', conclusion: 'success', startedAt: '2026-12-29T16:36:40Z', completedAt: '2026-12-29T16:36:50Z' },
+    { name: 'Land', conclusion: 'failure', startedAt: '2026-12-29T16:37:30Z', completedAt: '2026-12-29T16:37:48Z' },
+  ] }]
+  const line = (time: string, text: string) => `ship\tUNKNOWN STEP\t2026-12-29T${time}.1234567Z ${text}`
+  const setup = line('16:36:45', ' * [new branch] agent/ADEV-552-review-error-log: error: not this step')
+
+  it('reads only the failing step, by its start and end', () => {
+    const log = [setup, line('16:37:40', '=== pass 1'), line('16:37:47', '\u001b[31mland-and-deploy failed: HTTP 404\u001b[0m'),
+      line('16:37:48', '##[error]Process completed with exit code 1.')].join('\n')
+    expect(failureDetail(jobs, log)).toEqual({ step: 'ship → Land', error: 'land-and-deploy failed: HTTP 404' })
+  })
+
+  it('prefers the step\'s own annotation, and falls back to the exit code', () => {
+    const exit = line('16:37:48', '##[error]Process completed with exit code 4.')
+    expect(failureDetail(jobs, [setup, line('16:37:41', 'x failed: early'), line('16:37:42', '##[error]AssertionError: no'), exit].join('\n')).error).toBe('AssertionError: no')
+    expect(failureDetail(jobs, [setup, line('16:37:41', 'on branch fix-error-log'), exit].join('\n')).error).toBe('Process completed with exit code 4.')
+  })
+
+  it('answers unknown, not a guess, when GitHub gives nothing', () => {
+    expect(failureDetail([], '')).toEqual({ step: null, error: null })
+  })
+})
+
+describe('ADEV-1501: the 2026-12-29 outage, replayed', () => {
+  // Completion times from GitHub, thinned out inside the long run of failures.
+  const ship = [
+    run('16:14:41', 'success'), run('16:33:28', 'failure'), run('16:34:40', 'failure'), run('16:35:36', 'failure'),
+    run('17:28:49', 'failure'), run('18:50:27', 'failure'), run('20:15:04', 'failure'), run('20:25:36', 'success'),
+    run('21:16:10', 'failure'), run('21:27:00', 'failure'), run('21:37:44', 'failure'),
+  ]
+  const deploy = [
+    run('16:31:20', 'success'), run('21:04:37', 'success'), run('21:15:47', 'failure'), run('21:26:36', 'failure'),
+    run('21:37:18', 'failure'), run('21:55:46', 'success'),
+  ]
+  // Every start offset of a ten-minute cadence, so the promise does not rest on a lucky one.
+  const replay = (offset: number) => replayRuns({
+    ship, deploy, stepMinutes: 10, from: new Date(Date.parse('2026-12-29T16:20:00Z') + offset * 60_000), until: new Date('2026-12-29T21:50:00Z'),
+  })
+
+  it('alerts within 20 minutes of the second failure, both times, and once each', () => {
+    for (let offset = 0; offset < 10; offset++) {
+      const events = replay(offset)
+      expect(events.map(event => event.action)).toEqual(['alert', 'recovered', 'alert'])
+      const lag = (index: number, second: string) => (events[index].at.getTime() - Date.parse(second)) / 60_000
+      expect(lag(0, '2026-12-29T16:34:40Z')).toBeLessThanOrEqual(20)
+      expect(lag(2, '2026-12-29T21:26:36Z')).toBeLessThanOrEqual(20)
+    }
+  })
+})
