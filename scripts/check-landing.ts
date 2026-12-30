@@ -89,8 +89,8 @@ async function readDetail(id: number): Promise<FailureDetail> {
 }
 
 /** The newest run and why it failed, when the workflow's last two decided runs failed. */
-async function readFailure(workflow: string, now: Date): Promise<(WorkflowRun & FailureDetail) | null> {
-  const newest = await confirmedFailure(() => readRuns(workflow), () => sleep(CONFIRM_AFTER_MS), now)
+async function readFailure(workflow: string): Promise<(WorkflowRun & FailureDetail) | null> {
+  const newest = await confirmedFailure(() => readRuns(workflow), () => sleep(CONFIRM_AFTER_MS), () => new Date())
   return newest && { ...newest, ...(await readDetail(newest.id)) }
 }
 
@@ -214,8 +214,8 @@ async function main() {
   const [open, waiting, ship, deploy] = await Promise.all([
     readOpen(),
     readLandable(listId, client, token),
-    readFailure(SHIP_WORKFLOW, now),
-    readFailure(DEPLOY_WORKFLOW, now),
+    readFailure(SHIP_WORKFLOW),
+    readFailure(DEPLOY_WORKFLOW),
   ])
   const problems = { ship, deploy, waiting, overdue: overduePrs(waiting, now) }
   const plan = planLanding(problems, open)
