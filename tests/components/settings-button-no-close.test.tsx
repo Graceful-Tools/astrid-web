@@ -121,6 +121,7 @@ describe('TaskManagerView - Settings Button Behavior', () => {
         sortBy: 'auto' as const,
       },
       hasActiveFilters: false,
+      isFiltered: false,
       setSearch: vi.fn(),
       setCompleted: vi.fn(),
       setPriority: vi.fn(),

@@ -48,7 +48,7 @@ function Harness({ surface = 'list', userId = 'user-1' }: { surface?: 'list' | '
       <button onClick={() => void loadData()}>Refresh</button>
       {surface === 'project'
         ? <ProjectEmptyState listCount={0} />
-        : <ListEmptyState selectedListId="my-tasks" isPublic={false} memberCount={0} />}
+        : <ListEmptyState selectedListId="my-tasks" lists={[]} />}
     </>
   )
 }

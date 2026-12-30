@@ -142,4 +142,29 @@ test.describe('Core task journeys (AWTD-1339)', () => {
     await search.fill(needle)
     await expect(page.locator('[data-task-id]').filter({ hasText: needle }).first()).toBeVisible()
   })
+
+  test.describe('a search that fails', () => {
+    // The app's service worker answers these fetches itself, out of page.route's reach.
+    test.use({ serviceWorkers: 'block' })
+
+    test('says so, and Retry searches again (ADEV-1472)', async ({ page, request }, testInfo) => {
+      const list = await freshList(request, 'Search fails')
+      const needle = `Findable later ${Date.now()}`
+      await seedTask(request, list.id, needle)
+      const searchRead = /\/api\/v1\/search\?/
+      await page.route(searchRead, route => route.abort())
+      await gotoWithRetry(page, '/')
+      await page.getByRole('button', { name: 'Search', exact: true }).first().click()
+      await page.getByPlaceholder('Search tasks and users...').first().fill(needle)
+
+      const failed = page.getByText("I couldn't load your tasks. Check your connection and try again.")
+      await expect(failed).toBeVisible()
+      await page.screenshot({ path: testInfo.outputPath('search-failed.png'), animations: 'disabled' })
+
+      await page.unroute(searchRead)
+      await page.getByRole('button', { name: 'Retry', exact: true }).click()
+      await expect(page.locator('[data-task-id]').filter({ hasText: needle }).first()).toBeVisible()
+      await expect(failed).toHaveCount(0)
+    })
+  })
 })

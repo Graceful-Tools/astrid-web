@@ -5,15 +5,14 @@ import { canUserEditTask } from "@/lib/list-permissions"
 import { LONG_PRESS_MS, LONG_PRESS_SLOP_PX } from "@/lib/touch-timing"
 import React from "react"
 import { useHoldBoardColumnOnFocus } from "@/hooks/use-hold-board-column-on-focus"
-import { useFirstLoad } from "@/hooks/use-first-load"
-import { foreignListIdFor } from "@/lib/task-list-scope"
+import { useSurfaceState } from "@/hooks/use-first-load"
 import { FirstLoadGate } from "@/components/TaskManager/FirstLoadGate"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { BoardColumns } from "@/components/board-columns"
 import { BoardScroller } from "@/components/board-scroller"
 import { boardCells, presentBoardColumns } from "@/lib/board-presentation"
 import { sortTasksForList } from "@/lib/task-sort"
-import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
+import { applyBoardLiveFilters, boardIsFiltered, type BoardLiveFilters } from "@/lib/board-live-filters"
 import { useDoneSince } from "@/hooks/use-done-since"
 import { useBoardCardActions } from "@/hooks/use-board-card-actions"
 import type { Task, TaskList, User } from "@/types/task"
@@ -160,11 +159,15 @@ export function ProjectStatusBoard({
     cards: boardTasks, allTasks, lists, columns, currentUser, canMove, onUpdateTask,
   })
 
-  // With no cards and nothing loaded, the columns would each say they are empty (ADEV-1332). Once the
-  // account has loaded, a list that is not one of the viewer's own answers by its own read (ADEV-1330).
-  const accountLoaded = useFirstLoad().phase === "ready"
-  const ownReadId = accountLoaded ? foreignListIdFor(selectedListId, ownLists) : null
-  const awaitingLoad = useFirstLoad(ownReadId).phase !== "ready" && boardTasks.length === 0
+  // With no cards and nothing loaded, the columns would each say they are empty (ADEV-1332). Until the
+  // list's project is known there are no columns to draw, and it is the account's load that brings it.
+  const surface = useSurfaceState({
+    listId: projectId ? selectedListId : null,
+    lists: ownLists,
+    hasTasks: boardTasks.length > 0,
+    filtered: Boolean(fieldFilter) || boardIsFiltered(liveFilters),
+  })
+  const awaitingLoad = surface.state === "loading" || surface.state === "failed"
 
   // Phone width opens on Inbox, not on Waiting at the leading edge (ADEV-132):
   // Waiting is what you scroll left to. Wide layouts start at the leading edge.
@@ -208,7 +211,7 @@ export function ProjectStatusBoard({
   if (awaitingLoad) {
     return (
       <div className="flex h-full items-center justify-center">
-        <FirstLoadGate listId={ownReadId} />
+        <FirstLoadGate surface={surface} />
       </div>
     )
   }
@@ -309,7 +312,7 @@ export function ProjectStatusBoard({
   }
 
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full flex-col" data-surface-state={surface.state}>
       {/* Board status management lives in the list-settings "Statuses" tab. */}
       <BoardScroller scrollRef={scrollRef} isOneColumn={isOneColumn} testId="project-status-board">
         <BoardColumns
