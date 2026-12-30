@@ -162,6 +162,9 @@ same change that adds the mount.** A change to the pattern attaches a screenshot
 | Board column (list board and project board) | `components/board-column-quick-add.tsx` | in the column | in the column | in the column |
 | Task details | none: subtasks use their own row | — | — | — |
 
+Who is offered it is core's `composer` rule. The composer hands core the projects the browser has
+loaded, because a list does not say who is in its project, and they may add to it (ADEV-1526).
+
 ### Board columns (renderer: `components/board-columns.tsx`)
 
 `lib/board-presentation.ts` decides each column's cards and their order (Done period, attention

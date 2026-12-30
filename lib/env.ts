@@ -90,6 +90,7 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'UITEST_MINT_SECRET', scope: 'optional', description: 'ADEV-390: the UI suites\' narrow login. Bearer secret for /api/internal/uitest-runs, which mints or deletes uitest+<runId> accounts and nothing else; a dev-only machine holds this instead of the production database URL. Unset leaves the route closed.' },
   { name: 'UITEST_MINT_URL', scope: 'tooling', description: 'Overrides the origin scripts/uitest-account.ts calls for the mint route (default https://www.<brand domain>).' },
   { name: 'UITEST_DATABASE_URL', scope: 'tooling', description: 'Overrides which database scripts/uitest-account.ts mints a UI-test session in; defaults to the production URL, since the app under UI test talks to production.' },
+  { name: 'TEST_DATABASE_URL', scope: 'tooling', description: 'Disposable local Postgres the integration and browser tests write their fixtures to; never a real database.' },
   { name: 'AUTO_MIGRATE_ON_STARTUP', scope: 'optional', description: 'Set to "true" to run pending migrations at server start. Off by default: migrations belong to the deploy.' },
   { name: 'ALLOW_PRODUCTION_DESTRUCTIVE', scope: 'tooling', description: 'Safety interlock that destructive maintenance scripts require.' },
   { name: 'ALLOW_DESTRUCTIVE_MIGRATIONS', scope: 'tooling', description: 'Set to "true" to let a pending DROP/RENAME/SET NOT NULL migration apply; the deploy workflow refuses one otherwise, because it migrates BEFORE the code is live (AWTD-959).' },

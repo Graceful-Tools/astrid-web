@@ -27,12 +27,21 @@ export interface CoreComposer {
   afterCreate: 'openTask' | 'stay'
 }
 
+/** Who owns a project and who is in it. */
+export interface ComposerProject {
+  id: string
+  ownerId?: string | null
+  members?: Array<{ userId: string; role?: string | null }> | null
+}
+
 export interface ComposerQuestion {
   surface: CoreComposerSurface
   /** The list the surface is on; absent on My Tasks and the other synthesised views. */
   list?: TaskList
   /** A project's lists (the destinations on offer). */
   lists?: TaskList[]
+  /** The projects the browser has loaded: whoever is in one may add to its lists (ADEV-1526). */
+  projects?: ReadonlyArray<ComposerProject>
   statusRole?: string
   userId?: string | null
   widthClass: CoreWidthClass
@@ -40,14 +49,28 @@ export interface ComposerQuestion {
 
 type RunJson = (request: string) => string
 
-/** A list as the composer rule reads it: the access fields `listAccess` takes, plus name and colour. */
+/**
+ * A list as the composer rule reads it: the access fields `listAccess` takes, plus name, colour and
+ * the id of its project, which core looks up in the question's `projects`.
+ */
 export function composerListFor(list: TaskList) {
   return {
     ...coreAccessListFor(list as never),
     id: list.id,
     name: list.name,
     ...(list.color ? { color: list.color } : {}),
+    ...(list.projectId ? { projectId: list.projectId } : {}),
   }
+}
+
+/** The projects the question's lists are in, as core reads them. */
+function composerProjectsFor({ list, lists = [], projects = [] }: ComposerQuestion) {
+  const ids = new Set([list, ...lists].map(candidate => candidate?.projectId))
+  return projects.filter(project => ids.has(project.id)).map(project => ({
+    id: project.id,
+    ownerId: project.ownerId ?? null,
+    members: (project.members ?? []).map(member => ({ userId: member.userId, role: member.role ?? 'member' })),
+  }))
 }
 
 function run<T>(runJson: RunJson, request: object): T | null {
@@ -77,6 +100,7 @@ export function askComposerThroughCore(runJson: RunJson, question: ComposerQuest
     surface: question.surface,
     ...(question.list ? { list: composerListFor(question.list) } : {}),
     ...(question.lists?.length ? { lists: question.lists.map(composerListFor) } : {}),
+    projects: composerProjectsFor(question),
     ...(question.statusRole ? { statusRole: question.statusRole } : {}),
     viewer: question.userId ? { userId: question.userId } : {},
     widthClass: question.widthClass,

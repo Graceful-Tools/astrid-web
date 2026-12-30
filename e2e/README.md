@@ -233,7 +233,7 @@ The Playwright configuration is defined in [`playwright.config.ts`](../playwrigh
 
 ## 🔐 Authentication Setup
 
-Signed-in specs use a **minted NextAuth session**, not a sign-in flow. `npm run playwright:setup:ci-auth` (`scripts/create-e2e-auth-state.ts`) upserts `playwright-owner@example.test`, `playwright-outsider@example.test` and `playwright-viewer@example.test` in the database named by `TEST_DATABASE_URL` (localhost, name containing `test`), grants the owner Project Mode, and writes `.auth/user.json`, `.auth/outsider.json` and `.auth/viewer.json`. The third seat lets a sharing journey hold an editor and a read-only viewer at once (AWTD-1405).
+Signed-in specs use a **minted NextAuth session**, not a sign-in flow. `npm run playwright:setup:ci-auth` (`scripts/create-e2e-auth-state.ts`) upserts `playwright-owner@example.test`, `playwright-outsider@example.test` and `playwright-viewer@example.test` in the database named by `TEST_DATABASE_URL` (localhost, name containing `test`), grants the owner Project Mode, and writes `.auth/user.json`, `.auth/outsider.json` and `.auth/viewer.json`. The third seat lets a sharing journey hold an editor and a read-only viewer at once (AWTD-1405). A fourth, `playwright-project-member@example.test` (`.auth/project-member.json`), also has Project Mode and is put in a project without a seat on its lists (`e2e/utils/join-project.ts`, ADEV-1526).
 
 The signed-in projects (`authenticated-critical`, `authenticated-ui`) exist only when `PLAYWRIGHT_AUTHENTICATED=1`. `npm run test:e2e:authenticated-critical` sets it itself, so a sandbox that allows `npm run *` but not an environment prefix can still run them:
 

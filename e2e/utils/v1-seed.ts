@@ -26,6 +26,7 @@ export type ApiTask = {
 /** The seats minted by scripts/create-e2e-auth-state.ts. */
 export const OWNER_EMAIL = 'playwright-owner@example.test'
 export const OUTSIDER_EMAIL = 'playwright-outsider@example.test'
+export const PROJECT_MEMBER_EMAIL = 'playwright-project-member@example.test'
 
 export async function postJson<T>(request: APIRequestContext, url: string, data: unknown): Promise<T> {
   const response = await request.post(url, { data })
@@ -99,7 +100,7 @@ export async function addMember(request: APIRequestContext, listId: string, emai
   return body.member
 }
 
-/** A browser context signed in as another seat: 'outsider.json' or 'viewer.json'. */
+/** A browser context signed in as another seat: 'outsider.json', 'viewer.json' or 'project-member.json'. */
 export function seat(browser: Browser, file: string): Promise<BrowserContext> {
   return browser.newContext({ storageState: path.resolve('.auth', file) })
 }
