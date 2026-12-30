@@ -8,6 +8,7 @@ import { NextRequest } from 'next/server'
 import { mockPrisma } from '../setup'
 import { resetRouteHarness, signIn, callRoute, ensurePrismaModels } from '../utils/route-harness'
 import { requireScopes, ForbiddenError } from '@/lib/api-auth-middleware'
+import { listVisibilityWhere } from '@/lib/list-permissions'
 
 vi.mock('@/lib/api-auth-middleware', async () => (await import('../utils/route-harness')).authMiddlewareMock())
 
@@ -154,7 +155,8 @@ describe('POST /api/mcp/sync (ADEV-302)', () => {
     expect(body.lists.created).toEqual([{ id: 'l1' }])
     expect(body.stats).toMatchObject({ listsCreated: 1, tasksCreated: 1, tasksUpdated: 0 })
     const taskWhere = mockPrisma.task.findMany.mock.calls[0][0].where
-    expect(taskWhere.lists.some.id.in).toEqual(['l1'])
+    // Not the lists above by id: some of those are seen without their tasks (ADEV-1587).
+    expect(taskWhere.lists.some).toEqual(listVisibilityWhere('user-1', { includePublic: false, reachesTasks: true }))
   })
 
   it('500 when a query throws', async () => {
