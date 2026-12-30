@@ -123,6 +123,28 @@ test.describe('panes and settings', () => {
   })
 })
 
+test.describe('the add bar fits', () => {
+  // The phone's bar set its own left and right edges and also took a full width from the project's
+  // list, so there its right edge ran past the screen.
+  for (const surface of ['list', 'project-list'] as const) {
+    test(`a ${surface}'s bar stays inside the screen (ADEV-1530)`, async ({ page, request }, testInfo) => {
+      const pinned = testInfo.project.name === 'surface-matrix-phone'
+      const s = await seed(request, surface)
+      await open(page, s)
+      await expect(row(page, s.taskTitle)).toBeVisible()
+      // The messages composer beside a list is a .quick-add too.
+      const bar = page.locator(pinned ? '.quick-add-dock .quick-add' : '.quick-add:not(.composer-card)').locator('visible=true')
+      await expect(bar).toHaveCount(1)
+      await page.screenshot({ path: testInfo.outputPath(`${surface}-add-bar.png`) })
+      const box = (await bar.boundingBox())!
+      const gapRight = page.viewportSize()!.width - box.x - box.width
+      expect(box.x, 'gap on the left').toBeGreaterThan(0)
+      expect(gapRight, 'gap on the right').toBeGreaterThan(0)
+      if (pinned) expect(gapRight, 'the same gap on both sides').toBeCloseTo(box.x, 0)
+    })
+  }
+})
+
 test.describe('the phone add bar', () => {
   for (const theme of ['ocean', 'light', 'dark']) {
     test(`no task shows through or below it in ${theme} (ADEV-1175)`, async ({ page, request }, testInfo) => {
