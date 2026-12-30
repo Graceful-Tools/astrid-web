@@ -32,6 +32,8 @@ export interface ChatPerson {
 }
 
 export type ChatProblem = 'not-installed' | 'outdated' | 'signed-out' | 'model' | 'limit' | 'timeout' | 'failed'
+  /** It follows settings this helper did not give it, or its sign-in could not be linked (ADEV-1551). */
+  | 'managed' | 'unlinked'
 
 export type ChatResult =
   | { ok: true; text: string; sessionId: string | null }

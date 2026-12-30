@@ -10,17 +10,20 @@
  *     So it is taken out of the list of models Codex is given;
  *   - the helper has a home folder of its own for Codex. The person's `~/.codex/AGENTS.md` is
  *     read even with `--ignore-user-config`, and a skill in `~/.agents` by its name alone;
- *   - Astrid's is the only server given.
+ *   - settings for the whole computer, or from an organization, are read whatever the options say.
+ *     They can add servers, hooks and a program to run on every answer (ADEV-1551). So Codex is
+ *     asked what it follows before each message, and is not used if any of it is not ours.
  *
  * The person's sign-in is linked into that folder, never read or copied. Codex renews it through
- * the link, so there is one sign-in, not two that would put each other out.
+ * the link, so there is one sign-in, not two that would put each other out. Only a symbolic link
+ * will do: Codex cannot save a renewed sign-in to a file with a hard link, its own included.
  */
 
-import { existsSync, linkSync, lstatSync, mkdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, lstatSync, mkdirSync, readlinkSync, renameSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 
-import { startProgram, type ProgramExit, type StartProgram } from './chat-claude.js'
+import { startProgram, type ProgramExit, type ProgramOptions, type StartProgram } from './chat-claude.js'
 import {
   chatInstructions,
   onlyReads,
@@ -42,7 +45,21 @@ const TOKEN_VARIABLE = 'ASTRID_CHAT_TOKEN'
 const NEEDED_FEATURE = 'code_mode_host'
 const EDITING_TOOL = 'apply_patch_tool_type'
 
+/** Where it runs and how it makes a link; injected by tests. */
+interface Computer { symlink?: (target: string, path: string) => void; platform?: NodeJS.Platform }
+
 const startCodex: StartProgram = (args, options) => startProgram('codex', args, options)
+
+function jsonLines<T>(stdout: string): T[] {
+  return stdout.split('\n').flatMap((line): T[] => {
+    try {
+      return line.startsWith('{') ? [JSON.parse(line) as T] : []
+    } catch {
+      // Cut off when it was stopped.
+      return []
+    }
+  })
+}
 
 /** Codex and anything it looks up by the home folder see the helper's own, not the person's. */
 export function codexEnv(env: Env, home: string, token?: string): Env {
@@ -55,21 +72,37 @@ export function codexEnv(env: Env, home: string, token?: string): Env {
   }
 }
 
-/** The helper's home for Codex, with the person's sign-in linked into it when they have one. */
-export function prepareCodexHome(store: ChatStore, env: Env): string {
-  const home = join(store.dir, 'codex')
+const codexHome = (store: ChatStore) => join(store.dir, 'codex')
+const signInLink = (store: ChatStore) => join(codexHome(store), 'auth.json')
+
+/**
+ * Removes the helper's link to the person's sign-in; their own file stays. `hard` removes only what
+ * 1.6.0 left on some Windows computers, so it is safe while another copy of the helper is answering.
+ */
+export function dropSignInLink(store: ChatStore, which: 'hard' | 'any'): void {
+  const link = lstatSync(signInLink(store), { throwIfNoEntry: false })
+  if (link && (which === 'any' || !link.isSymbolicLink())) rmSync(signInLink(store))
+}
+
+/**
+ * The helper's home for Codex, with the person's sign-in linked into it when they have one.
+ * Null when Windows does not let this person make the link; any other failure is thrown.
+ */
+export function prepareCodexHome(store: ChatStore, env: Env, { symlink = symlinkSync, platform = process.platform }: Computer = {}): string | null {
+  const home = codexHome(store)
   mkdirSync(home, { recursive: true, mode: 0o700 })
   const theirs = join(env.CODEX_HOME || join(env.HOME || env.USERPROFILE || homedir(), '.codex'), 'auth.json')
-  const linked = join(home, 'auth.json')
+  const linked = signInLink(store)
   const link = lstatSync(linked, { throwIfNoEntry: false })
   if (link?.isSymbolicLink() && readlinkSync(linked) === theirs) return home
   if (link) rmSync(linked)
   if (existsSync(theirs)) {
     try {
-      symlinkSync(theirs, linked)
-    } catch {
-      // Windows lets only some people make the first kind.
-      linkSync(theirs, linked)
+      symlink(theirs, linked)
+    } catch (error) {
+      // Windows allows it to administrators, and to everyone in Developer Mode.
+      if (platform === 'win32' && (error as NodeJS.ErrnoException).code === 'EPERM') return null
+      throw error
     }
   }
   return home
@@ -82,6 +115,35 @@ export function featuresToDisable(listing: string): string[] | null {
   return features
     .filter(([, name, stage, on]) => on === 'true' && stage !== 'removed' && name !== NEEDED_FEATURE)
     .map(([, name]) => name)
+}
+
+/** Asks Codex which settings it follows, and what an administrator requires, in this folder. */
+const settingsQuestion = (cwd: string) => [
+  { id: 1, method: 'initialize', params: { clientInfo: { name: 'astrid', version: '1' } } },
+  { method: 'initialized' },
+  { id: 2, method: 'config/read', params: { includeLayers: true, cwd } },
+  { id: 3, method: 'configRequirements/read' },
+].map(message => `${JSON.stringify(message)}\n`).join('')
+
+function settingsAnswers(stdout: string): { layers?: unknown; requirements?: unknown } | null {
+  const results = new Map(jsonLines<{ id?: unknown; result?: object }>(stdout).map(({ id, result }) => [id, result]))
+  return results.has(2) && results.has(3) ? { ...results.get(2), ...results.get(3) } : null
+}
+
+interface Layer { name: { type: string }; config: object; disabledReason?: string }
+
+/** Its own home, which is told to be ignored anyway, and the options it is started with. */
+const OWN_LAYERS = ['user', 'sessionFlags', 'packagedDefaults']
+
+/** Where Codex takes settings from besides this helper, or null when it did not say. */
+export function settingsFromElsewhere(stdout: string): string[] | null {
+  const answers = settingsAnswers(stdout)
+  if (!answers || !Array.isArray(answers.layers) || answers.requirements === undefined) return null
+  const layers = answers.layers as Layer[]
+  if (!layers.every(layer => typeof layer?.name?.type === 'string' && layer.config && typeof layer.config === 'object')) return null
+  const others = layers.filter(({ name, config, disabledReason }) =>
+    !OWN_LAYERS.includes(name.type) && !disabledReason && Object.keys(config).length > 0)
+  return [...others.map(({ name }) => JSON.stringify(name)), ...(answers.requirements === null ? [] : ["an administrator's requirements"])]
 }
 
 type Model = Record<string, unknown> & { slug: string; visibility?: string; priority?: number }
@@ -163,14 +225,7 @@ function mayHaveChanged(events: CodexEvent[]): boolean {
 
 export function readCodexExit(exit: ProgramExit): ChatResult {
   if (exit.notFound) return { ok: false, problem: 'not-installed', detail: '' }
-  const events = exit.stdout.split('\n').flatMap((line): CodexEvent[] => {
-    try {
-      return line.startsWith('{') ? [JSON.parse(line) as CodexEvent] : []
-    } catch {
-      // Cut off when it was stopped.
-      return []
-    }
-  })
+  const events = jsonLines<CodexEvent>(exit.stdout)
   const said = events.flatMap(({ type, item }) =>
     type === 'item.completed' && item?.type === 'agent_message' && typeof item.text === 'string' && item.phase !== 'commentary' ? [item.text.trim()] : [])
   const text = said.at(-1)
@@ -191,6 +246,10 @@ export function codexProblemReply(problem: ChatProblem, _detail = '', model = CO
       return "I couldn't find Codex on your computer. Install it, sign in, then send your message again."
     case 'outdated':
       return "This version of Codex on your computer can't be limited to Astrid's tools, so I didn't use it. Run `codex update`, then send your message again."
+    case 'managed':
+      return "Codex on your computer also follows settings made for the whole computer or by your organization. I can't be sure they leave it with Astrid's tools only, so I didn't use it. Choose another agent for Messages in Astrid's settings."
+    case 'unlinked':
+      return "I couldn't use your Codex sign-in, because Windows doesn't let this helper link to it. Turn on Developer Mode in Windows settings, then send your message again."
     case 'signed-out':
       return "Codex on your computer isn't signed in. Run `codex login` there, then send your message again."
     case 'model':
@@ -205,7 +264,7 @@ export function codexProblemReply(problem: ChatProblem, _detail = '', model = CO
 }
 
 /** Codex as an agent that answers Messages. */
-export function codexChat({ store, env, start = startCodex }: { store: ChatStore; env: Env; start?: StartProgram }): ChatHarness {
+export function codexChat({ store, env, start = startCodex, ...computer }: { store: ChatStore; env: Env; start?: StartProgram } & Computer): ChatHarness {
   return {
     name: 'codex',
     program: 'Codex',
@@ -216,24 +275,29 @@ export function codexChat({ store, env, start = startCodex }: { store: ChatStore
       const running = new Set<() => void>()
       let stopped = false
 
-      const run = async (args: string[], options: { env: Env; input?: string }): Promise<ProgramExit> => {
+      const run = async (args: string[], options: { env: Env; input?: string; until?: ProgramOptions['until'] }): Promise<ProgramExit> => {
         if (stopped) return { code: null, stdout: '', stderr: 'stopped' }
-        const codex = start(args, { cwd: ask.cwd, env: options.env, input: options.input ?? '' })
+        const codex = start(args, { cwd: ask.cwd, input: '', ...options })
         running.add(codex.kill)
         return codex.finished.finally(() => running.delete(codex.kill))
       }
 
       const answer = async (): Promise<ChatResult> => {
-        const home = prepareCodexHome(store, env)
+        const home = prepareCodexHome(store, env, computer)
+        if (!home) return { ok: false, problem: 'unlinked', detail: 'the sign-in could not be linked' }
         const plain = { env: codexEnv(env, home) }
-        // Asked each time: Codex may have been updated, or signed out, since the last message.
-        const [signIn, features, listing] = await Promise.all([
+        // Asked each time: Codex may have been updated, set up or signed out since the last message.
+        const [signIn, features, listing, settings] = await Promise.all([
           run(['login', 'status'], plain), run(['features', 'list'], plain), run(['debug', 'models'], plain),
+          run(['app-server'], { ...plain, input: settingsQuestion(ask.cwd), until: stdout => settingsAnswers(stdout) !== null }),
         ])
         if (signIn.notFound) return readCodexExit(signIn)
         if (stopped) return { ok: false, problem: 'failed', detail: 'stopped' }
         if (signIn.code !== 0) return { ok: false, problem: 'signed-out', detail: '' }
 
+        const elsewhere = settingsFromElsewhere(settings.stdout)
+        if (!elsewhere) return { ok: false, problem: 'outdated', detail: 'it did not say which settings it follows' }
+        if (elsewhere.length > 0) return { ok: false, problem: 'managed', detail: `it also follows ${elsewhere.join(', ')}` }
         const disable = featuresToDisable(features.stdout)
         const models = limitedModels(listing.stdout)
         if (!disable || !models) return { ok: false, problem: 'outdated', detail: 'its tools cannot be limited' }

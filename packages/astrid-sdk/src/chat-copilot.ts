@@ -122,6 +122,8 @@ export function copilotProblemReply(problem: ChatProblem, _detail = '', model = 
       return 'Your GitHub Copilot plan has reached its usage limit. Send your message again once it resets.'
     case 'timeout':
       return 'This took too long, so I stopped. Try asking for something smaller.'
+    case 'managed':
+    case 'unlinked':
     case 'failed':
       return "GitHub Copilot stopped with an error on your computer, so I couldn't answer. The log there says why."
   }

@@ -141,7 +141,9 @@ their plan does not include is said in the reply, with how to change it, never r
 silently. `--harness` names the agent, and `--install` keeps it (ADEV-1366). **`claude`, the
 default, `copilot` (ADEV-1391) and `codex` (ADEV-1393) are offered.** GitHub Copilot and Codex answer with Astrid's tools only and
 take no `--folder`; each chooses its model unless the person does. Codex's editing tool is removed from
-the model list it is given, because its sandbox alone still let it test what is in a file. The reply and "… is working"
+the model list it is given, because its sandbox alone still let it test what is in a file. Codex also follows settings for the
+whole computer or from an organization, whatever it is asked to ignore, so it is asked which it follows
+before each message and is not used when there are any (ADEV-1551). The reply and "… is working"
 name the agent that answered. Muse still needs an adapter and proof, with the real
 program, that by default they use Astrid's tools and nothing else: no files, no commands, none of
 the person's own tools, settings or hooks. Until then the command refuses it. The setup steps name
