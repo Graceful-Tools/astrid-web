@@ -303,9 +303,6 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     // Check if we have an active search - if so, search universally across all accessible tasks
     const isUniversalSearch = activeFilters.search.trim().length > 0
     
-    // The candidates core's rows door is handed for a saved view (AWTD-1663): the list's members.
-    let members: Task[] | null = null
-
     // FIRST: Apply list membership filter - this is crucial! (unless skipping or doing universal search)
     if (!skipListFiltering && !isUniversalSearch) {
       const currentList = lists?.find(l => l.id === selectedListId)
@@ -328,7 +325,6 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
           filtered = filtered.filter(task =>
             task.lists && task.lists.some(taskList => taskList && taskList.id === selectedListId)
           )
-          members = filtered
         }
       } else {
         // List not found, show no tasks
@@ -373,7 +369,6 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     // scoping above, which the task manager does itself. A search looks through every task.
     if (isMyTasks && !isUniversalSearch) {
       filtered = filterMyTasks(filtered, myTasksPreferences.view, userId)
-      members = filtered
     }
 
     // "In lists" on a regular list: the same matcher the board uses, so one list and view show
@@ -453,9 +448,11 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     // A saved view is ordered by astrid-core's rows door once the browser has loaded it
     // (AWTD-1663): the same order iOS and the Mac draw. Core only reorders — a different set of
     // tasks from the TypeScript's keeps the TypeScript's list (lib/core-rules/rows-core.ts).
+    // It is handed the tasks kept above, so it does not matter who scoped them to the view: the
+    // list view does that itself and passes `skipListFiltering` (ADEV-1566).
     const door = browserCoreRules()
     const rows = browserRowsCore()
-    if (door?.answers('rows') && rows && !skipListFiltering && !serverSearchApplied) {
+    if (door?.answers('rows') && rows && !serverSearchApplied) {
       const view = rows.savedViewFor({
         selectedListId,
         currentList,
@@ -465,8 +462,8 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
         saved,
         manualOrder: activeFilters.sortBy === "manual" ? getManualOrder?.(selectedListId) : undefined,
       })
-      if (view && members) {
-        const ids = rows.coreOrderedIds({ runJson: door.runJson, view, candidates: members,lists: lists ?? [], currentUserId: userId, now: new Date() })
+      if (view) {
+        const ids = rows.coreOrderedIds({ runJson: door.runJson, view, candidates: sortedTasks, currentUserId: userId, now: new Date() })
         return rows.orderLikeCore(sortedTasks, ids)
       }
     }
