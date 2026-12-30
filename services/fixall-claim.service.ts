@@ -8,8 +8,9 @@ import {
   openPullRequestParkComment,
   nativeCopilotClaimMarker,
   redoClaimComment,
-  pendingDeployHandoff,
+  pendingHandoff,
 } from "@/lib/fixall-claim"
+import { latestHandoff, type Handoff } from '@/lib/handoff-markers'
 import { agentLocalPart, personalClaimant } from '@/lib/custom-agents/agents-of-kind'
 import { prisma } from "@/lib/prisma"
 import { routingRefusal } from '@/services/orchestration-policy.service'
@@ -17,7 +18,6 @@ import { recordAgentHeartbeat } from '@/services/agent-presence.service'
 import { postClaimOriginComment } from '@/services/agent-claim-origin.service'
 import { showWorkingOnComment } from '@/lib/agent-comment-working'
 import { pendingAgentHandback } from '@/lib/agent-handback'
-import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
 import type { Prisma } from '@prisma/client'
 import type { RuntimeBindingDenial } from '@/lib/ai/runtime-binding-resolver'
@@ -27,7 +27,8 @@ export type FixallClaimResult =
   | { status: "claimed"; assigneeEmail: string }
   | { status: "agent-unavailable" }
   | { status: "conflict" }
-  | { status: "handed-off"; sha: string }
+  /** Finished work already waits for this deploy or merge, so the claim was refused and it was parked. */
+  | { status: "handed-off"; handoff: Handoff }
   /** An open PR already carries this task, so the claim was refused and it was parked (ADEV-480). */
   | { status: "pr-open"; number: number | null }
   /** The board's orchestration policy does not let this agent take unassigned work (ADEV-36). */
@@ -225,15 +226,13 @@ async function claimFixallTaskOnce(
     // An approved merge card keeps the handoff only for a task this agent may hold (ADEV-1389).
     // Parked in Doing under its owner, the ship bot would neither hand it back nor land it.
     const holdable = task && (task.assigneeId ?? agent.id) === agent.id
-    const sha = task
-      ? pendingDeployHandoff(task.comments, holdable ? { assignee: { id: agent.id }, lists: task.lists } : undefined)
+    const handoff = task
+      ? pendingHandoff(task.comments, holdable ? { assignee: { id: agent.id }, lists: task.lists } : undefined)
       : null
-    redoOf = task && !sha ? parseBlockedConditions(task.comments.map(comment => ({
-      content: comment.content, createdAt: comment.createdAt.toISOString(),
-    }))).awaitingDeploy : null
-    if (sha) {
+    redoOf = task && !handoff ? latestHandoff(task.comments)?.sha ?? null : null
+    if (handoff) {
       // Put it back rather than only refusing: left in Ready, every run would
-      // wake for it and be refused again. Finished work awaiting its deploy
+      // wake for it and be refused again. Finished work awaiting its deploy or merge
       // stays in Doing (R6). Someone else's assignment is left as it is, but a task nobody
       // holds goes to the claiming agent: the note below repeats the marker in its name, and the
       // ship bot lands a handoff only when its assignee wrote the newest marker. A lease-expiry
@@ -246,9 +245,9 @@ async function claimFixallTaskOnce(
         })
         if (parked.count === 1) {
           await tx.task.updateMany({ where: { id: taskId, assigneeId: null }, data: { assigneeId: agent.id } })
-          await tx.comment.create({ data: { taskId, authorId: agent.id, content: handedOffParkComment(sha) } })
+          await tx.comment.create({ data: { taskId, authorId: agent.id, content: handedOffParkComment(handoff) } })
         }
-        return { status: 'handed-off', sha }
+        return { status: 'handed-off', handoff }
       }, false)
     }
     // ADEV-480: an open PR already carries the fix. Park it like a handoff, so a second agent

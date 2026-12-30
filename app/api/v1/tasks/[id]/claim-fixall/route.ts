@@ -45,8 +45,12 @@ export const POST = withAuth<RouteContext>(
       return NextResponse.json({ error: result.message, reason: result.reason }, { status: 403 })
     }
     if (result.status === "handed-off") {
+      const { handoff } = result
+      const waitsFor = handoff.kind === "merge"
+        ? `${handoff.repo}#${handoff.number} to merge`
+        : `production to serve ${handoff.sha}`
       return NextResponse.json(
-        { error: `Already handed off: waiting for production to serve ${result.sha}. Moved back to Doing.` },
+        { error: `Already handed off: waiting for ${waitsFor}. Moved back to Doing.` },
         { status: 409 },
       )
     }

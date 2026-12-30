@@ -579,10 +579,11 @@ write if the task would be stranded, and reads back to prove it.
    Exit `0` is yours. **Exit `2` (`CLAIM_CONFLICT`) means another session got there
    first — skip to the next task without comment.** That is an ordinary outcome of
    two loops sharing a board, not a failure. The claim also refuses, and parks the task in
-   Doing, when its fix is already handed off (`AWAITING-DEPLOY`) or an open PR already carries
-   it (ADEV-480). That PR is the landing sweep's to review, not a reason to build it again. A
-   person's comment after the PR opened lets the claim through. The owner's "1 — Land it" on a merge
-   card is not such a comment: the handoff stands and the claim is refused (ADEV-1389).
+   Doing, when its fix is already handed off (`AWAITING-DEPLOY`, or `AWAITING-MERGE` for a
+   core or sibling-repo task, ADEV-1555) or an open PR already carries it (ADEV-480).
+   That PR is the landing sweep's to review, not a reason to build it again. A person's comment
+   after the PR opened lets the claim through. The owner's "1 — Land it" on a merge card is not
+   such a comment: the handoff stands and the claim is refused (ADEV-1389).
 2. **Post the session link** so Jon can follow on mobile:
    `npx tsx scripts/post-session-link.ts <taskId>`
 3. **Read the description AND the comments/attachments** — `get_task` and `get_task_comments`. A screenshot attached to the task is

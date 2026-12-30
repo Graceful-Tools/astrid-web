@@ -21,6 +21,8 @@ import { claimFixallTask } from '@/services/fixall-claim.service'
 import { parseFixallClaimRequest, REDO_CLAIM_MARKER } from '@/lib/fixall-claim'
 import { mergeApprovalRequestComment, personApprovedMerge } from '@/scripts/lib/cloud-handoff'
 import { claimNextReady } from '@/scripts/lib/claim-next'
+import { awaitingMergeMarker, CORE_REPO, coreHandoffEligible, type CorePullRequest } from '@/scripts/lib/core-handoff'
+import { isAwaitingMerge } from '@/scripts/lib/doing-release'
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { prisma } from '@/lib/prisma'
 
@@ -76,7 +78,7 @@ describe('a Ready claim after the owner tapped "Land it" (ADEV-1389)', () => {
   it("replays ADEV-1373's thread: the claim is refused, and the task goes to Doing with its marker", async () => {
     const thread = [marker(), card(), reassigned(), comment(jon, '1 — Land it'), reassigned()]
 
-    expect(await claim(thread)).toEqual({ status: 'handed-off', sha })
+    expect(await claim(thread)).toEqual({ status: 'handed-off', handoff: { kind: 'deploy', sha } })
 
     expect(prisma.task.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { statusRole: 'doing' } }))
     expect(notes()).toHaveLength(1)
@@ -131,5 +133,70 @@ describe('a Ready claim after the owner tapped "Land it" (ADEV-1389)', () => {
     })
     expect(result.claimed?.id).toBe('next')
     expect(result.conflicts).toEqual(['approved'])
+  })
+
+  // ADEV-1555: a core or sibling-repo task ends in AWAITING-MERGE, which the guard did not read. On
+  // ADEV-1545 a cloud run claimed the task five seconds after the tap (astrid-core#388, 2026-12-30).
+  describe('on a task that waits for a merge (ADEV-1555)', () => {
+    const merge = { repo: CORE_REPO, number: 388, sha }
+    const line = awaitingMergeMarker(merge)
+    const coreMarker = () => comment(claude, `Done and checked.\n\n${line}`)
+    const coreCard = () =>
+      comment(claude, mergeApprovalRequestComment({ prNumber: 388, headSha: sha, why: 'Rated high risk.' }))
+
+    it('refuses the claim, moves the task to Doing, and keeps the approval and the marker', async () => {
+      const thread = [coreMarker(), coreCard(), reassigned(), comment(jon, '1 — Land it'), reassigned()]
+
+      expect(await claim(thread)).toEqual({ status: 'handed-off', handoff: { kind: 'merge', ...merge } })
+
+      expect(prisma.task.updateMany).toHaveBeenCalledWith(expect.objectContaining({ data: { statusRole: 'doing' } }))
+      expect(notes()).toHaveLength(1)
+      expect(notes()[0].split('\n')).toContain(line)
+      expect(notes()[0]).not.toMatch(/deploy|production/i)
+
+      const after = [...thread, comment(claude, notes()[0])]
+      const lists = [{ id: 'web', ownerId: jon }]
+      expect(personApprovedMerge({
+        prNumber: 388, headSha: sha, comments: after, task: { assignee: { id: claude }, lists },
+      })).toBe(true)
+      expect(isAwaitingMerge(after)).toBe(true)
+      expect(coreHandoffEligible({
+        repo: CORE_REPO,
+        listId: 'web',
+        pr: { number: 388, headRefName: 'agent/claude-code/ADEV-1545-x', headRefOid: sha, baseRefName: 'main' } as CorePullRequest,
+        task: {
+          identifier: 'ADEV-1545', completed: false, statusRole: 'doing', lists,
+          assignee: { id: claude, email: agentEmail('claude') },
+        },
+        comments: after,
+      })).toBe(true)
+      // The next claim is refused the same way.
+      expect((await claim(after)).status).toBe('handed-off')
+    })
+
+    it('refuses the claim when the handoff itself is the newest comment', async () => {
+      expect(await claim([coreMarker()])).toEqual({ status: 'handed-off', handoff: { kind: 'merge', ...merge } })
+    })
+
+    it('goes by the newer marker when the thread holds both kinds', async () => {
+      expect(await claim([marker(), coreMarker(), coreCard(), comment(jon, '1 — Land it')]))
+        .toMatchObject({ handoff: { kind: 'merge' } })
+      expect(await claim([coreMarker(), marker(), card(), comment(jon, '1 — Land it')]))
+        .toMatchObject({ handoff: { kind: 'deploy' } })
+    })
+
+    const redone: Array<[string, () => ThreadComment[]]> = [
+      ['"2 — Not yet"', () => [coreMarker(), coreCard(), comment(jon, '2 — Not yet')]],
+      ['a request to redo it', () => [coreMarker(), coreCard(), comment(jon, 'The rule is wrong, redo it.')]],
+      ['a request to redo it after the tap', () =>
+        [coreMarker(), coreCard(), comment(jon, '1 — Land it'), comment(jon, 'Wait, redo it.')]],
+      ['a tap by an agent', () => [coreMarker(), coreCard(), comment(claude, '1 — Land it')]],
+    ]
+    it.each(redone)('lets the claim through on %s, and the old marker stops counting', async (_name, build) => {
+      const thread = build()
+      expect((await claim(thread)).status).toBe('claimed')
+      expect(notes()[0]).toContain(REDO_CLAIM_MARKER)
+      expect(isAwaitingMerge([...thread, comment(claude, notes()[0])])).toBe(false)
+    })
   })
 })
