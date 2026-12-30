@@ -1641,7 +1641,9 @@ Send a message. Body: `{ content, type?, fileId?, replyToId?, clientRequestId? }
 `agents`. The value covers Messages only, not tasks or comments.
 
 With `polling`, a message the person sends themselves, signed in to an app, is recorded when it is
-posted: any message in a personal channel, and one that mentions Astrid or Claude in a list. No
+posted: any message in a personal channel, and one that mentions Astrid or Claude in a list. A list
+message without a mention that is still Astrid's (a list of one, or the answer to her question:
+astrid-core's `astridReply`) is recorded when the app calls `POST …/astrid-response` for it. No
 provider is called, and the client must not answer on device. A message sent with an OAuth or access
 token is not recorded, so a tool acting as the user cannot start a run. `POST …/astrid-response`
 stays safe to call and answers `dispatched: "own-computer"`; `POST …/agent-response` answers 409.

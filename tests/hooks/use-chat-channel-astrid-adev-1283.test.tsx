@@ -12,18 +12,21 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import { useChatChannel } from '@/hooks/use-chat-channel'
 import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
 import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
+import type { TaskList } from '@/types/task'
 
 const core = loadCoreRulesFrom(path.join(process.cwd(), 'packages', 'astrid-rules'))
 
 let responseStatus: number
 let calls: Array<{ url: string; body: Record<string, unknown> }>
+let history: unknown[]
 
 beforeEach(() => {
+  history = []
   resetBrowserCoreRulesForTests({ runJson: request => core.runJson(request), answers: () => true })
   responseStatus = 202
   calls = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
-    if (init?.method !== 'POST') return Response.json({ messages: [], hasMore: false, nextCursor: null })
+    if (init?.method !== 'POST') return Response.json({ messages: history, hasMore: false, nextCursor: null })
     const body = JSON.parse(String(init.body))
     calls.push({ url, body })
     if (url.endsWith('/astrid-response')) return Response.json({}, { status: responseStatus })
@@ -37,15 +40,59 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
-async function send(content: string, listId: string | null | undefined, onReplyNotRequested = vi.fn()) {
+async function send(content: string, listId: string | null | undefined, onReplyNotRequested = vi.fn(), list?: TaskList) {
   const { result } = renderHook(() => useChatChannel({
-    channelId: 'chan-1', currentUserId: 'user-1', listId, onReplyNotRequested,
+    channelId: 'chan-1', currentUserId: 'user-1', listId, list, onReplyNotRequested,
   }))
   await waitFor(() => expect(result.current.isLoading).toBe(false))
   await act(() => result.current.sendMessage(content))
   return { result, onReplyNotRequested }
 }
 const asked = () => calls.filter(call => call.url.endsWith('/astrid-response'))
+
+describe('useChatChannel asks Astrid without a mention (ADEV-1561)', () => {
+  const listOf = (listMembers?: Array<{ userId: string; user?: { isAIAgent: boolean } }>, over = {}) =>
+    ({ id: 'list-1', ownerId: 'user-1', privacy: 'PRIVATE', listMembers, ...over }) as unknown as TaskList
+  const alone = listOf([{ userId: 'user-1' }, { userId: 'claude-id', user: { isAIAgent: true } }])
+  const shared = listOf([{ userId: 'user-1' }, { userId: 'ann', user: { isAIAgent: false } }])
+  const herQuestion = {
+    id: 'q1', channelId: 'chan-1', content: 'Want me to add Plank?', clientRequestId: 'astrid-reply:m0',
+    author: { id: 'astrid-id', isAIAgent: true, aiAgentType: 'astrid_agent' },
+  }
+  const prompts = () => asked().map(call => call.body.content)
+
+  it('in a list of one, agents aside', async () => {
+    await send('what is due?', 'list-1', vi.fn(), alone)
+    expect(prompts()).toEqual(['what is due?'])
+  })
+
+  it.each([
+    ['a shared list', shared],
+    ['a public list anyone may write in', listOf([], { privacy: 'PUBLIC', publicListType: 'collaborative' })],
+    ['a list whose members are not loaded', listOf()],
+    ['a list that is not loaded', undefined],
+  ])('not in %s', async (_name, list) => {
+    await send('hello all', 'list-1', vi.fn(), list)
+    expect(asked()).toEqual([])
+  })
+
+  it('in a shared list, for the answer to her question and not for what follows it', async () => {
+    history = [herQuestion]
+    const { result } = await send('Yes', 'list-1', vi.fn(), shared)
+    expect(prompts()).toEqual(['Yes'])
+    await act(() => result.current.sendMessage('hello all'))
+    expect(prompts()).toEqual(['Yes'])
+  })
+
+  it('sees a question that arrived while the conversation was open', async () => {
+    const { result } = await send('hello all', 'list-1', vi.fn(), shared)
+    act(() => {
+      window.dispatchEvent(new CustomEvent('chat_message_created', { detail: { channelId: 'chan-1', message: herQuestion } }))
+    })
+    await act(() => result.current.sendMessage('Yes'))
+    expect(prompts()).toEqual(['Yes'])
+  })
+})
 
 describe('useChatChannel asks Astrid (ADEV-1283)', () => {
   it('for an @Astrid mention in a list: names the saved message, asks without the mention', async () => {

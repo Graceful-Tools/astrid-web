@@ -86,7 +86,9 @@ export type RecordResult =
  * Record a posted message for its sender's computer. `chosen` says the sender
  * runs Messages themselves, so nothing else may answer as Astrid or Claude;
  * `recorded` says this message is one their computer will answer: anything in
- * a personal channel, or a mention of Astrid or Claude in a list.
+ * a personal channel, or a mention of Astrid or Claude in a list. Once the
+ * client has asked for Astrid's reply (`forAstrid`, ADEV-1561), a list message
+ * without a mention is hers too: the client knows who is there and what she asked.
  *
  * With an approved service (ADEV-1377) `chosen` is true for everyone, even while
  * the service is down, and it answers for the assistant only, not for Claude.
@@ -96,8 +98,10 @@ export async function recordForOwnComputer(args: {
   userId: string
   /** False for a tool acting with the person's token: it may not start a run. */
   sentInApp: boolean
+  /** The client called `astrid-response` for this message. */
+  forAstrid?: boolean
 }): Promise<RecordResult> {
-  const { messageId, userId, sentInApp } = args
+  const { messageId, userId, sentInApp, forAstrid = false } = args
   const forService = messagesServiceBindingId() !== null
   if (!forService && !(await ownComputerAnswers(userId))) return { chosen: false }
   const by = forService ? 'service' : 'computer'
@@ -127,9 +131,11 @@ export async function recordForOwnComputer(args: {
   const handledAgentIds = [astrid?.id, forService ? undefined : claude?.id].filter((id): id is string => !!id)
 
   const mentionedOwn = mentioned.find(id => handledAgentIds.includes(id))
-  // In a personal channel any message is for the assistant, unless it names a different agent.
+  // Any message in a personal channel, or one the client asked her to answer, is for the
+  // assistant, unless it names a different agent.
   const namesAnotherAgent = agents.some(agent => mentioned.includes(agent.id) && !handledAgentIds.includes(agent.id))
-  const agentId = mentionedOwn ?? (message.channel.virtualKey && !namesAnotherAgent ? astrid?.id : undefined)
+  const isHers = (message.channel.virtualKey !== null || forAstrid) && !namesAnotherAgent
+  const agentId = mentionedOwn ?? (isHers ? astrid?.id : undefined)
   if (!agentId || !message.content.trim() || !sentInApp) {
     return { chosen: true, recorded: false, handledAgentIds, by }
   }

@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import * as glue from '@/packages/astrid-rules/web/astrid_rules_wasm.js'
-import { astridReply } from '@/lib/astrid-reply'
+import { astridReply, type AstridReplyContext } from '@/lib/astrid-reply'
 import { BRAND } from '@/lib/brand/config'
 import { resetBrowserCoreRulesForTests } from '@/lib/core-rules/browser'
 
@@ -17,7 +17,7 @@ glue.initSync({ module: readFileSync(path.join(PACKAGE_DIR, 'web', 'astrid_rules
 
 interface Case {
   name: string
-  request: { kind: 'astridReply'; content: string; listId?: string; onDeviceChosen?: boolean; onDeviceAvailable?: boolean }
+  request: { kind: 'astridReply'; content: string; listId?: string; onDeviceChosen?: boolean; onDeviceAvailable?: boolean } & AstridReplyContext
   answer: { ok: true; value: { responder: string; prompt: string } }
 }
 const { cases } = JSON.parse(readFileSync(path.join(PACKAGE_DIR, 'fixtures', 'astrid-reply.json'), 'utf8')) as { cases: Case[] }
@@ -34,6 +34,9 @@ describe('ADEV-1296: astrid-reply.json through the browser build', () => {
   it('reads the fixture, so it cannot pass by matching nothing', () => {
     expect(cases.length).toBeGreaterThanOrEqual(18)
     expect(webCases.length).toBeGreaterThanOrEqual(13)
+    // ADEV-1561: who is in the list, and what was said just before.
+    expect(webCases.some(({ request }) => request.list)).toBe(true)
+    expect(webCases.some(({ request }) => request.previous)).toBe(true)
   })
 
   it.each(cases.map(c => [c.name, c] as const))('core: %s', (_name, { request, answer }) => {
@@ -41,7 +44,8 @@ describe('ADEV-1296: astrid-reply.json through the browser build', () => {
   })
 
   it.each(webCases.map(c => [c.name, c] as const))('web: %s', (_name, { request, answer }) => {
-    expect(astridReply(request.content, request.listId ?? null)).toEqual(answer.value)
+    const { list, previous } = request
+    expect(astridReply(request.content, request.listId ?? null, { list, previous })).toEqual(answer.value)
   })
 })
 
