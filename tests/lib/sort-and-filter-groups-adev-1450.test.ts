@@ -24,7 +24,7 @@ const PROJECT = {
   namedLists: [{ id: 'web', name: 'Web' }, { id: 'ios', name: 'iOS' }],
   projectId: 'p1',
 }
-const input = (surface: 'list' | 'project', values: Partial<SortAndFilterInput['values']> = {}, policyStated = false): SortAndFilterInput => ({
+const input = (surface: SortAndFilterInput['surface'],values: Partial<SortAndFilterInput['values']> = {}, policyStated = false): SortAndFilterInput => ({
   ...PROJECT,
   surface,
   policyStated,
@@ -50,6 +50,8 @@ const CASES: [string, SortAndFilterInput][] = [
   ['a list filtered by one that is gone', input('list', { filterInLists: 'list:gone' })],
   ['a project with nothing saved', input('project', { sortBy: 'list' })],
   ['a project showing one board state', input('project', { filterHiddenStatuses: 'waiting,__inbox__,ready,doing,__done__' })],
+  ['My Tasks with nothing saved', { ...input('myTasks'), customStates: null }],
+  ['My Tasks with filters saved', { ...input('myTasks', { filterInLists: 'list:ios', filterHiddenStatuses: 'waiting', filterRepeating: 'daily' }), customStates: null }],
 ]
 
 describe('Sort & Filters is core\'s (ADEV-1450)', () => {
@@ -61,6 +63,11 @@ describe('Sort & Filters is core\'s (ADEV-1450)', () => {
     const core = offered(coreGroups(asked))
     expect(core?.length).toBeGreaterThan(5)
     expect(offered(fallbackGroups(asked))).toEqual(core)
+  })
+
+  it('ADEV-1560: My Tasks offers a list\'s rows but Assignee, which is what My Tasks is', () => {
+    const fields = (surface: SortAndFilterInput['surface']) => coreGroups(input(surface))?.map(group => group.field)
+    expect(fields('myTasks')).toEqual(fields('list')?.filter(field => field !== 'filterAssignee'))
   })
 
   it('a person picked, whom core does not name, leaves the row\'s choices alone', () => {

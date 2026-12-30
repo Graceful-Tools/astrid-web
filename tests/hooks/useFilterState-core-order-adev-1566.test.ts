@@ -14,9 +14,14 @@ import * as rowsCore from '@/lib/core-rules/rows-core'
 import type { Task, TaskList } from '@/types/task'
 import { buildTask, buildTaskList } from '../fixtures/domain'
 
+const NO_VIEW_FILTERS = vi.hoisted(() => ({
+  filterAssignedBy: 'all', filterHiddenStatuses: '', filterRepeating: 'all', filterInLists: 'dont_filter',
+}))
+const myTasks = vi.hoisted(() => ({ view: {} as Record<string, string> }))
 vi.mock('@/hooks/useMyTasksPreferences', () => ({
   useMyTasksPreferences: () => ({
     filters: { priority: [], assignee: [], dueDate: 'all', completion: 'default', sortBy: 'priority', manualSortOrder: [] },
+    view: { ...NO_VIEW_FILTERS, ...myTasks.view },
     setters: {},
     hasActiveFilters: false,
     clearAllFilters: vi.fn(),
@@ -59,6 +64,7 @@ describe('ADEV-1566: a list the caller already scoped is drawn in core order', (
     resetBrowserCoreRulesForTests({ runJson, answers: (kind) => kind === 'rows' }, { rows: rowsCore })
   })
   afterEach(() => {
+    myTasks.view = {}
     vi.useRealTimers()
     resetBrowserCoreRulesForTests()
   })
@@ -73,6 +79,15 @@ describe('ADEV-1566: a list the caller already scoped is drawn in core order', (
     const list = listOf()
     const { result } = renderHook(() => useFilterState({ selectedListId: 'my-tasks', currentUserId: 'user-1' }))
     expect(shownBy(result.current, tied(list), list)).toEqual(NEWEST_FIRST)
+  })
+
+  it("orders what My Tasks' own filters kept (ADEV-1560)", () => {
+    myTasks.view = { filterRepeating: 'daily' }
+    const list = listOf()
+    const daily = tied(list).map((task) => ({ ...task, repeating: 'daily' as const }))
+    const once = buildTask({ id: 'once', priority: 2, assigneeId: 'user-1', repeating: 'never', lists: [list] })
+    const { result } = renderHook(() => useFilterState({ selectedListId: 'my-tasks', currentUserId: 'user-1' }))
+    expect(shownBy(result.current, [once, ...daily], list)).toEqual(NEWEST_FIRST)
   })
 
   it('asks core about the tasks the filters kept, and no others', () => {

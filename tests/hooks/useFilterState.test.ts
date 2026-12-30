@@ -17,6 +17,8 @@ const myTasksPrefs = vi.hoisted(() => ({
     sortBy: 'auto',
     manualSortOrder: [] as string[],
   },
+  view: { filterAssignedBy: 'all', filterHiddenStatuses: '', filterRepeating: 'all', filterInLists: 'dont_filter' },
+  setView: vi.fn(),
   setters: {
     setFilterPriority: vi.fn(),
     setFilterAssignee: vi.fn(),

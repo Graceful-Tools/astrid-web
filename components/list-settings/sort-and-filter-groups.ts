@@ -1,8 +1,8 @@
 /**
  * What Sort & Filters offers, asked of astrid-core (ADEV-1450): which filters there are, their
- * choices and their order, for a list (`listFilterOptions`) and for a project
+ * choices and their order, for a list and My Tasks (`listFilterOptions`) and for a project
  * (`projectViewFilterOptions`). `SortAndFilterRows` draws whatever comes back, so a choice core adds
- * is on both with no change here.
+ * is on all three with no change here.
  *
  * Until the browser build has loaded, and whenever it cannot answer, {@link fallbackGroups} gives
  * the same rows. tests/lib/sort-and-filter-groups-adev-1450.test.ts holds the two together.
@@ -53,8 +53,13 @@ export type FilterGroup = { field: string; titleKey: string } & (
   | { kind: "multi"; multi: FilterToggles }
 )
 
+export type SortAndFilterSurface = "list" | "project" | "myTasks"
+
+/** Core's id for My Tasks: a list's sheet without Assignee (ADEV-1556). */
+const MY_TASKS_ID = "virtual:my-tasks"
+
 export interface SortAndFilterInput {
-  surface: "list" | "project"
+  surface: SortAndFilterSurface
   values: SortAndFilterValues
   /** The lists "in lists" names. */
   namedLists: ReadonlyArray<{ id: string; name: string }>
@@ -87,7 +92,7 @@ export function coreGroups({ surface, values, namedLists, projectId, customState
           view: { id: "project-view", name: "", ...saved },
           wide: true,
         }
-      : { kind: "listFilterOptions", ...shared, list: { id: "list-view", name: "", ...saved }, policyStated },
+      : { kind: "listFilterOptions", ...shared, list: { id: surface === "myTasks" ? MY_TASKS_ID : "list-view", name: "", ...saved }, policyStated },
   ) as { groups?: FilterGroup[] } | null
   return Array.isArray(answer?.groups) ? answer.groups.filter(isDrawable) : null
 }
@@ -142,7 +147,7 @@ export function fallbackGroups({ surface, values, namedLists, customStates, poli
   const sorts = surface === "project" ? PROJECT_SORT_BY_OPTIONS : SORT_BY_OPTIONS
   return [
     single("filterCompletion", COMPLETION_FILTER_OPTIONS),
-    single("filterAssignee", ASSIGNEE_FILTER_OPTIONS),
+    ...(surface === "myTasks" ? [] : [single("filterAssignee", ASSIGNEE_FILTER_OPTIONS)]),
     single("filterDueDate", DUE_DATE_FILTER_OPTIONS),
     single("filterPriority", PRIORITY_FILTER_OPTIONS),
     single("filterAssignedBy", ASSIGNED_BY_FILTER_OPTIONS),

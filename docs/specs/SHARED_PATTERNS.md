@@ -221,18 +221,19 @@ never asks for a task it offers no box for.
 |---|---|---|---|---|
 | List: the funnel's sheet, and the list settings tab | `components/list-sort-and-filters.tsx` | ? | ? | ? |
 | Project: the funnel's sheet | `components/projects/ProjectSortAndFiltersPopover.tsx` | sheet | sheet | sheet |
+| My Tasks: the funnel's sheet | `components/fixed-list-settings-popover.tsx` | sheet | sheet | sheet |
 
 astrid-core decides the rows, their choices and their order (`listFilterOptions`,
-`projectViewFilterOptions`; ADEV-1450), so a choice added there is on a list and on a project with no
-web change. `sort-and-filter-groups.ts` asks it and holds the same rows for before it has loaded.
+`projectViewFilterOptions`; ADEV-1450), so a choice added there is on a list, on My Tasks and on a
+project with no web change. My Tasks has a list's rows without Who, being what is assigned to you
+(ADEV-1560). `sort-and-filter-groups.ts` asks it and holds the same rows for before it has loaded.
 Web adds its words and colours, the people Assignee and Assigned by name, the GitHub field filter
 (lists only), and draws Sort first. A new **filter** also needs somewhere to be saved: a column on
 both saved views and its name in `lib/view-filters.ts`, which Clear all, the funnel's dot and both
 views read (ADEV-1443). `tests/rules/view-filters-parity-adev-1443.test.ts` fails on the re-pin until
 it has them.
 
-My Tasks and the other system lists offer fewer values (`components/fixed-list-settings-popover.tsx`)
-and share the options and the row (`filter-options.tsx`), not this component.
+The other system lists (Today, Not in a List and so on) offer fewer values in the same popover and share the options and the row (`filter-options.tsx`), not this component.
 
 Fill in a cell you have looked at; leave `?` for one you have not, rather than guessing.
 

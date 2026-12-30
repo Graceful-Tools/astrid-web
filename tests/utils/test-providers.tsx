@@ -58,6 +58,7 @@ export const renderWithProviders = (
 import { vi } from 'vitest'
 import type { ComponentProps } from 'react'
 import type { MainContent } from '@/components/TaskManager/MainContent/MainContent'
+import { myTasksView } from '@/lib/my-tasks-preferences'
 import type { Task, TaskList } from '@/types/task'
 
 export type MainContentTestProps = ComponentProps<typeof MainContent>
@@ -91,6 +92,7 @@ export function makeMainContentProps(overrides: Partial<MainContentTestProps> = 
       setPriority: vi.fn(), setAssignee: vi.fn(), setDueDate: vi.fn(), setHiddenStatuses: vi.fn(), setCompleted: vi.fn(), setSortBy: vi.fn(),
       hasActiveFilters: false,
       clearAllFilters: vi.fn(),
+      myTasks: { values: myTasksView({}), onChange: vi.fn() },
     },
     selectedTaskId: '',
     showSettingsPopover: null, setShowSettingsPopover: vi.fn(),
