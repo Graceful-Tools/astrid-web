@@ -124,6 +124,7 @@ model User {
   projectBoardViews            ProjectBoardView[]
   pushSubscriptions            PushSubscription[]
   apnsDeviceTokens             ApnsDeviceToken[]
+  fcmDeviceTokens              FcmDeviceToken[]
   reminderQueue                ReminderQueue[]
   reminderSettings             ReminderSettings?
   webhookConfig                UserWebhookConfig?
@@ -1116,6 +1117,22 @@ model ApnsDeviceToken {
   platform    String   @default("ios")
   /// The app's bundle id, which APNs requires as the apns-topic.
   bundleId    String?
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, token])
+  @@index([userId, isActive])
+}
+
+/// ADEV-1509: an Android device's FCM registration token, one row per (user, token).
+model FcmDeviceToken {
+  id          String   @id @default(cuid())
+  userId      String
+  token       String
+  /// The app that registered it: partner builds have their own package.
+  packageName String?
   isActive    Boolean  @default(true)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

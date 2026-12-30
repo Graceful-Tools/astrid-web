@@ -5,8 +5,8 @@
  * options, drops and quick add are wired here and nowhere else. A board says what it shows
  * (`presentBoardColumns`), whose it is, and what its cards may do.
  *
- * The list's own board and the project's flat board draw with it. The project board with a row per
- * list still assembles `BoardColumn` itself and moves here next.
+ * Every layout draws with it: a list's own board, a project's flat board, and each row of a project's
+ * board with a row per list. No other file mounts `BoardColumn` or `BoardCard` (ADEV-1499).
  */
 import React from "react"
 import { BoardCard } from "@/components/board-card"
@@ -50,6 +50,8 @@ interface BoardColumnsProps {
   bodyTestId?: (column: ProjectBoardColumn) => string
   /** Replaces the fill-the-column body: a project's flat board on a phone is a fixed height. */
   bodyClassName?: string
+  /** Drawn above every column's header: a project's board on a phone names the row's list there. */
+  columnLead?: React.ReactNode
   /** The lists a card names, when core picks them. Absent, the task's own. Drawn only, never saved. */
   chipLists?: (task: Task) => TaskList[]
   cardTestId?: (task: Task) => string
@@ -83,6 +85,7 @@ export function BoardColumns({
   headerTestId,
   bodyTestId,
   bodyClassName,
+  columnLead,
   chipLists,
   cardTestId,
   quickAddTestId,
@@ -108,6 +111,7 @@ export function BoardColumns({
           headerTestId={headerTestId?.(column)}
           bodyTestId={bodyTestId?.(column)}
           bodyClassName={bodyClassName}
+          lead={columnLead}
           isOneColumn={isOneColumn}
           tasks={tasks}
           list={list}
