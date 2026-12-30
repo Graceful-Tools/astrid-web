@@ -10,7 +10,9 @@
 import { describe, it, expect } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { EstimateCard, type EstimateCardData } from '@/components/projects/EstimateCard'
-import { SORT_BY_OPTIONS, MY_TASKS_SORT_BY_OPTIONS, visibleOptions } from '@/components/list-settings/filter-options'
+import { SORT_BY_OPTIONS, visibleOptions } from '@/components/list-settings/filter-options'
+import { fallbackGroups } from '@/components/list-settings/sort-and-filter-groups'
+import { myTasksView } from '@/lib/my-tasks-preferences'
 import { knownLabel, labelReasonLines } from '@/lib/estimate-card'
 import {
   defaultTradeoffPolicy,
@@ -104,7 +106,11 @@ describe('the Policy sort is offered only where a policy is stated (ADEV-281)', 
   })
 
   it('is not one of My Tasks\' orders, which the preferences API would refuse', () => {
-    expect(MY_TASKS_SORT_BY_OPTIONS.map(option => option.value)).not.toContain('policy')
+    const sort = fallbackGroups({ surface: 'myTasks', values: myTasksView({}), namedLists: [], customStates: null, policyStated: false })
+      .find(group => group.field === 'sortBy')
+    const orders = sort?.kind === 'single' ? sort.picks.map(pick => pick.value) : []
+    expect(orders).toContain('auto')
+    expect(orders).not.toContain('policy')
   })
 })
 

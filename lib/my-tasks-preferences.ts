@@ -9,6 +9,7 @@
 
 import { coreDueDateWindow } from '@/lib/date-filter-utils'
 import { coreSortBy } from '@/lib/task-sort'
+import { viewFilterValues, type ViewFilterValues } from '@/lib/view-filters'
 
 export interface MyTasksPreferences {
   filterPriority?: number[]
@@ -19,7 +20,7 @@ export interface MyTasksPreferences {
   manualSortOrder?: string[]
   /**
    * The rest of a list's filters, each holding what the list's field of that name does (ADEV-1556,
-   * astrid-core D81). Stored for the Apple apps, which offer them; web does not apply them yet.
+   * astrid-core D81). Applied by lib/my-tasks-filters.ts.
    */
   filterAssignedBy?: string
   filterHiddenStatuses?: string
@@ -67,4 +68,27 @@ export const MY_TASKS_DEFAULTS: MyTasksPreferences = {
   filterHiddenStatuses: '',
   filterRepeating: 'all',
   filterInLists: 'dont_filter',
+}
+
+/** The preferences as Sort & Filters shows them: a list's values, under a list's names (ADEV-1560). */
+export type MyTasksView = ViewFilterValues & { sortBy: string }
+
+export function myTasksView(preferences: MyTasksPreferences): MyTasksView {
+  const { filterPriority, sortBy } = preferences
+  return {
+    ...viewFilterValues({
+      ...preferences,
+      filterPriority: filterPriority?.length ? String(filterPriority[0]) : null,
+      // Not read: My Tasks is what is assigned to you (astrid-core D25).
+      filterAssignee: null,
+    }),
+    sortBy: sortBy || 'auto',
+  }
+}
+
+/** A change made in Sort & Filters as the preferences save it. */
+export function myTasksPatch(patch: Partial<MyTasksView>): Partial<MyTasksPreferences> {
+  const { filterPriority, filterAssignee: _notOffered, ...rest } = patch
+  if (filterPriority === undefined) return rest
+  return { ...rest, filterPriority: filterPriority === 'all' ? [] : [Number(filterPriority)] }
 }

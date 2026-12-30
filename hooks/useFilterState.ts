@@ -9,6 +9,7 @@ import { matchesStatusFilter, parseHiddenStatuses } from '@/lib/status-filter'
 import { browserCoreRules, browserRowsCore } from '@/lib/core-rules/browser'
 import { isInMyTasksScope, matchesAssigneeFilter, matchesPriorityFilter } from '@/lib/my-tasks-scope'
 import { matchesInListsFilter } from '@/lib/in-lists-filter'
+import { filterMyTasks } from '@/lib/my-tasks-filters'
 import {
   shouldShowCompletedByFilter,
   type CompletionFilterMode,
@@ -368,6 +369,13 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
 
     // THEN: Apply other filters
 
+    // Assigned By, Board State, Repeating and List Membership on My Tasks (ADEV-1560). Outside the
+    // scoping above, which the task manager does itself. A search looks through every task.
+    if (isMyTasks && !isUniversalSearch) {
+      filtered = filterMyTasks(filtered, myTasksPreferences.view, userId)
+      members = filtered
+    }
+
     // "In lists" on a regular list: the same matcher the board uses, so one list and view show
     // the same tasks both ways (ADEV-701). Virtual lists apply it in applyVirtualListFilter.
     if (!isUniversalSearch && !skipListFiltering) {
@@ -457,15 +465,14 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
         saved,
         manualOrder: activeFilters.sortBy === "manual" ? getManualOrder?.(selectedListId) : undefined,
       })
-      const candidates = view?.kind === 'myTasks' ? tasks : members
-      if (view && candidates) {
-        const ids = rows.coreOrderedIds({ runJson: door.runJson, view, candidates, lists: lists ?? [], currentUserId: userId, now: new Date() })
+      if (view && members) {
+        const ids = rows.coreOrderedIds({ runJson: door.runJson, view, candidates: members,lists: lists ?? [], currentUserId: userId, now: new Date() })
         return rows.orderLikeCore(sortedTasks, ids)
       }
     }
 
     return sortedTasks
-  }, [activeFilters, selectedListId, currentList, getManualOrder, saved, policyEstimates])
+  }, [activeFilters, selectedListId, currentList, getManualOrder, saved, policyEstimates, isMyTasks, myTasksPreferences.view])
 
   return {
     // Current filter values
@@ -482,6 +489,9 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     setHiddenStatuses: (value: string[]) => setFilterValue('hiddenStatuses', value),
     setSortBy: (value: FilterState['sortBy']) => setFilterValue('sortBy', value),
     
+    /** My Tasks' own Sort & Filters: its values, and how a change is saved (ADEV-1560). */
+    myTasks: { values: myTasksPreferences.view, onChange: myTasksPreferences.setView },
+
     // Actions
     clearAllFilters,
     applyFiltersToTasks,

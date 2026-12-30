@@ -22,7 +22,7 @@
 
 import type { DueDateWindow } from "@/lib/date-filter-utils"
 import dynamic from "next/dynamic"
-import { FixedListSettingsPopover } from "../../fixed-list-settings-popover"
+import { FixedListSettingsPopover, type MyTasksSortAndFilters } from "../../fixed-list-settings-popover"
 import { ListSortAndFiltersPopover } from "../../list-sort-and-filters-popover"
 
 // Opens only on a tap, so a static import put it in the first load (ADEV-697: the list routes
@@ -57,6 +57,8 @@ interface FilterState {
   setSortBy: (sort: SortBy) => void
   hasActiveFilters: boolean
   clearAllFilters: () => void
+  /** My Tasks' values and how a change to them is saved (ADEV-1560). */
+  myTasks: MyTasksSortAndFilters
 }
 
 export interface ListSettingsHostProps {
@@ -131,6 +133,8 @@ export function ListSettingsHost(props: ListSettingsHostProps) {
         setSortBy={filterState.setSortBy}
         hasActiveFilters={filterState.hasActiveFilters}
         clearAllFilters={filterState.clearAllFilters}
+        myTasks={filterState.myTasks}
+        lists={lists as never}
       />
     )
   }

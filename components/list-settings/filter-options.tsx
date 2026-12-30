@@ -31,7 +31,6 @@ import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { priorityTextClass } from "@/lib/design/priority"
 import { useTranslations } from "@/lib/i18n/client"
-import { MY_TASKS_DUE_DATE_VALUES, MY_TASKS_SORT_VALUES } from "@/lib/my-tasks-preferences"
 import { PROJECT_LIST_SORT } from "@/lib/project-view"
 
 export interface FilterOption {
@@ -203,17 +202,6 @@ export const FILTER_ROWS: Record<string, { testId: string; labelKey: string; opt
   filterRepeating: { testId: "repeating-filter-row", labelKey: "listSettings.filters.repeatingFilter", options: REPEATING_FILTER_OPTIONS },
   filterInLists: { testId: "in-lists-row", labelKey: "listSettings.filters.listFilter", options: IN_LISTS_FILTER_OPTIONS },
 }
-
-/**
- * The subsets My Tasks offers: exactly what its preferences API stores
- * (lib/my-tasks-preferences.ts). The full lists offered "Recently completed",
- * "This calendar week" and "This calendar month" there, which the API
- * rejected, so the choice vanished on reload (AWTD-1324).
- */
-export const MY_TASKS_SORT_BY_OPTIONS: readonly FilterOption[] =
-  SORT_BY_OPTIONS.filter(option => MY_TASKS_SORT_VALUES.includes(option.value))
-export const MY_TASKS_DUE_DATE_FILTER_OPTIONS: readonly FilterOption[] =
-  DUE_DATE_FILTER_OPTIONS.filter(option => MY_TASKS_DUE_DATE_VALUES.includes(option.value))
 
 /**
  * Render a set of options as `<SelectItem>`s.

@@ -36,7 +36,27 @@ vi.mock('@/lib/api-auth-middleware', () => {
 })
 
 const { GET, PATCH } = await import('@/app/api/v1/users/me/my-tasks-preferences/route')
-const options = await import('@/components/list-settings/filter-options')
+const { coreGroups, fallbackGroups } = await import('@/components/list-settings/sort-and-filter-groups')
+const { setProjectViewCore } = await import('@/lib/project-view')
+const { loadCoreRules } = await import('@/lib/core-rules/wasm')
+const { myTasksPatch, myTasksView } = await import('@/lib/my-tasks-preferences')
+
+/** Every value My Tasks' Sort & Filters can save, by field: core's rows, and those drawn before it has loaded. */
+function offeredBy(groupsOf: typeof coreGroups) {
+  const groups = groupsOf({
+    surface: 'myTasks',
+    values: myTasksView({}),
+    namedLists: [{ id: 'l1', name: 'Home' }],
+    customStates: null,
+    policyStated: false,
+  })
+  return Object.fromEntries((groups ?? []).map(group => [
+    group.field,
+    group.kind === 'single' ? group.picks.map(pick => pick.value) : group.multi.toggles.map(toggle => toggle.value ?? ''),
+  ]))
+}
+setProjectViewCore(loadCoreRules()!.runJson)
+const offers = { core: offeredBy(coreGroups), fallback: offeredBy(fallbackGroups) }
 
 const patch = (body: unknown) =>
   PATCH(
@@ -51,20 +71,15 @@ const patch = (body: unknown) =>
 beforeEach(() => vi.clearAllMocks())
 
 describe('My Tasks offers only what the API stores (AWTD-1324)', () => {
-  it('offers some of each, so it cannot pass by offering nothing', () => {
-    expect(options.MY_TASKS_SORT_BY_OPTIONS.length).toBeGreaterThan(3)
-    expect(options.MY_TASKS_DUE_DATE_FILTER_OPTIONS.length).toBeGreaterThan(3)
-  })
-
-  it.each(['sortBy', 'filterDueDate', 'filterCompletion'] as const)('every offered %s is accepted', async field => {
-    const offered = {
-      sortBy: options.MY_TASKS_SORT_BY_OPTIONS,
-      filterDueDate: options.MY_TASKS_DUE_DATE_FILTER_OPTIONS,
-      filterCompletion: options.COMPLETION_FILTER_OPTIONS,
-    }[field]
+  it.each(['core', 'fallback'] as const)('every value the %s rows offer is accepted', async from => {
+    // All eight, so it cannot pass by offering nothing.
+    expect(Object.keys(offers[from])).toHaveLength(8)
     const rejected: string[] = []
-    for (const { value } of offered) {
-      if ((await patch({ [field]: value })).status !== 200) rejected.push(value)
+    for (const [field, values] of Object.entries(offers[from])) {
+      expect(values.length, field).toBeGreaterThan(2)
+      for (const value of values) {
+        if ((await patch(myTasksPatch({ [field]: value }))).status !== 200) rejected.push(`${field}=${value}`)
+      }
     }
     expect(rejected).toEqual([])
   })
@@ -118,7 +133,7 @@ describe('AWTD-1583: windows and orders retired from every client are mapped, ne
   })
 
   it('no longer offers them', () => {
-    const offered = [...options.MY_TASKS_SORT_BY_OPTIONS, ...options.MY_TASKS_DUE_DATE_FILTER_OPTIONS].map((o) => o.value)
+    const offered = Object.values(offers).flatMap(({ sortBy, filterDueDate }) => [...sortBy, ...filterDueDate])
     for (const retired of ['tomorrow', 'this_calendar_week', 'this_calendar_month', 'assignee', 'completed', 'incomplete']) {
       expect(offered).not.toContain(retired)
     }

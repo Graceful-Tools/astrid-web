@@ -33,9 +33,9 @@
     },
     {
       "id": "sort-and-filters",
-      "description": "the sort and filter rows (ADEV-1442); a list's panel and a project's sheet draw them, nothing else does",
+      "description": "the sort and filter rows (ADEV-1442); a list's panel, a project's sheet and My Tasks' sheet (ADEV-1560) draw them, nothing else does",
       "internals": ["components/list-settings/SortAndFilterRows"],
-      "home": ["components/list-settings/SortAndFilterRows.tsx", "components/list-sort-and-filters.tsx", "components/projects/ProjectSortAndFiltersPopover.tsx"],
+      "home": ["components/fixed-list-settings-popover.tsx", "components/list-settings/SortAndFilterRows.tsx","components/list-sort-and-filters.tsx", "components/projects/ProjectSortAndFiltersPopover.tsx"],
       "allowed": []
     }
   ],

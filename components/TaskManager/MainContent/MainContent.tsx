@@ -38,6 +38,7 @@ import { CopyListButton } from "../CopyListButton"
 import { LIST_COLUMN_IPAD_GUTTER } from "../task-pane-position"
 import { ListHeaderControls, ListHeaderSidebarToggle } from "./ListHeaderActions"
 import { listHeaderAccess } from "@/lib/list-header-access"
+import type { ListFilterState } from "./list-filter-state"
 
 interface MainContentProps {
   // Layout and responsive props
@@ -69,27 +70,7 @@ interface MainContentProps {
   isViewingFromFeatured?: boolean
 
   // Filter state
-  newFilterState: {
-    filters: {
-      search: {
-        trim: () => string
-      }
-      priority: any
-      assignee: any
-      dueDate: any
-      completed: any
-      sortBy: any
-    }
-    setPriority: (value: any) => void
-    setAssignee: (value: any) => void
-    setDueDate: (value: any) => void
-    setCompleted: (value: any) => void
-    setSortBy: (value: any) => void
-    hasActiveFilters: boolean
-    /** A filter is on; the sort is not one. */
-    isFiltered?: boolean
-    clearAllFilters: () => void
-  }
+  newFilterState: ListFilterState
 
   // Search
   isSearchActive?: boolean

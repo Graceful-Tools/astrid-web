@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react'
 import { buildTask, buildTaskList } from '../fixtures/domain'
 import { vi, describe, it, expect, beforeEach , type Mock } from 'vitest'
 import { TaskManagerView } from '@/components/TaskManagerView'
+import { myTasksView } from '@/lib/my-tasks-preferences'
 import type { Task, TaskList } from '@/types/task'
 
 // Mock Next.js router
@@ -130,6 +131,7 @@ describe('TaskManagerView - Settings Button Behavior', () => {
       setHiddenStatuses: vi.fn(),
       setSortBy: vi.fn(),
       clearAllFilters: vi.fn(),
+      myTasks: { values: myTasksView({}), onChange: vi.fn() },
       applyFiltersToTasks: vi.fn((tasks: Task[]) => tasks),
       isMyTasks: false,
     },
