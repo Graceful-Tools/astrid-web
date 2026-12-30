@@ -910,7 +910,7 @@ own team (AWTD-1280):
    skip them and nothing needs deleting (ADEV-103). Delete them anyway if you prefer a
    tidy Actions tab: `agent-run.yml`, `agent-ship.yml`, `azure-smoke.yml`,
    `copilot-setup-steps.yml`, `credential-expiry.yml`, `fixall.yml`, `fixstuff.yml`, `fleet-heartbeat.yml`, `image-tag-published.yml`,
-   `native-copilot-bridge.yml`, `publish-astrid-sdk.yml` and
+   `landing-watch.yml`, `native-copilot-bridge.yml`, `publish-astrid-sdk.yml` and
    `publish-openclaw-astrid-channel.yml`. To run Astrid's loop on your own boards
    instead, change the owner in those gates and set the repository variable
    `ASTRID_API_URL` to your origin, plus `FIXALL_CLAIM_BOARD_IDS` on the deployment.

@@ -47,6 +47,23 @@ export function repeatedFailure(runs: readonly WorkflowRun[], now: Date): Workfl
   return last.length === FAILURES_IN_A_ROW && last.every(failed) ? last[0] : null
 }
 
+/**
+ * `repeatedFailure`, believed only after a second look. GitHub sometimes returns a run list with
+ * the newest runs missing (ADEV-1505), which makes an old, recovered failure look current. So a
+ * failure is read again after `wait` and judged on the runs of both reads together.
+ */
+export async function confirmedFailure(
+  read: () => Promise<WorkflowRun[]>,
+  wait: () => Promise<void>,
+  now: Date,
+): Promise<WorkflowRun | null> {
+  const first = await read()
+  if (!repeatedFailure(first, now)) return null
+  await wait()
+  const both = new Map([...first, ...(await read())].map(run => [run.id, run]))
+  return repeatedFailure([...both.values()], now)
+}
+
 /** An agent PR the ship bot could land right now: green, mergeable, handed off, held by nobody. */
 export type LandablePr = { number: number; url: string; identifier: string | null; landableSince: Date }
 

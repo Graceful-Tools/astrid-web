@@ -30,6 +30,7 @@ const OWNER_ONLY = [
   'fixstuff.yml',
   'fleet-heartbeat.yml',
   'image-tag-published.yml',
+  'landing-watch.yml',
   'native-copilot-bridge.yml',
   'publish-astrid-sdk.yml',
   'publish-openclaw-astrid-channel.yml',
