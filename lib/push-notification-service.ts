@@ -10,6 +10,7 @@ import { createLogger } from '@/lib/logger'
 import { getUserNotificationTranslator, type NotificationTranslator } from '@/lib/i18n/user-locale'
 import type { Locale } from '@/lib/i18n/config'
 import { apnsConfigFromEnv, sendApns } from '@/lib/apns'
+import { fcmConfigFromEnv, sendFcm } from '@/lib/fcm'
 
 const log = createLogger('push-notification-service')
 
@@ -96,10 +97,12 @@ export class PushNotificationService {
         },
       })
 
-      // Apple devices (ADEV-798) get the same push; never fails the web-push path.
-      await this.deliverToApple(userId, payload).catch(err =>
-        log.error({ err }, 'APNs delivery failed')
-      )
+      // Apple (ADEV-798) and Android (ADEV-1509) devices get the same push; neither
+      // ever fails the web-push path.
+      await Promise.all([
+        this.deliverToApple(userId, payload).catch(err => log.error({ err }, 'APNs delivery failed')),
+        this.deliverToAndroid(userId, payload).catch(err => log.error({ err }, 'FCM delivery failed')),
+      ])
 
       if (subscriptions.length === 0) {
         log.info(`No active push subscriptions found for user ${userId}`)
@@ -130,6 +133,24 @@ export class PushNotificationService {
           }
         } catch (err) {
           log.error({ err }, `Failed to send APNs push to device ${device.id}`)
+        }
+      })
+    )
+  }
+
+  private async deliverToAndroid(userId: string, payload: PushNotificationPayload): Promise<void> {
+    const config = fcmConfigFromEnv()
+    if (!config) return
+    const devices = await this.prisma.fcmDeviceToken.findMany({ where: { userId, isActive: true } })
+    await Promise.allSettled(
+      devices.map(async device => {
+        try {
+          const result = await sendFcm(config, device, payload)
+          if (!result.ok && result.invalidToken) {
+            await this.prisma.fcmDeviceToken.update({ where: { id: device.id }, data: { isActive: false } })
+          }
+        } catch (err) {
+          log.error({ err }, `Failed to send FCM push to device ${device.id}`)
         }
       })
     )

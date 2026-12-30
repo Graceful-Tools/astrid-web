@@ -151,6 +151,7 @@ export const ENV_VARS: EnvVar[] = [
   { name: 'APNS_KEY_ID', scope: 'optional', description: 'ADEV-798: the 10-character Key ID of the APNs key.' },
   { name: 'APNS_TEAM_ID', scope: 'optional', description: 'ADEV-798: the Apple Developer Team ID.' },
   { name: 'APNS_BUNDLE_ID', scope: 'optional', description: 'ADEV-798: default apns-topic, the iOS app bundle id (a token may carry its own).' },
+  { name: 'FCM_SERVICE_ACCOUNT_JSON', scope: 'optional', description: 'ADEV-1509: Android push (FCM) credential, the full contents of a Firebase service-account key file. Without it Android push is disabled.' },
   { name: 'VAPID_PUBLIC_KEY', scope: 'optional', description: 'Web push. Without the pair, push notifications are disabled.' },
   { name: 'VAPID_PRIVATE_KEY', scope: 'optional', description: 'Web push private key.' },
   { name: 'NEXT_PUBLIC_VAPID_PUBLIC_KEY', scope: 'optional', description: 'Web push public key, needed in the browser to subscribe.' },
