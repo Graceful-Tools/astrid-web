@@ -97,8 +97,11 @@ for (const surface of SURFACES) {
         await expect(member.getByTestId('project-board')).toBeVisible()
         await showView(member, isBoard(surface) ? 'board' : 'list')
       } else {
-        await openShared(member, s)
-        if (!isBoard(surface)) await expect(row(member, s.taskTitle)).toHaveCount(1)
+        // A list in a project may open on its board, so the view is picked either way.
+        await gotoWithRetry(member, `/lists/${s.listId}`)
+        await expect(member.getByTestId('header-view-rotator').first()).toBeVisible()
+        await showView(member, isBoard(surface) ? 'board' : 'list')
+        await expect(wholeBoard(member, s)).toHaveCount(isBoard(surface) ? 1 : 0)
       }
       const title = `Member ${surface} ${Date.now()}`
       const field = isBoard(surface) ? columnAddField(member, s, 'doing') : listAddField(member)
