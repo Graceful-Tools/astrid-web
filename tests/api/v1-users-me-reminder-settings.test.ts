@@ -14,7 +14,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
-  prisma: { reminderSettings: { findUnique: vi.fn(), create: vi.fn(), upsert: vi.fn() } },
+  prisma: { reminderSettings: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), createMany: vi.fn(), upsert: vi.fn() } },
 }))
 
 vi.mock('@/lib/api-auth-middleware', () => {
@@ -64,13 +64,12 @@ describe('GET /api/v1/users/me/reminder-settings (task 641a7615)', () => {
     // Legacy behaviour: the GET creates the row. Clients depend on always
     // receiving a complete object rather than null on first read.
     mockPrisma.reminderSettings.findUnique.mockResolvedValue(null as never)
-    mockPrisma.reminderSettings.create.mockResolvedValue({ userId: 'u1', defaultReminderTime: 60 } as never)
+    mockPrisma.reminderSettings.findUniqueOrThrow.mockResolvedValue({ userId: 'u1', defaultReminderTime: 60 } as never)
 
     const body = await (await GET(req('GET'))).json()
 
-    expect(mockPrisma.reminderSettings.create).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ userId: 'u1' }) }),
-    )
+    // Two tabs asking first at once must both be answered (ADEV-1574).
+    expect(mockPrisma.reminderSettings.createMany).toHaveBeenCalledWith({ data: [{ userId: 'u1' }], skipDuplicates: true })
     expect(body.defaultReminderTime).toBe(60)
   })
 

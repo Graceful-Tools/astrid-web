@@ -18,6 +18,7 @@ import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-event
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { digestScheduleReset } from '@/lib/digest-schedule'
 import { normalizeLocale } from '@/lib/i18n/user-locale'
+import { getOrCreateReminderSettings } from '@/lib/reminder-settings'
 
 const DEFAULT_REMINDER_SETTINGS = {
   enablePushReminders: false,
@@ -156,13 +157,17 @@ export const PUT = withAuth(
       }
     }
 
-    // Upsert reminder settings
-    await prisma.reminderSettings.upsert({
-      where: { userId: auth.userId },
-      create: { userId: auth.userId, ...updateData },
-      // A digest time / zone / switch change reschedules the digests (AWTD-1454).
-      update: { ...updateData, ...digestScheduleReset(updateData) },
-    })
+    if (Object.keys(updateData).length === 0) {
+      // A page load reporting only its language. An upsert with nothing to update is not atomic (ADEV-1574).
+      await getOrCreateReminderSettings(auth.userId)
+    } else {
+      await prisma.reminderSettings.upsert({
+        where: { userId: auth.userId },
+        create: { userId: auth.userId, ...updateData },
+        // A digest time / zone / switch change reschedules the digests (AWTD-1454).
+        update: { ...updateData, ...digestScheduleReset(updateData) },
+      })
+    }
 
     if (locale !== undefined) {
       await prisma.user.update({ where: { id: auth.userId }, data: { locale } })

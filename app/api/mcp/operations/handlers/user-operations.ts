@@ -5,31 +5,12 @@
 import { prisma } from "@/lib/prisma"
 import { resolveMCPActor } from "./shared"
 import { digestScheduleReset } from '@/lib/digest-schedule'
+import { getOrCreateReminderSettings } from '@/lib/reminder-settings'
 
 export async function getUserSettings(accessToken: string, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId)
 
-  // Get or create reminder settings for user
-  let reminderSettings = await prisma.reminderSettings.findUnique({
-    where: { userId: mcpToken.userId }
-  })
-
-  if (!reminderSettings) {
-    // Create default settings if none exist
-    reminderSettings = await prisma.reminderSettings.create({
-      data: {
-        userId: mcpToken.userId,
-        enablePushReminders: true,
-        enableEmailReminders: true,
-        defaultReminderTime: 60, // 1 hour before
-        enableDailyDigest: true,
-        dailyDigestTime: "09:00",
-        dailyDigestTimezone: "UTC",
-        enableCalendarSync: false,
-        calendarSyncType: "all",
-      }
-    })
-  }
+  const reminderSettings = await getOrCreateReminderSettings(mcpToken.userId)
 
   return {
     success: true,
