@@ -10,7 +10,8 @@ import { Writable } from 'node:stream'
 
 import type { AstridClient } from './client.js'
 import { isKeyRefused, runChat } from './chat.js'
-import { claudeChat, type StartClaude } from './chat-claude.js'
+import { claudeChat, type StartClaude, type StartProgram } from './chat-claude.js'
+import { codexChat } from './chat-codex.js'
 import { copilotChat, type LoadCopilot } from './chat-copilot.js'
 import { CHAT_HARNESSES, isChatHarness, isModelName, type ChatHarness, type ChatHarnessName, type ChatPermissions } from './chat-harness.js'
 import { ChatService, type Exec } from './chat-service.js'
@@ -29,6 +30,7 @@ export interface ChatCommandIO {
   ask?: Ask
   startClaude?: StartClaude
   loadCopilot?: LoadCopilot
+  startCodex?: StartProgram
   exec?: Exec
   platform?: NodeJS.Platform
   signal?: AbortSignal
@@ -78,6 +80,7 @@ function harnessNamed(name: ChatHarnessName, store: ChatStore, io: ChatCommandIO
   const adapters: Record<ChatHarnessName, () => ChatHarness> = {
     claude: () => claudeChat({ store, env: io.env, start: io.startClaude }),
     copilot: () => copilotChat({ store, env: io.env, load: io.loadCopilot }),
+    codex: () => codexChat({ store, env: io.env, start: io.startCodex }),
   }
   return adapters[name]()
 }

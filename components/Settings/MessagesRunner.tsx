@@ -23,14 +23,15 @@ import { useTranslations } from '@/lib/i18n/client'
 import { CHAT_HARNESSES, DEFAULT_CHAT_HARNESS, type ChatHarnessName } from '@/packages/astrid-sdk/src/chat-harness'
 import type { ChatComputerStatus } from '@/types/chat'
 
-// 1.5 can answer with Copilot too, and the reply names the agent; a plain @1 could run an older copy already on the computer.
-const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1.5 astrid-agent chat --install'
+// 1.6 can answer with Codex too; a plain @1 could run an older copy already on the computer.
+const CHAT_COMMAND = 'npx --yes --package=@gracefultools/astrid-sdk@1.6 astrid-agent chat --install'
 const OPTIONS: readonly Ownership[] = ['self', 'astrid']
 
 /** The program to install, and whose plan pays for it. An agent added to the SDK's list needs its names here. */
 const AGENTS: Record<ChatHarnessName, { program: string; plan: string }> = {
   claude: { program: 'Claude Code', plan: 'Claude' },
   copilot: { program: 'GitHub Copilot', plan: 'GitHub Copilot' },
+  codex: { program: 'Codex', plan: 'ChatGPT' },
 }
 
 export function MessagesRunner({ children }: { children: ReactNode }) {

@@ -27,20 +27,23 @@ import {
 import { CHAT_PACKAGE } from './chat-service.js'
 import type { ChatStore } from './chat-store.js'
 
-export interface ClaudeExit {
+export interface ProgramExit {
   code: number | null
   stdout: string
   stderr: string
-  /** There is no `claude` command on this computer. */
+  /** There is no such command on this computer. */
   notFound?: boolean
 }
 
-export interface ClaudeProcess {
-  finished: Promise<ClaudeExit>
+export interface ProgramRun {
+  finished: Promise<ProgramExit>
   kill: () => void
 }
 
-export type StartClaude = (args: string[], options: { cwd: string; env: Env; input: string }) => ClaudeProcess
+export interface ProgramOptions { cwd: string; env: Env; input: string }
+export type StartProgram = (args: string[], options: ProgramOptions) => ProgramRun
+export type ClaudeExit = ProgramExit
+export type StartClaude = StartProgram
 
 /** Claude Code's own name for the newest Opus, so a new version needs no change here (ADEV-1365). */
 export const DEFAULT_MODEL = 'opus'
@@ -96,25 +99,27 @@ function programBehind(shim: string): string | null {
 }
 
 /**
- * How to start Claude Code without a shell, or null when it is not on PATH. Windows needs help
+ * How to start an agent's program without a shell, or null when it is not on PATH. Windows needs help
  * (ADEV-1308): npm installs a `claude.cmd`, which only a shell can run, and a bare `claude` would
  * be looked for in the working folder first, which other people's files may be in.
  */
-export function claudeCommand(env: Env, platform: NodeJS.Platform = process.platform): string[] | null {
-  if (platform !== 'win32') return ['claude']
+export function programCommand(name: 'claude' | 'codex', env: Env, platform: NodeJS.Platform = process.platform): string[] | null {
+  if (platform !== 'win32') return [name]
   for (const entry of envPath(env).split(';')) {
     const dir = entry.trim().replace(/^"|"$/g, '')
     if (!isAbsolute(dir)) continue
-    const program = join(dir, 'claude.exe')
+    const program = join(dir, `${name}.exe`)
     if (existsSync(program)) return [program]
-    const behind = programBehind(join(dir, 'claude.cmd'))
+    const behind = programBehind(join(dir, `${name}.cmd`))
     if (behind) return /\.exe$/i.test(behind) ? [behind] : [process.execPath, behind]
   }
   return null
 }
 
-export const startClaude: StartClaude = (args, { cwd, env, input }) => {
-  const command = claudeCommand(env)
+export const claudeCommand = (env: Env, platform?: NodeJS.Platform) => programCommand('claude', env, platform)
+
+export function startProgram(name: 'claude' | 'codex', args: string[], { cwd, env, input }: ProgramOptions): ProgramRun {
+  const command = programCommand(name, env)
   if (!command) return { finished: Promise.resolve({ code: null, stdout: '', stderr: '', notFound: true }), kill: () => undefined }
   const child = spawn(command[0], [...command.slice(1), ...args], { cwd, env: env as NodeJS.ProcessEnv, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
   let stdout = ''
@@ -138,6 +143,8 @@ export const startClaude: StartClaude = (args, { cwd, env, input }) => {
     },
   }
 }
+
+export const startClaude: StartClaude = (args, options) => startProgram('claude', args, options)
 
 interface ResultMessage {
   type?: string

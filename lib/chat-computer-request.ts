@@ -5,8 +5,8 @@ import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 /** The agents a person's own computer answers for, when they chose "I run it" for Messages. */
 export const OWN_COMPUTER_MAILBOXES: readonly string[] = [AGENT_MAILBOXES.astrid, AGENT_MAILBOXES.claude]
 
-/** The programs `astrid-agent chat` can answer with, by the mailbox whose name the reply carries (ADEV-1391). */
-export const COMPUTER_HARNESSES = [AGENT_MAILBOXES.claude, AGENT_MAILBOXES.copilot] as const
+/** The programs `astrid-agent chat` can answer with, by the mailbox whose name the reply carries (ADEV-1391, ADEV-1393). */
+export const COMPUTER_HARNESSES = [AGENT_MAILBOXES.claude, AGENT_MAILBOXES.copilot, AGENT_MAILBOXES.codex] as const
 export type ComputerHarness = (typeof COMPUTER_HARNESSES)[number]
 
 const COMPUTER_ID = /^[A-Za-z0-9._:-]{1,128}$/
