@@ -13,15 +13,14 @@ import { SettingsModalShell } from "./list-settings/SettingsModalShell"
 import {
   COMPLETION_FILTER_OPTIONS,
   DUE_DATE_FILTER_OPTIONS,
-  MY_TASKS_DUE_DATE_FILTER_OPTIONS,
-  MY_TASKS_SORT_BY_OPTIONS,
   FILTER_TRIGGER_CLASS,
   FilterSelectItems,
   PRIORITY_FILTER_OPTIONS,
   SORT_BY_OPTIONS,
   visibleOptions,
 } from "./list-settings/filter-options"
-import type { User } from "../types/task"
+import { SortAndFilterRows, type SortAndFilterValues } from "./list-settings/SortAndFilterRows"
+import type { TaskList, User } from "../types/task"
 
 interface FixedListSettingsPopoverProps {
   listId: string
@@ -44,6 +43,15 @@ interface FixedListSettingsPopoverProps {
   setSortBy: (sort: "auto" | "priority" | "when" | "completedAt" | "manual" | "createdAt" | "policy") => void
   hasActiveFilters: boolean
   clearAllFilters: () => void
+  myTasks: MyTasksSortAndFilters
+  /** The lists My Tasks' List Membership names. */
+  lists: TaskList[]
+}
+
+/** My Tasks keeps its view in the account's preferences, under a list's names (ADEV-1560). */
+export interface MyTasksSortAndFilters {
+  values: SortAndFilterValues
+  onChange: (patch: Partial<SortAndFilterValues>) => void
 }
 
 export function FixedListSettingsPopover({
@@ -66,7 +74,9 @@ export function FixedListSettingsPopover({
   sortBy = "auto",
   setSortBy = () => {},
   hasActiveFilters = false,
-  clearAllFilters = () => {}
+  clearAllFilters = () => {},
+  myTasks,
+  lists,
 }: FixedListSettingsPopoverProps) {
   const { t } = useTranslations()
 
@@ -111,12 +121,8 @@ export function FixedListSettingsPopover({
   }
 
   const defaults = getFixedListSpecificDefaults()
-  // My Tasks' choices are stored by its preferences API, which accepts fewer
-  // values than a list does (AWTD-1324).
-  const isMyTasks = listId === "my-tasks"
   // A system list has no project, so no trade-off policy and no Policy sort (ADEV-281).
-  const sortOptions = isMyTasks ? MY_TASKS_SORT_BY_OPTIONS : visibleOptions(SORT_BY_OPTIONS, false)
-  const dueDateOptions = isMyTasks ? MY_TASKS_DUE_DATE_FILTER_OPTIONS : DUE_DATE_FILTER_OPTIONS
+  const sortOptions = visibleOptions(SORT_BY_OPTIONS, false)
 
   return (
     <SettingsModalShell
@@ -131,6 +137,19 @@ export function FixedListSettingsPopover({
       subtitle={<p className="theme-text-muted text-sm mt-2">{defaults.description}</p>}
       variant="sheet"
     >
+      {listId === "my-tasks" ? (
+        <div className="p-4 pb-8 md:pb-4 space-y-4">
+          <SortAndFilterRows
+            surface="myTasks"
+            values={myTasks.values}
+            onChange={myTasks.onChange}
+            currentUser={currentUser}
+            members={availableUsers}
+            namedLists={lists.filter(list => !list.virtualListType && list.listType !== "status")}
+            onClear={hasActiveFilters ? clearAllFilters : undefined}
+          />
+        </div>
+      ) : (
       <div className="p-4 pb-8 md:pb-4 space-y-4">
           {/* Fixed Due Date Display (for Today view) */}
           {defaults.fixedDueDate && (
@@ -195,38 +214,36 @@ export function FixedListSettingsPopover({
             </Select>
           </div>
 
-          {/* Filter by Assignee (hide for my-tasks) */}
-          {listId !== "my-tasks" && (
-            <div className="flex items-start justify-between mb-3">
-              <Label className="text-sm theme-text-secondary mt-2">{t('listSettings.assigneeFilter')}</Label>
-              <div className="space-y-1 max-h-24 overflow-y-auto">
-                {availableUsers.map((user) => (
-                  <div key={user.id} className="flex items-center space-x-2">
-                    <Checkbox
-                      id={`assignee-${user.id}`}
-                      checked={filterAssignee.includes(user.id)}
-                      onCheckedChange={(checked) => {
-                        if (checked) {
-                          setFilterAssignee([...filterAssignee, user.id])
-                        } else {
-                          setFilterAssignee(filterAssignee.filter(a => a !== user.id))
-                        }
-                      }}
-                    />
-                    <label htmlFor={`assignee-${user.id}`} className="text-xs flex items-center space-x-1">
-                      <Avatar className="w-3 h-3">
-                        <AvatarImage src={user.image || undefined} />
-                        <AvatarFallback className="text-xs">
-                          {user.name?.charAt(0) || user.email?.charAt(0)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <span>{user.name || user.email}</span>
-                    </label>
-                  </div>
-                ))}
-              </div>
+          {/* Filter by Assignee */}
+          <div className="flex items-start justify-between mb-3">
+            <Label className="text-sm theme-text-secondary mt-2">{t('listSettings.assigneeFilter')}</Label>
+            <div className="space-y-1 max-h-24 overflow-y-auto">
+              {availableUsers.map((user) => (
+                <div key={user.id} className="flex items-center space-x-2">
+                  <Checkbox
+                    id={`assignee-${user.id}`}
+                    checked={filterAssignee.includes(user.id)}
+                    onCheckedChange={(checked) => {
+                      if (checked) {
+                        setFilterAssignee([...filterAssignee, user.id])
+                      } else {
+                        setFilterAssignee(filterAssignee.filter(a => a !== user.id))
+                      }
+                    }}
+                  />
+                  <label htmlFor={`assignee-${user.id}`} className="text-xs flex items-center space-x-1">
+                    <Avatar className="w-3 h-3">
+                      <AvatarImage src={user.image || undefined} />
+                      <AvatarFallback className="text-xs">
+                        {user.name?.charAt(0) || user.email?.charAt(0)}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span>{user.name || user.email}</span>
+                  </label>
+                </div>
+              ))}
             </div>
-          )}
+          </div>
 
           {/* Due Date Filter (only show if not Today view) */}
           {!defaults.fixedDueDate && (
@@ -237,7 +254,7 @@ export function FixedListSettingsPopover({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent className="z-above-modal">
-                  <FilterSelectItems options={dueDateOptions} />
+                  <FilterSelectItems options={DUE_DATE_FILTER_OPTIONS} />
                 </SelectContent>
               </Select>
             </div>
@@ -258,6 +275,7 @@ export function FixedListSettingsPopover({
             </div>
           )}
       </div>
+      )}
     </SettingsModalShell>
   )
 }

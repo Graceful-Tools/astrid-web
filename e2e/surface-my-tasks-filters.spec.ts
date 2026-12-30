@@ -1,0 +1,70 @@
+/** My Tasks' Sort & Filters offers a list's filters and applies them, on a desktop, an iPad and a phone (ADEV-1560). */
+import path from 'node:path'
+import { test as base, expect, type APIRequestContext } from '@playwright/test'
+import { gotoWithRetry } from './utils/test-helpers'
+import { funnel } from './utils/surface-fixtures'
+import { freshList, row, seedTask } from './utils/v1-seed'
+
+const PREFERENCES = '/api/v1/users/me/my-tasks-preferences'
+const NO_FILTER = {
+  filterPriority: [], filterDueDate: 'all', filterCompletion: 'default', sortBy: 'auto',
+  filterAssignedBy: 'all', filterHiddenStatuses: '', filterRepeating: 'all', filterInLists: 'dont_filter',
+}
+
+// The view belongs to the account, so each device signs in as its own and none narrows another's.
+const SEATS: Record<string, string> = { 'surface-matrix-ipad': 'viewer.json', 'surface-matrix-phone': 'project-member.json' }
+const test = base.extend({
+   
+  storageState: async ({}, provide, testInfo) => provide(path.resolve('.auth', SEATS[testInfo.project.name] ?? 'outsider.json')),
+})
+
+const save = async (request: APIRequestContext, data: Record<string, unknown>) => {
+  const response = await request.patch(PREFERENCES, { data })
+  expect(response.ok(), await response.text()).toBeTruthy()
+}
+
+test.beforeEach(({ request }) => save(request, NO_FILTER))
+test.afterEach(({ request }) => save(request, NO_FILTER))
+
+test("My Tasks offers a list's filters, narrows by one, and is still narrowed after a reload", async ({ page, request }, testInfo) => {
+  const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), animations: 'disabled' })
+  const { user } = (await (await request.get('/api/auth/session')).json()) as { user: { id: string } }
+  const list = await freshList(request, 'Home')
+  const daily = await seedTask(request, [list.id], `Water plants ${Date.now()}`, { assigneeId: user.id, repeating: 'daily' })
+  const once = await seedTask(request, [list.id], `Buy milk ${Date.now()}`, { assigneeId: user.id })
+
+  await gotoWithRetry(page, '/')
+  await expect(row(page, once.title)).toBeVisible()
+  const iconColour = () => funnel(page).locator('svg').first().evaluate(icon => getComputedStyle(icon).color)
+  const colourWithNone = await iconColour()
+
+  await funnel(page).click()
+  const sheet = page.getByTestId('settings-modal-card')
+  const ids = ['sort-by', 'show-tasks', 'due-date-filter', 'priority-filter', 'assigned-by-filter', 'status-filter', 'repeating-filter', 'in-lists']
+  for (const id of ids) {
+    const line = sheet.getByTestId(`${id}-row`)
+    await line.scrollIntoViewIfNeeded()
+    await expect(line).toBeInViewport({ ratio: 1 })
+  }
+  await expect(sheet.getByTestId('assignee-filter-row')).toHaveCount(0)
+  await shot('my-tasks-sheet-end')
+  await sheet.getByTestId('sort-by-row').scrollIntoViewIfNeeded()
+  await shot('my-tasks-sheet')
+
+  const saved = page.waitForResponse(response => response.url().includes('my-tasks-preferences') && response.request().method() === 'PATCH')
+  await sheet.getByTestId('repeating-filter-row').getByRole('combobox').click()
+  await page.getByRole('option', { name: 'Daily', exact: true }).click()
+  expect((await saved).ok()).toBe(true)
+  await expect(page.getByRole('listbox')).toHaveCount(0)
+  await shot('my-tasks-sheet-filtered')
+  await page.keyboard.press('Escape')
+
+  await expect(row(page, once.title)).toHaveCount(0)
+  await expect(row(page, daily.title)).toBeVisible()
+  await page.reload()
+  await expect(row(page, daily.title)).toBeVisible()
+  await expect(row(page, once.title)).toHaveCount(0)
+  await expect(sheet).toHaveCount(0)
+  expect(await iconColour()).toBe(colourWithNone)
+  await shot('my-tasks-filtered')
+})

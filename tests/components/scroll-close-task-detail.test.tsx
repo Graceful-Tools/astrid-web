@@ -9,6 +9,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { buildTask, buildTaskList } from '../fixtures/domain'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { MainContent } from '@/components/TaskManager/MainContent/MainContent'
+import { myTasksView } from '@/lib/my-tasks-preferences'
 import type { Task, TaskList, User } from '@/types/task'
 
 describe('Scroll-to-close task detail behavior', () => {
@@ -91,7 +92,8 @@ describe('Scroll-to-close task detail behavior', () => {
       setCompleted: vi.fn(),
       setSortBy: vi.fn(),
       hasActiveFilters: false,
-      clearAllFilters: vi.fn()
+      clearAllFilters: vi.fn(),
+      myTasks: { values: myTasksView({}), onChange: vi.fn() }
     },
     selectedTaskId: 'task-1',
     showSettingsPopover: null,

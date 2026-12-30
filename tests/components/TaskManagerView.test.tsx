@@ -3,6 +3,7 @@ import type { Task } from '@/types/task'
 import { buildTask } from '../fixtures/domain'
 import { vi, describe, it, expect, beforeEach } from 'vitest'
 import { TaskManagerView } from '@/components/TaskManagerView'
+import { myTasksView } from '@/lib/my-tasks-preferences'
 
 // Mock Next.js router
 vi.mock('next/navigation', () => ({
@@ -87,6 +88,7 @@ describe('TaskManagerView', () => {
       setHiddenStatuses: vi.fn(),
       setSortBy: vi.fn(),
       clearAllFilters: vi.fn(),
+      myTasks: { values: myTasksView({}), onChange: vi.fn() },
       applyFiltersToTasks: vi.fn((tasks: Task[]) => tasks),
       isMyTasks: false,
     },

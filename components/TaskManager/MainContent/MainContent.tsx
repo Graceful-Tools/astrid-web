@@ -38,6 +38,7 @@ import { CopyListButton } from "../CopyListButton"
 import { LIST_COLUMN_IPAD_GUTTER } from "../task-pane-position"
 import { ListHeaderControls, ListHeaderSidebarToggle } from "./ListHeaderActions"
 import { listHeaderAccess } from "@/lib/list-header-access"
+import type { MyTasksSortAndFilters } from "../../fixed-list-settings-popover"
 
 interface MainContentProps {
   // Layout and responsive props
@@ -89,6 +90,7 @@ interface MainContentProps {
     /** A filter is on; the sort is not one. */
     isFiltered?: boolean
     clearAllFilters: () => void
+    myTasks: MyTasksSortAndFilters
   }
 
   // Search

@@ -27,6 +27,7 @@ vi.mock('@/hooks/useMyTasksPreferences', () => ({
       dueDate: 'all',
       sortBy: 'auto',
     },
+    view: { filterAssignedBy: 'all', filterHiddenStatuses: '', filterRepeating: 'all', filterInLists: 'dont_filter' },
     hasActiveFilters: false,
     setters: {},
     clearAllFilters: vi.fn(),
