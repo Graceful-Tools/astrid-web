@@ -31,6 +31,19 @@ export function googleAllowedAudiences(
   return [IOS_GOOGLE_CLIENT_ID, ...(webClientId ? [webClientId] : [])]
 }
 
+/**
+ * The web client id a native app asks Google for a token with (Android's
+ * serverClientId), or undefined when verifyGoogleIdentity would refuse that
+ * token. Public: every Google sign-in URL carries it. (ADEV-1516)
+ */
+export function publishedGoogleClientId(
+  webClientId: string | undefined = process.env.GOOGLE_CLIENT_ID,
+  allowedAudiences: string[] = googleAllowedAudiences()
+): string | undefined {
+  const id = webClientId?.trim()
+  return id && allowedAudiences.includes(id) ? id : undefined
+}
+
 export function isGoogleEmailVerified(claim: string | boolean | undefined): boolean {
   return claim === true || claim === 'true'
 }
