@@ -48,12 +48,14 @@ export function emptySystemListFor(selectedListId: string | null | undefined): E
     : undefined
 }
 
+/** The lines that stay for somebody who may not add a task: they ask for none. */
+const ASKS_FOR_NO_TASK = ['empty.filtered', 'empty.featured', 'empty.my_tasks', 'empty.not_in_list', 'empty.no_lists']
+
 /** The fail-safe: what core answers, kept here for when it cannot be asked. */
 export function emptyStateFallback(input: EmptyStateInput): EmptyStateAnswer {
   const { system, listName, memberCount = 0, listCount = 0 } = input
   const project = input.surface === 'project'
-  const named = listName && !input.filtered && !system && !project && !input.featured && !input.public && memberCount < 1
-  const messageKey = input.filtered ? 'empty.filtered'
+  const usual = input.filtered ? 'empty.filtered'
     : input.featured ? 'empty.featured'
     : system ? `empty.${system.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)}`
     : project ? (listCount ? 'empty.project' : 'empty.no_lists')
@@ -61,11 +63,14 @@ export function emptyStateFallback(input: EmptyStateInput): EmptyStateAnswer {
     : memberCount > 1 ? 'empty.shared'
     : memberCount ? 'empty.personal'
     : listName ? 'empty.default' : 'empty.default_no_name'
+  const canAdd = input.canAdd ?? true
+  // Nobody who may not add a task is asked for one (ADEV-1534).
+  const messageKey = canAdd || ASKS_FOR_NO_TASK.includes(usual) ? usual : 'empty.read_only'
   return {
     messageKey,
-    ...(named ? { listName } : {}),
+    ...(messageKey === 'empty.default' ? { listName } : {}),
     art: 'astrid',
-    showAddPrompt: (input.canAdd ?? true) && !input.featured && !(project && !listCount),
+    showAddPrompt: canAdd &&!input.featured && !(project && !listCount),
   }
 }
 

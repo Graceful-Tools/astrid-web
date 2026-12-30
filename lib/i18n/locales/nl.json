@@ -878,6 +878,7 @@
   },
   "emptyState": {
     "filtered": "Geen overeenkomende taken! Pas je filters of zoekopdracht aan.",
+    "readOnly": "Hier zijn nog geen taken! Zodra iemand er een toevoegt, verschijnt die hier.",
     "loadFailed": "Ik kon je taken niet laden. Controleer je verbinding en probeer het opnieuw.",
     "featured": "Deze lijst is momenteel leeg! Kopieer hem om hem je eigen te maken en begin met taken toevoegen.",
     "today": "Niets gepland voor vandaag! Geniet van de vrije tijd of voeg iets nieuws toe.",

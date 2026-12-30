@@ -702,7 +702,7 @@ export function MainContent({
               <LazyListEmptyState
                 selectedListId={selectedListId}
                 lists={lists} tasks={allTasks} currentUserId={effectiveSession?.user?.id}
-                isViewingFromFeatured={isViewingFromFeatured}
+                openList={listMetadata} isViewingFromFeatured={isViewingFromFeatured}
                 search={newFilterState.filters.search.trim()}
                 filterOn={newFilterState.isFiltered} completion={newFilterState.filters.completed}
               />

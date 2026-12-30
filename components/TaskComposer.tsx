@@ -24,8 +24,8 @@ import React from "react"
 import { AddTaskInput, type AddTaskInputVariant } from "@/components/add-task-input"
 import { CopyListButton } from "@/components/TaskManager/CopyListButton"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
-import { useLoadedProjects } from "@/hooks/use-loaded-projects"
-import { askComposer, type CoreComposer, type CoreWidthClass } from "@/lib/composer-core"
+import { useComposerAnswer } from "@/hooks/use-composer-answer"
+import type { CoreComposer, CoreWidthClass } from "@/lib/composer-core"
 import { resolveProjectColumnCreate } from "@/lib/project-column-create"
 import type { LayoutType, QuickAddListPicker } from "@/lib/quick-add"
 import { composerMembers, type TaskComposerContext } from "@/lib/task-composer"
@@ -85,33 +85,17 @@ export function TaskComposer({
   const { value, set: setValue } = draft ?? { value: ownDraft, set: setOwnDraft }
 
   const listId = context.listId
-  const list = lists.find(candidate => candidate.id === listId) ?? (listMetadata?.id === listId ? listMetadata ?? undefined : undefined)
   const users = React.useMemo(() => composerMembers(lists, listId), [lists, listId])
 
   const { surface, column } = context
-  const onOneList = surface === "list" || surface === "boardColumn"
-  // A project's destinations are the lists its List row offers; with one list there is no row.
-  const destinations = onOneList ? undefined : listPicker?.choices ?? (list ? [list] : [])
   const statusRole = column ? resolveProjectColumnCreate(column, listId).statusRole : undefined
   const widthClass = widthClassOf(layoutType)
-  // A list does not say who is in its project, and they may add to it (ADEV-1526).
-  const projects = useLoadedProjects()
-  const answer = askComposer({
-    surface,
-    list: onOneList ? list : undefined,
-    lists: destinations,
-    projects,
-    statusRole,
-    userId: currentUser?.id,
-    widthClass,
+  const { answer, canAdd, list } = useComposerAnswer({
+    surface, listId, lists, openList: listMetadata, listPicker, statusRole, userId: currentUser?.id, widthClass,
   })
   const variant = variantOf(answer, widthClass)
 
-  // No answer yet, nobody signed in yet, or no list to gate on (My Tasks, a view not loaded) is
-  // not a refusal: the server is the authority.
-  const knowsWhere = onOneList ? Boolean(list) : Boolean(destinations?.length)
-  const refused = Boolean(answer && currentUser?.id && knowsWhere && !answer.canAdd)
-  const access = !refused
+  const access = canAdd
     ? "compose"
     // Copy List is the list view's: a board column on the same list offers nothing.
     : surface === "list" && (answer?.copyOnly || isViewingFromFeatured)
