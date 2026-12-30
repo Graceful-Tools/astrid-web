@@ -220,19 +220,28 @@ describe('List Member Utils - getListMemberIds', () => {
   it('includes the owner from ownerId when the owner relation is not loaded (AWTD-1348)', () => {
     const ids = getListMemberIds({
       ownerId: 'owner-1',
-      listMembers: [{ userId: 'member-1', role: 'member' }],
+      listMembers: [{ userId: 'member-1' }],
+      project: null,
     })
 
     expect(ids).toEqual(['owner-1', 'member-1'])
   })
 
+  it("includes the project's owner and members, once each (ADEV-1580)", () => {
+    const ids = getListMemberIds({
+      ownerId: 'owner-1',
+      listMembers: [{ userId: 'member-1' }],
+      project: { ownerId: 'project-owner', members: [{ userId: 'member-1' }, { userId: 'project-member' }] },
+    })
+
+    expect(ids).toEqual(['owner-1', 'member-1', 'project-owner', 'project-member'])
+  })
+
   it('lists an owner who also has a member row once (AWTD-1348)', () => {
     const ids = getListMemberIds({
       ownerId: 'owner-1',
-      listMembers: [
-        { userId: 'owner-1', role: 'admin' },
-        { userId: 'member-1', role: 'member' },
-      ],
+      listMembers: [{ userId: 'owner-1' }, { userId: 'member-1' }],
+      project: null,
     })
 
     expect(ids).toEqual(['owner-1', 'member-1'])
@@ -241,8 +250,9 @@ describe('List Member Utils - getListMemberIds', () => {
   it('does not add the owner twice when both owner and ownerId are present', () => {
     const ids = getListMemberIds({
       ownerId: 'owner-1',
-      owner: { id: 'owner-1', email: 'owner@example.com' },
+      owner: { id: 'owner-1' },
       listMembers: [],
+      project: null,
     })
 
     expect(ids).toEqual(['owner-1'])
