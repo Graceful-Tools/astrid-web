@@ -5,7 +5,7 @@
  * astrid-core decides it — the door's `emptyState` — shared with iOS and the Mac. The browser door
  * installs itself here once it has loaded (lib/core-rules/browser-board.ts). The table below
  * answers until then and whenever the core cannot answer;
- * tests/lib/core-rules-empty-state-adev-952.test.ts replays core's fixture through both.
+ * tests/lib/core-rules-surface-header-adev-952.test.ts replays core's fixture through both.
  */
 
 export type EmptySystemList = 'today' | 'myTasks' | 'assigned' | 'notInList' | 'public'
@@ -19,7 +19,7 @@ export interface EmptyStateInput {
   listCount?: number
   listName?: string
   canAdd?: boolean
-  /** A filter or a search is on. Core has no words for that yet, so it says what an empty list says (ADEV-1472). */
+  /** There are tasks here, and a filter or a search hides them all. Wins over every other line (ADEV-1518). */
   filtered?: boolean
 }
 
@@ -52,8 +52,9 @@ export function emptySystemListFor(selectedListId: string | null | undefined): E
 export function emptyStateFallback(input: EmptyStateInput): EmptyStateAnswer {
   const { system, listName, memberCount = 0, listCount = 0 } = input
   const project = input.surface === 'project'
-  const named = listName && !system && !project && !input.featured && !input.public && memberCount < 1
-  const messageKey = input.featured ? 'empty.featured'
+  const named = listName && !input.filtered && !system && !project && !input.featured && !input.public && memberCount < 1
+  const messageKey = input.filtered ? 'empty.filtered'
+    : input.featured ? 'empty.featured'
     : system ? `empty.${system.replace(/[A-Z]/g, c => `_${c.toLowerCase()}`)}`
     : project ? (listCount ? 'empty.project' : 'empty.no_lists')
     : input.public ? 'empty.public'

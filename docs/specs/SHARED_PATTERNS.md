@@ -184,9 +184,14 @@ not drag, open the options sheet or complete. A project's board asks `taskWriteA
 
 One hook answers for every surface (ADEV-1472): which read brings its tasks (the account's, a public
 list's own, or a search), what that read has said, and which read Retry repeats. A surface passes
-where it is, whether it has a task to draw and whether a filter is on. `FirstLoadGate` draws loading
-and failed; the words for no tasks are astrid-core's `emptyState` rule. Tasks already on screen are
-always `ready`, so a failed refresh never takes them away.
+where it is, whether it has a task to draw and whether a filter hides any. `FirstLoadGate` draws
+loading and failed; the words for no tasks are astrid-core's `emptyState` rule. Tasks already on
+screen are always `ready`, so a failed refresh never takes them away.
+
+`filtered` means tasks are hidden, not that a filter is on (ADEV-1519): a list with no tasks is
+`empty` whatever its filters say, and so is a saved view that nothing matches. `filtersHideTasks`
+(`lib/filters-hide-tasks.ts`) answers for a list and `projectFiltersHideTasks`
+(`lib/project-view-filters.ts`) for a project. A search that finds nothing is always `filtered`.
 
 | Surface | Asks from |
 |---|---|
@@ -196,7 +201,8 @@ always `ready`, so a failed refresh never takes them away.
 | Project list, and a project with no lists | `components/projects/ProjectEmptyState.tsx` |
 
 `tests/components/surface-states-adev-1472.test.tsx` holds each surface to all five states. Add a new
-surface to it. Core has no words for `filtered` yet, so it says what `empty` says.
+surface to it. A list or a project's list says core's `empty.filtered` when it is `filtered`; a board
+keeps its empty columns, each with its own words.
 
 ### Sort & Filters (rows: `components/list-settings/SortAndFilterRows`)
 

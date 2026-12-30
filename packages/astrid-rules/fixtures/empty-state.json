@@ -244,6 +244,134 @@
         "surface": "project"
       },
       "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.filtered",
+          "showAddPrompt": true
+        }
+      },
+      "name": "filtered/my-tasks-is-not-all-caught-up",
+      "request": {
+        "filtered": true,
+        "kind": "emptyState",
+        "surface": "list",
+        "system": "myTasks"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.filtered",
+          "showAddPrompt": true
+        }
+      },
+      "name": "filtered/a-list-does-not-ask-for-its-first-task",
+      "request": {
+        "filtered": true,
+        "kind": "emptyState",
+        "memberCount": 3,
+        "surface": "list"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.filtered",
+          "showAddPrompt": true
+        }
+      },
+      "name": "filtered/a-list-of-no-known-kind-does-not-say-its-name",
+      "request": {
+        "filtered": true,
+        "kind": "emptyState",
+        "listName": "Groceries",
+        "surface": "list"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.filtered",
+          "showAddPrompt": false
+        }
+      },
+      "name": "filtered/a-search-that-finds-nothing-is-no-list-at-all",
+      "request": {
+        "canAdd": false,
+        "filtered": true,
+        "kind": "emptyState",
+        "surface": "list"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.filtered",
+          "showAddPrompt": false
+        }
+      },
+      "name": "filtered/a-featured-list-is-not-empty-and-still-has-no-prompt",
+      "request": {
+        "featured": true,
+        "filtered": true,
+        "kind": "emptyState",
+        "memberCount": 1,
+        "public": true,
+        "surface": "list"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.filtered",
+          "showAddPrompt": true
+        }
+      },
+      "name": "filtered/a-project-says-the-same",
+      "request": {
+        "filtered": true,
+        "kind": "emptyState",
+        "listCount": 2,
+        "surface": "project"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.my_tasks",
+          "showAddPrompt": true
+        }
+      },
+      "name": "filtered/false-is-an-empty-list-like-any-other",
+      "request": {
+        "filtered": false,
+        "kind": "emptyState",
+        "surface": "list",
+        "system": "myTasks"
+      },
+      "rule": "emptyState"
     }
   ],
   "door": "astrid_rules::rules::run_json — the WebAssembly build's runJson. Send `request`, expect `answer`.",

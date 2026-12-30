@@ -8,10 +8,25 @@
  * list's matcher (`applyVirtualListFilter`) stands in, so a filtered board never opens unfiltered.
  */
 import type { Task, TaskList } from '@/types/task'
-import { askProjectView, projectViewIsFiltered, type ProjectViewInput } from '@/lib/project-view'
+import { askProjectView, projectViewFallback, projectViewIsFiltered, type ProjectViewInput } from '@/lib/project-view'
 import { matchesInListsFilter } from '@/lib/in-lists-filter'
 import { matchesStatusFilter, parseHiddenStatuses } from '@/lib/status-filter'
+import { noSavedFilters } from '@/lib/view-filters'
 import { applyVirtualListFilter } from '@/lib/virtual-list-utils'
+
+/**
+ * Whether a project that draws no task has some its filters hide: the same view, asked for with no
+ * filter, has a task in it (ADEV-1519; `filtersHideTasks` is a list's). It is asked for with the
+ * completion filter alone too, which can show tasks done too long ago for the plain view.
+ */
+export function projectFiltersHideTasks(input: ProjectViewInput, rowIds: readonly string[]): boolean {
+  if (!projectViewIsFiltered(input.saved)) return false
+  return [null, input.saved.filterCompletion].some(filterCompletion => {
+    const saved = { ...input.saved, ...noSavedFilters(), filterCompletion }
+    const groups = askProjectView({ ...input, saved })?.groups ?? projectViewFallback(rowIds, input.lists, input.tasks)
+    return groups.some(group => group.taskIds.length > 0 || group.columns.some(column => column.taskIds.length > 0))
+  })
+}
 
 export function filterProjectViewTasks(input: ProjectViewInput): Task[] {
   const saved = { ...input.saved, filterCompletion: null }
