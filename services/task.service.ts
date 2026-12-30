@@ -327,8 +327,8 @@ export async function createTaskWithSideEffects(args: {
     // A bounded SELECT, not an include. Validating N lists used to drag every
     // member's whole user record — name, email, image — into memory on every
     // create, and the payload grew with the list's membership (task 96127607).
-    // The role lookup needs `ownerId` and each member's `userId`/`role`; it has
-    // never needed the user rows behind them.
+    // The role lookup needs `ownerId`, each member's `userId`/`role` and the
+    // project's people (ADEV-1503); never the user rows behind them.
     lists = await prisma.taskList.findMany({
       where: { id: { in: requestedListIds } },
       select: {
@@ -341,7 +341,7 @@ export async function createTaskWithSideEffects(args: {
         projectId: true,
         listType: true,
         defaultAssigneeId: true,
-        listMembers: { select: { userId: true, role: true } },
+        listMembers: { select: { userId: true, role: true } }, ...PROJECT_ACCESS_INCLUDE,
       },
     })
 
@@ -855,7 +855,7 @@ export async function updateTaskWithSideEffects(args: {
           projectId: true,
           listType: true,
           remoteNodeId: true,
-          listMembers: { select: { userId: true, role: true } },
+          listMembers: { select: { userId: true, role: true } }, ...PROJECT_ACCESS_INCLUDE,
         },
       })
 

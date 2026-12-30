@@ -16,14 +16,14 @@
  * to it is to take something out.
  */
 
-import { canUserEditTask } from '@/lib/list-permissions'
 import { isCollaborativePublicTask } from '@/lib/public-list-utils'
 import type { Task, TaskList, User } from '@/types/task'
 
 export interface TaskDetailPaneDeps {
   task: Task
   lists: TaskList[]
-  selectedListId: string | null
+  /** `useTaskEditAccess`: the same answer a selection of several tasks gets (ADEV-1503). */
+  canEditTask: (task: Task) => boolean
   /** EVERY task, subtasks included — see `subtasks` below. */
   tasks: Task[]
   /** The filtered, top-level rows: what the pickers inside the pane offer. */
@@ -41,9 +41,8 @@ export interface TaskDetailPaneDeps {
 }
 
 export function taskDetailPaneProps(deps: TaskDetailPaneDeps) {
-  const { task, lists, selectedListId, tasks, finalFilteredTasks, user } = deps
-  const taskList = task.lists?.[0] || lists.find(list => list.id === selectedListId)
-  const canEdit = taskList ? canUserEditTask(user, task, taskList) : true
+  const { task, lists, tasks, finalFilteredTasks, user } = deps
+  const canEdit = deps.canEditTask(task)
 
   return {
     task,

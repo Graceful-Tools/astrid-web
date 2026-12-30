@@ -13,6 +13,7 @@ import { DrawerTapGuard } from "./TaskManager/DrawerTapGuard"
 import { DesktopSettingsDetailPane } from "./TaskManager/DesktopSettingsDetailPane"
 import { MainContent } from "./TaskManager/MainContent/MainContent"
 import { useSelectedProjectId } from "@/hooks/use-selected-project"
+import { useTaskEditAccess } from "@/hooks/use-task-edit-access"
 import { useSidebarProjectActions } from "@/hooks/task-manager/useSidebarProjectActions"
 import { LoadingScreen } from "./loading-screen"
 import { useTaskPanePositionMeasure } from "@/hooks/task-manager/useTaskPanePositionMeasure"
@@ -449,6 +450,7 @@ const TaskManagerView = memo(function TaskManagerView({
   hasProjectBoard, openList = null,
 }: TaskManagerViewModel) {
   const [taskViewMode, setTaskViewMode] = React.useState<'list' | 'board'>('list')
+  const canEditTask = useTaskEditAccess(effectiveSession?.user, lists)
   const { openAddListInProject, addListModalProps } = useAddListInProject(effectiveSession?.user?.email, setShowAddListModal, handleCreateList)
   // An open project board (AWTD-1660) lays the page out as a board too.
   const projectBoardOpen = Boolean(useSelectedProjectId())
@@ -909,37 +911,35 @@ const TaskManagerView = memo(function TaskManagerView({
       {/* Desktop Task Pane - positioned absolutely, slide-out from right.
           Kept mounted during close animation even when settings activates,
           so the slide-out can play instead of popping. */}
-      {layout.showDesktopTaskPane && selectedTask && effectiveSession?.user && (() => {
-        return (
-          <div
-            className={`task-panel-desktop scrollbar-hide ${isTaskPaneClosing ? 'task-panel-animate-out' : 'task-panel-animate'} task-panel-desktop-anchored`}
-            style={{ left: taskPanePosition.left - 18 }}
-            data-task-panel-desktop
-          >
-            {/* One component for both, since task-detail-viewonly was deleted
-                (task 72cb4a13). readOnly drops the editing affordances;
-                canComment stays separate because a member who cannot EDIT a
-                task on a collaborative list can still comment on it — the rule
-                viewonly encoded and the reason it rendered a CommentSection. */}
-            <LazyTaskDetail
-              {...taskDetailPaneProps({
-                task: selectedTask, lists, selectedListId, tasks, finalFilteredTasks,
-                user: effectiveSession.user,
-                handleUpdateTask, handleLocalUpdateTask, handleDeleteTask, handleCopyTask,
-                handleToggleTaskComplete, handleCreateTask,
-              })}
-              onClose={closeTaskDetail}
-              selectedTaskElement={selectedTaskElement}
-              allowFullScreen
-            />
-          </div>
-        )
-      })()}
+      {layout.showDesktopTaskPane && selectedTask && effectiveSession?.user && (
+        <div
+          className={`task-panel-desktop scrollbar-hide ${isTaskPaneClosing ? 'task-panel-animate-out' : 'task-panel-animate'} task-panel-desktop-anchored`}
+          style={{ left: taskPanePosition.left - 18 }}
+          data-task-panel-desktop
+        >
+          {/* One component for both, since task-detail-viewonly was deleted
+              (task 72cb4a13). readOnly drops the editing affordances;
+              canComment stays separate because a member who cannot EDIT a
+              task on a collaborative list can still comment on it — the rule
+              viewonly encoded and the reason it rendered a CommentSection. */}
+          <LazyTaskDetail
+            {...taskDetailPaneProps({
+              task: selectedTask, lists, canEditTask, tasks, finalFilteredTasks,
+              user: effectiveSession.user,
+              handleUpdateTask, handleLocalUpdateTask, handleDeleteTask, handleCopyTask,
+              handleToggleTaskComplete, handleCreateTask,
+            })}
+            onClose={closeTaskDetail}
+            selectedTaskElement={selectedTaskElement}
+            allowFullScreen
+          />
+        </div>
+      )}
 
       {/* A board card's details: the same pane, as a callout beside the card (AITD-679). */}
       {layout.showBoardTaskCallout && selectedTask && effectiveSession?.user && (
         <BoardTaskCallout taskId={selectedTask.id} anchor={selectedTaskElement} onClose={closeTaskDetail} closing={isTaskPaneClosing} paneProps={taskDetailPaneProps({
-          task: selectedTask, lists, selectedListId, tasks, finalFilteredTasks, user: effectiveSession.user,
+          task: selectedTask, lists, canEditTask, tasks, finalFilteredTasks, user: effectiveSession.user,
           handleUpdateTask, handleLocalUpdateTask, handleDeleteTask, handleCopyTask, handleToggleTaskComplete, handleCreateTask,
         })} />
       )}
@@ -973,7 +973,7 @@ const TaskManagerView = memo(function TaskManagerView({
           >
             <LazyTaskDetail
               {...taskDetailPaneProps({
-                task: selectedTask, lists, selectedListId, tasks, finalFilteredTasks,
+                task: selectedTask, lists, canEditTask, tasks, finalFilteredTasks,
                 user: effectiveSession.user,
                 handleUpdateTask, handleLocalUpdateTask, handleDeleteTask, handleCopyTask,
                 handleToggleTaskComplete, handleCreateTask,

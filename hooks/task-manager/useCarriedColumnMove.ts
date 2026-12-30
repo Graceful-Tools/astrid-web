@@ -1,4 +1,5 @@
 import { useCallback } from "react"
+import { useTaskEditAccess } from "@/hooks/use-task-edit-access"
 import { useToast } from "@/hooks/use-toast"
 import { useTranslations } from "@/lib/i18n/client"
 import type { Task, TaskList, User } from "@/types/task"
@@ -13,16 +14,17 @@ import { useBulkSelectedIds } from "./bulk-selection-context"
  */
 export function useCarriedColumnMove({ tasks, lists, currentUser }: { tasks: readonly Task[]; lists: readonly TaskList[]; currentUser?: User | null }) {
   const selected = useBulkSelectedIds()
+  const canEdit = useTaskEditAccess(currentUser, lists)
   const { t } = useTranslations()
   const { toast } = useToast()
 
   return useCallback((draggedId: string, column: { id: string }, move: (task: Task) => void): boolean => {
     if (!selected.includes(draggedId)) return false
     void import("@/lib/bulk-selection-actions").then(({ moveSelectionToColumn }) => {
-      if (moveSelectionToColumn(selected, column, tasks, lists, currentUser, move, { t, toast })) return
+      if (moveSelectionToColumn(selected, column, tasks, canEdit, move,{ t, toast })) return
       const dragged = tasks.find(task => task.id === draggedId)
       if (dragged) move(dragged)
     })
     return true
-  }, [selected, tasks, lists, currentUser, t, toast])
+  }, [selected, tasks, canEdit, t, toast])
 }

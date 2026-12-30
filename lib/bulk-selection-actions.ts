@@ -9,10 +9,9 @@
  * rules. After any action that skipped tasks, one line says how many and why.
  */
 import { postponeTaskDueDate, shiftTaskDueDate } from '@/lib/date-comparison'
-import { canUserEditTask } from '@/lib/list-permissions'
 import { askCore, type SelectionAction, type SelectionPlan, type SelectionTarget } from '@/lib/selection'
 import { WAITING_ROLE } from '@/lib/waiting-rules'
-import type { Task, TaskList, User } from '@/types/task'
+import type { Task, TaskList } from '@/types/task'
 
 type Translate = (key: string, replacements?: Record<string, string>) => string
 
@@ -111,17 +110,14 @@ export function moveSelectionToColumn(
   ids: readonly string[],
   column: { id: string },
   tasks: readonly Task[],
-  lists: readonly TaskList[],
-  currentUser: User | null | undefined,
+  canEdit: (task: Task) => boolean,
   move: (task: Task) => void,
   say: Say,
 ): boolean {
   const byId = new Map(tasks.map(task => [task.id, task]))
   const targets: SelectionTarget[] = ids.map(id => {
     const task = byId.get(id)
-    if (!task) return { id, found: false }
-    const list = task.lists?.[0] ?? lists[0]
-    return { id, canEdit: list && currentUser ? canUserEditTask(currentUser, task, list) : true, hasWaitCondition: hasFutureDate(task) }
+    return task ? { id, canEdit: canEdit(task), hasWaitCondition: hasFutureDate(task) } : { id, found: false }
   })
   const plan = planSelection({ kind: 'moveToColumn', waiting: column.id === WAITING_ROLE }, targets)
   if (!plan) return false

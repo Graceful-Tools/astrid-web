@@ -30,18 +30,12 @@ vi.mock('@/lib/i18n/client', () => ({
   }),
 }))
 
-// The permission rule is core's and has its own tests; here the owner edits and nobody else does.
-vi.mock('@/lib/list-permissions', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/list-permissions')>()),
-  canUserEditTask: (user: { id: string }, _task: unknown, list: { ownerId: string }) => list.ownerId === user.id,
-}))
-
 const core = loadCoreRulesFrom(path.join(process.cwd(), 'packages', 'astrid-rules'))
 const me = { id: 'me', email: 'me@example.com' } as unknown as User
 const list = { id: 'l1', ownerId: 'me', privacy: 'PRIVATE', listMembers: [] } as unknown as TaskList
 const readOnly = { id: 'l2', ownerId: 'someone', privacy: 'PRIVATE', listMembers: [] } as unknown as TaskList
 const task = (id: string, extra: Partial<Task> = {}) => ({ id, title: id, creatorId: 'me', lists: [list], ...extra }) as unknown as Task
-const TASKS = [task('a'), task('b'), task('c', { lists: [readOnly] }), task('d')]
+const TASKS = [task('a'), task('b'), task('c', { lists: [readOnly], creatorId: 'someone' }), task('d')]
 
 function carried(selection: string[]) {
   const wrapper = ({ children }: { children: React.ReactNode }) => <BulkSelectionProvider ids={selection}>{children}</BulkSelectionProvider>
