@@ -24,6 +24,7 @@ import React from "react"
 import { AddTaskInput, type AddTaskInputVariant } from "@/components/add-task-input"
 import { CopyListButton } from "@/components/TaskManager/CopyListButton"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
+import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { askComposer, type CoreComposer, type CoreWidthClass } from "@/lib/composer-core"
 import { resolveProjectColumnCreate } from "@/lib/project-column-create"
 import type { LayoutType, QuickAddListPicker } from "@/lib/quick-add"
@@ -95,10 +96,13 @@ export function TaskComposer({
   const destinations = onOneList ? undefined : listPicker?.choices ?? (list ? [list] : [])
   const statusRole = column ? resolveProjectColumnCreate(column, listId).statusRole : undefined
   const widthClass = widthClassOf(layoutType)
+  // A list does not say who is in its project, and they may add to it (ADEV-1526).
+  const projects = useLoadedProjects()
   const answer = askComposer({
     surface,
     list: onOneList ? list : undefined,
     lists: destinations,
+    projects,
     statusRole,
     userId: currentUser?.id,
     widthClass,

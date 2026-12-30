@@ -61,17 +61,23 @@ async function main() {
     update: { name: 'Playwright Viewer', isActive: true },
     create: { email: 'playwright-viewer@example.test', name: 'Playwright Viewer' },
   })
+  // Someone in the owner's project who is on none of its lists by name (ADEV-1526).
+  const projectMember = await prisma.user.upsert({
+    where: { email: 'playwright-project-member@example.test' },
+    update: { name: 'Playwright Project Member', isActive: true },
+    create: { email: 'playwright-project-member@example.test', name: 'Playwright Project Member' },
+  })
 
   // The board specs need Project Mode (AWTD-1338): /api/v1/projects/from-list
   // answers 403 "not enabled for this account" without it. The flag row exists
-  // after `prisma migrate deploy`; the owner is INCLUDEd rather than rolling it
-  // out to everyone, so the outsider still sees the account default.
+  // after `prisma migrate deploy`; the owner and the project member are INCLUDEd
+  // rather than rolling it out to everyone, so the outsider still sees the account default.
   const projectMode = await prisma.featureFlag.findUnique({ where: { key: 'project_mode' } })
-  if (projectMode) {
+  for (const { id: userId } of projectMode ? [owner, projectMember] : []) {
     await prisma.featureFlagTarget.upsert({
-      where: { featureFlagId_userId: { featureFlagId: projectMode.id, userId: owner.id } },
+      where: { featureFlagId_userId: { featureFlagId: projectMode!.id, userId } },
       update: { treatment: 'INCLUDE' },
-      create: { featureFlagId: projectMode.id, userId: owner.id, treatment: 'INCLUDE' },
+      create: { featureFlagId: projectMode!.id, userId, treatment: 'INCLUDE' },
     })
   }
 
@@ -91,6 +97,7 @@ async function main() {
     writeState('user.json', owner),
     writeState('outsider.json', outsider),
     writeState('viewer.json', viewer),
+    writeState('project-member.json', projectMember),
   ])
 }
 
