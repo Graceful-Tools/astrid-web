@@ -97,6 +97,34 @@ test.describe('Empty list state (AWTD-1419)', () => {
     )
   })
 
+  test('a filter that hides every task says nothing matches, and an empty list keeps its own words (ADEV-1519)', async ({
+    page,
+    request,
+  }, testInfo) => {
+    const NO_MATCH = 'No matching tasks! Try changing your filters or search.'
+    const highestOnly = async (list: { id: string }) => {
+      const saved = await request.put(`/api/v1/lists/${list.id}`, { data: { filterPriority: '3' } })
+      expect(saved.ok(), await saved.text()).toBeTruthy()
+    }
+    const full = await freshList(request, 'Filtered')
+    const hidden = await seedTask(request, [full.id], `Hidden ${Date.now()}`, { priority: 1 })
+    await highestOnly(full)
+    await gotoWithRetry(page, `/lists/${full.id}`)
+    await expect(emptyState(page)).toContainText(NO_MATCH)
+    await expect(row(page, hidden.title)).toHaveCount(0)
+    await page.screenshot({ path: testInfo.outputPath('list-filtered.png'), animations: 'disabled' })
+
+    const empty = await freshList(request, 'Filtered empty')
+    await highestOnly(empty)
+    await gotoWithRetry(page, `/lists/${empty.id}`)
+    await expect(emptyState(page)).toContainText(PERSONAL)
+
+    await page.getByRole('button', { name: 'Search', exact: true }).first().click()
+    await page.getByPlaceholder('Search tasks and users...').first().fill(`Nothing is called this ${Date.now()}`)
+    await expect(emptyState(page)).toContainText(NO_MATCH)
+    await page.screenshot({ path: testInfo.outputPath('search-nothing-found.png'), animations: 'disabled' })
+  })
+
   test('nothing assigned and nothing due: My Tasks and the Today view say so', async ({ browser }) => {
     // The viewer seat is never given a task by any spec, so its My Tasks is
     // empty by construction; the owner's never is, in a shared test database.

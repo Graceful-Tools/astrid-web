@@ -877,6 +877,7 @@
     }
   },
   "emptyState": {
+    "filtered": "¡No hay tareas coincidentes! Prueba a cambiar los filtros o la búsqueda.",
     "loadFailed": "No pude cargar tus tareas. Revisa tu conexión e inténtalo de nuevo.",
     "featured": "¡Esta lista está vacía ahora! Cópiala para hacerla tuya y empezar a agregar tareas.",
     "today": "¡Nada programado para hoy! Disfruta el tiempo libre o agrega algo nuevo.",

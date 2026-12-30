@@ -877,6 +877,7 @@
     }
   },
   "emptyState": {
+    "filtered": "Keine passenden Aufgaben! Ändere deine Filter oder deine Suche.",
     "loadFailed": "Ich konnte deine Aufgaben nicht laden. Prüfe deine Verbindung und versuche es erneut.",
     "featured": "Diese Liste ist gerade leer! Kopiere sie, um sie zu deiner eigenen zu machen und beginne Aufgaben hinzuzufügen.",
     "today": "Nichts für heute geplant! Genieße die freie Zeit oder füge etwas Neues hinzu.",
