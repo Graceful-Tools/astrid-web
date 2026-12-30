@@ -58,21 +58,27 @@ describe('ADEV-1505: a run list that comes back incomplete is not an outage', ()
 
   it('ADEV-1505: a second read that shows a later success clears the failure', async () => {
     const read = reads(failures, recovered)
-    expect(await confirmedFailure(read, async () => {}, NOW)).toBeNull()
+    expect(await confirmedFailure(read, async () => {}, () => NOW)).toBeNull()
     expect(read).toHaveBeenCalledTimes(2)
   })
 
   it('ADEV-1505: still alerts when the second read adds nothing or is itself incomplete', async () => {
-    expect(await confirmedFailure(reads(failures, failures), async () => {}, NOW)).toEqual(failures[1])
-    expect(await confirmedFailure(reads(failures, []), async () => {}, NOW)).toEqual(failures[1])
+    expect(await confirmedFailure(reads(failures, failures), async () => {}, () => NOW)).toEqual(failures[1])
+    expect(await confirmedFailure(reads(failures, []), async () => {}, () => NOW)).toEqual(failures[1])
   })
 
   it('ADEV-1505: a healthy first read is not read again', async () => {
     const read = reads(recovered)
     const wait = vi.fn(async () => {})
-    expect(await confirmedFailure(read, wait, NOW)).toBeNull()
+    expect(await confirmedFailure(read, wait, () => NOW)).toBeNull()
     expect(read).toHaveBeenCalledTimes(1)
     expect(wait).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-1544: a run that succeeds during the wait clears the failure', async () => {
+    let now = new Date('2026-12-29T16:44:50Z')
+    const wait = async () => { now = new Date('2026-12-29T16:45:20Z') }
+    expect(await confirmedFailure(reads(failures, recovered), wait, () => now)).toBeNull()
   })
 })
 
