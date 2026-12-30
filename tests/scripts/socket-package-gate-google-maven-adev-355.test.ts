@@ -54,6 +54,17 @@ describe('ADEV-355: Google Maven is exempt, everything else is still checked', (
     expect(verdicts.length).toBe(5)
   })
 
+  // ADEV-1558 (Jon, 2026-12-30, option 1): Firebase, for Android push, joins the same exemption.
+  it('ADEV-1558: exempts the com.google.firebase group exactly, not groups that only look like it', () => {
+    const found = [...gradleLockfilePackages(`com.google.firebase:firebase-messaging:25.0.1=releaseRuntimeClasspath
+com.google.firebase.example:thing:1.0.0=releaseRuntimeClasspath
+com.google.firebaseevil:thing:1.0.0=releaseRuntimeClasspath
+evil.com.google.firebase:thing:1.0.0=releaseRuntimeClasspath
+`).values()]
+    expect(found.length).toBe(4)
+    expect(found.filter((p) => p.exempt).map((p) => p.name)).toEqual(['com.google.firebase:firebase-messaging'])
+  })
+
   it('lists exempt versions in the report', () => {
     const report = formatReport([
       { package: 'maven:androidx.activity:activity@1.13.0', ok: true, reasons: [], exempt: 'Google Maven' },

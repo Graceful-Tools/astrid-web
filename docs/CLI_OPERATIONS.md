@@ -547,7 +547,8 @@ Android's lockfiles refused AGP's Bouncy Castle 1.80.2 (critical CVE), which the
 had never shown. `org.rustls:rustls-platform-verifier` is skipped in Gradle lockfiles because it
 ships inside a crate that is checked in `Cargo.lock`. **Google Maven is exempt (ADEV-355, Jon,
 2026-11-28):** Socket does not index Google's Maven repository, so artifacts in `androidx.*`,
-`com.android` and below, `com.google.android.*` and `com.google.testing.platform` are not sent to it.
+`com.android` and below, `com.google.android.*`, `com.google.testing.platform` and, since 2026-12-30
+for Android push, `com.google.firebase` (ADEV-1558, Jon) are not sent to it.
 They pass and are listed as exempt in the report. What protects them is astrid-android's
 `gradle/verification-metadata.xml`, which pins each one's sha256. Google artifacts on Maven Central
 (guava, protobuf) are still checked. Checked live on 2026-11-28: of Android's 510 versions, 248 were
