@@ -52,7 +52,7 @@ const userFindUnique = vi.hoisted(() => vi.fn())
 const userFindMany = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    chatMessage: { findUnique: messageFindUnique },
+    chatMessage: { findUnique: messageFindUnique, findFirst: vi.fn(async () => null) },
     chatChannel: { findUnique: channelFindUnique },
     user: { findUnique: userFindUnique, findMany: userFindMany },
   },

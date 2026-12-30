@@ -35,11 +35,14 @@ const users: Record<string, { email: string; name: string }> = {
   'agent-astrid': { email: `astrid@${BRAND.agentEmailDomain}`, name: 'Astrid' },
   'agent-openai': { email: `openai@${BRAND.agentEmailDomain}`, name: 'OpenAI' },
 }
-const stored = vi.hoisted(() => ({ content: '' }))
+const stored = vi.hoisted(() => ({ content: '', previous: null as unknown, listId: 'list-1' as string | null }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    chatMessage: { findUnique: vi.fn(async () => ({ channelId: 'channel-1', content: stored.content })) },
-    chatChannel: { findUnique: vi.fn(async () => ({ listId: 'list-1' })) },
+    chatMessage: {
+      findUnique: vi.fn(async () => ({ channelId: 'channel-1', content: stored.content, createdAt: new Date(0) })),
+      findFirst: vi.fn(async () => stored.previous),
+    },
+    chatChannel: { findUnique: vi.fn(async () => ({ listId: stored.listId })) },
     user: {
       findUnique: vi.fn(async ({ where }: { where: { id: string } }) => users[where.id] ?? null),
       findMany: vi.fn(async ({ where }: { where: { email: string; id: { in: string[] } } }) =>
@@ -58,6 +61,49 @@ const ask = (content: string) => {
 beforeEach(() => {
   vi.clearAllMocks()
   getAgentExecutionMode.mockResolvedValue('api')
+  stored.previous = null
+  stored.listId = 'list-1'
+})
+
+describe('ADEV-1561: the answer to her own question goes to Astrid', () => {
+  const said = (content: string, aiAgentType: string) => ({ content, clientRequestId: null, author: { isAIAgent: true, aiAgentType } })
+  const outsideDefault = () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: 'agent-openai' })
+    getAgentExecutionMode.mockResolvedValue('polling')
+  }
+
+  it.each([['in a list', 'list-1'], ['in My Tasks', null]])('%s, when an outside agent is the default', async (_name, listId) => {
+    outsideDefault()
+    stored.listId = listId
+    stored.previous = said('Want me to add Plank?', 'astrid_agent')
+
+    expect(await ask('Yes')).toEqual({ ok: true, dispatched: 'astrid' })
+    // A bare "yes" that answers no question would go to the default, so she has to be named.
+    expect(enqueueJob).toHaveBeenCalledWith('astrid-handoff', expect.objectContaining({ mentioned: true }), expect.anything())
+    expect(broadcastToUsers).not.toHaveBeenCalled()
+  })
+
+  it('when nobody is the default', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: null, reason: 'none' })
+    stored.previous = said('Want me to add Plank?', 'astrid_agent')
+    expect(await ask('Yes')).toEqual({ ok: true, dispatched: 'astrid' })
+  })
+
+  it.each([
+    ['a statement of hers', said('Done.', 'astrid_agent')],
+    ["another agent's question", said('Ship it?', 'openai_agent')],
+    ['nothing', null],
+  ])('but a message after %s follows the default', async (_name, previous) => {
+    outsideDefault()
+    stored.previous = previous
+    expect(await ask('Yes')).toEqual({ ok: true, dispatched: 'external-agent' })
+  })
+
+  it('and she need not be named again where she is the default, though she was', async () => {
+    resolveDefaultAgentWithReason.mockResolvedValue({ agentId: 'agent-astrid' })
+    await ask('@[Astrid](agent-astrid) delete milk')
+    expect(enqueueJob).toHaveBeenCalledWith('astrid-handoff', expect.objectContaining({ mentioned: false }), expect.anything())
+  })
 })
 
 describe('ADEV-1290: Astrid answers with the model that powers her', () => {

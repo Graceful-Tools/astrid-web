@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { freshList } from './utils/v1-seed'
+import { addMember, freshList, OUTSIDER_EMAIL } from './utils/v1-seed'
 
 /**
  * ADEV-1283: no model runs in the browser, so web has to ask the server for Astrid's reply. It
@@ -77,8 +77,17 @@ test('Messages that could not be opened say so, and Retry opens them (ADEV-1343)
   await expect(page.getByText('Failed to load chat')).toHaveCount(0)
 })
 
-test('a list message that does not mention Astrid asks her nothing (ADEV-1283)', async ({ page, request }) => {
+test('a message in a list of one asks Astrid without a mention (ADEV-1561)', async ({ page, request }) => {
+  const list = await freshList(request, 'Chat of one')
+  await gotoWithRetry(page, `/lists/${list.id}`)
+  const asked = page.waitForResponse(response => isReplyRequest(response.url()))
+  await say(page, 'what is due?')
+  expect((await asked).ok()).toBe(true)
+})
+
+test('a message in a shared list that does not mention Astrid asks her nothing (ADEV-1283)', async ({ page, request }) => {
   const list = await freshList(request, 'Quiet chat')
+  await addMember(request, list.id, OUTSIDER_EMAIL)
   const requests: string[] = []
   page.on('request', sent => { if (isReplyRequest(sent.url())) requests.push(sent.url()) })
   await gotoWithRetry(page, `/lists/${list.id}`)
