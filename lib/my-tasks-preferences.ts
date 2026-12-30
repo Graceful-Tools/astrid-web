@@ -17,11 +17,22 @@ export interface MyTasksPreferences {
   filterCompletion?: string
   sortBy?: string
   manualSortOrder?: string[]
+  /**
+   * The rest of a list's filters, each holding what the list's field of that name does (ADEV-1556,
+   * astrid-core D81). Stored for the Apple apps, which offer them; web does not apply them yet.
+   */
+  filterAssignedBy?: string
+  filterHiddenStatuses?: string
+  filterRepeating?: string
+  filterInLists?: string
 }
+
+/** The preferences that are one free value: a person, a list or board states can be named in them. */
+export const MY_TASKS_TEXT_FILTERS = ['filterAssignedBy', 'filterHiddenStatuses', 'filterRepeating', 'filterInLists'] as const
 
 export const MY_TASKS_DUE_DATE_VALUES: readonly string[] = ['all', 'overdue', 'today', 'this_week', 'this_month', 'no_date']
 export const MY_TASKS_COMPLETION_VALUES: readonly string[] = ['default', 'all', 'completed', 'incomplete']
-export const MY_TASKS_SORT_VALUES: readonly string[] = ['auto', 'priority', 'when', 'manual']
+export const MY_TASKS_SORT_VALUES: readonly string[] = ['auto', 'priority', 'when', 'manual', 'createdAt', 'completedAt']
 
 /**
  * Values the preferences used to offer and no longer do (AWTD-1583, astrid-core D33/D35): every
@@ -52,4 +63,8 @@ export const MY_TASKS_DEFAULTS: MyTasksPreferences = {
   filterCompletion: 'default',
   sortBy: 'auto',
   manualSortOrder: [],
+  filterAssignedBy: 'all',
+  filterHiddenStatuses: '',
+  filterRepeating: 'all',
+  filterInLists: 'dont_filter',
 }

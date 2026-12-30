@@ -18,6 +18,7 @@ import {
   RETIRED_MY_TASKS_SORT_VALUES,
   normalizeMyTasksPreferences,
   MY_TASKS_SORT_VALUES,
+  MY_TASKS_TEXT_FILTERS,
   type MyTasksPreferences,
 } from '@/lib/my-tasks-preferences'
 
@@ -76,6 +77,10 @@ export const PATCH = withAuth(
       }
       if (data.sortBy && !VALID_SORT.includes(data.sortBy)) {
         return NextResponse.json({ error: 'Invalid sortBy value' }, { status: 400 })
+      }
+      const notText = MY_TASKS_TEXT_FILTERS.find(field => data[field] != null && typeof data[field] !== 'string')
+      if (notText) {
+        return NextResponse.json({ error: `${notText} must be a string` }, { status: 400 })
       }
 
       const current = await prisma.user.findUnique({
