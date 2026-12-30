@@ -44,7 +44,6 @@ export interface AddTaskInputProps {
   ) => Promise<string | null>
   onKeyDown?: (e: React.KeyboardEvent) => void
   isSessionReady: boolean
-  className?: string
 
   /** inline only — picks the contextual placeholder. */
   layoutType?: LayoutType

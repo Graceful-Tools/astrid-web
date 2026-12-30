@@ -45,7 +45,6 @@ export interface TaskComposerProps {
   draft?: { value: string; set: (value: string) => void }
   isSessionReady?: boolean
   layoutType?: LayoutType
-  className?: string
   listPicker?: QuickAddListPicker
   /** The list view, when it is open on a list the lists array may not hold (a followed public list). */
   listMetadata?: TaskList | null
@@ -77,7 +76,6 @@ export function TaskComposer({
   draft,
   isSessionReady = true,
   layoutType,
-  className,
   listPicker,
   listMetadata,
   isViewingFromFeatured,
@@ -151,7 +149,6 @@ export function TaskComposer({
         onCreateTask={create}
         isSessionReady={isSessionReady}
         placeholder={answer ? { key: answer.placeholder.key, params: answer.placeholder.listName ? { list: answer.placeholder.listName } : undefined } : undefined}
-        className={className}
       />
     </div>
   )

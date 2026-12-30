@@ -17,6 +17,7 @@ import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 import { BulkSelectionProvider } from '@/hooks/task-manager/bulk-selection-context'
 import { useCarriedColumnMove } from '@/hooks/task-manager/useCarriedColumnMove'
 import type { Task, TaskList, User } from '@/types/task'
+import { installTestListPermissionsCore } from '../helpers/list-permissions-core'
 
 const toast = vi.fn()
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }))
@@ -28,12 +29,6 @@ vi.mock('@/lib/i18n/client', () => ({
     locale: 'en',
     messages: null,
   }),
-}))
-
-// The permission rule is core's and has its own tests; here the owner edits and nobody else does.
-vi.mock('@/lib/list-permissions', async importOriginal => ({
-  ...(await importOriginal<typeof import('@/lib/list-permissions')>()),
-  canUserEditTask: (user: { id: string }, _task: unknown, list: { ownerId: string }) => list.ownerId === user.id,
 }))
 
 const core = loadCoreRulesFrom(path.join(process.cwd(), 'packages', 'astrid-rules'))
@@ -52,6 +47,8 @@ describe('ADEV-705 dragging a selected card onto a column', () => {
   beforeEach(() => {
     toast.mockClear()
     resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: kind => kind === 'selection' || kind === 'selectionPlan' })
+    // The reset also removes the permission rule, and without one every check is a refusal.
+    installTestListPermissionsCore()
   })
   afterEach(() => resetBrowserCoreRulesForTests())
 

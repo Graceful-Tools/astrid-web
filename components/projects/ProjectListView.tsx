@@ -123,7 +123,6 @@ export function ProjectListView({
       lists={lists}
       listPicker={listPicker}
       currentUser={currentUser}
-      className="w-full"
       onCreateTask={onCreateTask}
     />
   )

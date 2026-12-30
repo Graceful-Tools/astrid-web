@@ -497,7 +497,6 @@ export function MainContent({
       isSessionReady={isSessionReady}
       isViewingFromFeatured={isViewingFromFeatured}
       onCopyList={handleCopyList}
-      className="w-full"
     />
   )
 
