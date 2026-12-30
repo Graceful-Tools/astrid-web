@@ -319,7 +319,7 @@ export const OAUTH_MCP_TOOLS = [
               type: ["string", "null"],
               enum: ["canceled", "duplicate", "not_planned", null],
               description:
-                "Close the task as NOT done (won't-do): \"canceled\", \"duplicate\" or \"not_planned\". Sets completed and records why, so it never reads as finished work. null clears it.",
+                "Close the task as NOT done (won't-do): \"canceled\", \"duplicate\" or \"not_planned\". Sets completed and records why, so it never reads as finished work. With completed: false the task stays open and the reason is dropped. null clears the reason and does not reopen the task.",
             },
             dueDateTime: {
               type: "string",

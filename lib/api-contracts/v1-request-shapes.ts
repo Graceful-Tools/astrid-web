@@ -148,6 +148,7 @@ export interface V1TaskUpdateRequest {
   keepAssignee?: boolean
   /** Attach this task (id or identifier) as a blocker in the same write: "waiting on…". */
   waitOnTaskId?: string | null
+  /** Close as not done: completes an open task on its own. `completed: false` wins and drops it (ADEV-1543). */
   closedReason?: string | null
 
   /**

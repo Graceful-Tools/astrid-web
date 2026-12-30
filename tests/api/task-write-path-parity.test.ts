@@ -369,6 +369,67 @@ describe.each(NAMES)('%s task-write surface — completion semantics (task fb94f
   })
 })
 
+// ADEV-1543: update_task promises that closedReason "sets completed", but the reason was stored on
+// a task that stayed open in Ready, where another agent could pick it up.
+describe.each(NAMES)('%s task-write surface: closedReason alone closes the task (ADEV-1543)', (name) => {
+  const drive = SURFACES[name]
+  const given = (task: Record<string, unknown>) => {
+    taskFindUnique.mockResolvedValue({ ...OPEN_TASK, ...task })
+    taskFindFirst.mockResolvedValue({ ...OPEN_TASK, ...task })
+  }
+
+  it.each(['canceled', 'duplicate', 'not_planned'])('%s completes the task and takes it off the agent queue', async (reason) => {
+    given({ statusRole: 'ready' })
+
+    await drive({ closedReason: reason })
+
+    // The queue is open tasks in Ready: both halves have to go.
+    expect(updateData()).toMatchObject({
+      completed: true, completedAt: expect.any(Date), completedSource: 'astrid', closedReason: reason, statusRole: null,
+    })
+    expect(cancelActiveCodingWorkflow).toHaveBeenCalled()
+  })
+
+  it('does not roll a repeating series forward', async () => {
+    given({ repeating: 'weekly' })
+    handleRepeatingTaskCompletion.mockResolvedValue({
+      shouldRollForward: true, shouldTerminate: false,
+      nextDueDate: new Date('2026-09-17T10:00:00.000Z'), newOccurrenceCount: 1,
+    })
+
+    await drive({ closedReason: 'canceled' })
+
+    expect(applyRepeatingTaskRollForward).not.toHaveBeenCalled()
+    expect(updateData().completed).toBe(true)
+  })
+
+  it.each([false, true])('null clears the reason and leaves completed: %s alone', async (completed) => {
+    given({ completed, closedReason: 'duplicate' })
+
+    await drive({ closedReason: null })
+
+    expect(updateData().closedReason).toBeNull()
+    expect(updateData()).not.toHaveProperty('completed')
+    expect(updateData()).not.toHaveProperty('completedAt')
+  })
+
+  // The GitHub issue sync sends exactly this when only the reason changed.
+  it('changes the reason on a done task without restamping when it was completed', async () => {
+    given({ completed: true, completedAt: new Date('2026-09-02T00:00:00.000Z'), statusRole: null })
+
+    await drive({ closedReason: 'duplicate' })
+
+    expect(updateData().closedReason).toBe('duplicate')
+    expect(updateData()).not.toHaveProperty('completedAt')
+  })
+
+  it('an explicit completed: false wins, and the reason is dropped', async () => {
+    await drive({ completed: false, closedReason: 'canceled' })
+
+    expect(updateData()).toMatchObject({ completed: false, closedReason: null })
+  })
+})
+
 describe('every task-write surface goes through the service (epic 9dedd8aa)', () => {
   it.each([
     'app/api/v1/tasks/[id]/route.ts',

@@ -174,8 +174,9 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
     // Re-pinned for ADEV-583: update_task takes optional closedReason (won't-do).
     // Re-pinned for ADEV-1364: get_my_tasks appended; get_lists answers id and name, with search, limit and full.
     // Re-pinned for ADEV-1380: handoff_task takes toAgent, finished, next and worker; only taskId is always required.
+    // Re-pinned for ADEV-1543: update_task's closedReason text says what completed: false and null do.
     expect(createHash('sha256').update(JSON.stringify(OAUTH_MCP_TOOLS)).digest('hex')).toBe(
-      '7e4addcf281d2b69ec7bf436cb4e831b21580170d02c20cad89dd6a4f093fc50',
+      '0f8cc683c32bfa50eac0d3e13f07889f184a882d6534f66852e587ae63ba43bb',
     )
   })
 

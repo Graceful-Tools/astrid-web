@@ -76,7 +76,7 @@ import {
 import { type AnalyticsPlatformValue, type AnalyticsClient } from '@/lib/analytics-events'
 import { trackTaskCreated, trackTaskUpdated } from '@/services/task-analytics'
 import { createLogger } from '@/lib/logger'
-import { resolveCompletionFields, resolveCreateCompletionFields, resolveRollForwardLane, type CreateCompletionInput } from './task-completion'
+import { resolveCompletionFields, resolveCreateCompletionFields, resolveRollForwardLane, withImpliedCompletion, type CreateCompletionInput } from './task-completion'
 import { parseTaskDate, resolveCreateDateFields } from './task-dates'
 import { resolveStatusRoleWrite } from './task-status-role'
 
@@ -790,7 +790,6 @@ export async function updateTaskWithSideEffects(args: {
     actorType = 'user',
     platform,
     analyticsClient,
-    intent,
     include,
     requireAssigneeListMembership,
     ifUnmodifiedSince,
@@ -798,8 +797,6 @@ export async function updateTaskWithSideEffects(args: {
     legacySsePayload = false,
     originClientId = null,
   } = args
-
-  const has = (key: keyof UpdateTaskIntent) => Object.hasOwn(intent, key)
 
   const existingTask =
     args.existingTask ??
@@ -820,6 +817,8 @@ export async function updateTaskWithSideEffects(args: {
     }
   }
 
+  const intent = withImpliedCompletion(args.intent, existingTask)
+  const has = (key: keyof UpdateTaskIntent) => Object.hasOwn(intent, key)
   const data: Record<string, unknown> = {}
 
   // ── Lists ─────────────────────────────────────────────────────────────────
