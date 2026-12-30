@@ -3,6 +3,25 @@ import { test, expect } from '@playwright/test'
 import { seedTask } from './utils/v1-seed'
 import { funnel, open, seed } from './utils/surface-fixtures'
 
+for (const surface of ['list', 'project-list'] as const) {
+  test(`a ${surface} says nothing matches when a filter hides every task, and not when it has none (ADEV-1519)`, async ({ page, request }, testInfo) => {
+    const s = await seed(request, surface)
+    const view = s.projectId ? `/api/v1/projects/${s.projectId}/board-rows` : `/api/v1/lists/${s.listId}`
+    // The seeded task has no priority, so only the highest hides it.
+    const saved = await request.put(view, { data: { filterPriority: '3' } })
+    expect(saved.ok(), await saved.text()).toBeTruthy()
+    await open(page, s)
+    const words = page.locator(s.projectId ? '[data-testid="project-list-empty"]' : '#task_list_area').getByTestId('empty-state')
+    await expect(words).toContainText('No matching tasks! Try changing your filters or search.')
+    await page.screenshot({ path: testInfo.outputPath(`${surface}-filtered.png`), animations: 'disabled' })
+
+    expect((await request.delete(`/api/v1/tasks/${s.taskId}`)).ok()).toBe(true)
+    await page.reload()
+    await expect(words).toContainText(s.projectId ? 'Nothing in this project yet!' : 'Ready to capture your thoughts?')
+    await page.screenshot({ path: testInfo.outputPath(`${surface}-empty-with-filter.png`), animations: 'disabled' })
+  })
+}
+
 test.describe('a project\'s Sort & Filters', () => {
   test('offers every filter, narrows the project, and is still set after a reload (ADEV-1442)', async ({ page, request }, testInfo) => {
     const s = await seed(request, 'project-board')
