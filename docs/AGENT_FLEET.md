@@ -154,7 +154,7 @@ last queue check and the likely fix, and updates that task while the stall lasts
 completes itself once the worker claims again. A board with no eligible Ready work is idle and
 never alerts. Rules: `scripts/lib/fleet-heartbeat.ts`.
 
-**Stuck web deploys turn one task red (ADEV-1501).** Not on yet: ADEV-1505 adds the workflow. The waiting-settle cron starts
+**Stuck web deploys turn one task red (ADEV-1501).** The waiting-settle cron starts
 `landing-watch.yml` every ten minutes. When the last two decided `agent-ship.yml` runs failed, the
 last two production deploys failed, or a PR the ship bot could land has waited more than an hour, it
 files one priority 3 "Web deploys are stuck" task for Claude on the web board and says so once in the
