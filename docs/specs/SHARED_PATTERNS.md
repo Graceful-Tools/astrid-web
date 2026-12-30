@@ -207,6 +207,10 @@ screen are always `ready`, so a failed refresh never takes them away.
 surface to it. A list or a project's list says core's `empty.filtered` when it is `filtered`; a board
 keeps its empty columns, each with its own words.
 
+Nobody who may not add a task is asked to (ADEV-1534). `useComposerAnswer`
+(`hooks/use-composer-answer.ts`) gives the add box and the empty state the same `canAdd`, so a surface
+never asks for a task it offers no box for.
+
 ### Sort & Filters (rows: `components/list-settings/SortAndFilterRows`)
 
 | Surface | Drawn by | Phone | iPad | Desktop |

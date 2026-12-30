@@ -878,6 +878,7 @@
   },
   "emptyState": {
     "filtered": "Nenhuma tarefa correspondente! Tente mudar os filtros ou a pesquisa.",
+    "readOnly": "Ainda não há tarefas aqui! Quando alguém adicionar uma, ela aparecerá aqui.",
     "loadFailed": "Não consegui carregar suas tarefas. Verifique sua conexão e tente novamente.",
     "featured": "Esta lista está vazia! Copie para torná-la sua e comece a adicionar tarefas.",
     "today": "Nada agendado para hoje! Aproveite o tempo livre ou adicione algo novo.",

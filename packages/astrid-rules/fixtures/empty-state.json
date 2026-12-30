@@ -59,7 +59,7 @@
         "ok": true,
         "value": {
           "art": "astrid",
-          "messageKey": "empty.public",
+          "messageKey": "empty.read_only",
           "showAddPrompt": false
         }
       },
@@ -370,6 +370,152 @@
         "kind": "emptyState",
         "surface": "list",
         "system": "myTasks"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.read_only",
+          "showAddPrompt": false
+        }
+      },
+      "name": "read-only/a-shared-list-does-not-ask-for-a-task",
+      "request": {
+        "canAdd": false,
+        "kind": "emptyState",
+        "memberCount": 3,
+        "surface": "list"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.shared",
+          "showAddPrompt": true
+        }
+      },
+      "name": "read-only/a-member-who-may-add-is-still-asked",
+      "request": {
+        "canAdd": true,
+        "kind": "emptyState",
+        "memberCount": 3,
+        "surface": "list"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.read_only",
+          "showAddPrompt": false
+        }
+      },
+      "name": "read-only/a-list-of-no-known-kind-does-not-say-its-name",
+      "request": {
+        "canAdd": false,
+        "kind": "emptyState",
+        "listName": "Groceries",
+        "surface": "list"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.read_only",
+          "showAddPrompt": false
+        }
+      },
+      "name": "read-only/a-system-list-that-asks-for-a-task-stops-asking",
+      "request": {
+        "canAdd": false,
+        "kind": "emptyState",
+        "surface": "list",
+        "system": "today"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.my_tasks",
+          "showAddPrompt": false
+        }
+      },
+      "name": "read-only/my-tasks-asks-for-nothing-and-keeps-its-line",
+      "request": {
+        "canAdd": false,
+        "kind": "emptyState",
+        "surface": "list",
+        "system": "myTasks"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.featured",
+          "showAddPrompt": false
+        }
+      },
+      "name": "read-only/a-featured-list-still-offers-the-copy",
+      "request": {
+        "canAdd": false,
+        "featured": true,
+        "kind": "emptyState",
+        "memberCount": 1,
+        "public": true,
+        "surface": "list"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.read_only",
+          "showAddPrompt": false
+        }
+      },
+      "name": "read-only/a-project-does-not-ask-for-a-task",
+      "request": {
+        "canAdd": false,
+        "kind": "emptyState",
+        "listCount": 2,
+        "surface": "project"
+      },
+      "rule": "emptyState"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "art": "astrid",
+          "messageKey": "empty.no_lists",
+          "showAddPrompt": false
+        }
+      },
+      "name": "read-only/a-project-with-no-lists-still-asks-for-the-first",
+      "request": {
+        "canAdd": false,
+        "kind": "emptyState",
+        "listCount": 0,
+        "surface": "project"
       },
       "rule": "emptyState"
     }

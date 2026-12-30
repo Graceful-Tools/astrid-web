@@ -878,6 +878,7 @@
   },
   "emptyState": {
     "filtered": "Aucune tâche correspondante ! Essayez de modifier vos filtres ou votre recherche.",
+    "readOnly": "Aucune tâche ici pour l'instant ! Dès que quelqu'un en ajoutera une, elle apparaîtra ici.",
     "loadFailed": "Je n'ai pas pu charger vos tâches. Vérifiez votre connexion et réessayez.",
     "featured": "Cette liste est vide pour le moment ! Copiez-la pour en faire la vôtre et commencer à ajouter des tâches.",
     "today": "Rien de prévu aujourd'hui ! Profitez du temps libre ou ajoutez quelque chose de nouveau.",

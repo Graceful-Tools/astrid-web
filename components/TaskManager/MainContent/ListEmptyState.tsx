@@ -2,6 +2,7 @@
 
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
 import { FirstLoadGate } from "../FirstLoadGate"
+import { useComposerAnswer } from "@/hooks/use-composer-answer"
 import { useSurfaceState } from "@/hooks/use-first-load"
 import { emptyStateAnswer, emptySystemListFor, webKeyForEmptyMessage } from "@/lib/empty-state-rule"
 import { getAllListMembers } from "@/lib/list-member-utils"
@@ -13,6 +14,8 @@ interface ListEmptyStateProps {
   selectedListId: string
   /** The viewer's own lists. */
   lists: TaskList[]
+  /** The list on screen, when it is not one of the viewer's own (a followed public list). */
+  openList?: TaskList | null
   isViewingFromFeatured?: boolean
   /** What is being searched for, if anything. */
   search?: string
@@ -31,8 +34,10 @@ interface ListEmptyStateProps {
  * (ADEV-1328).
  */
 export function ListEmptyState({
-  selectedListId, lists, isViewingFromFeatured, search, filterOn = false, completion = "default", tasks = [], currentUserId = "",
+  selectedListId, lists, openList, isViewingFromFeatured, search, filterOn = false, completion = "default", tasks = [], currentUserId = "",
 }: ListEmptyStateProps) {
+  // The add box's own answer, so nobody without the box is asked to add a task (ADEV-1534).
+  const { canAdd } = useComposerAnswer({ surface: "list", listId: selectedListId, lists, openList, userId: currentUserId })
   const list = lists.find(item => item.id === selectedListId)
   const filtered = filterOn && filtersHideTasks({ tasks, selectedListId, list, userId: currentUserId, completion })
   const surface = useSurfaceState({ listId: selectedListId, lists, search, hasTasks: false, filtered })
@@ -44,6 +49,7 @@ export function ListEmptyState({
     memberCount: list ? Math.max(1, getAllListMembers(list).length) : 0,
     featured: isViewingFromFeatured,
     listName: list?.name,
+    canAdd,
     filtered: surface.state === "filtered",
   })
   return (
