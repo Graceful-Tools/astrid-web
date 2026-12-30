@@ -10,14 +10,14 @@ import { BRAND } from '@/lib/brand/config'
 import en from '@/lib/i18n/locales/en.json'
 
 const db = vi.hoisted(() => ({
-  userFindFirst: vi.fn(), userFindUnique: vi.fn(), create: vi.fn(),
+  userFindFirst: vi.fn(), userFindUnique: vi.fn(), create: vi.fn(), listFindUnique: vi.fn(),
 }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findFirst: db.userFindFirst, findUnique: db.userFindUnique },
     chatMessage: { create: db.create, findMany: vi.fn().mockResolvedValue([]) },
     task: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(null) },
-    taskList: { findUnique: vi.fn().mockResolvedValue(null) },
+    taskList: { findUnique: db.listFindUnique },
     reminderSettings: { findUnique: vi.fn().mockResolvedValue(null) },
   },
 }))
@@ -70,6 +70,7 @@ beforeEach(() => {
   api = (_method, path) => ({ body: { task: { id: path.split('/').pop(), title: 'Buy milk' } } })
   db.userFindFirst.mockResolvedValue({ id: 'astrid-id', name: 'Astrid' })
   db.userFindUnique.mockResolvedValue({ aiAssistantSettings: null })
+  db.listFindUnique.mockResolvedValue(null)
   db.create.mockImplementation(async ({ data }) => ({ ...data, id: 'r1', createdAt: new Date(0), updatedAt: new Date(0) }))
   postCommentAs.mockResolvedValue({ ok: true })
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
@@ -215,6 +216,30 @@ describe('ADEV-1283: deleting asks the person first', () => {
   it('asks for the @mention again where she was reached by one', async () => {
     await askToDelete({ mentioned: true })
     expect(replies()[0]).toContain(`**@${BRAND.agentIdentityName} yes**`)
+  })
+
+  describe('in a list (ADEV-1561)', () => {
+    const listOf = (...people: string[]) => ({
+      name: 'Home', ownerId: 'user-1', privacy: 'PRIVATE', publicListType: null,
+      listMembers: [
+        ...people.map(userId => ({ userId, user: { isAIAgent: false } })),
+        { userId: 'claude-id', user: { isAIAgent: true } },
+      ],
+    })
+
+    it('a plain yes is enough where the person is alone', async () => {
+      db.listFindUnique.mockResolvedValue(listOf('user-1'))
+      await askToDelete({ listId: 'list-1' })
+      expect(replies()[0]).toContain('**yes**')
+      await processAstridMessage(chat({ listId: 'list-1', userMessage: 'yes' }))
+      expect(deletes()).toHaveLength(1)
+    })
+
+    it('she has to be named in a shared one', async () => {
+      db.listFindUnique.mockResolvedValue(listOf('user-1', 'ann'))
+      await askToDelete({ listId: 'list-1' })
+      expect(replies()[0]).toContain(`**@${BRAND.agentIdentityName} yes**`)
+    })
   })
 
   it.each(['no', 'yes but not that one', 'what is due today?'])('anything else ("%s") cancels it', async answer => {

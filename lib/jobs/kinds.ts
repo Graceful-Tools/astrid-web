@@ -18,7 +18,10 @@ import type { AIService } from '@/lib/ai/agent-config'
 export interface AstridHandoffPayload {
   /** What she is asked. Clients take the mentions out first. */
   userMessage: string
-  /** The message as sent @mentioned her. */
+  /**
+   * She is not who answers here by default: the message @mentioned her or answered her question.
+   * One that does neither would not reach her, so she has to be mentioned again (ADEV-1561).
+   */
   mentioned?: boolean
   userId: string
   userName: string

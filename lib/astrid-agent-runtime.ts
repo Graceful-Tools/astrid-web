@@ -23,6 +23,7 @@ import { answerHeldDelete, type ReplyPlace } from '@/lib/astrid-agent/held-delet
 import { postChatReply } from '@/lib/astrid-agent/post-chat-reply'
 import { newToolRun } from '@/lib/astrid-agent/tool-run'
 import { buildTaskContext, longDate } from '@/lib/astrid-agent/task-context'
+import { mustMentionHer } from '@/lib/astrid-agent/whose-message'
 import { personTimeZone } from '@/lib/tasks/my-open-tasks'
 import type { AIService } from '@/lib/ai/agent-config'
 import type { AstridHandoffPayload } from '@/lib/jobs/kinds'
@@ -278,8 +279,7 @@ const unknownFailure = (place: ReplyPlace, locale: string) =>
  */
 export async function processAstridMessage(params: AstridHandoffPayload): Promise<void> {
   const { userMessage, userId, userName, channelId, listId, replyClientRequestId, locale = 'en' } = params
-  // Someone who had to name her to reach her here has to name her again to answer.
-  const needsMention = listId !== null || params.mentioned === true
+  const needsMention = await mustMentionHer(params)
   const place: ReplyPlace = { userId, scope: 'channel', scopeId: channelId, needsMention }
 
   // Resolve Astrid user and recipients up front for typing indicator

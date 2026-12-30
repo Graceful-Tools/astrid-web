@@ -190,6 +190,67 @@ describe('which messages it answers (ADEV-1284)', () => {
   })
 })
 
+describe('a list message the client says is hers (ADEV-1561)', () => {
+  async function handOff(content: string, over: { sentInApp?: boolean; byMember?: boolean } = {}) {
+    const owner = await person()
+    const member = await person(null)
+    const { channelId } = await sharedList(owner.id, member.id)
+    const message = await say(channelId, over.byMember ? member.id : owner.id, content)
+    // Posting asks first, and a list message that mentions nobody is not recorded then.
+    expect(await record(message.id, owner.id)).toMatchObject({ recorded: false })
+    const { handOffAstridReply } = await import('@/lib/astrid-handoff')
+    const result = await handOffAstridReply({
+      channelId, userId: owner.id, messageId: message.id, content, sentInApp: over.sentInApp ?? true,
+    })
+    return { result, rows: await prisma.chatComputerRequest.findMany({ where: { messageId: message.id } }) }
+  }
+
+  it("goes to the sender's computer, as Astrid", async () => {
+    const { result, rows } = await handOff('Yes')
+    expect(result).toEqual({ ok: true, dispatched: 'own-computer' })
+    expect(rows).toMatchObject([{ agentId: agents.astrid }])
+    expect(enqueueJob).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ["another member's message", { byMember: true }],
+    ['a message a tool sent', { sentInApp: false }],
+  ])('starts no run for %s', async (_name, over) => {
+    const { result, rows } = await handOff('Yes', over)
+    expect(result).toMatchObject({ dispatched: 'none' })
+    expect(rows).toEqual([])
+  })
+
+  it('leaves a message that names a different agent to that agent', async () => {
+    const { result, rows } = await handOff(`@[Codex](${agents.codex}) hi`)
+    expect(result).toMatchObject({ dispatched: 'none' })
+    expect(rows).toEqual([])
+  })
+})
+
+describe('the message before, as the server reads it (ADEV-1561)', () => {
+  it('is the one just before in the same conversation, or the one replied to', async () => {
+    const owner = await person(null)
+    const member = await person(null)
+    const { channelId } = await sharedList(owner.id, member.id)
+    const elsewhere = await sharedList(owner.id, member.id)
+    const at = (seconds: number) => new Date(seconds * 1000)
+    const post = (seconds: number, authorId: string, content: string, over = {}) =>
+      prisma.chatMessage.create({ data: { channelId, authorId, content, createdAt: at(seconds), ...over } })
+    const { answersHerQuestion } = await import('@/lib/astrid-agent/whose-message')
+
+    const question = await post(1, agents.claude, 'Add it?', { clientRequestId: `astrid-reply:${prefix}` })
+    const yes = await post(2, owner.id, 'Yes')
+    await post(3, agents.claude, 'Elsewhere?', { channelId: elsewhere.channelId, clientRequestId: `astrid-reply:${prefix}-2` })
+    const later = await post(4, owner.id, 'thanks')
+    const reply = await post(5, owner.id, 'Yes', { replyToId: question.id })
+
+    expect(await answersHerQuestion(yes)).toBe(true)
+    expect(await answersHerQuestion(later)).toBe(false)
+    expect(await answersHerQuestion(reply)).toBe(true)
+  })
+})
+
 describe('claiming and answering (ADEV-1284)', () => {
   it('gives a message to exactly one of two computers', async () => {
     const { userId, messageId } = await waitingMessage()

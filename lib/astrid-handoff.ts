@@ -41,6 +41,7 @@ import { resolveDefaultAgentWithReason } from '@/lib/resolve-default-agent'
 import { enqueueJob } from '@/lib/jobs/queue'
 import { postAstridModelSetupPrompt } from '@/lib/astrid-agent/model-setup-prompt'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
+import { answersHerQuestion } from '@/lib/astrid-agent/whose-message'
 import { recordForOwnComputer } from '@/lib/chat-computer'
 import { replyRequestId } from '@/lib/chat-reply-key'
 import { getBuiltInAgents, type AIService } from '@/lib/ai/agent-config'
@@ -65,15 +66,15 @@ export type AstridHandoffResult =
   | { ok: true; dispatched: 'none'; reason: 'duplicate' | 'no-agent' }
   | { ok: false; status: 400 | 403 | 404; error: string }
 
-/** Astrid's id when the message @mentions her, else null. */
-async function mentionedAstridId(content: string | null | undefined): Promise<string | null> {
+/** Whether the message @mentions Astrid. */
+async function mentionsAstrid(content: string | null | undefined): Promise<boolean> {
   const ids = mentionedUserIds(content)
-  if (ids.length === 0) return null
-  const [astrid] = await prisma.user.findMany({
+  if (ids.length === 0) return false
+  const found = await prisma.user.findMany({
     where: { id: { in: ids }, email: ASTRID_EMAIL },
     select: { id: true },
   })
-  return astrid?.id ?? null
+  return found.length > 0
 }
 
 /**
@@ -127,7 +128,7 @@ export async function handOffAstridReply(args: {
   // posted where they can.
   const source = await prisma.chatMessage.findUnique({
     where: { id: messageId },
-    select: { channelId: true, content: true },
+    select: { id: true, channelId: true, content: true, createdAt: true, replyToId: true },
   })
   if (!source || source.channelId !== channelId) {
     return { ok: false, status: 404, error: 'Message not found in this channel' }
@@ -137,7 +138,7 @@ export async function handOffAstridReply(args: {
   // is called, whatever model or default agent is set. The message is normally
   // recorded already, when it was posted; the row is keyed on it either way.
   // A deployment's approved service takes the same place for everyone (ADEV-1377).
-  const own = await recordForOwnComputer({ messageId, userId, sentInApp: args.sentInApp === true })
+  const own = await recordForOwnComputer({ messageId, userId, sentInApp: args.sentInApp === true, forAstrid: true })
   if (own.chosen) {
     return own.recorded
       ? { ok: true, dispatched: own.by === 'service' ? 'messages-service' : 'own-computer' }
@@ -168,8 +169,9 @@ export async function handOffAstridReply(args: {
 
   // "@Astrid" asks for Astrid, whoever answers here by default. Following the
   // default instead sent her mention to another agent, or to nobody (ADEV-1283).
-  // The default still names the provider she answers on.
-  const askedFor = await mentionedAstridId(source.content)
+  // The default still names the provider she answers on. So does an answer to
+  // her own question: nobody else knows what "yes" is about (ADEV-1561).
+  const askedFor = (await mentionsAstrid(source.content)) || (await answersHerQuestion(source))
   const resolution = await resolveDefaultAgentWithReason(channel?.listId || null, userId)
   if (!askedFor && resolution.agentId === null) {
     if (resolution.reason === 'none') {
@@ -194,8 +196,9 @@ export async function handOffAstridReply(args: {
     ? await prisma.user.findUnique({ where: { id: agentId }, select: { email: true } })
     : null
   const service = await serverRunService(userId, agent?.email)
+  const answersByDefault = service !== undefined || agent?.email === ASTRID_EMAIL
 
-  if (!agentId || askedFor || service || agent?.email === ASTRID_EMAIL) {
+  if (!agentId || askedFor || answersByDefault) {
     // A durable job (AWTD-1460), not a floating promise: generation takes
     // seconds and the client is waiting only on the handoff being accepted,
     // so the reply starts in after() and, if this function is frozen first,
@@ -205,7 +208,7 @@ export async function handOffAstridReply(args: {
       'astrid-handoff',
       {
         userMessage: content,
-        mentioned: askedFor !== null,
+        mentioned: askedFor && !answersByDefault,
         userId,
         userName,
         channelId,
