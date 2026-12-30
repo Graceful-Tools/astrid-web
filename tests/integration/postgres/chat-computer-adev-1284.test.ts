@@ -234,7 +234,7 @@ describe('the message before, as the server reads it (ADEV-1561)', () => {
     const member = await person(null)
     const { channelId } = await sharedList(owner.id, member.id)
     const elsewhere = await sharedList(owner.id, member.id)
-    const at = (seconds: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, seconds))
+    const at = (seconds: number) => new Date(seconds * 1000)
     const post = (seconds: number, authorId: string, content: string, over = {}) =>
       prisma.chatMessage.create({ data: { channelId, authorId, content, createdAt: at(seconds), ...over } })
     const { answersHerQuestion } = await import('@/lib/astrid-agent/whose-message')
