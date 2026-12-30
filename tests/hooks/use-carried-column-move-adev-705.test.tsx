@@ -17,6 +17,7 @@ import { loadCoreRulesFrom } from '@/lib/core-rules/wasm'
 import { BulkSelectionProvider } from '@/hooks/task-manager/bulk-selection-context'
 import { useCarriedColumnMove } from '@/hooks/task-manager/useCarriedColumnMove'
 import type { Task, TaskList, User } from '@/types/task'
+import { installTestListPermissionsCore } from '../helpers/list-permissions-core'
 
 const toast = vi.fn()
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast }) }))
@@ -35,7 +36,7 @@ const me = { id: 'me', email: 'me@example.com' } as unknown as User
 const list = { id: 'l1', ownerId: 'me', privacy: 'PRIVATE', listMembers: [] } as unknown as TaskList
 const readOnly = { id: 'l2', ownerId: 'someone', privacy: 'PRIVATE', listMembers: [] } as unknown as TaskList
 const task = (id: string, extra: Partial<Task> = {}) => ({ id, title: id, creatorId: 'me', lists: [list], ...extra }) as unknown as Task
-const TASKS = [task('a'), task('b'), task('c', { lists: [readOnly], creatorId: 'someone' }), task('d')]
+const TASKS = [task('a'), task('b'), task('c', { lists: [readOnly] }), task('d')]
 
 function carried(selection: string[]) {
   const wrapper = ({ children }: { children: React.ReactNode }) => <BulkSelectionProvider ids={selection}>{children}</BulkSelectionProvider>
@@ -46,6 +47,8 @@ describe('ADEV-705 dragging a selected card onto a column', () => {
   beforeEach(() => {
     toast.mockClear()
     resetBrowserCoreRulesForTests({ runJson: core.runJson, answers: kind => kind === 'selection' || kind === 'selectionPlan' })
+    // The reset also removes the permission rule, and without one every check is a refusal.
+    installTestListPermissionsCore()
   })
   afterEach(() => resetBrowserCoreRulesForTests())
 

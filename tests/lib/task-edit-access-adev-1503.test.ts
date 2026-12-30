@@ -31,8 +31,9 @@ describe('ADEV-1503 taskEditAccess', () => {
     ['a list they are a member of', on(['member']), true],
     ['a second list they are a member of', on(['viewer', 'member']), true],
     ['a list they may only view', on(['viewer']), false],
-    ['their own task on a list they may only view', on(['viewer'], { creatorId: 'me' }), true],
-    ['a task assigned to them on a list they may only view', on(['viewer'], { assigneeId: 'me' }), true],
+    // The server refuses these: a change names the task's lists, and a read-only seat may not use one.
+    ['their own task on a list they may only view', on(['viewer'], { creatorId: 'me' }), false],
+    ['a task assigned to them on a list they may only view', on(['viewer'], { assigneeId: 'me' }), false],
     ['a task on no list', on([]), true],
     ["someone else's task on a copy-only list", on(['copyOnly']), false],
     ['their own task on a copy-only list', on(['copyOnly'], { creatorId: 'me' }), false],

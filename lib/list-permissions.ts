@@ -486,9 +486,10 @@ export function taskWriteAccess(
 
 /**
  * May the app offer this person editing of a task: in its details, and as one of several selected
- * (ADEV-1503)? {@link taskWriteAccess}, but stricter on a public list where they have no role. There
- * core's `canEditTask` answers: a copy-only list lets them edit nothing, their own task included, and
- * a collaborative one only what they wrote. A list whose privacy we do not know is asked the same way.
+ * (ADEV-1503)? A real role on any of its lists, as in {@link taskWriteAccess}. Without one core's
+ * `canEditTask` answers, so only what they wrote on a collaborative public list. Having made the task
+ * or being assigned it is not enough: every change names the task's lists, and the server refuses a
+ * list they have no role on (lib/list-add-permission.ts).
  */
 export function taskEditAccess(
   user: UserLike,
@@ -499,12 +500,8 @@ export function taskEditAccess(
   return task => {
     // On no list, only its creator and assignee can see it.
     if (!task.lists?.length || hasRole(task)) return true
-    if (task.creatorId !== user.id && task.assigneeId !== user.id) return false
-    return task.lists.every(held => {
-      const list = lists.find(candidate => candidate.id === held.id) ?? held
-      if (list.privacy && list.privacy !== "PUBLIC") return true
-      return canUserEditTask(user, { creatorId: task.creatorId ?? null }, list)
-    })
+    return task.lists.every(held =>
+      canUserEditTask(user, { creatorId: task.creatorId ?? null }, lists.find(candidate => candidate.id === held.id) ?? held))
   }
 }
 
