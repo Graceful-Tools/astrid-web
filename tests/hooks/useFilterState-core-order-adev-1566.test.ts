@@ -53,10 +53,15 @@ const AS_GIVEN = ['day-1', 'day-3', 'day-2']
 
 describe('ADEV-1566: a list the caller already scoped is drawn in core order', () => {
   beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-10T12:00:00Z'))
     runJson.mockClear()
     resetBrowserCoreRulesForTests({ runJson, answers: (kind) => kind === 'rows' }, { rows: rowsCore })
   })
-  afterEach(() => resetBrowserCoreRulesForTests())
+  afterEach(() => {
+    vi.useRealTimers()
+    resetBrowserCoreRulesForTests()
+  })
 
   it('breaks ties in a named list as core does', () => {
     const list = listOf()
