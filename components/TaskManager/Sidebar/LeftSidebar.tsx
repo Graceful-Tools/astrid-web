@@ -22,7 +22,8 @@ import { useSidebarSectionHidden } from "@/hooks/task-manager/useSidebarSectionH
 import dynamic from "next/dynamic"
 import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected-project"
 import { isListAdminOrOwner } from "@/lib/list-member-utils"
-import { canUserEditTasks } from "@/lib/list-permissions"
+import { canUserEditTasks, withLoadedProject } from "@/lib/list-permissions"
+import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { isDomainList } from "@/lib/list-flavors"
 import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import type { TaskList } from "@/types/task"
@@ -217,6 +218,7 @@ export function LeftSidebar({
     }
   }
 
+  const loadedProjects = useLoadedProjects()
   // Desktop only: the mobile / 2-column drawer has its own hamburger (AWTD-1163).
   const [collapsed, toggleCollapsed] = useSidebarCollapsed()
   const [favoritesHidden, toggleFavorites] = useSidebarSectionHidden("favorites")
@@ -232,7 +234,8 @@ export function LeftSidebar({
     if (!isTaskDragActive) return false
     if (!currentUser) return false
     if (list.isVirtual) return false
-    return canUserEditTasks(currentUser, list)
+    // A project's members may work its lists without a seat of their own (ADEV-1503).
+    return canUserEditTasks(currentUser, withLoadedProject(list, loadedProjects))
   }
 
   return (

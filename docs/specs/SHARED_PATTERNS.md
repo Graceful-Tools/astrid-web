@@ -183,6 +183,10 @@ A board says who may move a card with `canMove`; a card it refuses is read-only:
 not drag, open the options sheet or complete. A project's board asks `taskWriteAccess`
 (`lib/list-permissions.ts`), because it can hold a card of a list the person may only view.
 
+Anything that acts on several selected tasks, and task details, ask `useTaskEditAccess`
+(`hooks/use-task-edit-access.ts`, ADEV-1503). It knows who is in the list's project, which a task's
+own copy of its list does not say. Never ask `canUserEditTask` with `task.lists[0]`.
+
 ### Loading, failed, empty, filtered or ready (`useSurfaceState` in `hooks/use-first-load.ts`)
 
 One hook answers for every surface (ADEV-1472): which read brings its tasks (the account's, a public

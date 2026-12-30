@@ -1,6 +1,6 @@
 import { useCallback } from "react"
+import { useTaskEditAccess } from "@/hooks/use-task-edit-access"
 import { scrollBehavior } from "@/lib/design/reduced-motion"
-import { canUserEditTask } from "@/lib/list-permissions"
 import type { Task, TaskList, User } from "@/types/task"
 import type { UseBulkSelectionReturn } from "./useBulkSelection"
 import { useBulkTaskActions } from "./useBulkTaskActions"
@@ -30,11 +30,7 @@ export interface UseBulkEditingProps {
  * and dragging the selection onto a list.
  */
 export function useBulkEditing({ selection, selectedTaskId, tasks, lists, selectedListId, user, updateTask, deleteTask, operations, setTasks, carriedListDropRef }: UseBulkEditingProps) {
-  const canEdit = useCallback((task: Task) => {
-    const list = task.lists?.[0] || lists.find(candidate => candidate.id === selectedListId)
-    if (!list) return true
-    return user ? canUserEditTask(user, task, list) : false
-  }, [lists, selectedListId, user])
+  const canEdit = useTaskEditAccess(user, lists)
 
   carriedListDropRef.current = useCarriedListDrop({
     tasks,

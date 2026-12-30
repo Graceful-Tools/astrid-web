@@ -42,6 +42,8 @@ export default mergeConfig(
       // for two days at 68.18% against a 69% floor (task fe1b35c8). Same shape
       // as the offline-retry-backoff entry below.
       'tests/lib/saved-filter-membership.test.ts',
+      // ADEV-1503: who may edit a task, asked with the projects the browser has loaded.
+      'tests/lib/task-edit-access-adev-1503.test.ts',
       'tests/lib/task-read-access.test.ts',
       'tests/lib/api-offline-queue-v1-urls.test.ts',
       'tests/lib/offline-sync.test.ts',

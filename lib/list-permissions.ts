@@ -422,6 +422,50 @@ export function canUserEditTask(user: UserLike, task: TaskLike, list: ListLike):
   return decided("canEditTask", user, list, task?.creatorId)
 }
 
+/** A project as the browser loads it: who owns it and who is in it. */
+interface LoadedProject {
+  id: string
+  ownerId?: string | null
+  members?: Array<{ userId: string; role?: string | null }> | null
+}
+
+interface TaskOnLists {
+  creatorId?: string | null
+  assigneeId?: string | null
+  lists?: ReadonlyArray<ListLike> | null
+}
+
+/**
+ * The list with its project beside it. A synced list says which project it is in, not who is in that
+ * project, so without this a project member with no seat on the list reads as having no role.
+ */
+export function withLoadedProject(list: ListLike, projects: ReadonlyArray<LoadedProject>): ListLike {
+  const project = projects.find(candidate => candidate.id === list.projectId)
+  if (!project) return list
+  return {
+    ...list,
+    project: {
+      id: project.id,
+      ownerId: project.ownerId ?? undefined,
+      members: project.members?.map(member => ({ userId: member.userId, role: member.role ?? "member" })),
+    },
+  }
+}
+
+/** Has the person a real role on any of a task's lists? Each list is asked about once. */
+function roleOnTaskLists(user: UserLike, lists: ReadonlyArray<ListLike>, projects: ReadonlyArray<LoadedProject>) {
+  const answers = new Map<string | undefined, boolean>()
+  const mayWriteOn = (held: ListLike): boolean => {
+    const known = answers.get(held.id)
+    if (known !== undefined) return known
+    const list = lists.find(candidate => candidate.id === held.id) ?? held
+    const answer = hasExplicitListRole(user, withLoadedProject(list, projects))
+    answers.set(held.id, answer)
+    return answer
+  }
+  return (task: TaskOnLists): boolean => Boolean(task.lists?.some(mayWriteOn))
+}
+
 /**
  * Would the server take this person's change to a task? The client's reading of
  * `taskWriteAccessWhere` (lib/api-auth-middleware.ts): its creator, its assignee, or somebody with a
@@ -434,26 +478,31 @@ export function canUserEditTask(user: UserLike, task: TaskLike, list: ListLike):
 export function taskWriteAccess(
   user: UserLike,
   lists: ReadonlyArray<ListLike>,
-  projects: ReadonlyArray<{ id: string; ownerId?: string | null; members?: Array<{ userId: string; role?: string | null }> | null }>,
-): (task: { creatorId?: string | null; assigneeId?: string | null; lists?: ReadonlyArray<ListLike> | null }) => boolean {
-  const answers = new Map<string | undefined, boolean>()
-  const mayWriteOn = (held: ListLike): boolean => {
-    const known = answers.get(held.id)
-    if (known !== undefined) return known
-    const list = lists.find(candidate => candidate.id === held.id) ?? held
-    const project = projects.find(candidate => candidate.id === list.projectId)
-    const answer = hasExplicitListRole(user, !project ? list : {
-      ...list,
-      project: {
-        id: project.id,
-        ownerId: project.ownerId ?? undefined,
-        members: project.members?.map(member => ({ userId: member.userId, role: member.role ?? "member" })),
-      },
-    })
-    answers.set(held.id, answer)
-    return answer
+  projects: ReadonlyArray<LoadedProject>,
+): (task: TaskOnLists) => boolean {
+  const hasRole = roleOnTaskLists(user, lists, projects)
+  return task => task.creatorId === user.id || task.assigneeId === user.id || hasRole(task)
+}
+
+/**
+ * May the app offer this person editing of a task: in its details, and as one of several selected
+ * (ADEV-1503)? A real role on any of its lists, as in {@link taskWriteAccess}. Without one core's
+ * `canEditTask` answers, so only what they wrote on a collaborative public list. Having made the task
+ * or being assigned it is not enough: every change names the task's lists, and the server refuses a
+ * list they have no role on (lib/list-add-permission.ts).
+ */
+export function taskEditAccess(
+  user: UserLike,
+  lists: ReadonlyArray<ListLike>,
+  projects: ReadonlyArray<LoadedProject>,
+): (task: TaskOnLists) => boolean {
+  const hasRole = roleOnTaskLists(user, lists, projects)
+  return task => {
+    // On no list, only its creator and assignee can see it.
+    if (!task.lists?.length || hasRole(task)) return true
+    return task.lists.every(held =>
+      canUserEditTask(user, { creatorId: task.creatorId ?? null }, lists.find(candidate => candidate.id === held.id) ?? held))
   }
-  return task => task.creatorId === user.id || task.assigneeId === user.id || Boolean(task.lists?.some(mayWriteOn))
 }
 
 /**
