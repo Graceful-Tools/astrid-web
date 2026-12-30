@@ -75,6 +75,30 @@ describe('My Tasks offers only what the API stores (AWTD-1324)', () => {
   })
 })
 
+describe("ADEV-1556: My Tasks stores a list's other sorts and filters", () => {
+  const stored = async () => {
+    const { prisma } = await import('@/lib/prisma')
+    return JSON.parse(vi.mocked(prisma.user.update).mock.calls[0][0].data.myTasksPreferences as string)
+  }
+
+  it.each(['createdAt', 'completedAt'])('sorts by %s', async sortBy => {
+    expect((await patch({ sortBy })).status).toBe(200)
+    expect(await stored()).toMatchObject({ sortBy })
+  })
+
+  it('keeps the filters an older app leaves out', async () => {
+    const { prisma } = await import('@/lib/prisma')
+    const filters = { filterAssignedBy: 'current_user', filterHiddenStatuses: 'waiting', filterRepeating: 'daily', filterInLists: 'list:l1' }
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({ myTasksPreferences: JSON.stringify(filters) } as never)
+    expect((await patch({ filterDueDate: 'today', filterRepeating: 'all' })).status).toBe(200)
+    expect(await stored()).toMatchObject({ ...filters, filterDueDate: 'today', filterRepeating: 'all' })
+  })
+
+  it.each(['filterAssignedBy', 'filterHiddenStatuses', 'filterRepeating', 'filterInLists'])('refuses a %s that is not text', async field => {
+    expect((await patch({ [field]: ['x'] })).status).toBe(400)
+  })
+})
+
 describe('AWTD-1583: windows and orders retired from every client are mapped, never refused', () => {
   it('accepts a retired value from an older tab and stores the nearest current one', async () => {
     const { prisma } = await import('@/lib/prisma')
