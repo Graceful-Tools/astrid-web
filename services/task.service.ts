@@ -67,7 +67,7 @@ import type { WakeActor } from '@/lib/agent-wake'
 import { dispatchAgentAssignment } from '@/services/agent-assignment-dispatch'
 import { TASK_CREATE_INCLUDE, TASK_UPDATE_EXISTING_INCLUDE, type CreatedTask } from '@/services/task-includes'
 import { taskBackendFor, listsBeforeAndAfter } from '@/lib/backends/resolve'
-import { listRefusingTask } from '@/lib/list-add-permission'
+import { LIST_ADD_SELECT, listRefusingTask } from '@/lib/list-add-permission'
 import {
   computeAutomaticReminders,
   scheduleReminders,
@@ -327,22 +327,11 @@ export async function createTaskWithSideEffects(args: {
     // A bounded SELECT, not an include. Validating N lists used to drag every
     // member's whole user record — name, email, image — into memory on every
     // create, and the payload grew with the list's membership (task 96127607).
-    // The role lookup needs `ownerId`, each member's `userId`/`role` and the
-    // project's people (ADEV-1503); never the user rows behind them.
+    // The role lookup needs `ownerId` and each member's `userId`/`role`; it has
+    // never needed the user rows behind them.
     lists = await prisma.taskList.findMany({
       where: { id: { in: requestedListIds } },
-      select: {
-        id: true,
-        name: true,
-        ownerId: true,
-        privacy: true,
-        publicListType: true,
-        isVirtual: true,
-        projectId: true,
-        listType: true,
-        defaultAssigneeId: true,
-        listMembers: { select: { userId: true, role: true } }, ...PROJECT_ACCESS_INCLUDE,
-      },
+      select: { ...LIST_ADD_SELECT, defaultAssigneeId: true },
     })
 
     const found = new Set(lists.map(list => list.id))
@@ -845,18 +834,7 @@ export async function updateTaskWithSideEffects(args: {
     } else {
       const lists = await prisma.taskList.findMany({
         where: { id: { in: intent.listIds } },
-        select: {
-          id: true,
-          name: true,
-          ownerId: true,
-          privacy: true,
-          publicListType: true,
-          isVirtual: true,
-          projectId: true,
-          listType: true,
-          remoteNodeId: true,
-          listMembers: { select: { userId: true, role: true } }, ...PROJECT_ACCESS_INCLUDE,
-        },
+        select: { ...LIST_ADD_SELECT, remoteNodeId: true },
       })
 
       const found = new Set(lists.map(list => list.id))
