@@ -14,7 +14,6 @@ const NO_FILTER = {
 // The view belongs to the account, so each device signs in as its own and none narrows another's.
 const SEATS: Record<string, string> = { 'surface-matrix-ipad': 'viewer.json', 'surface-matrix-phone': 'project-member.json' }
 const test = base.extend({
-   
   storageState: async ({}, provide, testInfo) => provide(path.resolve('.auth', SEATS[testInfo.project.name] ?? 'outsider.json')),
 })
 
