@@ -24,14 +24,14 @@ installTestListPermissionsCore()
 
 const prefix = runPrefix('projectwrites')
 let prisma: PrismaClient
-let people: Record<'owner' | 'projectMember' | 'viewer' | 'stranger', { id: string }>
+let people: Record<'owner' | 'projectMember' | 'viewer' | 'siblingMember' | 'stranger', { id: string }>
 let listId: string
 let taskId: string
 
 beforeAll(async () => {
   prisma = await connectAppPrisma()
   const make = (name: string) => prisma.user.create({ data: buildUserCreate({ email: `${prefix}-${name}@example.test` }) })
-  people = { owner: await make('owner'), projectMember: await make('pm'), viewer: await make('viewer'), stranger: await make('stranger') }
+  people = { owner: await make('owner'), projectMember: await make('pm'), viewer: await make('viewer'), siblingMember: await make('sibling'), stranger: await make('stranger') }
   const project = await prisma.project.create({
     data: {
       name: `${prefix}-project`, color: '#3b82f6', ownerId: people.owner.id,
@@ -42,6 +42,13 @@ beforeAll(async () => {
     data: {
       ...buildListCreate(people.owner.id, { project: { connect: { id: project.id } } }),
       listMembers: { create: [{ userId: people.viewer.id, role: 'viewer' }] },
+    },
+  })
+  // A seat on one list of a project is not a seat on the project's other lists.
+  await prisma.taskList.create({
+    data: {
+      ...buildListCreate(people.owner.id, { project: { connect: { id: project.id } } }),
+      listMembers: { create: [{ userId: people.siblingMember.id, role: 'member' }] },
     },
   })
   listId = list.id
@@ -85,7 +92,7 @@ describe("changing a project's tasks without a seat on the list (ADEV-1503)", ()
     expect(await create('projectMember')).toBe(201)
   })
 
-  it.each(['viewer', 'stranger'] as const)('still refuses a %s both', async person => {
+  it.each(['viewer', 'siblingMember', 'stranger'] as const)('still refuses a %s both', async person => {
     expect(await move(person, 'ready')).toBe(403)
     expect(await create(person)).toBe(403)
   })

@@ -21,7 +21,7 @@ export function useCarriedColumnMove({ tasks, lists, currentUser }: { tasks: rea
   return useCallback((draggedId: string, column: { id: string }, move: (task: Task) => void): boolean => {
     if (!selected.includes(draggedId)) return false
     void import("@/lib/bulk-selection-actions").then(({ moveSelectionToColumn }) => {
-      if (moveSelectionToColumn(selected, column, tasks, canEdit, move,{ t, toast })) return
+      if (moveSelectionToColumn(selected, column, tasks, canEdit, move, { t, toast })) return
       const dragged = tasks.find(task => task.id === draggedId)
       if (dragged) move(dragged)
     })
