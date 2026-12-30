@@ -22,6 +22,8 @@ for (const surface of ['list', 'list-board'] as const) {
     await page.getByRole('option', { name: /^daily$/i }).click()
     expect((await saved).ok()).toBe(true)
     await expect(page.getByRole('listbox')).toHaveCount(0)
+    // The listbox hands focus back a tick after it goes; until then the settings do not hear Escape.
+    await expect(picker).toBeFocused()
     await page.keyboard.press('Escape')
     await expect(page.getByTestId('settings-modal-card')).toHaveCount(0)
 

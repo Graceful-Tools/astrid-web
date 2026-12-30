@@ -1,10 +1,11 @@
 "use client"
 
 /**
- * The sort and filter rows of Sort & Filters, for a list and for a project (ADEV-1442): one set of
- * rows, so a filter cannot be on one and missing from the other. The caller holds the values and
- * saves each change: on the list (`ListSortAndFilters`) or with the person's project view
- * (`ProjectSortAndFiltersPopover`).
+ * The sort and filter rows of Sort & Filters, for a list, a project (ADEV-1442) and My Tasks
+ * (ADEV-1560): one set of rows, so a filter cannot be on one and missing from another. The caller
+ * holds the values and saves each change: on the list (`ListSortAndFilters`), with the person's
+ * project view (`ProjectSortAndFiltersPopover`) or in their My Tasks preferences
+ * (`FixedListSettingsPopover`).
  *
  * Which rows there are, their choices and their order are astrid-core's (ADEV-1450,
  * ./sort-and-filter-groups). This file adds what core leaves to the client: the words and colours,
@@ -27,6 +28,7 @@ import {
   STATES_SHOWN_KEY,
   type FilterGroup,
   type FilterPick,
+  type SortAndFilterSurface,
   type SortAndFilterValues,
 } from "@/components/list-settings/sort-and-filter-groups"
 import { projectViewCoreReady, subscribeProjectViewCore } from "@/lib/project-view"
@@ -78,7 +80,7 @@ function MemberItem({ member }: { member: FilterMember }) {
 }
 
 export interface SortAndFilterRowsProps {
-  surface: "list" | "project"
+  surface: SortAndFilterSurface
   values: SortAndFilterValues
   onChange: (patch: Partial<SortAndFilterValues>) => void
   currentUser?: Pick<User, "name" | "email"> | null

@@ -251,6 +251,52 @@ describe('useMyTasksPreferences', () => {
   })
 })
 
+describe('ADEV-1560: changes made in Sort & Filters', () => {
+  const server = { filterPriority: [], filterDueDate: 'all', filterCompletion: 'default', sortBy: 'auto' }
+  const saves = () => vi.mocked(fetch).mock.calls
+    .filter(([, init]) => (init as RequestInit | undefined)?.method === 'PATCH')
+    .map(([, init]) => JSON.parse((init as RequestInit).body as string))
+
+  const draw = async (stored: Record<string, unknown> = server) => {
+    // Let the previous test's delayed save go out before counting this one's.
+    await new Promise(resolve => setTimeout(resolve, 350))
+    vi.mocked(fetch).mockReset()
+    vi.mocked(fetch).mockImplementation(async () => ({ ok: true, json: async () => stored }) as Response)
+    const hook = renderHook(() => useMyTasksPreferences())
+    await waitFor(() => expect(hook.result.current.isLoading).toBe(false))
+    return hook.result
+  }
+
+  it('two filters changed quickly are both saved', async () => {
+    const result = await draw()
+    act(() => result.current.setView({ filterRepeating: 'daily' }))
+    act(() => result.current.setView({ filterPriority: '3' }))
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 2000 })
+    expect(saves()[0]).toEqual({ filterRepeating: 'daily', filterPriority: [3] })
+  })
+
+  it('an update from another device keeps a change that is not saved yet', async () => {
+    const result = await draw()
+    act(() => result.current.setView({ filterHiddenStatuses: 'waiting' }))
+    act(() => (global as any).__sseCallback({ data: { ...server, filterDueDate: 'today' } }))
+    expect(result.current.view).toMatchObject({ filterHiddenStatuses: 'waiting', filterDueDate: 'today' })
+  })
+
+  it.each([
+    { filterAssignedBy: 'not_current_user' },
+    { filterHiddenStatuses: 'waiting' },
+    { filterRepeating: 'daily' },
+    { filterInLists: 'in_list' },
+  ])('%o counts as a filter, and Clear all turns it off', async saved => {
+    const result = await draw({ ...server, ...saved })
+    expect(result.current.isFiltered).toBe(true)
+    act(() => result.current.clearAllFilters())
+    expect(result.current.isFiltered).toBe(false)
+    await waitFor(() => expect(saves()).toHaveLength(1), { timeout: 2000 })
+    expect(saves()[0]).toMatchObject({ filterAssignedBy: 'all', filterHiddenStatuses: '', filterRepeating: 'all', filterInLists: 'dont_filter' })
+  })
+})
+
 describe('a rejected save is not silently kept (AWTD-1324)', () => {
   it('reverts to what the server holds when PATCH fails', async () => {
     const server = { filterPriority: [], filterAssignee: [], filterDueDate: 'all', filterCompletion: 'default', sortBy: 'auto' }

@@ -7,7 +7,15 @@
 
 import { useState, useCallback, useMemo, useEffect, useRef } from 'react'
 import { useSSESubscription } from './use-sse-subscription'
-import { MY_TASKS_DEFAULTS, normalizeMyTasksPreferences, type MyTasksPreferences } from '@/lib/my-tasks-preferences'
+import {
+  MY_TASKS_DEFAULTS,
+  myTasksPatch,
+  myTasksView,
+  normalizeMyTasksPreferences,
+  type MyTasksPreferences,
+  type MyTasksView,
+} from '@/lib/my-tasks-preferences'
+import { VIEW_FILTER_KEYS, VIEW_NO_FILTER } from '@/lib/view-filters'
 
 const DEFAULT_PREFERENCES: MyTasksPreferences = MY_TASKS_DEFAULTS
 
@@ -15,7 +23,8 @@ export function useMyTasksPreferences() {
   const [preferences, setPreferences] = useState<MyTasksPreferences>(DEFAULT_PREFERENCES)
   const [isLoading, setIsLoading] = useState(true)
   const updateTimeoutRef = useRef<NodeJS.Timeout | null>(null)
-
+  /** Changes shown but not sent yet. What the server says never undoes one. */
+  const unsavedRef = useRef<Partial<MyTasksPreferences>>({})
 
   // Fetch initial preferences from API
   useEffect(() => {
@@ -42,7 +51,10 @@ export function useMyTasksPreferences() {
   const reloadPreferences = useCallback(async () => {
     try {
       const response = await fetch('/api/v1/users/me/my-tasks-preferences')
-      if (response.ok) setPreferences(normalizeMyTasksPreferences(await response.json()))
+      if (response.ok) {
+        const stored = normalizeMyTasksPreferences(await response.json())
+        setPreferences({ ...stored, ...unsavedRef.current })
+      }
     } catch (error) {
       console.error('Failed to reload My Tasks preferences:', error)
     }
@@ -53,7 +65,7 @@ export function useMyTasksPreferences() {
     'my_tasks_preferences_updated',
     useCallback((event) => {
       if (event.data) {
-        setPreferences(normalizeMyTasksPreferences(event.data))
+        setPreferences({ ...normalizeMyTasksPreferences(event.data), ...unsavedRef.current })
       }
     }, []),
     { componentName: 'MyTasksPreferences' }
@@ -63,6 +75,7 @@ export function useMyTasksPreferences() {
   const updatePreferences = useCallback(async (updates: Partial<MyTasksPreferences>) => {
     // Optimistically update local state
     setPreferences(prev => ({ ...prev, ...updates }))
+    unsavedRef.current = { ...unsavedRef.current, ...updates }
 
     // Debounce API call (300ms)
     if (updateTimeoutRef.current) {
@@ -70,6 +83,9 @@ export function useMyTasksPreferences() {
     }
 
     updateTimeoutRef.current = setTimeout(async () => {
+      // Everything changed since the last save, not only the last change (ADEV-1560).
+      const updates = unsavedRef.current
+      unsavedRef.current = {}
       try {
         const response = await fetch('/api/v1/users/me/my-tasks-preferences', {
           method: 'PATCH',
@@ -87,6 +103,12 @@ export function useMyTasksPreferences() {
       }
     }, 300)
   }, [reloadPreferences])
+
+  /** My Tasks as Sort & Filters shows it, and a change made there (ADEV-1560). */
+  const view = useMemo(() => myTasksView(preferences), [preferences])
+  const setView = useCallback((patch: Partial<MyTasksView>) => {
+    updatePreferences(myTasksPatch(patch))
+  }, [updatePreferences])
 
   // Individual setters
   const setFilterPriority = useCallback((value: number[]) => {
@@ -118,13 +140,10 @@ export function useMyTasksPreferences() {
     updatePreferences(DEFAULT_PREFERENCES)
   }, [updatePreferences])
 
-  // Whether anything but the sort narrows My Tasks.
-  const isFiltered =
-    preferences.filterCompletion !== "default" ||
-    preferences.filterDueDate !== "all" ||
-    // filterAssignee is not counted: My Tasks does not apply it (AWTD-1583, astrid-core D25).
-    (preferences.filterPriority?.length ?? 0) > 0
-  const hasActiveFilters = isFiltered || preferences.sortBy !== "auto"
+  // Whether anything but the sort narrows My Tasks. The view never counts filterAssignee, which
+  // My Tasks does not apply (AWTD-1583, astrid-core D25).
+  const isFiltered = VIEW_FILTER_KEYS.some(key => view[key] !== VIEW_NO_FILTER[key])
+  const hasActiveFilters = isFiltered || view.sortBy !== "auto"
 
   // Memoized filter values
   const filters = useMemo(() => ({
@@ -149,6 +168,8 @@ export function useMyTasksPreferences() {
   return {
     filters,
     setters,
+    view,
+    setView,
     hasActiveFilters,
     isFiltered,
     clearAllFilters,
