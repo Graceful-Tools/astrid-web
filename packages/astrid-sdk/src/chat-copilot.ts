@@ -96,12 +96,12 @@ const COPILOT_SDK = '@microsoft/copilot-sdk'
 const loadSdk: LoadCopilot = async () => (await import(COPILOT_SDK)) as unknown as CopilotChatSdk
 
 /** The names of Astrid's tools, from Astrid itself, so one it adds later needs no new version of this. */
-async function astridTools({ origin, token }: ChatAsk['astrid'], request: typeof fetch): Promise<string[]> {
+async function astridTools({ origin, token }: ChatAsk['astrid'], request: typeof fetch, stop: AbortSignal): Promise<string[]> {
   const response = await request(`${origin}/mcp`, {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream' },
     body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
-    signal: AbortSignal.timeout(LIST_WITHIN_MS),
+    signal: AbortSignal.any([stop, AbortSignal.timeout(LIST_WITHIN_MS)]),
   })
   if (!response.ok) return []
   const { result } = (await response.json()) as { result?: { tools?: Array<{ name?: unknown }> } }
@@ -185,7 +185,7 @@ export function copilotChat({ store, env, load = loadSdk, fetch: request = fetch
     installed: () => load().then(() => true, () => false),
     start: ask => {
       let client: CopilotChatClient | undefined
-      let stopped = false
+      const stop = new AbortController()
       let changed = false
 
       const answer = async (): Promise<ChatResult> => {
@@ -201,16 +201,16 @@ export function copilotChat({ store, env, load = loadSdk, fetch: request = fetch
           }),
           clientInfo: { applicationName: 'astrid-agent' },
         })
-        if (stopped) throw new Error('stopped')
+        if (stop.signal.aborted) throw new Error('stopped')
         await client.start()
         // Asked first: without a sign-in a session still opens, and fails later with an internal error.
         if (!(await client.getAuthStatus()).isAuthenticated) return { ok: false, problem: 'signed-out', detail: '' }
         // Asked each time: Copilot may have been set up or signed in elsewhere since the last message.
-        const [{ resolved }, toolNames] = await Promise.all([client.rpc.managedSettings.resolve({}), astridTools(ask.astrid, request)])
+        const [{ resolved }, toolNames] = await Promise.all([client.rpc.managedSettings.resolve({}), astridTools(ask.astrid, request, stop.signal)])
         const problem = managedProblem(resolved)
         if (problem) return { ok: false, ...problem }
         if (toolNames.length === 0) return { ok: false, problem: 'failed', detail: 'Astrid did not list its tools' }
-        if (stopped) throw new Error('stopped')
+        if (stop.signal.aborted) throw new Error('stopped')
         const options = copilotOptions(ask, toolNames, () => { changed = true })
         const session = ask.resume ? await client.resumeSession(ask.resume, options) : await client.createSession(options)
         const text = (await session.sendAndWait({ prompt: ask.input }, LONGEST_ANSWER_MS))?.data.content.trim()
@@ -226,7 +226,7 @@ export function copilotChat({ store, env, load = loadSdk, fetch: request = fetch
           .then(result => (result.ok ? result : { ...result, changed }))
           .finally(() => client?.stop().catch(() => undefined)),
         kill: () => {
-          stopped = true
+          stop.abort()
           void client?.forceStop().catch(() => undefined)
         },
       }

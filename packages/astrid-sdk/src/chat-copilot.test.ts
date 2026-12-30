@@ -159,6 +159,20 @@ describe("GitHub Copilot with Astrid's tools only (ADEV-1391)", () => {
     expect(copilot.calls).toContain('force-stop')
   })
 
+  it('stops at once while Astrid is still being asked for its tools (ADEV-1552)', async () => {
+    const copilot = fakeCopilot()
+    let asked = false
+    const request = ((_url: unknown, init?: RequestInit) => new Promise((_, reject) => {
+      asked = true
+      init!.signal!.addEventListener('abort', () => reject(new Error('aborted')))
+    })) as typeof fetch
+    const { run } = ask(copilot, {}, { request })
+    await expect.poll(() => asked).toBe(true)
+    run.kill()
+    expect((await run.finished).ok).toBe(false)
+    expect(copilot.calls).not.toContain('create')
+  }, 2_000)
+
   it('says whether it may have changed something before it failed (ADEV-1485)', async () => {
     const afterUsing = async (...tools: Array<string | undefined>) => {
       const copilot = fakeCopilot({
