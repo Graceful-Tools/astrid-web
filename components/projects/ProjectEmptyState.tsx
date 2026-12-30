@@ -3,7 +3,15 @@
 import type { ReactNode } from "react"
 import { FirstLoadGate } from "@/components/TaskManager/FirstLoadGate"
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
+import { useSurfaceState } from "@/hooks/use-first-load"
 import { emptyStateAnswer, webKeyForEmptyMessage } from "@/lib/empty-state-rule"
+
+interface ProjectEmptyStateProps {
+  listCount: number
+  /** Whether a filter is on. */
+  filtered?: boolean
+  children?: ReactNode
+}
 
 /**
  * What an empty project says, on its list and its board alike (ADEV-952): the words and the art are
@@ -11,10 +19,12 @@ import { emptyStateAnswer, webKeyForEmptyMessage } from "@/lib/empty-state-rule"
  * lists and no tasks, it says that. Until the tasks have loaded once, FirstLoadGate answers
  * instead, and `children` (a surface's own hint beneath) wait with the words (ADEV-1328).
  */
-export function ProjectEmptyState({ listCount, children }: { listCount: number; children?: ReactNode }) {
+export function ProjectEmptyState({ listCount, filtered, children }: ProjectEmptyStateProps) {
+  const surface = useSurfaceState({ hasTasks: false, filtered })
+  const answer = emptyStateAnswer({ surface: "project", listCount, filtered: surface.state === "filtered" })
   return (
-    <FirstLoadGate>
-      <AstridEmptyState messageKey={webKeyForEmptyMessage(emptyStateAnswer({ surface: "project", listCount }).messageKey)} />
+    <FirstLoadGate surface={surface}>
+      <AstridEmptyState messageKey={webKeyForEmptyMessage(answer.messageKey)} />
       {children}
     </FirstLoadGate>
   )

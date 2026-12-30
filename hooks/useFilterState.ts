@@ -196,9 +196,10 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     myTasksPreferences.filters
   ])
 
-  const hasActiveFilters = useMemo(() => {
+  // Whether anything but the sort narrows the list.
+  const isFiltered = useMemo(() => {
     if (isMyTasks) {
-      return myTasksPreferences.hasActiveFilters || searchQuery.trim().length > 0
+      return myTasksPreferences.isFiltered || searchQuery.trim().length > 0
     }
 
     return (
@@ -208,8 +209,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       filterAssignee.length > 0 ||
       filterDueDate !== "all" ||
       filterHiddenStatuses.length > 0 ||
-      (Boolean(currentList?.filterInLists) && currentList?.filterInLists !== "dont_filter") ||
-      sortBy !== "auto"
+      (Boolean(currentList?.filterInLists) && currentList?.filterInLists !== "dont_filter")
     )
   }, [
     isMyTasks,
@@ -220,9 +220,9 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     filterAssignee,
     filterDueDate,
     filterHiddenStatuses,
-    sortBy,
-    myTasksPreferences.hasActiveFilters
+    myTasksPreferences.isFiltered
   ])
+  const hasActiveFilters = isFiltered || (isMyTasks ? myTasksPreferences.hasActiveFilters : sortBy !== "auto")
 
   const setFilterValue = useCallback((key: keyof FilterState, value: any) => {
     if (isMyTasks) {
@@ -471,7 +471,8 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     // Current filter values
     filters: activeFilters,
     hasActiveFilters,
-    
+    isFiltered,
+
     // Filter setters
     setSearch: (value: string) => setFilterValue('search', value),
     setCompleted: (value: "all" | "completed" | "incomplete" | "default") => setFilterValue('completed', value),

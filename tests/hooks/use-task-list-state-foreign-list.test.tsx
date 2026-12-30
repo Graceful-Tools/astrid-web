@@ -146,6 +146,21 @@ describe('AWTD-1451 step 1: a foreign public list fetches its tasks by ?listId='
     await waitFor(() => expect(viewOf('pub-1')).toEqual(['p1']))
   })
 
+  it('a failed refresh keeps what is on screen, not the older saved copy (ADEV-1472)', async () => {
+    render(<Harness selectedListId="pub-1" />)
+    await waitFor(() => expect(viewOf('pub-1')).toEqual(['p1']))
+    await act(async () => { current.hook!.setTasks(prev => [...prev, task('added-since', ['pub-1'])]) })
+    apiGet.mockImplementation(async (url: string) => {
+      if (url.startsWith('/api/v1/tasks?listId=')) throw new TypeError('Failed to fetch')
+      return json({})
+    })
+
+    await act(async () => { await current.hook!.loadData() })
+
+    expect(listFetches()).toHaveLength(2)
+    expect(viewOf('pub-1').sort()).toEqual(['added-since', 'p1'])
+  })
+
   it('writes a successful fetch to the offline cache', async () => {
     render(<Harness selectedListId="pub-1" />)
 

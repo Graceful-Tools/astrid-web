@@ -180,6 +180,24 @@ A board says who may move a card with `canMove`; a card it refuses is read-only:
 not drag, open the options sheet or complete. A project's board asks `taskWriteAccess`
 (`lib/list-permissions.ts`), because it can hold a card of a list the person may only view.
 
+### Loading, failed, empty, filtered or ready (`useSurfaceState` in `hooks/use-first-load.ts`)
+
+One hook answers for every surface (ADEV-1472): which read brings its tasks (the account's, a public
+list's own, or a search), what that read has said, and which read Retry repeats. A surface passes
+where it is, whether it has a task to draw and whether a filter is on. `FirstLoadGate` draws loading
+and failed; the words for no tasks are astrid-core's `emptyState` rule. Tasks already on screen are
+always `ready`, so a failed refresh never takes them away.
+
+| Surface | Asks from |
+|---|---|
+| List, saved view, search results, somebody else's public list | `components/TaskManager/MainContent/ListEmptyState.tsx` |
+| A list's board, somebody else's public board | `components/project-status-board.tsx` |
+| Project board, flat and a row per list | `components/projects/ProjectBoard.tsx` |
+| Project list, and a project with no lists | `components/projects/ProjectEmptyState.tsx` |
+
+`tests/components/surface-states-adev-1472.test.tsx` holds each surface to all five states. Add a new
+surface to it. Core has no words for `filtered` yet, so it says what `empty` says.
+
 ### Sort & Filters (rows: `components/list-settings/SortAndFilterRows`)
 
 | Surface | Drawn by | Phone | iPad | Desktop |

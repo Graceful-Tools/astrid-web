@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { taskFromCreatedEvent, taskFromUpdateEvent } from "./sse-task-update"
 import { useToast } from "@/hooks/use-toast"
-import { forgetLoads, setFirstLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
+import { forgetLoads, forgetOtherLists, hasLoaded, setFirstLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
 import { useTranslations } from "@/lib/i18n/client"
 import { fillMessage } from "@/components/shared/RichMessage"
 import { useTaskSSEEvents, useSSESubscription } from "@/hooks/use-sse-subscription"
@@ -252,6 +252,7 @@ export function useTaskListState({
       const deletedTaskIds: string[] = syncPayload.deletedTaskIds
       const deletedListIds: string[] = syncPayload.deletedListIds
 
+      if (!tasksIsDelta) forgetOtherLists(foreignListIdRef.current)
       setTasks(prev => {
         const merged = mergeTasks(prev, tasksArray, {
           isDelta: tasksIsDelta,
@@ -310,6 +311,7 @@ export function useTaskListState({
     let cancelled = false
     fetchListTasks(foreignListId, {
       fetchImpl: ((url: string) => apiGet(String(url))) as unknown as typeof fetch,
+      useSaved: !hasLoaded(foreignListId),
     })
       .then(fetched => {
         if (cancelled) return
@@ -317,8 +319,8 @@ export function useTaskListState({
         setFirstLoad('ready', retryFirstLoad.current, foreignListId)
       })
       .catch(error => {
-        // Nothing fetched and nothing cached: the view keeps whatever the
-        // global read gave it, and if that is nothing it says so (ADEV-1330).
+        // The view keeps what it has, from an earlier read or the global one,
+        // and if that is nothing it says so (ADEV-1330).
         console.error("[useTaskListState] Error loading list tasks:", error)
         if (!cancelled) setFirstLoad('failed', retryFirstLoad.current, foreignListId)
       })

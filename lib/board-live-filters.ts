@@ -22,6 +22,14 @@ export interface BoardLiveFilters {
   inLists?: string | null
 }
 
+/** Whether any of them narrows the board. */
+export function boardIsFiltered(filters: BoardLiveFilters | undefined): boolean {
+  return Boolean(filters && (
+    filters.priority.length || filters.assignee.length || filters.hiddenStatuses?.length
+    || filters.dueDate !== "all" || (filters.inLists && filters.inLists !== "dont_filter")
+  ))
+}
+
 export function applyBoardLiveFilters(tasks: Task[], filters: BoardLiveFilters | undefined): Task[] {
   if (!filters) return tasks
   let filtered = tasks

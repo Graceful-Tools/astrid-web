@@ -3,24 +3,18 @@
 import React from "react"
 import { Button } from "@/components/ui/button"
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
-import { setFirstLoad, useFirstLoad } from "@/hooks/use-first-load"
+import type { Surface } from "@/hooks/use-first-load"
 import { useTranslations } from "@/lib/i18n/client"
 
 /**
- * What an empty list or project draws until the first load has succeeded (ADEV-1328): loading,
- * then, if it failed, that the tasks couldn't be loaded, with Retry. After that, its children.
- * `listId` is a list whose tasks come by their own read: that read answers, not the account's (ADEV-1330).
+ * What a surface with no tasks draws until its read has succeeded (ADEV-1328): loading, then, if it
+ * failed, that the tasks couldn't be loaded, with Retry. After that, its children. `surface` is what
+ * `useSurfaceState` answered (ADEV-1472).
  * A board draws it alone, in place of its columns, while it has no cards to show (ADEV-1332).
  */
-export function FirstLoadGate({ listId, children }: { listId?: string | null; children?: React.ReactNode }) {
-  const { phase, retry } = useFirstLoad(listId)
-  const tryAgain = () => {
-    setFirstLoad("loading", retry, listId ?? "")
-    retry()
-  }
+export function FirstLoadGate({ surface, children }: { surface: Surface; children?: React.ReactNode }) {
   const { t } = useTranslations()
-  if (phase === "ready") return <>{children}</>
-  if (phase === "loading") {
+  if (surface.state === "loading") {
     return (
       <div role="status" aria-label={t("messages.loading")} className="flex w-full items-center justify-center py-12">
         {/* The text's ink: the border colour is the page's own on the default theme, so it cannot be seen there. */}
@@ -28,10 +22,11 @@ export function FirstLoadGate({ listId, children }: { listId?: string | null; ch
       </div>
     )
   }
+  if (surface.state !== "failed") return <>{children}</>
   return (
     <AstridEmptyState
       messageKey="emptyState.loadFailed"
-      action={<Button type="button" size="sm" variant="outline" onClick={tryAgain}>{t("actions.retry")}</Button>}
+      action={<Button type="button" size="sm" variant="outline" onClick={surface.retry}>{t("actions.retry")}</Button>}
     />
   )
 }
