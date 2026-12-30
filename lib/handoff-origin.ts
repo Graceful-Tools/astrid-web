@@ -12,7 +12,7 @@
  */
 
 import { createLogger } from '@/lib/logger'
-import { listReadByIdWhere } from '@/lib/list-permissions'
+import { listTasksByIdWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { prisma } from '@/lib/prisma'
 
@@ -72,7 +72,7 @@ async function readRequestedFrom(taskIds: string[], userId: string): Promise<Map
   const visible = new Set<string>()
   if (listIds.length > 0) {
     const publicWhere = await getVisiblePublicWhere(userId)
-    const rows = await prisma.taskList.findMany({ where: { id: { in: listIds }, ...listReadByIdWhere(userId, publicWhere) }, select: { id: true } })
+    const rows = await prisma.taskList.findMany({ where: { id: { in: listIds }, ...listTasksByIdWhere(userId, publicWhere) }, select: { id: true } })
     for (const row of rows) visible.add(row.id)
   }
   for (const link of links) {

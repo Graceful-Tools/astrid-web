@@ -12,7 +12,7 @@
  */
 
 import type { Prisma } from '@prisma/client'
-import { listReadByIdWhere } from '@/lib/list-permissions'
+import { listTasksByIdWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { prisma } from '@/lib/prisma'
 import { selectAgentQueueTasks } from '@/lib/agent-queue-due-first'
@@ -189,7 +189,7 @@ export async function resolveSpill(input: {
   for (const listId of input.spillListIds) {
     if (listId === input.homeListId) continue
     const list = await prisma.taskList.findFirst({
-      where: { id: listId, ...listReadByIdWhere(input.userId, publicWhere) },
+      where: { id: listId, ...listTasksByIdWhere(input.userId, publicWhere) },
       select: { id: true, name: true },
     })
     if (!list) {

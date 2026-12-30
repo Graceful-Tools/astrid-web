@@ -109,7 +109,7 @@ export async function handOverTask(args: {
   if (target?.id === holder.id) return refuse(400, 'HANDOFF_TO_SELF', 'This agent already holds the task')
   // A shared agent (claude@) sits on no list: whether it may be given work here is the rule below.
   const onList = !!target && (!isPersonalAgent(target) || (await prisma.taskList.count({
-    where: { id: { in: listIds }, ...listVisibilityWhere(target.id, { includePublic: false }) },
+    where: { id: { in: listIds }, ...listVisibilityWhere(target.id, { includePublic: false, reachesTasks: true }) },
   })) > 0)
   if (!target || !onList) return refuse(404, 'AGENT_NOT_ON_LIST', 'No agent by that name is on this list')
 

@@ -85,6 +85,11 @@ or project members silently lose access. Visibility is derived from the same
 definition via `listVisibilityWhere`, so a role can never be granted for a list
 the query won't return.
 
+**Seeing a list is not always seeing its tasks** (ADEV-1587). A guest of one list in a project sees
+the board's old status lists, and anyone with a labelled task sees the GitHub label's list. Neither
+opens the other tasks on it. A query that reaches tasks passes `reachesTasks: true`
+(or uses `listTasksByIdWhere`), which leaves both out.
+
 | Capability | Owner | Admin | Member | Viewer | Helper |
 |---|---|---|---|---|---|
 | View list & tasks | ✅ | ✅ | ✅ | ✅ | `canUserViewList` |

@@ -367,7 +367,7 @@ export async function setProjectFieldValue(
   deps: SetFieldValueDeps = setFieldValueDefaults,
 ): Promise<SetFieldValueResult> {
   const task = await prisma.task.findFirst({
-    where: { id: taskId, lists: { some: listVisibilityWhere(userId, { includePublic: false }) } },
+    where: { id: taskId, lists: { some: listVisibilityWhere(userId, { includePublic: false, reachesTasks: true }) } },
     select: {
       id: true,
       lists: { select: { id: true, backend: true, projectId: true, ownerId: true, listMembers: true, privacy: true, project: LIST_PROJECT_PEOPLE } },

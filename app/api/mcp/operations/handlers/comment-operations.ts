@@ -137,7 +137,7 @@ export async function getTaskComments(accessToken: string, taskId: string, userI
       OR: [
         {
           lists: {
-            some: listVisibilityWhere(mcpToken.userId, { includePublic: false })
+            some: listVisibilityWhere(mcpToken.userId, { includePublic: false, reachesTasks: true })
           }
         },
         {

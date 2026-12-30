@@ -38,7 +38,7 @@ export async function POST(request: NextRequest) {
               { creatorId: session.user.id },
               {
                 lists: {
-                  some: listVisibilityWhere(session.user.id, { includePublic: false })
+                  some: listVisibilityWhere(session.user.id, { includePublic: false, reachesTasks: true })
                 }
               }
             ]
@@ -116,7 +116,7 @@ export async function POST(request: NextRequest) {
                 { creatorId: session.user.id },
                 {
                   lists: {
-                    some: listVisibilityWhere(session.user.id, { includePublic: false })
+                    some: listVisibilityWhere(session.user.id, { includePublic: false, reachesTasks: true })
                   }
                 }
               ]
