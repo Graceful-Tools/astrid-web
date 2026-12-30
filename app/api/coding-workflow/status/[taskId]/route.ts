@@ -8,6 +8,7 @@ import { prisma } from '@/lib/prisma'
 import type { RouteContextParams } from '@/types/next'
 import { createLogger } from '@/lib/logger'
 import { userCanAccessTask } from "@/services/task.service"
+import { TASK_ACCESS_PROJECT } from "@/services/task-access"
 import { capabilityGate } from '@/lib/brand/capabilities'
 
 const log = createLogger('coding-workflow.status.[taskId]')
@@ -45,7 +46,8 @@ export async function GET(
                   include: {
                     user: true
                   }
-                }
+                },
+                project: TASK_ACCESS_PROJECT
               }
             }
           }

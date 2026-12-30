@@ -13,6 +13,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { userCanAccessTask } from '@/services/task.service'
+import { TASK_ACCESS_PROJECT } from '@/services/task-access'
 import { createCommentWithSideEffects } from '@/services/comment.service'
 import { storeSecureUpload } from '@/services/secure-upload.service'
 import { IMAGE_FILE_TYPES, sniffImageMimeType, validateUploadFile } from '@/lib/upload-validation'
@@ -44,6 +45,7 @@ async function loadTask(taskId: string) {
           githubRepositoryId: true,
           aiAgentConfiguredBy: true,
           listMembers: { select: { userId: true, role: true } },
+          project: TASK_ACCESS_PROJECT,
         },
       },
       assignee: {
