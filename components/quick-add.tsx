@@ -58,7 +58,6 @@ interface QuickAddProps {
   /** Keys the bar does not claim itself (it owns Enter and the `#list` dropdown). */
   onKeyDown?: (e: React.KeyboardEvent) => void
   isSessionReady: boolean
-  className?: string
   /** Defaults to the original 1-column bar so existing mounts are unchanged. */
   placement?: QuickAddPlacement
   /** Inline only — picks the contextual placeholder. */
@@ -79,7 +78,6 @@ export function QuickAdd({
   onCreateTask,
   onKeyDown,
   isSessionReady,
-  className = "",
   placement = "fixed-bottom",
   placeholder = { key: 'tasks.addTaskPlaceholder' },
   listPicker,
@@ -262,9 +260,10 @@ export function QuickAdd({
     <>
       {/* fixed-bottom floats over the 1-column list (margins match the task list
           container's px-2); inline sits in the flow above the list, so it takes
-          its width from the column and needs no positioning of its own. */}
+          its width from the column and needs no positioning of its own. Neither takes a class
+          from its caller: a width there pushed the fixed bar off the screen (ADEV-1530). */}
       <div
-        className={isFixedBottom ? `quick-add-dock fixed z-30 ${className}` : className}
+        className={isFixedBottom ? 'quick-add-dock fixed z-30' : undefined}
         style={isFixedBottom ? {
           left: 'max(0.5rem, env(safe-area-inset-left, 0.5rem))',
           right: 'max(0.5rem, env(safe-area-inset-right, 0.5rem))',
