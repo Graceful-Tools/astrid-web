@@ -4,9 +4,11 @@
  */
 import { test, expect } from '@playwright/test'
 import type { Browser, Page } from '@playwright/test'
-import { OUTSIDER_EMAIL, addMember, detail, freshList, listTasks, readTask, row, seat, seedTask } from './utils/v1-seed'
+import { OUTSIDER_EMAIL, PROJECT_MEMBER_EMAIL, addMember, detail, freshList, listTasks, postJson, readTask, row, seat, seedTask } from './utils/v1-seed'
 import { gotoWithRetry } from './utils/test-helpers'
-import { boardColumn, columnAddField, isBoard, listAddField, open, savedTask, seed, showView, wholeBoard, type Seed } from './utils/surface-fixtures'
+import { joinProject } from './utils/join-project'
+import { SURFACES } from './utils/surface-matrix'
+import { boardColumn, columnAddField, isBoard, isProject, listAddField, open, savedTask, seed, showView, wholeBoard, type Seed } from './utils/surface-fixtures'
 
 /** A page signed in as another seat, on the device this project runs. */
 async function seatPage(browser: Browser, file: string): Promise<Page> {
@@ -76,6 +78,42 @@ for (const surface of ['list', 'list-board'] as const) {
       expect((await listTasks(request, s.listId)).map(task => [task.title, task.completed])).toEqual([[s.taskTitle, false]])
     } finally {
       await reader.context().close()
+    }
+  })
+}
+
+for (const surface of SURFACES) {
+  test(`a project member who is not on the list adds a task on its ${surface} (ADEV-1526)`, async ({ request, browser }, testInfo) => {
+    const s = await seed(request, surface)
+    // The plain list is in no project until it is given one.
+    const projectId = s.projectId ??
+      (await postJson<{ project: { id: string } }>(request, '/api/v1/projects/from-list', { listId: s.listId })).project.id
+    await joinProject(projectId, PROJECT_MEMBER_EMAIL)
+    const member = await seatPage(browser, 'project-member.json')
+    try {
+      if (isProject(surface)) {
+        // The project's gear is its owner's, so open()'s wait does not fit a member.
+        await gotoWithRetry(member, `/?project=${projectId}`)
+        await expect(member.getByTestId('project-board')).toBeVisible()
+        await showView(member, isBoard(surface) ? 'board' : 'list')
+      } else {
+        await openShared(member, s)
+        if (!isBoard(surface)) await expect(row(member, s.taskTitle)).toHaveCount(1)
+      }
+      const title = `Member ${surface} ${Date.now()}`
+      const field = isBoard(surface) ? columnAddField(member, s, 'doing') : listAddField(member)
+      await expect(field).toBeVisible()
+      await member.screenshot({ path: testInfo.outputPath(`${surface}-member.png`) })
+      await field.fill(title)
+      await field.press('Enter')
+
+      const made = await savedTask(request, s.listId, title)
+      expect({ lists: made.lists.map(list => list.id), statusRole: made.statusRole ?? null })
+        .toEqual({ lists: [s.listId], statusRole: isBoard(surface) ? 'doing' : null })
+      if (isBoard(surface)) await expect(boardColumn(member, s, 'doing').getByText(title)).toHaveCount(1)
+      else await expect(row(member, title)).toHaveCount(1)
+    } finally {
+      await member.context().close()
     }
   })
 }

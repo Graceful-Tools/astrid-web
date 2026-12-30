@@ -24,6 +24,7 @@ interface Case {
     surface: 'list' | 'boardColumn' | 'project' | 'projectBoardColumn' | 'share' | 'globalEntry'
     list?: Record<string, unknown>
     lists?: Record<string, unknown>[]
+    projects?: composer.ComposerProject[]
     statusRole?: string
     viewer?: { userId?: string }
     widthClass?: 'compact' | 'regular' | 'wide'
@@ -62,6 +63,7 @@ describe('ADEV-950 askComposer, as the composer asks it', () => {
         surface: c.request.surface as 'list',
         list: c.request.list as never,
         lists: c.request.lists as never,
+        projects: c.request.projects,
         statusRole: c.request.statusRole,
         userId: c.request.viewer?.userId,
         widthClass: c.request.widthClass ?? 'regular',

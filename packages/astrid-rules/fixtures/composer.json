@@ -259,6 +259,272 @@
       "answer": {
         "ok": true,
         "value": {
+          "afterCreate": "openTask",
+          "canAdd": true,
+          "copyOnly": false,
+          "defaults": {
+            "followsPickedList": false,
+            "listId": "a"
+          },
+          "layout": "twoColumn",
+          "placeholder": {
+            "key": "tasks.addTaskPlaceholder",
+            "listName": null
+          },
+          "placement": "columnFooter",
+          "rows": [
+            {
+              "id": "who"
+            },
+            {
+              "id": "priority"
+            },
+            {
+              "id": "due"
+            }
+          ]
+        }
+      },
+      "name": "list/a-project-member-with-no-seat-may-add",
+      "request": {
+        "kind": "composer",
+        "list": {
+          "color": "#ef4444",
+          "id": "a",
+          "name": "Work",
+          "ownerId": "someone-else",
+          "projectId": "p1"
+        },
+        "projects": [
+          {
+            "id": "p1",
+            "members": [
+              {
+                "role": "member",
+                "userId": "me"
+              }
+            ],
+            "name": "Launch",
+            "ownerId": "someone-else"
+          }
+        ],
+        "surface": "list",
+        "viewer": {
+          "userId": "me"
+        },
+        "widthClass": "regular"
+      },
+      "rule": "composer"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "afterCreate": "openTask",
+          "canAdd": true,
+          "copyOnly": false,
+          "defaults": {
+            "followsPickedList": false,
+            "listId": "a"
+          },
+          "layout": "twoColumn",
+          "placeholder": {
+            "key": "tasks.addTaskPlaceholder",
+            "listName": null
+          },
+          "placement": "columnFooter",
+          "rows": [
+            {
+              "id": "who"
+            },
+            {
+              "id": "priority"
+            },
+            {
+              "id": "due"
+            }
+          ]
+        }
+      },
+      "name": "list/a-project-member-adds-to-its-public-list-rather-than-copying",
+      "request": {
+        "kind": "composer",
+        "list": {
+          "color": "#ef4444",
+          "id": "a",
+          "name": "Work",
+          "ownerId": "someone-else",
+          "privacy": "PUBLIC",
+          "projectId": "p1",
+          "publicListType": "copy_only"
+        },
+        "projects": [
+          {
+            "id": "p1",
+            "members": [
+              {
+                "role": "member",
+                "userId": "me"
+              }
+            ],
+            "name": "Launch",
+            "ownerId": "someone-else"
+          }
+        ],
+        "surface": "list",
+        "viewer": {
+          "userId": "me"
+        },
+        "widthClass": "regular"
+      },
+      "rule": "composer"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "afterCreate": "openTask",
+          "canAdd": false,
+          "copyOnly": false,
+          "defaults": {
+            "followsPickedList": false,
+            "listId": "a"
+          },
+          "layout": "twoColumn",
+          "placeholder": {
+            "key": "tasks.addTaskPlaceholder",
+            "listName": null
+          },
+          "placement": "columnFooter",
+          "rows": []
+        }
+      },
+      "name": "list/a-read-only-seat-with-no-project-role-may-not-add",
+      "request": {
+        "kind": "composer",
+        "list": {
+          "color": "#ef4444",
+          "id": "a",
+          "listMembers": [
+            {
+              "role": "viewer",
+              "userId": "me"
+            }
+          ],
+          "name": "Work",
+          "ownerId": "someone-else",
+          "projectId": "p1"
+        },
+        "projects": [
+          {
+            "id": "p1",
+            "members": [
+              {
+                "role": "member",
+                "userId": "them"
+              }
+            ],
+            "name": "Launch",
+            "ownerId": "someone-else"
+          }
+        ],
+        "surface": "list",
+        "viewer": {
+          "userId": "me"
+        },
+        "widthClass": "regular"
+      },
+      "rule": "composer"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "afterCreate": "stay",
+          "canAdd": true,
+          "copyOnly": false,
+          "defaults": {
+            "followsPickedList": true,
+            "listId": null
+          },
+          "layout": "twoColumn",
+          "placeholder": {
+            "key": "tasks.addTaskPlaceholder",
+            "listName": null
+          },
+          "placement": "columnFooter",
+          "rows": [
+            {
+              "choices": [
+                {
+                  "color": "#ef4444",
+                  "id": "a",
+                  "name": "Work"
+                },
+                {
+                  "color": "#ef4444",
+                  "id": "b",
+                  "name": "Home"
+                }
+              ],
+              "id": "list"
+            },
+            {
+              "id": "who"
+            },
+            {
+              "id": "priority"
+            },
+            {
+              "id": "due"
+            }
+          ]
+        }
+      },
+      "name": "project/a-project-member-with-no-seat-is-offered-its-lists",
+      "request": {
+        "kind": "composer",
+        "lists": [
+          {
+            "color": "#ef4444",
+            "id": "a",
+            "name": "Work",
+            "ownerId": "someone-else",
+            "projectId": "p1"
+          },
+          {
+            "color": "#ef4444",
+            "id": "b",
+            "name": "Home",
+            "ownerId": "someone-else",
+            "projectId": "p1"
+          }
+        ],
+        "projects": [
+          {
+            "id": "p1",
+            "members": [
+              {
+                "role": "member",
+                "userId": "me"
+              }
+            ],
+            "name": "Launch",
+            "ownerId": "someone-else"
+          }
+        ],
+        "surface": "project",
+        "viewer": {
+          "userId": "me"
+        },
+        "widthClass": "regular"
+      },
+      "rule": "composer"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
           "afterCreate": "stay",
           "canAdd": true,
           "copyOnly": false,
