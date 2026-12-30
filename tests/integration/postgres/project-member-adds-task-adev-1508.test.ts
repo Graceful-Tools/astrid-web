@@ -102,10 +102,7 @@ describe('ADEV-1508: a project role lets someone add tasks to the project\'s lis
 })
 
 describe('ADEV-1508: nobody else gains the right to add', () => {
-  it.each([
-    ['viewer', 'the list they only read'],
-    ['stranger', 'a list they have no part in'],
-  ] as const)('%s is refused on %s, creating or moving', async role => {
+  it.each(['viewer', 'stranger'] as const)('a %s with no project role is refused, creating or moving', async role => {
     expect(await create(role, [projectList])).toMatchObject({ ok: false, status: 403 })
     const { result, taskId } = await moveOnto(role, projectList)
     expect(result).toMatchObject({ ok: false, status: 403 })
