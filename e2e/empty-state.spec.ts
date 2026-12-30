@@ -100,7 +100,11 @@ test.describe('Empty list state (AWTD-1419)', () => {
 
   test('somebody who can only read an empty list or project is not asked to add a task (ADEV-1534)', async ({ browser, request }, testInfo) => {
     const READ_ONLY = 'No tasks here yet! When someone adds one, it will show up here.'
-    const WIDTHS = { desktop: { width: 1440, height: 900 }, ipad: { width: 1024, height: 1366 }, phone: { width: 390, height: 844 } }
+    const DEVICES = {
+      desktop: { viewport: { width: 1440, height: 900 } },
+      ipad: { viewport: { width: 1024, height: 1366 }, hasTouch: true },
+      phone: { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true },
+    }
     const open = await freshList(request, 'Empty public', 'PUBLIC')
     const shared = await freshList(request, 'Empty read-only')
     await seatReader(shared.id, PROJECT_MEMBER_EMAIL)
@@ -112,19 +116,20 @@ test.describe('Empty list state (AWTD-1419)', () => {
       const rows = await reader.request.put(`/api/v1/projects/${project.id}/board-rows`, { data: { listIds: [shared.id], viewMode: 'list' } })
       expect(rows.ok(), await rows.text()).toBeTruthy()
 
-      const page = await reader.newPage()
-      for (const [name, url, empty] of [
-        ['public-list', `/lists/${open.id}`, emptyState(page)],
-        ['shared-list', `/lists/${shared.id}`, emptyState(page)],
-        ['project', `/?project=${project.id}`, page.getByTestId('project-list-empty').getByTestId('empty-state')],
-      ] as const) {
-        await gotoWithRetry(page, url)
-        for (const [width, size] of Object.entries(WIDTHS)) {
-          await page.setViewportSize(size)
+      for (const [device, options] of Object.entries(DEVICES)) {
+        const context = await browser.newContext({ storageState: '.auth/project-member.json', ...options })
+        const page = await context.newPage()
+        for (const [name, url, empty] of [
+          ['public-list', `/lists/${open.id}`, emptyState(page)],
+          ['shared-list', `/lists/${shared.id}`, emptyState(page)],
+          ['project', `/?project=${project.id}`, page.getByTestId('project-list-empty').getByTestId('empty-state')],
+        ] as const) {
+          await gotoWithRetry(page, url)
           await expect(empty).toContainText(READ_ONLY)
           await expect(page.getByPlaceholder(/^Add (a )?task/i)).toHaveCount(0)
-          await page.screenshot({ path: testInfo.outputPath(`${name}-${width}.png`), animations: 'disabled' })
+          await page.screenshot({ path: testInfo.outputPath(`${name}-${device}.png`), animations: 'disabled' })
         }
+        await context.close()
       }
     } finally {
       await reader.close()
