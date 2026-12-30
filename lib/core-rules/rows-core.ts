@@ -194,9 +194,6 @@ function askCore({ runJson, view, candidates, currentUserId, now }: Parameters<t
       sortBy: view.sortBy,
       manualSortOrder: view.manualOrder ?? view.list.manualSortOrder ?? null,
       ...view.filters,
-      filterAssignedBy: null,
-      filterRepeating: null,
-      filterInLists: null,
     }
   }
   try {
