@@ -297,6 +297,7 @@ describe('GET /api/v1/capabilities (task 97208a72)', () => {
   })
 
   it('reports everything available by default', async () => {
+    delete process.env.GOOGLE_CLIENT_ID
     const { GET } = await import('@/app/api/v1/capabilities/route')
     const body = await (await GET()).json()
 
@@ -352,6 +353,55 @@ describe('GET /api/v1/capabilities (task 97208a72)', () => {
       { id: 'passkey', kind: 'webauthn' },
     ])
     expect(body.auth).toMatchObject({ github: true, sso: true, passkey: true, google: false, apple: false })
+  })
+
+  // ADEV-1516: Android's Credential Manager asks Google for an ID token FOR the web client, so the
+  // app needs that id, and a white-label brand has its own. It is public; the secret never is.
+  describe('the web Google client id (ADEV-1516)', () => {
+    const WEB_CLIENT_ID = 'brand-web.apps.googleusercontent.com'
+
+    async function servedAuth() {
+      const { GET } = await import('@/app/api/v1/capabilities/route')
+      return (await (await GET()).json()).auth
+    }
+
+    beforeEach(() => {
+      delete process.env.GOOGLE_ALLOWED_AUDIENCES
+      process.env.GOOGLE_CLIENT_ID = WEB_CLIENT_ID
+      process.env.GOOGLE_CLIENT_SECRET = 'never-served'
+    })
+
+    it('is served beside the flags, without the secret', async () => {
+      const auth = await servedAuth()
+
+      expect(auth.googleClientId).toBe(WEB_CLIENT_ID)
+      expect(JSON.stringify(auth)).not.toContain('never-served')
+    })
+
+    it('is absent when no client is configured', async () => {
+      for (const unset of [undefined, '', '  ']) {
+        vi.resetModules()
+        if (unset === undefined) delete process.env.GOOGLE_CLIENT_ID
+        else process.env.GOOGLE_CLIENT_ID = unset
+
+        expect('googleClientId' in (await servedAuth())).toBe(false)
+      }
+    })
+
+    it('is absent when Google sign-in is off', async () => {
+      process.env.NEXT_PUBLIC_BRAND_ENABLE_AUTH_GOOGLE = 'false'
+
+      expect('googleClientId' in (await servedAuth())).toBe(false)
+    })
+
+    it('is served only when the sign-in route would accept a token made for it', async () => {
+      process.env.GOOGLE_ALLOWED_AUDIENCES = 'someone-else.apps.googleusercontent.com'
+      expect('googleClientId' in (await servedAuth())).toBe(false)
+
+      vi.resetModules()
+      process.env.GOOGLE_ALLOWED_AUDIENCES = `someone-else.apps.googleusercontent.com, ${WEB_CLIENT_ID}`
+      expect((await servedAuth()).googleClientId).toBe(WEB_CLIENT_ID)
+    })
   })
 
   it('never discloses the agent email domain', async () => {
