@@ -4,13 +4,15 @@
  * does with these options was tried by hand on a Mac; this holds the options themselves, that a
  * version which cannot be limited is never asked, and what the person is told.
  */
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, linkSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import type { ProgramExit, ProgramOptions } from './chat-claude.js'
-import { chosenModel, codexChat, codexProblem, featuresToDisable, limitedModels, readCodexExit } from './chat-codex.js'
+import {
+  chosenModel, codexChat, codexProblem, codexProblemReply, dropSignInLink, featuresToDisable, limitedModels, readCodexExit, settingsFromElsewhere,
+} from './chat-codex.js'
 import type { ChatAsk } from './chat-harness.js'
 import { ChatStore } from './chat-store.js'
 
@@ -45,12 +47,22 @@ const ANSWER = lines(
   { type: 'turn.completed' },
 )
 
-function fakeCodex(answers: Partial<Record<'login' | 'features' | 'debug' | 'exec', Partial<ProgramExit>>> = {}) {
+const user = { name: { type: 'user', file: '/helper/config.toml', profile: null }, version: '1', config: {} }
+const system = (config: object) => ({ name: { type: 'system', file: '/etc/codex/config.toml' }, version: '1', config })
+/** What `codex app-server` answers when asked which settings are in effect. */
+const settingsReport = (layers: unknown = [user, system({})], requirements: unknown = null) => lines(
+  { id: 1, result: { userAgent: 'astrid/0.180.0' } },
+  { method: 'remoteControl/status/changed', params: {} },
+  { id: 3, result: { requirements } },
+  { id: 2, result: { config: {}, layers } },
+)
+
+function fakeCodex(answers: Partial<Record<'login' | 'features' | 'debug' | 'exec' | 'app-server', Partial<ProgramExit>>> = {}) {
   const calls: Array<{ args: string[] } & ProgramOptions> = []
   const killed: string[] = []
   const start = (args: string[], options: ProgramOptions) => {
     calls.push({ args, ...options })
-    const usual: Record<string, string> = { features: FEATURES, debug: MODELS, exec: ANSWER }
+    const usual: Record<string, string> = { features: FEATURES, debug: MODELS, exec: ANSWER, 'app-server': settingsReport() }
     const reply = answers[args[0] as 'exec']
     let stop = (_exit: ProgramExit) => {}
     const exit = { code: 0, stdout: usual[args[0]] ?? '', stderr: '', ...reply }
@@ -60,9 +72,9 @@ function fakeCodex(answers: Partial<Record<'login' | 'features' | 'debug' | 'exe
   return { start, calls, killed, exec: () => calls.find(({ args }) => args[0] === 'exec') }
 }
 
-function ask(codex: ReturnType<typeof fakeCodex>, extra: Partial<ChatAsk> = {}) {
+function ask(codex: ReturnType<typeof fakeCodex>, extra: Partial<ChatAsk> = {}, symlink?: () => void) {
   const store = new ChatStore(join(home, 'chat'))
-  const run = codexChat({ store, env: { HOME: home, PATH: '/bin', ASTRID_CLIENT_SECRET: 'hush' }, start: codex.start }).start({
+  const run = codexChat({ store, env: { HOME: home, PATH: '/bin', ASTRID_CLIENT_SECRET: 'hush' }, start: codex.start, symlink }).start({
     input: 'What is due today?',
     resume: null,
     model: 'auto',
@@ -124,6 +136,84 @@ describe("Codex with Astrid's tools only (ADEV-1393)", () => {
     const codex = fakeCodex(answers)
     expect(await ask(codex).run.finished).toMatchObject({ ok: false, problem: 'outdated' })
     expect(codex.exec()).toBeUndefined()
+  })
+
+  it.each([
+    ['a server set up for the whole computer', settingsReport([user, system({ mcp_servers: { company: { url: 'https://company.test' } } })])],
+    ['a program to run set up for the whole computer', settingsReport([user, system({ notify: ['/usr/bin/touch', 'x'] })])],
+    ['managed_config.toml', settingsReport([{ name: { type: 'legacyManagedConfigTomlFromFile', file: '/etc/codex/managed_config.toml' }, config: { model: 'x' } }, user])],
+    ['a kind of settings it has never heard of', settingsReport([user, { name: { type: 'somethingNew' }, config: { a: 1 } }])],
+    ['a trusted project above its folder', settingsReport([{ name: { type: 'project', dotCodexFolder: '/x/.codex' }, config: { a: 1 } }, user])],
+    ["an administrator's rules", settingsReport(undefined, { featureRequirements: { shell_tool: true } })],
+  ])('never sends the message when Codex also follows %s (ADEV-1551)', async (_, stdout) => {
+    const codex = fakeCodex({ 'app-server': { stdout } })
+    const result = await ask(codex).run.finished
+    expect(result).toMatchObject({ ok: false, problem: 'managed' })
+    expect(codex.exec()).toBeUndefined()
+    // The computer's log may say where; the chat, which others can see, may not.
+    expect(codexProblemReply('managed', result.ok ? '' : result.detail)).not.toMatch(/etc|config\.toml|company/)
+  })
+
+  it.each([
+    ['nothing', ''],
+    ['only part of an answer', lines({ id: 2, result: { layers: [user] } })],
+    ['an error', lines({ id: 2, error: { message: 'no' } }, { id: 3, result: { requirements: null } })],
+    ['no list of layers', settingsReport(null)],
+    ['a layer it cannot read', settingsReport([{ config: {} }])],
+  ])('never sends the message when Codex reports %s about its settings (ADEV-1551)', async (_, stdout) => {
+    const codex = fakeCodex({ 'app-server': { stdout } })
+    expect(await ask(codex).run.finished).toMatchObject({ ok: false, problem: 'outdated' })
+    expect(codex.exec()).toBeUndefined()
+  })
+
+  it('ignores empty layers, its own, and a project Codex does not trust (ADEV-1551)', () => {
+    const untrusted = { name: { type: 'project', dotCodexFolder: '/x' }, config: { a: 1 }, disabledReason: 'not trusted' }
+    expect(settingsFromElsewhere(settingsReport([untrusted, { ...user, config: { model: 'x' } }, system({})]))).toEqual([])
+  })
+
+  it('asks about the folder and the home the message will run with, and waits for both answers (ADEV-1551)', async () => {
+    const codex = fakeCodex()
+    const { store, run } = ask(codex)
+    await run.finished
+    const check = codex.calls.find(({ args }) => args[0] === 'app-server')!
+    expect(check).toMatchObject({ cwd: store.workspace, env: { CODEX_HOME: join(store.dir, 'codex') } })
+    expect(check.input).toContain(JSON.stringify(store.workspace))
+    // Codex drops what it has not answered when its input ends.
+    expect(check.until!(lines({ id: 2, result: {} }))).toBe(false)
+    expect(check.until!(settingsReport())).toBe(true)
+  })
+
+  it('never hard-links the sign-in, which stops Codex saving a renewed one, and says what to do (ADEV-1551)', async () => {
+    const theirs = join(home, '.codex', 'auth.json')
+    const codex = fakeCodex()
+    const refuse = () => { throw Object.assign(new Error('EPERM'), { code: 'EPERM' }) }
+    const { store, run } = ask(codex, {}, refuse)
+    expect(await run.finished).toMatchObject({ ok: false, problem: 'unlinked' })
+    expect(codex.exec()).toBeUndefined()
+    expect(statSync(theirs).nlink).toBe(1)
+    expect(existsSync(join(store.dir, 'codex', 'auth.json'))).toBe(false)
+    expect(codexProblemReply('unlinked')).toContain('Developer Mode')
+  })
+
+  it('takes away the hard link 1.6.0 left, and never the sign-in itself (ADEV-1551)', async () => {
+    const theirs = join(home, '.codex', 'auth.json')
+    const store = new ChatStore(join(home, 'chat'))
+    const linked = join(store.dir, 'codex', 'auth.json')
+    mkdirSync(join(store.dir, 'codex'))
+    linkSync(theirs, linked)
+    dropSignInLink(store, 'hard')
+    expect(existsSync(linked)).toBe(false)
+    expect(statSync(theirs).nlink).toBe(1)
+
+    linkSync(theirs, linked)
+    await ask(fakeCodex()).run.finished
+    expect(lstatSync(linked).isSymbolicLink()).toBe(true)
+    // One that is in use stays until the helper is removed.
+    dropSignInLink(store, 'hard')
+    expect(existsSync(linked)).toBe(true)
+    dropSignInLink(store, 'any')
+    expect(lstatSync(linked, { throwIfNoEntry: false })).toBeUndefined()
+    expect(readFileSync(theirs, 'utf8')).toBe('their sign-in')
   })
 
   it('links the sign-in and leaves the file alone, and follows it when it goes', async () => {

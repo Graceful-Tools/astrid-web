@@ -40,7 +40,13 @@ export interface ProgramRun {
   kill: () => void
 }
 
-export interface ProgramOptions { cwd: string; env: Env; input: string }
+export interface ProgramOptions {
+  cwd: string
+  env: Env
+  input: string
+  /** For a program that stops when its input ends: keep that open until this says it has answered. */
+  until?: (stdout: string) => boolean
+}
 export type StartProgram = (args: string[], options: ProgramOptions) => ProgramRun
 export type ClaudeExit = ProgramExit
 export type StartClaude = StartProgram
@@ -50,6 +56,7 @@ export const DEFAULT_MODEL = 'opus'
 
 const FILE_TOOLS = ['Read', 'Glob', 'Grep', 'Edit', 'Write']
 const KILL_AFTER_MS = 5_000
+const ANSWER_WITHIN_MS = 20_000
 
 export function claudeArgs(options: {
   mcpConfig: string
@@ -118,17 +125,27 @@ export function programCommand(name: 'claude' | 'codex', env: Env, platform: Nod
 
 export const claudeCommand = (env: Env, platform?: NodeJS.Platform) => programCommand('claude', env, platform)
 
-export function startProgram(name: 'claude' | 'codex', args: string[], { cwd, env, input }: ProgramOptions): ProgramRun {
+export function startProgram(name: 'claude' | 'codex', args: string[], { cwd, env, input, until }: ProgramOptions): ProgramRun {
   const command = programCommand(name, env)
   if (!command) return { finished: Promise.resolve({ code: null, stdout: '', stderr: '', notFound: true }), kill: () => undefined }
   const child = spawn(command[0], [...command.slice(1), ...args], { cwd, env: env as NodeJS.ProcessEnv, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
   let stdout = ''
   let stderr = ''
-  child.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk })
+  child.stdout.setEncoding('utf8').on('data', chunk => {
+    stdout += chunk
+    if (until?.(stdout)) child.stdin.end()
+  })
   child.stderr.setEncoding('utf8').on('data', chunk => { stderr += chunk })
   // A process that exits before reading its input closes the pipe; its exit says why.
   child.stdin.on('error', () => undefined)
-  child.stdin.end(input)
+  if (until) {
+    child.stdin.write(input)
+    // No answer by then means none is coming, and the caller sees that.
+    const giveUp = setTimeout(() => child.stdin.end(), ANSWER_WITHIN_MS)
+    child.once('close', () => clearTimeout(giveUp))
+  } else {
+    child.stdin.end(input)
+  }
   const finished = new Promise<ClaudeExit>(resolve => {
     child.on('error', (error: NodeJS.ErrnoException) =>
       resolve({ code: null, stdout, stderr: error.message, notFound: error.code === 'ENOENT' }))
@@ -251,6 +268,8 @@ export function problemReply(problem: ChatProblem, detail = '', model = DEFAULT_
     }
     case 'timeout':
       return 'This took too long, so I stopped. Try asking for something smaller.'
+    case 'managed':
+    case 'unlinked':
     case 'failed':
       return "Claude Code stopped with an error on your computer, so I couldn't answer. The log there says why."
   }

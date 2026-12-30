@@ -213,8 +213,14 @@ sees, asks for or stores that sign-in. Needs Node 20.3 or later.
   - It gets Astrid's tools and nothing else: no files, no commands, no web pages, and none of your
     own Codex settings, `AGENTS.md`, skills, hooks or MCP servers. `--folder` and
     `--allow-commands` are refused.
-  - The helper gives Codex a folder of its own and links your sign-in file into it, so there is
-    one sign-in. It never reads that file. If Codex keeps your sign-in in the system's password
+  - **Not on a computer where Codex is managed.** Settings for the whole computer (`/etc/codex`,
+    or `%ProgramData%\OpenAI\Codex` on Windows), from device management or from your organization
+    apply whatever this helper asks for, and can add tools. Codex is asked what it follows before
+    each message. If any of it is not the helper's, the message is not sent to Codex, and the
+    reply says so. Version 1.6.0 did not check this: use 1.6.1 or later.
+  - The helper gives Codex a folder of its own and makes a symbolic link in it to your sign-in
+    file, so there is one sign-in. It never reads that file. On Windows the link needs Developer
+    Mode; without it the reply says so. `--uninstall` removes the link, not your sign-in. If Codex keeps your sign-in in the system's password
     store instead of `~/.codex/auth.json`, the reply says that Codex is not signed in.
   - Every optional feature Codex lists is switched off, so one that a later version adds is off
     too. A version that cannot be limited this way is not used, and the reply says so.

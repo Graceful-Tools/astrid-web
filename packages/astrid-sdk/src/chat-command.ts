@@ -11,7 +11,7 @@ import { Writable } from 'node:stream'
 import type { AstridClient } from './client.js'
 import { isKeyRefused, runChat } from './chat.js'
 import { claudeChat, type StartClaude, type StartProgram } from './chat-claude.js'
-import { codexChat } from './chat-codex.js'
+import { codexChat, dropSignInLink } from './chat-codex.js'
 import { copilotChat, type LoadCopilot } from './chat-copilot.js'
 import { CHAT_HARNESSES, isChatHarness, isModelName, type ChatHarness, type ChatHarnessName, type ChatPermissions } from './chat-harness.js'
 import { ChatService, type Exec } from './chat-service.js'
@@ -119,11 +119,13 @@ export async function chatCommand(args: ChatCommandArgs, io: ChatCommandIO, conn
     const stopped = service?.uninstall() ?? true
     store.forgetKey()
     store.forgetChoice()
+    dropSignInLink(store, 'any')
     if (!stopped) return fail('It no longer starts when you sign in, and the saved Astrid key is gone, but it may still be running. Sign out of this computer to stop it.')
     io.stdout('Stopped. It no longer starts when you sign in, and the saved Astrid key is gone from this computer.')
     return 0
   }
 
+  dropSignInLink(store, 'hard')
   const permissions = permissionsFrom(args)
   if (typeof permissions === 'string') return fail(permissions)
   if (args.model !== undefined && !isModelName(args.model)) return fail('--model needs a model name, such as opus or sonnet')
