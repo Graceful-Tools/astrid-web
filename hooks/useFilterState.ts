@@ -8,7 +8,7 @@ import { sortTasksForList } from '@/lib/task-sort'
 import { matchesStatusFilter, parseHiddenStatuses } from '@/lib/status-filter'
 import { browserCoreRules, browserRowsCore } from '@/lib/core-rules/browser'
 import { isInMyTasksScope, matchesAssigneeFilter, matchesPriorityFilter } from '@/lib/my-tasks-scope'
-import { matchesInListsFilter } from '@/lib/in-lists-filter'
+import { applySavedListViewFilters, savedListViewFiltersNarrow } from '@/lib/list-view-filters'
 import {
   shouldShowCompletedByFilter,
   type CompletionFilterMode,
@@ -107,6 +107,16 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     ],
   )
 
+  // The three with no live form, read from the list as saved (ADEV-1565).
+  const savedOnly = useMemo(
+    () => ({
+      assignedBy: currentList?.filterAssignedBy ?? null,
+      repeating: currentList?.filterRepeating ?? null,
+      inLists: currentList?.filterInLists ?? null,
+    }),
+    [currentList?.filterAssignedBy, currentList?.filterRepeating, currentList?.filterInLists],
+  )
+
   // Regular filter state (not persisted)
   const [searchQuery, setSearchQuery] = useState("")
   const [filterCompleted, setFilterCompleted] = useState<"all" | "completed" | "incomplete" | "default">(
@@ -177,14 +187,14 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       assignee: filterAssignee,
       dueDate: filterDueDate,
       hiddenStatuses: filterHiddenStatuses,
-      // Saved on the list; the board reads it from here with the other live filters (ADEV-701).
-      inLists: currentList?.filterInLists ?? null,
+      // The board reads these from here with the live filters (ADEV-701, ADEV-1565).
+      ...savedOnly,
       sortBy: sortBy
     }
     return regularListsResult
   }, [
     isMyTasks,
-    currentList?.filterInLists,
+    savedOnly,
     searchQuery,
     filterCompleted,
     filterPriority,
@@ -209,11 +219,11 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       filterAssignee.length > 0 ||
       filterDueDate !== "all" ||
       filterHiddenStatuses.length > 0 ||
-      (Boolean(currentList?.filterInLists) && currentList?.filterInLists !== "dont_filter")
+      savedListViewFiltersNarrow(savedOnly)
     )
   }, [
     isMyTasks,
-    currentList?.filterInLists,
+    savedOnly,
     searchQuery,
     filterCompleted,
     filterPriority,
@@ -368,13 +378,12 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
 
     // THEN: Apply other filters
 
-    // "In lists" on a regular list: the same matcher the board uses, so one list and view show
-    // the same tasks both ways (ADEV-701). Virtual lists apply it in applyVirtualListFilter.
-    if (!isUniversalSearch && !skipListFiltering) {
-      const openedList = lists?.find(l => l.id === selectedListId)
-      if (openedList && !openedList.virtualListType) {
-        filtered = filtered.filter(task => matchesInListsFilter(task, openedList.filterInLists))
-      }
+    // Assigned By, Repeating and List Membership: the rule the board uses too, so one list shows
+    // the same tasks both ways (ADEV-701, ADEV-1565). `skipListFiltering` does not skip it: that
+    // says only that the caller has already picked the list's tasks. A saved view (a virtual list)
+    // is narrowed by them in applyVirtualListFilter.
+    if (!isUniversalSearch && currentList && !currentList.isVirtual && !currentList.virtualListType) {
+      filtered = applySavedListViewFilters(filtered, savedOnly, userId)
     }
 
     // Search filter
@@ -465,7 +474,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     }
 
     return sortedTasks
-  }, [activeFilters, selectedListId, currentList, getManualOrder, saved, policyEstimates])
+  }, [activeFilters, selectedListId, currentList, getManualOrder, saved, savedOnly, policyEstimates])
 
   return {
     // Current filter values

@@ -153,9 +153,6 @@ export function coreOrderedIds(args: {
       sortBy: view.sortBy,
       manualSortOrder: view.manualOrder ?? view.list.manualSortOrder ?? null,
       ...view.filters,
-      filterAssignedBy: null,
-      filterRepeating: null,
-      filterInLists: null,
     }
   }
   try {

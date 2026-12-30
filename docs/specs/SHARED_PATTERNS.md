@@ -231,6 +231,10 @@ both saved views and its name in `lib/view-filters.ts`, which Clear all, the fun
 views read (ADEV-1443). `tests/rules/view-filters-parity-adev-1443.test.ts` fails on the re-pin until
 it has them.
 
+What the filters keep: a project asks core for all of them (`lib/project-view-filters.ts`). A list and
+its board ask core for Assigned By, Repeating and List Membership in one place
+(`lib/list-view-filters.ts`, ADEV-1565); the rest are live filters matched on web.
+
 My Tasks and the other system lists offer fewer values (`components/fixed-list-settings-popover.tsx`)
 and share the options and the row (`filter-options.tsx`), not this component.
 

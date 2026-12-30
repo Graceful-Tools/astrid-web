@@ -154,8 +154,8 @@ export function ProjectStatusBoard({
         )
       : undefined
 
-    return sortTasksForList(applyBoardLiveFilters(trimmed, liveFilters), liveFilters?.sortBy || sortBy, manualOrder)
-  }, [scopedTasks, selectedList, fieldFilter, fieldValues, liveFilters])
+    return sortTasksForList(applyBoardLiveFilters(trimmed, liveFilters, currentUser?.id), liveFilters?.sortBy || sortBy, manualOrder)
+  }, [scopedTasks, selectedList, fieldFilter, fieldValues, liveFilters, currentUser?.id])
 
   const { moveCard, openOptions, overlays } = useBoardCardActions({
     cards: boardTasks, allTasks, lists, columns, currentUser, canMove, onUpdateTask,
