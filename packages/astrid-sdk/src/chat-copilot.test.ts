@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
-import { copilotChat, copilotProblem, type CopilotChatOptions, type CopilotChatSdk } from './chat-copilot.js'
+import { copilotChat, copilotProblem, copilotProblemReply, type CopilotChatOptions, type CopilotChatSdk } from './chat-copilot.js'
 import type { ChatAsk } from './chat-harness.js'
 import { ChatStore } from './chat-store.js'
 
@@ -17,7 +17,9 @@ let home: string
 beforeEach(() => { home = mkdtempSync(join(tmpdir(), 'astrid-chat-')) })
 afterEach(() => rmSync(home, { recursive: true, force: true }))
 
-function fakeCopilot({ signedIn = true, send = async () => 'Two things.' as string | undefined, resume = true } = {}) {
+const UNMANAGED = { source: 'none', deviceManaged: false, serverManaged: false, managedKeys: [] as string[], failClosed: false }
+
+function fakeCopilot({ signedIn = true, send = async () => 'Two things.' as string | undefined, resume = true, managed = UNMANAGED } = {}) {
   const calls: string[] = []
   const seen: { client?: any; runtime?: any; options?: CopilotChatOptions } = {}
   let stopAnswer = (_error: Error) => {}
@@ -31,6 +33,7 @@ function fakeCopilot({ signedIn = true, send = async () => 'Two things.' as stri
   })
   class CopilotClient {
     constructor(options: unknown) { seen.client = options }
+    rpc = { managedSettings: { resolve: async () => ({ resolved: managed }) } }
     start = async () => { calls.push('start') }
     getAuthStatus = async () => ({ isAuthenticated: signedIn })
     createSession = async (options: CopilotChatOptions) => { calls.push('create'); seen.options = options; return session('new-1') }
@@ -47,10 +50,20 @@ function fakeCopilot({ signedIn = true, send = async () => 'Two things.' as stri
   return { calls, seen, load: async () => sdk }
 }
 
+/** Astrid's own answer to which tools it has. */
+function fakeAstrid(...names: unknown[]) {
+  const asked: Array<{ url: string; init?: RequestInit }> = []
+  const request = async (url: string | URL | Request, init?: RequestInit) => {
+    asked.push({ url: String(url), init })
+    return new Response(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { tools: names.map(name => ({ name })) } }))
+  }
+  return { asked, fetch: request as typeof fetch }
+}
+
 const env = { HOME: '/home/ana', PATH: '/bin', ASTRID_CLIENT_SECRET: 'hush' }
-function ask(copilot: ReturnType<typeof fakeCopilot>, extra: Partial<ChatAsk> = {}) {
+function ask(copilot: ReturnType<typeof fakeCopilot>, extra: Partial<ChatAsk> = {}, { request = fakeAstrid('get_lists', 'create_task').fetch, hooks = [] as string[] } = {}) {
   const store = new ChatStore(join(home, 'chat'))
-  const run = copilotChat({ store, env, load: copilot.load }).start({
+  const run = copilotChat({ store, env, load: copilot.load, fetch: request, computer: { platform: 'darwin', list: () => hooks } }).start({
     input: 'What is due today?',
     resume: null,
     model: 'auto',
@@ -76,11 +89,15 @@ describe("GitHub Copilot with Astrid's tools only (ADEV-1391)", () => {
     expect(copilot.calls).toEqual(['start', 'create', 'send What is due today?', 'stop'])
   })
 
-  it('offers only tools from a server, with Astrid the only server, and refuses the rest', async () => {
+  // `mcp:*` was tried: Copilot adds GitHub's own server and a web search, and uses them without asking.
+  it("offers Astrid's tools by name, with Astrid the only server, and refuses the rest (ADEV-1552)", async () => {
     const copilot = fakeCopilot()
-    await ask(copilot).run.finished
+    const astrid = fakeAstrid('get_lists', 'create_task', '*', 7)
+    await ask(copilot, {}, { request: astrid.fetch }).run.finished
+    expect(astrid.asked).toMatchObject([{ url: 'https://astrid.test/mcp', init: { method: 'POST', headers: { Authorization: 'Bearer token-1' } } }])
+    expect(JSON.parse(String(astrid.asked[0].init!.body))).toMatchObject({ method: 'tools/list' })
     const { tools, mcp, permissions, systemMessage } = copilot.seen.options!
-    expect(tools.availableTools).toEqual(['mcp:*'])
+    expect(tools.availableTools).toEqual(['mcp:astrid-get_lists', 'mcp:astrid-create_task'])
     expect(mcp.servers).toEqual({
       astrid: { type: 'http', url: 'https://astrid.test/mcp', headers: { Authorization: 'Bearer token-1' }, tools: ['*'] },
     })
@@ -104,6 +121,35 @@ describe("GitHub Copilot with Astrid's tools only (ADEV-1391)", () => {
     expect(copilot.calls).toEqual(['start', 'stop'])
   })
 
+  it.each([
+    ['settings for the whole computer', { ...UNMANAGED, source: 'device', deviceManaged: true, managedKeys: ['enabledPlugins'] }, 'managed'],
+    ['a file it knows nothing in', { ...UNMANAGED, source: 'device', deviceManaged: true }, 'managed'],
+    ["its organization's settings", { ...UNMANAGED, source: 'server', serverManaged: true, managedKeys: ['telemetry'] }, 'managed'],
+    ['no way to tell', { ...UNMANAGED, failClosed: true }, 'failed'],
+    ['an answer without the parts this needs', {} as typeof UNMANAGED, 'failed'],
+  ])('sends nothing with %s (ADEV-1552)', async (_name, managed, problem) => {
+    const copilot = fakeCopilot({ managed })
+    expect(await ask(copilot).run.finished).toMatchObject({ ok: false, problem })
+    expect(copilot.calls).toEqual(['start', 'stop'])
+  })
+
+  it("does not even start beside an administrator's hooks, and says why (ADEV-1552)", async () => {
+    const copilot = fakeCopilot()
+    expect(await ask(copilot, {}, { hooks: ['10-log.json'] }).run.finished).toMatchObject({ ok: false, problem: 'managed' })
+    expect(copilot.calls).toEqual([])
+    expect(copilotProblemReply('managed')).toMatch(/GitHub Copilot .*whole computer or by your organization.*didn't use it.*another agent/)
+  })
+
+  it('sends nothing when Astrid does not say which tools it has (ADEV-1552)', async () => {
+    const refused = (async () => new Response('{}', { status: 401 })) as typeof fetch
+    for (const request of [refused, fakeAstrid().fetch]) {
+      const copilot = fakeCopilot()
+      // Not "signed out": that is about Copilot.
+      expect(await ask(copilot, {}, { request }).run.finished).toMatchObject({ ok: false, problem: 'failed' })
+      expect(copilot.calls).toEqual(['start', 'stop'])
+    }
+  })
+
   it('stops at once when told to', async () => {
     const copilot = fakeCopilot({ send: () => new Promise(() => undefined) })
     const { run } = ask(copilot)
@@ -125,8 +171,9 @@ describe("GitHub Copilot with Astrid's tools only (ADEV-1391)", () => {
       return !result.ok && result.changed
     }
     expect(await afterUsing()).toBe(false)
-    expect(await afterUsing('get_my_tasks', 'get_lists')).toBe(false)
-    expect(await afterUsing('get_lists', 'create_task')).toBe(true)
+    // The names as the real runtime gives them.
+    expect(await afterUsing('astrid-get_my_tasks', 'astrid-get_lists')).toBe(false)
+    expect(await afterUsing('astrid-get_lists', 'astrid-create_task')).toBe(true)
     // A call that does not say which tool it is could be any.
     expect(await afterUsing(undefined)).toBe(true)
   })

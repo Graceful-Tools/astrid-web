@@ -7,6 +7,12 @@
  * (so their hooks too), `--strict-mcp-config` ignores every other server, and
  * whatever would ask for permission is denied. `--bare` is not used: it ignores
  * the subscription sign-in.
+ *
+ * Settings for the whole computer, or from an organization, apply whatever the options say.
+ * Tried with the real program (2.1.358) on a Mac: their hooks run on every message, and their
+ * instructions are added to it (ADEV-1552). So Claude Code is asked what it follows before each
+ * message, and is not used if there is any. Asking sends no message and uses no model, but it does
+ * start the program, so a hook of theirs for that runs, as it does whenever Claude Code opens.
  */
 
 import { spawn } from 'node:child_process'
@@ -15,6 +21,7 @@ import { dirname, isAbsolute, join } from 'node:path'
 
 import {
   chatInstructions,
+  managedReply,
   onlyReads,
   withoutAstridKey,
   type ChatHarness,
@@ -24,6 +31,7 @@ import {
   type ChatResult,
   type Env,
 } from './chat-harness.js'
+import { claudeInstructionsFromElsewhere, type ManagedComputer } from './chat-managed.js'
 import { CHAT_PACKAGE } from './chat-service.js'
 import type { ChatStore } from './chat-store.js'
 
@@ -91,6 +99,12 @@ export function claudeArgs(options: {
 export function claudeEnv(env: Env): Env {
   return { ...withoutAstridKey(env), CLAUDE_CODE_DISABLE_MODEL_ACCESS_FALLBACK: '1' }
 }
+
+/** Asks Claude Code which settings it follows, limited as it is for a message. */
+const SETTINGS_ARGS = [
+  '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose', '--restricted', '--strict-mcp-config', '--tools', '',
+]
+const SETTINGS_QUESTION = `${JSON.stringify({ type: 'control_request', request_id: 'settings', request: { subtype: 'get_settings' } })}\n`
 
 /** PATH, which Windows usually spells `Path`. */
 export function envPath(env: Env): string {
@@ -175,6 +189,7 @@ interface ResultMessage {
 
 interface StreamMessage extends ResultMessage {
   message?: { content?: unknown }
+  response?: { subtype?: string; response?: { sources?: unknown; served_settings_state?: unknown } }
 }
 
 /** What Claude Code printed: a JSON message on each line, and `plain` for any line that is not one. */
@@ -215,6 +230,29 @@ function problemIn(detail: string): ChatProblem {
   if (/\/login|not logged in|invalid api key|authentication_error|oauth token|failed to authenticate/i.test(detail)) return 'signed-out'
   if (/usage limit|limit reached|(hit|reached) your .*limit|out of .*usage/i.test(detail)) return 'limit'
   return 'failed'
+}
+
+const settingsAnswer = (stdout: string) => readStream(stdout).messages.find(({ type }) => type === 'control_response')?.response
+
+/** Its organization's settings, if it has an organization: read, or none to read. */
+const SETTLED = ['ok', 'ineligible']
+
+/** Why Claude Code cannot be used with the settings it says it follows, or null when they are only this helper's. */
+export function settingsProblem(exit: ClaudeExit): { problem: ChatProblem; detail: string } | null {
+  if (exit.notFound) return { problem: 'not-installed', detail: '' }
+  const answer = settingsAnswer(exit.stdout)
+  if (!answer) {
+    const detail = exit.stderr.trim() || readStream(exit.stdout).plain.slice(0, 500) || 'it did not say which settings it follows'
+    return { problem: /enterprise MCP config|managed settings document/i.test(detail) ? 'managed' : problemIn(detail), detail }
+  }
+  const { sources, served_settings_state: state } = answer.response ?? {}
+  if (!Array.isArray(sources) || typeof state !== 'string') return { problem: 'outdated', detail: 'it cannot say which settings it follows' }
+  if (sources.length > 0) {
+    // Their names only: a setting can hold a key.
+    const names = sources.flatMap(({ settings }: { settings?: object }) => Object.keys(settings ?? {}))
+    return { problem: 'managed', detail: `it also follows settings from elsewhere: ${names.join(', ')}` }
+  }
+  return SETTLED.includes(state) ? null : { problem: 'failed', detail: `its organization's settings did not load (${state})` }
 }
 
 /** `opusplan` has none: it uses Sonnet as well, by design. */
@@ -269,6 +307,7 @@ export function problemReply(problem: ChatProblem, detail = '', model = DEFAULT_
     case 'timeout':
       return 'This took too long, so I stopped. Try asking for something smaller.'
     case 'managed':
+      return managedReply('Claude Code')
     case 'unlinked':
     case 'failed':
       return "Claude Code stopped with an error on your computer, so I couldn't answer. The log there says why."
@@ -276,7 +315,7 @@ export function problemReply(problem: ChatProblem, detail = '', model = DEFAULT_
 }
 
 /** Claude Code as an agent that answers Messages (ADEV-1366). */
-export function claudeChat({ store, env, start = startClaude }: { store: ChatStore; env: Env; start?: StartClaude }): ChatHarness {
+export function claudeChat({ store, env, start = startClaude, computer }: { store: ChatStore; env: Env; start?: StartClaude; computer?: ManagedComputer }): ChatHarness {
   return {
     name: 'claude',
     program: 'Claude Code',
@@ -287,18 +326,38 @@ export function claudeChat({ store, env, start = startClaude }: { store: ChatSto
       return !probe.notFound
     },
     start: ({ input, resume, model, permissions, person, cwd, astrid }) => {
-      const mcpConfig = store.writeMcpConfig(astrid.origin, astrid.token)
-      try {
-        const claude = start(claudeArgs({ mcpConfig, resume, model, permissions, person }), { cwd, env: claudeEnv(env), input })
-        return {
-          finished: claude.finished
-            .then(exit => readClaudeExit(exit, model))
-            .finally(() => store.removeMcpConfig(mcpConfig)),
-          kill: claude.kill,
+      let running: ProgramRun | undefined
+      let stopped = false
+
+      const run = (args: string[], options: Pick<ProgramOptions, 'input' | 'until'>) => {
+        running = start(args, { cwd, env: claudeEnv(env), ...options })
+        return running.finished
+      }
+
+      const answer = async (): Promise<ChatResult> => {
+        const instructions = claudeInstructionsFromElsewhere(computer)
+        if (instructions.length > 0) return { ok: false, problem: 'managed', detail: `it also follows ${instructions.join(', ')}` }
+        // Asked each time: Claude Code may have been updated or signed in elsewhere since the last message.
+        const settings = await run(SETTINGS_ARGS, { input: SETTINGS_QUESTION, until: stdout => settingsAnswer(stdout) !== undefined })
+        if (stopped) return { ok: false, problem: 'failed', detail: 'stopped' }
+        const problem = settingsProblem(settings)
+        if (problem) return { ok: false, ...problem }
+
+        const mcpConfig = store.writeMcpConfig(astrid.origin, astrid.token)
+        try {
+          return readClaudeExit(await run(claudeArgs({ mcpConfig, resume, model, permissions, person }), { input }), model)
+        } finally {
+          store.removeMcpConfig(mcpConfig)
         }
-      } catch (error) {
-        store.removeMcpConfig(mcpConfig)
-        throw error
+      }
+
+      return {
+        finished: answer().catch((error: unknown): ChatResult =>
+          ({ ok: false, problem: 'failed', detail: error instanceof Error ? error.message : String(error) })),
+        kill: () => {
+          stopped = true
+          running?.kill()
+        },
       }
     },
     problemReply,

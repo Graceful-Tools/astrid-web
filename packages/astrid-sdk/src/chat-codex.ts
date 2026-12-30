@@ -26,6 +26,7 @@ import { join } from 'node:path'
 import { startProgram, type ProgramExit, type ProgramOptions, type StartProgram } from './chat-claude.js'
 import {
   chatInstructions,
+  managedReply,
   onlyReads,
   withoutAstridKey,
   type ChatAsk,
@@ -247,7 +248,7 @@ export function codexProblemReply(problem: ChatProblem, _detail = '', model = CO
     case 'outdated':
       return "This version of Codex on your computer can't be limited to Astrid's tools, so I didn't use it. Run `codex update`, then send your message again."
     case 'managed':
-      return "Codex on your computer also follows settings made for the whole computer or by your organization. I can't be sure they leave it with Astrid's tools only, so I didn't use it. Choose another agent for Messages in Astrid's settings."
+      return managedReply('Codex')
     case 'unlinked':
       return "I couldn't use your Codex sign-in, because Windows doesn't let this helper link to it. Turn on Developer Mode in Windows settings, then send your message again."
     case 'signed-out':

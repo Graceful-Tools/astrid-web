@@ -85,11 +85,15 @@ const used = (...tools: string[]) => tools
   .join('\n')
 const broke = (stderr: string): ClaudeExit => ({ code: 1, stdout: '', stderr })
 
+const UNMANAGED = JSON.stringify({ type: 'control_response', response: { subtype: 'success', response: { sources: [], served_settings_state: 'ok' } } })
+
 /** Claude Code giving these answers in order; one that is null works until it is stopped. */
 function fakeClaude(...answers: Array<ClaudeExit | null>) {
   const runs: Run[] = []
   const start: StartClaude = (args, options) => {
     if (args[0] === '--version') return { finished: Promise.resolve({ code: 0, stdout: '3.0.0', stderr: '' }), kill: () => undefined }
+    // Asked before each message (ADEV-1552); chat-managed.test.ts has the other answers.
+    if (options.input.includes('get_settings')) return { finished: Promise.resolve({ code: 0, stdout: UNMANAGED, stderr: '' }), kill: () => undefined }
     const run: Run = { args, ...options, mcp: readFileSync(args[args.indexOf('--mcp-config') + 1], 'utf8'), killed: false }
     runs.push(run)
     const next = answers.shift()
