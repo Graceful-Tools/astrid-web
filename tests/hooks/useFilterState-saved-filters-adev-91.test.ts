@@ -105,7 +105,7 @@ describe('core rows sends the saved three (ADEV-91)', () => {
     const l = list({ filterPriority: '3', filterDueDate: 'today' })
     const view = ask(l, live({ priority: [3], dueDate: 'today' }))!
     const runJson = vi.fn(() => JSON.stringify({ ok: true, value: { ids: [] } }))
-    coreOrderedIds({ runJson, view, candidates: [], lists: [l], currentUserId: 'me', now: new Date() })
+    coreOrderedIds({ runJson, view, candidates: [],currentUserId: 'me', now: new Date() })
     const request = JSON.parse((runJson.mock.calls[0] as unknown as [string])[0])
     expect(request.list).toMatchObject({ filterPriority: '3', filterAssignee: null, filterDueDate: 'today' })
   })

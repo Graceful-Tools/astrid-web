@@ -28,7 +28,6 @@ describe('ADEV-322: core rows honours the manual order', () => {
       runJson: glue.runJson,
       view: { kind: 'list', list, completion: 'all', sortBy: 'manual', manualOrder, filters: { filterPriority: null, filterAssignee: null, filterDueDate: null } },
       candidates: tasks,
-      lists: [list],
       currentUserId: 'u1',
       now: new Date('2026-06-01T00:00:00Z'),
     })

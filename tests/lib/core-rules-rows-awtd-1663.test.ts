@@ -57,7 +57,6 @@ describe('AWTD-1663: core rows names the same tasks as the TypeScript for a save
       runJson: glue.runJson,
       view: { kind: 'list', list: fixtureList, completion: 'all', sortBy, filters: { filterPriority: null, filterAssignee: null, filterDueDate: null } },
       candidates: tasks,
-      lists: [fixtureList],
       currentUserId: 'u1',
       now: new Date(fixture.now),
     })

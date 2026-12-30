@@ -98,6 +98,9 @@ export function savedViewFor(args: {
   const { selectedListId, currentList, filters, savedCompletion, savedSortBy, manualOrder } = args
   const saved = args.saved ?? NONE_SAVED
   if (filters.search.trim()) return null
+  // A hand-made order names every task in the view (`completeManualOrder`), so it has no ties for
+  // core to break, and core's manual sort is quadratic: 0.4s for 1,000 tasks (ADEV-1566).
+  if (filters.sortBy === 'manual' && manualOrder?.length) return null
   if (selectedListId === 'my-tasks') {
     return {
       kind: 'myTasks',
@@ -111,7 +114,7 @@ export function savedViewFor(args: {
       },
     }
   }
-  if (selectedListId === 'public' || !currentList || currentList.virtualListType) return null
+  if (selectedListId === 'public' || !currentList || currentList.isVirtual || currentList.virtualListType) return null
   if (!sameIds(filters.priority, saved.priority) || !sameIds(filters.assignee, saved.assignee)) return null
   if (filters.dueDate !== saved.dueDate) return null
   if (filters.completed !== savedCompletion || filters.sortBy !== savedSortBy) return null
@@ -125,20 +128,58 @@ export function savedViewFor(args: {
   }
 }
 
-/** Core's order for `view` over `candidates`, or null when it cannot answer. Never throws. */
+/**
+ * A task as the order reads it: what core's filters and sorts look at, and nothing else. A view is
+ * reordered on every filter pass, so the text, comments, files and lists of its tasks stay out of
+ * the request (ADEV-1566). A filter the request starts to carry needs its field here.
+ */
+const orderFields = (task: Task) => ({
+  id: task.id,
+  parentTaskId: task.parentTaskId,
+  priority: task.priority ?? 0,
+  completed: task.completed,
+  completedAt: task.completedAt,
+  createdAt: task.createdAt,
+  updatedAt: task.updatedAt,
+  dueDateTime: task.dueDateTime,
+  isAllDay: task.isAllDay ?? false,
+  assigneeId: task.assigneeId ?? task.assignee?.id,
+  creatorId: task.creatorId,
+  repeating: task.repeating,
+  statusRole: task.statusRole,
+  estimate: task.estimate,
+})
+
+/**
+ * The last question and its answer. The list view filters again on every render, almost always over
+ * the same tasks, and each question serialises all of them (ADEV-1566). `now` is not part of it:
+ * core only orders tasks the TypeScript has already kept for the current time.
+ */
+let last: { runJson: unknown; settings: string; candidates: Task[]; ids: string[] | null } | null = null
+
+/**
+ * Core's order for `view` over `candidates` (the tasks the view shows), or null when it cannot
+ * answer. Never throws.
+ */
 export function coreOrderedIds(args: {
   runJson: (request: string) => string
   view: SavedView
   candidates: Task[]
-  lists: TaskList[]
   currentUserId: string | undefined
   now: Date
 }): string[] | null {
-  const { runJson, view, candidates, lists, currentUserId, now } = args
+  const { runJson, view, candidates, currentUserId } = args
+  const settings = JSON.stringify([view, currentUserId])
+  if (last?.runJson === runJson && last.settings === settings && sameIds(last.candidates, candidates)) return last.ids
+  const ids = askCore(args)
+  last = { runJson, settings, candidates, ids }
+  return ids
+}
+
+function askCore({ runJson, view, candidates, currentUserId, now }: Parameters<typeof coreOrderedIds>[0]): string[] | null {
   const request: Record<string, unknown> = {
     kind: 'rows',
-    tasks: candidates,
-    lists,
+    tasks: candidates.map(orderFields),
     currentUserId,
     idsOnly: true,
     now: now.toISOString(),
