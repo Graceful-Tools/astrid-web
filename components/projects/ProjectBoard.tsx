@@ -28,7 +28,7 @@ import { ProjectSortAndFiltersPopover } from "@/components/projects/ProjectSortA
 import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ProjectHeaderSidebarToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
 import { useQuickAddListPicker } from "@/hooks/use-quick-add-list-picker"
 import { setProjectHeaderActions } from "@/hooks/use-project-header-actions"
-import { filterProjectViewTasks } from "@/lib/project-view-filters"
+import { filterProjectViewTasks, projectFiltersHideTasks } from "@/lib/project-view-filters"
 import {
   askProjectView,
   NO_SAVED_VIEW,
@@ -163,28 +163,21 @@ export function ProjectBoard({
   const coreReady = React.useSyncExternalStore(subscribeProjectViewCore, projectViewCoreReady, () => false)
   // The board is the web default at every width, as it was before the view switch (ADEV-710).
   const wide = true
+  const viewInput = React.useMemo(
+    () => ({ projectId, savedListIds: listIds, lists, tasks: allTasks, saved: view, customStates, currentUserId: currentUser?.id, wide }),
+    [projectId, listIds, lists, allTasks, view, customStates, currentUser?.id, wide],
+  )
   // The project's own saved filters and no list's (ADEV-1442). The lanes are drawn from these;
   // `answer` is core's, which applies the filters itself.
   const viewTasks = React.useMemo(
-    () => filterProjectViewTasks({ projectId, savedListIds: listIds, lists, tasks: allTasks, saved: view, customStates, currentUserId: currentUser?.id, wide }),
+    () => filterProjectViewTasks(viewInput),
     // eslint-disable-next-line react-hooks/exhaustive-deps -- coreReady: core replaces the stand-in once it has loaded
-    [coreReady, projectId, listIds, lists, allTasks, view, customStates, currentUser?.id, wide],
+    [coreReady, viewInput],
   )
   const lanes = React.useMemo(() => buildSwimlanes(rows, viewTasks, columns), [rows, viewTasks, columns])
   const answer = React.useMemo(
-    () => (coreReady && loaded
-      ? askProjectView({
-          projectId,
-          savedListIds: listIds,
-          lists,
-          tasks: allTasks,
-          saved: view,
-          customStates,
-          currentUserId: currentUser?.id,
-          wide,
-        })
-      : null),
-    [coreReady, loaded, projectId, listIds, lists, allTasks, view, customStates, currentUser?.id, wide],
+    () => (coreReady && loaded ? askProjectView(viewInput) : null),
+    [coreReady, loaded, viewInput],
   )
   const mode = view.viewMode ?? answer?.viewMode ?? (wide ? "board" : "list")
   const sortBy = view.sortBy ?? answer?.sortBy ?? (wide ? PROJECT_LIST_SORT : null)
@@ -216,13 +209,19 @@ export function ProjectBoard({
   const hasCards = flatGroup
     ? flatGroup.columns.some(column => column.taskIds.length > 0)
     : lanes.some(lane => columns.some(column => lane.cells[column.id]?.length))
-  const surface = useSurfaceState({ hasTasks: hasCards, filtered: filtersOn })
-  const awaitingLoad = surface.state === "loading" || surface.state === "failed"
   // The list view draws before core can answer, and where it never does (ADEV-822): it was blank.
   const listGroups = React.useMemo(
     () => (mode !== "list" ? null : answer?.groups ?? projectViewFallback(rowIds, lists, viewTasks)),
     [mode, answer, rowIds, lists, viewTasks],
   )
+  const drawsNothing = listGroups ? listGroups.every(group => group.taskIds.length === 0) : !hasCards
+  const tasksHidden = React.useMemo(
+    () => drawsNothing && projectFiltersHideTasks(viewInput, rowIds),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- coreReady: core replaces the stand-in once it has loaded
+    [coreReady, drawsNothing, viewInput, rowIds],
+  )
+  const surface = useSurfaceState({ hasTasks: hasCards, filtered: tasksHidden })
+  const awaitingLoad = surface.state === "loading" || surface.state === "failed"
 
   // One list on the board: the gear is that list's settings. Several: the group dialog (ADEV-477).
   const settingsList = settingsListId ? lists.find(list => list.id === settingsListId) : undefined
@@ -423,7 +422,7 @@ export function ProjectBoard({
           selectedTaskId={selectedTaskId}
           defaultListId={defaultListId}
           newTaskListId={newTaskListId}
-          filtered={filtersOn}
+          filtered={tasksHidden}
           listPicker={listPicker}
           onSetDefaultList={listId => void saveView({ defaultListId: listId })}
           onOpenTask={onOpenTask}
@@ -464,7 +463,7 @@ export function ProjectBoard({
         ) : loaded && lanes.length === 0 ? (
           // The words and the art are core's `emptyState` rule, the list's own (ADEV-952); the hint stays beneath.
           <div className={isOneColumn ? "-mx-4" : undefined} data-testid="project-board-empty">
-            <ProjectEmptyState listCount={0} filtered={filtersOn}>
+            <ProjectEmptyState listCount={0}>
               <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
             </ProjectEmptyState>
           </div>

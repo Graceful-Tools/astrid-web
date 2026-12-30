@@ -701,10 +701,10 @@ export function MainContent({
               // Loading, failed, empty or filtered, and what it says, are decided in there (ADEV-1472)
               <LazyListEmptyState
                 selectedListId={selectedListId}
-                lists={lists}
+                lists={lists} tasks={allTasks} currentUserId={effectiveSession?.user?.id}
                 isViewingFromFeatured={isViewingFromFeatured}
                 search={newFilterState.filters.search.trim()}
-                filtered={newFilterState.isFiltered}
+                filterOn={newFilterState.isFiltered} completion={newFilterState.filters.completed}
               />
             )}
           </div>

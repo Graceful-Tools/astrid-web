@@ -38,7 +38,7 @@ interface ProjectListViewProps {
   defaultListId: string | null
   /** Where core says a task added with no group goes. */
   newTaskListId: string | null
-  /** Whether a filter is on, for when there is no row to draw. */
+  /** Whether a filter hides the project's tasks, for when there is no row to draw. */
   filtered?: boolean
   /** The quick-add sheet's List row (ADEV-930); absent for a project with one list. */
   listPicker?: QuickAddListPicker

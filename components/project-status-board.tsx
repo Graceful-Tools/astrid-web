@@ -12,7 +12,7 @@ import { BoardColumns } from "@/components/board-columns"
 import { BoardScroller } from "@/components/board-scroller"
 import { boardCells, presentBoardColumns } from "@/lib/board-presentation"
 import { sortTasksForList } from "@/lib/task-sort"
-import { applyBoardLiveFilters, boardIsFiltered, type BoardLiveFilters } from "@/lib/board-live-filters"
+import { applyBoardLiveFilters, type BoardLiveFilters } from "@/lib/board-live-filters"
 import { useDoneSince } from "@/hooks/use-done-since"
 import { useBoardCardActions } from "@/hooks/use-board-card-actions"
 import type { Task, TaskList, User } from "@/types/task"
@@ -124,7 +124,7 @@ export function ProjectStatusBoard({
     }
   }, [])
 
-  const boardTasks = React.useMemo(() => {
+  const scopedTasks = React.useMemo(() => {
     if (!projectId) return []
     const projectTasks = getProjectDomainTasks(allTasks, lists, projectId)
 
@@ -133,15 +133,17 @@ export function ProjectStatusBoard({
     // domain list; status lists fall back to the full project set.
     const isDomainListSelected =
       selectedList?.projectId === projectId && selectedList.listType !== "status"
-    const scoped = isDomainListSelected && selectedList
+    return isDomainListSelected && selectedList
       ? projectTasks.filter(task => task.lists?.some(l => l.id === selectedList.id))
       : projectTasks
+  }, [allTasks, lists, projectId, selectedList])
 
+  const boardTasks = React.useMemo(() => {
     // Completed tasks are not trimmed to the list's recently-completed window:
     // the Done period (ADEV-133) bounds the Done column, so "This week" and
     // "All time" can reach past it. The window bounds the list view only (ADEV-191).
     // The field filter applies once the values are in; until then the board shows unfiltered.
-    const trimmed = scoped.filter(task =>
+    const trimmed = scopedTasks.filter(task =>
       !fieldValues || matchesProjectFieldFilter(projectFieldValuesOf(task, fieldValues), fieldFilter),
     )
 
@@ -153,7 +155,7 @@ export function ProjectStatusBoard({
       : undefined
 
     return sortTasksForList(applyBoardLiveFilters(trimmed, liveFilters), liveFilters?.sortBy || sortBy, manualOrder)
-  }, [allTasks, lists, projectId, selectedList, fieldFilter, fieldValues, liveFilters])
+  }, [scopedTasks, selectedList, fieldFilter, fieldValues, liveFilters])
 
   const { moveCard, openOptions, overlays } = useBoardCardActions({
     cards: boardTasks, allTasks, lists, columns, currentUser, canMove, onUpdateTask,
@@ -165,7 +167,8 @@ export function ProjectStatusBoard({
     listId: projectId ? selectedListId : null,
     lists: ownLists,
     hasTasks: boardTasks.length > 0,
-    filtered: Boolean(fieldFilter) || boardIsFiltered(liveFilters),
+    // Only a filter comes between the two.
+    filtered: scopedTasks.length > boardTasks.length,
   })
   const awaitingLoad = surface.state === "loading" || surface.state === "failed"
 

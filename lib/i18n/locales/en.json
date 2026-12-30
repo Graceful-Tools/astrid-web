@@ -877,6 +877,7 @@
     }
   },
   "emptyState": {
+    "filtered": "No matching tasks! Try changing your filters or search.",
     "loadFailed": "I couldn't load your tasks. Check your connection and try again.",
     "featured": "This list is empty right now! Copy it to make it your own and start adding tasks.",
     "today": "Nothing scheduled for today! Enjoy the free time, or add something new.",

@@ -72,7 +72,7 @@ function useFirstLoad(readId: string): FirstLoad {
   )
 }
 
-/** `empty`: there are no tasks. `filtered`: none pass the filters or the search. `ready`: draw them. */
+/** `empty`: there are no tasks. `filtered`: the filters or the search hide them all. `ready`: draw them. */
 export type SurfaceState = 'loading' | 'failed' | 'empty' | 'filtered' | 'ready'
 
 export interface Surface {
@@ -90,7 +90,7 @@ interface SurfaceSource {
   search?: string
   /** Whether there is a task to draw. Tasks already on screen stay there, whatever a read says. */
   hasTasks: boolean
-  /** Whether a filter is on. */
+  /** Whether there are tasks here that a filter hides. A filter on a list with none hides nothing (ADEV-1519). */
   filtered?: boolean
 }
 
