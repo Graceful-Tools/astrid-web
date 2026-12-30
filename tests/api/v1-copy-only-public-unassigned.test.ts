@@ -147,6 +147,14 @@ describe('POST /api/v1/tasks — copy-only public lists stay unassigned (task e0
             role: true,
           },
         },
+        // A project role lets someone add here too (ADEV-1508). Ids and roles
+        // only: no user rows, and not the project's other lists.
+        project: {
+          select: {
+            ownerId: true,
+            members: { select: { userId: true, role: true } },
+          },
+        },
       },
     })
   })

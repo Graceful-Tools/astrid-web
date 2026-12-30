@@ -2,7 +2,8 @@
  * May this person put a task on these lists?
  *
  * The one rule both task write paths apply (services/task.service.ts): a
- * list's owner and members may; anyone may on a collaborative public list,
+ * list's owner and members may, and so may its project's owner and members, who
+ * may already edit there (ADEV-1508); anyone may on a collaborative public list,
  * which is exactly what makes it collaborative — so no role is required there.
  *
  * A GitHub label list asks for nothing here, whether the task carries the
@@ -25,6 +26,28 @@ interface AddTarget {
   listType?: string | null
   remoteNodeId?: string | null
 }
+
+/**
+ * What a write path loads to ask {@link listRefusingTask}. It lives beside the
+ * rule because a field left out is a silent refusal: without `project`, project
+ * members got a 403 (ADEV-1508). Bounded on purpose: no member's user row.
+ *
+ * Not PROJECT_ACCESS_INCLUDE: that also loads the sibling lists' seats without
+ * their roles, which would let a read-only seat on one list add tasks to the
+ * board's status lists.
+ */
+export const LIST_ADD_SELECT = {
+  id: true,
+  name: true,
+  ownerId: true,
+  privacy: true,
+  publicListType: true,
+  isVirtual: true,
+  projectId: true,
+  listType: true,
+  listMembers: { select: { userId: true, role: true } },
+  project: { select: { ownerId: true, members: { select: { userId: true, role: true } } } },
+} as const
 
 /** The first list the actor may not add a task to, if any. */
 export function listRefusingTask<T extends AddTarget>(lists: readonly T[], actorId: string): T | undefined {
