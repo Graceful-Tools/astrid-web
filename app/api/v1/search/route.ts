@@ -34,7 +34,7 @@ import { prisma } from '@/lib/prisma'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
-import { listVisibilityWhere } from '@/lib/list-permissions'
+import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { canonicalizeIdentifier } from '@/lib/task-identifier'
 import { partialIdentifierWhere } from '@/lib/task-identifier-core'
@@ -87,15 +87,15 @@ export const GET = withAuth(
     }
 
     // The visibility floor. Every branch below narrows this; nothing widens it.
-    const visibleListWhere = listVisibilityWhere(auth.userId, {
-      includePublic: true,
-      publicWhere: await getVisiblePublicWhere(auth.userId),
-    })
+    const publicWhere = await getVisiblePublicWhere(auth.userId)
+    const visibleListWhere = listVisibilityWhere(auth.userId, { includePublic: true, publicWhere })
     const visibility = {
       OR: [
         { creatorId: auth.userId },
         { assigneeId: auth.userId },
-        { lists: { some: visibleListWhere } },
+        // Narrower than the lists found by name below: a label or an old status
+        // column is seen without the tasks on it (ADEV-1587).
+        { lists: { some: listTasksByIdWhere(auth.userId, publicWhere) } },
       ],
     }
 

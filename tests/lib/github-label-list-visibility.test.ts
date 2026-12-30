@@ -87,6 +87,16 @@ describe('the existing ways of seeing a list are untouched (AWTD-1193)', () => {
     )
   })
 
+  it('ADEV-1587: leaves both out where the result reaches the tasks on the list', () => {
+    const reaching = listVisibilityWhere('u1', { includePublic: false, reachesTasks: true }).OR
+    expect(reaching).toEqual([
+      { ownerId: 'u1' },
+      { listMembers: { some: { userId: 'u1' } } },
+      { project: { ownerId: 'u1' } },
+      { project: { members: { some: { userId: 'u1' } } } },
+    ])
+  })
+
   it('still adds PUBLIC only when asked', () => {
     const withPublic = listVisibilityWhere('u1', { includePublic: true, publicWhere: { privacy: 'PUBLIC' } }).OR as Clause[]
     expect(withPublic).toEqual(expect.arrayContaining([{ privacy: 'PUBLIC' }]))

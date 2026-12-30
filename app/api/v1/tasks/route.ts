@@ -145,8 +145,8 @@ export const GET = withAuth(
     if (listId) {
       // Filtering by a specific list returns ONLY that list's tasks. Project
       // membership counts, as it does for GET /api/v1/lists/:id (AWTD-1519);
-      // the derived label branch does not, since it would hand over tasks
-      // from other boards that share the label (listTasksByIdWhere).
+      // the label and status-list branches do not, since they would hand over
+      // tasks from lists the caller is not on (listTasksByIdWhere).
       // A public list in an organization's project reads only for that organization (ADEV-1256).
       where.lists = {
         some: { id: listId, ...listTasksByIdWhere(auth.userId, await getVisiblePublicWhere(auth.userId)) },
@@ -157,8 +157,8 @@ export const GET = withAuth(
       // public list in the deployment. They stay reachable by `?listId=`.
       // Lists come from the same clause as the task write boundary, so a
       // project member's sync includes tasks on that project's lists, as
-      // opening one does (AWTD-1643). Not the derived label branch: a label
-      // spans boards.
+      // opening one does (AWTD-1643). Not a list the caller only sees as
+      // a label or an old status column (ADEV-1587).
       where.OR = [
         { creatorId: auth.userId },
         { assigneeId: auth.userId },
@@ -166,7 +166,7 @@ export const GET = withAuth(
           lists: {
             some: listVisibilityWhere(auth.userId, {
               includePublic: false,
-              includeDerivedLabels: false,
+              reachesTasks: true,
             }),
           },
         },

@@ -398,9 +398,10 @@ export async function requireListAccess(
  * them.
  *
  * The list branch is every list `getUserRoleInList` gives a role on, minus PUBLIC
- * (the read check adds that) and minus the derived GitHub-label branch (a label
- * spans boards): owner, member, the project's owner and members on every list of
- * the project, and a board's status lists for anyone shared on a sibling list.
+ * (the read check adds that) and minus the two that show a list without its
+ * tasks (`reachesTasks`): a GitHub label, which spans boards, and a board's old
+ * status list, which a guest of a sibling list sees (ADEV-1587). So: owner,
+ * member, and the project's owner and members on every list of the project.
  * It was owner/member only, so a project member could open a task on a project
  * list but the API refused the edit the app offered them; Jon chose that project
  * members may edit and delete there (AWTD-1523, 2026-11-13).
@@ -413,7 +414,7 @@ function taskMembershipBranches(userId: string, options: { excludeViewers?: bool
       lists: {
         some: listVisibilityWhere(userId, {
           includePublic: false,
-          includeDerivedLabels: false,
+          reachesTasks: true,
           excludeViewers: options.excludeViewers,
         }),
       },
@@ -457,14 +458,12 @@ export function taskReadAccessWhere(userId: string, publicWhere: Record<string, 
   return {
     OR: [
       ...taskMembershipBranches(userId),
-      // Any list the caller may read every task of (AWTD-1523): project
-      // lists and a board's status lists, so a task on a list that opens
-      // opens too. PUBLIC is part of it, covering both public list types
-      // (copy-only and collaborative), which is what legacy does. Not the
-      // derived GitHub-label branch: a label spans boards, so seeing it does
-      // not mean seeing every task carrying it. Since the write branch above
-      // took in the project and status-list routes too, PUBLIC is the one
-      // thing this adds, and it stays READ only.
+      // Any list the caller may read every task of (AWTD-1523). PUBLIC is
+      // part of it, covering both public list types (copy-only and
+      // collaborative), which is what legacy does. Not a GitHub label or a
+      // board's old status list: seeing either does not mean seeing every
+      // task carrying it (ADEV-1587). PUBLIC is the one thing this adds to
+      // the branches above, and it stays READ only.
       { lists: { some: listTasksByIdWhere(userId, publicWhere) } },
     ],
   }

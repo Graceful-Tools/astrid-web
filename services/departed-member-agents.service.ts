@@ -122,7 +122,7 @@ async function releaseAgentTasks(
     completed: false,
     lists: {
       some: { id: { in: listIds } },
-      none: listVisibilityWhere(agent.id, { includePublic: false, includeDerivedLabels: false }),
+      none: listVisibilityWhere(agent.id, { includePublic: false, reachesTasks: true }),
     },
   } satisfies Prisma.TaskWhereInput
 
