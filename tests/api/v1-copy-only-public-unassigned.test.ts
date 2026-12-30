@@ -147,6 +147,19 @@ describe('POST /api/v1/tasks — copy-only public lists stay unassigned (task e0
             role: true,
           },
         },
+        // The project's people, or its members are refused (ADEV-1503). Ids and
+        // roles only: spelled out here so a user row cannot join unnoticed.
+        project: {
+          select: {
+            id: true,
+            ownerId: true,
+            members: { select: { userId: true, role: true } },
+            lists: {
+              where: { isVirtual: { not: true } },
+              select: { id: true, listMembers: { select: { userId: true } } },
+            },
+          },
+        },
       },
     })
   })
