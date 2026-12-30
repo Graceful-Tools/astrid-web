@@ -9,7 +9,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
-import { listReadByIdWhere } from '@/lib/list-permissions'
+import { listReadByIdWhere, listTasksByIdWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { persistNotifications } from '@/lib/notification-store'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
@@ -125,7 +125,8 @@ export interface ListAgentRoster {
 /** The roster of a board the caller can read; null when they cannot see it (or it does not exist). */
 export async function loadListAgentRoster(listId: string, userId: string, now = new Date()): Promise<ListAgentRoster | null> {
   const visible = await prisma.taskList.findFirst({
-    where: { id: listId, ...listReadByIdWhere(userId, await getVisiblePublicWhere(userId)) },
+    // It names the task each agent holds, so seeing the list alone is not enough (ADEV-1587).
+    where: { id: listId, ...listTasksByIdWhere(userId, await getVisiblePublicWhere(userId)) },
     select: { id: true },
   })
   if (!visible) return null

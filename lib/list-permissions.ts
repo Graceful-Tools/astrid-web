@@ -231,12 +231,16 @@ export function listVisibilityWhere(
   userId: string,
   options: {
     /**
-     * The derived GitHub-label branch (AWTD-1193). Default on. Turn it off
-     * where the result reaches every TASK on the list rather than the list
-     * itself: a label is shared across boards, so seeing it does not mean
-     * seeing each task carrying it (AWTD-1519; see listTasksByIdWhere).
+     * Set wherever the result reaches the TASKS on the list rather than the
+     * list itself. It leaves out the two branches that show a list to someone
+     * without letting them into everything on it:
+     *   - a mirrored GitHub label, which is shared across boards (AWTD-1519);
+     *   - a board's old status list, shown to anyone on ONE of the project's
+     *     lists. A task on a sibling list may still carry it, so counting it
+     *     let a guest open and edit that task (ADEV-1587).
+     * The project's own people keep both through the project branches.
      */
-    includeDerivedLabels?: boolean
+    reachesTasks?: boolean
     /**
      * WRITE checks: a `viewer` ListMember row is a read-only seat
      * (AWTD-1318), so it must not count as the direct-membership route. A
@@ -265,15 +269,15 @@ export function listVisibilityWhere(
     { project: { members: { some: { userId } } } },
   ]
 
-  const clauses: Array<Record<string, unknown>> = [
-    ...direct,
+  const clauses: Array<Record<string, unknown>> = [...direct]
+  if (!options.reachesTasks) {
     // A board's status lists are visible to anyone shared on one of its domain
     // lists — that is how boards are actually shared (task 142e4dd9). Mirrors
     // the status-list branch of astrid-core's listAccess; the two must agree.
-    {
+    clauses.push({
       listType: "status",
       project: { lists: { some: { isVirtual: { not: true }, listMembers: { some: { userId } } } } },
-    },
+    })
     // A GitHub label's list is visible to anyone who can see a task carrying
     // that label (AWTD-1193). It is owned by whoever's board met the label
     // first, sits in no project and has no members, so without this a board
@@ -287,8 +291,6 @@ export function listVisibilityWhere(
     // `remoteNodeId` keeps this to lists that MIRROR a GitHub label. A label
     // list someone converted from their own regular list (canConvertListFlavor)
     // has none, and must not be shared out to everyone who can see a task on it.
-  ]
-  if (options.includeDerivedLabels !== false) {
     clauses.push({
       listType: LIST_TYPE_LABEL,
       remoteNodeId: { not: null },
@@ -348,16 +350,19 @@ export function listReadByIdWhere(userId: string, publicWhere: Record<string, un
 
 /**
  * The lists `GET /api/v1/tasks?listId=` may return EVERY task from: what
- * {@link listReadByIdWhere} opens, minus the derived GitHub-label branch.
+ * {@link listReadByIdWhere} opens, minus the GitHub-label and status-list
+ * branches (`reachesTasks`).
  *
  * Seeing a mirrored label list only means seeing SOME task that carries the
  * label. The label is shared across boards, so all its tasks would include
  * tasks on private boards the caller has no part in (AWTD-1519 review). A
  * label list reached that way therefore lists no tasks here, as before; one
- * the caller owns or is a member of still does.
+ * the caller owns or is a member of still does. A board's old status list is the
+ * same: a guest of one of the project's lists sees the column, not the sibling
+ * lists' tasks that still carry it (ADEV-1587).
  */
 export function listTasksByIdWhere(userId: string, publicWhere: Record<string, unknown>) {
-  return listVisibilityWhere(userId, { includePublic: true, publicWhere, includeDerivedLabels: false })
+  return listVisibilityWhere(userId, { includePublic: true, publicWhere, reachesTasks: true })
 }
 
 /**

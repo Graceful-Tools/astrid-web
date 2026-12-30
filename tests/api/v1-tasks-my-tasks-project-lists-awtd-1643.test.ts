@@ -53,7 +53,7 @@ describe('GET /api/v1/tasks without listId — project lists (AWTD-1643)', () =>
     await get('')
     expect(listBranch(findWhere())).toEqual({
       lists: {
-        some: listVisibilityWhere('user-1', { includePublic: false, includeDerivedLabels: false }),
+        some: listVisibilityWhere('user-1', { includePublic: false, reachesTasks: true }),
       },
     })
   })

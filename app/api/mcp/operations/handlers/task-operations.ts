@@ -13,7 +13,7 @@ import { AnalyticsPlatform } from '@/lib/analytics-events'
 import { broadcastToUsers } from "@/lib/sse-utils"
 import { createLogger } from '@/lib/logger'
 import { taskWriteAccessWhere } from '@/lib/api-auth-middleware'
-import { listVisibilityWhere } from '@/lib/list-permissions'
+import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import {
   resolveMCPActor,
@@ -32,10 +32,8 @@ export async function getListTasks(accessToken: string, listId: string, userId: 
     where: {
       id: listId,
       // PUBLIC included: this lookup has always let anyone read a public list.
-      ...listVisibilityWhere(mcpToken.userId, {
-        includePublic: true,
-        publicWhere: await getVisiblePublicWhere(mcpToken.userId),
-      })
+      // The answer is every task on it, so the clause GET /api/v1/tasks?listId= uses (ADEV-1587).
+      ...listTasksByIdWhere(mcpToken.userId, await getVisiblePublicWhere(mcpToken.userId)),
     }
   })
 
@@ -405,7 +403,7 @@ export async function getTaskDetails(accessToken: string, taskId: string, userId
       OR: [
         {
           lists: {
-            some: listVisibilityWhere(mcpToken.userId, { includePublic: false })
+            some: listVisibilityWhere(mcpToken.userId, { includePublic: false, reachesTasks: true })
           }
         },
         {

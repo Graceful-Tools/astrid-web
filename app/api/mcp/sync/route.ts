@@ -116,12 +116,14 @@ export async function POST(request: NextRequest) {
       })
     ])
 
-    // Fetch tasks changes from accessible lists
+    // Fetch tasks changes from the lists whose tasks the user may read. Narrower than the lists
+    // above: a label or an old status column is seen without the tasks on it (ADEV-1587).
+    const taskListWhere = listVisibilityWhere(userId, { includePublic: false, reachesTasks: true })
     const [createdTasks, updatedTasks] = await Promise.all([
       // Created tasks
       prisma.task.findMany({
         where: {
-          lists: { some: { id: { in: listIds } } },
+          lists: { some: taskListWhere },
           createdAt: { gt: syncDate }
         },
         include: {
@@ -153,7 +155,7 @@ export async function POST(request: NextRequest) {
       // Updated tasks
       prisma.task.findMany({
         where: {
-          lists: { some: { id: { in: listIds } } },
+          lists: { some: taskListWhere },
           updatedAt: { gt: syncDate },
           createdAt: { lte: syncDate }
         },

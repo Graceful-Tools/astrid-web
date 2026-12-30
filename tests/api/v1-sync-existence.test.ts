@@ -293,9 +293,10 @@ describe('POST /api/v1/sync/existence (AWTD-1515)', () => {
 /**
  * AWTD-1523, the write half. Jon chose (2026-11-13) that a project member may edit and
  * delete tasks on the project's lists, which is what `getUserRoleInList` already grants
- * them ("member" on every list of the project, and on a board's status lists for anyone
- * shared on a sibling list). The write check (`requireTaskAccess`: PUT, DELETE, blockers,
- * claim) said owner/member only, so the app offered an edit the API then refused.
+ * them ("member" on every list of the project). The write check (`requireTaskAccess`: PUT,
+ * DELETE, blockers, claim) said owner/member only, so the app offered an edit the API then
+ * refused. Somebody on a sibling list only sees the board's status lists: that role is on the
+ * column, never on the tasks that still carry it (ADEV-1587).
  */
 describe('task write access follows the list role (AWTD-1523)', () => {
   const writable = () => rowsFor('Task', TASKS, taskWriteAccessWhere(ME)).map(t => t.id)
@@ -305,8 +306,10 @@ describe('task write access follows the list role (AWTD-1523)', () => {
     expect(writable()).not.toContain('task-others-project')
   })
 
-  it('AWTD-1523: a member of a sibling list may write a task on the board\'s status list', () => {
-    expect(writable()).toContain('task-status')
+  it('ADEV-1587: a member of a sibling list sees the board\'s status list, and may not read or write a task on it', async () => {
+    expect(writable()).not.toContain('task-status')
+    const body = await (await existence({ taskIds: ['task-status'], listIds: ['list-status'] })).json()
+    expect(body).toMatchObject({ missingTaskIds: ['task-status'], missingListIds: [] })
   })
 
   it('AWTD-1523: a public list still grants nobody write access', () => {
@@ -323,6 +326,8 @@ describe('task write access follows the list role (AWTD-1523)', () => {
         project: l.project && {
           ...l.project,
           members: l.project.members.map(m => ({ ...m, role: 'member' })),
+          // A question about a task leaves the sibling lists out, as core's `access_in` does.
+          lists: [],
         },
       }))
       expect(writable().includes(task.id), `task ${task.id}`).toBe(canEdit)
