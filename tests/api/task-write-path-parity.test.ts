@@ -394,7 +394,7 @@ describe.each(NAMES)('%s task-write surface: closedReason alone closes the task 
     given({ repeating: 'weekly' })
     handleRepeatingTaskCompletion.mockResolvedValue({
       shouldRollForward: true, shouldTerminate: false,
-      nextDueDate: new Date('2026-09-17T10:00:00.000Z'), newOccurrenceCount: 1,
+      nextDueDate: OPEN_TASK.dueDateTime, newOccurrenceCount: 1,
     })
 
     await drive({ closedReason: 'canceled' })
@@ -415,7 +415,7 @@ describe.each(NAMES)('%s task-write surface: closedReason alone closes the task 
 
   // The GitHub issue sync sends exactly this when only the reason changed.
   it('changes the reason on a done task without restamping when it was completed', async () => {
-    given({ completed: true, completedAt: new Date('2026-09-02T00:00:00.000Z'), statusRole: null })
+    given({ completed: true, completedAt: OPEN_TASK.updatedAt, statusRole: null })
 
     await drive({ closedReason: 'duplicate' })
 
