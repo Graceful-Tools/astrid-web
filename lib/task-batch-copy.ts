@@ -19,6 +19,7 @@
 import { prisma } from '@/lib/prisma'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
+import { LIST_ADD_SELECT, listRefusingTask } from '@/lib/list-add-permission'
 import { userCanAccessTask } from '@/services/task.service'
 import { TASK_ACCESS_PROJECT } from '@/services/task-access'
 import { authorizeNewTaskAssignee, defaultAssigneeFor } from '@/services/assignee-authorization'
@@ -94,18 +95,19 @@ export async function batchCopyTask(args: {
     return { ok: false, status: 403, error: 'Forbidden' }
   }
 
-  // Every target must be one the caller can write to. Unlike the single-target
-  // copy, a collaborative public list does NOT qualify here — this form has
-  // always required owner-or-member.
+  // Every target must be one the caller can add tasks to, by the same rule a
+  // create asks (ADEV-1515). Unlike the single-target copy, being a
+  // collaborative public list is NOT enough here — this form has always
+  // required a role.
   const targetLists = await prisma.taskList.findMany({
-    where: {
-      id: { in: targetListIds },
-      OR: [{ ownerId: userId }, { listMembers: { some: { userId } } }],
-    },
-    select: { id: true, name: true, ownerId: true, defaultAssigneeId: true },
+    where: { id: { in: targetListIds } },
+    select: { ...LIST_ADD_SELECT, defaultAssigneeId: true },
   })
 
-  if (targetLists.length !== targetListIds.length) {
+  if (
+    targetLists.length !== targetListIds.length ||
+    listRefusingTask(targetLists, userId, { requireRole: true })
+  ) {
     return { ok: false, status: 403, error: 'Access denied to one or more target lists' }
   }
 

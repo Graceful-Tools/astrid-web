@@ -113,15 +113,15 @@ describe('batchCopyTask (task e0613ae5)', () => {
   })
 
   it('forbids the whole copy when ANY target list is inaccessible', async () => {
-    // findMany returns only the reachable ones, so a short result means at
-    // least one target was denied — and none of them get written.
-    mockPrisma.taskList.findMany.mockResolvedValue(
-      [{ id: 'list-a', name: 'A', ownerId: USER, defaultAssigneeId: null }] as never
-    )
-
-    const result = await batchCopyTask(baseArgs({ targetListIds: ['list-a', 'list-b'] }))
-
-    expect(result).toMatchObject({ ok: false, status: 403 })
+    const mine = { id: 'list-a', name: 'A', ownerId: USER, defaultAssigneeId: null }
+    const theirs = { id: 'list-b', name: 'B', ownerId: 'someone-else', privacy: 'PRIVATE', listMembers: [], defaultAssigneeId: null }
+    const collaborative = { ...theirs, privacy: 'PUBLIC', publicListType: 'collaborative' }
+    // Missing, someone else's, and a collaborative public one: this form needs a role on every target.
+    for (const second of [[], [theirs], [collaborative]]) {
+      mockPrisma.taskList.findMany.mockResolvedValue([mine, ...second] as never)
+      const result = await batchCopyTask(baseArgs({ targetListIds: ['list-a', 'list-b'] }))
+      expect(result).toMatchObject({ ok: false, status: 403 })
+    }
     expect(createTasksInBulk).not.toHaveBeenCalled()
   })
 

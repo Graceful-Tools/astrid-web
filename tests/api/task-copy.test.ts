@@ -65,7 +65,7 @@ describe('Task Copy API', () => {
     }))
 
     // Mock list access validation - user has access to target list
-    mockPrisma.taskList.findFirst.mockResolvedValue(row({
+    mockPrisma.taskList.findUnique.mockResolvedValue(row({
       id: 'target-list-id',
       name: 'Target List',
       ownerId: 'test-user-id',
@@ -169,8 +169,13 @@ describe('Task Copy API', () => {
     })
 
     it('should return 403 when user does not have access to target list', async () => {
-      // Override the default mock to return null (no access)
-      mockPrisma.taskList.findFirst.mockResolvedValueOnce(null)
+      // Somebody else's list, on which the caller holds a read-only seat (ADEV-1515)
+      mockPrisma.taskList.findUnique.mockResolvedValueOnce(rowWith({
+        id: 'unauthorized-list-id',
+        ownerId: 'other-user-id',
+        privacy: 'PRIVATE',
+        listMembers: [{ userId: 'test-user-id', role: 'viewer' }],
+      }))
       mockPrisma.task.findUnique.mockResolvedValueOnce(READABLE_SOURCE) // the source access check (AWTD-1530)
 
       const requestData = {
