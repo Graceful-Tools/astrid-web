@@ -27,6 +27,8 @@ const calls = vi.hoisted(() => ({
   jobs: [] as Array<{ id: string; kind: string; payload: unknown; attempts: number; dedupeKey: string | null; doneAt: Date | null }>,
   dependents: [] as Array<{ blockedTask: { id: string; statusRole: string | null; completed: boolean } }>,
   notificationArgs: [] as any[],
+  /** Replaces the lists task.update returns when set. */
+  writtenLists: null as null | unknown[],
   /** Replaces notification.createMany when set. */
   notificationWrite: null as null | (() => Promise<unknown>),
 }))
@@ -60,7 +62,8 @@ const fixture = vi.hoisted(() => {
       statusRole: null,
       identifier: 'AWTD-1',
       parentTaskId: null,
-      lists: [{ id: 'list-1', name: 'L', ownerId: 'user-1', listMembers: [{ userId: 'user-1', role: 'admin' }, { userId: 'user-2', role: 'member' }] }],
+      // The read before the write loads each list's project (ADEV-1580): this one is in none.
+      lists: [{ id: 'list-1', name: 'L', ownerId: 'user-1', project: null, listMembers: [{ userId: 'user-1', role: 'admin' }, { userId: 'user-2', role: 'member' }] }],
       comments: [],
       attachments: [],
       secureFiles: [],
@@ -81,7 +84,8 @@ function counting(model: string, method: string, args: unknown): unknown {
   if (model === 'task' && (method === 'findUnique' || method === 'findFirst')) return { ...fixture.task }
   if (model === 'task' && method === 'update') {
     const data = (args as { data: Record<string, unknown> }).data
-    return { ...fixture.task, ...Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'lists')) }
+    const row = { ...fixture.task, ...Object.fromEntries(Object.entries(data).filter(([k]) => k !== 'lists')) }
+    return calls.writtenLists ? { ...row, lists: calls.writtenLists } : row
   }
   if (method === 'findMany') return []
   if (method === 'count') return 0
@@ -143,6 +147,7 @@ beforeEach(() => {
   calls.jobs.length = 0
   calls.dependents.length = 0
   calls.notificationWrite = null
+  calls.writtenLists = null
   calls.notificationArgs.length = 0
   calls.phase = 'request'
 })
@@ -182,6 +187,14 @@ describe('task update query budget (AWTD-1462)', () => {
     // Analytics still happens, just not on the response's clock.
     expect(request).not.toContain('analyticsEvent.create')
     expect(after).toContain('analyticsEvent.create')
+  })
+
+  it('ADEV-1580: a response shape without the project does not read it again', async () => {
+    // What v1's own `include` returns: the list, without its project.
+    const [{ project: _project, ...listOnTheWire }] = fixture.task.lists as Array<Record<string, unknown>>
+    calls.writtenLists = [listOnTheWire]
+    const { request } = await edit({ title: 'New title' })
+    expect(request).not.toContain('taskList.findMany')
   })
 
   it(`a completion issues at most ${COMPLETION_BUDGET} statements before responding`, async () => {

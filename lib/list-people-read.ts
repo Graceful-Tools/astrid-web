@@ -52,7 +52,15 @@ export async function readPeopleOnLists(lists: ReadonlyArray<LoadedList>): Promi
   ]))
 }
 
-/** Everyone on any of the lists, once each. */
-export async function readPeopleOnAnyList(lists: ReadonlyArray<LoadedList>): Promise<string[]> {
-  return [...new Set([...(await readPeopleOnLists(lists)).values()].flat())]
+/**
+ * Everyone on any of the lists, once each. `alreadyRead` is the same lists as loaded earlier in the
+ * request: a project found there is not read again.
+ */
+export async function readPeopleOnAnyList(
+  lists: ReadonlyArray<LoadedList>,
+  alreadyRead: ReadonlyArray<Pick<LoadedList, 'id' | 'project'>> = [],
+): Promise<string[]> {
+  const known = new Map(alreadyRead.map(list => [list.id, list.project]))
+  const withProjects = lists.map(list => (list.project === undefined ? { ...list, project: known.get(list.id) } : list))
+  return [...new Set([...(await readPeopleOnLists(withProjects)).values()].flat())]
 }

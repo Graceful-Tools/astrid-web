@@ -1187,7 +1187,7 @@ async function runUpdateSideEffects(args: {
   try {
     if (task.assigneeId) viewers.add(task.assigneeId)
     if (task.creatorId) viewers.add(task.creatorId)
-    for (const memberId of await readPeopleOnAnyList(task.lists ?? [])) viewers.add(memberId)
+    for (const memberId of await readPeopleOnAnyList(task.lists ?? [], existingTask.lists ?? [])) viewers.add(memberId)
     viewers.forEach(id => audience.add(id))
     if (existingTask.assigneeId) audience.add(existingTask.assigneeId)
   } catch (err) {

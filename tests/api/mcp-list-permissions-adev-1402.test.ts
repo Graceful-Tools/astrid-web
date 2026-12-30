@@ -213,7 +213,9 @@ describe('ADEV-1402: MCP update_list', () => {
     expect(broadcastListEvent).toHaveBeenCalledOnce()
     const [event] = broadcastListEvent.mock.calls[0]
     expect(event.type).toBe('list_updated')
-    expect([...event.recipients].sort()).toEqual(['admin', 'member', 'other', 'owner', 'viewer'].filter(id => id !== as))
+    // The project's people are on the list too (ADEV-1580).
+    expect([...event.recipients].sort())
+      .toEqual(['admin', 'member', 'other', 'owner', 'project-admin', 'viewer'].filter(id => id !== as))
   })
 
   it('answers with a person\'s id, name and email only (ADEV-1469)', async () => {

@@ -98,6 +98,8 @@ describe('Tasks API', () => {
                   OR: [
                     { ownerId: 'test-user-id' },
                     { listMembers: { some: { userId: 'test-user-id' } } },
+                    { project: { ownerId: 'test-user-id' } },
+                    { project: { members: { some: { userId: 'test-user-id' } } } },
                   ],
                 },
               },

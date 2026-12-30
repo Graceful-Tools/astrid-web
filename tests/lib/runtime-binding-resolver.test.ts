@@ -302,7 +302,13 @@ describe('AWTD-1667 queue wire shape is unchanged for null bindings and flag off
     expect(mockPrisma.taskList.findFirst).toHaveBeenCalledWith({
       where: {
         id: BOARD_ID,
-        OR: [{ ownerId: 'user-1' }, { listMembers: { some: { userId: 'user-1' } } }, { privacy: 'PUBLIC' }],
+        OR: [
+          { ownerId: 'user-1' },
+          { listMembers: { some: { userId: 'user-1' } } },
+          { project: { ownerId: 'user-1' } },
+          { project: { members: { some: { userId: 'user-1' } } } },
+          { privacy: 'PUBLIC' },
+        ],
       },
       select: { runtimeBindingId: true },
     })

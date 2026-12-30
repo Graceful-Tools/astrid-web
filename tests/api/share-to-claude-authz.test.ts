@@ -37,10 +37,16 @@ const TASK = {
  * Evaluates the route's membership `where` against a fixture list, so the
  * test exercises the real filter shape rather than just echoing a mock.
  */
-const LIST = { ownerId: 'owner-1', listMembers: [{ userId: 'member-1', role: 'member' }, { userId: 'viewer-1', role: 'viewer' }] }
+const LIST = {
+  ownerId: 'owner-1',
+  listMembers: [{ userId: 'member-1', role: 'member' }, { userId: 'viewer-1', role: 'viewer' }],
+  project: { ownerId: 'project-owner-1', members: [{ userId: 'project-member-1' }] },
+}
 function matchesMembership(where: any, list: typeof LIST): boolean {
   return where.lists.some.OR.some((clause: any) => {
     if (clause.ownerId) return clause.ownerId === list.ownerId
+    if (clause.project?.ownerId) return clause.project.ownerId === list.project.ownerId
+    if (clause.project) return list.project.members.some(m => m.userId === clause.project.members.some.userId)
     const { userId, role } = clause.listMembers.some
     return list.listMembers.some(m => m.userId === userId && role.in.includes(m.role))
   })
@@ -109,7 +115,15 @@ describe('POST /api/tasks/:id/share-to-claude authorization (AWTD-1341)', () => 
     expect(where.lists.some.OR).toEqual([
       { ownerId: 'stranger-1' },
       { listMembers: { some: { userId: 'stranger-1', role: { in: ['admin', 'member'] } } } },
+      { project: { ownerId: 'stranger-1' } },
+      { project: { members: { some: { userId: 'stranger-1' } } } },
     ])
+  })
+
+  it.each(['project-owner-1', 'project-member-1'])('ADEV-1580: %s, on the list through its project, may share', async who => {
+    signIn(who)
+    expect((await share()).status).toBe(200)
+    expect(outboundTaskCalls()).toHaveLength(1)
   })
 
   it('AWTD-1341: a member is let through and the task is shared (control)', async () => {
