@@ -376,6 +376,12 @@ describe('one answer to a message (ADEV-1377)', () => {
     expect(await record(toClaude.id, ana.id)).toMatchObject({ recorded: false, handledAgentIds: [astridId] })
     const toAstrid = await say(`@[Astrid](${astridId}) help`)
     expect(await record(toAstrid.id, ana.id)).toMatchObject({ recorded: true, by: 'service' })
+    // Mentions nobody: hers once the client asks for her (ADEV-1561).
+    const plain = await say('what is due?')
+    expect(await record(plain.id, ana.id)).toMatchObject({ recorded: false })
+    const { handOffAstridReply } = await import('@/lib/astrid-handoff')
+    const handoff = { channelId: channel.id, userId: ana.id, messageId: plain.id, content: 'what is due?', sentInApp: true }
+    expect(await handOffAstridReply(handoff)).toEqual({ ok: true, dispatched: 'messages-service' })
   })
 })
 
