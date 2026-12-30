@@ -217,10 +217,12 @@ export function useTaskSSEEvents(callbacks: {
         break
       case 'task_deleted':
         if (currentCallbacks.onTaskDeleted) {
-          if (event.data?.id) {
-            currentCallbacks.onTaskDeleted(event.data.id)
+          // The server sends `taskId`; reading only `id` left the row on screen (ADEV-1589).
+          const deletedId = event.data?.taskId ?? event.data?.id
+          if (deletedId) {
+            currentCallbacks.onTaskDeleted(deletedId)
           } else {
-            console.error('❌ [SSE] task_deleted event missing data.id:', event)
+            console.error('❌ [SSE] task_deleted event missing data.taskId:', event)
           }
         }
         break

@@ -469,11 +469,10 @@ export function useTaskListState({
     ))
   }, [])
 
-  const handleTaskDeleted = useCallback((event: any) => {
+  const handleTaskDeleted = useCallback((taskId: string) => {
     if (process.env.NODE_ENV === 'development') {
-      console.log('[useTaskListState] SSE: Task deleted', event)
+      console.log('[useTaskListState] SSE: Task deleted', taskId)
     }
-    const taskId = event.id || event.taskId
     setTasks(prev => prev.filter(task => task.id !== taskId))
     if (selectedTaskId === taskId) {
       setSelectedTaskId("")
