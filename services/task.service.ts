@@ -67,7 +67,7 @@ import type { WakeActor } from '@/lib/agent-wake'
 import { dispatchAgentAssignment } from '@/services/agent-assignment-dispatch'
 import { TASK_CREATE_INCLUDE, TASK_UPDATE_EXISTING_INCLUDE, type CreatedTask } from '@/services/task-includes'
 import { taskBackendFor, listsBeforeAndAfter } from '@/lib/backends/resolve'
-import { listRefusingTask } from '@/lib/list-add-permission'
+import { LIST_ADD_SELECT, listRefusingTask } from '@/lib/list-add-permission'
 import {
   computeAutomaticReminders,
   scheduleReminders,
@@ -331,18 +331,7 @@ export async function createTaskWithSideEffects(args: {
     // never needed the user rows behind them.
     lists = await prisma.taskList.findMany({
       where: { id: { in: requestedListIds } },
-      select: {
-        id: true,
-        name: true,
-        ownerId: true,
-        privacy: true,
-        publicListType: true,
-        isVirtual: true,
-        projectId: true,
-        listType: true,
-        defaultAssigneeId: true,
-        listMembers: { select: { userId: true, role: true } },
-      },
+      select: { ...LIST_ADD_SELECT, defaultAssigneeId: true },
     })
 
     const found = new Set(lists.map(list => list.id))
@@ -845,18 +834,7 @@ export async function updateTaskWithSideEffects(args: {
     } else {
       const lists = await prisma.taskList.findMany({
         where: { id: { in: intent.listIds } },
-        select: {
-          id: true,
-          name: true,
-          ownerId: true,
-          privacy: true,
-          publicListType: true,
-          isVirtual: true,
-          projectId: true,
-          listType: true,
-          remoteNodeId: true,
-          listMembers: { select: { userId: true, role: true } },
-        },
+        select: { ...LIST_ADD_SELECT, remoteNodeId: true },
       })
 
       const found = new Set(lists.map(list => list.id))
