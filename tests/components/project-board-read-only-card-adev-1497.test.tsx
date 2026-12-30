@@ -131,18 +131,21 @@ describe.each(LAYOUTS)('ADEV-1497: a card this person cannot move, on the %s pro
     await waitFor(() => expect(onUpdateTask).toHaveBeenCalled())
     expect(onUpdateTask.mock.calls.map(([moved]) => moved.id)).toEqual(['a'])
   })
-})
 
-describe('ADEV-1497: the flat project board', () => {
   it('a column leaves a list dragged from the sidebar to the board', async () => {
-    await openBoard('priority', [task('t', ours)])
-    const column = cell('priority', '', 'ready')
-    // `fireEvent` answers false when the event was taken, which is how a column accepts a drop.
+    await openBoard(sortBy, [task('t', ours)])
     const listDrag = { types: [PROJECT_BOARD_LIST_DRAG_TYPE, 'text/plain'], getData: () => 't', dropEffect: 'none' }
-    fireEvent.drop(column, { dataTransfer: listDrag })
+    fireEvent.drop(cell(sortBy, 'ours', 'ready'), { dataTransfer: listDrag })
     expect(onUpdateTask).not.toHaveBeenCalled()
   })
 
+  it('its columns are marked, so open details follow a card that changes column (ADEV-177, ADEV-1499)', async () => {
+    await openBoard(sortBy, [task('t', ours, { statusRole: 'ready' })])
+    expect(card('t').closest('[data-column-index]')).toBe(cell(sortBy, 'ours', 'ready'))
+  })
+})
+
+describe('ADEV-1497: the flat project board', () => {
   it("saves the task's own lists, not the chips it draws", async () => {
     const both = task('t', ours, { lists: [ours, { ...viewed, id: 'hidden' }] })
     await openBoard('priority', [both])

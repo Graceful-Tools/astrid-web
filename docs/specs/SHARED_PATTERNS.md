@@ -166,14 +166,15 @@ same change that adds the mount.** A change to the pattern attaches a screenshot
 
 `lib/board-presentation.ts` decides each column's cards and their order (Done period, attention
 first), and `hooks/use-board-card-actions.tsx` moves a card and opens its options. Fix a board there.
-The layouts move over one PR at a time (ADEV-1477); `e2e/surface-board-behaviour.spec.ts` holds all
-three to one behaviour on a desktop, an iPad and a phone.
+All three layouts draw with it (ADEV-1477), and `tests/components/board-shared-components-adev-156.test.ts`
+fails when another file mounts a `BoardColumn` or `BoardCard`. `e2e/surface-board-behaviour.spec.ts`
+holds all three to one behaviour on a desktop, an iPad and a phone.
 
 | Layout | Drawn by | Uses the one renderer |
 |---|---|---|
 | A list's board | `components/project-status-board.tsx` | yes |
 | Project board, flat | `components/projects/ProjectBoard.tsx` | yes (ADEV-1497) |
-| Project board, a row per list | `components/projects/ProjectBoard.tsx` | `useBoardCardActions` only; its columns not yet |
+| Project board, a row per list | `components/projects/ProjectBoard.tsx` | yes, once per row (ADEV-1499) |
 
 A board says who may move a card with `canMove`; a card it refuses is read-only: it opens, but does
 not drag, open the options sheet or complete. A project's board asks `taskWriteAccess`

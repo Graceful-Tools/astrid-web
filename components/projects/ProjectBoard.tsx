@@ -38,16 +38,12 @@ import {
   projectViewIsFiltered,
   subscribeProjectViewCore,
 } from "@/lib/project-view"
-import { BoardCard } from "@/components/board-card"
-import { floatAttentionFirst } from "@/lib/task-attention"
-import { BoardColumn } from "@/components/board-column"
 import { BoardColumns } from "@/components/board-columns"
 import { BoardScroller } from "@/components/board-scroller"
 import { isIPadDevice } from "@/lib/layout-detection"
 import { useDoneSince } from "@/hooks/use-done-since"
 import { useFirstLoad } from "@/hooks/use-first-load"
 import { FirstLoadGate } from "@/components/TaskManager/FirstLoadGate"
-import { filterDoneSince } from "@/lib/board-done-since"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
@@ -62,11 +58,10 @@ const ListSettingsPopover = dynamic(
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { updateLoadedProject } from "@/lib/client-projects"
 import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
-import { taskOptionsSheetOpens } from "@/lib/task-options-sheet"
 import { useTranslations } from "@/lib/i18n/client"
 import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
 import { useProjectBoardRows } from "@/hooks/use-project-board-rows"
-import { getProjectBoardColumns } from "@/lib/project-status"
+import { getProjectBoardColumns, type ProjectBoardColumn } from "@/lib/project-status"
 import { buildSwimlanes, presentBoardColumns, type BoardCells } from "@/lib/board-presentation"
 import { taskWriteAccess } from "@/lib/list-permissions"
 import { useBoardCardActions } from "@/hooks/use-board-card-actions"
@@ -271,6 +266,28 @@ export function ProjectBoard({
     cards: allTasks, allTasks, lists, columns, currentUser, canMove, onUpdateTask,
   })
 
+  /** What the flat board and each row's board have in common. `boardId` names the board in its test ids. */
+  const sharedColumnProps = (boardId: string) => ({
+    lists,
+    currentUser,
+    selectedTaskId,
+    visibleIds,
+    isOneColumn,
+    doneSince,
+    onDoneSinceChange: setDoneSince,
+    columnTestId: (column: ProjectBoardColumn) => `project-board-cell-${boardId}-${column.id}`,
+    headerTestId: (column: ProjectBoardColumn) => `project-board-cell-header-${boardId}-${column.id}`,
+    bodyTestId: (column: ProjectBoardColumn) => `project-board-cell-body-${boardId}-${column.id}`,
+    quickAddTestId: (column: ProjectBoardColumn) => `project-board-add-${boardId}-${column.id}`,
+    canMove,
+    onDropCard: moveCard,
+    onOpenOptions: openOptions,
+    onOpenTask,
+    onUpdateTask,
+    onCopyTask,
+    onCreateTask,
+  })
+
   const rowLabel = (lane: (typeof lanes)[number]) => {
     return (
       <>
@@ -430,31 +447,14 @@ export function ProjectBoard({
           <div className={`flex flex-col ${isOneColumn ? "gap-3" : "h-full"}`} data-testid="project-board-flat">
             <BoardLane isOneColumn={isOneColumn} phoneClassName="">
               <BoardColumns
+                {...sharedColumnProps("flat")}
                 columns={presentBoardColumns(columns, flatCells, doneSince)}
                 currentListId=""
-                lists={lists}
-                currentUser={currentUser}
-                selectedTaskId={selectedTaskId}
-                visibleIds={visibleIds}
-                isOneColumn={isOneColumn}
-                doneSince={doneSince}
-                onDoneSinceChange={setDoneSince}
-                columnTestId={column => `project-board-cell-flat-${column.id}`}
-                headerTestId={column => `project-board-cell-header-flat-${column.id}`}
-                bodyTestId={column => `project-board-cell-body-flat-${column.id}`}
                 bodyClassName={isOneColumn ? "board-column-body h-96 shrink-0 overflow-y-auto scrollbar-hide" : undefined}
                 // The chips are core's: every list the viewer can see, the project's first.
                 chipLists={task => (flatGroup.chips[task.id] ?? []).map(id => listsById.get(id)).filter((list): list is TaskList => Boolean(list))}
-                quickAddTestId={column => `project-board-add-flat-${column.id}`}
                 quickAddListId={newTaskListId ?? undefined}
                 listPicker={listPicker}
-                canMove={canMove}
-                onDropCard={moveCard}
-                onOpenOptions={openOptions}
-                onOpenTask={onOpenTask}
-                onUpdateTask={onUpdateTask}
-                onCopyTask={onCopyTask}
-                onCreateTask={onCreateTask}
               />
             </BoardLane>
           </div>
@@ -480,70 +480,18 @@ export function ProjectBoard({
                   </div>
                 )}
                 <BoardLane isOneColumn={isOneColumn} phoneClassName="min-h-0 flex-1">
-                {columns.map(column => {
-                  const cell = lane.cells[column.id] ?? []
-                  // The period filters the cards as well as the count (ADEV-133).
-                  // Inbox cards the server escalated come first (lib/task-attention.ts).
-                  const tasksForColumn = column.kind === "done" ? filterDoneSince(cell, doneSince)
-                    : column.kind === "inbox" || column.id === "ready" ? floatAttentionFirst(cell) : cell
-                  const columnIds = tasksForColumn.map(task => task.id)
-                  return (
-                    <BoardColumn
-                      key={column.id}
-                      column={column}
-                      tasks={tasksForColumn}
-                      list={lane.list}
-                      isOneColumn={isOneColumn}
-                      testId={`project-board-cell-${lane.list.id}-${column.id}`}
-                      headerTestId={`project-board-cell-header-${lane.list.id}-${column.id}`}
-                      bodyTestId={`project-board-cell-body-${lane.list.id}-${column.id}`}
-                      doneSince={doneSince}
-                      onDoneSinceChange={setDoneSince}
-                      lead={isOneColumn ? (
-                        <div className="mb-2 flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1">
-                          {rowLabel(lane)}
-                        </div>
-                      ) : null}
-                      onDragOver={(event) => {
-                        if (!isListDrag(event.dataTransfer)) event.preventDefault()
-                      }}
-                      onDrop={(event) => {
-                        if (isListDrag(event.dataTransfer)) return
-                        event.preventDefault()
-                        event.stopPropagation()
-                        moveCard(event.dataTransfer.getData("text/plain"), column)
-                      }}
-                      quickAdd={{
-                        listId: lane.list.id,
-                        lists,
-                        currentUser,
-                        onCreateTask,
-                        testId: `project-board-add-${lane.list.id}-${column.id}`,
-                      }}
-                      renderCard={(task) => (
-                        <BoardCard
-                          task={task}
-                          lists={lists}
-                          currentUserId={currentUser?.id}
-                          currentListId={lane.list.id}
-                          isSelected={selectedTaskId === task.id}
-                          isDone={column.kind === "done"}
-                          isMobile={isOneColumn}
-                          canMove={canMove(task)}
-                          onCopyPublic={() => onCopyTask?.(task.id)}
-                          onActivate={(taskId, card, modifiers) => onOpenTask?.(taskId, card, modifiers)}
-                          selectionScope={{ columnIds, visibleIds }}
-                          onToggleComplete={() => onUpdateTask({ ...task, completed: !task.completed })}
-                          onOpenOptions={
-                            taskOptionsSheetOpens({ task, currentUserId: currentUser?.id, surface: 'boardCard' })
-                              ? () => openOptions(task.id)
-                              : undefined
-                          }
-                        />
-                      )}
-                    />
-                  )
-                })}
+                  <BoardColumns
+                    {...sharedColumnProps(lane.list.id)}
+                    columns={presentBoardColumns(columns, lane.cells, doneSince)}
+                    list={lane.list}
+                    currentListId={lane.list.id}
+                    quickAddListId={lane.list.id}
+                    columnLead={isOneColumn ? (
+                      <div className="mb-2 flex shrink-0 items-start justify-between gap-2 rounded-md border theme-border theme-bg-secondary px-2 py-1">
+                        {rowLabel(lane)}
+                      </div>
+                    ) : undefined}
+                  />
                 </BoardLane>
               </div>
             ))}
