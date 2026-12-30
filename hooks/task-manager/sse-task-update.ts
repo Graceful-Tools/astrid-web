@@ -21,6 +21,22 @@ export function taskFromUpdateEvent(data: unknown): TaskUpdate | null {
 }
 
 /**
+ * The page's tasks after an update event. A task the page does not hold is added when the event
+ * carries the full `v1Task`: the server sends that only to people who can see the task, so it was
+ * just moved onto a list of theirs or assigned to them (ADEV-1591). The short form goes to a former
+ * assignee who may no longer see it, so it only edits a row already here.
+ */
+export function applyUpdateEvent(prev: Task[], data: unknown): Task[] {
+  const update = taskFromUpdateEvent(data)
+  if (!update) return prev
+  if (prev.some(task => task.id === update.id)) {
+    return prev.map(task => (task.id === update.id ? { ...task, ...update } : task))
+  }
+  const full = (data as { v1Task?: Task }).v1Task
+  return full ? [full, ...prev] : prev
+}
+
+/**
  * The created task from a `task_created` event, in the shape the board renders
  * (AWTD-1497): `v1Task` first, as for updates. The agent-shaped `task` lacks
  * the web's list fields, so a task stored from it was filtered out of the list

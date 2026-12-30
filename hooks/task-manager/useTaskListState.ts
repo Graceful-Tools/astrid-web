@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
-import { taskFromCreatedEvent, taskFromUpdateEvent } from "./sse-task-update"
+import { applyUpdateEvent, taskFromCreatedEvent, taskFromUpdateEvent } from "./sse-task-update"
 import { useToast } from "@/hooks/use-toast"
 import { forgetLoads, forgetOtherLists, hasLoaded, setFirstLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
 import { useTranslations } from "@/lib/i18n/client"
@@ -464,9 +464,7 @@ export function useTaskListState({
     if (process.env.NODE_ENV === 'development') {
       console.log('[useTaskListState] SSE: Task updated', event)
     }
-    setTasks(prev => prev.map(task =>
-      task.id === taskData.id ? { ...task, ...taskData } : task
-    ))
+    setTasks(prev => applyUpdateEvent(prev, event))
   }, [])
 
   const handleTaskDeleted = useCallback((event: any) => {
