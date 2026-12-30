@@ -139,6 +139,9 @@ export class PushNotificationService {
   }
 
   private async deliverToAndroid(userId: string, payload: PushNotificationPayload): Promise<void> {
+    // The Android app rings task reminders itself, and a closed app cannot drop the
+    // server's copy, so the phone would show both (ADEV-1554).
+    if (payload.data?.action === 'task_reminder') return
     const config = fcmConfigFromEnv()
     if (!config) return
     const devices = await this.prisma.fcmDeviceToken.findMany({ where: { userId, isActive: true } })
