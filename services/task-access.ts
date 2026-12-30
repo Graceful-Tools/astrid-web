@@ -9,6 +9,23 @@ import { prisma } from '@/lib/prisma'
 import { hasExplicitListRole } from '@/lib/list-permissions'
 
 /**
+ * The project half of what {@link userCanAccessTask} reads. A project's owner and members
+ * have a role on every list in it, so a caller that loads a task's lists without this
+ * refuses them silently (ADEV-1525). Use it as each list's `project`.
+ *
+ * It also carries the organization a public list belongs to, for callers that go on to ask
+ * `canSeePublicList`. Not PROJECT_ACCESS_INCLUDE: its sibling lists' seats come without their
+ * roles, which would let a read-only seat pass on the board's status lists.
+ */
+export const TASK_ACCESS_PROJECT = {
+  select: {
+    githubInstallationId: true,
+    ownerId: true,
+    members: { select: { userId: true, role: true } },
+  },
+} as const
+
+/**
  * The relations the access rule reads. NOT exported: fetching with this shape
  * and then hand-rolling the check is exactly the mistake this module exists to
  * prevent, so the only way to get the shape is to get the check with it.
@@ -20,6 +37,7 @@ const TASK_ACCESS_INCLUDE = {
     include: {
       owner: true,
       listMembers: { include: { user: true } },
+      project: TASK_ACCESS_PROJECT,
     },
   },
 } as const

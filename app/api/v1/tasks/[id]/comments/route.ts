@@ -22,6 +22,7 @@ import { createLogger } from '@/lib/logger'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
 import { userCanAccessTask } from "@/services/task.service"
+import { TASK_ACCESS_PROJECT } from "@/services/task-access"
 import { createCommentWithSideEffects } from "@/services/comment.service"
 import { TASK_COMMENTS_LIST_LIMIT } from "@/lib/task-query-utils"
 
@@ -33,8 +34,8 @@ const listSelection = {
   ownerId: true,
   privacy: true,
   publicListType: true,
-  // The organization a public list belongs to (ADEV-886): who may read it.
-  project: { select: { githubInstallationId: true } },
+  // The project's people, and the organization a public list belongs to (ADEV-886).
+  project: TASK_ACCESS_PROJECT,
   createdAt: true,
   updatedAt: true,
   owner: {

@@ -20,6 +20,7 @@ import { prisma } from '@/lib/prisma'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
 import { userCanAccessTask } from '@/services/task.service'
+import { TASK_ACCESS_PROJECT } from '@/services/task-access'
 import { authorizeNewTaskAssignee, defaultAssigneeFor } from '@/services/assignee-authorization'
 import { createTasksInBulk } from '@/services/task-bulk-create'
 
@@ -39,6 +40,9 @@ export type BatchCopyResult =
  * the wrong argument. The copy decides whether public access applies; the predicate only answers
  * the membership question.
  *
+ * A read-only seat on a private list may not copy from it: copying takes the same role as
+ * working on the task (decided in ADEV-1525).
+ *
  * userCanAccessTask also throws if `lists` was fetched without listMembers — the regression this
  * file's header records (task 73733c3d).
  */
@@ -48,7 +52,7 @@ export function userCanCopyTask(
   installationIds: number[],
 ): boolean {
   // A public list inside an organization is public to that organization only (ADEV-1256);
-  // the lists must carry `project.githubInstallationId`.
+  // the lists must carry TASK_ACCESS_PROJECT.
   const lists = (task.lists ?? []) as Array<{
     privacy?: string
     project?: { githubInstallationId?: number | null } | null
@@ -79,7 +83,7 @@ export async function batchCopyTask(args: {
   // in the UI. (Task 73733c3d.)
   const originalTask = await prisma.task.findUnique({
     where: { id: taskId },
-    include: { lists: { include: { listMembers: true, project: { select: { githubInstallationId: true } } } } },
+    include: { lists: { include: { listMembers: true, project: TASK_ACCESS_PROJECT } } },
   })
 
   if (!originalTask) {

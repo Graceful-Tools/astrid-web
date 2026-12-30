@@ -21,6 +21,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { userCanAccessTask } from "@/services/task.service"
+import { TASK_ACCESS_PROJECT } from "@/services/task-access"
 import { canDeleteComment } from "@/lib/comment-permissions"
 import {
   deleteCommentWithSideEffects,
@@ -84,7 +85,8 @@ export const GET = withAuth<RouteContext>(
                 ownerId: true,
                 listMembers: {
                   select: { userId: true }
-                }
+                },
+                project: TASK_ACCESS_PROJECT
               }
             }
           }

@@ -19,6 +19,7 @@ import { userCanCopyTask } from '@/lib/task-batch-copy'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
+import { TASK_ACCESS_PROJECT } from '@/services/task-access'
 
 const log = createLogger('task-copy-flow')
 
@@ -51,7 +52,7 @@ export async function copyTaskForUser(args: {
       creatorId: true,
       assigneeId: true,
       isPrivate: true,
-      lists: { include: { listMembers: true, project: { select: { githubInstallationId: true } } } },
+      lists: { include: { listMembers: true, project: TASK_ACCESS_PROJECT } },
     },
   })
   if (!source) return { ok: false, status: 404, error: 'Task not found' }
