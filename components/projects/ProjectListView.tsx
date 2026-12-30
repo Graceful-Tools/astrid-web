@@ -38,6 +38,8 @@ interface ProjectListViewProps {
   defaultListId: string | null
   /** Where core says a task added with no group goes. */
   newTaskListId: string | null
+  /** Whether a filter is on, for when there is no row to draw. */
+  filtered?: boolean
   /** The quick-add sheet's List row (ADEV-930); absent for a project with one list. */
   listPicker?: QuickAddListPicker
   /** Phone width: the add-task box sits at the foot, as it does on a list. */
@@ -66,6 +68,7 @@ export function ProjectListView({
   selectedTaskId,
   defaultListId,
   newTaskListId,
+  filtered,
   listPicker,
   isOneColumn = false,
   onSetDefaultList,
@@ -182,7 +185,7 @@ export function ProjectListView({
             // A project with no tasks said nothing; the words are core's `emptyState` rule (ADEV-952).
             // The empty state has its own margin, so the rows' padding is given back (ADEV-1347).
             <div className={isOneColumn ? "-mx-2" : "-mx-4"} data-testid="project-list-empty">
-              <ProjectEmptyState listCount={lists.length} />
+              <ProjectEmptyState listCount={lists.length} filtered={filtered} />
             </div>
           )}
         </div>

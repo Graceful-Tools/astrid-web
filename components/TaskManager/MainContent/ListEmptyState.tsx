@@ -2,37 +2,43 @@
 
 import { AstridEmptyState } from "@/components/ui/astrid-empty-state"
 import { FirstLoadGate } from "../FirstLoadGate"
+import { useSurfaceState } from "@/hooks/use-first-load"
 import { emptyStateAnswer, emptySystemListFor, webKeyForEmptyMessage } from "@/lib/empty-state-rule"
-import { foreignListIdFor } from "@/lib/task-list-scope"
+import { getAllListMembers } from "@/lib/list-member-utils"
+import type { TaskList } from "@/types/task"
 
 interface ListEmptyStateProps {
-  selectedListId: string | null | undefined
-  /** The list's name, if it is a list the viewer can name. */
-  listName?: string
-  isPublic: boolean
-  /** People on the list; at least 1 for one of the viewer's own lists, 0 for one they do not belong to. */
-  memberCount: number
+  selectedListId: string
+  /** The viewer's own lists. */
+  lists: TaskList[]
   isViewingFromFeatured?: boolean
+  /** What is being searched for, if anything. */
+  search?: string
+  /** Whether a filter is on. */
+  filtered?: boolean
 }
 
 /**
- * What an empty list says (ADEV-952): astrid-core's `emptyState` rule answers, the words are the
- * locale's. Loaded lazily (MainContent): it draws only when a list has no tasks, and the first
- * load is at its ceiling. Until the tasks have loaded once, FirstLoadGate answers instead (ADEV-1328).
+ * What a list with no tasks to draw says (ADEV-952): astrid-core's `emptyState` rule answers, the
+ * words are the locale's. Loaded lazily (MainContent): it draws only when a list has no tasks, and
+ * the first load is at its ceiling. Until the tasks have been read, FirstLoadGate answers instead
+ * (ADEV-1328).
  */
-export function ListEmptyState({ selectedListId, listName, isPublic, memberCount, isViewingFromFeatured }: ListEmptyStateProps) {
+export function ListEmptyState({ selectedListId, lists, isViewingFromFeatured, search, filtered }: ListEmptyStateProps) {
+  const surface = useSurfaceState({ listId: selectedListId, lists, search, hasTasks: false, filtered })
+  const list = lists.find(item => item.id === selectedListId)
   const answer = emptyStateAnswer({
     surface: "list",
     system: emptySystemListFor(selectedListId),
-    public: isPublic,
-    memberCount,
+    public: list?.privacy === "PUBLIC",
+    // At least 1 for one of the viewer's own lists, 0 for one they do not belong to.
+    memberCount: list ? Math.max(1, getAllListMembers(list).length) : 0,
     featured: isViewingFromFeatured,
-    listName,
+    listName: list?.name,
+    filtered: surface.state === "filtered",
   })
-  // A public list the viewer does not belong to is read on its own, so its own read says if it is empty (ADEV-1330).
-  const ownReadId = memberCount === 0 && selectedListId ? foreignListIdFor(selectedListId, []) : null
   return (
-    <FirstLoadGate listId={ownReadId}>
+    <FirstLoadGate surface={surface}>
       <AstridEmptyState
         messageKey={webKeyForEmptyMessage(answer.messageKey)}
         listName={answer.listName}

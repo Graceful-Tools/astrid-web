@@ -42,7 +42,7 @@ import { BoardColumns } from "@/components/board-columns"
 import { BoardScroller } from "@/components/board-scroller"
 import { isIPadDevice } from "@/lib/layout-detection"
 import { useDoneSince } from "@/hooks/use-done-since"
-import { useFirstLoad } from "@/hooks/use-first-load"
+import { useSurfaceState } from "@/hooks/use-first-load"
 import { FirstLoadGate } from "@/components/TaskManager/FirstLoadGate"
 import type { CreateTaskOptions } from "@/hooks/task-manager/create-task-options"
 import { Button } from "@/components/ui/button"
@@ -216,7 +216,8 @@ export function ProjectBoard({
   const hasCards = flatGroup
     ? flatGroup.columns.some(column => column.taskIds.length > 0)
     : lanes.some(lane => columns.some(column => lane.cells[column.id]?.length))
-  const awaitingLoad = useFirstLoad().phase !== "ready" && !hasCards
+  const surface = useSurfaceState({ hasTasks: hasCards, filtered: filtersOn })
+  const awaitingLoad = surface.state === "loading" || surface.state === "failed"
   // The list view draws before core can answer, and where it never does (ADEV-822): it was blank.
   const listGroups = React.useMemo(
     () => (mode !== "list" ? null : answer?.groups ?? projectViewFallback(rowIds, lists, viewTasks)),
@@ -422,6 +423,7 @@ export function ProjectBoard({
           selectedTaskId={selectedTaskId}
           defaultListId={defaultListId}
           newTaskListId={newTaskListId}
+          filtered={filtersOn}
           listPicker={listPicker}
           onSetDefaultList={listId => void saveView({ defaultListId: listId })}
           onOpenTask={onOpenTask}
@@ -436,12 +438,13 @@ export function ProjectBoard({
         // Up and down only: each list's columns scroll sideways in their own board beneath its name (ADEV-924, ADEV-1270).
         className={`flex-1 min-h-0 snap-y snap-mandatory overflow-y-auto overflow-x-hidden overscroll-contain ${isOneColumn ? "p-4 pt-0" : "scrollbar-hide"}`}
         data-testid="project-board-scroller"
+        data-surface-state={surface.state}
         data-board-callout-viewport
       >
         {awaitingLoad ? (
           // The empty state has its own margin, so a phone's scroller gives back its padding (ADEV-1347).
           <div className={`flex h-full items-center justify-center ${isOneColumn ? "-mx-4" : ""}`}>
-            <FirstLoadGate />
+            <FirstLoadGate surface={surface} />
           </div>
         ) : flatGroup ? (
           <div className={`flex flex-col ${isOneColumn ? "gap-3" : "h-full"}`} data-testid="project-board-flat">
@@ -461,7 +464,7 @@ export function ProjectBoard({
         ) : loaded && lanes.length === 0 ? (
           // The words and the art are core's `emptyState` rule, the list's own (ADEV-952); the hint stays beneath.
           <div className={isOneColumn ? "-mx-4" : undefined} data-testid="project-board-empty">
-            <ProjectEmptyState listCount={0}>
+            <ProjectEmptyState listCount={0} filtered={filtersOn}>
               <p className="px-3 text-center text-sm theme-text-muted">{t("projectMode.boardEmpty")}</p>
             </ProjectEmptyState>
           </div>

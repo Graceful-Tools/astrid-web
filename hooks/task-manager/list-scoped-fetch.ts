@@ -21,6 +21,8 @@ import { mergeTasks } from './merge-tasks'
 export interface FetchListTasksOptions {
   /** Injectable for tests; the hook passes the app's `apiGet`. */
   fetchImpl?: typeof fetch
+  /** False once the screen holds the list's tasks: a failed read then fails, since the saved copy is older. */
+  useSaved?: boolean
 }
 
 export async function fetchListTasks(listId: string, options: FetchListTasksOptions = {}): Promise<Task[]> {
@@ -34,6 +36,7 @@ export async function fetchListTasks(listId: string, options: FetchListTasksOpti
     await OfflinePublicTaskOperations.replaceListTasks(listId, items).catch(() => undefined)
     return items
   } catch (error) {
+    if (options.useSaved === false) throw error
     const cached = await OfflinePublicTaskOperations.getListTasks(listId).catch(() => [] as Task[])
     if (cached.length > 0) return cached
     throw error

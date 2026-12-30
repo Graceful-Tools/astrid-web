@@ -62,7 +62,7 @@ function Harness({ listId = 'pub-1' }: { listId?: string }) {
       <button onClick={() => void loadData()}>Refresh</button>
       {shown.length > 0
         ? <ul>{shown.map(task => <li key={task.id}>{task.title}</li>)}</ul>
-        : <ListEmptyState selectedListId={listId} isPublic={false} memberCount={currentList ? 1 : 0} />}
+        : <ListEmptyState selectedListId={listId} lists={lists} />}
     </>
   )
 }
@@ -138,6 +138,19 @@ describe('a public list you do not belong to (ADEV-1330)', () => {
     await refresh()
     expect(readList).toHaveBeenCalledTimes(2)
     expect(screen.getByText('Public task')).toBeInTheDocument()
+  })
+
+  it('does not say it is empty when a full sync dropped its tasks and reopening it fails (ADEV-1472)', async () => {
+    readList.mockResolvedValueOnce([publicTask]).mockRejectedValue(new Error('offline'))
+    const { rerender } = render(<Harness />)
+    expect(await screen.findByText('Public task')).toBeInTheDocument()
+
+    rerender(<Harness listId="mine" />)
+    await refresh()
+    rerender(<Harness />)
+
+    expect(await screen.findByText(FAILED)).toBeInTheDocument()
+    expect(screen.queryByText(EMPTY)).toBeNull()
   })
 
   it('answers for itself when only the account could not be loaded', async () => {

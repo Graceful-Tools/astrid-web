@@ -317,6 +317,9 @@ NEXT_PUBLIC_BRAND_AUTH_PROVIDERS="github,google,apple,passkey,sso"   # also the 
   `INITIAL_ADMIN_EMAIL`. A sign-in that fails the rule is refused, new user or not.
 - **Clients** read `auth.providers` (ordered `{ id, kind }`) from
   `GET /api/v1/capabilities`, alongside the original booleans plus `github` and `sso`.
+  `auth.googleClientId` is your web `GOOGLE_CLIENT_ID`, which the Android app needs for native
+  Google sign-in. It is absent when Google is off, unset, or left out of
+  `GOOGLE_ALLOWED_AUDIENCES`; the app then signs in through the browser.
 
 `sso` is one IdP per deployment. Per-organisation SSO is a partner's build, specified in
 *Per-organisation SSO* below.

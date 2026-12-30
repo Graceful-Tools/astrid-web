@@ -19,6 +19,8 @@ export interface EmptyStateInput {
   listCount?: number
   listName?: string
   canAdd?: boolean
+  /** A filter or a search is on. Core has no words for that yet, so it says what an empty list says (ADEV-1472). */
+  filtered?: boolean
 }
 
 export interface EmptyStateAnswer {

@@ -30,7 +30,6 @@ import {
   ArrowLeft,
   Search
 } from "lucide-react"
-import { getAllListMembers } from "@/lib/list-member-utils"
 import { ListHeaderImage } from "./ListHeaderImage"
 import type { Task, TaskList } from "@/types/task"
 import { isSystemListId } from "@/lib/list-permissions"
@@ -87,6 +86,8 @@ interface MainContentProps {
     setCompleted: (value: any) => void
     setSortBy: (value: any) => void
     hasActiveFilters: boolean
+    /** A filter is on; the sort is not one. */
+    isFiltered?: boolean
     clearAllFilters: () => void
   }
 
@@ -697,19 +698,16 @@ export function MainContent({
           <div id="task_list_area" className="flex-1 flex items-center justify-center">
             {pullToRefresh.isRefreshing && isMobile ? (
               <div className="w-full" />
-            ) : (() => {
-              // What it says is astrid-core's `emptyState` rule (ADEV-952), in ListEmptyState
-              const currentList = lists.find(list => list.id === selectedListId)
-              return (
-                <LazyListEmptyState
-                  selectedListId={selectedListId}
-                  listName={currentList?.name}
-                  isPublic={currentList?.privacy === 'PUBLIC'}
-                  memberCount={currentList ? Math.max(1, getAllListMembers(currentList).length) : 0}
-                  isViewingFromFeatured={isViewingFromFeatured}
-                />
-              )
-            })()}
+            ) : (
+              // Loading, failed, empty or filtered, and what it says, are decided in there (ADEV-1472)
+              <LazyListEmptyState
+                selectedListId={selectedListId}
+                lists={lists}
+                isViewingFromFeatured={isViewingFromFeatured}
+                search={newFilterState.filters.search.trim()}
+                filtered={newFilterState.isFiltered}
+              />
+            )}
           </div>
         ) : (
           <div

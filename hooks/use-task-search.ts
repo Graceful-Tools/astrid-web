@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { forgetLoad, searchReadId, setFirstLoad } from '@/hooks/use-first-load'
 import { apiGet } from '@/lib/api'
 import { SEARCH_DEBOUNCE_MS } from '@/lib/touch-timing'
 
@@ -63,6 +64,8 @@ export function useTaskSearch(query: string, debounceMs = SEARCH_DEBOUNCE_MS) {
   const [taskIds, setTaskIds] = useState<string[]>([])
   const [isSearching, setIsSearching] = useState(false)
   const [error, setError] = useState<Error | null>(null)
+  const [attempt, setAttempt] = useState(0)
+  const retry = useCallback(() => setAttempt(count => count + 1), [])
 
   useEffect(() => {
     const normalizedQuery = query.trim()
@@ -75,6 +78,9 @@ export function useTaskSearch(query: string, debounceMs = SEARCH_DEBOUNCE_MS) {
     }
 
     const controller = new AbortController()
+    // The empty list reads this: "nothing found" only once the search has answered (ADEV-1472).
+    const readId = searchReadId(normalizedQuery)
+    setFirstLoad('loading', retry, readId)
     setTaskIds([])
     setIsSearching(true)
     setError(null)
@@ -84,6 +90,7 @@ export function useTaskSearch(query: string, debounceMs = SEARCH_DEBOUNCE_MS) {
         const nextTaskIds = await fetchAllSearchTaskIds(normalizedQuery, controller.signal)
         if (!controller.signal.aborted) {
           setTaskIds(nextTaskIds)
+          setFirstLoad('ready', retry, readId)
         }
       } catch (searchError) {
         if (!controller.signal.aborted) {
@@ -93,6 +100,7 @@ export function useTaskSearch(query: string, debounceMs = SEARCH_DEBOUNCE_MS) {
           console.error('[useTaskSearch] Search failed:', error)
           setTaskIds([])
           setError(error)
+          setFirstLoad('failed', retry, readId)
         }
       } finally {
         if (!controller.signal.aborted) {
@@ -104,8 +112,9 @@ export function useTaskSearch(query: string, debounceMs = SEARCH_DEBOUNCE_MS) {
     return () => {
       window.clearTimeout(timeoutId)
       controller.abort()
+      forgetLoad(readId)
     }
-  }, [debounceMs, query])
+  }, [debounceMs, query, attempt, retry])
 
   return { taskIds, isSearching, error }
 }

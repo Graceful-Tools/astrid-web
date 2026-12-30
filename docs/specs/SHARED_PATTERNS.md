@@ -184,6 +184,24 @@ Anything that acts on several selected tasks, and task details, ask `useTaskEdit
 (`hooks/use-task-edit-access.ts`, ADEV-1503). It knows who is in the list's project, which a task's
 own copy of its list does not say. Never ask `canUserEditTask` with `task.lists[0]`.
 
+### Loading, failed, empty, filtered or ready (`useSurfaceState` in `hooks/use-first-load.ts`)
+
+One hook answers for every surface (ADEV-1472): which read brings its tasks (the account's, a public
+list's own, or a search), what that read has said, and which read Retry repeats. A surface passes
+where it is, whether it has a task to draw and whether a filter is on. `FirstLoadGate` draws loading
+and failed; the words for no tasks are astrid-core's `emptyState` rule. Tasks already on screen are
+always `ready`, so a failed refresh never takes them away.
+
+| Surface | Asks from |
+|---|---|
+| List, saved view, search results, somebody else's public list | `components/TaskManager/MainContent/ListEmptyState.tsx` |
+| A list's board, somebody else's public board | `components/project-status-board.tsx` |
+| Project board, flat and a row per list | `components/projects/ProjectBoard.tsx` |
+| Project list, and a project with no lists | `components/projects/ProjectEmptyState.tsx` |
+
+`tests/components/surface-states-adev-1472.test.tsx` holds each surface to all five states. Add a new
+surface to it. Core has no words for `filtered` yet, so it says what `empty` says.
+
 ### Sort & Filters (rows: `components/list-settings/SortAndFilterRows`)
 
 | Surface | Drawn by | Phone | iPad | Desktop |

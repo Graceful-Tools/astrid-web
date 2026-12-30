@@ -21,6 +21,7 @@ import { BRAND } from '@/lib/brand/config'
 import { BRAND_COPY } from '@/lib/brand/copy'
 import { AUTH_PROVIDER_KINDS } from '@/lib/brand/auth-providers'
 import { SERVER_API_LEVEL } from '@/lib/api-level'
+import { publishedGoogleClientId } from '@/lib/auth/google-identity'
 import { goalSignalsOffering } from '@/lib/goal-signal-services'
 import { speechOffering } from '@/lib/speech-model'
 
@@ -32,6 +33,7 @@ export async function GET() {
   // set — the endpoint carries what DIFFERS, not the whole voice. Task 97208a72.
   const hasBrandCopy = Object.keys(BRAND_COPY).length > 0
   const speech = speechOffering()
+  const googleClientId = CAPABILITIES.authGoogle ? publishedGoogleClientId() : undefined
 
   return NextResponse.json(
     {
@@ -47,6 +49,9 @@ export async function GET() {
         sso: CAPABILITIES.authSso,
         // The order is the button order.
         providers: AUTH_PROVIDERS.map(id => ({ id, kind: AUTH_PROVIDER_KINDS[id] })),
+        // The client a native app asks Google for an ID token with, then posts to
+        // /api/v1/auth/google. Absent means sign in through the browser. (ADEV-1516)
+        ...(googleClientId ? { googleClientId } : {}),
       },
       sync: {
         googleTasks: CAPABILITIES.syncGoogleTasks,

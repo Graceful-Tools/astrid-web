@@ -118,13 +118,13 @@ export function useMyTasksPreferences() {
     updatePreferences(DEFAULT_PREFERENCES)
   }, [updatePreferences])
 
-  // Check if any filters are active
-  const hasActiveFilters =
+  // Whether anything but the sort narrows My Tasks.
+  const isFiltered =
     preferences.filterCompletion !== "default" ||
     preferences.filterDueDate !== "all" ||
-    (preferences.filterPriority?.length ?? 0) > 0 ||
     // filterAssignee is not counted: My Tasks does not apply it (AWTD-1583, astrid-core D25).
-    preferences.sortBy !== "auto"
+    (preferences.filterPriority?.length ?? 0) > 0
+  const hasActiveFilters = isFiltered || preferences.sortBy !== "auto"
 
   // Memoized filter values
   const filters = useMemo(() => ({
@@ -150,6 +150,7 @@ export function useMyTasksPreferences() {
     filters,
     setters,
     hasActiveFilters,
+    isFiltered,
     clearAllFilters,
     isLoading
   }
