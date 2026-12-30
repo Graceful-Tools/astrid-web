@@ -175,11 +175,12 @@ Prints `{ mode, queued, attention, snapshot }` as JSON.
 astrid-agent chat --install                                  # Mac, Windows: start now and at every sign-in
 astrid-agent chat --install --model sonnet                   # the same, with another model
 astrid-agent chat --install --harness copilot                # the same, with GitHub Copilot
+astrid-agent chat --install --harness codex                  # the same, with Codex
 astrid-agent chat --status | --uninstall
-astrid-agent chat [--harness claude|copilot] [--model <name>] [--folder <path> [--allow-commands]]   # run in this window
+astrid-agent chat [--harness claude|copilot|codex] [--model <name>] [--folder <path> [--allow-commands]]   # run in this window
 ```
 
-Answers your Astrid Messages with the Claude Code or GitHub Copilot on this computer, when
+Answers your Astrid Messages with the Claude Code, GitHub Copilot or Codex on this computer, when
 "I run it" is chosen for Messages. You sign in to that agent yourself; this command never
 sees, asks for or stores that sign-in. Needs Node 20.3 or later.
 
@@ -192,12 +193,11 @@ sees, asks for or stores that sign-in. Needs Node 20.3 or later.
   something. Then nothing is repeated, and the reply asks you to check your tasks.
 - **It remembers.** Each conversation has its own session with the agent. If that cannot
   be resumed, a new one starts.
-- **The agent.** `--harness` names it, with the names `run` uses: `claude`, the default, or
-  `copilot`. `--install` keeps the agent and its model until you change them or `--uninstall`.
+- **The agent.** `--harness` names it, with the names `run` uses: `claude`, the default,
+  `copilot` or `codex`. `--install` keeps the agent and its model until you change them or `--uninstall`.
   Each agent has its own default model and its own conversations, so a model chosen for one is
   never passed to another. The reply and "… is working" name the agent that answered.
-  - `codex` and `muse` are refused here, although `run` takes the first. An agent is added once
-    the real program is shown to use Astrid's tools and nothing else by default. The flags the
+  - `muse` is refused here. An agent is added once the real program is shown to use Astrid's tools and nothing else by default. The flags the
     task loops use allow far more than a chat may.
   - To add one, write an adapter for the interface in `src/chat-harness.ts`.
 - **GitHub Copilot.** You need a Copilot plan. Nothing else has to be installed: this package
@@ -208,6 +208,17 @@ sees, asks for or stores that sign-in. Needs Node 20.3 or later.
   - It gets Astrid's tools and nothing else: no files, no commands, no web pages, and none of your
     own Copilot instructions, hooks or MCP servers. `--folder` and `--allow-commands` are refused.
   - The model is `auto`, which lets Copilot choose, unless you name one your plan includes.
+- **Codex.** Install it (`npm install -g @openai/codex`) and sign in with `codex login`. It uses your
+  ChatGPT plan. Tried with version 0.180.0 on a Mac; not yet on Windows.
+  - It gets Astrid's tools and nothing else: no files, no commands, no web pages, and none of your
+    own Codex settings, `AGENTS.md`, skills, hooks or MCP servers. `--folder` and
+    `--allow-commands` are refused.
+  - The helper gives Codex a folder of its own and links your sign-in file into it, so there is
+    one sign-in. It never reads that file. If Codex keeps your sign-in in the system's password
+    store instead of `~/.codex/auth.json`, the reply says that Codex is not signed in.
+  - Every optional feature Codex lists is switched off, so one that a later version adds is off
+    too. A version that cannot be limited this way is not used, and the reply says so.
+  - The model is `auto`, the first one Codex offers, unless you name another.
 - **Claude Code's model.** Opus, unless you choose another with `--model`: a Claude Code alias such as
   `opus` or `sonnet`, which follows new versions, or a full model name. Opus reasons better;
   Sonnet is usually quicker and uses less of your plan's limit. The model in your own Claude

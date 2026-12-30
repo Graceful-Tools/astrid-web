@@ -106,7 +106,9 @@ describe('/api/v1/chat/computer/requests/:messageId (ADEV-1284)', () => {
     const who = { userId: 'user-1', computerId: 'mac', messageId: 'm1' }
     await act({ action: 'claim', computerId: 'mac', harness: 'copilot' })
     expect(lib.claimRequest).toHaveBeenLastCalledWith({ ...who, harness: 'copilot' })
-    for (const harness of ['astrid', 'codex', 'someone', 7]) {
+    await act({ action: 'claim', computerId: 'mac', harness: 'codex' })
+    expect(lib.claimRequest).toHaveBeenLastCalledWith({ ...who, harness: 'codex' })
+    for (const harness of ['astrid', 'muse', 'someone', 7]) {
       expect((await act({ action: 'claim', computerId: 'mac', harness })).status).toBe(200)
       expect(lib.claimRequest).toHaveBeenLastCalledWith(who)
     }

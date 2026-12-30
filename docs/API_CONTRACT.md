@@ -1673,7 +1673,7 @@ to call sooner. Message text is untrusted input.
 
 | `action` | Body | Answer |
 |---|---|---|
-| `claim` | `computerId, harness?` | `{ claimToken, leaseExpiresAt, renewSeconds }`, or 409 when another computer holds it or it is answered. `harness` is the agent that answers there, `claude` or `copilot`: from then on `agentName`, the typing events and the reply's author are that agent. Without it, or with a name the server does not know, they stay the agent the message was for |
+| `claim` | `computerId, harness?` | `{ claimToken, leaseExpiresAt, renewSeconds }`, or 409 when another computer holds it or it is answered. `harness` is the agent that answers there, `claude`, `copilot` or `codex`: from then on `agentName`, the typing events and the reply's author are that agent. Without it, or with a name the server does not know, they stay the agent the message was for |
 | `heartbeat` | `computerId, claimToken` | `{ leaseExpiresAt }`, or 409 when the claim was lost |
 | `release` | `computerId, claimToken` | 200 and the message waits again, or 409 when the claim was lost |
 | `reply` | `computerId, claimToken, content` | 201 `{ message }`; 200 with `duplicate: true` and the first answer on a retry; 409 when the claim was lost |

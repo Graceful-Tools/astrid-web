@@ -86,7 +86,7 @@ describe("the choice on Astrid's row", () => {
     const agents = within(await screen.findByRole('radiogroup', { name: 'Which agent' })).getAllByRole('radio')
     // Every agent the published helper accepts, and no other. Claude Code is first and chosen.
     expect(agents).toHaveLength(CHAT_HARNESSES.length)
-    expect(agents.map(agent => agent.textContent)).toEqual(['Claude Code', 'GitHub Copilot'])
+    expect(agents.map(agent => agent.textContent)).toEqual(['Claude Code', 'GitHub Copilot', 'Codex'])
     expect(agents[0]).toBeChecked()
     const row = screen.getByTestId('messages-runner')
     expect(row).toHaveTextContent('install Claude Code and sign in')
@@ -99,6 +99,10 @@ describe("the choice on Astrid's row", () => {
     expect(screen.getByText(/astrid-agent chat --install --harness copilot$/)).toBeInTheDocument()
     // The model note is about Claude's models; nothing else names Claude either.
     expect(screen.getByTestId('messages-computer-steps')).not.toHaveTextContent(/Claude|--model/)
+    fireEvent.click(agents[2])
+    expect(row).toHaveTextContent('install Codex and sign in')
+    expect(row).toHaveTextContent('Uses your own ChatGPT plan.')
+    expect(screen.getByText(/astrid-agent chat --install --harness codex$/)).toBeInTheDocument()
     // Which agent answers is for that computer to know: nothing is saved here.
     expect(api.apiPut).not.toHaveBeenCalled()
   })

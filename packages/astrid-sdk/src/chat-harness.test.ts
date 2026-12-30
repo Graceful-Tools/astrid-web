@@ -95,6 +95,7 @@ describe('choosing the agent (ADEV-1366)', () => {
       ))) as typeof fetch,
       startClaude,
       loadCopilot: async () => ({}) as never,
+      startCodex: () => ({ finished: Promise.resolve({ code: 0, stdout: 'codex-cli 0.180.0', stderr: '' }), kill: () => undefined }),
       platform: 'darwin',
       exec: () => ({ code: 0, stdout: 'state = running' }),
       stdout: line => lines.push(line),
@@ -103,21 +104,21 @@ describe('choosing the agent (ADEV-1366)', () => {
     return { code, started, text: lines.join('\n') }
   }
 
-  it.each(['codex', 'muse', 'custom', ''])('refuses %j, starting and saving nothing', async name => {
+  it.each(['muse', 'custom', ''])('refuses %j, starting and saving nothing', async name => {
     const run = await chat('--install', '--harness', name)
     expect(run).toMatchObject({ code: 1, started: 0 })
-    expect(run.text).toContain('must be one of: claude, copilot')
+    expect(run.text).toContain('must be one of: claude, copilot, codex')
     expect((await chat('--status')).code).toBe(3)
   })
 
-  it('takes Copilot with its own default model, and never with a folder (ADEV-1391)', async () => {
-    const folder = await chat('--install', '--harness', 'copilot', '--folder', home)
+  it.each([['copilot', 'GitHub Copilot'], ['codex', 'Codex']])('takes %s with its own default model, and never with a folder (ADEV-1391, ADEV-1393)', async (name, program) => {
+    const folder = await chat('--install', '--harness', name, '--folder', home)
     expect(folder.code).toBe(1)
-    expect(folder.text).toContain('--folder does not work with GitHub Copilot')
+    expect(folder.text).toContain(`--folder does not work with ${program}`)
     expect((await chat('--status')).code).toBe(3)
 
-    expect(await chat('--install', '--harness', 'copilot')).toMatchObject({ code: 0, started: 0 })
-    expect((await chat('--status')).text).toContain('Agent: copilot. Model: auto.')
+    expect(await chat('--install', '--harness', name)).toMatchObject({ code: 0, started: 0 })
+    expect((await chat('--status')).text).toContain(`Agent: ${name}. Model: auto.`)
   })
 
   it('keeps the agent and its model together until they are removed', async () => {

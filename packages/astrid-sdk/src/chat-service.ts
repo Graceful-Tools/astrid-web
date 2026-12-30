@@ -13,8 +13,8 @@ type Env = Record<string, string | undefined>
 export type Exec = (command: string, args: string[]) => { code: number | null; stdout: string }
 
 export const CHAT_SERVICE_LABEL = 'cc.astrid.chat'
-/** The first version with --harness copilot; a plain @1 lets npx reuse an older copy it already has. */
-export const CHAT_PACKAGE = '@gracefultools/astrid-sdk@1.5'
+/** The first version with --harness codex; a plain @1 lets npx reuse an older copy it already has. */
+export const CHAT_PACKAGE = '@gracefultools/astrid-sdk@1.6'
 const BOOTSTRAP_ATTEMPTS = 5
 
 export const systemExec: Exec = (command, args) => {
