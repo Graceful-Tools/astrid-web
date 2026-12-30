@@ -16,6 +16,7 @@
  *   npx tsx scripts/check-landing.ts --replay <fromISO> <untilISO>   # past runs only; writes nothing
  */
 import { execFile, execFileSync } from 'node:child_process'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { promisify } from 'node:util'
 import { loadScriptEnv } from './lib/load-env'
 import { SCRIPT_TOKEN_ENV, scriptApiOrigin, scriptClient } from './lib/script-client'
@@ -28,12 +29,12 @@ import { failedLogArgs } from './lib/ci-logs'
 import { landablePullRequests, newestHandoffAt, taskIdsInBranch, type PrCheck, type PullRequestSummary } from './lib/land-and-deploy'
 import {
   LANDING_TASK_TITLE,
+  confirmedFailure,
   failureDetail,
   landableSince,
   landingChatMessage,
   overduePrs,
   planLanding,
-  repeatedFailure,
   replayRuns,
   type FailureDetail,
   type LandablePr,
@@ -49,6 +50,8 @@ const OPEN_TASK_LIMIT = 500
 const REPLAY_STEP_MINUTES = 10
 /** Enough history before a replay window to know the two runs that came before it. */
 const REPLAY_LOOKBACK_MS = 6 * 3_600_000
+/** How long to wait before a failure is read a second time. */
+const CONFIRM_AFTER_MS = 30_000
 /** PRs read at once. */
 const PR_BATCH = 6
 
@@ -87,7 +90,7 @@ async function readDetail(id: number): Promise<FailureDetail> {
 
 /** The newest run and why it failed, when the workflow's last two decided runs failed. */
 async function readFailure(workflow: string, now: Date): Promise<(WorkflowRun & FailureDetail) | null> {
-  const newest = repeatedFailure(await readRuns(workflow), now)
+  const newest = await confirmedFailure(() => readRuns(workflow), () => sleep(CONFIRM_AFTER_MS), now)
   return newest && { ...newest, ...(await readDetail(newest.id)) }
 }
 

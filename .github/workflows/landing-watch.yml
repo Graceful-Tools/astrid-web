@@ -1,0 +1,71 @@
+name: Landing watch
+
+# ADEV-1501: one task turns red when finished web work stops reaching production. On 2026-12-29
+# every Agent ship run failed for about four hours, then two deploys failed, and nobody was told.
+# This reads the ship and deploy runs and the PRs ready to land, and files ONE "Web deploys are
+# stuck" task for Claude; the task updates itself and completes itself once landing works again.
+# It is its own workflow, so a ship job that cannot start cannot silence it.
+# Decisions: scripts/lib/landing-watch.ts. Filing: scripts/check-landing.ts.
+
+on:
+  # The Vercel waiting-settle cron sends `landing-watch` every ten minutes
+  # (services/fleet-heartbeat-dispatch.service.ts). GitHub throttles this schedule; it is the fallback.
+  schedule:
+    - cron: '9,29,49 * * * *'
+  repository_dispatch:
+    types: [landing-watch]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Print what it would file without writing to Astrid'
+        type: boolean
+        default: true
+
+# Reads only. The checkout needs contents; the rest is what the check asks GitHub about.
+permissions:
+  contents: read
+  actions: read
+  checks: read
+  statuses: read
+  pull-requests: read
+
+concurrency:
+  group: landing-watch
+  cancel-in-progress: false
+
+jobs:
+  check:
+    # Owner-only: a fork's schedule runs nothing here (ADEV-103).
+    if: github.repository_owner == 'Graceful-Tools'
+    name: Check that work is landing
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    # The agent environment holds the board OAuth client fleet-heartbeat.yml uses.
+    environment: agent
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ASTRID_OAUTH_CLIENT_ID: ${{ secrets.ASTRID_OAUTH_CLIENT_ID }}
+      ASTRID_OAUTH_CLIENT_SECRET: ${{ secrets.ASTRID_OAUTH_CLIENT_SECRET }}
+      ASTRID_OAUTH_LIST_ID: ${{ vars.ASTRID_WEB_LIST_ID || 'a623f322-4c3c-49b5-8a94-d2d9f00c82ba' }}
+      DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run }}
+    steps:
+      # Full history: whether a PR's head moved only by merging main is a question for git.
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci --ignore-scripts
+
+      - name: Check and report
+        run: |
+          FLAGS=()
+          if [ "${DRY_RUN}" = true ]; then FLAGS+=(--dry-run); fi
+          npx tsx scripts/check-landing.ts --list "${ASTRID_OAUTH_LIST_ID}" "${FLAGS[@]}"

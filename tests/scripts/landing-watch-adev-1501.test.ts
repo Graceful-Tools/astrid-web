@@ -4,6 +4,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   LANDING_TASK_TITLE,
+  confirmedFailure,
   failureDetail,
   landableSince,
   landingChatMessage,
@@ -46,6 +47,32 @@ describe('ADEV-1501: two failures in a row', () => {
     const between = [run('16:33:50', 'skipped'), run('16:34:00', 'cancelled'), run('16:59:00', 'skipped')]
     expect(repeatedFailure([run('16:33:28', 'failure'), ...between, run('16:34:40', 'failure')], NOW)).not.toBeNull()
     expect(repeatedFailure([run('16:20:00', 'success'), ...between, run('16:34:40', 'failure')], NOW)).toBeNull()
+  })
+})
+
+describe('ADEV-1505: a run list that comes back incomplete is not an outage', () => {
+  // 2026-12-30 00:43 UTC: one read in six left out the seven deploys that had succeeded since.
+  const failures = [run('16:20:00', 'failure'), run('16:30:00', 'failure')]
+  const recovered = [...failures, run('16:45:00', 'success')]
+  const reads = (...pages: WorkflowRun[][]) => vi.fn(async () => pages.shift() ?? [])
+
+  it('ADEV-1505: a second read that shows a later success clears the failure', async () => {
+    const read = reads(failures, recovered)
+    expect(await confirmedFailure(read, async () => {}, NOW)).toBeNull()
+    expect(read).toHaveBeenCalledTimes(2)
+  })
+
+  it('ADEV-1505: still alerts when the second read adds nothing or is itself incomplete', async () => {
+    expect(await confirmedFailure(reads(failures, failures), async () => {}, NOW)).toEqual(failures[1])
+    expect(await confirmedFailure(reads(failures, []), async () => {}, NOW)).toEqual(failures[1])
+  })
+
+  it('ADEV-1505: a healthy first read is not read again', async () => {
+    const read = reads(recovered)
+    const wait = vi.fn(async () => {})
+    expect(await confirmedFailure(read, wait, NOW)).toBeNull()
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(wait).not.toHaveBeenCalled()
   })
 })
 
