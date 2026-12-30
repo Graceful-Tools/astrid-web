@@ -1,10 +1,12 @@
 /**
  * May this person put a task on these lists?
  *
- * The one rule both task write paths apply (services/task.service.ts): a
- * list's owner and members may, and so may its project's owner and members, who
- * may already edit there (ADEV-1508); anyone may on a collaborative public list,
- * which is exactly what makes it collaborative — so no role is required there.
+ * The one rule every path that puts a task on a list applies: create and move
+ * (services/task.service.ts), and both copies (lib/task-copy-flow.ts and
+ * lib/task-batch-copy.ts, ADEV-1515). A list's owner and members may, and so may
+ * its project's owner and members, who may already edit there (ADEV-1508);
+ * anyone may on a collaborative public list, which is exactly what makes it
+ * collaborative — so no role is required there.
  *
  * A GitHub label list asks for nothing here, whether the task carries the
  * label already or not (AWTD-1188, AWTD-1193). Nothing can be added to one
@@ -49,11 +51,20 @@ export const LIST_ADD_SELECT = {
   project: { select: { ownerId: true, members: { select: { userId: true, role: true } } } },
 } as const
 
-/** The first list the actor may not add a task to, if any. */
-export function listRefusingTask<T extends AddTarget>(lists: readonly T[], actorId: string): T | undefined {
+/**
+ * The first list the actor may not add a task to, if any.
+ *
+ * `requireRole` can only narrow the answer: it drops the collaborative-public
+ * exception, for the batch copy, which has always needed a role on every target.
+ */
+export function listRefusingTask<T extends AddTarget>(
+  lists: readonly T[],
+  actorId: string,
+  { requireRole = false }: { requireRole?: boolean } = {},
+): T | undefined {
   return lists.find(list => {
     if (isGithubLabelList(list)) return false
-    const isCollaborativePublic = list.privacy === 'PUBLIC' && list.publicListType === 'collaborative'
+    const isCollaborativePublic = !requireRole && list.privacy === 'PUBLIC' && list.publicListType === 'collaborative'
     return !hasListAccess(list as never, actorId) && !isCollaborativePublic
   })
 }

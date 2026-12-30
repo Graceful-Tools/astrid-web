@@ -15,6 +15,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { copyTask } from '@/lib/copy-utils'
+import { LIST_ADD_SELECT, listRefusingTask } from '@/lib/list-add-permission'
 import { userCanCopyTask } from '@/lib/task-batch-copy'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
@@ -57,22 +58,15 @@ export async function copyTaskForUser(args: {
   if (!source) return { ok: false, status: 404, error: 'Task not found' }
   if (!userCanCopyTask(source, userId, await getUserInstallationIds(userId))) return { ok: false, status: 403, error: 'Forbidden' }
 
-  // SECURITY: the caller must be able to write to the destination. A
-  // collaborative public list qualifies; a copy-only public one does not,
-  // because only members may add tasks there.
+  // SECURITY: the caller must be able to add tasks to the destination, by the
+  // same rule a create asks (ADEV-1515). A missing list gets the same 403.
   if (targetListId) {
-    const targetList = await prisma.taskList.findFirst({
-      where: {
-        id: targetListId,
-        OR: [
-          { ownerId: userId },
-          { listMembers: { some: { userId } } },
-          { privacy: 'PUBLIC', publicListType: 'collaborative' },
-        ],
-      },
+    const targetList = await prisma.taskList.findUnique({
+      where: { id: targetListId },
+      select: LIST_ADD_SELECT,
     })
 
-    if (!targetList) {
+    if (!targetList || listRefusingTask([targetList], userId)) {
       return {
         ok: false,
         status: 403,

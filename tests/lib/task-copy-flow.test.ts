@@ -15,7 +15,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { findFirst: vi.fn() },
+    taskList: { findUnique: vi.fn() },
     task: { findUnique: vi.fn() },
   },
 }))
@@ -36,9 +36,16 @@ const mockPrisma = vi.mocked(prisma, true)
 const COPIER = 'copier-1'
 const READABLE_SOURCE = { creatorId: COPIER, assigneeId: null, isPrivate: false, lists: [] }
 
+/** A target as LIST_ADD_SELECT loads it: someone else's private list unless told otherwise. */
+const targetList = (overrides: Record<string, unknown> = {}) => ({
+  id: 'list-1', name: 'Work', ownerId: 'someone-else', privacy: 'PRIVATE', publicListType: null,
+  isVirtual: false, projectId: null, listType: 'regular', listMembers: [], project: null,
+  ...overrides,
+})
+
 beforeEach(() => {
   vi.clearAllMocks()
-  mockPrisma.taskList.findFirst.mockResolvedValue({ id: 'list-1' } as never)
+  mockPrisma.taskList.findUnique.mockResolvedValue(targetList({ ownerId: COPIER }) as never)
   copyTask.mockResolvedValue({
     success: true,
     copiedTask: { id: 'copy-1', originalTaskId: 'task-1' },
@@ -104,34 +111,36 @@ describe('copyTaskForUser reads only a source the caller can see (AWTD-1530)', (
 })
 
 describe('copyTaskForUser (task e0613ae5)', () => {
-  it('refuses a target list the caller cannot write to, without copying', async () => {
-    mockPrisma.taskList.findFirst.mockResolvedValue(null as never)
+  it('refuses a target list that does not exist, without copying', async () => {
+    mockPrisma.taskList.findUnique.mockResolvedValue(null as never)
 
-    const result = await copyTaskForUser({ taskId: 't1', userId: COPIER, targetListId: 'not-mine' })
+    const result = await copyTaskForUser({ taskId: 't1', userId: COPIER, targetListId: 'gone' })
 
     expect(result).toMatchObject({ ok: false, status: 403 })
     expect(copyTask).not.toHaveBeenCalled()
   })
 
-  it('allows owner, member, or a COLLABORATIVE public list — and only those', async () => {
-    await copyTaskForUser({ taskId: 't1', userId: COPIER, targetListId: 'list-1' })
+  // Against real rows: tests/integration/postgres/copy-task-onto-list-adev-1515.test.ts.
+  it.each([
+    ['the owner may', { ownerId: COPIER }, true],
+    ['a member may', { listMembers: [{ userId: COPIER, role: 'member' }] }, true],
+    ['a member of its project may', { project: { ownerId: 'x', members: [{ userId: COPIER, role: 'member' }] } }, true],
+    ['anyone may on a collaborative public list', { privacy: 'PUBLIC', publicListType: 'collaborative' }, true],
+    ['a read-only seat may not', { listMembers: [{ userId: COPIER, role: 'viewer' }] }, false],
+    ['a stranger may not on a copy-only public list', { privacy: 'PUBLIC', publicListType: 'copy_only' }, false],
+  ])('copying onto a list: %s (ADEV-1515)', async (_who, overrides, allowed) => {
+    mockPrisma.taskList.findUnique.mockResolvedValue(targetList(overrides) as never)
 
-    const where = (mockPrisma.taskList.findFirst.mock.calls[0][0] as never as {
-      where: { OR: Record<string, unknown>[] }
-    }).where
-    expect(where.OR).toEqual([
-      { ownerId: COPIER },
-      { listMembers: { some: { userId: COPIER } } },
-      { privacy: 'PUBLIC', publicListType: 'collaborative' },
-    ])
-    // Copy-only public lists are deliberately absent: only members may add
-    // tasks there.
+    const result = await copyTaskForUser({ taskId: 't1', userId: COPIER, targetListId: 'list-1' })
+
+    expect(result.ok).toBe(allowed)
+    expect(copyTask).toHaveBeenCalledTimes(allowed ? 1 : 0)
   })
 
   it('skips the permission check when no target list is given', async () => {
     await copyTaskForUser({ taskId: 't1', userId: COPIER })
 
-    expect(mockPrisma.taskList.findFirst).not.toHaveBeenCalled()
+    expect(mockPrisma.taskList.findUnique).not.toHaveBeenCalled()
     expect(copyTask).toHaveBeenCalled()
   })
 
