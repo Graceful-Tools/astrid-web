@@ -18,6 +18,7 @@ import { prisma } from '@/lib/prisma'
 import { z } from 'zod'
 import { createLogger } from '@/lib/logger'
 import { digestScheduleReset } from '@/lib/digest-schedule'
+import { getOrCreateReminderSettings } from '@/lib/reminder-settings'
 
 const log = createLogger('v1.users.me.reminder-settings')
 
@@ -37,30 +38,11 @@ const ReminderSettingsSchema = z.object({
   calendarSyncType: z.enum(['all', 'with_due_times', 'none']).optional(),
 })
 
-const DEFAULTS = {
-  enablePushReminders: true,
-  enableEmailReminders: true,
-  defaultReminderTime: 60,
-  enableDailyDigest: true,
-  dailyDigestTime: '09:00',
-  dailyDigestTimezone: 'UTC',
-  enableCalendarSync: false,
-  calendarSyncType: 'all',
-} as const
-
 export const GET = withAuth(
   { scopes: ['user:read'], tag: 'v1.users.me.reminder-settings' },
   async (_req, auth) => {
     try {
-      let settings = await prisma.reminderSettings.findUnique({
-        where: { userId: auth.userId },
-      })
-
-      if (!settings) {
-        settings = await prisma.reminderSettings.create({
-          data: { userId: auth.userId, ...DEFAULTS },
-        })
-      }
+      const settings = await getOrCreateReminderSettings(auth.userId)
 
       return NextResponse.json({
         ...settings,

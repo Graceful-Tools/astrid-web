@@ -8,6 +8,9 @@ vi.mock('@/lib/prisma', () => ({
       update: vi.fn(),
     },
     reminderSettings: {
+      // The row is already there; making it on first use is
+      // tests/integration/postgres/reminder-settings-race-adev-1574.test.ts.
+      findUnique: vi.fn(async () => ({})),
       upsert: vi.fn(),
     },
   },
