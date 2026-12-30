@@ -164,9 +164,10 @@ const MAVEN_FROM_CRATES = new Set(['org.rustls:rustls-platform-verifier'])
  * (ADEV-355, option 1) to exempt them rather than refuse every androidx and AGP upgrade, and rely
  * on astrid-android's gradle/verification-metadata.xml, which pins the sha256 of each artifact as
  * downloaded from Google. Google artifacts on Maven Central (guava, gson, protobuf) are not here:
- * Socket covers those.
+ * Socket covers those. `com.google.firebase` (that group exactly) joined for Android push on
+ * 2026-12-30 (ADEV-1558, Jon, option 1).
  */
-const GOOGLE_MAVEN_GROUP = /^(androidx\.|com\.android(\.|$)|com\.google\.android\.|com\.google\.testing\.platform$)/
+const GOOGLE_MAVEN_GROUP = /^(androidx\.|com\.android(\.|$)|com\.google\.android\.|com\.google\.testing\.platform$|com\.google\.firebase$)/
 export const GOOGLE_MAVEN_EXEMPTION = 'Google Maven: Socket does not index it; the artifact is checksum-pinned in gradle/verification-metadata.xml (ADEV-355)'
 
 /**
