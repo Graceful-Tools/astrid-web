@@ -3,7 +3,7 @@ import { IS_ASTRID_IDENTITY } from "@/lib/brand/config"
 import { harnessAgentMailboxes } from "@/lib/ai/harness-agents"
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from "@/lib/task-status"
 import { parseAgentResumeContext, type AgentResumeContext } from '@/lib/agent-handback'
-import { parseBlockedConditions } from '@/lib/ready-queue-scope'
+import { handoffIn, handoffMarker, type Handoff } from '@/lib/handoff-markers'
 import { parseClaimOrigin } from '@/lib/agent-claim-origin'
 import { claimLeaseExpiry } from '@/lib/agent-task-claim'
 import { onlyMergeApprovalSince, type CloudHandoffComment, type CloudHandoffTask } from '@/lib/merge-approval'
@@ -286,8 +286,9 @@ export function buildFixallClaimData(input: {
 }
 
 /**
- * The commit a task is already waiting to see deployed, when its NEWEST comment
- * is the handoff that says so (`AWAITING-DEPLOY: <sha>`); otherwise null.
+ * The handoff a task is already waiting on, when its NEWEST comment is the one that says
+ * so (`AWAITING-DEPLOY: <sha>`, or `AWAITING-MERGE: <repo>#<n> <sha>` for a core or
+ * sibling-repo task, ADEV-1555); otherwise null.
  *
  * A Ready claim on such a task is a second fix of finished work. AWTD-1432 was
  * fixed in #601 and handed off, came back to Ready with no comment saying why,
@@ -300,29 +301,27 @@ export function buildFixallClaimData(input: {
  * One exception, when `task` is given: an owner's "1 — Land it" on the agent's merge card asks for
  * the work to land, not to be redone (ADEV-1389), so the marker before them still stands.
  */
-export function pendingDeployHandoff(
+export function pendingHandoff(
   comments: CloudHandoffComment[],
   task?: CloudHandoffTask,
-): string | null {
+): Handoff | null {
   const newestFirst = [...comments].sort((a, b) =>
     new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime())
-  const markedSha = (comment: CloudHandoffComment) =>
-    parseBlockedConditions([{ content: comment.content }]).awaitingDeploy
   if (!newestFirst.length) return null
-  const newestSha = markedSha(newestFirst[0])
-  if (newestSha || !task) return newestSha
-  const handoff = newestFirst.find(comment => markedSha(comment))
-  return handoff && onlyMergeApprovalSince({ task, comments, since: handoff.createdAt ?? new Date(0) })
-    ? markedSha(handoff)
+  const newest = handoffIn(newestFirst[0])
+  if (newest || !task) return newest
+  const marked = newestFirst.find(comment => handoffIn(comment))
+  return marked && onlyMergeApprovalSince({ task, comments, since: marked.createdAt ?? new Date(0) })
+    ? handoffIn(marked)
     : null
 }
 
 /**
  * The first words of the note a Ready claim leaves when the task carries an older
- * `AWAITING-DEPLOY:` handoff that somebody asked to have redone. It is the new
- * attempt's boundary: a handoff older than it no longer counts as finished work,
+ * `AWAITING-DEPLOY:` or `AWAITING-MERGE:` handoff that somebody asked to have redone. It is
+ * the new attempt's boundary: a handoff older than it no longer counts as finished work,
  * so the release does not skip the retry if it dies (scripts/lib/doing-release.ts)
- * and the deploy check does not complete it on the old commit.
+ * and the deploy or merge check does not complete it on the old commit.
  */
 export const REDO_CLAIM_MARKER = '🔁 Claimed again to redo it'
 
@@ -332,15 +331,18 @@ export function redoClaimComment(previousSha: string): string {
 
 /**
  * The note a refused claim leaves. It repeats the marker so it stays the newest one.
- * Finished work awaiting its deploy belongs in Doing (R6), so that is where it goes back.
+ * Finished work awaiting its deploy or merge belongs in Doing (R6), so that is where it goes back.
  */
-export function handedOffParkComment(sha: string): string {
+export function handedOffParkComment(handoff: Handoff): string {
+  const [waitsFor, next] = handoff.kind === 'merge'
+    ? [`${handoff.repo}#${handoff.number} to merge`, 'The ship workflow moves it to Testing once that PR is merged.']
+    : ['its deploy', 'The runner completes it once production serves the commit.']
   return [
-    'This task came back to Ready, but its fix is already handed off and waiting for its deploy, ' +
-      'so the claim was refused and the task is back in Doing. The runner completes it once ' +
-      'production serves the commit. To have it redone, say so in a comment and move it to Ready.',
+    `This task came back to Ready, but its fix is already handed off and waiting for ${waitsFor}, ` +
+      `so the claim was refused and the task is back in Doing. ${next} ` +
+      'To have it redone, say so in a comment and move it to Ready.',
     '',
-    `AWAITING-DEPLOY: ${sha}`,
+    handoffMarker(handoff),
   ].join('\n')
 }
 
@@ -363,7 +365,7 @@ const PR_EVENT = /^astrid:pr:([^:]+):(opened|reopened|merged|closed)(?::|$)/
  * on 2026-11-26, ADEV-468 on 2026-11-29. The GitHub webhook records each PR's opened, reopened,
  * merged and closed events on the task (lib/github/webhooks/pull-requests.ts), so the claim can
  * read whether one is open. A person's comment after it opened — "redo this", say — lets the
- * claim through, the same rule pendingDeployHandoff keeps.
+ * claim through, the same rule pendingHandoff keeps.
  */
 export function openPullRequestCarryingTask(
   comments: readonly PullRequestEventComment[],

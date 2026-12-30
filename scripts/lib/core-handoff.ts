@@ -23,57 +23,15 @@ import { AGENT_BRANCH, branchMailbox, heldByOwner, markerNamesHead, staleMarkerR
 import { isHarnessAgent, mayLandFrom, type OwnAgent } from './own-agents'
 import { MERGED_REPORT_PREFIX, baseBranchHold, landablePullRequests, type LandDecision, type PullRequestSummary } from './land-and-deploy'
 import type { SiblingMainMerge } from './sibling-main-merge'
+import { latestHandoff, parseAwaitingMerge, type AwaitingMerge, type Handoff } from '@/lib/handoff-markers'
+export * from '@/lib/handoff-markers'
 
 /** The core repository the web board's cloud worker opens PRs on. */
 export const CORE_REPO = 'Graceful-Tools/astrid-core'
 
-export interface AwaitingMerge {
-  repo: string
-  number: number
-  sha: string
-}
-
-// A line of its own, like AWAITING-DEPLOY: prose that mentions the marker is not one.
-const AWAITING_MERGE_LINE = /^\s*awaiting-merge:\s*([\w.-]+\/[\w.-]+)#(\d+)\s+([0-9a-f]{7,40})\b/i
-
-/** The marker a comment carries, or null. The last such line in the comment wins. */
-export function parseAwaitingMerge(content: string | null | undefined): AwaitingMerge | null {
-  let found: AwaitingMerge | null = null
-  for (const line of (content ?? '').split('\n')) {
-    const match = AWAITING_MERGE_LINE.exec(line)
-    if (match) found = { repo: match[1], number: Number(match[2]), sha: match[3].toLowerCase() }
-  }
-  return found
-}
-
-/** The line a run ends its report with. One place, so the docs and the parser agree. */
-export function awaitingMergeMarker(handoff: AwaitingMerge): string {
-  return `AWAITING-MERGE: ${handoff.repo}#${handoff.number} ${handoff.sha}`
-}
-
-export type Handoff = ({ kind: 'merge' } & AwaitingMerge) | { kind: 'deploy'; sha: string }
-
 const time = (value: string | Date | null | undefined) => {
   const at = value ? new Date(value).getTime() : NaN
   return Number.isNaN(at) ? 0 : at
-}
-
-/**
- * The task's current handoff: the newest comment carrying either marker. A web
- * `AWAITING-DEPLOY` after a core `AWAITING-MERGE` replaces it, and the other way round,
- * so a task never waits on two things at once.
- */
-export function latestHandoff(
-  comments: Array<{ content?: string | null; createdAt?: string | Date | null }>,
-): Handoff | null {
-  const newestFirst = [...comments].sort((a, b) => time(b.createdAt) - time(a.createdAt))
-  for (const comment of newestFirst) {
-    const merge = parseAwaitingMerge(comment.content)
-    if (merge) return { kind: 'merge', ...merge }
-    const deploy = parseBlockedConditions([{ content: comment.content ?? '' }]).awaitingDeploy
-    if (deploy) return { kind: 'deploy', sha: deploy }
-  }
-  return null
 }
 
 /**
