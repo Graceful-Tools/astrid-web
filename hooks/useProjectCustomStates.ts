@@ -24,7 +24,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { __clearLoadedProjectsCache, loadProjectsOnce, subscribeLoadedProjects, type ClientProject } from '@/lib/client-projects'
-import { __clearListBoardStates, listBoardStates, subscribeListBoardStates } from '@/lib/list-board-states'
+import { __clearListBoardStates, listBoardStates, loadListBoardStates, subscribeListBoardStates } from '@/lib/list-board-states'
 
 /** Cached across mounts: switching boards must not refetch every time. */
 const cache = new Map<string, unknown>()
@@ -41,11 +41,15 @@ async function fetchCustomStates(projectId: string): Promise<unknown> {
   return ownStates(await loadProjectsOnce(), projectId)
 }
 
-export function useProjectCustomStates(projectId: string | null | undefined): unknown {
+/**
+ * `listId` is a list on that board the reader can open. When the project is not theirs, its columns
+ * are read from that list (ADEV-1624).
+ */
+export function useProjectCustomStates(projectId: string | null | undefined, listId?: string | null): unknown {
   const [states, setStates] = useState<unknown>(() =>
     projectId ? cache.get(projectId) : undefined,
   )
-  // Someone outside the project is never sent it; a public list brings its columns (ADEV-1334).
+  // Someone outside the project is never sent it; the list brings its columns (ADEV-1334).
   const fromList = useSyncExternalStore(subscribeListBoardStates, () => listBoardStates(projectId), () => undefined)
 
   useEffect(() => {
@@ -55,20 +59,23 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
     }
 
     let active = true
+    /** The projects have answered: undefined means this one is not the reader's. */
+    const settle = (value: unknown) => {
+      cache.set(projectId, value)
+      if (!active) return
+      setStates(value)
+      if (value === undefined && listId) void loadListBoardStates(projectId, listId)
+    }
     // A column added or renamed after this loaded (ADEV-530): the shared projects cache announces
     // it, and this hook's own copy follows.
-    const unsubscribe = subscribeLoadedProjects(projects => {
-      const next = ownStates(projects, projectId)
-      cache.set(projectId, next)
-      if (active) setStates(next)
-    })
+    const unsubscribe = subscribeLoadedProjects(projects => settle(ownStates(projects, projectId)))
     const stop = () => {
       active = false
       unsubscribe()
     }
 
     if (cache.has(projectId)) {
-      setStates(cache.get(projectId))
+      settle(cache.get(projectId))
       return stop
     }
 
@@ -80,10 +87,7 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
     }
 
     request
-      .then(value => {
-        cache.set(projectId, value)
-        if (active) setStates(value)
-      })
+      .then(settle)
       .catch(() => {
         // A failed read must not blank the board's custom columns. Staying
         // undefined keeps the legacy list-backed rendering.
@@ -91,7 +95,7 @@ export function useProjectCustomStates(projectId: string | null | undefined): un
       })
 
     return stop
-  }, [projectId])
+  }, [projectId, listId])
 
   return states ?? fromList
 }

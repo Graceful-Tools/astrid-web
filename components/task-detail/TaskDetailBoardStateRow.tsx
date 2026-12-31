@@ -52,7 +52,10 @@ export function TaskDetailBoardStateRow({
   const projectId = getProjectIdForTask(task, availableLists)
   // Shared cached hook, so this row and the board cannot come to disagree
   // about which columns a board has.
-  const customStates = useProjectCustomStates(projectId)
+  const boardList = availableLists.find(
+    list => list.projectId === projectId && task.lists?.some(own => own.id === list.id),
+  )
+  const customStates = useProjectCustomStates(projectId, boardList?.id)
 
   const visible = showsTaskDetailProjectState({
     isInProject: isTaskInProject(task, availableLists),

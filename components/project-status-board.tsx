@@ -90,7 +90,7 @@ export function ProjectStatusBoard({
   // Custom columns live on the project (task b346e377). Undefined while the
   // read is in flight, so the three defaults render immediately and the
   // customs join them when it lands.
-  const customStates = useProjectCustomStates(projectId)
+  const customStates = useProjectCustomStates(projectId, selectedListId)
   const columns = React.useMemo<ProjectBoardColumn[]>(
     () => (projectId ? getProjectBoardColumns(customStates) : []),
     [projectId, customStates],
