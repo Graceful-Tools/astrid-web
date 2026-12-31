@@ -3,11 +3,12 @@
 import dynamic from 'next/dynamic'
 import { useState, useEffect } from 'react'
 import { BRAND } from '@/lib/brand/config'
+import { loadWhenOnline } from '@/lib/load-when-online'
 import { offersNativeApp } from '@/lib/brand/smart-app-banner'
 
 // Only the listener is in every page's first load: it must hear an early `beforeinstallprompt`.
 // The card draws only after that event, so it loads then (ADEV-1330).
-const PWAInstallCard = dynamic(() => import('@/components/pwa-install-card').then(m => m.PWAInstallCard), { ssr: false })
+const PWAInstallCard = dynamic(() => loadWhenOnline(() => import('@/components/pwa-install-card')).then(m => m.PWAInstallCard), { ssr: false })
 
 interface BeforeInstallPromptEvent extends Event {
   readonly platforms: string[]

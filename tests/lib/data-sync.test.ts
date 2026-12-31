@@ -145,15 +145,17 @@ describe('DataSyncManager', () => {
       expect(OfflineSyncManager.syncPendingMutations).not.toHaveBeenCalled()
     })
 
-    it('should update sync cursors after success', async () => {
+    it('should save the server times as the sync cursors after success', async () => {
+      const listsTime = '2024-01-01T00:00:00.000Z'
+      const tasksTime = '2024-01-01T00:00:01.000Z'
       mockFetch
-        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ lists: [] }) })
-        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ tasks: [] }) })
+        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ lists: [], serverTime: listsTime }) })
+        .mockResolvedValueOnce({ ok: true, json: () => Promise.resolve({ tasks: [], serverTime: tasksTime }) })
 
       await DataSyncManager.performFullSync()
 
-      expect(OfflineSyncCursorOperations.setCursor).toHaveBeenCalledWith('list', expect.any(String))
-      expect(OfflineSyncCursorOperations.setCursor).toHaveBeenCalledWith('task', expect.any(String))
+      expect(OfflineSyncCursorOperations.setCursor).toHaveBeenCalledWith('list', listsTime)
+      expect(OfflineSyncCursorOperations.setCursor).toHaveBeenCalledWith('task', tasksTime)
     })
   })
 

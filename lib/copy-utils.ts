@@ -12,6 +12,7 @@ import { createLogger } from '@/lib/logger'
 import { copyStoredObject, deleteObject } from '@/lib/secure-storage'
 import { randomUUID } from 'crypto'
 import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
+import { safeUserSelect } from '@/lib/user-select'
 
 const log = createLogger('copy-utils')
 
@@ -279,7 +280,7 @@ export async function copyListWithTasks(
             attachments: true
           }
         },
-        owner: true,
+        owner: { select: safeUserSelect },
         listMembers: true,
       }
     })
@@ -340,7 +341,7 @@ export async function copyListWithTasks(
     const copiedList = await prisma.taskList.create({
       data: newListData,
       include: {
-        owner: true,
+        owner: { select: safeUserSelect },
         tasks: true
       }
     })
@@ -383,17 +384,17 @@ export async function copyListWithTasks(
     const finalList = await prisma.taskList.findUnique({
       where: { id: copiedList.id },
       include: {
-        owner: true,
+        owner: { select: safeUserSelect },
         tasks: {
           include: {
             lists: true,
-            assignee: true,
-            creator: true
+            assignee: { select: safeUserSelect },
+            creator: { select: safeUserSelect }
           }
         },
         listMembers: {
           include: {
-            user: true
+            user: { select: safeUserSelect }
           }
         }
       }

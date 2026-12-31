@@ -29,6 +29,7 @@ import { OWN_SEAT_VIA_PROJECT_BODY } from '@/lib/list-own-seat'
 import { sendListInvitationEmail } from '@/lib/email'
 import { createLogger } from '@/lib/logger'
 import { INVITE_TOKEN_BYTES, INVITE_TOKEN_PREFIX } from '@/lib/invite-token-format'
+import { safeUserSelect } from '@/lib/user-select'
 
 const log = createLogger('list-invite')
 
@@ -160,8 +161,8 @@ export async function inviteToList(args: {
   const list = await prisma.taskList.findUnique({
     where: { id: listId },
     include: {
-      owner: true,
-      listMembers: { include: { user: true } },
+      owner: { select: safeUserSelect },
+      listMembers: { include: { user: { select: safeUserSelect } } },
       // A project owner/admin manages the project's lists' members (AWTD-1321).
       ...PROJECT_ACCESS_INCLUDE,
     },

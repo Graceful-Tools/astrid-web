@@ -21,6 +21,7 @@ import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { TASK_ACCESS_PROJECT } from '@/services/task-access'
+import { safeUserSelect } from '@/lib/user-select'
 
 const log = createLogger('task-copy-flow')
 
@@ -115,10 +116,10 @@ export async function copyTaskForUser(args: {
       copiedTaskWithRelations = await prisma.task.findUnique({
         where: { id: result.copiedTask.id },
         include: {
-          assignee: true,
-          creator: true,
+          assignee: { select: safeUserSelect },
+          creator: { select: safeUserSelect },
           lists: true,
-          comments: { include: { author: true } },
+          comments: { include: { author: { select: safeUserSelect } } },
           attachments: true,
         },
       }) as Record<string, unknown> | null

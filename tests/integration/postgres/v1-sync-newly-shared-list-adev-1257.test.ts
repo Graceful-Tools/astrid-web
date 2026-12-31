@@ -28,6 +28,8 @@ let prisma: PrismaClient
 const prefix = runPrefix('shared1257')
 let GET_TASKS: (req: NextRequest) => Promise<Response>
 let GET_LISTS: (req: NextRequest) => Promise<Response>
+let PUT_LIST: (req: NextRequest, context: { params: Promise<{ id: string }> }) => Promise<Response>
+let createProjectFromList: typeof import('@/lib/projects-service').createProjectFromList
 let recordDeletion: typeof import('@/lib/deletion-log').recordDeletion
 
 const OLD = '2026-01-01T00:00:00.000Z'
@@ -40,6 +42,8 @@ beforeAll(async () => {
   prisma = await connectAppPrisma()
   ;({ GET: GET_TASKS } = await import('@/app/api/v1/tasks/route'))
   ;({ GET: GET_LISTS } = await import('@/app/api/v1/lists/route'))
+  ;({ PUT: PUT_LIST } = await import('@/app/api/v1/lists/[id]/route'))
+  ;({ createProjectFromList } = await import('@/lib/projects-service'))
   ;({ recordDeletion } = await import('@/lib/deletion-log'))
 })
 
@@ -156,5 +160,86 @@ describe('delta sync of a newly shared list (ADEV-1257)', () => {
 
     expect(lists.lists.map(l => l.id)).toEqual([list.id])
     expect(tasks.tasks.map(t => t.id)).toEqual([task.id])
+  })
+})
+
+describe('delta sync of a list that moved into a project (ADEV-1599)', () => {
+  /** A project the member has belonged to since before the cursor. */
+  async function seedOldProject(ownerId: string, memberId: string) {
+    const project = await prisma.project.create({
+      data: { name: `${prefix}-project`, ownerId, color: '#3b82f6' },
+    })
+    await prisma.projectMember.create({
+      data: { projectId: project.id, userId: memberId, role: 'member', createdAt: new Date(OLD) },
+    })
+    return project
+  }
+
+  async function saveList(listId: string, actorId: string, body: Record<string, unknown>) {
+    currentUserId = actorId
+    const res = await PUT_LIST(
+      new NextRequest(`http://localhost/api/v1/lists/${listId}`, { method: 'PUT', body: JSON.stringify(body) }),
+      { params: Promise.resolve({ id: listId }) },
+    )
+    expect(res.status).toBe(200)
+  }
+
+  it('gives a project member the older tasks of a list moved in after the cursor', async () => {
+    const { owner, member, list, task } = await seedOldList()
+    const project = await seedOldProject(owner.id, member.id)
+    await saveList(list.id, owner.id, { projectId: project.id })
+    currentUserId = member.id
+
+    const { lists, tasks } = await delta()
+
+    expect(lists.lists.map(l => l.id)).toEqual([list.id])
+    expect(tasks.tasks.map(t => t.id)).toEqual([task.id])
+  })
+
+  it('gives them to the project owner when a project admin moved the list in', async () => {
+    const { owner: admin, member: projectOwner, list, task } = await seedOldList()
+    const project = await seedOldProject(projectOwner.id, admin.id)
+    await prisma.projectMember.updateMany({ where: { projectId: project.id }, data: { role: 'admin' } })
+    await saveList(list.id, admin.id, { projectId: project.id })
+    currentUserId = projectOwner.id
+
+    expect((await delta()).tasks.tasks.map(t => t.id)).toEqual([task.id])
+  })
+
+  it('gives them to someone already in the project when a list with goals becomes its board', async () => {
+    const { owner, member, list, task } = await seedOldList()
+    const project = await seedOldProject(owner.id, member.id)
+    await prisma.project.update({ where: { id: project.id }, data: { goalsOnly: true } })
+    await prisma.taskList.update({ where: { id: list.id }, data: { goalsProjectId: project.id } })
+    expect(await createProjectFromList(owner.id, list.id)).not.toHaveProperty('error')
+    currentUserId = member.id
+
+    expect((await delta()).tasks.tasks.map(t => t.id)).toEqual([task.id])
+  })
+
+  it('does not resend the tasks when a later save repeats the project it is already in', async () => {
+    const { owner, member, list } = await seedOldList()
+    const project = await seedOldProject(owner.id, member.id)
+    await prisma.taskList.update({ where: { id: list.id }, data: { projectId: project.id } })
+    await saveList(list.id, owner.id, { name: `${prefix}-renamed`, projectId: project.id })
+    currentUserId = member.id
+
+    const { lists, tasks } = await delta()
+
+    expect(lists.lists.map(l => l.id)).toEqual([list.id])
+    expect(tasks.tasks).toEqual([])
+  })
+
+  it('gives nothing to someone outside the project, or once the list has left it', async () => {
+    const { owner, member, list } = await seedOldList()
+    const stranger = await newUser('stranger')
+    const project = await seedOldProject(owner.id, member.id)
+    await saveList(list.id, owner.id, { projectId: project.id })
+    currentUserId = stranger.id
+    expect((await delta()).tasks.tasks).toEqual([])
+
+    await saveList(list.id, owner.id, { projectId: null })
+    currentUserId = member.id
+    expect((await delta()).tasks.tasks).toEqual([])
   })
 })

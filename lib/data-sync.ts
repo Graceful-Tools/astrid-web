@@ -10,7 +10,7 @@
 
 import { CacheManager } from './cache-manager'
 import { SYNC_CURSOR_MAX_AGE_MS } from '@/lib/sync-cursor-age'
-import { fetchAllPages } from './api-paginate'
+import { fetchAllTasks } from './api-paginate'
 import {
   OfflineTaskOperations,
   OfflineListOperations,
@@ -71,6 +71,19 @@ export interface SyncOptions {
   entities?: ('task' | 'list' | 'comment')[]
   /** Skip syncing pending mutations first */
   skipMutationSync?: boolean
+}
+
+/**
+ * Save how far the cache is synced: the server's clock from before it read, so a change made during
+ * the read comes again next time (ADEV-1604). A read cut short, or one with no server time, leaves
+ * the cursor where it was, so the rows it missed are asked for again.
+ */
+async function saveCursor(
+  entity: 'task' | 'list',
+  { serverTime, truncated }: { serverTime?: unknown; truncated?: boolean },
+): Promise<void> {
+  if (truncated || typeof serverTime !== 'string') return
+  await OfflineSyncCursorOperations.setCursor(entity, serverTime)
 }
 
 /**
@@ -297,7 +310,7 @@ class DataSyncManagerClass {
           listsUpdated = lists.length
 
           // Update cursor
-          await OfflineSyncCursorOperations.setCursor('list', new Date().toISOString())
+          await saveCursor('list', listsData)
         }
       }
 
@@ -305,7 +318,7 @@ class DataSyncManagerClass {
       if (entities.includes('task')) {
         // v1 caps a page at 1000 rows; page through rather than taking the
         // first page as the whole answer (task 641a7615, decision 1B).
-        const paged = await fetchAllPages<Task>('/api/v1/tasks', 'tasks', {
+        const paged = await fetchAllTasks('/api/v1/tasks', {
           init: { credentials: 'include' },
           // Same options as the task manager's reconcile walk, so the two share one download.
           alsoCollect: 'deletedIds',
@@ -321,7 +334,7 @@ class DataSyncManagerClass {
           tasksUpdated = tasks.length
 
           // Update cursor
-          await OfflineSyncCursorOperations.setCursor('task', new Date().toISOString())
+          await saveCursor('task', paged)
         }
       }
 
@@ -445,7 +458,7 @@ class DataSyncManagerClass {
           }
 
           // Update cursor
-          await OfflineSyncCursorOperations.setCursor('list', new Date().toISOString())
+          await saveCursor('list', listsData)
         }
       }
 
@@ -458,7 +471,7 @@ class DataSyncManagerClass {
 
         // deletedIds must be collected across pages too — losing them on page
         // two would resurrect deleted tasks in the local cache.
-        const paged = await fetchAllPages<Task>(url, 'tasks', {
+        const paged = await fetchAllTasks(url, {
           init: { credentials: 'include' },
           alsoCollect: 'deletedIds',
         })
@@ -480,7 +493,7 @@ class DataSyncManagerClass {
           }
 
           // Update cursor
-          await OfflineSyncCursorOperations.setCursor('task', new Date().toISOString())
+          await saveCursor('task', paged)
         }
       }
 

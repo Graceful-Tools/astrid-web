@@ -2,8 +2,9 @@
 
 import React, { Suspense, lazy } from "react"
 import { LoadingScreen } from "@/components/loading-screen"
+import { loadWhenOnline } from "@/lib/load-when-online"
 
-const SettingsHub = lazy(() => import("./SettingsHub"))
+const SettingsHub = lazy(() => loadWhenOnline(() => import("./SettingsHub")))
 
 interface SettingsPanelProps {
   onNavigate: (page: string) => void

@@ -1,26 +1,29 @@
 /**
  * Reading a whole v1 collection, one page at a time. (Task 641a7615, decision 1B)
  *
- * The legacy routes return every matching row. Their v1 successors cap at
- * `limit` (100 by default, 1000 max) and report `meta: { total, offset, limit }`.
- * So moving a call site from `/api/tasks` to `/api/v1/tasks` without paging
- * would cap the user at 100 tasks — no error, no empty state, just rows that
- * are not there. That reads as data loss, not as a bug, which is why it is
- * worth a helper rather than a `limit=1000` at each call site.
+ * `/api/v1/tasks` caps a page at `limit` (100 by default, 1000 max). Reading it
+ * without paging would cap the user at that many tasks — no error, no empty
+ * state, just rows that are not there. That reads as data loss, not as a bug,
+ * which is why it is worth a helper rather than a loop at each call site.
  *
- * Decision 1B was to page properly rather than raise the cap, so this exists to
- * make "page properly" a single well-tested thing instead of ten hand-rolled
- * loops.
+ * Pages are followed by the server's `nextCursor`, never by `offset` (ADEV-1610).
+ * An offset counts positions, so a task added between two pages made a row come
+ * back twice, and one deleted made the walk skip a row. A cursor names the last
+ * row read, so neither moves the rest. A row EDITED during the walk is sent again
+ * with its new state: one row is kept per id, the later one.
  *
- * Everything here is about not stopping early and not never stopping:
+ * Everything else here is about not stopping early and not never stopping:
  *
- * - a short page ends the walk even if `total` disagrees, because a stale
- *   `total` would otherwise loop asking for rows that will never come
- * - a missing `meta` means the endpoint does not paginate; take the one page
- * - `maxPages` is a hard backstop, and hitting it sets `truncated` so the
- *   caller can tell "that was everything" from "I gave up"
+ * - no `nextCursor` ends the walk: the last page, or an endpoint that does not
+ *   page (`/api/v1/lists`)
+ * - a full page with more rows counted but no `nextCursor` is an endpoint that
+ *   caps without cursors: `truncated`, so the caller never takes it for everything
+ * - `maxPages` is a hard backstop, and hitting it sets `truncated` too
  * - a failed page throws rather than returning a partial list that looks whole
  */
+
+import { newestFirst } from '@/lib/task-sort'
+import type { Task } from '@/types/task'
 
 export interface FetchAllPagesOptions {
   /** Rows per request. Defaults to the v1 maximum so most calls take one trip. */
@@ -37,10 +40,12 @@ export interface FetchAllPagesOptions {
 
 export interface FetchAllPagesResult<T> {
   items: T[]
-  /** True when the page cap stopped the walk before the server said it was done. */
+  /** True when the walk ended before it had every row the server counted. */
   truncated: boolean
   /** Concatenation of `alsoCollect` across pages, when requested. */
   collected: unknown[]
+  /** The first page's `serverTime`: a change made after it may be missing from `items`. */
+  serverTime?: string
 }
 
 /** v1 accepts up to 1000; asking for the max keeps most collections to one trip. */
@@ -76,6 +81,25 @@ export function fetchAllPages<T = unknown>(
   return walk.then(r => ({ ...r, items: [...r.items], collected: [...r.collected] }))
 }
 
+/**
+ * Every task `url` answers with, in the order `/api/v1/tasks` gives without a cursor: open first,
+ * then priority, then newest. The walk itself comes oldest edit first, and the list sorts leave
+ * ties in the order they are given (undated tasks under "priority"), so left as walked, a task
+ * would change place because somebody edited it.
+ */
+export async function fetchAllTasks<T = Task>(
+  url: string,
+  options: FetchAllPagesOptions = {},
+): Promise<FetchAllPagesResult<T>> {
+  const result = await fetchAllPages<T>(url, 'tasks', options)
+  const tasks = result.items as Array<Partial<Task>>
+  tasks.sort((a, b) =>
+    Number(a.completed ?? false) - Number(b.completed ?? false) ||
+    (b.priority ?? 0) - (a.priority ?? 0) ||
+    newestFirst(a, b))
+  return result
+}
+
 async function walkPages<T>(
   url: string,
   itemsKey: string,
@@ -89,11 +113,13 @@ async function walkPages<T>(
     init,
   } = options
 
-  const items: T[] = []
+  // By id, so a row sent again replaces the earlier copy. A row without an id is kept as it came.
+  const rows = new Map<unknown, T>()
   const collected: unknown[] = []
-  let offset = 0
+  let cursor = ''
   let pages = 0
   let truncated = false
+  let serverTime: string | undefined
 
   for (;;) {
     if (pages >= maxPages) {
@@ -102,38 +128,36 @@ async function walkPages<T>(
     }
 
     const separator = url.includes('?') ? '&' : '?'
-    const response = await fetchImpl(`${url}${separator}limit=${pageSize}&offset=${offset}`, init)
+    const response = await fetchImpl(
+      `${url}${separator}limit=${pageSize}&cursor=${encodeURIComponent(cursor)}`,
+      init,
+    )
     pages += 1
 
     if (!response.ok) {
       // Throwing beats returning what we have: a partial list that presents as
       // complete is the failure this helper exists to prevent.
-      throw new Error(`Failed to page ${url} at offset ${offset} (${response.status})`)
+      throw new Error(`Failed to read page ${pages} of ${url} (${response.status})`)
     }
 
     const body = await response.json()
     const pageItems: T[] = body?.[itemsKey] ?? []
-    items.push(...pageItems)
+    for (const item of pageItems) {
+      rows.set((item as { id?: unknown } | null)?.id ?? Symbol('no id'), item)
+    }
+    if (pages === 1 && typeof body?.serverTime === 'string') serverTime = body.serverTime
 
     if (alsoCollect && Array.isArray(body?.[alsoCollect])) {
       collected.push(...body[alsoCollect])
     }
 
-    const meta = body?.meta
-    // No envelope: this endpoint does not paginate. One page is the answer.
-    if (!meta || typeof meta.total !== 'number') break
-
-    // Judge "short page" against what the SERVER says it gave us, not what we
-    // asked for. v1 clamps `limit` (Math.min(limit, 1000)), and a server that
-    // caps lower than requested would otherwise make every full page look
-    // short — stopping after one page and dropping the rest, which is the
-    // exact data loss this helper exists to prevent.
-    const serverLimit = typeof meta.limit === 'number' && meta.limit > 0 ? meta.limit : pageSize
-    if (pageItems.length < serverLimit) break
-    if (items.length >= meta.total) break
-
-    offset += pageItems.length
+    if (typeof body?.nextCursor !== 'string' || !body.nextCursor) {
+      const { total, limit } = body?.meta ?? {}
+      truncated = typeof limit === 'number' && pageItems.length >= limit && total > rows.size
+      break
+    }
+    cursor = body.nextCursor
   }
 
-  return { items, truncated, collected }
+  return { items: [...rows.values()], truncated, collected, ...(serverTime ? { serverTime } : {}) }
 }

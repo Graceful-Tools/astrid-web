@@ -7,6 +7,7 @@ import { formatCacheHitRate, formatCacheLatencyMs } from '@/lib/cache-metrics'
 import { useSession } from 'next-auth/react'
 import { useRouter } from 'next/navigation'
 import nextDynamic from 'next/dynamic'
+import { loadWhenOnline } from '@/lib/load-when-online'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { ArrowUpIcon, ArrowDownIcon, Users, Calendar, TrendingUp } from 'lucide-react'
@@ -14,7 +15,7 @@ import { AppVersionsCard, UnknownAgentsCard, type EventsByVersionView } from './
 
 // recharts stays out of the first load (ADEV-522): the charts draw only once the data is in.
 const chartSkeleton = () => <div className="h-full w-full animate-pulse rounded-md bg-muted" aria-busy="true" />
-const loadCharts = () => import('@/components/admin/analytics-charts')
+const loadCharts = () => loadWhenOnline(() => import('@/components/admin/analytics-charts'))
 const ActivityTrendChart = nextDynamic(() => loadCharts().then((m) => m.ActivityTrendChart), { ssr: false, loading: chartSkeleton })
 const PlatformTrendChart = nextDynamic(() => loadCharts().then((m) => m.PlatformTrendChart), { ssr: false, loading: chartSkeleton })
 const EventActivityChart = nextDynamic(() => loadCharts().then((m) => m.EventActivityChart), { ssr: false, loading: chartSkeleton })

@@ -13,7 +13,7 @@
  * before still shows, as it did when its rows sat in the global cache.
  */
 
-import { fetchAllPages } from '@/lib/api-paginate'
+import { fetchAllTasks } from '@/lib/api-paginate'
 import { OfflinePublicTaskOperations } from '@/lib/offline-db'
 import type { Task } from '@/types/task'
 import { mergeTasks } from './merge-tasks'
@@ -27,9 +27,8 @@ export interface FetchListTasksOptions {
 
 export async function fetchListTasks(listId: string, options: FetchListTasksOptions = {}): Promise<Task[]> {
   try {
-    const { items } = await fetchAllPages<Task>(
+    const { items } = await fetchAllTasks(
       `/api/v1/tasks?listId=${encodeURIComponent(listId)}`,
-      'tasks',
       { fetchImpl: options.fetchImpl },
     )
     // Best-effort: an unavailable IndexedDB must not cost the user the list.

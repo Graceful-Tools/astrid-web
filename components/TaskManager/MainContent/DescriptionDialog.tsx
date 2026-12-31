@@ -2,6 +2,7 @@
 
 import React from "react"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import type { TaskList } from "@/types/task"
 
 /*
@@ -11,7 +12,7 @@ import type { TaskList } from "@/types/task"
  * so the first open renders at once.
  */
 const loadDescriptionDialogBody = () => import("./DescriptionDialogBody")
-const DescriptionDialogBody = dynamic(loadDescriptionDialogBody)
+const DescriptionDialogBody = dynamic(() => loadWhenOnline(loadDescriptionDialogBody), { loading: () => null })
 
 /**
  * Imperative handle for opening the description dialog from the parent.
@@ -53,7 +54,7 @@ export const DescriptionDialog = React.forwardRef<DescriptionDialogHandle, Descr
       // and vitest fails the run with EnvironmentTeardownError (deploy run 43478909512).
       // Next inlines NODE_ENV, so production builds keep the preload unconditionally.
       if (process.env.NODE_ENV === 'test') return
-      void loadDescriptionDialogBody().then((m) => m.loadDescriptionMarkdown())
+      void loadDescriptionDialogBody().then((m) => m.loadDescriptionMarkdown()).catch(() => { /* asked for again when it opens */ })
     }, [])
 
     React.useImperativeHandle(ref, () => ({

@@ -8,6 +8,7 @@ import { announceListMemberAdded, assertSavedFilterHoldsNoTasks } from '@/servic
 import { projectPeopleRefusalResponse } from '@/lib/project-member-routes'
 import { acceptProjectInvitation, invitedProjectName, ProjectPeopleRefusal } from '@/services/project-member.service'
 import { updateTaskWithSideEffects } from '@/services/task.service'
+import { safeUserSelect } from '@/lib/user-select'
 
 const log = createLogger('invitations.[token]')
 
@@ -91,7 +92,7 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
     const invitation = await prisma.invitation.findUnique({
       where: { token },
       include: {
-        sender: true
+        sender: { select: safeUserSelect }
       }
     })
 
@@ -143,7 +144,7 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
     }
 
     // Accept the invitation and perform the appropriate action
-    const result = await prisma.$transaction(async (tx) => {
+    const joinedList = await prisma.$transaction(async (tx) => {
       // Update invitation status
       await tx.invitation.update({
         where: { id: invitation.id },
@@ -153,7 +154,7 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
         }
       })
 
-      let actionResult = null
+      let joinedList = null
 
       // Perform the invitation-specific action
       switch (invitation.type) {
@@ -185,16 +186,12 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
               }
             })
 
-            // Fetch the updated list to return
-            actionResult = await tx.taskList.findUnique({
+            // The list with its new member, for the announcement below
+            joinedList = await tx.taskList.findUnique({
               where: { id: invitation.listId },
               include: {
-                owner: true,
-                listMembers: {
-                  include: {
-                    user: true
-                  }
-                }
+                owner: { select: safeUserSelect },
+                listMembers: { include: { user: { select: safeUserSelect } } }
               }
             })
           }
@@ -203,18 +200,16 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
         case "WORKSPACE_INVITE":
           // For workspace invites, just mark as accepted
           // Additional workspace setup could be done here
-          actionResult = { message: "Welcome to the workspace!" }
           break
       }
 
-      return actionResult
+      return joinedList
     })
 
     // Accepting a task assignment assigns through the task service, so the
     // task's audience hears about it and the change is in its history — it was
     // a raw write inside the transaction (spec §5.2 step 6). Self-assignment
     // needs no permission.
-    let assignedTask: unknown = null
     if (invitation.type === "TASK_ASSIGNMENT" && invitation.taskId) {
       const assignment = await updateTaskWithSideEffects({
         taskId: invitation.taskId,
@@ -226,17 +221,16 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
       if (!assignment.ok) {
         return NextResponse.json({ error: assignment.error }, { status: assignment.status })
       }
-      assignedTask = assignment.task
     }
 
     // The membership is committed: tell the list, the member service's way
     // (caches and list_member_added). Accepting used to be silent, so the list
     // showed the new member only after everyone refreshed (spec §5.2 step 6).
     // The write itself stays in the transaction that marks the invitation used.
-    if (invitation.type === "LIST_SHARING" && result && typeof result === "object" && "listMembers" in result) {
+    if (joinedList) {
       try {
         await announceListMemberAdded({
-          list: result as never,
+          list: joinedList,
           member: { id: session.user.id, name: session.user.name, email: session.user.email },
           role: invitation.role === "admin" ? "admin" : "member",
           actor: { id: invitation.senderId ?? session.user.id, name: invitation.sender?.name, email: invitation.sender?.email },
@@ -246,10 +240,10 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
       }
     }
 
+    // Nothing about the list or task: the invite page reads neither (ADEV-1597).
     return NextResponse.json({
       success: true,
-      message: "Invitation accepted successfully",
-      result: assignedTask ?? result
+      message: "Invitation accepted successfully"
     })
 
   } catch (error) {

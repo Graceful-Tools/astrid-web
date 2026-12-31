@@ -2,6 +2,37 @@
 
 import React from "react"
 import dynamic from "next/dynamic"
+import { ChevronLeft } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { useTranslations } from "@/lib/i18n/client"
+import { loadWhenOnline } from "@/lib/load-when-online"
+
+// Every panel here loads through loadWhenOnline: opened offline before its code has loaded, it waits
+// for the connection instead of taking the whole page down (ADEV-1601).
+
+/** How to close the panel being loaded. Offline the wait can be long, and on a phone the panel covers the list. */
+const ClosePanelContext = React.createContext<(() => void) | undefined>(undefined)
+
+function TaskDetailLoading() {
+  const { t } = useTranslations()
+  const onClose = React.useContext(ClosePanelContext)
+  return (
+    <>
+      {onClose && (
+        // Where TaskHeader draws its own back button
+        <Button
+          variant="ghost"
+          onClick={onClose}
+          className="absolute left-3 top-3 h-8 w-8 p-0 theme-text-primary"
+          aria-label={t("tasks.detail.backToList")}
+        >
+          <ChevronLeft className="h-5 w-5" strokeWidth={2.5} />
+        </Button>
+      )}
+      <PanelLoadingFallback />
+    </>
+  )
+}
 
 function PanelLoadingFallback({ modal = false }: { modal?: boolean }) {
   return (
@@ -26,13 +57,13 @@ function PanelLoadingFallback({ modal = false }: { modal?: boolean }) {
  * initial-JS ceiling). Closed, it draws nothing, so it needs no loading fallback.
  */
 export const LazyTaskOptionsSheet = dynamic(
-  () => import("../task-options-sheet").then(module => module.TaskOptionsSheet),
+  () => loadWhenOnline(() => import("../task-options-sheet")).then(module => module.TaskOptionsSheet),
   { ssr: false, loading: () => null },
 )
 
 /** The same sheet as quick add opens it, for a task that does not exist yet. */
 export const LazyPriorityAssigneePicker = dynamic(
-  () => import("../priority-assignee-picker").then(module => module.PriorityAssigneePicker),
+  () => loadWhenOnline(() => import("../priority-assignee-picker")).then(module => module.PriorityAssigneePicker),
   { ssr: false, loading: () => null },
 )
 
@@ -41,7 +72,7 @@ export const LazyPriorityAssigneePicker = dynamic(
  * opens. Out of the first load, which had reached its ceiling (ADEV-1493).
  */
 export const LazyCompletionConfirmation = dynamic(
-  () => import("../completion-confirmation-dialog").then(module => module.CompletionConfirmation),
+  () => loadWhenOnline(() => import("../completion-confirmation-dialog")).then(module => module.CompletionConfirmation),
   { ssr: false, loading: () => null },
 )
 
@@ -50,7 +81,7 @@ export const LazyCompletionConfirmation = dynamic(
  * astrid-core's `emptyState` fail-safe stay out of the first load, which is at its ceiling.
  */
 export const LazyListEmptyState = dynamic(
-  () => import("./MainContent/ListEmptyState").then(module => module.ListEmptyState),
+  () => loadWhenOnline(() => import("./MainContent/ListEmptyState")).then(module => module.ListEmptyState),
   { loading: () => null },
 )
 
@@ -61,7 +92,7 @@ export const LazyListEmptyState = dynamic(
  * routes past the initial-JS ceiling (ADEV-1082).
  */
 export const LazyVirtualizedTaskList = dynamic(
-  () => import("./MainContent/VirtualizedTaskList").then(module => module.VirtualizedTaskList),
+  () => loadWhenOnline(() => import("./MainContent/VirtualizedTaskList")).then(module => module.VirtualizedTaskList),
   { ssr: false, loading: () => null },
 )
 
@@ -70,7 +101,7 @@ export const LazyVirtualizedTaskList = dynamic(
  * first load, which is at its ceiling (ADEV-1343). The fallback holds the column's place.
  */
 export const LazySettingsSecondPane = dynamic(
-  () => import("./SettingsSecondPane").then(module => module.SettingsSecondPane),
+  () => loadWhenOnline(() => import("./SettingsSecondPane")).then(module => module.SettingsSecondPane),
   { ssr: false, loading: () => <div className="flex-1 min-w-pane-min border-l theme-border" /> },
 )
 
@@ -81,62 +112,62 @@ export const LazySettingsSecondPane = dynamic(
  * when it mounts.
  */
 export const LazyReminderHost = dynamic(
-  () => import("../reminder-provider").then(module => module.ReminderHost),
+  () => loadWhenOnline(() => import("../reminder-provider")).then(module => module.ReminderHost),
   { ssr: false, loading: () => null },
 )
 
 const loadTaskDetail = () => import("../task-detail")
 const TaskDetailPanel = dynamic(
-  () => loadTaskDetail().then(module => module.TaskDetail),
-  { ssr: false, loading: () => <PanelLoadingFallback /> },
+  () => loadWhenOnline(loadTaskDetail).then(module => module.TaskDetail),
+  { ssr: false, loading: () => <TaskDetailLoading /> },
 )
 const SettingsPanel = dynamic(
-  () => import("../Settings/SettingsPanel"),
+  () => loadWhenOnline(() => import("../Settings/SettingsPanel")),
   { ssr: false, loading: () => <PanelLoadingFallback /> },
 )
 const SettingsDetailPanel = dynamic(
-  () => import("../Settings/SettingsDetailPanel"),
+  () => loadWhenOnline(() => import("../Settings/SettingsDetailPanel")),
   { ssr: false, loading: () => <PanelLoadingFallback /> },
 )
 const ChatPanel = dynamic(
-  () => import("../chat/ChatPanel").then(module => module.ChatPanel),
+  () => loadWhenOnline(() => import("../chat/ChatPanel")).then(module => module.ChatPanel),
   { ssr: false, loading: () => <PanelLoadingFallback /> },
 )
 const PublicListsBrowser = dynamic(
-  () => import("../public-lists-browser").then(module => module.PublicListsBrowser),
+  () => loadWhenOnline(() => import("../public-lists-browser")).then(module => module.PublicListsBrowser),
   { ssr: false, loading: () => <PanelLoadingFallback modal /> },
 )
 const AddListModal = dynamic(
-  () => import("../add-list-modal").then(module => module.AddListModal),
+  () => loadWhenOnline(() => import("../add-list-modal")).then(module => module.AddListModal),
   { ssr: false, loading: () => <PanelLoadingFallback modal /> },
 )
 const ImagePicker = dynamic(
-  () => import("../image-picker").then(module => module.ImagePicker),
+  () => loadWhenOnline(() => import("../image-picker")).then(module => module.ImagePicker),
   { ssr: false, loading: () => <PanelLoadingFallback /> },
 )
 const OwnerLeaveDialog = dynamic(
-  () => import("../owner-leave-dialog").then(module => module.OwnerLeaveDialog),
+  () => loadWhenOnline(() => import("../owner-leave-dialog")).then(module => module.OwnerLeaveDialog),
   { ssr: false, loading: () => <PanelLoadingFallback modal /> },
 )
 const KeyboardShortcutsMenu = dynamic(
-  () => import("../keyboard-shortcuts-menu").then(module => module.KeyboardShortcutsMenu),
+  () => loadWhenOnline(() => import("../keyboard-shortcuts-menu")).then(module => module.KeyboardShortcutsMenu),
   { ssr: false, loading: () => <PanelLoadingFallback modal /> },
 )
 const CommandPaletteDialog = dynamic(
-  () => import("../command-palette-dialog").then(module => module.CommandPaletteDialog),
+  () => loadWhenOnline(() => import("../command-palette-dialog")).then(module => module.CommandPaletteDialog),
   { ssr: false, loading: () => <PanelLoadingFallback modal /> },
 )
 const ProjectStatusBoard = dynamic(
-  () => import("../project-status-board").then(module => module.ProjectStatusBoard),
+  () => loadWhenOnline(() => import("../project-status-board")).then(module => module.ProjectStatusBoard),
   { ssr: false, loading: () => <PanelLoadingFallback /> },
 )
 // The multi-list project board (AWTD-1660): only people with Project Mode open it.
 const ProjectBoardHost = dynamic(
-  () => import("../projects/ProjectBoardHost").then(module => module.ProjectBoardHost),
+  () => loadWhenOnline(() => import("../projects/ProjectBoardHost")).then(module => module.ProjectBoardHost),
   { ssr: false, loading: () => <PanelLoadingFallback /> },
 )
 const ListSettingsHost = dynamic(
-  () => import("./MainContent/ListSettingsHost").then(module => module.ListSettingsHost),
+  () => loadWhenOnline(() => import("./MainContent/ListSettingsHost")).then(module => module.ListSettingsHost),
   { ssr: false, loading: () => null },
 )
 
@@ -168,7 +199,11 @@ export function usePreloadTaskDetail() {
 }
 
 export function LazyTaskDetail(props: React.ComponentProps<typeof TaskDetailPanel>) {
-  return <TaskDetailPanel {...props} />
+  return (
+    <ClosePanelContext.Provider value={props.onClose}>
+      <TaskDetailPanel {...props} />
+    </ClosePanelContext.Provider>
+  )
 }
 
 export function LazySettingsPanel(props: React.ComponentProps<typeof SettingsPanel>) {
@@ -225,6 +260,6 @@ export function LazyListSettingsHost(props: React.ComponentProps<typeof ListSett
  * (ADEV-177). The details inside it have their own loading fallback.
  */
 export const LazyBoardTaskCallout = dynamic(
-  () => import("./BoardTaskCallout").then(module => module.BoardTaskCallout),
+  () => loadWhenOnline(() => import("./BoardTaskCallout")).then(module => module.BoardTaskCallout),
   { ssr: false, loading: () => null },
 )

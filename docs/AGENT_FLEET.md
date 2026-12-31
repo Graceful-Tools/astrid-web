@@ -159,7 +159,8 @@ never alerts. Rules: `scripts/lib/fleet-heartbeat.ts`.
 last two production deploys failed, or a PR the ship bot could land has waited more than an hour, it
 files one priority 3 "Web deploys are stuck" task for Claude on the web board and says so once in the
 list chat. The task names the failing step, its first error line and the waiting PRs, updates in place
-and completes itself once none of the three holds. Skipped and cancelled runs are ignored. Rules:
+and completes itself once none of the three holds, unless a fix handed off on it has yet to land. Once
+that fix has landed (Testing), a new problem files a new task (ADEV-1609). Skipped and cancelled runs are ignored. Rules:
 `scripts/lib/landing-watch.ts`; `npx tsx scripts/check-landing.ts --replay <from> <until>` shows what
 it would have done over past runs.
 

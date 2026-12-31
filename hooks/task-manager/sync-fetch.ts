@@ -19,12 +19,12 @@
  *
  * v1 `/api/v1/lists` does not paginate today (it reports `meta.total` as the
  * row count and takes no `limit`), but it goes through the same helper: if it
- * ever gains a cap, this keeps returning every row instead of quietly losing
- * the tail.
+ * ever gains a cap with a `nextCursor`, this keeps returning every row, and a
+ * cap without one is reported as `truncated`.
  */
 
-import { fetchAllPages } from '@/lib/api-paginate'
-import { buildTaskSyncUrl } from './load-from-cache'
+import { fetchAllPages, fetchAllTasks } from '@/lib/api-paginate'
+import { buildTaskSyncUrl, type SeededCursors } from './load-from-cache'
 
 export interface SyncPayload {
   tasks: unknown[]
@@ -35,25 +35,40 @@ export interface SyncPayload {
   listsIsDelta: boolean
   /** True when the page cap stopped a walk early — the caller must not treat it as a full sync. */
   truncated: boolean
+  /** How far the caller's rows are synced once it has merged this: pass as `cursors` next time (ADEV-1602). */
+  next: SeededCursors
 }
 
 export interface FetchSyncPayloadOptions {
   /** Injectable for tests; defaults to the app's fetch wrapper at the call site. */
   fetchImpl?: typeof fetch
+  /**
+   * How far the caller's rows are synced: from `seedFromCache` with its rows (ADEV-1601), then from
+   * the last payload's `next`. Omitted: read from the cache now.
+   */
+  cursors?: SeededCursors
+}
+
+/**
+ * The server's clock from before it read, so a change made during the read comes again next time.
+ * None for a walk cut short: the rows it did not reach are still owed.
+ */
+function nextCursor(entity: 'task' | 'list', { serverTime, truncated }: { serverTime?: string; truncated: boolean }) {
+  return serverTime && !truncated ? { entity, cursor: serverTime, lastSync: Date.now() } : undefined
 }
 
 export async function fetchSyncPayload(
   options: FetchSyncPayloadOptions = {}
 ): Promise<SyncPayload> {
-  const { fetchImpl } = options
+  const { fetchImpl, cursors } = options
 
   const [tasksUrl, listsUrl] = await Promise.all([
-    buildTaskSyncUrl('/api/v1/tasks', 'task'),
-    buildTaskSyncUrl('/api/v1/lists', 'list'),
+    buildTaskSyncUrl('/api/v1/tasks', 'task', cursors),
+    buildTaskSyncUrl('/api/v1/lists', 'list', cursors),
   ])
 
   const [tasksResult, listsResult] = await Promise.all([
-    fetchAllPages<unknown>(tasksUrl, 'tasks', { fetchImpl, alsoCollect: 'deletedIds' }),
+    fetchAllTasks<unknown>(tasksUrl, { fetchImpl, alsoCollect: 'deletedIds' }),
     fetchAllPages<unknown>(listsUrl, 'lists', { fetchImpl, alsoCollect: 'deletedIds' }),
   ])
 
@@ -65,5 +80,6 @@ export async function fetchSyncPayload(
     tasksIsDelta: tasksUrl.includes('updatedSince='),
     listsIsDelta: listsUrl.includes('updatedSince='),
     truncated: tasksResult.truncated || listsResult.truncated,
+    next: { task: nextCursor('task', tasksResult), list: nextCursor('list', listsResult) },
   }
 }

@@ -51,6 +51,7 @@ class SSEManagerClass {
     if (typeof window !== 'undefined') {
       // Handle page visibility for reconnection
       document.addEventListener('visibilitychange', this.handleVisibilityChange.bind(this))
+      window.addEventListener('online', this.handleOnline.bind(this))
     }
   }
 
@@ -159,6 +160,9 @@ class SSEManagerClass {
       if (process.env.NODE_ENV === 'development') {
         log.info('🔗 [SSEManager] No session/user, skipping SSE connection')
       }
+      // getSession also answers null when it cannot reach the server. A page that had a stream was
+      // signed in, so that is the likelier reason and it keeps trying (ADEV-1602).
+      if (this.wasDisconnected) this.scheduleRetry()
       return
     }
 
@@ -372,6 +376,10 @@ class SSEManagerClass {
       this.eventSource = null
     }
 
+    this.scheduleRetry()
+  }
+
+  private scheduleRetry() {
     this.connectionAttempts++
 
     // Use exponential backoff for reconnection (max 30 seconds)
@@ -417,12 +425,24 @@ class SSEManagerClass {
    * Handle page visibility changes
    */
   private handleVisibilityChange() {
-    if (!document.hidden && !this.isConnected && this.subscriptions.size > 0) {
-      // Debug: Tab became visible, reconnecting
-      // Reset connection attempts to break circuit breaker
-      this.connectionAttempts = 0
-      this.connect()
-    }
+    if (!document.hidden) this.connectNow()
+  }
+
+  /**
+   * The network is back. Retries stop after 10 failures, so without this a page offline for a few
+   * minutes heard nothing more until it was hidden and shown (ADEV-1602). A page with no stream has
+   * missed events, one opened offline included, so whoever listens for reconnections is told.
+   */
+  private handleOnline() {
+    if (!this.isConnected) this.wasDisconnected = true
+    this.connectNow()
+  }
+
+  /** Connect without waiting for the next retry, and start the retry count again. */
+  private connectNow() {
+    if (this.isConnected || this.subscriptions.size === 0) return
+    this.connectionAttempts = 0
+    this.connect()
   }
 
   /**
@@ -455,39 +475,6 @@ class SSEManagerClass {
 
     // Notify connection listeners
     this.connectionListeners.forEach(callback => callback(false))
-  }
-
-  /**
-   * Force reconnection (for testing/debugging)
-   */
-  forceReconnect() {
-    // Debug: Force reconnecting
-    this.disconnect()
-    if (this.subscriptions.size > 0) {
-      setTimeout(() => this.connect(), 1000)
-    }
-  }
-
-  /**
-   * Get debug information
-   */
-  getDebugInfo() {
-    const subscriptionsByComponent = new Map<string, number>()
-
-    this.subscriptions.forEach(sub => {
-      const component = sub.component || 'unknown'
-      subscriptionsByComponent.set(component, (subscriptionsByComponent.get(component) || 0) + 1)
-    })
-
-    return {
-      connectionStatus: this.getConnectionStatus(),
-      subscriptions: Array.from(this.subscriptions.values()).map(sub => ({
-        id: sub.id,
-        component: sub.component,
-        eventTypes: sub.eventTypes
-      })),
-      subscriptionsByComponent: Object.fromEntries(subscriptionsByComponent)
-    }
   }
 }
 

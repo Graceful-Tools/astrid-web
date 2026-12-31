@@ -9,6 +9,7 @@ import {
   landableSince,
   landingChatMessage,
   landingDescription,
+  openLandingTask,
   overduePrs,
   planLanding,
   repeatedFailure,
@@ -145,6 +146,33 @@ describe('ADEV-1501: one alert, updated in place, that completes itself', () => 
     expect(message).toContain('the last two ship runs failed; 1 finished PR has waited more than an hour')
     expect(message).toContain(`![${LANDING_TASK_TITLE}](task-id)`)
     expect(message).not.toContain('@')
+  })
+})
+
+describe('ADEV-1609: the alarm leaves a handed-off fix alone', () => {
+  const stuck = problems({ ship: shipFailure })
+  const handedOff = { id: 't', description: 'old', handedOff: true }
+  const task = (id: string, statusRole: string | null, over = {}) => ({ id, title: LANDING_TASK_TITLE, statusRole, ...over })
+
+  it('ADEV-1609: does not complete the task while its fix waits to land', () => {
+    expect(planLanding(problems(), handedOff)).toEqual({ action: 'none' })
+  })
+
+  it('ADEV-1609: keeps updating that task while landing is stuck, filing no second one', () => {
+    expect(planLanding(stuck, handedOff)).toEqual({ action: 'update', description: landingDescription(stuck) })
+  })
+
+  it('ADEV-1609: a task in Testing is not the open alarm, so a new problem files a new task', () => {
+    const open = openLandingTask([task('landed', 'testing')])
+    expect(open).toBeNull()
+    expect(planLanding(stuck, open && { ...open, handedOff: false }).action).toBe('file')
+  })
+
+  it('ADEV-1609: finds the open alarm past a landed one, in any lane before Testing', () => {
+    for (const lane of ['ready', 'doing', 'waiting', null]) {
+      expect(openLandingTask([task('landed', 'testing'), task('open', lane)])?.id).toBe('open')
+    }
+    expect(openLandingTask([task('done', 'doing', { completed: true }), task('other', 'doing', { title: 'Another task' })])).toBeNull()
   })
 })
 

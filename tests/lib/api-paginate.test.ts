@@ -14,10 +14,15 @@ import { describe, it, expect, vi } from 'vitest'
 import { row } from '../fixtures/prisma-rows'
 import { fetchAllPages } from '@/lib/api-paginate'
 
-const page = (items: unknown[], total: number, offset: number, limit: number) => ({
+/** One page of a walk. `before` is how many rows came earlier: short of `total`, it names a next page. */
+const page = (items: unknown[], total: number, before: number, limit: number) => ({
   ok: true,
   status: 200,
-  json: async () => ({ tasks: items, meta: { total, offset, limit } }),
+  json: async () => ({
+    tasks: items,
+    ...(before + items.length < total ? { nextCursor: `after-${before + items.length}` } : {}),
+    meta: { total, offset: 0, limit },
+  }),
 })
 
 const task = (id: number) => ({ id: `t${id}` })
@@ -59,20 +64,28 @@ describe('fetchAllPages (task 641a7615)', () => {
     expect(fetchImpl).toHaveBeenCalledTimes(1)
   })
 
-  it('stops on a short page even if total claims more', async () => {
+  it('stops when the server names no next page, even if total claims more', async () => {
     // Defensive: if `total` is stale or wrong, trusting it alone would loop
     // forever asking for rows the server will never return.
-    const fetchImpl = vi.fn()
-      .mockResolvedValueOnce(page([task(1), task(2)], 999, 0, 2))
-      .mockResolvedValueOnce(page([task(3)], 999, 2, 2))
+    const fetchImpl = vi.fn().mockResolvedValueOnce(row({
+      ok: true, status: 200, json: async () => ({ tasks: [task(1)], meta: { total: 999, limit: 2 } }),
+    }))
 
-    const result = await fetchAllPages('/api/v1/tasks', 'tasks', {
-      pageSize: 2,
-      fetchImpl: fetchImpl as never,
-    })
+    const result = await fetchAllPages('/api/v1/tasks', 'tasks', { pageSize: 2, fetchImpl: fetchImpl as never })
 
-    expect(result.items).toHaveLength(3)
-    expect(fetchImpl).toHaveBeenCalledTimes(2)
+    expect(result.items).toHaveLength(1)
+    expect(result.truncated).toBe(false)
+    expect(fetchImpl).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports an endpoint that caps its rows but names no next page as truncated (ADEV-1610)', async () => {
+    const fetchImpl = vi.fn().mockResolvedValueOnce(row({
+      ok: true, status: 200, json: async () => ({ tasks: [task(1), task(2)], meta: { total: 5, limit: 2 } }),
+    }))
+
+    const result = await fetchAllPages('/api/v1/tasks', 'tasks', { pageSize: 2, fetchImpl: fetchImpl as never })
+
+    expect(result.truncated).toBe(true)
   })
 
   it('stops when the meta envelope is missing entirely', async () => {
@@ -133,7 +146,8 @@ describe('fetchAllPages (task 641a7615)', () => {
     const called = String(fetchImpl.mock.calls[0][0])
     expect(called).toContain('updatedSince=2026-01-01')
     expect(called).toContain('limit=')
-    expect(called).toContain('offset=0')
+    expect(called).toContain('cursor=')
+    expect(called).not.toContain('offset=')
   })
 
   it('merges auxiliary arrays across pages', async () => {
@@ -141,7 +155,12 @@ describe('fetchAllPages (task 641a7615)', () => {
     // leave deleted tasks resurrected in the local cache.
     const withDeletes = (items: unknown[], deletedIds: string[], total: number, offset: number) => ({
       ok: true, status: 200,
-      json: async () => ({ tasks: items, deletedIds, meta: { total, offset, limit: 1 } }),
+      json: async () => ({
+        tasks: items,
+        deletedIds,
+        ...(offset + 1 < total ? { nextCursor: 'next' } : {}),
+        meta: { total, offset: 0, limit: 1 },
+      }),
     })
     const fetchImpl = vi.fn()
       .mockResolvedValueOnce(withDeletes([task(1)], ['d1'], 2, 0))

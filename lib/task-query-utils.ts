@@ -7,6 +7,7 @@
 
 import { Prisma } from '@prisma/client'
 import { PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
+import { taskUserSelect } from '@/lib/user-select'
 
 /**
  * Upper bound on comments embedded in a single task response.
@@ -39,14 +40,14 @@ export const TASK_COMMENTS_LIST_LIMIT = 2500
  * Used across GET, PUT, DELETE operations.
  */
 export const TASK_FULL_INCLUDE = {
-  assignee: true,
-  creator: true,
+  assignee: { select: taskUserSelect },
+  creator: { select: taskUserSelect },
   lists: {
     include: {
-      owner: true,
+      owner: { select: taskUserSelect },
       listMembers: {
         include: {
-          user: true
+          user: { select: taskUserSelect }
         }
       },
       // Viewing a task must respect project membership too (task 6c20d125),
@@ -56,7 +57,7 @@ export const TASK_FULL_INCLUDE = {
   },
   comments: {
     include: {
-      author: true,
+      author: { select: taskUserSelect },
       secureFiles: true,
     },
     orderBy: {
@@ -79,14 +80,14 @@ export const TASK_FULL_INCLUDE = {
  * task shape is unchanged.
  */
 export const TASK_PERMISSION_INCLUDE = {
-  assignee: true,
-  creator: true,
+  assignee: { select: taskUserSelect },
+  creator: { select: taskUserSelect },
   lists: {
     include: {
-      owner: true,
+      owner: { select: taskUserSelect },
       listMembers: {
         include: {
-          user: true
+          user: { select: taskUserSelect }
         }
       },
       // Project membership cascades to project lists (task 6c20d125).
@@ -102,10 +103,10 @@ export const TASK_PERMISSION_INCLUDE = {
  * List include for operations that need member information.
  */
 export const LIST_WITH_MEMBERS_INCLUDE = {
-  owner: true,
+  owner: { select: taskUserSelect },
   listMembers: {
     include: {
-      user: true
+      user: { select: taskUserSelect }
     }
   },
   ...PROJECT_ACCESS_INCLUDE,
@@ -115,11 +116,11 @@ export const LIST_WITH_MEMBERS_INCLUDE = {
  * Comment include for creating comments with replies.
  */
 export const COMMENT_WITH_REPLIES_INCLUDE = {
-  author: true,
+  author: { select: taskUserSelect },
   secureFiles: true,
   replies: {
     include: {
-      author: true,
+      author: { select: taskUserSelect },
       secureFiles: true,
     },
     orderBy: {
@@ -180,7 +181,7 @@ export type ListWithFullRelations = Prisma.TaskListGetPayload<{
  * Type alias for list members from Prisma query result.
  */
 export type ListMemberWithUser = Prisma.ListMemberGetPayload<{
-  include: { user: true }
+  include: { user: { select: typeof taskUserSelect } }
 }>
 
 /**

@@ -19,6 +19,7 @@
 import { prisma } from "./prisma"
 import { RedisCache } from "./redis"
 import { createLogger } from "./logger"
+import { safeUserSelect } from "./user-select"
 
 const log = createLogger("list-member-operations")
 
@@ -54,8 +55,8 @@ export function loadListWithMembers(listId: string) {
   return prisma.taskList.findUnique({
     where: { id: listId },
     include: {
-      owner: true,
-      listMembers: { include: { user: true } },
+      owner: { select: safeUserSelect },
+      listMembers: { include: { user: { select: safeUserSelect } } },
     },
   })
 }

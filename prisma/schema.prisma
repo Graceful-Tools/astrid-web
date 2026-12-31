@@ -213,6 +213,10 @@ model TaskList {
   color                   String
   imageUrl                String?
   projectId               String?
+  /// When this list, already existing, last moved into `projectId` (ADEV-1599), so a delta sync
+  /// can send the project's people its older tasks. NULL for a list created there, or moved before
+  /// the column existed. Means nothing while `projectId` is null: leaving does not clear it.
+  projectJoinedAt         DateTime?
   listType                String                   @default("regular")
   /// The one switch the TaskBackend seam reads: null = Astrid, 'github_project' = a GitHub Project (AWTD-1149).
   backend                 String?

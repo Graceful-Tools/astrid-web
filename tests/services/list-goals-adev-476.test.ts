@@ -134,7 +134,7 @@ describe('ADEV-476 a quiet project is not a group or a board', () => {
     expect(tx.project.update).toHaveBeenCalledWith({ where: { id: 'quiet-1' }, data: { goalsOnly: false } })
     expect(tx.taskList.update).toHaveBeenCalledWith({
       where: { id: 'l1' },
-      data: { projectId: 'quiet-1', goalsProjectId: null, listType: 'regular' },
+      data: { projectId: 'quiet-1', projectJoinedAt: expect.any(Date), goalsProjectId: null, listType: 'regular' },
     })
   })
 })

@@ -20,6 +20,7 @@ import { ListItem } from "./ListItem"
 import { SidebarSectionHeader } from "./SidebarSectionHeader"
 import { useSidebarSectionHidden } from "@/hooks/task-manager/useSidebarSectionHidden"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import { setSelectedProjectId, useSelectedProjectId } from "@/hooks/use-selected-project"
 import { isListAdminOrOwner } from "@/lib/list-member-utils"
 import { canUserEditTasks, withLoadedProject } from "@/lib/list-permissions"
@@ -31,12 +32,12 @@ import type { TaskList } from "@/types/task"
 const SECTION_HEADER = SIDEBAR_SECTION_HEADER
 
 // Only people with Project Mode see it (AWTD-1660), so it is not first-load JS.
-const ProjectsSection = dynamic(() => import("./ProjectsSection").then(m => m.ProjectsSection), { ssr: false })
+const ProjectsSection = dynamic(() => loadWhenOnline(() => import("./ProjectsSection")).then(m => m.ProjectsSection), { ssr: false })
 
 // A list row's Move to Project menu (ADEV-61). Lazy, like ProjectsSection: it decides Project
 // Mode itself, so neither it nor the brand capabilities it reads are first-load JS. The plain row
 // is its own fallback, so rows never blink while the menu's code arrives.
-const LazyListProjectMenu = React.lazy(() => import("./ListProjectMenu").then(m => ({ default: m.ListProjectMenu })))
+const LazyListProjectMenu = React.lazy(() => loadWhenOnline(() => import("./ListProjectMenu")).then(m => ({ default: m.ListProjectMenu })))
 
 function ListProjectMenu({ children, ...props }: React.ComponentProps<typeof LazyListProjectMenu>) {
   return (
