@@ -19,7 +19,8 @@ interface Row {
   completed?: boolean
 }
 
-const at = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, n)).toISOString()
+/** An ordered stamp, for n under 10. */
+const at = (n: number) => `2026-01-01T00:00:0${n}.000Z`
 const rowAt = (n: number): Row => ({ id: `t${n}`, createdAt: at(n), updatedAt: at(n) })
 const ids = (rows: Row[]) => rows.map(r => r.id)
 const key = (r: Row) => `${r.updatedAt}|${r.id}`
