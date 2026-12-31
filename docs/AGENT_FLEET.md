@@ -156,7 +156,8 @@ never alerts. Rules: `scripts/lib/fleet-heartbeat.ts`.
 
 **Stuck web deploys turn one task red (ADEV-1501).** The waiting-settle cron starts
 `landing-watch.yml` every ten minutes. When the last two decided `agent-ship.yml` runs failed, the
-last two production deploys failed, or a PR the ship bot could land has waited more than an hour, it
+last two production deploys failed, or a PR the ship bot could land has waited more than an hour
+(counted from its handoff, its last check or the owner's approval, whichever came last; ADEV-1616), it
 files one priority 3 "Web deploys are stuck" task for Claude on the web board and says so once in the
 list chat. The task names the failing step, its first error line and the waiting PRs, updates in place
 and completes itself once none of the three holds, unless a fix handed off on it has yet to land. Once
