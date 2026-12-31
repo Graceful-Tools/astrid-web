@@ -48,7 +48,9 @@ running without task communication.
 
 **Open the task's pictures (ADEV-1595).** Before your strategy comment, download every image on
 the task and on its comments, and on any task it points to for screenshots:
-`npx tsx scripts/download-task-attachment.ts <secureFiles[].id> .agent-output/attachments/<secureFiles[].id>`.
+`npx tsx scripts/download-task-attachment.ts <secureFiles[].id> .agent-attachments/<secureFiles[].id>`.
+Save them only there, and never copy them into `.agent-output/` or `.agent-state/`: the pictures are
+private, and those two folders are uploaded as run artifacts.
 The ids are in `get_task` and `get_task_comments`; the script prints the saved path, and `Read` on
 that path shows you the picture. Do not `curl` the `blobUrl`: it is private and `curl` is not on the
 allowlist. If a download fails, put the script's error in your strategy comment; never work from a
