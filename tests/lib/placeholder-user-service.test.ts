@@ -78,6 +78,7 @@ describe('PlaceholderUserService', () => {
         email: 'existing@example.com',
         name: 'Existing User',
         isPlaceholder: false,
+        emailVerified: new Date(),
       }
 
       vi.mocked(prisma.user.findUnique).mockResolvedValue(existingUser as any)

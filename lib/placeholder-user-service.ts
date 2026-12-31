@@ -12,6 +12,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { accountForAddress } from '@/lib/auth/proven-address'
 import { sendInvitationEmail } from '@/lib/email'
 import { generateInvitationToken } from '@/lib/list-invite'
 import type { User } from '@prisma/client'
@@ -43,15 +44,19 @@ export class PlaceholderUserService {
    *
    * If user already exists (real or placeholder), returns existing user.
    * If user doesn't exist, creates a new placeholder user and sends invitation.
+   *
+   * Null when the account on the address never proved it owns it: give it nothing, and call
+   * {@link inviteAddress} so the mailbox's real owner can take it by the link (ADEV-1636).
    */
-  async findOrCreatePlaceholderUser(options: PlaceholderUserOptions): Promise<User> {
+  async findOrCreatePlaceholderUser(options: PlaceholderUserOptions): Promise<User | null> {
     const { email, name, invitedBy, taskId, listId } = options
     const normalizedEmail = email.toLowerCase()
 
     // Check if user already exists
     const existingUser = await this.findUserByEmail(normalizedEmail)
     if (existingUser) {
-      return existingUser
+      // Giving yourself something by your own address needs no proof.
+      return (await accountForAddress(normalizedEmail, id => id === invitedBy)) ? existingUser : null
     }
 
     // Extract name from email if not provided
@@ -70,8 +75,9 @@ export class PlaceholderUserService {
     })
 
     // Send invitation email to the placeholder user
-    await this.sendPlaceholderInvitation({
-      placeholderUser,
+    await this.sendInvitation({
+      email: placeholderUser.email,
+      receiverId: placeholderUser.id,
       invitedBy,
       taskId,
       listId,
@@ -81,7 +87,10 @@ export class PlaceholderUserService {
   }
 
   /**
-   * Create multiple placeholder users at once (for group emails)
+   * Create multiple placeholder users at once (for a group email's shared list).
+   *
+   * Leaves out an account that never proved its address, and emails that address an invitation to
+   * join the list as admin, the role the others are given (ADEV-1636).
    */
   async findOrCreateMultiplePlaceholderUsers(
     emails: string[],
@@ -89,15 +98,33 @@ export class PlaceholderUserService {
     listId?: string
   ): Promise<User[]> {
     const users = await Promise.all(
-      emails.map(email =>
-        this.findOrCreatePlaceholderUser({
-          email,
-          invitedBy,
-          listId,
-        })
-      )
+      emails.map(async email => {
+        const user = await this.findOrCreatePlaceholderUser({ email, invitedBy, listId })
+        if (!user && listId) await this.inviteAddress({ email, invitedBy, listId, role: 'admin' })
+        return user
+      })
     )
-    return users
+    return users.filter(user => user !== null)
+  }
+
+  /**
+   * Email an invitation whose link gives the task or the list, to an address whose account may not
+   * be given it directly. Best-effort: the task or list is already written, so a mail failure is
+   * logged rather than thrown.
+   */
+  async inviteAddress(options: {
+    email: string
+    invitedBy: string
+    taskId?: string
+    listId?: string
+    role?: 'admin'
+  }): Promise<void> {
+    try {
+      // No receiverId: that account has not shown the invitation is its own.
+      await this.sendInvitation({ ...options, email: options.email.toLowerCase() })
+    } catch (error) {
+      log.error({ err: error, taskId: options.taskId, listId: options.listId }, 'Failed to invite an unproven address')
+    }
   }
 
   /**
@@ -188,15 +215,17 @@ export class PlaceholderUserService {
   }
 
   /**
-   * Send invitation email to placeholder user
+   * Write an invitation and email its link
    */
-  private async sendPlaceholderInvitation(options: {
-    placeholderUser: User
+  private async sendInvitation(options: {
+    email: string
+    receiverId?: string
     invitedBy: string
     taskId?: string
     listId?: string
+    role?: 'admin'
   }) {
-    const { placeholderUser, invitedBy, taskId, listId } = options
+    const { email, receiverId, invitedBy, taskId, listId, role } = options
 
     // Get the inviter details
     const inviter = await prisma.user.findUnique({
@@ -211,14 +240,15 @@ export class PlaceholderUserService {
     // Create invitation record
     const invitation = await prisma.invitation.create({
       data: {
-        email: placeholderUser.email,
+        email,
         token: generateInvitationToken(),
         type: taskId ? 'TASK_ASSIGNMENT' : 'LIST_SHARING',
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
         senderId: inviter.id,
-        receiverId: placeholderUser.id,
+        receiverId,
         taskId,
         listId,
+        role,
         message: `You've been invited to collaborate on tasks${listId ? ' in a shared list' : ''}`,
       }
     })
@@ -226,7 +256,7 @@ export class PlaceholderUserService {
     // Send email invitation
     await sendInvitationEmail({
       id: invitation.id,
-      email: placeholderUser.email,
+      email,
       token: invitation.token,
       type: invitation.type,
       expiresAt: invitation.expiresAt,

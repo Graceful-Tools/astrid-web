@@ -417,6 +417,7 @@ Astrid implements a comprehensive offline-first strategy for seamless operation 
 - HTML-to-Markdown conversion (TurndownService)
 - Attachment support
 - Placeholder user creation for non-registered emails
+- An address whose account never verified it gets an emailed invitation instead of the task or list (ADEV-1636)
 
 ## Cron Jobs & Scheduled Tasks
 
