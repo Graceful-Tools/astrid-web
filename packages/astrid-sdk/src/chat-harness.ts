@@ -75,6 +75,10 @@ export interface ChatHarness {
   problemReply: (problem: ChatProblem, detail: string, model: string) => string
 }
 
+/** The reply for a computer whose settings from elsewhere could give the agent more than Astrid's tools. */
+export const managedReply = (program: string) =>
+  `${program} on your computer also follows settings made for the whole computer or by your organization. I can't be sure they leave it with Astrid's tools only, so I didn't use it. Choose another agent for Messages in Astrid's settings.`
+
 /** An alias or a full model name, a cloud provider's included. Never something a program would read as an option. */
 export const isModelName = (name: string) => /^[a-z0-9][\w.:/@[\]-]*$/i.test(name)
 

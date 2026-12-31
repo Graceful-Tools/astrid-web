@@ -552,6 +552,12 @@ project the list enters or leaves**. A refusal is 403 with `code`
 leaves); an unknown destination is 404. Re-sending the project the list is already in is a
 no-op that asks nothing. Tasks move with the list; no data is rewritten.
 
+Somebody who manages a list only through its project cannot give themselves a seat on it (ADEV-1592).
+`POST /api/v1/lists/{id}/members` with their own address, `PUT /api/v1/lists/{id}/members/{userId}`
+raising themselves to `admin`, and accepting an invitation they sent themselves answer 403 with `code`
+`OWN_SEAT_VIA_PROJECT`; `POST /api/v1/lists/{id}/invite` answers 403 without the code. An `admin` seat
+for their own agent is refused the same way.
+
 ### GET|PUT `/api/v1/lists/{id}` — `boardStates`
 Optional: `[{ role, name, order }]`, the board's custom columns and any renamed defaults, in order
 (ADEV-1334). Sent only for a **public** list that is on a board, so a reader outside the project

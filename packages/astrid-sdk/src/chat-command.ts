@@ -30,6 +30,7 @@ export interface ChatCommandIO {
   ask?: Ask
   startClaude?: StartClaude
   loadCopilot?: LoadCopilot
+  fetch?: typeof fetch
   startCodex?: StartProgram
   exec?: Exec
   platform?: NodeJS.Platform
@@ -79,7 +80,7 @@ const notOffered = (name: string) =>
 function harnessNamed(name: ChatHarnessName, store: ChatStore, io: ChatCommandIO): ChatHarness {
   const adapters: Record<ChatHarnessName, () => ChatHarness> = {
     claude: () => claudeChat({ store, env: io.env, start: io.startClaude }),
-    copilot: () => copilotChat({ store, env: io.env, load: io.loadCopilot }),
+    copilot: () => copilotChat({ store, env: io.env, load: io.loadCopilot, fetch: io.fetch }),
     codex: () => codexChat({ store, env: io.env, start: io.startCodex }),
   }
   return adapters[name]()

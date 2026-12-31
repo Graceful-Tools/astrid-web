@@ -148,6 +148,8 @@ const TASK_EVENT_TYPES = [
   // Sent INSTEAD of task_updated when the change completed the task; unheard,
   // a completion by anyone else never showed until a refresh (AWTD-1039).
   'task_completed',
+  // Sent INSTEAD of task_updated to a new assignee (ADEV-1591).
+  'task_assigned',
   'task_deleted',
   'comment_created',
   'comment_updated',
@@ -207,6 +209,7 @@ export function useTaskSSEEvents(callbacks: {
         break
       case 'task_updated':
       case 'task_completed':
+      case 'task_assigned':
         if (currentCallbacks.onTaskUpdated) {
           if (event.data) {
             currentCallbacks.onTaskUpdated(event.data)

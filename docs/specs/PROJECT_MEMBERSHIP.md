@@ -74,6 +74,14 @@ counts as a list admin here (R2).
 - **A project person can't be taken off one list.** The app says to remove them from the project.
 - **A project member can be made admin of one list.** That gives them a seat of their own on it.
   Setting them back to member removes that seat.
+- **Nobody who manages a list only through its project gives themselves a seat on it** (ADEV-1592):
+  not by adding or inviting themselves, not by raising a seat they have to admin, and not by making
+  their own agent an admin. 403 `OWN_SEAT_VIA_PROJECT`. Otherwise M6 would stop nobody. The list's
+  owner, or an admin with a seat, can still give them one.
+- **Two project admins can seat each other, and that is accepted.** It takes a second person the
+  project trusts as an admin (or a second account), the list's owner sees the new admin in the roster
+  and keeps the list, and no task is lost. Stopping it would mean no project admin could make anyone
+  an admin of one list.
 
 **R5. Removing someone from the project** ends the access it gave, on every list, at once. Seats of
 their own stay. The app names those lists first and offers to remove them there too. That second step

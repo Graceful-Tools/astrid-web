@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from "react"
-import { taskFromCreatedEvent, taskFromUpdateEvent } from "./sse-task-update"
+import { applyUpdateEvent, taskFromCreatedEvent, taskFromUpdateEvent } from "./sse-task-update"
 import { useToast } from "@/hooks/use-toast"
 import { forgetLoads, forgetOtherLists, hasLoaded, setFirstLoad, type FirstLoadPhase } from "@/hooks/use-first-load"
 import { useTranslations } from "@/lib/i18n/client"
@@ -10,7 +10,7 @@ import { createRefreshScheduler, type RefreshScheduler } from "@/lib/refresh-sch
 import { apiGet } from "@/lib/api"
 import { seedFromCache } from "./load-from-cache"
 import { fetchSyncPayload } from "./sync-fetch"
-import { mergeTasks, mergeLists } from "./merge-tasks"
+import { addNewTask, mergeTasks, mergeLists } from "./merge-tasks"
 import { fetchListTasks, mergeListTasks } from "./list-scoped-fetch"
 import { foreignListIdFor, keepListRows } from "@/lib/task-list-scope"
 import { useTaskDetailHydration } from "./useTaskDetailHydration"
@@ -440,7 +440,7 @@ export function useTaskListState({
       if (prev.some(t => t.id === task.id)) {
         return prev
       }
-      return [task, ...prev]
+      return addNewTask(prev, task)
     })
   }, [])
 
@@ -464,9 +464,7 @@ export function useTaskListState({
     if (process.env.NODE_ENV === 'development') {
       console.log('[useTaskListState] SSE: Task updated', event)
     }
-    setTasks(prev => prev.map(task =>
-      task.id === taskData.id ? { ...task, ...taskData } : task
-    ))
+    setTasks(prev => applyUpdateEvent(prev, event))
   }, [])
 
   const handleTaskDeleted = useCallback((event: any) => {

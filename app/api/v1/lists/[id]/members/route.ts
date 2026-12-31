@@ -18,6 +18,7 @@ import { isCustomAgentEmail } from '@/lib/brand/agent-emails'
 import { nameAgents, nameListAgents } from '@/lib/custom-agents/agent-names'
 import { agentMembership, agentRefusal, agentRefusalBody } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner } from '@/lib/list-member-utils'
+import { OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { sendListInvitationEmail } from '@/lib/email'
 import { randomBytes } from 'crypto'
 import { withAuth } from '@/lib/api-auth-wrapper'
@@ -328,18 +329,25 @@ export const POST = withAuth<RouteContext>(
       throw error
     }
 
-    await addListMember({
-      list,
-      member: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        image: user.image,
-        isAIAgent: user.isAIAgent,
-      },
-      role,
-      actor: { id: auth.userId, name: auth.user?.name, email: auth.user?.email },
-    })
+    try {
+      await addListMember({
+        list,
+        member: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          image: user.image,
+          isAIAgent: user.isAIAgent,
+        },
+        role,
+        actor: { id: auth.userId, name: auth.user?.name, email: auth.user?.email },
+      })
+    } catch (error) {
+      if (error instanceof OwnSeatViaProjectError) {
+        return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
+      }
+      throw error
+    }
 
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)
