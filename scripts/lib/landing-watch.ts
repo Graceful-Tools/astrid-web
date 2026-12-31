@@ -7,7 +7,8 @@
  * Landing is stuck when any of these holds:
  * - the last two decided `agent-ship.yml` runs failed;
  * - the last two decided production deploys failed;
- * - a PR the ship bot could land right now has been landable for more than an hour.
+ * - a PR the ship bot could land right now has been landable for more than an hour, and no agent PR
+ *   has landed in that hour; or it has been landable for more than three (`overduePrs`).
  * A decided run passed or failed. Skipped and cancelled runs are normal there and say nothing.
  *
  * One open task, found by its title. It is rewritten only when its text would change, so a check
@@ -23,6 +24,8 @@ import { hasLiveClaimLease, type DoingTask } from './doing-release'
 export const LANDING_TASK_TITLE = 'Web deploys are stuck'
 export const FAILURES_IN_A_ROW = 2
 export const PR_WAIT_MS = 60 * 60_000
+/** Past this a PR is overdue even while others land. */
+export const PR_PASSED_OVER_MS = 3 * PR_WAIT_MS
 
 export type WorkflowRun = {
   id: number
@@ -85,8 +88,23 @@ export function landableSince(
   return new Date(Math.max(handoffAt, approvedAt ?? 0, ...times))
 }
 
-export const overduePrs = (prs: readonly LandablePr[], now: Date) =>
-  prs.filter(pr => now.getTime() - pr.landableSince.getTime() > PR_WAIT_MS)
+/** When an agent PR last landed. GitHub does not list merged PRs in the order they merged. */
+export function lastLanding(merged: ReadonlyArray<{ headRefName: string; mergedAt: string }>): Date | null {
+  const times = merged.filter(pr => pr.headRefName.startsWith('agent/')).map(pr => at(pr.mergedAt))
+  return times.length ? new Date(Math.max(...times)) : null
+}
+
+/**
+ * The PRs landing has let down. One turn (test, land, deploy) takes about 40 minutes, so a PR behind
+ * one or two batches waits over an hour with nothing wrong: its hour restarts whenever a PR lands
+ * (ADEV-1622). PR_PASSED_OVER_MS has no such reprieve, so a PR that never gets its turn still counts.
+ */
+export const overduePrs = (prs: readonly LandablePr[], now: Date, lastLandedAt: Date | null) =>
+  prs.filter(pr => {
+    const waited = now.getTime() - pr.landableSince.getTime()
+    const sinceLanding = lastLandedAt ? now.getTime() - lastLandedAt.getTime() : Infinity
+    return Math.min(waited, sinceLanding) > PR_WAIT_MS || waited > PR_PASSED_OVER_MS
+  })
 
 export type FailureDetail = { step: string | null; error: string | null }
 
@@ -138,7 +156,7 @@ export type LandingProblems = {
   deploy: (WorkflowRun & FailureDetail) | null
   /** Every landable PR, longest wait first. */
   waiting: LandablePr[]
-  /** The ones past PR_WAIT_MS. */
+  /** The ones `overduePrs` names. */
   overdue: LandablePr[]
 }
 

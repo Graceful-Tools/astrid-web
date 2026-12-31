@@ -17,6 +17,7 @@ import {
   type GivenRole,
   type ProjectPeopleChange,
 } from '@/lib/core-rules/project-people-core'
+import { UNASSIGNED } from '@/lib/default-assignee'
 import { sendProjectInvitationEmail } from '@/lib/email'
 import { generateInvitationToken, INVITE_TTL_MS, inviteLimit, invitationUrl } from '@/lib/list-invite'
 import { getUserRoleInProject, listVisibilityWhere } from '@/lib/list-permissions'
@@ -320,6 +321,11 @@ export async function removeProjectMember(args: { projectId: string; userId: str
     })
     const detached = await detachDepartedAgents(tx, { personIds: [userId], listIds: lists.map(list => list.id) })
     const kept = new Set(departure.stillOnLists.filter(id => !alsoFrom.includes(id)))
+    // Or those lists would go on handing them every new task, and each task opens for its assignee.
+    await tx.taskList.updateMany({
+      where: { id: { in: lists.map(list => list.id).filter(id => !kept.has(id)) }, defaultAssigneeId: userId },
+      data: { defaultAssigneeId: UNASSIGNED },
+    })
     return { project, lists, kept, detached }
   }, DETACH_TRANSACTION)
 
