@@ -22,13 +22,14 @@
 
 import type { DueDateWindow } from "@/lib/date-filter-utils"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import { FixedListSettingsPopover, type MyTasksSortAndFilters } from "../../fixed-list-settings-popover"
 import { ListSortAndFiltersPopover } from "../../list-sort-and-filters-popover"
 
 // Opens only on a tap, so a static import put it in the first load (ADEV-697: the list routes
 // went past the initial-JS ceiling). Nothing draws until it is open.
 const ListSettingsPopover = dynamic(
-  () => import("../../list-settings-popover").then(module => module.ListSettingsPopover),
+  () => loadWhenOnline(() => import("../../list-settings-popover")).then(module => module.ListSettingsPopover),
   { ssr: false, loading: () => null },
 )
 

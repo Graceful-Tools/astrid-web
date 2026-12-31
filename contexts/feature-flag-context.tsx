@@ -5,6 +5,7 @@ import { useSession } from 'next-auth/react'
 import dynamic from 'next/dynamic'
 import { featureRefreshPolicy, FEATURE_CACHE_TTL_MS } from '@/lib/feature-flag-lifecycle'
 import type { FeatureKey } from '@/lib/feature-flags'
+import { loadWhenOnline } from '@/lib/load-when-online'
 
 /** The `messages_service` pair is the deployment's setting, not a flag anyone is granted (ADEV-1377). */
 type ClientFeatureKey = FeatureKey | 'messages_service' | 'messages_service_login'
@@ -19,7 +20,7 @@ interface FeatureFlagContextValue { isEnabled: (key: ClientFeatureKey) => boolea
 const FeatureFlagContext = createContext<FeatureFlagContextValue>({ isEnabled: (key: ClientFeatureKey) => DEFAULTS[key], isReady: true })
 // The SSE subscription, loaded after hydration so the SSE manager is not first-load JS (AWTD-1604).
 // Mounted only while signed in, exactly when the subscription used to be enabled.
-const FeatureFlagSSEListener = dynamic(() => import('./feature-flag-sse-listener').then(m => m.FeatureFlagSSEListener), { ssr: false })
+const FeatureFlagSSEListener = dynamic(() => loadWhenOnline(() => import('./feature-flag-sse-listener')).then(m => m.FeatureFlagSSEListener), { ssr: false })
 
 function idle(callback: () => void): () => void {
   if ('requestIdleCallback' in window) {

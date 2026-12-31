@@ -2,13 +2,14 @@
 
 import { useState, useEffect, useRef } from "react"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import { useReminders, ActiveReminder } from "@/lib/reminder-manager"
 import { useClientReminderSync } from "@/lib/client-reminder-sync"
 import { Task, User } from "@/types/task"
 
 // Drawn only when a reminder fires, so its copy and layout are not first-load JS.
 const AstridReminderPopover = dynamic(
-  () => import("./astrid-reminder-popover").then(module => module.AstridReminderPopover),
+  () => loadWhenOnline(() => import("./astrid-reminder-popover")).then(module => module.AstridReminderPopover),
   { ssr: false, loading: () => null },
 )
 

@@ -5,7 +5,7 @@ import dynamic from "next/dynamic"
 import { ChevronLeft } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { useTranslations } from "@/lib/i18n/client"
-import { loadWhenOnline } from "./load-when-online"
+import { loadWhenOnline } from "@/lib/load-when-online"
 
 // Every panel here loads through loadWhenOnline: opened offline before its code has loaded, it waits
 // for the connection instead of taking the whole page down (ADEV-1601).

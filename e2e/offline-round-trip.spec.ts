@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
+import { settled } from './utils/settled'
 import { gotoWithRetry } from './utils/test-helpers'
 
 /**
@@ -152,7 +153,8 @@ test.describe('Offline round trip (AWTD-1417)', () => {
     // Not a click: hovering on the way there fetches the code too.
     await row.dispatchEvent('click')
     await codeFailed
-    const loading = page.locator('[data-lazy-panel-loading]')
+    // Only the task's panel: the chat beside the list may be waiting for its code too.
+    const loading = page.locator('[data-task-panel-desktop] [data-lazy-panel-loading]')
     await expect(loading).toBeVisible()
     await expect(row).toBeVisible()
 
@@ -164,5 +166,54 @@ test.describe('Offline round trip (AWTD-1417)', () => {
 
     await context.setOffline(false)
     await expect(page.getByTestId('task-detail-title')).toContainText(title)
+  })
+
+  test.describe('before the background code has loaded (ADEV-1603)', () => {
+    // A worker answers for the page out of sight of page.route.
+    test.use({ serviceWorkers: 'block' })
+
+    // Nobody touches anything here, and this too used to end in "Something went wrong" for good.
+    test('the app stays up, and works on reconnect', async ({ page, context, request }) => {
+      const { list } = await postJson<{ list: { id: string } }>(request, '/api/v1/lists', {
+        name: `Offline background ${Date.now()}`,
+        privacy: 'PRIVATE',
+      })
+      const title = `Offline background task ${Date.now()}`
+      await postJson(request, '/api/v1/tasks', { title, listIds: [list.id] })
+
+      // The toast area stands for the background code: every page loads it after drawing. Its file
+      // is held on the way, known by the label the area gives its landmark.
+      let dropConnection = () => {}
+      const connectionDropped = new Promise<void>((resolve) => { dropConnection = resolve })
+      let held = 0
+      await page.route('**/_next/static/**/*.js', async (route) => {
+        const response = await route.fetch()
+        if (!(await response.text()).includes('Notifications ({hotkey})')) return route.fulfill({ response })
+        held += 1
+        await connectionDropped
+        await route.abort('internetdisconnected')
+      })
+
+      // Not `load`: that waits for the held file.
+      await gotoWithRetry(page, `/lists/${list.id}`, { waitUntil: 'domcontentloaded' })
+      const row = page.locator('[data-task-id]').filter({ hasText: title })
+      await expect(row).toHaveCount(1)
+      await expect.poll(() => held).toBeGreaterThan(0)
+
+      await context.setOffline(true)
+      const codeFailed = page.waitForEvent('requestfailed', (r) => r.url().includes('/_next/static/'))
+      dropConnection()
+      await codeFailed
+      await settled(row, 'the list')
+      await expect(row).toBeVisible()
+      const toastArea = page.getByRole('region', { name: /^Notifications/ })
+      await expect(toastArea).toHaveCount(0)
+
+      await page.unrouteAll({ behavior: 'ignoreErrors' })
+      await context.setOffline(false)
+      await expect(toastArea).toHaveCount(1)
+      await row.click()
+      await expect(page.getByTestId('task-detail-title')).toContainText(title)
+    })
   })
 })

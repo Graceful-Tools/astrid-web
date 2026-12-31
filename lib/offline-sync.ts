@@ -440,29 +440,7 @@ export class OfflineSyncManager {
   }
 }
 
-/**
- * Helper to check if we should use offline mode
- */
-export function isOfflineMode(): boolean {
-  return typeof window !== 'undefined' && !navigator.onLine
-}
-
-/**
- * Helper to wait for online status
- */
-export function waitForOnline(): Promise<void> {
-  if (navigator.onLine) {
-    return Promise.resolve()
-  }
-
-  return new Promise(resolve => {
-    const handleOnline = () => {
-      window.removeEventListener('online', handleOnline)
-      resolve()
-    }
-    window.addEventListener('online', handleOnline)
-  })
-}
+export { isOfflineMode, waitForOnline } from './online-status'
 
 /**
  * Auto-sync manager for reconnection and cleanup

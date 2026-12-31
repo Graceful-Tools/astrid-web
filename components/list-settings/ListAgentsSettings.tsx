@@ -8,6 +8,7 @@
  */
 import React from "react"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import { useTranslations } from "@/lib/i18n/client"
 import { AUTOSAVE_DEBOUNCE_MS } from "@/lib/touch-timing"
 import { cn } from "@/lib/utils"
@@ -24,11 +25,11 @@ import type { TaskList } from "@/types/task"
 
 // The orchestration policy (AWTD-1693) loads only when list settings open, so it costs no route
 // its first load (npm run check:bundle).
-const OrchestrationPolicySection = dynamic(() => import("@/components/list-admin/OrchestrationPolicySection"), { ssr: false })
+const OrchestrationPolicySection = dynamic(() => loadWhenOnline(() => import("@/components/list-admin/OrchestrationPolicySection")), { ssr: false })
 
 // Board rows load only when the tab is open, like the policy above (npm run check:bundle, ADEV-530).
 const BoardRowsSection = dynamic(
-  () => import("@/components/list-admin/BoardRowsSection").then(module => module.BoardRowsSection),
+  () => loadWhenOnline(() => import("@/components/list-admin/BoardRowsSection")).then(module => module.BoardRowsSection),
   { ssr: false },
 )
 

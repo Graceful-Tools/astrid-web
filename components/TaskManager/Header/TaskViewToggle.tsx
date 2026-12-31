@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils"
 import { ChevronDown, Columns3, List, MessagesSquare } from "lucide-react"
 import { getHeaderViewToggle, nextHeaderSegment, type HeaderToggleSegment } from "@/lib/header-view-toggle"
 import { useTranslations } from "@/lib/i18n/client"
+import { loadWhenOnline } from "@/lib/load-when-online"
 
 interface TaskViewToggleProps {
   isOneColumn: boolean
@@ -32,9 +33,9 @@ interface TaskViewToggleProps {
 
 // The menu loads on demand (bundle budget); the trigger doubles as the Suspense fallback, so nothing shifts.
 const loadViewPickerMenu = () => import("./ViewPickerMenu")
-const ViewPickerMenu = lazy(loadViewPickerMenu)
+const ViewPickerMenu = lazy(() => loadWhenOnline(loadViewPickerMenu))
 // Start the download now, so a click on the trigger never lands on the placeholder.
-if (typeof window !== 'undefined') void loadViewPickerMenu()
+if (typeof window !== 'undefined') void loadViewPickerMenu().catch(() => { /* asked for again when it draws */ })
 
 const segmentMeta: Record<HeaderToggleSegment, { labelKey: string; showKey: string; Icon: typeof List }> = {
   list: { labelKey: 'lists.list', showKey: 'viewRotator.showList', Icon: List },

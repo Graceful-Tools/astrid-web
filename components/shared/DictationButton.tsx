@@ -4,9 +4,13 @@ import dynamic from 'next/dynamic'
 import { Loader2, Mic, Square } from 'lucide-react'
 import type { useDictation } from '@/hooks/use-dictation'
 import { useTranslations } from '@/lib/i18n/client'
+import { loadWhenOnline } from '@/lib/load-when-online'
 
 // Asked once per language at most, so the first load carries none of it.
-const ConfirmDialog = dynamic(() => import('@/components/ui/confirm-dialog').then(module => module.ConfirmDialog))
+const ConfirmDialog = dynamic(
+  () => loadWhenOnline(() => import('@/components/ui/confirm-dialog')).then(module => module.ConfirmDialog),
+  { loading: () => null },
+)
 
 /** The mic inside a text field, at its right edge: a plain glyph, and a red stop while listening (ADEV-1352). */
 export function DictationButton({ dictation, disabled }: { dictation: ReturnType<typeof useDictation>; disabled?: boolean }) {
