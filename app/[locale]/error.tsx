@@ -3,7 +3,6 @@
 import { useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { AlertCircle, RefreshCw, Home } from "lucide-react"
-import Link from "next/link"
 import { logBoundaryError } from '@/lib/log-boundary-error'
 import { useTranslations } from '@/lib/i18n/client'
 
@@ -56,10 +55,11 @@ export default function Error({ error, reset }: ErrorProps) {
           {t('errorPages.tryAgain')}
         </Button>
         <Button asChild className="gap-2">
-          <Link href="/">
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- this page is in every route's first load, and next/link with it (ADEV-1611) */}
+          <a href="/">
             <Home className="h-4 w-4" />
             {t('errorPages.goHome')}
-          </Link>
+          </a>
         </Button>
       </div>
     </div>

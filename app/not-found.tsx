@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { connection } from 'next/server'
 import { getTranslations } from 'next-intl/server'
 import { routing } from '@/lib/i18n/routing'
@@ -33,9 +32,10 @@ export default async function NotFound() {
             <h1 style={s.code}>404</h1>
             <h2 style={s.title}>{t('notFoundTitle')}</h2>
             <p style={s.description}>{t('notFoundDescription')}</p>
-            <Link href="/" style={s.home}>
+            {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- this page is in every route's first load, and next/link with it (ADEV-1611) */}
+            <a href="/" style={s.home}>
               {t('notFoundGoHome')}
-            </Link>
+            </a>
           </div>
         </div>
       </body>
