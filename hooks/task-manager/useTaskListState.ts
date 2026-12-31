@@ -12,6 +12,7 @@ import { seedFromCache, type SeededCursors } from "./load-from-cache"
 import { fetchSyncPayload } from "./sync-fetch"
 import { addNewTask, mergeTasks, mergeLists } from "./merge-tasks"
 import { fetchListTasks, mergeListTasks } from "./list-scoped-fetch"
+import { createLiveChanges } from "./live-changes"
 import { foreignListIdFor, keepListRows } from "@/lib/task-list-scope"
 import { useTaskDetailHydration } from "./useTaskDetailHydration"
 import { preloadUserAvatars } from "@/lib/image-cache"
@@ -107,6 +108,9 @@ export function useTaskListState({
   const [lists, setLists] = useState<TaskList[]>([])
   const [publicLists, setPublicLists] = useState<TaskList[]>([])
   const [loading, setLoading] = useState(true)
+  // Live events change the rows through these, so a read under way does not undo them (ADEV-1607).
+  const [liveTasks] = useState(() => createLiveChanges<Task>(setTasks))
+  const [liveLists] = useState(() => createLiveChanges<TaskList>(setLists))
   // Bumped when a loadData finishes. The viewed foreign list is re-read after
   // every reconcile, and not before the first: until then `lists` cannot say
   // whether the selected list is one of the user's own (AWTD-1451).
@@ -207,6 +211,8 @@ export function useTaskListState({
     // this replaced took the same precaution by seeding lastFetchTime up front.
     refreshSchedulerRef.current?.notifyRan()
     reportFirstLoad('loading')
+    const taskRead = liveTasks.startRead()
+    const listRead = liveLists.startRead()
     try {
       // Paint from IndexedDB first. The offline layer and DataSyncManager
       // already keep this populated; the render path simply never read it, so
@@ -271,13 +277,13 @@ export function useTaskListState({
         })
         // A full response is the truth for the user's OWN tasks; the viewed
         // foreign list's rows come from its own read (AWTD-1451).
-        return tasksIsDelta ? merged : keepListRows(prev, merged, foreignListIdRef.current)
+        return taskRead.replay(tasksIsDelta ? merged : keepListRows(prev, merged, foreignListIdRef.current))
       })
 
-      setLists(prev => mergeLists(prev, listsArray, {
+      setLists(prev => listRead.replay(mergeLists(prev, listsArray, {
         isDelta: listsIsDelta,
         deletedIds: deletedListIds,
-      }))
+      })))
 
       // A full read is complete by itself. A delta only fills the gap from its own start, so if another
       // load has replaced the rows meanwhile, that load's cursor stands.
@@ -313,6 +319,8 @@ export function useTaskListState({
         duration: 1500,
       })
     } finally {
+      taskRead.done()
+      listRead.done()
       setLoading(false)
       setSyncGeneration(generation => generation + 1)
       // Mount and manual refresh call loadData directly. Measuring the minimum
@@ -320,20 +328,21 @@ export function useTaskListState({
       // an alt-tab seconds after the page loads from paying for a second one.
       refreshSchedulerRef.current?.notifyRan()
     }
-  }, [toast, reportFirstLoad])
+  }, [toast, reportFirstLoad, liveTasks, liveLists])
 
   // Read the viewed foreign list by `?listId=` on open and after every
   // reconcile (AWTD-1451). A response for a list no longer selected is dropped.
   useEffect(() => {
     if (!foreignListId) return
     let cancelled = false
+    const read = liveTasks.startRead()
     fetchListTasks(foreignListId, {
       fetchImpl: ((url: string) => apiGet(String(url))) as unknown as typeof fetch,
       useSaved: !hasLoaded(foreignListId),
     })
       .then(fetched => {
         if (cancelled) return
-        setTasks(prev => mergeListTasks(prev, foreignListId, fetched))
+        setTasks(prev => read.replay(mergeListTasks(prev, foreignListId, fetched)))
         setFirstLoad('ready', retryFirstLoad.current, foreignListId)
       })
       .catch(error => {
@@ -342,8 +351,9 @@ export function useTaskListState({
         console.error("[useTaskListState] Error loading list tasks:", error)
         if (!cancelled) setFirstLoad('failed', retryFirstLoad.current, foreignListId)
       })
+      .finally(read.done)
     return () => { cancelled = true }
-  }, [foreignListId, syncGeneration])
+  }, [foreignListId, syncGeneration, liveTasks])
 
   // Update loadDataRef when loadData changes
   useEffect(() => {
@@ -455,13 +465,13 @@ export function useTaskListState({
     }
     const task = taskFromCreatedEvent(event)
     if (!task) return
-    setTasks(prev => {
+    liveTasks.apply(prev => {
       if (prev.some(t => t.id === task.id)) {
         return prev
       }
       return addNewTask(prev, task)
     })
-  }, [])
+  }, [liveTasks])
 
   // Dedup ref for rapid-fire task_updated events
   const lastTaskUpdateRef = useRef<Map<string, { at: number; payload: string }>>(new Map())
@@ -483,18 +493,18 @@ export function useTaskListState({
     if (process.env.NODE_ENV === 'development') {
       console.log('[useTaskListState] SSE: Task updated', event)
     }
-    setTasks(prev => applyUpdateEvent(prev, event))
-  }, [])
+    liveTasks.apply(prev => applyUpdateEvent(prev, event))
+  }, [liveTasks])
 
   const handleTaskDeleted = useCallback((taskId: string) => {
     if (process.env.NODE_ENV === 'development') {
       console.log('[useTaskListState] SSE: Task deleted', taskId)
     }
-    setTasks(prev => prev.filter(task => task.id !== taskId))
+    liveTasks.apply(prev => prev.filter(task => task.id !== taskId))
     if (selectedTaskId === taskId) {
       setSelectedTaskId("")
     }
-  }, [selectedTaskId, setSelectedTaskId])
+  }, [selectedTaskId, setSelectedTaskId, liveTasks])
 
   const handleCommentCreated = useCallback((data: any) => {
     const eventData = data?.data || data
@@ -512,7 +522,7 @@ export function useTaskListState({
     if (process.env.NODE_ENV === 'development') {
       console.log('[useTaskListState] SSE: Comment created on task', taskId, comment)
     }
-    setTasks(prev => prev.map(task => {
+    liveTasks.apply(prev => prev.map(task => {
       if (task.id === taskId) {
         const existingComments = task.comments || []
         const commentExists = existingComments.some(c => c.id === comment.id)
@@ -525,7 +535,7 @@ export function useTaskListState({
       }
       return task
     }))
-  }, [])
+  }, [liveTasks])
 
   // SSE subscriptions for real-time updates
   useTaskSSEEvents({
@@ -545,7 +555,7 @@ export function useTaskListState({
         if (process.env.NODE_ENV === 'development') {
           console.log('[useTaskListState] SSE: List created', event.data)
         }
-        setLists(prev => {
+        liveLists.apply(prev => {
           if (prev.some(list => list.id === event.data.id)) {
             return prev
           }
@@ -557,7 +567,7 @@ export function useTaskListState({
         if (process.env.NODE_ENV === 'development') {
           console.log('[useTaskListState] SSE: List updated', event.data)
         }
-        setLists(prev => prev.map(list => {
+        liveLists.apply(prev => prev.map(list => {
           if (list.id !== event.data.id) return list
           // Preserve per-user favorite state — SSE broadcasts shared list
           // properties only; isFavorite/favoriteOrder are per-user
@@ -570,7 +580,7 @@ export function useTaskListState({
         if (process.env.NODE_ENV === 'development') {
           console.log('[useTaskListState] SSE: List deleted', event.data)
         }
-        setLists(prev => prev.filter(list => list.id !== event.data.id))
+        liveLists.apply(prev => prev.filter(list => list.id !== event.data.id))
         if (selectedListIdRef.current === event.data.id) {
           setSelectedListIdRef.current("my-tasks")
         }
@@ -643,7 +653,7 @@ export function useTaskListState({
         // v1, which sent no listName, told them so about "undefined".
         // (Epic 9dedd8aa.)
         if (affectedMemberId(event.data) === currentUserId) {
-          setLists(prev => prev.filter(list => list.id !== event.data.listId))
+          liveLists.apply(prev => prev.filter(list => list.id !== event.data.listId))
 
           if (selectedListIdRef.current === event.data.listId) {
             setSelectedListIdRef.current("my-tasks")
@@ -658,7 +668,7 @@ export function useTaskListState({
         }
         break
     }
-  }, [currentUserId])
+  }, [currentUserId, liveLists])
 
   // Additional SSE subscriptions for list events
   useSSESubscription(LIST_EVENT_TYPES, handleListEvents, {
