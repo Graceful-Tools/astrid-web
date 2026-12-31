@@ -37,6 +37,8 @@ interface ListMembershipProps {
   canEditSettings: boolean
   onUpdate: (list: TaskList) => void
   onLeave?: (list: TaskList, isOwnerLeaving?: boolean) => void
+  /** The reader left the project this list is in (ADEV-1582). */
+  onLeftProject?: () => void
 }
 
 export function ListMembership({
@@ -44,7 +46,8 @@ export function ListMembership({
   currentUser,
   canEditSettings,
   onUpdate,
-  onLeave
+  onLeave,
+  onLeftProject
 }: ListMembershipProps) {
 
   const { t } = useTranslations()
@@ -57,6 +60,8 @@ export function ListMembership({
   // them back — so it asks first, naming the list (AWTD-1594). Both the
   // panel's Leave List button and the roster row's Leave come through here.
   const [confirmingLeave, setConfirmingLeave] = useState(false)
+  // A list in a project says itself what leaving means, under its roster (ADEV-1582).
+  const [projectRoster, setProjectRoster] = useState(false)
   const requestLeave = onLeave ? () => setConfirmingLeave(true) : undefined
 
   // Whoever can edit the list's tasks brings their own agents (ADEV-1381). They have their own
@@ -237,6 +242,9 @@ export function ListMembership({
           currentUser={currentUser}
           onUpdate={onUpdate}
           onLeave={requestLeave}
+          onLeftProject={onLeftProject}
+          onProjectRoster={setProjectRoster}
+          canEditSettings={canEditSettings}
         />
       </div>
 
@@ -422,7 +430,7 @@ export function ListMembership({
       )}
 
       {/* Leave List Button - for non-owners */}
-      {!canEditSettings && onLeave && (
+      {!canEditSettings && onLeave && !projectRoster && (
         <div className="border-t theme-border pt-4">
           <Button
             variant="destructive"

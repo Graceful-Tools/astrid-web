@@ -136,6 +136,10 @@ export function ListSettingsPopover({
                         onOpenChange(false)
                       }
                     }}
+                    onLeftProject={() => {
+                      onOpenChange(false)
+                      onStatusesChanged?.()
+                    }}
                   />
                 </TabsContent>
 

@@ -50,7 +50,7 @@ const BUDGETS: Record<string, number> = {
   // hooks/task-manager/create-task-options.ts, so the next field is added once.
   // 1543 → 1539: opening a linked task moved to hooks/task-manager/useOpenLinkedTask.ts (ADEV-1322).
   // 1539 → 1537: the public tasks nothing read are no longer fetched or passed on (ADEV-1337).
-  'hooks/useTaskManagerController.ts': 1527,
+  'hooks/useTaskManagerController.ts': 1524,
   // 1585 → 1591: AWTD-877 made someone else's task open the options sheet on
   // every surface, and this panel is one of the three that owns a sheet. Six
   // lines — the predicate, the import, and two props — with the rule itself in

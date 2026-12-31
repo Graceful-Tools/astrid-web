@@ -1,6 +1,6 @@
 # Spec: project membership
 
-Status: **decided; steps 1 and 3 built, behind the flag** (ADEV-1578, 2026-12-30; ADEV-1581, 2026-12-31). The order of work and its tasks are at the end.
+Status: **decided; steps 1 to 4 built, behind the flag** (ADEV-1578, 2026-12-30; ADEV-1581 and ADEV-1582, 2026-12-31). The order of work and its tasks are at the end.
 
 > Jon, 2026-12-30: *"project admins / owners / members are inherited by a list. But you [can] still add
 > additional members to a list that don't have access to the rest of the project"*, then *"Let's spec
@@ -207,6 +207,14 @@ in **List settings → Membership**. No new tab and no project screen.
 - **New list in a project:** stop copying the project's people into "Shared with"
   (`hooks/use-add-list-in-project.ts`). They are on it already, and a copied seat would survive their
   removal from the project.
+
+On the web (ADEV-1582) the tab is `components/list-admin/ProjectRoster.tsx`, and every place that moves
+a list or deletes a project asks through `components/projects/AccessChangeConfirm.tsx` or
+`MoveIntoProject.tsx`. A move that changes nobody's access is not asked about. A project member made
+admin of one list is a tick, "Admin on this list", in their row's menu. A list somebody stays on and
+the remover may not take them off is named on its own line, not under *Remove from those too*. The
+browser half of the matrix is `e2e/surface-project-people.spec.ts`; accepting an invitation (I1 to I4,
+I6) is covered on the server only.
 
 ## Core
 

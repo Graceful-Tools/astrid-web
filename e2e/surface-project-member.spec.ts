@@ -3,26 +3,15 @@
  * phone (ADEV-1503). The server lets them change its tasks, so the app must offer it.
  */
 import { test, expect } from '@playwright/test'
-import { createScriptPrisma } from '../scripts/lib/script-prisma'
 import { OUTSIDER_EMAIL, detail, listTasks, row, seat, seedTask } from './utils/v1-seed'
 import { gotoWithRetry } from './utils/test-helpers'
+import { joinProject } from './utils/join-project'
 import { boardColumn, seed, showView } from './utils/surface-fixtures'
-
-/** No v1 route gives anyone a seat in a project, so this one is written to the test database. */
-async function joinProject(projectId: string, email: string) {
-  const prisma = createScriptPrisma({ url: process.env.TEST_DATABASE_URL })
-  try {
-    const { id: userId } = await prisma.user.findUniqueOrThrow({ where: { email } })
-    await prisma.projectMember.create({ data: { projectId, userId, role: 'member' } })
-  } finally {
-    await prisma.$disconnect()
-  }
-}
 
 test('a project member with no seat on the list edits a task, and drags two selected cards (ADEV-1503)', async ({ request, browser }, testInfo) => {
   const s = await seed(request, 'list-board')
   const second = await seedTask(request, [s.listId], `Second pick ${Date.now()}`)
-  await joinProject(s.projectId!, OUTSIDER_EMAIL)
+  await joinProject(request, s.projectId!, OUTSIDER_EMAIL)
   const context = await seat(browser, 'outsider.json')
   try {
     const page = await context.newPage()

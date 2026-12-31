@@ -562,6 +562,10 @@ the higher of that and their own seat. `members` is what it was, so somebody wit
 show them once. Sent only when the caller has the `project_members` flag; `[]` for a list in no
 project and for a stranger on a public list.
 
+Beside a `projectMembers` with people in it comes **`project`**: `{ id, name, kind }`, `kind` being
+`ordinary`, `goalsOnly` or `githubBacked` (ADEV-1582). It names the group and is what core's
+`listRoster` asks for; somebody on this one list cannot read the project itself.
+
 `email` is **left out** (no key) when the caller is not in the project and that person has no seat of
 their own. Somebody with a seat shows theirs, as in `members`.
 

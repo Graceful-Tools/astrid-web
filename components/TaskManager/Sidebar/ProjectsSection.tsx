@@ -28,7 +28,8 @@ import { sidebarProjects } from "@/lib/sidebar-projects"
 import type { TaskList } from "@/types/task"
 import { ListItem } from "./ListItem"
 import { ListProjectMenu } from "./ListProjectMenu"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
+import { useMoveIntoProject } from "@/components/projects/MoveIntoProject"
 import { SIDEBAR_GROUP, SIDEBAR_SECTION_HEADER } from "./SidebarIconColumn"
 import { SidebarContextMenu } from "./SidebarContextMenu"
 
@@ -113,6 +114,7 @@ function ProjectSection({
   const [deleteBusy, setDeleteBusy] = React.useState(false)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
   const [dropActive, setDropActive] = React.useState(false)
+  const entering = useMoveIntoProject(({ list }) => void onMoveListToProject?.(list.id, project.id))
 
   const mayDelete = Boolean(currentUserId) && mayDeleteProject(currentUserId ?? "", project)
   const isSelected = selectedProjectId === project.id
@@ -148,7 +150,7 @@ function ProjectSection({
     const dropped = lists.find(list => list.id === listId)
     if (!dropped || !onMoveListToProject) return
     if (listProjectMoves(currentUserId ?? "", dropped, projects).destinations.includes(project.id)) {
-      void onMoveListToProject(listId, project.id)
+      entering.ask({ list: dropped, project: { id: project.id, name } })
     }
   }
 
@@ -245,8 +247,10 @@ function ProjectSection({
           ))}
         </div>
       )}
+      {entering.confirm}
       {mayDelete && (
-        <ConfirmDialog
+        <AccessChangeConfirm
+          question={{ kind: "delete", projectId: project.id }}
           open={deleting}
           title={t("projectMode.deleteProjectConfirm", { name })}
           detail={t("projectMode.deleteProjectDetail")}

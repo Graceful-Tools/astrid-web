@@ -11,7 +11,7 @@ import React from "react"
 import { useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ProjectListsSection } from "@/components/projects/ProjectListsSection"
 import { apiCall, apiPatch, refusalReason } from "@/lib/api"
@@ -166,7 +166,8 @@ export function ProjectGroupDialog({
             </div>
           </DialogFooter>
         </form>
-        <ConfirmDialog
+        <AccessChangeConfirm
+          question={{ kind: "delete", projectId }}
           open={confirmingDelete}
           title={t("projectMode.deleteProjectConfirm", { name: projectName })}
           detail={t("projectMode.deleteProjectDetail")}

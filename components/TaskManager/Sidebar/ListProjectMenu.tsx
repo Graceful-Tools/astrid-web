@@ -20,7 +20,8 @@ import { listProjectMoves } from "@/lib/list-project-moves"
 import { sidebarProjectName } from "@/lib/sidebar-projects"
 import { PROJECT_BOARD_LIST_DRAG_TYPE } from "@/lib/project-board-list-drag"
 import type { TaskList } from "@/types/task"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
+import { useMoveIntoProject } from "@/components/projects/MoveIntoProject"
 import { SidebarContextMenu } from "./SidebarContextMenu"
 
 interface ListProjectMenuProps {
@@ -35,6 +36,7 @@ export function ListProjectMenu({ list, currentUserId, onMoveListToProject, chil
   const enabled = useProjectMode()
   const projects = useLoadedProjects()
   const [leaving, setLeaving] = React.useState(false)
+  const entering = useMoveIntoProject(({ project }) => void onMoveListToProject?.(list.id, project.id))
 
   const moves = React.useMemo(
     () => listProjectMoves(currentUserId ?? "", list, projects),
@@ -54,7 +56,7 @@ export function ListProjectMenu({ list, currentUserId, onMoveListToProject, chil
           <DropdownMenuSubTrigger>{t("projectMode.moveToProject")}</DropdownMenuSubTrigger>
           <DropdownMenuSubContent>
             {moves.destinations.map(projectId => (
-              <DropdownMenuItem key={projectId} onSelect={() => void onMoveListToProject(list.id, projectId)}>
+              <DropdownMenuItem key={projectId} onSelect={() => entering.ask({ list, project: { id: projectId, name: sidebarProjectName(byId.get(projectId) ?? {}) } })}>
                 {sidebarProjectName(byId.get(projectId) ?? {})}
               </DropdownMenuItem>
             ))}
@@ -80,8 +82,10 @@ export function ListProjectMenu({ list, currentUserId, onMoveListToProject, chil
       >
         {children}
       </SidebarContextMenu>
+      {entering.confirm}
       {moves.canLeave && (
-        <ConfirmDialog
+        <AccessChangeConfirm
+          question={{ kind: "move", list, toProjectId: null }}
           open={leaving}
           title={t("projectMode.projectLeaveConfirm", { list: list.name, project: current ? sidebarProjectName(current) : "" })}
           detail={t("projectMode.projectLeaveDetail")}

@@ -395,19 +395,9 @@
         "chat.computer.offline"
       ]
     },
-    "chat.computer.own_note": {
-      "web": [
-        "chat.computer.ownNote"
-      ]
-    },
     "chat.computer.server_note": {
       "web": [
         "chat.computer.serverNote"
-      ]
-    },
-    "chat.computer.step_install": {
-      "web": [
-        "chat.computer.stepInstall"
       ]
     },
     "chat.computer.step_run": {

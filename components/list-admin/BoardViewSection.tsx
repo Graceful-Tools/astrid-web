@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { Button } from "@/components/ui/button"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
+import { useMoveIntoProject } from "@/components/projects/MoveIntoProject"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import {
@@ -198,6 +199,9 @@ export function BoardViewSection({
     }
   }, [isMoving, list, onUpdate, t])
 
+  // A project's people get the list, so entering one names them first (ADEV-1582).
+  const entering = useMoveIntoProject(({ project }) => void handleMoveToProject(project.id))
+
   // Leaving can hide tasks sitting in the project's own columns, so None asks first and New
   // Project… reuses the create flow (ADEV-62; iOS ListProjectControl.action).
   const handlePickProject = (value: string) => {
@@ -206,7 +210,8 @@ export function BoardViewSection({
     } else if (value === "" && list.projectId) {
       setShowLeaveConfirmation(true)
     } else {
-      void handleMoveToProject(value)
+      const project = destinationProjects.find(candidate => candidate.id === value)
+      if (project) entering.ask({ list, project: { id: value, name: projectName(project) } })
     }
   }
 
@@ -425,7 +430,10 @@ export function BoardViewSection({
         />
       )}
 
-      <ConfirmDialog
+      {entering.confirm}
+
+      <AccessChangeConfirm
+        question={{ kind: "move", list, toProjectId: null }}
         open={showLeaveConfirmation}
         detail={t("projectMode.projectLeaveConfirm", { list: list.name, project: currentProject ? projectName(currentProject) : "" })}
         confirmLabel={t("actions.confirm")}
@@ -437,7 +445,8 @@ export function BoardViewSection({
         }}
       />
 
-      <ConfirmDialog
+      <AccessChangeConfirm
+        question={{ kind: "delete", projectId: list.projectId ?? "" }}
         open={showDisableBoardConfirmation}
         title={t("projectMode.disableBoardTitle")}
         detail={t("projectMode.disableBoardBody")}
