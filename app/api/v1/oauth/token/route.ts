@@ -7,6 +7,7 @@
  * - client_credentials
  * - authorization_code
  * - refresh_token
+ * - device_code
  */
 
 import { type NextRequest, NextResponse } from 'next/server'
@@ -23,56 +24,22 @@ import {
 } from '@/lib/oauth/oauth-token-manager'
 import { parseScopeString } from '@/lib/oauth/oauth-scopes'
 import { reconcileClientScopes } from '@/lib/oauth/scope-reconcile'
-import { oauthTokenRateLimiter, createRateLimitHeaders } from '@/lib/rate-limiter'
+import { redeemDeviceCode, type DevicePollError } from '@/lib/oauth/device-authorization'
+import { DEVICE_CODE_GRANT } from '@/lib/oauth/device-grant'
+import { oauthError, parseOAuthBody } from '@/lib/oauth/oauth-http'
+import { devicePollRateLimiter, oauthTokenRateLimiter, createRateLimitHeaders } from '@/lib/rate-limiter'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('v1.oauth.token')
 
 /**
- * Parse form-urlencoded body
- */
-async function parseFormBody(req: NextRequest): Promise<Record<string, string>> {
-  const contentType = req.headers.get('content-type')
-
-  if (contentType?.includes('application/x-www-form-urlencoded')) {
-    const text = await req.text()
-    const params = new URLSearchParams(text)
-    const result: Record<string, string> = {}
-    params.forEach((value, key) => {
-      result[key] = value
-    })
-    return result
-  }
-
-  // Also support JSON for convenience
-  if (contentType?.includes('application/json')) {
-    return await req.json()
-  }
-
-  return {}
-}
-
-/**
- * OAuth error response
- */
-function oauthError(
-  error: string,
-  description?: string,
-  statusCode = 400
-): NextResponse {
-  return NextResponse.json(
-    {
-      error,
-      error_description: description,
-    },
-    { status: statusCode }
-  )
-}
-
-/**
  * POST /api/v1/oauth/token
  */
 export async function POST(req: NextRequest) {
+  // Read first, because a client polling with a short code has its own limit.
+  const params = await parseOAuthBody(req).catch(() => null)
+  if (params?.grant_type === DEVICE_CODE_GRANT) return handleDeviceCodeFlow(req, params)
+
   // Check rate limit to prevent brute force attacks
   // Redis-backed (survives cold starts / spans instances), unlike the
   // per-instance in-memory checkRateLimit.
@@ -96,7 +63,7 @@ export async function POST(req: NextRequest) {
   }
 
   try {
-    const params = await parseFormBody(req)
+    if (!params) return oauthError('invalid_request', 'Request body could not be read')
 
     const grantType = params.grant_type
     if (!grantType) {
@@ -121,6 +88,60 @@ export async function POST(req: NextRequest) {
     return oauthError('unsupported_grant_type', `Grant type '${grantType}' is not supported`)
   } catch (error) {
     log.error({ err: error }, 'OAuth token endpoint error')
+    return oauthError('server_error', 'An internal error occurred', 500)
+  }
+}
+
+const DEVICE_POLL_ERRORS: Record<DevicePollError, string> = {
+  authorization_pending: 'The person has not approved this sign-in yet',
+  slow_down: 'Polling too fast; wait for the interval between requests',
+  access_denied: 'The person refused this sign-in',
+  expired_token: 'The code has expired; start again',
+  invalid_grant: 'Invalid or already used device code',
+}
+
+/**
+ * Device Code Flow (RFC 8628, ADEV-1618)
+ * Used by: MCP clients whose browser is on another device
+ */
+async function handleDeviceCodeFlow(
+  req: NextRequest,
+  params: Record<string, string>,
+): Promise<NextResponse> {
+  const pollError = (error: DevicePollError) => oauthError(error, DEVICE_POLL_ERRORS[error])
+  try {
+    // Answered as slow_down, the one refusal a polling client knows to wait out.
+    const limit = await devicePollRateLimiter.checkRateLimitAsync(req)
+    if (!limit.allowed) return pollError('slow_down')
+
+    const { device_code, client_id, client_secret } = params
+    if (!device_code || !client_id) {
+      return oauthError('invalid_request', 'Missing required parameters')
+    }
+
+    const client = await validateOAuthClient(client_id, client_secret)
+    if (!client) {
+      return oauthError('invalid_client', 'Invalid client credentials', 401)
+    }
+    if (!supportsGrantType(client.grantTypes, DEVICE_CODE_GRANT)) {
+      return oauthError('unauthorized_client', 'Client not authorized for the device_code grant')
+    }
+
+    const result = await redeemDeviceCode(device_code, client.id)
+    if (!result.ok) return pollError(result.error)
+
+    return NextResponse.json(
+      {
+        access_token: result.tokens.accessToken,
+        refresh_token: result.tokens.refreshToken,
+        token_type: result.tokens.tokenType,
+        expires_in: result.tokens.expiresIn,
+        scope: result.tokens.scope,
+      },
+      { headers: { 'Cache-Control': 'no-store' } },
+    )
+  } catch (error) {
+    log.error({ err: error }, 'OAuth device code error')
     return oauthError('server_error', 'An internal error occurred', 500)
   }
 }

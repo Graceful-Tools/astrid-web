@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "For your own scripts and apps."
+      },
+      "deviceSignIn": {
+        "title": "Sign in with a short code",
+        "description": "For an app on another computer, such as a command line over SSH. Turns itself off after one hour.",
+        "onUntil": "On until {time}. Apps you sign in stay connected after that.",
+        "error": "Could not change this setting"
       }
     },
     "openInNewTab": "Open in new tab",
@@ -2762,6 +2768,22 @@
     "approve": "Approve Access",
     "approveAs": "Approve Access as {agent}",
     "tokenNote": "Tokens expire after 1 hour. Refresh tokens remain valid for 30 days or until revoked from Settings → Connections."
+  },
+  "oauthDevicePage": {
+    "title": "Sign in with a code",
+    "intro": "Enter the code shown by the app you are connecting to {appName}.",
+    "codeLabel": "Code",
+    "continue": "Continue",
+    "warning": "Continue only if you started this yourself, just now. If someone sent you this code, stop: approving it gives them access to your account.",
+    "invalidCode": "That code is not valid or has expired. Check it, or start again in the app.",
+    "tooManyAttempts": "Too many attempts. Wait 15 minutes, then try again.",
+    "offTitle": "Sign-in with a code is off",
+    "offBody": "It is turned off for this account, so nothing can be approved here. Turn it on in Agents & Connections, then come back to this page.",
+    "offLink": "Open Agents & Connections",
+    "approvedTitle": "Approved",
+    "approvedBody": "Return to {client}. It finishes signing in within a few seconds.",
+    "deniedTitle": "Refused",
+    "deniedBody": "{client} was not given access to your account."
   },
   "invitePage": {
     "errorTitle": "Invitation Error",

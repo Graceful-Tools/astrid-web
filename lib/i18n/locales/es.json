@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "Para tus propios scripts y apps."
+      },
+      "deviceSignIn": {
+        "title": "Iniciar sesión con un código corto",
+        "description": "Para una app en otro ordenador, como una línea de comandos por SSH. Se desactiva sola después de una hora.",
+        "onUntil": "Activado hasta las {time}. Las apps en las que inicies sesión seguirán conectadas después.",
+        "error": "No se pudo cambiar este ajuste"
       }
     },
     "openInNewTab": "Abrir en una pestaña nueva",
@@ -2762,6 +2768,22 @@
     "approve": "Aprobar acceso",
     "approveAs": "Aprobar acceso como {agent}",
     "tokenNote": "Los tokens expiran después de 1 hora. Los tokens de actualización siguen siendo válidos durante 30 días o hasta que se revoquen en Configuración → Conexiones."
+  },
+  "oauthDevicePage": {
+    "title": "Iniciar sesión con un código",
+    "intro": "Introduce el código que muestra la app que estás conectando a {appName}.",
+    "codeLabel": "Código",
+    "continue": "Continuar",
+    "warning": "Continúa solo si lo has iniciado tú, ahora mismo. Si alguien te ha enviado este código, detente: al aprobarlo le das acceso a tu cuenta.",
+    "invalidCode": "Ese código no es válido o ha caducado. Compruébalo o vuelve a empezar en la app.",
+    "tooManyAttempts": "Demasiados intentos. Espera 15 minutos y vuelve a intentarlo.",
+    "offTitle": "El inicio de sesión con código está desactivado",
+    "offBody": "Está desactivado en esta cuenta, así que aquí no se puede aprobar nada. Actívalo en Agentes y conexiones y vuelve a esta página.",
+    "offLink": "Abrir Agentes y conexiones",
+    "approvedTitle": "Aprobado",
+    "approvedBody": "Vuelve a {client}. Terminará de iniciar sesión en unos segundos.",
+    "deniedTitle": "Rechazado",
+    "deniedBody": "{client} no ha obtenido acceso a tu cuenta."
   },
   "invitePage": {
     "errorTitle": "Error de invitación",

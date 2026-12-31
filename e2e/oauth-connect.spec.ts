@@ -123,4 +123,58 @@ test.describe('Connecting an OAuth client (ADEV-666)', () => {
     expect(redirected.searchParams.get('state')).toBe(state)
     expect(redirected.searchParams.get('code')).toBeNull()
   })
+
+  // The browser is on another device, so the app shows a code to type (ADEV-1618).
+  // One test, because the switch belongs to the account every signed-in spec shares.
+  test('a short code: off until switched on, then approve and refuse', async ({ page, request }) => {
+    const DEVICE_GRANT = 'urn:ietf:params:oauth:grant-type:device_code'
+    const registration = await request.post('/api/v1/oauth/register', {
+      data: { client_name: `Short code e2e ${Date.now()}`, grant_types: [DEVICE_GRANT, 'refresh_token'], response_types: [], scope: SCOPE },
+    })
+    expect(registration.status(), await registration.text()).toBe(201)
+    const app = (await registration.json()) as { client_id: string; client_name: string }
+    const ask = async () => {
+      const response = await request.post('/api/v1/oauth/device', { form: { client_id: app.client_id, scope: SCOPE } })
+      expect(response.status(), await response.text()).toBe(200)
+      return (await response.json()) as { device_code: string; user_code: string }
+    }
+    const poll = async (code: string) =>
+      (await request.post('/api/v1/oauth/token', {
+        form: { grant_type: DEVICE_GRANT, device_code: code, client_id: app.client_id },
+      })).json()
+    const enter = async (code: string) => {
+      await gotoWithRetry(page, '/oauth/device')
+      await page.getByLabel('Code', { exact: true }).fill(code)
+      await page.getByRole('button', { name: 'Continue', exact: true }).click()
+      await expect(page.getByText(app.client_name, { exact: true })).toBeVisible()
+    }
+    const setting = page.getByRole('switch', { name: 'Sign in with a short code' })
+
+    await request.put('/api/v1/users/me/device-sign-in', { data: { enabled: false } })
+    await gotoWithRetry(page, '/oauth/device')
+    await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0)
+    await page.getByRole('link', { name: 'Open Agents & Connections' }).click()
+    await expect(setting).toBeEnabled()
+    // The link lands on the switch, below however many connections the account has.
+    await expect(setting).toBeInViewport()
+    await setting.click()
+    await expect(setting).toBeChecked()
+
+    const approved = await ask()
+    await enter(approved.user_code)
+    await page.getByRole('button', { name: 'Approve Access', exact: true }).click()
+    await expect(page.getByText('Approved', { exact: true })).toBeVisible()
+    expect(await poll(approved.device_code)).toMatchObject({ access_token: expect.any(String), scope: SCOPE })
+
+    const refused = await ask()
+    await enter(refused.user_code)
+    await page.getByRole('button', { name: 'Deny', exact: true }).click()
+    await expect(page.getByText('Refused', { exact: true })).toBeVisible()
+    expect(await poll(refused.device_code)).toMatchObject({ error: 'access_denied' })
+
+    await gotoWithRetry(page, '/settings/agents-connections')
+    await expect(setting).toBeChecked()
+    await setting.click()
+    await expect(setting).not.toBeChecked()
+  })
 })

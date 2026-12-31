@@ -98,11 +98,12 @@ logs. Application history tables have code-defined windows, but pruning is dry-r
 `HISTORY_RETENTION_PRUNE=delete` is explicitly set (`lib/history-retention.ts`,
 `lib/history-retention-service.ts`).
 
-Login records (`OAuthToken`, `OAuthAuthorizationCode`) are deleted by the same nightly job
+Login records (`OAuthToken`, `OAuthAuthorizationCode`, `OAuthDeviceCode`) are deleted by the same nightly job
 only when `OAUTH_TOKEN_PRUNE=delete` is set; otherwise they are only counted. A token row
 goes 7 days after nothing in it can be used again, so a refresh token that still works is
 kept. Each person and app's oldest refresh-token row is always kept, because it dates the
-connection in Settings. An authorization code goes 1 day after it expires or is used
+connection in Settings. An authorization code goes 1 day after it expires or is used,
+and a short-code sign-in 1 day after it expires
 (`lib/oauth/login-record-retention.ts`).
 
 `WebhookDeliveryLog` records delivery identifiers, target URL, status, response details, and error text; its Prisma model does not itself
