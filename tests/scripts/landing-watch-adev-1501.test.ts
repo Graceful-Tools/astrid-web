@@ -10,6 +10,7 @@ import {
   landableSince,
   landingChatMessage,
   landingDescription,
+  lastLanding,
   openLandingTask,
   overduePrs,
   planLanding,
@@ -95,7 +96,7 @@ describe('ADEV-1501: a finished PR that does not land', () => {
   })
 
   it('is overdue only after more than an hour', () => {
-    expect(overduePrs([pr(1, '15:59:59'), pr(2, '16:00:00'), pr(3, '16:30:00')], NOW).map(p => p.number)).toEqual([1])
+    expect(overduePrs([pr(1, '15:59:59'), pr(2, '16:00:00'), pr(3, '16:30:00')], NOW, null).map(p => p.number)).toEqual([1])
   })
 })
 
@@ -115,8 +116,8 @@ describe('ADEV-1616: a PR that needed approval waits from the approval', () => {
     const landable = since(mergeApprovedAt(asked(card('12:34:38'), says('13:12:19', '1 — Land it'))))
     expect(landable.toISOString()).toBe('2026-12-31T13:12:19.000Z')
     const waiting = [{ ...pr(1742, '00:00:00'), landableSince: landable }]
-    expect(overduePrs(waiting, new Date(at('14:01:04')))).toEqual([])
-    expect(overduePrs(waiting, new Date(at('14:12:20')))).toEqual(waiting)
+    expect(overduePrs(waiting, new Date(at('14:01:04')), null)).toEqual([])
+    expect(overduePrs(waiting, new Date(at('14:12:20')), null)).toEqual(waiting)
   })
 
   it('ADEV-1616: a second tap does not restart the clock', () => {
@@ -142,6 +143,43 @@ describe('ADEV-1616: a PR that needed approval waits from the approval', () => {
   it('ADEV-1616: an approval before the last check, or none, leaves the clock alone', () => {
     expect(since(Date.parse(at('12:40:00'))).toISOString()).toBe('2026-12-31T12:56:29.000Z')
     expect(since(null).toISOString()).toBe('2026-12-31T12:56:29.000Z')
+  })
+})
+
+describe('ADEV-1622: a PR waiting its turn is not stuck while others land', () => {
+  // #1762 on 2026-12-31: ready at 15:49, it waited while two batches landed (#1760, #1761, #1757, #1763).
+  const at = (time: string) => new Date(`2026-12-31T${time}Z`)
+  const queued = [{ ...pr(1762, '00:00:00'), landableSince: at('15:49:19') }]
+  const merged = (headRefName: string, time: string) => ({ headRefName, mergedAt: at(time).toISOString() })
+  const landings = [
+    merged('agent/claude-code/ADEV-1617-keep-claimed-alarm-open', '16:50:08'),
+    merged('agent/claude-code/ADEV-1613-webhook-addresses', '16:50:01'),
+    merged('agent/claude-code/ADEV-1619-email-change-needs-session', '16:12:51'),
+  ]
+
+  it('ADEV-1622: is not overdue at 17:01, eleven minutes after the last landing', () => {
+    expect(overduePrs(queued, at('17:01:00'), lastLanding(landings))).toEqual([])
+  })
+
+  it('ADEV-1622: is overdue once nothing has landed for more than an hour', () => {
+    expect(overduePrs(queued, at('17:50:08'), lastLanding(landings))).toEqual([])
+    expect(overduePrs(queued, at('17:50:09'), lastLanding(landings))).toEqual(queued)
+  })
+
+  it('ADEV-1622: is overdue after three hours even while others land, so a PR always passed over is reported', () => {
+    expect(overduePrs(queued, at('18:49:19'), at('18:40:00'))).toEqual([])
+    expect(overduePrs(queued, at('18:49:20'), at('18:40:00'))).toEqual(queued)
+  })
+
+  it('ADEV-1622: keeps its full hour when the last landing came before it was ready', () => {
+    expect(overduePrs(queued, at('16:49:19'), at('12:00:00'))).toEqual([])
+    expect(overduePrs(queued, at('16:49:20'), at('12:00:00'))).toEqual(queued)
+  })
+
+  it('ADEV-1622: counts only agent PRs as landings, in whatever order GitHub lists them', () => {
+    const dependabot = merged('dependabot/npm_and_yarn/x', '17:30:00')
+    expect(lastLanding([dependabot, landings[2], landings[0], landings[1]])).toEqual(at('16:50:08'))
+    expect(lastLanding([dependabot])).toBeNull()
   })
 })
 

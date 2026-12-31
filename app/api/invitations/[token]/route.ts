@@ -3,6 +3,7 @@ import { getUnifiedSession } from "@/lib/session-utils"
 import { prisma } from "@/lib/prisma"
 import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
+import { senderMayStillInvite } from '@/lib/invitation-sender'
 import { assertNotOwnSeatViaProject, OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { announceListMemberAdded, assertSavedFilterHoldsNoTasks } from '@/services/list-member.service'
 import { projectPeopleRefusalResponse } from '@/lib/project-member-routes'
@@ -145,6 +146,8 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
 
     // Accept the invitation and perform the appropriate action
     const joinedList = await prisma.$transaction(async (tx) => {
+      if (!(await senderMayStillInvite(tx, invitation))) throw new ProjectPeopleRefusal("INVITATION_NOT_VALID", 410)
+
       // Update invitation status
       await tx.invitation.update({
         where: { id: invitation.id },

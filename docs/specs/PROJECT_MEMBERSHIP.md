@@ -360,6 +360,19 @@ Run for each path in *Today*, with `PM`, `LM` and `X`:
 
 A row that fails before this work starts is its own bug: file it separately.
 
+**Audit, 2026-12-31 (ADEV-1584).** Every row has a test. The server's are in
+`tests/integration/postgres/access-matrix-adev-1584.test.ts` (A, L4, L6, L7, M1, G4),
+`project-members-adev-1581` (B to F, G7), `project-members-everywhere-adev-1580` (G1, G2),
+`moved-task-leaves-old-list-adev-1589` (G3) and `project-addresses-adev-1598` (G5, G6); M8 is core's
+fixture and `tests/components/project-people-adev-1582.test.tsx`. **Two rows fail and are marked
+`it.fails`**, so the suite goes red when they are fixed: G4 (ADEV-1623) and A11 for people on one
+private list (ADEV-1624). "As today" for `LV` in A3 to A5: they can be assigned a task, and cannot
+read or write Messages or comments, nor open attachments.
+
+The security review added two rules, tested in the same file. An invitation to a list or a task lasts
+only as long as its sender's right to give it, as one to a project does. Somebody who has left a list
+gets none of its new tasks as its default assignee.
+
 ### Rules that hold for any input (property tests in core)
 
 1. A project role never lowers anyone's access.
