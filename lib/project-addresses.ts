@@ -37,6 +37,13 @@ type Row = Record<string, unknown>
 const LOOKS_LIKE_ADDRESS = /^[^\s@]+@[^\s@]+$/
 const ADDRESS_IN_TEXT = /[^\s@<>()[\]"'`*,;:]+@[^\s@<>()[\]"'`*,;:]*[^\s@<>()[\]"'`*,;:.]/g
 const NAME_KEY = /name$/i
+/**
+ * Names of things, not people: `logo@2x.png` and a list called `team@home` only look like addresses
+ * (ADEV-1614). Things are listed rather than people, so a key nobody thought of is still hidden.
+ */
+const THING_NAME_KEY = /^(original|attachment|file|list|project)name$/i
+/** A row under one of these keys is a thing, so its own `name` is too. */
+const THING_ROW_KEYS = new Set(['list', 'lists', 'project', 'projects', 'boardStates', 'attachments', 'secureFiles'])
 const UNNAMED = 'Someone'
 
 function isRow(value: unknown): value is Row {
@@ -58,10 +65,11 @@ function listsNamedBy(row: Row): string[] {
   return ids
 }
 
+const isList = (row: Row): row is Row & { id: string } =>
+  isId(row.id) && ('listMembers' in row || 'defaultAssigneeId' in row || 'privacy' in row)
+
 function contextOf(row: Row, around: Context | null): Context | null {
-  if (isId(row.id) && ('listMembers' in row || 'defaultAssigneeId' in row || 'privacy' in row)) {
-    return { place: { listIds: [row.id] }, around }
-  }
+  if (isList(row)) return { place: { listIds: [row.id] }, around }
   const listIds = listsNamedBy(row)
   // A comment read together with its task.
   if (listIds.length === 0 && isRow(row.task)) listIds.push(...listsNamedBy(row.task))
@@ -82,14 +90,15 @@ const isPerson = (row: Row): boolean => isId(row.id) && !('listId' in row) && !(
 const isSystemComment = (row: Row): boolean => !isId(row.authorId) && !isRow(row.author) && !isId(row.authorName)
 
 /**
- * Visit every address that belongs somewhere,always in the same order. `hides` answers whether to
- * take it out. Whatever is unchanged is returned as it came, never copied.
+ * Visit every address that belongs somewhere, always in the same order. `hides` answers whether to
+ * take it out. Whatever is unchanged is returned as it came, never copied. `under` is the key that
+ * holds `value`.
  */
-function visit(value: unknown, around: Context | null, hides: (found: FoundAddress) => boolean): unknown {
+function visit(value: unknown, around: Context | null, hides: (found: FoundAddress) => boolean, under = ''): unknown {
   if (Array.isArray(value)) {
     let copy: unknown[] | null = null
     value.forEach((item, index) => {
-      const next = visit(item, around, hides)
+      const next = visit(item, around, hides, under)
       if (next !== item) (copy ??= [...value])[index] = next
     })
     return copy ?? value
@@ -98,6 +107,7 @@ function visit(value: unknown, around: Context | null, hides: (found: FoundAddre
 
   const context = contextOf(value, around)
   const person = isPerson(value)
+  const isThing = THING_ROW_KEYS.has(under) || isList(value)
   const isAgent = value.isAIAgent === true
   let copy: Row | null = null
   for (const [key, item] of Object.entries(value)) {
@@ -111,7 +121,8 @@ function visit(value: unknown, around: Context | null, hides: (found: FoundAddre
       }
       const isAddress = key === 'email' && person
       if (isAgent || isBrandAgentEmail(item)) continue
-      if (!isAddress && !(NAME_KEY.test(key) && LOOKS_LIKE_ADDRESS.test(item))) continue
+      const namesPerson = NAME_KEY.test(key) && !THING_NAME_KEY.test(key) && !(isThing && key === 'name')
+      if (!isAddress && !(namesPerson && LOOKS_LIKE_ADDRESS.test(item))) continue
       const personId = person && (isAddress || key === 'name') ? (value.id as string) : null
       if (!item || !hides({ context, email: item, personId })) continue
       copy ??= { ...value }
@@ -119,7 +130,7 @@ function visit(value: unknown, around: Context | null, hides: (found: FoundAddre
       else copy[key] = personId ? null : UNNAMED
       continue
     }
-    const next = visit(item, context, hides)
+    const next = visit(item, context, hides, key)
     if (next !== item) (copy ??= { ...value })[key] = next
   }
   return copy ?? value
