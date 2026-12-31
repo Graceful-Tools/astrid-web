@@ -530,6 +530,14 @@ export function canUserManageMembers(user: UserLike, list: ListLike): boolean {
   return decided("canManageMembers", user, list)
 }
 
+/**
+ * Does this person manage the list only because of their role in its project, with no owner or admin
+ * seat on the list itself (ADEV-1592)? Core's own answer, with the project and without it.
+ */
+export function managesListOnlyThroughProject(user: UserLike, list: ListLike): boolean {
+  return canUserManageList(user, list) && !canUserManageList(user, { ...list, project: null })
+}
+
 export function canUserDeleteList(user: UserLike, list: ListLike): boolean {
   return decided("canDelete", user, list)
 }

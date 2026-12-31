@@ -33,6 +33,7 @@ import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import type { SseEventType } from '@/lib/sse-event-types'
 import { recordDeletion } from '@/lib/deletion-log'
 import { getListMemberIds } from '@/lib/list-member-utils'
+import { assertNotOwnSeatViaProject } from '@/lib/list-own-seat'
 import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
@@ -135,6 +136,8 @@ export const SAVED_FILTER_HOLDS_TASKS_BODY = {
  *
  * The audience is computed AFTER the write so the new member is in it — they
  * are the one person who most needs the event, and v1 computed it before.
+ *
+ * Throws OwnSeatViaProjectError for a seat the actor may not give themselves (ADEV-1592).
  */
 export async function addListMember(args: {
   list: MemberListContext
@@ -144,6 +147,7 @@ export async function addListMember(args: {
 }): Promise<void> {
   const { list, member, role, actor } = args
 
+  await assertNotOwnSeatViaProject({ listId: list.id, actorId: actor.id, memberId: member.id, role })
   await assertSavedFilterHoldsNoTasks(list.id)
 
   await prisma.listMember.create({
@@ -198,6 +202,8 @@ export async function announceListMemberAdded(args: {
  * `list_member_updated`, which is what v1 used to send — so a role change made
  * from iOS never reached an open web client. The admin variant is preserved
  * because the client shows a different toast for a promotion.
+ *
+ * Throws OwnSeatViaProjectError when the actor may not make themselves an admin (ADEV-1592).
  */
 export async function changeListMemberRole(args: {
   list: MemberListContext
@@ -206,6 +212,11 @@ export async function changeListMemberRole(args: {
   actor: MemberActor
 }): Promise<boolean> {
   const { list, member, role, actor } = args
+
+  // Only a promotion: stepping down is always theirs to do.
+  if (role === 'admin') {
+    await assertNotOwnSeatViaProject({ listId: list.id, actorId: actor.id, memberId: member.id, role })
+  }
 
   // updateMany, not update: the count is an authoritative "was there a row",
   // in one round trip and without throwing, which is how callers answer 404.

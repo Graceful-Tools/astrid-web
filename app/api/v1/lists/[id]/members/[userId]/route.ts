@@ -11,6 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { nameAgents } from '@/lib/custom-agents/agent-names'
 import { findPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner, getListMemberIds } from '@/lib/list-member-utils'
+import { OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
 import { getUserRoleInList, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
@@ -87,13 +88,19 @@ export const PUT = withAuth<RouteContext>(
       )
     }
 
-    await changeListMemberRole({
-      list,
-      member: { id: userId },
-      role,
-      actor: { id: auth.userId, name: auth.user?.name, email: auth.user?.email },
-    })
-
+    try {
+      await changeListMemberRole({
+        list,
+        member: { id: userId },
+        role,
+        actor: { id: auth.userId, name: auth.user?.name, email: auth.user?.email },
+      })
+    } catch (error) {
+      if (error instanceof OwnSeatViaProjectError) {
+        return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
+      }
+      throw error
+    }
 
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)

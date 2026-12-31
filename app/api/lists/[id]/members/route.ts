@@ -30,6 +30,7 @@ import {
 import { deleteListWithSideEffects } from "@/services/list-update.service"
 import { leaveList } from '@/lib/list-leave'
 import { transferListOwnership } from '@/lib/list-ownership-transfer'
+import { OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
 
 const log = createLogger('api.lists.members')
 
@@ -351,6 +352,9 @@ export async function POST(
       })
     }
   } catch (error) {
+    if (error instanceof OwnSeatViaProjectError) {
+      return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
+    }
     log.error({ err: error }, "Error adding member:")
     return NextResponse.json({ error: "Failed to add member" }, { status: 500 })
   }
@@ -567,6 +571,9 @@ export async function PATCH(
 
     return NextResponse.json({ message: "Member role updated successfully" })
   } catch (error) {
+    if (error instanceof OwnSeatViaProjectError) {
+      return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
+    }
     log.error({ err: error }, "Error updating member role:")
     return NextResponse.json({ error: "Failed to update member role" }, { status: 500 })
   }
