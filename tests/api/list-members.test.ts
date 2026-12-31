@@ -241,6 +241,7 @@ describe('POST /api/lists/[id]/members', () => {
     mockPrisma.user.findUnique.mockResolvedValue({
       id: 'user-2',
       email: 'existing@example.com',
+      emailVerified: new Date(0),
     })
     
     // No existing member

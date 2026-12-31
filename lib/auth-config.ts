@@ -13,6 +13,7 @@ import { getBaseUrl } from "./base-url"
 import { isAstridSubdomainUrl, sameOrigin } from "./auth-host"
 import { createDefaultListsForUser } from "./default-lists"
 import { createLogger } from '@/lib/logger'
+import { ADDRESS_PROOF_SELECT, isAddressProven } from '@/lib/auth/proven-address'
 import { isGoogleEmailVerified } from '@/lib/auth/google-identity'
 import { linkFederatedIdentity, type FederatedSignIn } from '@/lib/auth/federated-identity-linking'
 import { githubVerifiedPrimaryEmail } from '@/lib/auth/github-verified-email'
@@ -129,6 +130,15 @@ const customAdapter = {
       return
     }
     
+    // NextAuth links any identity to whoever is signed in, whatever its address. On an account that
+    // has not proven its own address that would pass for proof of it (ADEV-1626). Signing in with
+    // the matching address adopts the account before this is reached.
+    const target = await prisma.user.findUnique({ where: { id: account.userId }, select: ADDRESS_PROOF_SELECT })
+    if (!target || !isAddressProven(target)) {
+      log.warn({ provider: account.provider }, "[Auth] Refusing to link a provider to an unverified address")
+      throw new Error("Verify your email address before linking another sign-in")
+    }
+
     // Create new account link — the schema's columns only. A GitHub App with
     // expiring user tokens also returns `expires_in` and
     // `refresh_token_expires_in`; passed through, Prisma rejects the unknown

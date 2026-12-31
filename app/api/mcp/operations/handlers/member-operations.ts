@@ -8,7 +8,8 @@ import {
   changeListMemberRole,
   removeListMember as removeListMemberService,
 } from "@/services/list-member.service"
-import crypto from "crypto"
+import { accountForAddress } from "@/lib/auth/proven-address"
+import { createListInvitation, inviteLimit } from "@/lib/list-invite"
 import { onListWhere } from "@/lib/list-people"
 import { resolveMCPActor } from "./shared"
 import { isCustomAgentEmail } from "@/lib/brand/agent-emails"
@@ -87,7 +88,7 @@ export async function getListMembers(accessToken: string, listId: string, userId
   return { members, ...(projectMembers ? { projectMembers } : {}) }
 }
 
-export async function addListMember(accessToken: string, listId: string, email: string, role: string, userId: string) {
+export async function addListMember(accessToken: string, listId: string, typedEmail: string, role: string, userId: string) {
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
   const list = await loadListForMembers(listId)
@@ -96,6 +97,7 @@ export async function addListMember(accessToken: string, listId: string, email: 
     throw new Error(NOT_ALLOWED)
   }
 
+  const email = typedEmail?.trim().toLowerCase()
   if (!email) {
     throw new Error('Email is required')
   }
@@ -113,10 +115,8 @@ export async function addListMember(accessToken: string, listId: string, email: 
   if (isAdmin && agentVerdict && !agentVerdict.allowed) throw new Error((await agentRefusal(agentVerdict)).error)
   if (!isAdmin && !(agentVerdict?.allowed && memberRole === 'member')) throw new Error(NOT_ALLOWED)
 
-  // Check if user already exists
-  const existingUser = await prisma.user.findUnique({
-    where: { email }
-  })
+  // An account that has not proven the address is theirs is invited like no account (ADEV-1626)
+  const existingUser = await accountForAddress(email, id => hasExplicitListRole({ id }, list as never))
 
   if (existingUser) {
     // Check if user is the list owner
@@ -146,9 +146,9 @@ export async function addListMember(accessToken: string, listId: string, email: 
         id: existingUser.id,
         name: existingUser.name,
         email: existingUser.email,
-        image: (existingUser as { image?: string | null }).image ?? null,
+        image: existingUser.image,
         // Decides whether a saved filter accepts them (task aa4e7eb0).
-        isAIAgent: (existingUser as { isAIAgent?: boolean | null }).isAIAgent ?? false,
+        isAIAgent: existingUser.isAIAgent,
       },
       role: memberRole,
       actor: { id: mcpToken.userId, name: mcpToken.user?.name, email: mcpToken.user?.email },
@@ -159,47 +159,26 @@ export async function addListMember(accessToken: string, listId: string, email: 
       message: "Member added successfully"
     }
   } else {
-    // Check if email belongs to the list owner
-    if (list.owner?.email === email) {
-      throw new Error('Cannot add the list owner as a member (they already have full access)')
-    }
-
-    // Check if invitation already exists
-    const existingInvite = await prisma.listInvite.findFirst({
-      where: {
-        listId,
-        email
-      }
+    // Invitation, not ListInvite: only an Invitation's link can be accepted, and only it is emailed.
+    const pending = await prisma.invitation.updateMany({
+      where: { listId, email, type: 'LIST_SHARING', status: 'PENDING', expiresAt: { gt: new Date() } },
+      data: { role: memberRole }
     })
-
-    if (existingInvite) {
-      // Update existing invitation with new role
-      await prisma.listInvite.update({
-        where: { id: existingInvite.id },
-        data: {
-          role: memberRole,
-          createdBy: mcpToken.userId,
-          updatedAt: new Date()
-        }
-      })
-
+    if (pending.count > 0) {
       return {
         success: true,
         message: "Invitation updated successfully"
       }
     }
 
-    // For new users, create invitation record
-    const token = crypto.randomBytes(32).toString('hex')
-
-    await prisma.listInvite.create({
-      data: {
-        listId,
-        email,
-        token,
-        role: memberRole,
-        createdBy: mcpToken.userId
-      }
+    if (await inviteLimit(mcpToken.userId)) {
+      throw new Error('Too many invitations. Please try again later.')
+    }
+    await createListInvitation({
+      list,
+      inviter: { id: mcpToken.userId, name: mcpToken.user?.name, email: mcpToken.user?.email },
+      email,
+      role: memberRole === 'admin' ? 'admin' : 'member',
     })
 
     return {
@@ -283,6 +262,11 @@ export async function removeListMember(accessToken: string, listId: string, memb
       throw new Error('Email is required to cancel an invitation')
     }
 
+    const cancelled = await prisma.invitation.updateMany({
+      where: { listId, email: email.trim().toLowerCase(), type: 'LIST_SHARING', status: 'PENDING' },
+      data: { status: 'EXPIRED' }
+    })
+    // Rows from before MCP sent real invitations.
     const deleteResult = await prisma.listInvite.deleteMany({
       where: {
         listId,
@@ -290,7 +274,7 @@ export async function removeListMember(accessToken: string, listId: string, memb
       }
     })
 
-    if (deleteResult.count === 0) {
+    if (cancelled.count + deleteResult.count === 0) {
       throw new Error('Invitation not found')
     }
 

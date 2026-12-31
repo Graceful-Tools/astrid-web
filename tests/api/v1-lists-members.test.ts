@@ -221,7 +221,7 @@ describe('POST /api/v1/lists/:id/members', () => {
   it('adds an existing user as a member', async () => {
     ;(mockPrisma.taskList.findUnique as any).mockResolvedValue(ownedList)
     ;(mockPrisma.user.findUnique as any).mockResolvedValue({
-      id: 'newuser-1', name: 'New', email: 'new@example.com', image: null,
+      id: 'newuser-1', name: 'New', email: 'new@example.com', image: null, emailVerified: new Date(0),
     })
     ;(mockPrisma.listMember.create as any).mockResolvedValue({})
 

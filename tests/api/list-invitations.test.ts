@@ -160,6 +160,7 @@ describe('/api/v1/lists/[id]/invite', () => {
         id: 'existing-user-456',
         email: 'existing@example.com',
         name: 'Existing User',
+        emailVerified: new Date(0),
       }
 
       const mockInvitation = {

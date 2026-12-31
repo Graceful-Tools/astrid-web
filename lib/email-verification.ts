@@ -1,4 +1,5 @@
 import { prisma } from "./prisma"
+import { isAddressProven } from "./auth/proven-address"
 import { sendEmailChangeNotice, sendVerificationEmail } from "./email"
 import { completeVerifyEmailTask } from "./system-tasks"
 import { ensureInitialAdmin } from "./admin-auth"
@@ -176,7 +177,7 @@ export async function checkEmailVerificationStatus(userId: string) {
   const hasOAuthAccount = user.accounts && user.accounts.length > 0
 
   // User is verified if they have OAuth accounts OR if they've completed email verification
-  const isVerified = hasOAuthAccount || !!user.emailVerified
+  const isVerified = isAddressProven(user)
 
   const hasPendingVerification = !!(
     user.emailVerificationToken && 

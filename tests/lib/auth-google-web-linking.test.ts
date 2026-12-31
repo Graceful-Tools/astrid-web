@@ -143,6 +143,34 @@ describe('linkAccount never re-homes an identity (AWTD-1088)', () => {
   })
 })
 
+describe('linkAccount only links to an address already proven (ADEV-1626)', () => {
+  const link = () => authConfig.adapter!.linkAccount!({ ...googleAccount, userId: 'user-1' } as any)
+  beforeEach(() => {
+    vi.clearAllMocks()
+    prismaWithAuthTables.account = {
+      create: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue(null),
+      update: vi.fn(),
+    }
+  })
+
+  // Signed in on somebody else's address, their own Google account would have passed for proof of it.
+  it('refuses while the signed-in account has not proven its address', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({ emailVerified: null, accounts: [] })
+    await expect(link()).rejects.toThrow(/verify your email/i)
+    expect(prismaWithAuthTables.account.create).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['our emailed link', { emailVerified: new Date(0), accounts: [] }],
+    ['an earlier sign-in provider', { emailVerified: null, accounts: [{ provider: 'google' }] }],
+  ])('links once the address is proven by %s', async (_how, user) => {
+    mockPrisma.user.findUnique.mockResolvedValue(user)
+    await link()
+    expect(prismaWithAuthTables.account.create).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('a user created by the OAuth flow starts verified (AWTD-1088)', () => {
   beforeEach(() => vi.clearAllMocks())
 

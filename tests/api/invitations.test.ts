@@ -156,7 +156,7 @@ describe('/api/invitations', () => {
         email: 'existing@example.com',
       }
 
-      vi.mocked(prisma.user.findUnique).mockResolvedValue(existingUser as any)
+      vi.mocked(prisma.user.findUnique).mockResolvedValue({ ...existingUser, emailVerified: new Date(0) } as any)
       vi.mocked(prisma.task.findFirst).mockResolvedValue({ id: 'task-123', creatorId: 'test-user-id' } as any) // User has task access
       vi.mocked(prisma.task.update).mockResolvedValue(mockTask as any)
 

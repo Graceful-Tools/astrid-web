@@ -141,7 +141,7 @@ All under Project Mode and the `project_members` feature flag. Errors carry a `c
 | Route | Scope | Does |
 |---|---|---|
 | `GET /api/v1/projects/:id/members` | `projects:read` | `{ members: [{ user, role }], invitations, canManage }`. `invitations` only for those who may manage |
-| `POST /api/v1/projects/:id/members` | `projects:write` | `{ userId \| email, role }`. Adds an account at once; an address without one is sent an invitation |
+| `POST /api/v1/projects/:id/members` | `projects:write` | `{ userId \| email, role }`. Adds an account at once; an address without one, or whose account has not verified it, is sent an invitation |
 | `PATCH /api/v1/projects/:id/members/:userId` | `projects:write` | `{ role }` |
 | `DELETE /api/v1/projects/:id/members/:userId` | `projects:write` | Optional `?alsoFromLists=true`. Returns `stillOnLists` |
 | `POST /api/v1/projects/:id/leave` | `projects:write` | Returns `stillOnLists` |
@@ -165,7 +165,8 @@ All under Project Mode and the `project_members` feature flag. Errors carry a `c
 - Removing, or leaving as, someone who is there only through the project: 409 `MEMBER_VIA_PROJECT`.
 
 **Invitations** reuse `Invitation`, which already has `projectId`, with a new type `PROJECT_SHARING`.
-Accepting one joins the project. The email and the accept page name the project and say it includes
+Accepting one joins the project. It takes the emailed link and being signed in with the invited
+address; it does not mark that address verified, because the inviter may pass the link on. The email and the accept page name the project and say it includes
 every list in it.
 
 **Database:** one added enum value and one nullable column (`TaskList.projectJoinedAt`).
@@ -280,6 +281,7 @@ being lists, `L9` outside the project.
 | B9 | Project Mode or the flag off | Refused; access that already exists is unchanged |
 | B10 | `PA` is demoted while their request to add someone is in flight | Refused: the role is read in the same transaction |
 | B11 | v1 and MCP, every case above | The same answer |
+| B12 | Add the address of an account that has not verified it | Invited, with the same answer as an address with no account; no access until the emailed link is used (ADEV-1626) |
 
 ### C. The roster (C, S, E)
 

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { getUnifiedSession } from "@/lib/session-utils"
 import { prisma } from "@/lib/prisma"
 import crypto from "crypto"
+import { accountForAddress } from "@/lib/auth/proven-address"
 import { isCustomAgentEmail } from "@/lib/brand/agent-emails"
 import { agentMembership, agentRefusal, agentRefusalBody } from "@/lib/custom-agents/personal-agent"
 import { sendListInvitationEmail } from "@/lib/email"
@@ -14,7 +15,7 @@ import {
   changeListMemberRole,
   removeListMember as removeListMemberService,
 } from "@/services/list-member.service"
-import { LIST_PROJECT_PEOPLE, projectPeopleIds } from "@/lib/list-people"
+import { LIST_PEOPLE_SELECT, LIST_PROJECT_PEOPLE, listPeopleIds, projectPeopleIds } from "@/lib/list-people"
 import { RedisCache } from "@/lib/redis"
 import {
   invalidateMemberCaches,
@@ -212,11 +213,12 @@ export async function POST(
     }
 
     const { id: listId } = await context.params
-    const { email, role = 'member' } = await request.json()
+    const { email: typedEmail, role = 'member' } = await request.json()
 
-    if (!email) {
+    if (!typedEmail || typeof typedEmail !== 'string') {
       return NextResponse.json({ error: "Email is required" }, { status: 400 })
     }
+    const email = typedEmail.trim().toLowerCase()
 
     if (!['admin', 'member'].includes(role)) {
       return NextResponse.json({ error: "Invalid role" }, { status: 400 })
@@ -237,16 +239,14 @@ export async function POST(
     // Get list details
     const list = await prisma.taskList.findUnique({
       where: { id: listId },
-      select: { id: true, name: true, isVirtual: true }
+      select: { id: true, name: true, isVirtual: true, ...LIST_PEOPLE_SELECT }
     })
     if (!list) {
       return NextResponse.json({ error: "List not found" }, { status: 404 })
     }
 
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email }
-    })
+    // An account that has not proven the address is theirs is invited like no account (ADEV-1626)
+    const existingUser = await accountForAddress(email, userId => listPeopleIds(list).includes(userId))
 
     if (existingUser) {
       // Check if user is already a member
@@ -278,7 +278,7 @@ export async function POST(
           id: existingUser.id,
           name: existingUser.name,
           email: existingUser.email,
-          image: (existingUser as { image?: string | null }).image ?? null,
+          image: existingUser.image,
           isAIAgent: existingUser.isAIAgent,
         },
         role,
