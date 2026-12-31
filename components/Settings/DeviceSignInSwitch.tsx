@@ -12,8 +12,10 @@ const ROW_ID = 'short-code-sign-in'
  * May this account approve a sign-in with a short code (ADEV-1618)? Off until
  * turned on, and the server turns it off again an hour later, so the row says
  * until when rather than only "on".
+ *
+ * `settled`: the rows above have loaded, so the row will stay where it is.
  */
-export function DeviceSignInSwitch() {
+export function DeviceSignInSwitch({ settled = true }: { settled?: boolean }) {
   const { t, locale } = useTranslations()
   const row = useRef<HTMLDivElement>(null)
   const [until, setUntil] = useState<string | null>(null)
@@ -27,9 +29,13 @@ export function DeviceSignInSwitch() {
         setReady(true)
       })
       .catch(() => {})
-    // The code page links straight here, and this page draws after it loads.
-    if (window.location.hash === `#${ROW_ID}`) row.current?.scrollIntoView?.({ block: 'center' })
   }, [])
+
+  // The code page links straight here. Not before the rows above have loaded:
+  // they would push this one out of view again.
+  useEffect(() => {
+    if (settled && window.location.hash === `#${ROW_ID}`) row.current?.scrollIntoView?.({ block: 'center' })
+  }, [settled])
 
   // Show it off when the hour is up, not on the next visit.
   useEffect(() => {

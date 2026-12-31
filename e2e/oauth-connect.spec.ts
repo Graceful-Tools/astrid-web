@@ -155,6 +155,8 @@ test.describe('Connecting an OAuth client (ADEV-666)', () => {
     await expect(page.getByLabel('Code', { exact: true })).toHaveCount(0)
     await page.getByRole('link', { name: 'Open Agents & Connections' }).click()
     await expect(setting).toBeEnabled()
+    // The link lands on the switch, below however many connections the account has.
+    await expect(setting).toBeInViewport()
     await setting.click()
     await expect(setting).toBeChecked()
 

@@ -62,6 +62,10 @@ describe('/api/v1/users/me/device-sign-in (ADEV-1618)', () => {
   beforeEach(() => {
     mockPrisma.user.update.mockClear()
     mockPrisma.user.update.mockResolvedValue(row({ id: 'user-1' }))
+    Object.assign(mockPrisma, {
+      oAuthDeviceCode: { updateMany: vi.fn(async () => ({ count: 0 })) },
+      $transaction: async (work: (tx: unknown) => unknown) => work(mockPrisma),
+    })
   })
 
   it('reads off for an account that never turned it on', async () => {

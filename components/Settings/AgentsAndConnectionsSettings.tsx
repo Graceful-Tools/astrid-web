@@ -287,7 +287,7 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
           action={addButton('inbound')}
         >
           <ConnectionsListView source={source} include={worksAsUser} />
-          {CAPABILITIES.integrationMcp && <DeviceSignInSwitch />}
+          {CAPABILITIES.integrationMcp && <DeviceSignInSwitch settled={source.connections !== null} />}
           <SomethingElseConnections openRequest={somethingElseRequest} />
         </SectionCard>
 

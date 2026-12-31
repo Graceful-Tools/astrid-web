@@ -230,6 +230,27 @@ describe('ADEV-1618: the account switch', () => {
     expect(await poll(deviceCode)).toMatchObject({ body: { error: 'authorization_pending' } })
   })
 
+  it('switching off calls back an approval the app has not collected', async () => {
+    await device.setDeviceSignIn(me.id, true)
+    const { userCode, deviceCode } = await start()
+    await page({ user_code: userCode, decision: 'approve' })
+    await device.setDeviceSignIn(me.id, false)
+    expect(await poll(deviceCode)).toMatchObject({ body: { error: 'access_denied' } })
+    expect(await prisma.oAuthToken.count({ where: { userId: me.id } })).toBe(0)
+  })
+
+  it('an approval and a switch-off arriving together never leave a usable code', async () => {
+    for (let i = 0; i < 5; i++) {
+      await device.setDeviceSignIn(me.id, true)
+      const { userCode, deviceCode } = await start()
+      await Promise.all([
+        device.decideDeviceSignIn(me.id, userCode, 'approve'),
+        device.setDeviceSignIn(me.id, false),
+      ])
+      expect((await poll(deviceCode)).status).toBe(400)
+    }
+  })
+
   it('turns itself off after an hour', async () => {
     await device.setDeviceSignIn(me.id, true)
     wait(59 * 60)

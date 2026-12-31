@@ -135,6 +135,7 @@ code.** So:
   off after an hour, and only a signed-in browser session can turn it on.
 - The switch is read on the server when a code is looked up and again when it is answered, so skipping the
   page or switching off in between approves nothing. The app only hears `authorization_pending`.
+  Switching off also refuses a sign-in approved but not yet collected; apps that hold tokens stay connected.
 - The page names the app and what it asks for, and no link carries the code.
 - Codes last ten minutes, work once and only for the client that asked. The long one is stored as a SHA-256
   hash, the short one as an HMAC keyed with `NEXTAUTH_SECRET`, because a plain hash of eight letters can be

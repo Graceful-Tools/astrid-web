@@ -98,8 +98,11 @@ export async function startDeviceAuthorization(
 }
 
 /** When the account's switch turns itself off, or null while it is off. */
-export async function getDeviceSignInUntil(userId: string): Promise<Date | null> {
-  const user = await prisma.user.findUnique({
+export async function getDeviceSignInUntil(
+  userId: string,
+  db: Prisma.TransactionClient = prisma,
+): Promise<Date | null> {
+  const user = await db.user.findUnique({
     where: { id: userId },
     select: { deviceSignInUntil: true },
   })
@@ -107,12 +110,26 @@ export async function getDeviceSignInUntil(userId: string): Promise<Date | null>
   return until && until.getTime() > Date.now() ? until : null
 }
 
+/**
+ * Turning it off also refuses a sign-in that was approved but not yet collected:
+ * someone who approves by mistake reaches for this switch. Apps that already
+ * hold tokens stay connected.
+ */
 export async function setDeviceSignIn(userId: string, enabled: boolean): Promise<Date | null> {
   const until = enabled ? new Date(Date.now() + DEVICE_SIGN_IN_WINDOW_MS) : null
-  await prisma.user.update({
-    where: { id: userId },
-    data: { deviceSignInUntil: until },
-    select: { id: true },
+  await prisma.$transaction(async tx => {
+    // First, for its row lock: an approval under way finishes before the codes are refused.
+    await tx.user.update({
+      where: { id: userId },
+      data: { deviceSignInUntil: until },
+      select: { id: true },
+    })
+    if (!enabled) {
+      await tx.oAuthDeviceCode.updateMany({
+        where: { userId, approvedAt: { not: null }, usedAt: null, deniedAt: null },
+        data: { deniedAt: new Date() },
+      })
+    }
   })
   return until
 }
@@ -197,15 +214,21 @@ export async function decideDeviceSignIn(
   // Never approve as the person when they asked to approve as the agent.
   if (decision === 'approve_agent' && !agentMailbox) return { ok: false, reason: 'not_found' }
 
-  const now = new Date()
-  const { count } = await prisma.oAuthDeviceCode.updateMany({
-    // Repeats the pending check, so of two answers only the first counts.
-    where: { id, approvedAt: null, deniedAt: null, expiresAt: { gt: now } },
-    data: decision === 'deny'
-      ? { userId, deniedAt: now }
-      : { userId, approvedAt: now, agentMailbox: decision === 'approve_agent' ? agentMailbox : null },
+  return prisma.$transaction(async tx => {
+    // Locked, so the switch cannot be turned off between this read and the answer.
+    await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${userId} FOR UPDATE`
+    if (!(await getDeviceSignInUntil(userId, tx))) return { ok: false, reason: 'switched_off' }
+
+    const now = new Date()
+    const { count } = await tx.oAuthDeviceCode.updateMany({
+      // Repeats the pending check, so of two answers only the first counts.
+      where: { id, approvedAt: null, deniedAt: null, expiresAt: { gt: now } },
+      data: decision === 'deny'
+        ? { userId, deniedAt: now }
+        : { userId, approvedAt: now, agentMailbox: decision === 'approve_agent' ? agentMailbox : null },
+    })
+    return count === 1 ? { ok: true, clientName: client.name } : { ok: false, reason: 'not_found' }
   })
-  return count === 1 ? { ok: true, clientName: client.name } : { ok: false, reason: 'not_found' }
 }
 
 export type DevicePollError =
@@ -254,9 +277,10 @@ export async function redeemDeviceCode(
   // Before the code is spent, so a failed lookup leaves it usable (AWTD-1521).
   const scopes = await scopesForReissue(clientId, row.scopes, 'device_code')
 
-  // Conditional, so two polls arriving together cannot both be given tokens.
+  // Conditional, so two polls arriving together cannot both be given tokens, and
+  // a sign-in called off since it was read above gets none.
   const spent = await prisma.oAuthDeviceCode.updateMany({
-    where: { id: row.id, usedAt: null },
+    where: { id: row.id, usedAt: null, deniedAt: null },
     data: { usedAt: now },
   })
   if (spent.count !== 1) return { ok: false, error: 'invalid_grant' }
