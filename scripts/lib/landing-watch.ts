@@ -70,10 +70,17 @@ export async function confirmedFailure(
 /** An agent PR the ship bot could land right now: green, mergeable, handed off, held by nobody. */
 export type LandablePr = { number: number; url: string; identifier: string | null; landableSince: Date }
 
-/** When a PR became landable: its handoff or its last check, whichever came later. */
-export function landableSince(handoffAt: number, checksCompletedAt: ReadonlyArray<string | null | undefined>): Date {
+/**
+ * When a PR became landable: its handoff, its last check or the owner's approval, whichever came
+ * last. A PR held for approval cannot land before it (ADEV-1616).
+ */
+export function landableSince(
+  handoffAt: number,
+  checksCompletedAt: ReadonlyArray<string | null | undefined>,
+  approvedAt: number | null,
+): Date {
   const times = checksCompletedAt.map(value => Date.parse(value ?? '')).filter(Number.isFinite)
-  return new Date(Math.max(handoffAt, ...times))
+  return new Date(Math.max(handoffAt, approvedAt ?? 0, ...times))
 }
 
 export const overduePrs = (prs: readonly LandablePr[], now: Date) =>

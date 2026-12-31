@@ -61,8 +61,15 @@ const isOptionOneReply = (content: string) => {
  *   An agent's comment never counts, whatever it says, and neither does anyone who is not an owner.
  */
 export function personApprovedMerge(input: MergeCardInput): boolean {
-  const newest = newestMergeCardForHead(input)
-  return newest !== null && ownerTappedAfter(input.task, input.comments, newest)
+  return mergeApprovedAt(input) !== null
+}
+
+/** ADEV-1616: when that approval came (ms): the owner's first option 1 after the card. Null when not approved. */
+export function mergeApprovedAt(input: MergeCardInput): number | null {
+  const card = newestMergeCardForHead(input)
+  if (!card) return null
+  const taps = input.comments.filter(comment => isTapAfter(input.task, comment, card)).map(commentTime)
+  return taps.length ? Math.min(...taps) : null
 }
 
 /**
@@ -144,8 +151,11 @@ const isOwnerTap = (task: CloudHandoffTask, comment: CloudHandoffComment) =>
   comment.author != null && comment.author.isAIAgent !== true &&
   isOptionOneReply(comment.content ?? '')
 
+const isTapAfter = (task: CloudHandoffTask, comment: CloudHandoffComment, card: CloudHandoffComment) =>
+  commentTime(comment) > commentTime(card) && isOwnerTap(task, comment)
+
 const ownerTappedAfter = (task: CloudHandoffTask, comments: CloudHandoffComment[], card: CloudHandoffComment) =>
-  comments.some(comment => commentTime(comment) > commentTime(card) && isOwnerTap(task, comment))
+  comments.some(comment => isTapAfter(task, comment, card))
 
 /**
  * ADEV-1389: is the owner's approval all that has been said since the handoff at `since`? Then the

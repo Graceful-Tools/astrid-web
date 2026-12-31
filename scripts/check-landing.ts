@@ -23,7 +23,7 @@ import { SCRIPT_TOKEN_ENV, scriptApiOrigin, scriptClient } from './lib/script-cl
 import { resolveAgentAuthorId } from './lib/agent-author'
 import { readOwnAgents } from './lib/own-agents'
 import { movedOnlyByMainMerge } from './lib/main-merge-range'
-import { cloudHandoffEligible, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
+import { cloudHandoffEligible, mergeApprovedAt, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
 import { isAwaitingDeploy, isAwaitingMerge, type ReleaseComment } from './lib/doing-release'
 import { failedLogArgs } from './lib/ci-logs'
 import { landablePullRequests, newestHandoffAt, taskIdsInBranch, type PrCheck, type PullRequestSummary } from './lib/land-and-deploy'
@@ -141,13 +141,14 @@ async function readLandable(listId: string, client: ReturnType<typeof scriptClie
       movedOnlyByMainMerge: (marked, head) => movedOnlyByMainMerge(git, marked, head),
     })) return []
     const checks = await readChecks(pr.number)
+    const approvedAt = mergeApprovedAt({ prNumber: pr.number, headSha: pr.headRefOid, task, comments })
     return [{
       pr: {
         ...pr, checks, cloudHandoffValid: true,
-        personApproved: personApprovedMerge({ prNumber: pr.number, headSha: pr.headRefOid, task, comments }),
+        personApproved: approvedAt !== null,
         handoffTask: { id: task.id, identifier: task.identifier },
       },
-      since: landableSince(newestHandoffAt(comments), checks.map(check => check.completedAt)),
+      since: landableSince(newestHandoffAt(comments), checks.map(check => check.completedAt), approvedAt),
     }]
   }
 
