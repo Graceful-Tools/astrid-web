@@ -6,6 +6,7 @@
 
 import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
+import { contactEmailsToLeaveOut } from '@/lib/contact-exclusions'
 import { prisma } from '@/lib/prisma'
 import { decryptField } from '@/lib/field-encryption'
 import { withAuth } from '@/lib/api-auth-wrapper'
@@ -17,7 +18,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
  * Query params:
  * - q: search query (searches name and email)
  * - limit: number (default: 10, max: 50)
- * - excludeListId: optional list ID to exclude existing members
+ * - excludeListId: optional list ID, to leave out the people the caller can see on it
  */
 export const GET = withAuth(
   { scopes: ['contacts:read'], tag: 'v1.contacts.search' },
@@ -34,37 +35,7 @@ export const GET = withAuth(
       )
     }
 
-    // Get emails to exclude (existing members of the list)
-    let excludeEmails: string[] = []
-    if (excludeListId) {
-      const list = await prisma.taskList.findUnique({
-        where: { id: excludeListId },
-        include: {
-          owner: { select: { email: true } },
-          listMembers: {
-            include: { user: { select: { email: true } } }
-          },
-          // On the list through its project (ADEV-1580)
-          project: {
-            select: {
-              owner: { select: { email: true } },
-              members: { select: { user: { select: { email: true } } } }
-            }
-          },
-          listInvites: { select: { email: true } }
-        }
-      })
-
-      if (list) {
-        excludeEmails = [
-          list.owner.email,
-          ...list.listMembers.map(m => m.user.email),
-          list.project?.owner.email,
-          ...(list.project?.members ?? []).map(m => m.user.email),
-          ...list.listInvites.map(i => i.email),
-        ].filter(Boolean) as string[]
-      }
-    }
+    const excludeEmails = await contactEmailsToLeaveOut(auth.userId, excludeListId)
 
     // Search contacts - only by email since name is encrypted
     // Note: name field is encrypted so we can't search it in the database
