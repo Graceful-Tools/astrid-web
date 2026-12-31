@@ -335,15 +335,24 @@ describe('being on a list through its project (ADEV-1580)', () => {
 
     it('matches a project member as the assignee of an imported task', async () => {
       const { previewImport } = await import('@/services/task-import')
-      const list = await prisma.taskList.findUniqueOrThrow({ where: { id: L1 } })
-      const plan = async (email: string) => {
-        const outcome = await previewImport(id.listOwner, 'csv', `title,list,assignee\nOne,${list.name},${email}\n`)
+      const plan = async (importer: Person, listId: string, assignee: string) => {
+        const list = await prisma.taskList.findUniqueOrThrow({ where: { id: listId } })
+        const outcome = await previewImport(id[importer], 'csv', `title,list,assignee\nOne,${list.name},${assignee}\n`)
         if (!outcome.ok) throw new Error(outcome.error)
-        return outcome.plan
+        expect(outcome.plan.listsExisting).toEqual([list.name])
+        return outcome.plan.unmatchedAssignees
       }
-      expect((await plan(`${prefix}-projectMember@example.test`)).listsExisting).toEqual([list.name])
-      expect((await plan(`${prefix}-projectMember@example.test`)).unmatchedAssignees).toEqual([])
-      expect((await plan(`${prefix}-siblingGuest@example.test`)).unmatchedAssignees).toHaveLength(1)
+      const email = (person: Person) => `${prefix}-${person}@example.test`
+      const name = (person: Person) => `${prefix} ${person}`
+      // The list's owner is not in the project, so its people match by name only: matching by
+      // address would confirm a guessed one (R9).
+      expect(await plan('listOwner', L1, name('projectMember'))).toEqual([])
+      expect(await plan('listOwner', L1, email('projectMember'))).toEqual([email('projectMember')])
+      expect(await plan('listOwner', L1, email('guest'))).toEqual([])
+      expect(await plan('listOwner', L1, name('siblingGuest'))).toHaveLength(1)
+      // Somebody in the project may use the address.
+      expect(await plan('projectOwner', L2, email('projectMember'))).toEqual([])
+      expect(await plan('projectOwner', L2, email('guest'))).toHaveLength(1)
     })
   })
 
