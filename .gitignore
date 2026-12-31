@@ -205,6 +205,9 @@ deploy/self-host/messages.env
 .agent-state/
 .agent-output/
 
+# Private task pictures a cloud worker opened (ADEV-1595). Never committed and never uploaded.
+.agent-attachments/
+
 # STORAGE_DRIVER=local default directory (lib/storage/local-object-store.ts, AWTD-1286)
 /data/
 
