@@ -109,7 +109,9 @@ project's other lists, those lists' tasks or people, or its pending invitations.
 The addresses stay out of everything that carries a person, not only the roster: tasks, comments,
 Messages, a list's default assignee, live events, search, exports and MCP. A person with no name is
 shown without one. `lib/project-addresses.ts` holds the rule. A new route that sends people calls
-`hideProjectAddresses`; live events already go through it (ADEV-1598).
+`hideProjectAddresses`; live events already go through it (ADEV-1598). An agent's webhook is judged by
+who receives it, and a filter on an address finds only tasks that show it (`assigneeAddressWhere`,
+ADEV-1600).
 
 Leaving somebody out can give an address away too. Contact suggestions for a list leave out only people
 whose address the caller may see there: nobody for a stranger, and for a guest the list's own people,

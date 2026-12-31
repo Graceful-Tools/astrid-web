@@ -55,7 +55,8 @@ const TaskAssignmentSchema = z.object({
   creator: z.object({
     id: z.string(),
     name: z.string().optional(),
-    email: z.string()
+    // Left out for a receiver who may not read it (ADEV-1600).
+    email: z.string().optional()
   }),
   comment: z.object({
     id: z.string(),
