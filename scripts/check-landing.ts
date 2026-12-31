@@ -34,6 +34,7 @@ import {
   isBeingWorked,
   landableSince,
   landingChatMessage,
+  lastLanding,
   openLandingTask,
   overduePrs,
   planLanding,
@@ -164,6 +165,11 @@ async function readLandable(listId: string, client: ReturnType<typeof scriptClie
     .sort((a, b) => a.landableSince.getTime() - b.landableSince.getTime())
 }
 
+/** When an agent PR last landed on main. The page is by creation, so it is long enough to hold a PR that waited. */
+async function readLastLanding(): Promise<Date | null> {
+  return lastLanding(JSON.parse(await gh(['pr', 'list', '--state', 'merged', '--base', 'main', '--limit', '100', '--json', 'headRefName,mergedAt'])))
+}
+
 async function replay(fromArg: string | undefined, untilArg: string | undefined) {
   const from = new Date(fromArg ?? '')
   const until = new Date(untilArg ?? '')
@@ -219,16 +225,18 @@ async function main() {
   }
 
   const now = new Date()
-  const [open, waiting, ship, deploy] = await Promise.all([
+  const [open, waiting, lastLandedAt, ship, deploy] = await Promise.all([
     readOpen(),
     readLandable(listId, client, token),
+    readLastLanding(),
     readFailure(SHIP_WORKFLOW),
     readFailure(DEPLOY_WORKFLOW),
   ])
-  const problems = { ship, deploy, waiting, overdue: overduePrs(waiting, now) }
+  const problems = { ship, deploy, waiting, overdue: overduePrs(waiting, now, lastLandedAt) }
   const plan = planLanding(problems, open)
   console.log(`ship: ${ship ? 'FAILING' : 'ok'}, deploys: ${deploy ? 'FAILING' : 'ok'}, ` +
-    `PRs ready to land: ${waiting.length} (${problems.overdue.length} over an hour); ${plan.action}`)
+    `PRs ready to land: ${waiting.length} (${problems.overdue.length} overdue), ` +
+    `last landing: ${lastLandedAt?.toISOString() ?? 'none found'}; ${plan.action}`)
   if (dryRun) {
     if ('description' in plan) console.log(`\n${plan.description}`)
     return
@@ -249,7 +257,7 @@ async function main() {
   }
 
   if (plan.action === 'complete' && open) {
-    await client.addComment(open.id, 'Landing works again: the last two ship runs and the last two deploys did not both fail, and no finished PR has waited more than an hour.', { aiAgentId })
+    await client.addComment(open.id, 'Landing works again: the last two ship runs and the last two deploys did not both fail, and no finished PR is overdue.', { aiAgentId })
     await write(`/${encodeURIComponent(open.id)}`, 'PUT', { completed: true })
   } else if (plan.action === 'update' && open) {
     await write(`/${encodeURIComponent(open.id)}`, 'PUT', { description: plan.description })

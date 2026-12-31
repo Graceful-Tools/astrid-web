@@ -457,6 +457,24 @@ disabled integrations instead of advertising endpoints that 404.
 Capabilities sit **above** it: a capability disabled at build time is off for everyone
 and no runtime flag can turn it back on. Check the capability first.
 
+### Turning on people in a project
+
+Adding people to a whole project, so they are on every list in it, is off when you install or
+upgrade (`project_members`; rules in [PROJECT_MEMBERSHIP.md](./specs/PROJECT_MEMBERSHIP.md)).
+There is no environment variable for it. An admin of your deployment (`INITIAL_ADMIN_EMAIL` is the
+first one) turns it on in the app:
+
+1. Leave `NEXT_PUBLIC_BRAND_ENABLE_PROJECT_MODE` on. With it off there are no projects.
+2. Open `/admin/features/project_mode` and give projects to the same people, if they do not have
+   them yet. Somebody without projects does not get this either.
+3. Open `/admin/features/project_members`. Choose **Selected users** and list a few people under
+   **Include when active** to try it, or **Everyone**. Keep **Master availability** on, and save.
+
+It takes up to 30 seconds to reach every server. Choosing **Nobody** again hides the screens and
+refuses new changes. **It does not take access away**: people already in a project stay on its lists,
+so remove them first if that is what you want. On a board backed by GitHub Projects, GitHub decides
+who is on it, and adding people is refused.
+
 ### Agents
 
 `BRAND_ENABLED_AGENTS=claude,openai` narrows which AI providers exist (server-only, so
