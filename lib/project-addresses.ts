@@ -11,6 +11,7 @@
  * payload puts them in, so a response with many tasks needs one call. A hidden address is left out
  * (no `email` key), as in the roster; every client reads the field as optional.
  */
+import type { Prisma } from '@prisma/client'
 import { isBrandAgentEmail } from '@/lib/brand/agent-emails'
 import { createLogger } from '@/lib/logger'
 
@@ -209,6 +210,47 @@ function mayShow(viewerId: string, personId: string | null, lists: ListPeople[])
     const together = project?.has(viewerId) ?? false
     return (seats.has(personId) && (together || seats.has(viewerId))) || (together && project!.has(personId))
   })
+}
+
+const hasSeat = (userId: string) => ({ OR: [{ ownerId: userId }, { listMembers: { some: { userId } } }] })
+const inProject = (userId: string) => ({ project: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] } })
+
+/** Tasks on which every address shows to `viewerId`: each list is in no project, or in one of theirs. */
+export const everyAddressShowsWhere = (viewerId: string): Prisma.TaskWhereInput => ({
+  lists: { every: { OR: [{ projectId: null }, inProject(viewerId)] } },
+})
+
+/** More accounts than ever share an address by case. It only bounds an address typed as a pattern. */
+const MAX_SAME_ADDRESS = 50
+
+/**
+ * Tasks assigned to `address`, of those that show it to `viewerId` (ADEV-1600). A filter on the
+ * address alone would confirm a guessed one. This is `mayShow` as a query, so counts and pages agree
+ * with it; tests/integration/postgres/guest-webhooks-and-filters-adev-1600.test.ts compares the two.
+ */
+export async function assigneeAddressWhere(viewerId: string, address: string): Promise<Prisma.TaskWhereInput> {
+  const { prisma } = await import('@/lib/prisma')
+  const matches = await prisma.user.findMany({
+    where: { email: { equals: address, mode: 'insensitive' } },
+    select: { id: true, email: true, isAIAgent: true },
+    take: MAX_SAME_ADDRESS,
+  })
+  // Postgres answers a case-insensitive `equals` with ILIKE, which reads `%` and `_` as wildcards.
+  const people = matches.filter(({ email }) => email.toLowerCase() === address.toLowerCase())
+  const alwaysShown = people.filter(({ id, email, isAIAgent }) => id === viewerId || isAIAgent || isBrandAgentEmail(email))
+  return {
+    OR: [
+      { assigneeId: { in: alwaysShown.map(({ id }) => id) } },
+      ...people.filter(person => !alwaysShown.includes(person)).map(({ id }) => ({
+        assigneeId: id,
+        OR: [
+          everyAddressShowsWhere(viewerId),
+          { lists: { some: { AND: [hasSeat(id), { OR: [hasSeat(viewerId), inProject(viewerId)] }] } } },
+          { lists: { some: { AND: [inProject(viewerId), inProject(id)] } } },
+        ],
+      })),
+    ],
+  }
 }
 
 /**

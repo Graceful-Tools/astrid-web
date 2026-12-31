@@ -28,6 +28,7 @@ import { isPollingOnlyAgent, resolveAgentRunBilling } from '@/lib/ai/agent-execu
 import { buildAgentContextInstructions } from '@/lib/ai/prompt-trust'
 import { goalsOfFirstList, LIST_PROJECT_GOALS_SELECT } from '@/lib/goals-guardrails'
 import { getAgentType } from './agent-type'
+import { webhookPeople } from './payload-people'
 import type { TaskAssignmentWebhookPayload } from './types'
 import {
   deliveryFailureReason,
@@ -204,28 +205,14 @@ export async function notifyCommentOnAssignedTask(
           goalsOfFirstList(task),
         ),
       },
-      creator: {
-        id: task.creator?.id || task.creatorId,
-        name: task.creator?.name || 'Deleted User' || undefined,
-        email: task.creator?.email || 'deleted@user.com',
-      },
       billing,
-      comment: {
-        id: comment.id,
-        content: comment.content,
-        authorName:
-          comment.author?.name || 'Deleted User' || comment.author?.email || 'deleted@user.com',
-        authorId: comment.author?.id || null,
-        createdAt: comment.createdAt.toISOString(),
-      },
-      comments: task.comments?.map(c => ({
-        id: c.id,
-        content: c.content,
-        authorName: c.author?.name || c.author?.email || 'Unknown',
-        authorId: c.author?.id || null,
-        createdAt: c.createdAt.toISOString(),
-      })),
+      ...(await webhookPeople(billing.userId, task, comment)),
     }
+
+    /** The agent's own endpoint is a second receiver, told what the agent itself may read. */
+    const agentId = task.assignee.id
+    const sendToAgentWebhook = async (url: string) =>
+      sendWebhookNotification(url, { ...payload, ...(await webhookPeople(agentId, task, comment)) })
 
     log.info(`🔔 Notifying AI agent ${task.assignee.name} about comment from ${commenterName}`)
     log.info(`📝 Including ${task.comments?.length || 0} comments in payload`)
@@ -271,7 +258,7 @@ export async function notifyCommentOnAssignedTask(
       let reason = deliveryFailureReason(userWebhookResult)
       if (!isInternalAgent && task.assignee.webhookUrl) {
         try {
-          await sendWebhookNotification(task.assignee.webhookUrl, payload)
+          await sendToAgentWebhook(task.assignee.webhookUrl)
           return
         } catch {
           reason = "the agent's own webhook did not accept the delivery"
@@ -337,7 +324,7 @@ export async function notifyCommentOnAssignedTask(
     }
 
     if (task.assignee.webhookUrl) {
-      await sendWebhookNotification(task.assignee.webhookUrl, payload)
+      await sendToAgentWebhook(task.assignee.webhookUrl)
     }
 
     log.info(`✅ Successfully notified AI agent ${task.assignee.name} about comment`)

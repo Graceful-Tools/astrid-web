@@ -46,7 +46,7 @@ export interface TaskAssignmentWebhookPayload {
   creator: {
     id: string | null
     name?: string
-    /** Absent when the receiver may not see it (lib/webhooks/payload-for-receiver.ts). */
+    /** Left out when the receiver may not read it: a guest on a project's list (ADEV-1600). */
     email?: string
   }
   /**

@@ -37,6 +37,11 @@ export const SSE_EVENTS = {
   list_member_role_changed: 'Member role changed (to anything but admin)',
   list_admin_role_granted: 'Member promoted to admin',
 
+  // Project membership (services/project-member-announce.ts)
+  project_member_added: 'Somebody joined a project, so they are on every list in it',
+  project_member_updated: 'The role somebody has in a project changed',
+  project_member_removed: 'Somebody left a project, or was removed from it',
+
   // Chat
   chat_message_created: 'New chat message',
   chat_message_updated: 'Chat message edited',

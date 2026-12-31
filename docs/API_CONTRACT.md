@@ -298,7 +298,7 @@ List the tasks the caller can see. Scope: `tasks:read`.
 | `listId` | only this list's tasks; caller must have access to it. Without it, the read is the caller's own tasks (created, assigned, or on a list they own or belong to) — tasks in public lists they have no tie to are NOT included; read those by `listId` |
 | `completed` | `true` / `false`. Absent means both |
 | `priority` | `0`–`3` |
-| `assigneeId`, `assigneeEmail` | filter by assignee (email is case-insensitive) |
+| `assigneeId`, `assigneeEmail` | filter by assignee (email is case-insensitive, and finds only tasks whose response shows the caller that address) |
 | `statusRole` | board column, or `none` for Inbox — the tasks carrying no status |
 | `limit`, `offset` | default 100, capped at 1,000; default offset 0 |
 | `cursor` | keyset paging instead of `offset` — empty (`?cursor=`) starts a walk, then send each page's `nextCursor`. A malformed value is a `400`. See *Sync cursor* below |
@@ -547,10 +547,31 @@ to `PUT /api/v1/lists/{id}`. Only the fields sent are changed on v1, so
 
 `projectId` moves the list (AWTD-1702): `<id>` attaches, `null` detaches, another id moves
 between projects. It needs the **list's owner/admin AND the owner or an admin of every
-project the list enters or leaves**. A refusal is 403 with `code`
-`PROJECT_ATTACH_FORBIDDEN` (destination) or `PROJECT_DETACH_FORBIDDEN` (the project it
+project the list enters or leaves**, except that the **list's owner may always take it out**
+(ADEV-1581); putting it into another project still needs that project's admin. A refusal is 403
+with `code` `PROJECT_ATTACH_FORBIDDEN` (destination) or `PROJECT_DETACH_FORBIDDEN` (the project it
 leaves); an unknown destination is 404. Re-sending the project the list is already in is a
-no-op that asks nothing. Tasks move with the list; no data is rewritten.
+no-op that asks nothing. Tasks move with the list; no data is rewritten. Whoever reached the list
+through one of the two projects alone gets `list_member_added` or `list_member_removed` with
+`viaProject: true`, and a lost list is in `deletedIds` at their next sync.
+
+### `/api/v1/lists/{id}/members` — people from the project (ADEV-1581)
+`GET` also answers **`projectMembers`**: `[{ user: { id, name, image, email? }, projectRole, role }]`,
+the people there through the list's project. `projectRole` is `owner`, `admin` or `member`; `role` is
+the higher of that and their own seat. `members` is what it was, so somebody with both is in both:
+show them once. Sent only when the caller has the `project_members` flag; `[]` for a list in no
+project and for a stranger on a public list.
+
+`email` is **left out** (no key) when the caller is not in the project and that person has no seat of
+their own. Somebody with a seat shows theirs, as in `members`.
+
+Somebody there only through the project cannot be taken off one list. `DELETE
+/api/v1/lists/{id}/members/{userId}` and `POST /api/v1/lists/{id}/leave` answer 409 with `code`
+`MEMBER_VIA_PROJECT`. `PUT …/members/{userId}` works: `admin` gives them a seat on this list, and
+`member` takes that seat away again; a project owner or admin without a seat answers 409
+`MEMBER_VIA_PROJECT`, since the project decides their role. When the seat of somebody in the
+project is removed, they get `list_member_role_changed`, not `list_member_removed`: they are still
+on the list.
 
 Somebody who manages a list only through its project cannot give themselves a seat on it (ADEV-1592).
 `POST /api/v1/lists/{id}/members` with their own address, `PUT /api/v1/lists/{id}/members/{userId}`
@@ -904,6 +925,44 @@ significance, verdict and recommendation are its service's, stored as given (cli
   `improving` completes the task with a system comment and a goal measurement naming the task; a regression, an
   inconclusive result at `decideBy`, or a source silent past `decideBy` hands the task back to the policy's
   escalation target with a Decision (iterate, roll back, ship anyway). Nothing rolls back automatically.
+
+### Project people: `/api/v1/projects/{id}/members`, `/leave`, `/invitations` (ADEV-1581)
+Who is in a project, and so on every list in it. Needs Project Mode and the `project_members` flag
+(`GET /api/v1/features`), which is **off** for everyone; without either, 403 `not_granted`. Turning the
+flag off never takes access away. The rules are `docs/specs/PROJECT_MEMBERSHIP.md`.
+
+| Route | Scope | Answers |
+|---|---|---|
+| `GET /api/v1/projects/{id}/members` | `projects:read` | `{ members: [{ user: { id, name, email, image }, role }], invitations?, canManage }`. `role` is `owner`, `admin` or `member`. `invitations` (`{ id, email, role, createdAt, expiresAt }`) only when `canManage` |
+| `POST /api/v1/projects/{id}/members` `{ userId \| email, role? }` | `projects:write` | `{ member }`, or `{ invitation }` for an address with no account, which is sent an email. `role` is `member` (default) or `admin`. Somebody already in stays as they are |
+| `PATCH /api/v1/projects/{id}/members/{userId}` `{ role }` | `projects:write` | `{ member }` |
+| `DELETE /api/v1/projects/{id}/members/{userId}?alsoFromLists=true` | `projects:write` | `{ stillOnLists: [{ id, name }] }`: where a seat of their own keeps them. `alsoFromLists` also takes the seats the caller may manage |
+| `POST /api/v1/projects/{id}/leave` | `projects:write` | `{ stillOnLists }` |
+| `PATCH /api/v1/projects/{id}/invitations/{invitationId}` `{ role }` | `projects:write` | `{ invitation }` |
+| `DELETE /api/v1/projects/{id}/invitations/{invitationId}` | `projects:write` | `{ success: true }`, cancelled |
+
+The project's owner and admins manage people; members may read and leave.
+
+| Refusal | Status and `code` |
+|---|---|
+| Not in the project, or no such project | 404 `PROJECT_NOT_FOUND` |
+| In it, but may not manage people | 403 `PROJECT_MEMBERS_FORBIDDEN` |
+| The owner: change, remove or leave | 409 `PROJECT_OWNER_FIXED` |
+| The named person is not in the project | 404 `PROJECT_MEMBER_NOT_FOUND` |
+| `userId` of somebody the caller shares no list or project with. Use their address | 404 `PERSON_NOT_FOUND` |
+| An agent. It is added to a list | 400 `AGENTS_JOIN_LISTS` |
+| A GitHub-backed board; a project that only holds one list's goals | 409 `PROJECT_MEMBERS_ON_GITHUB`, `PROJECT_IS_GOALS_ONLY` |
+| Over the hourly limit, shared with list invitations. Every add by `email` counts | 429 `INVITE_LIMIT`, with `Retry-After` |
+| The invitation is not pending | 404 `PROJECT_INVITATION_NOT_FOUND` |
+| A body that cannot be read | 400 `INVALID_REQUEST` |
+
+The invitation (type `PROJECT_SHARING`, seven days) is accepted at `/api/invitations/{token}` like a
+list's; `GET` there adds `projectName`. It is good only while its sender may still invite: 410
+`INVITATION_NOT_VALID` after that. Removing somebody, or their leaving, cancels one still pending for
+their address.
+
+MCP: `get_project_members`, `add_project_member`, `update_project_member`, `remove_project_member`
+(also leaves, for oneself) and `get_list_members` call these routes. A refusal's text ends with its code.
 
 ### Project connectors: `/api/v1/projects/{id}/connectors`
 A project's bindings to outside services (ADEV-277, spec: `docs/specs/GOALS_GUARDRAILS_SIGNALS.md` →
@@ -1814,6 +1873,16 @@ Lists and membership:
 - `list_member_role_changed` - Member role changed (to anything but admin)
 - `list_admin_role_granted` - Member promoted to admin
 
+Who is in a project (ADEV-1581). Read the roster again; `role` is `null` when they left:
+- `project_member_added` - Somebody joined the project
+- `project_member_updated` - Somebody's project role changed
+- `project_member_removed` - Somebody left or was removed
+
+The project's people get `{ projectId, listIds, userId, role }` once. Each list's owner and own people
+who are not in the project get `{ projectId, listId, userId, role }` for their list alone: no other
+list, name or address. The person who joined or left also gets `list_member_added` or
+`list_member_removed` with `viaProject: true` for every list that appeared or disappeared for them.
+
 Chat:
 - `chat_message_created` - New chat message
 - `chat_message_updated` - Chat message edited
@@ -1887,6 +1956,8 @@ People inside other responses (`creator`, `assignee`, `author`, `defaultAssignee
 events carry `email`, with one exception: on a project's list, somebody who is not in the project gets
 no `email` for people without a seat of their own on that list. The key is left out. A person with no
 name then has `name: null`, and text that would have used the address says `Someone` (ADEV-1598).
+Agent webhooks follow the same rule for whoever receives them: `creator.email` is left out, and a
+comment author with no name is `Unknown` (ADEV-1600).
 
 ### Comment Fields (V1)
 

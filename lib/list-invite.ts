@@ -33,7 +33,16 @@ import { safeUserSelect } from '@/lib/user-select'
 
 const log = createLogger('list-invite')
 
-const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+/** The link an invitation email carries. */
+export const invitationUrl = (token: string): string => `${process.env.NEXTAUTH_URL}/invite/${token}`
+
+/** The hourly limit every kind of invitation shares: null, or how long to wait. */
+export async function inviteLimit(inviterId: string): Promise<{ retryAfterSeconds: number } | null> {
+  const rate = await inviteRateLimiter.checkRateLimitByKeyAsync(`invite:${inviterId}`)
+  return rate.allowed ? null : { retryAfterSeconds: Math.ceil((rate.resetTime - Date.now()) / 1000) }
+}
 
 export type InviteFailure = {
   ok: false
@@ -111,7 +120,7 @@ export async function createListInvitation(args: {
       listName: list.name,
       // "manager" reads better than "admin" to someone being invited.
       role: role === 'admin' ? 'manager' : 'member',
-      invitationUrl: `${process.env.NEXTAUTH_URL}/invite/${invitation.token}`,
+      invitationUrl: invitationUrl(invitation.token),
       message,
     })
   } catch (emailError) {
@@ -132,14 +141,9 @@ export async function inviteToList(args: {
 
   // Rate limit BEFORE anything else, so a limited caller cannot burn queries
   // either.
-  const inviteRate = await inviteRateLimiter.checkRateLimitByKeyAsync(`invite:${inviter.id}`)
-  if (!inviteRate.allowed) {
-    return {
-      ok: false,
-      status: 429,
-      error: 'Too many invitations. Please try again later.',
-      retryAfterSeconds: Math.ceil((inviteRate.resetTime - Date.now()) / 1000),
-    }
+  const limited = await inviteLimit(inviter.id)
+  if (limited) {
+    return { ok: false, status: 429, error: 'Too many invitations. Please try again later.', ...limited }
   }
 
   if (!email || !role) {

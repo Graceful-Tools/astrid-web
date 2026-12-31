@@ -5,6 +5,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { dueOnClock, loadMyOpenTasks, type OpenTasksPart } from '@/lib/tasks/my-open-tasks'
 
 /** "Monday, December 28, 2026", where the person is. */
@@ -41,19 +42,21 @@ export async function buildTaskContext(listId: string | null, userId: string, ti
       ].join('\n')
     }
 
-    const tasks = await prisma.task.findMany({
+    // She can repeat what she is told, so only the addresses this person may see (ADEV-1612).
+    const tasks = await hideProjectAddresses(userId, await prisma.task.findMany({
       where: { completed: false, lists: { some: { id: listId } } },
       select: {
         id: true, title: true, dueDateTime: true, isAllDay: true, priority: true,
-        assignee: { select: { name: true, email: true } },
+        assignee: { select: { id: true, name: true, email: true, isAIAgent: true } },
+        lists: { select: { id: true } },
       },
       orderBy: [{ dueDateTime: 'asc' }, { priority: 'desc' }],
       take: 15,
-    })
+    }))
     return tasks
       .map(task => line(
         { ...task, due: dueOnClock(task, timeZone) },
-        task.assignee ? ` → ${task.assignee.name || task.assignee.email}` : '',
+        task.assignee ? ` → ${task.assignee.name || task.assignee.email || 'Someone'}` : '',
       ))
       .join('\n')
   } catch {

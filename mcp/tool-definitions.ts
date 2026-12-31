@@ -27,6 +27,7 @@ import { DECISION_EVIDENCE_TOOLS } from "./decision-evidence-tool"
 import { PROJECT_GOALS_TOOLS } from "./project-goals-tool"
 import { GOAL_SIGNALS_TOOLS } from "./goal-signals-tool"
 import { MY_TASKS_TOOLS } from "./my-tasks-tool"
+import { PROJECT_MEMBERS_TOOLS } from "./project-members-tool"
 
 /**
  * The Decision and trade-off grid formats, short enough for a tool description (AWTD-1531).
@@ -475,6 +476,7 @@ export const OAUTH_MCP_TOOLS = [
       ...GOAL_SIGNALS_TOOLS,
       ...DECISION_EVIDENCE_TOOLS,
       ...MY_TASKS_TOOLS,
+      ...PROJECT_MEMBERS_TOOLS,
 ] as const
 
 const CLAIM_TASK_TOOL = {

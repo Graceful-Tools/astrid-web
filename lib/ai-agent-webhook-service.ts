@@ -7,7 +7,6 @@ import { decryptField } from '@/lib/field-encryption'
 import type { PrismaClient } from '@prisma/client'
 import { createLogger } from '@/lib/logger'
 import { getAgentType } from '@/lib/webhooks/agent-type'
-import { payloadForReceiver } from '@/lib/webhooks/payload-for-receiver'
 import {
   deliveryMailbox,
   readWebhookDeliveryPolicy,
@@ -70,17 +69,16 @@ export class AIAgentWebhookService {
    *
    * @param userId - The task creator's user ID
    * @param event - The event type being sent
-   * @param fullPayload - The webhook payload; addresses this user may not see are taken out here
+   * @param payload - The webhook payload
    * @returns Object indicating whether webhook was sent successfully
    */
   async sendToUserWebhook(
     userId: string,
     event: string,
-    fullPayload: TaskAssignmentWebhookPayload,
+    payload: TaskAssignmentWebhookPayload,
     agentType?: string | null,
     deliveryPolicy?: WebhookDeliveryPolicy,
   ): Promise<WebhookDeliveryResult> {
-    const payload = await payloadForReceiver(userId, fullPayload)
     log.info(`🔔 [WEBHOOK] sendToUserWebhook called for user ${userId}, event: ${event}, agentType: ${agentType}`)
     log.info(`🔔 [WEBHOOK] ENV CHECK - CLAUDE_REMOTE_WEBHOOK_URL: ${process.env.CLAUDE_REMOTE_WEBHOOK_URL ? 'SET' : 'NOT SET'}`)
     log.info(`🔔 [WEBHOOK] ENV CHECK - CLAUDE_REMOTE_WEBHOOK_SECRET: ${process.env.CLAUDE_REMOTE_WEBHOOK_SECRET ? 'SET' : 'NOT SET'}`)

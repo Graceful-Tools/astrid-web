@@ -34,6 +34,8 @@ import type { SseEventType } from '@/lib/sse-event-types'
 import { recordDeletion } from '@/lib/deletion-log'
 import { readPeopleOnAnyList } from '@/lib/list-people-read'
 import { assertNotOwnSeatViaProject } from '@/lib/list-own-seat'
+import { getUserRoleInList } from '@/lib/list-permissions'
+import { MemberViaProjectError, projectRoleOnList } from '@/lib/list-via-project'
 import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
@@ -203,7 +205,11 @@ export async function announceListMemberAdded(args: {
  * from iOS never reached an open web client. The admin variant is preserved
  * because the client shows a different toast for a promotion.
  *
- * Throws OwnSeatViaProjectError when the actor may not make themselves an admin (ADEV-1592).
+ * Somebody in the list's project needs no seat to be a member here (rule R4, ADEV-1581): making them
+ * an admin of this one list gives them a seat, and setting them back to member takes it away.
+ *
+ * Throws OwnSeatViaProjectError when the actor may not make themselves an admin (ADEV-1592), and
+ * MemberViaProjectError for a project admin with no seat, whose role here is the project's to change.
  */
 export async function changeListMemberRole(args: {
   list: MemberListContext
@@ -212,6 +218,25 @@ export async function changeListMemberRole(args: {
   actor: MemberActor
 }): Promise<boolean> {
   const { list, member, role, actor } = args
+
+  // The list's owner may be in its project too, and owns the list all the same: no seat for them.
+  const ownsList = getUserRoleInList({ id: member.id }, list as never) === 'owner'
+  const projectRole = ownsList ? null : await projectRoleOnList(list.id, member.id)
+  if (projectRole === 'member' && role === 'member') {
+    await removeListMember({ list, member, actor })
+    return true
+  }
+  if (projectRole) {
+    const seat = await prisma.listMember.findFirst({ where: { listId: list.id, userId: member.id }, select: { id: true } })
+    if (!seat && projectRole !== 'member') throw new MemberViaProjectError()
+    if (!seat) {
+      const person = await prisma.user.findUnique({
+        where: { id: member.id }, select: { id: true, name: true, email: true, image: true, isAIAgent: true },
+      })
+      await addListMember({ list, member: person ?? member, role, actor })
+      return true
+    }
+  }
 
   // Only a promotion: stepping down is always theirs to do.
   if (role === 'admin') {
@@ -286,6 +311,25 @@ export async function announceListMemberRemoved(args: {
 }): Promise<void> {
   const { list, member, actor } = args
   const recipients = await audience(list)
+
+  // Still here through the project: only their role changed. Saying "removed" would take a list they
+  // can open off their device, now or at its next sync (ADEV-1581).
+  const projectRole = await projectRoleOnList(list.id, member.id)
+  if (projectRole) {
+    const role = projectRole === 'member' ? 'member' : 'admin'
+    await invalidateForMembershipChange(list, member.id)
+    await broadcastTo(list, recipients, 'list_member_role_changed', {
+      listId: list.id,
+      listName: list.name,
+      listColor: list.color ?? null,
+      memberId: member.id,
+      userId: member.id,
+      updatedBy: actorLabel(actor),
+      newRole: role,
+      role,
+    })
+    return
+  }
 
   // A delta sync carries no removal for a list the person can still read (a
   // public list), so tell their clients it is gone (ADEV-902, ADEV-899). The

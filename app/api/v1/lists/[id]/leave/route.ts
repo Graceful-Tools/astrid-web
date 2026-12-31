@@ -33,7 +33,7 @@ export const POST = withAuth<RouteContext>(
         return NextResponse.json(
           result.isLastAdmin
             ? { error: result.error, isLastAdmin: true }
-            : { error: result.error },
+            : { error: result.error, ...(result.code ? { code: result.code } : {}) },
           { status: result.status }
         )
       }

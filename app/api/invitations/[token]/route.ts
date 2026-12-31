@@ -5,6 +5,8 @@ import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
 import { assertNotOwnSeatViaProject, OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { announceListMemberAdded, assertSavedFilterHoldsNoTasks } from '@/services/list-member.service'
+import { projectPeopleRefusalResponse } from '@/lib/project-member-routes'
+import { acceptProjectInvitation, invitedProjectName, ProjectPeopleRefusal } from '@/services/project-member.service'
 import { updateTaskWithSideEffects } from '@/services/task.service'
 import { safeUserSelect } from '@/lib/user-select'
 
@@ -47,6 +49,11 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ to
       return NextResponse.json({ error: "Invitation expired" }, { status: 410 })
     }
 
+    const projectName = invitation.type === "PROJECT_SHARING" ? await invitedProjectName(invitation.projectId) : undefined
+    if (projectName === null) {
+      return NextResponse.json({ error: "This invitation is no longer valid" }, { status: 410 })
+    }
+
     const canViewPrivateDetails =
       session?.user?.id === invitation.senderId ||
       session?.user?.email?.toLowerCase() === invitation.email.toLowerCase()
@@ -60,6 +67,8 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ to
           }
         : { emailHint: maskEmail(invitation.email) }),
       type: invitation.type,
+      // The link itself is the invitation, and its email already names the project.
+      ...(projectName ? { projectName } : {}),
       sender: canViewPrivateDetails
         ? invitation.sender
         : { name: invitation.sender?.name || null },
@@ -108,6 +117,20 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
       return NextResponse.json({ 
         error: "Email mismatch. Please sign in with the invited email address." 
       }, { status: 403 })
+    }
+
+    // Joining a project locks it and reads the inviter's role in its own transaction (ADEV-1581).
+    if (invitation.type === "PROJECT_SHARING") {
+      const { id, name, email, image } = await prisma.user.findUniqueOrThrow({
+        where: { id: session.user.id },
+        select: { id: true, name: true, email: true, image: true },
+      })
+      const { role } = await acceptProjectInvitation({ invitation, person: { id, name, email, image } })
+      return NextResponse.json({
+        success: true,
+        message: "Invitation accepted successfully",
+        result: { projectId: invitation.projectId, role },
+      })
     }
 
     // An invitation somebody sent themselves is a seat they give themselves (ADEV-1592).
@@ -227,6 +250,7 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
     if (error instanceof OwnSeatViaProjectError) {
       return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
     }
+    if (error instanceof ProjectPeopleRefusal) return projectPeopleRefusalResponse(error)
     log.error({ err: error }, "Error accepting invitation:")
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }

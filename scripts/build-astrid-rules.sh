@@ -55,6 +55,8 @@
 #                             tests/lib/core-rules-astrid-reply-adev-1296.test.ts)
 #   fixtures/personal-agents.json (core-owned, ADEV-1376; a personal agent's name and who may give it
 #                             work; tests/lib/core-rules-personal-agents-adev-1378.test.ts)
+#   fixtures/project-people.json (core-owned, ADEV-1579; who may change a project's people, and who a
+#                             list's roster names; tests/lib/core-rules-project-people-adev-1581.test.ts)
 #   board-state/*.svg       the board header's state symbols, one drawing for every client (core
 #                             design/assets/board-state/, DS40/DS41); components/board-column-symbol.tsx
 #                             draws them inline, and tests/components/board-header-ios-art-adev-497.test.tsx
@@ -112,7 +114,7 @@ cp -R "$out/node" "$pkg/node"
 cp -R "$out/web" "$pkg/web"
 # The glue is CommonJS; say so, so a "type": "module" anywhere above it cannot change how it loads.
 printf '{ "type": "commonjs" }\n' >"$pkg/node/package.json"
-for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects recently-completed-picks orchestration results tradeoff hand-back agents-connections board-column-symbol list-settings selection comment-attach-menu composer surface-header empty-state row-swipe list-opening board-rows astrid-reply personal-agents; do
+for fixture in permissions search smart repeating markdown board statuses filters my-tasks manual-order reminders waiting decisions sidebar-projects recently-completed-picks orchestration results tradeoff hand-back agents-connections board-column-symbol list-settings selection comment-attach-menu composer surface-header empty-state row-swipe list-opening board-rows astrid-reply personal-agents project-people; do
   cp "$tree/contracts/fixtures/$fixture.json" "$pkg/fixtures/$fixture.json"
 done
 # The board header's shared art at that revision (ADEV-512): the component inlines it, and a test

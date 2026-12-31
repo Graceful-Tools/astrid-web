@@ -1,0 +1,79 @@
+/**
+ * Being on a list through its project (ADEV-1581, rule R4 of docs/specs/PROJECT_MEMBERSHIP.md).
+ *
+ * Nobody is taken off one list of a project they are in, and nobody leaves just one: they are on
+ * every list in it. Every route that ends a list seat asks here when there is no seat to end.
+ */
+import { getUserRoleInProject, hasExplicitListRole, type ListLike } from '@/lib/list-permissions'
+import { listRoster, type ProjectRole } from '@/lib/core-rules/project-people-core'
+import { prisma } from '@/lib/prisma'
+import { canUseProjectMembers } from '@/lib/project-members'
+
+/** The refusal as a response body, sent with a 409. */
+export const MEMBER_VIA_PROJECT_BODY = {
+  error: 'They are on this list through its project. Take them out of the project instead.',
+  code: 'MEMBER_VIA_PROJECT',
+} as const
+
+/** The same, said to somebody leaving. */
+export const LEAVE_VIA_PROJECT_BODY = {
+  error: 'You are on this list through its project. Leave the project instead.',
+  code: MEMBER_VIA_PROJECT_BODY.code,
+} as const
+
+export class MemberViaProjectError extends Error {
+  readonly code = MEMBER_VIA_PROJECT_BODY.code
+  constructor() {
+    super(`${MEMBER_VIA_PROJECT_BODY.error} (${MEMBER_VIA_PROJECT_BODY.code})`)
+  }
+}
+
+/** This person's role in the project the list is in, or null: no project, or not in it. */
+export async function projectRoleOnList(listId: string, userId: string): Promise<ProjectRole | null> {
+  const list = await prisma.taskList.findUnique({
+    where: { id: listId },
+    select: { project: { select: { ownerId: true, members: { where: { userId }, select: { userId: true, role: true } } } } },
+  })
+  return getUserRoleInProject({ id: userId }, list?.project)
+}
+
+/** Throws for somebody who is here only through the project. The caller has found no seat of theirs. */
+export async function assertNotOnlyViaProject(listId: string, userId: string): Promise<void> {
+  if (await projectRoleOnList(listId, userId)) throw new MemberViaProjectError()
+}
+
+export interface ProjectMemberOnList {
+  user: { id: string; name: string | null; image: string | null; email?: string }
+  projectRole: ProjectRole
+  /** What they can do on this list: the higher of the project's role and their own seat. */
+  role: string
+}
+
+/**
+ * `projectMembers` for a list's roster: everybody on it because they are in its project. Undefined
+ * while the viewer does not have the feature. Empty for a list in no project, and for somebody who
+ * only browses a public list (R10).
+ *
+ * astrid-core says whose address the viewer may see (R9): somebody on this one list is not shown the
+ * address of a person who is here only through the project. The key is then left out.
+ */
+export async function projectMembersOfList(
+  list: ListLike & { id: string },
+  viewerId: string,
+): Promise<ProjectMemberOnList[] | undefined> {
+  if (!(await canUseProjectMembers(viewerId))) return undefined
+  if (!list.project || !hasExplicitListRole({ id: viewerId }, list)) return []
+  // The kind of project decides what may be done to people, not who they are.
+  const { fromProject } = listRoster({ list, projectKind: 'ordinary', userId: viewerId })
+  const users = await prisma.user.findMany({
+    where: { id: { in: fromProject.map(person => person.userId) } },
+    select: { id: true, name: true, email: true, image: true },
+  })
+  const byId = new Map(users.map(user => [user.id, user]))
+  return fromProject.flatMap(({ userId, projectRole, role, showsEmail }) => {
+    const user = byId.get(userId)
+    if (!user) return []
+    const { email, ...person } = user
+    return [{ user: showsEmail ? { ...person, email } : person, projectRole, role }]
+  })
+}
