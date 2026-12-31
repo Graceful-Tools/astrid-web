@@ -18,6 +18,7 @@ import type { User, Task, TaskList } from '@prisma/client'
 import TurndownService from 'turndown'
 import { createLogger } from '@/lib/logger'
 import { createTaskWithSideEffects } from '@/services/task.service'
+import { safeUserSelect } from '@/lib/user-select'
 
 const log = createLogger('email-to-task-service')
 
@@ -342,10 +343,10 @@ export class EmailToTaskService {
         color: DEFAULT_LIST_COLOR,
       },
       include: {
-        owner: true,
+        owner: { select: safeUserSelect },
         listMembers: {
           include: {
-            user: true
+            user: { select: safeUserSelect }
           }
         }
       }

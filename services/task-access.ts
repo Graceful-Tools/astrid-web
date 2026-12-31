@@ -7,6 +7,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { hasExplicitListRole } from '@/lib/list-permissions'
+import { taskUserSelect } from '@/lib/user-select'
 
 /**
  * The project half of what {@link userCanAccessTask} reads. A project's owner and members
@@ -31,12 +32,12 @@ export const TASK_ACCESS_PROJECT = {
  * prevent, so the only way to get the shape is to get the check with it.
  */
 const TASK_ACCESS_INCLUDE = {
-  creator: true,
-  assignee: true,
+  creator: { select: taskUserSelect },
+  assignee: { select: taskUserSelect },
   lists: {
     include: {
-      owner: true,
-      listMembers: { include: { user: true } },
+      owner: { select: taskUserSelect },
+      listMembers: { include: { user: { select: taskUserSelect } } },
       project: TASK_ACCESS_PROJECT,
     },
   },

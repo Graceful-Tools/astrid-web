@@ -74,6 +74,19 @@ export interface SyncOptions {
 }
 
 /**
+ * Save how far the cache is synced: the server's clock from before it read, so a change made during
+ * the read comes again next time (ADEV-1604). A read cut short, or one with no server time, leaves
+ * the cursor where it was, so the rows it missed are asked for again.
+ */
+async function saveCursor(
+  entity: 'task' | 'list',
+  { serverTime, truncated }: { serverTime?: unknown; truncated?: boolean },
+): Promise<void> {
+  if (truncated || typeof serverTime !== 'string') return
+  await OfflineSyncCursorOperations.setCursor(entity, serverTime)
+}
+
+/**
  * Data Sync Manager - Singleton
  */
 class DataSyncManagerClass {
@@ -297,7 +310,7 @@ class DataSyncManagerClass {
           listsUpdated = lists.length
 
           // Update cursor
-          await OfflineSyncCursorOperations.setCursor('list', new Date().toISOString())
+          await saveCursor('list', listsData)
         }
       }
 
@@ -321,7 +334,7 @@ class DataSyncManagerClass {
           tasksUpdated = tasks.length
 
           // Update cursor
-          await OfflineSyncCursorOperations.setCursor('task', new Date().toISOString())
+          await saveCursor('task', paged)
         }
       }
 
@@ -445,7 +458,7 @@ class DataSyncManagerClass {
           }
 
           // Update cursor
-          await OfflineSyncCursorOperations.setCursor('list', new Date().toISOString())
+          await saveCursor('list', listsData)
         }
       }
 
@@ -480,7 +493,7 @@ class DataSyncManagerClass {
           }
 
           // Update cursor
-          await OfflineSyncCursorOperations.setCursor('task', new Date().toISOString())
+          await saveCursor('task', paged)
         }
       }
 
