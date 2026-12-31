@@ -180,7 +180,8 @@ past. The full mechanics are in [AGENT_FLEET.md → Parallel workers](./AGENT_FL
   dry-run neither claims nor triggers. See [activation and remaining boundaries](./AGENT_FLEET.md#cloud-activation-checklist):
   setup/MCP configuration and an authorized live smoke test remain required.
 - **PRs are tested together before any of them merges** (ADEV-1502, `scripts/lib/ship-batch.ts`).
-  The ship bot merges `main` plus up to 4 landable PRs onto a `ship-batch/…` branch and starts
+  The ship bot merges `main` plus up to 4 landable PRs, oldest first (a migration alone, when it is
+  the oldest; ADEV-1605), onto a `ship-batch/…` branch and starts
   `predeploy.yml` (standard) and `e2e-tests.yml` on it. Green: it lands exactly those heads, each only
   while `main` is still the tree that was tested, and deploys once. Red, after one rerun for flakes:
   it tests the shorter combinations side by side, lands the longest green one, and sends back only the
