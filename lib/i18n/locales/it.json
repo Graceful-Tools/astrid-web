@@ -3202,7 +3202,8 @@
     },
     "handoff": {
       "sourceDone": "Un’attività completata non può essere passata ad altri. Riaprila prima.",
-      "requested": "Passaggio richiesto da {identifier} \"{title}\" in {list}, firmato da {by}."
+      "requested": "Passaggio richiesto da {identifier} \"{title}\" in {list}, firmato da {by}.",
+      "requestedPrivately": "Passaggio richiesto da un’altra bacheca, firmato da {by}."
     }
   },
   "helpPage": {

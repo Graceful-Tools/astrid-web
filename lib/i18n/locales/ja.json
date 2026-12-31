@@ -3202,7 +3202,8 @@
     },
     "handoff": {
       "sourceDone": "完了したタスクは引き継げません。先に再開してください。",
-      "requested": "{list} の {identifier}「{title}」から引き継ぎが依頼されました（署名: {by}）。"
+      "requested": "{list} の {identifier}「{title}」から引き継ぎが依頼されました（署名: {by}）。",
+      "requestedPrivately": "別のボードから引き継ぎが依頼されました（署名: {by}）。"
     }
   },
   "helpPage": {

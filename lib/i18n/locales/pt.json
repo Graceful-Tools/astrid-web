@@ -3202,7 +3202,8 @@
     },
     "handoff": {
       "sourceDone": "Uma tarefa concluída não pode ser repassada. Reabra-a primeiro.",
-      "requested": "Repasse solicitado a partir de {identifier} \"{title}\" em {list}, assinado por {by}."
+      "requested": "Repasse solicitado a partir de {identifier} \"{title}\" em {list}, assinado por {by}.",
+      "requestedPrivately": "Repasse solicitado a partir de outro quadro, assinado por {by}."
     }
   },
   "helpPage": {

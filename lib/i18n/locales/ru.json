@@ -3202,7 +3202,8 @@
     },
     "handoff": {
       "sourceDone": "Завершённую задачу нельзя передать. Сначала откройте её снова.",
-      "requested": "Передача запрошена из {identifier} «{title}» в {list}, подписал: {by}."
+      "requested": "Передача запрошена из {identifier} «{title}» в {list}, подписал: {by}.",
+      "requestedPrivately": "Передача запрошена с другой доски, подписал: {by}."
     }
   },
   "helpPage": {

@@ -3202,7 +3202,8 @@
     },
     "handoff": {
       "sourceDone": "A finished task cannot be handed off. Reopen it first.",
-      "requested": "Handoff requested from {identifier} \"{title}\" on {list}, signed by {by}."
+      "requested": "Handoff requested from {identifier} \"{title}\" on {list}, signed by {by}.",
+      "requestedPrivately": "Handoff requested from another board, signed by {by}."
     }
   },
   "helpPage": {

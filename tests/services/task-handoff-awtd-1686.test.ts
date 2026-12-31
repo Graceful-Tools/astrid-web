@@ -16,6 +16,8 @@ const db = vi.hoisted(() => ({
   nextId: 1,
   visibleLists: new Set<string>(['win-board']),
   comments: [] as Array<Record<string, any>>,
+  /** The lists the created half is on: who reads it, beyond its creator. */
+  halfLists: [] as Array<Record<string, any>>,
 }))
 
 const createTaskWithSideEffects = vi.hoisted(() => vi.fn())
@@ -135,8 +137,9 @@ function seedTask(id: string, fields: Record<string, unknown> = {}) {
     assigneeIds: [],
     creatorId: 'u-jon',
     handoffReturnAssigneeId: null,
-    lists: [],
     ...fields,
+    // The access rule refuses a list loaded without its members, so every seeded list has them.
+    lists: ((fields.lists ?? []) as Array<Record<string, any>>).map(list => ({ listMembers: [], project: null, ...list })),
   })
 }
 
@@ -145,12 +148,13 @@ beforeEach(() => {
   db.tasks.clear()
   db.edges = []
   db.comments = []
+  db.halfLists = []
   db.nextId = 1
   db.visibleLists = new Set(['win-board'])
   // The real create is the target list's permission check; here it files the half as asked.
   createTaskWithSideEffects.mockImplementation(async ({ input }: any) => {
     const id = `half-${db.nextId++}`
-    seedTask(id, { title: input.title, statusRole: input.statusRole, assigneeId: input.assigneeId ?? null, listIds: input.listIds })
+    seedTask(id, { title: input.title, statusRole: input.statusRole, assigneeId: input.assigneeId ?? null, listIds: input.listIds, lists: db.halfLists })
     return { ok: true, task: { ...db.tasks.get(id) }, idempotent: false }
   })
 })
@@ -357,6 +361,51 @@ describe('ADEV-557 handoff stamp: the server says who asked', () => {
     db.comments.push({ taskId: 'plain', authorId: 'u-jon', systemEventType: null, content: 'Handoff requested from WIN-9' })
     const { loadRequestedFrom } = await import('@/lib/handoff-origin')
     expect((await loadRequestedFrom(['plain'], 'u-jon')).size).toBe(0)
+  })
+})
+
+describe('ADEV-1635 the stamp is read by everybody on the half, not only who asked', () => {
+  const handOff = async (sourceSeats: string[]) => {
+    seedTask('src', {
+      identifier: 'WIN-9',
+      title: 'Secret plans',
+      statusRole: 'doing',
+      assigneeId: AGENT,
+      assigneeIds: [AGENT],
+      lists: [{ id: 'private-board', name: 'Hidden board', ownerId: 'u-jon', listMembers: sourceSeats.map(userId => ({ userId, role: 'member' })) }],
+    })
+    const { handoffTask } = await import('@/services/task-handoff.service')
+    const result = await handoffTask({ sourceTaskId: 'src', targetListId: 'mac-board', title: 'Half', actorId: AGENT, actorType: 'agent' })
+    if (!result.ok) throw new Error('handoff refused')
+    expect(db.comments).toHaveLength(1)
+    return { halfId: result.half.id as string, content: db.comments[0].content as string }
+  }
+
+  const expectNothingOfTheSource = (content: string) => {
+    for (const secret of ['Secret plans', 'WIN-9', 'Hidden board']) expect(content).not.toContain(secret)
+    expect(content).toBe('Handoff requested from another board, signed by Claude Agent.')
+  }
+
+  it('somebody on the half cannot open the source: it is not named, and requestedFrom still works', async () => {
+    db.halfLists = [{ id: 'mac-board', privacy: 'PRIVATE', ownerId: 'u-jon', listMembers: [{ userId: 'u-seat', role: 'member' }] }]
+    const { halfId, content } = await handOff([])
+    expectNothingOfTheSource(content)
+
+    db.visibleLists.add('private-board')
+    const { loadRequestedFrom } = await import('@/lib/handoff-origin')
+    expect((await loadRequestedFrom([halfId], 'u-jon')).get(halfId)).toMatchObject({ taskId: 'src', title: 'Secret plans' })
+  })
+
+  it('a half on a public list has readers who are not on it: the source is not named', async () => {
+    db.halfLists = [{ id: 'mac-board', privacy: 'PUBLIC', ownerId: 'u-jon' }]
+    expectNothingOfTheSource((await handOff([])).content)
+  })
+
+  it('everybody on the half can open the source: it is named', async () => {
+    db.halfLists = [{ id: 'mac-board', privacy: 'PRIVATE', ownerId: 'u-jon', listMembers: [{ userId: 'u-seat', role: 'member' }] }]
+    expect((await handOff(['u-seat'])).content).toBe(
+      'Handoff requested from WIN-9 "Secret plans" on Hidden board, signed by Claude Agent.',
+    )
   })
 })
 

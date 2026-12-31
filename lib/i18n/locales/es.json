@@ -3202,7 +3202,8 @@
     },
     "handoff": {
       "sourceDone": "Una tarea terminada no se puede traspasar. Vuelve a abrirla primero.",
-      "requested": "Traspaso solicitado desde {identifier} \"{title}\" en {list}, firmado por {by}."
+      "requested": "Traspaso solicitado desde {identifier} \"{title}\" en {list}, firmado por {by}.",
+      "requestedPrivately": "Traspaso solicitado desde otro tablero, firmado por {by}."
     }
   },
   "helpPage": {

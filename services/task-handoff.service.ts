@@ -29,6 +29,7 @@ import { listsShownTo } from '@/lib/hidden-task-lists'
 import { renderLocale, loadMessages } from '@/lib/i18n/user-locale'
 import { WAITING_STATUS_ROLE } from '@/lib/task-status'
 import { waitingHandoff, HANDOFF_SOURCE_DONE } from '@/lib/waiting-rules'
+import { everyReaderCanOpen } from '@/services/task-access'
 import { applyHandoffToSource, attachBlocker } from '@/services/task-dependency.service'
 import { loadWaitingBlockers } from '@/services/task-waiting'
 import { createTaskWithSideEffects, type CreatedTask } from '@/services/task.service'
@@ -77,19 +78,24 @@ async function sourceDoneMessage(userId: string): Promise<string> {
  * The server's proof of who asked (ADEV-557): a system comment on the half, written from the
  * source's own row and the signer's, never from the caller's description. `loadRequestedFrom`
  * (lib/handoff-origin.ts) reads it back together with the blocker link.
+ *
+ * It is stored once and read by everybody on the half, so it names the source only when all of
+ * them can open it (ADEV-1635). `requestedFrom` still names it to each reader who can.
  */
 async function stampHandoffRequest(args: {
   halfId: string
-  source: { identifier: string | null; title: string; lists: Array<{ name: string }> }
+  source: { id: string; identifier: string | null; title: string; lists: Array<{ name: string }> }
   signerId: string
   localeUserId: string
 }): Promise<void> {
-  const [signer, user] = await Promise.all([
+  const [signer, user, readableByAll] = await Promise.all([
     prisma.user.findUnique({ where: { id: args.signerId }, select: { name: true, email: true } }).catch(() => null),
     prisma.user.findUnique({ where: { id: args.localeUserId }, select: { locale: true } }).catch(() => null),
+    everyReaderCanOpen({ taskId: args.halfId, otherTaskId: args.source.id }),
   ])
+  const wording = readableByAll ? 'requested' : 'requestedPrivately'
   const [messages, english] = await Promise.all([loadMessages(renderLocale(user?.locale)), loadMessages(renderLocale(null))])
-  const template = messages.waiting?.handoff?.requested ?? english.waiting.handoff.requested
+  const template: string = messages.waiting?.handoff?.[wording] ?? english.waiting.handoff[wording]
   const values: Record<string, string> = {
     identifier: args.source.identifier ?? '',
     title: args.source.title,
