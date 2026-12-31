@@ -219,8 +219,7 @@ describe('A. the rest of the project (ADEV-1584)', () => {
     expect(sees).not.toContain('X')
   })
 
-  // A known gap (ADEV-1624): a private list does not carry its board's columns.
-  it.fails('A11 everybody on one list sees them too', async () => {
+  it('A11 everybody on one list sees them too (ADEV-1624)', async () => {
     expect(await seesColumns()).toEqual(ON_L1)
   })
 
