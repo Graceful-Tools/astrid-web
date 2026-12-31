@@ -12,6 +12,10 @@
  * - CEILING_KIB is a ratchet at the heaviest route's measured size. It fails the build
  *   when any route grows past it, and the check says when it can be lowered. Lower it
  *   whenever it can; never raise it to make a red check green.
+ *
+ * The ceiling by itself fails only `main`. A change over it is compared with the commit it sits
+ * on (`baseCommitOf`) and fails for its own growth only (ADEV-1594): each time `main` filled the
+ * ceiling, the next unrelated PR went red.
  */
 
 export const TARGET_KIB = 250
@@ -21,6 +25,9 @@ export const TARGET_KIB = 250
  * laptop, which moves the inlined strings by a few hundred bytes.
  */
 export const NOISE_KIB = 1
+
+/** What a change may add to a route that is over the ceiling. Both sides are built on one machine. */
+export const ALLOWANCE_KIB = 0.5
 
 /**
  * Measured 2026-11-27 after the Tailwind 4 migration (ADEV-334): tailwind-merge 3 added
@@ -134,5 +141,47 @@ export function judge(
     overCeiling,
     overTarget,
     lowerCeilingTo: heaviest && measuredCeiling < ceilingKib ? measuredCeiling : undefined,
+  }
+}
+
+/** The over-ceiling routes this change grew. A route the base does not have is held to its heaviest. */
+export function grownPastBase(
+  overCeiling: RouteSize[],
+  base: RouteSize[],
+  allowanceKib = ALLOWANCE_KIB,
+): RouteSize[] {
+  const heaviest = Math.max(0, ...base.map((s) => s.gzipBytes))
+  return overCeiling.filter((s) => {
+    const before = base.find((b) => b.route === s.route)?.gzipBytes ?? heaviest
+    return kib(s.gzipBytes - before) > allowanceKib
+  })
+}
+
+/**
+ * The commit this build adds to, or undefined when the absolute ceiling applies: on `main`
+ * itself, or when git cannot say.
+ *
+ * A pull request's checkout and a `ship-batch/` branch (scripts/lib/ship-batch.ts) are merges
+ * whose first parent is what was there before. It is read from the commit itself because CI's
+ * checkout is one commit deep, where `HEAD^1` does not resolve.
+ */
+export function baseCommitOf(
+  env: Record<string, string | undefined>,
+  git: (args: string[]) => string,
+): string | undefined {
+  try {
+    // git before the variable: a cloud agent's run started on main but works its own branch.
+    const checkedOut = git(['rev-parse', '--abbrev-ref', 'HEAD']).trim()
+    const detached = checkedOut === 'HEAD'
+    const branch = detached ? env.GITHUB_REF_NAME ?? '' : checkedOut
+    if (branch === 'main') return undefined
+    if (env.GITHUB_EVENT_NAME === 'pull_request' || branch.startsWith('ship-batch/')) {
+      return /^parent ([0-9a-f]{40})$/m.exec(git(['cat-file', '-p', 'HEAD']))?.[1]
+    }
+    const base = git(['merge-base', 'origin/main', 'HEAD']).trim()
+    // Detached at main's own commit is main.
+    return detached && base === git(['rev-parse', 'HEAD']).trim() ? undefined : base
+  } catch {
+    return undefined
   }
 }
