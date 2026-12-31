@@ -13,6 +13,7 @@
  */
 
 import { OfflineTaskOperations, OfflineListOperations, OfflineSyncCursorOperations } from '@/lib/offline-db'
+import type { SyncCursor } from '@/lib/offline-db/types'
 import { SYNC_CURSOR_MAX_AGE_MS } from '@/lib/sync-cursor-age'
 import type { Task, TaskList } from '@/types/task'
 
@@ -27,15 +28,28 @@ export interface SeededData {
    * (ADEV-1328).
    */
   tasksKnown?: boolean
+  /** How far the rows above are synced. The next delta is asked from here (ADEV-1601). */
+  cursors?: SeededCursors
 }
+
+export type SeededCursors = Partial<Record<'task' | 'list', SyncCursor>>
 
 /**
  * Read tasks and lists straight out of IndexedDB so the first paint needs no
  * network. Never throws: private browsing, quota errors and blocked upgrades
  * all resolve to an empty result, which the caller treats as a cold start.
+ *
+ * The cursors are read BEFORE the rows. DataSyncManager fills this cache in the background and
+ * writes its cursor last, so a cursor read after the rows could be newer than them: the delta it
+ * asked for left out everything the rows lacked, and every list looked empty (ADEV-1601). Read
+ * first, a cursor is at worst older, and the delta repeats a few rows.
  */
 export async function seedFromCache(): Promise<SeededData> {
   try {
+    const [task, list] = await Promise.all([
+      OfflineSyncCursorOperations.getCursor('task').catch(() => undefined),
+      OfflineSyncCursorOperations.getCursor('list').catch(() => undefined),
+    ])
     const [tasks, lists] = await Promise.all([
       OfflineTaskOperations.getTasks(),
       OfflineListOperations.getLists(),
@@ -46,11 +60,12 @@ export async function seedFromCache(): Promise<SeededData> {
       tasks: safeTasks,
       lists: safeLists,
       hasData: safeTasks.length > 0 || safeLists.length > 0,
-      tasksKnown: safeTasks.length > 0
-        || Boolean(await OfflineSyncCursorOperations.getCursor('task').catch(() => undefined)),
+      tasksKnown: safeTasks.length > 0 || Boolean(task),
+      cursors: { task, list },
     }
   } catch {
-    return { tasks: [], lists: [], hasData: false }
+    // Nothing was read, so nothing is synced: the next fetch must be a full one.
+    return { tasks: [], lists: [], hasData: false, cursors: {} }
   }
 }
 
@@ -71,13 +86,16 @@ export async function seedFromCache(): Promise<SeededData> {
  * after DELETION_LOG_RETENTION_DAYS (AWTD-993): a delta from before that
  * window would leave deleted rows on screen for good. DataSyncManager has
  * always applied the same cap; this path did not.
+ *
+ * Pass the `cursors` that came with the rows on screen; a cursor read here may be newer than them.
  */
 export async function buildTaskSyncUrl(
   baseUrl: string,
   entity: 'task' | 'list' = 'task',
+  cursors?: SeededCursors,
 ): Promise<string> {
   try {
-    const cursor = await OfflineSyncCursorOperations.getCursor(entity)
+    const cursor = cursors ? cursors[entity] : await OfflineSyncCursorOperations.getCursor(entity)
     if (!cursor?.cursor) return baseUrl
     if (typeof cursor.lastSync !== 'number' || Date.now() - cursor.lastSync > SYNC_CURSOR_MAX_AGE_MS) {
       return baseUrl
