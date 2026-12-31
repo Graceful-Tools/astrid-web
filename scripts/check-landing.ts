@@ -31,6 +31,7 @@ import {
   LANDING_TASK_TITLE,
   confirmedFailure,
   failureDetail,
+  isBeingWorked,
   landableSince,
   landingChatMessage,
   openLandingTask,
@@ -214,7 +215,7 @@ async function main() {
     const [task, comments] = await Promise.all([client.getTask(listed.id), client.getComments(listed.id)])
     // In any lane: a merge card moves a handed-off task to its owner in Ready.
     const handedOff = isAwaitingDeploy(comments as ReleaseComment[]) || isAwaitingMerge(comments as ReleaseComment[])
-    return { id: task.id, description: task.description, handedOff }
+    return { id: task.id, description: task.description, handedOff, beingWorked: isBeingWorked(task, new Date()) }
   }
 
   const now = new Date()

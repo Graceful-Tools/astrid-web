@@ -6,6 +6,7 @@ import {
   LANDING_TASK_TITLE,
   confirmedFailure,
   failureDetail,
+  isBeingWorked,
   landableSince,
   landingChatMessage,
   landingDescription,
@@ -220,6 +221,29 @@ describe('ADEV-1609: the alarm leaves a handed-off fix alone', () => {
       expect(openLandingTask([task('landed', 'testing'), task('open', lane)])?.id).toBe('open')
     }
     expect(openLandingTask([task('done', 'doing', { completed: true }), task('other', 'doing', { title: 'Another task' })])).toBeNull()
+  })
+})
+
+describe('ADEV-1617: the alarm leaves a task an agent is working on alone', () => {
+  const stuck = problems({ ship: shipFailure })
+  const claimed = { statusRole: 'doing', claimHolderId: 'ai-agent-claude', claimLeaseExpiresAt: '2026-12-29T17:10:00Z' }
+  const plan = (found: LandingProblems, task: Parameters<typeof isBeingWorked>[0]) =>
+    planLanding(found, { id: 't', description: 'old', beingWorked: isBeingWorked(task, NOW) })
+
+  it('ADEV-1617: does not complete the task while it is in Doing with a live claim', () => {
+    expect(plan(problems(), claimed)).toEqual({ action: 'none' })
+  })
+
+  it.each([
+    ['the claim has lapsed', { claimLeaseExpiresAt: '2026-12-29T16:59:59Z' }],
+    ['the claim was given up', { claimHolderId: null, claimLeaseExpiresAt: null }],
+    ['the task is no longer in Doing', { statusRole: 'ready' }],
+  ])('ADEV-1617: completes the task once %s', (_, change) => {
+    expect(plan(problems(), { ...claimed, ...change })).toEqual({ action: 'complete' })
+  })
+
+  it('ADEV-1617: keeps updating a claimed task while landing is stuck, filing no second one', () => {
+    expect(plan(stuck, claimed)).toEqual({ action: 'update', description: landingDescription(stuck) })
   })
 })
 
