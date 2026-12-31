@@ -41,14 +41,17 @@ const { useTaskListState } = await import('@/hooks/task-manager/useTaskListState
 const session = { user: { id: 'user-1' } }
 const noop = () => undefined
 
+let addRow: (row: Task) => void = noop
+
 function Page() {
-  const { tasks } = useTaskListState({
+  const { tasks, setTasks } = useTaskListState({
     effectiveSession: session,
     selectedListId: 'b',
     setSelectedListId: noop,
     setSelectedTaskId: noop,
     selectedTaskId: '',
   })
+  React.useEffect(() => { addRow = row => setTasks(prev => [...prev, row]) }, [setTasks])
   return <ul>{tasks.map(task => <li key={task.id}>{`${task.title} in ${task.lists?.map(list => list.name).join()}`}</li>)}</ul>
 }
 
@@ -99,5 +102,21 @@ describe('a task the person can now see appears on the open page (ADEV-1591)', (
     send('task_updated', { taskId: 'here', task: agentTask('here', 'Full'), v1Task: fullTask('here', 'Full') })
     expect(page.getByText('Full in B')).toBeTruthy()
     expect(page.getAllByRole('listitem')).toHaveLength(1)
+  })
+
+  // The tab adding a task hears about it too, often before its POST returns: as task_assigned when
+  // the task is the person's own, else task_created. The row already on screen becomes that task.
+  it.each(['task_assigned', 'task_created'])('never shows a task being added twice, on %s before the POST returns', async type => {
+    const page = await openPage()
+    act(() => addRow({ ...fullTask('temp-1', 'New'), creatorId: 'user-1' }))
+    send(type, { taskId: 'new', task: agentTask('new', 'New'), v1Task: { ...fullTask('new', 'New'), creatorId: 'user-1' } })
+    expect(page.getAllByRole('listitem').map(row => row.textContent)).toEqual(['Already here in B', 'New in B'])
+  })
+
+  it("keeps the row being added when somebody else's task has the same title", async () => {
+    const page = await openPage()
+    act(() => addRow({ ...fullTask('temp-1', 'New'), creatorId: 'user-1' }))
+    send('task_updated', { taskId: 'theirs', v1Task: { ...fullTask('theirs', 'New'), creatorId: 'user-2' } })
+    expect(page.getAllByRole('listitem')).toHaveLength(3)
   })
 })

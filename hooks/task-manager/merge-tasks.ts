@@ -155,5 +155,16 @@ export function removeOptimisticTask(prev: Task[], tempId: string): Task[] {
 export function upsertCreatedTask(prev: Task[], task: Task): Task[] {
   return prev.some(existing => existing.id === task.id)
     ? prev.map(existing => (existing.id === task.id ? task : existing))
-    : [task, ...prev]
+    : addNewTask(prev, task)
+}
+
+/**
+ * Add a task the page does not hold. If this tab is still adding it, its optimistic row becomes the
+ * task, so the live event that beats the POST never shows it twice (ADEV-1591). Creator and title
+ * identify it, as in the server's own duplicate check for a create without a request id. A wrong
+ * match corrects itself: the POST's response is added when it lands.
+ */
+export function addNewTask(prev: Task[], task: Task): Task[] {
+  const adding = prev.find(row => row.id.startsWith('temp-') && row.creatorId === task.creatorId && row.title === task.title)
+  return adding ? prev.map(row => (row === adding ? task : row)) : [task, ...prev]
 }

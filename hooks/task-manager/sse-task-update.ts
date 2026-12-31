@@ -8,6 +8,7 @@
  * dropped: the board keeps those from its own fetch.
  */
 import type { Task } from "@/types/task"
+import { addNewTask } from "./merge-tasks"
 
 type TaskUpdate = Partial<Task> & { id: string }
 
@@ -33,7 +34,7 @@ export function applyUpdateEvent(prev: Task[], data: unknown): Task[] {
     return prev.map(task => (task.id === update.id ? { ...task, ...update } : task))
   }
   const full = (data as { v1Task?: Task }).v1Task
-  return full ? [full, ...prev] : prev
+  return full ? addNewTask(prev, full) : prev
 }
 
 /**

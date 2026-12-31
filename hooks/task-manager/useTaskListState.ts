@@ -10,7 +10,7 @@ import { createRefreshScheduler, type RefreshScheduler } from "@/lib/refresh-sch
 import { apiGet } from "@/lib/api"
 import { seedFromCache } from "./load-from-cache"
 import { fetchSyncPayload } from "./sync-fetch"
-import { mergeTasks, mergeLists } from "./merge-tasks"
+import { addNewTask, mergeTasks, mergeLists } from "./merge-tasks"
 import { fetchListTasks, mergeListTasks } from "./list-scoped-fetch"
 import { foreignListIdFor, keepListRows } from "@/lib/task-list-scope"
 import { useTaskDetailHydration } from "./useTaskDetailHydration"
@@ -440,7 +440,7 @@ export function useTaskListState({
       if (prev.some(t => t.id === task.id)) {
         return prev
       }
-      return [task, ...prev]
+      return addNewTask(prev, task)
     })
   }, [])
 
