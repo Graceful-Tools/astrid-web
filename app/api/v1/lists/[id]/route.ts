@@ -29,7 +29,7 @@ import { hideProjectAddresses } from "@/lib/project-addresses"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
-import { hydratePublicBoardStates } from "@/lib/lists/public-board-states"
+import { hydrateBoardStates } from "@/lib/lists/board-states"
 import { shapeV1List, V1_LIST_READ_INCLUDE } from "@/lib/lists/v1-list-shape"
 import { loadListBackendInfo } from "@/lib/backends/list-wire"
 import { ListImageClaimError } from "@/lib/images/update-list-image"
@@ -79,7 +79,7 @@ export const GET = withAuth<RouteContext>(
     }
 
     const defaultAssignees = await resolveDefaultAssignees([list])
-    await hydratePublicBoardStates(list)
+    await hydrateBoardStates(list)
     const shaped = shapeV1List(list, defaultAssignees, await loadListBackendInfo([list]), auth.userId)
 
     return NextResponse.json(
@@ -305,7 +305,7 @@ export const PUT = withAuth<RouteContext>(
     }
 
     const defaultAssignees = await resolveDefaultAssignees([list])
-    await hydratePublicBoardStates(list)
+    await hydrateBoardStates(list)
     const shaped = shapeV1List(list, defaultAssignees, await loadListBackendInfo([list]), auth.userId)
 
     return NextResponse.json(

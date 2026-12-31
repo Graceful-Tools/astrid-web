@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext, Locator } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { OUTSIDER_EMAIL, addMember, freshList, seat, seedTask } from './utils/v1-seed'
+import { OUTSIDER_EMAIL, addMember, freshList, seat, seedTask, sidebarList } from './utils/v1-seed'
 
 /**
  * The only check that dragging a card between board lanes works (AWTD-1425).
@@ -177,6 +177,32 @@ test.describe('Project status board', () => {
       } finally {
         await reader.close()
       }
+    }
+  })
+
+  test('a private board opened from the sidebar shows its custom columns to a guest on that one list (ADEV-1624)', async ({ browser, request }) => {
+    const list = await freshList(request, 'Guest board')
+    const { project } = await postJson<{ project: { id: string } }>(request, '/api/v1/projects/from-list', { listId: list.id })
+    const { state } = await postJson<{ state: { role: string } }>(request, '/api/statuses', {
+      name: 'Review',
+      projectId: project.id,
+    })
+    const task = await seedTask(request, [list.id], `Guest review ${Date.now()}`, { statusRole: state.role })
+    await addMember(request, list.id, OUTSIDER_EMAIL)
+
+    const guest = await seat(browser, 'outsider.json')
+    try {
+      const page = await guest.newPage()
+      // My Tasks first: opening the list from the sidebar loads no page of its own.
+      await gotoWithRetry(page, '/')
+      await sidebarList(page, list.name).click()
+      await page.getByTestId('header-view-rotator').click()
+      const board = page.getByTestId('project-status-board')
+      const review = board.locator('[data-column-kind="status"]').filter({ hasText: 'Review' })
+      await expect(review).toContainText(task.title)
+      await expect(board.locator('[data-column-kind="inbox"]')).not.toContainText(task.title)
+    } finally {
+      await guest.close()
     }
   })
 })

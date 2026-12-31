@@ -585,10 +585,11 @@ for their own agent is refused the same way.
 
 ### GET|PUT `/api/v1/lists/{id}` — `boardStates`
 Optional: `[{ role, name, order }]`, the board's custom columns and any renamed defaults, in order
-(ADEV-1334). Sent only for a **public** list that is on a board, so a reader outside the project
-can draw the same columns as a member; `[]` means the board has none of its own. Absent otherwise.
-Nothing else about the project is sent. A client that has the project from `GET /api/v1/projects`
-uses its `customStates` instead. The live `v1List` carries it too.
+(ADEV-1334). Sent for every list in a project, private ones included (ADEV-1624), to whoever may read
+the list, so a reader outside the project can draw the same columns as a member; `[]` means the board
+has none of its own. Absent for a list in no project, and always absent from `GET /api/v1/lists`: read
+the one list to get it. Nothing else about the project is sent. A client that has the project from
+`GET /api/v1/projects` uses its `customStates` instead. The live `v1List` carries it too.
 
 ### POST `/api/v1/lists` — `projectId`
 Optional. Creates the list **in** that project in the same write (no create-then-PUT). The

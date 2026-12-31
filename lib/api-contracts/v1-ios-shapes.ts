@@ -166,9 +166,9 @@ export interface V1List {
   projectId: string | null
   /**
    * The board's own columns (custom ones, and renames of the defaults) as role, name and order.
-   * Present only on a PUBLIC list that is on a board, from GET and PUT /lists/:id and the live
-   * `v1List`, for a reader who is not sent the project itself (ADEV-1334). A client that holds the
-   * project uses its `customStates` instead.
+   * Present only on a list in a project, public or not, from GET and PUT /lists/:id and the live
+   * `v1List`, for a reader who is not sent the project itself (ADEV-1334, ADEV-1624). A client that
+   * holds the project uses its `customStates` instead.
    */
   boardStates?: Array<{ role: string; name: string; order: number }>
   //

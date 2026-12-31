@@ -66,7 +66,7 @@ const { shapeV1Task, shapeV1ListPageTask, v1TaskListSelect, v1TaskPageMeta, V1_T
 const { parseOmittedTaskFields } = await load('lib/tasks/v1-task-omit.ts')
 const { encodeTaskCursor } = await load('lib/tasks/v1-sync-cursor.ts')
 const { shapeV1List, V1_LIST_READ_INCLUDE } = await load('lib/lists/v1-list-shape.ts')
-const { boardStatesFrom } = await load('lib/lists/public-board-states.ts')
+const { boardStatesFrom } = await load('lib/lists/board-states.ts')
 
 // ── Reading a record the way Prisma does ──────────────────────────────
 
@@ -243,6 +243,8 @@ const PUBLIC_PROJECT_STATES = [
   { role: 'custom-review', name: 'Review', description: 'Ask Sam first', order: 1 },
   { role: 'doing', name: 'In progress', order: 0 },
 ]
+// The columns stored on githubList's project.
+const GITHUB_PROJECT_STATES = [{ role: 'custom-triage', name: 'Triage', order: 0 }]
 
 // ── Tasks ─────────────────────────────────────────────────────────────
 
@@ -547,8 +549,8 @@ const surfaces = [
   {
     name: 'list.read.publicBoard',
     route: 'GET /api/v1/lists/:id (a public list on a board, read by someone outside the project)',
-    shaper: 'V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts), boardStatesFrom (lib/lists/public-board-states.ts)',
-    note: 'ADEV-1334: boardStates [{ role, name, order }] is present only on a PUBLIC list that is on a board, and ABSENT otherwise (list.read and list.event have no such key). It is the project\'s custom columns and renamed defaults, in order; [] means the board has none of its own. The reader cannot manage members, so invitations is [].',
+    shaper: 'V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts), boardStatesFrom (lib/lists/board-states.ts)',
+    note: 'ADEV-1334, ADEV-1624: boardStates [{ role, name, order }] is present on a list in a project, public or not (list.event has it too), and ABSENT otherwise (list.read has no such key) and on the list collection. It is the project\'s custom columns and renamed defaults, in order; [] means the board has none of its own. The reader cannot manage members, so invitations is [].',
     body: wire({
       list: readList(publicBoardList, {
         id: STRANGER,
@@ -561,11 +563,11 @@ const surfaces = [
     name: 'list.event',
     route: 'SSE list_updated → data.v1List',
     shaper: 'V1_LIST_READ_INCLUDE → shapeV1List, via loadV1ListsForViewers (lib/lists/v1-list-shape.ts)',
-    note: 'A GitHub-backed list: backend, remote and supports carry values; the "unassigned" sentinel resolves defaultAssignee to null; a null aiAgentsEnabled still goes out as [].',
+    note: 'A GitHub-backed list: backend, remote and supports carry values; the "unassigned" sentinel resolves defaultAssignee to null; a null aiAgentsEnabled still goes out as []. It is in a project and not public, and carries boardStates (ADEV-1624).',
     body: wire({
       listId: GITHUB_LIST,
       v1List: readList(githubList, {
-        overlay: { isFavorite: false, favoriteOrder: null },
+        overlay: { isFavorite: false, favoriteOrder: null, boardStates: boardStatesFrom(GITHUB_PROJECT_STATES) },
         backendInfo: new Map([
           [GITHUB_LIST, { remote: { url: 'https://github.com/orgs/acme/projects/7', owner: 'acme', number: 7 }, binding: { priorityFieldId: 'field-priority', dueFieldId: null } }],
         ]),

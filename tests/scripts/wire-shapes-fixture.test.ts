@@ -63,9 +63,9 @@ const V1_LIST_KEYS = [
   'recentlyCompletedWindow', 'showSubtasks', 'agentClaimRequired', 'backend', 'remote', 'supports', 'iteration',
   'createdAt', 'updatedAt',
 ] as const satisfies ReadonlyArray<keyof V1List>
-// Sent only for a public list on a board, so absent from the other list surfaces (ADEV-1348).
-const V1_PUBLIC_BOARD_LIST_KEYS = [...V1_LIST_KEYS, 'boardStates'] as const satisfies ReadonlyArray<keyof V1List>
-const _exhaustive: Exclude<keyof V1List, (typeof V1_PUBLIC_BOARD_LIST_KEYS)[number]> extends never ? true : never = true
+// Sent only for a list in a project, so absent from the classic one (ADEV-1348, ADEV-1624).
+const V1_BOARD_LIST_KEYS = [...V1_LIST_KEYS, 'boardStates'] as const satisfies ReadonlyArray<keyof V1List>
+const _exhaustive: Exclude<keyof V1List, (typeof V1_BOARD_LIST_KEYS)[number]> extends never ? true : never = true
 void _exhaustive
 
 describe('AWTD-1263: the v1 wire-shape fixture', () => {
@@ -90,12 +90,18 @@ describe('AWTD-1263: the v1 wire-shape fixture', () => {
 
   it('carries every V1List key on both list surfaces', () => {
     expect(Object.keys(surface('list.read').list).sort()).toEqual([...V1_LIST_KEYS].sort())
-    expect(Object.keys(surface('list.event').v1List).sort()).toEqual([...V1_LIST_KEYS].sort())
+    expect(Object.keys(surface('list.event').v1List).sort()).toEqual([...V1_BOARD_LIST_KEYS].sort())
+  })
+
+  it('ADEV-1624: carries boardStates on a list in a project that is not public', () => {
+    const list = surface('list.event').v1List
+    expect(list.privacy).toBe('SHARED')
+    expect(list.boardStates).toEqual([{ role: 'custom-triage', name: 'Triage', order: 0 }])
   })
 
   it('ADEV-1348: carries boardStates on a public list on a board, as role, name and order alone', () => {
     const list = surface('list.read.publicBoard').list
-    expect(Object.keys(list).sort()).toEqual([...V1_PUBLIC_BOARD_LIST_KEYS].sort())
+    expect(Object.keys(list).sort()).toEqual([...V1_BOARD_LIST_KEYS].sort())
     expect(list.privacy).toBe('PUBLIC')
     expect(list.boardStates).toEqual([
       { role: 'doing', name: 'In progress', order: 0 },

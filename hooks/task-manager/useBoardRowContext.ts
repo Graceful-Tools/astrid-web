@@ -28,7 +28,7 @@ export function useBoardRowContext(lists: TaskList[], selectedListId: string) {
     () => getProjectIdForBoard(lists, selectedListId),
     [lists, selectedListId],
   )
-  const boardCustomStates = useProjectCustomStates(boardProjectId)
+  const boardCustomStates = useProjectCustomStates(boardProjectId, selectedListId)
   const projects = useLoadedProjects()
   const board = useMemo(
     () => getBoardRowContext(lists, selectedListId, boardCustomStates),

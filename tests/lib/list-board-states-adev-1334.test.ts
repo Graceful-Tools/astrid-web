@@ -1,13 +1,13 @@
 /**
- * ADEV-1334: a public list carries its board's column names, so someone outside the project sees
- * the same columns as a member — and nothing else about the project.
+ * ADEV-1334, ADEV-1624: a list on a board carries the board's column names, so someone outside the
+ * project sees the same columns as a member, and nothing else about the project.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { findUnique } = vi.hoisted(() => ({ findUnique: vi.fn() }))
 vi.mock('@/lib/prisma', () => ({ prisma: { project: { findUnique } } }))
 
-import { hydratePublicBoardStates } from '@/lib/lists/public-board-states'
+import { hydrateBoardStates } from '@/lib/lists/board-states'
 import { shapeV1List } from '@/lib/lists/v1-list-shape'
 
 const publicList = {
@@ -17,7 +17,7 @@ const publicList = {
 
 async function read(list: object) {
   const row = { ...list }
-  await hydratePublicBoardStates(row as never)
+  await hydrateBoardStates(row as never)
   return shapeV1List(row as never, new Map(), new Map(), 'stranger')
 }
 
@@ -33,7 +33,7 @@ beforeEach(() => {
   })
 })
 
-describe('ADEV-1334 board columns on a public list', () => {
+describe('ADEV-1334 board columns on a list', () => {
   it('sends each column by role, name and order, renames included', async () => {
     expect((await read(publicList)).boardStates).toEqual([
       { role: 'doing', name: 'In progress', order: 0 },
@@ -52,8 +52,14 @@ describe('ADEV-1334 board columns on a public list', () => {
     expect((await read(publicList)).boardStates).toEqual([])
   })
 
-  it('sends no key, and reads nothing, for a list that is not public or has no board', async () => {
-    expect(await read({ ...publicList, privacy: 'SHARED' })).not.toHaveProperty('boardStates')
+  it.each(['PRIVATE', 'SHARED'])('ADEV-1624: sends the same for a %s list', async privacy => {
+    expect((await read({ ...publicList, privacy })).boardStates).toEqual([
+      { role: 'doing', name: 'In progress', order: 0 },
+      { role: 'custom-review', name: 'Review', order: 1 },
+    ])
+  })
+
+  it('sends no key, and reads nothing, for a list that has no board', async () => {
     expect(await read({ ...publicList, projectId: null })).not.toHaveProperty('boardStates')
     expect(findUnique).not.toHaveBeenCalled()
   })

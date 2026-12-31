@@ -79,3 +79,37 @@ describe('ADEV-1334 a public board seen from outside its project', () => {
     await waitFor(() => expect(columnOfCard(container)?.textContent).toContain('Sign-off'))
   })
 })
+
+describe('ADEV-1624 a list opened from the sidebar, where no page read brought its columns', () => {
+  /** Answers the projects read and the open list's own read; returns how often the list was read. */
+  function server(projects: unknown[], boardStates: unknown) {
+    let listReads = 0
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const isList = String(url).includes('/api/v1/lists/list-1')
+      if (isList) listReads += 1
+      const body = isList
+        ? { list: { id: 'list-1', projectId: 'project-1', privacy: 'PRIVATE', boardStates }, meta: {} }
+        : { projects }
+      return { ok: true, status: 200, json: async () => body }
+    }))
+    return () => listReads
+  }
+
+  it('reads them from the list, once', async () => {
+    const listReads = server([], REVIEW)
+    const { container, unmount } = renderBoard()
+    await waitFor(() => expect(columnOfCard(container)?.dataset.columnKind).toBe('status'))
+    expect(columnOfCard(container)?.textContent).toContain('Review')
+    unmount()
+    renderBoard()
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)) })
+    expect(listReads()).toBe(1)
+  })
+
+  it("does not ask for them when the project is the reader's own", async () => {
+    const listReads = server([{ id: 'project-1', customStates: REVIEW }], REVIEW)
+    const { container } = renderBoard()
+    await waitFor(() => expect(columnOfCard(container)?.dataset.columnKind).toBe('status'))
+    expect(listReads()).toBe(0)
+  })
+})

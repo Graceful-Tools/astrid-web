@@ -1038,8 +1038,8 @@
     {
       "name": "list.read.publicBoard",
       "route": "GET /api/v1/lists/:id (a public list on a board, read by someone outside the project)",
-      "shaper": "V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts), boardStatesFrom (lib/lists/public-board-states.ts)",
-      "note": "ADEV-1334: boardStates [{ role, name, order }] is present only on a PUBLIC list that is on a board, and ABSENT otherwise (list.read and list.event have no such key). It is the project's custom columns and renamed defaults, in order; [] means the board has none of its own. The reader cannot manage members, so invitations is [].",
+      "shaper": "V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts), boardStatesFrom (lib/lists/board-states.ts)",
+      "note": "ADEV-1334, ADEV-1624: boardStates [{ role, name, order }] is present on a list in a project, public or not (list.event has it too), and ABSENT otherwise (list.read has no such key) and on the list collection. It is the project's custom columns and renamed defaults, in order; [] means the board has none of its own. The reader cannot manage members, so invitations is [].",
       "body": {
         "list": {
           "id": "list-0000-0000-0000-000000000003",
@@ -1180,7 +1180,7 @@
       "name": "list.event",
       "route": "SSE list_updated → data.v1List",
       "shaper": "V1_LIST_READ_INCLUDE → shapeV1List, via loadV1ListsForViewers (lib/lists/v1-list-shape.ts)",
-      "note": "A GitHub-backed list: backend, remote and supports carry values; the \"unassigned\" sentinel resolves defaultAssignee to null; a null aiAgentsEnabled still goes out as [].",
+      "note": "A GitHub-backed list: backend, remote and supports carry values; the \"unassigned\" sentinel resolves defaultAssignee to null; a null aiAgentsEnabled still goes out as []. It is in a project and not public, and carries boardStates (ADEV-1624).",
       "body": {
         "listId": "list-0000-0000-0000-000000000002",
         "v1List": {
@@ -1268,6 +1268,13 @@
           "githubRepositoryId": "acme/web",
           "preferredAiProvider": null,
           "projectId": "project-acme",
+          "boardStates": [
+            {
+              "role": "custom-triage",
+              "name": "Triage",
+              "order": 0
+            }
+          ],
           "listType": "regular",
           "recentlyCompletedWindow": {
             "amount": 3,
