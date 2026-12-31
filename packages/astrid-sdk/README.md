@@ -200,6 +200,21 @@ sees, asks for or stores that sign-in. Needs Node 20.3 or later.
   - `muse` is refused here. An agent is added once the real program is shown to use Astrid's tools and nothing else by default. The flags the
     task loops use allow far more than a chat may.
   - To add one, write an adapter for the interface in `src/chat-harness.ts`.
+- **On a computer someone else manages.** Settings for the whole computer, from device management or
+  from your organization, apply whatever this helper asks for. They can run a program on every
+  message, add tools or add instructions. So the agent is asked what it follows before each
+  message. If any of it is not the helper's, the message is not sent to it, and the reply says so.
+  This is for any such setting, also a harmless one. Before 1.6.2 only Codex was checked.
+  - **Claude Code:** `managed-settings.json`, `managed-settings.d`, `managed-mcp.json`, `CLAUDE.md` and
+    `.claude` in `/Library/Application Support/ClaudeCode` (Mac), `/etc/claude-code` (Linux) or
+    `C:\Program Files\ClaudeCode` (Windows), device management, and settings from your Claude
+    organization. If those last do not load, the message is not sent either. Asking starts Claude
+    Code, so an administrator's hook for that runs, without your message.
+  - **GitHub Copilot:** `managed-settings.json`, device management, settings from your GitHub
+    organization, and hooks in `/etc/github-copilot/policy.d`, or on Windows
+    `%ProgramData%\GitHub\Copilot\policy.d` and `HKLM\Software\Policies\GitHub\Copilot`.
+  - **Codex:** see below.
+  - Tried on a Mac with Claude Code 2.1.358 and Copilot SDK 2.0.4; not yet on Windows or Linux.
 - **GitHub Copilot.** You need a Copilot plan. Nothing else has to be installed: this package
   brings Copilot's own program with it.
   - Sign in with GitHub's command line, `gh auth login`. Copilot finds that sign-in by itself. A
@@ -207,6 +222,7 @@ sees, asks for or stores that sign-in. Needs Node 20.3 or later.
     system's password store when it is limited this way.
   - It gets Astrid's tools and nothing else: no files, no commands, no web pages, and none of your
     own Copilot instructions, hooks or MCP servers. `--folder` and `--allow-commands` are refused.
+    Before 1.6.2 it could also search the web and read GitHub with your sign-in: use 1.6.2 or later.
   - The model is `auto`, which lets Copilot choose, unless you name one your plan includes.
 - **Codex.** Install it (`npm install -g @openai/codex`) and sign in with `codex login`. It uses your
   ChatGPT plan. Tried with version 0.180.0 on a Mac; not yet on Windows.

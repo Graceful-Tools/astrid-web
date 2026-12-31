@@ -17,7 +17,7 @@ type Env = Record<string, string | undefined>
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run'
 
 /** By full path, so nothing with the same name earlier on PATH runs instead. */
-const system = (env: Env, ...program: string[]) => win32.join(env.SystemRoot || 'C:\\Windows', 'System32', ...program)
+export const system = (env: Env, ...program: string[]) => win32.join(env.SystemRoot || 'C:\\Windows', 'System32', ...program)
 
 /** One argument, quoted the way Windows programs read their command line. */
 const quoted = (arg: string) => `"${arg.replace(/(\\*)"/g, '$1$1\\"').replace(/(\\+)$/, '$1$1')}"`
