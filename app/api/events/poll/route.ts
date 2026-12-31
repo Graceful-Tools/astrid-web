@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { createLogger } from '@/lib/logger'
 import { listVisibilityWhere } from '@/lib/list-permissions'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('events.poll')
 
@@ -23,7 +24,7 @@ export async function POST(request: NextRequest) {
     const events = []
 
     // Get recent tasks (created or updated since the timestamp)
-    const recentTasks = await prisma.task.findMany({
+    const recentTasks = await hideProjectAddresses(session.user.id, await prisma.task.findMany({
       where: {
         AND: [
           {
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
       },
       orderBy: { updatedAt: 'desc' },
       take: 20
-    })
+    }))
 
     // Convert tasks to events
     for (const task of recentTasks) {
@@ -104,7 +105,7 @@ export async function POST(request: NextRequest) {
     }
 
     // Get recent comments
-    const recentComments = await prisma.comment.findMany({
+    const recentComments = await hideProjectAddresses(session.user.id, await prisma.comment.findMany({
       where: {
         AND: [
           { createdAt: { gte: sinceDate } },
@@ -134,7 +135,7 @@ export async function POST(request: NextRequest) {
       },
       orderBy: { createdAt: 'desc' },
       take: 20
-    })
+    }))
 
     // Convert comments to events
     for (const comment of recentComments) {

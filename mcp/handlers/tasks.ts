@@ -1,4 +1,5 @@
 import { canUserManageList } from "../../lib/list-permissions"
+import { hideProjectAddresses } from "../../lib/project-addresses"
 import {
   createTaskWithSideEffects,
   deleteTaskWithSideEffects,
@@ -68,7 +69,7 @@ async function createTask(args: any) {
   return {
     content: [{
       type: "text",
-      text: JSON.stringify({
+      text: JSON.stringify(await hideProjectAddresses(userId, {
         success: true,
         task: {
           id: newTask.id,
@@ -86,7 +87,7 @@ async function createTask(args: any) {
           creator: newTask.creator,
           lists: (newTask.lists ?? []).map((l: any) => ({ id: l.id, name: l.name })),
         },
-      }),
+      })),
     }],
   }
 }
@@ -165,7 +166,7 @@ async function updateTask(args: any) {
   return {
     content: [{
       type: "text",
-      text: JSON.stringify({
+      text: JSON.stringify(await hideProjectAddresses(user.id, {
         success: true,
         task: {
           id: updatedTask.id,
@@ -183,7 +184,7 @@ async function updateTask(args: any) {
           creator: updatedTask.creator,
           lists: (updatedTask.lists ?? []).map((l: any) => ({ id: l.id, name: l.name })),
         },
-      }),
+      })),
     }],
   }
 }
@@ -191,7 +192,7 @@ async function updateTask(args: any) {
 async function getTaskDetails(args: any) {
   const { accessToken, listId, taskId, includeComments = true, includeAttachments = true } = args
 
-  await validateAccessToken(accessToken, listId, "read")
+  const { userId } = await validateAccessToken(accessToken, listId, "read")
 
   const task = await prisma.task.findFirst({
     where: {
@@ -218,7 +219,7 @@ async function getTaskDetails(args: any) {
   return {
     content: [{
       type: "text",
-      text: JSON.stringify({
+      text: JSON.stringify(await hideProjectAddresses(userId, {
         task: {
           id: task.id,
           title: task.title,
@@ -242,7 +243,7 @@ async function getTaskDetails(args: any) {
           commentCount: task._count.comments,
           attachmentCount: task._count.attachments,
         },
-      }),
+      })),
     }],
   }
 }

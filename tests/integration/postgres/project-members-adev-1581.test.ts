@@ -687,7 +687,7 @@ describe('G. a list\'s own people hear about its project people', () => {
     ['is removed', 'project_member_removed', () => TRANSPORTS.v1.remove(world.projectId, id('PM')), 'PM'],
   ] as const
 
-  it.each(changes)('G5 when somebody %s, the owner and guests of each list refresh that list alone', async (_what, type, change, about) => {
+  it.each(changes)('G7 when somebody %s, the owner and guests of each list refresh that list alone', async (_what, type, change, about) => {
     const { RedisCache } = await import('@/lib/redis')
     const cleared = vi.spyOn(RedisCache.invalidate, 'userListsAllVersions')
     as('PO')

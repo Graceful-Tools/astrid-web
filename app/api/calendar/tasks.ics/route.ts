@@ -6,6 +6,7 @@ import { prisma } from '@/lib/prisma'
 import type { Prisma } from '@prisma/client'
 import { format } from 'date-fns'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('calendar.tasks.ics')
 
@@ -104,7 +105,7 @@ export async function GET(request: NextRequest) {
 
     // The ownership OR sits under AND so the window cannot be swallowed by it:
     // `{ OR: ownership, OR: window }` is one key, and the second would win.
-    const tasks = await prisma.task.findMany({
+    const tasks = await hideProjectAddresses(session.user.id, await prisma.task.findMany({
       where: {
         completed: false,
         AND: [
@@ -121,20 +122,20 @@ export async function GET(request: NextRequest) {
       take: MAX_CALENDAR_EVENTS,
       include: {
         lists: {
-          select: { name: true }
+          select: { id: true, name: true }
         },
         assignee: {
-          select: { name: true, email: true }
+          select: { id: true, name: true, email: true, isAIAgent: true }
         },
         creator: {
-          select: { name: true, email: true }
+          select: { id: true, name: true, email: true, isAIAgent: true }
         }
       },
       orderBy: [
         { dueDateTime: 'asc' },
         { createdAt: 'asc' }
       ]
-    })
+    }))
 
     // Generate ICS content
     const events = tasks.map(task => {

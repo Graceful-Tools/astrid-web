@@ -17,6 +17,7 @@ import { canAccessChatChannel, getChatChannelRecipients, isMessageInChannel } fr
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAgentAuth } from '@/lib/api-agent-auth-wrapper'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('v1.agent.chat.messages')
 
@@ -66,11 +67,11 @@ export const POST = withAgentAuth<RouteContext>(
       })
       if (existing) {
         return NextResponse.json({
-          message: {
+          message: await hideProjectAddresses(auth.userId, {
             ...existing,
             createdAt: existing.createdAt.toISOString(),
             updatedAt: existing.updatedAt.toISOString(),
-          },
+          }),
         })
       }
     }

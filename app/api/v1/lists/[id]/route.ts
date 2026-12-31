@@ -24,6 +24,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { authorizeProjectListMove } from '@/lib/projects-service'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
 import { canUserManageList, canUserSetListDefaultView, getUserRoleInList, listReadByIdWhere, listVisibilityWhere } from "@/lib/list-permissions"
+import { hideProjectAddresses } from "@/lib/project-addresses"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
@@ -82,7 +83,7 @@ export const GET = withAuth<RouteContext>(
 
     return NextResponse.json(
       {
-        list: (await nameListAgents([shaped]))[0],
+        list: await hideProjectAddresses(auth.userId, (await nameListAgents([shaped]))[0]),
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }
@@ -310,7 +311,7 @@ export const PUT = withAuth<RouteContext>(
 
     return NextResponse.json(
       {
-        list: (await nameListAgents([shaped]))[0],
+        list: await hideProjectAddresses(auth.userId, (await nameListAgents([shaped]))[0]),
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }
