@@ -9,7 +9,8 @@ import React from "react"
 import { useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { ConfirmDialog } from "@/components/ui/confirm-dialog"
+import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
+import { useMoveIntoProject } from "@/components/projects/MoveIntoProject"
 import { apiCall, refusalReason } from "@/lib/api"
 import { fetchProjects, type ClientProject } from "@/lib/client-projects"
 import { listProjectMoves } from "@/lib/list-project-moves"
@@ -63,6 +64,13 @@ export function ProjectListsSection({ projectId, lists, onChanged, onOpenList }:
     }
   }
 
+  const entering = useMoveIntoProject(({ list }) => {
+    const moving = addable.find(candidate => candidate.id === list.id)
+    if (!moving) return
+    setAdding(moving.id)
+    void move(moving, projectId)
+  })
+
   return (
     <div className="space-y-2" data-testid="project-settings-lists">
       <h3 className="text-sm font-semibold theme-text-primary">{t("projectMode.settingsSection_lists")}</h3>
@@ -103,8 +111,7 @@ export function ProjectListsSection({ projectId, lists, onChanged, onOpenList }:
           disabled={busy}
           onValueChange={value => {
             const list = addable.find(candidate => candidate.id === value)
-            setAdding(value)
-            if (list) void move(list, projectId)
+            if (list) entering.ask({ list, project: { id: projectId, name: project?.name || project?.key || "" } })
           }}
         >
           <SelectTrigger className="w-56 theme-bg-tertiary theme-border theme-text-primary" aria-label={t("projectMode.listsAdd")} data-testid="project-settings-add-list">
@@ -118,17 +125,19 @@ export function ProjectListsSection({ projectId, lists, onChanged, onOpenList }:
         </Select>
       )}
       {error && <p role="alert" className="text-xs text-danger">{error}</p>}
-      <ConfirmDialog
-        open={Boolean(leaving)}
-        detail={t("projectMode.projectLeaveConfirm", { list: leaving?.name ?? "", project: project?.name || project?.key || "" })}
+      {entering.confirm}
+      {leaving && <AccessChangeConfirm
+        question={{ kind: "move", list: leaving, toProjectId: null }}
+        open
+        detail={t("projectMode.projectLeaveConfirm", { list: leaving.name ?? "", project: project?.name || project?.key || "" })}
         confirmLabel={t("actions.confirm")}
         busy={busy}
         onCancel={() => setLeaving(null)}
         onConfirm={async () => {
-          if (leaving) await move(leaving, null)
+          await move(leaving, null)
           setLeaving(null)
         }}
-      />
+      />}
     </div>
   )
 }

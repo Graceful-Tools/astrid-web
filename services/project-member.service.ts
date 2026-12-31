@@ -14,12 +14,12 @@ import {
   projectDeparture,
   projectPeople,
   type GivenRole,
-  type ProjectKind,
   type ProjectPeopleChange,
 } from '@/lib/core-rules/project-people-core'
 import { sendProjectInvitationEmail } from '@/lib/email'
 import { generateInvitationToken, INVITE_TTL_MS, inviteLimit, invitationUrl } from '@/lib/list-invite'
 import { getUserRoleInProject, listVisibilityWhere } from '@/lib/list-permissions'
+import { projectKind } from '@/lib/list-via-project'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { PROJECT_LIST_SELECT, type ProjectList } from '@/lib/project-lists'
@@ -66,9 +66,6 @@ type LoadedProject = Prisma.ProjectGetPayload<{ select: typeof PROJECT_SELECT }>
 
 const PERSON_SELECT = { id: true, name: true, email: true, image: true } as const
 const INVITATION_SELECT = { id: true, email: true, role: true, createdAt: true, expiresAt: true } as const
-
-const projectKind = (project: LoadedProject): ProjectKind =>
-  project.githubBinding ? 'githubBacked' : project.goalsOnly ? 'goalsOnly' : 'ordinary'
 
 const loadProject = (db: Db, id: string) => db.project.findUnique({ where: { id }, select: PROJECT_SELECT })
 

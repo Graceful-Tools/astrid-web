@@ -3,16 +3,16 @@
 import { useTranslations } from "@/lib/i18n/client"
 import { useState, useEffect, useCallback, useRef } from "react"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Card } from "@/components/ui/card"
-import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
-import { Badge } from "@/components/ui/badge"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Users, Plus, MoreHorizontal, Mail, UserCheck, UserMinus, Crown, Shield, User as UserIcon, Eye, X } from "lucide-react"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu"
+import { Users, Plus, UserCheck, UserMinus, Crown, Shield, User as UserIcon } from "lucide-react"
+import { InviteMemberForm, inviteEmailProblem } from "@/components/list-admin/InviteMemberForm"
+import { MemberRow } from "@/components/list-admin/MemberRow"
+import { ProjectRoster } from "@/components/list-admin/ProjectRoster"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
+import { drawnRoster, type DrawnRoster } from "@/lib/list-roster"
+import { PROJECT_MEMBERS_FEATURE_KEY } from "@/lib/project-members-shared"
 import { useToast } from "@/hooks/use-toast"
-import { UserLink } from "@/components/user-link"
 import type { TaskList, User } from "@/types/task"
 import { canUserManageList } from "@/lib/list-permissions"
 
@@ -31,9 +31,6 @@ interface Member {
   type: 'member' | 'invite'
 }
 
-/** The stored roles that have a label. Any other role is shown as stored. */
-const LABELLED_ROLES = ['owner', 'admin', 'member', 'viewer']
-
 interface ListMembersManagerProps {
   list: TaskList
   currentUser: User
@@ -51,14 +48,24 @@ interface ListMembersManagerProps {
    * away properly.
    */
   onLeave?: (list: TaskList) => void
+  /** The reader left the project this list is in, and with it the lists it gave them (ADEV-1582). */
+  onLeftProject?: () => void
+  /** Whether the roster drawn is a project's, which offers its own Leave. */
+  onProjectRoster?: (drawn: boolean) => void
+  canEditSettings?: boolean
 }
 
-export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: ListMembersManagerProps) {
+export function ListMembersManager({ list, currentUser, onUpdate, onLeave, onLeftProject, onProjectRoster, canEditSettings = false }: ListMembersManagerProps) {
   const { t } = useTranslations()
   // `t` is a new function every render; loadMembers must not depend on it.
   const tRef = useRef(t)
   useEffect(() => { tRef.current = t })
+  const listRef = useRef(list)
+  const onProjectRosterRef = useRef(onProjectRoster)
+  useEffect(() => { listRef.current = list; onProjectRosterRef.current = onProjectRoster })
   const [members, setMembers] = useState<Member[]>([])
+  const showsProjectPeople = useFeatureFlags().isEnabled(PROJECT_MEMBERS_FEATURE_KEY)
+  const [roster, setRoster] = useState<DrawnRoster | null>(null)
   const [loading, setLoading] = useState(false)
   const [showInviteForm, setShowInviteForm] = useState(false)
   const [inviteEmail, setInviteEmail] = useState("")
@@ -90,6 +97,10 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
       // profile and role changes went to /members/undefined (AWTD-1419). A
       // pending invite's id is `invite_<id>`, not a user — it gets none.
       const rows: Array<Member & { id: string }> = data.members || []
+      const { id, privacy, publicListType, listType } = listRef.current
+      const next = showsProjectPeople ? drawnRoster({ id, privacy, publicListType, listType }, data, currentUser.id) : null
+      setRoster(next)
+      onProjectRosterRef.current?.(next !== null)
       setMembers(rows.map(m => ({ ...m, user_id: m.user_id ?? (m.type === 'member' ? m.id : undefined) })))
     } catch (error) {
       console.error("Error loading members:", error)
@@ -101,7 +112,7 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
     } finally {
       setLoading(false)
     }
-  }, [list.id, toast])
+  }, [list.id, toast, showsProjectPeople, currentUser.id])
 
   useEffect(() => {
     loadMembers()
@@ -135,21 +146,11 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
   }
 
   const handleInviteUser = async () => {
-    if (!inviteEmail.trim()) {
+    const problem = inviteEmailProblem(inviteEmail)
+    if (problem) {
       toast({
         title: t('messages.error'),
-        description: t('lists.membersManager.emailRequired'),
-        variant: "destructive",
-      })
-      return
-    }
-
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-    if (!emailRegex.test(inviteEmail)) {
-      toast({
-        title: t('messages.error'),
-        description: t('lists.membersManager.emailInvalid'),
+        description: t(problem),
         variant: "destructive",
       })
       return
@@ -433,34 +434,67 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
   }
 
 
-  const getRoleIcon = (role: string) => {
-    switch (role) {
-      case "owner":
-        return <Crown className="w-4 h-4 text-category-amber" />
-      case "admin":
-        return <Shield className="w-4 h-4 text-brand" />
-      case "member":
-        return <UserIcon className="w-4 h-4 text-category-green" />
-      case "viewer":
-        return <Eye className="w-4 h-4 theme-text-muted" />
-      default:
-        return null
-    }
+  if (roster) {
+    return (
+      <ProjectRoster
+        listId={list.id}
+        userId={currentUser.id}
+        roster={roster}
+        reload={loadMembers}
+        leaveButton={!canEditSettings}
+        onLeaveList={onLeave && handleLeaveList}
+        onLeftProject={onLeftProject}
+      />
+    )
   }
 
-  const getRoleBadgeVariant = (role: string): "default" | "secondary" | "outline" => {
-    switch (role) {
-      case "owner":
-        return "default"
-      case "admin":
-        return "secondary"
-      case "member":
-        return "outline"
-      case "viewer":
-        return "outline"
-      default:
-        return "outline"
+  const roleItem = (role: "admin" | "member", choose: () => void) => (
+    <DropdownMenuItem onClick={(e) => {
+      e.preventDefault()
+      e.stopPropagation()
+      choose()
+    }}>
+      {role === "admin" ? <Shield className="w-4 h-4 mr-2" /> : <UserCheck className="w-4 h-4 mr-2" />}
+      {t(role === "admin" ? 'lists.membersManager.makeAdmin' : 'lists.membersManager.makeMember')}
+    </DropdownMenuItem>
+  )
+
+  const menuFor = (member: Member) => {
+    if (member.user_id === currentUser.id) {
+      return canCurrentUserLeave() ? (
+        <DropdownMenuItem
+          // onSelect without preventDefault, so the menu CLOSES:
+          // leaving now opens a confirm (AWTD-1594), and a modal
+          // menu left open sits above it holding focus and
+          // pointer events.
+          onSelect={() => { leaveChosenRef.current = true }}
+          className="text-danger hover:text-danger/80"
+        >
+          <UserMinus className="w-4 h-4 mr-2" />
+          {t('lists.membersManager.leave')}
+        </DropdownMenuItem>
+      ) : null
     }
+    if (!isAdmin) return null
+    const setRole = (role: "admin" | "member") =>
+      member.type === 'invite' ? handleUpdateInviteRole(member.email, role) : handleUpdateMemberRole(member.user_id!, role)
+    return (
+      <>
+        {member.role !== "admin" && roleItem("admin", () => void setRole("admin"))}
+        {member.role !== "member" && roleItem("member", () => void setRole("member"))}
+        <DropdownMenuItem
+          onClick={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+            handleRemoveMember(member.user_id || member.email)
+          }}
+          className="text-danger hover:text-danger/80"
+        >
+          <UserMinus className="w-4 h-4 mr-2" />
+          {t(member.type === 'invite' ? 'lists.membersManager.cancelInvite' : 'lists.membersManager.remove')}
+        </DropdownMenuItem>
+      </>
+    )
   }
 
   return (
@@ -487,44 +521,15 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
       </div>
 
       {showInviteForm && (
-        <div className="mb-4 p-3 theme-bg-tertiary rounded-lg theme-border border">
-          <h4 className="font-medium mb-3 theme-text-primary">{t('lists.membersManager.inviteTitle')}</h4>
-          <div className="space-y-3">
-            <div>
-              <Label htmlFor="invite-email" className="text-sm theme-text-muted">{t('settingsPages.profileInfo.emailAddress')}</Label>
-              <Input
-                id="invite-email"
-                type="email"
-                value={inviteEmail}
-                onChange={(e) => setInviteEmail(e.target.value)}
-                placeholder={t('lists.membersManager.emailPlaceholder')}
-                className="theme-input theme-border-input border theme-text-primary"
-                autoFocus
-              />
-            </div>
-            <div>
-              <Label htmlFor="invite-role" className="text-sm theme-text-muted">{t('lists.membersManager.role')}</Label>
-              <Select value={inviteRole} onValueChange={(value: "admin" | "member") => setInviteRole(value)}>
-                <SelectTrigger className="theme-input theme-border-input border theme-text-primary">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent className="z-above-modal">
-                  <SelectItem value="admin">{t('lists.membersManager.adminOption')}</SelectItem>
-                  <SelectItem value="member">{t('lists.membersManager.memberOption')}</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex space-x-2">
-              <Button onClick={handleInviteUser} disabled={loading} size="sm">
-                <Mail className="w-4 h-4 mr-2" />
-                {t('lists.membersManager.sendInvitation')}
-              </Button>
-              <Button variant="outline" onClick={() => setShowInviteForm(false)} size="sm">
-                {t('common.cancel')}
-              </Button>
-            </div>
-          </div>
-        </div>
+        <InviteMemberForm
+          email={inviteEmail}
+          onEmail={setInviteEmail}
+          role={inviteRole}
+          onRole={setInviteRole}
+          busy={loading}
+          onSubmit={handleInviteUser}
+          onCancel={() => setShowInviteForm(false)}
+        />
       )}
 
       <div className="space-y-2">
@@ -537,166 +542,15 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
             )}
           </div>
         ) : (
-          <>
-            {members.map((member) => (
-            <div key={member.user_id || member.email} className="flex flex-wrap items-center justify-between gap-2 p-2 theme-bg-tertiary rounded theme-border border">
-              <div className="flex items-center space-x-2 min-w-0 flex-1">
-                {/* For active members, use UserLink. For pending invites, show non-clickable */}
-                {member.type === 'member' && member.user_id ? (
-                  <UserLink
-                    user={{
-                      id: member.user_id,
-                      name: member.name || null,
-                      email: member.email,
-                      image: member.image || null,
-                      createdAt: member.created_at,
-                    }}
-                    showAvatar={true}
-                    avatarSize="sm"
-                    className="min-w-0"
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        {/* Wraps, never cut: the end of an agent's name can be what tells it apart (ADEV-1414). */}
-                        <span className="text-sm min-w-0 break-words">
-                          {member.name || member.email}
-                        </span>
-                        {member.isAIAgent && (
-                          <Badge variant="outline" className="text-xs px-1 py-0 text-agent border-agent shrink-0">
-                            {t('lists.membersManager.aiBadge')}
-                          </Badge>
-                        )}
-                      </div>
-                      {member.name && !member.isAIAgent && (
-                        <div className="text-xs theme-text-muted truncate">{member.email}</div>
-                      )}
-                    </div>
-                  </UserLink>
-                ) : (
-                  <>
-                    <Avatar className={`w-6 h-6 shrink-0 ${member.type === 'invite' ? 'opacity-60' : ''}`}>
-                      <AvatarImage src="/placeholder.svg" />
-                      <AvatarFallback className="text-xs">
-                        {member.name?.charAt(0) || member.email?.charAt(0)}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-sm theme-text-primary truncate">
-                          {member.name || member.email}
-                        </span>
-                        {member.type === 'invite' && (
-                          <Badge variant="outline" className="text-xs px-1 py-0 text-warning border-warning shrink-0">
-                            {t('lists.membersManager.pending')}
-                          </Badge>
-                        )}
-                      </div>
-                      {member.name && (
-                        <div className="text-xs theme-text-muted truncate">{member.email}</div>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-              
-              <div className="flex items-center space-x-2 shrink-0">
-                <div className="flex items-center space-x-1 text-xs theme-text-muted">
-                  {getRoleIcon(member.role)}
-                  <span className="capitalize">{LABELLED_ROLES.includes(member.role) ? t(`lists.membersManager.roles.${member.role}`) : member.role}</span>
-                </div>
-                
-                {(isAdmin || member.user_id === currentUser.id) && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button variant="ghost" size="sm" className="theme-text-muted hover:theme-text-primary p-1">
-                        <MoreHorizontal className="w-5 h-5" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="z-above-modal" onCloseAutoFocus={handleMenuCloseAutoFocus}>
-                      {isAdmin && member.user_id !== currentUser.id && (
-                        <>
-                          {member.type === 'member' && (
-                            <>
-                              {member.role !== "admin" && (
-                                <DropdownMenuItem onClick={(e) => {
-                                  e.preventDefault()
-                                  e.stopPropagation()
-                                  handleUpdateMemberRole(member.user_id!, "admin")
-                                }}>
-                                  <Shield className="w-4 h-4 mr-2" />
-                                  {t('lists.membersManager.makeAdmin')}
-                                </DropdownMenuItem>
-                              )}
-                              {member.role !== "member" && (
-                                <DropdownMenuItem onClick={(e) => {
-                                  e.preventDefault()
-                                  e.stopPropagation()
-                                  handleUpdateMemberRole(member.user_id!, "member")
-                                }}>
-                                  <UserCheck className="w-4 h-4 mr-2" />
-                                  {t('lists.membersManager.makeMember')}
-                                </DropdownMenuItem>
-                              )}
-                            </>
-                          )}
-                          {member.type === 'invite' && (
-                            <>
-                              {member.role !== "admin" && (
-                                <DropdownMenuItem onClick={(e) => {
-                                  e.preventDefault()
-                                  e.stopPropagation()
-                                  handleUpdateInviteRole(member.email, "admin")
-                                }}>
-                                  <Shield className="w-4 h-4 mr-2" />
-                                  {t('lists.membersManager.makeAdmin')}
-                                </DropdownMenuItem>
-                              )}
-                              {member.role !== "member" && (
-                                <DropdownMenuItem onClick={(e) => {
-                                  e.preventDefault()
-                                  e.stopPropagation()
-                                  handleUpdateInviteRole(member.email, "member")
-                                }}>
-                                  <UserCheck className="w-4 h-4 mr-2" />
-                                  {t('lists.membersManager.makeMember')}
-                                </DropdownMenuItem>
-                              )}
-                            </>
-                          )}
-                          <DropdownMenuItem 
-                            onClick={(e) => {
-                              e.preventDefault()
-                              e.stopPropagation()
-                              handleRemoveMember(member.user_id || member.email)
-                            }}
-                            className="text-danger hover:text-danger/80"
-                          >
-                            <UserMinus className="w-4 h-4 mr-2" />
-                            {t(member.type === 'invite' ? 'lists.membersManager.cancelInvite' : 'lists.membersManager.remove')}
-                          </DropdownMenuItem>
-                        </>
-                      )}
-                      
-                      {member.user_id === currentUser.id && canCurrentUserLeave() && (
-                        <DropdownMenuItem
-                          // onSelect without preventDefault, so the menu CLOSES:
-                          // leaving now opens a confirm (AWTD-1594), and a modal
-                          // menu left open sits above it holding focus and
-                          // pointer events.
-                          onSelect={() => { leaveChosenRef.current = true }}
-                          className="text-danger hover:text-danger/80"
-                        >
-                          <UserMinus className="w-4 h-4 mr-2" />
-                          {t('lists.membersManager.leave')}
-                        </DropdownMenuItem>
-                      )}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-              </div>
-            </div>
-          ))}
-          </>
+          members.map((member) => (
+            <MemberRow
+              key={member.user_id || member.email}
+              person={{ ...member, userId: member.type === 'member' ? member.user_id : undefined, invited: member.type === 'invite' }}
+              role={member.role}
+              menu={menuFor(member)}
+              onMenuCloseAutoFocus={handleMenuCloseAutoFocus}
+            />
+          ))
         )}
       </div>
 

@@ -19,7 +19,7 @@ import { nameAgents, nameListAgents } from '@/lib/custom-agents/agent-names'
 import { agentMembership, agentRefusal, agentRefusalBody } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner } from '@/lib/list-member-utils'
 import { OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
-import { projectMembersOfList } from '@/lib/list-via-project'
+import { projectMembersOfList, projectOfRoster } from '@/lib/list-via-project'
 import { sendListInvitationEmail } from '@/lib/email'
 import { randomBytes } from 'crypto'
 import { withAuth } from '@/lib/api-auth-wrapper'
@@ -150,6 +150,7 @@ export const GET = withAuth<RouteContext>(
     // The people here through the project, apart, so that an app which does not know about them
     // offers no Remove that cannot work (ADEV-1581). Absent while the caller has no project members.
     const projectMembers = await projectMembersOfList(list as never, auth.userId)
+    const project = await projectOfRoster(list as never, projectMembers)
 
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)
@@ -161,6 +162,7 @@ export const GET = withAuth<RouteContext>(
       {
         members,
         ...(projectMembers ? { projectMembers } : {}),
+        ...(project ? { project } : {}),
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }

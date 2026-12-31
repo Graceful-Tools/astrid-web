@@ -6,6 +6,22 @@
  */
 import { apiGet } from '@/lib/api'
 
+export interface ClientProjectPerson {
+  id?: string
+  name?: string | null
+  email?: string | null
+}
+
+export interface ClientProjectList {
+  id: string
+  name?: string | null
+  ownerId?: string | null
+  listType?: string | null
+  privacy?: string | null
+  publicListType?: string | null
+  listMembers?: Array<{ userId: string; role?: string | null }> | null
+}
+
 export interface ClientProject {
   id: string
   /** The board's name, drawn in the sidebar's Projects section (AWTD-1660). */
@@ -17,11 +33,11 @@ export interface ClientProject {
   keyAliases?: Array<{ key: string }> | null
   /** Who may move a list in or out, and create in it (AWTD-1703, lib/list-project-moves.ts). */
   ownerId?: string | null
-  /** Present on the owner and members the server returns, for pre-filling "Shared with" (ADEV-895). */
-  owner?: { email?: string | null } | null
-  members?: Array<{ userId: string; role?: string | null; user?: { email?: string | null } | null }> | null
+  owner?: ClientProjectPerson | null
+  members?: Array<{ userId: string; role?: string | null; user?: ClientProjectPerson | null }> | null
   customStates?: unknown
-  lists?: Array<{ id: string }> | null
+  /** Its lists, its own board columns included, with who is on each (ADEV-1582). */
+  lists?: ClientProjectList[] | null
 }
 
 export async function fetchProjects(): Promise<ClientProject[]> {

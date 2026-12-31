@@ -5,7 +5,7 @@
  * every list in it. Every route that ends a list seat asks here when there is no seat to end.
  */
 import { getUserRoleInProject, hasExplicitListRole, type ListLike } from '@/lib/list-permissions'
-import { listRoster, type ProjectRole } from '@/lib/core-rules/project-people-core'
+import { listRoster, type ProjectKind, type ProjectRole } from '@/lib/core-rules/project-people-core'
 import { prisma } from '@/lib/prisma'
 import { canUseProjectMembers } from '@/lib/project-members'
 
@@ -47,6 +47,33 @@ export interface ProjectMemberOnList {
   projectRole: ProjectRole
   /** What they can do on this list: the higher of the project's role and their own seat. */
   role: string
+}
+
+/** What sort of project it is, where that decides who may be added to it. */
+export const projectKind = (project: { githubBinding: unknown; goalsOnly: boolean }): ProjectKind =>
+  project.githubBinding ? 'githubBacked' : project.goalsOnly ? 'goalsOnly' : 'ordinary'
+
+export interface ProjectOfList {
+  id: string
+  name: string
+  kind: ProjectKind
+}
+
+/**
+ * `project` beside `projectMembers` (ADEV-1582): the name the roster's group is headed with, and what
+ * core needs to say what the reader may do. Somebody on this one list cannot read the project itself.
+ * Undefined wherever there are no project people to head.
+ */
+export async function projectOfRoster(
+  list: ListLike,
+  projectMembers: ProjectMemberOnList[] | undefined,
+): Promise<ProjectOfList | undefined> {
+  if (!projectMembers?.length || !list.project?.id) return undefined
+  const project = await prisma.project.findUnique({
+    where: { id: list.project.id },
+    select: { id: true, name: true, goalsOnly: true, githubBinding: { select: { projectId: true } } },
+  })
+  return project ? { id: project.id, name: project.name, kind: projectKind(project) } : undefined
 }
 
 /**

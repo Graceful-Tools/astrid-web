@@ -1,9 +1,11 @@
 /**
- * A project's people, asked of astrid-core (ADEV-1581) - server (Node runtime) only.
+ * A project's people, asked of astrid-core (ADEV-1581) - by the server, and by the browser once the
+ * app shell has loaded its rules door (ADEV-1582).
  *
  * `astrid_rules::project_people` (ADEV-1579) decides who may change who is in a project, who a list's
- * roster names, and what somebody leaving keeps. There is no TypeScript copy and no fallback: when
- * the core cannot answer, these throw and the request fails, because a guess here is a wrong grant.
+ * roster names, who a move gives or takes access, and what somebody leaving keeps. There is no
+ * TypeScript copy and no fallback: when the core cannot answer, these throw and the request or the
+ * screen says it failed, because a guess here is a wrong grant.
  */
 import { coreRulesDoor } from './agent-connections'
 import { coreAccessListFor } from './list-permissions-decider'
@@ -35,8 +37,41 @@ export interface ProjectPeople {
   people: Array<{ userId: string; role: ProjectRole }>
 }
 
+/** One person on a list, and what the reader may do to them. */
+export interface RosterPerson {
+  userId: string
+  /** What they can do on this list: the higher of the next two. */
+  role: string
+  projectRole: ProjectRole | null
+  /** The role of their own seat here, when they have one. */
+  listRole: string | null
+  /** Their own seat gives them more than the project does. */
+  adminOnList: boolean
+  showsEmail: boolean
+  listRoleChoices: Array<{ role: GivenRole; seat: GivenRole | null }>
+  canRemove: boolean
+  canRemoveSeat: boolean
+  projectRoleChoices: GivenRole[]
+  canRemoveFromProject: boolean
+}
+
+/** Who is on a list, in the two groups the Membership tab draws. */
 export interface ListRoster {
-  fromProject: Array<{ userId: string; role: string; projectRole: ProjectRole; showsEmail: boolean }>
+  fromProject: Array<RosterPerson & { projectRole: ProjectRole }>
+  onlyOnList: RosterPerson[]
+  canAddToList: boolean
+  canAddToProject: boolean
+  /** What "Leave" means for the reader here; null when they cannot. */
+  leave: 'list' | 'project' | null
+}
+
+/** Whose access changes when lists go from one project to another, by person. */
+export interface ProjectAccessChange {
+  gains: string[]
+  loses: string[]
+  roleChanges: string[]
+  /** How many to name before counting the rest. */
+  namesShown: number
 }
 
 /** What somebody taken out of a project keeps, by list id. Asked before the change. */
@@ -44,9 +79,12 @@ export interface ProjectDeparture {
   loses: string[]
   stillOnLists: string[]
   alsoRemovable: string[]
+  /** Of the lists they stay on, the ones the remover may not take them off. */
+  notRemovable: string[]
 }
 
 type CoreList = NonNullable<ListDecisionQuestion['list']>
+export type NamedList = CoreList & { id: string }
 
 function ask<T>(kind: string, request: object): T {
   const runJson = coreRulesDoor(kind)
@@ -77,13 +115,22 @@ export const projectPeople = (args: {
 export const listRoster = (args: { list: CoreList; projectKind: ProjectKind; userId: string }): ListRoster =>
   ask('listRoster', { ...args, list: coreAccessListFor(args.list) })
 
+const namedLists = (lists: NamedList[]) => lists.map(list => ({ id: list.id, ...coreAccessListFor(list) }))
+
+/**
+ * Who gains and who loses access when `lists` move `from` one project `to` another; null is no
+ * project. Every list of a project going to null is the project being deleted. Board columns are not
+ * passed: they are the project's own.
+ */
+export const projectAccessChange = (args: {
+  lists: NamedList[]
+  from: CoreProject | null
+  to: CoreProject | null
+}): ProjectAccessChange => ask('projectAccessChange', { ...args, lists: namedLists(args.lists) })
+
 export const projectDeparture = (args: {
   project: CoreProject
   personId: string
   userId: string
-  lists: Array<CoreList & { id: string }>
-}): ProjectDeparture =>
-  ask('projectDeparture', {
-    ...args,
-    lists: args.lists.map(list => ({ id: list.id, ...coreAccessListFor(list) })),
-  })
+  lists: NamedList[]
+}): ProjectDeparture => ask('projectDeparture', { ...args, lists: namedLists(args.lists) })

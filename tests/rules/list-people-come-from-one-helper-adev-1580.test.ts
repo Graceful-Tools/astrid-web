@@ -57,7 +57,8 @@ const ABOUT_THE_SEATS: Record<string, string> = {
   'lib/list-ownership-transfer.ts': 'a list is handed to somebody with a seat on it',
   'lib/task-detail/create-list-for-task.ts': 'browser code: whom to give a seat on a new list',
   'lib/reminder-service.ts': "names for the email; the project's people are read beside it",
-  'lib/astrid-reply.ts': 'copies what the caller loaded to astrid-core',
+  'lib/project-access-note.ts': 'browser code: hands the seats and the project to astrid-core',
+  'lib/astrid-reply.ts':'copies what the caller loaded to astrid-core',
   'services/github-projects-lifecycle.service.ts': 'matches the seats to a GitHub board',
   'services/list-member.service.ts': 'the seats that were added and removed',
 }

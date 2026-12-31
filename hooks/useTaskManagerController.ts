@@ -20,6 +20,7 @@ import {
 import { shouldShowSubtasksInList } from "@/lib/list-subtask-visibility"
 import { useMyTasksPreferences } from "@/hooks/useMyTasksPreferences"
 import { useUserSettings } from "@/hooks/useUserSettings"
+import { useCanEditListSettings } from "@/hooks/use-list-with-project"
 import { useOptimisticListInfo } from "@/hooks/use-optimistic-list-info"
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete, refusalReason } from "@/lib/api"
 import { getListDisplayInfo } from "@/lib/virtual-list-utils"
@@ -28,7 +29,6 @@ import { parseTaskInputLazy } from "@/lib/parse-task-input-lazy"
 import {
   getTaskCountForList,
   getSavedFilterTaskCount,
-  canEditListSettings,
   getFixedListTaskCount
 } from "@/lib/task-manager-utils"
 import {
@@ -408,10 +408,7 @@ export function useTaskManagerController({
 
   // Permission functions
   // Asked each time: a remembered refusal outlived the rules arriving on reconnect (ADEV-1606).
-  const canEditListSettingsById = useCallback(
-    (list: TaskList) => canEditListSettings(list, effectiveSession?.user?.id),
-    [effectiveSession?.user?.id],
-  )
+  const canEditListSettingsById = useCanEditListSettings(effectiveSession?.user?.id)
 
   // Optimistic list info for instant switching
   const { currentListInfo } = useOptimisticListInfo({
@@ -1066,7 +1063,7 @@ export function useTaskManagerController({
     const list = listState.lists.find(l => l.id === listId)
     if (!list) return
 
-    if (!canEditListSettings(list, effectiveSession.user.id)) {
+    if (!canEditListSettingsById(list)) {
       return
     }
 
@@ -1082,7 +1079,7 @@ export function useTaskManagerController({
         duration: 2000,
       })
     }
-  }, [listState.lists, handleUpdateList, effectiveSession, toast])
+  }, [listState.lists, handleUpdateList, effectiveSession, canEditListSettingsById, toast])
 
   const handleLeaveList = useCallback(async (list: TaskList, isOwnerLeaving?: boolean) => {
     if (!effectiveSession?.user) return
@@ -1118,7 +1115,7 @@ export function useTaskManagerController({
   const handleListImageClick = useCallback((listId: string) => {
     const list = listState.lists.find(l => l.id === listId) || listMetadata
 
-    if (list && canEditListSettings(list, effectiveSession?.user?.id)) {
+    if (list && canEditListSettingsById(list)) {
       setSelectedListForImagePicker(list)
       setShowImagePicker(true)
     } else if (list) {
@@ -1129,7 +1126,7 @@ export function useTaskManagerController({
         duration: 3000,
       })
     }
-  }, [listState.lists, listMetadata, effectiveSession?.user, toast])
+  }, [listState.lists, listMetadata, canEditListSettingsById, toast])
 
   const handleImagePickerSelect = useCallback(async (imageUrl: string, type: 'placeholder' | 'custom' | 'generated') => {
     if (!selectedListForImagePicker) return

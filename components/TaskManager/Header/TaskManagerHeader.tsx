@@ -20,6 +20,7 @@ import { getHeaderViewToggle } from "@/lib/header-view-toggle"
 import { TaskViewToggle } from "./TaskViewToggle"
 import type { Task, TaskList } from "@/types/task"
 import { listHeaderShowsGear } from "@/lib/list-header-access"
+import { useListWithProject } from "@/hooks/use-list-with-project"
 
 interface TaskManagerHeaderProps {
   // Layout and responsive
@@ -125,11 +126,12 @@ export function TaskManagerHeader({
 
   // A system list's one button is its filter panel, always there; a named list's gear is core's
   // answer about who is looking, the same one the desktop header draws (ADEV-1196).
+  const listWithProject = useListWithProject()
   const selectedList = [...lists, openList].find(list => list?.id === selectedListId)
   const isSystemList = isSystemListId(selectedListId)
   const userId = effectiveSession?.user?.id
   const canAccessSettings = isSystemList
-    || Boolean(selectedList && userId && listHeaderShowsGear(selectedList, userId, isViewingFromFeatured))
+    || Boolean(selectedList && userId && listHeaderShowsGear(listWithProject(selectedList), userId, isViewingFromFeatured))
 
   // Effective filter values: use props if provided (for testing), otherwise use hook
   const effectivePriority = myTasksFilterPriority ?? filters.priority

@@ -42,6 +42,8 @@ interface ConfirmDialogProps {
   /** A confirm that deletes or removes is the default; `false` draws the plain button. */
   destructive?: boolean
   busy?: boolean
+  /** Nothing to agree to yet: what the confirm does is still being read. */
+  confirmDisabled?: boolean
   error?: string | null
   testId?: string
   confirmTestId?: string
@@ -50,7 +52,7 @@ interface ConfirmDialogProps {
 }
 
 export function ConfirmDialog({
-  open, title, detail, note, confirmLabel, cancelLabel, destructive = true, busy = false, error,
+  open, title, detail, note, confirmLabel, cancelLabel, destructive = true, busy = false, confirmDisabled = false, error,
   testId, confirmTestId, onCancel, onConfirm,
 }: ConfirmDialogProps) {
   const { t } = useTranslations()
@@ -89,7 +91,7 @@ export function ConfirmDialog({
           <Button
             variant={destructive ? "destructive" : "default"}
             size="sm"
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             onClick={onConfirm}
             data-testid={confirmTestId}
           >

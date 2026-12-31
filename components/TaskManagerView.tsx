@@ -451,7 +451,7 @@ const TaskManagerView = memo(function TaskManagerView({
 }: TaskManagerViewModel) {
   const [taskViewMode, setTaskViewMode] = React.useState<'list' | 'board'>('list')
   const canEditTask = useTaskEditAccess(effectiveSession?.user, lists)
-  const { openAddListInProject, addListModalProps } = useAddListInProject(effectiveSession?.user?.email, setShowAddListModal, handleCreateList)
+  const { openAddListInProject, addListModalProps } = useAddListInProject(setShowAddListModal, handleCreateList)
   // An open project board (AWTD-1660) lays the page out as a board too.
   const projectBoardOpen = Boolean(useSelectedProjectId())
   const isBoardMode = (hasProjectBoard && taskViewMode === 'board') || projectBoardOpen

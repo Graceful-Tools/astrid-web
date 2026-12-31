@@ -38,6 +38,7 @@ import { CopyListButton } from "../CopyListButton"
 import { LIST_COLUMN_IPAD_GUTTER } from "../task-pane-position"
 import { ListHeaderControls, ListHeaderSidebarToggle } from "./ListHeaderActions"
 import { listHeaderAccess } from "@/lib/list-header-access"
+import { useListWithProject } from "@/hooks/use-list-with-project"
 import type { ListFilterState } from "./list-filter-state"
 
 interface MainContentProps {
@@ -247,9 +248,8 @@ export function MainContent({
   // Detect current layout type for enhanced task creation
   const layoutType = useLayoutType()
 
-  // Description viewer/editor dialog state
   const descriptionDialogRef = React.useRef<DescriptionDialogHandle>(null)
-
+  const listWithProject = useListWithProject()
   const { t } = useTranslations()
   const [draggingTaskMetrics, setDraggingTaskMetrics] = React.useState<{ taskId: string; height: number } | null>(null)
 
@@ -561,7 +561,7 @@ export function MainContent({
 
                     {/* Which controls, in what order, is core's `surfaceHeader` (ADEV-952, ADEV-997, ADEV-1009); a named list has one gear, filters on or not (ADEV-1185) */}
                     <ListHeaderControls surface="list" {...headerControlProps}
-                      access={listHeaderAccess(currentList, currentUserId, isViewingFromFeatured)}
+                      access={listHeaderAccess(listWithProject(currentList), currentUserId, isViewingFromFeatured)}
                       onCopy={() => void handleCopyList(currentList.id)}
                       onOpenSettings={() => setShowSettingsPopover(selectedListId)} onOpenSortFilters={() => setShowSortFiltersFor(selectedListId)} />
                   </div>
