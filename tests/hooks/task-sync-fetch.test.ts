@@ -66,8 +66,8 @@ describe('fetchSyncPayload (task 641a7615)', () => {
     const all = Array.from({ length: 250 }, (_, i) => task(i))
     const fetchImpl = vi.fn(async (url: string) => {
       if (!String(url).includes('/tasks')) return page('lists', [], 0, 1000)
-      const offset = Number(new URL(String(url), 'http://x').searchParams.get('offset') ?? 0)
-      return page('tasks', all.slice(offset, offset + 100), 250, 100)
+      const from = Number(new URL(String(url), 'http://x').searchParams.get('cursor') || 0)
+      return page('tasks', all.slice(from, from + 100), 250, 100, from < 200 ? { nextCursor: String(from + 100) } : {})
     })
 
     const result = await fetchSyncPayload({ fetchImpl: fetchImpl as never })
@@ -79,9 +79,8 @@ describe('fetchSyncPayload (task 641a7615)', () => {
     // Losing a page's deletions resurrects deleted tasks in the local cache.
     const fetchImpl = vi.fn(async (url: string) => {
       if (!String(url).includes('/tasks')) return page('lists', [], 0, 1000)
-      const offset = Number(new URL(String(url), 'http://x').searchParams.get('offset') ?? 0)
-      return offset === 0
-        ? page('tasks', [task(1)], 2, 1, { deletedIds: ['d1'] })
+      return new URL(String(url), 'http://x').searchParams.get('cursor') === ''
+        ? page('tasks', [task(1)], 2, 1, { deletedIds: ['d1'], nextCursor: 'after-t1' })
         : page('tasks', [task(2)], 2, 1, { deletedIds: ['d2'] })
     })
 
@@ -111,14 +110,17 @@ describe('fetchSyncPayload (task 641a7615)', () => {
     // Later pages are read later; a change between them is only sure to come again since the first.
     let pages = 0
     const twoPages = vi.fn(async (url: string) => String(url).includes('/tasks')
-      ? page('tasks', [task(++pages)], 2, 1, { serverTime: `2026-08-01T00:00:0${pages}Z` })
+      ? page('tasks', [task(++pages)], 2, 1, {
+        serverTime: `2026-08-01T00:00:0${pages}Z`,
+        ...(pages < 2 ? { nextCursor: 'after-t1' } : {}),
+      })
       : page('lists', [], 0, 1000, { serverTime: '2026-08-01T00:00:05Z' }))
     const { next } = await fetchSyncPayload({ fetchImpl: twoPages as never })
     expect(next.task?.cursor).toBe('2026-08-01T00:00:01Z')
     expect(next.list?.cursor).toBe('2026-08-01T00:00:05Z')
 
     const endless = vi.fn(async (url: string) => String(url).includes('/tasks')
-      ? page('tasks', [task(1)], 1_000_000, 1, { serverTime: '2026-08-01T00:00:01Z' })
+      ? page('tasks', [task(1)], 1_000_000, 1, { serverTime: '2026-08-01T00:00:01Z', nextCursor: 'more' })
       : page('lists', [], 0, 1000))
     const cut = await fetchSyncPayload({ fetchImpl: endless as never })
     expect(cut.truncated).toBe(true)

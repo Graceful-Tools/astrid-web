@@ -19,11 +19,11 @@
  *
  * v1 `/api/v1/lists` does not paginate today (it reports `meta.total` as the
  * row count and takes no `limit`), but it goes through the same helper: if it
- * ever gains a cap, this keeps returning every row instead of quietly losing
- * the tail.
+ * ever gains a cap with a `nextCursor`, this keeps returning every row, and a
+ * cap without one is reported as `truncated`.
  */
 
-import { fetchAllPages } from '@/lib/api-paginate'
+import { fetchAllPages, fetchAllTasks } from '@/lib/api-paginate'
 import { buildTaskSyncUrl, type SeededCursors } from './load-from-cache'
 
 export interface SyncPayload {
@@ -68,7 +68,7 @@ export async function fetchSyncPayload(
   ])
 
   const [tasksResult, listsResult] = await Promise.all([
-    fetchAllPages<unknown>(tasksUrl, 'tasks', { fetchImpl, alsoCollect: 'deletedIds' }),
+    fetchAllTasks<unknown>(tasksUrl, { fetchImpl, alsoCollect: 'deletedIds' }),
     fetchAllPages<unknown>(listsUrl, 'lists', { fetchImpl, alsoCollect: 'deletedIds' }),
   ])
 

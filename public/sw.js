@@ -162,13 +162,21 @@ self.addEventListener('fetch', (event) => {
   }
 });
 
+// Page two onward of a task download (ADEV-1610). Its cursor changes with the
+// tasks, so each download would leave another copy of up to 1,000 tasks behind.
+// Offline, tasks come from IndexedDB.
+function isLaterTaskPage(request) {
+  const url = new URL(request.url);
+  return url.pathname === '/api/v1/tasks' && Boolean(url.searchParams.get('cursor'));
+}
+
 // Handle API requests
 async function handleApiRequest(request) {
   try {
     // Try network first
     const networkResponse = await fetch(request);
-    
-    if (networkResponse.ok) {
+
+    if (networkResponse.ok && !isLaterTaskPage(request)) {
       // Cache successful responses
       const cache = await caches.open(DYNAMIC_CACHE_NAME);
       cache.put(request, networkResponse.clone());

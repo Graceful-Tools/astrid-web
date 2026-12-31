@@ -1,7 +1,8 @@
 import { NextRequest } from 'next/server'
 import type { PrismaClient } from '@prisma/client'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { buildListCreate, buildTaskCreate, buildUserCreate } from '@/tests/fixtures/prisma'
+import { fetchAllTasks } from '@/lib/api-paginate'
+import { buildListCreate,buildTaskCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import { cleanupPrefix, connectAppPrisma, runPrefix } from './support/db'
 
 /**
@@ -139,6 +140,32 @@ describe('GET /api/v1/tasks against real rows (ADEV-294)', () => {
     expect(new Set(seen)).toEqual(new Set(created.map(t => t.id)))
     // Ordered by (updatedAt, id): the walk is stable, not just complete.
     expect(seen).toEqual([...seen].sort())
+  })
+
+  it('downloads every task once when one is added and one deleted between two pages (ADEV-1610)', async () => {
+    const { user, list } = await seedUserWithList()
+    const seeded: Array<{ id: string }> = []
+    for (const day of [1, 2, 3, 4, 5]) {
+      seeded.push(await createTaskAt(user.id, list.id, `walk-${day}`, `2026-03-0${day}T00:00:00.000Z`))
+    }
+    const deleted = seeded[0]
+    let added = ''
+    let pages = 0
+
+    const { items } = await fetchAllTasks('http://localhost/api/v1/tasks', {
+      pageSize: 2,
+      fetchImpl: (async (url: string) => {
+        if (pages++ === 1) {
+          await prisma.task.delete({ where: { id: deleted.id } })
+          const data = buildTaskCreate(user.id, list.id, { title: `${prefix}-added` })
+          added = (await prisma.task.create({ data })).id
+        }
+        return GET(new NextRequest(url))
+      }) as unknown as typeof fetch,
+    })
+
+    const ids = items.map(t => t.id).filter(id => id !== deleted.id)
+    expect(ids.sort()).toEqual([...seeded.slice(1).map(t => t.id), added].sort())
   })
 
   it('answers 400 for a malformed cursor instead of silently emptying the list', async () => {
