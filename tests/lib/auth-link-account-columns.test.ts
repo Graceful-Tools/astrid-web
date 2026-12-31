@@ -40,6 +40,8 @@ describe('linkAccount persists only Account columns (AWTD-1300)', () => {
       create: vi.fn().mockResolvedValue({}),
       findUnique: vi.fn().mockResolvedValue(null),
     }
+    // createUser starts an OAuth user verified, and only a proven address is linked to (ADEV-1626).
+    mockPrisma.user.findUnique.mockResolvedValue({ emailVerified: new Date(0), accounts: [] })
   })
 
   it('drops refresh_token_expires_in and expires_in instead of failing the insert', async () => {

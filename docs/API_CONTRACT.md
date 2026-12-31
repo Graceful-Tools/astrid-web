@@ -599,7 +599,9 @@ unknown project is 404. Gated by Project Mode like `/api/v1/projects`.
 ### POST `/api/v1/lists` — `memberIds`, `adminIds`, `memberEmails`
 Optional string arrays: who is on the new list (ADEV-1488). `memberIds` and `adminIds` are user
 ids; somebody in both is an admin. An address in `memberEmails` that has an account joins as a
-member; one that has none is sent an invitation, pending until they accept it. Nothing is created
+member; one that has none is sent an invitation, pending until they accept it. **An account that has
+not verified its address counts as none**, here and wherever somebody is added by address, and the
+answer does not say so (ADEV-1626). Nothing is created
 when a value is malformed (400), when somebody else's personal agent is named (403), or when the
 invitations pass the hourly limit (429). `color`, when sent, must be `#rrggbb` (400). The legacy
 `POST /api/lists` follows the same rules.
@@ -939,7 +941,7 @@ flag off never takes access away. The rules are `docs/specs/PROJECT_MEMBERSHIP.m
 | Route | Scope | Answers |
 |---|---|---|
 | `GET /api/v1/projects/{id}/members` | `projects:read` | `{ members: [{ user: { id, name, email, image }, role }], invitations?, canManage }`. `role` is `owner`, `admin` or `member`. `invitations` (`{ id, email, role, createdAt, expiresAt }`) only when `canManage` |
-| `POST /api/v1/projects/{id}/members` `{ userId \| email, role? }` | `projects:write` | `{ member }`, or `{ invitation }` for an address with no account, which is sent an email. `role` is `member` (default) or `admin`. Somebody already in stays as they are |
+| `POST /api/v1/projects/{id}/members` `{ userId \| email, role? }` | `projects:write` | `{ member }`, or `{ invitation }` for an address with no account, or one whose account has not verified it, which is sent an email. `role` is `member` (default) or `admin`. Somebody already in stays as they are |
 | `PATCH /api/v1/projects/{id}/members/{userId}` `{ role }` | `projects:write` | `{ member }` |
 | `DELETE /api/v1/projects/{id}/members/{userId}?alsoFromLists=true` | `projects:write` | `{ stillOnLists: [{ id, name }] }`: where a seat of their own keeps them. `alsoFromLists` also takes the seats the caller may manage |
 | `POST /api/v1/projects/{id}/leave` | `projects:write` | `{ stillOnLists }` |

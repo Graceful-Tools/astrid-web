@@ -1,5 +1,6 @@
 import { BRAND } from '@/lib/brand/config'
 import { prisma } from "./prisma"
+import { isAddressProven } from '@/lib/auth/proven-address'
 import { createLogger } from '@/lib/logger'
 import { completeTask } from '@/services/complete-task'
 
@@ -96,10 +97,7 @@ export async function createVerifyEmailTask(userId: string): Promise<{ created: 
       return { created: false }
     }
 
-    const hasOAuth = user.accounts && user.accounts.length > 0
-    const isVerified = hasOAuth || !!user.emailVerified
-
-    if (isVerified) {
+    if (isAddressProven(user)) {
       log.info(`[SystemTasks] User ${userId} is already verified, skipping task creation`)
       return { created: false }
     }

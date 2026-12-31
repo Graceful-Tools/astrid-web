@@ -142,7 +142,7 @@ beforeEach(() => {
   mockPrisma.listMember.deleteMany.mockResolvedValue({ count: 1 } as never)
   mockPrisma.listInvite.create.mockResolvedValue({ id: 'inv-1', token: 't' } as never)
   mockPrisma.user.findUnique.mockResolvedValue({
-    id: ADDED, name: 'New', email: 'new@example.com', image: null,
+    id: ADDED, name: 'New', email: 'new@example.com', image: null, emailVerified: new Date(0),
   } as never)
   mockPrisma.user.findFirst.mockResolvedValue({
     id: ADDED, name: 'New', email: 'new@example.com', image: null,

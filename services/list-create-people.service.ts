@@ -5,15 +5,16 @@
  * create understood them, so once the web moved to v1 "Shared with" added nobody and still said
  * "List created". Both creates now ask here.
  *
- * An email means what it means in Add member: an account joins, an address without one is invited.
+ * An email means what it means in Add member: an account joins, and an address without one, or whose
+ * account has not proven it is theirs, is invited (ADEV-1626).
  * (The legacy create used to make an account for any address typed, and mail a link nothing could
  * accept.)
  */
 
+import { accountsForAddresses } from '@/lib/auth/proven-address'
 import { agentRefusalBody, refuseOthersAgents } from '@/lib/custom-agents/personal-agent'
 import { createListInvitation } from '@/lib/list-invite'
 import { createLogger } from '@/lib/logger'
-import { prisma } from '@/lib/prisma'
 import { inviteRateLimiter } from '@/lib/rate-limiter'
 
 const log = createLogger('services.list-create-people')
@@ -30,7 +31,7 @@ type NewListPeople =
       ok: true
       /** Everyone but the owner, each once. */
       members: Array<{ userId: string; role: 'admin' | 'member' }>
-      /** Addresses with no account, to invite once the list exists. */
+      /** Addresses to invite once the list exists. */
       newEmails: string[]
     }
   | { ok: false; status: 400 | 403 | 429; body: { error: string } }
@@ -63,7 +64,7 @@ export async function resolveNewListPeople(ownerId: string, named: NamedPeople):
 
   const accounts = emails.length === 0
     ? []
-    : await prisma.user.findMany({ where: { email: { in: emails } }, select: { id: true, email: true } })
+    : await accountsForAddresses(emails, userId => userId === ownerId)
   const known = new Set(accounts.map(account => account.email))
   const newEmails = emails.filter(email => !known.has(email))
 
@@ -85,7 +86,7 @@ export async function resolveNewListPeople(ownerId: string, named: NamedPeople):
   return { ok: true, members: Array.from(roles, ([userId, role]) => ({ userId, role })), newEmails }
 }
 
-/** Invite the addresses that have no account. Best-effort: the list exists, and one failure must not stop the rest. */
+/** Invite the addresses nobody was added for. Best-effort: the list exists, and one failure must not stop the rest. */
 export async function inviteNewListPeople(args: {
   list: { id: string; name: string }
   inviter: { id: string; email?: string | null; name?: string | null }

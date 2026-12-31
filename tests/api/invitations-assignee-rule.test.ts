@@ -25,7 +25,7 @@ vi.mock('@/lib/rate-limiter', () => ({
 
 import { POST } from '@/app/api/invitations/route'
 
-const AGENT = { id: 'agent-user', name: 'Claude', email: 'agent@agents.example' }
+const AGENT = { id: 'agent-user', name: 'Claude', email: 'agent@agents.example', isAIAgent: true }
 
 function invite(body: unknown) {
   return { json: async () => body, headers: { get: () => null }, url: 'http://localhost/api/invitations' } as any

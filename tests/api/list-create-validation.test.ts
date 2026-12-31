@@ -176,8 +176,8 @@ describe('v1 POST /api/v1/lists trims the name (task e0613ae5)', () => {
 describe('legacy POST /api/lists batches list creation members', () => {
   it('loads email members once and inserts all memberships in one batch', async () => {
     mockPrisma.user.findMany.mockResolvedValue(rows([
-      { id: 'email-user-1', email: 'one@example.com' },
-      { id: 'email-user-2', email: 'two@example.com' },
+      { id: 'email-user-1', email: 'one@example.com', emailVerified: new Date(0) },
+      { id: 'email-user-2', email: 'two@example.com', emailVerified: new Date(0) },
     ]))
     mockPrisma.user.findUnique.mockImplementation((async ({ where }: { where: { email?: string } }) => {
       if (where.email === 'one@example.com') {

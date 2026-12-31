@@ -44,28 +44,30 @@ async function writeState(fileName: string, user: Parameters<typeof mintSessionT
 async function main() {
   await mkdir(authDirectory, { recursive: true })
 
+  // Verified, as most accounts are: one that is not is invited, never added, by its address (ADEV-1626).
+  const active = { isActive: true, emailVerified: new Date() }
   const owner = await prisma.user.upsert({
     where: { email: 'playwright-owner@example.test' },
-    update: { name: 'Playwright Owner', isActive: true },
-    create: { email: 'playwright-owner@example.test', name: 'Playwright Owner' },
+    update: { name: 'Playwright Owner', ...active },
+    create: { email: 'playwright-owner@example.test', name: 'Playwright Owner', ...active },
   })
   const outsider = await prisma.user.upsert({
     where: { email: 'playwright-outsider@example.test' },
-    update: { name: 'Playwright Outsider', isActive: true },
-    create: { email: 'playwright-outsider@example.test', name: 'Playwright Outsider' },
+    update: { name: 'Playwright Outsider', ...active },
+    create: { email: 'playwright-outsider@example.test', name: 'Playwright Outsider', ...active },
   })
   // A third seat, so a sharing journey can hold an editor and a read-only
   // viewer at once (AWTD-1405).
   const viewer = await prisma.user.upsert({
     where: { email: 'playwright-viewer@example.test' },
-    update: { name: 'Playwright Viewer', isActive: true },
-    create: { email: 'playwright-viewer@example.test', name: 'Playwright Viewer' },
+    update: { name: 'Playwright Viewer', ...active },
+    create: { email: 'playwright-viewer@example.test', name: 'Playwright Viewer', ...active },
   })
   // Someone in the owner's project who is on none of its lists by name (ADEV-1526).
   const projectMember = await prisma.user.upsert({
     where: { email: 'playwright-project-member@example.test' },
-    update: { name: 'Playwright Project Member', isActive: true },
-    create: { email: 'playwright-project-member@example.test', name: 'Playwright Project Member' },
+    update: { name: 'Playwright Project Member', ...active },
+    create: { email: 'playwright-project-member@example.test', name: 'Playwright Project Member', ...active },
   })
 
   // The board specs need Project Mode (AWTD-1338): /api/v1/projects/from-list

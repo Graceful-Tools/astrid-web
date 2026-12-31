@@ -22,6 +22,7 @@ const db = vi.hoisted(() => ({
   taskList: { findFirst: vi.fn(), findUnique: vi.fn(), findMany: vi.fn(), update: vi.fn() },
   listMember: { findFirst: vi.fn(), count: vi.fn() },
   listInvite: { findFirst: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
+  invitation: { create: vi.fn(), updateMany: vi.fn(async () => ({ count: 0 })) },
   user: { findUnique: vi.fn() },
   project: { findMany: vi.fn(async () => []) },
   task: { findMany: vi.fn(async () => []) },
@@ -58,7 +59,7 @@ const { updateList } = await import('@/app/api/mcp/operations/handlers/list-oper
 const LIST = 'list-1'
 const person = (id: string) => ({
   id, name: id, email: `${id}@example.com`, image: null,
-  isAIAgent: false, aiAgentType: null, aiAgentConfig: null,
+  isAIAgent: false, aiAgentType: null, aiAgentConfig: null, emailVerified: new Date(0),
 })
 const customAgent = (id: string, registeredBy: string) => ({
   ...person(id), email: customAgentEmail(id), isAIAgent: true, aiAgentType: 'openclaw_worker',
@@ -142,7 +143,7 @@ describe('ADEV-1402: MCP add_list_member', () => {
 
   it.each(OTHERS)('%s may not invite an address with no account', async as => {
     await expect(add(as, 'nobody-yet', 'admin')).rejects.toThrow(REFUSED)
-    expect(db.listInvite.create).not.toHaveBeenCalled()
+    expect(db.invitation.create).not.toHaveBeenCalled()
   })
 
   it('a member may add their own agent', async () => {

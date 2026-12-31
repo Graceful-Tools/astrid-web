@@ -14,6 +14,7 @@ import {
   SAVED_FILTER_HOLDS_TASKS_BODY,
   SavedFilterHoldsTasksError,
 } from '@/services/list-member.service'
+import { accountForAddress } from '@/lib/auth/proven-address'
 import { isCustomAgentEmail } from '@/lib/brand/agent-emails'
 import { nameAgents, nameListAgents } from '@/lib/custom-agents/agent-names'
 import { agentMembership, agentRefusal, agentRefusalBody } from '@/lib/custom-agents/personal-agent'
@@ -233,12 +234,9 @@ export const POST = withAuth<RouteContext>(
       )
     }
 
-    const user = await prisma.user.findUnique({
-      where: { email: email.toLowerCase() },
-      select: { id: true, name: true, email: true, image: true, isAIAgent: true }
-    })
+    const user = await accountForAddress(email, userId => hasExplicitListRole({ id: userId }, list as never))
 
-    // No existing user → create an invitation instead
+    // No account, or none that has proven the address is theirs → create an invitation instead
     if (!user) {
       const inviter = await prisma.user.findUnique({
         where: { id: auth.userId },

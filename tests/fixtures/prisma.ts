@@ -15,6 +15,8 @@ export function buildUserCreate(
   return {
     email: `risk-${suffix}@example.test`,
     name: `Risk fixture ${suffix}`,
+    // Most accounts have proven their address, and one that has not is not added by it (ADEV-1626).
+    emailVerified: new Date(),
     ...overrides,
   }
 }

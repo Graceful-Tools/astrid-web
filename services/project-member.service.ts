@@ -8,6 +8,7 @@
  * same person added twice at once is one row (B5).
  */
 import type { Prisma } from '@prisma/client'
+import { accountForAddress } from '@/lib/auth/proven-address'
 import { agentMailboxFromEmail, isCustomAgentEmail } from '@/lib/brand/agent-emails'
 import {
   mayChangeProjectPeople,
@@ -133,8 +134,8 @@ function asAddress(value: unknown): string | null {
 }
 
 /**
- * Add an account at once, or invite an address that has none. Somebody already in stays as they are,
- * role included.
+ * Add an account at once, or invite an address that has none, or whose account has not proven it is
+ * theirs (ADEV-1626). Somebody already in stays as they are, role included.
  */
 export async function addProjectMember(args: {
   projectId: string
@@ -163,7 +164,7 @@ export async function addProjectMember(args: {
     // Before the look-up, so the answer cannot be used to test who has an account.
     const limited = await inviteLimit(actor.id)
     if (limited) throw new ProjectPeopleRefusal('INVITE_LIMIT', 429, limited.retryAfterSeconds)
-    person = await prisma.user.findUnique({ where: { email: email! }, select: { ...PERSON_SELECT, isAIAgent: true } })
+    person = await accountForAddress(email!, id => !!getUserRoleInProject({ id }, project))
     if (!person) return { invitation: await inviteToProject({ projectId, actor, email: email!, change: add(false), role }) }
   }
   if (person.isAIAgent) assertMay(project, actor.id, add(true))

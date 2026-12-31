@@ -15,6 +15,7 @@
  */
 
 import { randomBytes } from 'crypto'
+import { ADDRESS_PROOF_SELECT, isAddressProven } from '@/lib/auth/proven-address'
 import { prisma } from '@/lib/prisma'
 import { inviteRateLimiter } from '@/lib/rate-limiter'
 import {
@@ -190,7 +191,7 @@ export async function inviteToList(args: {
     return { ok: false, status: 403, error: 'Cannot assign this role' }
   }
 
-  const existingUser = await prisma.user.findUnique({ where: { email } })
+  const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true, ...ADDRESS_PROOF_SELECT } })
   if (existingUser) {
     const isOwner = getUserRoleInList({ id: existingUser.id }, list as never) === 'owner'
     const isAlreadyMember = list.listMembers?.some(lm => lm.userId === existingUser.id)
@@ -218,7 +219,8 @@ export async function inviteToList(args: {
     email,
     role,
     message,
-    receiverId: existingUser?.id,
+    // The receiver sees the invitation in their account, so only once the address is proven theirs.
+    receiverId: existingUser && isAddressProven(existingUser) ? existingUser.id : undefined,
   })
 
   return {

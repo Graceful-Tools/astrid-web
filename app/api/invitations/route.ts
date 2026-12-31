@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { inviteRateLimiter } from "@/lib/rate-limiter"
 import { getUnifiedSession } from "@/lib/session-utils"
+import { accountForAddress } from "@/lib/auth/proven-address"
 import { mayInviteToList, mayInviteToTask } from "@/lib/invitation-sender"
 import { prisma } from "@/lib/prisma"
 import { sendInvitationEmail } from "@/lib/email"
@@ -54,11 +55,10 @@ export async function POST(request: NextRequest) {
     // Normalize email
     const email = data.email.toLowerCase().trim()
 
-    // Check if user already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-      select: { id: true, name: true, email: true }
-    })
+    // An account that has not proven the address is theirs is invited like no account (ADEV-1626)
+    const callerId = session.user.id
+    const account = await accountForAddress(email, userId => userId === callerId)
+    const existingUser = account && { id: account.id, name: account.name, email: account.email }
 
     if (existingUser) {
       // User exists, handle based on invitation type
@@ -209,6 +209,8 @@ export async function GET(request: NextRequest) {
 
     const invitations = await prisma.invitation.findMany({
       where: whereClause,
+      // The link proves its reader has the mailbox, so only the email may carry it (ADEV-1626).
+      omit: { token: true },
       include: {
         sender: {
           select: { id: true, name: true, email: true }
