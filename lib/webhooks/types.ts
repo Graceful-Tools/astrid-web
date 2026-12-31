@@ -46,7 +46,8 @@ export interface TaskAssignmentWebhookPayload {
   creator: {
     id: string | null
     name?: string
-    email: string
+    /** Left out when the receiver may not read it: a guest on a project's list (ADEV-1600). */
+    email?: string
   }
   /**
    * Who this run is charged to, and why that user was chosen.

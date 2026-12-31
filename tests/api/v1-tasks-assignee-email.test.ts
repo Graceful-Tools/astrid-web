@@ -32,6 +32,7 @@ beforeEach(() => {
   } as never)
   vi.mocked(requireScopes).mockImplementation(() => {})
   mockPrisma.task.findMany.mockResolvedValue([] as never)
+  mockPrisma.user.findMany.mockResolvedValue([] as never)
   mockPrisma.task.count?.mockResolvedValue?.(0 as never)
 })
 
@@ -46,24 +47,30 @@ function whereFromLastCall() {
 describe('GET /api/v1/tasks — assigneeEmail (AWTD-1020)', () => {
   it('AWTD-1020: filters on the assignee\'s email, case-insensitively', async () => {
     const typed = `Claude@${BRAND.agentEmailDomain.toUpperCase()}`
+    mockPrisma.user.findMany.mockResolvedValue([
+      { id: 'agent-claude', email: typed.toLowerCase(), isAIAgent: true },
+    ] as never)
     await get(`?assigneeEmail=${encodeURIComponent(typed)}&limit=1`)
 
-    expect(whereFromLastCall()?.assignee).toEqual({
+    expect(mockPrisma.user.findMany.mock.calls.at(-1)?.[0]?.where).toEqual({
       email: { equals: typed, mode: 'insensitive' },
     })
+    // An agent's address is no secret, so nothing narrows it further (ADEV-1600).
+    expect(whereFromLastCall()?.AND).toEqual([{ OR: [{ assigneeId: { in: ['agent-claude'] } }] }])
   })
 
   it('AWTD-1020: answers an empty list when nobody matches, not an arbitrary task', async () => {
     const res = await get(`?assigneeEmail=${encodeURIComponent(`nobody@${BRAND.agentEmailDomain}`)}`)
     const body = await res.json()
 
-    expect(whereFromLastCall()?.assignee).toBeDefined()
+    expect(whereFromLastCall()?.AND).toEqual([{ OR: [{ assigneeId: { in: [] } }] }])
     expect(body.tasks).toEqual([])
   })
 
   it('leaves the query untouched when assigneeEmail is omitted', async () => {
     await get('?limit=10')
 
-    expect(whereFromLastCall()).not.toHaveProperty('assignee')
+    expect(whereFromLastCall()).not.toHaveProperty('AND')
+    expect(mockPrisma.user.findMany).not.toHaveBeenCalled()
   })
 })
