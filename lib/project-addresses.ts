@@ -10,9 +10,13 @@
  * Callers hand over the whole payload. Each person in it is judged by the list, task or channel the
  * payload puts them in, so a response with many tasks needs one call. A hidden address is left out
  * (no `email` key), as in the roster; every client reads the field as optional.
+ *
+ * The same two calls leave out the lists of a task that its reader cannot open (ADEV-1623,
+ * lib/hidden-task-lists.ts), so a route that sends tasks has one thing to remember, not two.
  */
 import type { Prisma } from '@prisma/client'
 import { isBrandAgentEmail } from '@/lib/brand/agent-emails'
+import { namesTaskLists, splitByTaskLists } from '@/lib/hidden-task-lists'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('project-addresses')
@@ -264,11 +268,28 @@ export async function assigneeAddressWhere(viewerId: string, address: string): P
   }
 }
 
+const taskIdOf = (place?: AddressPlace): string | null => (place && 'taskId' in place ? place.taskId : null)
+
+/** Would `splitByAddresses` have anything to look up? */
+export const dependsOnReader = (value: unknown, place?: AddressPlace): boolean =>
+  findAddresses(value, place).length > 0 || namesTaskLists(value, taskIdOf(place))
+
 /**
- * The payload as each reader may see it. Readers who see the same thing share one copy, so a live
- * event is sent once per group. If the lists cannot be read, only the reader's own address stays.
+ * The payload as each reader may see it: addresses, then the task's lists. Readers who see the same
+ * thing share one copy, so a live event is sent once per group. If the lists cannot be read, only
+ * the reader's own address stays.
  */
 export async function splitByAddresses<T>(
+  viewerIds: readonly string[],
+  value: T,
+  place?: AddressPlace,
+): Promise<Array<{ viewerIds: string[]; value: T }>> {
+  // Addresses first: whether one shows is judged by every list the task is on, the hidden ones too.
+  const groups = await splitAddressesOnly(viewerIds, value, place)
+  return (await Promise.all(groups.map(group => splitByTaskLists(group.viewerIds, group.value, taskIdOf(place))))).flat()
+}
+
+async function splitAddressesOnly<T>(
   viewerIds: readonly string[],
   value: T,
   place?: AddressPlace,

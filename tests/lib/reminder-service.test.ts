@@ -2,6 +2,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { PrismaClient } from '@prisma/client'
 import { ReminderService } from '@/lib/reminder-service'
 import type { ReminderSettings, Task, User } from '@/types'
+import { mockPrisma as appPrisma } from '../setup'
+import { listsRunBy } from '../utils/lists-run-by'
 import { digestSettings, fakeDigestPrisma, type FakeTask } from '../utils/fake-digest-prisma'
 
 // Mock Prisma
@@ -64,6 +66,8 @@ describe('ReminderService', () => {
     mockPrisma.reminderQueue.updateMany.mockResolvedValue({ count: 1 })
     // Nobody is on these lists through a project (ADEV-1580).
     mockPrisma.user.findMany.mockResolvedValue([])
+    // They can open the lists their tasks are on (ADEV-1623).
+    appPrisma.taskList.findMany.mockImplementation(listsRunBy('user1') as never)
     // Mock current time to a fixed date for predictable testing
     mockDate = new Date('2024-01-15T10:00:00Z') // Monday 10:00 AM UTC
     vi.useFakeTimers()

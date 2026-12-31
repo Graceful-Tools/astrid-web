@@ -30,6 +30,7 @@ import type { CommentType, Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { hasCapability } from '@/lib/brand/capabilities'
 import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
+import { taskListNames } from '@/lib/hidden-task-lists'
 import { createLogger } from '@/lib/logger'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { applyCommentActorRule, commentAudience } from '@/lib/comment-permissions'
@@ -292,7 +293,7 @@ export function broadcastCommentCreated(
         commentContent: comment.content.substring(0, 100),
         commenterName: authorName,
         userId: authorId,
-        listNames: task.lists.map(l => l.name).filter(Boolean),
+        ...taskListNames(task.lists),
         comment: {
           id: comment.id,
           content: comment.content,
@@ -461,7 +462,7 @@ function broadcastCommentUpdated(
         commentContent: comment.content.substring(0, 100),
         editorName: editor.name || editor.email || 'Someone',
         userId: editor.id,
-        listNames: task.lists.map(l => l.name).filter(Boolean),
+        ...taskListNames(task.lists),
         comment: {
           id: comment.id,
           content: comment.content,
@@ -515,7 +516,7 @@ export async function deleteCommentWithSideEffects(args: {
         commentId: args.commentId,
         deletedByName: args.actor.name || args.actor.email || 'Someone',
         userId: args.actor.id,
-        listNames: args.task.lists.map(l => l.name).filter(Boolean),
+        ...taskListNames(args.task.lists),
       },
     })
   } catch (err) {

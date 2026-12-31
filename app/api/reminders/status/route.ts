@@ -3,6 +3,7 @@ import { getUnifiedSession } from '@/lib/session-utils'
 import { prisma } from '@/lib/prisma'
 import { parseLimit } from '@/lib/pagination'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('reminders.status')
 
@@ -44,7 +45,7 @@ export async function GET(request: NextRequest) {
       where.type = type
     }
 
-    const reminders = await prisma.reminderQueue.findMany({
+    const reminders = await hideProjectAddresses(targetUserId, await prisma.reminderQueue.findMany({
       where,
       include: {
         task: {
@@ -56,14 +57,14 @@ export async function GET(request: NextRequest) {
             priority: true,
             completed: true,
             lists: {
-              select: { name: true },
+              select: { id: true, name: true },
             },
           },
         },
       },
       orderBy: { scheduledFor: 'asc' },
       take: Math.min(limit, 100), // Max 100 reminders
-    })
+    }))
 
     // Transform data for client
     const formattedReminders = reminders.map(reminder => ({

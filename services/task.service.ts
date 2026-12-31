@@ -50,6 +50,7 @@ import { broadcastTaskUpdated } from '@/services/task-update-broadcast'
 import { RedisCache, isRedisAvailable } from '@/lib/redis'
 import { mintTaskIdentifierBestEffort } from '@/services/task-identifier-mint'
 import { resolveListMembershipWrite } from '@/services/task-list-membership'
+import { resolveUpdatedLists } from '@/services/task-updated-lists'
 import { normalizeProjectStatusListIds } from '@/lib/project-status'
 import {
   recordTaskCreationComment,
@@ -150,7 +151,6 @@ export async function deleteTaskWithSideEffects(args: {
 
   const audience = audienceForTask(task)
   const previousListIds = (task.lists ?? []).map(list => list.id)
-  const listNames = (task.lists ?? []).map(list => list.name)
 
   // The owning backend first (spec §5.3), before anything is cancelled or
   // re-evaluated: a refusal must leave the task, and its agent, untouched.
@@ -204,7 +204,7 @@ export async function deleteTaskWithSideEffects(args: {
     // A stale cache entry expires on its own; the delete is already done.
   }
 
-  await broadcastTaskDeleted({ taskId, taskTitle: task.title, audience, actorId, actorName, listNames })
+  await broadcastTaskDeleted({ taskId, taskTitle: task.title, audience, actorId, actorName, lists: task.lists })
 
   return { deleted: true, audience }
 }
@@ -828,45 +828,13 @@ export async function updateTaskWithSideEffects(args: {
   let completedFromStatus: boolean | undefined
 
   if (has('listIds') && Array.isArray(intent.listIds)) {
-    if (intent.listIds.length === 0) {
-      validatedListIds = []
-    } else {
-      const lists = await prisma.taskList.findMany({
-        where: { id: { in: intent.listIds } },
-        select: { ...LIST_ADD_SELECT, remoteNodeId: true },
-      })
-
-      const found = new Set(lists.map(list => list.id))
-      const missing = intent.listIds.filter(id => !found.has(id))
-      if (missing.length > 0) {
-        return { ok: false, status: 400, error: `Invalid list IDs: ${missing.join(', ')}` }
-      }
-
-      const refusing = listRefusingTask(lists, accessUserId)
-      if (refusing) {
-        return { ok: false, status: 403, error: `You don't have permission to add tasks to list: ${refusing.name}` }
-      }
-
-      validatedListIds = lists.filter(list => !list.isVirtual).map(list => list.id)
-
-      const projectIds = Array.from(
-        new Set(lists.map(list => list.projectId).filter((id): id is string => Boolean(id)))
-      )
-      if (projectIds.length > 0) {
-        const projectStatusLists = await prisma.taskList.findMany({
-          where: { projectId: { in: projectIds }, listType: 'status' },
-        })
-        const requestedCompletedFlag =
-          typeof intent.completed === 'boolean' ? intent.completed : existingTask.completed
-        const normalized = normalizeProjectStatusListIds(
-          validatedListIds,
-          [...lists, ...projectStatusLists] as never,
-          { completed: requestedCompletedFlag, dropOrphanStatus: true }
-        )
-        validatedListIds = normalized.listIds
-        completedFromStatus = normalized.completedFromStatus
-      }
-    }
+    const resolved = await resolveUpdatedLists({
+      requestedListIds: intent.listIds, existingTask, completed: intent.completed,
+      accessUserId, readerId: args.connectionUserId ?? accessUserId,
+    })
+    if (!resolved.ok) return resolved
+    validatedListIds = resolved.validatedListIds
+    completedFromStatus = resolved.completedFromStatus
   }
 
   const requestedCompleted = completedFromStatus ?? intent.completed

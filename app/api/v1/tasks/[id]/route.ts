@@ -324,7 +324,8 @@ export const PUT = withAuth<RouteContext>(
       {
         task: {
           ...withTaskRemote(named),
-          listIds: task.lists?.map((list: { id: string }) => list.id) || [],
+          // From the row as the caller may see it, never the stored one (ADEV-1623).
+          listIds: named.lists?.map((list: { id: string }) => list.id) || [],
           assigneeIds: assigneeIdsOf(task),
           assignedBy: assignment.assignedBy,
           assignedAt: assignment.assignedAt,

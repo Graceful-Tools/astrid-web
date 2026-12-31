@@ -196,6 +196,11 @@ export function createPilotDb(): PilotDb {
       taskList: {
         // ADEV-36: the orchestration policy read. These boards store none, so the default applies.
         findUnique: async () => null,
+        // Which of a task's lists the caller may be told of (ADEV-1623).
+        findMany: async ({ where, select }: Row) => {
+          await tick(); log('taskList.findMany')
+          return db.lists.filter(l => matchRow(l, where, relatedOf('list'))).map(l => pick({ ...l, listMembers: [], project: null }, select))
+        },
         findFirst: async ({ where, select }: Row) => {
           await tick(); log('taskList.findFirst')
           const l = db.lists.find(x => matchRow(x, where, relatedOf('list')))

@@ -11,6 +11,7 @@
  * written before this is what makes the deletion durable for delta sync.
  */
 
+import { taskListNames } from '@/lib/hidden-task-lists'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { actorHearsOwnChange } from '@/services/task-event-audience'
 
@@ -20,9 +21,9 @@ export async function broadcastTaskDeleted(args: {
   audience: string[]
   actorId: string
   actorName?: string | null
-  listNames: string[]
+  lists: ReadonlyArray<{ id: string; name: string }>
 }): Promise<void> {
-  const { taskId, taskTitle, audience, actorId, actorName, listNames } = args
+  const { taskId, taskTitle, audience, actorId, actorName, lists } = args
   try {
     const recipients = (await actorHearsOwnChange(actorId))
       ? Array.from(new Set([...audience, actorId]))
@@ -31,7 +32,7 @@ export async function broadcastTaskDeleted(args: {
     broadcastToUsers(recipients, {
       type: 'task_deleted',
       timestamp: new Date().toISOString(),
-      data: { taskId, taskTitle, deleterName: actorName ?? null, userId: actorId, listNames },
+      data: { taskId, taskTitle, deleterName: actorName ?? null, userId: actorId, ...taskListNames(lists) },
     })
   } catch {
     // See the header: best-effort by design.

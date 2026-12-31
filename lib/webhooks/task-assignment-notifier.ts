@@ -34,9 +34,9 @@ import { createLogger } from '@/lib/logger'
 import { getAgentType } from './agent-type'
 import { isBrandAgentEmail } from '@/lib/brand/agent-emails'
 import { isPollingOnlyAgent, resolveAgentRunBilling } from '@/lib/ai/agent-execution-mode'
-import { buildAgentContextInstructions } from '@/lib/ai/prompt-trust'
-import { goalsOfFirstList, LIST_PROJECT_GOALS_SELECT } from '@/lib/goals-guardrails'
-import { webhookPeople } from './payload-people'
+import { LIST_PROJECT_GOALS_SELECT } from '@/lib/goals-guardrails'
+import { taskListNames } from '@/lib/hidden-task-lists'
+import { webhookPayloadFor } from './payload-people'
 import type { TaskAssignmentWebhookPayload } from './types'
 import type { PushNotificationService } from '@/lib/push-notification-service'
 import {
@@ -210,7 +210,7 @@ export async function notifyTaskAssignment(
       }
     }
 
-    const payload: TaskAssignmentWebhookPayload = {
+    const payloadFor = (readerId: string | null) => webhookPayloadFor(readerId, {
       event,
       timestamp: new Date().toISOString(),
       aiAgent: {
@@ -227,14 +227,7 @@ export async function notifyTaskAssignment(
         dueDateTime: task.dueDateTime?.toISOString(),
         assigneeId: agentRecord?.id || agentUser?.id || aiAgentId,
         creatorId: task.creatorId,
-        listId: task.lists[0]?.id || '',
         url: getTaskUrl(task.id),
-      },
-      list: {
-        id: task.lists[0]?.id || '',
-        name: task.lists[0]?.name || 'Unknown List',
-        description: task.lists[0]?.description || undefined,
-        githubRepositoryId: task.lists[0]?.githubRepositoryId || undefined,
       },
       mcp: {
         baseUrl: getBaseUrl(),
@@ -248,20 +241,16 @@ export async function notifyTaskAssignment(
           'add_comment',
           'get_task_comments',
         ],
-        contextInstructions: buildAgentContextInstructions(
-          task.lists[0]?.description,
-          aiAgentConfig.contextInstructions ||
-            `Use the MCP API to read task details, add progress comments, and mark the task complete when finished.${task.lists[0]?.githubRepositoryId ? ` This list is configured with GitHub repository: ${task.lists[0].githubRepositoryId}.` : ''}`,
-          goalsOfFirstList(task),
-        ),
       },
       billing,
-      ...(await webhookPeople(billing.userId, task)),
-    }
+    }, task, repository =>
+      aiAgentConfig.contextInstructions ||
+        `Use the MCP API to read task details, add progress comments, and mark the task complete when finished.${repository ? ` This list is configured with GitHub repository: ${repository}.` : ''}`)
+    const payload = await payloadFor(billing.userId)
 
     /** The agent's own endpoint is a second receiver, told what the agent itself may read. */
     const sendToAgentWebhook = async (url: string) =>
-      sendWebhookNotification(url, { ...payload, ...(await webhookPeople(agentUser?.id ?? aiAgentId, task)) })
+      sendWebhookNotification(url, await payloadFor(agentUser?.id ?? aiAgentId))
 
     log.info({ taskTitle: payload.task.title }, `🔔 Notifying AI agent ${agentName} about ${event}`)
     log.info(`📝 Including ${task.comments?.length || 0} comments in payload`)
@@ -513,7 +502,7 @@ export async function sendSSENotification(
           taskTitle: task.title,
           aiAgentName: payload.aiAgent.name,
           aiAgentType: payload.aiAgent.type,
-          listNames: task.lists?.map((list: any) => list.name) || [],
+          ...taskListNames(task.lists),
           event: payload.event,
           task: {
             id: task.id,

@@ -23,6 +23,7 @@
  */
 
 import { enrichTaskForAgent } from '@/lib/agent-protocol'
+import { taskListNames } from '@/lib/hidden-task-lists'
 import { createLogger } from '@/lib/logger'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { loadV1TaskForEvent } from '@/lib/tasks/v1-task-shape'
@@ -124,7 +125,7 @@ export async function broadcastTaskUpdated(args: {
                 taskCompleted: task.completed,
                 updaterName: actorName || 'Someone',
                 userId: actorId,
-                listNames: (task.lists ?? []).map((list: any) => list.name),
+                ...taskListNames(task.lists),
               }
             : {}),
         },

@@ -2,6 +2,7 @@ import { BRAND } from '@/lib/brand/config'
 import { NextRequest, NextResponse } from "next/server"
 import { prisma } from "@/lib/prisma"
 import { LIST_PROJECT_PEOPLE, listPeopleIds } from "@/lib/list-people"
+import { taskListNames } from "@/lib/hidden-task-lists"
 import { mcpTokenLookup } from "@/lib/mcp-token"
 import { aiAgentWebhookService } from "@/lib/ai-agent-webhook-service"
 import { broadcastToUsers } from "@/lib/sse-utils"
@@ -136,7 +137,7 @@ async function sendAIAgentActivitySSE(task: any, payload: any, aiAgent: any) {
           progress: payload.task.progress,
           comment: payload.task.comment,
           error: payload.task.error,
-          listNames: taskWithLists.lists?.map(list => list.name) || []
+          ...taskListNames(taskWithLists.lists)
         }
       })
 

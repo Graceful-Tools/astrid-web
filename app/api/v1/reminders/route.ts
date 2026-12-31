@@ -15,6 +15,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('v1.reminders')
 
@@ -40,7 +41,7 @@ export const GET = withAuth(
       }
       if (type) where.type = type
 
-      const reminders = await prisma.reminderQueue.findMany({
+      const reminders = await hideProjectAddresses(auth.userId, await prisma.reminderQueue.findMany({
         where,
         include: {
           task: {
@@ -51,13 +52,13 @@ export const GET = withAuth(
               dueDateTime: true,
               priority: true,
               completed: true,
-              lists: { select: { name: true } },
+              lists: { select: { id: true, name: true } },
             },
           },
         },
         orderBy: { scheduledFor: 'asc' },
         take: limit,
-      })
+      }))
 
       const formattedReminders = reminders.map(reminder => ({
         id: reminder.id,

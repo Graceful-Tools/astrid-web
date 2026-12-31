@@ -9,6 +9,7 @@ vi.mock('@/lib/prisma', () => ({
     task: {
       findUnique: vi.fn(),
     },
+    taskList: { findMany: vi.fn() },
   },
 }))
 
@@ -24,6 +25,7 @@ vi.mock('@/lib/oauth/oauth-scopes', () => ({
 }))
 
 import { prisma } from '@/lib/prisma'
+import { listsRunBy } from '@/tests/utils/lists-run-by'
 import { mapEventType, transformEventForAgent as transformEventFor } from '@/lib/agent-protocol'
 
 const transformEventForAgent = (event: unknown) => transformEventFor(event, 'agent-1')
@@ -31,6 +33,7 @@ const transformEventForAgent = (event: unknown) => transformEventFor(event, 'age
 describe('Agent SSE Event Transform', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    vi.mocked(prisma.taskList.findMany).mockImplementation(listsRunBy('agent-1') as never)
   })
 
   describe('mapEventType', () => {
