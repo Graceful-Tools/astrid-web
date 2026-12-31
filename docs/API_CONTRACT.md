@@ -1405,6 +1405,27 @@ configuration. 400 for an unknown kind, 404 when the row is not the caller's.
   "meta": { "apiVersion": "v1", "authSource": "session" } }
 ```
 
+### GET|PUT `/api/v1/users/me/device-sign-in`
+May this account approve a sign-in with a short code (ADEV-1618)? Off by default. `PUT { "enabled": true }`
+turns it on for one hour; `false` turns it off at once. **PUT is session-only** (403 for a delegated
+token): an app must not be able to open the way for another. Apps already signed in are not affected.
+
+**Response:** `{ "enabled": true, "enabledUntil": "ISO 8601 | null", "meta": { … } }`
+
+### POST `/api/v1/oauth/device`
+Starts a sign-in for a client whose browser is on another device
+([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)). Form-encoded `client_id` (and `client_secret` for a
+confidential client) and an optional `scope`. The client must have registered the grant
+`urn:ietf:params:oauth:grant-type:device_code`.
+
+**Response:** `{ "device_code", "user_code": "BCDF-GHJK", "verification_uri": "<origin>/oauth/device", "expires_in": 600, "interval": 5 }`
+
+The person types `user_code` at `verification_uri`. The client polls `POST /api/v1/oauth/token` with that
+grant, `device_code` and `client_id`, and hears `authorization_pending`, `slow_down`, `access_denied`,
+`expired_token` or, once approved, the same tokens as a browser sign-in. While the person's switch is off
+the answer stays `authorization_pending`. There is no `verification_uri_complete`, on purpose: a link that
+carries the code would make approving a stranger's sign-in one tap.
+
 ### POST `/api/v1/users/me/access-tokens`
 Mint a user-level access token. This is the long-lived bearer the GitHub.com Copilot cloud agent
 pastes into its MCP configuration. It's the v1 twin of the web hub's `POST /api/mcp/user-tokens`,

@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "用于你自己的脚本和应用。"
+      },
+      "deviceSignIn": {
+        "title": "使用短代码登录",
+        "description": "适用于另一台电脑上的应用，例如通过 SSH 使用的命令行。一小时后自动关闭。",
+        "onUntil": "开启至 {time}。你已登录的应用在此之后仍保持连接。",
+        "error": "无法更改此设置"
       }
     },
     "openInNewTab": "在新标签页中打开",
@@ -2762,6 +2768,22 @@
     "approve": "批准访问",
     "approveAs": "以 {agent} 的身份批准访问",
     "tokenNote": "令牌在 1 小时后过期。刷新令牌的有效期为 30 天，或直到在“设置 → 连接”中被撤销。"
+  },
+  "oauthDevicePage": {
+    "title": "使用代码登录",
+    "intro": "输入你要连接到 {appName} 的应用所显示的代码。",
+    "codeLabel": "代码",
+    "continue": "继续",
+    "warning": "仅当这是你本人刚刚发起的操作时才继续。如果是别人把此代码发给你的，请停止：批准后，对方就能访问你的帐户。",
+    "invalidCode": "该代码无效或已过期。请检查代码，或在应用中重新开始。",
+    "tooManyAttempts": "尝试次数过多。请等待 15 分钟后重试。",
+    "offTitle": "代码登录已关闭",
+    "offBody": "此帐户已关闭该功能，因此无法在此批准任何请求。请在“代理与连接”中将其打开，然后返回此页面。",
+    "offLink": "打开“代理与连接”",
+    "approvedTitle": "已批准",
+    "approvedBody": "请返回 {client}。登录将在几秒钟内完成。",
+    "deniedTitle": "已拒绝",
+    "deniedBody": "{client} 未获得你帐户的访问权限。"
   },
   "invitePage": {
     "errorTitle": "邀请出错",

@@ -49,7 +49,7 @@ export async function POST(request: NextRequest) {
       client_name: client.name,
       redirect_uris: client.redirectUris,
       grant_types: client.grantTypes,
-      response_types: ['code'],
+      response_types: client.grantTypes.includes('authorization_code') ? ['code'] : [],
       token_endpoint_auth_method: client.tokenEndpointAuthMethod,
       scope: client.scopes.join(' '),
     }, { status: 201, headers })

@@ -67,6 +67,9 @@ model User {
   /// English.
   locale                       String?
   mcpEnabled                   Boolean                    @default(true)
+  /// Short-code (RFC 8628) sign-in may be approved for this account until then
+  /// (ADEV-1618). Null or past means off, which is how every account starts.
+  deviceSignInUntil            DateTime?
   mcpSettings                  String?
   aiAgentConfig                String?
   aiAgentType                  String?
@@ -118,6 +121,7 @@ model User {
   agentMcpTokens               MCPToken[]                 @relation("MCPTokenAgentUser")
   oauthClients                 OAuthClient[]              @relation("OAuthClients")
   oauthTokens                  OAuthToken[]               @relation("OAuthTokens")
+  oauthDeviceCodes             OAuthDeviceCode[]
   desktopAuthGrants            DesktopAuthGrant[]
   ownedProjects                Project[]                  @relation("ProjectOwner")
   projectMemberships           ProjectMember[]            @relation("ProjectMembership")
@@ -1205,6 +1209,7 @@ model OAuthClient {
   secretRotatedAt         DateTime?
   secretRotatedById       String?
   authorizationCodes      OAuthAuthorizationCode[]
+  deviceCodes             OAuthDeviceCode[]
   user                    User?                    @relation("OAuthClients", fields: [userId], references: [id], onDelete: Cascade)
   tokens                  OAuthToken[]
 
@@ -1250,6 +1255,34 @@ model OAuthAuthorizationCode {
   client              OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
   @@index([clientId])
+  @@index([expiresAt])
+}
+
+/// A sign-in waiting for its short code to be typed in a browser on any device
+/// (RFC 8628, ADEV-1618). See lib/oauth/device-authorization.ts.
+model OAuthDeviceCode {
+  id           String      @id @default(cuid())
+  /// SHA-256 of the long code the client polls with.
+  deviceCode   String      @unique
+  /// HMAC of the short code a person types. Keyed, because the short code is
+  /// small enough to recover from a plain hash.
+  userCode     String      @unique
+  clientId     String
+  scopes       String[]
+  /// Null until somebody approves or refuses: nobody is signed in when a client asks.
+  userId       String?
+  agentMailbox String?
+  approvedAt   DateTime?
+  deniedAt     DateTime?
+  usedAt       DateTime?
+  lastPolledAt DateTime?
+  expiresAt    DateTime
+  createdAt    DateTime    @default(now())
+  client       OAuthClient @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  user         User?       @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([clientId])
+  @@index([userId])
   @@index([expiresAt])
 }
 

@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "Para seus próprios scripts e apps."
+      },
+      "deviceSignIn": {
+        "title": "Entrar com um código curto",
+        "description": "Para um app em outro computador, como uma linha de comando via SSH. Desativa sozinho após uma hora.",
+        "onUntil": "Ativado até {time}. Os apps em que você entrar continuam conectados depois disso.",
+        "error": "Não foi possível alterar esta configuração"
       }
     },
     "openInNewTab": "Abrir em nova aba",
@@ -2762,6 +2768,22 @@
     "approve": "Aprovar acesso",
     "approveAs": "Aprovar acesso como {agent}",
     "tokenNote": "Os tokens expiram após 1 hora. Os tokens de atualização permanecem válidos por 30 dias ou até serem revogados em Configurações → Conexões."
+  },
+  "oauthDevicePage": {
+    "title": "Entrar com um código",
+    "intro": "Digite o código mostrado pelo app que você está conectando ao {appName}.",
+    "codeLabel": "Código",
+    "continue": "Continuar",
+    "warning": "Continue somente se você mesmo iniciou isso agora. Se alguém enviou este código para você, pare: aprová-lo dá a essa pessoa acesso à sua conta.",
+    "invalidCode": "Esse código não é válido ou expirou. Confira o código ou recomece no app.",
+    "tooManyAttempts": "Muitas tentativas. Aguarde 15 minutos e tente novamente.",
+    "offTitle": "A entrada com código está desativada",
+    "offBody": "Ela está desativada nesta conta, então nada pode ser aprovado aqui. Ative em Agentes e ligações e volte a esta página.",
+    "offLink": "Abrir Agentes e ligações",
+    "approvedTitle": "Aprovado",
+    "approvedBody": "Volte para {client}. A entrada termina em alguns segundos.",
+    "deniedTitle": "Recusado",
+    "deniedBody": "{client} não recebeu acesso à sua conta."
   },
   "invitePage": {
     "errorTitle": "Erro no convite",
