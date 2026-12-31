@@ -49,10 +49,11 @@ import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { ProjectGroupDialog } from "@/components/projects/ProjectGroupDialog"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 
 // Opened only from the gear, so it loads with the click rather than with the board.
 const ListSettingsPopover = dynamic(
-  () => import("@/components/list-settings-popover").then(module => module.ListSettingsPopover),
+  () => loadWhenOnline(() => import("@/components/list-settings-popover")).then(module => module.ListSettingsPopover),
   { ssr: false, loading: () => null },
 )
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"

@@ -9,7 +9,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { act, render, screen } from '@testing-library/react'
-import { loadWhenOnline } from '@/components/TaskManager/load-when-online'
+import { loadWhenOnline } from '@/lib/load-when-online'
 
 const setOnline = (online: boolean) => vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(online)
 const chunkError = () => new Error('Failed to load chunk')

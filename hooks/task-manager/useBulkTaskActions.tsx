@@ -2,10 +2,11 @@ import React, { useCallback, useState } from "react"
 import dynamic from "next/dynamic"
 import { useToast } from "@/hooks/use-toast"
 import { useTranslations } from "@/lib/i18n/client"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import type { BulkShortcut } from "@/lib/bulk-selection-actions"
 import type { Task } from "@/types/task"
 
-const BulkDeleteConfirm = dynamic(() => import("@/components/bulk-delete-confirm"))
+const BulkDeleteConfirm = dynamic(() => loadWhenOnline(() => import("@/components/bulk-delete-confirm")), { loading: () => null })
 
 export interface UseBulkTaskActionsProps {
   /** The selected tasks, in selection order (`useBulkSelection`). */

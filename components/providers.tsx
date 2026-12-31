@@ -15,9 +15,12 @@ import { FeatureFlagProvider } from "@/contexts/feature-flag-context"
 import { EditingSessionProvider } from "@/hooks/use-editing-session"
 import { LocaleSync } from "@/components/locale-sync"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 
+// Each waits for the connection, so going offline before its code arrives never takes the page
+// down (ADEV-1603).
 // Loaded after hydration, so the Waiting prompt costs no first-load JS (AWTD-1593).
-const WaitingPromptHost = dynamic(() => import("@/components/WaitingPromptHost").then(m => m.WaitingPromptHost), { ssr: false })
+const WaitingPromptHost = dynamic(() => loadWhenOnline(() => import("@/components/WaitingPromptHost")).then(m => m.WaitingPromptHost), { ssr: false })
 
 // Background work that draws nothing on first paint, loaded after hydration (AWTD-1604).
 // Each statically imported the offline database (Dexie), the cache and sync managers, the
@@ -25,18 +28,18 @@ const WaitingPromptHost = dynamic(() => import("@/components/WaitingPromptHost")
 // after mount; now it runs once its chunk arrives, a moment later.
 // - Offline sync: nothing reads OfflineContext (useOffline has no consumers), so it no
 //   longer needs to wrap the tree; it is mounted beside it.
-const OfflineProvider = dynamic(() => import("@/components/offline-provider").then(m => m.OfflineProvider), { ssr: false })
+const OfflineProvider = dynamic(() => loadWhenOnline(() => import("@/components/offline-provider")).then(m => m.OfflineProvider), { ssr: false })
 // - Coding-workflow SSE listener: was a pass-through provider around the tree.
-const CodingWorkflowListener = dynamic(() => import("@/components/coding-workflow-provider").then(m => m.CodingWorkflowListener), { ssr: false })
+const CodingWorkflowListener = dynamic(() => loadWhenOnline(() => import("@/components/coding-workflow-provider")).then(m => m.CodingWorkflowListener), { ssr: false })
 // - The toast viewport: empty until something calls toast(). A toast raised before it loads
 //   is not lost: hooks/use-toast.ts keeps it in its module store, which useToast() starts from.
-const Toaster = dynamic(() => import("@/components/ui/toaster").then(m => m.Toaster), { ssr: false })
+const Toaster = dynamic(() => loadWhenOnline(() => import("@/components/ui/toaster")).then(m => m.Toaster), { ssr: false })
 // - Service-worker registration: draws nothing and only acts in an effect (ADEV-304 freed the
 //   first-load bytes the permissions gate needed this way).
-const PWARegistration = dynamic(() => import("@/components/pwa-registration").then(m => m.PWARegistration), { ssr: false })
+const PWARegistration = dynamic(() => loadWhenOnline(() => import("@/components/pwa-registration")).then(m => m.PWARegistration), { ssr: false })
 // - The Core Web Vitals reporter, and with it Next's copy of `web-vitals` (ADEV-1496). Its
 //   observers ask for buffered entries, so a paint before this chunk arrives is still reported.
-const WebVitalsReporter = dynamic(() => import("@/components/web-vitals-reporter").then(m => m.WebVitalsReporter), { ssr: false })
+const WebVitalsReporter = dynamic(() => loadWhenOnline(() => import("@/components/web-vitals-reporter")).then(m => m.WebVitalsReporter), { ssr: false })
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (

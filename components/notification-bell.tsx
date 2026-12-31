@@ -7,6 +7,7 @@ import { Bell } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { apiGet, apiPut } from "@/lib/api"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import type { NotificationBellPopoverProps, NotificationItem } from "./notification-bell-popover"
 
 /*
@@ -43,7 +44,7 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
   const [PopoverView, setPopoverView] = React.useState<React.ComponentType<NotificationBellPopoverProps> | null>(null)
 
   const loadPopover = React.useCallback(() => {
-    void loadNotificationBellPopover().then(m => setPopoverView(() => m.NotificationBellPopover))
+    void loadWhenOnline(loadNotificationBellPopover).then(m => setPopoverView(() => m.NotificationBellPopover))
   }, [])
 
   React.useEffect(() => {
