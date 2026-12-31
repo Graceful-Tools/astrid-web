@@ -243,7 +243,7 @@ describe('ADEV-1623: live events and comments say no more than the read does', (
 
 describe('ADEV-1623: what Astrid sends somewhere else names no more either', () => {
   it("somebody's profile, for a task on a public list and a private one", async () => {
-    await newTask([open, L2])
+    await newTask([open, L2], { isPrivate: false })
     const profile = await call('stranger', (await import('@/app/api/v1/users/[userId]/profile/route')).GET, { params: { userId: id.owner } })
     expect(profile).toContain(`${prefix} public`)
     expectNoSecret(profile, 'profile')
