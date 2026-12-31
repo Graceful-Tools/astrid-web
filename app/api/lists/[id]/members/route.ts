@@ -468,21 +468,6 @@ export async function DELETE(
       })
     }
 
-    // Check if the removed user was the default assignee, and reset to "unassigned" if so
-    const list = await prisma.taskList.findUnique({
-      where: { id: listId },
-      select: { defaultAssigneeId: true }
-    })
-
-    if (list && list.defaultAssigneeId === memberId) {
-      await prisma.taskList.update({
-        where: { id: listId },
-        data: { defaultAssigneeId: "unassigned" }
-      })
-    }
-
-    // Get all remaining member IDs BEFORE removing the member (for cache invalidation and broadcast)
-
     return NextResponse.json({ message: "Member removed successfully" })
   } catch (error) {
     if (error instanceof MemberViaProjectError) {

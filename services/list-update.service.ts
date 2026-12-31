@@ -249,8 +249,8 @@ export async function updateListWithSideEffects(args: {
         include: V1_LIST_READ_INCLUDE,
       })
       detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [listId] })
-      // The roster just read still names the agents that left.
-      return detachedAgents.seats.length === 0
+      // The row just read still names the agents that left, and a default assignee who did.
+      return projectPeople.length === 0
         ? saved
         : client.taskList.findUniqueOrThrow({ where: { id: listId }, include: V1_LIST_READ_INCLUDE })
     },
