@@ -8,6 +8,7 @@
  * dropped: the board keeps those from its own fetch.
  */
 import type { Task } from "@/types/task"
+import { addNewTask } from "./merge-tasks"
 
 type TaskUpdate = Partial<Task> & { id: string }
 
@@ -18,6 +19,22 @@ export function taskFromUpdateEvent(data: unknown): TaskUpdate | null {
   if (!task?.id) return null
   const { comments: _comments, ...rest } = task
   return rest as TaskUpdate
+}
+
+/**
+ * The page's tasks after an update event. A task the page does not hold is added when the event
+ * carries the full `v1Task`: the server sends that only to people who can see the task, so it was
+ * just moved onto a list of theirs or assigned to them (ADEV-1591). The short form goes to a former
+ * assignee who may no longer see it, so it only edits a row already here.
+ */
+export function applyUpdateEvent(prev: Task[], data: unknown): Task[] {
+  const update = taskFromUpdateEvent(data)
+  if (!update) return prev
+  if (prev.some(task => task.id === update.id)) {
+    return prev.map(task => (task.id === update.id ? { ...task, ...update } : task))
+  }
+  const full = (data as { v1Task?: Task }).v1Task
+  return full ? addNewTask(prev, full) : prev
 }
 
 /**

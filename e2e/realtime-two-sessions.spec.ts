@@ -65,4 +65,44 @@ test.describe('Realtime across two sessions (ADEV-297)', () => {
       await other.close()
     }
   })
+
+  test('a task moved onto the open list, or assigned on it, appears without a reload (ADEV-1591)', async ({
+    request,
+    browser,
+  }) => {
+    const mine = await freshList(request, 'Not shared')
+    const shared = await freshList(request, 'Shared')
+    await addMember(request, shared.id, OUTSIDER_EMAIL)
+    const existing = await seedTask(request, [shared.id], `Existing ${Date.now()}`)
+    const moved = await seedTask(request, [mine.id], `Moved here ${Date.now()}`)
+    const assigned = await seedTask(request, [mine.id], `Moved and assigned ${Date.now()}`)
+
+    const other = await seat(browser, 'outsider.json')
+    try {
+      const watcher = await other.newPage()
+      const streamOpen = watcher.waitForResponse(r => new URL(r.url()).pathname === '/api/sse')
+      await gotoWithRetry(watcher, `/lists/${shared.id}`)
+      await streamOpen
+      await expect(row(watcher, existing.title)).toHaveCount(1)
+      await expect(row(watcher, moved.title)).toHaveCount(0)
+      await watcher.evaluate(() => {
+        ;(window as unknown as { __noReload: boolean }).__noReload = true
+      })
+
+      const userId = await watcher.evaluate(async () => (await (await fetch('/api/auth/session')).json()).user.id as string)
+
+      const move = await request.put(`/api/v1/tasks/${moved.id}`, { data: { listIds: [shared.id] } })
+      expect(move.ok(), await move.text()).toBeTruthy()
+      await expect(row(watcher, moved.title)).toHaveCount(1, { timeout: 15_000 })
+
+      // A new assignee is sent task_assigned instead of task_updated.
+      const assign = await request.put(`/api/v1/tasks/${assigned.id}`, { data: { listIds: [shared.id], assigneeId: userId } })
+      expect(assign.ok(), await assign.text()).toBeTruthy()
+      await expect(row(watcher, assigned.title)).toHaveCount(1, { timeout: 15_000 })
+
+      expect(await watcher.evaluate(() => (window as unknown as { __noReload?: boolean }).__noReload)).toBe(true)
+    } finally {
+      await other.close()
+    }
+  })
 })
