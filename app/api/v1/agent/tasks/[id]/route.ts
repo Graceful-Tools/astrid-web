@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server'
 import { enrichTaskForAgent, agentTaskInclude } from '@/lib/agent-protocol'
 import { prisma } from '@/lib/prisma'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { checkAgentRateLimit, addRateLimitHeaders, AGENT_RATE_LIMITS } from '@/lib/agent-rate-limiter'
 import { withAgentAuth } from '@/lib/api-agent-auth-wrapper'
 import { analyticsFromRequest } from '@/lib/analytics-events'
@@ -33,7 +34,7 @@ export const GET = withAgentAuth<RouteContext>(
     }
 
     return addRateLimitHeaders(
-      NextResponse.json({ task: enrichTaskForAgent(task) }),
+      NextResponse.json({ task: enrichTaskForAgent(await hideProjectAddresses(auth.userId, task)) }),
       rateCheck.headers
     )
   }
@@ -103,7 +104,7 @@ export const PATCH = withAgentAuth<RouteContext>(
     }
 
     return addRateLimitHeaders(
-      NextResponse.json({ task: enrichTaskForAgent(result.task) }),
+      NextResponse.json({ task: enrichTaskForAgent(await hideProjectAddresses(auth.userId, result.task)) }),
       rateCheck.headers
     )
   }

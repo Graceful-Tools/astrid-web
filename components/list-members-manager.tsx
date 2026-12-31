@@ -577,7 +577,7 @@ export function ListMembersManager({ list, currentUser, onUpdate, onLeave }: Lis
                     <Avatar className={`w-6 h-6 shrink-0 ${member.type === 'invite' ? 'opacity-60' : ''}`}>
                       <AvatarImage src="/placeholder.svg" />
                       <AvatarFallback className="text-xs">
-                        {member.name?.charAt(0) || member.email.charAt(0)}
+                        {member.name?.charAt(0) || member.email?.charAt(0)}
                       </AvatarFallback>
                     </Avatar>
                     <div className="min-w-0 flex-1">

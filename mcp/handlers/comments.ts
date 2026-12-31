@@ -9,6 +9,7 @@
  */
 import { prisma } from "../../lib/prisma"
 import type { Prisma } from "@prisma/client"
+import { hideProjectAddresses } from "../../lib/project-addresses"
 import { createCommentWithSideEffects } from "../../services/comment.service"
 /**
  * MCP comment handlers — addComment + getTaskComments.
@@ -95,7 +96,7 @@ async function addComment(args: any) {
     content: [
       {
         type: "text",
-        text: JSON.stringify({
+        text: JSON.stringify(await hideProjectAddresses(userId, {
           success: true,
           comment: {
             id: newComment.id,
@@ -105,7 +106,7 @@ async function addComment(args: any) {
             author: newComment.author,
             task: newComment.task,
           },
-        }),
+        }, { listIds: [listId] })),
       },
     ],
   }
@@ -114,7 +115,7 @@ async function addComment(args: any) {
 async function getTaskComments(args: any) {
   const { accessToken, listId, taskId } = args
 
-  await validateAccessToken(accessToken, listId, "read")
+  const { userId } = await validateAccessToken(accessToken, listId, "read")
 
   const existingTask = await prisma.task.findFirst({
     where: {
@@ -139,7 +140,7 @@ async function getTaskComments(args: any) {
     content: [
       {
         type: "text",
-        text: JSON.stringify({
+        text: JSON.stringify(await hideProjectAddresses(userId, {
           taskId,
           comments: comments.map((comment: any) => ({
             id: comment.id,
@@ -148,7 +149,7 @@ async function getTaskComments(args: any) {
             createdAt: comment.createdAt,
             author: comment.author,
           })),
-        }),
+        })),
       },
     ],
   }

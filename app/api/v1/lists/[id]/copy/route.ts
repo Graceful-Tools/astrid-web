@@ -8,6 +8,7 @@ import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { copyListWithTasks } from '@/lib/copy-utils'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { arePublicListsEnabled } from '@/lib/feature-flags'
 import { hasExplicitListRole, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
@@ -123,7 +124,7 @@ export const POST = withAuth<RouteContext>(
     return NextResponse.json(
       {
         message: `List copied successfully with ${result.copiedTasksCount} tasks`,
-        list: result.copiedList,
+        list: await hideProjectAddresses(auth.userId, result.copiedList),
         copiedTasksCount: result.copiedTasksCount,
         meta: {
           apiVersion: 'v1',
