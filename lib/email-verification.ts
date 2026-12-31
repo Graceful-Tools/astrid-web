@@ -1,5 +1,5 @@
 import { prisma } from "./prisma"
-import { sendVerificationEmail } from "./email"
+import { sendEmailChangeNotice, sendVerificationEmail } from "./email"
 import { completeVerifyEmailTask } from "./system-tasks"
 import { ensureInitialAdmin } from "./admin-auth"
 import crypto from "crypto"
@@ -23,6 +23,10 @@ function generateVerificationToken(): string {
 
 /**
  * Send email verification to user
+ *
+ * `verifyEmailToken` applies `pendingEmail` to whoever opens the link, so while a change is
+ * pending the link goes to that address and no other: opening it is the proof that the
+ * address is theirs. The current address is told each time, without the link (ADEV-1619).
  */
 export async function sendEmailVerification(
   userId: string, 
@@ -39,7 +43,8 @@ export async function sendEmailVerification(
       return { success: false, message: "User not found" }
     }
 
-    const targetEmail = email || user.email
+    const newEmail = isEmailChange && email ? email : user.pendingEmail
+    const targetEmail = newEmail || email || user.email
     const token = generateVerificationToken()
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000) // 24 hours
 
@@ -49,7 +54,7 @@ export async function sendEmailVerification(
       data: {
         emailVerificationToken: token,
         emailTokenExpiresAt: expiresAt,
-        ...(isEmailChange && email && { pendingEmail: email })
+        ...(newEmail && { pendingEmail: newEmail })
       }
     })
 
@@ -58,13 +63,22 @@ export async function sendEmailVerification(
       email: targetEmail,
       token,
       userName: user.name || targetEmail,
-      isEmailChange,
+      isEmailChange: !!newEmail,
       currentEmail: user.email
     })
 
+    if (newEmail) {
+      // Best effort: people also change address because the old mailbox is gone.
+      try {
+        await sendEmailChangeNotice({ email: user.email, userName: user.name || user.email })
+      } catch (error) {
+        log.error({ err: error, userId }, "Could not tell the current address about an email change")
+      }
+    }
+
     return {
       success: true,
-      message: isEmailChange 
+      message: newEmail
         ? `Verification email sent to ${targetEmail}`
         : "Verification email sent",
       requiresVerification: true

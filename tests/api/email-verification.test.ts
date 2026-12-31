@@ -14,6 +14,7 @@ vi.mock('@/lib/prisma', () => ({
 // Mock email sending
 vi.mock('@/lib/email', () => ({
   sendVerificationEmail: vi.fn().mockResolvedValue(undefined),
+  sendEmailChangeNotice: vi.fn().mockResolvedValue(undefined),
 }))
 
 // Mock system tasks

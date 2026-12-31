@@ -201,6 +201,54 @@ If you didn't request this verification, you can safely ignore this email.
   `.trim()
 }
 
+/**
+ * Tell the current address that a change was requested (ADEV-1619). It does not name the new
+ * address: an address mistyped at sign-up belongs to a stranger, who should not learn it.
+ */
+export async function sendEmailChangeNotice(data: { email: string; userName: string }) {
+  const subject = `A change of your ${BRAND.appName} email address was requested`
+  const settingsUrl = `${getBaseUrl()}/settings/account`
+
+  if (!isEmailTransportLive()) {
+    log.info({ to: data.email, subject }, "📧 Email Change Notice (Development Mode)")
+    return
+  }
+
+  return sendTransportEmail({
+    from: getFromEmail(),
+    to: data.email,
+    subject,
+    html: `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Email Change Requested</title>
+    </head>
+    <body style="font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
+      <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
+        <h2>Email change requested</h2>
+        <p>Hi ${escapeEmailHtml(data.userName)},</p>
+        <p>Someone signed in to your ${escapeEmailHtml(BRAND.appName)} account asked to change its email address. It changes once the new address is confirmed.</p>
+        <p>If this was you, there is nothing to do.</p>
+        <p><strong>If it was not you</strong>, cancel the change in your account settings now: <a href="${settingsUrl}">${settingsUrl}</a></p>
+      </div>
+    </body>
+    </html>
+  `,
+    text: `
+Hi ${data.userName},
+
+Someone signed in to your ${BRAND.appName} account asked to change its email address. It changes once the new address is confirmed.
+
+If this was you, there is nothing to do.
+
+If it was not you, cancel the change in your account settings now:
+${settingsUrl}
+    `.trim(),
+  })
+}
+
 // List invitation functionality
 export interface ListInvitationData {
   to: string
