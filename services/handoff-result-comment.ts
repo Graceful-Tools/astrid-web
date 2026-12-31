@@ -11,16 +11,17 @@
  * (lib/untrusted-quote.ts), so it cannot carry `AGENT-HANDBACK:`, `AWAITING-DEPLOY:`, `LONG-RUN`
  * or a Decision card into the source.
  *
- * Access: `GET /api/v1/secure-files/<id>` authorizes by the task the file hangs off, so a holder
- * who cannot open the half would be handed ids it cannot fetch. For such a half the comment names
- * it and says how many files it carries, but lists no file and quotes no text: the holder's access
- * decides, never the half's board being "nearby" (`getTaskForUser`).
+ * Access: the comment is stored once and read by everybody on the source, so it names the half,
+ * lists its files and quotes it only when ALL of them can open the half (`everyReaderCanOpen`), not
+ * just the holder (ADEV-1628). Otherwise it says only that the half is complete and how many files
+ * it carries. A reader who can open the half still finds it among the source's blockers, which
+ * are filtered per reader (`getBlockersForTask`).
  */
 
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { defuse, quoteUntrusted } from '@/lib/untrusted-quote'
-import { getTaskForUser } from '@/services/task.service'
+import { everyReaderCanOpen } from '@/services/task-access'
 
 const log = createLogger('services.handoff-result-comment')
 
@@ -36,26 +37,26 @@ function oneLine(text: string, max = 120): string {
   return line.length > max ? `${line.slice(0, max - 1)}…` : line
 }
 
-/** The comment's text, or null when the half has nothing to say or the reader cannot open it. */
-export function renderHandoffResultComment(args: {
+/** The comment's text. `readableByAll`: everybody who reads the source can open the half. */
+function renderHandoffResultComment(args: {
   half: { identifier: string | null; title: string }
-  readable: boolean
+  readableByAll: boolean
   files: HalfFile[]
   lastComment: string | null
 }): string {
-  const { half, readable } = args
+  const { half } = args
+  if (!args.readableByAll) {
+    const count = args.files.length
+    const carries = count > 0 ? ` It carries ${count} attachment${count === 1 ? '' : 's'}.` : ''
+    return [
+      `Handoff result: the other half of this task is complete.${carries}`,
+      '',
+      'Not everybody who can read this task can open that one, so its details are not shown here. If you have access to it, open it from the tasks this one was waiting on (`blockedBy`).',
+    ].join('\n')
+  }
+
   const name = half.identifier ? `${half.identifier} — ${oneLine(half.title)}` : oneLine(half.title)
   const lines = [`Handoff result: the other half, ${name}, is complete.`]
-
-  if (!readable) {
-    lines.push(
-      '',
-      args.files.length > 0
-        ? `It carries ${args.files.length} attachment${args.files.length === 1 ? '' : 's'}, which you cannot open from here: you do not have access to its board. Ask the person who holds it.`
-        : 'You do not have access to its board, so its closing comment is not shown here.',
-    )
-    return lines.join('\n')
-  }
 
   if (args.files.length > 0) {
     lines.push('', 'Attachments (open each by its secure-file id, `GET /api/v1/secure-files/<id>`):')
@@ -94,8 +95,8 @@ export async function postHandoffResultComment(args: {
         select: { id: true, originalName: true },
         orderBy: { createdAt: 'asc' },
       })
-      const access = await getTaskForUser(halfId, holderId)
-      const last = access.ok
+      const readableByAll = await everyReaderCanOpen({ taskId: sourceTaskId, otherTaskId: halfId, alsoReading: [holderId] })
+      const last = readableByAll
         ? await prisma.comment.findFirst({
             where: { taskId: halfId, authorId: { not: null } },
             orderBy: { createdAt: 'desc' },
@@ -110,7 +111,7 @@ export async function postHandoffResultComment(args: {
           type: 'TEXT',
           content: renderHandoffResultComment({
             half,
-            readable: access.ok,
+            readableByAll,
             files,
             lastComment: last?.content ?? null,
           }),
