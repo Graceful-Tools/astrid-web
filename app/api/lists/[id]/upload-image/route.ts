@@ -8,6 +8,7 @@ import { validateUploadFile, IMAGE_FILE_TYPES } from '@/lib/upload-validation'
 import { canUserManageList, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
 import { pickDefaultAssignee, resolveDefaultAssignees } from "@/lib/default-assignee"
 import { updateListWithSideEffects } from "@/services/list-update.service"
+import { safeUserSelect } from "@/lib/user-select"
 
 const log = createLogger('lists.[id].upload-image')
 
@@ -49,10 +50,10 @@ export async function POST(
     const list = await prisma.taskList.findUnique({
       where: { id: listId },
       include: {
-        owner: true,
+        owner: { select: safeUserSelect },
         listMembers: {
           include: {
-            user: true
+            user: { select: safeUserSelect }
           }
         },
         // A project owner/admin manages the project's lists too (AWTD-1321).

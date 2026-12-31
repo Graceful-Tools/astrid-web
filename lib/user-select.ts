@@ -7,7 +7,8 @@
  * endpoint that needs no authentication at all — leaking a token that can
  * hijack a pending email change (task 49dcf609).
  *
- * So: never `true` for a user relation. Pick one of these.
+ * So: never `true` for a user relation. Pick one of these. Held by
+ * tests/rules/no-whole-user-rows-adev-1597.test.ts.
  */
 
 /** For feeds and lists visible to people outside the account. No email. */
@@ -25,4 +26,13 @@ export const safeUserSelect = {
   email: true,
   image: true,
   isAIAgent: true,
+} as const
+
+/**
+ * For the task shapes the services read and return: `aiAgentType` too, which the agent
+ * dispatch after a write reads off the assignee. Public already: v1 tasks carry it.
+ */
+export const taskUserSelect = {
+  ...safeUserSelect,
+  aiAgentType: true,
 } as const
