@@ -236,7 +236,7 @@ export function useTaskListState({
       // apiGet is threaded in rather than bypassed: it carries the offline
       // handling and cache invalidation that a bare fetch would drop.
       const [syncPayload, publicListsResponse] = await Promise.all([
-        fetchSyncPayload({ fetchImpl: ((url: string) => apiGet(String(url))) as unknown as typeof fetch }),
+        fetchSyncPayload({ cursors: seeded.cursors, fetchImpl: ((url: string) => apiGet(String(url))) as unknown as typeof fetch }),
         apiGet("/api/v1/public/lists?limit=10"),
       ])
 

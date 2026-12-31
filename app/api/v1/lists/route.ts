@@ -25,6 +25,7 @@ import type { V1ListCreateRequest } from '@/lib/api-contracts/v1-request-shapes'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
 import { listVisibilityWhere, listAccessGainedSinceWhere } from '@/lib/list-permissions'
 import { authorizeProjectAttach } from '@/lib/projects-service'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { projectModeGate } from '@/lib/project-mode'
 import { invitationsVisibleTo } from '@/lib/lists/v1-list-shape'
 import { DEFAULT_LIST_SHOW_SUBTASKS } from '@/lib/list-subtask-visibility'
@@ -162,7 +163,7 @@ export const GET = withAuth(
     const state = {
         // Bound to the iOS contract: if a future edit drops or renames a key
         // iOS decodes, tsc fails here rather than the app breaking at runtime.
-        lists: await nameListAgents(lists.map((list: any): V1List => ({
+        lists: await hideProjectAddresses(auth.userId, await nameListAgents(lists.map((list: any): V1List => ({
           id: list.id,
           ownerId: list.ownerId,
           name: list.name,
@@ -211,7 +212,7 @@ export const GET = withAuth(
           ...listBackendFields(list, backendInfo),
           createdAt: list.createdAt,
           updatedAt: list.updatedAt
-        }))),
+        })))),
         // Deltas report deleted lists so a client can drop them. Lists are
         // hard-deleted, so without this an incremental sync leaves them on
         // screen. Absent on a full fetch, keeping that response unchanged.
@@ -366,7 +367,7 @@ export const POST = withAuth(
     return NextResponse.json(
       {
         list: {
-          ...(await nameListAgents([list]))[0],
+          ...(await hideProjectAddresses(auth.userId, (await nameListAgents([list]))[0])),
           taskCount: 0
         },
         meta: {

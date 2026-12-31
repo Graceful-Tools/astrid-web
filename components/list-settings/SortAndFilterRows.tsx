@@ -70,7 +70,7 @@ function MemberItem({ member }: { member: FilterMember }) {
         <Avatar className="w-4 h-4 shrink-0">
           <AvatarImage src={member.image || "/placeholder.svg"} />
           <AvatarFallback className="text-xs">
-            {member.name?.charAt(0) || member.email.charAt(0)}
+            {member.name?.charAt(0) || member.email?.charAt(0)}
           </AvatarFallback>
         </Avatar>
         <span className="truncate">{member.name || member.email}</span>

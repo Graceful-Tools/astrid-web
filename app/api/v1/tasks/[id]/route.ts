@@ -16,6 +16,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { mirrorExternalDeletesForTask } from '@/lib/sync/mirror-deletes'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { clientIdFromRequest } from '@/lib/realtime/client-id'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 import {
@@ -60,7 +61,7 @@ export const GET = withAuth<RouteContext>(
     await requireTaskReadAccess(auth.userId, taskId)
 
     // The same shape the live task events carry as `v1Task` (AWTD-1040).
-    const task = await loadV1Task(taskId)
+    const task = await hideProjectAddresses(auth.userId, await loadV1Task(taskId))
 
     if (!task) {
       return NextResponse.json({ error: 'Task not found' }, { status: 404 })
@@ -285,7 +286,7 @@ export const PUT = withAuth<RouteContext>(
     if (!result.ok) {
       if (result.status === 412) {
         return NextResponse.json(
-          { error: result.error, code: result.code, task: result.conflict },
+          { error: result.error, code: result.code, task: await hideProjectAddresses(auth.userId, result.conflict) },
           { status: 412 }
         )
       }
@@ -311,7 +312,7 @@ export const PUT = withAuth<RouteContext>(
 
     // The response replaces the task in client state, so it carries what the GET does (ADEV-393).
     const assignment = (await loadTaskAssignments([task])).get(task.id) ?? NO_ASSIGNMENT
-    const [named] = await nameTaskAgents([task])
+    const [named] = await hideProjectAddresses(auth.userId, await nameTaskAgents([task]))
 
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)

@@ -9,6 +9,7 @@ import type { CreateListData } from "@/types"
 import { RedisCache } from "@/lib/redis"
 import { afterListCreated, INVALID_LIST_COLOR } from "@/services/list-update.service"
 import { getListMemberIds } from "@/lib/list-member-utils"
+import { hideProjectAddresses } from "@/lib/project-addresses"
 import { getUnifiedSession } from "@/lib/session-utils"
 import { trackEventFromRequest, AnalyticsEventType } from "@/lib/analytics-events"
 import { hydrateListFavorites } from "@/lib/favorites"
@@ -160,7 +161,7 @@ export async function GET(request: NextRequest) {
       : undefined
 
     const response = {
-      lists: listsWithDefaultAssignees,
+      lists: await hideProjectAddresses(session.user.id, listsWithDefaultAssignees),
       timestamp: new Date().toISOString(),
       isIncremental: !!updatedSince,
       count: listsWithDefaultAssignees.length,
@@ -338,7 +339,7 @@ export async function POST(request: NextRequest) {
     // Track analytics event (fire-and-forget)
     trackEventFromRequest(request, session.user.id, AnalyticsEventType.LIST_ADDED, { listId: listWithDefaultAssignee.id })
 
-    return NextResponse.json(listWithDefaultAssignee)
+    return NextResponse.json(await hideProjectAddresses(session.user.id, listWithDefaultAssignee))
   } catch (error) {
     log.error({ err: error }, "Error creating list:")
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

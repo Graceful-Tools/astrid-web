@@ -104,6 +104,11 @@ project, so they can assign tasks to them. They see those people's **names and p
 email addresses**. They see the board's columns, because their list uses them. They do not see the
 project's other lists, those lists' tasks or people, or its pending invitations.
 
+The addresses stay out of everything that carries a person, not only the roster: tasks, comments,
+Messages, a list's default assignee, live events, search, exports and MCP. A person with no name is
+shown without one. `lib/project-addresses.ts` holds the rule. A new route that sends people calls
+`hideProjectAddresses`; live events already go through it (ADEV-1598).
+
 **R10. Strangers on a public list** get an empty roster, as today. A project's people are never listed
 to them.
 
@@ -315,6 +320,8 @@ Run for each path in *Today*, with `PM`, `LM` and `X`:
 | G2 | Something happens on `L2` | `PM` hears of it; `LM` does not |
 | G3 | A task moves from `L1` to `L2` | `LM` is told it is gone, and nothing about `L2` |
 | G4 | A task is on both `L1` and `L2` | `LM` can open it, and `L2`'s name is not in the response |
+| G5 | `LM` reads a task, comment, message or `L1` itself, or hears an event about one | No address of anybody without a seat on `L1`; `LO`'s is there |
+| G6 | `PM` reads the same | Every address, as before |
 
 A row that fails before this work starts is its own bug: file it separately.
 

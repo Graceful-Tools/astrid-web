@@ -24,7 +24,7 @@
  */
 
 import { fetchAllPages } from '@/lib/api-paginate'
-import { buildTaskSyncUrl } from './load-from-cache'
+import { buildTaskSyncUrl, type SeededCursors } from './load-from-cache'
 
 export interface SyncPayload {
   tasks: unknown[]
@@ -40,16 +40,18 @@ export interface SyncPayload {
 export interface FetchSyncPayloadOptions {
   /** Injectable for tests; defaults to the app's fetch wrapper at the call site. */
   fetchImpl?: typeof fetch
+  /** The cursors `seedFromCache` read with its rows (ADEV-1601). Omitted: read from the cache now. */
+  cursors?: SeededCursors
 }
 
 export async function fetchSyncPayload(
   options: FetchSyncPayloadOptions = {}
 ): Promise<SyncPayload> {
-  const { fetchImpl } = options
+  const { fetchImpl, cursors } = options
 
   const [tasksUrl, listsUrl] = await Promise.all([
-    buildTaskSyncUrl('/api/v1/tasks', 'task'),
-    buildTaskSyncUrl('/api/v1/lists', 'list'),
+    buildTaskSyncUrl('/api/v1/tasks', 'task', cursors),
+    buildTaskSyncUrl('/api/v1/lists', 'list', cursors),
   ])
 
   const [tasksResult, listsResult] = await Promise.all([

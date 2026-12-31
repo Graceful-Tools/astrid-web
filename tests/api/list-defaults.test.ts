@@ -54,7 +54,7 @@ const createMockRequest = (method: string, body?: any) => {
 describe('/api/lists - List Defaults', () => {
   beforeEach(() => {
     // Clear only the specific mocks we're testing, not the global setup mocks
-    mockPrisma.taskList.findMany.mockReset()
+    mockPrisma.taskList.findMany.mockReset().mockResolvedValue([])
     mockPrisma.taskList.create.mockReset()
     mockPrisma.user.findUnique.mockReset()
     mockRedisCache.getOrSet.mockReset()
