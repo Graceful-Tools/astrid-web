@@ -1,4 +1,3 @@
-import Link from 'next/link'
 import { getTranslations } from 'next-intl/server'
 import { scrollShellClassName } from '@/components/scroll-shell'
 
@@ -13,12 +12,13 @@ export default async function NotFound() {
           <p className="theme-text-secondary mb-8">
             {t('notFoundDescription')}
           </p>
-          <Link
+          {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- this page is in every route's first load, and next/link with it (ADEV-1611) */}
+          <a
             href="/"
             className="inline-flex items-center justify-center px-6 py-3 bg-[rgb(var(--theme-accent))] hover:bg-[rgb(var(--theme-accent-hover))] text-[rgb(var(--theme-accent-text))] font-medium rounded-xl transition-colors"
           >
             {t('notFoundGoHome')}
-          </Link>
+          </a>
         </div>
       </div>
     </div>

@@ -76,8 +76,12 @@ export const ALLOWANCE_KIB = 0.5
  * 2026-12-29 (ADEV-1496): the measurement code (Next's `web-vitals` and our reporter, Vercel
  * Analytics, Speed Insights) now loads after hydration. `/[locale]/lists/[listId]` went 327.9 →
  * 322.0 KiB on a cloud runner, and 319.2 KiB with ADEV-1494 merged in; rounded up plus NOISE_KIB.
+ *
+ * 2026-12-31 (ADEV-1611): main reached 321.4 KiB. Next loads the error and 404 pages with every
+ * route, and each imported next/link for one "go home" link; they now use a plain <a>.
+ * `/[locale]/lists/[listId]` went 321.4 → 314.9 KiB on a cloud runner; rounded up plus NOISE_KIB.
  */
-export const CEILING_KIB = 321
+export const CEILING_KIB = 316
 
 export interface RouteBundleStat {
   route: string
