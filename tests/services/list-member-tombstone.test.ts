@@ -14,7 +14,7 @@ vi.mock('@/lib/prisma', () => ({
     user: { findMany: async () => [] },
     listMember: { deleteMany: vi.fn() },
     // The list is in no project, so the seat was their only way in (ADEV-1581).
-    taskList: { findUnique: async () => ({ project: null }) },
+    taskList: { findUnique: async () => ({ project: null }), updateMany: vi.fn() },
   },
 }))
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn(), sendEventToUser: vi.fn() }))

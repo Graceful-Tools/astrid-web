@@ -19,7 +19,7 @@ vi.mock('@/lib/prisma', () => ({
     // The leaver's own agents are looked up in the same transaction (ADEV-1374); none here.
     async $transaction(run: (tx: unknown) => unknown) { return run(this) },
     user: { findMany: async () => [] },
-    taskList: { findUnique: vi.fn() },
+    taskList: { findUnique: vi.fn(), updateMany: vi.fn() },
     listMember: { findFirst: vi.fn(), count: vi.fn(), deleteMany: vi.fn() },
     listInvite: { deleteMany: vi.fn() },
   },

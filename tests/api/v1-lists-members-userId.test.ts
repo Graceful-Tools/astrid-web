@@ -9,6 +9,7 @@ vi.mock('@/lib/prisma', () => ({
     user: { findMany: async () => [], findUnique: vi.fn(async () => null) },
     taskList: {
       findUnique: vi.fn(),
+      updateMany: vi.fn(),
     },
     listMember: {
       // Epic 9dedd8aa: the writes moved into services/list-member.service.ts

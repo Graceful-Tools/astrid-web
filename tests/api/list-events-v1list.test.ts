@@ -52,6 +52,7 @@ vi.mock('@/lib/prisma', () => {
           return visible ? list : null
         }),
         update: vi.fn(async () => listRow()),
+        updateMany: vi.fn(async () => ({ count: 0 })),
       },
       task: { findMany: vi.fn(async () => []) },
       user: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },

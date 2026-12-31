@@ -12,6 +12,7 @@ vi.mock('@/lib/prisma', () => ({
     user: { findMany: async () => [] },
     taskList: {
       findUnique: vi.fn(),
+      updateMany: vi.fn(),
     },
     listMember: {
       findFirst: vi.fn(),

@@ -55,7 +55,7 @@ const resolveMCPActor = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { findUnique: vi.fn(), findFirst: vi.fn() },
+    taskList: { findUnique: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
     listMember: {
       findFirst: vi.fn(), findUnique: vi.fn(), create: vi.fn(),
       update: vi.fn(), updateMany: vi.fn(), delete: vi.fn(), deleteMany: vi.fn(),

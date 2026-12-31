@@ -70,7 +70,7 @@ const NEW_OWNER = 'new-owner-id'
 const LIST = { id: 'list-1', ownerId: OWNER }
 
 type MockTx = {
-  taskList: { update: ReturnType<typeof vi.fn> }
+  taskList: { update: ReturnType<typeof vi.fn>; updateMany: ReturnType<typeof vi.fn> }
   listMember: { deleteMany: ReturnType<typeof vi.fn> }
   user: { findMany: () => Promise<unknown[]> }
 }
@@ -127,7 +127,7 @@ beforeEach(() => {
   mockRedis.invalidate.userListsAllVersions.mockResolvedValue(undefined as never)
 
   tx = {
-    taskList: { update: vi.fn() },
+    taskList: { update: vi.fn(), updateMany: vi.fn() },
     listMember: { deleteMany: vi.fn().mockResolvedValue({ count: 2 }) },
     // The old owner's own agents (ADEV-1374): none here.
     user: { findMany: async () => [] },

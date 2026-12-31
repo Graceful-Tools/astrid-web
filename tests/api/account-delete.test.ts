@@ -29,6 +29,9 @@ vi.mock("@/lib/prisma", () => ({
       findMany: async () => [],
       delete: vi.fn()
     },
+    taskList: {
+      updateMany: vi.fn()
+    },
     session: {
       findUnique: vi.fn()
     }

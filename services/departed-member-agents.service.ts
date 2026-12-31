@@ -7,6 +7,9 @@
  * transaction that ends it, so access never ends for one and not the other, and
  * `announceDetachedAgents` (services/departed-member-agents-announce.ts) once that has committed.
  *
+ * The same call stops the list naming them as its default assignee (ADEV-1629), because every way of
+ * leaving already comes through here.
+ *
  * It only ever looks at the agents of the people who are leaving. Agents left behind before this
  * existed are counted by `findLeftBehindAgents` (lib/custom-agents/agent-list-seats.ts) and removed
  * by nobody until a person says so.
@@ -22,6 +25,8 @@ import {
   type SeatList,
 } from '@/lib/custom-agents/agent-list-seats'
 import { personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
+import { UNASSIGNED } from '@/lib/default-assignee'
+import { onListWhere } from '@/lib/list-people'
 import { listVisibilityWhere } from '@/lib/list-permissions'
 import { assigneeIdsOf } from '@/lib/task-assignees'
 import { READY_STATUS_ROLE, WAITING_STATUS_ROLE } from '@/lib/task-status'
@@ -53,16 +58,30 @@ export interface DetachedAgents {
 
 export const NO_DETACHED_AGENTS: DetachedAgents = { seats: [], tasks: [] }
 
+/** Somebody still on the list, by a seat or through its project, can still be given its tasks, so they stay. */
+async function resetDepartedDefaults(tx: DetachClient, personIds: string[], listIds?: string[]): Promise<void> {
+  await tx.taskList.updateMany({
+    where: {
+      ...(listIds ? { id: { in: listIds } } : {}),
+      OR: personIds.map(id => ({ defaultAssigneeId: id, NOT: onListWhere(id) })),
+    },
+    data: { defaultAssigneeId: UNASSIGNED },
+  })
+}
+
 /**
- * Take the agents of `personIds` off the lists those people can no longer open. Call it after the
- * write that ended their access, in the same transaction. `listIds` narrows it to the lists
- * concerned; without it, every list the agents are on is checked.
+ * Take the agents of `personIds` off the lists those people can no longer open, and reset the
+ * default assignee where it was one of those people. Call it after the write that ended their
+ * access, in the same transaction. `listIds` narrows it to the lists concerned; without it, every
+ * list is checked.
  */
 export async function detachDepartedAgents(
   tx: DetachClient,
   { personIds, listIds }: { personIds: string[]; listIds?: string[] },
 ): Promise<DetachedAgents> {
   if (personIds.length === 0 || listIds?.length === 0) return NO_DETACHED_AGENTS
+  await resetDepartedDefaults(tx, personIds, listIds)
+
   const onLists = listIds ? { listId: { in: listIds } } : {}
 
   // SQL narrows and the parsed owner decides.
