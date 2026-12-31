@@ -24,7 +24,7 @@
  */
 
 import { fetchAllPages } from '@/lib/api-paginate'
-import { buildTaskSyncUrl } from './load-from-cache'
+import { buildTaskSyncUrl, type SyncPoint, type SyncPoints } from './load-from-cache'
 
 export interface SyncPayload {
   tasks: unknown[]
@@ -35,22 +35,32 @@ export interface SyncPayload {
   listsIsDelta: boolean
   /** True when the page cap stopped a walk early — the caller must not treat it as a full sync. */
   truncated: boolean
+  /** How far the caller's rows are synced once it has merged this. */
+  synced: SyncPoints
 }
 
 export interface FetchSyncPayloadOptions {
+  /** How far the rows this will be merged into are synced. Without it, everything is read. */
+  since?: SyncPoints
   /** Injectable for tests; defaults to the app's fetch wrapper at the call site. */
   fetchImpl?: typeof fetch
+}
+
+/**
+ * The server's clock from before it read, so a change made during the read comes again next time.
+ * None for a walk cut short: the rows it did not reach are still owed.
+ */
+function syncPoint({ serverTime, truncated }: { serverTime?: string; truncated: boolean }): SyncPoint | undefined {
+  return serverTime && !truncated ? { cursor: serverTime, lastSync: Date.now() } : undefined
 }
 
 export async function fetchSyncPayload(
   options: FetchSyncPayloadOptions = {}
 ): Promise<SyncPayload> {
-  const { fetchImpl } = options
+  const { fetchImpl, since } = options
 
-  const [tasksUrl, listsUrl] = await Promise.all([
-    buildTaskSyncUrl('/api/v1/tasks', 'task'),
-    buildTaskSyncUrl('/api/v1/lists', 'list'),
-  ])
+  const tasksUrl = buildTaskSyncUrl('/api/v1/tasks', since?.task)
+  const listsUrl = buildTaskSyncUrl('/api/v1/lists', since?.list)
 
   const [tasksResult, listsResult] = await Promise.all([
     fetchAllPages<unknown>(tasksUrl, 'tasks', { fetchImpl, alsoCollect: 'deletedIds' }),
@@ -65,5 +75,6 @@ export async function fetchSyncPayload(
     tasksIsDelta: tasksUrl.includes('updatedSince='),
     listsIsDelta: listsUrl.includes('updatedSince='),
     truncated: tasksResult.truncated || listsResult.truncated,
+    synced: { task: syncPoint(tasksResult), list: syncPoint(listsResult) },
   }
 }

@@ -41,6 +41,8 @@ export interface FetchAllPagesResult<T> {
   truncated: boolean
   /** Concatenation of `alsoCollect` across pages, when requested. */
   collected: unknown[]
+  /** The first page's `serverTime`: a change made after it may be missing from `items`. */
+  serverTime?: string
 }
 
 /** v1 accepts up to 1000; asking for the max keeps most collections to one trip. */
@@ -94,6 +96,7 @@ async function walkPages<T>(
   let offset = 0
   let pages = 0
   let truncated = false
+  let serverTime: string | undefined
 
   for (;;) {
     if (pages >= maxPages) {
@@ -114,6 +117,7 @@ async function walkPages<T>(
     const body = await response.json()
     const pageItems: T[] = body?.[itemsKey] ?? []
     items.push(...pageItems)
+    if (pages === 1 && typeof body?.serverTime === 'string') serverTime = body.serverTime
 
     if (alsoCollect && Array.isArray(body?.[alsoCollect])) {
       collected.push(...body[alsoCollect])
@@ -135,5 +139,5 @@ async function walkPages<T>(
     offset += pageItems.length
   }
 
-  return { items, truncated, collected }
+  return { items, truncated, collected, ...(serverTime ? { serverTime } : {}) }
 }

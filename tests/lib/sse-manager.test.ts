@@ -573,6 +573,75 @@ describe('SSE Manager', () => {
     })
   })
 
+  describe('the network returning (ADEV-1602)', () => {
+    it('reconnects at once and says so, even after the retries gave up', async () => {
+      const onReconnected = vi.fn()
+      const stopListening = SSEManager.onReconnection(onReconnected)
+      const unsubscribe = SSEManager.subscribe(['test'], vi.fn())
+      await new Promise(resolve => setTimeout(resolve, 20))
+      SSEManager.connectionAttempts = 9
+      ;(SSEManager.eventSource as MockEventSource).simulateError()
+      expect(SSEManager.isConnected).toBe(false)
+      expect(SSEManager.reconnectTimeout).toBeNull() // gave up
+
+      window.dispatchEvent(new Event('online'))
+      await new Promise(resolve => setTimeout(resolve, 20))
+
+      expect(SSEManager.isConnected).toBe(true)
+      expect(onReconnected).toHaveBeenCalledTimes(1)
+      stopListening()
+      unsubscribe()
+    })
+
+    it('keeps retrying when the session read fails, which reads as signed out', async () => {
+      // next-auth answers null, not an error, when it cannot reach the server.
+      const unsubscribe = SSEManager.subscribe(['test'], vi.fn())
+      await new Promise(resolve => setTimeout(resolve, 20))
+      ;(SSEManager.eventSource as MockEventSource).simulateError()
+      clearTimeout(SSEManager.reconnectTimeout)
+      SSEManager.reconnectTimeout = null
+
+      vi.mocked(getSession).mockResolvedValueOnce(null)
+      await SSEManager.connect()
+
+      expect(SSEManager.reconnectTimeout).not.toBeNull()
+      clearTimeout(SSEManager.reconnectTimeout)
+      SSEManager.reconnectTimeout = null
+      unsubscribe()
+    })
+
+    it('tells a page that was opened offline to catch up, though it never had a connection', async () => {
+      SSEManager.wasDisconnected = false
+      const onReconnected = vi.fn()
+      const stopListening = SSEManager.onReconnection(onReconnected)
+      vi.mocked(getSession).mockResolvedValueOnce(null)
+      const unsubscribe = SSEManager.subscribe(['test'], vi.fn())
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(SSEManager.isConnected).toBe(false)
+
+      window.dispatchEvent(new Event('online'))
+      await new Promise(resolve => setTimeout(resolve, 20))
+
+      expect(onReconnected).toHaveBeenCalledTimes(1)
+      stopListening()
+      unsubscribe()
+    })
+
+    it('leaves a working connection, and a page with nothing listening, alone', async () => {
+      window.dispatchEvent(new Event('online'))
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(SSEManager.eventSource).toBeNull()
+
+      const unsubscribe = SSEManager.subscribe(['test'], vi.fn())
+      await new Promise(resolve => setTimeout(resolve, 20))
+      const open = SSEManager.eventSource
+      window.dispatchEvent(new Event('online'))
+      await new Promise(resolve => setTimeout(resolve, 20))
+      expect(SSEManager.eventSource).toBe(open)
+      unsubscribe()
+    })
+  })
+
   describe('Debug Information', () => {
     it('should provide comprehensive debug information', async () => {
       const callback1 = vi.fn()
