@@ -66,6 +66,26 @@ describe('hiding them', () => {
     expect(seen.comments[0].content).toBe('Someone created this task. owner@example.test moved it.')
   })
 
+  it('leaves the names of files, lists, projects and columns alone, and still hides an address in authorName (ADEV-1614)', async () => {
+    const things = {
+      attachments: [{ id: 'a', name: 'logo@2x.png' }],
+      lists: [{ id: 'L1', name: 'team@home' }],
+      listName: 'team@home',
+      projectName: 'team@home',
+      project: { id: 'P1', name: 'team@home' },
+    }
+    const comment = {
+      id: 'c', authorId: 'ann', content: 'x', attachmentName: 'logo@2x.png',
+      secureFiles: [{ id: 'f', originalName: 'logo@2x.png' }, { id: 'g', name: 'logo@2x.png' }],
+    }
+    const task = { id: 't', listIds: ['L1'], ...things, comments: [{ ...comment, authorName: ann.email }] }
+    expect(await hideProjectAddresses('guest', task)).toEqual({ ...task, comments: [{ ...comment, authorName: 'Someone' }] })
+
+    const list = { id: 'L1', name: 'team@home', privacy: 'SHARED', boardStates: [{ role: 'r', name: 'qa@home' }] }
+    expect(await hideProjectAddresses('guest', { ...list, owner: { id: 'ann', name: ann.email } }))
+      .toEqual({ ...list, owner: { id: 'ann', name: null } })
+  })
+
   it('sends one copy to each group who may see the same', async () => {
     const groups = await splitByAddresses(['guest', 'ann', 'owner'], { id: 't', listIds: ['L1'], creator: ann })
     expect(groups.map(group => group.viewerIds)).toEqual([['guest', 'owner'], ['ann']])
