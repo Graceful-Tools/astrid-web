@@ -10,7 +10,7 @@
 
 import { CacheManager } from './cache-manager'
 import { SYNC_CURSOR_MAX_AGE_MS } from '@/lib/sync-cursor-age'
-import { fetchAllPages } from './api-paginate'
+import { fetchAllTasks } from './api-paginate'
 import {
   OfflineTaskOperations,
   OfflineListOperations,
@@ -318,7 +318,7 @@ class DataSyncManagerClass {
       if (entities.includes('task')) {
         // v1 caps a page at 1000 rows; page through rather than taking the
         // first page as the whole answer (task 641a7615, decision 1B).
-        const paged = await fetchAllPages<Task>('/api/v1/tasks', 'tasks', {
+        const paged = await fetchAllTasks('/api/v1/tasks', {
           init: { credentials: 'include' },
           // Same options as the task manager's reconcile walk, so the two share one download.
           alsoCollect: 'deletedIds',
@@ -471,7 +471,7 @@ class DataSyncManagerClass {
 
         // deletedIds must be collected across pages too — losing them on page
         // two would resurrect deleted tasks in the local cache.
-        const paged = await fetchAllPages<Task>(url, 'tasks', {
+        const paged = await fetchAllTasks(url, {
           init: { credentials: 'include' },
           alsoCollect: 'deletedIds',
         })

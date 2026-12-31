@@ -11,12 +11,13 @@
  * waited. The page had to be controlled by the worker for it to happen, which
  * is a race with its activation — hence a flake.
  */
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'fs'
 import { join } from 'path'
 import vm from 'vm'
 
-function loadServiceWorker() {
+/** `saved` collects the URL of every response the worker puts in a cache. */
+function loadServiceWorker(saved: string[] = []) {
   const listeners: Record<string, (event: unknown) => void> = {}
   const fetched: string[] = []
   const context = vm.createContext({
@@ -29,7 +30,10 @@ function loadServiceWorker() {
       clients: { matchAll: async () => [] },
       skipWaiting: async () => {},
     },
-    caches: { open: async () => ({ put: async () => {} }), match: async () => undefined },
+    caches: {
+      open: async () => ({ put: async (request: { url: string }) => { saved.push(request.url) } }),
+      match: async () => undefined,
+    },
     importScripts: () => {},
     Dexie: class {
       version() {
@@ -84,6 +88,14 @@ describe('service worker and event streams (AWTD-1624)', () => {
 
   it('still answers ordinary API reads, network first', () => {
     const intercepts = loadServiceWorker()
-    expect(intercepts('/api/v1/tasks?limit=1000&offset=0', 'application/json')).toBe(true)
+    expect(intercepts('/api/v1/tasks?limit=1000&cursor=', 'application/json')).toBe(true)
+  })
+
+  it("keeps a task download's first page, and no copy of the later ones (ADEV-1610)", async () => {
+    const saved: string[] = []
+    const intercepts = loadServiceWorker(saved)
+    intercepts('/api/v1/tasks?limit=1000&cursor=abc', 'application/json')
+    intercepts('/api/v1/tasks?limit=1000&cursor=', 'application/json')
+    await vi.waitFor(() => expect(saved).toEqual(['https://app.test/api/v1/tasks?limit=1000&cursor=']))
   })
 })
