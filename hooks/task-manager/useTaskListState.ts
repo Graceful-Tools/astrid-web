@@ -27,7 +27,10 @@ const LIST_EVENT_TYPES = [
   'list_member_added',
   'list_member_removed',
   'list_admin_role_granted',
-  'list_member_role_changed'
+  'list_member_role_changed',
+  'project_member_added',
+  'project_member_updated',
+  'project_member_removed'
 ] as const
 
 /**
@@ -633,6 +636,12 @@ export function useTaskListState({
         // five full reloads for everyone already in the list. Only the person
         // added gains a list they could not see before.
         if (affectedMemberId(event.data) === currentUserId) {
+          // A project brings all its lists at once, one event each: one reload, and no toast per list.
+          if (event.data.viaProject) {
+            refreshScheduler.request('via-project')
+            break
+          }
+
           if (loadDataRef.current) {
             loadDataRef.current()
           }
@@ -669,7 +678,7 @@ export function useTaskListState({
             setSelectedListIdRef.current("my-tasks")
           }
 
-          if (toastRef.current && event.data.listName) {
+          if (toastRef.current && event.data.listName && !event.data.viaProject) {
             toastRef.current({
               title: tRef.current('lists.memberEvents.removedTitle'),
               description: fillMessage(tRef.current('lists.memberEvents.removedDescription'), { list: String(event.data.listName) })
@@ -677,8 +686,15 @@ export function useTaskListState({
           }
         }
         break
+
+      // Who is in a project is who may be assigned on its lists, and what each may change (ADEV-1581).
+      case 'project_member_added':
+      case 'project_member_updated':
+      case 'project_member_removed':
+        refreshScheduler.request('project-people')
+        break
     }
-  }, [currentUserId, liveLists])
+  }, [currentUserId, refreshScheduler, liveLists])
 
   // Additional SSE subscriptions for list events
   useSSESubscription(LIST_EVENT_TYPES, handleListEvents, {

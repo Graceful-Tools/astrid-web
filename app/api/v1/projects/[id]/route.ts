@@ -30,6 +30,7 @@ import {
 import { isListColor } from '@/lib/brand/colors'
 import { renameProjectKey } from '@/lib/task-identifier'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
+import { announceProjectAccessChange } from '@/services/project-member-announce'
 
 const log = createLogger('v1.projects.id')
 
@@ -182,7 +183,12 @@ export const DELETE = withAuth<RouteContext>(
         }
       }),
     )
-    await announceDetachedAgents(result.detachedAgents, { id: auth.userId, name: auth.user?.name })
+    const actor = { id: auth.userId, name: auth.user?.name }
+    await announceDetachedAgents(result.detachedAgents, actor)
+    // Whoever saw these lists through the project alone is told, online or not (ADEV-1581).
+    for (const list of result.project.lists) {
+      await announceProjectAccessChange({ list, from: result.project, to: null, actor })
+    }
 
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)

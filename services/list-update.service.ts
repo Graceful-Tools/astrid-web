@@ -26,6 +26,7 @@ import { LIST_PEOPLE_SELECT, type ListWithPeople, type ProjectWithPeople } from 
 import { broadcastListEvent, V1_LIST_READ_INCLUDE } from '@/lib/lists/v1-list-shape'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
+import { PROJECT_LIST_SELECT, PROJECT_PEOPLE_SELECT } from '@/lib/project-lists'
 import { collectProjectMemberUserIds } from '@/lib/projects-service'
 import { invalidatePublicListsCache } from '@/lib/public-lists-cache'
 import { RedisCache } from '@/lib/redis'
@@ -34,6 +35,7 @@ import { broadcastToUsers } from '@/lib/sse-utils'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 import { detachDepartedAgents, NO_DETACHED_AGENTS } from '@/services/departed-member-agents.service'
 import { unassignTasksOnListGoingPublic } from '@/services/list-public-unassign'
+import { announceProjectAccessChange } from '@/services/project-member-announce'
 
 const log = createLogger('services.list-update')
 
@@ -231,6 +233,7 @@ export async function updateListWithSideEffects(args: {
   // project, so their own agents leave the list in the same transaction (ADEV-1374).
   const projectPeople = projectAfter === projectBefore ? [] : await collectProjectMemberUserIds([projectBefore])
   let detachedAgents = NO_DETACHED_AGENTS
+  const moved = projectAfter === projectBefore ? null : await loadListMove(listId, projectBefore, projectAfter)
   // Moving in gives the project's people the list, so the next delta sends them its older tasks (ADEV-1599).
   const joinsProject = projectAfter !== null && projectAfter !== projectBefore
 
@@ -260,8 +263,22 @@ export async function updateListWithSideEffects(args: {
   await invalidatePublicListsCache(before.privacy, list.privacy)
   await afterListUpdated({ before, list, sharedFieldsChanged: Object.keys(data).length > 0, actor })
   await announceDetachedAgents(detachedAgents, actor)
+  // Whoever reached the list through one of the two projects gained or lost it (ADEV-1581).
+  if (moved) await announceProjectAccessChange({ ...moved, actor })
 
   return list
+}
+
+/** The list and the people of the project it leaves and the one it enters. */
+async function loadListMove(listId: string, from: string | null, to: string | null) {
+  const people = (id: string | null) =>
+    id ? prisma.project.findUnique({ where: { id }, select: PROJECT_PEOPLE_SELECT }) : null
+  const [list, before, after] = await Promise.all([
+    prisma.taskList.findUnique({ where: { id: listId }, select: PROJECT_LIST_SELECT }),
+    people(from),
+    people(to),
+  ])
+  return list && { list, from: before, to: after }
 }
 
 /**

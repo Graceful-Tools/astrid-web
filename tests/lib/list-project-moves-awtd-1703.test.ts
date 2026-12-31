@@ -7,7 +7,7 @@
  *
  * tests/fixtures/core/list-project-moves.json is astrid-core's
  * contracts/fixtures/list-project-moves.json, copied byte for byte at core
- * c5b88fa883a3e8b570c5ed0beec07cc5e00a343d.
+ * 2ace3dbb3b1e2ea05df66778b937a90b134b17dd (an owner may always take their own list out, ADEV-1579).
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'

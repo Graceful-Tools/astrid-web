@@ -75,8 +75,11 @@ function mayMoveList(userId: string, list: MovesList): boolean {
   )
 }
 
+/** The project's owner or an admin, and always the list's own owner (rule R6, ADEV-1579). */
 function mayLeave(userId: string, list: MovesList, from: MovesProject | null): boolean {
   if (!list.projectId) return true
+  // eslint-disable-next-line no-restricted-syntax -- the list's OWN ownership, as mayMoveList reads it
+  if (userId && list.ownerId === userId) return true
   return from !== null && from.id === list.projectId && runs(userId, from)
 }
 

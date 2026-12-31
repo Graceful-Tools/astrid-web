@@ -116,8 +116,8 @@ describe('what astrid-agent chat does its own way (ADEV-1474)', () => {
     // Only a tool that changes nothing may be added here. One that does needs a name without get_ or list_.
     const reading = getOAuthMcpTools().map(tool => tool.name).filter(name => onlyReads(name))
     expect(reading.sort()).toEqual([
-      'get_agent_queue', 'get_experiment_status', 'get_list_messages', 'get_lists', 'get_my_tasks', 'get_orchestration_policy',
-      'get_project_goals', 'get_task', 'get_task_comments', 'get_task_estimate', 'get_tasks', 'list_project_connectors',
+      'get_agent_queue', 'get_experiment_status', 'get_list_members', 'get_list_messages', 'get_lists', 'get_my_tasks',
+      'get_orchestration_policy', 'get_project_goals', 'get_project_members', 'get_task', 'get_task_comments', 'get_task_estimate', 'get_tasks', 'list_project_connectors',
     ])
   })
 

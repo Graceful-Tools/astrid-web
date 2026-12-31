@@ -18,13 +18,14 @@ import { announceListMemberRemoved } from '@/services/list-member.service'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 import { canUserManageList } from '@/lib/list-permissions'
+import { LEAVE_VIA_PROJECT_BODY, projectRoleOnList } from '@/lib/list-via-project'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('list-leave')
 
 export type LeaveListResult =
   | { ok: true }
-  | { ok: false; status: 400 | 404; error: string; isLastAdmin?: true }
+  | { ok: false; status: 400 | 404 | 409; error: string; isLastAdmin?: true; code?: string }
 
 export async function leaveList(args: {
   listId: string
@@ -45,6 +46,7 @@ export async function leaveList(args: {
 
   const userMember = await prisma.listMember.findFirst({ where: { listId, userId } })
   if (!userMember) {
+    if (await projectRoleOnList(listId, userId)) return { ok: false, status: 409, ...LEAVE_VIA_PROJECT_BODY }
     return { ok: false, status: 404, error: 'You are not a member of this list' }
   }
 

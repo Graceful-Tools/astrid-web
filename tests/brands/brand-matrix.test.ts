@@ -935,20 +935,23 @@ describe.each(PROFILES)('brand profile: $name', (profile) => {
 
   it('paints transactional email in this profile’s accent colour', async () => {
     vi.resetModules()
-    const { renderListInvitationEmailHtml } = await import('@/lib/email')
-
-    const html = renderListInvitationEmailHtml({
+    const { renderListInvitationEmailHtml, renderProjectInvitationEmailHtml } = await import('@/lib/email')
+    const invitation = {
       to: 'someone@example.test',
       inviterName: 'Someone',
-      listName: 'A list',
-      role: 'member',
+      role: 'member' as const,
       invitationUrl: 'https://example.test/accept',
-    })
+    }
 
-    expect(html).toContain(profile.expect.accentColor)
-    if (profile.expect.accentColor !== '#2563eb') {
-      expect(html, 'invitation email still hardcodes the Astrid accent')
-        .not.toContain('#2563eb')
+    for (const html of [
+      renderListInvitationEmailHtml({ ...invitation, listName: 'A list' }),
+      renderProjectInvitationEmailHtml({ ...invitation, projectName: 'A project' }),
+    ]) {
+      expect(html).toContain(profile.expect.accentColor)
+      if (profile.expect.accentColor !== '#2563eb') {
+        expect(html, 'invitation email still hardcodes the Astrid accent')
+          .not.toContain('#2563eb')
+      }
     }
   })
 

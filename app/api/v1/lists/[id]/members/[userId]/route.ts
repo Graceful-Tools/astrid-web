@@ -14,7 +14,8 @@ import { isListAdminOrOwner, getListMemberIds } from '@/lib/list-member-utils'
 import { OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
-import { getUserRoleInList, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
+import { getUserRoleInList, getUserRoleInProject, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
+import { MEMBER_VIA_PROJECT_BODY, MemberViaProjectError } from '@/lib/list-via-project'
 import {
   changeListMemberRole,
   removeListMember,
@@ -81,7 +82,8 @@ export const PUT = withAuth<RouteContext>(
     }
 
     const member = list.listMembers.find(m => m.userId === userId)
-    if (!member) {
+    // Somebody here through the project may have no seat; the service gives or takes one (rule R4).
+    if (!member && !getUserRoleInProject({ id: userId }, list.project)) {
       return NextResponse.json(
         { error: 'User is not a member of this list' },
         { status: 404 }
@@ -99,8 +101,17 @@ export const PUT = withAuth<RouteContext>(
       if (error instanceof OwnSeatViaProjectError) {
         return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
       }
+      if (error instanceof MemberViaProjectError) {
+        return NextResponse.json(MEMBER_VIA_PROJECT_BODY, { status: 409 })
+      }
       throw error
     }
+    const person = member?.user ?? await prisma.user.findUniqueOrThrow({
+      where: { id: userId }, select: { id: true, name: true, email: true, image: true },
+    })
+    // Without a seat before or after, they are here through the project alone, and the caller may be
+    // a guest who is not shown their address (rule R9).
+    const showsEmail = !!member || role === 'admin'
 
     const headers: Record<string, string> = {}
     const deprecationWarning = getDeprecationWarning(auth)
@@ -112,10 +123,10 @@ export const PUT = withAuth<RouteContext>(
       {
         message: 'Member role updated successfully',
         member: {
-          id: member.user.id,
-          name: (await nameAgents([member.user], [id]))[0].name,
-          email: member.user.email,
-          image: member.user.image,
+          id: person.id,
+          name: (await nameAgents([person], [id]))[0].name,
+          ...(showsEmail ? { email: person.email } : {}),
+          image: person.image,
           role,
           isOwner: false,
           isAdmin: role === 'admin',
@@ -182,6 +193,9 @@ export const DELETE = withAuth<RouteContext>(
 
     const member = list.listMembers.find(m => m.userId === userId)
     if (!member) {
+      if (getUserRoleInProject({ id: userId }, list.project)) {
+        return NextResponse.json(MEMBER_VIA_PROJECT_BODY, { status: 409 })
+      }
       return NextResponse.json(
         { error: 'User is not a member of this list' },
         { status: 404 }

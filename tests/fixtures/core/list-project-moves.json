@@ -398,14 +398,19 @@
           "destinations": []
         }
       },
-      "name": "in-project/a-plain-member-of-the-project-left-can-neither-detach-nor-move-it",
+      "name": "in-project/a-list-admin-who-is-a-plain-member-of-the-project-left-can-neither-detach-nor-move-it",
       "request": {
         "kind": "listProjectMoves",
         "list": {
           "id": "l1",
-          "listMembers": [],
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "me"
+            }
+          ],
           "name": "Groceries",
-          "ownerId": "me",
+          "ownerId": "someone",
           "projectId": "join"
         },
         "projects": [
@@ -470,14 +475,19 @@
           "destinations": []
         }
       },
-      "name": "in-project/a-viewer-of-the-project-left-cannot-move-it",
+      "name": "in-project/a-list-admin-who-views-the-project-left-cannot-move-it",
       "request": {
         "kind": "listProjectMoves",
         "list": {
           "id": "l1",
-          "listMembers": [],
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "me"
+            }
+          ],
           "name": "Groceries",
-          "ownerId": "me",
+          "ownerId": "someone",
           "projectId": "look"
         },
         "projects": [
@@ -542,7 +552,237 @@
           "destinations": []
         }
       },
-      "name": "in-project/a-project-the-person-cannot-see-holds-the-list",
+      "name": "in-project/a-project-a-list-admin-cannot-see-holds-the-list",
+      "request": {
+        "kind": "listProjectMoves",
+        "list": {
+          "id": "l1",
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "me"
+            }
+          ],
+          "name": "Groceries",
+          "ownerId": "someone",
+          "projectId": "unseen"
+        },
+        "projects": [
+          {
+            "id": "mine",
+            "name": "Alpha",
+            "ownerId": "me"
+          },
+          {
+            "id": "run",
+            "members": [
+              {
+                "role": "admin",
+                "userId": "me"
+              }
+            ],
+            "name": "Beta",
+            "ownerId": "boss"
+          },
+          {
+            "id": "join",
+            "members": [
+              {
+                "role": "member",
+                "userId": "me"
+              }
+            ],
+            "name": "Gamma",
+            "ownerId": "boss"
+          },
+          {
+            "id": "look",
+            "members": [
+              {
+                "role": "viewer",
+                "userId": "me"
+              }
+            ],
+            "name": "Delta",
+            "ownerId": "boss"
+          },
+          {
+            "id": "away",
+            "name": "Epsilon",
+            "ownerId": "boss"
+          }
+        ],
+        "userId": "me"
+      },
+      "rule": "list_project_moves (D68)"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canLeave": true,
+          "creatableIn": [
+            "mine",
+            "run",
+            "join"
+          ],
+          "destinations": [
+            "mine",
+            "run"
+          ]
+        }
+      },
+      "name": "in-project/the-list-owner-takes-it-out-as-a-plain-member-of-the-project-adev-1579",
+      "request": {
+        "kind": "listProjectMoves",
+        "list": {
+          "id": "l1",
+          "listMembers": [],
+          "name": "Groceries",
+          "ownerId": "me",
+          "projectId": "join"
+        },
+        "projects": [
+          {
+            "id": "mine",
+            "name": "Alpha",
+            "ownerId": "me"
+          },
+          {
+            "id": "run",
+            "members": [
+              {
+                "role": "admin",
+                "userId": "me"
+              }
+            ],
+            "name": "Beta",
+            "ownerId": "boss"
+          },
+          {
+            "id": "join",
+            "members": [
+              {
+                "role": "member",
+                "userId": "me"
+              }
+            ],
+            "name": "Gamma",
+            "ownerId": "boss"
+          },
+          {
+            "id": "look",
+            "members": [
+              {
+                "role": "viewer",
+                "userId": "me"
+              }
+            ],
+            "name": "Delta",
+            "ownerId": "boss"
+          },
+          {
+            "id": "away",
+            "name": "Epsilon",
+            "ownerId": "boss"
+          }
+        ],
+        "userId": "me"
+      },
+      "rule": "list_project_moves (D68)"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canLeave": true,
+          "creatableIn": [
+            "mine",
+            "run",
+            "join"
+          ],
+          "destinations": [
+            "mine",
+            "run"
+          ]
+        }
+      },
+      "name": "in-project/the-list-owner-takes-it-out-with-no-role-in-the-project-adev-1579",
+      "request": {
+        "kind": "listProjectMoves",
+        "list": {
+          "id": "l1",
+          "listMembers": [],
+          "name": "Groceries",
+          "ownerId": "me",
+          "projectId": "away"
+        },
+        "projects": [
+          {
+            "id": "mine",
+            "name": "Alpha",
+            "ownerId": "me"
+          },
+          {
+            "id": "run",
+            "members": [
+              {
+                "role": "admin",
+                "userId": "me"
+              }
+            ],
+            "name": "Beta",
+            "ownerId": "boss"
+          },
+          {
+            "id": "join",
+            "members": [
+              {
+                "role": "member",
+                "userId": "me"
+              }
+            ],
+            "name": "Gamma",
+            "ownerId": "boss"
+          },
+          {
+            "id": "look",
+            "members": [
+              {
+                "role": "viewer",
+                "userId": "me"
+              }
+            ],
+            "name": "Delta",
+            "ownerId": "boss"
+          },
+          {
+            "id": "away",
+            "name": "Epsilon",
+            "ownerId": "boss"
+          }
+        ],
+        "userId": "me"
+      },
+      "rule": "list_project_moves (D68)"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canLeave": true,
+          "creatableIn": [
+            "mine",
+            "run",
+            "join"
+          ],
+          "destinations": [
+            "mine",
+            "run"
+          ]
+        }
+      },
+      "name": "in-project/the-list-owner-takes-it-out-of-a-project-they-cannot-see-adev-1579",
       "request": {
         "kind": "listProjectMoves",
         "list": {
@@ -551,6 +791,83 @@
           "name": "Groceries",
           "ownerId": "me",
           "projectId": "unseen"
+        },
+        "projects": [
+          {
+            "id": "mine",
+            "name": "Alpha",
+            "ownerId": "me"
+          },
+          {
+            "id": "run",
+            "members": [
+              {
+                "role": "admin",
+                "userId": "me"
+              }
+            ],
+            "name": "Beta",
+            "ownerId": "boss"
+          },
+          {
+            "id": "join",
+            "members": [
+              {
+                "role": "member",
+                "userId": "me"
+              }
+            ],
+            "name": "Gamma",
+            "ownerId": "boss"
+          },
+          {
+            "id": "look",
+            "members": [
+              {
+                "role": "viewer",
+                "userId": "me"
+              }
+            ],
+            "name": "Delta",
+            "ownerId": "boss"
+          },
+          {
+            "id": "away",
+            "name": "Epsilon",
+            "ownerId": "boss"
+          }
+        ],
+        "userId": "me"
+      },
+      "rule": "list_project_moves (D68)"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canLeave": false,
+          "creatableIn": [
+            "mine",
+            "run",
+            "join"
+          ],
+          "destinations": []
+        }
+      },
+      "name": "in-project/a-list-admin-with-no-role-in-the-project-cannot-take-it-out-adev-1579",
+      "request": {
+        "kind": "listProjectMoves",
+        "list": {
+          "id": "l1",
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "me"
+            }
+          ],
+          "name": "Groceries",
+          "ownerId": "someone",
+          "projectId": "away"
         },
         "projects": [
           {

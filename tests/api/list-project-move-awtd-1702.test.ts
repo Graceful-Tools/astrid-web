@@ -186,7 +186,18 @@ describe('PUT /api/v1/lists/:id projectId — attach (AWTD-1702)', () => {
 })
 
 describe('PUT /api/v1/lists/:id projectId — detach and move (AWTD-1702)', () => {
-  const inProject = () => listRow({ projectId: 'p-src' })
+  // Somebody else's list that `u1` administers. Its own owner may always take it out (ADEV-1581).
+  const inProject = () => listRow({
+    projectId: 'p-src', ownerId: 'u2', owner: { id: 'u2', name: 'Kim', email: 'k@e.com', image: null },
+    listMembers: [{ userId: 'u1', role: 'admin' }],
+  })
+
+  it.each(['member', 'none'] as const)('the list\'s owner may take it out, as project %s (ADEV-1581)', async role => {
+    mockPrisma.taskList.findFirst.mockResolvedValue(listRow({ projectId: 'p-src' }) as never)
+    mockPrisma.project.findUnique.mockResolvedValue(projectAs(role) as never)
+    await put({ projectId: null })
+    expect(mockPrisma.taskList.update.mock.calls[0]?.[0]).toMatchObject({ data: { projectId: null } })
+  })
 
   it.each([
     ['owner', true],

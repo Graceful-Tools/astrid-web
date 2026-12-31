@@ -20,7 +20,7 @@ export const OAUTH_SCOPES = {
 
   // Project (status board) scopes
   'projects:read': 'Read projects (status boards)',
-  'projects:write': 'Create and update projects (status boards)',
+  'projects:write': 'Create and update projects (status boards), and share them: add, invite and remove people',
   'projects:delete': 'Delete projects (status boards)',
 
   // Comment scopes

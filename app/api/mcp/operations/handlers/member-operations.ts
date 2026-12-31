@@ -19,6 +19,7 @@ import {
   hasExplicitListRole,
   PROJECT_ACCESS_INCLUDE,
 } from "@/lib/list-permissions"
+import { assertNotOnlyViaProject, projectMembersOfList, projectRoleOnList } from "@/lib/list-via-project"
 
 const NOT_ALLOWED = 'List not found or insufficient permissions (admin required)'
 
@@ -44,6 +45,7 @@ export async function getListMembers(accessToken: string, listId: string, userId
   const list = await prisma.taskList.findFirst({
     where: { id: listId, ...onListWhere(mcpToken.userId) },
     include: {
+      ...PROJECT_ACCESS_INCLUDE,
       owner: {
         select: { id: true, name: true, email: true }
       },
@@ -81,7 +83,8 @@ export async function getListMembers(accessToken: string, listId: string, userId
     }
   })
 
-  return { members }
+  const projectMembers = await projectMembersOfList(list as never, mcpToken.userId)
+  return { members, ...(projectMembers ? { projectMembers } : {}) }
 }
 
 export async function addListMember(accessToken: string, listId: string, email: string, role: string, userId: string) {
@@ -226,12 +229,13 @@ export async function updateListMember(accessToken: string, listId: string, memb
     }
   })
 
-  if (!existingMember) {
+  // Somebody here through the project may have no seat; the service gives or takes one (rule R4).
+  if (!existingMember && !(await projectRoleOnList(listId, memberId))) {
     throw new Error('Member not found')
   }
 
   // If demoting from admin to member, check if this would remove the last admin
-  if (existingMember.role === 'admin' && role !== 'admin') {
+  if (existingMember?.role === 'admin' && role !== 'admin') {
     const adminCount = await prisma.listMember.count({
       where: {
         listId,
@@ -246,12 +250,14 @@ export async function updateListMember(accessToken: string, listId: string, memb
     }
   }
 
-  await changeListMemberRole({
+  const updated = await changeListMemberRole({
     list,
     member: { id: memberId },
     role,
     actor: { id: mcpToken.userId, name: mcpToken.user?.name, email: mcpToken.user?.email },
   })
+  // The list's owner, in its project too, has no seat to change.
+  if (!updated) throw new Error('Member not found')
 
   return { success: true, message: `Member role updated to ${role}` }
 }
@@ -304,6 +310,7 @@ export async function removeListMember(accessToken: string, listId: string, memb
   })
 
   if (!memberToRemove) {
+    await assertNotOnlyViaProject(listId, memberId)
     throw new Error('Member not found')
   }
 

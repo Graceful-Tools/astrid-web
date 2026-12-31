@@ -270,7 +270,7 @@ describe('DELETE /api/v1/projects/:id', () => {
   it('cascades + returns detached domain list ids when caller is owner', async () => {
     ;(mockPrisma.project.findUnique as any).mockResolvedValue({ ownerId: 'owner-1' })
     mockDelete.mockResolvedValue({
-      project: { ownerId: 'owner-1' } as any,
+      project: { ownerId: 'owner-1', members: [], lists: [] } as any,
       detachedListIds: ['domain-list-1'],
       userIdsToInvalidate: new Set<string>(['owner-1']),
       detachedAgents: { seats: [], tasks: [] },

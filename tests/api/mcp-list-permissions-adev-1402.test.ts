@@ -15,7 +15,7 @@ import { customAgentEmail } from '@/lib/brand/agent-emails'
 
 const service = vi.hoisted(() => ({
   addListMember: vi.fn(),
-  changeListMemberRole: vi.fn(),
+  changeListMemberRole: vi.fn(async () => true),
   removeListMember: vi.fn(),
 }))
 const db = vi.hoisted(() => ({

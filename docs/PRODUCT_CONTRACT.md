@@ -63,12 +63,22 @@ reading it. Table (the core's `listProjectMoves` fixture is the same):
 |---|---|---|
 | Create a new list in a project | n/a (the creator owns it) | owner, admin or member |
 | Attach (`projectId: <id>`) | owner or admin | owner or admin of the destination |
-| Detach (`projectId: null`) | owner or admin | owner or admin of the project it leaves |
-| Move between projects | owner or admin | owner or admin of **both** |
+| Detach (`projectId: null`) | owner | nothing: an owner may always take their own list out (ADEV-1581) |
+| Detach (`projectId: null`) | admin | owner or admin of the project it leaves |
+| Move between projects | owner | owner or admin of the destination |
+| Move between projects | admin | owner or admin of **both** |
 
 A plain project member can no longer attach or detach (before 2026-11-15 any member could
 attach). Tasks move with the list; a task whose custom `statusRole` the destination lacks
 shows in Inbox there and keeps its stored role, so moving back restores it.
+
+**People in a project (ADEV-1581, behind `project_members`, off).** The project's owner and admins add,
+invite, change and remove them; anyone but the owner may leave. Taking somebody out ends their access
+to every list they had only through the project, at once and on devices that were offline; seats of
+their own stay. Nobody is taken off one list of a project they are in: they are removed from the
+project. A guest, somebody on one list only, sees the names and photos of project people on that list,
+never their addresses, and hears when they change. Rules and test matrix:
+`docs/specs/PROJECT_MEMBERSHIP.md`; routes: `docs/API_CONTRACT.md`.
 
 **Renaming a project (ADEV-48).** `PATCH /api/v1/projects/:id { name }` (scope `projects:write`)
 sets the display name, trimmed and non-empty (`400 PROJECT_NAME_REQUIRED`), with no length limit,

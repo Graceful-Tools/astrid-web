@@ -19,7 +19,7 @@ interface UserLike {
  * Minimal list interface for permission checks.
  * Accepts both TaskList and Prisma query results.
  */
-interface ListLike {
+export interface ListLike {
   // Needed to recognise built-in virtual lists (see isSystemListId).
   id?: string
   ownerId: string
