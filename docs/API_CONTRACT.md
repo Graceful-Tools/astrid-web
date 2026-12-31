@@ -1532,6 +1532,10 @@ Update account settings. Scope: `user:write`. Changing `email` sends a
 verification email and returns `emailVerificationRequired: true`. The default
 due time has its own route, `/api/v1/users/me/default-due-time`.
 
+A different `email` is accepted only from an interactive session (ADEV-1619). An OAuth token or
+access token gets 403 and nothing in the request is saved; `name` and `image` stay open to it.
+The current address is told by email that a change was requested.
+
 **Request:**
 ```json
 {
@@ -1569,6 +1573,9 @@ open tasks. Those four, `overdue` and `status` are left out when they do not app
 Manage email verification.
 
 **Actions:** `send`, `resend`, `cancel`
+
+While an email change is pending, `send` and `resend` both mail the new address, and need an
+interactive session (403 for a token).
 
 ### POST `/api/v1/users/me/delete`
 Delete the user's account.

@@ -7,6 +7,9 @@
  * - `?action=resend` — resend the most recent verification
  * - `?action=cancel` — cancel a pending email change
  *
+ * While an email change is pending, `send` and `resend` move it forward, so they need an
+ * interactive session, as the change itself does (ADEV-1619).
+ *
  * Mirrors POST /api/account/verify-email.
  *
  * Note: token verification is unauthenticated (the token IS the auth)
@@ -18,6 +21,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import {
   verifyEmailToken,
+  checkEmailVerificationStatus,
   sendEmailVerification,
   resendVerificationEmail,
   cancelEmailChange,
@@ -59,6 +63,16 @@ const authenticatedAction = withAuth(
   async (req, auth) => {
     const { searchParams } = new URL(req.url)
     const action = searchParams.get('action')
+
+    if (auth.source !== 'session' && (action === 'send' || action === 'resend')) {
+      const { hasPendingChange } = await checkEmailVerificationStatus(auth.userId)
+      if (hasPendingChange) {
+        return NextResponse.json(
+          { error: 'Confirming an email change requires an interactive session' },
+          { status: 403 }
+        )
+      }
+    }
 
     switch (action) {
       case 'resend': {

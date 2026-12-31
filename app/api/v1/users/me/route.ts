@@ -2,6 +2,10 @@
  * GET /api/v1/users/me — Account info + verification status
  * PUT /api/v1/users/me — Update name/email/image
  *
+ * **An email change is session-only.** A new Google or Apple sign-in is matched to the
+ * account by its email, so whoever sets it can take the account over. A `user:write`
+ * token may change the name and picture (ADEV-1619).
+ *
  * Successor to GET/PUT /api/account, which was deleted (AWTD-839).
  */
 
@@ -81,6 +85,13 @@ export const PUT = withAuth(
       }
 
       if (data.email && data.email !== user.email) {
+        // Nothing has been written yet, so a refused request saves none of its fields.
+        if (auth.source !== 'session') {
+          return NextResponse.json(
+            { error: 'Changing the email address requires an interactive session' },
+            { status: 403 }
+          )
+        }
         const existing = await prisma.user.findFirst({
           where: { email: data.email.toLowerCase(), NOT: { id: auth.userId } },
         })
