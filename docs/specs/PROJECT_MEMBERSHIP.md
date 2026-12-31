@@ -153,12 +153,15 @@ All under Project Mode and the `project_members` feature flag. Errors carry a `c
 Accepting one joins the project. The email and the accept page name the project and say it includes
 every list in it.
 
-**Database:** one added enum value. `ProjectMember` exists. Nothing is rewritten.
+**Database:** one added enum value and one nullable column (`TaskList.projectJoinedAt`).
+`ProjectMember` exists. Nothing is rewritten.
 
 **Live updates:** `project_member_added`, `project_member_updated` and `project_member_removed` go to
 the project's people and to the person affected. The affected person also gets each list appearing or
 disappearing the way a list seat does today: `listAccessGainedSince` when joining, a deletion record
-for that person when leaving. A device that was offline must end up the same.
+for that person when leaving. A device that was offline must end up the same. A list that moves into
+the project records when (`TaskList.projectJoinedAt`), so an offline device also gets its older tasks
+(ADEV-1599).
 
 **Tokens:** `projects:write` starts to allow sharing, as `lists:write` already does for lists. Say so
 in the scope's description.

@@ -228,7 +228,7 @@ export async function createProjectFromList(
 
     const updatedList = await tx.taskList.update({
       where: { id: listId },
-      data: { projectId: created.id, goalsProjectId: null, listType: 'regular' },
+      data: { projectId: created.id, projectJoinedAt: new Date(), goalsProjectId: null, listType: 'regular' },
     })
 
     const project = await tx.project.findUniqueOrThrow({
