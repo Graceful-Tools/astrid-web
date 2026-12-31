@@ -100,8 +100,9 @@ async function processMCPRequest(request: NextRequest, operation: unknown, incom
 
   try {
     // iOS backward compatibility: Extract token from request body if present
-    // iOS app sends token as args.accessToken instead of in headers
-    const legacyToken = args.accessToken && typeof args.accessToken === 'string'
+    // iOS app sends token as args.accessToken instead of in headers. A blank one
+    // counts as none, as it does in resolveMCPActor.
+    const legacyToken = typeof args.accessToken === 'string' && args.accessToken.trim() !== ''
       ? args.accessToken
       : undefined
 
