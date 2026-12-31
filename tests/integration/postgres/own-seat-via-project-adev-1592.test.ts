@@ -206,8 +206,7 @@ describe('ADEV-1592: what keeps working', () => {
     expect(await projectOfList()).toBeNull()
   })
 
-  // Not legacy: until PR #1732 that route does not take a project admin for a manager at all.
-  it.each(['v1', 'MCP'] as const)('a project admin still manages other people through %s', async via => {
+  it.each(TRANSPORTS)('a project admin still manages other people through %s', async via => {
     expect(await transports[via].add(people.projectAdmin, people.outsider, 'member')).toMatchObject({ ok: true })
     expect(await transports[via].setRole(people.projectAdmin, people.outsider, 'admin')).toMatchObject({ ok: true })
     expect(await seatOf(people.outsider)).toBe('admin')
