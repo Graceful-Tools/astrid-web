@@ -11,14 +11,14 @@ import {
   OAuthAuthorizationError,
   validateAuthorizationRequest,
 } from "@/lib/oauth/oauth-authorization"
-import { formatScopeString, localizedScopeDescription } from "@/lib/oauth/oauth-scopes"
+import { formatScopeString } from "@/lib/oauth/oauth-scopes"
 import { resolveConsentAgentMailbox, type ConsentAgentMailbox } from "@/lib/oauth/agent-consent"
 import { agentEmail } from "@/lib/brand/agent-emails"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
+import { OAuthConsentDetails } from "@/components/oauth-consent-details"
 import { scrollShellClassName } from "@/components/scroll-shell"
-import { AlertTriangle, CheckCircle, Lock, Shield } from "lucide-react"
+import { AlertTriangle, Lock } from "lucide-react"
 
 type SearchParamMap = Record<string, string | string[] | undefined>
 
@@ -185,58 +185,12 @@ export default async function OAuthAuthorizePage({ searchParams }: PageProps) {
 
       <div className="p-3 sm:p-6">
         <div className="max-w-3xl mx-auto space-y-4">
-          <Card className="theme-bg-secondary theme-border">
-            <CardHeader>
-              <CardTitle className="flex items-center justify-between">
-                <span>{context.client.name}</span>
-                <Badge variant="secondary" className="text-xs">{t("oauthApp")}</Badge>
-              </CardTitle>
-              <CardDescription className="theme-text-muted">
-                {context.client.description || t("defaultDescription")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="text-sm">
-                <div className="font-medium theme-text-primary">{t("requestingAs")}</div>
-                <div className="text-sm theme-text-muted">
-                  {session.user?.email || session.user?.name || t("yourAccount")}
-                </div>
-              </div>
-              <div className="text-xs theme-text-muted">
-                {context.client.owner
-                  ? t("developedBy", { owner: context.client.owner.email || context.client.owner.name || t("brandUser") })
-                  : t("dynamicallyRegistered")}
-              </div>
-            </CardContent>
-          </Card>
-
-          <Card className="theme-bg-secondary theme-border">
-            <CardHeader>
-              <CardTitle className="flex items-center space-x-2">
-                <Shield className="w-5 h-5 text-brand" />
-                <span>{t("permissionsTitle")}</span>
-              </CardTitle>
-              <CardDescription className="theme-text-muted">
-                {t("permissionsIntro")}
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3">
-              <ul className="space-y-2">
-                {context.scopes.map(scope => (
-                  <li key={scope} className="flex items-start space-x-3">
-                    <CheckCircle className="w-4 h-4 text-success mt-0.5 shrink-0" />
-                    <div>
-                      <code className="text-xs theme-bg-tertiary px-2 py-0.5 rounded">{scope}</code>
-                      <div className="text-sm theme-text-muted">{localizedScopeDescription(scope, key => (tRoot.has(key) ? tRoot(key) : key))}</div>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-              <div className="text-xs theme-text-muted">
-                {t("scope")} <code className="theme-bg-tertiary px-1 rounded">{scopeSummary}</code>
-              </div>
-            </CardContent>
-          </Card>
+          <OAuthConsentDetails
+            client={context.client}
+            scopes={context.scopes}
+            account={session.user?.email || session.user?.name || null}
+            t={(key, values) => (tRoot.has(key) ? tRoot(key, values) : key)}
+          />
 
           <Card className="theme-bg-secondary border-success/40">
             <CardHeader>

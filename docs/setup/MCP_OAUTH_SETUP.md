@@ -327,7 +327,8 @@ Notes:
 - For Copilot CLI, the complete setup is:
   `copilot mcp add --transport http astrid https://www.astrid.cc/mcp`.
   Leave HTTP headers empty. Copilot dynamically registers its callback and opens
-  the Astrid sign-in page.
+  the Astrid sign-in page. Over SSH, with the browser on another device, see
+  [COPILOT_SELF_HOSTED.md → Signing in over SSH](../deployment/COPILOT_SELF_HOSTED.md#signing-in-over-ssh).
 - If you pre-register a client instead of using dynamic registration, use both
   documented VS Code callbacks: `http://127.0.0.1:33418` and
   `https://vscode.dev/redirect`. The Developer section's create-app form

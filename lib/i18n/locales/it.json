@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "Per i tuoi script e le tue app."
+      },
+      "deviceSignIn": {
+        "title": "Accedi con un codice breve",
+        "description": "Per un’app su un altro computer, come una riga di comando via SSH. Si disattiva da solo dopo un’ora.",
+        "onUntil": "Attivo fino alle {time}. Le app a cui accedi restano collegate anche dopo.",
+        "error": "Impossibile modificare questa impostazione"
       }
     },
     "openInNewTab": "Apri in una nuova scheda",
@@ -2762,6 +2768,22 @@
     "approve": "Approva l’accesso",
     "approveAs": "Approva l’accesso come {agent}",
     "tokenNote": "I token scadono dopo 1 ora. I token di aggiornamento restano validi per 30 giorni o finché non vengono revocati da Impostazioni → Connessioni."
+  },
+  "oauthDevicePage": {
+    "title": "Accedi con un codice",
+    "intro": "Inserisci il codice mostrato dall’app che stai collegando a {appName}.",
+    "codeLabel": "Codice",
+    "continue": "Continua",
+    "warning": "Continua solo se hai avviato tu questa operazione, proprio ora. Se qualcuno ti ha inviato questo codice, fermati: approvandolo gli dai accesso al tuo account.",
+    "invalidCode": "Il codice non è valido o è scaduto. Controllalo o ricomincia nell’app.",
+    "tooManyAttempts": "Troppi tentativi. Attendi 15 minuti e riprova.",
+    "offTitle": "L’accesso con codice è disattivato",
+    "offBody": "È disattivato per questo account, quindi qui non si può approvare nulla. Attivalo in Agenti e connessioni, poi torna a questa pagina.",
+    "offLink": "Apri Agenti e connessioni",
+    "approvedTitle": "Approvato",
+    "approvedBody": "Torna a {client}. L’accesso si completa in pochi secondi.",
+    "deniedTitle": "Rifiutato",
+    "deniedBody": "{client} non ha ottenuto l’accesso al tuo account."
   },
   "invitePage": {
     "errorTitle": "Errore nell’invito",

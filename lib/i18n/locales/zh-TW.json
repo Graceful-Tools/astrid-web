@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "用於你自己的指令碼和應用程式。"
+      },
+      "deviceSignIn": {
+        "title": "使用短代碼登入",
+        "description": "適用於另一台電腦上的應用程式，例如透過 SSH 使用的命令列。一小時後會自動關閉。",
+        "onUntil": "開啟至 {time}。你已登入的應用程式在此之後仍會保持連線。",
+        "error": "無法變更此設定"
       }
     },
     "openInNewTab": "在新分頁中開啟",
@@ -2762,6 +2768,22 @@
     "approve": "核准存取",
     "approveAs": "以 {agent} 的身分核准存取",
     "tokenNote": "權杖會在 1 小時後過期。更新權杖的有效期為 30 天，或直到在「設定 → 連線」中被撤銷為止。"
+  },
+  "oauthDevicePage": {
+    "title": "使用代碼登入",
+    "intro": "輸入你要連線到 {appName} 的應用程式所顯示的代碼。",
+    "codeLabel": "代碼",
+    "continue": "繼續",
+    "warning": "只有在這是你本人剛剛發起的操作時才繼續。如果是別人把這組代碼傳給你，請停止：核准後，對方就能存取你的帳號。",
+    "invalidCode": "這組代碼無效或已過期。請檢查代碼，或在應用程式中重新開始。",
+    "tooManyAttempts": "嘗試次數過多。請等待 15 分鐘後再試一次。",
+    "offTitle": "代碼登入已關閉",
+    "offBody": "此帳號已關閉這項功能，因此無法在這裡核准任何請求。請在「代理與連接」中開啟，然後返回此頁面。",
+    "offLink": "開啟「代理與連接」",
+    "approvedTitle": "已核准",
+    "approvedBody": "請返回 {client}。登入會在幾秒內完成。",
+    "deniedTitle": "已拒絕",
+    "deniedBody": "{client} 未取得你帳號的存取權限。"
   },
   "invitePage": {
     "errorTitle": "邀請錯誤",

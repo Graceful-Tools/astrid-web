@@ -449,6 +449,8 @@ describe('/api/invitations/[token]', () => {
           }),
         },
         taskList: {
+          // The sender still owns the list (ADEV-1584).
+          findFirst: vi.fn().mockResolvedValue({ id: 'list-123', ownerId: 'user-456', listMembers: [], project: null }),
           findUnique: vi.fn().mockResolvedValue({
             id: 'list-123',
             owner: { id: 'owner-123' },
@@ -483,7 +485,8 @@ describe('/api/invitations/[token]', () => {
       const txTaskUpdate = vi.fn()
       vi.mocked(prisma.$transaction).mockImplementation(vi.fn().mockImplementation((callback) => callback({
         invitation: { update: vi.fn().mockResolvedValue({}) },
-        task: { update: txTaskUpdate },
+        // The sender is still on the task (ADEV-1584).
+        task: { update: txTaskUpdate, findFirst: vi.fn().mockResolvedValue({ id: 'task-9' }) },
       })))
       vi.mocked(prisma.invitation.findUnique).mockResolvedValue({
         ...mockInvitation, type: 'TASK_ASSIGNMENT', listId: null, taskId: 'task-9',

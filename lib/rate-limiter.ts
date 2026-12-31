@@ -115,6 +115,29 @@ export const oauthRegistrationRateLimiter = new RateLimiter({
   keyGenerator: (request) => clientIpKey('oauth-register', request),
 })
 
+// Short-code sign-in (ADEV-1618): a client asking for a code. Unauthenticated,
+// and each request writes a row.
+export const deviceAuthorizationRateLimiter = new RateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 20,
+  keyGenerator: (request) => clientIpKey('oauth-device', request),
+})
+
+// A client polling with its code sends 12 requests a minute by design, which
+// would spend most of oauthTokenRateLimiter's budget for everyone at that address.
+export const devicePollRateLimiter = new RateLimiter({
+  windowMs: 1 * 60 * 1000,
+  maxRequests: 120,
+  keyGenerator: (request) => clientIpKey('oauth-device-poll', request),
+})
+
+// Short codes typed by one account, keyed by user id. One sign-in spends two:
+// looking the code up, then answering.
+export const deviceCodeGuessRateLimiter = new RateLimiter({
+  windowMs: 15 * 60 * 1000,
+  maxRequests: 12,
+})
+
 // Per-user invite rate limit (keyed by user id via checkRateLimitByKeyAsync):
 // invites send mail to arbitrary addresses from the Astrid domain, so cap the
 // spam blast radius.
