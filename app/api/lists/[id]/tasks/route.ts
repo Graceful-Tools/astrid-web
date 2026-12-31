@@ -32,7 +32,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ id
         owner: { select: safeUserSelect },
         listMembers: {
           include: {
-            user: true
+            user: { select: safeUserSelect }
           }
         },
       }
@@ -79,7 +79,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ id
             owner: { select: safeUserSelect },
             listMembers: {
               include: {
-                user: true
+                user: { select: safeUserSelect }
               }
             }
           }

@@ -32,6 +32,7 @@ import {
   type TaskWithRelations,
 } from "./task-state-change-tracker"
 import { TASK_FULL_INCLUDE, type TaskWithFullRelations } from "./task-query-utils"
+import { safeUserSelect } from "./user-select"
 
 const log = createLogger("task-update-handler")
 
@@ -214,10 +215,10 @@ export async function recordStateChangeComment(args: {
         systemEventType,
       },
       include: {
-        author: true,
+        author: { select: safeUserSelect },
         secureFiles: true,
         replies: {
-          include: { author: true, secureFiles: true },
+          include: { author: { select: safeUserSelect }, secureFiles: true },
           orderBy: { createdAt: "asc" },
         },
       },
@@ -289,10 +290,10 @@ export async function recordTaskCreationComment(args: {
         type: "TEXT",
       },
       include: {
-        author: true,
+        author: { select: safeUserSelect },
         secureFiles: true,
         replies: {
-          include: { author: true, secureFiles: true },
+          include: { author: { select: safeUserSelect }, secureFiles: true },
           orderBy: { createdAt: "asc" },
         },
       },
