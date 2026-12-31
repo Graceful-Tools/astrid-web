@@ -15,6 +15,7 @@ import { fetchListTasks, mergeListTasks } from "./list-scoped-fetch"
 import { foreignListIdFor, keepListRows } from "@/lib/task-list-scope"
 import { useTaskDetailHydration } from "./useTaskDetailHydration"
 import { preloadUserAvatars } from "@/lib/image-cache"
+import { browserListPermissionsState, subscribeBrowserListPermissions } from "@/lib/core-rules/browser"
 import type { Task, TaskList } from "@/types/task"
 
 // Stable event type arrays to prevent re-subscriptions
@@ -122,6 +123,15 @@ export function useTaskListState({
     [selectedTaskId, tasks],
   )
   useTaskDetailHydration({ selectedTaskId, selectedTaskLoaded, setTasks })
+
+  // The permission rules can arrive after the app is drawn, on reconnect (ADEV-1606). Whatever
+  // remembers an answer about a list keys it on the lists, so new copies make all of it ask again.
+  useEffect(() => subscribeBrowserListPermissions(() => {
+    if (browserListPermissionsState() !== 'ready') return
+    const copies = (prev: TaskList[]) => prev.map(list => ({ ...list }))
+    setLists(copies)
+    setPublicLists(copies)
+  }), [])
 
   // Current user ID
   const currentUserId = useMemo(() => effectiveSession?.user?.id || null, [effectiveSession?.user?.id])

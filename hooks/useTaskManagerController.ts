@@ -407,21 +407,11 @@ export function useTaskManagerController({
   }, [listState.finalTasks, effectiveSession?.user?.id, myTasksPreferences.filters.completion])
 
   // Permission functions
-  const listPermissionCacheRef = useRef<Map<string, boolean>>(new Map())
-  useEffect(() => {
-    listPermissionCacheRef.current.clear()
-  }, [effectiveSession?.user?.id, listState.lists])
-
-  const canEditListSettingsById = useCallback((list: TaskList) => {
-    const cacheKey = `${list.id}-${effectiveSession?.user?.id}-${list.ownerId}`
-    const cache = listPermissionCacheRef.current
-    if (cache.has(cacheKey)) {
-      return cache.get(cacheKey)!
-    }
-    const result = canEditListSettings(list, effectiveSession?.user?.id)
-    cache.set(cacheKey, result)
-    return result
-  }, [effectiveSession?.user?.id])
+  // Asked each time: a remembered refusal outlived the rules arriving on reconnect (ADEV-1606).
+  const canEditListSettingsById = useCallback(
+    (list: TaskList) => canEditListSettings(list, effectiveSession?.user?.id),
+    [effectiveSession?.user?.id],
+  )
 
   // Optimistic list info for instant switching
   const { currentListInfo } = useOptimisticListInfo({
