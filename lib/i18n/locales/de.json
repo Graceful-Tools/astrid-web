@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "Für deine eigenen Skripte und Apps."
+      },
+      "deviceSignIn": {
+        "title": "Mit einem kurzen Code anmelden",
+        "description": "Für eine App auf einem anderen Computer, zum Beispiel eine Befehlszeile über SSH. Schaltet sich nach einer Stunde von selbst aus.",
+        "onUntil": "Eingeschaltet bis {time}. Angemeldete Apps bleiben danach verbunden.",
+        "error": "Diese Einstellung konnte nicht geändert werden"
       }
     },
     "openInNewTab": "In neuem Tab öffnen",
@@ -2762,6 +2768,22 @@
     "approve": "Zugriff genehmigen",
     "approveAs": "Zugriff als {agent} genehmigen",
     "tokenNote": "Tokens laufen nach 1 Stunde ab. Refresh-Tokens bleiben 30 Tage gültig oder bis sie unter Einstellungen → Verbindungen widerrufen werden."
+  },
+  "oauthDevicePage": {
+    "title": "Mit einem Code anmelden",
+    "intro": "Gib den Code ein, den die App anzeigt, die du mit {appName} verbinden möchtest.",
+    "codeLabel": "Code",
+    "continue": "Weiter",
+    "warning": "Fahre nur fort, wenn du das gerade selbst gestartet hast. Wenn dir jemand diesen Code geschickt hat, brich ab: Mit deiner Genehmigung erhält diese Person Zugriff auf dein Konto.",
+    "invalidCode": "Dieser Code ist ungültig oder abgelaufen. Prüfe ihn oder starte in der App neu.",
+    "tooManyAttempts": "Zu viele Versuche. Warte 15 Minuten und versuche es dann erneut.",
+    "offTitle": "Anmeldung mit Code ist ausgeschaltet",
+    "offBody": "Für dieses Konto ist die Anmeldung mit Code ausgeschaltet, daher kann hier nichts genehmigt werden. Schalte sie unter „Agenten & Verbindungen“ ein und kehre dann zu dieser Seite zurück.",
+    "offLink": "Agenten & Verbindungen öffnen",
+    "approvedTitle": "Genehmigt",
+    "approvedBody": "Kehre zu {client} zurück. Die Anmeldung ist in wenigen Sekunden abgeschlossen.",
+    "deniedTitle": "Abgelehnt",
+    "deniedBody": "{client} hat keinen Zugriff auf dein Konto erhalten."
   },
   "invitePage": {
     "errorTitle": "Fehler bei der Einladung",
