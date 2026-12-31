@@ -12,6 +12,7 @@ import { isCodingAgent } from '@/lib/ai-agent-utils'
 import { createLogger } from '@/lib/logger'
 import { capabilityGate } from '@/lib/brand/capabilities'
 import { safeUserSelect } from '@/lib/user-select'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('coding-workflow.create')
 
@@ -133,6 +134,9 @@ export async function POST(request: NextRequest) {
         creatorId: task.creatorId,
       })
 
+      const receiverId = billing.userId || session.user.id
+      const { creator } = await hideProjectAddresses(receiverId, { creator: task.creator }, { taskId })
+
       const baseUrl = getBaseUrl()
       const webhookPayload = {
         event: 'task.assigned' as const,
@@ -167,8 +171,9 @@ export async function POST(request: NextRequest) {
         },
         creator: {
           id: task.creatorId || session.user.id,
-          name: task.creator?.name || session.user.name || undefined,
-          email: task.creator?.email || session.user.email || UNKNOWN_CREATOR_EMAIL,
+          name: creator?.name || session.user.name || undefined,
+          // Left out, never replaced, when the receiver may not read it (ADEV-1600).
+          email: creator ? creator.email : session.user.email || UNKNOWN_CREATOR_EMAIL,
         },
         // The list's configured user pays and receives the run, never the task
         // creator — see resolveAgentRunBilling and task 0672b69b.
@@ -177,7 +182,7 @@ export async function POST(request: NextRequest) {
 
       log.info(`🚀 [CodingWorkflow] Sending webhook for task ${taskId} to ${billing.userId} (billed via ${billing.source})`)
       const webhookResult = await aiAgentWebhookService.sendToUserWebhook(
-        billing.userId || session.user.id,
+        receiverId,
         'task.assigned',
         webhookPayload
       )
@@ -193,7 +198,7 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({
-      workflow,
+      workflow: await hideProjectAddresses(session.user.id, workflow, { taskId }),
       message: 'Coding workflow created successfully'
     })
 

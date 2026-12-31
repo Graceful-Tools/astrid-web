@@ -13,6 +13,7 @@ import { getAIServiceCredential, getPreferredAIService } from '@/lib/api-key-cac
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
 import { LIST_PEOPLE_SELECT, taskPeopleIds } from '@/lib/list-people'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { postCommentAs } from '@/services/post-comment-as'
 import { startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
 import { dispatchToolCall } from '@/lib/astrid-agent/dispatch-ai-service'
@@ -30,7 +31,6 @@ import type { AIService } from '@/lib/ai/agent-config'
 import type { AstridHandoffPayload } from '@/lib/jobs/kinds'
 
 const log = createLogger('astrid-agent-runtime')
-
 
 // ─── System Prompt with API Docs ──────────────────────────────────
 
@@ -186,17 +186,17 @@ function sanitizeFileContent(content: string, fileName: string): string {
   return `<file name="${fileName}" type="user-uploaded-content">\n${sanitized}\n</file>`
 }
 
-async function buildChatHistory(channelId: string, timeZone: string): Promise<string> {
+async function buildChatHistory(channelId: string, userId: string, timeZone: string): Promise<string> {
   try {
-    const messages = await prisma.chatMessage.findMany({
+    const messages = await hideProjectAddresses(userId, await prisma.chatMessage.findMany({
       where: { channelId },
       include: {
-        author: { select: { name: true, email: true, isAIAgent: true } },
+        author: { select: { id: true, name: true, email: true, isAIAgent: true } },
         secureFiles: { select: { id: true, originalName: true, mimeType: true, fileSize: true, blobUrl: true } },
       },
       orderBy: { createdAt: 'desc' },
       take: 20,
-    })
+    }), { channelId })
 
     if (messages.length === 0) return ''
 
@@ -206,7 +206,7 @@ async function buildChatHistory(channelId: string, timeZone: string): Promise<st
     const lines: string[] = []
 
     for (const m of messages) {
-      const authorName = m.author.isAIAgent ? `${BRAND.appName}` : (m.author.name || m.author.email)
+      const authorName = m.author.isAIAgent ? `${BRAND.appName}` : (m.author.name || m.author.email || 'Someone')
       const time = m.createdAt.toLocaleTimeString([], { timeZone, hour: '2-digit', minute: '2-digit' })
 
       // Clean mention syntax to show IDs inline for the agent
@@ -358,7 +358,7 @@ export async function processAstridMessage(params: AstridHandoffPayload): Promis
     const timeZone = await personTimeZone(userId, params.timeZone)
     const [taskContext, chatHistory] = await Promise.all([
       buildTaskContext(listId, userId, timeZone),
-      buildChatHistory(channelId, timeZone),
+      buildChatHistory(channelId, userId, timeZone),
     ])
 
     const systemPrompt = buildSystemPrompt({

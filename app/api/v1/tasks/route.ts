@@ -24,7 +24,7 @@ import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by
 import { loadCommentStamps } from '@/lib/tasks/comment-stamp'
 import { withTaskRemote } from '@/lib/backends/task-remote'
 import { listAccessGainedSinceWhere, listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
-import { hideProjectAddresses } from '@/lib/project-addresses'
+import { assigneeAddressWhere, hideProjectAddresses } from '@/lib/project-addresses'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import {
   decodeTaskCursor,
@@ -46,7 +46,8 @@ const log = createLogger('v1.tasks')
  * - completed: true/false
  * - priority: 0-2
  * - assigneeId: Filter by assignee
- * - assigneeEmail: Filter by the assignee's email (case-insensitive)
+ * - assigneeEmail: Filter by the assignee's email (case-insensitive), on
+ *   the tasks that show the caller that address (ADEV-1600)
  * - statusRole: Filter by board status (ready | doing | waiting | a project's
  *   custom role). `none` selects Inbox — the tasks carrying no status at all.
  * - limit: Max results (default: 100)
@@ -203,7 +204,7 @@ export const GET = withAuth(
     // AWTD-1020: ignoring this returned an arbitrary task, whose assignee the
     // agent-author lookup then signed comments as.
     if (assigneeEmail) {
-      where.assignee = { email: { equals: assigneeEmail, mode: 'insensitive' } }
+      where.AND = [...(where.AND ?? []), await assigneeAddressWhere(auth.userId, assigneeEmail)]
     }
     // Inbox is the ABSENCE of a status, so it is a null column rather than a
     // value — same distinction /api/v1/search draws for `status:none`.

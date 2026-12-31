@@ -35,7 +35,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
-import { hideProjectAddresses } from '@/lib/project-addresses'
+import { assigneeAddressWhere, everyAddressShowsWhere, hideProjectAddresses } from '@/lib/project-addresses'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { canonicalizeIdentifier } from '@/lib/task-identifier'
 import { partialIdentifierWhere } from '@/lib/task-identifier-core'
@@ -122,7 +122,16 @@ export const GET = withAuth(
             ...(partialId ? [partialId] : []),
             { title: { contains: terms, mode: 'insensitive' } },
             { description: { contains: terms, mode: 'insensitive' } },
-            { comments: { some: { content: { contains: terms, mode: 'insensitive' } } } },
+            {
+              comments: {
+                some: {
+                  content: { contains: terms, mode: 'insensitive' },
+                  // Astrid's own comments name a person who has no name by their address, so they
+                  // match only for a reader who is shown it (ADEV-1600).
+                  OR: [{ authorId: { not: null } }, { task: everyAddressShowsWhere(auth.userId) }],
+                },
+              },
+            },
           ],
         })
       }
@@ -132,7 +141,7 @@ export const GET = withAuth(
       filters.push(
         parsed.assignee === 'me'
           ? { assigneeId: auth.userId }
-          : { assignee: { email: { equals: parsed.assignee, mode: 'insensitive' } } }
+          : await assigneeAddressWhere(auth.userId, parsed.assignee)
       )
     }
 
