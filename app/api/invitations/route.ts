@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { inviteRateLimiter } from "@/lib/rate-limiter"
 import { getUnifiedSession } from "@/lib/session-utils"
-import { onListWhere } from "@/lib/list-people"
+import { mayInviteToList, mayInviteToTask } from "@/lib/invitation-sender"
 import { prisma } from "@/lib/prisma"
 import { sendInvitationEmail } from "@/lib/email"
 import { createLogger } from '@/lib/logger'
@@ -64,22 +64,7 @@ export async function POST(request: NextRequest) {
       // User exists, handle based on invitation type
       if (data.type === "TASK_ASSIGNMENT" && data.taskId) {
         // SECURITY: Verify caller has permission to assign this task
-        const task = await prisma.task.findFirst({
-          where: {
-            id: data.taskId,
-            OR: [
-              { creatorId: session.user.id },
-              { assigneeId: session.user.id },
-              {
-                lists: {
-                  some: onListWhere(session.user.id)
-                }
-              }
-            ]
-          }
-        })
-
-        if (!task) {
+        if (!(await mayInviteToTask(prisma, session.user.id, data.taskId))) {
           return NextResponse.json(
             { error: "Task not found or access denied" },
             { status: 403 }
@@ -117,45 +102,19 @@ export async function POST(request: NextRequest) {
       })
     }
 
-    // SECURITY: Validate caller has access to the task/list before creating invitation
-    if (data.taskId) {
-      const task = await prisma.task.findFirst({
-        where: {
-          id: data.taskId,
-          OR: [
-            { creatorId: session.user.id },
-            { assigneeId: session.user.id },
-            {
-              lists: {
-                some: onListWhere(session.user.id)
-              }
-            }
-          ]
-        }
-      })
-
-      if (!task) {
-        return NextResponse.json(
-          { error: "Task not found or access denied" },
-          { status: 403 }
-        )
-      }
+    // SECURITY: the caller must be on the task, or manage the list's people (ADEV-1584).
+    if (data.taskId && !(await mayInviteToTask(prisma, session.user.id, data.taskId))) {
+      return NextResponse.json(
+        { error: "Task not found or access denied" },
+        { status: 403 }
+      )
     }
 
-    if (data.listId) {
-      const list = await prisma.taskList.findFirst({
-        where: {
-          id: data.listId,
-          ...onListWhere(session.user.id)
-        }
-      })
-
-      if (!list) {
-        return NextResponse.json(
-          { error: "List not found or access denied" },
-          { status: 403 }
-        )
-      }
+    if (data.listId && !(await mayInviteToList(prisma, session.user.id, data.listId))) {
+      return NextResponse.json(
+        { error: "List not found or access denied" },
+        { status: 403 }
+      )
     }
 
     // Check for existing pending invitation

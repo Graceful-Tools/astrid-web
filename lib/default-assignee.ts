@@ -19,7 +19,7 @@ import { prisma } from '@/lib/prisma'
 import { SAFE_USER_SELECT } from '@/lib/task-query-utils'
 
 /** Sentinel stored in `defaultAssigneeId` to mean "explicitly nobody". */
-const UNASSIGNED = 'unassigned'
+export const UNASSIGNED = 'unassigned'
 
 export function isRealAssigneeId(id: string | null | undefined): id is string {
   return !!id && id !== UNASSIGNED
