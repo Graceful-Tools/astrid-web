@@ -36,6 +36,7 @@ import { isBrandAgentEmail } from '@/lib/brand/agent-emails'
 import { isPollingOnlyAgent, resolveAgentRunBilling } from '@/lib/ai/agent-execution-mode'
 import { buildAgentContextInstructions } from '@/lib/ai/prompt-trust'
 import { goalsOfFirstList, LIST_PROJECT_GOALS_SELECT } from '@/lib/goals-guardrails'
+import { webhookPeople } from './payload-people'
 import type { TaskAssignmentWebhookPayload } from './types'
 import type { PushNotificationService } from '@/lib/push-notification-service'
 import {
@@ -254,20 +255,13 @@ export async function notifyTaskAssignment(
           goalsOfFirstList(task),
         ),
       },
-      creator: {
-        id: task.creator?.id || task.creatorId,
-        name: task.creator?.name || 'Deleted User' || undefined,
-        email: task.creator?.email || 'deleted@user.com',
-      },
       billing,
-      comments: task.comments?.map(c => ({
-        id: c.id,
-        content: c.content,
-        authorName: c.author?.name || c.author?.email || 'Unknown',
-        authorId: c.author?.id || null,
-        createdAt: c.createdAt.toISOString(),
-      })),
+      ...(await webhookPeople(billing.userId, task)),
     }
+
+    /** The agent's own endpoint is a second receiver, told what the agent itself may read. */
+    const sendToAgentWebhook = async (url: string) =>
+      sendWebhookNotification(url, { ...payload, ...(await webhookPeople(agentUser?.id ?? aiAgentId, task)) })
 
     log.info({ taskTitle: payload.task.title }, `🔔 Notifying AI agent ${agentName} about ${event}`)
     log.info(`📝 Including ${task.comments?.length || 0} comments in payload`)
@@ -323,7 +317,7 @@ export async function notifyTaskAssignment(
       let reason = deliveryFailureReason(userWebhookResult)
       if (!isInternalAgent && webhookUrl) {
         try {
-          await sendWebhookNotification(webhookUrl, payload)
+          await sendToAgentWebhook(webhookUrl)
           await sendSSENotification(task, payload, prisma)
           return
         } catch {
@@ -402,7 +396,7 @@ export async function notifyTaskAssignment(
         }
       }
     } else if (webhookUrl) {
-      await sendWebhookNotification(webhookUrl, payload)
+      await sendToAgentWebhook(webhookUrl)
     }
 
     if (agentUser?.aiAgentType === 'astrid') {

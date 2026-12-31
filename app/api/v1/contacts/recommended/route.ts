@@ -14,7 +14,7 @@
 import { BRAND } from '@/lib/brand/config'
 import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
-import { LIST_PROJECT_PEOPLE, listPeopleIds } from '@/lib/list-people'
+import { contactEmailsToLeaveOut } from '@/lib/contact-exclusions'
 import { prisma } from '@/lib/prisma'
 import { decryptField } from '@/lib/field-encryption'
 import { withAuth } from '@/lib/api-auth-wrapper'
@@ -25,7 +25,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
  *
  * Query params:
  * - limit: number (default: 20, max: 100)
- * - excludeListId: optional list ID to exclude existing members
+ * - excludeListId: optional list ID, to leave out the people the caller can see on it
  */
 export const GET = withAuth(
   { scopes: ['contacts:read'], tag: 'v1.contacts.recommended' },
@@ -44,33 +44,7 @@ export const GET = withAuth(
       return NextResponse.json({ error: 'User not found' }, { status: 404 })
     }
 
-    // Get emails to exclude (existing members of the list)
-    let excludeUserIds: string[] = [auth.userId] // Always exclude self
-    if (excludeListId) {
-      const list = await prisma.taskList.findUnique({
-        where: { id: excludeListId },
-        include: {
-          owner: { select: { id: true } },
-          listMembers: { select: { userId: true } },
-          project: LIST_PROJECT_PEOPLE,
-          listInvites: { select: { email: true } }
-        }
-      })
-
-      if (list) {
-        excludeUserIds = listPeopleIds(list)
-
-        // Also get user IDs for pending invites
-        const inviteEmails = list.listInvites.map(i => i.email)
-        if (inviteEmails.length > 0) {
-          const invitedUsers = await prisma.user.findMany({
-            where: { email: { in: inviteEmails } },
-            select: { id: true }
-          })
-          excludeUserIds.push(...invitedUsers.map(u => u.id))
-        }
-      }
-    }
+    const excludeEmails = await contactEmailsToLeaveOut(auth.userId, excludeListId)
 
     // Find mutual contacts using a two-step query:
     // 1. Get all emails in my address book that belong to Astrid users
@@ -96,8 +70,8 @@ export const GET = withAuth(
     // Step 2: Find Astrid users whose emails are in my contacts
     const usersInMyContacts = await prisma.user.findMany({
       where: {
-        email: { in: myContactEmails },
-        id: { notIn: excludeUserIds },
+        email: { in: myContactEmails, notIn: excludeEmails },
+        id: { not: auth.userId },
         isPlaceholder: false,
         isAIAgent: false,
       },

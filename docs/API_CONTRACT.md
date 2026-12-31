@@ -298,7 +298,7 @@ List the tasks the caller can see. Scope: `tasks:read`.
 | `listId` | only this list's tasks; caller must have access to it. Without it, the read is the caller's own tasks (created, assigned, or on a list they own or belong to) — tasks in public lists they have no tie to are NOT included; read those by `listId` |
 | `completed` | `true` / `false`. Absent means both |
 | `priority` | `0`–`3` |
-| `assigneeId`, `assigneeEmail` | filter by assignee (email is case-insensitive) |
+| `assigneeId`, `assigneeEmail` | filter by assignee (email is case-insensitive, and finds only tasks whose response shows the caller that address) |
 | `statusRole` | board column, or `none` for Inbox — the tasks carrying no status |
 | `limit`, `offset` | default 100, capped at 1,000; default offset 0 |
 | `cursor` | keyset paging instead of `offset` — empty (`?cursor=`) starts a walk, then send each page's `nextCursor`. A malformed value is a `400`. See *Sync cursor* below |
@@ -1960,6 +1960,8 @@ People inside other responses (`creator`, `assignee`, `author`, `defaultAssignee
 events carry `email`, with one exception: on a project's list, somebody who is not in the project gets
 no `email` for people without a seat of their own on that list. The key is left out. A person with no
 name then has `name: null`, and text that would have used the address says `Someone` (ADEV-1598).
+Agent webhooks follow the same rule for whoever receives them: `creator.email` is left out, and a
+comment author with no name is `Unknown` (ADEV-1600).
 
 ### Comment Fields (V1)
 
