@@ -82,6 +82,7 @@ import {
   getUserSettings,
   updateUserSettings
 } from './handlers'
+import { operationScopeViolation } from './operation-scopes'
 import { createSafeErrorResponse } from '@/lib/logging/error-sanitizer'
 
 /**
@@ -108,9 +109,17 @@ async function processMCPRequest(request: NextRequest, operation: unknown, incom
     // Supports OAuth tokens, session cookies, and legacy MCP tokens (including body tokens)
     const auth = await authenticateAPI(request, legacyToken)
 
-    // This legacy surface checks no scopes, so a token held to its own scopes
-    // (AWTD-1567) must not use it as a way round them. /api/v1 and /mcp gate
-    // every call by scope.
+    // An OAuth token is held to its scopes, as on /api/v1 (ADEV-1627). The
+    // operation also runs as the identity whose scopes were checked: a handler
+    // given an access token from the body would act as that token's owner instead.
+    if (auth.source === 'oauth') {
+      const violation = operationScopeViolation(auth.scopes, operation, args)
+      if (violation) throw new ForbiddenOperationError(violation)
+      args = { ...args, accessToken: undefined }
+    }
+
+    // An access token held to its own scopes (AWTD-1567) is sent to /api/v1 or
+    // /mcp, which gate every call by scope.
     if (auth.scopeEnforced) {
       return NextResponse.json(
         { error: 'A scoped access token cannot use /api/mcp/operations; call /api/v1 or /mcp, which check its scopes', tokenScopes: auth.scopes },

@@ -1507,8 +1507,12 @@ Limits:
 - **`/mcp`**: each tool call is an `/api/v1` request carrying the same token, so it meets the same
   gate. The tool result carries the 403 message (`Forbidden: Missing required scopes: …`).
   Connecting and `tools/list` are not gated by scope.
-- **`/api/mcp/operations`** checks no scopes, so an enforced token gets a 403 there and must use
-  `/api/v1` or `/mcp`.
+- **`/api/mcp/operations`** refuses an enforced access token with a 403; use `/api/v1` or `/mcp`.
+  An **OAuth token** may use it within its scopes (ADEV-1627): each operation needs the scope its
+  `/api/v1` route asks for (`app/api/mcp/operations/operation-scopes.ts`), and without it the answer
+  is a 403, `{ "error": "Missing required scopes: lists:write" }`. The repository and deployment
+  operations have no scope, so OAuth tokens cannot run them. An `accessToken` in the body of an
+  OAuth call is ignored.
 - `GET /api/v1/users/me/connections` lists a scoped token with its own `scopes` and
   `detail.scoped: true`. `detail.scopeEnforced` says whether the flag holds it to them now. An
   unscoped token shows `["*"]`.

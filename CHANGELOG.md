@@ -7,6 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+- **An app connected with OAuth could go beyond its scopes over the MCP operations API.** `/api/mcp/operations` did not check them, so an app allowed only to read tasks could change lists, members and settings as the person who connected it. Each operation now needs the scope its `/api/v1` route asks for, and OAuth apps can no longer run the repository and deployment operations there. Sessions and access tokens are unchanged (ADEV-1627).
+
 ## [1.5.0] - 2026-12-29
 
 Projects can say what they are for, a person's own agent now leaves a list when they do, and the published image runs on ARM as well as x86.
