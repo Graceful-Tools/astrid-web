@@ -6,6 +6,7 @@
 
 import { prisma } from '@/lib/prisma'
 import crypto from 'crypto'
+import { DEVICE_CODE_GRANT } from './device-grant'
 import { hashClientSecret, verifyClientSecret } from './oauth-token-manager'
 import {
   SCOPE_GROUPS,
@@ -73,7 +74,11 @@ export interface PublicOAuthClientRegistration {
   name: string
   redirectUris: string[]
   scopes: OAuthScope[]
+  /** Omitted means the browser sign-in alone. */
+  grantTypes?: string[]
 }
+
+const BROWSER_GRANTS = ['authorization_code', 'refresh_token']
 
 interface DynamicClientRegistrationBody {
   client_name?: unknown
@@ -100,16 +105,29 @@ function isSafeRedirectUri(value: string): boolean {
  *
  * Astrid deliberately registers only the shape MCP hosts need: authorization
  * code + refresh token, no client secret, and exact HTTPS/loopback redirects.
+ * A client may also ask for the short-code grant (ADEV-1618), and one that asks
+ * for nothing else has no browser to send back, so it needs no redirect.
  */
 export function validatePublicClientRegistration(
   body: DynamicClientRegistrationBody,
 ): PublicOAuthClientRegistration {
-  if (!Array.isArray(body.redirect_uris) || body.redirect_uris.length === 0) {
+  const grantTypes = body.grant_types ?? BROWSER_GRANTS
+  if (
+    !Array.isArray(grantTypes) ||
+    !(grantTypes.includes('authorization_code') || grantTypes.includes(DEVICE_CODE_GRANT)) ||
+    grantTypes.some(grant => !BROWSER_GRANTS.includes(grant) && grant !== DEVICE_CODE_GRANT)
+  ) {
+    throw new Error('Only authorization_code, refresh_token and device_code grants are supported')
+  }
+  const usesBrowser = grantTypes.includes('authorization_code')
+
+  const redirectUris = body.redirect_uris ?? []
+  if (!Array.isArray(redirectUris) || (usesBrowser && redirectUris.length === 0)) {
     throw new Error('redirect_uris must contain at least one redirect URI')
   }
   if (
-    body.redirect_uris.length > 10 ||
-    !body.redirect_uris.every(uri => typeof uri === 'string' && isSafeRedirectUri(uri))
+    redirectUris.length > 10 ||
+    !redirectUris.every(uri => typeof uri === 'string' && isSafeRedirectUri(uri))
   ) {
     throw new Error('redirect_uris contains an invalid redirect URI')
   }
@@ -125,20 +143,13 @@ export function validatePublicClientRegistration(
     )
   }
 
-  const grantTypes = body.grant_types ?? ['authorization_code', 'refresh_token']
-  if (
-    !Array.isArray(grantTypes) ||
-    !grantTypes.includes('authorization_code') ||
-    grantTypes.some(grant => grant !== 'authorization_code' && grant !== 'refresh_token')
-  ) {
-    throw new Error('Only authorization_code and refresh_token grants are supported')
-  }
-
   const responseTypes = body.response_types ?? ['code']
+  const noResponseTypes = !usesBrowser && Array.isArray(responseTypes) && responseTypes.length === 0
   if (
-    !Array.isArray(responseTypes) ||
-    responseTypes.length !== 1 ||
-    responseTypes[0] !== 'code'
+    !noResponseTypes &&
+    (!Array.isArray(responseTypes) ||
+      responseTypes.length !== 1 ||
+      responseTypes[0] !== 'code')
   ) {
     throw new Error('Only response_type code is supported')
   }
@@ -157,8 +168,13 @@ export function validatePublicClientRegistration(
       typeof body.client_name === 'string' && body.client_name.trim()
         ? body.client_name.trim().slice(0, 120)
         : 'MCP Client',
-    redirectUris: [...new Set(body.redirect_uris as string[])],
+    redirectUris: [...new Set(redirectUris as string[])],
     scopes,
+    grantTypes: [
+      ...(usesBrowser ? ['authorization_code'] : []),
+      'refresh_token',
+      ...(grantTypes.includes(DEVICE_CODE_GRANT) ? [DEVICE_CODE_GRANT] : []),
+    ],
   }
 }
 
@@ -183,7 +199,7 @@ export async function createPublicOAuthClient(
       name: params.name,
       userId: null,
       redirectUris: params.redirectUris,
-      grantTypes: ['authorization_code', 'refresh_token'],
+      grantTypes: params.grantTypes ?? BROWSER_GRANTS,
       scopes: params.scopes,
       isActive: true,
     },

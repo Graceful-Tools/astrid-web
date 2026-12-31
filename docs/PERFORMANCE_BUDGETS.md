@@ -711,6 +711,7 @@ window someone reads, nothing errors: the oldest days just come back empty.
 | `Notification` | 90 days after it is read; 180 days after it is created, read or not | `NOTIFICATION_READ_RETENTION_DAYS` / `NOTIFICATION_RETENTION_DAYS`, `lib/history-retention.ts` (AWTD-1455) |
 | `OAuthToken` | 7 days after nothing in the row can be used again (access token expired, and any refresh token expired or revoked); each person and app's oldest refresh-token row **never** | `OAUTH_TOKEN_RETENTION_DAYS`, `lib/oauth/login-record-retention.ts` (ADEV-1424) |
 | `OAuthAuthorizationCode` | 1 day after it expires or is used | `OAUTH_CODE_RETENTION_DAYS`, `lib/oauth/login-record-retention.ts` (ADEV-1424) |
+| `OAuthDeviceCode` | 1 day after it expires | same constant and file (ADEV-1618) |
 
 **The AWTD-1455 rows are DRY-RUN until switched on.** Unless the production env var
 `HISTORY_RETENTION_PRUNE=delete` is set, the cron only counts what each window

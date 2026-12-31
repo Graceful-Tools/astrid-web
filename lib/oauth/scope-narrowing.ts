@@ -60,7 +60,7 @@ export function narrowToClientScopes(
 export async function scopesForReissue(
   clientId: string,
   tokenScopes: string[],
-  source: 'refresh_token' | 'authorization_code',
+  source: 'refresh_token' | 'authorization_code' | 'device_code',
   env: Record<string, string | undefined> = process.env,
 ): Promise<string[]> {
   const client = await prisma.oAuthClient.findUnique({

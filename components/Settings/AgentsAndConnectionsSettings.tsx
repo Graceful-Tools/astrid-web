@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { AgentHubView, agentHubRowForService, agentRowKeyForConnection } from "@/components/agent-hub"
 import { ConnectionsListView, useConnectionsSource } from "@/components/connections-list"
+import { DeviceSignInSwitch } from "@/components/Settings/DeviceSignInSwitch"
 import { GitHubConnectionCard } from "@/components/Settings/GitHubConnectionCard"
 import { MessagesRunner } from "@/components/Settings/MessagesRunner"
 import { SyncServicesCard } from "@/components/Settings/SyncServicesCard"
@@ -286,6 +287,7 @@ export default function AgentsAndConnectionsSettings(_props: AgentsSettingsProps
           action={addButton('inbound')}
         >
           <ConnectionsListView source={source} include={worksAsUser} />
+          {CAPABILITIES.integrationMcp && <DeviceSignInSwitch settled={source.connections !== null} />}
           <SomethingElseConnections openRequest={somethingElseRequest} />
         </SectionCard>
 

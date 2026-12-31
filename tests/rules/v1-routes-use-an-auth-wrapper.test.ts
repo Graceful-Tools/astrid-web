@@ -56,6 +56,8 @@ const PUBLIC: Record<string, string> = {
     'the same manifest of public, content-hashed art files for every user (ADEV-142); clients prefetch it while idle',
   'app/api/v1/oauth/token/route.ts': 'the token endpoint — it issues credentials, it cannot require them',
   'app/api/v1/oauth/register/route.ts': 'RFC 7591 dynamic client registration',
+  'app/api/v1/oauth/device/route.ts':
+    'RFC 8628 device authorization (ADEV-1618): the client asks before anyone has signed in; a code grants nothing until a signed-in person approves it',
   'app/api/v1/auth/apple/route.ts': 'establishes a session; there is none yet',
   'app/api/v1/auth/google/route.ts': 'establishes a session; there is none yet',
   'app/api/v1/auth/mobile-session/route.ts': 'establishes a session; there is none yet',

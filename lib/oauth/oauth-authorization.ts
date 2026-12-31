@@ -96,6 +96,37 @@ function logPkceRefusal(method: string | undefined, clientName: string, redirect
   )
 }
 
+/**
+ * The scopes a sign-in asks for: everything the client holds, or the subset it
+ * names. Shared by the browser and short-code sign-ins (ADEV-1618).
+ */
+export function resolveRequestedScopes(clientScopes: string[], scope?: string): OAuthScope[] {
+  const availableScopes = validateScopes(clientScopes)
+  if (!availableScopes.length) {
+    throw new OAuthAuthorizationError('server_error', 'Client has no valid scopes configured')
+  }
+  if (!scope) return Array.from(new Set(availableScopes))
+
+  const scopeTokens = scope.split(' ').map(s => s.trim()).filter(Boolean)
+  if (!scopeTokens.length) {
+    throw new OAuthAuthorizationError('invalid_scope', 'No scopes requested')
+  }
+
+  const parsedScopes = parseScopeString(scope)
+  if (parsedScopes.length !== scopeTokens.length) {
+    throw new OAuthAuthorizationError('invalid_scope', 'One or more scopes are invalid')
+  }
+
+  const unauthorizedScopes = parsedScopes.filter(s => !availableScopes.includes(s))
+  if (unauthorizedScopes.length) {
+    throw new OAuthAuthorizationError(
+      'invalid_scope',
+      `Client is not allowed to request scopes: ${unauthorizedScopes.join(', ')}`
+    )
+  }
+  return Array.from(new Set(parsedScopes))
+}
+
 export async function validateAuthorizationRequest(
   params: AuthorizationRequestParams
 ): Promise<AuthorizationContext> {
@@ -186,39 +217,7 @@ export async function validateAuthorizationRequest(
   }
 
   const availableScopes = validateScopes(clientRecord.scopes)
-
-  if (!availableScopes.length) {
-    throw new OAuthAuthorizationError(
-      'server_error',
-      'Client has no valid scopes configured'
-    )
-  }
-
-  let requestedScopes = availableScopes
-
-  if (scope) {
-    const scopeTokens = scope.split(' ').map(s => s.trim()).filter(Boolean)
-    if (!scopeTokens.length) {
-      throw new OAuthAuthorizationError('invalid_scope', 'No scopes requested')
-    }
-
-    const parsedScopes = parseScopeString(scope)
-    if (parsedScopes.length !== scopeTokens.length) {
-      throw new OAuthAuthorizationError('invalid_scope', 'One or more scopes are invalid')
-    }
-
-    const unauthorizedScopes = parsedScopes.filter(s => !availableScopes.includes(s))
-    if (unauthorizedScopes.length) {
-      throw new OAuthAuthorizationError(
-        'invalid_scope',
-        `Client is not allowed to request scopes: ${unauthorizedScopes.join(', ')}`
-      )
-    }
-
-    requestedScopes = parsedScopes
-  }
-
-  const uniqueScopes = Array.from(new Set(requestedScopes))
+  const uniqueScopes = resolveRequestedScopes(clientRecord.scopes, scope)
 
   const client: AuthorizationClient = {
     id: clientRecord.id,
