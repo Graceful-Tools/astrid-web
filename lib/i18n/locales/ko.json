@@ -3142,7 +3142,7 @@
     "lists_delete": "목록 삭제",
     "lists_manage_members": "목록 구성원 관리",
     "projects_read": "프로젝트(상태 보드) 읽기",
-    "projects_write": "프로젝트(상태 보드) 만들기 및 수정",
+    "projects_write": "프로젝트(상태 보드) 만들기 및 수정, 공유(사람 추가, 초대, 제거)",
     "projects_delete": "프로젝트(상태 보드) 삭제",
     "comments_read": "댓글 읽기",
     "comments_write": "댓글 작성",

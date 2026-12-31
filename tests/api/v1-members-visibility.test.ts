@@ -31,6 +31,8 @@ vi.mock('@/lib/api-auth-wrapper', () => ({
     (req: NextRequest, ctx: unknown) => handler(req, { userId: CALLER, scopes: ['lists:read'] }, ctx),
 }))
 
+vi.mock('@/lib/project-members', () => ({ canUseProjectMembers: async () => false }))
+
 const findUnique = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/prisma', () => ({
   prisma: {

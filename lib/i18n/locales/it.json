@@ -3142,7 +3142,7 @@
     "lists_delete": "Eliminare liste",
     "lists_manage_members": "Gestire i membri delle liste",
     "projects_read": "Leggere i progetti (bacheche di stato)",
-    "projects_write": "Creare e aggiornare progetti (bacheche di stato)",
+    "projects_write": "Creare e aggiornare progetti (bacheche di stato) e condividerli: aggiungere, invitare e rimuovere persone",
     "projects_delete": "Eliminare progetti (bacheche di stato)",
     "comments_read": "Leggere i commenti",
     "comments_write": "Creare commenti",

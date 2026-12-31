@@ -3142,7 +3142,7 @@
     "lists_delete": "刪除清單",
     "lists_manage_members": "管理清單成員",
     "projects_read": "讀取專案（狀態看板）",
-    "projects_write": "建立及更新專案（狀態看板）",
+    "projects_write": "建立及更新專案（狀態看板），並分享專案：新增、邀請及移除成員",
     "projects_delete": "刪除專案（狀態看板）",
     "comments_read": "讀取留言",
     "comments_write": "發表留言",

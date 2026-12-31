@@ -3142,7 +3142,7 @@
     "lists_delete": "Excluir listas",
     "lists_manage_members": "Gerenciar membros das listas",
     "projects_read": "Ler projetos (quadros de status)",
-    "projects_write": "Criar e atualizar projetos (quadros de status)",
+    "projects_write": "Criar e atualizar projetos (quadros de status) e compartilhá-los: adicionar, convidar e remover pessoas",
     "projects_delete": "Excluir projetos (quadros de status)",
     "comments_read": "Ler comentários",
     "comments_write": "Criar comentários",

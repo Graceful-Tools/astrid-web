@@ -3142,7 +3142,7 @@
     "lists_delete": "Supprimer des listes",
     "lists_manage_members": "Gérer les membres des listes",
     "projects_read": "Lire les projets (tableaux de statut)",
-    "projects_write": "Créer et modifier des projets (tableaux de statut)",
+    "projects_write": "Créer et modifier des projets (tableaux de statut), et les partager : ajouter, inviter et retirer des personnes",
     "projects_delete": "Supprimer des projets (tableaux de statut)",
     "comments_read": "Lire les commentaires",
     "comments_write": "Créer des commentaires",

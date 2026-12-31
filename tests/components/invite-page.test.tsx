@@ -505,6 +505,18 @@ describe('InvitePage', () => {
       })
     })
 
+    it('names the project and says it brings every list, later ones too (ADEV-1581)', async () => {
+      ;(global.fetch as Mock).mockResolvedValue({
+        ok: true,
+        json: async () => ({ invitation: { ...mockInvitation, type: 'PROJECT_SHARING', projectName: 'Launch' } }),
+      })
+
+      render(<InvitePage />)
+
+      expect(await screen.findByText('Project Invitation')).toBeInTheDocument()
+      expect(screen.getByText(/invited you to the project “Launch”.*every list in it, including lists added later/)).toBeInTheDocument()
+    })
+
     it('displays workspace invitation correctly', async () => {
       const workspaceInvitation = {
         ...mockInvitation,

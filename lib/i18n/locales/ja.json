@@ -3142,7 +3142,7 @@
     "lists_delete": "リストの削除",
     "lists_manage_members": "リストメンバーの管理",
     "projects_read": "プロジェクト（ステータスボード）の読み取り",
-    "projects_write": "プロジェクト（ステータスボード）の作成と更新",
+    "projects_write": "プロジェクト（ステータスボード）の作成と更新、および共有（メンバーの追加、招待、削除）",
     "projects_delete": "プロジェクト（ステータスボード）の削除",
     "comments_read": "コメントの読み取り",
     "comments_write": "コメントの作成",

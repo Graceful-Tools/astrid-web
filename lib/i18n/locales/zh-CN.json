@@ -3142,7 +3142,7 @@
     "lists_delete": "删除列表",
     "lists_manage_members": "管理列表成员",
     "projects_read": "读取项目（状态看板）",
-    "projects_write": "创建和更新项目（状态看板）",
+    "projects_write": "创建和更新项目（状态看板），并共享项目：添加、邀请和移除成员",
     "projects_delete": "删除项目（状态看板）",
     "comments_read": "读取评论",
     "comments_write": "发表评论",

@@ -571,7 +571,7 @@ describe('F. invitations', () => {
     expect((await accept(used.token)).status).toBe(410)
     mails.length = 0
     const expired = await invite('v1')
-    await prisma.invitation.update({ where: { id: expired.id }, data: { expiresAt: new Date('2026-01-01T00:00:00.000Z') } })
+    await prisma.invitation.update({ where: { id: expired.id }, data: { expiresAt: new Date(Date.now() - 1000) } })
     as(invitee)
     expect((await accept(expired.token)).status).toBe(410)
     mails.length = 0
