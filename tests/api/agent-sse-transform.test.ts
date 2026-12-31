@@ -24,7 +24,9 @@ vi.mock('@/lib/oauth/oauth-scopes', () => ({
 }))
 
 import { prisma } from '@/lib/prisma'
-import { mapEventType, transformEventForAgent } from '@/lib/agent-protocol'
+import { mapEventType, transformEventForAgent as transformEventFor } from '@/lib/agent-protocol'
+
+const transformEventForAgent = (event: unknown) => transformEventFor(event, 'agent-1')
 
 describe('Agent SSE Event Transform', () => {
   beforeEach(() => {

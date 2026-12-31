@@ -3,6 +3,7 @@ import { getUnifiedSession } from "@/lib/session-utils"
 import { prisma } from "@/lib/prisma"
 import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { validateUploadFile, IMAGE_FILE_TYPES } from '@/lib/upload-validation'
 import { canUserManageList, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
 import { pickDefaultAssignee, resolveDefaultAssignees } from "@/lib/default-assignee"
@@ -87,7 +88,7 @@ export async function POST(
     return NextResponse.json({
       success: true,
       imageUrl: listWithDefaultAssignee.imageUrl,
-      list: listWithDefaultAssignee
+      list: await hideProjectAddresses(session.user.id, listWithDefaultAssignee)
     })
 
   } catch (error) {

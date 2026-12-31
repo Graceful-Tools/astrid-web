@@ -7,6 +7,7 @@ import { placeholderUserService } from "@/lib/placeholder-user-service"
 import { logError } from "@/lib/logging/error-sanitizer"
 import { analyticsFromRequest } from "@/lib/analytics-events"
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from "@/lib/project-addresses"
 import { getUnifiedSession } from "@/lib/session-utils"
 import { createTaskWithSideEffects } from "@/services/task.service"
 import { getDeletionsSince } from '@/lib/deletion-log'
@@ -144,7 +145,7 @@ export async function GET(request: NextRequest) {
       : undefined
 
     const response = {
-      tasks,
+      tasks: await hideProjectAddresses(session.user.id, tasks),
       timestamp: new Date().toISOString(),
       isIncremental: !!updatedSince,
       count: tasks.length,
@@ -232,7 +233,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: result.error, code: result.code }, { status: result.status })
     }
 
-    return NextResponse.json(result.task)
+    return NextResponse.json(await hideProjectAddresses(session.user.id, result.task))
   } catch (error) {
     logError('tasks-api/POST', error)
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })

@@ -24,6 +24,7 @@ import { loadTaskAssignments, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by
 import { loadCommentStamps } from '@/lib/tasks/comment-stamp'
 import { withTaskRemote } from '@/lib/backends/task-remote'
 import { listAccessGainedSinceWhere, listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import {
   decodeTaskCursor,
@@ -272,7 +273,7 @@ export const GET = withAuth(
 
     return NextResponse.json(
       {
-        tasks: tasksWithListIds,
+        tasks: await hideProjectAddresses(auth.userId, tasksWithListIds),
         ...(deletedIds ? { deletedIds } : {}),
         serverTime,
         ...(nextCursor ? { nextCursor } : {}),
@@ -398,7 +399,7 @@ export const POST = withAuth(
       headers['X-Deprecation-Warning'] = deprecationWarning
     }
 
-    const [task] = await nameTaskAgents([narrowCreatedTaskForV1(result.task)])
+    const [task] = await hideProjectAddresses(auth.userId, await nameTaskAgents([narrowCreatedTaskForV1(result.task)]))
 
     return NextResponse.json(
       {

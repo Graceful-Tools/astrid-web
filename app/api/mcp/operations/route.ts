@@ -14,6 +14,7 @@ import { isAdmin } from '@/lib/admin-auth'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 import { createLogger } from '@/lib/logger'
 import { ListImageClaimError } from '@/lib/images/update-list-image'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { mcpAuthChallenge } from '@/lib/server/mcp-http-utils'
 
 /** Raised when an operation is real but this caller may not run it. */
@@ -117,7 +118,11 @@ async function processMCPRequest(request: NextRequest, operation: unknown, incom
       )
     }
 
-    const result = await executeMCPOperation(operation, args, auth.userId)
+    const result = await hideProjectAddresses(
+      auth.userId,
+      await executeMCPOperation(operation, args, auth.userId),
+      typeof args.taskId === 'string' ? { taskId: args.taskId } : undefined,
+    )
     log.info({
       operation,
       authSource: auth.source,

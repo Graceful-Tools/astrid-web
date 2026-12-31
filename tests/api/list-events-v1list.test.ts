@@ -43,6 +43,7 @@ vi.mock('@/lib/prisma', () => {
       async $transaction(run: (tx: unknown) => unknown) { return run(this) },
       gitHubInstallationAccess: { findMany: vi.fn(async () => []) },
       taskList: {
+        findMany: vi.fn(async () => []),
         findUnique: vi.fn(async () => listRow()),
         findFirst: vi.fn(async ({ where }: any) => {
           const list = listRow()

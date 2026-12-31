@@ -19,6 +19,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
 import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
 import { userCanAccessTask } from "@/services/task.service"
@@ -170,7 +171,7 @@ export const GET = withAuth<RouteContext>(
 
     return NextResponse.json(
       {
-        comments,
+        comments: await hideProjectAddresses(auth.userId, comments, { taskId }),
         meta: {
           total,
           truncated,
@@ -326,7 +327,7 @@ export const POST = withAuth<RouteContext>(
     if (outcome.kind === 'existing') {
       return NextResponse.json(
         {
-          comment: outcome.comment,
+          comment: await hideProjectAddresses(auth.userId, outcome.comment, { taskId }),
           meta: { apiVersion: 'v1', authSource: auth.source, idempotent: true },
         },
         { status: 200, headers },
@@ -342,7 +343,7 @@ export const POST = withAuth<RouteContext>(
 
     return NextResponse.json(
       {
-        comment,
+        comment: await hideProjectAddresses(auth.userId, comment, { taskId }),
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { status: 201, headers }
