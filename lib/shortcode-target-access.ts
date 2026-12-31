@@ -13,6 +13,7 @@
  * matters more than tidying the difference away.
  */
 
+import { onListWhere } from '@/lib/list-people'
 import { prisma } from '@/lib/prisma'
 
 export type ShortcodeTargetType = 'task' | 'list'
@@ -65,7 +66,7 @@ export async function checkShortcodeTargetAccess(
     const hasAccess = await prisma.taskList.findFirst({
       where: {
         id: { in: listIds },
-        OR: [{ ownerId: userId }, { listMembers: { some: { userId } } }],
+        ...onListWhere(userId),
       },
     })
 
@@ -81,12 +82,12 @@ export async function checkShortcodeTargetAccess(
     return { ok: true, targetType }
   }
 
-  // Lists: owner or member. A PUBLIC list does NOT qualify — being able to read
+  // Lists: anyone on it, by a seat or through its project. A PUBLIC list does NOT qualify — being able to read
   // something is not the same as being able to mint a share link for it.
   const list = await prisma.taskList.findFirst({
     where: {
       id: targetId as string,
-      OR: [{ ownerId: userId }, { listMembers: { some: { userId } } }],
+      ...onListWhere(userId),
     },
   })
 

@@ -71,9 +71,9 @@ export async function POST(
     }
 
     // Update the list with the new image URL
-    // The saved row also carries the roster and the pending invites, tokens included. This
-    // response never had them.
-    const { listMembers: _listMembers, listInvites: _listInvites, ...updatedList } = await updateListWithSideEffects({
+    // The saved row also carries the roster, the project's people and the pending invites, tokens
+    // included. This response never had them.
+    const { listMembers: _listMembers, listInvites: _listInvites, project: _project, ...updatedList } = await updateListWithSideEffects({
       before: list,
       data: { imageUrl },
       actor: { id: session.user.id, name: session.user.name },

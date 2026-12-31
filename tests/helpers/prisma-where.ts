@@ -9,6 +9,10 @@ export function matchesWhere(record: Record<string, unknown>, where: Record<stri
     if (filter.in) return filter.in.includes(value)
     if (filter.contains !== undefined) return String(value).toLowerCase().includes(filter.contains.toLowerCase())
     if (filter.some) return (value as Record<string, unknown>[]).some(v => matchesWhere(v, filter.some!))
+    if ('not' in want) return value !== (want as { not: unknown }).not
+    // A to-one relation: `{ project: { ownerId } }` matches nothing when there is no project.
+    if (value === null) return false
+    if (typeof value === 'object') return matchesWhere(value as Record<string, unknown>, want as Record<string, unknown>)
     throw new Error(`unsupported filter on ${key}: ${JSON.stringify(want)}`)
   })
 }

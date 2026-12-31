@@ -24,6 +24,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { authorizeProjectListMove } from '@/lib/projects-service'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
 import { canUserManageList, canUserSetListDefaultView, getUserRoleInList, listReadByIdWhere, listVisibilityWhere } from "@/lib/list-permissions"
+import { LIST_PROJECT_PEOPLE, onListWhere } from "@/lib/list-people"
 import { hideProjectAddresses } from "@/lib/project-addresses"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import { arePublicListsEnabled } from "@/lib/feature-flags"
@@ -111,31 +112,20 @@ export const PUT = withAuth<RouteContext>(
 
     // Filter-only updates: any member. Other updates: owner/admin only.
     const existingList = await prisma.taskList.findFirst({
-      where: {
-        id,
-        OR: isFilterOnlyUpdate
-          ? [
-              { ownerId: auth.userId },
-              { listMembers: { some: { userId: auth.userId } } }
-            ]
-          : [
-              { ownerId: auth.userId },
-              { listMembers: { some: { userId: auth.userId, role: 'admin' } } }
-            ]
-      },
+      where: { id, ...onListWhere(auth.userId) },
       // Load membership so the role can be decided from this payload rather
-      // than a second round-trip (task e2803305).
-      include: { listMembers: { select: { userId: true, role: true } } }
+      // than a second round-trip (task e2803305). The project too: its admins
+      // manage every list in it (ADEV-1580).
+      include: { listMembers: { select: { userId: true, role: true } }, project: LIST_PROJECT_PEOPLE }
     })
+    const isOwnerOrAdmin = !!existingList && canUserManageList({ id: auth.userId }, existingList as never)
 
-    if (!existingList) {
+    if (!existingList || (!isFilterOnlyUpdate && !isOwnerOrAdmin)) {
       return NextResponse.json(
         { error: 'List not found or insufficient permissions' },
         { status: 404 }
       )
     }
-
-    const isOwnerOrAdmin = canUserManageList({ id: auth.userId }, existingList as never)
 
     const refused = isOwnerOrAdmin
       ? await refuseListUpdate({ before: existingList, body, actorId: auth.userId })
@@ -190,13 +180,22 @@ export const PUT = withAuth<RouteContext>(
       // with { projectId } to attach it; passing null detaches.
       // Without this the projectId was silently dropped and the
       // board never linked to its domain list.
-      // The list's owner/admin (isOwnerOrAdmin, above) AND the owner or an admin
+      // The list's owner/admin by a seat of their own AND the owner or an admin
       // of every project the list enters or leaves (AWTD-1540, AWTD-1702), except
-      // that the list's owner may always take it out (ADEV-1581). A no-op (the project it is already in, or none when it has none) asks nothing.
+      // that the list's owner may always take it out (ADEV-1581). Managing the
+      // list through its project is not enough: a project admin could otherwise
+      // take somebody else's list out of the project (ADEV-1578, rule R6). A no-op
+      // (the project it is already in, or none when it has none) asks nothing.
       if (body.projectId !== undefined) {
         const target: string | null = body.projectId || null
         const current: string | null = existingList.projectId ?? null
         if (target !== current) {
+          if (!canUserManageList({ id: auth.userId }, { ...existingList, project: null } as never)) {
+            return NextResponse.json(
+              { error: 'Only a list owner or admin can move it out of its project', code: 'PROJECT_DETACH_FORBIDDEN' },
+              { status: 403 }
+            )
+          }
           const moves = [
             { projectId: current, code: 'PROJECT_DETACH_FORBIDDEN', message: 'Only a project owner or admin can move a list out of it' },
             { projectId: target, code: 'PROJECT_ATTACH_FORBIDDEN', message: 'Only a project owner or admin can move a list into it' },

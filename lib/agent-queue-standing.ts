@@ -12,6 +12,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { selectAgentQueueTasks } from '@/lib/agent-queue-due-first'
+import { onListWhere } from '@/lib/list-people'
 import { READY_STATUS_ROLE } from '@/lib/task-status'
 
 export const DEFAULT_STANDING_DAILY_CAP = 3
@@ -47,7 +48,7 @@ export async function resolveStanding(input: {
   const listId = standingListId()
   if (!listId) return { task: null, verdict: { listId: null, offered: false, reason: 'notConfigured' } }
   const list = await prisma.taskList.findFirst({
-    where: { id: listId, OR: [{ ownerId: input.userId }, { listMembers: { some: { userId: input.userId } } }] },
+    where: { id: listId, ...onListWhere(input.userId) },
     select: { id: true, ownerId: true },
   })
   if (!list) return { task: null, verdict: { listId, offered: false, reason: 'notOnBoard' } }

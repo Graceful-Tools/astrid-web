@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { rows } from '../fixtures/prisma-rows'
+import { rowsWith } from '../fixtures/prisma-rows'
 import { syncManualSortMemberships } from '@/lib/tasks/sync-manual-sort-memberships'
 import { prisma } from '@/lib/prisma'
 import { RedisCache } from '@/lib/redis'
@@ -29,9 +29,10 @@ vi.mock('@/lib/sse-utils', () => ({
 describe('syncManualSortMemberships', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    vi.mocked(prisma.taskList.findMany).mockResolvedValue(rows([
-      { id: 'old-list', manualSortOrder: ['task-1', 'other'] },
-      { id: 'new-list', manualSortOrder: ['other'] },
+    vi.mocked(prisma.taskList.findMany).mockResolvedValue(rowsWith([
+      { id: 'old-list', manualSortOrder: ['task-1', 'other'], project: null },
+      // In a project: its people hear too, from the same one read (ADEV-1580).
+      { id: 'new-list', manualSortOrder: ['other'], project: { ownerId: 'project-owner', members: [] } },
     ]))
     vi.mocked(prisma.taskList.update).mockImplementation((async ({
       where,
@@ -77,6 +78,8 @@ describe('syncManualSortMemberships', () => {
         data: { manualSortOrder: ['other', 'task-1'] },
       }),
     )
+    const told = vi.mocked(RedisCache.invalidate.userListsAllVersions).mock.calls.map(([userId]) => userId)
+    expect(told.filter(id => id === 'project-owner')).toHaveLength(1)
   })
 
   it('removes deleted tasks from every manual list in one batch', async () => {

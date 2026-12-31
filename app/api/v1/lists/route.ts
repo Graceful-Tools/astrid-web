@@ -24,6 +24,7 @@ import type { V1List, V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import type { V1ListCreateRequest } from '@/lib/api-contracts/v1-request-shapes'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
 import { listVisibilityWhere, listAccessGainedSinceWhere } from '@/lib/list-permissions'
+import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
 import { authorizeProjectAttach } from '@/lib/projects-service'
 import { hideProjectAddresses } from '@/lib/project-addresses'
 import { projectModeGate } from '@/lib/project-mode'
@@ -96,7 +97,9 @@ export const GET = withAuth(
           },
           listInvites: {
             select: { id: true, listId: true, email: true, role: true, token: true, createdAt: true, createdBy: true }
-          }
+          },
+          // Decides who sees the invitations, as the single-list read does; not answered.
+          project: LIST_PROJECT_PEOPLE
         },
         // A full read has one order: unordered, Postgres answered differently from one request to the
         // next, and a project board drew its lists in that order (ADEV-1277).

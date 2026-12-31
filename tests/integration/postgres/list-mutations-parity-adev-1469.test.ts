@@ -163,12 +163,12 @@ describe('a list change is the same through REST and MCP (ADEV-1469)', () => {
     }
     const tombstones = await prisma.deletionLog.findMany({ where: { entity: 'list', entityId: listId } })
     expect(tombstones.map(t => [...t.audienceIds].sort())).toEqual(
-      change === 'delete' ? [[people.owner, people.admin, people.member].sort()] : [],
+      change === 'delete' ? [[people.owner, people.admin, people.member, people.projectMember].sort()] : [],
     )
 
-    // Notifications: everyone else on the list, once each
+    // Notifications: everyone else on the list, its project's people included (ADEV-1580), once each
     expect(new Set(listEvents().map(b => b.event.type))).toEqual(new Set([event]))
-    expect(heard()).toEqual([people.admin, people.member].sort())
+    expect(heard()).toEqual([people.admin, people.member, people.projectMember].sort())
     for (const { event: sent } of listEvents()) {
       expect(sent.data.id).toBe(listId)
       if (change === 'delete') expect(sent.data.listId).toBe(listId)
@@ -316,14 +316,14 @@ describe('creating a list does the same on every route (ADEV-1479)', () => {
     })
 
     // Notifications: everyone else on the list, once each, with their own view of it
-    const others = shared ? [people.admin, people.member].sort() : []
+    const others = shared ? [people.admin, people.member, people.projectMember].sort() : []
     expect(heard()).toEqual(others)
     for (const { event } of listEvents()) {
       expect(event).toMatchObject({ type: 'list_created', data: { id: listId, name: 'New', v1List: { id: listId } } })
     }
 
     // Caches
-    expect(clearedFor().sort()).toEqual([people.owner, ...others, ...(shared ? [people.projectMember] : [])].sort())
+    expect(clearedFor().sort()).toEqual([people.owner, ...others].sort())
     expect(clearedPatterns.mock.calls.filter(([p]) => p === 'public_lists:*')).toHaveLength(publicPagesCleared)
   })
 
@@ -376,7 +376,7 @@ describe("uploading a list's image is a list change like any other (ADEV-1479)",
 
     expect(await prisma.taskList.findUnique({ where: { id: listId } })).toMatchObject({ imageUrl: body.imageUrl })
     expect(new Set(listEvents().map(b => b.event.type))).toEqual(new Set(['list_updated']))
-    expect(heard()).toEqual([people.owner, people.member].sort())
+    expect(heard()).toEqual([people.owner, people.member, people.projectMember].sort())
     expect(clearedFor().sort()).toEqual([people.owner, people.admin, people.member, people.projectMember].sort())
     expect(clearedPatterns.mock.calls.filter(([p]) => p === 'public_lists:*')).toHaveLength(1)
   })

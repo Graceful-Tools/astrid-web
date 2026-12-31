@@ -24,6 +24,7 @@ import { hideProjectAddresses } from '@/lib/project-addresses'
 import { userCanAccessTask } from "@/services/task.service"
 import { TASK_ACCESS_PROJECT } from "@/services/task-access"
 import { canDeleteComment } from "@/lib/comment-permissions"
+import { LIST_PEOPLE_SELECT, LIST_PROJECT_PEOPLE } from "@/lib/list-people"
 import {
   deleteCommentWithSideEffects,
   updateCommentWithSideEffects,
@@ -170,8 +171,7 @@ export const PUT = withAuth<RouteContext>(
               select: {
                 id: true,
                 name: true,
-                ownerId: true,
-                listMembers: { select: { userId: true } },
+                ...LIST_PEOPLE_SELECT,
               },
             },
           },
@@ -255,7 +255,8 @@ export const DELETE = withAuth<RouteContext>(
                       select: { id: true, email: true, name: true, image: true }
                     }
                   }
-                }
+                },
+                project: LIST_PROJECT_PEOPLE
               }
             }
           }

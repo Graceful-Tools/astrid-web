@@ -58,6 +58,7 @@ describe('task assignment SSE fanout performance', () => {
         id: true,
         ownerId: true,
         listMembers: { select: { userId: true } },
+        project: { select: { ownerId: true, members: { select: { userId: true, role: true } } } },
       },
     })
     expect(prisma.taskList.findUnique).not.toHaveBeenCalled()

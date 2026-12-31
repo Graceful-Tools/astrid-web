@@ -12,12 +12,57 @@
  * the two would never have revealed it. (Task e0613ae5.)
  *
  * This narrows the requested scope to lists the caller can genuinely see:
- * lists they own, and lists they are a member of. Anything else is silently
- * dropped rather than rejected — a search is not the place to tell a caller
+ * lists they are on, by a seat or through the project (ADEV-1580). Anything
+ * else is silently dropped rather than rejected — a search is not the place to tell a caller
  * which list ids are real.
  */
 
 import { prisma } from '@/lib/prisma'
+import { LIST_PROJECT_PEOPLE, onListWhere, projectPeopleIds } from '@/lib/list-people'
+
+/**
+ * The people who are on these lists through a project, for somebody searching them (ADEV-1580).
+ *
+ * `nameOnly` are the ones whose address the searcher may not learn: a guest on one list sees the
+ * project's people there by name, and never their email address (docs/specs/PROJECT_MEMBERSHIP.md,
+ * rule R9). So they must not match on it either, or a search would confirm a guessed address.
+ */
+export async function findProjectPeople(args: {
+  userId: string
+  listIds: string[]
+  query?: string | null
+  limit: number
+}): Promise<Array<{ id: string; name: string | null; email: string; image: string | null }>> {
+  const { userId, listIds, query, limit } = args
+  const lists = await prisma.taskList.findMany({
+    where: { id: { in: listIds }, projectId: { not: null } },
+    select: { project: LIST_PROJECT_PEOPLE },
+  })
+  const open = new Set<string>()
+  const all = new Set<string>()
+  for (const { project } of lists) {
+    const people = projectPeopleIds(project)
+    people.forEach(id => all.add(id))
+    if (people.includes(userId)) people.forEach(id => open.add(id))
+  }
+  if (all.size === 0) return []
+  const nameOnly = [...all].filter(id => !open.has(id))
+  const matches = { contains: query ?? '', mode: 'insensitive' as const }
+
+  const people = await prisma.user.findMany({
+    where: {
+      isAIAgent: false,
+      OR: [
+        { id: { in: [...open] }, ...(query ? { OR: [{ name: matches }, { email: matches }] } : {}) },
+        { id: { in: nameOnly }, ...(query ? { name: matches } : {}) },
+      ],
+    },
+    select: { id: true, name: true, email: true, image: true },
+    orderBy: [{ name: 'asc' }, { id: 'asc' }],
+    take: limit,
+  })
+  return people.map(person => (open.has(person.id) ? person : { ...person, email: '' }))
+}
 
 export async function resolveSearchListIds(args: {
   userId: string
@@ -40,8 +85,7 @@ export async function resolveSearchListIds(args: {
             lists: {
               some: {
                 OR: [
-                  { ownerId: userId },
-                  { listMembers: { some: { userId } } },
+                  onListWhere(userId),
                   { privacy: 'PUBLIC' },
                 ],
               },
@@ -62,10 +106,7 @@ export async function resolveSearchListIds(args: {
   const visible = await prisma.taskList.findMany({
     where: {
       id: { in: requested },
-      OR: [
-        { ownerId: userId },
-        { listMembers: { some: { userId } } },
-      ],
+      ...onListWhere(userId),
     },
     select: { id: true },
   })

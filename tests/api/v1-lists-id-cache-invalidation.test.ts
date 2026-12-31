@@ -76,6 +76,7 @@ const listRow = {
   imageUrl: null,
   owner: { id: 'owner', name: 'O', email: 'o@e.com', image: null },
   listMembers: [{ userId: 'member', role: 'member' }],
+  project: { ownerId: 'owner', members: [{ userId: 'project-member', role: 'member' }] },
   listInvites: [],
   defaultAssigneeId: null,
   createdAt: new Date(0),

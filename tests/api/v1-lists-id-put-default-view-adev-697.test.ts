@@ -181,7 +181,8 @@ describe('PUT /api/v1/lists/[id] — the list default view (ADEV-697)', () => {
   })
 
   it('a rename that repeats the default back does not end following it', async () => {
-    actAs(MEMBER)
+    // An admin: a member may not rename the list at all, and gets 404.
+    actAs(ADMIN)
     const res = await put({ name: 'Renamed', sortBy: (list as any).sortBy ?? null })
 
     expect(res.status).toBe(200)

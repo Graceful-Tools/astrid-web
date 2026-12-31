@@ -66,7 +66,7 @@ describe('setListFavorite (task e0613ae5)', () => {
     expect(mockToggle).not.toHaveBeenCalled()
   })
 
-  it('checks access as owner OR member', async () => {
+  it('checks access as owner OR member, of the list or its project', async () => {
     await setListFavorite({ userId: 'u-9', listId: 'list-1', isFavorite: false })
 
     const where = (mockPrisma.taskList.findFirst.mock.calls[0][0] as never as {
@@ -76,6 +76,8 @@ describe('setListFavorite (task e0613ae5)', () => {
     expect(where.OR).toEqual([
       { ownerId: 'u-9' },
       { listMembers: { some: { userId: 'u-9' } } },
+      { project: { ownerId: 'u-9' } },
+      { project: { members: { some: { userId: 'u-9' } } } },
     ])
   })
 

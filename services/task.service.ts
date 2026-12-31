@@ -38,6 +38,7 @@ import { prisma } from '@/lib/prisma'
 // be a third answer to one question (AWTD-891, ratcheted by
 // tests/rules/assignee-rule-reaches-both-write-paths.test.ts).
 import { PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
+import { LIST_PEOPLE_SELECT } from '@/lib/list-people'
 import { authorizeAssigneeWrite, authorizeNewTaskAssignee, settleNewTaskAssignee } from '@/services/assignee-authorization'
 import { audienceForTask, recordDeletion } from '@/lib/deletion-log'
 import { cancelActiveCodingWorkflow } from '@/lib/tasks/cancel-active-coding-workflow'
@@ -137,8 +138,7 @@ export async function deleteTaskWithSideEffects(args: {
         select: {
           id: true,
           name: true,
-          ownerId: true,
-          listMembers: { select: { userId: true } },
+          ...LIST_PEOPLE_SELECT,
         },
       },
     },
@@ -148,7 +148,7 @@ export async function deleteTaskWithSideEffects(args: {
     return { deleted: false, audience: [] }
   }
 
-  const audience = audienceForTask(task as never)
+  const audience = audienceForTask(task)
   const previousListIds = (task.lists ?? []).map(list => list.id)
   const listNames = (task.lists ?? []).map(list => list.name)
 

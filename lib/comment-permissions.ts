@@ -17,15 +17,13 @@
  */
 
 import { canUserManageList } from '@/lib/list-permissions'
+import { taskPeopleIds, type ListWithPeople } from '@/lib/list-people'
 
 /** The shape both routes load for a permission decision. */
 export interface CommentTaskContext {
   creatorId: string | null
   assigneeId: string | null
-  lists: Array<{
-    ownerId?: string | null
-    listMembers?: Array<{ userId: string }> | null
-  }>
+  lists: ListWithPeople[]
 }
 
 /**
@@ -81,7 +79,7 @@ export function applyCommentActorRule(userIds: Set<string>, actor?: CommentActor
 
 /**
  * Everyone who should hear about this comment: the task's creator and
- * assignee, plus the owner and members of every list the task is on.
+ * assignee, plus everyone on each of its lists, project included (ADEV-1580).
  *
  * The actor stays in. Their other devices are separate SSE connections under
  * the same user id, and they are the whole reason a comment written on one
@@ -99,17 +97,5 @@ export function commentAudience(
   task: CommentTaskContext,
   actor?: CommentActor | null,
 ): Set<string> {
-  const userIds = new Set<string>()
-
-  if (task.creatorId) userIds.add(task.creatorId)
-  if (task.assigneeId) userIds.add(task.assigneeId)
-
-  for (const list of task.lists) {
-    if (list.ownerId) userIds.add(list.ownerId)
-    for (const member of list.listMembers ?? []) {
-      userIds.add(member.userId)
-    }
-  }
-
-  return applyCommentActorRule(userIds, actor)
+  return applyCommentActorRule(new Set(taskPeopleIds(task)), actor)
 }

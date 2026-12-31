@@ -4,6 +4,7 @@
 
 import { prisma } from "@/lib/prisma"
 import { mcpTokenLookup } from "@/lib/mcp-token"
+import { LIST_PEOPLE_SELECT } from "@/lib/list-people"
 import { getListMemberIds } from "@/lib/list-member-utils"
 import { getUserRoleInList } from "@/lib/list-permissions"
 
@@ -41,13 +42,7 @@ export function redactArgsForLogging(args: any) {
 export async function getListMemberIdsByListId(listId: string): Promise<string[]> {
   const list = await prisma.taskList.findFirst({
     where: { id: listId },
-    include: {
-      listMembers: {
-        include: {
-          user: true
-        }
-      }
-    }
+    select: LIST_PEOPLE_SELECT
   })
 
   if (!list) return []

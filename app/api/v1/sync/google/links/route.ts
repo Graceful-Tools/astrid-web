@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { onListWhere } from '@/lib/list-people'
 import { prisma } from '@/lib/prisma'
 import { googleRequest, googleTokenFor } from '@/lib/sync/google'
 
@@ -27,7 +28,7 @@ export const POST = withAuth(
     const list = await prisma.taskList.findFirst({
       where: {
         id: astridListId,
-        OR: [{ ownerId: auth.userId }, { listMembers: { some: { userId: auth.userId } } }],
+        ...onListWhere(auth.userId),
       },
       select: { id: true },
     })

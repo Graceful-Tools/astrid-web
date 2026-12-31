@@ -120,7 +120,7 @@ const BUDGETS: Record<string, number> = {
   // 531: the reply takes the job's payload type instead of restating it (ADEV-1290).
   // 530: the handoff says whether she was mentioned (ADEV-1296).
   // 509: the task context moved to lib/astrid-agent/task-context.ts (ADEV-1364).
-  'lib/astrid-agent-runtime.ts': 509,
+  'lib/astrid-agent-runtime.ts': 504,
 
   // Six more the threshold found that the filing did not list. Recording them
   // is not endorsing them — it is the difference between seven watched files

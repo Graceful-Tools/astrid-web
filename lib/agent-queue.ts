@@ -16,6 +16,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getTaskUrl } from '@/lib/base-url'
+import { onListWhere } from '@/lib/list-people'
 import { READY_STATUS_ROLE } from '@/lib/task-status'
 import { TESTING_STATUS_ROLE } from '@/lib/board-presets'
 import {
@@ -393,11 +394,7 @@ async function buildQueueOfOne({
   // Visibility is the CALLER's, not the agent's: the queue may only contain tasks
   // the person driving the harness could already read.
   const visibleToCaller = {
-    OR: [
-      { ownerId: userId },
-      { listMembers: { some: { userId } } },
-      { privacy: 'PUBLIC' as const },
-    ],
+    OR: [...onListWhere(userId).OR, { privacy: 'PUBLIC' as const }],
   }
 
   // One resolver (AWTD-1667). With ASTRID_RUNTIME_BINDING_RESOLVER off, or on a
@@ -483,7 +480,7 @@ async function buildQueueOfOne({
           lists: {
             some: {
               id: listId,
-              OR: [{ ownerId: userId }, { listMembers: { some: { userId } } }],
+              ...onListWhere(userId),
             },
             ...boundScope,
           },

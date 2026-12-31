@@ -71,7 +71,8 @@ function loadProject(projectId: string) {
 /** The project's owner and members, and the people on its lists. */
 function worksInProject(project: LoadedProject, userId: string): boolean {
   if (getUserRoleInProject({ id: userId }, project)) return true
-  return [...project.lists, ...(project.goalsLists ?? [])].some(list => getListMemberIds(list as never).includes(userId))
+  // The project's own people were asked just above; these are the lists' seats.
+  return [...project.lists, ...(project.goalsLists ?? [])].some(list => getListMemberIds({ ...list, project: null }).includes(userId))
 }
 
 function projectView(project: LoadedProject, userId: string, value?: GoalsAndGuardrails): ProjectGoalsView {

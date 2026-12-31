@@ -29,6 +29,7 @@ function setup(locale: string | null) {
       }),
     },
     listMember: { findMany: vi.fn().mockResolvedValue([]) },
+    user: { findMany: vi.fn().mockResolvedValue([]) },
     taskList: { findMany: vi.fn().mockResolvedValue([]) },
     shortcode: { findFirst: vi.fn().mockResolvedValue(null) },
     task: { findUnique: vi.fn(), update: vi.fn() },

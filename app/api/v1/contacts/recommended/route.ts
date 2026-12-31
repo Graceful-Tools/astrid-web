@@ -14,6 +14,7 @@
 import { BRAND } from '@/lib/brand/config'
 import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
+import { LIST_PROJECT_PEOPLE, listPeopleIds } from '@/lib/list-people'
 import { prisma } from '@/lib/prisma'
 import { decryptField } from '@/lib/field-encryption'
 import { withAuth } from '@/lib/api-auth-wrapper'
@@ -51,15 +52,13 @@ export const GET = withAuth(
         include: {
           owner: { select: { id: true } },
           listMembers: { select: { userId: true } },
+          project: LIST_PROJECT_PEOPLE,
           listInvites: { select: { email: true } }
         }
       })
 
       if (list) {
-        excludeUserIds = [
-          list.ownerId,
-          ...list.listMembers.map(m => m.userId),
-        ]
+        excludeUserIds = listPeopleIds(list)
 
         // Also get user IDs for pending invites
         const inviteEmails = list.listInvites.map(i => i.email)

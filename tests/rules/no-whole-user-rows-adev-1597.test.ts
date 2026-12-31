@@ -37,7 +37,6 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
   'app/api/lists/[id]/invites/route.ts': { count: 1, why: PERMISSION_READ },
   'app/api/mcp/operations/handlers/comment-operations.ts': { count: 2, why: PERMISSION_READ },
   'app/api/mcp/operations/handlers/member-operations.ts': { count: 1, why: PERMISSION_READ },
-  'app/api/mcp/operations/handlers/shared.ts': { count: 1, why: 'only the member ids are returned' },
 
   // ── Coding workflow and agent dispatch ─────────────────────────────────
   'app/api/coding-agent/github-trigger/route.ts': { count: 3, why: WORKFLOW_READ },

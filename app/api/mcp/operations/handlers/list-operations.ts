@@ -13,6 +13,7 @@ import {
   saveListViewPreferences,
   splitListViewPreferences,
 } from "@/lib/list-view-preferences"
+import { LIST_PROJECT_PEOPLE, onListWhere } from '@/lib/list-people'
 import { canEditListSettings } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 import { arePublicListsEnabled } from '@/lib/feature-flags'
@@ -45,13 +46,10 @@ export async function getSharedLists(accessToken: string, userId: string) {
 
   // Get all lists accessible to the token owner (token-level permissions control access)
   const lists = await prisma.taskList.findMany({
-    where: {
-      OR: [
-        { ownerId: mcpToken.userId },
-        { listMembers: { some: { userId: mcpToken.userId } } }
-      ]
-    },
+    where: onListWhere(mcpToken.userId),
     include: {
+      // Decides the caller's permissions on the list; not answered.
+      project: LIST_PROJECT_PEOPLE,
       owner: {
         select: { id: true, name: true, email: true }
       },
@@ -293,14 +291,8 @@ export async function updateList(accessToken: string, listId: string, updates: a
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
   const list = await prisma.taskList.findFirst({
-    where: {
-      id: listId,
-      OR: [
-        { ownerId: mcpToken.userId },
-        { listMembers: { some: { userId: mcpToken.userId } } }
-      ]
-    },
-    include: { listMembers: { select: { userId: true, role: true } } }
+    where: { id: listId, ...onListWhere(mcpToken.userId) },
+    include: { listMembers: { select: { userId: true, role: true } }, project: LIST_PROJECT_PEOPLE }
   })
 
   // The query finds a list the caller is on, which is enough for their own

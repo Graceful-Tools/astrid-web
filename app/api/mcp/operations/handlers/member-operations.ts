@@ -9,6 +9,7 @@ import {
   removeListMember as removeListMemberService,
 } from "@/services/list-member.service"
 import crypto from "crypto"
+import { onListWhere } from "@/lib/list-people"
 import { resolveMCPActor } from "./shared"
 import { isCustomAgentEmail } from "@/lib/brand/agent-emails"
 import { agentMembership, agentRefusal, findPersonalAgent, personalAgentOwnerId } from "@/lib/custom-agents/personal-agent"
@@ -16,7 +17,6 @@ import {
   canUserManageMembers,
   getUserRoleInList,
   hasExplicitListRole,
-  listVisibilityWhere,
   PROJECT_ACCESS_INCLUDE,
 } from "@/lib/list-permissions"
 import { assertNotOnlyViaProject, projectMembersOfList, projectRoleOnList } from "@/lib/list-via-project"
@@ -43,11 +43,7 @@ export async function getListMembers(accessToken: string, listId: string, userId
   const mcpToken = await resolveMCPActor(accessToken, userId, listId)
 
   const list = await prisma.taskList.findFirst({
-    where: {
-      id: listId,
-      // Owner, a seat, or the list's project.
-      ...listVisibilityWhere(mcpToken.userId, { includePublic: false, reachesTasks: true })
-    },
+    where: { id: listId, ...onListWhere(mcpToken.userId) },
     include: {
       ...PROJECT_ACCESS_INCLUDE,
       owner: {

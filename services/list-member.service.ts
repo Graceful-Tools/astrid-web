@@ -32,7 +32,7 @@ import { createLogger } from '@/lib/logger'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import type { SseEventType } from '@/lib/sse-event-types'
 import { recordDeletion } from '@/lib/deletion-log'
-import { getListMemberIds } from '@/lib/list-member-utils'
+import { readPeopleOnAnyList } from '@/lib/list-people-read'
 import { assertNotOwnSeatViaProject } from '@/lib/list-own-seat'
 import { getUserRoleInList } from '@/lib/list-permissions'
 import { MemberViaProjectError, projectRoleOnList } from '@/lib/list-via-project'
@@ -97,13 +97,13 @@ async function invalidateForMembershipChange(
   memberId: string,
 ): Promise<void> {
   await invalidateMemberCache(memberId)
-  const others = audience(list).filter(id => id !== memberId)
+  const others = (await audience(list)).filter(id => id !== memberId)
   if (others.length > 0) await invalidateMemberCaches(others)
 }
 
 /** Everyone who can currently see the list, which is who a change concerns. */
-function audience(list: MemberListContext): string[] {
-  return getListMemberIds(list as never)
+function audience(list: MemberListContext): Promise<string[]> {
+  return readPeopleOnAnyList([list])
 }
 
 /** A saved filter that still has tasks connected to it cannot take members (ADEV-697). */
@@ -310,7 +310,7 @@ export async function announceListMemberRemoved(args: {
   actor: MemberActor
 }): Promise<void> {
   const { list, member, actor } = args
-  const recipients = audience(list)
+  const recipients = await audience(list)
 
   // Still here through the project: only their role changed. Saying "removed" would take a list they
   // can open off their device, now or at its next sync (ADEV-1581).
@@ -356,7 +356,7 @@ async function broadcast(
   data: Record<string, unknown>,
   extraRecipients: string[] = [],
 ): Promise<void> {
-  await broadcastTo(list, [...audience(list), ...extraRecipients], type, data)
+  await broadcastTo(list, [...(await audience(list)), ...extraRecipients], type, data)
 }
 
 /**

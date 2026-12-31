@@ -27,6 +27,7 @@ import { createLogger } from '@/lib/logger'
 import type { V1List, V1UserSummary } from '@/lib/api-contracts/v1-ios-shapes'
 import { resolveDefaultAssignees, pickDefaultAssignee } from '@/lib/default-assignee'
 import { hasListAccess } from '@/lib/list-member-utils'
+import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
 import { canUserManageMembers } from '@/lib/list-permissions'
 import { DEFAULT_LIST_SHOW_SUBTASKS } from '@/lib/list-subtask-visibility'
 import { serializeListAgentFields } from '@/lib/resolve-default-agent'
@@ -47,6 +48,9 @@ export const V1_LIST_READ_INCLUDE = {
     select: { id: true, listId: true, email: true, role: true, token: true, createdAt: true, createdBy: true },
   },
   _count: { select: { tasks: true } },
+  // Who else is on the list and who manages it (ADEV-1580). Read, never sent: shapeV1List does not
+  // copy it, and broadcastListEvent drops it.
+  project: LIST_PROJECT_PEOPLE,
 } as const
 
 /** A list row read with V1_LIST_READ_INCLUDE, with the viewer's state layered on. */
@@ -65,8 +69,8 @@ export type V1ListRow = Prisma.TaskListGetPayload<{ include: typeof V1_LIST_READ
 /**
  * The pending invitations `viewerId` may see. An invite token is what accepting
  * the invite presents, so tokens (and the invited emails) go only to callers who
- * can manage members; everyone else gets none (AWTD-1525). Project admins who
- * are not list admins are not covered: the read does not load the project.
+ * can manage members; everyone else gets none (AWTD-1525). A project admin is
+ * one of them when the list was read with its project (ADEV-1580).
  */
 export function invitationsVisibleTo<T>(
   list: { listInvites?: T[] | null },
@@ -144,7 +148,7 @@ export function shapeV1List(
   }
 }
 
-/** Who may read a list through the v1 GET: owner, members, or anyone if public. */
+/** Who may read a list through the v1 GET: everyone on it, project included, or anyone if public. */
 function canView(list: V1ListRow, userId: string): boolean {
   return list.privacy === 'PUBLIC' || hasListAccess(list as never, userId)
 }
@@ -214,8 +218,9 @@ export async function broadcastListEvent(args: {
   const { listId, type } = args
   // A raw list row carries its pending invites, tokens included. They reach a
   // viewer only through `v1List.invitations`, which is filtered per viewer
-  // (AWTD-1525); the shared body never carries them.
-  const { listInvites: _listInvites, invitations: _invitations, ...data } = args.data
+  // (AWTD-1525); the shared body never carries them. Nor the project's people, whom
+  // the read loads only to decide who hears.
+  const { listInvites: _listInvites, invitations: _invitations, project: _project, ...data } = args.data
   const recipients = [...new Set(args.recipients)].filter(Boolean)
   if (recipients.length === 0) return
 

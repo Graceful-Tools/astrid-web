@@ -7,6 +7,7 @@
 import type { AstridReply, AstridReplyContext } from '@/lib/astrid-reply'
 import { astridReplyQuestion } from '@/lib/astrid-reply'
 import { loadCoreRules } from '@/lib/core-rules/wasm'
+import { LIST_PROJECT_PEOPLE, projectPeopleIds } from '@/lib/list-people'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 
@@ -64,9 +65,15 @@ async function plainMessagesReachHer(listId: string): Promise<boolean> {
         privacy: true,
         publicListType: true,
         listMembers: { select: { userId: true, user: { select: { isAIAgent: true } } } },
+        project: LIST_PROJECT_PEOPLE,
       },
     })
-    return list !== null && isHers('yes', listId, { list })
+    if (list === null) return false
+    // The project's people are in the conversation too, so a list in a shared project is not a list
+    // of one (ADEV-1580). They are always people: an agent is never in a project.
+    const { project, ...own } = list
+    const inProject = projectPeopleIds(project).map(userId => ({ userId, user: { isAIAgent: false } }))
+    return isHers('yes', listId, { list: { ...own, listMembers: [...(own.listMembers ?? []), ...inProject] } })
   } catch (err) {
     log.error({ err, listId }, 'Could not tell who is in a list')
     return false

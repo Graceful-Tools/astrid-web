@@ -139,7 +139,8 @@ export async function setListManualOrder(args: {
     }
   }
 
-  const memberIds = getListMemberIds(updatedList)
+  // Beside the updated row, not on it: that row is answered and broadcast.
+  const memberIds = getListMemberIds({ ...updatedList, project: list.project })
 
   await Promise.all(
     memberIds.map(async id => {

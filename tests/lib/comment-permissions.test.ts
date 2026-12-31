@@ -22,7 +22,7 @@ function task(overrides: Partial<CommentTaskContext> = {}): CommentTaskContext {
   return {
     creatorId: 'creator-2',
     assigneeId: 'assignee-3',
-    lists: [{ ownerId: 'owner-4', listMembers: [{ userId: 'member-5' }] }],
+    lists: [{ ownerId: 'owner-4', listMembers: [{ userId: 'member-5' }], project: null }],
     ...overrides,
   }
 }
@@ -71,8 +71,8 @@ describe('canDeleteComment (task e0613ae5)', () => {
     const multiList = task({
       creatorId: 'creator-2',
       lists: [
-        { ownerId: 'someone-else', listMembers: [] },
-        { ownerId: 'owner-of-second', listMembers: [] },
+        { ownerId: 'someone-else', listMembers: [], project: null },
+        { ownerId: 'owner-of-second', listMembers: [], project: null },
       ],
     })
 
@@ -129,7 +129,7 @@ describe('commentAudience (task e0613ae5)', () => {
     const sameUser = task({
       creatorId: 'u1',
       assigneeId: 'u1',
-      lists: [{ ownerId: 'u1', listMembers: [{ userId: 'u1' }] }],
+      lists: [{ ownerId: 'u1', listMembers: [{ userId: 'u1' }], project: null }],
     })
 
     expect([...commentAudience(sameUser)]).toEqual(['u1'])
@@ -139,7 +139,7 @@ describe('commentAudience (task e0613ae5)', () => {
     const sparse: CommentTaskContext = {
       creatorId: null,
       assigneeId: null,
-      lists: [{ ownerId: null, listMembers: null }],
+      lists: [{ ownerId: null, listMembers: null, project: null }],
     }
 
     expect(commentAudience(sparse).size).toBe(0)

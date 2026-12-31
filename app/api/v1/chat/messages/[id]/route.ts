@@ -14,6 +14,7 @@ import { withdrawFromComputer } from '@/lib/chat-computer'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
+import { LIST_PROJECT_PEOPLE } from "@/lib/list-people"
 import { hideProjectAddresses } from '@/lib/project-addresses'
 import { canUserManageList } from "@/lib/list-permissions"
 
@@ -198,6 +199,7 @@ export const DELETE = withAuth<RouteContext>(
                 listMembers: {
                   select: { userId: true, role: true },
                 },
+                project: LIST_PROJECT_PEOPLE,
               },
             },
           },
