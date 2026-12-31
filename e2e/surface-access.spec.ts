@@ -88,7 +88,7 @@ for (const surface of SURFACES) {
     // The plain list is in no project until it is given one.
     const projectId = s.projectId ??
       (await postJson<{ project: { id: string } }>(request, '/api/v1/projects/from-list', { listId: s.listId })).project.id
-    await joinProject(projectId, PROJECT_MEMBER_EMAIL)
+    await joinProject(request, projectId, PROJECT_MEMBER_EMAIL)
     const member = await seatPage(browser, 'project-member.json')
     try {
       if (isProject(surface)) {

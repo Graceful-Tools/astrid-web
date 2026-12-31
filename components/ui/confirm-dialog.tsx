@@ -76,7 +76,8 @@ export function ConfirmDialog({
       >
         {title ? (
           <>
-            <DialogTitle>{title}</DialogTitle>
+            {/* Clear of the close button: a title can hold a name somebody typed. */}
+            <DialogTitle className="pr-6 break-words">{title}</DialogTitle>
             <DialogDescription>{detail}</DialogDescription>
           </>
         ) : (

@@ -294,6 +294,26 @@ describe.each(VIA)('C. the roster, through %s', via => {
   })
 })
 
+describe('the project a roster belongs to (ADEV-1582)', () => {
+  const projectOn = async (listId: string) => (await request('GET', `/api/v1/lists/${listId}/members`)).body.project
+
+  it('is named to everybody on the list, a guest who cannot open the project included', async () => {
+    for (const who of ['PO', 'PM', 'LM'] as const) {
+      as(who)
+      expect(await projectOn(world.L1)).toEqual({ id: world.projectId, name: `${prefix} Launch`, kind: 'ordinary' })
+    }
+  })
+
+  it('is not named to a stranger, for a list in no project, or without the flag', async () => {
+    as('X')
+    expect(await projectOn(world.L3)).toBeUndefined()
+    as('LO')
+    expect(await projectOn(world.L9)).toBeUndefined()
+    flags.delete('project_members')
+    expect(await projectOn(world.L1)).toBeUndefined()
+  })
+})
+
 describe('C. the roster', () => {
   const setListRole = (name: Name, role: string) => request('PUT', `/api/v1/lists/${world.L1}/members/${id(name)}`, { role })
 

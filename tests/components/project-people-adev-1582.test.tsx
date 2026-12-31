@@ -228,6 +228,12 @@ describe('D. losing access', () => {
     expect(onLeave).toHaveBeenCalled()
   })
 
+  it('B3 the project\'s owner is offered no way to leave it', async () => {
+    await show('PO')
+    expect(screen.queryByTestId('roster-leave')).toBeNull()
+    expect(menuButton('PO')).toBeNull()
+  })
+
   it('L10 deleting the project says how many people lose its lists', async () => {
     render(<AccessChangeConfirm question={{ kind: 'delete', projectId: 'P' }} open detail="Delete?" confirmLabel="Delete" onCancel={vi.fn()} onConfirm={vi.fn()} />)
     // PO keeps Budget and loses Website; PMLA keeps Website and loses Budget.

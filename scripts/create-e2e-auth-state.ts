@@ -81,17 +81,23 @@ async function main() {
     })
   }
 
-  // e2e/messages-own-computer.spec.ts needs its choice offered to the owner (ADEV-1284).
-  // That row is seeded OFF, which ignores targets, so its mode changes too.
-  const ownComputer = await prisma.featureFlag.findUnique({ where: { key: 'messages_own_computer' } })
-  if (ownComputer) {
-    await prisma.featureFlag.update({ where: { id: ownComputer.id }, data: { rolloutMode: 'SELECTED_USERS' } })
-    await prisma.featureFlagTarget.upsert({
-      where: { featureFlagId_userId: { featureFlagId: ownComputer.id, userId: owner.id } },
-      update: { treatment: 'INCLUDE' },
-      create: { featureFlagId: ownComputer.id, userId: owner.id, treatment: 'INCLUDE' },
-    })
+  // These two rows are seeded OFF, which ignores targets, so their mode changes too.
+  const offerTo = async (key: string, users: Array<{ id: string }>) => {
+    const flag = await prisma.featureFlag.findUnique({ where: { key } })
+    if (!flag) return
+    await prisma.featureFlag.update({ where: { id: flag.id }, data: { rolloutMode: 'SELECTED_USERS' } })
+    for (const { id: userId } of users) {
+      await prisma.featureFlagTarget.upsert({
+        where: { featureFlagId_userId: { featureFlagId: flag.id, userId } },
+        update: { treatment: 'INCLUDE' },
+        create: { featureFlagId: flag.id, userId, treatment: 'INCLUDE' },
+      })
+    }
   }
+  // e2e/messages-own-computer.spec.ts needs its choice offered to the owner (ADEV-1284).
+  await offerTo('messages_own_computer', [owner])
+  // e2e/surface-project-people.spec.ts: the two seats that have Project Mode, which it needs (ADEV-1582).
+  await offerTo('project_members', [owner, projectMember])
 
   await Promise.all([
     writeState('user.json', owner),
