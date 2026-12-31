@@ -54,6 +54,7 @@ import {
   serializeUntrustedAgentData,
 } from '@/lib/ai/prompt-trust'
 import { goalsOfFirstList, LIST_PROJECT_GOALS_SELECT } from '@/lib/goals-guardrails'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { uploadTextContent } from '@/lib/secure-storage'
 import { createLogger } from '@/lib/logger'
 import { isWebhookDeliveryNotice } from '@/lib/webhooks/delivery-policy'
@@ -167,8 +168,9 @@ export async function runAssistantWorkflow(
       return { ok: false, status: 400, error: 'No API key configured', commented: true }
     }
 
-    // Build the prompt
-    const prompt = buildPrompt(task, isCommentResponse, userComment)
+    // Build the prompt. A comment Astrid wrote can name a person by their address, and the model's
+    // answer is read on the list, so the prompt says what the run's owner may see (ADEV-1613).
+    const prompt = buildPrompt(await hideProjectAddresses(creatorId ?? '', task), isCommentResponse, userComment)
 
     // Get user's model preference for this service
     const userModel = await getCachedModelPreference(creatorId ?? '', service)

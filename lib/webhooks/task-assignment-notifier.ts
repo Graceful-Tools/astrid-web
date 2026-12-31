@@ -36,6 +36,7 @@ import { isBrandAgentEmail } from '@/lib/brand/agent-emails'
 import { isPollingOnlyAgent, resolveAgentRunBilling } from '@/lib/ai/agent-execution-mode'
 import { buildAgentContextInstructions } from '@/lib/ai/prompt-trust'
 import { goalsOfFirstList, LIST_PROJECT_GOALS_SELECT } from '@/lib/goals-guardrails'
+import { payloadForReceiver } from './payload-for-receiver'
 import type { TaskAssignmentWebhookPayload } from './types'
 import type { PushNotificationService } from '@/lib/push-notification-service'
 import {
@@ -347,7 +348,7 @@ export async function notifyTaskAssignment(
       log.info(`📤 Sending to env-configured Claude Code Remote: ${envRemoteUrl}`)
       try {
         const { generateWebhookHeaders } = await import('@/lib/webhook-signature')
-        const body = JSON.stringify(payload)
+        const body = JSON.stringify(await payloadForReceiver(billing.userId, payload))
         const headers = generateWebhookHeaders(body, envRemoteSecret, event)
 
         const response = await fetch(envRemoteUrl, {
@@ -441,7 +442,8 @@ export async function sendWebhookNotification(
         [WEBHOOK_EVENT_HEADER]: payload.event,
         [WEBHOOK_TIMESTAMP_HEADER]: payload.timestamp,
       },
-      body: JSON.stringify(payload),
+      // The agent's own endpoint, so it is told what the agent may read.
+      body: JSON.stringify(await payloadForReceiver(payload.aiAgent.id, payload)),
     })
 
     if (!response.ok) {

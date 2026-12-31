@@ -46,7 +46,8 @@ export interface TaskAssignmentWebhookPayload {
   creator: {
     id: string | null
     name?: string
-    email: string
+    /** Absent when the receiver may not see it (lib/webhooks/payload-for-receiver.ts). */
+    email?: string
   }
   /**
    * Who this run is charged to, and why that user was chosen.
