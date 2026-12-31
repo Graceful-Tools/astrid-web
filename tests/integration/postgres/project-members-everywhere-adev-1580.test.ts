@@ -250,9 +250,11 @@ describe('being on a list through its project (ADEV-1580)', () => {
     it('hands a project member the unassigned work on the board', async () => {
       const { resolveStanding } = await import('@/lib/agent-queue-standing')
       vi.stubEnv('ASTRID_STANDING_LIST_ID', L1)
-      const reason = async (person: Person) => (await resolveStanding({ agentId: id.stranger, userId: id[person], boundScope: {} })).verdict.reason
-      expect(await reason('projectMember')).not.toBe('notOnBoard')
-      expect(await reason('siblingGuest')).toBe('notOnBoard')
+      const item = await newTask([L1])
+      await prisma.task.update({ where: { id: item.id }, data: { statusRole: 'ready' } })
+      const offered = async (person: Person) => (await resolveStanding({ agentId: id.stranger, userId: id[person], boundScope: {} })).task?.id
+      expect(await offered('projectMember')).toBe(item.id)
+      expect(await offered('siblingGuest')).toBeUndefined()
       vi.unstubAllEnvs()
     })
 
