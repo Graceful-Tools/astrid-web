@@ -17,7 +17,6 @@ import type { AgentDecision } from '@/lib/assignable-users'
 import { AgentConnectionUnknownError } from '@/lib/ai/agent-connection-unknown'
 import {
   PERSONAL_AGENT_SELECT,
-  findPersonalAgent,
   isPersonalAgent,
   refuseAgentWork,
   type AgentRefusal,
@@ -314,6 +313,9 @@ export async function authorizeNewTaskAssignee(args: {
  * A list's default is a personal agent, and this person may not give it work (ADEV-1378). The task
  * is theirs to create, so it is created with nobody on it rather than refused: the default was set
  * for the people the agent does take work from.
+ *
+ * A person who has left the list since they were made its default gets nothing either: a task opens
+ * for its assignee, so they would go on reading new ones (ADEV-1584).
  */
 export async function defaultAssigneeFor(resolved: string | null, args: {
   requested: string | null | undefined
@@ -322,8 +324,11 @@ export async function defaultAssigneeFor(resolved: string | null, args: {
 }): Promise<string | null> {
   const { requested, actorId, targetListIds } = args
   if (!resolved || requested !== undefined || resolved === actorId) return resolved
-  const agent = await findPersonalAgent({ id: resolved })
-  return agent && (await refuseAgentWork(agent, actorId, targetListIds)) ? null : resolved
+  const user = await prisma.user.findUnique({ where: { id: resolved }, select: PERSONAL_AGENT_SELECT })
+  // No such user is a bad id, which `authorizeNewTaskAssignee` answers.
+  if (!user) return resolved
+  if (isPersonalAgent(user)) return (await refuseAgentWork(user, actorId, targetListIds)) ? null : resolved
+  return user.isAIAgent || (await assigneeCanBeAssigned(resolved, targetListIds)) ? resolved : null
 }
 
 /**
