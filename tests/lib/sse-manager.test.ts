@@ -642,52 +642,6 @@ describe('SSE Manager', () => {
     })
   })
 
-  describe('Debug Information', () => {
-    it('should provide comprehensive debug information', async () => {
-      const callback1 = vi.fn()
-      const callback2 = vi.fn()
-
-      const unsubscribe1 = SSEManager.subscribe(['event1'], callback1, 'Component1')
-      const unsubscribe2 = SSEManager.subscribe(['event2'], callback2, 'Component2')
-
-      const debugInfo = SSEManager.getDebugInfo()
-
-      expect(debugInfo).toHaveProperty('connectionStatus')
-      expect(debugInfo).toHaveProperty('subscriptions')
-      expect(debugInfo).toHaveProperty('subscriptionsByComponent')
-
-      expect(debugInfo.subscriptions).toHaveLength(2)
-      expect(debugInfo.subscriptionsByComponent).toHaveProperty('Component1', 1)
-      expect(debugInfo.subscriptionsByComponent).toHaveProperty('Component2', 1)
-
-      unsubscribe1()
-      unsubscribe2()
-    })
-  })
-
-  describe('Force Reconnection', () => {
-    it('should force reconnection when requested', async () => {
-      const callback = vi.fn()
-      const unsubscribe = SSEManager.subscribe(['test'], callback)
-
-      await new Promise(resolve => setTimeout(resolve, 20))
-
-      expect(SSEManager.isConnected).toBe(true)
-
-      // Force reconnection
-      SSEManager.forceReconnect()
-
-      expect(SSEManager.isConnected).toBe(false)
-
-      // Should reconnect after delay
-      await new Promise(resolve => setTimeout(resolve, 1100))
-
-      expect(SSEManager.isConnected).toBe(true)
-
-      unsubscribe()
-    })
-  })
-
   describe('Heartbeat Monitoring', () => {
     it('should update last event time on message receipt', async () => {
       const callback = vi.fn()

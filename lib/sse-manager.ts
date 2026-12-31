@@ -476,39 +476,6 @@ class SSEManagerClass {
     // Notify connection listeners
     this.connectionListeners.forEach(callback => callback(false))
   }
-
-  /**
-   * Force reconnection (for testing/debugging)
-   */
-  forceReconnect() {
-    // Debug: Force reconnecting
-    this.disconnect()
-    if (this.subscriptions.size > 0) {
-      setTimeout(() => this.connect(), 1000)
-    }
-  }
-
-  /**
-   * Get debug information
-   */
-  getDebugInfo() {
-    const subscriptionsByComponent = new Map<string, number>()
-
-    this.subscriptions.forEach(sub => {
-      const component = sub.component || 'unknown'
-      subscriptionsByComponent.set(component, (subscriptionsByComponent.get(component) || 0) + 1)
-    })
-
-    return {
-      connectionStatus: this.getConnectionStatus(),
-      subscriptions: Array.from(this.subscriptions.values()).map(sub => ({
-        id: sub.id,
-        component: sub.component,
-        eventTypes: sub.eventTypes
-      })),
-      subscriptionsByComponent: Object.fromEntries(subscriptionsByComponent)
-    }
-  }
 }
 
 // Create singleton instance
