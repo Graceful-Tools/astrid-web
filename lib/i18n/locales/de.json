@@ -3202,7 +3202,8 @@
     },
     "handoff": {
       "sourceDone": "Eine erledigte Aufgabe kann nicht übergeben werden. Öffne sie zuerst wieder.",
-      "requested": "Übergabe angefragt von {identifier} \"{title}\" in {list}, signiert von {by}."
+      "requested": "Übergabe angefragt von {identifier} \"{title}\" in {list}, signiert von {by}.",
+      "requestedPrivately": "Übergabe von einem anderen Board angefragt, signiert von {by}."
     }
   },
   "helpPage": {

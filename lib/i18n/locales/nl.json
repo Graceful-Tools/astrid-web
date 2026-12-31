@@ -3202,7 +3202,8 @@
     },
     "handoff": {
       "sourceDone": "Een afgeronde taak kan niet worden overgedragen. Open hem eerst opnieuw.",
-      "requested": "Overdracht gevraagd vanuit {identifier} \"{title}\" in {list}, ondertekend door {by}."
+      "requested": "Overdracht gevraagd vanuit {identifier} \"{title}\" in {list}, ondertekend door {by}.",
+      "requestedPrivately": "Overdracht gevraagd vanuit een ander bord, ondertekend door {by}."
     }
   },
   "helpPage": {
