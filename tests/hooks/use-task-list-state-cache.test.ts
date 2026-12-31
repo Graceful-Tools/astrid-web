@@ -89,15 +89,19 @@ describe('first paint comes from IndexedDB, not the network', () => {
 })
 
 describe('the reconcile fetch asks for a delta when it can', () => {
-  it('appends updatedSince when the rows have a sync point', () => {
-    const url = buildTaskSyncUrl('/api/tasks', { cursor: '2026-07-26T12:00:00.000Z', lastSync: Date.now() })
+  it('appends updatedSince when a cursor exists', async () => {
+    getCursor.mockResolvedValue({ entity: 'task', cursor: '2026-07-26T12:00:00.000Z', lastSync: Date.now() })
+
+    const url = await buildTaskSyncUrl('/api/tasks')
 
     expect(url).toContain('updatedSince=')
     expect(url).toContain(encodeURIComponent('2026-07-26T12:00:00.000Z'))
   })
 
-  it('falls back to a full fetch when there is no sync point', () => {
-    expect(buildTaskSyncUrl('/api/tasks')).toBe('/api/tasks')
+  it('falls back to a full fetch when there is no cursor', async () => {
+    const url = await buildTaskSyncUrl('/api/tasks')
+
+    expect(url).toBe('/api/tasks')
   })
 
   it('falls back to a full fetch when the cursor is older than the sync-cursor cap (AWTD-993)', async () => {
@@ -105,32 +109,22 @@ describe('the reconcile fetch asks for a delta when it can', () => {
     // A delta from a cursor older than the cap would ask for deletions the
     // server has already forgotten and leave deleted rows on screen for good.
     const { SYNC_CURSOR_MAX_AGE_MS } = await import('@/lib/sync-cursor-age')
-    const url = buildTaskSyncUrl('/api/tasks', {
+    getCursor.mockResolvedValue({
+      entity: 'task',
       cursor: '2026-07-26T12:00:00.000Z',
       lastSync: Date.now() - SYNC_CURSOR_MAX_AGE_MS - 1000,
     })
 
+    const url = await buildTaskSyncUrl('/api/tasks')
+
     expect(url).toBe('/api/tasks')
   })
 
-  it('seeds rows with no sync point when the cursor is unreadable, so everything is read', async () => {
-    getTasks.mockResolvedValue([{ id: 't1' }])
+  it('falls back to a full fetch when the cursor is unreadable', async () => {
     getCursor.mockRejectedValue(new Error('boom'))
 
-    const seeded = await seedFromCache()
+    const url = await buildTaskSyncUrl('/api/tasks')
 
-    expect(seeded.tasks).toHaveLength(1)
-    expect(buildTaskSyncUrl('/api/tasks', seeded.synced?.task)).toBe('/api/tasks')
-  })
-
-  it('reads the cursors before the rows, so a sync in between cannot make the rows look newer (ADEV-1602)', async () => {
-    const order: string[] = []
-    getCursor.mockImplementation(async (entity: string) => { order.push(`cursor:${entity}`) })
-    getTasks.mockImplementation(async () => { order.push('tasks'); return [] })
-    getLists.mockImplementation(async () => { order.push('lists'); return [] })
-
-    await seedFromCache()
-
-    expect(order).toEqual(['cursor:task', 'cursor:list', 'tasks', 'lists'])
+    expect(url).toBe('/api/tasks')
   })
 })

@@ -90,14 +90,15 @@ describe('fetchSyncPayload (task 641a7615)', () => {
     expect(result.deletedTaskIds).toEqual(['d1', 'd2'])
   })
 
-  it("asks for a delta since the caller's own sync point, never the shared cursor (ADEV-1602)", async () => {
+  it("asks for a delta since the caller's own cursors, never the shared ones (ADEV-1602)", async () => {
     // One older than SYNC_CURSOR_MAX_AGE_MS, or without lastSync, means a full fetch (AWTD-993).
-    const point = { cursor: '2026-08-01T00:00:00Z', lastSync: Date.now() }
+    const at = { cursor: '2026-08-01T00:00:00Z', lastSync: Date.now() }
+    const cursors = { task: { entity: 'task' as const, ...at }, list: { entity: 'list' as const, ...at } }
     const fetchImpl = vi.fn(async (url: string) =>
       String(url).includes('/tasks') ? page('tasks', [], 0, 1000) : page('lists', [], 0, 1000)
     )
 
-    const result = await fetchSyncPayload({ since: { task: point, list: point }, fetchImpl: fetchImpl as never })
+    const result = await fetchSyncPayload({ cursors, fetchImpl: fetchImpl as never })
 
     expect(getCursor).not.toHaveBeenCalled()
 
@@ -112,16 +113,16 @@ describe('fetchSyncPayload (task 641a7615)', () => {
     const twoPages = vi.fn(async (url: string) => String(url).includes('/tasks')
       ? page('tasks', [task(++pages)], 2, 1, { serverTime: `2026-08-01T00:00:0${pages}Z` })
       : page('lists', [], 0, 1000, { serverTime: '2026-08-01T00:00:05Z' }))
-    const { synced } = await fetchSyncPayload({ fetchImpl: twoPages as never })
-    expect(synced.task?.cursor).toBe('2026-08-01T00:00:01Z')
-    expect(synced.list?.cursor).toBe('2026-08-01T00:00:05Z')
+    const { next } = await fetchSyncPayload({ fetchImpl: twoPages as never })
+    expect(next.task?.cursor).toBe('2026-08-01T00:00:01Z')
+    expect(next.list?.cursor).toBe('2026-08-01T00:00:05Z')
 
     const endless = vi.fn(async (url: string) => String(url).includes('/tasks')
       ? page('tasks', [task(1)], 1_000_000, 1, { serverTime: '2026-08-01T00:00:01Z' })
       : page('lists', [], 0, 1000))
     const cut = await fetchSyncPayload({ fetchImpl: endless as never })
     expect(cut.truncated).toBe(true)
-    expect(cut.synced.task).toBeUndefined()
+    expect(cut.next.task).toBeUndefined()
   })
 
   it('reports a full sync as not-a-delta', async () => {

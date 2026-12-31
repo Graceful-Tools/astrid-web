@@ -12,22 +12,10 @@
  * behaviour rather than breaking the page.
  */
 
-import { OfflineTaskOperations, OfflineListOperations, OfflineSyncCursorOperations, type SyncCursor } from '@/lib/offline-db'
+import { OfflineTaskOperations, OfflineListOperations, OfflineSyncCursorOperations } from '@/lib/offline-db'
+import type { SyncCursor } from '@/lib/offline-db/types'
 import { SYNC_CURSOR_MAX_AGE_MS } from '@/lib/sync-cursor-age'
 import type { Task, TaskList } from '@/types/task'
-
-/** How far a set of rows is synced: the time to ask for changes since, and when that was learned. */
-export type SyncPoint = Pick<SyncCursor, 'cursor' | 'lastSync'>
-
-/**
- * How far the rows on an open page are synced. The page keeps its own, because the cursor in
- * IndexedDB is the background sync's: that moves when the CACHE gets a change, and a page asking
- * from there never hears of it (ADEV-1602).
- */
-export interface SyncPoints {
-  task?: SyncPoint
-  list?: SyncPoint
-}
 
 export interface SeededData {
   tasks: Task[]
@@ -40,18 +28,24 @@ export interface SeededData {
    * (ADEV-1328).
    */
   tasksKnown?: boolean
-  /** How far the seeded rows are synced. */
-  synced?: SyncPoints
+  /** How far the rows above are synced. The next delta is asked from here (ADEV-1601). */
+  cursors?: SeededCursors
 }
+
+export type SeededCursors = Partial<Record<'task' | 'list', SyncCursor>>
 
 /**
  * Read tasks and lists straight out of IndexedDB so the first paint needs no
  * network. Never throws: private browsing, quota errors and blocked upgrades
  * all resolve to an empty result, which the caller treats as a cold start.
+ *
+ * The cursors are read BEFORE the rows. DataSyncManager fills this cache in the background and
+ * writes its cursor last, so a cursor read after the rows could be newer than them: the delta it
+ * asked for left out everything the rows lacked, and every list looked empty (ADEV-1601). Read
+ * first, a cursor is at worst older, and the delta repeats a few rows.
  */
 export async function seedFromCache(): Promise<SeededData> {
   try {
-    // Before the rows: a sync that lands in between leaves these too old, which only re-reads a change.
     const [task, list] = await Promise.all([
       OfflineSyncCursorOperations.getCursor('task').catch(() => undefined),
       OfflineSyncCursorOperations.getCursor('list').catch(() => undefined),
@@ -67,29 +61,48 @@ export async function seedFromCache(): Promise<SeededData> {
       lists: safeLists,
       hasData: safeTasks.length > 0 || safeLists.length > 0,
       tasksKnown: safeTasks.length > 0 || Boolean(task),
-      synced: { task, list },
+      cursors: { task, list },
     }
   } catch {
-    return { tasks: [], lists: [], hasData: false }
+    // Nothing was read, so nothing is synced: the next fetch must be a full one.
+    return { tasks: [], lists: [], hasData: false, cursors: {} }
   }
 }
 
 /**
- * Add `updatedSince` to a sync URL when the rows being refreshed have a sync point.
+ * Add `updatedSince` to a sync URL when a cursor is on file.
  *
- * Falls back to the full URL whenever there is none, or it is older than
- * SYNC_CURSOR_MAX_AGE_MS — fetching too much is a performance
+ * NOT yet used by loadData, deliberately: neither /api/tasks nor
+ * DataSyncManager reports deletions on the incremental path (deletedIds is
+ * always []), so merging a delta into rendered state would leave deleted tasks
+ * on screen until the next full sync. DataSyncManager uses this shape for its
+ * own IndexedDB refresh, where a stale row is harmless because the next full
+ * sync overwrites it. Wire this into loadData once the API reports deletions.
+ *
+ * Falls back to the full URL whenever the cursor is missing, unreadable, or
+ * older than SYNC_CURSOR_MAX_AGE_MS — fetching too much is a performance
  * problem, fetching too little is a correctness one. The age cap matters
  * because deletions arrive only as tombstones, which the nightly cron prunes
  * after DELETION_LOG_RETENTION_DAYS (AWTD-993): a delta from before that
  * window would leave deleted rows on screen for good. DataSyncManager has
  * always applied the same cap; this path did not.
+ *
+ * Pass the `cursors` that came with the rows on screen; a cursor read here may be newer than them.
  */
-export function buildTaskSyncUrl(baseUrl: string, since?: SyncPoint): string {
-  if (!since?.cursor) return baseUrl
-  if (typeof since.lastSync !== 'number' || Date.now() - since.lastSync > SYNC_CURSOR_MAX_AGE_MS) {
+export async function buildTaskSyncUrl(
+  baseUrl: string,
+  entity: 'task' | 'list' = 'task',
+  cursors?: SeededCursors,
+): Promise<string> {
+  try {
+    const cursor = cursors ? cursors[entity] : await OfflineSyncCursorOperations.getCursor(entity)
+    if (!cursor?.cursor) return baseUrl
+    if (typeof cursor.lastSync !== 'number' || Date.now() - cursor.lastSync > SYNC_CURSOR_MAX_AGE_MS) {
+      return baseUrl
+    }
+    const separator = baseUrl.includes('?') ? '&' : '?'
+    return `${baseUrl}${separator}updatedSince=${encodeURIComponent(cursor.cursor)}`
+  } catch {
     return baseUrl
   }
-  const separator = baseUrl.includes('?') ? '&' : '?'
-  return `${baseUrl}${separator}updatedSince=${encodeURIComponent(since.cursor)}`
 }

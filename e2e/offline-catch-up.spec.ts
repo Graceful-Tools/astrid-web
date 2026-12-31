@@ -63,8 +63,8 @@ test('an open list shows what was added and deleted while it was offline (ADEV-1
   await expect(row(kept.title)).toHaveCount(1)
   await expect(row(removed.title)).toHaveCount(1)
   await backgroundSyncHasRun(page)
-  // Code the page still wants when the network goes takes the whole app down, which is ADEV-1601's
-  // subject. It is fetched when idle, within 1.5 s (lazy-panels.tsx), so wait for a longer quiet.
+  // Going offline before the page's code has loaded is offline-round-trip's subject (ADEV-1601). The
+  // last of it is fetched when idle, within 1.5 s (lazy-panels.tsx), so wait for a longer quiet.
   await expect.poll(() => Date.now() - lastScript, { timeout: 30_000 }).toBeGreaterThan(2500)
   // A reload would clear this; it is how the test knows the page was never reloaded.
   await page.evaluate(() => { (window as unknown as { __noReload: boolean }).__noReload = true })
