@@ -8,6 +8,7 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { createCommentWithSideEffects } from '@/services/comment.service'
 import { checkAgentRateLimit, addRateLimitHeaders, AGENT_RATE_LIMITS } from '@/lib/agent-rate-limiter'
 import { withAgentAuth } from '@/lib/api-agent-auth-wrapper'
@@ -52,7 +53,7 @@ export const GET = withAgentAuth<RouteContext>(
 
     return addRateLimitHeaders(
       NextResponse.json({
-        comments: comments.map(c => ({
+        comments: (await hideProjectAddresses(auth.userId, comments)).map(c => ({
           id: c.id,
           content: c.content,
           authorName: c.author?.name || c.author?.email || null,

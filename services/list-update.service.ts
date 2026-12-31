@@ -231,6 +231,8 @@ export async function updateListWithSideEffects(args: {
   // project, so their own agents leave the list in the same transaction (ADEV-1374).
   const projectPeople = projectAfter === projectBefore ? [] : await collectProjectMemberUserIds([projectBefore])
   let detachedAgents = NO_DETACHED_AGENTS
+  // Moving in gives the project's people the list, so the next delta sends them its older tasks (ADEV-1599).
+  const joinsProject = projectAfter !== null && projectAfter !== projectBefore
 
   const list = await updateListWithImageOwnership({
     listId,
@@ -240,7 +242,7 @@ export async function updateListWithSideEffects(args: {
     update: async client => {
       const saved = await client.taskList.update({
         where: { id: listId },
-        data,
+        data: joinsProject ? { ...data, projectJoinedAt: new Date() } : data,
         include: V1_LIST_READ_INCLUDE,
       })
       detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [listId] })

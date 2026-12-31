@@ -10,6 +10,7 @@
 
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { batchCopyTask } from '@/lib/task-batch-copy'
 import { createLogger } from '@/lib/logger'
 
@@ -41,7 +42,7 @@ export const POST = withAuth(
       }
 
       return NextResponse.json({
-        task: result.task,
+        task: await hideProjectAddresses(auth.userId, result.task),
         meta: { apiVersion: 'v1' as const, authSource: auth.source },
       })
     } catch (error) {

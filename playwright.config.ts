@@ -25,6 +25,8 @@ export const AUTHENTICATED_UI_SPECS = [
   'list-sharing',
   'reminder-snooze',
   'offline-round-trip',
+  'offline-permission-rules',
+  'offline-catch-up',
   'scroll-close-task-detail',
   'mobile-header-stays-on-task-tap',
   'mobile-shell-never-scrolls',

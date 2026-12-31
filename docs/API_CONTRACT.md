@@ -1883,6 +1883,11 @@ User and app state:
 | name | string | no | |
 | image | string | no | Avatar URL |
 
+People inside other responses (`creator`, `assignee`, `author`, `defaultAssignee`, `user`) and live
+events carry `email`, with one exception: on a project's list, somebody who is not in the project gets
+no `email` for people without a seat of their own on that list. The key is left out. A person with no
+name then has `name: null`, and text that would have used the address says `Someone` (ADEV-1598).
+
 ### Comment Fields (V1)
 
 | Field | Type | Required | Notes |

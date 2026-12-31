@@ -20,6 +20,7 @@ import { trackEventFromRequest, AnalyticsEventType } from '@/lib/analytics-event
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameCommentAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { userCanAccessTask } from "@/services/task.service"
 import { TASK_ACCESS_PROJECT } from "@/services/task-access"
 import { canDeleteComment } from "@/lib/comment-permissions"
@@ -130,7 +131,7 @@ export const GET = withAuth<RouteContext>(
 
     return NextResponse.json(
       {
-        comment: commentData,
+        comment: await hideProjectAddresses(auth.userId, commentData),
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }
@@ -204,7 +205,7 @@ export const PUT = withAuth<RouteContext>(
     if (deprecationWarning) headers['X-Deprecation-Warning'] = deprecationWarning
 
     const responseBody = {
-      comment,
+      comment: await hideProjectAddresses(auth.userId, comment),
       meta: { apiVersion: 'v1', authSource: auth.source },
     } satisfies V1CommentMutationResponse
 

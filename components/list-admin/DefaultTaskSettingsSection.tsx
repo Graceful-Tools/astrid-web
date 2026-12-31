@@ -207,9 +207,9 @@ export function DefaultTaskSettingsSection({
           <>
             <Avatar className="w-5 h-5">
               <AvatarImage src={list.defaultAssignee.image || "/placeholder.svg"} />
-              <AvatarFallback className="text-xs">{list.defaultAssignee.name?.charAt(0) || list.defaultAssignee.email.charAt(0)}</AvatarFallback>
+              <AvatarFallback className="text-xs">{list.defaultAssignee.name?.charAt(0) || list.defaultAssignee.email?.charAt(0)}</AvatarFallback>
             </Avatar>
-            <span className="text-brand">{list.defaultAssignee.name || list.defaultAssignee.email}</span>
+            <span className="text-brand">{list.defaultAssignee.name || list.defaultAssignee.email || t("tasks.commentsSection.unknownUser")}</span>
           </>
         )
       } else {
@@ -221,7 +221,7 @@ export function DefaultTaskSettingsSection({
             <>
               <Avatar className="w-5 h-5">
                 <AvatarImage src={assignedUser.image || "/placeholder.svg"} />
-                <AvatarFallback className="text-xs">{assignedUser.name?.charAt(0) || assignedUser.email.charAt(0)}</AvatarFallback>
+                <AvatarFallback className="text-xs">{assignedUser.name?.charAt(0) || assignedUser.email?.charAt(0)}</AvatarFallback>
               </Avatar>
               <span className="text-brand">{assignedUser.name || assignedUser.email}</span>
             </>
@@ -315,7 +315,7 @@ export function DefaultTaskSettingsSection({
                       <Avatar className="w-4 h-4">
                         <AvatarImage src={member.image || "/placeholder.svg"} />
                         <AvatarFallback className="text-xs">
-                          {member.name?.charAt(0) || member.email.charAt(0)}
+                          {member.name?.charAt(0) || member.email?.charAt(0)}
                         </AvatarFallback>
                       </Avatar>
                       <span>{member.name || member.email}</span>

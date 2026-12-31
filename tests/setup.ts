@@ -461,19 +461,7 @@ vi.mock('@/lib/sse-manager', () => ({
       connectionAttempts: 0,
       subscriptionCount: 1,
       lastEventTime: Date.now()
-    })),
-    getDebugInfo: vi.fn(() => ({
-      connectionStatus: {
-        isConnected: true,
-        isConnecting: false,
-        connectionAttempts: 0,
-        subscriptionCount: 1,
-        lastEventTime: Date.now()
-      },
-      subscriptions: [],
-      subscriptionsByComponent: {}
-    })),
-    forceReconnect: vi.fn()
+    }))
   }
 }))
 

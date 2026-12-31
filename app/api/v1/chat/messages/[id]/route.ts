@@ -15,6 +15,7 @@ import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
 import { LIST_PROJECT_PEOPLE } from "@/lib/list-people"
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { canUserManageList } from "@/lib/list-permissions"
 
 const log = createLogger('v1.chat.messages.id')
@@ -72,11 +73,11 @@ export const GET = withAuth<RouteContext>(
 
     return NextResponse.json(
       {
-        message: {
+        message: await hideProjectAddresses(auth.userId, {
           ...message,
           createdAt: message.createdAt.toISOString(),
           updatedAt: message.updatedAt.toISOString(),
-        },
+        }),
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }

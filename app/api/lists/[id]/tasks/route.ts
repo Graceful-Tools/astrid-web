@@ -7,6 +7,7 @@ import { Prisma } from "@prisma/client"
 import { hasListAccess } from "@/lib/list-member-utils"
 import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('lists.[id].tasks')
 
@@ -33,7 +34,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ id
         owner: { select: safeUserSelect },
         listMembers: {
           include: {
-            user: true
+            user: { select: safeUserSelect }
           }
         },
         project: LIST_PROJECT_PEOPLE,
@@ -81,7 +82,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ id
             owner: { select: safeUserSelect },
             listMembers: {
               include: {
-                user: true
+                user: { select: safeUserSelect }
               }
             }
           }
@@ -107,7 +108,7 @@ export async function GET(request: NextRequest, context: RouteContextParams<{ id
       listName: list.name,
       completionFilter,
       taskCount: tasks.length,
-      tasks
+      tasks: await hideProjectAddresses(session.user.id, tasks)
     })
   } catch (error) {
     log.error({ err: error }, "Error fetching tasks for list:")

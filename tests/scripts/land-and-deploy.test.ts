@@ -762,9 +762,31 @@ describe('landBatch (ADEV-378)', () => {
     expect(landBatch([pr(1), pr(2), pr(3), pr(4), pr(5)], 4).map(p => p.number)).toEqual([1, 2, 3, 4])
   })
 
-  it('lands only one when any PR in the batch carries a migration', () => {
-    const batch = landBatch([pr(1), pr(2, ['prisma/migrations/20261128_x/migration.sql']), pr(3)], 4)
-    expect(batch.map(p => p.number)).toEqual([1])
+  const migration = ['prisma/migrations/20261128_x/migration.sql']
+  const numbers = (batch: Array<{ number: number }>) => batch.map(p => p.number)
+
+  it('ADEV-1605: takes the oldest PRs first, though GitHub lists the newest first', () => {
+    expect(numbers(landBatch([pr(5), pr(4), pr(3), pr(2), pr(1)], 4))).toEqual([1, 2, 3, 4])
+  })
+
+  it('ADEV-1605: a migration lands alone, when it is the oldest', () => {
+    expect(numbers(landBatch([pr(3), pr(2), pr(1, migration)], 4))).toEqual([1])
+  })
+
+  it('ADEV-1605: a migration behind an older PR does not cut the batch to one', () => {
+    expect(numbers(landBatch([pr(4), pr(3), pr(2, migration), pr(1)], 4))).toEqual([1, 3, 4])
+  })
+
+  it('ADEV-1605: newer PRs that keep arriving cannot hold a migration back', () => {
+    // 2026-12-31: #1740 carried a migration, and #1743 landed alone ahead of it and #1741.
+    let open = [pr(1743), pr(1741), pr(1740, migration), pr(1738)]
+    const landed: number[][] = []
+    for (const next of [1744, 1745, 1746]) {
+      const batch = landBatch(open, 4)
+      landed.push(numbers(batch))
+      open = [pr(next), ...open.filter(p => !batch.includes(p))]
+    }
+    expect(landed).toEqual([[1738, 1741, 1743], [1740], [1744, 1745]])
   })
 
   it('treats unread files as a possible migration', () => {

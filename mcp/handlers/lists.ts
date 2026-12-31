@@ -1,5 +1,6 @@
 import { getUserRoleInList } from "../../lib/list-permissions"
 import { mcpTokenLookup } from "../../lib/mcp-token"
+import { hideProjectAddresses } from "../../lib/project-addresses"
 /**
  * The SHARED client, not a new one.
  *
@@ -83,7 +84,7 @@ async function getSharedLists(args: any) {
   }]
 
   return {
-    content: [{ type: "text", text: JSON.stringify({ lists }) }],
+    content: [{ type: "text", text: JSON.stringify(await hideProjectAddresses(mcpToken.userId, { lists })) }],
   }
 }
 
@@ -95,7 +96,7 @@ async function getSharedLists(args: any) {
 async function getListTasks(args: any) {
   const { accessToken, listId, includeCompleted = false } = args
 
-  await validateAccessToken(accessToken, listId, "read")
+  const { userId } = await validateAccessToken(accessToken, listId, "read")
 
   const tasks = await prisma.task.findMany({
     where: {
@@ -123,9 +124,9 @@ async function getListTasks(args: any) {
   return {
     content: [{
       type: "text",
-      text: JSON.stringify({
+      text: JSON.stringify(await hideProjectAddresses(userId, {
         listId,
-        tasks: tasks.map((task: any) => ({
+        tasks:tasks.map((task: any) => ({
           id: task.id,
           title: task.title,
           description: task.description,
@@ -142,7 +143,7 @@ async function getListTasks(args: any) {
           commentCount: task._count.comments,
           recentComments: task.comments,
         })),
-      }),
+      })),
     }],
   }
 }

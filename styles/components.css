@@ -1973,6 +1973,12 @@ body.keyboard-open [data-task-detail-panel]:has(
   overflow: hidden;
 }
 
+/* The panel's own code draws its background. Until that has loaded the list showed through, so a
+   tap offline looked like it did nothing (ADEV-1601). */
+.task-panel-mobile:has(> [data-lazy-panel-loading]) {
+  background-color: rgb(var(--astrid-panel-bg));
+}
+
 /* Mobile-specific textarea styling to fix iOS blue screen issue */
 @media (max-width: 743px) {
   .task-panel-mobile textarea {

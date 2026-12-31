@@ -5,6 +5,7 @@ import { authConfig } from "@/lib/auth-config"
 import { prisma } from "@/lib/prisma"
 import { createLogger } from '@/lib/logger'
 import { listVisibilityWhere } from '@/lib/list-permissions'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('mcp.sync')
 
@@ -211,7 +212,7 @@ export async function POST(request: NextRequest) {
 
     log.info(`🔄 [Sync] User ${userId}: ${response.stats.listsCreated} lists, ${response.stats.tasksCreated} tasks created; ${response.stats.listsUpdated} lists, ${response.stats.tasksUpdated} tasks updated since ${syncDate.toISOString()}`)
 
-    return NextResponse.json(response)
+    return NextResponse.json(await hideProjectAddresses(userId, response))
 
   } catch (error) {
     log.error({ err: error }, "Error in sync endpoint:")

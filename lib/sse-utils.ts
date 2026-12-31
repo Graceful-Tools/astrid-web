@@ -1,6 +1,7 @@
 import { keepAliveUntilSettled } from '@/lib/background'
 import { createLogger } from '@/lib/logger'
 import { applyCommentActorRule } from '@/lib/comment-permissions'
+import { findAddresses, splitByAddresses } from '@/lib/project-addresses'
 import type { SseOutboundEvent } from '@/lib/sse-event-types'
 import { getRealtimeBus, type SubscribeOptions } from '@/lib/realtime/bus'
 
@@ -247,19 +248,25 @@ export async function broadcastToUsers(
 ) {
   // Send as unnamed event (like ping) so it's received by onmessage handler
   // Include type and timestamp in the data payload
-  const fullEvent = {
-    type: event.type,
-    timestamp: event.timestamp || new Date().toISOString(),
-    data: sanitizeForSSE(event.data),
-    // The client that made the change: its own stream skips the event.
-    // Which user's client made the change: that client's own stream skips it.
-    ...(originClientId && originUserId ? { originClientId, originUserId } : {}),
-  }
-
+  const data = sanitizeForSSE(event.data)
+  const timestamp = event.timestamp || new Date().toISOString()
   // Local connections are written synchronously inside publish; the shared
   // write is awaited so poll-based consumers on other instances see the event
   // once this resolves. Ephemeral events are never replayed.
-  const sending = getRealtimeBus().publish(userIds, fullEvent, { persist: !EPHEMERAL_EVENT_TYPES.has(event.type) })
+  const publish = (to: string[], payload: unknown) => getRealtimeBus().publish(to, {
+    type: event.type,
+    timestamp,
+    data: payload,
+    // The client that made the change: its own stream skips the event.
+    // Which user's client made the change: that client's own stream skips it.
+    ...(originClientId && originUserId ? { originClientId, originUserId } : {}),
+  }, { persist: !EPHEMERAL_EVENT_TYPES.has(event.type) })
+
+  // An event says no more about people than the read does: a guest on one list of a project is not
+  // sent its people's addresses (ADEV-1598). With no address in it there is nothing to look up.
+  const sending = findAddresses(data).length === 0
+    ? publish(userIds, data)
+    : splitByAddresses(userIds, data).then(groups => Promise.all(groups.map(({ viewerIds, value }) => publish(viewerIds, value))))
   // Many callers do not await this. Without it the send can freeze with the
   // function once the response is out, and arrive 20 s late or more (ADEV-1489).
   keepAliveUntilSettled(sending)

@@ -81,7 +81,7 @@ export function useChatMentions({
     const search = autocompleteSearch.toLowerCase()
     return users.filter(u =>
       (u.name?.toLowerCase().includes(search)) ||
-      (u.email.toLowerCase().includes(search))
+      (u.email?.toLowerCase().includes(search))
     )
   }, [mentionableUsers, currentUserId, autocompleteSearch, autocompleteType])
 

@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { row, rows } from '../fixtures/prisma-rows'
+import { taskUserSelect } from '@/lib/user-select'
 
 import { mockPrisma, mockGetServerSession } from '../setup'
 
@@ -338,21 +339,21 @@ describe('Tasks API', () => {
           },
         },
         include: {
-          assignee: true,
-          creator: true,
+          assignee: { select: taskUserSelect },
+          creator: { select: taskUserSelect },
           lists: {
             include: {
-              owner: true,
+              owner: { select: taskUserSelect },
               listMembers: {
                 include: {
-                  user: true
+                  user: { select: taskUserSelect }
                 }
               }
             }
           },
           comments: {
             include: {
-              author: true,
+              author: { select: taskUserSelect },
             },
           },
           attachments: true,
@@ -414,21 +415,21 @@ describe('Tasks API', () => {
           },
         },
         include: {
-          assignee: true,
-          creator: true,
+          assignee: { select: taskUserSelect },
+          creator: { select: taskUserSelect },
           lists: {
             include: {
-              owner: true,
+              owner: { select: taskUserSelect },
               listMembers: {
                 include: {
-                  user: true
+                  user: { select: taskUserSelect }
                 }
               }
             }
           },
           comments: {
             include: {
-              author: true,
+              author: { select: taskUserSelect },
             },
           },
           attachments: true,

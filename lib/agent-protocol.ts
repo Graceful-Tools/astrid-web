@@ -9,6 +9,7 @@ import { type NextRequest } from 'next/server'
 import { authenticateAPI, type AuthContext, UnauthorizedError, ForbiddenError } from '@/lib/api-auth-middleware'
 import { hasRequiredScopes } from '@/lib/oauth/oauth-scopes'
 import { prisma } from '@/lib/prisma'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { goalsOfFirstList, LIST_PROJECT_GOALS_SELECT, type GoalsAndGuardrails } from '@/lib/goals-guardrails'
 
 // ── Types ──────────────────────────────────────────────────────────────
@@ -306,10 +307,11 @@ export const agentTaskInclude = {
  *   event: task.assigned\ndata: { taskId, task: AgentTask }
  *
  * For task_assigned/task_created we fetch the full task from DB to include
- * listDescription and properly formatted AgentTask fields.
+ * listDescription and properly formatted AgentTask fields, as `viewerId` may see it.
  */
 export async function transformEventForAgent(
-  cachedEvent: any
+  cachedEvent: any,
+  viewerId: string,
 ): Promise<{ type: string; data: any } | null> {
   const internalType = cachedEvent.type
   const mappedType = mapEventType(internalType)
@@ -327,7 +329,7 @@ export async function transformEventForAgent(
     })
     if (!task) return null
 
-    return { type: mappedType, data: { taskId, task: enrichTaskForAgent(task) } }
+    return { type: mappedType, data: { taskId, task: enrichTaskForAgent(await hideProjectAddresses(viewerId, task)) } }
   }
 
   if (internalType === 'comment_created' || internalType === 'comment_added') {

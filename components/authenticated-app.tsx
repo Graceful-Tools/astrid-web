@@ -9,10 +9,11 @@ import { signInHrefForCurrentPage } from "@/lib/sign-in-href"
 import { applyIPadKeyboardViewport, trackIPadKeyboardInset } from "@/lib/ipad-keyboard-viewport"
 import { useListPermissionsState } from "@/hooks/useBrowserCoreRules"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 
 // Only shown in the rare "unavailable" state, so it costs no route first-load JavaScript (ADEV-304).
 const ListPermissionsUnavailableNotice = dynamic(
-  () => import("@/components/list-permissions-unavailable-notice").then((m) => m.ListPermissionsUnavailableNotice),
+  () => loadWhenOnline(() => import("@/components/list-permissions-unavailable-notice")).then((m) => m.ListPermissionsUnavailableNotice),
   { ssr: false },
 )
 

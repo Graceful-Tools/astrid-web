@@ -4,6 +4,7 @@ import { getUnifiedSession } from '@/lib/session-utils'
 import { prisma } from '@/lib/prisma'
 import type { RouteContextParams } from '@/types/next'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { createSafeErrorResponse } from '@/lib/logging/error-sanitizer'
 import { postCommentAs } from '@/services/post-comment-as'
 
@@ -112,23 +113,23 @@ export async function POST(
       },
       include: {
         assignee: {
-          select: { name: true, email: true }
+          select: { id: true, name: true, email: true }
         },
         creator: {
-          select: { name: true, email: true }
+          select: { id: true, name: true, email: true }
         },
         lists: {
           select: {
             id: true,
             name: true,
-            owner: { select: { name: true, email: true } }
+            owner: { select: { id: true, name: true, email: true } }
           }
         },
         comments: {
           orderBy: { createdAt: 'desc' },
           take: 3, // Include recent comments for context
           include: {
-            author: { select: { name: true, email: true } }
+            author: { select: { id: true, name: true, email: true } }
           }
         }
       }
@@ -151,7 +152,8 @@ export async function POST(
     }
 
     // Create task on astrid.cc with formatted description
-    const taskDescription = formatTaskDescriptionForClaude(task, shareReason, additionalNotes)
+    const shown = await hideProjectAddresses(session.user.id, task)
+    const taskDescription = formatTaskDescriptionForClaude(shown, shareReason, additionalNotes)
     const taskTitle = `🤖 ${task.title}`
 
     const createTaskResponse = await fetch(`https://${BRAND.domain}/api/v1/tasks`, {
@@ -311,11 +313,11 @@ function formatTaskDescriptionForClaude(
   }
 
   if (task.assignee) {
-    description += `- **Assigned to**: ${task.assignee.name || task.assignee.email}\\n`
+    description += `- **Assigned to**: ${task.assignee.name || task.assignee.email || 'Unknown'}\\n`
   }
 
-  if (task.creator && task.creator.email !== task.assignee?.email) {
-    description += `- **Created by**: ${task.creator.name || task.creator.email}\\n`
+  if (task.creator && task.creator.id !== task.assignee?.id) {
+    description += `- **Created by**: ${task.creator.name || task.creator.email || 'Unknown'}\\n`
   }
 
   // Add recent comments for context

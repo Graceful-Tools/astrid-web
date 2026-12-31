@@ -24,7 +24,7 @@ import { resolveAgentAuthorId } from './lib/agent-author'
 import { readOwnAgents } from './lib/own-agents'
 import { movedOnlyByMainMerge } from './lib/main-merge-range'
 import { cloudHandoffEligible, personApprovedMerge, type CloudHandoffComment, type CloudHandoffTask } from './lib/cloud-handoff'
-import { isAwaitingDeploy } from './lib/doing-release'
+import { isAwaitingDeploy, isAwaitingMerge, type ReleaseComment } from './lib/doing-release'
 import { failedLogArgs } from './lib/ci-logs'
 import { landablePullRequests, newestHandoffAt, taskIdsInBranch, type PrCheck, type PullRequestSummary } from './lib/land-and-deploy'
 import {
@@ -33,11 +33,13 @@ import {
   failureDetail,
   landableSince,
   landingChatMessage,
+  openLandingTask,
   overduePrs,
   planLanding,
   replayRuns,
   type FailureDetail,
   type LandablePr,
+  type OpenLandingTask,
   type RunJob,
   type WorkflowRun,
 } from './lib/landing-watch'
@@ -202,12 +204,16 @@ async function main() {
   const client = scriptClient({ clientId, clientSecret })
   const token = await client.accessToken()
 
-  const readOpen = async (): Promise<{ id: string; description?: string | null } | null> => {
+  const readOpen = async (): Promise<OpenLandingTask | null> => {
     const { tasks, meta } = await client.getBoardTasks({ listId, limit: OPEN_TASK_LIMIT })
-    const listed = tasks.find(task => !task.completed && task.title === LANDING_TASK_TITLE)
+    const listed = openLandingTask(tasks)
     // A partial read that shows no open task could hide one, and filing then would repeat the alert.
     if (!listed && (meta?.total ?? 0) > OPEN_TASK_LIMIT) throw new Error(`the board has ${meta?.total} open tasks, more than the ${OPEN_TASK_LIMIT} read`)
-    return listed ? await client.getTask(listed.id) as { id: string; description?: string | null } : null
+    if (!listed) return null
+    const [task, comments] = await Promise.all([client.getTask(listed.id), client.getComments(listed.id)])
+    // In any lane: a merge card moves a handed-off task to its owner in Ready.
+    const handedOff = isAwaitingDeploy(comments as ReleaseComment[]) || isAwaitingMerge(comments as ReleaseComment[])
+    return { id: task.id, description: task.description, handedOff }
   }
 
   const now = new Date()

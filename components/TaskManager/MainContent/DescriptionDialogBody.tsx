@@ -3,6 +3,7 @@
 import { useTranslations } from "@/lib/i18n/client"
 import React from "react"
 import dynamic from "next/dynamic"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import { unwrapList } from '@/lib/v1-response'
 import { apiPut } from '@/lib/api'
 import { Button } from "@/components/ui/button"
@@ -21,7 +22,7 @@ import type { TaskList } from "@/types/task"
  * the first open renders at once.
  */
 export const loadDescriptionMarkdown = () => import("./DescriptionMarkdown")
-const DescriptionMarkdown = dynamic(loadDescriptionMarkdown)
+const DescriptionMarkdown = dynamic(() => loadWhenOnline(loadDescriptionMarkdown), { loading: () => null })
 
 export interface DescriptionDialogBodyProps {
   open: boolean

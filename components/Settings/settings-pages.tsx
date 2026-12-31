@@ -2,20 +2,21 @@
 
 import React, { Suspense, lazy } from "react"
 import { LoadingScreen } from "@/components/loading-screen"
+import { loadWhenOnline } from "@/lib/load-when-online"
 
-const AccountSettings = lazy(() => import("./AccountSettings"))
-const AppearanceSettings = lazy(() => import("./AppearanceSettings"))
-const RemindersSettings = lazy(() => import("./RemindersSettings"))
-const AgentsAndConnectionsSettings = lazy(() => import("./AgentsAndConnectionsSettings"))
-const ContactsSettings = lazy(() => import("./ContactsSettings"))
-const ProjectsSettings = lazy(() => import("./ProjectsSettings"))
-const DebugSettings =lazy(() => import("./DebugSettings"))
-const TasksSettings = lazy(() => import("./TasksSettings"))
-const ApiTestingSettings = lazy(() => import("./ApiTestingSettings"))
-const GithubSetupSettings = lazy(() => import("./GithubSetupSettings"))
-const HelpPage = lazy(() => import("./HelpPage"))
-const PrivacyPage = lazy(() => import("./PrivacyPage"))
-const TermsPage = lazy(() => import("./TermsPage"))
+const AccountSettings = lazy(() => loadWhenOnline(() => import("./AccountSettings")))
+const AppearanceSettings = lazy(() => loadWhenOnline(() => import("./AppearanceSettings")))
+const RemindersSettings = lazy(() => loadWhenOnline(() => import("./RemindersSettings")))
+const AgentsAndConnectionsSettings = lazy(() => loadWhenOnline(() => import("./AgentsAndConnectionsSettings")))
+const ContactsSettings = lazy(() => loadWhenOnline(() => import("./ContactsSettings")))
+const ProjectsSettings = lazy(() => loadWhenOnline(() => import("./ProjectsSettings")))
+const DebugSettings = lazy(() => loadWhenOnline(() => import("./DebugSettings")))
+const TasksSettings = lazy(() => loadWhenOnline(() => import("./TasksSettings")))
+const ApiTestingSettings = lazy(() => loadWhenOnline(() => import("./ApiTestingSettings")))
+const GithubSetupSettings = lazy(() => loadWhenOnline(() => import("./GithubSetupSettings")))
+const HelpPage = lazy(() => loadWhenOnline(() => import("./HelpPage")))
+const PrivacyPage = lazy(() => loadWhenOnline(() => import("./PrivacyPage")))
+const TermsPage = lazy(() => loadWhenOnline(() => import("./TermsPage")))
 
 export const SETTINGS_PAGE_TITLES: Record<string, string> = {
   'account': 'Account & Access',

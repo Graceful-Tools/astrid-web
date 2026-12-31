@@ -13,6 +13,7 @@ import { prisma } from '@/lib/prisma'
 import { toggleFavorite, hydrateSingleListFavorite } from '@/lib/favorites'
 import { onListWhere } from '@/lib/list-people'
 import { hydrateSingleListViewPreferences } from '@/lib/list-view-preferences'
+import { safeUserSelect } from '@/lib/user-select'
 
 /** `defaultAssigneeId` may hold this sentinel instead of a user id. */
 const UNASSIGNED = 'unassigned'
@@ -42,8 +43,8 @@ export async function setListFavorite(args: {
   const updatedList = await prisma.taskList.findUnique({
     where: { id: listId },
     include: {
-      owner: true,
-      listMembers: { include: { user: true } },
+      owner: { select: safeUserSelect },
+      listMembers: { include: { user: { select: safeUserSelect } } },
     },
   })
 
@@ -56,6 +57,7 @@ export async function setListFavorite(args: {
   if (updatedList.defaultAssigneeId && updatedList.defaultAssigneeId !== UNASSIGNED) {
     defaultAssignee = await prisma.user.findUnique({
       where: { id: updatedList.defaultAssigneeId },
+      select: safeUserSelect,
     })
   }
 
