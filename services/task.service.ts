@@ -38,13 +38,13 @@ import { prisma } from '@/lib/prisma'
 // be a third answer to one question (AWTD-891, ratcheted by
 // tests/rules/assignee-rule-reaches-both-write-paths.test.ts).
 import { PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
-import { getListMemberIds } from '@/lib/list-member-utils'
 import { authorizeAssigneeWrite, authorizeNewTaskAssignee, settleNewTaskAssignee } from '@/services/assignee-authorization'
 import { audienceForTask, recordDeletion } from '@/lib/deletion-log'
 import { cancelActiveCodingWorkflow } from '@/lib/tasks/cancel-active-coding-workflow'
 import { cancelCodingWorkflowForUpdate } from './coding-workflow-on-update'
 import { syncManualSortMemberships } from '@/lib/tasks/sync-manual-sort-memberships'
 import { broadcastTaskDeleted } from '@/services/task-delete-broadcast'
+import { resolveUpdateAudience } from '@/services/task-update-audience'
 import { broadcastTaskUpdated } from '@/services/task-update-broadcast'
 import { RedisCache, isRedisAvailable } from '@/lib/redis'
 import { mintTaskIdentifierBestEffort } from '@/services/task-identifier-mint'
@@ -1179,27 +1179,7 @@ async function runUpdateSideEffects(args: {
   // Everyone whose view of this task just changed, computed once and used for
   // both the broadcast and the cache invalidation — those had drifted into
   // answering the same question two different ways.
-  const audience = new Set<string>()
-  // The audience minus a former assignee who is no longer on any of the task's
-  // lists: only these are sent the full task (AWTD-1040). The former assignee
-  // still hears that it changed, in the lean form it always received.
-  const viewers = new Set<string>()
-  try {
-    if (task.assigneeId) viewers.add(task.assigneeId)
-    if (task.creatorId) viewers.add(task.creatorId)
-    for (const list of task.lists ?? []) {
-      for (const memberId of getListMemberIds(list as never) ?? []) {
-        viewers.add(memberId)
-      }
-    }
-    viewers.forEach(id => audience.add(id))
-    if (existingTask.assigneeId) audience.add(existingTask.assigneeId)
-  } catch (err) {
-    // Guarded like everything else past the write. An update that is already
-    // committed must not be reported as a failure because working out who to
-    // tell about it went wrong.
-    log.error({ err }, 'Failed to resolve the audience for a task update')
-  }
+  const { audience, viewers, gone } = await resolveUpdateAudience(existingTask, task)
 
   // Cached task lists go stale the moment the row changes. Invalidated BEFORE
   // the broadcast, so a client that refetches on the nudge cannot be served the
@@ -1207,7 +1187,7 @@ async function runUpdateSideEffects(args: {
   try {
     if (await isRedisAvailable()) {
       await Promise.all(
-        Array.from(audience).map(userId => RedisCache.invalidate.userTasks(userId))
+        [...audience, ...gone].map(userId => RedisCache.invalidate.userTasks(userId))
       )
     }
   } catch (err) {
@@ -1216,7 +1196,7 @@ async function runUpdateSideEffects(args: {
 
   await broadcastTaskUpdated({
     task, existingTask, assigneeWritten: Object.hasOwn(intent, 'assigneeId'), justCompleted,
-    audience, viewers, actorId, actorName, actorType, legacySsePayload, originClientId,
+    audience, viewers, gone, actorId, actorName, actorType, legacySsePayload, originClientId,
   })
 
   const countsAsCompletion = rolledForward || (requestedCompleted === true && !existingTask.completed)
