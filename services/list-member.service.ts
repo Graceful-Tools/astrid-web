@@ -34,6 +34,7 @@ import type { SseEventType } from '@/lib/sse-event-types'
 import { recordDeletion } from '@/lib/deletion-log'
 import { getListMemberIds } from '@/lib/list-member-utils'
 import { assertNotOwnSeatViaProject } from '@/lib/list-own-seat'
+import { getUserRoleInList } from '@/lib/list-permissions'
 import { MemberViaProjectError, projectRoleOnList } from '@/lib/list-via-project'
 import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
@@ -218,7 +219,9 @@ export async function changeListMemberRole(args: {
 }): Promise<boolean> {
   const { list, member, role, actor } = args
 
-  const projectRole = await projectRoleOnList(list.id, member.id)
+  // The list's owner may be in its project too, and owns the list all the same: no seat for them.
+  const ownsList = getUserRoleInList({ id: member.id }, list as never) === 'owner'
+  const projectRole = ownsList ? null : await projectRoleOnList(list.id, member.id)
   if (projectRole === 'member' && role === 'member') {
     await removeListMember({ list, member, actor })
     return true

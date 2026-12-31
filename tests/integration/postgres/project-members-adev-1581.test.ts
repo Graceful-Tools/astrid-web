@@ -4,6 +4,7 @@
  * flags, the mail transport and the live stream's last step are replaced.
  */
 import type { PrismaClient } from '@prisma/client'
+import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildUserCreate } from '@/tests/fixtures/prisma'
 import { cleanupPrefix,connectAppPrisma, runPrefix } from './support/db'
@@ -341,6 +342,22 @@ describe('C. the roster', () => {
     expect(answer.status).toBe(200)
     expect(JSON.stringify(answer.body)).not.toContain(people.PM.email)
     expect(await seat(world.L1, 'PM')).toBeNull()
+  })
+
+  it.each(['admin', 'member'])('R4 the list\'s owner, also in the project, is not given a seat by the older routes (%s)', async role => {
+    await prisma.projectMember.create({ data: { projectId: world.projectId, userId: id('LO'), role: 'member' } })
+    const { PATCH } = await import('@/app/api/lists/[id]/members/route')
+    const { updateListMember } = await import('@/app/api/mcp/operations/handlers/member-operations')
+    as('LA')
+    const answer = await PATCH(
+      new NextRequest(`http://localhost/api/lists/${world.L1}/members`, {
+        method: 'PATCH', body: JSON.stringify({ memberId: id('LO'), role }), headers: { 'content-type': 'application/json' },
+      }),
+      { params: Promise.resolve({ id: world.L1 }) },
+    )
+    expect(answer.status).toBe(404)
+    await expect(updateListMember('', world.L1, id('LO'), role, id('LA'))).rejects.toThrow('Member not found')
+    expect(await seat(world.L1, 'LO')).toBeNull()
   })
 
   it('R8 a guest never reads pending project invitations', async () => {

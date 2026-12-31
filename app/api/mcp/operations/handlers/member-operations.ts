@@ -254,12 +254,14 @@ export async function updateListMember(accessToken: string, listId: string, memb
     }
   }
 
-  await changeListMemberRole({
+  const updated = await changeListMemberRole({
     list,
     member: { id: memberId },
     role,
     actor: { id: mcpToken.userId, name: mcpToken.user?.name, email: mcpToken.user?.email },
   })
+  // The list's owner, in its project too, has no seat to change.
+  if (!updated) throw new Error('Member not found')
 
   return { success: true, message: `Member role updated to ${role}` }
 }
