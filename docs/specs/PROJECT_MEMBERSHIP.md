@@ -121,6 +121,7 @@ not the project's (`lib/contact-exclusions.ts`, ADEV-1596).
 **A task on two lists** tells each reader only about the lists they could open themselves, whether or not
 either list is in a project (ADEV-1623). The other list's name, id, instructions and people are left out
 of everything R9 names, and a comment Astrid wrote about it says "another list".
+Search by list name finds only tasks on lists they can open, so it cannot confirm the other's name.
 `lib/hidden-task-lists.ts` holds the rule, and `hideProjectAddresses` applies it. Two things follow:
 
 - **An edit keeps the lists its author cannot see.** They were not shown them, so sending back `listIds`

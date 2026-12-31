@@ -29,6 +29,20 @@ type Row = Record<string, unknown>
 /** What Astrid writes when a task changes lists (lib/task-state-change-tracker.ts). A name can hold quotes. */
 const LIST_IN_COMMENT = /\b(added this to|removed this from) list "(.*?)"(?=, |$)/gi
 
+/**
+ * Comments that are not Astrid's note of a list change. Search leaves those notes out for everybody:
+ * finding a task by the words of one would confirm the name it hides, and the list may be long gone
+ * from the task, so the lists it is on now cannot say who may know.
+ */
+export const NOT_A_LIST_CHANGE_COMMENT = {
+  NOT: {
+    authorId: null,
+    OR: ['added this to list "', 'removed this from list "'].map(said => ({
+      content: { contains: said, mode: 'insensitive' as const },
+    })),
+  },
+}
+
 function isRow(value: unknown): value is Row {
   if (typeof value !== 'object' || value === null) return false
   const prototype = Object.getPrototypeOf(value)

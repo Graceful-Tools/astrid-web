@@ -241,6 +241,30 @@ describe('ADEV-1623: live events and comments say no more than the read does', (
   })
 })
 
+describe('ADEV-1623: search does not confirm the name of a list they cannot open', () => {
+  const found = async (person: Person, query: string): Promise<string[]> => {
+    const url = `/x?limit=50&q=${encodeURIComponent(query)}`
+    const { tasks } = JSON.parse(await call(person, (await import('@/app/api/v1/search/route')).GET, { url }))
+    return tasks.map((task: { id: string }) => task.id)
+  }
+
+  it('by list name', async () => {
+    expect(await found('guest', `list:"${SEEN}"`)).toContain(taskId)
+    expect(await found('projectMember', `list:"${SECRET}"`)).toContain(taskId)
+    expect(await found('guest', `list:"${SECRET}"`)).toEqual([])
+  })
+
+  it("by the words of Astrid's comment about it", async () => {
+    // Lists in no project: in one, the address rule already leaves these comments out (ADEV-1600).
+    const task = await newTask([P1])
+    await put('owner', task, { listIds: [P1, P2] })
+    expect(await found('guest', `${SECRET} outside`)).toEqual([])
+    // Its other comments are still found.
+    await prisma.comment.create({ data: { taskId: task, authorId: id.owner, content: `${prefix} findable` } })
+    expect(await found('guest', `${prefix} findable`)).toEqual([task])
+  })
+})
+
 describe('ADEV-1623: what Astrid sends somewhere else names no more either', () => {
   it("somebody's profile, for a task on a public list and a private one", async () => {
     await newTask([open, L2], { isPrivate: false })

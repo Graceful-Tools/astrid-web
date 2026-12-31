@@ -34,6 +34,7 @@ import { prisma } from '@/lib/prisma'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
+import { NOT_A_LIST_CHANGE_COMMENT } from '@/lib/hidden-task-lists'
 import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
 import { assigneeAddressWhere, everyAddressShowsWhere, hideProjectAddresses } from '@/lib/project-addresses'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
@@ -129,6 +130,7 @@ export const GET = withAuth(
                   // Astrid's own comments name a person who has no name by their address, so they
                   // match only for a reader who is shown it (ADEV-1600).
                   OR: [{ authorId: { not: null } }, { task: everyAddressShowsWhere(auth.userId) }],
+                  ...NOT_A_LIST_CHANGE_COMMENT,
                 },
               },
             },
@@ -145,12 +147,13 @@ export const GET = withAuth(
       )
     }
 
+    // Only lists the caller can open: a hit would confirm the name of one they are not told of (ADEV-1623).
     for (const name of parsed.listNames) {
-      filters.push({ lists: { some: { name: { equals: name, mode: 'insensitive' }, listType: { not: 'label' } } } })
+      filters.push({ lists: { some: { AND: [visibleListWhere, { name: { equals: name, mode: 'insensitive' }, listType: { not: 'label' } }] } } })
     }
 
     for (const name of parsed.labelNames) {
-      filters.push({ lists: { some: { name: { equals: name, mode: 'insensitive' }, listType: 'label' } } })
+      filters.push({ lists: { some: { AND: [visibleListWhere, { name: { equals: name, mode: 'insensitive' }, listType: 'label' }] } } })
     }
 
     if (parsed.priorities.length > 0) {
