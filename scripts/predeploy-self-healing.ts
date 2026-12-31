@@ -497,7 +497,8 @@ export function getChecks(): Omit<CheckResult, 'passed' | 'output' | 'duration'>
       // after it. Ratchet on gzipped first-load JS per route (AWTD-1593).
       name: 'Initial JS Budget',
       command: 'npm run check:bundle',
-      timeoutMs: DEFAULT_CHECK_TIMEOUT_MS,
+      // Over the ceiling it installs and builds main to compare with (ADEV-1594).
+      timeoutMs: BUILD_CHECK_TIMEOUT_MS,
       autoFixable: false,
     },
   ]

@@ -567,6 +567,15 @@ So the gate is a **ratchet**: `CEILING_KIB` in `scripts/lib/route-bundle-budget.
 the heaviest route rounded up, plus 1 KiB for env-value noise between machines (360 KiB
 since 2026-11-27; 362 KiB from 2026-11-13; 389 KiB after AWTD-1604; 405 KiB before it).
 
+**The ceiling holds `main`; a change is held to its own growth (ADEV-1594, 2026-12-31).** Each
+time `main` filled the ceiling, the next PR to add a few bytes went red for growth it did not
+cause. When a pull request, a `ship-batch/` branch or a local branch is over the ceiling,
+`check:bundle` now builds the `main` commit it sits on, on the same machine, and fails only for
+over-ceiling routes the change grew by more than `ALLOWANCE_KIB` (0.5 KiB). Under the ceiling
+nothing extra is built. If `main` cannot be built, the ceiling decides. A push to `main` over the
+ceiling is still red. That is the signal to take something out of the first load, never to raise
+`CEILING_KIB`.
+
 **Tailwind 4 and the browser logger (2026-11-27, ADEV-334).** tailwind-merge 3, which the
 Tailwind 4 migration needs, is ~2.2 KiB heavier than 2 (its default config covers v4's class
 groups) and took four routes past 362 KiB. `lib/logger.ts` is imported by client components,
