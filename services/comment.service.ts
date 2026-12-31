@@ -34,7 +34,7 @@ import { createLogger } from '@/lib/logger'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { applyCommentActorRule, commentAudience } from '@/lib/comment-permissions'
 import { stopWorkingOnComment } from '@/lib/agent-comment-working'
-import { getListMemberIds } from '@/lib/list-member-utils'
+import type { ListWithPeople } from '@/lib/list-people'
 import { createCommentIdempotently, associateFileWithComment } from '@/lib/comments/create-comment'
 import { dispatchPostCommentSideEffects } from '@/lib/comments/post-comment-side-effects'
 import { agentEmail, isOpenClawAgentEmail } from '@/lib/brand/agent-emails'
@@ -79,11 +79,10 @@ export interface CommentTaskContext {
     isAIAgent: boolean
     aiAgentType?: string | null
   } | null
-  lists: Array<{
+  /** With the people on each list, project included: they are the audience (ADEV-1580). */
+  lists: Array<ListWithPeople & {
     id: string
     name?: string | null
-    ownerId?: string | null
-    listMembers?: Array<{ userId: string }> | null
     githubRepositoryId?: string | null
     aiAgentConfiguredBy?: string | null
   }>
@@ -266,13 +265,7 @@ export function broadcastCommentCreated(
   additionalAudience?: string[],
 ): void {
   try {
-    const userIds = new Set<string>(additionalAudience ?? [])
-
-    for (const list of task.lists) {
-      for (const id of getListMemberIds(list as never)) userIds.add(id)
-    }
-    if (task.assigneeId) userIds.add(task.assigneeId)
-    if (task.creatorId) userIds.add(task.creatorId)
+    const userIds = new Set<string>([...(additionalAudience ?? []), ...commentAudience(task)])
 
     applyCommentActorRule(userIds, {
       id: authorId,

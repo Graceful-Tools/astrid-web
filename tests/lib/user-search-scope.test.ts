@@ -45,7 +45,7 @@ describe('resolveSearchListIds (task e0613ae5)', () => {
     expect(result).toEqual(['mine'])
   })
 
-  it('scopes the visibility query to the caller — owner OR member', async () => {
+  it('scopes the visibility query to the caller — owner, member, or in its project (ADEV-1580)', async () => {
     mockPrisma.taskList.findMany.mockResolvedValue([] as never)
 
     await resolveSearchListIds({ userId: USER, listIds: ['l1'] })
@@ -57,6 +57,8 @@ describe('resolveSearchListIds (task e0613ae5)', () => {
     expect(where.OR).toEqual([
       { ownerId: USER },
       { listMembers: { some: { userId: USER } } },
+      { project: { ownerId: USER } },
+      { project: { members: { some: { userId: USER } } } },
     ])
   })
 

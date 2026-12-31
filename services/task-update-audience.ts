@@ -11,7 +11,8 @@
  */
 
 import { taskReadAccessWhere } from '@/lib/api-auth-middleware'
-import { getListMemberIds } from '@/lib/list-member-utils'
+import { LIST_PEOPLE_SELECT, listPeopleIds } from '@/lib/list-people'
+import { readPeopleOnAnyList, type LoadedList } from '@/lib/list-people-read'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
@@ -22,7 +23,7 @@ interface AudienceTask {
   id: string
   assigneeId?: string | null
   creatorId?: string | null
-  lists?: Array<{ id: string }> | null
+  lists?: LoadedList[] | null
 }
 
 export interface UpdateAudience {
@@ -42,9 +43,7 @@ export async function resolveUpdateAudience(existingTask: AudienceTask, task: Au
   try {
     if (task.assigneeId) viewers.add(task.assigneeId)
     if (task.creatorId) viewers.add(task.creatorId)
-    for (const list of task.lists ?? []) {
-      for (const memberId of getListMemberIds(list as never)) viewers.add(memberId)
-    }
+    for (const memberId of await readPeopleOnAnyList(task.lists ?? [], existingTask.lists ?? [])) viewers.add(memberId)
     viewers.forEach(id => audience.add(id))
     if (existingTask.assigneeId) audience.add(existingTask.assigneeId)
     for (const id of await peopleWhoLostSight(existingTask, task, viewers)) {
@@ -68,15 +67,15 @@ async function peopleWhoLostSight(existingTask: AudienceTask, task: AudienceTask
   // Read here rather than from the rows passed in, which each caller loads with its own select.
   const lists = await prisma.taskList.findMany({
     where: { id: { in: [...left, ...now] } },
-    select: { id: true, ownerId: true, privacy: true, projectId: true, listMembers: { select: { userId: true, role: true } } },
+    select: { id: true, privacy: true, projectId: true, ...LIST_PEOPLE_SELECT },
   })
   const current = lists.filter(list => now.has(list.id))
-  const stillOn = new Set(current.flatMap(getListMemberIds))
-  const candidates = [...new Set(lists.filter(list => !now.has(list.id)).flatMap(getListMemberIds))]
+  const stillOn = new Set(current.flatMap(listPeopleIds))
+  const candidates = [...new Set(lists.filter(list => !now.has(list.id)).flatMap(listPeopleIds))]
     .filter(id => !viewers.has(id) && !stillOn.has(id))
 
-  // With no seat on its lists, only a project or a public list can still show it to them. Both are
-  // the read rule's to decide, so it is asked for each person.
+  // For somebody not on its lists, only a project or a public list can still show it to them. Both
+  // are the read rule's to decide, so it is asked for each person.
   if (!current.some(list => list.projectId || list.privacy === 'PUBLIC')) return candidates
   const canStillRead = await Promise.all(candidates.map(async userId => prisma.task.findFirst({
     where: { id: task.id, ...taskReadAccessWhere(userId, await getVisiblePublicWhere(userId)) },

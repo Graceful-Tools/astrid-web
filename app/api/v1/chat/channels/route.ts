@@ -13,7 +13,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
 import { getOrCreateChatChannel } from '@/lib/chat-channel'
 import { parseVirtualChatKey } from '@/lib/chat-channel-eligibility'
-import { getUserRoleInList } from "@/lib/list-permissions"
+import { LIST_PROJECT_PEOPLE, listPeopleIds } from '@/lib/list-people'
 
 export const POST = withAuth(
   { scopes: ['chat:write'], tag: 'v1.chat.channels' },
@@ -32,19 +32,18 @@ export const POST = withAuth(
     if (listId) {
       const list = await prisma.taskList.findUnique({
         where: { id: listId },
-        include: { listMembers: true },
+        include: { listMembers: true, project: LIST_PROJECT_PEOPLE },
       })
 
       if (!list) {
         return NextResponse.json({ error: 'List not found' }, { status: 404 })
       }
 
-      const isOwner = getUserRoleInList({ id: auth.userId }, list as never) === 'owner'
-      const isMember = list.listMembers?.some(m => m.userId === auth.userId)
+      const isOnList = listPeopleIds(list).includes(auth.userId)
       const publicType = String((list as { publicListType?: string | null }).publicListType || '').toLowerCase()
       const isPublicCollaborative = list.privacy === 'PUBLIC' && publicType === 'collaborative'
 
-      if (!isOwner && !isMember && !isPublicCollaborative) {
+      if (!isOnList && !isPublicCollaborative) {
         return NextResponse.json({ error: 'Forbidden', code: 'LIST_ACCESS' }, { status: 403 })
       }
 

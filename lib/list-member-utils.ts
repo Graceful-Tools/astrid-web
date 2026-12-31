@@ -8,6 +8,7 @@
 import type { TaskList, User, ListMember } from "@/types/task"
 import type { ListWithMembers } from "@/lib/task-query-utils"
 import { createLogger } from '@/lib/logger'
+import { listPeopleIds, type ListWithPeople } from "@/lib/list-people"
 import { canUserManageList, hasExplicitListRole, getUserRoleInList } from "@/lib/list-permissions"
 
 const log = createLogger('list-member-utils')
@@ -150,12 +151,11 @@ export function isListOwner(list: ListLike, userId: string): boolean {
  * Most fanout queries load `ownerId` and `listMembers` but not `owner`, and the
  * owner of a list they created has no member row — so they were left out of
  * list_deleted broadcasts, comment notifications and cache invalidation.
+ *
+ * The project's owner and members are on the list too (ADEV-1580), so `project` must be loaded.
  */
-export function getListMemberIds(list: ListLike): string[] {
-  const ids = new Set<string>()
-  if (list.ownerId) ids.add(list.ownerId)
-  for (const member of getAllListMembers(list)) ids.add(member.id)
-  return [...ids]
+export function getListMemberIds(list: ListWithPeople): string[] {
+  return listPeopleIds(list)
 }
 
 /**

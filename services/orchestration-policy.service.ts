@@ -30,7 +30,7 @@ import {
   hasExplicitListRole,
   PROJECT_ACCESS_INCLUDE,
 } from '@/lib/list-permissions'
-import { getListMemberIds } from '@/lib/list-member-utils'
+import { listPeopleIds, projectPeopleIds } from '@/lib/list-people'
 import { enqueueTradeoffReevaluation } from '@/services/tradeoff-evaluation.service'
 import {
   effectiveOrchestrationPolicy,
@@ -182,7 +182,7 @@ export async function setListOrchestrationPolicy(
   }
   const policy = submitted(body)
   if (!policy.ok) return policy
-  const unknown = strangers(policy.value, getListMemberIds(list as never))
+  const unknown = strangers(policy.value, listPeopleIds(list))
   if (unknown.length) {
     return { ok: false, status: 400, error: `Questions can only go to people on this list; not on it: ${unknown.join(', ')}` }
   }
@@ -370,12 +370,7 @@ function projectView(project: LoadedProject, userId: string): ProjectOrchestrati
 
 /** Everyone who can see some board in the project: its owner, its members, and its lists' people. */
 function projectPeople(project: LoadedProject): Set<string> {
-  const people = new Set<string>([project.ownerId, ...project.members.map(member => member.userId)])
-  for (const list of project.lists) {
-    people.add(list.ownerId)
-    for (const member of list.listMembers) people.add(member.userId)
-  }
-  return people
+  return new Set([...projectPeopleIds(project), ...project.lists.flatMap(list => listPeopleIds({ ...list, project: null }))])
 }
 
 export async function getProjectOrchestrationPolicy(projectId: string, userId: string): Promise<PolicyResult<ProjectOrchestrationPolicyView>> {

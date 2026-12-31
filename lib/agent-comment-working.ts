@@ -15,6 +15,7 @@ import { isClaimOriginComment } from '@/lib/agent-claim-origin'
 import { mentionedUserIds } from '@/lib/chat-mentions'
 import { commentAudience } from '@/lib/comment-permissions'
 import { REDO_CLAIM_MARKER } from '@/lib/fixall-claim'
+import { LIST_PEOPLE_SELECT } from '@/lib/list-people'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { DOING_STATUS_ROLE } from '@/lib/task-status'
@@ -54,7 +55,7 @@ export function personAwaitsAgent(comments: readonly ThreadComment[], agentId: s
 const AUDIENCE_SELECT = {
   creatorId: true,
   assigneeId: true,
-  lists: { select: { ownerId: true, listMembers: { select: { userId: true } } } },
+  lists: { select: LIST_PEOPLE_SELECT },
 } as const
 
 const recipientsOf = (task: Parameters<typeof commentAudience>[0], agentId: string) =>

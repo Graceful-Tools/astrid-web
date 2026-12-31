@@ -1180,6 +1180,10 @@ also carries `listMemberCount` and a `meta` envelope.
 }
 ```
 
+With `listIds` or `taskId`, the people found are everyone on those lists, a project's owner and members
+included (ADEV-1580). For somebody who is on a list of the project but not in the project, those people
+come with an empty `email` and match `q` by name only.
+
 A personal agent also carries `agent` (ADEV-1378); a person or a shared agent never does:
 
 ```json

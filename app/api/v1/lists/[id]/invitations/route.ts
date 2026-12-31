@@ -14,6 +14,7 @@ import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { isListAdminOrOwner } from '@/lib/list-member-utils'
+import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
 import { withAuth } from '@/lib/api-auth-wrapper'
 
 type RouteContext = { params: Promise<{ id: string }> }
@@ -33,6 +34,7 @@ export const GET = withAuth<RouteContext>(
     const list = await prisma.taskList.findUnique({
       where: { id },
       include: {
+        project: LIST_PROJECT_PEOPLE,
         owner: {
           select: { id: true }
         },
@@ -148,6 +150,7 @@ export const PUT = withAuth<RouteContext>(
     const list = await prisma.taskList.findUnique({
       where: { id },
       include: {
+        project: LIST_PROJECT_PEOPLE,
         owner: {
           select: { id: true }
         },
@@ -226,6 +229,7 @@ export const DELETE = withAuth<RouteContext>(
     const list = await prisma.taskList.findUnique({
       where: { id },
       include: {
+        project: LIST_PROJECT_PEOPLE,
         owner: {
           select: { id: true }
         },

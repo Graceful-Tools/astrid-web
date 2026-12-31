@@ -125,6 +125,9 @@ const baseList = {
   _count: { tasks: 5 },
 }
 
+/** Somebody else's list, where `member-1` has an ordinary seat. */
+const memberList = { ...baseList, ownerId: 'someone-else', listMembers: [{ userId: 'member-1', role: 'member' }] }
+
 describe('GET /api/v1/lists/:id', () => {
   beforeEach(() => {
     vi.clearAllMocks()
@@ -220,26 +223,27 @@ describe('PUT /api/v1/lists/:id', () => {
 
   it('non-admin member cannot attach a list to a project', async () => {
     mockAuth.mockResolvedValue(memberAuth as any)
-    ;(mockPrisma.taskList.findFirst as any).mockResolvedValue({ ...baseList, ownerId: 'someone-else' })
-    ;(mockPrisma.listMember.findFirst as any).mockResolvedValue(null) // not admin
+    ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(memberList)
 
-    await PUT(makeReq('PUT', { projectId: 'project-9' }), { params } as any)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data.projectId).toBeUndefined()
+    const res = await PUT(makeReq('PUT', { projectId: 'project-9' }), { params } as any)
+    expect(res.status).toBe(404)
+    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
   })
 
   it('non-admin member cannot update content fields, but their own sort goes through', async () => {
     mockAuth.mockResolvedValue(memberAuth as any)
-    ;(mockPrisma.taskList.findFirst as any).mockResolvedValue({ ...baseList, ownerId: 'someone-else' })
-    ;(mockPrisma.listMember.findFirst as any).mockResolvedValue(null) // not admin
+    ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(memberList)
 
-    const res = await PUT(
-      makeReq('PUT', { name: 'sneaky', sortBy: 'priority' }),
-      { params } as any
-    )
+    // The role used to be part of the query, so this read found nothing. It is now
+    // decided from the row (ADEV-1580); the answer is the same 404.
+    const sneaky = await PUT(makeReq('PUT', { name: 'sneaky', sortBy: 'priority' }), { params } as any)
+    expect(sneaky.status).toBe(404)
+    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
+    expect(mockPrisma.userListViewPreference.upsert).not.toHaveBeenCalled()
+
+    const res = await PUT(makeReq('PUT', { sortBy: 'priority' }), { params } as any)
     expect(res.status).toBe(200)
     const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data.name).toBeUndefined()
 
     // `sortBy` lands on this member's OWN row, not the shared list — same shape
     // as isFavorite below. A member may still change their own view of a list
@@ -349,11 +353,10 @@ describe('showSubtasks on /api/v1/lists/:id', () => {
 
   it('a non-admin member cannot change showSubtasks', async () => {
     mockAuth.mockResolvedValue(memberAuth as any)
-    ;(mockPrisma.taskList.findFirst as any).mockResolvedValue({ ...baseList, ownerId: 'someone-else' })
-    ;(mockPrisma.taskList.update as any).mockResolvedValue(baseList)
-    await PUT(makeReq('PUT', { showSubtasks: false }), { params } as any)
-    const updateCall = (mockPrisma.taskList.update as any).mock.calls[0][0]
-    expect(updateCall.data.showSubtasks).toBeUndefined()
+    ;(mockPrisma.taskList.findFirst as any).mockResolvedValue(memberList)
+    const res = await PUT(makeReq('PUT', { showSubtasks: false }), { params } as any)
+    expect(res.status).toBe(404)
+    expect(mockPrisma.taskList.update).not.toHaveBeenCalled()
   })
 })
 

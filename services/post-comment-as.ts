@@ -12,6 +12,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { LIST_PEOPLE_SELECT } from '@/lib/list-people'
 import { createCommentWithSideEffects, type CreatedComment } from '@/services/comment.service'
 
 /** What createCommentWithSideEffects reads off the task: audience and agent wake-up. */
@@ -25,10 +26,9 @@ const COMMENT_TASK_CONTEXT = {
     select: {
       id: true,
       name: true,
-      ownerId: true,
+      ...LIST_PEOPLE_SELECT,
       githubRepositoryId: true,
       aiAgentConfiguredBy: true,
-      listMembers: { select: { userId: true } },
     },
   },
 } as const

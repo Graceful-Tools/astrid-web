@@ -64,13 +64,28 @@ async function prepare(userId: string, format: ImportFormat, content: string): P
           name: true,
           owner: { select: { id: true, email: true, name: true } },
           listMembers: { select: { user: { select: { id: true, email: true, name: true } } } },
+          // On the list through its project, so they can be assigned too (ADEV-1580).
+          project: {
+            select: {
+              owner: { select: { id: true, email: true, name: true } },
+              members: { select: { user: { select: { id: true, email: true, name: true } } } },
+            },
+          },
         },
       })
     : []
   const existingLists: Prepared['existingLists'] = new Map()
   for (const list of owned) {
     if (!wanted.includes(key(list.name)) || existingLists.has(key(list.name))) continue
-    const people = [list.owner, ...list.listMembers.map(m => m.user)].filter(Boolean)
+    const inProject = list.project ? [list.project.owner, ...list.project.members.map(m => m.user)] : []
+    // Somebody outside the project knows its people by name only. Matching an address would tell
+    // them whether a guessed one is right (docs/specs/PROJECT_MEMBERSHIP.md, rule R9).
+    const mayMatchEmail = inProject.some(person => person.id === userId)
+    const people = [
+      list.owner,
+      ...list.listMembers.map(m => m.user),
+      ...inProject.map(person => (mayMatchEmail ? person : { ...person, email: null })),
+    ].filter(Boolean)
     existingLists.set(key(list.name), { id: list.id, name: list.name, people })
   }
 

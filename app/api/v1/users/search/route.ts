@@ -15,7 +15,7 @@
 import { agentMailboxFromEmail } from '@/lib/brand/agent-emails'
 import { pickerAgents } from '@/lib/custom-agents/agent-picker'
 import { listMyCustomAgentUsers } from '@/lib/custom-agents/list-my-agents'
-import { resolveSearchListIds } from '@/lib/user-search-scope'
+import { findProjectPeople, resolveSearchListIds } from '@/lib/user-search-scope'
 import {
   agentEligibility,
   getAssignableAgentEmails,
@@ -108,6 +108,10 @@ export const GET = withAuth(
           select: { id: true, name: true, email: true, image: true },
           take: MAX_PEOPLE,
         })
+        // Then the people who are on the list through its project, in what room is left.
+        const found = new Set(listMembers.map(member => member.id))
+        const throughProject = await findProjectPeople({ userId: auth.userId, listIds: relevantListIds, query, limit: MAX_PEOPLE * 2 })
+        listMembers = [...listMembers, ...throughProject.filter(person => !found.has(person.id))].slice(0, MAX_PEOPLE)
       }
 
       // The caller's agent settings, read once and handed to every question below (ADEV-1476).

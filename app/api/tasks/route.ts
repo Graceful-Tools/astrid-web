@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server"
+import { onListWhere } from "@/lib/list-people"
 import { prisma } from "@/lib/prisma"
 import { Prisma } from "@prisma/client"
 import type { CreateTaskData } from "@/types/api"
@@ -46,13 +47,8 @@ export async function GET(request: NextRequest) {
         { creatorId: session.user.id },
         {
           lists: {
-            some: {
-              OR: [
-                { ownerId: session.user.id },
-                { listMembers: { some: { userId: session.user.id } } },
-                // Public lists are not "mine" (AWTD-1451); read them by listId.
-              ],
-            },
+            // Public lists are not "mine" (AWTD-1451); read them by listId.
+            some: onListWhere(session.user.id),
           },
         },
       ],

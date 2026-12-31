@@ -22,6 +22,7 @@ import { audienceForList, recordDeletion } from '@/lib/deletion-log'
 import { deleteListWithImageRelease, updateListWithImageOwnership } from '@/lib/images/update-list-image'
 import { canConvertListFlavor } from '@/lib/list-flavors'
 import { hasListAccess } from '@/lib/list-member-utils'
+import { LIST_PEOPLE_SELECT, type ListWithPeople, type ProjectWithPeople } from '@/lib/list-people'
 import { broadcastListEvent, V1_LIST_READ_INCLUDE } from '@/lib/lists/v1-list-shape'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
@@ -49,6 +50,8 @@ export interface ListBeforeUpdate {
   projectId?: string | null
   imageUrl?: string | null
   listMembers: Array<{ userId: string; role: string }>
+  /** Loaded with LIST_PROJECT_PEOPLE: its people are on the list too (ADEV-1580). */
+  project: ProjectWithPeople | null
 }
 
 export interface ListActor {
@@ -268,7 +271,7 @@ export async function updateListWithSideEffects(args: {
  */
 async function afterListUpdated(args: {
   before: ListBeforeUpdate
-  list: Record<string, unknown> & { privacy?: string | null }
+  list: Record<string, unknown> & ListWithPeople & { privacy?: string | null }
   sharedFieldsChanged: boolean
   actor: ListActor
 }): Promise<void> {
@@ -287,7 +290,10 @@ async function afterListUpdated(args: {
 
   if (!sharedFieldsChanged) return
 
-  const recipients = audienceForList(before).filter(id => id !== actor.id)
+  // Its own people as before, and those of the project it is in now: after a move out, the old
+  // project's people can no longer read the list, so they are not sent it.
+  const people = new Set([...audienceForList({ ...before, project: null }), ...audienceForList(list)])
+  const recipients = [...people].filter(id => id !== actor.id)
   if (recipients.length === 0) return
 
   // Per-user favorite state is the caller's; each viewer gets their own in
@@ -322,16 +328,14 @@ export async function deleteListWithSideEffects(args: { listId: string; actor: L
   // because bookkeeping must never be the reason a delete fails.
   let before: { name: string; privacy: string } | null = null
   let audience: string[] = []
-  let projectMembers: string[] = []
   try {
     const list = await prisma.taskList.findUnique({
       where: { id: listId },
-      select: { name: true, privacy: true, ownerId: true, projectId: true, listMembers: { select: { userId: true } } },
+      select: { name: true, privacy: true, ...LIST_PEOPLE_SELECT },
     })
     if (list) {
       before = list
       audience = audienceForList(list)
-      projectMembers = await collectProjectMemberUserIds([list.projectId])
     }
   } catch (err) {
     log.error({ err, listId }, 'Failed to read who could see a list before deleting it')
@@ -343,7 +347,7 @@ export async function deleteListWithSideEffects(args: { listId: string; actor: L
   )
 
   await recordDeletion('list', listId, audience)
-  await invalidateListAudience([...audience, ...projectMembers], [])
+  await invalidateListAudience(audience, [])
   // Unread means unknown: clear the public pages rather than leave a deleted list on them.
   await invalidatePublicListsCache(before ? before.privacy : 'PUBLIC', null)
 

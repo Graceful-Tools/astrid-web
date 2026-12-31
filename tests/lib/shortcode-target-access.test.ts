@@ -77,6 +77,8 @@ describe('checkShortcodeTargetAccess (task e0613ae5)', () => {
     expect(where.OR).toEqual([
       { ownerId: USER },
       { listMembers: { some: { userId: USER } } },
+      { project: { ownerId: USER } },
+      { project: { members: { some: { userId: USER } } } },
     ])
   })
 
@@ -120,6 +122,8 @@ describe('checkShortcodeTargetAccess (task e0613ae5)', () => {
     expect(where.OR).toEqual([
       { ownerId: USER },
       { listMembers: { some: { userId: USER } } },
+      { project: { ownerId: USER } },
+      { project: { members: { some: { userId: USER } } } },
     ])
   })
 })

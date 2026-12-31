@@ -11,6 +11,7 @@ import { BRAND } from '@/lib/brand/config'
 import { prisma } from '@/lib/prisma'
 import { getAIServiceCredential, getPreferredAIService } from '@/lib/api-key-cache'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
+import { LIST_PEOPLE_SELECT, taskPeopleIds } from '@/lib/list-people'
 import { createLogger } from '@/lib/logger'
 import { postCommentAs } from '@/services/post-comment-as'
 import { startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
@@ -431,16 +432,10 @@ export async function processAstridComment(params: ProcessCommentParams): Promis
     // Get task stakeholders for typing indicator
     const task = await prisma.task.findUnique({
       where: { id: taskId },
-      select: { creatorId: true, assigneeId: true, lists: { select: { ownerId: true, listMembers: { select: { userId: true } } } } },
+      select: { creatorId: true, assigneeId: true, lists: { select: LIST_PEOPLE_SELECT } },
     })
-    if (task) {
-      const recipientIds = new Set<string>()
-      if (task.creatorId) recipientIds.add(task.creatorId)
-      if (task.assigneeId) recipientIds.add(task.assigneeId)
-      task.lists?.forEach(l => { recipientIds.add(l.ownerId); l.listMembers?.forEach(m => recipientIds.add(m.userId)) })
-      recipientIds.delete(astridUser.id)
-      recipients = [...recipientIds]
-    }
+    const astridId = astridUser.id
+    if (task) recipients = taskPeopleIds(task).filter(id => id !== astridId)
 
     const taskScope = { scope: 'task' as const, scopeId: taskId }
     startTyping({ recipients, agentId: astridUser.id, agentName: `${BRAND.appName}`, scope: taskScope })

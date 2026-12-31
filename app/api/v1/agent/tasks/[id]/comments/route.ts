@@ -7,6 +7,7 @@
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
 import { hideProjectAddresses } from '@/lib/project-addresses'
 import { createCommentWithSideEffects } from '@/services/comment.service'
 import { checkAgentRateLimit, addRateLimitHeaders, AGENT_RATE_LIMITS } from '@/lib/agent-rate-limiter'
@@ -88,6 +89,7 @@ export const POST = withAgentAuth<RouteContext>(
             listMembers: {
               include: { user: { select: { id: true } } },
             },
+            project: LIST_PROJECT_PEOPLE,
           },
         },
       },

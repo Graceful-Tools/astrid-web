@@ -200,6 +200,8 @@ function list(id, scalars, relations) {
       owner: ownerUser,
       listMembers: [member(id, ownerUser, 'admin'), member(id, memberUser, 'member')],
       listInvites: [],
+      // The project's people (ADEV-1580): read to decide who is on the list, never sent.
+      project: null,
       _count: record({ tasks: 0 }),
       ...relations,
     },

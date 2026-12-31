@@ -23,7 +23,9 @@ vi.mock("@/lib/prisma", () => ({
   prisma: {
     user: {
       findUnique: vi.fn()
-    }
+    },
+    // The lists they are on through a project (ADEV-1580): none here.
+    taskList: { findMany: vi.fn(async () => []) }
   }
 }))
 

@@ -14,7 +14,7 @@ import {
   changeListMemberRole,
   removeListMember as removeListMemberService,
 } from "@/services/list-member.service"
-import { getListMemberIds } from "@/lib/list-member-utils"
+import { LIST_PROJECT_PEOPLE, projectPeopleIds } from "@/lib/list-people"
 import { RedisCache } from "@/lib/redis"
 import {
   invalidateMemberCaches,
@@ -45,11 +45,12 @@ async function isListAdmin(listId: string, userId: string): Promise<boolean> {
     // (task e2803305). The two-query shape is kept deliberately: the admin
     // lookup below is a separate query, and this route's tests assert on that
     // call sequence — collapsing it is a change for its own commit.
+    // With the project: its owner and admins manage every list in it (ADEV-1580).
     const list = await prisma.taskList.findUnique({
       where: { id: listId },
-      select: { ownerId: true }
+      select: { ownerId: true, project: LIST_PROJECT_PEOPLE }
     })
-    if (list && getUserRoleInList({ id: userId }, list as never) === 'owner') {
+    if (list && canUserManageList({ id: userId }, list as never)) {
       return true
     }
 
@@ -88,7 +89,8 @@ export async function GET(
         id: true,
         name: true,
         ownerId: true,
-        privacy: true
+        privacy: true,
+        project: LIST_PROJECT_PEOPLE
       }
     })
 
@@ -106,7 +108,9 @@ export async function GET(
 
     const isAdmin = await isListAdmin(listId, session.user.id)
 
-    if (!isMember && !isAdmin) {
+    const isInProject = projectPeopleIds(list.project).includes(session.user.id)
+
+    if (!isMember && !isAdmin && !isInProject) {
       // For public lists, return empty members with viewer role instead of 403
       // This allows non-members to view public lists without seeing member details
       if (list.privacy === 'PUBLIC') {

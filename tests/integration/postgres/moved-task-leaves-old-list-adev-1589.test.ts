@@ -14,7 +14,7 @@ vi.mock('@/lib/sse-utils', async importOriginal => ({
   broadcastToUsers: vi.fn(async (to: string[], event: SentEvent) => { sent.push({ to: [...to], event }) }),
 }))
 
-const PEOPLE = ['owner', 'projectMember', 'oldGuest', 'bothGuest', 'newGuest', 'stranger'] as const
+const PEOPLE = ['owner', 'projectMember', 'seatless', 'oldGuest', 'bothGuest', 'newGuest', 'stranger'] as const
 type Person = (typeof PEOPLE)[number]
 
 const prefix = runPrefix('movedtask')
@@ -25,6 +25,7 @@ let id: Record<Person, string>
 let L1: string
 let L2: string
 let publicList: string
+let outside: string
 
 const eventsFor = (person: Person) => sent.filter(({ to }) => to.includes(id[person])).map(({ event }) => event)
 const typesFor = (person: Person) => eventsFor(person).map(event => event.type)
@@ -50,7 +51,7 @@ beforeAll(async () => {
     [person, (await prisma.user.create({ data: buildUserCreate({ email: `${prefix}-${person}@example.test`, name: `${prefix} ${person}` }) })).id] as const))
   id = Object.fromEntries(made) as Record<Person, string>
   const project = { connect: { id: (await prisma.project.create({
-    data: { name: `${prefix}-project`, color: '#3b82f6', ownerId: id.owner, members: { create: { userId: id.projectMember, role: 'member' } } },
+    data: { name: `${prefix}-project`, color: '#3b82f6', ownerId: id.owner, members: { create: [{ userId: id.projectMember, role: 'member' }, { userId: id.seatless, role: 'member' }] } },
   })).id } }
   const list = async (name: string, guests: Person[], extra: object = {}) => (await prisma.taskList.create({
     data: {
@@ -61,6 +62,7 @@ beforeAll(async () => {
   L1 = await list(`${prefix} source`, ['oldGuest', 'bothGuest', 'projectMember'])
   L2 = await list(SECRET_LIST, ['bothGuest', 'newGuest'])
   publicList = await list(`${prefix} public`, [], { privacy: 'PUBLIC' })
+  outside = await list(`${prefix} outside`, ['newGuest'], { project: undefined })
 }, 60_000)
 
 beforeEach(() => { sent.length = 0 })
@@ -92,6 +94,18 @@ describe('a task that moves to another list (ADEV-1589)', () => {
   it('does not call it gone for a project member with a seat only on the old list, who can still open it', async () => {
     await update(await newTask([L1]), { listIds: [L2] })
     expect(typesFor('projectMember')).not.toContain('task_deleted')
+  })
+
+  // ADEV-1580: the project puts them on both lists, with no seat on either.
+  it('sends a project member without a seat the ordinary update when it moves inside the project', async () => {
+    await update(await newTask([L1]), { listIds: [L2] })
+    expect(typesFor('seatless')).toEqual(['task_updated'])
+  })
+
+  it('tells a project member without a seat only that it is gone when it leaves the project (ADEV-1580)', async () => {
+    const taskId = await newTask([L1])
+    await update(taskId, { listIds: [outside], title: SECRET_TITLE })
+    expect(eventsFor('seatless').map(({ type, data }) => ({ type, data }))).toEqual([{ type: 'task_deleted', data: { taskId } }])
   })
 
   it('tells nobody it is gone while it stays on the old list too', async () => {

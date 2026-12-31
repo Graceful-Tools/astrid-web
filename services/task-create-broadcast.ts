@@ -9,7 +9,7 @@
  */
 
 import { broadcastToUsers } from '@/lib/sse-utils'
-import { getListMemberIds } from '@/lib/list-member-utils'
+import { readPeopleOnAnyList } from '@/lib/list-people-read'
 import { enrichTaskForAgent } from '@/lib/agent-protocol'
 import { loadV1TaskForEvent } from '@/lib/tasks/v1-task-shape'
 import { createLogger } from '@/lib/logger'
@@ -39,10 +39,7 @@ export async function broadcastTaskCreated(args: {
   // Not the assignee: they get task_assigned below. An AI-agent creator hears
   // nothing of its own write (services/task-event-audience.ts).
   const actorHears = await actorHearsOwnChange(actorId)
-  const memberIds = new Set<string>()
-  for (const list of anyTask.lists ?? []) {
-    getListMemberIds(list as never).forEach(id => memberIds.add(id))
-  }
+  const memberIds = new Set(await readPeopleOnAnyList(anyTask.lists ?? []))
   const audience = new Set(memberIds)
   if (actorHears) audience.add(actorId)
   else audience.delete(actorId)

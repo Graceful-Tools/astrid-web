@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server"
 import { withAuth } from "@/lib/api-auth-wrapper"
+import { onListWhere } from "@/lib/list-people"
 import { prisma } from "@/lib/prisma"
 import { createLogger } from '@/lib/logger'
 import { validateSecureUpload, ATTACH_TARGETS } from '@/lib/upload-validation'
@@ -120,14 +121,7 @@ export const POST = withAuth(
               { creatorId: userId },
               { assigneeId: userId },
               {
-                lists: {
-                  some: {
-                    OR: [
-                      { ownerId: userId },
-                      { listMembers: { some: { userId } } }
-                    ]
-                  }
-                }
+                lists: { some: onListWhere(userId) }
               }
             ]
           }
@@ -145,10 +139,7 @@ export const POST = withAuth(
         const list = await prisma.taskList.findFirst({
           where: {
             id: context.listId,
-            OR: [
-              { ownerId: userId },
-              { listMembers: { some: { userId } } }
-            ]
+            ...onListWhere(userId)
           }
         })
 
@@ -172,14 +163,7 @@ export const POST = withAuth(
                     { creatorId: userId },
                     { assigneeId: userId },
                     {
-                      lists: {
-                        some: {
-                          OR: [
-                            { ownerId: userId },
-                            { listMembers: { some: { userId } } }
-                          ]
-                        }
-                      }
+                      lists: { some: onListWhere(userId) }
                     }
                   ]
                 }
