@@ -1792,7 +1792,8 @@ Tasks:
 - `task_created` - New task created
 - `task_updated` - Task modified
 - `task_completed` - Task modified, and the change completed it (sent instead of `task_updated`)
-- `task_deleted` - Task removed
+- `task_deleted` - Task `data.taskId` is gone for the recipient: deleted, or moved off every list they can see. After a
+  move the event carries only `taskId`
 - `task_assigned` - Task assigned to the recipient
 
 Comments:
