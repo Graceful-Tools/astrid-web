@@ -373,12 +373,18 @@ export function carriesMigration(pr: PullRequestSummary): boolean {
  *
  * One deploy takes 13 to 17 minutes, so landing one PR per run made three parallel workers queue
  * behind each other. Land up to `max` and deploy once. A migration applies before the new code is
- * live, so a batch holding one lands only that batch's first PR: the migration is never bundled
- * with unrelated changes and its failure has one suspect.
+ * live, so it lands alone: never bundled with unrelated changes, and its failure has one suspect.
+ *
+ * Oldest first (ADEV-1605). `gh pr list` answers newest first, and in that order a waiting
+ * migration cut every batch to its newest PR while never getting a turn itself. Now it lands when
+ * it is the oldest, and until then the PRs around it go together without it.
  */
 export function landBatch(land: PullRequestSummary[], max: number): PullRequestSummary[] {
-  const batch = land.slice(0, Math.max(0, max))
-  return batch.some(carriesMigration) ? batch.slice(0, 1) : batch
+  const oldestFirst = [...land].sort((a, b) => a.number - b.number)
+  const batch = oldestFirst[0] && carriesMigration(oldestFirst[0])
+    ? oldestFirst.slice(0, 1)
+    : oldestFirst.filter(pr => !carriesMigration(pr))
+  return batch.slice(0, Math.max(0, max))
 }
 
 /**
