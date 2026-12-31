@@ -2778,7 +2778,7 @@
     "invalidCode": "Dieser Code ist ungültig oder abgelaufen. Prüfe ihn oder starte in der App neu.",
     "tooManyAttempts": "Zu viele Versuche. Warte 15 Minuten und versuche es dann erneut.",
     "offTitle": "Anmeldung mit Code ist ausgeschaltet",
-    "offBody": "Sie ist für dieses Konto ausgeschaltet, daher kann hier nichts genehmigt werden. Schalte sie unter „Agenten & Verbindungen“ ein und kehre dann zu dieser Seite zurück.",
+    "offBody": "Für dieses Konto ist die Anmeldung mit Code ausgeschaltet, daher kann hier nichts genehmigt werden. Schalte sie unter „Agenten & Verbindungen“ ein und kehre dann zu dieser Seite zurück.",
     "offLink": "Agenten & Verbindungen öffnen",
     "approvedTitle": "Genehmigt",
     "approvedBody": "Kehre zu {client} zurück. Die Anmeldung ist in wenigen Sekunden abgeschlossen.",
