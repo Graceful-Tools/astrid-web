@@ -19,6 +19,7 @@ import { canAccessChatChannel, getChatChannelRecipients, isMessageInChannel } fr
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 
 import {
   fetchChatMessagePage,
@@ -64,7 +65,7 @@ export const GET = withAuth<RouteContext>(
 
     return NextResponse.json(
       {
-        ...page,
+        ...(await hideProjectAddresses(auth.userId, page, { channelId })),
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { headers }
@@ -127,11 +128,11 @@ export const POST = withAuth<RouteContext>(
       if (existing) {
         log.info({ messageId: existing.id }, 'Idempotency hit (clientRequestId): returning existing chat message')
         return NextResponse.json({
-          message: {
+          message: await hideProjectAddresses(auth.userId, {
             ...existing,
             createdAt: existing.createdAt.toISOString(),
             updatedAt: existing.updatedAt.toISOString(),
-          },
+          }),
         })
       }
     }
@@ -263,7 +264,7 @@ export const POST = withAuth<RouteContext>(
 
     return NextResponse.json(
       {
-        message: serializedMessage,
+        message: await hideProjectAddresses(auth.userId, serializedMessage),
         meta: { apiVersion: 'v1', authSource: auth.source },
       },
       { status: 201, headers }

@@ -13,6 +13,7 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { copyTaskForUser } from '@/lib/task-copy-flow'
 import { createLogger } from '@/lib/logger'
 
@@ -49,7 +50,7 @@ export const POST = withAuth<RouteContext>(
 
       return NextResponse.json({
         success: true as const,
-        task: result.task,
+        task: await hideProjectAddresses(auth.userId, result.task),
         message: 'Task copied successfully',
         meta: { apiVersion: 'v1' as const, authSource: auth.source },
       })

@@ -12,6 +12,7 @@ import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { escapeCsvValue } from '@/lib/csv'
 
 const log = createLogger('v1.users.me.export')
@@ -23,7 +24,7 @@ export const GET = withAuth(
       const { searchParams } = new URL(req.url)
       const format = searchParams.get('format') || 'json'
 
-      const userData = await prisma.user.findUnique({
+      const userData = await hideProjectAddresses(auth.userId, await prisma.user.findUnique({
         where: { id: auth.userId },
         include: {
           createdTasks: {
@@ -86,7 +87,7 @@ export const GET = withAuth(
             },
           },
         },
-      })
+      }))
       if (!userData) {
         return new NextResponse('User not found', { status: 404 })
       }

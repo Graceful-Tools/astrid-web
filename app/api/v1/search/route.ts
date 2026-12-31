@@ -35,6 +35,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { listTasksByIdWhere, listVisibilityWhere } from '@/lib/list-permissions'
+import { hideProjectAddresses } from '@/lib/project-addresses'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { canonicalizeIdentifier } from '@/lib/task-identifier'
 import { partialIdentifierWhere } from '@/lib/task-identifier-core'
@@ -227,7 +228,7 @@ export const GET = withAuth(
       ])
 
       const hasMore = pageRows.length > limit
-      const tasks = await nameTaskAgents(hasMore ? pageRows.slice(0, limit) : pageRows)
+      const tasks = await hideProjectAddresses(auth.userId, await nameTaskAgents(hasMore ? pageRows.slice(0, limit) : pageRows))
       const nextCursor = hasMore ? String(offset + limit) : null
 
       /*

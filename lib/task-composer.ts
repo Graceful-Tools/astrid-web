@@ -46,7 +46,8 @@ export function composerMembers(lists: TaskList[], listId: string | undefined): 
   const byId = new Map<string, User>()
   for (const list of listId ? lists.filter(candidate => candidate.id === listId) : lists) {
     for (const member of getAllListMembers(list)) {
-      if (!member.email || byId.has(member.id)) continue
+      // A project's person may come without their address (ADEV-1598), but with their name.
+      if (!(member.email || member.name) || byId.has(member.id)) continue
       byId.set(member.id, { id: member.id, name: member.name, email: member.email, image: member.image } as User)
     }
   }

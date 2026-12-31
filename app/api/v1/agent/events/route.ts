@@ -102,7 +102,7 @@ export async function GET(request: NextRequest) {
             const parsed = JSON.parse(match[1])
             const fp = agentEventFingerprint(parsed)
             if (dedup.isDuplicate(fp)) return // already delivered
-            transformEventForAgent(parsed).then(transformed => {
+            transformEventForAgent(parsed, userId).then(transformed => {
               if (transformed) {
                 try {
                   const eventId = `${transformed.type}:${transformed.data?.taskId || ''}:${transformed.data?.comment?.id || ''}:${Date.now()}`
@@ -132,7 +132,7 @@ export async function GET(request: NextRequest) {
               try {
                 const fp = agentEventFingerprint(event)
                 if (dedup.isDuplicate(fp)) continue
-                const transformed = await transformEventForAgent(event)
+                const transformed = await transformEventForAgent(event, userId)
                 if (transformed) {
                   const eventId = `${transformed.type}:${transformed.data?.taskId || ''}:${transformed.data?.comment?.id || ''}:${Date.now()}`
                   controller.enqueue(

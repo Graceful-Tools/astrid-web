@@ -275,7 +275,7 @@ export function UserPicker({
         <div data-testid="user-picker-selected" className="flex items-center space-x-2 p-2 bg-theme-tertiary rounded-lg border border-theme mb-2">
           <Avatar className="w-6 h-6">
                             <AvatarImage src={selectedUser.image || "/placeholder.svg"} />
-            <AvatarFallback>{selectedUser.name?.charAt(0) || selectedUser.email.charAt(0)}</AvatarFallback>
+            <AvatarFallback>{selectedUser.name?.charAt(0) || selectedUser.email?.charAt(0)}</AvatarFallback>
           </Avatar>
           <span className="text-theme-primary flex-1">{selectedUser.name || selectedUser.email}</span>
           <Button
