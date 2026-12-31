@@ -90,19 +90,39 @@ describe('fetchSyncPayload (task 641a7615)', () => {
     expect(result.deletedTaskIds).toEqual(['d1', 'd2'])
   })
 
-  it('asks for a delta when a cursor exists', async () => {
-    // A real cursor always carries lastSync (setCursor stamps it); one older
-    // than SYNC_CURSOR_MAX_AGE_MS, or without it, means a full fetch (AWTD-993).
-    getCursor.mockResolvedValue({ cursor: '2026-08-01T00:00:00Z', lastSync: Date.now() })
+  it("asks for a delta since the caller's own cursors, never the shared ones (ADEV-1602)", async () => {
+    // One older than SYNC_CURSOR_MAX_AGE_MS, or without lastSync, means a full fetch (AWTD-993).
+    const at = { cursor: '2026-08-01T00:00:00Z', lastSync: Date.now() }
+    const cursors = { task: { entity: 'task' as const, ...at }, list: { entity: 'list' as const, ...at } }
     const fetchImpl = vi.fn(async (url: string) =>
       String(url).includes('/tasks') ? page('tasks', [], 0, 1000) : page('lists', [], 0, 1000)
     )
 
-    const result = await fetchSyncPayload({ fetchImpl: fetchImpl as never })
+    const result = await fetchSyncPayload({ cursors, fetchImpl: fetchImpl as never })
+
+    expect(getCursor).not.toHaveBeenCalled()
 
     expect(fetchImpl.mock.calls.every(([u]) => String(u).includes('updatedSince='))).toBe(true)
     expect(result.tasksIsDelta).toBe(true)
     expect(result.listsIsDelta).toBe(true)
+  })
+
+  it("hands back the first page's server time, and none for a walk cut short (ADEV-1602)", async () => {
+    // Later pages are read later; a change between them is only sure to come again since the first.
+    let pages = 0
+    const twoPages = vi.fn(async (url: string) => String(url).includes('/tasks')
+      ? page('tasks', [task(++pages)], 2, 1, { serverTime: `2026-08-01T00:00:0${pages}Z` })
+      : page('lists', [], 0, 1000, { serverTime: '2026-08-01T00:00:05Z' }))
+    const { next } = await fetchSyncPayload({ fetchImpl: twoPages as never })
+    expect(next.task?.cursor).toBe('2026-08-01T00:00:01Z')
+    expect(next.list?.cursor).toBe('2026-08-01T00:00:05Z')
+
+    const endless = vi.fn(async (url: string) => String(url).includes('/tasks')
+      ? page('tasks', [task(1)], 1_000_000, 1, { serverTime: '2026-08-01T00:00:01Z' })
+      : page('lists', [], 0, 1000))
+    const cut = await fetchSyncPayload({ fetchImpl: endless as never })
+    expect(cut.truncated).toBe(true)
+    expect(cut.next.task).toBeUndefined()
   })
 
   it('reports a full sync as not-a-delta', async () => {

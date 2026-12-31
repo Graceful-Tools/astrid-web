@@ -8,7 +8,7 @@ import { useTaskSSEEvents, useSSESubscription } from "@/hooks/use-sse-subscripti
 import { SSEManager } from "@/lib/sse-manager"
 import { createRefreshScheduler, type RefreshScheduler } from "@/lib/refresh-scheduler"
 import { apiGet } from "@/lib/api"
-import { seedFromCache } from "./load-from-cache"
+import { seedFromCache, type SeededCursors } from "./load-from-cache"
 import { fetchSyncPayload } from "./sync-fetch"
 import { addNewTask, mergeTasks, mergeLists } from "./merge-tasks"
 import { fetchListTasks, mergeListTasks } from "./list-scoped-fetch"
@@ -167,6 +167,9 @@ export function useTaskListState({
   // an empty screen says loading or couldn't-load, never "all caught up" (ADEV-1328).
   const hasLoadedRef = useRef(false)
   const loadedAccountRef = useRef<string | null>(null)
+  // How far the rows on THIS page are synced. The cursor in IndexedDB is the background sync's: it
+  // moves when the cache gets a change, and a page asking from there never hears of it (ADEV-1602).
+  const pageCursorsRef = useRef<SeededCursors>({})
   // An account load ends by re-reading the viewed foreign list, so one still owed covers both; with
   // the account loaded, only that list needs another go (ADEV-1330).
   const retryFirstLoad = useRef(() => {
@@ -210,9 +213,17 @@ export function useTaskListState({
       // every visit waited on a full download (~1.9 MB of tasks in production).
       const seeded = await seedFromCache()
       if (seeded.tasksKnown) reportFirstLoad('ready')
+      // Until the page has a cursor it takes the saved rows and theirs together. Rows already on
+      // screen came from live events, so they win.
+      if (!pageCursorsRef.current.task) {
+        setTasks(prev => mergeTasks(seeded.tasks, prev, { isDelta: true, deletedIds: [] }))
+        pageCursorsRef.current.task = seeded.cursors?.task
+      }
+      if (!pageCursorsRef.current.list) {
+        setLists(prev => mergeLists(seeded.lists, prev, { isDelta: true, deletedIds: [] }))
+        pageCursorsRef.current.list = seeded.cursors?.list
+      }
       if (seeded.hasData) {
-        setTasks(prev => (prev.length > 0 ? prev : seeded.tasks))
-        setLists(prev => (prev.length > 0 ? prev : seeded.lists))
         setLoading(false)
       } else {
         setLoading(true)
@@ -224,10 +235,9 @@ export function useTaskListState({
         })
       }
 
-      // Reconcile against the server. With a cursor on file this is a delta —
-      // the API now reports `deletedIds`, so a patch can be merged safely; it
-      // was a full ~1.9 MB fetch until that existed. Without a cursor (cold
-      // start) these are the same full URLs as before.
+      // Reconcile against the server: a delta since this page's own cursors,
+      // with `deletedIds` so it can be merged safely, or everything when there
+      // is none (cold start).
       // Tasks and lists come from v1 through fetchSyncPayload, which pages —
       // v1 caps /api/v1/tasks at 100 rows and a plain swap would silently hand
       // every user their first 100 tasks. The public endpoints have no v1
@@ -235,8 +245,9 @@ export function useTaskListState({
       //
       // apiGet is threaded in rather than bypassed: it carries the offline
       // handling and cache invalidation that a bare fetch would drop.
+      const cursors = { ...pageCursorsRef.current }
       const [syncPayload, publicListsResponse] = await Promise.all([
-        fetchSyncPayload({ cursors: seeded.cursors, fetchImpl: ((url: string) => apiGet(String(url))) as unknown as typeof fetch }),
+        fetchSyncPayload({ cursors, fetchImpl: ((url: string) => apiGet(String(url))) as unknown as typeof fetch }),
         apiGet("/api/v1/public/lists?limit=10"),
       ])
 
@@ -267,6 +278,13 @@ export function useTaskListState({
         isDelta: listsIsDelta,
         deletedIds: deletedListIds,
       }))
+
+      // A full read is complete by itself. A delta only fills the gap from its own start, so if another
+      // load has replaced the rows meanwhile, that load's cursor stands.
+      const { next } = syncPayload
+      const page = pageCursorsRef.current
+      if (next?.task && (!tasksIsDelta || page.task === cursors.task)) page.task = next.task
+      if (next?.list && (!listsIsDelta || page.list === cursors.list)) page.list = next.list
 
       setPublicLists(publicListsData.lists || [])
       reportFirstLoad('ready')
@@ -376,6 +394,7 @@ export function useTaskListState({
     if (currentUserId) {
       if (loadedAccountRef.current !== currentUserId) {
         hasLoadedRef.current = false
+        pageCursorsRef.current = {}
         forgetLoads()
       }
       loadedAccountRef.current = currentUserId

@@ -35,13 +35,26 @@ export interface SyncPayload {
   listsIsDelta: boolean
   /** True when the page cap stopped a walk early — the caller must not treat it as a full sync. */
   truncated: boolean
+  /** How far the caller's rows are synced once it has merged this: pass as `cursors` next time (ADEV-1602). */
+  next: SeededCursors
 }
 
 export interface FetchSyncPayloadOptions {
   /** Injectable for tests; defaults to the app's fetch wrapper at the call site. */
   fetchImpl?: typeof fetch
-  /** The cursors `seedFromCache` read with its rows (ADEV-1601). Omitted: read from the cache now. */
+  /**
+   * How far the caller's rows are synced: from `seedFromCache` with its rows (ADEV-1601), then from
+   * the last payload's `next`. Omitted: read from the cache now.
+   */
   cursors?: SeededCursors
+}
+
+/**
+ * The server's clock from before it read, so a change made during the read comes again next time.
+ * None for a walk cut short: the rows it did not reach are still owed.
+ */
+function nextCursor(entity: 'task' | 'list', { serverTime, truncated }: { serverTime?: string; truncated: boolean }) {
+  return serverTime && !truncated ? { entity, cursor: serverTime, lastSync: Date.now() } : undefined
 }
 
 export async function fetchSyncPayload(
@@ -67,5 +80,6 @@ export async function fetchSyncPayload(
     tasksIsDelta: tasksUrl.includes('updatedSince='),
     listsIsDelta: listsUrl.includes('updatedSince='),
     truncated: tasksResult.truncated || listsResult.truncated,
+    next: { task: nextCursor('task', tasksResult), list: nextCursor('list', listsResult) },
   }
 }
