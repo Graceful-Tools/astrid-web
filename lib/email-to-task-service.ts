@@ -204,14 +204,19 @@ export class EmailToTaskService {
       title: this.cleanSubject(email.subject),
       description: this.convertBodyToMarkdown(email.bodyHtml || email.body),
       creatorId: sender.id,
-      assigneeId: assignee.id,
+      assigneeId: assignee?.id ?? null,
       dueDateTime: this.calculateDueDate(sender),
       listId: sender.emailToTaskListId || null,
     })
 
+    // Whoever registered this address never proved it is theirs: the emailed link assigns the task.
+    if (!assignee) {
+      await placeholderUserService.inviteAddress({ email: recipientEmail, invitedBy: sender.id, taskId: task.id })
+    }
+
     return {
       task,
-      createdUsers: assignee.isPlaceholder ? [assignee] : [],
+      createdUsers: assignee?.isPlaceholder ? [assignee] : [],
       routing: 'assigned',
     }
   }
@@ -250,7 +255,8 @@ export class EmailToTaskService {
       adminUserIds: [sender.id], // Add sender first, will add others after user creation
     })
 
-    // Find or create users for all recipients WITH the listId
+    // Find or create users for all recipients WITH the listId. An account that never proved its
+    // address is not among them: that address is emailed an invitation to the list instead.
     const recipientUsers = await placeholderUserService.findOrCreateMultiplePlaceholderUsers(
       uniqueEmails,
       sender.id,
@@ -267,18 +273,19 @@ export class EmailToTaskService {
       skipDuplicates: true
     })
 
-    // Determine assignee: first person from TO line
-    const firstToRecipient = toRecipients[0]
-    const assignee = firstToRecipient
-      ? recipientUsers.find(u => this.normalizeEmail(u.email) === firstToRecipient)
-      : recipientUsers[0]
+    // Determine assignee: first person from the TO line, else the first copied, else the sender.
+    // Unassigned when that person was only invited: it is never handed to the next one.
+    const [assigneeEmail] = uniqueEmails
+    const assigneeId = assigneeEmail
+      ? recipientUsers.find(u => this.normalizeEmail(u.email) === assigneeEmail)?.id ?? null
+      : sender.id
 
     // Create task in the shared list
     const task = await this.createTask({
       title: this.cleanSubject(email.subject),
       description: this.convertBodyToMarkdown(email.bodyHtml || email.body),
       creatorId: sender.id,
-      assigneeId: assignee?.id || sender.id, // Assign to first person from TO line, fallback to sender
+      assigneeId,
       dueDateTime: this.calculateDueDate(sender),
       listId: list.id,
     })
@@ -305,7 +312,7 @@ export class EmailToTaskService {
     title: string
     description: string
     creatorId: string
-    assigneeId: string
+    assigneeId: string | null
     dueDateTime: Date | null
     listId: string | null
   }): Promise<Task> {

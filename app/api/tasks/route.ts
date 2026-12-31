@@ -5,6 +5,8 @@ import { Prisma } from "@prisma/client"
 import type { CreateTaskData } from "@/types/api"
 import { RedisCache } from "@/lib/redis"
 import { placeholderUserService } from "@/lib/placeholder-user-service"
+import { accountForAddress } from "@/lib/auth/proven-address"
+import { inviteLimit } from "@/lib/list-invite"
 import { logError } from "@/lib/logging/error-sanitizer"
 import { analyticsFromRequest } from "@/lib/analytics-events"
 import { createLogger } from '@/lib/logger'
@@ -178,10 +180,7 @@ export async function POST(request: NextRequest) {
     // Handle test user email for debugging (override assigneeId)
     let testUserId: string | null = null
     if (data.testUserEmail) {
-      const testUser = await prisma.user.findUnique({
-        where: { email: data.testUserEmail },
-        select: { id: true }
-      })
+      const testUser = await accountForAddress(data.testUserEmail, id => id === user.id)
 
       if (!testUser) {
         return NextResponse.json({ error: `Test user not found: ${data.testUserEmail}` }, { status: 404 })
@@ -194,15 +193,18 @@ export async function POST(request: NextRequest) {
     // placeholder user for them. This stays at the surface rather than moving
     // into the service: it is the one create input that is not a task field but
     // a side effect on the User table, and only this route accepts it.
-    let emailAssigneeId: string | null = null
+    //
+    // `null` means the account on that address never proved it is theirs: the task starts
+    // unassigned and the link emailed below assigns it (ADEV-1636).
+    let emailAssigneeId: string | null | undefined
     if (data.assigneeEmail) {
       try {
         const placeholderUser = await placeholderUserService.findOrCreatePlaceholderUser({
           email: data.assigneeEmail,
           invitedBy: session.user.id,
         })
-        emailAssigneeId = placeholderUser.id
-        log.info(`📧 Task assigned to email: ${data.assigneeEmail} (${emailAssigneeId})`)
+        emailAssigneeId = placeholderUser?.id ?? null
+        log.info(`📧 Task assigned to email: ${data.assigneeEmail} (${emailAssigneeId ?? 'invited'})`)
       } catch (error) {
         log.error({ err: error }, 'Error creating placeholder user:')
         return NextResponse.json(
@@ -212,10 +214,20 @@ export async function POST(request: NextRequest) {
       }
     }
 
+    // Checked before the task is written, so a refusal leaves nothing behind.
+    const inviteAssignee = emailAssigneeId === null && !testUserId
+    const limited = inviteAssignee ? await inviteLimit(session.user.id) : null
+    if (limited) {
+      return NextResponse.json(
+        { error: 'Too many invitations. Please try again later.' },
+        { status: 429, headers: { 'Retry-After': limited.retryAfterSeconds.toString() } }
+      )
+    }
+
     // Precedence unchanged: the debug override beats assign-by-email, which
     // beats whatever the client sent. `undefined` still has to survive as
     // "decide from the list default" — it is not the same as null.
-    const assigneeId = testUserId ?? emailAssigneeId ?? data.assigneeId
+    const assigneeId = testUserId ?? (emailAssigneeId === undefined ? data.assigneeId : emailAssigneeId)
 
     const result = await createTaskWithSideEffects({
       input: { ...data, assigneeId },
@@ -227,6 +239,15 @@ export async function POST(request: NextRequest) {
     if (!result.ok) {
       // `code`: WAITING_NEEDS_CONDITION on a create into Waiting with no date or task to wait on.
       return NextResponse.json({ error: result.error, code: result.code }, { status: result.status })
+    }
+
+    // A repeated request answers with the first one's task, whose invitation has been sent.
+    if (inviteAssignee && data.assigneeEmail && !result.idempotent) {
+      await placeholderUserService.inviteAddress({
+        email: data.assigneeEmail,
+        invitedBy: session.user.id,
+        taskId: result.task.id,
+      })
     }
 
     return NextResponse.json(await hideProjectAddresses(session.user.id, result.task))
