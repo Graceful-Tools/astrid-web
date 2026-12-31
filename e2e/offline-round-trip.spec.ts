@@ -59,6 +59,27 @@ async function serviceWorkerControls(page: Page) {
     .toBe(true)
 }
 
+/**
+ * Call before the page loads; await the result before going offline. The app fetches the task
+ * details code when idle, and going offline first left nothing to open (ADEV-1601). Its files are
+ * requested together, so they are all here once one of them holds the title field and none is
+ * still on its way.
+ */
+function taskDetailsCode(page: Page): () => Promise<void> {
+  const isCode = (url: string) => url.includes('/_next/static/') && url.endsWith('.js')
+  const loading = new Set<unknown>()
+  let arrived = false
+  page.on('request', (r) => { if (isCode(r.url())) loading.add(r) })
+  page.on('requestfailed', (r) => loading.delete(r))
+  page.on('requestfinished', async (r) => {
+    if (!loading.has(r)) return
+    const code = await (await r.response())?.text().catch(() => '')
+    if (code?.includes('task-detail-title-input')) arrived = true
+    loading.delete(r)
+  })
+  return () => expect.poll(() => arrived && loading.size === 0, { timeout: 15_000 }).toBe(true)
+}
+
 test.describe('Offline round trip (AWTD-1417)', () => {
   test('an edit made offline survives an offline reload and syncs exactly once', async ({ page, context, request }) => {
     test.setTimeout(90_000)
@@ -75,11 +96,13 @@ test.describe('Offline round trip (AWTD-1417)', () => {
       if (r.method() !== 'GET' && r.url().includes(`/api/v1/tasks/${task.id}`)) writes.push(r.method())
     })
 
+    const taskDetailsCodeLoaded = taskDetailsCode(page)
     await gotoWithRetry(page, `/lists/${list.id}`)
     const row = (text: string) => page.locator('[data-task-id]').filter({ hasText: text })
     await expect(row(title)).toHaveCount(1)
     await serviceWorkerControls(page)
     await offlineCacheHolds(page, task.id)
+    await taskDetailsCodeLoaded()
 
     await context.setOffline(true)
 
@@ -107,5 +130,39 @@ test.describe('Offline round trip (AWTD-1417)', () => {
       .toBe(renamed)
     await page.waitForTimeout(3000)
     expect(writes).toEqual(['PUT'])
+  })
+
+  // This used to replace the whole app with "Something went wrong", for good.
+  test('a task opened offline before its details code has loaded opens on reconnect (ADEV-1601)', async ({ page, context, request }) => {
+    const { list } = await postJson<{ list: { id: string } }>(request, '/api/v1/lists', {
+      name: `Offline early ${Date.now()}`,
+      privacy: 'PRIVATE',
+    })
+    const title = `Offline early task ${Date.now()}`
+    await postJson(request, '/api/v1/tasks', { title, listIds: [list.id] })
+
+    // The page is never idle, so the app has not fetched the details code yet.
+    await page.addInitScript(() => { window.requestIdleCallback = () => 0 })
+    await gotoWithRetry(page, `/lists/${list.id}`)
+    const row = page.locator('[data-task-id]').filter({ hasText: title })
+    await expect(row).toHaveCount(1)
+
+    await context.setOffline(true)
+    const codeFailed = page.waitForEvent('requestfailed', (r) => r.url().includes('/_next/static/'))
+    // Not a click: hovering on the way there fetches the code too.
+    await row.dispatchEvent('click')
+    await codeFailed
+    const loading = page.locator('[data-lazy-panel-loading]')
+    await expect(loading).toBeVisible()
+    await expect(row).toBeVisible()
+
+    // The wait has a way out: on a phone the panel covers the list.
+    await page.getByRole('button', { name: 'Back to list' }).click()
+    await expect(loading).toHaveCount(0)
+    await row.dispatchEvent('click')
+    await expect(loading).toBeVisible()
+
+    await context.setOffline(false)
+    await expect(page.getByTestId('task-detail-title')).toContainText(title)
   })
 })
