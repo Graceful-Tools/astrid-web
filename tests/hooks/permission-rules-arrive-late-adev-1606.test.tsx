@@ -3,13 +3,14 @@
  * remembered "you may not edit this" for a list have to ask again, without anything else changing.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import React from 'react'
 import type { Task, TaskList, User } from '@/types/task'
 import { setListPermissionsCore } from '@/lib/list-permissions'
 import { installTestListPermissionsCore } from '../helpers/list-permissions-core'
 
 const door = vi.hoisted(() => ({ state: 'unavailable', listeners: new Set<() => void>() }))
+const apiGet = vi.hoisted(() => vi.fn(() => new Promise(() => undefined)))
 const toastApi = vi.hoisted(() => ({ toast: () => undefined }))
 
 vi.mock('@/lib/core-rules/browser', async original => ({
@@ -21,7 +22,7 @@ vi.mock('@/lib/core-rules/browser', async original => ({
   },
 }))
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => toastApi }))
-vi.mock('@/lib/api', () => ({ apiGet: () => new Promise(() => undefined) }))
+vi.mock('@/lib/api', () => ({ apiGet }))
 vi.mock('@/lib/sse-manager', () => ({ SSEManager: { onReconnection: () => () => undefined } }))
 vi.mock('@/hooks/use-loaded-projects', () => {
   const none: never[] = []
@@ -64,5 +65,8 @@ describe('ADEV-1606: permission rules that arrive after the app is drawn', () =>
       for (const listener of door.listeners) listener()
     })
     expect(screen.getByText('may edit')).toBeTruthy()
+    // The load reads the saved rows first. Ending before it reaches the server, which never answers
+    // here, let it set state after the DOM was gone and turned CI red (ADEV-1613).
+    await waitFor(() => expect(apiGet).toHaveBeenCalled())
   })
 })
