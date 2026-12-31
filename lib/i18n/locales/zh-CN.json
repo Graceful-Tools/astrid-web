@@ -2775,6 +2775,8 @@
     "listDesc": "{sender} 与你共享了一个任务列表。",
     "workspaceTitle": "工作区邀请",
     "workspaceDesc": "{sender} 邀请你加入其工作区。",
+    "projectTitle": "项目邀请",
+    "projectDesc": "{sender} 邀请你加入项目“{project}”。你将看到其中的所有列表，包括以后添加的列表。",
     "defaultTitle": "协作邀请",
     "defaultDesc": "{sender} 邀请你一起协作。",
     "messageLabel": "留言：",

@@ -141,6 +141,43 @@ describe('membership events do not fan a full reload out to everyone (task ed1d8
     await waitFor(() => expect(seedFromCache.mock.calls.length).toBeGreaterThan(before))
   })
 
+  // ADEV-1581: joining a project of ten lists sends ten events, and one for the project.
+  it('loads a joined project once, with no toast per list (ADEV-1581)', async () => {
+    const toast = vi.spyOn(toastApi, 'toast')
+    const before = await mounted('user-1')
+    vi.useFakeTimers()
+    try {
+      act(() => {
+        for (const listId of ['l1', 'l2', 'l3']) {
+          listHandlers.current?.({
+            type: 'list_member_added',
+            data: { listId, listName: listId, inviterName: 'Jon', newMemberId: 'user-1', viaProject: true },
+          })
+        }
+        listHandlers.current?.({ type: 'project_member_added', data: { projectId: 'p1', listIds: ['l1', 'l2', 'l3'], userId: 'user-1', role: 'member' } })
+      })
+      await act(() => vi.advanceTimersByTimeAsync(5_000))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(seedFromCache.mock.calls.length).toBe(before + 1)
+    // The load's own "Loading your data" is not about a list.
+    expect(JSON.stringify(toast.mock.calls)).not.toContain('Jon')
+    toast.mockRestore()
+  })
+
+  it('reads the people again when somebody else joins the project of a list you are on (ADEV-1581)', async () => {
+    const before = await mounted('user-1')
+    vi.useFakeTimers()
+    try {
+      act(() => listHandlers.current?.({ type: 'project_member_added', data: { projectId: 'p1', listId: 'l1', userId: 'someone-else', role: 'member' } }))
+      await act(() => vi.advanceTimersByTimeAsync(5_000))
+    } finally {
+      vi.useRealTimers()
+    }
+    expect(seedFromCache.mock.calls.length).toBe(before + 1)
+  })
+
   it('does not reload for a role change that is not yours', async () => {
     const before = await mounted('user-1')
 

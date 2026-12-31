@@ -31,6 +31,7 @@ import { deleteListWithSideEffects } from "@/services/list-update.service"
 import { leaveList } from '@/lib/list-leave'
 import { transferListOwnership } from '@/lib/list-ownership-transfer'
 import { OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
+import { assertNotOnlyViaProject, MEMBER_VIA_PROJECT_BODY, MemberViaProjectError } from '@/lib/list-via-project'
 
 const log = createLogger('api.lists.members')
 
@@ -418,6 +419,7 @@ export async function DELETE(
     })
 
     if (!memberToRemove) {
+      await assertNotOnlyViaProject(listId, memberId)
       return NextResponse.json({ error: "Member not found" }, { status: 404 })
     }
 
@@ -479,6 +481,9 @@ export async function DELETE(
 
     return NextResponse.json({ message: "Member removed successfully" })
   } catch (error) {
+    if (error instanceof MemberViaProjectError) {
+      return NextResponse.json(MEMBER_VIA_PROJECT_BODY, { status: 409 })
+    }
     log.error({ err: error }, "Error removing member:")
     return NextResponse.json({ error: "Failed to remove member" }, { status: 500 })
   }
@@ -574,6 +579,9 @@ export async function PATCH(
     if (error instanceof OwnSeatViaProjectError) {
       return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
     }
+    if (error instanceof MemberViaProjectError) {
+      return NextResponse.json(MEMBER_VIA_PROJECT_BODY, { status: 409 })
+    }
     log.error({ err: error }, "Error updating member role:")
     return NextResponse.json({ error: "Failed to update member role" }, { status: 500 })
   }
@@ -599,7 +607,9 @@ async function leaveWithSharedRules(
 
   if (getUserRoleInList({ id: user.id }, list as never) !== 'owner') {
     const result = await leaveList({ listId, userId: user.id, userEmail: user.email })
-    if (!result.ok) return NextResponse.json({ error: result.error }, { status: result.status })
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error, ...(result.code ? { code: result.code } : {}) }, { status: result.status })
+    }
     return NextResponse.json({ message: "Successfully left the list" })
   }
 

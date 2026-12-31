@@ -2775,6 +2775,8 @@
     "listDesc": "{sender} ha condiviso con te una lista di attività.",
     "workspaceTitle": "Invito allo spazio di lavoro",
     "workspaceDesc": "{sender} ti ha invitato a unirti al suo spazio di lavoro.",
+    "projectTitle": "Invito al progetto",
+    "projectDesc": "{sender} ti ha invitato al progetto “{project}”. Vedrai tutte le sue liste, comprese quelle aggiunte in seguito.",
     "defaultTitle": "Invito a collaborare",
     "defaultDesc": "{sender} ti ha invitato a collaborare.",
     "messageLabel": "Messaggio:",

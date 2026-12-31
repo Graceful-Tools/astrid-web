@@ -11,6 +11,7 @@
 import { Prisma } from '@prisma/client'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { prisma } from '@/lib/prisma'
+import { PROJECT_LIST_SELECT } from '@/lib/project-lists'
 import { boardPresets } from '@/lib/waiting-rules'
 import { offerableBoardPresets } from '@/lib/board-presets'
 import { canUseGoalSignals } from '@/lib/goal-signals'
@@ -247,14 +248,15 @@ export async function createProjectFromList(
  *
  * Returns the detached domain-list ids, the set of users whose list cache
  * should be invalidated, and the agents that lost their seat, for the caller to
- * announce (`announceDetachedAgents`).
+ * announce (`announceDetachedAgents`). The project comes with its people and lists as
+ * they were, for `announceProjectAccessChange`.
  */
 export async function deleteProjectAndDetachLists(projectId: string) {
   const project = await prisma.project.findUnique({
     where: { id: projectId },
     include: {
       members: true,
-      lists: { select: { id: true, listType: true, ownerId: true } },
+      lists: { select: PROJECT_LIST_SELECT },
     },
   })
 

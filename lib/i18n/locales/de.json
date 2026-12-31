@@ -2775,6 +2775,8 @@
     "listDesc": "{sender} hat eine Aufgabenliste mit dir geteilt.",
     "workspaceTitle": "Einladung zum Workspace",
     "workspaceDesc": "{sender} hat dich in den eigenen Workspace eingeladen.",
+    "projectTitle": "Einladung zum Projekt",
+    "projectDesc": "{sender} hat dich zum Projekt „{project}“ eingeladen. Du siehst dann alle Listen darin, auch später hinzugefügte.",
     "defaultTitle": "Einladung zur Zusammenarbeit",
     "defaultDesc": "{sender} hat dich zur Zusammenarbeit eingeladen.",
     "messageLabel": "Nachricht:",

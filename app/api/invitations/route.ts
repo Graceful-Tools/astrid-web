@@ -11,9 +11,11 @@ import { updateTaskWithSideEffects } from "@/services/task.service"
 
 const log = createLogger('invitations')
 
+const INVITATION_TYPES = ["TASK_ASSIGNMENT", "LIST_SHARING", "WORKSPACE_INVITE"] as const
+
 interface CreateInvitationData {
   email: string
-  type: "TASK_ASSIGNMENT" | "LIST_SHARING" | "WORKSPACE_INVITE"
+  type: (typeof INVITATION_TYPES)[number]
   taskId?: string
   listId?: string
   message?: string
@@ -27,6 +29,13 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    const data: CreateInvitationData = await request.json()
+
+    // A project's invitations have their own route, which checks the inviter's role (ADEV-1581).
+    if (!INVITATION_TYPES.includes(data.type)) {
+      return NextResponse.json({ error: "Unknown invitation type" }, { status: 400 })
+    }
+
     // Per-user invite rate limit (spam guard — invites email arbitrary addresses).
     const inviteRate = await inviteRateLimiter.checkRateLimitByKeyAsync(`invite:${session.user.id}`)
     if (!inviteRate.allowed) {
@@ -35,8 +44,6 @@ export async function POST(request: NextRequest) {
         { status: 429, headers: { 'Retry-After': Math.ceil((inviteRate.resetTime - Date.now()) / 1000).toString() } }
       )
     }
-
-    const data: CreateInvitationData = await request.json()
 
     // Validate required fields
     if (!data.email?.trim()) {

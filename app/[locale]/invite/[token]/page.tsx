@@ -10,7 +10,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
 import { LoadingScreen } from "@/components/loading-screen"
-import { CheckCircle, XCircle, Clock, UserPlus, List, Briefcase } from "lucide-react"
+import { CheckCircle, XCircle, Clock, Folder, UserPlus, List, Briefcase } from "lucide-react"
 import { useTranslations } from "@/lib/i18n/client"
 
 /**
@@ -30,6 +30,7 @@ interface InvitationData {
     email?: string
   } | null
   message?: string | null
+  projectName?: string
   expiresAt: string
 }
 
@@ -136,6 +137,8 @@ export default function InvitePage() {
         return <List className="w-8 h-8 text-success" />
       case 'WORKSPACE_INVITE':
         return <UserPlus className="w-8 h-8 text-category-purple" />
+      case 'PROJECT_SHARING':
+        return <Folder className="w-8 h-8 text-brand" />
       default:
         return <UserPlus className="w-8 h-8 text-brand" />
     }
@@ -149,6 +152,8 @@ export default function InvitePage() {
         return t("invitePage.listTitle")
       case 'WORKSPACE_INVITE':
         return t("invitePage.workspaceTitle")
+      case 'PROJECT_SHARING':
+        return t("invitePage.projectTitle")
       default:
         return t("invitePage.defaultTitle")
     }
@@ -162,6 +167,8 @@ export default function InvitePage() {
         return t("invitePage.listDesc", { sender: senderName })
       case 'WORKSPACE_INVITE':
         return t("invitePage.workspaceDesc", { sender: senderName })
+      case 'PROJECT_SHARING':
+        return t("invitePage.projectDesc", { sender: senderName, project: invitation?.projectName ?? "" })
       default:
         return t("invitePage.defaultDesc", { sender: senderName })
     }

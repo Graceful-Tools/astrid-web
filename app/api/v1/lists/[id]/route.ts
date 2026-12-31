@@ -23,7 +23,7 @@ import {
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { authorizeProjectListMove } from '@/lib/projects-service'
 import { resolveDefaultAssignees } from '@/lib/default-assignee'
-import { canUserManageList, canUserSetListDefaultView, listReadByIdWhere, listVisibilityWhere } from "@/lib/list-permissions"
+import { canUserManageList, canUserSetListDefaultView, getUserRoleInList, listReadByIdWhere, listVisibilityWhere } from "@/lib/list-permissions"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
 import { arePublicListsEnabled } from "@/lib/feature-flags"
 import { normalizeShowSubtasks } from "@/lib/list-subtask-visibility"
@@ -190,8 +190,8 @@ export const PUT = withAuth<RouteContext>(
       // Without this the projectId was silently dropped and the
       // board never linked to its domain list.
       // The list's owner/admin (isOwnerOrAdmin, above) AND the owner or an admin
-      // of every project the list enters or leaves (AWTD-1540, AWTD-1702). A
-      // no-op (the project it is already in, or none when it has none) asks nothing.
+      // of every project the list enters or leaves (AWTD-1540, AWTD-1702), except
+      // that the list's owner may always take it out (ADEV-1581). A no-op (the project it is already in, or none when it has none) asks nothing.
       if (body.projectId !== undefined) {
         const target: string | null = body.projectId || null
         const current: string | null = existingList.projectId ?? null
@@ -202,6 +202,8 @@ export const PUT = withAuth<RouteContext>(
           ]
           for (const move of moves) {
             if (!move.projectId) continue
+            // An owner always controls where their own list lives (PROJECT_MEMBERSHIP.md R6).
+            if (move.projectId === current && getUserRoleInList({ id: auth.userId }, existingList) === 'owner') continue
             const access = await authorizeProjectListMove(move.projectId, auth.userId)
             if (!('error' in access)) continue
             // A project that no longer exists cannot hold the list: leaving it is fine.

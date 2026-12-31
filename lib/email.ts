@@ -324,6 +324,77 @@ If you don't want to receive these emails, you can ignore this invitation.
   `.trim()
 }
 
+export interface ProjectInvitationData {
+  to: string
+  inviterName: string
+  projectName: string
+  role: 'admin' | 'member'
+  invitationUrl: string
+}
+
+const projectInvitationSubject = (data: ProjectInvitationData) =>
+  `${data.inviterName} invited you to the project "${data.projectName}"`
+
+/** What joining gives: every list, the ones added later too (PROJECT_MEMBERSHIP.md). */
+const projectRoleDescription = (role: ProjectInvitationData['role']) =>
+  role === 'admin'
+    ? 'You will be a project admin: you can see and edit every list in the project, including lists added later, and manage its people.'
+    : 'You will be a project member: you can see and edit the tasks on every list in the project, including lists added later.'
+
+/** Invite an address that has no account yet to a project (ADEV-1581). */
+export async function sendProjectInvitationEmail(data: ProjectInvitationData) {
+  if (!isEmailTransportLive()) {
+    log.info({ to: data.to, role: data.role, invitationUrl: data.invitationUrl }, '📧 Project Invitation Email (Development Mode)')
+    return
+  }
+  return sendTransportEmail({
+    from: getFromEmail(),
+    to: data.to,
+    subject: projectInvitationSubject(data),
+    html: renderProjectInvitationEmailHtml(data),
+    text: `
+${data.inviterName} invited you to the project "${data.projectName}".
+
+${projectRoleDescription(data.role)}
+
+Accept the invitation by visiting: ${data.invitationUrl}
+
+This invitation will expire in 7 days. If you were not expecting it, you can ignore it.
+    `.trim(),
+  })
+}
+
+export function renderProjectInvitationEmailHtml(data: ProjectInvitationData): string {
+  return `
+    <!DOCTYPE html>
+    <html>
+    <head>
+      <meta charset="utf-8">
+      <title>Project Invitation</title>
+      <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+        .container { max-width: 600px; margin: 0 auto; padding: 20px; }
+        .button { background-color: ${BRAND.accentColor}; color: white; padding: 12px 24px; text-decoration: none; border-radius: 6px; display: inline-block; }
+        .footer { margin-top: 30px; font-size: 12px; color: ${EMAIL_PALETTE.textMuted}; }
+      </style>
+    </head>
+    <body>
+      <div class="container">
+        <h2>You've been invited to a project</h2>
+        <p><strong>${escapeEmailHtml(data.inviterName)}</strong> invited you to the project <strong>"${escapeEmailHtml(data.projectName)}"</strong>.</p>
+        <p>${projectRoleDescription(data.role)}</p>
+        <p><a href="${data.invitationUrl}" class="button">Accept Invitation</a></p>
+        <p>Or copy and paste this link into your browser:</p>
+        <p><a href="${data.invitationUrl}">${data.invitationUrl}</a></p>
+        <div class="footer">
+          <p>This invitation will expire in 7 days. If you were not expecting it, you can ignore it.</p>
+        </div>
+      </div>
+    </body>
+    </html>
+  `
+}
+
 function getEmailSubject(invitation: Invitation): string {
   const senderName = invitation.sender?.name || "Someone"
   

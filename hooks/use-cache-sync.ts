@@ -34,6 +34,10 @@ const CACHE_SYNC_EVENTS = [
   // each name was handled by one half of the client. (Epic 9dedd8aa.)
   'list_member_role_changed',
   'list_admin_role_granted',
+  // Who is in a project is who is on each of its lists (ADEV-1581).
+  'project_member_added',
+  'project_member_updated',
+  'project_member_removed',
   'chat_message_created',
   'chat_message_updated',
   'chat_message_deleted',
@@ -53,6 +57,7 @@ interface SSECacheEvent {
     commentId?: string
     list?: TaskList
     listId?: string
+    listIds?: string[]
     userId?: string
     member?: any
   }
@@ -174,6 +179,15 @@ export function useCacheSync() {
             if (process.env.NODE_ENV === 'development') {
               console.log(`📥 [CacheSync] ${event.type}: invalidated list`, event.data.listId)
             }
+          }
+          break
+
+        // The project's people are told every list of it, a guest their own one.
+        case 'project_member_added':
+        case 'project_member_updated':
+        case 'project_member_removed':
+          for (const listId of event.data.listIds ?? [event.data.listId]) {
+            if (listId) CacheManager.invalidateEntity('list', listId)
           }
           break
 

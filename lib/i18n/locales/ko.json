@@ -2775,6 +2775,8 @@
     "listDesc": "{sender}님이 작업 목록을 공유했습니다.",
     "workspaceTitle": "워크스페이스 초대",
     "workspaceDesc": "{sender}님이 워크스페이스에 초대했습니다.",
+    "projectTitle": "프로젝트 초대",
+    "projectDesc": "{sender}님이 ‘{project}’ 프로젝트에 초대했습니다. 나중에 추가되는 목록을 포함해 모든 목록을 볼 수 있습니다.",
     "defaultTitle": "협업 초대",
     "defaultDesc": "{sender}님이 협업에 초대했습니다.",
     "messageLabel": "메시지:",

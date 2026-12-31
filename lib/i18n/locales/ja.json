@@ -2775,6 +2775,8 @@
     "listDesc": "{sender}さんがタスクリストをあなたと共有しました。",
     "workspaceTitle": "ワークスペースへの招待",
     "workspaceDesc": "{sender}さんがあなたをワークスペースに招待しました。",
+    "projectTitle": "プロジェクトへの招待",
+    "projectDesc": "{sender}さんがあなたをプロジェクト「{project}」に招待しました。後から追加されるものも含め、すべてのリストを見られるようになります。",
     "defaultTitle": "コラボレーションへの招待",
     "defaultDesc": "{sender}さんがあなたをコラボレーションに招待しました。",
     "messageLabel": "メッセージ：",

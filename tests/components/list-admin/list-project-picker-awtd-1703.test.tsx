@@ -111,10 +111,17 @@ describe('list settings Project picker (AWTD-1703)', () => {
   })
 
   it('is read-only and names the project when the list cannot leave it (AWTD-1703)', async () => {
-    // A plain member of "join": the list is in it but they may not move it out.
-    renderSection(makeList({ projectId: 'join' }))
+    // An admin of somebody else's list, and a plain member of "join": they may not move it out.
+    const listMembers = [{ userId: 'me', role: 'admin' }] as unknown as TaskList['listMembers']
+    renderSection(makeList({ projectId: 'join', ownerId: 'boss', listMembers }))
     expect(await screen.findByText('Gamma')).toBeInTheDocument()
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument()
+  })
+
+  it('lets the owner of the list take it out of a project they do not run (ADEV-1581)', async () => {
+    renderSection(makeList({ projectId: 'join' }))
+    expect(await screen.findByRole('combobox')).toHaveValue('join')
+    expect(optionValues()).toContain('')
   })
 })
 

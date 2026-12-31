@@ -2775,6 +2775,8 @@
     "listDesc": "{sender} heeft een takenlijst met je gedeeld.",
     "workspaceTitle": "Uitnodiging voor workspace",
     "workspaceDesc": "{sender} heeft je uitgenodigd voor zijn of haar workspace.",
+    "projectTitle": "Uitnodiging voor project",
+    "projectDesc": "{sender} heeft je uitgenodigd voor het project ‘{project}’. Je ziet dan alle lijsten erin, ook lijsten die later worden toegevoegd.",
     "defaultTitle": "Uitnodiging om samen te werken",
     "defaultDesc": "{sender} heeft je uitgenodigd om samen te werken.",
     "messageLabel": "Bericht:",

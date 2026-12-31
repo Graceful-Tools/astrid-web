@@ -1,6 +1,6 @@
 # Spec: project membership
 
-Status: **decided, not built** (ADEV-1578, 2026-12-30). The order of work and its tasks are at the end.
+Status: **decided; steps 1 and 3 built, behind the flag** (ADEV-1578, 2026-12-30; ADEV-1581, 2026-12-31). The order of work and its tasks are at the end.
 
 > Jon, 2026-12-30: *"project admins / owners / members are inherited by a list. But you [can] still add
 > additional members to a list that don't have access to the rest of the project"*, then *"Let's spec
@@ -101,7 +101,8 @@ Adding an agent to a project is refused.
 
 **R9. What someone on one list sees.** They see their list's people, including those there through the
 project, so they can assign tasks to them. They see those people's **names and photos, not their
-email addresses**. They see the board's columns, because their list uses them. They do not see the
+email addresses**. Somebody who is in the project **and** has a seat of their own on that list shows
+their address, as list members do today. They see the board's columns, because their list uses them. They do not see the
 project's other lists, those lists' tasks or people, or its pending invitations.
 
 **R10. Strangers on a public list** get an empty roster, as today. A project's people are never listed
@@ -138,6 +139,7 @@ All under Project Mode and the `project_members` feature flag. Errors carry a `c
 | Not in the project | 404, the same answer as a project that does not exist |
 | In the project, not allowed to manage | 403 `PROJECT_MEMBERS_FORBIDDEN` |
 | Changing or removing the owner; the owner leaving | 409 `PROJECT_OWNER_FIXED` |
+| A `userId` the caller shares no list or project with: adding would reveal their name and address | 404 `PERSON_NOT_FOUND`; add them by address |
 | An agent | 400 `AGENTS_JOIN_LISTS` |
 | GitHub-backed board | 409 `PROJECT_MEMBERS_ON_GITHUB` |
 | Goals-only project | 409 `PROJECT_IS_GOALS_ONLY` |
@@ -156,7 +158,9 @@ every list in it.
 **Database:** one added enum value. `ProjectMember` exists. Nothing is rewritten.
 
 **Live updates:** `project_member_added`, `project_member_updated` and `project_member_removed` go to
-the project's people and to the person affected. The affected person also gets each list appearing or
+the project's people, to the person affected, **and to every list's owner and own people**, whose
+roster and assignee picker change too; their cached lists are cleared. Somebody on one list only is
+told about that list alone: never the project's other lists, and never an email address. The affected person also gets each list appearing or
 disappearing the way a list seat does today: `listAccessGainedSince` when joining, a deletion record
 for that person when leaving. A device that was offline must end up the same.
 
@@ -258,7 +262,7 @@ being lists, `L9` outside the project.
 | # | Case | Expected |
 |---|---|---|
 | R1 | `PM+LA` | Once, from the project, admin |
-| R2 | `LM` reads the roster of `L1` | Project people with names and photos; no email in the response |
+| R2 | `LM` reads the roster of `L1` | Project people with names and photos; no email for those with no seat of their own. `PM+LA` shows theirs, as today |
 | R3 | `LM` looks for people who are only on `L2` | Never returned: not in the roster, search or pickers |
 | R4 | `X` reads the roster of `L3` | Empty |
 | R5 | `LA` removes `PM` from `L1` | 409 `MEMBER_VIA_PROJECT` |
@@ -315,6 +319,7 @@ Run for each path in *Today*, with `PM`, `LM` and `X`:
 | G2 | Something happens on `L2` | `PM` hears of it; `LM` does not |
 | G3 | A task moves from `L1` to `L2` | `LM` is told it is gone, and nothing about `L2` |
 | G4 | A task is on both `L1` and `L2` | `LM` can open it, and `L2`'s name is not in the response |
+| G5 | Somebody joins, leaves or changes role in the project | `LO`, `LA`, `LM` and `LV` are told to read `L1`'s people again, and their caches are cleared; `L2` and email addresses are not in the event |
 
 A row that fails before this work starts is its own bug: file it separately.
 
@@ -322,7 +327,9 @@ A row that fails before this work starts is its own bug: file it separately.
 
 1. A project role never lowers anyone's access.
 2. Adding someone to one list changes nothing on any other list.
-3. Adding someone and then removing them leaves access exactly as it was.
+3. Adding someone and then removing them leaves access exactly as it was, if they were not in the project
+   before, nothing else changed in between, and `alsoFromLists` was not used. With `alsoFromLists`, the
+   only other seats that go are ones the remover may manage.
 4. `access_change` equals the difference between access before and after.
 5. For an ordinary list, everyone in the roster can open it, and everyone who can open it other than by
    it being public is in the roster.
