@@ -211,12 +211,39 @@ async function validateMCPToken(token: string): Promise<{
   }
 }
 
+/** Who an access token (MCPToken row) authenticates as, or null when it is not a live one. */
+async function accessTokenAuth(token: string): Promise<AuthContext | null> {
+  const validated = await validateMCPToken(token)
+  if (!validated) return null
+
+  // An unscoped token (every token minted before AWTD-1567) keeps '*' and is
+  // shadowed by its permissions' mapping. A token minted with an explicit
+  // scope is held to it once the flag covers its owner; until then its own
+  // scopes are the shadow, so the would-deny log measures exactly what
+  // enforcing it would refuse.
+  const explicit = validated.explicitScopes
+  const enforced = !!explicit && tokenScopeEnforced(validated.userId)
+  return {
+    userId: validated.userId,
+    source: 'legacy_mcp',
+    scopes: enforced ? [...explicit] : ['*'],
+    shadowScopes: explicit ? [...explicit] : accessTokenShadowScopes(validated.permissions),
+    ...(enforced ? { scopeEnforced: true } : {}),
+    tokenId: validated.tokenId,
+    isAIAgent: validated.user.isAIAgent,
+    user: validated.user,
+    agentUser: validated.agentUser,
+  }
+}
+
 /**
  * Main authentication function
  * Tries multiple authentication methods in priority order
  *
  * @param req - The NextRequest object
- * @param legacyTokenFromBody - Optional token from request body (for iOS backward compatibility)
+ * @param legacyTokenFromBody - Access token from the request body, if one was sent. Its caller
+ *   runs the operation as that token's owner, so it is the credential checked, ahead of a session
+ *   or a header access token, and nothing stands in for one that is not valid (ADEV-1634).
  */
 export async function authenticateAPI(
   req: NextRequest,
@@ -252,6 +279,12 @@ export async function authenticateAPI(
         agentUser: validated.agentUser,
       }
     }
+  }
+
+  if (legacyTokenFromBody) {
+    const auth = await accessTokenAuth(legacyTokenFromBody)
+    if (!auth) throw new UnauthorizedError('No valid authentication found')
+    return auth
   }
 
   // Priority 2: Session cookie (web users + iOS)
@@ -304,30 +337,10 @@ export async function authenticateAPI(
   // is not deprecated — it is the one long-lived static bearer the product
   // offers (the GitHub.com Copilot agent needs one), listed and revocable
   // under Settings → Agents & Connections.
-  // Check headers first, then fallback to body token (for iOS compatibility)
-  const mcpToken = extractMCPToken(req) || legacyTokenFromBody
+  const mcpToken = extractMCPToken(req)
   if (mcpToken) {
-    const validated = await validateMCPToken(mcpToken)
-    if (validated) {
-      // An unscoped token (every token minted before AWTD-1567) keeps '*' and is
-      // shadowed by its permissions' mapping. A token minted with an explicit
-      // scope is held to it once the flag covers its owner; until then its own
-      // scopes are the shadow, so the would-deny log measures exactly what
-      // enforcing it would refuse.
-      const explicit = validated.explicitScopes
-      const enforced = !!explicit && tokenScopeEnforced(validated.userId)
-      return {
-        userId: validated.userId,
-        source: 'legacy_mcp',
-        scopes: enforced ? [...explicit] : ['*'],
-        shadowScopes: explicit ? [...explicit] : accessTokenShadowScopes(validated.permissions),
-        ...(enforced ? { scopeEnforced: true } : {}),
-        tokenId: validated.tokenId,
-        isAIAgent: validated.user.isAIAgent,
-        user: validated.user,
-        agentUser: validated.agentUser,
-      }
-    }
+    const auth = await accessTokenAuth(mcpToken)
+    if (auth) return auth
   }
 
   throw new UnauthorizedError('No valid authentication found')

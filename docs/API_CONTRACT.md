@@ -1512,6 +1512,9 @@ Limits:
 - `GET /api/v1/users/me/connections` lists a scoped token with its own `scopes` and
   `detail.scoped: true`. `detail.scopeEnforced` says whether the flag holds it to them now. An
   unscoped token shows `["*"]`.
+- An access token sent as `args.accessToken` to `/api/mcp/operations` beside a session, or beside
+  another access token in the header, is the one that is checked, because the operation runs as its
+  owner (ADEV-1634). One that is expired or unknown answers 401; the session does not stand in for it.
 
 ### AI service ids
 `serviceId` in `PUT|DELETE /api/v1/users/me/ai-credentials` and
