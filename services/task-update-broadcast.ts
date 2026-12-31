@@ -16,6 +16,8 @@
  * - A write with no client id (older iOS builds, scripts) leaves the actor
  *   out entirely, as before. An AI-agent actor is always left out
  *   (services/task-event-audience.ts).
+ * - Everyone in `gone`: `task_deleted` with the task's id and nothing else
+ *   (ADEV-1589). It left their sight, and where it went is not theirs to know.
  *
  * Best-effort: the update is committed and the caller was told so.
  */
@@ -52,13 +54,15 @@ export async function broadcastTaskUpdated(args: {
   audience: Set<string>
   /** The audience minus a former assignee off the task's lists (AWTD-1040). */
   viewers: Set<string>
+  /** People the change took the task away from; never in `audience` (services/task-update-audience.ts). */
+  gone?: ReadonlySet<string>
   actorId: string
   actorName?: string
   actorType?: 'user' | 'agent'
   legacySsePayload: boolean
   originClientId?: string | null
 }): Promise<void> {
-  const { task, existingTask, justCompleted, viewers, actorId, actorName, legacySsePayload } = args
+  const { task, existingTask, justCompleted, viewers, gone = new Set<string>(), actorId, actorName, legacySsePayload } = args
   // The board's polling worker hears about it too, when the board opted in
   // (AWTD-1556): entering Ready, or a hand-off to a polling agent while Ready,
   // wakes it now instead of at its next poll. Never throws; inert unless enrolled.
@@ -67,11 +71,16 @@ export async function broadcastTaskUpdated(args: {
   // An agent is never sent its own write, so its writes are never tagged.
   const originClientId = args.actorType === 'agent' ? null : args.originClientId
   try {
-    const recipients = await updateEventRecipients({ audience: args.audience, actorId, actorType: args.actorType, originClientId })
-    if (recipients.length === 0) return
     // Untagged writes keep the two-argument call: nothing changes for them.
     const send: typeof broadcastToUsers = (ids, event) =>
       originClientId ? broadcastToUsers(ids, event, { originClientId, originUserId: actorId }) : broadcastToUsers(ids, event)
+    const everyone = await updateEventRecipients({ audience: [...args.audience, ...gone], actorId, actorType: args.actorType, originClientId })
+    const leftBehind = everyone.filter(id => gone.has(id))
+    if (leftBehind.length > 0) {
+      send(leftBehind, { type: 'task_deleted', timestamp: new Date().toISOString(), data: { taskId: task.id } })
+    }
+    const recipients = everyone.filter(id => !gone.has(id))
+    if (recipients.length === 0) return
 
     // A new assignee gets task_assigned rather than task_updated — being
     // given work is a different event from work changing under you.
