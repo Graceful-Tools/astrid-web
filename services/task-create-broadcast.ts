@@ -8,6 +8,7 @@
  * Best-effort like every other side effect: nothing here may fail the create.
  */
 
+import { taskListNames } from '@/lib/hidden-task-lists'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { readPeopleOnAnyList } from '@/lib/list-people-read'
 import { enrichTaskForAgent } from '@/lib/agent-protocol'
@@ -32,7 +33,7 @@ export async function broadcastTaskCreated(args: {
   // instead of at its next poll (AWTD-1556). Never throws; inert unless enrolled.
   await wakeAgentsForTaskWrite({ before: null, after: task, actor: args.wakeActor ?? { id: actorId, type: 'user' } })
   const anyTask = task as unknown as Record<string, any>
-  const listNames = (anyTask.lists ?? []).map((list: any) => list.name)
+  const named = taskListNames(anyTask.lists)
 
   // Everyone who can see the list, the creator included — their OTHER devices
   // are separate connections and are exactly who needs this live (AWTD-1497).
@@ -72,7 +73,7 @@ export async function broadcastTaskCreated(args: {
           taskPriority: task.priority,
           taskDueDateTime: task.dueDateTime,
           userId: actorId,
-          listNames,
+          ...named,
           comments: (anyTask.comments ?? []).map((c: any) => ({
             id: c.id,
             content: c.content,
@@ -100,7 +101,7 @@ export async function broadcastTaskCreated(args: {
           taskDueDateTime: task.dueDateTime,
           creatorName,
           userId: actorId,
-          listNames,
+          ...named,
         },
       })
     }

@@ -449,8 +449,7 @@ describe('E and G (ADEV-1584)', () => {
     }
   })
 
-  // A known gap (ADEV-1623): a task's lists are sent whole, whoever asks.
-  it.fails('G4 and the sibling list is not named', async () => {
+  it('G4 and the sibling list is not named (ADEV-1623)', async () => {
     const { answers } = await askAboutBoth()
     const naming = Object.entries(answers)
       .filter(([, { body }]) => ['Budget', world.L2].some(secret => JSON.stringify(body).includes(secret)))

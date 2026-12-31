@@ -95,7 +95,11 @@ vi.mock('@/lib/prisma', () => ({
     taskList: {
       findMany: vi.fn(async ({ where }: any) => where.id.in.filter((id: string) => db.visibleLists.has(id)).map((id: string) => ({ id }))),
     },
-    user: { findUnique: vi.fn(async () => ({ locale: 'en', name: 'Claude Agent', email: 'agent@example.test' })) },
+    user: {
+      findUnique: vi.fn(async () => ({ locale: 'en', name: 'Claude Agent', email: 'agent@example.test' })),
+      // Whoever is asked about here is an agent: it is told a task's lists though it can open none (ADEV-1623).
+      findMany: vi.fn(async ({ where }: any) => where.id.in.map((id: string) => ({ id }))),
+    },
   },
 }))
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn(), sendEventToUser: vi.fn() }))

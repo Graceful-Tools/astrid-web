@@ -25,10 +25,9 @@ import {
   isOpenClawAgentEmail,
 } from '@/lib/brand/agent-emails'
 import { isPollingOnlyAgent, resolveAgentRunBilling } from '@/lib/ai/agent-execution-mode'
-import { buildAgentContextInstructions } from '@/lib/ai/prompt-trust'
-import { goalsOfFirstList, LIST_PROJECT_GOALS_SELECT } from '@/lib/goals-guardrails'
+import { LIST_PROJECT_GOALS_SELECT } from '@/lib/goals-guardrails'
 import { getAgentType } from './agent-type'
-import { webhookPeople } from './payload-people'
+import { webhookPayloadFor } from './payload-people'
 import type { TaskAssignmentWebhookPayload } from './types'
 import {
   deliveryFailureReason,
@@ -160,14 +159,15 @@ export async function notifyCommentOnAssignedTask(
       creatorId: task.creatorId,
     })
 
-    const payload: TaskAssignmentWebhookPayload = {
+    const { assignee } = task
+    const payloadFor = (readerId: string | null) => webhookPayloadFor(readerId, {
       event: 'task.commented',
       timestamp: new Date().toISOString(),
       aiAgent: {
-        id: task.assignee.id,
-        name: task.assignee.name || 'AI Agent',
-        type: task.assignee.aiAgentType || 'unknown',
-        email: task.assignee.email,
+        id: assignee.id,
+        name: assignee.name || 'AI Agent',
+        type: assignee.aiAgentType || 'unknown',
+        email: assignee.email,
       },
       task: {
         id: task.id,
@@ -175,16 +175,9 @@ export async function notifyCommentOnAssignedTask(
         description: task.description,
         priority: task.priority,
         dueDateTime: task.dueDateTime?.toISOString(),
-        assigneeId: task.assignee.id,
+        assigneeId: assignee.id,
         creatorId: task.creatorId,
-        listId: task.lists[0]?.id || '',
         url: getTaskUrl(task.id),
-      },
-      list: {
-        id: task.lists[0]?.id || '',
-        name: task.lists[0]?.name || 'Unknown List',
-        description: task.lists[0]?.description || undefined,
-        githubRepositoryId: task.lists[0]?.githubRepositoryId || undefined,
       },
       mcp: {
         baseUrl: getBaseUrl(),
@@ -198,21 +191,17 @@ export async function notifyCommentOnAssignedTask(
           'add_comment',
           'get_task_comments',
         ],
-        contextInstructions: buildAgentContextInstructions(
-          task.lists[0]?.description,
-          aiAgentConfig.contextInstructions ||
-            `Read the new comment and respond if needed using the MCP API.${task.lists[0]?.githubRepositoryId ? ` This list is configured with GitHub repository: ${task.lists[0].githubRepositoryId}.` : ''}`,
-          goalsOfFirstList(task),
-        ),
       },
       billing,
-      ...(await webhookPeople(billing.userId, task, comment)),
-    }
+    }, task, repository =>
+      aiAgentConfig.contextInstructions ||
+        `Read the new comment and respond if needed using the MCP API.${repository ? ` This list is configured with GitHub repository: ${repository}.` : ''}`, comment)
+    const payload = await payloadFor(billing.userId)
 
     /** The agent's own endpoint is a second receiver, told what the agent itself may read. */
-    const agentId = task.assignee.id
+    const agentId = assignee.id
     const sendToAgentWebhook = async (url: string) =>
-      sendWebhookNotification(url, { ...payload, ...(await webhookPeople(agentId, task, comment)) })
+      sendWebhookNotification(url, await payloadFor(agentId))
 
     log.info(`🔔 Notifying AI agent ${task.assignee.name} about comment from ${commenterName}`)
     log.info(`📝 Including ${task.comments?.length || 0} comments in payload`)

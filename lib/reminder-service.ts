@@ -4,6 +4,8 @@ import { createLogger } from '@/lib/logger'
 import { completionNeedsConfirmation } from '@/lib/task-leading-control'
 import { clockOptions, getNotificationTranslator, intlTag, renderLocale, type NotificationTranslator } from '@/lib/i18n/user-locale'
 import type { Locale } from '@/lib/i18n/config'
+import { digestTasksFor } from '@/lib/digest-tasks'
+import { listsShownTo } from '@/lib/hidden-task-lists'
 import { digestDay, dueBefore, dueBetween, dueOn, nextDigestAt, WEEKLY_DIGEST_WEEKDAY } from '@/lib/digest-schedule'
 
 /** The columns a digest send reads (AWTD-1454): no full User row. */
@@ -286,8 +288,9 @@ export class ReminderService {
     const collaboratorsMap = new Map<string, { id: string; name: string; email: string }>()
 
     // We need to fetch list members separately since Prisma relations are complex
-    // Filter out null/undefined list references (deleted lists)
-    const lists = (task.lists || []).filter((list: any) => list != null)
+    // Filter out null/undefined list references (deleted lists), and the lists the reader cannot
+    // open: the email names the lists, links the first and names the people on them (ADEV-1623)
+    const lists: any[] = await listsShownTo(reminder.userId, (task.lists || []).filter((list: any) => list != null))
     const listIds = lists.map((list: any) => list.id)
 
     // Get the first list ID for URL generation
@@ -579,21 +582,21 @@ export class ReminderService {
       this.prisma.task.findMany({
         where: { ...openTasksFor, ...dueOn(today) },
         include: {
-          lists: { select: { name: true } },
+          lists: { select: { id: true, name: true } },
         },
       }),
       // Due tomorrow
       this.prisma.task.findMany({
         where: { ...openTasksFor, ...dueOn(tomorrow) },
         include: {
-          lists: { select: { name: true } },
+          lists: { select: { id: true, name: true } },
         },
       }),
       // Overdue
       this.prisma.task.findMany({
         where: { ...openTasksFor, ...dueBefore(today) },
         include: {
-          lists: { select: { name: true } },
+          lists: { select: { id: true, name: true } },
         },
       }),
     ])
@@ -607,9 +610,9 @@ export class ReminderService {
       userId: user.id,
       userEmail: user.email,
       userName: user.name ?? '',
-      dueTodayTasks: dueTodayTasks.map(this.taskToReminderData),
-      dueTomorrowTasks: dueTomorrowTasks.map(this.taskToReminderData),
-      overdueTasks: overdueTasks.map(this.taskToReminderData),
+      dueTodayTasks: await digestTasksFor(user.id, dueTodayTasks),
+      dueTomorrowTasks: await digestTasksFor(user.id, dueTomorrowTasks),
+      overdueTasks: await digestTasksFor(user.id, overdueTasks),
       upcomingTasks: [], // Tasks due later than tomorrow - not included in daily digest
       timeZone: zone,
       locale: user.locale ?? null,
@@ -632,7 +635,7 @@ export class ReminderService {
         ...dueBetween(today, endOfWeek, now),
       },
       include: {
-        lists: { select: { name: true } },
+        lists: { select: { id: true, name: true } },
       },
       orderBy: {
         dueDateTime: 'asc',
@@ -647,21 +650,11 @@ export class ReminderService {
       userId: user.id,
       userEmail: user.email,
       userName: user.name ?? '',
-      upcomingTasks: upcomingTasks.map(this.taskToReminderData),
+      upcomingTasks: await digestTasksFor(user.id, upcomingTasks),
       timeZone: zone,
       locale: user.locale ?? null,
     })
   }
-
-  private taskToReminderData = (task: any): TaskReminderData => ({
-    taskId: task.id,
-    title: task.title,
-    dueDateTime: task.dueDateTime,
-    isAllDay: task.isAllDay === true,
-    assigneeEmail: task.assignee?.email,
-    assigneeName: task.assignee?.name,
-    listNames: (task.lists || []).filter((list: any) => list != null).map((list: any) => list.name),
-  })
 
   async snoozeReminder(reminderId: string, minutes: number): Promise<{ success: boolean; error?: string }> {
     try {

@@ -25,6 +25,7 @@ import type { AnalyticsClient, AnalyticsPlatformValue } from '@/lib/analytics-ev
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
 import { HANDOFF_REQUEST_EVENT } from '@/lib/handoff-origin'
+import { listsShownTo } from '@/lib/hidden-task-lists'
 import { renderLocale, loadMessages } from '@/lib/i18n/user-locale'
 import { WAITING_STATUS_ROLE } from '@/lib/task-status'
 import { waitingHandoff, HANDOFF_SOURCE_DONE } from '@/lib/waiting-rules'
@@ -121,7 +122,7 @@ export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
       handoffReturnAssigneeId: true,
       identifier: true,
       title: true,
-      lists: { select: { name: true }, take: 1 },
+      lists: { select: { id: true, name: true } },
     },
   })
   if (!source) return { ok: false, status: 404, error: 'Task not found' }
@@ -152,7 +153,9 @@ export async function handoffTask(input: HandoffInput): Promise<HandoffResult> {
   const half = created.task
 
   await attachBlocker({ taskId: source.id, blockingTaskId: half.id, userId: authorId, actorType })
-  await stampHandoffRequest({ halfId: half.id, source, signerId: authorId, localeUserId: actorId })
+  // Named by a list the person handing it off can open, never one they were not told of (ADEV-1623).
+  const lists = await listsShownTo(actorId, source.lists)
+  await stampHandoffRequest({ halfId: half.id, source: { ...source, lists }, signerId: authorId, localeUserId: actorId })
 
   const { source: write, returnAssigneeId } = plan.value
   if (write.transition === 'enter') {

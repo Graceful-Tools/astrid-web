@@ -8,6 +8,7 @@
 
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { mockPrisma } from '@/tests/setup'
+import { listsRunBy } from '@/tests/utils/lists-run-by'
 import { BadQueueOptionError, buildAgentQueue, UnknownAgentError } from '@/lib/agent-queue'
 import { BRAND } from '@/lib/brand/config'
 import { getTaskUrl } from '@/lib/base-url'
@@ -75,6 +76,7 @@ describe('buildAgentQueue', () => {
     mockPrisma.task.findMany.mockReset()
     mockPrisma.user.findUnique.mockResolvedValue(AGENT)
     mockPrisma.task.findMany.mockResolvedValue([])
+    mockPrisma.taskList.findMany.mockImplementation(listsRunBy('user-1') as never)
   })
 
   it('refuses to guess which agent is asking', async () => {

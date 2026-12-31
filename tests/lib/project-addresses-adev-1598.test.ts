@@ -38,11 +38,13 @@ describe('finding addresses', () => {
   })
 
   it('asks the database nothing for a list in no project beyond that', async () => {
+    db.taskList.findMany.mockResolvedValue([{ id: 'L9', ownerId: 'guest', listMembers: [], project: null }])
     const task = { id: 't', listIds: ['L9'], creator: ann }
     expect(await hideProjectAddresses('guest', task)).toBe(task)
-    expect(db.taskList.findMany).toHaveBeenCalledTimes(1)
-    await hideProjectAddresses('guest', { id: 't', listIds: ['L9'], title: 'nobody in it' })
-    expect(db.taskList.findMany).toHaveBeenCalledTimes(1)
+    // Once for the address, once for whether the list itself may be named (ADEV-1623).
+    expect(db.taskList.findMany).toHaveBeenCalledTimes(2)
+    await hideProjectAddresses('guest', { id: 't', title: 'nobody in it, on no list' })
+    expect(db.taskList.findMany).toHaveBeenCalledTimes(2)
   })
 })
 
@@ -96,7 +98,20 @@ describe('hiding them', () => {
     db.taskList.findMany.mockRejectedValue(new Error('down'))
     const task = { id: 't', listIds: ['L1'], creator: ann }
     expect((await hideProjectAddresses('guest', task)).creator).toEqual({ id: 'ann', name: 'Ann' })
-    expect(await hideProjectAddresses('ann', task)).toBe(task)
+    expect((await hideProjectAddresses('ann', task)).creator).toBe(ann)
+  })
+
+  it('ADEV-1623: names only lists the payload shows the reader to be on when the lists cannot be read', async () => {
+    db.taskList.findMany.mockRejectedValue(new Error('down'))
+    const mine = { id: 'L1', name: 'Mine', ownerId: 'owner', listMembers: [{ userId: 'guest' }] }
+    const task = {
+      id: 't', listIds: ['L1', 'L2'], lists: [mine, { id: 'L2', name: 'Secret' }],
+      comments: [{ id: 'c', authorId: null, content: 'Ann added this to list "Secret"' }],
+    }
+    expect(await hideProjectAddresses('guest', task)).toEqual({
+      id: 't', listIds: ['L1'], lists: [mine],
+      comments: [{ id: 'c', authorId: null, content: 'Ann added this to another list' }],
+    })
   })
 })
 

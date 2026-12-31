@@ -72,8 +72,8 @@ const auth = {
   user: { id: 'user-1', email: 'jon@example.com', name: 'Jon', isAIAgent: false },
 }
 
-const INBOX = { id: 'inbox-list', name: 'Inbox', projectId: null, listType: null, isVirtual: false }
-const BOARD = { id: 'board-list', name: 'Board', projectId: 'project-1', listType: null, isVirtual: false }
+const INBOX = { ownerId: 'user-1', id: 'inbox-list', name: 'Inbox', projectId: null, listType: null, isVirtual: false }
+const BOARD = { ownerId: 'user-1', id: 'board-list', name: 'Board', projectId: 'project-1', listType: null, isVirtual: false }
 
 function existing(identifier: string | null) {
   return {

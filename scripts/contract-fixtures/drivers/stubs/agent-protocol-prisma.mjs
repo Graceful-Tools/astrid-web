@@ -49,6 +49,14 @@ const prisma = {
       throw new Error(`agent-protocol fixture: unexpected user.findUnique ${JSON.stringify({ where, select })}`)
     },
   },
+  taskList: {
+    // Whether the caller may be told of a queued task's lists (ADEV-1623): they run every one.
+    async findMany({ where, select }) {
+      return where.id.in.map((id) => projectSelectedFields({
+        id, privacy: 'PRIVATE', listType: null, ownerId: 'fixture-user', listMembers: [], project: null,
+      }, select))
+    },
+  },
   task: {
     async findMany({ select }) {
       if (select?.isAllDay) return projectSelectedFields(state.queue.tasks, select)

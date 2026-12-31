@@ -34,6 +34,7 @@ import { prisma } from '@/lib/prisma'
 import { allocateSequenceRange, ensureProjectKey, formatIdentifier } from '@/lib/task-identifier'
 import { computeAutomaticReminders, type ReminderScheduleEntry } from '@/lib/reminder-scheduling'
 import { taskBackendFor } from '@/lib/backends/resolve'
+import { taskListNames } from '@/lib/hidden-task-lists'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { actorHearsOwnChange } from '@/services/task-event-audience'
 import { readPeopleOnLists, type LoadedList } from '@/lib/list-people-read'
@@ -394,7 +395,6 @@ export async function broadcastBulkCreated(args: {
 
   for (const task of needsEvent) {
     const anyTask = task as unknown as Record<string, any>
-    const listNames = (anyTask.lists ?? []).map((list: any) => list.name)
     const common = {
       taskId: task.id,
       task: enrichTaskForAgent(task as never),
@@ -403,7 +403,7 @@ export async function broadcastBulkCreated(args: {
       taskPriority: task.priority,
       taskDueDateTime: task.dueDateTime,
       userId: actorId,
-      listNames,
+      ...taskListNames(anyTask.lists),
     }
     const recipients = audiences.get(task.id)!
     if (recipients.length > 0) {

@@ -14,6 +14,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { digestZone } from '@/lib/digest-schedule'
+import { listsShownToEach } from '@/lib/hidden-task-lists'
 import { instantOfWallClock, isKnownTimeZone, wallClockIn } from '@/types/repeating'
 
 /** Enough for most people's every open task: when little is due today, the rest has to be weighed. */
@@ -101,7 +102,7 @@ const SELECT = {
   dueDateTime: true,
   isAllDay: true,
   statusRole: true,
-  lists: { select: { name: true } },
+  lists: { select: { id: true, name: true } },
 } satisfies Prisma.TaskSelect
 
 export async function loadMyOpenTasks(args: {
@@ -152,9 +153,10 @@ export async function loadMyOpenTasks(args: {
       }),
       prisma.task.count({ where }),
     ])
+    const lists = await listsShownToEach(rows.map(row => ({ readerId: userId, lists: row.lists })))
     return {
       total,
-      tasks: rows.map(row => {
+      tasks: rows.map((row, index) => {
         const due = dueOnClock(row, timeZone)
         const about = short(row.description ?? '', MAX_ABOUT_CHARS)
         return {
@@ -164,7 +166,7 @@ export async function loadMyOpenTasks(args: {
           due,
           ...(due && due.slice(0, 10) < today ? { overdue: true as const } : {}),
           ...(row.statusRole ? { status: row.statusRole } : {}),
-          lists: row.lists.map(list => list.name),
+          lists: lists[index].map(list => list.name),
           ...(about ? { about } : {}),
           ...(row.attentionReason ? { needsYou: row.attentionReason } : {}),
           ...(row._count.blocks ? { blocksOthers: row._count.blocks } : {}),

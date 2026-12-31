@@ -35,6 +35,7 @@ const ABOUT_THE_SEATS: Record<string, string> = {
   'lib/api-auth-middleware.ts': 'requireListAccess asks for a role; the project is beside it',
   'lib/project-list-memberships.ts': 'lists somebody has NO seat on',
   'lib/project-addresses.ts': 'whose address shows depends on seat or project (rule R9), so it keeps them apart',
+  'lib/hidden-task-lists.ts': 'reads who the payload itself shows on a list; everybody else is looked up',
   'app/api/tasks/[id]/share-to-claude/route.ts': 'asks for a seat role; the project is beside it',
   'app/api/v1/public/lists/route.ts': 'leaves out public lists the caller already runs',
   'lib/inbox-ideas.ts': 'the agent clause: agents are never in a project (rule R8)',

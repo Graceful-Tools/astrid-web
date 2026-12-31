@@ -16,6 +16,7 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 import { getTaskUrl } from '@/lib/base-url'
+import { listsShownToEach } from '@/lib/hidden-task-lists'
 import { onListWhere } from '@/lib/list-people'
 import { READY_STATUS_ROLE } from '@/lib/task-status'
 import { TESTING_STATUS_ROLE } from '@/lib/board-presets'
@@ -544,7 +545,10 @@ async function buildQueueOfOne({
   const standingTasks = standing?.task ? [{ task: standing.task, boardListId: standing.verdict.listId as string }] : []
 
   const offered = [...spilled, ...standingTasks]
-  const queued = offered.length > 0 ? offered.map(entry => entry.task) : dueTasks
+  const answered = offered.length > 0 ? offered.map(entry => entry.task) : dueTasks
+  // A task also on a list the caller cannot open is offered without that list's name or instructions (ADEV-1623).
+  const lists = await listsShownToEach(answered.map(task => ({ readerId: userId, lists: task.lists })))
+  const queued = answered.map((task, index) => ({ ...task, lists: lists[index] }))
   const boardOf = new Map(offered.map(entry => [entry.task.id, entry.boardListId]))
 
   const projectGoals = await collectProjectGoals(queued)

@@ -197,7 +197,7 @@ describe('comment UPDATE means the same thing on every surface (epic 9dedd8aa)',
 
       const data = (event![1] as { data: Record<string, unknown> }).data
       expect(Object.keys(data).sort()).toEqual(
-        ['comment', 'commentContent', 'commentId', 'editorName', 'listNames', 'taskId', 'taskTitle', 'userId'],
+        ['comment', 'commentContent', 'commentId', 'editorName', 'listIds', 'listNames', 'taskId', 'taskTitle', 'userId'],
       )
       expect(data.userId).toBe(AGENT)
     })
@@ -226,7 +226,7 @@ describe('comment DELETE means the same thing on every surface (epic 9dedd8aa)',
         Object.keys(data).sort(),
         `${surface.name} sends a different comment_deleted payload than the other delete surfaces, ` +
           `so what a client can render depends on which door the deleter used.`,
-      ).toEqual(['commentId', 'deletedByName', 'listNames', 'taskId', 'taskTitle', 'userId'])
+      ).toEqual(['commentId', 'deletedByName', 'listIds', 'listNames', 'taskId', 'taskTitle', 'userId'])
       expect(data.userId).toBe(AGENT)
     })
 

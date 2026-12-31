@@ -4,6 +4,7 @@ import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/v1/tasks/[id]/copy/route'
 import { authenticateAPI, UnauthorizedError } from '@/lib/api-auth-middleware'
 import { mockPrisma } from '../setup'
+import { listsRunBy } from '../utils/lists-run-by'
 
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {
@@ -71,6 +72,7 @@ describe('Task Copy API', () => {
       ownerId: 'test-user-id',
       privacy: 'PRIVATE'
     }))
+    mockPrisma.taskList.findMany.mockImplementation(listsRunBy('test-user-id') as never)
   })
 
   describe('POST /api/v1/tasks/[id]/copy', () => {

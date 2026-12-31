@@ -118,6 +118,17 @@ Leaving somebody out can give an address away too. Contact suggestions for a lis
 whose address the caller may see there: nobody for a stranger, and for a guest the list's own people,
 not the project's (`lib/contact-exclusions.ts`, ADEV-1596).
 
+**A task on two lists** tells each reader only about the lists they could open themselves, whether or not
+either list is in a project (ADEV-1623). The other list's name, id, instructions and people are left out
+of everything R9 names, and a comment Astrid wrote about it says "another list".
+Search by list name finds only tasks on lists they can open, so it cannot confirm the other's name.
+`lib/hidden-task-lists.ts` holds the rule, and `hideProjectAddresses` applies it. Two things follow:
+
+- **An edit keeps the lists its author cannot see.** They were not shown them, so sending back `listIds`
+  without them does not take the task off (`services/task-updated-lists.ts`).
+- **An agent that can open none of a task's lists is told all of them.** It was given the work there
+  without a seat, and needs the list's instructions.
+
 **R10. Strangers on a public list** get an empty roster, as today. A project's people are never listed
 to them.
 

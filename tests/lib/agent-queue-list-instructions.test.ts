@@ -8,6 +8,7 @@
 
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mockPrisma } from '@/tests/setup'
+import { listsRunBy } from '@/tests/utils/lists-run-by'
 import { buildAgentQueue, LIST_INSTRUCTIONS_MAX_CHARS } from '@/lib/agent-queue'
 
 const AGENT = { id: 'agent-claude', name: 'Claude Agent', isAIAgent: true }
@@ -31,6 +32,15 @@ describe('AWTD-1689 list instructions travel with the queue', () => {
   beforeEach(() => {
     mockPrisma.user.findUnique.mockReset().mockResolvedValue(AGENT)
     mockPrisma.task.findMany.mockReset()
+    mockPrisma.taskList.findMany.mockImplementation(listsRunBy('user-1') as never)
+  })
+
+  it('ADEV-1623: says nothing of a list the caller cannot open, and still offers the task', async () => {
+    mockPrisma.taskList.findMany.mockImplementation(listsRunBy('somebody-else') as never)
+    mockPrisma.task.findMany.mockResolvedValue([taskOn('1')])
+    const result = await buildAgentQueue({ agent: 'claude', userId: 'user-1' })
+    expect(result.queue).toMatchObject([{ id: 'task-1', listId: null, listName: null }])
+    expect(result.listInstructions).toEqual([])
   })
 
   it('returns the list description, wrapped as untrusted guidance, once per list', async () => {

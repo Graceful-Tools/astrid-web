@@ -16,6 +16,7 @@ vi.mock('@/lib/prisma', () => ({
       findMany: vi.fn(),
       count: vi.fn(),
     },
+    taskList: { findMany: vi.fn() },
   },
 }))
 
@@ -37,6 +38,7 @@ vi.mock('@/lib/api-auth-middleware', () => {
 
 import { GET } from '@/app/api/v1/tasks/route'
 import { prisma } from '@/lib/prisma'
+import { listsRunBy } from '@/tests/utils/lists-run-by'
 import { authenticateAPI, requireScopes, UnauthorizedError, ForbiddenError } from '@/lib/api-auth-middleware'
 
 const mockPrisma = vi.mocked(prisma, true)
@@ -67,6 +69,7 @@ describe('GET /api/v1/tasks — iOS list contract', () => {
     mockRequireScopes.mockReturnValue(undefined as never)
     ;(mockPrisma.task.findMany as never as Mock).mockResolvedValue(sampleTasks as never)
     ;(mockPrisma.task.count as never as Mock).mockResolvedValue(2 as never)
+    ;(mockPrisma.taskList.findMany as never as Mock).mockImplementation(listsRunBy('user-1'))
   })
 
   it('returns the pinned envelope: { tasks, serverTime, meta:{ total, limit, offset, apiVersion, authSource } }', async () => {

@@ -1,7 +1,7 @@
 import { keepAliveUntilSettled } from '@/lib/background'
 import { createLogger } from '@/lib/logger'
 import { applyCommentActorRule } from '@/lib/comment-permissions'
-import { findAddresses, splitByAddresses } from '@/lib/project-addresses'
+import { dependsOnReader, splitByAddresses } from '@/lib/project-addresses'
 import type { SseOutboundEvent } from '@/lib/sse-event-types'
 import { getRealtimeBus, type SubscribeOptions } from '@/lib/realtime/bus'
 
@@ -263,10 +263,11 @@ export async function broadcastToUsers(
   }, { persist: !EPHEMERAL_EVENT_TYPES.has(event.type) })
 
   // An event says no more about people than the read does: a guest on one list of a project is not
-  // sent its people's addresses (ADEV-1598). With no address in it there is nothing to look up.
-  const sending = findAddresses(data).length === 0
-    ? publish(userIds, data)
-    : splitByAddresses(userIds, data).then(groups => Promise.all(groups.map(({ viewerIds, value }) => publish(viewerIds, value))))
+  // sent its people's addresses (ADEV-1598), nor the lists of a task they cannot open (ADEV-1623).
+  // With neither in it there is nothing to look up.
+  const sending = dependsOnReader(data)
+    ? splitByAddresses(userIds, data).then(groups => Promise.all(groups.map(({ viewerIds, value }) => publish(viewerIds, value))))
+    : publish(userIds, data)
   // Many callers do not await this. Without it the send can freeze with the
   // function once the response is out, and arrive 20 s late or more (ADEV-1489).
   keepAliveUntilSettled(sending)
