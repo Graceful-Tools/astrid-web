@@ -21,9 +21,11 @@ import {
   canUserManageMembers,
   canAssignRole,
   getUserRoleInList,
+  managesListOnlyThroughProject,
   prismaToTaskList,
   PROJECT_ACCESS_INCLUDE,
 } from '@/lib/list-permissions'
+import { OWN_SEAT_VIA_PROJECT_BODY } from '@/lib/list-own-seat'
 import { sendListInvitationEmail } from '@/lib/email'
 import { createLogger } from '@/lib/logger'
 import { INVITE_TOKEN_BYTES, INVITE_TOKEN_PREFIX } from '@/lib/invite-token-format'
@@ -190,6 +192,11 @@ export async function inviteToList(args: {
 
     if (isOwner || isAlreadyMember) {
       return { ok: false, status: 400, error: 'User is already a member of this list' }
+    }
+
+    // Inviting yourself is giving yourself a seat (ADEV-1592).
+    if (existingUser.id === inviter.id && managesListOnlyThroughProject(currentUser, taskList)) {
+      return { ok: false, status: 403, error: OWN_SEAT_VIA_PROJECT_BODY.error }
     }
   }
 

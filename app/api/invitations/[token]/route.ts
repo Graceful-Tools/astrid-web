@@ -3,6 +3,7 @@ import { getUnifiedSession } from "@/lib/session-utils"
 import { prisma } from "@/lib/prisma"
 import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
+import { assertNotOwnSeatViaProject, OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { announceListMemberAdded, assertSavedFilterHoldsNoTasks } from '@/services/list-member.service'
 import { updateTaskWithSideEffects } from '@/services/task.service'
 
@@ -106,6 +107,16 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
       return NextResponse.json({ 
         error: "Email mismatch. Please sign in with the invited email address." 
       }, { status: 403 })
+    }
+
+    // An invitation somebody sent themselves is a seat they give themselves (ADEV-1592).
+    if (invitation.type === "LIST_SHARING" && invitation.listId && invitation.senderId === session.user.id) {
+      await assertNotOwnSeatViaProject({
+        listId: invitation.listId,
+        actorId: invitation.senderId,
+        memberId: session.user.id,
+        role: invitation.role || "member",
+      })
     }
 
     // Accept the invitation and perform the appropriate action
@@ -219,6 +230,9 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
     })
 
   } catch (error) {
+    if (error instanceof OwnSeatViaProjectError) {
+      return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
+    }
     log.error({ err: error }, "Error accepting invitation:")
     return NextResponse.json({ error: "Internal server error" }, { status: 500 })
   }
