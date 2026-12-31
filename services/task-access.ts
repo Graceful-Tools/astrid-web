@@ -6,6 +6,7 @@
  * task-completion.ts and task-status-role.ts were.
  */
 import { prisma } from '@/lib/prisma'
+import { LIST_PEOPLE_SELECT, taskPeopleIds } from '@/lib/list-people'
 import { hasExplicitListRole } from '@/lib/list-permissions'
 import { taskUserSelect } from '@/lib/user-select'
 
@@ -79,6 +80,32 @@ export async function getTaskForUser(taskId: string, userId: string): Promise<Ta
   }
 
   return { ok: true, task }
+}
+
+/**
+ * Can everybody who reads `taskId` also open `otherTaskId`? Ask before writing anything about the
+ * other task where the first one's readers will see it, such as a stored system comment: one
+ * reader's access says nothing about the rest (ADEV-1628).
+ *
+ * `alsoReading` is anyone the caller knows reads the task, whatever its rows say. A task on a
+ * PUBLIC list has readers nobody can list, so the answer there is no.
+ */
+export async function everyReaderCanOpen(args: {
+  taskId: string
+  otherTaskId: string
+  alsoReading?: string[]
+}): Promise<boolean> {
+  const [task, other] = await Promise.all([
+    prisma.task.findUnique({
+      where: { id: args.taskId },
+      select: { creatorId: true, assigneeId: true, lists: { select: { privacy: true, ...LIST_PEOPLE_SELECT } } },
+    }),
+    findTask(args.otherTaskId),
+  ])
+  if (!task || !other) return false
+  if (task.lists.some(list => list.privacy === 'PUBLIC')) return false
+  const readers = new Set([...taskPeopleIds(task), ...(args.alsoReading ?? [])])
+  return [...readers].every(userId => userCanAccessTask(other, userId))
 }
 
 /** The minimum a task must carry for the access rule to be answerable. */
