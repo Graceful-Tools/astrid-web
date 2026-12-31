@@ -42,7 +42,6 @@ const ABOUT_THE_SEATS: Record<string, string> = {
   'lib/custom-agents/personal-agent.ts': "an agent's own seat, and names to tell apart",
   'services/task-move-broadcast.ts': 'the row is TASK_FULL_INCLUDE, which loads the project',
   'services/task-import.ts': 'matches names and addresses; the project is beside it',
-  'app/api/v1/contacts/search/route.ts': 'leaves out addresses; the project is beside it',
   'app/api/mcp/operations/handlers/list-operations.ts': 'answers with the roster',
   'app/api/mcp/operations/handlers/member-operations.ts': 'answers with the roster',
   'app/api/v1/lists/[id]/members/route.ts': 'answers with the roster, and adds a seat',

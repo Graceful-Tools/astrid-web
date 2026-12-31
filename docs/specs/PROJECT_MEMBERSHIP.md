@@ -110,6 +110,10 @@ Messages, a list's default assignee, live events, search, exports and MCP. A per
 shown without one. `lib/project-addresses.ts` holds the rule. A new route that sends people calls
 `hideProjectAddresses`; live events already go through it (ADEV-1598).
 
+Leaving somebody out can give an address away too. Contact suggestions for a list leave out only people
+whose address the caller may see there: nobody for a stranger, and for a guest the list's own people,
+not the project's (`lib/contact-exclusions.ts`, ADEV-1596).
+
 **R10. Strangers on a public list** get an empty roster, as today. A project's people are never listed
 to them.
 
