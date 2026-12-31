@@ -18,6 +18,7 @@ import {
   type LandingProblems,
   type WorkflowRun,
 } from '../../scripts/lib/landing-watch'
+import { mergeApprovalRequestComment, mergeApprovedAt, personApprovedMerge } from '../../scripts/lib/cloud-handoff'
 
 const NOW = new Date('2026-12-29T17:00:00Z')
 beforeAll(() => { vi.useFakeTimers(); vi.setSystemTime(NOW) })
@@ -86,14 +87,60 @@ describe('ADEV-1505: a run list that comes back incomplete is not an outage', ()
 describe('ADEV-1501: a finished PR that does not land', () => {
   it('counts from the handoff or the last check, whichever came later', () => {
     const handoff = Date.parse('2026-12-29T15:00:00Z')
-    expect(landableSince(handoff, ['2026-12-29T15:20:00Z', null, '2026-12-29T15:10:00Z']).toISOString()).toBe('2026-12-29T15:20:00.000Z')
-    expect(landableSince(handoff, ['2026-12-29T14:20:00Z']).toISOString()).toBe('2026-12-29T15:00:00.000Z')
+    expect(landableSince(handoff, ['2026-12-29T15:20:00Z', null, '2026-12-29T15:10:00Z'], null).toISOString()).toBe('2026-12-29T15:20:00.000Z')
+    expect(landableSince(handoff, ['2026-12-29T14:20:00Z'], null).toISOString()).toBe('2026-12-29T15:00:00.000Z')
     // gh reports a check that never ran with a zero time.
-    expect(landableSince(handoff, ['0001-01-01T00:00:00Z']).toISOString()).toBe('2026-12-29T15:00:00.000Z')
+    expect(landableSince(handoff, ['0001-01-01T00:00:00Z'], null).toISOString()).toBe('2026-12-29T15:00:00.000Z')
   })
 
   it('is overdue only after more than an hour', () => {
     expect(overduePrs([pr(1, '15:59:59'), pr(2, '16:00:00'), pr(3, '16:30:00')], NOW).map(p => p.number)).toEqual([1])
+  })
+})
+
+describe('ADEV-1616: a PR that needed approval waits from the approval', () => {
+  // #1742 on 2026-12-31: green at 12:56, approved at 13:12, and called an hour late at 14:01.
+  const headSha = '7c760973501d5492f4e1c5241491667dc15eb74f'
+  const at = (time: string) => `2026-12-31T${time}Z`
+  const task = { assignee: { id: 'agent' }, lists: [{ id: 'web', ownerId: 'owner' }] }
+  const says = (time: string, content: string, authorId = 'owner') =>
+    ({ authorId, author: { isAIAgent: authorId === 'agent' }, createdAt: at(time), content })
+  const card = (time: string, sha = headSha) =>
+    says(time, mergeApprovalRequestComment({ prNumber: 1742, headSha: sha, why: 'The review could not read it.' }), 'agent')
+  const asked = (...comments: Array<ReturnType<typeof says>>) => ({ prNumber: 1742, headSha, task, comments })
+  const since = (approvedAt: number | null) => landableSince(Date.parse(at('12:34:32')), [at('12:56:29')], approvedAt)
+
+  it('ADEV-1616: is not overdue 49 minutes after the approval, and is after an hour', () => {
+    const landable = since(mergeApprovedAt(asked(card('12:34:38'), says('13:12:19', '1 — Land it'))))
+    expect(landable.toISOString()).toBe('2026-12-31T13:12:19.000Z')
+    const waiting = [{ ...pr(1742, '00:00:00'), landableSince: landable }]
+    expect(overduePrs(waiting, new Date(at('14:01:04')))).toEqual([])
+    expect(overduePrs(waiting, new Date(at('14:12:20')))).toEqual(waiting)
+  })
+
+  it('ADEV-1616: a second tap does not restart the clock', () => {
+    const twice = asked(card('12:34:38'), says('13:40:00', 'Land it'), says('13:12:19', '1 — Land it'))
+    expect(mergeApprovedAt(twice)).toBe(Date.parse(at('13:12:19')))
+  })
+
+  it('ADEV-1616: has a time exactly when the PR is approved', () => {
+    const tap = says('13:12:19', '1 — Land it')
+    const cases = [
+      asked(card('12:34:38'), tap),
+      asked(tap),
+      asked(card('12:34:38')),
+      asked(card('13:20:00'), tap),
+      asked(card('12:34:38', 'a'.repeat(40)), tap),
+      asked(card('12:34:38'), says('13:12:19', '2 — Not yet')),
+      asked(card('12:34:38'), says('13:12:19', '1 — Land it', 'agent')),
+    ]
+    expect(cases.map(personApprovedMerge)).toEqual([true, false, false, false, false, false, false])
+    expect(cases.map(one => mergeApprovedAt(one) !== null)).toEqual(cases.map(personApprovedMerge))
+  })
+
+  it('ADEV-1616: an approval before the last check, or none, leaves the clock alone', () => {
+    expect(since(Date.parse(at('12:40:00'))).toISOString()).toBe('2026-12-31T12:56:29.000Z')
+    expect(since(null).toISOString()).toBe('2026-12-31T12:56:29.000Z')
   })
 })
 
