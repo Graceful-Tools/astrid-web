@@ -44,6 +44,7 @@ export interface LoginRecordPruneSummary {
   mode: HistoryPruneMode
   /** Rows deleted or, in dry-run, rows that WOULD be deleted. */
   deletedTokens: number
+  /** Authorization codes and short-code sign-ins together. */
   deletedCodes: number
 }
 
@@ -103,7 +104,21 @@ export async function cleanupExpiredTokens(
     OAUTH_PRUNE_MAX_BATCHES,
   )
 
-  const summary: LoginRecordPruneSummary = { mode, deletedTokens, deletedCodes }
+  // Short-code sign-ins (ADEV-1618). A code outlives its use by minutes, so its
+  // expiry alone decides.
+  const deviceCodes: Prisma.OAuthDeviceCodeWhereInput = { expiresAt: { lt: codeCutoff } }
+  const deletedDeviceCodes = await pruneTable(
+    'OAuthDeviceCode',
+    {
+      count: () => prisma.oAuthDeviceCode.count({ where: deviceCodes }),
+      findIds: take => prisma.oAuthDeviceCode.findMany({ where: deviceCodes, select: { id: true }, take }),
+      deleteIds: ids => prisma.oAuthDeviceCode.deleteMany({ where: { id: { in: ids } } }),
+    },
+    mode,
+    OAUTH_PRUNE_MAX_BATCHES,
+  )
+
+  const summary: LoginRecordPruneSummary = { mode, deletedTokens, deletedCodes: deletedCodes + deletedDeviceCodes }
   log.info(
     summary,
     mode === 'dry-run'

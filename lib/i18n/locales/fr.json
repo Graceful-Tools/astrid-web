@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "Pour vos propres scripts et applications."
+      },
+      "deviceSignIn": {
+        "title": "Se connecter avec un code court",
+        "description": "Pour une application sur un autre ordinateur, comme une ligne de commande via SSH. Se désactive automatiquement au bout d’une heure.",
+        "onUntil": "Activé jusqu’à {time}. Les applications connectées le restent ensuite.",
+        "error": "Impossible de modifier ce réglage"
       }
     },
     "openInNewTab": "Ouvrir dans un nouvel onglet",
@@ -2762,6 +2768,22 @@
     "approve": "Approuver l’accès",
     "approveAs": "Approuver l’accès en tant que {agent}",
     "tokenNote": "Les jetons expirent au bout d’une heure. Les jetons d’actualisation restent valides 30 jours ou jusqu’à leur révocation dans Paramètres → Connexions."
+  },
+  "oauthDevicePage": {
+    "title": "Se connecter avec un code",
+    "intro": "Saisissez le code affiché par l’application que vous connectez à {appName}.",
+    "codeLabel": "Code",
+    "continue": "Continuer",
+    "warning": "Continuez uniquement si vous venez de lancer cette connexion vous-même. Si quelqu’un vous a envoyé ce code, arrêtez : l’approuver lui donnerait accès à votre compte.",
+    "invalidCode": "Ce code n’est pas valide ou a expiré. Vérifiez-le ou recommencez dans l’application.",
+    "tooManyAttempts": "Trop de tentatives. Attendez 15 minutes, puis réessayez.",
+    "offTitle": "La connexion avec un code est désactivée",
+    "offBody": "Elle est désactivée pour ce compte, rien ne peut donc être approuvé ici. Activez-la dans Agents et connexions, puis revenez sur cette page.",
+    "offLink": "Ouvrir Agents et connexions",
+    "approvedTitle": "Approuvé",
+    "approvedBody": "Revenez à {client}. La connexion se termine en quelques secondes.",
+    "deniedTitle": "Refusé",
+    "deniedBody": "{client} n’a pas obtenu l’accès à votre compte."
   },
   "invitePage": {
     "errorTitle": "Erreur d’invitation",

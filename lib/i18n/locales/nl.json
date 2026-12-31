@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "Voor je eigen scripts en apps."
+      },
+      "deviceSignIn": {
+        "title": "Inloggen met een korte code",
+        "description": "Voor een app op een andere computer, zoals een opdrachtregel via SSH. Gaat na een uur vanzelf uit.",
+        "onUntil": "Aan tot {time}. Apps waarop je inlogt, blijven daarna verbonden.",
+        "error": "Deze instelling kon niet worden gewijzigd"
       }
     },
     "openInNewTab": "Openen in nieuw tabblad",
@@ -2762,6 +2768,22 @@
     "approve": "Toegang goedkeuren",
     "approveAs": "Toegang goedkeuren als {agent}",
     "tokenNote": "Tokens verlopen na 1 uur. Refresh-tokens blijven 30 dagen geldig of tot ze worden ingetrokken via Instellingen → Verbindingen."
+  },
+  "oauthDevicePage": {
+    "title": "Inloggen met een code",
+    "intro": "Voer de code in die wordt getoond door de app die je met {appName} verbindt.",
+    "codeLabel": "Code",
+    "continue": "Doorgaan",
+    "warning": "Ga alleen door als je dit zojuist zelf hebt gestart. Heeft iemand je deze code gestuurd, stop dan: met je goedkeuring krijgt die persoon toegang tot je account.",
+    "invalidCode": "Die code is ongeldig of verlopen. Controleer de code of begin opnieuw in de app.",
+    "tooManyAttempts": "Te veel pogingen. Wacht 15 minuten en probeer het opnieuw.",
+    "offTitle": "Inloggen met een code staat uit",
+    "offBody": "Het staat uit voor dit account, dus hier kan niets worden goedgekeurd. Zet het aan bij Agents & verbindingen en kom terug naar deze pagina.",
+    "offLink": "Agents & verbindingen openen",
+    "approvedTitle": "Goedgekeurd",
+    "approvedBody": "Ga terug naar {client}. Het inloggen is binnen enkele seconden klaar.",
+    "deniedTitle": "Geweigerd",
+    "deniedBody": "{client} heeft geen toegang tot je account gekregen."
   },
   "invitePage": {
     "errorTitle": "Fout met uitnodiging",

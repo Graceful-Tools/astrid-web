@@ -1756,6 +1756,12 @@
       "api": {
         "title": "API",
         "description": "내 스크립트와 앱용."
+      },
+      "deviceSignIn": {
+        "title": "짧은 코드로 로그인",
+        "description": "SSH로 연결한 명령줄처럼 다른 컴퓨터에 있는 앱에 사용합니다. 1시간 후 자동으로 꺼집니다.",
+        "onUntil": "{time}까지 켜져 있습니다. 로그인한 앱은 그 이후에도 연결된 상태로 유지됩니다.",
+        "error": "이 설정을 변경할 수 없습니다"
       }
     },
     "openInNewTab": "새 탭에서 열기",
@@ -2762,6 +2768,22 @@
     "approve": "액세스 승인",
     "approveAs": "{agent}(으)로 액세스 승인",
     "tokenNote": "토큰은 1시간 후 만료됩니다. 리프레시 토큰은 30일 동안 또는 설정 → 연결에서 취소할 때까지 유효합니다."
+  },
+  "oauthDevicePage": {
+    "title": "코드로 로그인",
+    "intro": "{appName}에 연결하려는 앱에 표시된 코드를 입력하세요.",
+    "codeLabel": "코드",
+    "continue": "계속",
+    "warning": "방금 직접 시작한 경우에만 계속하세요. 다른 사람이 이 코드를 보냈다면 중단하세요. 승인하면 그 사람이 내 계정에 액세스할 수 있습니다.",
+    "invalidCode": "코드가 올바르지 않거나 만료되었습니다. 코드를 확인하거나 앱에서 다시 시작하세요.",
+    "tooManyAttempts": "시도 횟수가 너무 많습니다. 15분 후에 다시 시도하세요.",
+    "offTitle": "코드 로그인이 꺼져 있습니다",
+    "offBody": "이 계정에서 꺼져 있어 여기서 아무것도 승인할 수 없습니다. 에이전트 및 연결에서 켠 다음 이 페이지로 돌아오세요.",
+    "offLink": "에이전트 및 연결 열기",
+    "approvedTitle": "승인됨",
+    "approvedBody": "{client}(으)로 돌아가세요. 몇 초 안에 로그인이 완료됩니다.",
+    "deniedTitle": "거부됨",
+    "deniedBody": "{client}에 계정 액세스를 허용하지 않았습니다."
   },
   "invitePage": {
     "errorTitle": "초대 오류",

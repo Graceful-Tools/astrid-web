@@ -122,6 +122,24 @@ to turn the former into the latter.
 A wrong verifier burns the code instead of allowing another attempt — the same
 call this repo made for WebAuthn challenges (task 1a52195f), for the same reason.
 
+### Short-code sign-in for apps on another computer (RFC 8628, ADEV-1618)
+
+An MCP client over SSH cannot receive the browser's redirect. It can show a short code instead, which a
+signed-in person types at `/oauth/device`. The rules are in `lib/oauth/device-authorization.ts`, the wire
+format in [API_CONTRACT.md](./API_CONTRACT.md).
+
+The threat that shapes it: **a stranger starts the sign-in and talks someone into typing the stranger's
+code.** So:
+
+- It is off for every account (`User.deviceSignInUntil`). The switch, on Agents & Connections, turns itself
+  off after an hour, and only a signed-in browser session can turn it on.
+- The switch is read on the server when a code is looked up and again when it is answered, so skipping the
+  page or switching off in between approves nothing. The app only hears `authorization_pending`.
+- The page names the app and what it asks for, and no link carries the code.
+- Codes last ten minutes, work once and only for the client that asked. The long one is stored as a SHA-256
+  hash, the short one as an HMAC keyed with `NEXTAUTH_SECRET`, because a plain hash of eight letters can be
+  reversed. An account gets 12 code entries per 15 minutes.
+
 ## Custom Adapter
 
 The system uses a custom Prisma adapter that:

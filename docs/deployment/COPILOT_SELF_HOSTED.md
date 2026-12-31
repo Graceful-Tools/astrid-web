@@ -30,6 +30,37 @@ Below, **`<origin>`** is your public URL (e.g. `https://tasks.example.com`) and
 Every setup connects to the same remote MCP endpoint, `<origin>/mcp`, and registers it
 under the lowercased wordmark (`mcpServerName()`).
 
+### Signing in over SSH
+
+Browser sign-in ends by sending the browser to `http://127.0.0.1:<port>/…` on the machine that runs the
+client. When the browser is on another device, that address leads nowhere. There are two ways round it.
+**Neither has been tried here with a real Copilot CLI over SSH** ([ADEV-1618](https://astrid.cc/t/ADEV-1618)).
+
+**With a short code**, if the client offers one:
+
+1. In the browser, open **Settings → Agents & Connections** and turn on **Sign in with a short code**. It is
+   off for every account and turns itself off after an hour.
+2. Start the sign-in in the client. It shows a code and the address `<origin>/oauth/device`.
+3. Open that address on any device, type the code, check the app's name, and approve. Never enter a code
+   somebody sent you: approving it signs *them* in to your account.
+
+VS Code offers "Device Code" as its last sign-in option (read in its source). Copilot CLI 1.0.15 and later
+falls back to it "in headless and CI environments" (its changelog); whether it counts an SSH session as
+headless is not confirmed.
+
+**Without one**, finish the browser sign-in by hand:
+
+1. Leave the client waiting. Open the sign-in address it printed in your browser and approve.
+2. The browser fails to load an address starting `http://127.0.0.1:`. Copy that whole address.
+3. In a second terminal **on the machine running the client**, fetch it. Keep the quotes, because the address
+   contains `&`:
+
+   ```bash
+   curl 'http://127.0.0.1:PORT/…?code=…&state=…'
+   ```
+
+The address holds a one-time code, so do not paste it anywhere else.
+
 ---
 
 ## 1. Enable Copilot and MCP on the deployment
