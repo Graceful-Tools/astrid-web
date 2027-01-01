@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
+import { settled } from './utils/settled'
 import { OUTSIDER_EMAIL, addMember, freshList, postJson, readList, seat } from './utils/v1-seed'
 
 /**
@@ -89,6 +90,7 @@ test('a chat mention is in the bell, and opens the messages it was said in (ADEV
     // Named by its list too: every screen size runs as the same person, so their mentions share this bell.
     const mention = page.getByRole('dialog').getByRole('link').filter({ hasText: words }).filter({ hasText: list.name })
     await expect(mention).toBeVisible()
+    await settled(page.getByRole('dialog'), 'the notifications popover')
     await page.screenshot({ path: testInfo.outputPath(`bell-${words.split(' ')[0]}.png`) })
     await mention.click()
 
