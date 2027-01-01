@@ -261,6 +261,8 @@ E2E tests run automatically in GitHub Actions on:
 
 See [`.github/workflows/e2e-tests.yml`](../.github/workflows/e2e-tests.yml) for the workflow configuration.
 
+The signed-in suite runs as parallel shards (`authenticated-shard`). `authenticated-critical` is the one check that reports them, together with the Postgres tier, risk coverage and the bundle budget (`authenticated-checks`). To reproduce a shard: `npm run test:e2e:authenticated-critical -- --shard=2/3` (ADEV-1669).
+
 Test results and traces are uploaded as artifacts and retained for 30 days.
 
 ## 📈 Test Coverage
