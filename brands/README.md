@@ -228,7 +228,10 @@ To stand one up:
    `ENCRYPTION_KEY`, `CRON_SECRET` and `INTERNAL_API_SECRET` — only when absent, because
    rotating the first two signs everyone out and strands stored credentials. Run it again
    after attaching the database to map Neon's `DATABASE_URL_UNPOOLED` to the
-   `DATABASE_URL_DIRECT` the build migrates through.
+   `DATABASE_URL_DIRECT` the build migrates through. It also sets
+   `ASTRID_MIGRATE_PRODUCTION_DB=1`, without which a production build ships code only and
+   never migrates (ADEV-1661). A project set up before that needs this step run once more
+   before its next deploy. It refuses `astrid-web`.
    `--dry-run` lists keys it would add or update and known brand keys present on the project
    but absent from the profile. It never deletes stale keys; Vercel returns stored keys
    without their values, so existing keys are reported as updates. Profile and generated

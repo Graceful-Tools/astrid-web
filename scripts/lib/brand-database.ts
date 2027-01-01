@@ -13,6 +13,23 @@ export function assertPartnerProject(project: { id: string; name: string }): voi
   }
 }
 
+/**
+ * What push-brand-env.ts sets on every partner project besides its profile.
+ *
+ * The origin comes from the brand domain: NEXTAUTH_URL drives callbacks and every
+ * absolute link, so a partner inheriting someone else's would sign in elsewhere.
+ * The opt-in lets the project's own production builds migrate its own database
+ * (scripts/lib/build-migration-policy.js, ADEV-1661). Never write it to Astrid's
+ * project: assertPartnerProject first.
+ */
+export function partnerDeploymentWrites(domain: string): Array<{ key: string; value: string; why: string }> {
+  return [
+    { key: 'NEXTAUTH_URL', value: `https://${domain}`, why: 'brand domain' },
+    { key: 'NEXT_PUBLIC_APP_URL', value: `https://${domain}`, why: 'brand domain' },
+    { key: 'ASTRID_MIGRATE_PRODUCTION_DB', value: '1', why: 'production builds migrate this database' },
+  ]
+}
+
 /** Exact name match only: a re-run must reuse its own project and nothing else. */
 export function findNeonProject<T extends { name: string }>(projects: T[], name: string): T | undefined {
   return projects.find(project => project.name === name)

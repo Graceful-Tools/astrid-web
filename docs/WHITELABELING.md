@@ -916,6 +916,13 @@ own team (AWTD-1280):
    | `CRON_SECRET` | cron routes fail closed without it |
    | `ENCRYPTION_KEY` | encrypts stored credentials; losing it makes them unrecoverable |
 
+   It also sets `ASTRID_MIGRATE_PRODUCTION_DB=1`. A production build on Vercel migrates only
+   when its project has that variable (ADEV-1661); without it the build ships code only. A
+   project configured before this existed needs `push-brand-env.ts` run once more, or the
+   variable set by hand, before its next deploy. Nothing in the build stops a destructive
+   migration, so remove the variable if you deploy with `production-deployment.yml` (step 4),
+   which checks first.
+
    Everything else is optional: sign-in providers, email, push, storage. `npm run
    check:env` lists the full registry.
    For messages that arrive at once, also set up Redis:

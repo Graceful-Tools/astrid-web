@@ -87,6 +87,9 @@ fi
 # ---------------------------------------------------------------------------
 if [[ "$PRODUCTION" == "true" ]]; then
   echo -e "${BOLD}Deploying to production (astrid.cc)...${NC}"
+  # The build refuses to migrate Astrid's database (ADEV-1661,
+  # scripts/lib/build-migration-policy.js). Say so before the code goes out.
+  warn "Code only: pending migrations do NOT apply. If there are any, use the Production Deployment workflow."
 
   # `set -e` aborts on a failing command substitution, so this used to kill the
   # script BEFORE anything was printed: one line of output, exit 1, and no clue

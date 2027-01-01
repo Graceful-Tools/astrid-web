@@ -138,6 +138,12 @@ describe('deploy-preview.sh --production', () => {
     expect(status).toBe(0)
     expect(output).toContain('https://astrid-abc123-gracefultools.vercel.app')
   })
+
+  it('says it ships code only, so nobody expects it to migrate (ADEV-1661)', () => {
+    stubVercel('echo "https://astrid-abc123-gracefultools.vercel.app"; exit 0')
+
+    expect(runProduction().output).toMatch(/code only/i)
+  })
 })
 
 /**

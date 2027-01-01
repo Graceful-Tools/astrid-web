@@ -17,15 +17,51 @@
  */
 import { describe, it, expect } from 'vitest'
 import { migrationPlan } from '@/scripts/lib/build-migration-policy'
+import { partnerDeploymentWrites } from '@/scripts/lib/brand-database'
 
 const PRODUCTION_DB = 'postgresql://user:pw@prod-host:5432/astrid'
 
-describe('migrationPlan (task 2b3e7469)', () => {
-  it('migrates on a Vercel production build', () => {
-    const plan = migrationPlan({ VERCEL_ENV: 'production', DATABASE_URL: PRODUCTION_DB })
-    expect(plan.migrate).toBe(true)
+/**
+ * RED for ADEV-1661. `./scripts/deploy-preview.sh --production` builds on Vercel,
+ * where DATABASE_URL is production's, so the build ran `prisma migrate deploy`
+ * with no destructive-migration check: only production-deployment.yml runs that.
+ * A production build now migrates only when its project opts in, and only a
+ * partner's own project does.
+ */
+describe('migrationPlan for a production build (ADEV-1661)', () => {
+  const production = (extra: Record<string, string> = {}) => ({
+    VERCEL_ENV: 'production',
+    DATABASE_URL: PRODUCTION_DB,
+    DATABASE_URL_DIRECT: PRODUCTION_DB,
+    ...extra,
   })
 
+  it('does NOT migrate without the opt-in, even holding both real URLs', () => {
+    const plan = migrationPlan(production())
+    expect(plan.migrate).toBe(false)
+    expect(plan.reason).toMatch(/ASTRID_MIGRATE_PRODUCTION_DB/)
+  })
+
+  it.each(['', '0', 'false', 'true'])('does NOT migrate when the opt-in is %j, only on "1"', (value) => {
+    expect(migrationPlan(production({ ASTRID_MIGRATE_PRODUCTION_DB: value })).migrate).toBe(false)
+  })
+
+  it('does NOT take the preview opt-in as the production one', () => {
+    expect(migrationPlan(production({ ASTRID_MIGRATE_PREVIEW_DB: '1' })).migrate).toBe(false)
+  })
+
+  it('does NOT let the production opt-in migrate a preview build', () => {
+    const env = production({ VERCEL_ENV: 'preview', ASTRID_MIGRATE_PRODUCTION_DB: '1' })
+    expect(migrationPlan(env).migrate).toBe(false)
+  })
+
+  it("migrates a brand's first deploy, with the environment push-brand-env.ts writes", () => {
+    const written = partnerDeploymentWrites('tasks.acme.example').map(({ key, value }) => [key, value])
+    expect(migrationPlan(production(Object.fromEntries(written))).migrate).toBe(true)
+  })
+})
+
+describe('migrationPlan (task 2b3e7469)', () => {
   it('does NOT migrate on a preview build, even holding the production DATABASE_URL', () => {
     const plan = migrationPlan({ VERCEL_ENV: 'preview', DATABASE_URL: PRODUCTION_DB })
     expect(plan.migrate).toBe(false)
@@ -85,24 +121,25 @@ describe('migrationPlan (task 2b3e7469)', () => {
 describe('migrationPlan with a placeholder DATABASE_URL (task bd1e0daa)', () => {
   const PLACEHOLDER = 'postgresql://x:x@localhost:5432/x'
 
+  // Opted in (ADEV-1661), so the URL is the only thing left to refuse on.
+  const optedIn = (DATABASE_URL: string) => ({
+    VERCEL_ENV: 'production',
+    ASTRID_MIGRATE_PRODUCTION_DB: '1',
+    DATABASE_URL,
+  })
+
   it('does NOT migrate a production build pointed at the workflow placeholder', () => {
-    const plan = migrationPlan({ VERCEL_ENV: 'production', DATABASE_URL: PLACEHOLDER })
+    const plan = migrationPlan(optedIn(PLACEHOLDER))
     expect(plan.migrate).toBe(false)
     expect(plan.reason).toMatch(/placeholder|localhost/i)
   })
 
   it('does NOT migrate a production build pointed at 127.0.0.1', () => {
-    const plan = migrationPlan({
-      VERCEL_ENV: 'production',
-      DATABASE_URL: 'postgresql://x:x@127.0.0.1:5432/x',
-    })
-    expect(plan.migrate).toBe(false)
+    expect(migrationPlan(optedIn('postgresql://x:x@127.0.0.1:5432/x')).migrate).toBe(false)
   })
 
-  it('still migrates a production build pointed at a real host', () => {
-    expect(migrationPlan({ VERCEL_ENV: 'production', DATABASE_URL: PRODUCTION_DB }).migrate).toBe(
-      true,
-    )
+  it('still migrates an opted-in production build pointed at a real host', () => {
+    expect(migrationPlan(optedIn(PRODUCTION_DB)).migrate).toBe(true)
   })
 })
 
