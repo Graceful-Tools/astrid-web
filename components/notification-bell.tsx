@@ -8,10 +8,10 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { apiGet, apiPut } from "@/lib/api"
 import { loadWhenOnline } from "@/lib/load-when-online"
-import { closeOsNotifications, tasksAllRead } from "@/lib/os-notifications"
+import { allRead, closeOsNotifications } from "@/lib/os-notifications"
 import { useSSESubscription } from "@/hooks/use-sse-subscription"
 import type { SSEEvent } from "@/lib/sse-manager"
-import type { NotificationBellPopoverProps, NotificationItem } from "./notification-bell-popover"
+import type { NotificationBellPopoverProps, NotificationItem, NotificationSubject } from "./notification-bell-popover"
 
 /*
  * Radix Popover is not first-load JS (ADEV-911). The bell sits in every TaskManager route,
@@ -73,7 +73,7 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
       setUnreadCount(data.unreadCount ?? 0)
       setError(null)
       // Cleared on another device while this one was away: the browser may still be showing them.
-      void closeOsNotifications({ taskIds: tasksAllRead(rows) })
+      void closeOsNotifications(allRead(rows))
     } catch {
       setError({ key: "notificationBell.loadFailed" })
     } finally {
@@ -94,20 +94,20 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
   useSSESubscription(
     'notifications_updated',
     React.useCallback((event: SSEEvent) => {
-      const { cleared } = (event.data ?? {}) as { cleared?: { all: boolean; taskIds: string[] } | null }
+      const { cleared } = (event.data ?? {}) as { cleared?: { all: boolean; taskIds: string[]; channelIds?: string[] } | null }
       if (cleared) void closeOsNotifications(cleared)
       void loadNotifications()
     }, [loadNotifications]),
     { componentName: 'NotificationBell', onChangesMissed: () => void loadNotifications() },
   )
 
-  const clearTask = React.useCallback(async (taskId: string) => {
+  const clearSubject = React.useCallback(async (subject: NotificationSubject) => {
     try {
-      await apiPut("/api/v1/notifications", { taskIds: [taskId] })
-      await closeOsNotifications({ taskIds: [taskId] })
+      await apiPut("/api/v1/notifications", subject)
+      await closeOsNotifications(subject)
       await loadNotifications()
     } catch {
-      // The task opens either way; the row stays unread and can be cleared again.
+      // The task or chat opens either way; the row stays unread and can be cleared again.
     }
   }, [loadNotifications])
 
@@ -157,7 +157,7 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
       notifications={notifications}
       unreadCount={unreadCount}
       onMarkAllRead={() => void markAllRead()}
-      onClearTask={taskId => void clearTask(taskId)}
+      onClear={subject => void clearSubject(subject)}
       onNavigate={href => {
         setOpen(false)
         router.push(href)

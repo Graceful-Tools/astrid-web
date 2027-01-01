@@ -14,9 +14,10 @@ vi.mock("@/hooks/use-sse-subscription", () => ({
   },
 }))
 
-/** Three OS notifications this browser is showing. */
+/** The OS notifications this browser is showing. */
 function showInBrowser() {
   const shown = {
+    chat: { data: { channelId: 'chat-1', action: 'chat_mention' }, close: vi.fn() },
     comment: { data: { taskId: 'task-1', action: 'comment' }, close: vi.fn() },
     reminder: { data: { taskId: 'task-1', action: 'task_reminder' }, close: vi.fn() },
     otherTask: { data: { taskId: 'task-2', action: 'comment' }, close: vi.fn() },
@@ -149,6 +150,28 @@ describe('NotificationBell', () => {
     await waitFor(() => expect(shown.comment.close).toHaveBeenCalled())
     expect(shown.otherTask.close).toHaveBeenCalled()
     expect(shown.reminder.close).not.toHaveBeenCalled()
+  })
+
+  it('opens the messages a chat mention was said in, and clears that chat (ADEV-1701)', async () => {
+    const mention = {
+      id: 'n2', kind: 'mentioned', readAt: null, createdAt: '2026-08-21T23:00:00.000Z', task: null,
+      title: 'Ana mentioned you in chat', body: '"lunch?" in Trip', chat: { channelId: 'chat-1', messageId: 'm1', listId: 'list-1' },
+    }
+    fetchMock.mockImplementation(async () =>
+      ({ ok: true, status: 200, json: async () => ({ notifications: [mention], unreadCount: 1 }) }) as Response)
+    const shown = showInBrowser()
+
+    const user = userEvent.setup()
+    render(<NotificationBell />)
+    await user.click(screen.getByTitle('Notifications'))
+    push.mockReset()
+    await user.click(await screen.findByRole('link', { name: /lunch/ }))
+
+    expect(push).toHaveBeenCalledWith('/lists/list-1?messages=1')
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(init.body)))
+      .toEqual([{ channelIds: ['chat-1'] }]))
+    await waitFor(() => expect(shown.chat.close).toHaveBeenCalled())
+    expect(shown.comment.close).not.toHaveBeenCalled()
   })
 
   // Sizes and wrapping are measured in a browser: e2e/surface-notifications.spec.ts.

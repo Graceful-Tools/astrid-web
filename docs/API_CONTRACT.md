@@ -1202,10 +1202,15 @@ The caller's inbox, newest first, at most 100 rows: `{ notifications, unreadCoun
   "body": "\"Ready for review\" in ADEV-1 · Ship it",
   "readAt": null,
   "createdAt": "2026-12-29T02:27:31.308Z",
-  "task": { "id": "task UUID", "identifier": "ADEV-1", "title": "Ship it", "completed": false }
+  "task": { "id": "task UUID", "identifier": "ADEV-1", "title": "Ship it", "completed": false },
+  "chat": null
 }
 ```
 
+- `chat` (optional, ADEV-1701) is set when the row is about a chat message and not a task:
+  `{ "channelId", "messageId", "listId" }`, with `kind: "mentioned"` and `task: null`. Opening the row opens
+  that list's messages (web: `/lists/{listId}?messages=1`). `listId` is `null` for a person's own chat.
+  Deleting the message deletes the row. Older servers do not send `chat`.
 - `kind` is `assigned`, `mentioned`, `replied`, `commented`, `status_changed`, `completed` or `agent_quiet`.
 - `actor` (optional, ADEV-1433) is who caused it. It is `null` when nobody did, the account is gone or it
   has no name; older servers do not send it. Draw `name` as sent: a shared agent is "Claude", not
@@ -1218,25 +1223,34 @@ The caller's inbox, newest first, at most 100 rows: `{ notifications, unreadCoun
   question as its `body`. Once answered, it reads as a plain assignment again.
 
 ### PUT `/api/v1/notifications`
-Clear (mark read) on every device: `{ "ids": ["…"] }`, `{ "taskIds": ["…"] }` or `{ "all": true }`; `ids`
-and `taskIds` may be sent together. Returns `{ updated }`. Scope `user:write`.
+Clear (mark read) on every device: `{ "ids": ["…"] }`, `{ "taskIds": ["…"] }`, `{ "channelIds": ["…"] }` or
+`{ "all": true }`; all but `all` may be sent together. Returns `{ updated }`. Scope `user:write`.
 
 An OS notification stands for its whole task, so clear by `taskIds` when a person taps one, dismisses
-one, or opens a row. A due reminder (`action: "task_reminder"`) is not in this list: dealing with one
+one, or opens a row. A chat mention stands for its chat: clear it by `channelIds` (ADEV-1701). A due reminder (`action: "task_reminder"`) is not in this list: dealing with one
 clears nothing here, and clearing here must not take one down.
 
 What the person's other devices are told (ADEV-1695):
-- **Over SSE**, `notifications_updated` with `{ "cleared": { "all", "taskIds", "unreadCount" } }`, or
+- **Over SSE**, `notifications_updated` with `{ "cleared": { "all", "taskIds", "channelIds", "unreadCount" } }`, or
   `{ "cleared": null }` when there is a new row. Read the list again; take down the OS notifications of
-  `taskIds`, or with `all: true` every one that has a task and is not a reminder.
+  `taskIds` and `channelIds`, or with `all: true` every one that has a task or a chat and is not a reminder.
 - **By silent push**, to devices registered with `"clearsNotifications": true` on
   `POST /api/v1/users/me/apns-tokens` or `/fcm-tokens`. It carries `action: "notifications_cleared"`,
-  `all`, `taskIds` (at most 50) and `unreadCount`. Apple gets a `content-available` background push with
-  these at the top level; Android gets a data-only message, so every value is a string and `taskIds` is
-  comma-separated. A build that does not send the flag gets no such push. Send it on every registration:
+  `all`, `taskIds` and `channelIds` (at most 50 together) and `unreadCount`. Apple gets a
+  `content-available` background push with these at the top level; Android gets a data-only message, so
+  every value is a string and both id lists are comma-separated. A build that does not send the flag gets no such push. Send it on every registration:
   leaving it out turns it off.
 - Silent pushes can be delayed or dropped. On opening, also read the list and take down the OS
-  notifications of tasks that have only read rows.
+  notifications of tasks and chats that have only read rows.
+
+What also pushes (ADEV-1701). A push and its row say the same and carry the same ids:
+- Being assigned a task by somebody else, also when it is created: `action: "task_assigned"`, `taskId`. An agent handing
+  a task back with a question sends `action: "waiting_on_you"` instead, never both. Imported tasks do neither.
+- A comment that mentions you, replies to you, or is on a task assigned to you: `action: "comment"`, `taskId`, `commentId`.
+- A chat mention: `action: "chat_mention"`, `channelId`, `messageId`, `listId`.
+
+Other rows (a comment on a task you only follow, a status change, a quiet agent) show in the list without
+a push. A due reminder pushes and has no row.
 
 ---
 

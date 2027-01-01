@@ -552,7 +552,8 @@ self.addEventListener('push', (event) => {
         }
       ],
       requireInteraction: true, // Keep notification until user interacts
-      tag: data.data?.taskId ? `task-${data.data.taskId}` : 'general' // Group notifications by task
+      // One for each task, and one for each chat (ADEV-1701)
+      tag: data.data?.taskId ? `task-${data.data.taskId}` : data.data?.channelId ? `chat-${data.data.channelId}` : 'general'
     };
     
     event.waitUntil(
@@ -561,10 +562,11 @@ self.addEventListener('push', (event) => {
   }
 });
 
-// An OS notification stands for its task's rows in the app's own list, so dealing with
+// An OS notification stands for its task's or chat's rows in the app's own list, so dealing with
 // one clears those rows, on every device (ADEV-1695). A due reminder has no row there.
 async function clearInAppNotifications(notificationData) {
-  if (!notificationData.taskId || notificationData.action === 'task_reminder') {
+  const { taskId, channelId, action } = notificationData;
+  if ((!taskId && !channelId) || action === 'task_reminder') {
     return;
   }
   try {
@@ -574,7 +576,7 @@ async function clearInAppNotifications(notificationData) {
       headers: {
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ taskIds: [notificationData.taskId] })
+      body: JSON.stringify(taskId ? { taskIds: [taskId] } : { channelIds: [channelId] })
     });
   } catch (error) {
     // Offline: the rows stay unread, and can still be cleared in the app.

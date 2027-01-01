@@ -43,6 +43,11 @@ vi.mock('@/lib/push-notification-service', () => ({
 }))
 
 vi.mock('@/lib/astrid-agent', () => ({ ASTRID_EMAIL: `astrid@${BRAND.agentEmailDomain}` }))
+// Who may open the chat, and the bell row: tests/integration/postgres/push-and-bell-same-events-adev-1701.test.ts.
+vi.mock('@/lib/chat-access', () => ({ canAccessChatChannels: async (asked: unknown[]) => asked.map(() => true) }))
+vi.mock('@/lib/notification-store', () => ({ persistNotifications: vi.fn(async () => 1) }))
+vi.mock('@/lib/notification-actor', () => ({ actorNameOn: async (actor: { name?: string }) => actor.name ?? null }))
+vi.mock('@/services/notification-inbox.service', () => ({ chatPlace: () => 'Trip' }))
 
 import { dispatchChatMentions } from '@/lib/chat-mention-dispatch'
 
@@ -50,8 +55,7 @@ const SENDER = 'user-sender'
 const base = {
   channelId: 'channel-1',
   messageId: 'msg-1',
-  senderId: SENDER,
-  senderName: 'Sender',
+  sender: { id: SENDER, name: 'Sender' },
 }
 
 const mention = (id: string, name = 'Someone') => `@[${name}](${id})`

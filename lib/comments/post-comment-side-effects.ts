@@ -20,6 +20,7 @@ import { createLogger } from '@/lib/logger'
 import { actorNameOn } from '@/lib/notification-actor'
 import { fanOutComment, type NotificationKind } from '@/lib/notifications'
 import { persistNotifications } from '@/lib/notification-store'
+import { wantsPush } from '@/lib/notification-recipient'
 import { boundDispatchHold } from '@/lib/runtime-binding/task-runtime'
 
 const log = createLogger('comments.post-comment-side-effects')
@@ -286,6 +287,19 @@ async function notifyMentionsAndTriggerAgents(
       await pushComment(task.assigneeId, 'commented')
     } catch (err) {
       log.error({ err: err }, '[comments] assignee push notification failed:')
+    }
+  }
+
+  // And to whoever this replies to (ADEV-1701). The push quotes the reply, so not once they have left the task.
+  for (const [userId, kind] of kindByUser) {
+    if (kind !== 'replied' || userId === task.assigneeId) continue
+    try {
+      if (!(await wantsPush(userId, kind))) continue
+      const { requireTaskReadAccess } = await import('@/lib/api-auth-middleware')
+      const mayRead = await requireTaskReadAccess(userId, task.id).then(() => true, () => false)
+      if (mayRead) await pushComment(userId, kind)
+    } catch (err) {
+      log.error({ err }, '[comments] reply push notification failed:')
     }
   }
 }

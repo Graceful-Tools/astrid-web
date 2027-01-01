@@ -43,18 +43,27 @@ export function buildApnsPayload(payload: PushNotificationPayload): Record<strin
 export interface ClearPush {
   all: boolean
   taskIds: string[]
+  channelIds: string[]
   unreadCount: number
 }
 
-/** APNs allows 4 KB and an id is 36 characters. Past this, the app catches up when it next reads the list. */
-export const MAX_CLEARED_TASKS = 50
+/**
+ * Tasks and chats together: APNs allows 4 KB and an id is 36 characters. Past this, the app catches
+ * up when it next reads the list.
+ */
+export const MAX_CLEARED_IDS = 50
 
-export function buildApnsClearPayload({ all, taskIds, unreadCount }: ClearPush): Record<string, unknown> {
+export function withinClearLimit({ taskIds, channelIds }: ClearPush): Pick<ClearPush, 'taskIds' | 'channelIds'> {
+  const tasks = taskIds.slice(0, MAX_CLEARED_IDS)
+  return { taskIds: tasks, channelIds: channelIds.slice(0, MAX_CLEARED_IDS - tasks.length) }
+}
+
+export function buildApnsClearPayload(cleared: ClearPush): Record<string, unknown> {
   return {
     action: 'notifications_cleared',
-    all,
-    taskIds: taskIds.slice(0, MAX_CLEARED_TASKS),
-    unreadCount,
+    all: cleared.all,
+    ...withinClearLimit(cleared),
+    unreadCount: cleared.unreadCount,
     aps: { 'content-available': 1 },
   }
 }

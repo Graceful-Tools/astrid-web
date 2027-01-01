@@ -245,6 +245,7 @@ export async function applyPulledIssues(args: {
       // transaction.
       const created = await createTaskWithSideEffects({
         actorId: link.userId,
+        quietAssignee: true,
         input: {
           title: item.title,
           description: item.notes ?? '',

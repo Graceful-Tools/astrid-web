@@ -143,14 +143,37 @@ export function planTaskUpdatedJob(args: {
  * is logged like any other side-effect failure past the write.
  */
 export async function enqueueTaskUpdatedEffects(args: Parameters<typeof planTaskUpdatedJob>[0]): Promise<void> {
-  // A hand-back to a person also pushes, once (ADEV-792); the bell row is the job's `assigned` one.
-  await import('@/services/task-attention.service').then(s => s.pushIfHandedBack(args.existingTask, args.task, args.actorId)).catch(() => undefined)
+  // A hand-back to a person pushes its question now (ADEV-792), so the job does not push the assignment too.
+  const assigneePushed = await import('@/services/task-attention.service')
+    .then(s => s.pushIfHandedBack(args.existingTask, args.task, args.actorId)).catch(() => false)
   try {
     const payload = planTaskUpdatedJob(args)
     if (!payload) return
+    if (assigneePushed && payload.notifications) payload.notifications.assigneePushed = true
     await enqueueJob('task-updated', payload, { dedupeKey: `task-updated:${payload.editKey}` })
   } catch (err) {
     log.error({ err, taskId: args.task?.id }, 'Failed to queue the deferred effects of a task update')
+  }
+}
+
+/**
+ * A task created already assigned to somebody else: the same row and push as assigning it later
+ * (ADEV-1701), by the same job. Never throws.
+ */
+export async function enqueueCreatedAssignment(args: { taskId: string; assigneeId: string; actorId: string }): Promise<void> {
+  const { taskId, assigneeId, actorId } = args
+  const editKey = `${taskId}:created`
+  try {
+    await enqueueJob(
+      'task-updated',
+      {
+        taskId, actorId, actorType: 'user', editKey,
+        notifications: { kinds: ['assigned'], audience: { assigneeId, creatorId: null, commenterIds: [] } },
+      },
+      { dedupeKey: `task-updated:${editKey}` },
+    )
+  } catch (err) {
+    log.error({ err, taskId }, 'Failed to queue the notification of a new task')
   }
 }
 
@@ -180,16 +203,22 @@ export async function runTaskUpdatedJob(payload: TaskUpdatedPayload): Promise<vo
   }
 
   if (payload.notifications) {
+    const { kinds, audience, assigneePushed } = payload.notifications
     try {
       // One persist for the whole update. Per-event persists defeat the
       // row-level dedupe and wrote duplicate rows (task ceaff1c5).
-      await notifyTaskUpdate({
+      const written = await notifyTaskUpdate({
         taskId,
         actorId,
-        events: payload.notifications.kinds.map(kind => ({ kind: kind as TaskEventKind })),
-        audience: payload.notifications.audience,
+        events: kinds.map(kind => ({ kind: kind as TaskEventKind })),
+        audience,
         dedupeKey: payload.editKey,
       })
+      // Only beside rows this run wrote, so a job that runs again rings nobody twice.
+      if (written > 0 && kinds.includes('assigned') && audience.assigneeId && !assigneePushed) {
+        const { pushAssignment } = await import('@/services/task-attention.service')
+        await pushAssignment({ taskId, targetId: audience.assigneeId, actorId })
+      }
     } catch (err) {
       log.error({ err }, 'Failed to notify about task update')
     }

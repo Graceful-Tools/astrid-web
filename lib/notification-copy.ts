@@ -22,6 +22,8 @@ export interface NotificationCopyInput {
   comment?: string | null
   /** The task now waits on the reader; `comment` is then the question. */
   waiting?: boolean
+  /** A message in a chat, not a comment on a task: where it was said, and its text if the reader may open it. */
+  chat?: { place: string | null; message?: string | null }
 }
 
 interface Translators {
@@ -36,7 +38,8 @@ export function plainReferences(content: string): string {
   return content.replace(/([@#!])\[([^\]]+)\]\([^)]+\)/g, '$1$2')
 }
 
-function titleFor({ t, bell }: Translators, { kind, actorName: name, waiting }: NotificationCopyInput): string {
+function titleFor({ t, bell }: Translators, { kind, actorName: name, waiting, chat }: NotificationCopyInput): string {
+  if (chat && name) return t('push.chatMentionTitle', { name })
   // With nobody to name, the app itself is asking: a task its rules put in front of a person.
   if (waiting) return t('push.waitingTitle', { name: name || BRAND.appName })
   switch (kind) {
@@ -51,8 +54,11 @@ function titleFor({ t, bell }: Translators, { kind, actorName: name, waiting }: 
 }
 
 export function notificationCopy(translators: Translators, input: NotificationCopyInput): NotificationWords {
-  const { task, comment, waiting } = input
-  const label = task ? [task.identifier, task.title].filter(Boolean).join(' · ') : translators.bell('taskUpdate')
+  const { task, waiting, chat } = input
+  const comment = chat ? chat.message : input.comment
+  const label = chat
+    ? chat.place || BRAND.appName
+    : task ? [task.identifier, task.title].filter(Boolean).join(' · ') : translators.bell('taskUpdate')
   const text = comment ? plainReferences(comment) : null
   const title = titleFor(translators, input)
 

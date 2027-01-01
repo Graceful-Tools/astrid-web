@@ -470,7 +470,7 @@ const TaskManagerView = memo(function TaskManagerView({
     setTaskViewMode('list')
   }, [detachProjectLists])
 
-  useOpenBoardOnListChoice({ selectedListId, selectedTaskId, hasProjectBoard, isWideLayout: is3Column, taskViewMode, setTaskViewMode })
+  useOpenBoardOnListChoice({ selectedListId, selectedTaskId, hasProjectBoard, isWideLayout: is3Column, taskViewMode, setTaskViewMode, messages: { setSelectedListId, closeTaskDetail, handleMobileBack, setShowMobileSidebar, setActivePanel } })
 
   // Tell the layout hook whether the board carousel owns horizontal gestures,
   // so the body-level swipe handler doesn't steal them and change the header.

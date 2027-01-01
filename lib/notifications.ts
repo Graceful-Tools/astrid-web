@@ -67,6 +67,7 @@ export interface NotificationTarget {
 export interface NotificationRecordContext {
   taskId?: string | null
   commentId?: string | null
+  chatMessageId?: string | null
   actorId?: string | null
 }
 
@@ -173,7 +174,7 @@ export function buildNotificationRows(
   const seen = new Set<string>()
 
   for (const target of targets) {
-    const key = `${target.userId}:${target.kind}:${context.taskId ?? ''}:${context.commentId ?? ''}`
+    const key = `${target.userId}:${target.kind}:${context.taskId ?? ''}:${context.commentId ?? ''}:${context.chatMessageId ?? ''}`
     if (seen.has(key)) continue
     seen.add(key)
     rows.push({
@@ -181,6 +182,7 @@ export function buildNotificationRows(
       kind: target.kind,
       taskId: context.taskId ?? null,
       commentId: context.commentId ?? null,
+      ...(context.chatMessageId ? { chatMessageId: context.chatMessageId } : {}),
       actorId: context.actorId ?? null,
     })
   }

@@ -74,6 +74,8 @@ export interface TaskUpdatedPayload {
   notifications?: {
     kinds: string[]
     audience: { assigneeId: string | null; creatorId: string | null; commenterIds: string[] }
+    /** The assignee already had a push for this edit, with the agent's question (ADEV-792). */
+    assigneePushed?: boolean
   }
   statsUserIds?: string[]
 }
