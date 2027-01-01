@@ -4,10 +4,11 @@ You are running **unattended**. Nobody will answer a question, so never stop to 
 make the call, state the assumption in your summary, and keep going.
 
 This review spans **both** repos in one run: `astrid-ios` (Swift, iOS + Mac) and
-`astrid-web` (Next.js/TypeScript), checked out as siblings. It is driven by a repeating
+`astrid-web` (Next.js/TypeScript). You run from the `astrid-web` checkout and read every other
+repo from a fresh clone (Step 2). It is driven by a repeating
 Astrid task; see `astrid-web/docs/WEEKLY_DEEP_REVIEW.md` for how it is triggered.
 
-Three more repos sit beside them and the contract lens (3) reads them too: `astrid-core`
+The contract lens (3) reads three more repos too: `astrid-core`
 (the shared Rust rules, checked against web's fixtures) and the shells that pin it by
 revision, `astrid-windows` and `astrid-android` (ASTRID.md → *Project Overview*).
 
@@ -36,7 +37,8 @@ elsewhere" in the summary, and do not file it:
 ## Hard rules
 
 **Read-only on code.** Do not edit, commit, push, merge, or deploy anything, in either repo.
-Your only writes are Astrid tasks, Astrid comments, and the summary you print.
+Your only writes are Astrid tasks, Astrid comments, the summary you print, and the throwaway
+clones in `.agent-output/` (Step 2), which you delete at the end.
 
 Never run any of these:
 
@@ -105,14 +107,22 @@ come back. Last week's numbers are how you compute this week's deltas.
 
 ## Step 2 — Gather evidence
 
+**Run each command on its own, from the `astrid-web` checkout.** An unattended session is refused
+a command with a `$(...)` substitution, a write outside the checkout (`/tmp`), or work in a
+sibling checkout. Never `cd` into a clone. If a command is still refused, don't look for a way
+around it: report `could not measure` and carry on.
+
 **astrid-web** (baseline `origin/main`):
 
 ```bash
+git fetch origin main
 git log --oneline --since='8 days ago' origin/main
 # not "@{8 days ago}": a fresh worktree's reflog doesn't reach back that far
-git diff --stat "$(git rev-list -1 --before='8 days ago' origin/main)"...origin/main
+git rev-list -1 --before='8 days ago' origin/main      # prints the base sha for the next line
+git diff --stat <base sha>...origin/main
 npm run check:reuse:warn
 npm run lint 2>&1 | tail -60
+npx prisma generate      # before typecheck: a stale client shows type errors that are not real
 npm run typecheck 2>&1 | tail -40
 npm run check:model-sync
 npm run check:api-breaking
@@ -126,35 +136,47 @@ curl -s -o /dev/null -w 'home   %{http_code} %{time_total}s\n' https://astrid.cc
 curl -s https://astrid.cc/api/health
 ```
 
-**astrid-ios** (baseline `origin/iosdev` — that is the branch iOS ships from, not `main`). The
-sibling `../astrid-ios` checkout is shared with other sessions and may be on another commit with
-local edits, so never review its working tree. Export a clean copy and run the checks there:
-`git -C ../astrid-ios fetch origin && rm -rf /tmp/dr-ios && mkdir /tmp/dr-ios && git -C ../astrid-ios archive origin/iosdev | tar -x -C /tmp/dr-ios && cd /tmp/dr-ios`
-(the `npm run` checks need `npm ci` there first). The git commands below run in `../astrid-ios`:
+**The other repos**: fresh clones in `.agent-output/`, which git ignores. The sibling checkouts
+(`../astrid-ios` and the rest) are shared with other sessions and may hold another commit or local
+edits, so never review those. The first line clears what a crashed run left behind:
 
 ```bash
-git log --oneline --since='8 days ago' origin/iosdev
-git diff --stat "$(git rev-list -1 --before='8 days ago' origin/iosdev)"...origin/iosdev
+rm -rf .agent-output/dr-ios .agent-output/dr-core .agent-output/dr-windows .agent-output/dr-android
+git clone -q --filter=blob:none --single-branch -b iosdev https://github.com/Graceful-Tools/astrid-ios.git .agent-output/dr-ios
+git clone -q --filter=blob:none --single-branch -b main https://github.com/Graceful-Tools/astrid-core.git .agent-output/dr-core
+git clone -q --filter=blob:none --single-branch -b main https://github.com/Graceful-Tools/astrid-windows.git .agent-output/dr-windows
+git clone -q --filter=blob:none --single-branch -b main https://github.com/Graceful-Tools/astrid-android.git .agent-output/dr-android
+```
+
+`--filter=blob:none` keeps the full history, which the week's log and diff need, and downloads old
+file contents only when asked. If a clone fails, report that repo as `could not measure`.
+
+**astrid-ios** (baseline `origin/iosdev` — that is the branch iOS ships from, not `main`):
+
+```bash
+git -C .agent-output/dr-ios log --oneline --since='8 days ago' origin/iosdev
+git -C .agent-output/dr-ios rev-list -1 --before='8 days ago' origin/iosdev      # the base sha
+git -C .agent-output/dr-ios diff --stat <base sha>...origin/iosdev
 # Architecture invariants from ASTRID.md §0: counts that must not GROW. Each run records the
 # counts in its summary; the previous summary is the baseline (keep dated numbers out of this
 # file). Scope every grep to source: the test targets contain the dead paths on purpose
 # (V1APIContractIntegrationTests lists them to assert their absence).
-grep -rn "AstridAPIClient.shared" "Astrid App/Views" "Astrid Mac" --include="*.swift" | wc -l   # rule 1 — 0 expected
+grep -rn "AstridAPIClient.shared" ".agent-output/dr-ios/Astrid App/Views" ".agent-output/dr-ios/Astrid Mac" --include="*.swift" | wc -l   # rule 1 — 0 expected
 
-grep -rn "updateTask(completed: true)" --include="*.swift" "Astrid App" "Astrid Mac" "Astrid" | wc -l   # rule 2 — 0 expected
+grep -rn "updateTask(completed: true)" --include="*.swift" ".agent-output/dr-ios/Astrid App" ".agent-output/dr-ios/Astrid Mac" ".agent-output/dr-ios/Astrid" | wc -l   # rule 2 — 0 expected
 
-grep -rn 'path: "/api/' --include="*.swift" "Astrid App" "Astrid Mac" "Astrid" \
+grep -rn 'path: "/api/' --include="*.swift" ".agent-output/dr-ios/Astrid App" ".agent-output/dr-ios/Astrid Mac" ".agent-output/dr-ios/Astrid" \
   | grep -v "/api/v1/" | grep -v "/api/mcp/" | wc -l                        # rule 6 — baseline 0
 #   /api/mcp/* is excluded deliberately: the MCP server genuinely lives outside /api/v1.
 #   The dead paths rule 6 is about are /api/user/* and /api/chat/*.
 
-grep -rn "APIEndpoint" "Astrid App" --include="*.swift" | grep -vE '^[^:]*:[0-9]+:\s*//' | wc -l
+grep -rn "APIEndpoint" ".agent-output/dr-ios/Astrid App" --include="*.swift" | grep -vE '^[^:]*:[0-9]+:\s*//' | wc -l
 #   rule 9 — baseline 0 (2026-10-22). The legacy client is gone (AITD-504); the files that
 #   still say "APIEndpoint" say it in comments, which a file count used to report as 5.
-npm run check:localizations
-npm run check:brand      # NOT check:brands — that one is an xcodebuild matrix
+# --prefix goes after the script name: the permissions allow `npm run *`. Neither needs `npm ci`.
+npm run check:localizations --prefix .agent-output/dr-ios      # needs macOS (`plutil`)
+npm run check:brand --prefix .agent-output/dr-ios      # NOT check:brands — that one is an xcodebuild matrix
 # no audit:dependencies: it is npm audit, and dependency advisories belong to another review
-cd -    # back to the astrid-web checkout: every later step, including filing, runs from there
 ```
 
 **Production traffic** — read-only SELECTs against `DATABASE_URL_PROD` (the Neon URL; **not**
@@ -192,6 +214,7 @@ not ignore standing problems the tools surface.
 ## Step 3 — Fan out across the lenses
 
 Spawn one subagent per lens, in parallel, each returning findings with `file:line` evidence.
+Tell each one where the clones are, and that Step 2's command rules apply to it too.
 Spend real effort. **Reprinting tool output is not a review**; the value is in what a careful
 reader notices that no linter flags.
 
@@ -239,7 +262,7 @@ reader notices that no linter flags.
 chosen deterministically so runs are replayable and the same area is not mined forever:
 
 ```bash
-SLOT=$(( $(date +%V | sed 's/^0//') % 6 ))   # ISO week, six-week cycle
+date +%V      # ISO week. The slot is this number modulo 6 (a six-week cycle)
 ```
 
 | Slot | Extra-depth area |
@@ -323,6 +346,12 @@ Print, in this order:
 5. Coverage you skipped, and the rotation slot used this week.
 6. **Seen, owned elsewhere**: one line each, naming the owning review (see "Not in scope").
 7. **Prompt changes**: the PR that fixed this prompt, or "none".
+
+Delete the clones, on a FAILED run too:
+
+```bash
+rm -rf .agent-output/dr-ios .agent-output/dr-core .agent-output/dr-windows .agent-output/dr-android
+```
 
 Post that whole summary as a comment on the trigger task — that comment *is* the persistence
 mechanism, and next week's run reads it. Then `update_task { taskId, completed: true }`,
