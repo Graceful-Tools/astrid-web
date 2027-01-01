@@ -54,6 +54,7 @@ import { projectItemPages } from '@/lib/github/projects/hydrate'
 import type { BindingProposal, ProjectSchema } from '@/lib/github/projects/bind'
 import type { GraphqlClient } from '@/lib/github/rate-limiter'
 import { installationGraphqlClient } from '@/lib/github/graphql-clients'
+import { afterListCreated } from '@/services/list-update.service'
 import { createTasksInBulk } from '@/services/task-bulk-create'
 import {
   applyFieldPage,
@@ -382,7 +383,7 @@ export async function bindGitHubProject(args: {
   })
   if (existing) return { ok: false, status: 409, error: 'already_bound', projectId: existing.projectId }
 
-  return prisma.$transaction(async tx => {
+  const bound = await prisma.$transaction(async tx => {
     const project = await tx.project.create({
       data: {
         name: schema.title,
@@ -419,6 +420,8 @@ export async function bindGitHubProject(args: {
     })
     return { ok: true as const, projectId: project.id, listId: list.id }
   })
+  await afterListCreated({ listId: bound.listId, actor: { id: userId } })
+  return bound
 }
 
 /** The board for a bound project, or null if it is not bound. */

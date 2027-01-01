@@ -84,4 +84,32 @@ describe('recurring review prompts (ADEV-650)', () => {
     expect(map).toContain('**Check the other triggers.**')
     expect(map).toContain('RESULT: PARTIAL')
   })
+
+  // ADEV-1657: the unattended Mac run on 2027-01-01 was refused every command that wrote to /tmp,
+  // piped into tar or worked in a sibling checkout.
+  it('ADEV-1657: the deep review runs only commands an unattended session may run', () => {
+    const text = read(DEEP_REVIEW)
+    const commands = [...text.matchAll(/```bash\n([\s\S]*?)```/g)]
+      .flatMap(block => block[1].split('\n'))
+      .filter(line => !/^\s*#/.test(line))
+      .join('\n')
+    expect(text).not.toContain('/tmp/')
+    expect(commands).not.toMatch(/\btar\b|git archive|\.\.\/astrid-/)
+    // A command substitution cannot be checked against the allowlist, so it is refused.
+    expect(commands).not.toMatch(/\$\(/)
+    for (const [repo, branch] of [['ios', 'iosdev'], ['core', 'main'], ['windows', 'main'], ['android', 'main']]) {
+      expect(commands).toContain(
+        `-b ${branch} https://github.com/Graceful-Tools/astrid-${repo}.git .agent-output/dr-${repo}`,
+      )
+    }
+    // Removed before cloning (a crashed run leaves them) and again at the end.
+    expect(commands.match(/^rm -rf .*\.agent-output\/dr-ios/gm)).toHaveLength(2)
+  })
+
+  it('ADEV-1657: the deep review regenerates the Prisma client before it type-checks', () => {
+    const text = read(DEEP_REVIEW)
+    const generate = text.indexOf('npx prisma generate')
+    expect(generate).toBeGreaterThan(-1)
+    expect(generate).toBeLessThan(text.indexOf('npm run typecheck'))
+  })
 })

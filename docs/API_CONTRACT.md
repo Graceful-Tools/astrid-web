@@ -1520,6 +1520,9 @@ Limits:
   (`app/api/mcp/operations/operation-args.ts`, ADEV-1650): a missing or blank required id, or a value
   of the wrong type, is a 400, `{ "error": "Invalid argument taskId: …" }`. An operation that does not
   exist is a 400 too.
+- **`add_comment` on `/api/mcp/operations`** signs by the rule of `POST /api/v1/tasks/:id/comments`
+  (ADEV-1651). A credential bound to an agent signs as that agent. An access token can name no other
+  `aiAgentId`, and nobody can name a person: both answer 400 with the reason.
 - `GET /api/v1/users/me/connections` lists a scoped token with its own `scopes` and
   `detail.scoped: true`. `detail.scopeEnforced` says whether the flag holds it to them now. An
   unscoped token shows `["*"]`.

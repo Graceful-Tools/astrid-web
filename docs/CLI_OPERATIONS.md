@@ -32,7 +32,14 @@ For project architecture, code patterns, and the per-task coding workflow, see
 > with production env (`DATABASE_URL_DIRECT` is Production-scoped). The Vercel
 > build in the deploy job receives a localhost placeholder and does not migrate
 > (`scripts/lib/build-migration-policy.js`). **Pending migrations apply when you
-> deploy.** Verify migration impact against production data before deploying.
+> dispatch the workflow.** Verify migration impact against production data before deploying.
+>
+> **`./scripts/deploy-preview.sh --production` ships code only** (ADEV-1661). Its build runs on
+> Vercel with the real database URL but refuses to migrate, because only the workflow checks for
+> a destructive migration first. If a migration is pending, use the workflow: the script would put
+> code live against a schema it does not match. A production build migrates only when its project
+> sets `ASTRID_MIGRATE_PRODUCTION_DB=1`, which `scripts/push-brand-env.ts` does for a partner's
+> own project. **Never set it on `astrid-web`.**
 >
 > Two failure modes, both of which have burned an agent here:
 > - **Do not report work as shipped because you pushed.** Merged code sits on `main`,
@@ -113,9 +120,8 @@ git diff origin/prod origin/main -- prisma/migrations/            # and its migr
 **`prod` only moves forward, and a ruleset enforces it** (`protect_prod`, AWTD-1221: no deletion,
 no non-fast-forward push). That is safe because the workflow can no longer deploy anything but
 `main`. The `production` environment admits only `main`, so dispatching from an older tag or
-another branch never reaches the deploy job. **Rolling back means one of two things:** a revert
-commit on `main` that is then deployed (a fast-forward, so `prod` follows), or Vercel's instant
-rollback for an emergency, which leaves `prod` ahead of production until the next deploy. GitHub
+another branch never reaches the deploy job. To undo a bad deploy, see
+[*Rolling back production*](#rolling-back-production) below. GitHub
 refuses the Actions integration as a bypass actor on a repo ruleset, so if a non-fast-forward
 advance is ever genuinely needed, an admin disables `protect_prod` for that run.
 
@@ -155,6 +161,7 @@ ships — without it, merged code sits on `main` and no user ever sees it:**
 ```bash
 ./scripts/deploy-preview.sh --production      # → astrid.cc
 ```
+It ships **code only**: with a migration pending, dispatch the workflow instead.
 It deploys the **working directory**, not a commit, so check out the commit you mean
 to ship and confirm `git status` is clean before running it.
 Alternatives: Vercel dashboard → Deployments → **Promote to Production**; or the Vercel
@@ -166,6 +173,31 @@ API `POST /v13/deployments` with `target:"production"`.
 ./scripts/deploy-preview.sh feature-dark-mode  # → dark-mode.astrid.cc
 ```
 Multiple previews coexist via the `*.astrid.cc` wildcard on the single Vercel project.
+
+### Rolling back production
+
+This is the only rollback procedure; other docs link here (ADEV-1652). Pushing a revert ships
+nothing by itself, and the workflow cannot deploy an older commit: it admits only `main` and
+skips a commit production has already moved past.
+
+1. **Users are affected now? Use Vercel's Instant Rollback first.** Project → Production
+   Deployment → **Instant Rollback**, pick the last good deployment, confirm. It takes seconds.
+   Skip this step if production can wait for a normal deploy (about ten minutes).
+2. **Revert on `main`, then deploy it.** Land `git revert <sha>` (`git revert -m 1 <sha>` for a
+   merge commit) through a PR, then dispatch the workflow as above:
+   ```bash
+   gh workflow run production-deployment.yml --ref main \
+     -f skip_tests=false -f allow_destructive_migrations=false
+   ```
+3. **If you did step 1, undo it by promoting the new deployment.** After an Instant Rollback
+   [Vercel stops assigning the production domain to new deployments](https://vercel.com/docs/instant-rollback#undo-a-rollback),
+   so step 2's run can build and still report that production is not serving its commit. On the
+   Production Deployment tile choose **Manage** and pick step 2's deployment, or run
+   `vercel promote <deployment url>`. Until this is done, later deploys do not go live either.
+4. **Check what production serves:** `scripts/verify-deployed-sha.sh "$(git rev-parse origin/main)"`.
+
+Neither path undoes a migration. Old code runs against the new schema, so a dropped or renamed
+column stays gone (next section).
 
 ### A destructive migration takes TWO deploys (AWTD-959)
 

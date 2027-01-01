@@ -17,6 +17,7 @@ import { placeholderUserService } from '@/lib/placeholder-user-service'
 import type { User, Task, TaskList } from '@prisma/client'
 import TurndownService from 'turndown'
 import { createLogger } from '@/lib/logger'
+import { afterListCreated } from '@/services/list-update.service'
 import { createTaskWithSideEffects } from '@/services/task.service'
 import { safeUserSelect } from '@/lib/user-select'
 
@@ -272,6 +273,8 @@ export class EmailToTaskService {
       })),
       skipDuplicates: true
     })
+    // Only now is everybody who should hear of it on the list.
+    await afterListCreated({ listId: list.id, actor: { id: sender.id, name: sender.name } })
 
     // Determine assignee: first person from the TO line, else the first copied, else the sender.
     // Unassigned when that person was only invited: it is never handed to the next one.

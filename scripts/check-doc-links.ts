@@ -4,12 +4,14 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, extname, join, resolve } from 'node:path'
 import { findBrokenCodePaths } from './lib/doc-code-paths'
 import { findDocumentationOwnerProblems } from './lib/doc-owners'
+import { missingScriptTargets } from './lib/package-script-targets'
 
 const root = process.cwd()
 const docsRoot = join(root, 'docs')
 const packageJson = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')) as {
   dependencies: Record<string, string>
   devDependencies: Record<string, string>
+  scripts: Record<string, string>
 }
 
 function markdownFiles(directory: string): string[] {
@@ -104,10 +106,13 @@ for (const broken of findBrokenCodePaths(root)) {
   problems.push(`${broken.file}:${broken.line} -> ${broken.path} does not exist`)
 }
 
+// A script whose file is gone is a command the docs can recommend and nobody can run.
+problems.push(...missingScriptTargets(root, packageJson.scripts))
+
 if (problems.length > 0) {
   console.error(`Documentation validation failures (${problems.length}):`)
   for (const problem of problems) console.error(`- ${problem}`)
   process.exitCode = 1
 } else {
-  console.log(`Documentation links, code paths, owners, headings, and stack versions valid across ${activeFiles.length} active Markdown files.`)
+  console.log(`Documentation links, code paths, owners, headings, package script targets, and stack versions valid across ${activeFiles.length} active Markdown files.`)
 }

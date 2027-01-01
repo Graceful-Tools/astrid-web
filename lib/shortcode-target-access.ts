@@ -36,6 +36,11 @@ export async function checkShortcodeTargetAccess(
     }
   }
 
+  // The caller looks the share link up by this same value, without the access check below (ADEV-1649).
+  if (typeof targetId !== 'string') {
+    return { ok: false, status: 400, error: 'Validation error', message: 'targetId must be a string' }
+  }
+
   if (targetType !== 'task' && targetType !== 'list') {
     return {
       ok: false,
@@ -47,7 +52,7 @@ export async function checkShortcodeTargetAccess(
 
   if (targetType === 'task') {
     const task = await prisma.task.findUnique({
-      where: { id: targetId as string },
+      where: { id: targetId },
       include: { lists: true },
     })
 
@@ -86,7 +91,7 @@ export async function checkShortcodeTargetAccess(
   // something is not the same as being able to mint a share link for it.
   const list = await prisma.taskList.findFirst({
     where: {
-      id: targetId as string,
+      id: targetId,
       ...onListWhere(userId),
     },
   })
