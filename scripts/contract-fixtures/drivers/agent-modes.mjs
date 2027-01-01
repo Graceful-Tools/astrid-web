@@ -19,6 +19,7 @@ process.env.BRAND_AGENT_EMAIL_DOMAIN = 'astrid.cc'
 registerWebAliases(webRoot, {
   '@/lib/prisma': join(here, 'stubs', 'agent-protocol-prisma.mjs'),
   '@/lib/api-auth-wrapper': join(here, 'stubs', 'agent-protocol-with-auth.mjs'),
+  '@/lib/ai/agent-list-membership': join(here, 'stubs', 'agent-list-membership.mjs'),
 })
 state.mcpSettings = null
 
