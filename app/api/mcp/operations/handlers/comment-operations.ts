@@ -9,6 +9,8 @@ import {
 } from "@/services/comment.service"
 import { resolveMCPActor, getListMemberIdsByListId } from "./shared"
 import { createLogger } from '@/lib/logger'
+import { AgentAuthorError, resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
+import type { AuthContext } from '@/lib/api-auth-middleware'
 import { canDeleteComment } from "@/lib/comment-permissions"
 import { LIST_PROJECT_PEOPLE, onListWhere } from "@/lib/list-people"
 import { listVisibilityWhere } from '@/lib/list-permissions'
@@ -17,7 +19,14 @@ import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 const log = createLogger('mcp.comment-operations')
 
 
-export async function addComment(accessToken: string, taskId: string, commentData: any, userId: string, aiAgentId?: string) {
+export async function addComment(
+  accessToken: string,
+  taskId: string,
+  commentData: any,
+  auth: Pick<AuthContext, 'userId' | 'source' | 'agentUser'>,
+  aiAgentId?: string,
+) {
+  const { userId } = auth
   log.info({
     taskId,
     commentData: typeof commentData === 'string' ? `STRING: "${commentData.substring(0, 50)}..."` : commentData,
@@ -26,6 +35,9 @@ export async function addComment(accessToken: string, taskId: string, commentDat
   }, '[MCP addComment] Called with:')
 
   // Note: Authentication already done by middleware, userId is the authenticated user
+
+  const selectionError = validateMcpAgentSelection(auth, aiAgentId)
+  if (selectionError) throw new AgentAuthorError(selectionError)
 
   // Verify task access and write permission
   const task = await prisma.task.findFirst({
@@ -74,8 +86,9 @@ export async function addComment(accessToken: string, taskId: string, commentDat
     throw new Error('Task not found or access denied')
   }
 
-  // Use AI agent ID as author if provided, otherwise use authenticated user
-  const authorId = aiAgentId || userId
+  // The same rule as the v1 comments route: a request can name an agent, never a person (ADEV-1651).
+  const author = await resolveAgentAuthor(auth, aiAgentId, task.id)
+  if (!author.ok) throw new AgentAuthorError(author.error)
 
   // The audience MCP has always computed: members of every list the task is in,
   // resolved through its own query rather than the include.
@@ -93,7 +106,7 @@ export async function addComment(accessToken: string, taskId: string, commentDat
       assignee: task.assignee,
       lists: task.lists,
     },
-    authorId,
+    authorId: author.authorId,
     content: commentData.content,
     type: commentData.type || 'TEXT',
     parentCommentId: commentData.parentCommentId,

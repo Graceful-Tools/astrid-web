@@ -216,7 +216,7 @@ describe.each(['guest', 'viewer'] as const)('ADEV-1587: a %s of list A and a tas
   })
 
   it('may not write to it through the MCP operations', async () => {
-    await expect(addComment('', taskB, { content: 'hello' }, id[role])).rejects.toThrow(REFUSED)
+    await expect(addComment('', taskB, { content: 'hello' }, { userId: id[role], source: 'session' })).rejects.toThrow(REFUSED)
     await expect(updateTask('', taskB, { title: 'Taken over' }, id[role])).rejects.toThrow(REFUSED)
   })
 

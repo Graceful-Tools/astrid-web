@@ -1516,6 +1516,9 @@ Limits:
   is a 403, `{ "error": "Missing required scopes: lists:write" }`. The repository and deployment
   operations have no scope, so OAuth tokens cannot run them. An `accessToken` in the body of an
   OAuth call is ignored.
+- **`add_comment` on `/api/mcp/operations`** signs by the rule of `POST /api/v1/tasks/:id/comments`
+  (ADEV-1651). A credential bound to an agent signs as that agent. An access token can name no other
+  `aiAgentId`, and nobody can name a person: both answer 400 with the reason.
 - `GET /api/v1/users/me/connections` lists a scoped token with its own `scopes` and
   `detail.scoped: true`. `detail.scopeEnforced` says whether the flag holds it to them now. An
   unscoped token shows `["*"]`.

@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Security
+- **A comment could be posted under another person's name over the MCP operations API.** `add_comment` on `/api/mcp/operations` saved the comment as whoever the request named in `aiAgentId`. It now follows the `/api/v1` rule: only an agent can be named, and an access token can name only the agent it is bound to. A token bound to an agent now always signs as that agent there (ADEV-1651).
 - **An app connected with OAuth could go beyond its scopes over the MCP operations API.** `/api/mcp/operations` did not check them, so an app allowed only to read tasks could change lists, members and settings as the person who connected it. Each operation now needs the scope its `/api/v1` route asks for, and OAuth apps can no longer run the repository and deployment operations there. Sessions and access tokens are unchanged (ADEV-1627).
 
 ## [1.5.0] - 2026-12-29
