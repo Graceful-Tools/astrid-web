@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import type { PrismaClient } from '@prisma/client'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { hashMCPToken } from '@/lib/mcp-token'
 import { setRealtimeBus } from '@/lib/realtime/bus'
 import { buildListCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import { installTestSearchCore } from '@/tests/support/install-search-core'
@@ -146,7 +147,7 @@ beforeAll(async () => {
     await prisma.reminderQueue.create({
       data: { taskId, userId: id[person], scheduledFor: new Date(Date.now() + 3_600_000), type: 'due_reminder' },
     })
-    await prisma.mCPToken.create({ data: { token: `${prefix}-token-${person}`, userId: id[person], permissions: ['read'] } })
+    await prisma.mCPToken.create({ data: { token: hashMCPToken(`${prefix}-token-${person}`), userId: id[person], permissions: ['read'] } })
   }
 }, 60_000)
 

@@ -7,6 +7,7 @@ import { requireTaskAccess, requireTaskReadAccess } from '@/lib/api-auth-middlew
 import { installSearchQueryCore } from '@/lib/core-rules/search-query-core'
 import { HANDOFF_REQUEST_EVENT, loadRequestedFrom } from '@/lib/handoff-origin'
 import { listVisibilityWhere } from '@/lib/list-permissions'
+import { hashMCPToken } from '@/lib/mcp-token'
 import { loadListAgentRoster } from '@/services/agent-presence.service'
 import { findReadableIds } from '@/services/sync-existence.service'
 import { buildListCreate, buildTaskCreate, buildUserCreate } from '@/tests/fixtures/prisma'
@@ -143,7 +144,7 @@ async function polled(role: Role) {
 
 async function mcpSynced(role: Role) {
   const accessToken = `${prefix}-${role}-${Math.random()}`
-  await prisma.mCPToken.create({ data: { token: accessToken, userId: id[role], permissions: ['read'] } })
+  await prisma.mCPToken.create({ data: { token: hashMCPToken(accessToken), userId: id[role], permissions: ['read'] } })
   const { POST } = await import('@/app/api/mcp/sync/route')
   const { body } = await call(role, POST, '/api/mcp/sync', { method: 'POST', body: { accessToken } })
   return { tasks: names(body.tasks.created), lists: body.lists.created.map((list: { id: string }) => list.id) as string[] }
