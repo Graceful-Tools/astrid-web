@@ -379,6 +379,11 @@ export async function DELETE(
     const { id: listId } = await context.params
     const { memberId, email, isInvitation } = await request.json()
 
+    // Text only: these choose which rows are deleted (ADEV-1649).
+    if ([memberId, email].some(value => value && typeof value !== 'string')) {
+      return NextResponse.json({ error: "memberId and email must be strings" }, { status: 400 })
+    }
+
     if (!listId || (!memberId && !email)) {
       return NextResponse.json({ error: "Missing required parameters" }, { status: 400 })
     }
@@ -491,6 +496,11 @@ export async function PATCH(
 
     const { id: listId } = await context.params
     const { memberId, role, email, isInvitation, action } = await request.json()
+
+    // Text only: these choose which rows are changed (ADEV-1649).
+    if ([memberId, email].some(value => value && typeof value !== 'string')) {
+      return NextResponse.json({ error: "memberId and email must be strings" }, { status: 400 })
+    }
 
     // Handle leave action — on the shared rules (spec §5.2 step 6).
     if (action === 'leave') {

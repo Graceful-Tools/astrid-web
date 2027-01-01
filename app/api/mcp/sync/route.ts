@@ -1,11 +1,12 @@
 import { capabilityGate } from '@/lib/brand/capabilities'
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authConfig } from "@/lib/auth-config"
 import { prisma } from "@/lib/prisma"
 import { createLogger } from '@/lib/logger'
 import { listVisibilityWhere } from '@/lib/list-permissions'
+import { mcpTokenLookup } from '@/lib/mcp-token'
 import { hideProjectAddresses } from '@/lib/project-addresses'
+import { RATE_LIMITS, withRateLimitAsync } from '@/lib/rate-limiter'
+import { explicitTokenScopes, tokenScopeEnforced } from '@/lib/token-scope-enforcement'
 
 const log = createLogger('mcp.sync')
 
@@ -33,10 +34,16 @@ export async function POST(request: NextRequest) {
   const blocked = capabilityGate('integrationMcp')
   if (blocked) return blocked
 
+  const rateLimit = await withRateLimitAsync(RATE_LIMITS.MCP_OPERATIONS)(request)
+  if (!rateLimit.allowed) {
+    return NextResponse.json(rateLimit.error, { status: 429, headers: rateLimit.headers })
+  }
+
   try {
     const { accessToken, lastSyncTimestamp } = await request.json()
 
-    if (!accessToken) {
+    // Text only: this goes into a query (ADEV-1649).
+    if (typeof accessToken !== 'string' || !accessToken.trim()) {
       return NextResponse.json(
         { error: "Access token required" },
         { status: 400 }
@@ -46,7 +53,7 @@ export async function POST(request: NextRequest) {
     // Validate MCP token
     const mcpToken = await prisma.mCPToken.findFirst({
       where: {
-        token: accessToken,
+        token: { in: mcpTokenLookup(accessToken) },
         isActive: true,
         OR: [
           { expiresAt: null },
@@ -66,6 +73,15 @@ export async function POST(request: NextRequest) {
     }
 
     const userId = mcpToken.user.id
+
+    // As on /api/mcp/operations: a token held to its own scopes goes where they are checked (AWTD-1567).
+    if (explicitTokenScopes(mcpToken.scope) && tokenScopeEnforced(userId)) {
+      return NextResponse.json(
+        { error: 'A scoped access token cannot use /api/mcp/sync; call /api/v1 or /mcp, which check its scopes' },
+        { status: 403 }
+      )
+    }
+
     const syncDate = lastSyncTimestamp ? new Date(lastSyncTimestamp) : new Date(0)
     const currentSyncTimestamp = new Date()
 

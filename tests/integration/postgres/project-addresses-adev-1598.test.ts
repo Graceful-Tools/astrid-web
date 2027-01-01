@@ -1,6 +1,7 @@
 import { NextRequest } from 'next/server'
 import type { PrismaClient } from '@prisma/client'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { hashMCPToken } from '@/lib/mcp-token'
 import { setRealtimeBus } from '@/lib/realtime/bus'
 import { buildListCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import { installTestSearchCore } from '@/tests/support/install-search-core'
@@ -164,9 +165,8 @@ beforeAll(async () => {
   for (const person of ['listOwner', 'former', 'nameless', 'projectMember'] as const) {
     messageId = (await prisma.chatMessage.create({ data: { channelId, authorId: id[person], content: `from ${person}` } })).id
   }
-  // /api/mcp/sync looks the token up as it was sent.
   for (const person of ['guest', 'seated'] as const) {
-    await prisma.mCPToken.create({ data: { token: tokenOf(person), userId: id[person], permissions: ['read'] } })
+    await prisma.mCPToken.create({ data: { token: hashMCPToken(tokenOf(person)), userId: id[person], permissions: ['read'] } })
   }
 }, 60_000)
 
