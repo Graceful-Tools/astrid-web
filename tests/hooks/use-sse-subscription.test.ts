@@ -268,7 +268,7 @@ describe('SSE Subscription Hooks', () => {
 
       // Simulate reconnection event
       act(() => {
-        capturedReconnectionCallback()
+        capturedReconnectionCallback({ planned: true })
       })
 
       expect(onReconnection).toHaveBeenCalled()

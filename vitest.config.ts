@@ -37,7 +37,7 @@ const DOM_PROJECT_INCLUDE = [
   'tests/lib/{cross-tab-sync,comment-formats,client-reminder-sync,markdown-follow-ios}.test.ts',
   'tests/lib/{tradeoff-even-grid-awtd-1536,offline-retry-backoff,my-tasks-scope,favorites-sse-isolation}.test.ts',
   'tests/lib/{markdown-tradeoff-grid-block-awtd-1626,core-rules-rows-awtd-1663,decisions-numbered-awtd-1533}.test.ts',
-  'tests/lib/{task-identifier-links,sse-manager,my-tasks-filters-adev-1560}.test.ts',
+  'tests/lib/{task-identifier-links,sse-manager,live-connection-idle-adev-1428,my-tasks-filters-adev-1560}.test.ts',
 ]
 
 /**

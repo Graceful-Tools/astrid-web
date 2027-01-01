@@ -59,10 +59,13 @@ export function useUnconnectedAgentTaskCounts(enabled = true): Counts {
       listeners.delete(setCounts)
     }
   }, [enabled])
-  useSSESubscription(INVALIDATING_EVENTS, () => {
+  const invalidate = () => {
     // Only a session that has fetched counts has anything stale to refresh.
     if (cached) refetchSoon()
-  }, { componentName: 'UnconnectedAgentTaskCounts', enabled })
+  }
+  useSSESubscription(INVALIDATING_EVENTS, invalidate, {
+    componentName: 'UnconnectedAgentTaskCounts', enabled, onChangesMissed: invalidate,
+  })
   return counts
 }
 

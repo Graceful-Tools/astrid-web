@@ -3,6 +3,7 @@
 import { getSession } from "next-auth/react"
 import { CLIENT_ID_QUERY_PARAM, browserClientId } from '@/lib/realtime/client-id'
 import { safeEventParse } from "./safe-parse"
+import { closesAt } from '@/lib/realtime/idle-policy'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('sse-manager')
@@ -21,6 +22,22 @@ export interface SSESubscription {
   component?: string // For debugging
 }
 
+/** What came before a reconnection. */
+export interface ConnectionGap {
+  /** The server's own refresh: back in a moment, and what was missed is replayed. */
+  planned: boolean
+}
+
+/** Any of these means somebody is using the page. */
+const USE_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'] as const
+
+/**
+ * A ping proves the connection works, not that everything sent before it has arrived: a change made
+ * on another server is read up to 15 s later (lib/realtime/upstash-bus.ts). So the point to ask
+ * again from stays this far behind the last ping. What is then sent twice is dropped.
+ */
+const DELIVERY_SLACK_MS = 30_000
+
 /**
  * Centralized SSE Manager - Singleton pattern
  * Manages single SSE connection and routes events to all subscribers
@@ -35,14 +52,24 @@ class SSEManagerClass {
   private connectionAttempts = 0
   private lastEventTime = Date.now()
 
+  /** Everything up to here (server clock) has arrived: what a reconnection asks from. */
+  private deliveredUpTo: number | null = null
+
+  // Nobody is using the page, so its connection is closed (ADEV-1428, lib/realtime/idle-policy.ts).
+  private isAtRest = false
+  private hiddenSince: number | null = null
+  private lastUsedAt = Date.now()
+  private restTimeout: NodeJS.Timeout | null = null
+
   // Connection state change listeners
   private connectionListeners = new Set<(connected: boolean) => void>()
 
   // Reconnection listeners - called when connection is re-established after disconnect
-  private reconnectionListeners = new Set<() => void>()
+  private reconnectionListeners = new Set<(gap: ConnectionGap) => void>()
 
   // Track previous connection state to detect reconnections
   private wasDisconnected = false
+  private isPlannedGap = false
 
   // Flag to indicate we're in a graceful reconnect (don't count as error)
   private isGracefulReconnect = false
@@ -52,6 +79,11 @@ class SSEManagerClass {
       // Handle page visibility for reconnection
       document.addEventListener('visibilitychange', this.handleVisibilityChange.bind(this))
       window.addEventListener('online', this.handleOnline.bind(this))
+      const handleUse = this.handleUse.bind(this)
+      // Capture: a scroll inside the page does not bubble to the window.
+      USE_EVENTS.forEach(type => window.addEventListener(type, handleUse, { capture: true, passive: true }))
+      if (document.hidden) this.hiddenSince = Date.now()
+      this.watchForRest()
     }
   }
 
@@ -108,7 +140,7 @@ class SSEManagerClass {
   /**
    * Subscribe to reconnection events (called when connection is re-established after disconnect)
    */
-  onReconnection(callback: () => void): () => void {
+  onReconnection(callback: (gap: ConnectionGap) => void): () => void {
     this.reconnectionListeners.add(callback)
 
     return () => {
@@ -133,7 +165,7 @@ class SSEManagerClass {
    * Establish SSE connection
    */
   private async connect() {
-    if (this.isConnecting || this.isConnected) {
+    if (this.isConnecting || this.isConnected || this.isAtRest) {
       return
     }
 
@@ -166,6 +198,12 @@ class SSEManagerClass {
       return
     }
 
+    // The page came to rest while the session was read.
+    if (this.isAtRest) {
+      this.isConnecting = false
+      return
+    }
+
     // Close existing connection if any
     if (this.eventSource) {
       this.eventSource.close()
@@ -177,9 +215,9 @@ class SSEManagerClass {
       // clientId: this tab's own edits are not echoed back to it (AWTD-1497).
       const clientParam = `${CLIENT_ID_QUERY_PARAM}=${browserClientId()}`
       let sseUrl = `/api/sse?${clientParam}`
-      if (this.wasDisconnected && this.lastEventTime > 0) {
-        sseUrl = `/api/sse?since=${this.lastEventTime}&${clientParam}`
-        log.info({ since: new Date(this.lastEventTime).toISOString() }, '🔗 [SSEManager] Reconnecting')
+      if (this.wasDisconnected && this.deliveredUpTo !== null) {
+        sseUrl = `/api/sse?since=${this.deliveredUpTo}&${clientParam}`
+        log.info({ since: new Date(this.deliveredUpTo).toISOString() }, '🔗 [SSEManager] Reconnecting')
       }
 
       this.eventSource = new EventSource(sseUrl, { withCredentials: true })
@@ -225,7 +263,7 @@ class SSEManagerClass {
       }
       this.reconnectionListeners.forEach(callback => {
         try {
-          callback()
+          callback({ planned: this.isPlannedGap })
         } catch (error) {
           log.error({ err: error }, '❌ [SSE Manager] Error in reconnection listener:')
         }
@@ -236,6 +274,9 @@ class SSEManagerClass {
 
   // Dedup: track recently dispatched events to suppress rapid-fire duplicates from the server
   private recentEventKeys = new Map<string, number>()
+
+  /** The last changes handed on, so one that is replayed is not handed on again. */
+  private handedOn = new Set<string>()
 
   /**
    * Handle incoming SSE messages
@@ -261,6 +302,14 @@ class SSEManagerClass {
       this.lastEventTime = new Date(eventData.timestamp).getTime()
       this.startHeartbeatMonitoring()
 
+      // The first thing heard starts the record, and after that only a ping moves it. A change does
+      // not: one that arrives live can overtake older ones still being replayed.
+      if (this.deliveredUpTo === null) {
+        this.deliveredUpTo = this.lastEventTime
+      } else if (eventData.type === 'ping') {
+        this.deliveredUpTo = Math.max(this.deliveredUpTo, this.lastEventTime - DELIVERY_SLACK_MS)
+      }
+
       // Handle reconnect event from server (graceful close before timeout)
       if (eventData.type === 'reconnect') {
         if (process.env.NODE_ENV === 'development') {
@@ -280,6 +329,12 @@ class SSEManagerClass {
                        eventData.data?.commentId || eventData.data?.comment?.id ||
                        eventData.data?.listId || eventData.data?.list?.id ||
                        eventData.data?.channelId
+      // A replayed change carries the time it was first sent, so it is recognised whenever it comes.
+      const identity = `${eventData.type}:${entityId}:${eventData.timestamp}:${event.data.length}`
+      if (this.handedOn.has(identity)) return
+      this.handedOn.add(identity)
+      if (this.handedOn.size > 200) this.handedOn.delete(this.handedOn.values().next().value!)
+
       if (entityId) {
         const dedupKey = `${eventData.type}:${entityId}`
         const now = Date.now()
@@ -328,6 +383,7 @@ class SSEManagerClass {
     // Set flag to prevent error logging and connection attempt counting
     this.isGracefulReconnect = true
     this.wasDisconnected = true
+    this.isPlannedGap = true
 
     // Close current connection
     if (this.eventSource) {
@@ -380,6 +436,7 @@ class SSEManagerClass {
   }
 
   private scheduleRetry() {
+    this.isPlannedGap = false
     this.connectionAttempts++
 
     // Use exponential backoff for reconnection (max 30 seconds)
@@ -425,7 +482,41 @@ class SSEManagerClass {
    * Handle page visibility changes
    */
   private handleVisibilityChange() {
-    if (!document.hidden) this.connectNow()
+    this.hiddenSince = document.hidden ? Date.now() : null
+    if (document.hidden) {
+      this.watchForRest()
+      return
+    }
+    this.handleUse()
+    this.connectNow()
+  }
+
+  /** Somebody is using the page: note it, and reconnect one that was at rest. */
+  private handleUse() {
+    // A hidden page can still be sent events; only showing it counts.
+    if (this.hiddenSince !== null) return
+    this.lastUsedAt = Date.now()
+    if (!this.isAtRest) return
+    this.isAtRest = false
+    this.watchForRest()
+    this.connectNow()
+  }
+
+  /** One timer, for the next moment the page could come to rest. Use only moves that moment on. */
+  private watchForRest() {
+    if (this.restTimeout) clearTimeout(this.restTimeout)
+    this.restTimeout = null
+    if (this.isAtRest) return
+    const left = closesAt({ hiddenSince: this.hiddenSince, lastUsedAt: this.lastUsedAt }) - Date.now()
+    if (left <= 0) this.rest()
+    else this.restTimeout = setTimeout(() => this.watchForRest(), left)
+  }
+
+  private rest() {
+    this.isAtRest = true
+    this.disconnect()
+    this.wasDisconnected = true
+    this.isPlannedGap = false
   }
 
   /**
@@ -434,7 +525,10 @@ class SSEManagerClass {
    * missed events, one opened offline included, so whoever listens for reconnections is told.
    */
   private handleOnline() {
-    if (!this.isConnected) this.wasDisconnected = true
+    if (!this.isConnected) {
+      this.wasDisconnected = true
+      this.isPlannedGap = false
+    }
     this.connectNow()
   }
 
