@@ -18,6 +18,7 @@
  * Never put a credential's value in a title, a description or a log line. Only names, dates
  * and HTTP statuses go anywhere.
  */
+import { whyYouLine } from '@/lib/person-action'
 import { RENEW_TOKEN_TITLE } from './harness-start'
 
 export const WARN_DAYS = 7
@@ -214,7 +215,8 @@ export function taskFor(id: CredentialId, verdict: Extract<Verdict, { action: 'f
     '',
     `Where it lives: ${info.where}.`,
     '',
-    'Only the credential\'s owner can renew it:',
+    whyYouLine('only the credential\'s owner can renew it.'),
+    '',
     ...info.steps.map((step, index) => `${index + 1}. ${step}`),
     '',
     `Then complete this task. Filed by credential-expiry.yml (${input.runUrl}), ADEV-381. It files one task per credential at a time.`,

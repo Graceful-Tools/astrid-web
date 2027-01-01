@@ -21,7 +21,7 @@ import { ANY_AGENT_MAILBOX, enrolledListIds, requestAgentWake } from '@/lib/agen
 import { CLOUD_CAPABILITIES, withinCapabilities } from '@/lib/agent-queue-spill'
 import { READY_STATUS_ROLE } from '@/lib/task-status'
 import { createTaskWithSideEffects } from '@/services/task.service'
-import { FLEET_WORKERS, stallTitle, waitingSince } from '../scripts/lib/fleet-heartbeat'
+import { FLEET_WORKERS, STALL_WHY_YOU, stallTitle, waitingSince } from '../scripts/lib/fleet-heartbeat'
 
 const log = createLogger('stalled-ready-wake')
 
@@ -131,6 +131,8 @@ async function postStalled(listId: string, now: Date, waiting: number, lastRunSi
     `- **Waiting:** ${waiting} Ready task${waiting === 1 ? '' : 's'} a cloud run can take`,
     `- **Last queue check or claim:** ${lastRunSignalAt ? lastRunSignalAt.toISOString() : 'never'}`,
     `- **Checked:** ${now.toISOString()}`,
+    '',
+    STALL_WHY_YOU,
     '',
     'Likely fix:',
     ...worker.fix.map((step, index) => `${index + 1}. ${step}`),
