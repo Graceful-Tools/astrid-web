@@ -43,11 +43,11 @@ export const savedPriorityFilter = (value?: string | null): number[] => {
 }
 
 /**
- * A list's saved assignee as the live filter (task ADEV-91). `not_current_user` has no
- * list-of-ids form and, like a `current_user` with nobody signed in, stays unfiltered.
+ * A list's saved assignee as the live filter (task ADEV-91). `not_current_user` stays that word,
+ * which matchesAssigneeFilter reads (ADEV-1714). A `current_user` with nobody signed in is unfiltered.
  */
 export const savedAssigneeFilter = (value?: string | null, currentUserId?: string | null): string[] => {
-  if (!value || value === "all" || value === "not_current_user") return []
+  if (!value || value === "all") return []
   if (value === "current_user") return currentUserId ? [currentUserId] : []
   return [value]
 }
@@ -419,7 +419,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     // Not in My Tasks, which is already only what is assigned to you and does not read it
     // (lib/my-tasks-scope.ts, AWTD-1583 / astrid-core D25).
     if (activeFilters.assignee.length > 0 && selectedListId !== "my-tasks") {
-      filtered = filtered.filter(task => matchesAssigneeFilter(task, activeFilters.assignee))
+      filtered = filtered.filter(task => matchesAssigneeFilter(task, activeFilters.assignee, userId))
     }
 
     // Board state filter: the columns the viewer hides (ADEV-397). My Tasks has none.

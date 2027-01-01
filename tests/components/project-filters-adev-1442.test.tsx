@@ -236,6 +236,26 @@ describe('a project\'s Sort & Filters (ADEV-1442)', () => {
   })
 })
 
+describe('"Not me (others)" on a project (ADEV-1714)', () => {
+  const nobodys = task('nobodys', [web], { assigneeId: undefined } as Partial<Task>)
+
+  it.each([
+    ['the flat list', { viewMode: 'list', sortBy: 'priority' }, true],
+    ['the flat board', { viewMode: 'board', sortBy: 'priority' }, true],
+    ['the lanes', {}, true],
+    ['the lanes before core has loaded', {}, false],
+  ])('hides your own tasks and unassigned ones on %s', async (_name, view, ready) => {
+    if (!ready) setProjectViewCore(null)
+    renderProject({ ...view, filterAssignee: 'not_current_user' }, [keep, drop, nobodys])
+    // Core's answer redraws the cards, so the three are read together.
+    await waitFor(() => {
+      expect(screen.getByText('Task keep')).toBeInTheDocument()
+      expect(screen.queryByText('Task drop')).toBeNull()
+      expect(screen.queryByText('Task nobodys')).toBeNull()
+    })
+  })
+})
+
 describe('Board state in a project\'s Sort & Filters (ADEV-1443)', () => {
   const waiting = task('waiting', [web], { statusRole: 'waiting' } as Partial<Task>)
   const review = task('review', [ios], { statusRole: 'custom-review' } as Partial<Task>)

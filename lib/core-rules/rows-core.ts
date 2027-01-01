@@ -10,7 +10,7 @@
  *
  * - a real list, showing its saved completion filter, sort, and saved priority, assignee and due
  *   date (web loads those three since ADEV-91). The request sends the three as web applies them:
- *   one web does not apply (`not_current_user`, `current_user` with nobody signed in) goes
+ *   one web does not apply (`current_user` with nobody signed in) goes
  *   cleared — what web shows, not what the row in the database says;
  * - My Tasks, whose filters ARE its saved preferences.
  *

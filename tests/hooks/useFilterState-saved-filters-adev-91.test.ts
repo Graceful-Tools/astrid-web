@@ -93,9 +93,17 @@ describe('core rows sends the saved three (ADEV-91)', () => {
     expect(ask(l, live())).toBeNull()
   })
 
-  it('a saved filter web does not apply is sent cleared, as web shows it', () => {
+  it('"Not me (others)" is sent as saved (ADEV-1714)', () => {
     const l = list({ filterAssignee: 'not_current_user' })
-    expect(ask(l, live(), 'me')).toMatchObject({
+    expect(ask(l, live({ assignee: ['not_current_user'] }), 'me')).toMatchObject({
+      kind: 'list',
+      filters: { filterPriority: null, filterAssignee: 'not_current_user', filterDueDate: null },
+    })
+  })
+
+  it('a saved filter web does not apply is sent cleared, as web shows it', () => {
+    const l = list({ filterAssignee: 'current_user' })
+    expect(ask(l, live())).toMatchObject({
       kind: 'list',
       filters: { filterPriority: null, filterAssignee: null, filterDueDate: null },
     })
