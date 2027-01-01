@@ -37,9 +37,12 @@ glue.initSync({ module: readFileSync(join(process.cwd(), 'packages/astrid-rules/
 const asNamed = <T extends Case>(cases: T[]) => cases.map((c) => [c.name, c] as const)
 const ask = (runJson: (r: string) => string, c: Case) => JSON.parse(runJson(JSON.stringify(c.request)))
 
+// Web asks for a list's tabs only. Both builds still replay core's `settingsFor: 'project'` cases
+// (ADEV-1686) above; project settings on web does not ask this rule yet.
 const webTabCases = fixture.cases.filter(
   (c) =>
     c.request.kind === 'listSettings' &&
+    c.request.settingsFor !== 'project' &&
     c.request.filtersAsTab === true &&
     ['regular', 'savedFilter'].includes(c.request.listKind as string),
 )

@@ -10,6 +10,7 @@ import type { ListChatChannelState } from '@/hooks/use-list-chat-channel'
 import { useChatChannel } from '@/hooks/use-chat-channel'
 import { useAgentTyping } from '@/hooks/use-agent-typing'
 import { useChatComputer } from '@/hooks/use-chat-computer'
+import { useListMentionPeople } from '@/hooks/use-mention-people'
 import { useIdentifierLinkContext } from '@/hooks/use-identifier-link-context'
 import { BRAND } from '@/lib/brand/config'
 import { Loader2 } from 'lucide-react'
@@ -43,6 +44,8 @@ export const ChatPanel = React.memo(function ChatPanel({
   className = '',
 }: ChatPanelProps) {
   const { t } = useTranslations()
+  const chatList = lists.find(list => list.id === listId)
+  const mentionableUsers = useListMentionPeople(listMembers, chatList, currentUser.id)
   // The channel whose last message Astrid could not be asked to answer. Said in the panel, not
   // in a toast: the toaster draws a strip of colour with no readable words.
   const [replyNotRequestedIn, setReplyNotRequestedIn] = useState<string | null>(null)
@@ -60,7 +63,7 @@ export const ChatPanel = React.memo(function ChatPanel({
     currentUserId: currentUser.id,
     enabled: !!channelId,
     listId,
-    list: lists.find(list => list.id === listId),
+    list: chatList,
     onReplyNotRequested,
   })
 
@@ -118,7 +121,7 @@ export const ChatPanel = React.memo(function ChatPanel({
       )}
       <ChatInput
         onSend={onSend}
-        mentionableUsers={listMembers}
+        mentionableUsers={mentionableUsers}
         currentUserId={currentUser.id}
         lists={lists}
         tasks={tasks}

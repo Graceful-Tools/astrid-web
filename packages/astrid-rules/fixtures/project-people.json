@@ -12954,53 +12954,6 @@
         "ok": true,
         "value": {
           "allowed": false,
-          "code": "AGENTS_JOIN_LISTS",
-          "messageKey": "project_people.refused.agent",
-          "status": 400
-        }
-      },
-      "name": "B6/an-agent-is-never-added",
-      "request": {
-        "change": {
-          "action": "add",
-          "isAgent": true
-        },
-        "kind": "projectPeopleChange",
-        "project": {
-          "members": [
-            {
-              "role": "owner",
-              "userId": "po"
-            },
-            {
-              "role": "admin",
-              "userId": "pa"
-            },
-            {
-              "role": "member",
-              "userId": "pm"
-            },
-            {
-              "role": "member",
-              "userId": "pmla"
-            },
-            {
-              "role": "member",
-              "userId": "pmlv"
-            }
-          ],
-          "ownerId": "po"
-        },
-        "projectKind": "ordinary",
-        "userId": "po"
-      },
-      "rule": "projectPeopleChange"
-    },
-    {
-      "answer": {
-        "ok": true,
-        "value": {
-          "allowed": false,
           "code": "PROJECT_MEMBERS_ON_GITHUB",
           "messageKey": "project_people.refused.on_github",
           "status": 409
@@ -13182,7 +13135,4204 @@
       "answer": {
         "ok": true,
         "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/po-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/po-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "po"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENT_NOT_YOURS",
+          "messageKey": "agents.personal.not_your_agent",
+          "status": 403
+        }
+      },
+      "name": "B6/po-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/po-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/po-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/pa-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pa"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/pa-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "pa"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pa"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENT_NOT_YOURS",
+          "messageKey": "agents.personal.not_your_agent",
+          "status": 403
+        }
+      },
+      "name": "B6/pa-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pa"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/pa-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pa"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/pa-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pa"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/pm-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/pm-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "pm"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENT_NOT_YOURS",
+          "messageKey": "agents.personal.not_your_agent",
+          "status": 403
+        }
+      },
+      "name": "B6/pm-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/pm-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/pm-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lo-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lo"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lo-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "lo"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lo"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lo-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lo"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lo-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lo"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lo-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lo"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/la-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "la"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/la-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "la"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "la"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/la-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "la"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/la-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "la"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/la-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "la"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lm-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lm-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "lm"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lm-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lm-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lm-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lv-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lv-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "lv"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lv-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lv-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/lv-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "lv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/pmla-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmla"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/pmla-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "pmla"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmla"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENT_NOT_YOURS",
+          "messageKey": "agents.personal.not_your_agent",
+          "status": 403
+        }
+      },
+      "name": "B6/pmla-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmla"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/pmla-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmla"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/pmla-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmla"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/pmlv-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmlv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": true,
+          "code": null,
+          "messageKey": null,
+          "status": null
+        }
+      },
+      "name": "B6/pmlv-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "pmlv"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmlv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENT_NOT_YOURS",
+          "messageKey": "agents.personal.not_your_agent",
+          "status": 403
+        }
+      },
+      "name": "B6/pmlv-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmlv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/pmlv-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmlv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/pmlv-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pmlv"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/x-adds-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "x"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/x-adds-their-own-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "x"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "x"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/x-adds-somebody-elses-agent",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "somebody"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "x"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/x-removes-a-shared-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "cl"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "x"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_NOT_FOUND",
+          "messageKey": null,
+          "status": 404
+        }
+      },
+      "name": "B6/x-removes-pms-agent",
+      "request": {
+        "change": {
+          "action": "remove",
+          "personId": "pmag"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "x"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENT_NOT_YOURS",
+          "messageKey": "agents.personal.not_your_agent",
+          "status": 403
+        }
+      },
+      "name": "B6/an-agent-nobody-describes-is-not-added",
+      "request": {
+        "change": {
+          "action": "add",
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENT_NOT_YOURS",
+          "messageKey": "agents.personal.not_your_agent",
+          "status": 403
+        }
+      },
+      "name": "B6/an-agent-with-an-owner-is-theirs-even-when-called-shared",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "pm",
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENTS_ARE_MEMBERS",
+          "messageKey": "project_people.refused.agent_role",
+          "status": 400
+        }
+      },
+      "name": "B6/a-shared-agent-is-never-an-admin",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true,
+          "role": "admin"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENTS_ARE_MEMBERS",
+          "messageKey": "project_people.refused.agent_role",
+          "status": 400
+        }
+      },
+      "name": "B6/your-own-agent-is-never-an-admin",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "pa"
+          },
+          "isAgent": true,
+          "role": "admin"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pa"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "AGENTS_ARE_MEMBERS",
+          "messageKey": "project_people.refused.agent_role",
+          "status": 400
+        }
+      },
+      "name": "B6/an-agent-in-the-project-is-not-made-an-admin",
+      "request": {
+        "change": {
+          "action": "setRole",
+          "personId": "cl",
+          "role": "admin"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_FORBIDDEN",
+          "messageKey": "project_people.refused.forbidden",
+          "status": 403
+        }
+      },
+      "name": "B6/an-owner-who-manages-nothing-does-not-change-their-agents-role",
+      "request": {
+        "change": {
+          "action": "setRole",
+          "personId": "pmag",
+          "role": "admin"
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "ordinary",
+        "userId": "pm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_ON_GITHUB",
+          "messageKey": "project_people.refused.on_github",
+          "status": 409
+        }
+      },
+      "name": "B6/no-shared-agent-joins-a-github-backed-board",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "githubBacked",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_MEMBERS_ON_GITHUB",
+          "messageKey": "project_people.refused.on_github",
+          "status": 409
+        }
+      },
+      "name": "B6/nobodys-own-agent-joins-a-github-backed-board",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "pm"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "githubBacked",
+        "userId": "pm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_IS_GOALS_ONLY",
+          "messageKey": "project_people.refused.goals_only",
+          "status": 409
+        }
+      },
+      "name": "B6/no-shared-agent-joins-a-goals-only-project",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "shared": true
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "goalsOnly",
+        "userId": "po"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "allowed": false,
+          "code": "PROJECT_IS_GOALS_ONLY",
+          "messageKey": "project_people.refused.goals_only",
+          "status": 409
+        }
+      },
+      "name": "B6/nobodys-own-agent-joins-a-goals-only-project",
+      "request": {
+        "change": {
+          "action": "add",
+          "agent": {
+            "ownerId": "pm"
+          },
+          "isAgent": true
+        },
+        "kind": "projectPeopleChange",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "goalsOnly",
+        "userId": "pm"
+      },
+      "rule": "projectPeopleChange"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
           "canAdd": true,
+          "canAddOwnAgent": true,
           "canLeave": true,
           "canManage": true,
           "cannotAddKey": null,
@@ -13271,6 +17421,7 @@
         "ok": true,
         "value": {
           "canAdd": true,
+          "canAddOwnAgent": true,
           "canLeave": false,
           "canManage": true,
           "cannotAddKey": null,
@@ -13359,6 +17510,7 @@
         "ok": true,
         "value": {
           "canAdd": false,
+          "canAddOwnAgent": true,
           "canLeave": true,
           "canManage": false,
           "cannotAddKey": null,
@@ -13435,6 +17587,7 @@
         "ok": true,
         "value": {
           "canAdd": false,
+          "canAddOwnAgent": false,
           "canLeave": false,
           "canManage": false,
           "cannotAddKey": null,
@@ -13480,6 +17633,7 @@
         "ok": true,
         "value": {
           "canAdd": false,
+          "canAddOwnAgent": false,
           "canLeave": false,
           "canManage": true,
           "cannotAddKey": "project_people.refused.goals_only",
@@ -13568,6 +17722,7 @@
         "ok": true,
         "value": {
           "canAdd": false,
+          "canAddOwnAgent": false,
           "canLeave": false,
           "canManage": true,
           "cannotAddKey": "project_people.refused.on_github",
@@ -13655,6 +17810,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": true,
           "canAddToProject": false,
           "fromProject": [
@@ -13924,6 +18080,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": false,
           "canAddToProject": false,
           "fromProject": [
@@ -14130,6 +18287,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": true,
           "canAddToList": false,
           "canAddToProject": false,
           "fromProject": [
@@ -14336,6 +18494,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": true,
           "canAddToList": true,
           "canAddToProject": true,
           "fromProject": [
@@ -14617,6 +18776,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": true,
           "canAddToProject": false,
           "fromProject": [
@@ -14886,6 +19046,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": true,
           "canAddToList": false,
           "canAddToProject": false,
           "fromProject": [
@@ -15033,6 +19194,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": false,
           "canAddToProject": false,
           "fromProject": [],
@@ -15083,6 +19245,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": false,
           "canAddToProject": false,
           "fromProject": [],
@@ -15157,6 +19320,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": false,
           "canAddToProject": false,
           "fromProject": [],
@@ -15230,6 +19394,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": true,
           "canAddToProject": false,
           "fromProject": [
@@ -15415,6 +19580,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": true,
           "canAddToProject": false,
           "fromProject": [],
@@ -15610,6 +19776,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "canAddOwnAgentToProject": false,
           "canAddToList": false,
           "canAddToProject": false,
           "fromProject": [
@@ -16376,6 +20543,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "agents": [],
           "alsoRemovable": [],
           "loses": [
             "L1",
@@ -16543,6 +20711,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "agents": [],
           "alsoRemovable": [
             "L1"
           ],
@@ -16715,6 +20884,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "agents": [],
           "alsoRemovable": [],
           "loses": [
             "L2"
@@ -16886,6 +21056,7 @@
       "answer": {
         "ok": true,
         "value": {
+          "agents": [],
           "alsoRemovable": [],
           "loses": [
             "L2"
@@ -17050,6 +21221,2564 @@
           "ownerId": "po"
         },
         "userId": "pmla"
+      },
+      "rule": "projectDeparture"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canDelete": false,
+          "canEditTask": true,
+          "canEditTasks": true,
+          "canManage": false,
+          "canManageMembers": false,
+          "canSetDefaultView": false,
+          "canView": true,
+          "hasExplicitRole": true,
+          "role": "member"
+        }
+      },
+      "name": "H1/a-shared-agent-works-on-a-list-of-the-project",
+      "request": {
+        "kind": "listAccess",
+        "list": {
+          "id": "L1",
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "la"
+            },
+            {
+              "role": "member",
+              "userId": "lm"
+            },
+            {
+              "role": "viewer",
+              "userId": "lv"
+            },
+            {
+              "role": "admin",
+              "userId": "pmla"
+            },
+            {
+              "role": "viewer",
+              "userId": "pmlv"
+            },
+            {
+              "role": "member",
+              "userId": "ag"
+            }
+          ],
+          "ownerId": "lo",
+          "privacy": "PRIVATE",
+          "project": {
+            "members": [
+              {
+                "role": "owner",
+                "userId": "po"
+              },
+              {
+                "role": "admin",
+                "userId": "pa"
+              },
+              {
+                "role": "member",
+                "userId": "pm"
+              },
+              {
+                "role": "member",
+                "userId": "pmla"
+              },
+              {
+                "role": "member",
+                "userId": "pmlv"
+              },
+              {
+                "agent": {
+                  "shared": true
+                },
+                "role": "member",
+                "userId": "cl"
+              },
+              {
+                "agent": {
+                  "ownerId": "pm"
+                },
+                "role": "member",
+                "userId": "pmag"
+              },
+              {
+                "agent": {
+                  "ownerId": "pmla"
+                },
+                "role": "member",
+                "userId": "pmlaag"
+              }
+            ],
+            "ownerId": "po"
+          }
+        },
+        "userId": "cl"
+      },
+      "rule": "listAccess"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canDelete": false,
+          "canEditTask": true,
+          "canEditTasks": true,
+          "canManage": false,
+          "canManageMembers": false,
+          "canSetDefaultView": false,
+          "canView": true,
+          "hasExplicitRole": true,
+          "role": "member"
+        }
+      },
+      "name": "H1/a-personal-agent-works-on-a-list-of-the-project",
+      "request": {
+        "kind": "listAccess",
+        "list": {
+          "id": "L1",
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "la"
+            },
+            {
+              "role": "member",
+              "userId": "lm"
+            },
+            {
+              "role": "viewer",
+              "userId": "lv"
+            },
+            {
+              "role": "admin",
+              "userId": "pmla"
+            },
+            {
+              "role": "viewer",
+              "userId": "pmlv"
+            },
+            {
+              "role": "member",
+              "userId": "ag"
+            }
+          ],
+          "ownerId": "lo",
+          "privacy": "PRIVATE",
+          "project": {
+            "members": [
+              {
+                "role": "owner",
+                "userId": "po"
+              },
+              {
+                "role": "admin",
+                "userId": "pa"
+              },
+              {
+                "role": "member",
+                "userId": "pm"
+              },
+              {
+                "role": "member",
+                "userId": "pmla"
+              },
+              {
+                "role": "member",
+                "userId": "pmlv"
+              },
+              {
+                "agent": {
+                  "shared": true
+                },
+                "role": "member",
+                "userId": "cl"
+              },
+              {
+                "agent": {
+                  "ownerId": "pm"
+                },
+                "role": "member",
+                "userId": "pmag"
+              },
+              {
+                "agent": {
+                  "ownerId": "pmla"
+                },
+                "role": "member",
+                "userId": "pmlaag"
+              }
+            ],
+            "ownerId": "po"
+          }
+        },
+        "userId": "pmag"
+      },
+      "rule": "listAccess"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canDelete": false,
+          "canEditTask": true,
+          "canEditTasks": true,
+          "canManage": false,
+          "canManageMembers": false,
+          "canSetDefaultView": false,
+          "canView": true,
+          "hasExplicitRole": true,
+          "role": "member"
+        }
+      },
+      "name": "H1/and-on-a-list-added-later",
+      "request": {
+        "kind": "listAccess",
+        "list": {
+          "id": "L2",
+          "listMembers": [],
+          "ownerId": "other",
+          "privacy": "PRIVATE",
+          "project": {
+            "members": [
+              {
+                "role": "owner",
+                "userId": "po"
+              },
+              {
+                "role": "admin",
+                "userId": "pa"
+              },
+              {
+                "role": "member",
+                "userId": "pm"
+              },
+              {
+                "role": "member",
+                "userId": "pmla"
+              },
+              {
+                "role": "member",
+                "userId": "pmlv"
+              },
+              {
+                "agent": {
+                  "shared": true
+                },
+                "role": "member",
+                "userId": "cl"
+              },
+              {
+                "agent": {
+                  "ownerId": "pm"
+                },
+                "role": "member",
+                "userId": "pmag"
+              },
+              {
+                "agent": {
+                  "ownerId": "pmla"
+                },
+                "role": "member",
+                "userId": "pmlaag"
+              }
+            ],
+            "ownerId": "po"
+          }
+        },
+        "userId": "pmag"
+      },
+      "rule": "listAccess"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canDelete": false,
+          "canEditTask": false,
+          "canEditTasks": false,
+          "canManage": false,
+          "canManageMembers": false,
+          "canSetDefaultView": false,
+          "canView": false,
+          "hasExplicitRole": false,
+          "role": null
+        }
+      },
+      "name": "H1/and-on-none-outside-it",
+      "request": {
+        "kind": "listAccess",
+        "list": {
+          "id": "L9",
+          "listMembers": [],
+          "ownerId": "other",
+          "privacy": "PRIVATE"
+        },
+        "userId": "pmag"
+      },
+      "rule": "listAccess"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canAdd": true,
+          "canAddOwnAgent": true,
+          "canLeave": false,
+          "canManage": true,
+          "cannotAddKey": null,
+          "people": [
+            {
+              "canRemove": false,
+              "role": "owner",
+              "roleChoices": [],
+              "userId": "po"
+            },
+            {
+              "canRemove": true,
+              "role": "admin",
+              "roleChoices": [
+                "member",
+                "admin"
+              ],
+              "userId": "pa"
+            },
+            {
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [
+                "member",
+                "admin"
+              ],
+              "userId": "pm"
+            },
+            {
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [
+                "member",
+                "admin"
+              ],
+              "userId": "pmla"
+            },
+            {
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [
+                "member",
+                "admin"
+              ],
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "isMine": false,
+                "ownerId": null
+              },
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "isMine": false,
+                "ownerId": "pm"
+              },
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "isMine": false,
+                "ownerId": "pmla"
+              },
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pmlaag"
+            }
+          ],
+          "role": "owner"
+        }
+      },
+      "name": "H2/the-owner-sees-whose-each-agent-is-and-can-give-none-a-role",
+      "request": {
+        "kind": "projectPeople",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "userId": "po"
+      },
+      "rule": "projectPeople"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canAdd": false,
+          "canAddOwnAgent": true,
+          "canLeave": true,
+          "canManage": false,
+          "cannotAddKey": null,
+          "people": [
+            {
+              "canRemove": false,
+              "role": "owner",
+              "roleChoices": [],
+              "userId": "po"
+            },
+            {
+              "canRemove": false,
+              "role": "admin",
+              "roleChoices": [],
+              "userId": "pa"
+            },
+            {
+              "canRemove": false,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pm"
+            },
+            {
+              "canRemove": false,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pmla"
+            },
+            {
+              "canRemove": false,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "isMine": false,
+                "ownerId": null
+              },
+              "canRemove": false,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "isMine": true,
+                "ownerId": "pm"
+              },
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "isMine": false,
+                "ownerId": "pmla"
+              },
+              "canRemove": false,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pmlaag"
+            }
+          ],
+          "role": "member"
+        }
+      },
+      "name": "H2/a-member-adds-and-removes-only-their-own-agent",
+      "request": {
+        "kind": "projectPeople",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "userId": "pm"
+      },
+      "rule": "projectPeople"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canAdd": false,
+          "canAddOwnAgent": false,
+          "canLeave": false,
+          "canManage": true,
+          "cannotAddKey": "project_people.refused.goals_only",
+          "people": [
+            {
+              "canRemove": false,
+              "role": "owner",
+              "roleChoices": [],
+              "userId": "po"
+            },
+            {
+              "canRemove": true,
+              "role": "admin",
+              "roleChoices": [
+                "member",
+                "admin"
+              ],
+              "userId": "pa"
+            },
+            {
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [
+                "member",
+                "admin"
+              ],
+              "userId": "pm"
+            },
+            {
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [
+                "member",
+                "admin"
+              ],
+              "userId": "pmla"
+            },
+            {
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [
+                "member",
+                "admin"
+              ],
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "isMine": false,
+                "ownerId": null
+              },
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "isMine": false,
+                "ownerId": "pm"
+              },
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "isMine": false,
+                "ownerId": "pmla"
+              },
+              "canRemove": true,
+              "role": "member",
+              "roleChoices": [],
+              "userId": "pmlaag"
+            }
+          ],
+          "role": "owner"
+        }
+      },
+      "name": "H2/a-goals-only-project-takes-no-agents",
+      "request": {
+        "kind": "projectPeople",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "projectKind": "goalsOnly",
+        "userId": "po"
+      },
+      "rule": "projectPeople"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canAddOwnAgentToProject": false,
+          "canAddToList": false,
+          "canAddToProject": false,
+          "fromProject": [
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "owner",
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": false,
+              "userId": "po"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "admin",
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": false,
+              "userId": "pa"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": false,
+              "userId": "pm"
+            },
+            {
+              "adminOnList": true,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "admin",
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": true,
+              "userId": "pmla"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "viewer",
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "pmlv"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": null
+              },
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": false,
+              "userId": "cl"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": "pm"
+              },
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": false,
+              "userId": "pmag"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": "pmla"
+              },
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": false,
+              "userId": "pmlaag"
+            }
+          ],
+          "leave": "list",
+          "onlyOnList": [
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "owner",
+              "listRoleChoices": [],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "owner",
+              "showsEmail": true,
+              "userId": "lo"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "admin",
+              "listRoleChoices": [],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": true,
+              "userId": "la"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "member",
+              "listRoleChoices": [],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "lm"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "member",
+              "listRoleChoices": [],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "ag"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "viewer",
+              "listRoleChoices": [],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "viewer",
+              "showsEmail": true,
+              "userId": "lv"
+            }
+          ]
+        }
+      },
+      "name": "H2/a-guest-adds-no-agent-to-the-project",
+      "request": {
+        "kind": "listRoster",
+        "list": {
+          "id": "L1",
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "la"
+            },
+            {
+              "role": "member",
+              "userId": "lm"
+            },
+            {
+              "role": "viewer",
+              "userId": "lv"
+            },
+            {
+              "role": "admin",
+              "userId": "pmla"
+            },
+            {
+              "role": "viewer",
+              "userId": "pmlv"
+            },
+            {
+              "role": "member",
+              "userId": "ag"
+            }
+          ],
+          "ownerId": "lo",
+          "privacy": "PRIVATE",
+          "project": {
+            "members": [
+              {
+                "role": "owner",
+                "userId": "po"
+              },
+              {
+                "role": "admin",
+                "userId": "pa"
+              },
+              {
+                "role": "member",
+                "userId": "pm"
+              },
+              {
+                "role": "member",
+                "userId": "pmla"
+              },
+              {
+                "role": "member",
+                "userId": "pmlv"
+              },
+              {
+                "agent": {
+                  "shared": true
+                },
+                "role": "member",
+                "userId": "cl"
+              },
+              {
+                "agent": {
+                  "ownerId": "pm"
+                },
+                "role": "member",
+                "userId": "pmag"
+              },
+              {
+                "agent": {
+                  "ownerId": "pmla"
+                },
+                "role": "member",
+                "userId": "pmlaag"
+              }
+            ],
+            "ownerId": "po"
+          }
+        },
+        "userId": "lm"
+      },
+      "rule": "listRoster"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canAddOwnAgentToProject": false,
+          "canAddToList": true,
+          "canAddToProject": false,
+          "fromProject": [
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "owner",
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": false,
+              "userId": "po"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "admin",
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": false,
+              "userId": "pa"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": false,
+              "userId": "pm"
+            },
+            {
+              "adminOnList": true,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "admin",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": true,
+              "userId": "pmla"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "viewer",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "pmlv"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": null
+              },
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": false,
+              "userId": "cl"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": "pm"
+              },
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": false,
+              "userId": "pmag"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": "pmla"
+              },
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": false,
+              "userId": "pmlaag"
+            }
+          ],
+          "leave": "list",
+          "onlyOnList": [
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "owner",
+              "listRoleChoices": [],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "owner",
+              "showsEmail": true,
+              "userId": "lo"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "admin",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": "member"
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": true,
+              "userId": "la"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": true,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "member",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": "member"
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "lm"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": true,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "member",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": "member"
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "ag"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": true,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "viewer",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": "member"
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "viewer",
+              "showsEmail": true,
+              "userId": "lv"
+            }
+          ]
+        }
+      },
+      "name": "H2/an-agent-in-the-project-is-not-taken-off-one-list",
+      "request": {
+        "kind": "listRoster",
+        "list": {
+          "id": "L1",
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "la"
+            },
+            {
+              "role": "member",
+              "userId": "lm"
+            },
+            {
+              "role": "viewer",
+              "userId": "lv"
+            },
+            {
+              "role": "admin",
+              "userId": "pmla"
+            },
+            {
+              "role": "viewer",
+              "userId": "pmlv"
+            },
+            {
+              "role": "member",
+              "userId": "ag"
+            }
+          ],
+          "ownerId": "lo",
+          "privacy": "PRIVATE",
+          "project": {
+            "members": [
+              {
+                "role": "owner",
+                "userId": "po"
+              },
+              {
+                "role": "admin",
+                "userId": "pa"
+              },
+              {
+                "role": "member",
+                "userId": "pm"
+              },
+              {
+                "role": "member",
+                "userId": "pmla"
+              },
+              {
+                "role": "member",
+                "userId": "pmlv"
+              },
+              {
+                "agent": {
+                  "shared": true
+                },
+                "role": "member",
+                "userId": "cl"
+              },
+              {
+                "agent": {
+                  "ownerId": "pm"
+                },
+                "role": "member",
+                "userId": "pmag"
+              },
+              {
+                "agent": {
+                  "ownerId": "pmla"
+                },
+                "role": "member",
+                "userId": "pmlaag"
+              }
+            ],
+            "ownerId": "po"
+          }
+        },
+        "userId": "la"
+      },
+      "rule": "listRoster"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "canAddOwnAgentToProject": true,
+          "canAddToList": true,
+          "canAddToProject": true,
+          "fromProject": [
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "owner",
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": true,
+              "userId": "po"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "admin",
+              "projectRoleChoices": [
+                "member",
+                "admin"
+              ],
+              "role": "admin",
+              "showsEmail": true,
+              "userId": "pa"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": true,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [
+                "member",
+                "admin"
+              ],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "pm"
+            },
+            {
+              "adminOnList": true,
+              "canRemove": false,
+              "canRemoveFromProject": true,
+              "canRemoveSeat": true,
+              "listRole": "admin",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [
+                "member",
+                "admin"
+              ],
+              "role": "admin",
+              "showsEmail": true,
+              "userId": "pmla"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": true,
+              "canRemoveSeat": true,
+              "listRole": "viewer",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [
+                "member",
+                "admin"
+              ],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "pmlv"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": null
+              },
+              "canRemove": false,
+              "canRemoveFromProject": true,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "cl"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": "pm"
+              },
+              "canRemove": false,
+              "canRemoveFromProject": true,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "pmag"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": false,
+                "ownerId": "pmla"
+              },
+              "canRemove": false,
+              "canRemoveFromProject": true,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": null
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "pmlaag"
+            },
+            {
+              "adminOnList": false,
+              "agent": {
+                "isMine": true,
+                "ownerId": "pa"
+              },
+              "canRemove": false,
+              "canRemoveFromProject": true,
+              "canRemoveSeat": false,
+              "listRole": null,
+              "listRoleChoices": [],
+              "projectRole": "member",
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "paag"
+            }
+          ],
+          "leave": "project",
+          "onlyOnList": [
+            {
+              "adminOnList": false,
+              "canRemove": false,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": false,
+              "listRole": "owner",
+              "listRoleChoices": [],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "owner",
+              "showsEmail": true,
+              "userId": "lo"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": true,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "admin",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": "member"
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "admin",
+              "showsEmail": true,
+              "userId": "la"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": true,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "member",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": "member"
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "lm"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": true,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "member",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": "member"
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "member",
+              "showsEmail": true,
+              "userId": "ag"
+            },
+            {
+              "adminOnList": false,
+              "canRemove": true,
+              "canRemoveFromProject": false,
+              "canRemoveSeat": true,
+              "listRole": "viewer",
+              "listRoleChoices": [
+                {
+                  "role": "member",
+                  "seat": "member"
+                },
+                {
+                  "role": "admin",
+                  "seat": "admin"
+                }
+              ],
+              "projectRole": null,
+              "projectRoleChoices": [],
+              "role": "viewer",
+              "showsEmail": true,
+              "userId": "lv"
+            }
+          ]
+        }
+      },
+      "name": "H2/nobody-makes-their-own-agent-an-admin-through-the-project",
+      "request": {
+        "kind": "listRoster",
+        "list": {
+          "id": "L1",
+          "listMembers": [
+            {
+              "role": "admin",
+              "userId": "la"
+            },
+            {
+              "role": "member",
+              "userId": "lm"
+            },
+            {
+              "role": "viewer",
+              "userId": "lv"
+            },
+            {
+              "role": "admin",
+              "userId": "pmla"
+            },
+            {
+              "role": "viewer",
+              "userId": "pmlv"
+            },
+            {
+              "role": "member",
+              "userId": "ag"
+            }
+          ],
+          "ownerId": "lo",
+          "privacy": "PRIVATE",
+          "project": {
+            "members": [
+              {
+                "role": "owner",
+                "userId": "po"
+              },
+              {
+                "role": "admin",
+                "userId": "pa"
+              },
+              {
+                "role": "member",
+                "userId": "pm"
+              },
+              {
+                "role": "member",
+                "userId": "pmla"
+              },
+              {
+                "role": "member",
+                "userId": "pmlv"
+              },
+              {
+                "agent": {
+                  "shared": true
+                },
+                "role": "member",
+                "userId": "cl"
+              },
+              {
+                "agent": {
+                  "ownerId": "pm"
+                },
+                "role": "member",
+                "userId": "pmag"
+              },
+              {
+                "agent": {
+                  "ownerId": "pmla"
+                },
+                "role": "member",
+                "userId": "pmlaag"
+              },
+              {
+                "agent": {
+                  "ownerId": "pa"
+                },
+                "role": "member",
+                "userId": "paag"
+              }
+            ],
+            "ownerId": "po"
+          }
+        },
+        "userId": "pa"
+      },
+      "rule": "listRoster"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "agents": [
+            "pmag"
+          ],
+          "alsoRemovable": [],
+          "loses": [
+            "L1",
+            "L2"
+          ],
+          "notRemovable": [],
+          "stillOnLists": []
+        }
+      },
+      "name": "L5/an-agent-leaves-the-project-with-its-owner",
+      "request": {
+        "kind": "projectDeparture",
+        "lists": [
+          {
+            "id": "L1",
+            "listMembers": [
+              {
+                "role": "admin",
+                "userId": "la"
+              },
+              {
+                "role": "member",
+                "userId": "lm"
+              },
+              {
+                "role": "viewer",
+                "userId": "lv"
+              },
+              {
+                "role": "admin",
+                "userId": "pmla"
+              },
+              {
+                "role": "viewer",
+                "userId": "pmlv"
+              },
+              {
+                "role": "member",
+                "userId": "ag"
+              }
+            ],
+            "ownerId": "lo",
+            "privacy": "PRIVATE",
+            "project": {
+              "members": [
+                {
+                  "role": "owner",
+                  "userId": "po"
+                },
+                {
+                  "role": "admin",
+                  "userId": "pa"
+                },
+                {
+                  "role": "member",
+                  "userId": "pm"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmla"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmlv"
+                },
+                {
+                  "agent": {
+                    "shared": true
+                  },
+                  "role": "member",
+                  "userId": "cl"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pm"
+                  },
+                  "role": "member",
+                  "userId": "pmag"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pmla"
+                  },
+                  "role": "member",
+                  "userId": "pmlaag"
+                }
+              ],
+              "ownerId": "po"
+            }
+          },
+          {
+            "id": "L2",
+            "listMembers": [],
+            "ownerId": "other",
+            "privacy": "PRIVATE",
+            "project": {
+              "members": [
+                {
+                  "role": "owner",
+                  "userId": "po"
+                },
+                {
+                  "role": "admin",
+                  "userId": "pa"
+                },
+                {
+                  "role": "member",
+                  "userId": "pm"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmla"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmlv"
+                },
+                {
+                  "agent": {
+                    "shared": true
+                  },
+                  "role": "member",
+                  "userId": "cl"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pm"
+                  },
+                  "role": "member",
+                  "userId": "pmag"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pmla"
+                  },
+                  "role": "member",
+                  "userId": "pmlaag"
+                }
+              ],
+              "ownerId": "po"
+            }
+          }
+        ],
+        "personId": "pm",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "userId": "pa"
+      },
+      "rule": "projectDeparture"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "agents": [
+            "pmlaag"
+          ],
+          "alsoRemovable": [
+            "L1"
+          ],
+          "loses": [
+            "L2"
+          ],
+          "notRemovable": [],
+          "stillOnLists": [
+            "L1"
+          ]
+        }
+      },
+      "name": "L6/the-owner-keeps-a-list-and-the-agent-still-leaves-the-project",
+      "request": {
+        "kind": "projectDeparture",
+        "lists": [
+          {
+            "id": "L1",
+            "listMembers": [
+              {
+                "role": "admin",
+                "userId": "la"
+              },
+              {
+                "role": "member",
+                "userId": "lm"
+              },
+              {
+                "role": "viewer",
+                "userId": "lv"
+              },
+              {
+                "role": "admin",
+                "userId": "pmla"
+              },
+              {
+                "role": "viewer",
+                "userId": "pmlv"
+              },
+              {
+                "role": "member",
+                "userId": "ag"
+              },
+              {
+                "role": "member",
+                "userId": "pmlaag"
+              }
+            ],
+            "ownerId": "lo",
+            "privacy": "PRIVATE",
+            "project": {
+              "members": [
+                {
+                  "role": "owner",
+                  "userId": "po"
+                },
+                {
+                  "role": "admin",
+                  "userId": "pa"
+                },
+                {
+                  "role": "member",
+                  "userId": "pm"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmla"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmlv"
+                },
+                {
+                  "agent": {
+                    "shared": true
+                  },
+                  "role": "member",
+                  "userId": "cl"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pm"
+                  },
+                  "role": "member",
+                  "userId": "pmag"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pmla"
+                  },
+                  "role": "member",
+                  "userId": "pmlaag"
+                }
+              ],
+              "ownerId": "po"
+            }
+          },
+          {
+            "id": "L2",
+            "listMembers": [],
+            "ownerId": "other",
+            "privacy": "PRIVATE",
+            "project": {
+              "members": [
+                {
+                  "role": "owner",
+                  "userId": "po"
+                },
+                {
+                  "role": "admin",
+                  "userId": "pa"
+                },
+                {
+                  "role": "member",
+                  "userId": "pm"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmla"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmlv"
+                },
+                {
+                  "agent": {
+                    "shared": true
+                  },
+                  "role": "member",
+                  "userId": "cl"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pm"
+                  },
+                  "role": "member",
+                  "userId": "pmag"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pmla"
+                  },
+                  "role": "member",
+                  "userId": "pmlaag"
+                }
+              ],
+              "ownerId": "po"
+            }
+          }
+        ],
+        "personId": "pmla",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "userId": "pa"
+      },
+      "rule": "projectDeparture"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "agents": [],
+          "alsoRemovable": [
+            "L1"
+          ],
+          "loses": [
+            "L2"
+          ],
+          "notRemovable": [],
+          "stillOnLists": [
+            "L1"
+          ]
+        }
+      },
+      "name": "L6/removing-an-agent-leaves-its-own-seat-and-offers-it-to-its-owner",
+      "request": {
+        "kind": "projectDeparture",
+        "lists": [
+          {
+            "id": "L1",
+            "listMembers": [
+              {
+                "role": "admin",
+                "userId": "la"
+              },
+              {
+                "role": "member",
+                "userId": "lm"
+              },
+              {
+                "role": "viewer",
+                "userId": "lv"
+              },
+              {
+                "role": "admin",
+                "userId": "pmla"
+              },
+              {
+                "role": "viewer",
+                "userId": "pmlv"
+              },
+              {
+                "role": "member",
+                "userId": "ag"
+              },
+              {
+                "role": "member",
+                "userId": "pmag"
+              }
+            ],
+            "ownerId": "lo",
+            "privacy": "PRIVATE",
+            "project": {
+              "members": [
+                {
+                  "role": "owner",
+                  "userId": "po"
+                },
+                {
+                  "role": "admin",
+                  "userId": "pa"
+                },
+                {
+                  "role": "member",
+                  "userId": "pm"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmla"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmlv"
+                },
+                {
+                  "agent": {
+                    "shared": true
+                  },
+                  "role": "member",
+                  "userId": "cl"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pm"
+                  },
+                  "role": "member",
+                  "userId": "pmag"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pmla"
+                  },
+                  "role": "member",
+                  "userId": "pmlaag"
+                }
+              ],
+              "ownerId": "po"
+            }
+          },
+          {
+            "id": "L2",
+            "listMembers": [],
+            "ownerId": "other",
+            "privacy": "PRIVATE",
+            "project": {
+              "members": [
+                {
+                  "role": "owner",
+                  "userId": "po"
+                },
+                {
+                  "role": "admin",
+                  "userId": "pa"
+                },
+                {
+                  "role": "member",
+                  "userId": "pm"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmla"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmlv"
+                },
+                {
+                  "agent": {
+                    "shared": true
+                  },
+                  "role": "member",
+                  "userId": "cl"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pm"
+                  },
+                  "role": "member",
+                  "userId": "pmag"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pmla"
+                  },
+                  "role": "member",
+                  "userId": "pmlaag"
+                }
+              ],
+              "ownerId": "po"
+            }
+          }
+        ],
+        "personId": "pmag",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "userId": "pm"
+      },
+      "rule": "projectDeparture"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "agents": [],
+          "alsoRemovable": [
+            "L1"
+          ],
+          "loses": [
+            "L2"
+          ],
+          "notRemovable": [],
+          "stillOnLists": [
+            "L1"
+          ]
+        }
+      },
+      "name": "L6/somebody-with-no-agents-takes-none",
+      "request": {
+        "kind": "projectDeparture",
+        "lists": [
+          {
+            "id": "L1",
+            "listMembers": [
+              {
+                "role": "admin",
+                "userId": "la"
+              },
+              {
+                "role": "member",
+                "userId": "lm"
+              },
+              {
+                "role": "viewer",
+                "userId": "lv"
+              },
+              {
+                "role": "admin",
+                "userId": "pmla"
+              },
+              {
+                "role": "viewer",
+                "userId": "pmlv"
+              },
+              {
+                "role": "member",
+                "userId": "ag"
+              }
+            ],
+            "ownerId": "lo",
+            "privacy": "PRIVATE",
+            "project": {
+              "members": [
+                {
+                  "role": "owner",
+                  "userId": "po"
+                },
+                {
+                  "role": "admin",
+                  "userId": "pa"
+                },
+                {
+                  "role": "member",
+                  "userId": "pm"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmla"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmlv"
+                },
+                {
+                  "agent": {
+                    "shared": true
+                  },
+                  "role": "member",
+                  "userId": "cl"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pm"
+                  },
+                  "role": "member",
+                  "userId": "pmag"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pmla"
+                  },
+                  "role": "member",
+                  "userId": "pmlaag"
+                }
+              ],
+              "ownerId": "po"
+            }
+          },
+          {
+            "id": "L2",
+            "listMembers": [],
+            "ownerId": "other",
+            "privacy": "PRIVATE",
+            "project": {
+              "members": [
+                {
+                  "role": "owner",
+                  "userId": "po"
+                },
+                {
+                  "role": "admin",
+                  "userId": "pa"
+                },
+                {
+                  "role": "member",
+                  "userId": "pm"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmla"
+                },
+                {
+                  "role": "member",
+                  "userId": "pmlv"
+                },
+                {
+                  "agent": {
+                    "shared": true
+                  },
+                  "role": "member",
+                  "userId": "cl"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pm"
+                  },
+                  "role": "member",
+                  "userId": "pmag"
+                },
+                {
+                  "agent": {
+                    "ownerId": "pmla"
+                  },
+                  "role": "member",
+                  "userId": "pmlaag"
+                }
+              ],
+              "ownerId": "po"
+            }
+          }
+        ],
+        "personId": "pmlv",
+        "project": {
+          "members": [
+            {
+              "role": "owner",
+              "userId": "po"
+            },
+            {
+              "role": "admin",
+              "userId": "pa"
+            },
+            {
+              "role": "member",
+              "userId": "pm"
+            },
+            {
+              "role": "member",
+              "userId": "pmla"
+            },
+            {
+              "role": "member",
+              "userId": "pmlv"
+            },
+            {
+              "agent": {
+                "shared": true
+              },
+              "role": "member",
+              "userId": "cl"
+            },
+            {
+              "agent": {
+                "ownerId": "pm"
+              },
+              "role": "member",
+              "userId": "pmag"
+            },
+            {
+              "agent": {
+                "ownerId": "pmla"
+              },
+              "role": "member",
+              "userId": "pmlaag"
+            }
+          ],
+          "ownerId": "po"
+        },
+        "userId": "pa"
       },
       "rule": "projectDeparture"
     }
