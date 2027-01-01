@@ -6,6 +6,7 @@ import { getConsistentDefaultImage } from "@/lib/default-images"
 import { toggleFavorite } from "@/lib/favorites"
 import { createLogger } from '@/lib/logger'
 import { deleteListsWithImageRelease } from '@/lib/images/update-list-image'
+import { afterListCreated } from '@/services/list-update.service'
 
 const log = createLogger('lists.restore-defaults')
 
@@ -106,6 +107,7 @@ export async function POST(request: NextRequest) {
 
       // Favorite this default list for the user
       await toggleFavorite(userId, list.id, true)
+      await afterListCreated({ listId: list.id, actor: { id: userId, name: session.user.name } })
 
       createdLists.push(list)
       log.info(`[RestoreDefaults] Created list "${list.name}" with image ${consistentImage.filename}`)

@@ -107,7 +107,7 @@ export const PUT = withAuth(
         : await setAgentExecutionMode(auth.userId, mailbox, mode)
 
       // Turning an agent off takes it out of this user's lists (ADEV-1184).
-      if (mode === 'off') await removeAgentFromOwnedLists(auth.userId, mailbox)
+      if (mode === 'off') await removeAgentFromOwnedLists({ id: auth.userId, name: auth.user.name }, mailbox)
 
       return NextResponse.json({
         agents: describeAgents(modes),

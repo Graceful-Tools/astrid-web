@@ -8,15 +8,28 @@
 
 import { prisma } from '@/lib/prisma'
 import { agentEmail } from '@/lib/brand/agent-emails'
+import { mapWithConcurrency } from '@/lib/concurrency'
+import { SEAT_LIST_SELECT } from '@/lib/custom-agents/agent-list-seats'
+import { removeListMember, type MemberActor } from '@/services/list-member.service'
 
-export async function removeAgentFromOwnedLists(userId: string, mailbox: string): Promise<number> {
+const REMOVE_CONCURRENCY = 5
+
+/**
+ * Each seat goes the way any member's does, so caches, open apps and the list's default assignee
+ * all follow (ADEV-1653). Answers how many seats were removed.
+ */
+export async function removeAgentFromOwnedLists(owner: MemberActor, mailbox: string): Promise<number> {
   // Codex and OpenAI are one option with two identities; off silences both.
   const mailboxes = mailbox === 'codex' || mailbox === 'openai' ? ['codex', 'openai'] : [mailbox]
-  const result = await prisma.listMember.deleteMany({
+  const seats = await prisma.listMember.findMany({
     where: {
-      list: { ownerId: userId },
+      list: { ownerId: owner.id },
       user: { isAIAgent: true, email: { in: mailboxes.map(agentEmail) } },
     },
+    select: { user: { select: { id: true, name: true, email: true } }, list: { select: SEAT_LIST_SELECT } },
   })
-  return result.count
+  const removed = await mapWithConcurrency(seats, REMOVE_CONCURRENCY, ({ list, user }) =>
+    removeListMember({ list, member: user, actor: owner }),
+  )
+  return removed.filter(Boolean).length
 }
