@@ -5,14 +5,15 @@
  * project settings — the name, the colour, which lists are in it, and delete. Goals, agents and
  * statuses are edited in a list's settings (ADEV-474). Opened by the board's gear when the board
  * shows several lists, and by Settings → Projects. Save writes the name and colour; moving a list
- * in or out writes at once, as it does in the lists section.
+ * in or out writes at once, as it does in the lists section. It is the settings modal list settings
+ * uses, whose body is the one thing that scrolls (ADEV-1677).
  */
 import React from "react"
 import { useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import { SettingsModalShell } from "@/components/list-settings/SettingsModalShell"
 import { ProjectListsSection } from "@/components/projects/ProjectListsSection"
 import { apiCall, apiPatch, refusalReason } from "@/lib/api"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
@@ -47,6 +48,7 @@ export function ProjectGroupDialog({
   onOpenChange,
 }: ProjectGroupDialogProps) {
   const { t } = useTranslations()
+  const formId = React.useId()
   const { data: session } = useSession()
   const userId = (session?.user as { id?: string } | undefined)?.id ?? ""
   const { lists, reload: reloadLists } = useUserLists(open)
@@ -112,12 +114,36 @@ export function ProjectGroupDialog({
   const mayDelete = project ? mayDeleteProject(userId, project) : false
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto supports-[height:100dvh]:max-h-[90dvh]" data-testid="project-settings-dialog">
-        <form onSubmit={event => void save(event)} className="space-y-4">
-          <DialogHeader>
-            <DialogTitle>{t("projectMode.settingsTitle")}</DialogTitle>
-          </DialogHeader>
+    <>
+      <SettingsModalShell
+        open={open}
+        onOpenChange={onOpenChange}
+        header={<h2 className="text-lg font-semibold theme-text-primary">{t("projectMode.settingsTitle")}</h2>}
+        footer={
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {mayDelete ? (
+              <Button
+                type="button"
+                variant="outline"
+                className="text-danger"
+                data-testid="project-settings-delete"
+                onClick={() => setConfirmingDelete(true)}
+              >
+                {t("projectMode.deleteProject")}
+              </Button>
+            ) : <span />}
+            <div className="flex gap-2">
+              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+                {t("projectMode.settingsCancel")}
+              </Button>
+              <Button type="submit" form={formId} disabled={!trimmed || saving} data-testid="project-settings-save">
+                {t("projectMode.settingsSave")}
+              </Button>
+            </div>
+          </div>
+        }
+      >
+        <form id={formId} onSubmit={event => void save(event)} className="space-y-4 p-4" data-testid="project-settings-dialog">
           <label className="block space-y-1 text-sm theme-text-primary">
             {t("projectMode.settingsNameLabel")}
             <Input autoFocus value={name} onChange={event => setName(event.target.value)} data-testid="project-settings-name" />
@@ -140,48 +166,27 @@ export function ProjectGroupDialog({
               ))}
             </div>
           </div>
-          <div className="max-h-72 overflow-y-auto border-t theme-border pt-3">
+          <div className="border-t theme-border pt-3">
             <ProjectListsSection projectId={projectId} lists={lists} onChanged={() => void reloadLists()} onOpenList={onOpenList} />
           </div>
           {failed && <p role="alert" className="text-xs text-danger">{t("projectMode.settingsSaveFailed")}</p>}
-          <DialogFooter className="sm:justify-between">
-            {mayDelete ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="text-danger"
-                data-testid="project-settings-delete"
-                onClick={() => setConfirmingDelete(true)}
-              >
-                {t("projectMode.deleteProject")}
-              </Button>
-            ) : <span />}
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                {t("projectMode.settingsCancel")}
-              </Button>
-              <Button type="submit" disabled={!trimmed || saving} data-testid="project-settings-save">
-                {t("projectMode.settingsSave")}
-              </Button>
-            </div>
-          </DialogFooter>
         </form>
-        <AccessChangeConfirm
-          question={{ kind: "delete", projectId }}
-          open={confirmingDelete}
-          title={t("projectMode.deleteProjectConfirm", { name: projectName })}
-          detail={t("projectMode.deleteProjectDetail")}
-          confirmLabel={t("projectMode.deleteProjectAction")}
-          busy={deleteBusy}
-          error={deleteError}
-          confirmTestId="projects-settings-delete-confirm"
-          onCancel={() => {
-            setConfirmingDelete(false)
-            setDeleteError(null)
-          }}
-          onConfirm={() => void confirmDelete()}
-        />
-      </DialogContent>
-    </Dialog>
+      </SettingsModalShell>
+      <AccessChangeConfirm
+        question={{ kind: "delete", projectId }}
+        open={confirmingDelete}
+        title={t("projectMode.deleteProjectConfirm", { name: projectName })}
+        detail={t("projectMode.deleteProjectDetail")}
+        confirmLabel={t("projectMode.deleteProjectAction")}
+        busy={deleteBusy}
+        error={deleteError}
+        confirmTestId="projects-settings-delete-confirm"
+        onCancel={() => {
+          setConfirmingDelete(false)
+          setDeleteError(null)
+        }}
+        onConfirm={() => void confirmDelete()}
+      />
+    </>
   )
 }
