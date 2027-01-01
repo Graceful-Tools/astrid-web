@@ -13,12 +13,13 @@
  */
 import { isCustomAgentEmail } from '@/lib/brand/agent-emails'
 import {
+  PEOPLE_LIST_SELECT,
   PERSONAL_AGENT_SELECT,
   agentPhrase,
   isPersonalAgent,
+  knownOn,
   peopleOn,
   personalAgentName,
-  personalAgentOwnerId,
 } from '@/lib/custom-agents/personal-agent'
 import { createLogger } from '@/lib/logger'
 import { prisma } from '@/lib/prisma'
@@ -29,14 +30,6 @@ interface NamedUser { id?: string; name?: string | null; email?: string | null }
 type MaybeUser = NamedUser | null | undefined
 interface Place { listIds: readonly string[]; users: readonly MaybeUser[] }
 type Rename = <U>(user: U, listIds: readonly string[]) => U
-
-const PEOPLE_SELECT = {
-  id: true,
-  isVirtual: true,
-  ownerId: true,
-  owner: { select: { id: true, name: true, email: true } },
-  listMembers: { select: { userId: true, user: { select: { id: true, name: true, email: true, isAIAgent: true } } } },
-} as const
 
 const keyOf = (agentId: string, listIds: readonly string[]) => [agentId, ...[...listIds].sort()].join(' ')
 
@@ -49,7 +42,7 @@ async function namesFor(places: Array<{ agentId: string; listIds: readonly strin
     }),
     prisma.taskList.findMany({
       where: { id: { in: [...new Set(places.flatMap(place => place.listIds))] } },
-      select: PEOPLE_SELECT,
+      select: { id: true, isVirtual: true, ...PEOPLE_LIST_SELECT },
     }),
   ])
   const agentById = new Map(agents.filter(isPersonalAgent).map(agent => [agent.id, agent]))
@@ -62,10 +55,7 @@ async function namesFor(places: Array<{ agentId: string; listIds: readonly strin
     if (!agent || names.has(key)) continue
     const on = listIds.flatMap(id => listById.get(id) ?? [])
     const people = [...new Map(on.flatMap(peopleOn).map(person => [person.id, person])).values()]
-    const ownerId = personalAgentOwnerId(agent)
-    const known = people.some(person => person.id === ownerId)
-      || on.some(list => list.listMembers.some(member => member.userId === agentId))
-    if (!known) continue
+    if (!on.some(list => knownOn(agent, list))) continue
     const name = personalAgentName(agent, people)
     const text = name.chosen ? null : await agentPhrase(name, agent.agentOwner?.locale)
     if (text) names.set(key, text)

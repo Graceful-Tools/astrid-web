@@ -27,7 +27,7 @@ import {
 import { personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { UNASSIGNED } from '@/lib/default-assignee'
 import { onListWhere } from '@/lib/list-people'
-import { listVisibilityWhere } from '@/lib/list-permissions'
+import { getUserRoleInProject, listVisibilityWhere } from '@/lib/list-permissions'
 import { assigneeIdsOf } from '@/lib/task-assignees'
 import { READY_STATUS_ROLE, WAITING_STATUS_ROLE } from '@/lib/task-status'
 import { CLAIM_ORIGIN_CLEARED } from '@/lib/tasks/v1-task-working'
@@ -74,14 +74,46 @@ async function resetDepartedDefaults(tx: DetachClient, personIds: string[], list
  * default assignee where it was one of those people. Call it after the write that ended their
  * access, in the same transaction. `listIds` narrows it to the lists concerned; without it, every
  * list is checked.
+ *
+ * `leftProject` says access through a project has ended for these accounts. The agents among them had
+ * the lists through it, with no seat to take away (ADEV-1683), so their work there is given back too.
+ * Ending a seat does not pass it: taking an agent off one list leaves its tasks as they are.
  */
 export async function detachDepartedAgents(
   tx: DetachClient,
-  { personIds, listIds }: { personIds: string[]; listIds?: string[] },
+  { personIds, listIds, leftProject = [] }: { personIds: string[]; listIds?: string[]; leftProject?: string[] },
 ): Promise<DetachedAgents> {
   if (personIds.length === 0 || listIds?.length === 0) return NO_DETACHED_AGENTS
   await resetDepartedDefaults(tx, personIds, listIds)
+  const seats = await endAgentSeats(tx, personIds, listIds)
 
+  const leaving = new Map<string, LeavingAgent>()
+  for (const { agent, list } of seats) {
+    const left = leaving.get(agent.id) ?? { agent, listIds: [], withOwner: true }
+    left.listIds.push(list.id)
+    leaving.set(agent.id, left)
+  }
+  if (listIds && leftProject.length > 0) {
+    const agents = await tx.user.findMany({
+      where: { id: { in: leftProject }, isAIAgent: true }, select: { id: true, name: true, email: true },
+    })
+    for (const agent of agents) leaving.set(agent.id, { agent, listIds, withOwner: leaving.has(agent.id) })
+  }
+
+  const tasks: DetachedAgents['tasks'] = []
+  for (const left of leaving.values()) tasks.push(...(await releaseAgentTasks(tx, left)))
+  return { seats, tasks }
+}
+
+interface LeavingAgent {
+  agent: SeatedAgent
+  listIds: string[]
+  /** Its seat ended because its owner's access did. */
+  withOwner: boolean
+}
+
+/** End the seats of these people's agents on the lists the people can no longer open. */
+async function endAgentSeats(tx: DetachClient, personIds: string[], listIds?: string[]): Promise<DetachedAgents['seats']> {
   const onLists = listIds ? { listId: { in: listIds } } : {}
 
   // SQL narrows and the parsed owner decides.
@@ -96,7 +128,7 @@ export async function detachDepartedAgents(
     const { id, name, email } = candidate
     if (ownerId && people.has(ownerId)) owned.set(id, { agent: { id, name, email }, ownerId })
   }
-  if (owned.size === 0) return NO_DETACHED_AGENTS
+  if (owned.size === 0) return []
 
   const held = await tx.listMember.findMany({
     where: { userId: { in: [...owned.keys()] }, ...onLists },
@@ -107,35 +139,26 @@ export async function detachDepartedAgents(
     return agentOwnerStillOnList(ownerId, list) ? [] : [{ agent, list }]
   })
 
-  const leaving = new Map<string, { agent: SeatedAgent; listIds: string[] }>()
   for (const { agent, list } of seats) {
     await tx.listMember.deleteMany({ where: { listId: list.id, userId: agent.id } })
     // Or the list would go on handing it every new task.
     await tx.taskList.updateMany({ where: { id: list.id, defaultAssigneeId: agent.id }, data: { defaultAssigneeId: null } })
-    const left = leaving.get(agent.id) ?? { agent, listIds: [] }
-    left.listIds.push(list.id)
-    leaving.set(agent.id, left)
   }
-
-  const tasks: DetachedAgents['tasks'] = []
-  for (const left of leaving.values()) tasks.push(...(await releaseAgentTasks(tx, left.agent, left.listIds)))
-  return { seats, tasks }
+  return seats
 }
 
 /** Waiting carries its own wake condition, and Testing is work already landed: both keep their column. */
 const laneAfterRelease = (statusRole: string | null) =>
   statusRole === WAITING_STATUS_ROLE || statusRole === TESTING_STATUS_ROLE ? statusRole : READY_STATUS_ROLE
 
-function releaseComment(agent: SeatedAgent, after: TaskState): string {
+function releaseComment({ agent, withOwner }: LeavingAgent, after: TaskState): string {
   const lane = after.statusRole === READY_STATUS_ROLE ? 'The task is back in Ready' : 'The task keeps its column'
-  return `🔁 ${agent.name || agent.email} is no longer on this list, because the person it belongs to no longer has access. ${lane}${after.assigneeId ? '' : ', unassigned'}.`
+  const why = withOwner ? 'because the person it belongs to no longer has access' : 'because it was here through a project'
+  return `🔁 ${agent.name || agent.email} is no longer on this list, ${why}. ${lane}${after.assigneeId ? '' : ', unassigned'}.`
 }
 
-async function releaseAgentTasks(
-  tx: DetachClient,
-  agent: SeatedAgent,
-  listIds: string[],
-): Promise<DetachedAgents['tasks']> {
+async function releaseAgentTasks(tx: DetachClient, left: LeavingAgent): Promise<DetachedAgents['tasks']> {
+  const { agent, listIds } = left
   // A task the agent can still open through another list is still its to do.
   const unreachable = {
     completed: false,
@@ -177,7 +200,7 @@ async function releaseAgentTasks(
       },
     })
     if (written.count === 0) continue
-    if (led) await tx.comment.create({ data: { taskId: before.id, authorId: null, content: releaseComment(agent, after) } })
+    if (led) await tx.comment.create({ data: { taskId: before.id, authorId: null, content: releaseComment(left, after) } })
     released.push({ before, after })
   }
   return released
@@ -190,6 +213,15 @@ async function releaseAgentTasks(
  */
 export async function deleteUserWithAgentSeats(userId: string): Promise<DetachedAgents> {
   return prisma.$transaction(async tx => {
+    // Their projects go with them, and so do the agents everybody had in those (ADEV-1683).
+    const ending = await tx.projectMember.findMany({
+      where: {
+        OR: [{ user: agentsOwnedByWhere([userId]) }, { user: { isAIAgent: true }, project: { ownerId: userId } }],
+      },
+      select: { userId: true, user: { select: AGENT_SEAT_SELECT }, project: { select: { ownerId: true, lists: { select: { id: true } } } } },
+    })
+    const leaving = ending.filter(({ user, project }) =>
+      getUserRoleInProject({ id: userId }, project) === 'owner' || personalAgentOwnerId(user) === userId)
     await tx.user.delete({ where: { id: userId } })
     // The delete has just emptied their `agentOwnerId`; `registeredBy`, which registering always
     // writes too, still names them.
@@ -201,6 +233,11 @@ export async function deleteUserWithAgentSeats(userId: string): Promise<Detached
         where: { userId: { in: agentIds }, project: { ownerId: { notIn: agentIds } } },
       })
     }
-    return detachDepartedAgents(tx, { personIds: [userId] })
+    const withThem = await detachDepartedAgents(tx, { personIds: [userId] })
+    const leavingIds = [...new Set(leaving.map(row => row.userId))]
+    const fromProjects = await detachDepartedAgents(tx, {
+      personIds: leavingIds, leftProject: leavingIds, listIds: [...new Set(leaving.flatMap(row => row.project.lists.map(list => list.id)))],
+    })
+    return { seats: [...withThem.seats, ...fromProjects.seats], tasks: [...withThem.tasks, ...fromProjects.tasks] }
   }, DETACH_TRANSACTION)
 }

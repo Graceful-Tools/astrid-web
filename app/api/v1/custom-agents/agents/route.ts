@@ -6,7 +6,7 @@
 
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
-import { agentLists } from '@/services/agent-profile.service'
+import { agentLists, agentProjects } from '@/services/agent-profile.service'
 import { listMyCustomAgentUsers } from '@/lib/custom-agents/list-my-agents'
 import { personalAgentChosenName, personalAgentKind } from '@/lib/custom-agents/personal-agent'
 import { withAuth } from '@/lib/api-auth-wrapper'
@@ -16,7 +16,8 @@ export const GET = withAuth(
   async (_req, auth) => {
     const myAgents = await listMyCustomAgentUsers(auth.userId, 'v1/custom-agents/agents GET')
 
-    const lists = await agentLists(myAgents.map(agent => agent.id))
+    const agentIds = myAgents.map(agent => agent.id)
+    const [lists, projects] = await Promise.all([agentLists(agentIds), agentProjects(agentIds)])
 
     // Fetch OAuth client status for each agent
     const agents = await Promise.all(
@@ -43,6 +44,8 @@ export const GET = withAuth(
           kind: personalAgentKind(agent),
           chosenName: personalAgentChosenName(agent),
           lists: lists.get(agent.id) ?? [],
+          // The same for each project it is in (ADEV-1683). A seat on a list keeps its own choice there.
+          projects: projects.get(agent.id) ?? [],
           status: isActive ? 'active' : 'idle',
           registeredAt: config.registeredAt || agent.createdAt?.toISOString(),
           lastActiveAt: lastActiveAt?.toISOString() || null,

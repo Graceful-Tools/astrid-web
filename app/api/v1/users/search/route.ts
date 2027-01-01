@@ -145,7 +145,13 @@ export const GET = withAuth(
                     { aiAgentType: 'astrid_agent' },
                   ],
                 },
-                listAccessCondition,
+                // By a seat, or through the list's project (ADEV-1683).
+                {
+                  OR: [
+                    ...listAccessCondition.OR,
+                    { projectMemberships: { some: { project: { lists: { some: { id: { in: relevantListIds } } } } } } },
+                  ],
+                },
                 ...conds,
               ],
             },

@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma"
 import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
 import { senderMayStillInvite } from '@/lib/invitation-sender'
-import { assertNotOwnSeatViaProject, OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
+import { assertNotOwnSeatViaProject,OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { announceListMemberAdded, assertSavedFilterHoldsNoTasks } from '@/services/list-member.service'
 import { projectPeopleRefusalResponse } from '@/lib/project-member-routes'
 import { acceptProjectInvitation, invitedProjectName, ProjectPeopleRefusal } from '@/services/project-member.service'
@@ -251,7 +251,7 @@ export async function POST(request: NextRequest, context: RouteContextParams<{ t
 
   } catch (error) {
     if (error instanceof OwnSeatViaProjectError) {
-      return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
+      return NextResponse.json(error.body, { status: 403 })
     }
     if (error instanceof ProjectPeopleRefusal) return projectPeopleRefusalResponse(error)
     log.error({ err: error }, "Error accepting invitation:")

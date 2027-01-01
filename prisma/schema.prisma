@@ -440,6 +440,9 @@ model ProjectMember {
   role      String   @default("member")
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+  // Who may give this personal agent work on the project's lists: onlyMe | everyoneOnList
+  // (ADEV-1683). A seat of its own keeps its own choice. Means nothing for a person.
+  agentWorkFrom String @default("onlyMe")
   project   Project  @relation(fields: [projectId], references: [id], onDelete: Cascade)
   user      User     @relation("ProjectMembership", fields: [userId], references: [id], onDelete: Cascade)
 

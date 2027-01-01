@@ -1,6 +1,7 @@
 /**
  * PATCH /api/v1/custom-agents/agents/:id - Change your own agent
- *   { name?: string | null, kind?, image?, workFrom?: { "<list id>": "onlyMe" | "everyoneOnList" } }
+ *   { name?: string | null, kind?, image?, workFrom?: { "<list id>": "onlyMe" | "everyoneOnList" },
+ *     projectWorkFrom?: { "<project id>": "onlyMe" | "everyoneOnList" } }
  * DELETE /api/v1/custom-agents/agents/:id - Remove a Custom Agent
  *
  * Auth: its owner only
