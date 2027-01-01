@@ -16,4 +16,9 @@ describe('isKnownLegacyApiRoute (ADEV-660)', () => {
     'still beacons real route %s',
     path => expect(isKnownLegacyApiRoute(path)).toBe(true),
   )
+
+  // Deleted once nothing had called it for 30 days. tests/rules holds this list to the routes on disk.
+  it('no longer knows /api/mcp/sync (ADEV-1660)', () => {
+    expect(isKnownLegacyApiRoute('/api/mcp/sync')).toBe(false)
+  })
 })

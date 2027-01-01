@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server'
 import type { PrismaClient } from '@prisma/client'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
-import { hashMCPToken } from '@/lib/mcp-token'
 import { setRealtimeBus } from '@/lib/realtime/bus'
 import { buildListCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import { installTestSearchCore } from '@/tests/support/install-search-core'
@@ -80,7 +79,6 @@ const responses: Record<string, (person: Person) => Promise<string>> = {
   'GET legacy list tasks': async p => call(p, (await import('@/app/api/lists/[id]/tasks/route')).GET, { params: { id: L1 } }),
   'legacy events poll': async p => call(p, (await import('@/app/api/events/poll/route')).POST, { body: { since } }),
   'calendar feed': async p => call(p, (await import('@/app/api/calendar/tasks.ics/route')).GET),
-  'mobile MCP sync': async p => call(p, (await import('@/app/api/mcp/sync/route')).POST, { body: { accessToken: `${prefix}-token-${p}` } }),
   'MCP getListTasks': p => mcp(p, 'get_list_tasks', { listId: L1 }),
   'MCP getUserTasks': p => mcp(p, 'get_user_tasks'),
   'MCP getTaskDetails': p => mcp(p, 'get_task_details', { taskId }),
@@ -147,7 +145,6 @@ beforeAll(async () => {
     await prisma.reminderQueue.create({
       data: { taskId, userId: id[person], scheduledFor: new Date(Date.now() + 3_600_000), type: 'due_reminder' },
     })
-    await prisma.mCPToken.create({ data: { token: hashMCPToken(`${prefix}-token-${person}`), userId: id[person], permissions: ['read'] } })
   }
 }, 60_000)
 

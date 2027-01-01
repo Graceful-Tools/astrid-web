@@ -1,7 +1,6 @@
 import { NextRequest } from 'next/server'
 import type { PrismaClient } from '@prisma/client'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { hashMCPToken } from '@/lib/mcp-token'
 import { setRealtimeBus } from '@/lib/realtime/bus'
 import { buildListCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import { installTestSearchCore } from '@/tests/support/install-search-core'
@@ -47,7 +46,6 @@ let outsideTaskId = ''
 let commentId = ''
 let channelId = ''
 let messageId = ''
-const tokenOf = (person: Person) => `${prefix}-token-${person}`
 
 type Handler = (req: NextRequest, ctx: { params: Promise<unknown> }) => Promise<Response>
 interface Ask { method?: string; url?: string; body?: object; params?: object }
@@ -86,7 +84,6 @@ const responses: Record<string, (person: Person) => Promise<string>> = {
   'GET legacy list tasks': async p => call(p, (await import('@/app/api/lists/[id]/tasks/route')).GET, { params: { id: L1 } }),
   'legacy events poll': async p => call(p, (await import('@/app/api/events/poll/route')).POST, { body: { since } }),
   'calendar feed': async p => call(p, (await import('@/app/api/calendar/tasks.ics/route')).GET),
-  'mobile MCP sync': async p => call(p, (await import('@/app/api/mcp/sync/route')).POST, { body: { accessToken: tokenOf(p) } }),
   'MCP getSharedLists': p => mcp(p, 'get_shared_lists'),
   'MCP getListTasks': p => mcp(p, 'get_list_tasks', { listId: L1 }),
   'MCP getUserTasks': p => mcp(p, 'get_user_tasks'),
@@ -164,9 +161,6 @@ beforeAll(async () => {
   channelId = channel.id
   for (const person of ['listOwner', 'former', 'nameless', 'projectMember'] as const) {
     messageId = (await prisma.chatMessage.create({ data: { channelId, authorId: id[person], content: `from ${person}` } })).id
-  }
-  for (const person of ['guest', 'seated'] as const) {
-    await prisma.mCPToken.create({ data: { token: hashMCPToken(tokenOf(person)), userId: id[person], permissions: ['read'] } })
   }
 }, 60_000)
 
