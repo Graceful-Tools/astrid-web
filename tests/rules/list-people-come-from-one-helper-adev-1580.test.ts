@@ -56,6 +56,7 @@ const ABOUT_THE_SEATS: Record<string, string> = {
   'lib/task-detail/create-list-for-task.ts': 'browser code: whom to give a seat on a new list',
   'lib/reminder-service.ts': "names for the email; the project's people are read beside it",
   'lib/project-access-note.ts': 'browser code: hands the seats and the project to astrid-core',
+  'lib/mention-people.ts': "browser code: core's order for `@`, and the project's people are beside the seats (ADEV-1691)",
   'lib/astrid-reply.ts':'copies what the caller loaded to astrid-core',
   'services/github-projects-lifecycle.service.ts': 'matches the seats to a GitHub board',
   'services/list-member.service.ts': 'the seats that were added and removed',

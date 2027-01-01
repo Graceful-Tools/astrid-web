@@ -2,11 +2,11 @@
 
 import { useTranslations } from '@/lib/i18n/client'
 import { fillMessage } from '@/components/shared/RichMessage'
-import { BRAND } from '@/lib/brand/config'
 import { foldCompletionStreaks, isSystemComment } from "@/lib/completion-streak"
 import { StreakRow } from "@/components/task-detail/StreakRow"
 import { useState, useRef, useMemo, useCallback, useEffect } from "react"
 import { useCommentFocus } from "@/hooks/use-comment-focus"
+import { useTaskMentionPeople } from "@/hooks/use-mention-people"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
@@ -136,43 +136,7 @@ export function CommentSection({
   const [isRefreshingDesktop, setIsRefreshingDesktop] = useState(false)
   const commentsContainerRef = useRef<HTMLDivElement>(null)
   useCommentFocus(task.id, task.comments)
-  // Fetch Astrid agent for mention autocomplete
-  const [defaultAgent, setDefaultAgent] = useState<User | null>(null)
-  useEffect(() => {
-    fetch('/api/v1/users/me/available-agents')
-      .then(r => r.json())
-      .then((data) => {
-        const astrid = (data.agents || []).find((a: { email: string }) => a.email === `astrid@${BRAND.agentEmailDomain}`)
-        if (astrid) {
-          setDefaultAgent({
-            id: astrid.id, name: astrid.name, email: astrid.email,
-            image: astrid.image, createdAt: new Date(), isAIAgent: true,
-          })
-        }
-      })
-      .catch(() => {})
-  }, [])
-
-  const mentionableUsers = useMemo(() => {
-    const users = new Map<string, User>()
-
-    // Add Astrid/default agent first
-    if (defaultAgent) users.set(defaultAgent.id, defaultAgent)
-
-    if (task.creator) users.set(task.creator.id, task.creator)
-    if (task.assignee) users.set(task.assignee.id, task.assignee)
-
-    task.lists?.forEach(list => {
-      if (list.owner) users.set(list.owner.id, list.owner)
-      list.members?.forEach(member => users.set(member.id, member))
-      list.listMembers?.forEach(lm => {
-        if (lm.user) users.set(lm.user.id, lm.user)
-      })
-      list.admins?.forEach(admin => users.set(admin.id, admin))
-    })
-
-    return Array.from(users.values()).filter(u => u.id !== currentUser.id)
-  }, [task, currentUser.id, defaultAgent])
+  const mentionableUsers = useTaskMentionPeople(task, currentUser.id, availableLists)
 
   // Use provided error state or local state
   const uploadErrorState = uploadError ?? localUploadError

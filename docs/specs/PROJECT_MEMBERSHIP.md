@@ -135,6 +135,7 @@ project, so they can assign tasks to them. They see those people's **names and p
 email addresses**. Somebody who is in the project **and** has a seat of their own on that list shows
 their address, as list members do today. They see the board's columns, because their list uses them. They do not see the
 project's other lists, those lists' tasks or people, or its pending invitations.
+`@` in a comment or the list's chat offers the same people, by the same rule (ADEV-1691).
 
 The addresses stay out of everything that carries a person, not only the roster: tasks, comments,
 Messages, a list's default assignee, live events, search, exports, MCP and what Astrid is told
