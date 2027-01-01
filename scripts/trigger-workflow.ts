@@ -27,11 +27,6 @@ const WORKFLOWS: Record<string, WorkflowConfig> = {
     file: 'production-deployment.yml',
     description: 'Deploy to production (astrid.cc)'
   },
-  'staging': {
-    name: 'Staging Deployment',
-    file: 'staging-deployment.yml',
-    description: 'Deploy to staging environment'
-  },
   'preview': {
     name: 'Preview Deployment',
     file: 'preview-deployment.yml',
@@ -110,7 +105,6 @@ if (args.length === 0 || args[0] === '--help' || args[0] === '-h') {
   console.log('')
   console.log('Examples:')
   console.log('  npx tsx scripts/trigger-workflow.ts production')
-  console.log('  npx tsx scripts/trigger-workflow.ts ai-agent --task-id abc123')
   process.exit(0)
 }
 
