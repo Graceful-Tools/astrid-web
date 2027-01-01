@@ -65,19 +65,27 @@ delete it.
 | Change someone's role | ✅ | ✅ | ⛔ | ⛔ | ⛔ |
 | Remove someone else | ✅ | ✅ | ⛔ | ⛔ | ⛔ |
 | Leave | ⛔ | ✅ | ✅ | – | – |
+| Add or remove a shared agent (R8) | ✅ | ✅ | ⛔ | ⛔ | ⛔ |
+| Add their own agent | ✅ | ✅ | ✅ | ⛔ | ⛔ |
+| Add somebody else's agent | ⛔ | ⛔ | ⛔ | ⛔ | ⛔ |
+| Remove a personal agent | ✅ | ✅ | only their own | ⛔ | ⛔ |
 
 Nobody can remove the owner or change their role. The project always has an owner, so there is no
 "last admin" case.
 
 **R4. A list's own people.** The list's owner and admins manage them, and a project owner or admin
 counts as a list admin here (R2).
-- **A project person can't be taken off one list.** The app says to remove them from the project.
+- **A project person, or an agent in the project, can't be taken off one list.** The app says to remove
+  them from the project.
 - **A project member can be made admin of one list.** That gives them a seat of their own on it.
   Setting them back to member removes that seat.
 - **Nobody who manages a list only through its project gives themselves a seat on it** (ADEV-1592):
   not by adding or inviting themselves, not by raising a seat they have to admin, and not by making
   their own agent an admin. 403 `OWN_SEAT_VIA_PROJECT`. Otherwise M6 would stop nobody. The list's
   owner, or an admin with a seat, can still give them one.
+- **A personal agent in the project is made admin of a list only where its owner is an admin by a seat
+  of their own** (ADEV-1682), whoever asks. Its key is in its owner's hands, so anything more would be a
+  seat for them. Core leaves the choice out (`listRoleChoices` is empty); the server must refuse it too.
 - **Two project admins can seat each other, and that is accepted.** It takes a second person the
   project trusts as an admin (or a second account), the list's owner sees the new admin in the roster
   and keeps the list, and no task is lost. Stopping it would mean no project admin could make anyone
@@ -87,7 +95,11 @@ counts as a list admin here (R2).
 their own stay. The app names those lists first and offers to remove them there too. That second step
 covers only lists where the remover may manage people; the rest are named in the answer.
 
-**R6. Moving a list.** Moving a list into a project gives its people access; moving it out ends that.
+**Their own agents go out of the project with them, in the same step** (R8), and the app names those
+too. Somebody removing their own agent may take its own seats as well, on any list.
+
+**R6. Moving a list.** Moving a list into a project gives its people and agents access; moving it out
+ends that, and unfinished tasks an agent can no longer reach go back to Ready with a comment.
 The app names who gains or loses access before it happens. Who may move a list is unchanged (core
 D68: admin of the list itself and of each project involved), with **one change: a list's owner may
 always take their own list out**. Without it, somebody whose list is in another person's project could
@@ -96,9 +108,28 @@ not stop new project people from reaching it.
 **R7. No exceptions to a project.** There is no way to hide a list from some of a project's people. A
 list that should be private belongs outside the project.
 
-**R8. Agents are not project members.** Agents keep their seat on each list. When a person loses their
-last way onto a list, their own agents leave it too (`detachDepartedAgents`, already project-aware).
-Adding an agent to a project is refused.
+**R8. Agents join a project the way people do** (ADEV-1682, Jon, 2027-01-01). This rule used to refuse
+them. The rules are in core; the server and the apps follow in ADEV-1683 and after, and until then the
+API still answers `AGENTS_JOIN_LISTS`.
+
+- **An agent in a project is on every list in it**, including lists added later. It can be a shared
+  agent (Claude, Copilot) or somebody's own.
+- **Who adds one is the list rule, applied to the project.** A shared agent: whoever manages the
+  project's people. A personal one: its owner, if they are in the project, whatever their role.
+  Somebody on only one list can't add theirs to the project. Removing one is open to the same people,
+  and a manager may remove a personal agent too.
+- **An agent is always a plain member, never a project admin.** Whoever holds its key would be one too.
+- **Who may give a personal agent work is chosen once for the project:** *Only me* (the default) or
+  *Everyone on the project's lists*, which means everyone who can change tasks on the list in question,
+  its guests included. *Only me* means nobody but its owner, whatever their role.
+- **A seat of its own on a list keeps its own choice there,** and that one wins. An own seat with
+  nothing chosen is *Only me*. When the seat goes, the project's choice applies.
+- **No exceptions per list**, as for people (R7).
+- **Its access never outlives its owner's.** When the owner leaves the project the agent does too. Seats
+  of its own follow today's rule: when a person loses their last way onto a list, their own agents
+  leave it (`detachDepartedAgents`).
+- **It never gives anyone more access than they have** (R4).
+- **An agent whose owner nobody can name is refused**, so an older client can't add one by mistake.
 
 **R9. What someone on one list sees.** They see their list's people, including those there through the
 project, so they can assign tasks to them. They see those people's **names and photos, not their
@@ -133,9 +164,9 @@ Search by list name finds only tasks on lists they can open, so it cannot confir
 to them.
 
 **R11. Where it does not apply**
-- **GitHub-backed boards:** GitHub decides who is on them. Adding project people is refused.
+- **GitHub-backed boards:** GitHub decides who is on them. Adding project people or agents is refused.
 - **A project that only holds one list's goals** (`goalsOnly`): it is not a group of lists. Adding
-  people is refused, and the tab shows only the list's own people.
+  people or agents is refused, and the tab shows only the list's own people.
 - **A list outside any project:** nothing changes.
 
 ### Unchanged, and worth knowing
@@ -164,10 +195,20 @@ All under Project Mode and the `project_members` feature flag. Errors carry a `c
 | In the project, not allowed to manage | 403 `PROJECT_MEMBERS_FORBIDDEN` |
 | Changing or removing the owner; the owner leaving | 409 `PROJECT_OWNER_FIXED` |
 | A `userId` the caller shares no list or project with: adding would reveal their name and address | 404 `PERSON_NOT_FOUND`; add them by address |
-| An agent | 400 `AGENTS_JOIN_LISTS` |
+| Somebody else's agent, or one whose owner is not known | 403 `AGENT_NOT_YOURS` |
+| An agent as an admin | 400 `AGENTS_ARE_MEMBERS` |
 | GitHub-backed board | 409 `PROJECT_MEMBERS_ON_GITHUB` |
 | Goals-only project | 409 `PROJECT_IS_GOALS_ONLY` |
 | Over the hourly invitation limit | 429, shared with list invitations |
+
+**Agents** (ADEV-1683 builds these)
+- `POST` takes an agent's `userId` like anybody's.
+- Every `user` on a member row says `isAIAgent`, and for a personal agent `agent: { kind, owner, … }`, as
+  people search does. Core reads whose it is from there; an agent with no `agent` counts as shared, so a
+  personal one must never be sent without it.
+- `PATCH /api/v1/custom-agents/agents/:id` takes `projectWorkFrom`, keyed by project id, beside
+  `workFrom`, keyed by list id. Only the owner may. `GET /api/v1/custom-agents/agents` gains
+  `projects: [{ id, name, workFrom }]` beside `lists`.
 
 **Lists**
 - `GET /api/v1/lists/:id/members` gains **`projectMembers`**: `[{ user, projectRole, role }]`, where
@@ -229,6 +270,12 @@ In a list's settings:
 - **Moving a list in or out** names who gains or loses access: up to three names, then a count.
 - **Deleting a project** says how many people lose access to its lists.
 - **Leaving** a list you are on through the project offers *Leave project*.
+- **Agents** (R8) are in the same two groups, drawn as agents. Adding one asks *Only this list* or *The
+  whole project*, the second only where it is allowed. Its owner sees *Who can give it work* once for
+  the project, and again on a list where it has a seat of its own. Nobody else sees that setting. An
+  agent here through the project offers no removal from one list: "This agent is here through the
+  project. Remove it from the project instead." Removing somebody, or leaving, names the agents that
+  will leave too.
 - **New list in a project:** stop copying the project's people into "Shared with"
   (`hooks/use-add-list-in-project.ts`). They are on it already, and a copied seat would survive their
   removal from the project.
@@ -299,8 +346,8 @@ being lists, `L9` outside the project.
 | B3 | Anyone changes or removes `PO`; `PO` leaves | 409 `PROJECT_OWNER_FIXED` |
 | B4 | `LO` or `LA`, with no project role, adds to the project | 404 |
 | B5 | Add the same person twice, or at the same moment | One row, no error |
-| B6 | Add `AG` | 400 |
-| B7 | Add to a GitHub-backed or goals-only project | 409 |
+| B6 | Each person × add and remove a shared agent, their own, somebody else's; add one as an admin | R3's agent rows, every cell. Somebody else's: 403 `AGENT_NOT_YOURS`. As an admin: 400 `AGENTS_ARE_MEMBERS` |
+| B7 | Add a person or an agent to a GitHub-backed or goals-only project | 409 |
 | B8 | A token with only `projects:read` adds someone | 403 |
 | B9 | Project Mode or the flag off | Refused; access that already exists is unchanged |
 | B10 | `PA` is demoted while their request to add someone is in flight | Refused: the role is read in the same transaction |
@@ -328,8 +375,8 @@ being lists, `L9` outside the project.
 | L2 | Remove `PM+LA` | `L1` stays, `L2` goes; the answer names `L1` |
 | L3 | The same with `alsoFromLists` | Both go. A list the remover can't manage stays, and is named |
 | L4 | Remove `PM` with an open live connection | No later event from any project list reaches them |
-| L5 | Remove `PM` whose own agent is on `L1` | The agent leaves `L1`, and is offered none of its tasks |
-| L6 | Remove `PM+LA` whose agent is on `L1` and `L2` | It stays on `L1` and leaves `L2` |
+| L5 | Remove `PM` whose own agent is in the project, or has a seat on `L1` | The agent leaves the project and `L1`, and is offered none of their tasks. The answer names it |
+| L6 | Remove `PM+LA` whose agent is in the project and has a seat on `L1` | It leaves the project and `L2`, and stays on `L1` by its seat. With no seat of its own it leaves `L1` too |
 | L7 | `PM` created one task and is assigned another, then is removed | Can still open those two and nothing else (today's rule) |
 | L8 | `PM` leaves; `PM` leaves `L1` alone | Same as removal; 409 `MEMBER_VIA_PROJECT` |
 | L9 | A cached list, roster or permission after any of these | Never the old answer |
@@ -373,6 +420,18 @@ Run for each path in *Today*, with `PM`, `LM` and `X`:
 | G6 | `PM` reads the same | Every address, as before |
 | G7 | Somebody joins, leaves or changes role in the project | `LO`, `LA`, `LM` and `LV` are told to read `L1`'s people again, and their caches are cleared; `L2` and email addresses are not in the event |
 
+### H. Agents in the project (C, S, E)
+
+For a shared agent and for `PM`'s own. H3 is in core's `personal-agents.json`.
+
+| # | Case | Expected |
+|---|---|---|
+| H1 | The agent opens and works on `L1`, `L2` and a list added later; `L9` | As a member; never `L9` |
+| H2 | Anyone reads the project's people or `L1`'s roster | The agent is marked as one, with whose it is. No role to give in the project, no removal from `L1` alone, and admin of `L1` only where its owner has that by a seat |
+| H3 | Each person gives `PM`'s agent work on `L1`, under *Only me*, *Everyone*, and with a seat of its own that says otherwise | *Only me*: `PM` alone. *Everyone*: whoever can change tasks there. The seat's own choice wins on `L1` |
+| H4 | The agent asks for its queue, claims, comments and listens live on a list it has no seat on (S) | As an agent with a seat does |
+| H5 | The agent is removed, or a list moves out, while it holds a task there (S) | The task goes back to Ready with a comment |
+
 A row that fails before this work starts is its own bug: file it separately.
 
 **Audit, 2026-12-31 (ADEV-1584).** Every row has a test. The server's are in
@@ -399,6 +458,10 @@ gets none of its new tasks as its default assignee.
 5. For an ordinary list, everyone in the roster can open it, and everyone who can open it other than by
    it being public is in the roster.
 6. Only the list's owner can ever delete it.
+7. *Only me* means nobody but the agent's owner gives it work, whatever anybody's role (R8).
+8. No personal agent reaches a list its owner can't, before or after anybody leaves, seats of its own
+   aside.
+9. Only its owner adds a personal agent, and no agent is ever a project admin.
 
 ## Order of work
 
@@ -422,5 +485,7 @@ The flag stays off until step 6 is green, so each step can ship alone.
 | *Only this list* selected first | Oversharing is the main risk |
 | `projectMembers` is a separate field | Older apps keep working |
 | No read-only project role | Nobody has asked, and every rule above would double |
+| An agent is never a project admin | Its key would make its holder one. Easy to loosen, hard to take back |
+| *Everyone* includes a list's guests | It is the list rule applied to each list, so the two settings mean the same |
 | No transfer of project ownership | A separate feature, not needed for this |
 | Not "also add to the other lists" | It would leave many separate seats to clean up |
