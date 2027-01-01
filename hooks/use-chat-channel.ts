@@ -1,9 +1,10 @@
 "use client"
 
 import { useState, useEffect, useCallback, useRef } from 'react'
+import { useAsyncData } from '@/hooks/useAsyncData'
 import type { ChatMessage } from '@/types/chat'
 import type { TaskList } from '@/types/task'
-import { apiPost } from '@/lib/api'
+import { apiGet, apiPost } from '@/lib/api'
 import { BRAND } from '@/lib/brand/config'
 import { astridReply } from '@/lib/astrid-reply'
 
@@ -27,6 +28,16 @@ function showAstridWorking(channelId: string, working: boolean) {
   window.dispatchEvent(new CustomEvent(working ? 'agent_typing_start' : 'agent_typing_stop', {
     detail: { channelId, agentName: BRAND.agentIdentityName, agentId: null },
   }))
+}
+
+interface MessagePage {
+  messages: ChatMessage[]
+  hasMore: boolean
+  nextCursor: string | null
+}
+
+async function fetchNewest(channelId: string, signal?: AbortSignal): Promise<MessagePage> {
+  return (await apiGet(`/api/v1/chat/channels/${channelId}/messages?limit=50`, { signal })).json()
 }
 
 interface UseChatChannelReturn {
@@ -85,9 +96,7 @@ export function useChatChannel({
       setIsLoading(true)
       setError(null)
       try {
-        const res = await fetch(`/api/v1/chat/channels/${channelId}/messages?limit=50`)
-        if (!res.ok) throw new Error(`Failed to load messages: ${res.status}`)
-        const data = await res.json()
+        const data = await fetchNewest(channelId)
         setMessages(data.messages)
         setHasMore(data.hasMore)
         nextCursorRef.current = data.nextCursor
@@ -101,6 +110,38 @@ export function useChatChannel({
 
     loadMessages()
   }, [channelId, enabled, attempt])
+
+  const messagesRef = useRef(messages)
+  useEffect(() => { messagesRef.current = messages }, [messages])
+
+  // The live connection was away: read the newest messages again, keeping the older ones already
+  // loaded and whatever arrived or is being sent meanwhile (ADEV-1428).
+  const applyCatchUp = useCallback(({ page, seen }: { page: MessagePage; seen: Set<string> }) => {
+    const newest = new Set(page.messages.map(m => m.id))
+    const sent = new Set(page.messages.map(m => m.clientRequestId).filter(Boolean))
+    // Older messages stay only if they reach the new page; otherwise there is a hole between.
+    const olderCount = (list: ChatMessage[]) => Math.max(0, list.findIndex(m => newest.has(m.id)))
+    if (olderCount(messagesRef.current) === 0) {
+      setHasMore(page.hasMore)
+      nextCursorRef.current = page.nextCursor
+    }
+    setMessages(prev => [
+      ...prev.slice(0, olderCount(prev)),
+      ...page.messages,
+      ...prev.slice(olderCount(prev)).filter(m => !newest.has(m.id) &&
+        !(m.clientRequestId && sent.has(m.clientRequestId)) &&
+        (!seen.has(m.id) || m.id.startsWith('optimistic_'))),
+    ])
+  }, [])
+  const { refetch: catchUp } = useAsyncData(async signal => {
+    const seen = new Set(messagesRef.current.map(m => m.id))
+    return { page: await fetchNewest(channelId!, signal), seen }
+  }, { queryKey: channelId ?? '', skip: !channelId || !enabled, immediate: false, onSuccess: applyCatchUp })
+
+  useEffect(() => {
+    window.addEventListener('chat_messages_missed', catchUp)
+    return () => window.removeEventListener('chat_messages_missed', catchUp)
+  }, [catchUp])
 
   // Listen for SSE chat events via custom events from use-cache-sync
   useEffect(() => {

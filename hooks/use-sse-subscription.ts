@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState, useCallback, useRef } from 'react'
-import { SSEManager, SSEEvent } from '@/lib/sse-manager'
+import { SSEManager, SSEEvent, type ConnectionGap } from '@/lib/sse-manager'
 import type { Task, Comment } from '@/types/task'
 
 /** AI Agent event data */
@@ -39,25 +39,33 @@ export function useSSESubscription(
   options: {
     componentName?: string
     enabled?: boolean
+    /** After every reconnection, the server's refresh every few minutes included. */
     onReconnection?: () => void
+    /**
+     * After an absence the server may not replay in full: read the data again. The server's own
+     * refresh is not one, so a page in use does not re-read every few minutes (ADEV-1428).
+     */
+    onChangesMissed?: () => void
   } = {}
 ) {
-  const { componentName = 'UnknownComponent', enabled = true, onReconnection } = options
+  const { componentName = 'UnknownComponent', enabled = true, onReconnection, onChangesMissed } = options
   const [isConnected, setIsConnected] = useState(false)
 
   // Use ref to store callback to prevent re-subscription on callback changes
   const callbackRef = useRef(callback)
   const onReconnectionRef = useRef(onReconnection)
+  const onChangesMissedRef = useRef(onChangesMissed)
 
   // Update ref when callback changes
   useEffect(() => {
     callbackRef.current = callback
   }, [callback])
 
-  // Update ref when onReconnection changes
+  // Update refs when the reconnection callbacks change
   useEffect(() => {
     onReconnectionRef.current = onReconnection
-  }, [onReconnection])
+    onChangesMissedRef.current = onChangesMissed
+  }, [onReconnection, onChangesMissed])
 
   // Subscribe to connection state changes
   useEffect(() => {
@@ -67,14 +75,13 @@ export function useSSESubscription(
 
   // Subscribe to reconnection events
   useEffect(() => {
-    if (!enabled || !onReconnectionRef.current) {
+    if (!enabled || !(onReconnectionRef.current || onChangesMissedRef.current)) {
       return
     }
 
-    const handleReconnection = () => {
-      if (onReconnectionRef.current) {
-        onReconnectionRef.current()
-      }
+    const handleReconnection = (gap: ConnectionGap) => {
+      onReconnectionRef.current?.()
+      if (!gap.planned) onChangesMissedRef.current?.()
     }
 
     const unsubscribeReconnection = SSEManager.onReconnection(handleReconnection)

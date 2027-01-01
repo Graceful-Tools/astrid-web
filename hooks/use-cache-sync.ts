@@ -221,7 +221,7 @@ export function useCacheSync() {
 
   // Handle reconnection - refresh stale data
   useEffect(() => {
-    const unsubscribe = SSEManager.onReconnection(async () => {
+    const unsubscribe = SSEManager.onReconnection(async ({ planned }) => {
       if (process.env.NODE_ENV === 'development') {
         console.log('🔄 [CacheSync] SSE reconnected - invalidating stale caches')
       }
@@ -231,6 +231,9 @@ export function useCacheSync() {
       CacheManager.invalidateEntity('task')
       CacheManager.invalidateEntity('list')
       CacheManager.invalidateEntity('comment')
+
+      // The chat hooks hear the stream through window events, this one included (ADEV-1428).
+      if (!planned) window.dispatchEvent(new CustomEvent('chat_messages_missed'))
     })
 
     return unsubscribe
