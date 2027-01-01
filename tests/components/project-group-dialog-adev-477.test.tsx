@@ -166,12 +166,33 @@ describe('ADEV-477 the board gear', () => {
     expect(screen.queryByTestId('project-decisions')).toBeNull()
   })
 
-  // Jon, 2026-12-02: "the project settings doesn't scroll". The dialog is capped to the viewport and scrolls.
-  it('caps the settings dialog to the viewport so it scrolls', () => {
+  // ADEV-532, then ADEV-1677: it did not scroll on an iPad, because the lists were a scroller inside
+  // a scroller. The gesture itself is tested in e2e/surface-sheets.spec.ts.
+  it('ADEV-1677: has one scroller, holding name and lists, with Save outside it', () => {
     render(<ProjectGroupDialog projectId="p1" projectName="Fund" project={{ id: 'p1', ownerId: 'owner' }} open onOpenChange={() => {}} />)
-    // The list settings modal (ADEV-1632): the card fits the viewport and its body scrolls.
-    const dialog = screen.getByTestId('project-settings-dialog')
-    expect(dialog.className).toContain('h-dvh')
-    expect(screen.getByTestId('project-settings-name').closest('.overflow-y-auto')).not.toBeNull()
+    const scrollersOf = (testId: string) => {
+      const found: Element[] = []
+      for (let el: Element | null = screen.getByTestId(testId); el; el = el.parentElement) {
+        if (el.classList.contains('overflow-y-auto')) found.push(el)
+      }
+      return found
+    }
+    expect(scrollersOf('project-settings-lists')).toHaveLength(1)
+    expect(scrollersOf('project-settings-name')).toEqual(scrollersOf('project-settings-lists'))
+    expect(scrollersOf('project-settings-save')).toHaveLength(0)
+  })
+
+  it('ADEV-1677: Escape closes it, unless an open menu inside already took the key', () => {
+    const onOpenChange = vi.fn()
+    render(<ProjectGroupDialog projectId="p1" projectName="Fund" project={{ id: 'p1', ownerId: 'owner' }} open onOpenChange={onOpenChange} />)
+    const name = screen.getByTestId('project-settings-name')
+    // A Radix menu handles Escape on the document first and marks it handled.
+    const take = (event: Event) => event.preventDefault()
+    document.addEventListener('keydown', take, true)
+    fireEvent.keyDown(name, { key: 'Escape' })
+    document.removeEventListener('keydown', take, true)
+    expect(onOpenChange).not.toHaveBeenCalled()
+    fireEvent.keyDown(name, { key: 'Escape' })
+    expect(onOpenChange).toHaveBeenCalledWith(false)
   })
 })

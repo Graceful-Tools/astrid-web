@@ -6,7 +6,8 @@
  * settings (ADEV-474). It is drawn in the list settings modal, with its tabs and its roster
  * (ADEV-1632); without the `project_members` flag there is no Members tab, and so no tabs. Opened by
  * the board's gear and by Settings → Projects. Save writes the name and colour; moving a list in or
- * out, and every change to people, writes at once.
+ * out, and every change to people, writes at once. The body is the one thing that scrolls, with the
+ * Admin tab's actions under it (ADEV-1677).
  */
 import React from "react"
 import { useSession } from "next-auth/react"
@@ -58,6 +59,7 @@ export function ProjectGroupDialog({
   onOpenChange,
 }: ProjectGroupDialogProps) {
   const { t } = useTranslations()
+  const formId = React.useId()
   const { data: session } = useSession()
   const userId = (session?.user as { id?: string } | undefined)?.id ?? ""
   const { lists, reload: reloadLists } = useUserLists(open)
@@ -130,8 +132,32 @@ export function ProjectGroupDialog({
 
   const mayDelete = project ? mayDeleteProject(userId, project) : false
 
+  const actions = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {mayDelete ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="text-danger"
+          data-testid="project-settings-delete"
+          onClick={() => setConfirmingDelete(true)}
+        >
+          {t("projectMode.deleteProject")}
+        </Button>
+      ) : <span />}
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          {t("projectMode.settingsCancel")}
+        </Button>
+        <Button type="submit" form={formId} disabled={!trimmed || saving} data-testid="project-settings-save">
+          {t("projectMode.settingsSave")}
+        </Button>
+      </div>
+    </div>
+  )
+
   const admin = (
-    <form onSubmit={event => void save(event)} className="space-y-4">
+    <form id={formId} onSubmit={event => void save(event)} className="space-y-4">
       <label className="block space-y-1 text-sm theme-text-primary">
         {t("projectMode.settingsNameLabel")}
         {/* Behind a tab the focus stays on the tab that was chosen. */}
@@ -159,58 +185,40 @@ export function ProjectGroupDialog({
         <ProjectListsSection projectId={projectId} lists={lists} onChanged={() => void reloadLists()} onOpenList={onOpenList} />
       </div>
       {failed && <p role="alert" className="text-xs text-danger">{t("projectMode.settingsSaveFailed")}</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {mayDelete ? (
-          <Button
-            type="button"
-            variant="outline"
-            className="text-danger"
-            data-testid="project-settings-delete"
-            onClick={() => setConfirmingDelete(true)}
-          >
-            {t("projectMode.deleteProject")}
-          </Button>
-        ) : <span />}
-        <div className="flex gap-2">
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-            {t("projectMode.settingsCancel")}
-          </Button>
-          <Button type="submit" disabled={!trimmed || saving} data-testid="project-settings-save">
-            {t("projectMode.settingsSave")}
-          </Button>
-        </div>
-      </div>
     </form>
   )
 
   return (
-    <SettingsModalShell
-      open={open}
-      onOpenChange={onOpenChange}
-      testId="project-settings-dialog"
-      header={<h2 className="text-lg font-semibold theme-text-primary">{t("projectMode.settingsTitle")}</h2>}
-    >
-      {hasMembers ? (
-        <SettingsTabs
-          tabs={[{ id: "members", title: t("lists.members") }, { id: "admin", title: t("listSettings.adminTab") }]}
-          active={tab}
-          onChange={setTab}
-        >
-          <TabsContent value="members" className="mt-0">
-            <ProjectMembers
-              project={{ id: projectId, name: projectName }}
-              userId={userId}
-              onLeftProject={() => {
-                onOpenChange(false)
-                onLeftProject?.()
-              }}
-            />
-          </TabsContent>
-          <TabsContent value="admin" className="mt-0">{admin}</TabsContent>
-        </SettingsTabs>
-      ) : (
-        <div className="p-4">{admin}</div>
-      )}
+    <>
+      <SettingsModalShell
+        open={open}
+        onOpenChange={onOpenChange}
+        testId="project-settings-dialog"
+        footer={!hasMembers || tab === "admin" ? actions : undefined}
+        header={<h2 className="text-lg font-semibold theme-text-primary">{t("projectMode.settingsTitle")}</h2>}
+      >
+        {hasMembers ? (
+          <SettingsTabs
+            tabs={[{ id: "members", title: t("lists.members") }, { id: "admin", title: t("listSettings.adminTab") }]}
+            active={tab}
+            onChange={setTab}
+          >
+            <TabsContent value="members" className="mt-0">
+              <ProjectMembers
+                project={{ id: projectId, name: projectName }}
+                userId={userId}
+                onLeftProject={() => {
+                  onOpenChange(false)
+                  onLeftProject?.()
+                }}
+              />
+            </TabsContent>
+            <TabsContent value="admin" className="mt-0">{admin}</TabsContent>
+          </SettingsTabs>
+        ) : (
+          <div className="p-4">{admin}</div>
+        )}
+      </SettingsModalShell>
       <AccessChangeConfirm
         question={{ kind: "delete", projectId }}
         open={confirmingDelete}
@@ -226,6 +234,6 @@ export function ProjectGroupDialog({
         }}
         onConfirm={() => void confirmDelete()}
       />
-    </SettingsModalShell>
+    </>
   )
 }

@@ -5,6 +5,7 @@
 import { test, expect } from '@playwright/test'
 import type { ElementHandle } from '@playwright/test'
 import { funnel, gear, open, seed } from './utils/surface-fixtures'
+import { freshList } from './utils/v1-seed'
 
 test.describe('panes and settings', () => {
   // The one bottom sheet (ADEV-1088): Sort & Filters on a project is a sheet on every device.
@@ -70,4 +71,52 @@ test.describe('panes and settings', () => {
       await expect.poll(() => element!.evaluate(el => el.scrollTop)).toBeGreaterThan(0)
     })
   }
+
+  // The suite above opens a project of one list, whose gear is that list's settings. A project of
+  // several lists has its own settings, and those held a scroller inside a scroller, so a finger on an
+  // iPad could move the outer one, which had nothing to show, and never reach "Add a list".
+  test('a drag from the top of project settings reaches the last control (ADEV-1677)', async ({ page, request }) => {
+    const s = await seed(request, 'project-board')
+    for (let extra = 0; extra < 10; extra++) {
+      const list = await freshList(request, `Grouped ${extra}`)
+      const moved = await request.put(`/api/v1/lists/${list.id}`, { data: { projectId: s.projectId } })
+      expect(moved.ok(), `list ${extra} joins the project`).toBe(true)
+    }
+    await freshList(request, 'Addable')
+    // The window of the report: an iPad on its side under the browser's bars.
+    await page.setViewportSize({ width: page.viewportSize()!.width, height: 680 })
+    await open(page, s)
+    await gear(page).click()
+    // This account has project people on, so settings open on Members (ADEV-1632).
+    await page.getByTestId('project-settings-dialog').getByRole('tab', { name: 'Admin', exact: true }).click()
+    await expect(page.getByTestId('project-settings-name')).toBeVisible()
+    const add = page.getByTestId('project-settings-add-list')
+    await expect(add).toBeAttached()
+
+    // Every box around the last control that overflows, clipped ones included: a hidden control that
+    // escapes the scroller makes the card behind it scroll too.
+    const overflowing = await add.evaluate(el => {
+      let count = 0
+      for (let box = el.parentElement; box && box !== document.body; box = box.parentElement) {
+        if (getComputedStyle(box).overflowY !== 'visible' && box.scrollHeight > box.clientHeight + 1) count++
+      }
+      return count
+    })
+    expect(overflowing, 'one box scrolls, and only one').toBe(1)
+
+    const client = await page.context().newCDPSession(page)
+    const box = (await page.getByTestId('project-settings-name').boundingBox())!
+    const x = Math.round(box.x + box.width / 2)
+    const y = Math.round(box.y + box.height + 20)
+    for (let drag = 0; drag < 4; drag++) {
+      await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      for (let step = 1; step <= 10; step++) {
+        await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x, y: y - step * 12 }] })
+      }
+      await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+    await expect(add).toBeInViewport({ ratio: 1 })
+    // Save never scrolls away.
+    await expect(page.getByTestId('project-settings-save')).toBeInViewport({ ratio: 1 })
+  })
 })

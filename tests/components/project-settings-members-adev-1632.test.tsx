@@ -155,7 +155,9 @@ describe('ADEV-1632 the Members tab of project settings', () => {
   it('keeps the name, colour, lists and delete under Admin', async () => {
     const { user } = dialog()
     expect(screen.queryByTestId('project-settings-name')).toBeNull()
+    expect(screen.queryByTestId('project-settings-save')).toBeNull()
     await user.click(screen.getByRole('tab', { name: 'Admin' }))
+    expect(screen.getByTestId('project-settings-save')).toBeInTheDocument()
     expect(screen.getByTestId('project-settings-name')).toHaveValue('Launch')
     expect(screen.getByTestId('project-settings-lists')).toBeInTheDocument()
     expect(screen.getByTestId('project-settings-delete')).toBeInTheDocument()

@@ -104,6 +104,8 @@ settings. Nothing says "project".
 The sectioned project settings screen (`ProjectSettingsDialog`, Goals / Data sources / Agents /
 Statuses / Lists / Basics) and the `project_settings` flag are deleted. What remains of a project
 is `components/projects/ProjectGroupDialog.tsx`: name, colour, which lists are in it, and delete.
+It opens in the same modal as list settings (`SettingsModalShell`, ADEV-1677): the header and the
+Delete / Cancel / Save footer stay put, and the body between them is the only thing that scrolls.
 
 **Since ADEV-1632** it is drawn in the list settings modal (`SettingsModalShell`, `SettingsTabs`), with
 a **Members** tab before **Admin** while `project_members` is on; see

@@ -34,6 +34,8 @@ export interface SettingsModalShellProps {
   subtitle?: React.ReactNode
   /** Body. Owns its own padding, since the tabbed variant pads inside its tabs. */
   children: React.ReactNode
+  /** Actions that stay put under the scrolling body, e.g. Save. */
+  footer?: React.ReactNode
   /**
    * `modal` (default) is the settings sheet, sized as on the iPad (ADEV-1233) —
    * right for List Settings, which is a lot of shared configuration.
@@ -45,16 +47,21 @@ export interface SettingsModalShellProps {
   testId?: string
 }
 
+/**
+ * The body is the one scroller. `relative` keeps absolutely positioned controls inside it: a Select's
+ * hidden native select otherwise escapes and makes the card behind scroll as well (ADEV-1677).
+ */
+const BODY = "relative flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y"
+const FOOTER = "shrink-0 border-t theme-border p-4 pb-[max(1rem,env(safe-area-inset-bottom))]"
+
 const LAYOUT = {
   modal: {
     overlay: "items-center justify-center",
     card: DIALOG_SETTINGS_SHEET,
-    body: "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y",
   },
   sheet: {
     overlay: "items-end justify-center md:items-center",
     card: "w-full max-h-[85vh] rounded-t-xl rounded-b-none md:max-w-md md:mx-4 md:rounded-lg",
-    body: "flex-1 min-h-0 overflow-y-auto overscroll-contain touch-pan-y",
   },
 } as const
 
@@ -64,6 +71,7 @@ export function SettingsModalShell({
   header,
   subtitle,
   children,
+  footer,
   variant = "modal",
   testId = "settings-modal-card",
 }: SettingsModalShellProps) {
@@ -73,7 +81,8 @@ export function SettingsModalShell({
   useEffect(() => setMounted(true), [])
 
   const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === "Escape") onOpenChange(false)
+    // A menu open inside the modal takes Escape first and marks it handled.
+    if (e.key === "Escape" && !e.defaultPrevented) onOpenChange(false)
   }
 
   // Dismiss only on a press that both starts and ends on the overlay itself
@@ -104,7 +113,8 @@ export function SettingsModalShell({
           </div>
           {subtitle}
         </div>
-        <div className={layout.body}>{children}</div>
+        <div className={BODY}>{children}</div>
+        {footer && <div className={FOOTER}>{footer}</div>}
       </BottomSheet>
     )
   }
@@ -148,7 +158,8 @@ export function SettingsModalShell({
           {subtitle}
         </div>
 
-        <div className={layout.body}>{children}</div>
+        <div className={BODY}>{children}</div>
+        {footer && <div className={FOOTER}>{footer}</div>}
       </Card>
     </div>,
     document.body
