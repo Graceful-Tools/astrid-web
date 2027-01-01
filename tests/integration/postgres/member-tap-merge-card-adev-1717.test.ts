@@ -3,6 +3,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vites
 import { buildUserCreate } from '@/tests/fixtures/prisma'
 import { parseDecision } from '@/lib/comment-formats'
 import { decisionAnswer } from '@/lib/decision-thread'
+import { pendingHandoff } from '@/lib/fixall-claim'
 import { MERGE_APPROVAL_REQUEST, mergeApprovalRequestComment, personApprovedMerge } from '@/lib/merge-approval'
 import { cleanupPrefix, connectAppPrisma, runPrefix } from './support/db'
 
@@ -123,6 +124,28 @@ describe('a member who does not own the board taps "Land it" (ADEV-1717)', () =>
     const approved = await read(taskId)
     expect(approved.cards).toHaveLength(2)
     expect(approved.approved).toBe(true)
+  })
+
+  it('keeps the work handed off if the task then loses its assignee, as on ADEV-1669', async () => {
+    const taskId = await scene()
+    await say(taskId, member, '1 — Land it')
+    // What a claim reads eight seconds later: nothing to redo, before the owner answers and after.
+    const claimReads = async () => {
+      const { task } = await read(taskId)
+      return pendingHandoff(task.comments, { assignee: { id: agent }, lists: task.lists })
+    }
+    expect(await claimReads()).toEqual({ kind: 'deploy', sha })
+    await say(taskId, owner, '1 — Land it')
+    expect(await claimReads()).toEqual({ kind: 'deploy', sha })
+  })
+
+  it('asks the owner again after other words too, without reviving the old handoff', async () => {
+    const taskId = await scene()
+    await say(taskId, member, 'Please redo the drill')
+    await say(taskId, member, '1 — Land it')
+    const after = await read(taskId)
+    expect(after.tappable).toBe(true)
+    expect(after.newest.content).not.toContain('AWAITING-DEPLOY')
   })
 
   it('counts the typed label', async () => {

@@ -235,26 +235,15 @@ export function mergeCardTappedByNonOwner(input: {
 }): { authorId: string; prNumber: number; headSha: string } | null {
   const { task, comments, reply } = input
   const owners = boardOwners(task)
-  if (!owners.size || !reply.authorId || owners.has(reply.authorId) || reply.author?.isAIAgent !== false ||
-      !isOptionOneReply(reply.content ?? '')) return null
-  const newest = comments
-    .map(comment => ({ comment, match: REQUEST_LINE.exec(comment.content ?? '') }))
-    .filter(({ match }) => match)
-    .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]
-  if (!newest?.match || !newest.comment.authorId || newest.comment.author?.isAIAgent !== true) return null
-  const sinceCard = (comment: CloudHandoffComment) => commentTime(comment) > commentTime(newest.comment)
-  if (!sinceCard(reply) || comments.some(comment => owners.has(comment.authorId ?? '') && sinceCard(comment))) return null
-  return { authorId: newest.comment.authorId, prNumber: Number(newest.match[1]), headSha: newest.match[2] }
-}
-
-/** ADEV-1717: what the card's agent posts after such a tap: why it did not count, and the card again. */
-export function ownerMustApproveCard(input: { prNumber: number; headSha: string }): string {
-  return mergeApprovalRequestComment({
-    ...input,
-    why: '"Land it" didn\'t count this time: only the board\'s owner can approve this merge. ' +
-      'Nothing has landed, and the finished work still stands. Here is the card again for the owner. ' +
-      'The earlier one says why it needs a person.',
-  })
+  const [ownerId] = owners
+  const found = newestMergeCard(comments)
+  if (!ownerId || !found || !isPersonTap(reply) || owners.has(reply.authorId!)) return null
+  // Asked as if the owner held the task, as the claim does: they are who it goes to.
+  const card = newestMergeCardForHead({ ...found, comments, task: { ...task, assignee: { id: ownerId } } })
+  if (!card?.authorId || card.author?.isAIAgent !== true || commentTime(reply) <= commentTime(card)) return null
+  const ownerAnswered = comments.some(comment =>
+    owners.has(comment.authorId ?? '') && commentTime(comment) > commentTime(card))
+  return ownerAnswered ? null : { authorId: card.authorId, ...found }
 }
 
 /**

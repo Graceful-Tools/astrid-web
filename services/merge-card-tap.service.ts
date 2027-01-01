@@ -3,14 +3,16 @@
  *
  * Only a board owner's "1 — Land it" lands a PR (lib/merge-approval.ts), but any reply makes a card
  * inert in every app. So the server answers the tap as it arrives: the agent that wrote the card says
- * why the tap did not count and posts the card again, and the owner gets the task, in Ready.
+ * why the tap did not count and posts the card again, and the owner gets the task, in Ready. A claim
+ * that reaches the thread first does the same (services/fixall-claim.service.ts, ADEV-1716).
  *
  * Run from the post-comment side effects, not the agent wake hook, which is off on boards that are
  * not enrolled. Never throws.
  */
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
-import { heldByOwner, mergeCardHandover, mergeCardTappedByNonOwner, ownerMustApproveCard } from '@/lib/merge-approval'
+import { handoffAwaitingOwner, ownerMustApproveComment } from '@/lib/fixall-claim'
+import { heldByOwner, mergeCardHandover, mergeCardTappedByNonOwner } from '@/lib/merge-approval'
 import { READY_STATUS_ROLE } from '@/lib/task-status'
 import { postCommentAs } from '@/services/post-comment-as'
 import { updateTaskWithSideEffects } from '@/services/task.service'
@@ -44,7 +46,8 @@ export async function answerNonOwnerMergeTap(args: { taskId: string; commentId: 
     if (!card) return
 
     // Before the move: the owner's notification quotes the agent's newest comment.
-    const posted = await postCommentAs({ taskId, authorId: card.authorId, content: ownerMustApproveCard(card) })
+    const handoff = handoffAwaitingOwner(task.comments, task.lists)?.handoff
+    const posted = await postCommentAs({ taskId, authorId: card.authorId, content: ownerMustApproveComment({ card, handoff }) })
     if (!posted.ok) {
       log.warn({ taskId, error: posted.error }, 'Could not post the merge card again')
       return
