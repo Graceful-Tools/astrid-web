@@ -48,6 +48,9 @@ test('an agent in the project works on its lists, and leaves them with it (ADEV-
   await own.getByRole('button', { name: 'Add Agent' }).click()
   await expect(own.getByTestId('agent-work-from')).toHaveText('Only me')
   await expect(settings.getByTestId('project-roster').getByText(OWNERS_CLAUDE)).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('project-own-agents.png'), animations: 'disabled' })
+  // From the top, as the list's picture below is.
+  await settings.getByRole('heading', { name: 'Members', exact: true }).evaluate(heading => heading.scrollIntoView({ block: 'center' }))
   await page.screenshot({ path: testInfo.outputPath('project-members.png'), animations: 'disabled' })
 
   const saved = page.waitForResponse(r => r.url().includes(`/custom-agents/agents/${mine.id}`) && r.request().method() === 'PATCH')

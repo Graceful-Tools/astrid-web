@@ -87,7 +87,7 @@ beforeEach(() => {
 
 function renderManager() {
   return render(
-    <ListMembersManager list={list} currentUser={currentUser} onUpdate={() => {}} />,
+    <ListMembersManager list={list} currentUser={currentUser} />,
   )
 }
 
