@@ -146,10 +146,13 @@ export async function addProjectMember(args: {
 }) {
   const { projectId, actor } = args
   const role = asRole(args.role ?? 'member')
-  const add = (isAgent: boolean): ProjectPeopleChange => ({ action: 'add', role, isAgent })
+  const add: ProjectPeopleChange = { action: 'add', role, isAgent: false }
+  // astrid-core takes agents in a project now (ADEV-1682), and needs to be told whose each one is.
+  // Until the server does that (ADEV-1683) it answers as it did: PROJECT_MEMBERSHIP.md, R8.
+  const agentsJoinLists = () => new ProjectPeopleRefusal('AGENTS_JOIN_LISTS', 400)
   // First, so a stranger learns nothing and spends nothing.
   const project = await loadProject(prisma, projectId)
-  assertMay(project, actor.id, add(false))
+  assertMay(project, actor.id, add)
 
   const byId = typeof args.userId === 'string' && args.userId ? args.userId : null
   const email = asAddress(args.email)
@@ -160,15 +163,15 @@ export async function addProjectMember(args: {
     person = await personSharedWith(actor.id, byId)
     if (!person) throw new ProjectPeopleRefusal('PERSON_NOT_FOUND', 404)
   } else {
-    if (isCustomAgentEmail(email) || agentMailboxFromEmail(email)) assertMay(project, actor.id, add(true))
+    if (isCustomAgentEmail(email) || agentMailboxFromEmail(email)) throw agentsJoinLists()
     // Before the look-up, so the answer cannot be used to test who has an account.
     const limited = await inviteLimit(actor.id)
     if (limited) throw new ProjectPeopleRefusal('INVITE_LIMIT', 429, limited.retryAfterSeconds)
     person = await accountForAddress(email!, id => !!getUserRoleInProject({ id }, project))
-    if (!person) return { invitation: await inviteToProject({ projectId, actor, email: email!, change: add(false), role }) }
+    if (!person) return { invitation: await inviteToProject({ projectId, actor, email: email!, change: add, role }) }
   }
-  if (person.isAIAgent) assertMay(project, actor.id, add(true))
-  return { member: await joinProject({ projectId, person, role, actor, authorise: now => assertMay(now, actor.id, add(false)) }) }
+  if (person.isAIAgent) throw agentsJoinLists()
+  return { member: await joinProject({ projectId, person, role, actor, authorise: now => assertMay(now, actor.id, add) }) }
 }
 
 interface JoiningPerson { id: string; name: string | null; email: string; image: string | null }

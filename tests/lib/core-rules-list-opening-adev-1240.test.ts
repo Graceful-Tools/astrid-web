@@ -40,6 +40,10 @@ describe('ADEV-1240 the view a chosen list opens in (list-opening.json)', () => 
       expect(asked.map(request => JSON.parse(core.runJson(request)))).toEqual([answer])
     })
 
+    // Web asks this rule about lists only: a project opens by its own `projectView` (ADEV-1690), so
+    // the table has no answer for one.
+    if ('openingFor' in input && input.openingFor === 'project') continue
+
     it(`before the door has loaded: ${name}`, () => {
       expect(listOpening(input)).toBe(answer.value.view)
     })
