@@ -4,7 +4,8 @@
  */
 import { describe, it, expect, vi } from 'vitest'
 import { renderHook, act } from '@testing-library/react'
-import { useFilterState, savedPriorityFilter, savedAssigneeFilter, savedDueDateFilter } from '@/hooks/useFilterState'
+import { useFilterState } from '@/hooks/useFilterState'
+import { savedPriorityFilter, savedAssigneeFilter, savedDueDateFilter } from '@/lib/saved-list-filters'
 import { coreOrderedIds, savedViewFor, type LiveFilters } from '@/lib/core-rules/rows-core'
 import type { TaskList } from '@/types/task'
 

@@ -86,6 +86,15 @@ export const LazyListEmptyState = dynamic(
 )
 
 /**
+ * The "Filtered" line over the tasks (ADEV-1707). It waits for core's answer anyway, so it and its
+ * words stay out of the first load, which is at its ceiling.
+ */
+export const LazyListFilteredLine = dynamic(
+  () => loadWhenOnline(() => import("./MainContent/ListFilteredLine")).then(module => module.ListFilteredLine),
+  { ssr: false, loading: () => null },
+)
+
+/**
  * The windowed task list. Only a list or board column past the virtualize threshold (150 tasks)
  * draws it, so its windowing library stays out of the first load. The board column loaded it on
  * demand since ADEV-156; the list still imported it, and a react-virtual bump took the list

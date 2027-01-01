@@ -37,6 +37,13 @@
       "internals": ["components/list-settings/SortAndFilterRows"],
       "home": ["components/fixed-list-settings-popover.tsx", "components/list-settings/SortAndFilterRows.tsx","components/list-sort-and-filters.tsx", "components/projects/ProjectSortAndFiltersPopover.tsx"],
       "allowed": []
+    },
+    {
+      "id": "filtered-line",
+      "description": "the \"Filtered\" line with Clear over the tasks (ADEV-1707); one component for a list, a saved filter and My Tasks (through ListFilteredLine) and for a project",
+      "internals": ["components/list-settings/FilteredLine"],
+      "home": ["components/list-settings/FilteredLine.tsx", "components/TaskManager/MainContent/ListFilteredLine.tsx", "components/projects/ProjectBoard.tsx"],
+      "allowed": []
     }
   ],
   "coreRuleShadows": {
@@ -126,6 +133,7 @@
       { "path": "components/list-membership.tsx", "for": "both" },
       { "path": "components/list-settings-popover.tsx", "for": "list", "reason": "The window for a list. ProjectGroupDialog is the same shell and tabs for a project; what is inside the tabs is shared." },
       { "path": "components/list-settings/FilterToggleRow.tsx", "for": "both" },
+      { "path": "components/list-settings/FilteredLine.tsx", "for": "both" },
       { "path": "components/list-settings/ListAgentsSettings.tsx", "for": "both" },
       { "path": "components/list-settings/ProjectFieldFilterSelect.tsx", "for": "both" },
       { "path": "components/list-settings/SettingsModalShell.tsx", "for": "both" },

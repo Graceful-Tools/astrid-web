@@ -2167,7 +2167,6 @@
     },
     "adminSettings": "Admin Settings",
     "sortAndFilters": "Sort & Filters",
-    "filtersOn": "Filters are on",
     "sortAndFiltersAreYours": "Only you see these — they don't change the list for anyone else.",
     "makeDefaultForEveryone": "Make this the default for everyone",
     "makeDefaultForEveryoneHint": "Anyone who hasn't changed their own view will see it.",

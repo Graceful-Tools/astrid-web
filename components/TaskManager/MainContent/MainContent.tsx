@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   LazyListEmptyState,
+  LazyListFilteredLine,
   LazyListSettingsHost,
   LazyProjectStatusBoard,
   LazyVirtualizedTaskList,
@@ -22,14 +23,7 @@ import { taskAreaPositionClasses } from '@/lib/task-area-position-classes'
 import { listHeaderBottomMarginClass, listTitleRowBottomMarginClass } from '@/lib/list-header-spacing'
 import { useBoardRowContext } from "@/hooks/task-manager/useBoardRowContext"
 import { DescriptionDialog, type DescriptionDialogHandle } from "./DescriptionDialog"
-import {
-  Settings,
-  Filter,
-  Check,
-  X,
-  ArrowLeft,
-  Search
-} from "lucide-react"
+import { ArrowLeft, Check, Search, X } from "lucide-react"
 import { ListHeaderImage } from "./ListHeaderImage"
 import type { Task, TaskList } from "@/types/task"
 import { isSystemListId } from "@/lib/list-permissions"
@@ -642,6 +636,10 @@ export function MainContent({
             Render it here so 2-column can add tasks. */}
         {is2Column && !isSearchActive && !(hasProjectBoard && taskViewMode === 'board') &&
           renderAddTaskInput('top', 'px-4 py-5 theme-border border-b')}
+
+        {!isSearchActive && <LazyListFilteredLine selectedListId={selectedListId} lists={lists} filterState={newFilterState} currentUserId={currentUserId}
+          boardMode={headerControlProps.boardMode} isOneColumn={isOneColumn} onListUpdate={onListUpdate}
+          onOpenSettings={setShowSettingsPopover} onOpenSortFilters={setShowSortFiltersFor} />}
 
         {recentlyChangedList && !(isMobile && mobileView === 'list') ? (
           // Show blank task rows during list transitions using expected count

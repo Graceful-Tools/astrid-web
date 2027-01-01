@@ -2167,7 +2167,6 @@
     },
     "adminSettings": "관리자 설정",
     "sortAndFilters": "정렬 및 필터",
-    "filtersOn": "필터가 켜져 있습니다",
     "sortAndFiltersAreYours": "나에게만 적용됩니다. 다른 구성원의 목록은 바뀌지 않습니다.",
     "makeDefaultForEveryone": "모두의 기본값으로 설정",
     "makeDefaultForEveryoneHint": "자신의 보기를 바꾸지 않은 구성원에게 이 보기가 표시됩니다.",

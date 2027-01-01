@@ -24,6 +24,7 @@
 import React from "react"
 import { X } from "lucide-react"
 import { ProjectListView, DefaultListMark } from "@/components/projects/ProjectListView"
+import { FilteredLine } from "@/components/list-settings/FilteredLine"
 import { ProjectSortAndFiltersPopover } from "@/components/projects/ProjectSortAndFiltersPopover"
 import { ListSettingsButton, ListSortFiltersButton, ListViewToggle, ProjectHeaderSidebarToggle } from "@/components/TaskManager/MainContent/ListHeaderActions"
 import { useQuickAddListPicker } from "@/hooks/use-quick-add-list-picker"
@@ -35,7 +36,6 @@ import {
   PROJECT_LIST_SORT,
   projectViewCoreReady,
   projectViewFallback,
-  projectViewIsFiltered,
   subscribeProjectViewCore,
 } from "@/lib/project-view"
 import { BoardColumns } from "@/components/board-columns"
@@ -184,7 +184,8 @@ export function ProjectBoard({
   )
   const mode = view.viewMode ?? answer?.viewMode ?? (wide ? "board" : "list")
   const sortBy = view.sortBy ?? answer?.sortBy ?? (wide ? PROJECT_LIST_SORT : null)
-  const filtersOn = projectViewIsFiltered(view)
+  // The saved view as the "Filtered" line asks about it, under the id core knows a project's view by.
+  const filteredView = React.useMemo(() => ({ ...view, id: "project-view" }), [view])
   const defaultListId = view.defaultListId ?? answer?.defaultListId ?? rows[0]?.id ?? null
   // The quick-add sheet's List row and the list a new task joins (ADEV-930, iOS ADEV-927).
   const { listId: newTaskListId, listPicker } = useQuickAddListPicker({
@@ -251,7 +252,6 @@ export function ProjectBoard({
     setProjectHeaderActions({
       openSortFilters: () => setSortFiltersOpen(true),
       openSettings: hasGear ? openGear : undefined,
-      filtersOn,
       viewMode: mode,
       onViewModeChange: segment => { if (mode !== segment) void saveView({ viewMode: segment }) },
     })
@@ -325,6 +325,19 @@ export function ProjectBoard({
     )
   }
 
+  // Above the tasks, as on a list: under the add box in list view, under the header on the board (ADEV-1707).
+  const filteredLine = (
+    <FilteredLine
+      list={filteredView}
+      view={mode}
+      lists={lists}
+      projectId={projectId}
+      isOneColumn={isOneColumn}
+      onOpenSortFilters={() => setSortFiltersOpen(true)}
+      onClear={changes => void saveView(changes)}
+    />
+  )
+
   return (
     <div
       className={`flex h-full min-w-0 flex-1 flex-col theme-bg-primary ${isListDragOver ? "ring-2 ring-inset ring-brand" : ""}`}
@@ -367,7 +380,7 @@ export function ProjectBoard({
             onTaskViewModeChange={segment => { if (mode !== segment) void saveView({ viewMode: segment }) }}
             isSearching={false}
           />
-          <ListSortFiltersButton filtersOn={filtersOn} onOpen={() => setSortFiltersOpen(true)} />
+          <ListSortFiltersButton onOpen={() => setSortFiltersOpen(true)} />
           {hasGear && (
             <ListSettingsButton
               label={t("projectMode.boardSettings")}
@@ -427,6 +440,7 @@ export function ProjectBoard({
           lists={lists}
           columns={columns}
           isOneColumn={isOneColumn}
+          filteredLine={filteredLine}
           currentUser={currentUser}
           selectedTaskId={selectedTaskId}
           defaultListId={defaultListId}
@@ -441,6 +455,7 @@ export function ProjectBoard({
         />
       )}
 
+      {mode === "board" && filteredLine}
       {mode === "board" && (
       <div
         // Up and down only: each list's columns scroll sideways in their own board beneath its name (ADEV-924, ADEV-1270).

@@ -44,6 +44,8 @@ interface ProjectListViewProps {
   listPicker?: QuickAddListPicker
   /** Phone width: the add-task box sits at the foot, as it does on a list. */
   isOneColumn?: boolean
+  /** The "Filtered" line, drawn between the add box and the tasks, as on a list (ADEV-1707). */
+  filteredLine?: React.ReactNode
   onSetDefaultList?: (listId: string) => void
   onOpenTask?: (taskId: string, anchor?: HTMLElement, modifiers?: ClickModifiers) => void
   onUpdateTask: (task: Task) => void
@@ -71,6 +73,7 @@ export function ProjectListView({
   filtered,
   listPicker,
   isOneColumn = false,
+  filteredLine,
   onSetDefaultList,
   onOpenTask,
   onUpdateTask,
@@ -158,6 +161,7 @@ export function ProjectListView({
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-testid="project-list-view">
       {!isOneColumn && composer("top")}
+      {filteredLine}
       <div className="min-h-0 flex-1 overflow-y-auto scrollbar-hide task-list-container">
         <div className={isOneColumn ? "px-2 pb-60 pt-2" : "p-4"}>
           {groups.map(group => {
