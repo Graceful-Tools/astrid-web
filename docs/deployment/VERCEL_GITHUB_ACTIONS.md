@@ -51,24 +51,7 @@ Code Push → GitHub → GitHub Actions → Vercel CLI → Vercel Deployment
 
 ## Setup Instructions
 
-### Quick Setup (Recommended)
-
-Run the automated setup script:
-
-```bash
-# Install GitHub CLI if not already installed
-brew install gh
-gh auth login
-
-# Run the setup script
-npm run setup:github-secrets
-```
-
-This script will configure all required GitHub secrets automatically.
-
-### Manual Setup
-
-#### 1. Disable Vercel's Automatic Git Integration
+### 1. Disable Vercel's Automatic Git Integration
 
 This is a **critical step** to prevent the "insufficient permissions" error:
 
@@ -80,11 +63,11 @@ This is a **critical step** to prevent the "insufficient permissions" error:
 
 **Result:** Vercel will no longer try to automatically deploy on git pushes. All deployments will be controlled by GitHub Actions.
 
-#### 2. Configure GitHub Secrets
+### 2. Configure GitHub Secrets
 
 The following secrets are required in your GitHub repository (Settings → Secrets and variables → Actions):
 
-##### Vercel Configuration (Pre-configured values)
+#### Vercel Configuration (Pre-configured values)
 
 | Secret Name | Value | Description |
 |-------------|-------|-------------|
@@ -93,7 +76,7 @@ The following secrets are required in your GitHub repository (Settings → Secre
 | `VERCEL_PROJECT_ID` | `prj_MUWxfWJ9lIZOi2clHPZhlHsYqSiy` | Production (astrid.cc) |
 | `VERCEL_TEAM_ID` | `team_gFxp7fWaX7e8tUPt8Vt3YXl0` | Same as ORG_ID |
 
-##### Database Configuration (the `production` environment, not repository secrets)
+#### Database Configuration (the `production` environment, not repository secrets)
 
 | Secret Name | Description |
 |-------------|-------------|
@@ -103,7 +86,7 @@ The following secrets are required in your GitHub repository (Settings → Secre
 `PROD_POINTER_TOKEN` (optional, repository secret) lets the deploy move `prod` past
 workflow-file changes (ADEV-115).
 
-##### Astrid Integration (for AI Agent)
+#### Astrid Integration (for AI Agent)
 
 | Secret Name | Description |
 |-------------|-------------|
@@ -111,7 +94,7 @@ workflow-file changes (ADEV-115).
 | `ASTRID_OAUTH_CLIENT_SECRET` | OAuth client secret |
 | `ASTRID_MCP_TOKEN` | Bearer token for AI agent authentication. For a **new** CI job or script, don't mint one by hand: Settings → API access → Create OAuth Application → **CI / script** preset, then exchange the client ID and secret at `POST /api/v1/oauth/token` with `grant_type=client_credentials` (tokens last one hour). The client **secret is not a bearer token**; pasting it here breaks every step that posts to the task (ADEV-401). |
 
-#### 3. Create Vercel Service Token
+### 3. Create Vercel Service Token
 
 1. Go to [Vercel Account Settings → Tokens](https://vercel.com/account/tokens)
 2. Click **Create Token**
@@ -385,39 +368,11 @@ To add a new environment (e.g., "development"):
 - All deployments are logged in GitHub Actions
 - Vercel maintains deployment history
 - Use commit messages to track changes
-- Tag production releases for easy rollback
 
 ## Rollback Procedures
 
-### Quick Rollback via Vercel Dashboard
-
-1. Go to Vercel project → Deployments
-2. Find the last known good deployment
-3. Click "..." → "Promote to Production"
-
-### Rollback via Git
-
-```bash
-# Find the commit to roll back to
-git log --oneline
-
-# Create rollback commit
-git revert <commit-hash>
-git push origin main
-
-# Or reset to previous commit (use with caution)
-git reset --hard <commit-hash>
-git push --force origin main
-```
-
-### Rollback via GitHub Actions
-
-Use manual workflow dispatch to redeploy a specific commit:
-
-1. Go to Actions → Production Deployment
-2. Click "Run workflow"
-3. Select the branch/tag to deploy
-4. Run workflow
+Follow [docs/CLI_OPERATIONS.md §0 → *Rolling back production*](../CLI_OPERATIONS.md#rolling-back-production).
+Pushing a revert does not deploy it, and the workflow does not deploy an older commit.
 
 ## Resources
 
