@@ -375,7 +375,6 @@ class PreProductionChecker {
     console.log('5. Verify task completion workflow')
 
     console.log('\n🔧 QUICK FIXES:')
-    console.log('- Update webhook URL: npm run fix:ai-agent-webhook')
     console.log('- Test AI agent: npm run test:ai-agent')
     console.log('- Check logs: npm run logs:production')
   }

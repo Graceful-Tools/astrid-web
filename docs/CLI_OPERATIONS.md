@@ -113,9 +113,8 @@ git diff origin/prod origin/main -- prisma/migrations/            # and its migr
 **`prod` only moves forward, and a ruleset enforces it** (`protect_prod`, AWTD-1221: no deletion,
 no non-fast-forward push). That is safe because the workflow can no longer deploy anything but
 `main`. The `production` environment admits only `main`, so dispatching from an older tag or
-another branch never reaches the deploy job. **Rolling back means one of two things:** a revert
-commit on `main` that is then deployed (a fast-forward, so `prod` follows), or Vercel's instant
-rollback for an emergency, which leaves `prod` ahead of production until the next deploy. GitHub
+another branch never reaches the deploy job. To undo a bad deploy, see
+[*Rolling back production*](#rolling-back-production) below. GitHub
 refuses the Actions integration as a bypass actor on a repo ruleset, so if a non-fast-forward
 advance is ever genuinely needed, an admin disables `protect_prod` for that run.
 
@@ -166,6 +165,31 @@ API `POST /v13/deployments` with `target:"production"`.
 ./scripts/deploy-preview.sh feature-dark-mode  # → dark-mode.astrid.cc
 ```
 Multiple previews coexist via the `*.astrid.cc` wildcard on the single Vercel project.
+
+### Rolling back production
+
+This is the only rollback procedure; other docs link here (ADEV-1652). Pushing a revert ships
+nothing by itself, and the workflow cannot deploy an older commit: it admits only `main` and
+skips a commit production has already moved past.
+
+1. **Users are affected now? Use Vercel's Instant Rollback first.** Project → Production
+   Deployment → **Instant Rollback**, pick the last good deployment, confirm. It takes seconds.
+   Skip this step if production can wait for a normal deploy (about ten minutes).
+2. **Revert on `main`, then deploy it.** Land `git revert <sha>` (`git revert -m 1 <sha>` for a
+   merge commit) through a PR, then dispatch the workflow as above:
+   ```bash
+   gh workflow run production-deployment.yml --ref main \
+     -f skip_tests=false -f allow_destructive_migrations=false
+   ```
+3. **If you did step 1, undo it by promoting the new deployment.** After an Instant Rollback
+   [Vercel stops assigning the production domain to new deployments](https://vercel.com/docs/instant-rollback#undo-a-rollback),
+   so step 2's run can build and still report that production is not serving its commit. On the
+   Production Deployment tile choose **Manage** and pick step 2's deployment, or run
+   `vercel promote <deployment url>`. Until this is done, later deploys do not go live either.
+4. **Check what production serves:** `scripts/verify-deployed-sha.sh "$(git rev-parse origin/main)"`.
+
+Neither path undoes a migration. Old code runs against the new schema, so a dropped or renamed
+column stays gone (next section).
 
 ### A destructive migration takes TWO deploys (AWTD-959)
 
