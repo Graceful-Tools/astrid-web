@@ -4,11 +4,20 @@
   "devCommand": "npm run dev",
   "installCommand": "npm install",
   "functions": {
+    "app/api/sse/route.ts": {
+      "maxDuration": 300,
+      "supportsCancellation": true
+    },
+    "app/api/v1/sse/route.ts": {
+      "maxDuration": 300,
+      "supportsCancellation": true
+    },
+    "app/api/v1/agent/events/route.ts": {
+      "maxDuration": 300,
+      "supportsCancellation": true
+    },
     "app/api/**/*.ts": {
       "maxDuration": 30
-    },
-    "app/api/sse/route.ts": {
-      "maxDuration": 300
     },
     "app/api/cron/github-sync/route.ts": {
       "maxDuration": 60

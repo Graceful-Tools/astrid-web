@@ -23,7 +23,7 @@ import {
   agentEventFingerprint,
   createAgentEventDedup,
 } from '@/lib/agent-protocol'
-import { registerConnection, removeConnection, getMissedEvents } from '@/lib/sse-utils'
+import { registerConnection, removeConnection, updateConnectionPing, getMissedEvents } from '@/lib/sse-utils'
 import { AGENT_RATE_LIMITS } from '@/lib/agent-rate-limiter'
 import { createRateLimitHeaders } from '@/lib/rate-limiter'
 import { countConnection } from '@/lib/realtime/connection-census'
@@ -151,6 +151,8 @@ export async function GET(request: NextRequest) {
       const pollInterval = setInterval(() => {
         try {
           controller.enqueue(encoder.encode(`event: keepalive\ndata: ${JSON.stringify({ serverTime: new Date().toISOString() })}\n\n`))
+          // Without this the connection table drops the stream as dead after 90 s (ADEV-1428).
+          updateConnectionPing(userId)
         } catch {
           clearInterval(pollInterval)
         }
@@ -164,14 +166,14 @@ export async function GET(request: NextRequest) {
             encoder.encode(`event: reconnect\ndata: ${JSON.stringify({ reason: 'periodic refresh' })}\n\n`)
           )
         } catch {}
-        clearInterval(pollInterval)
-        try { controller.close() } catch {}
-        connectionEnded()
+        // Before ADEV-1428 this closed the stream and left it registered on the bus.
+        cleanup()
       }, (300 - 15) * 1000)
 
       const cleanup = () => {
         clearInterval(pollInterval)
         clearTimeout(refreshTimeout)
+        // Closes the stream too, through the proxy controller.
         removeConnection(userId, connectionId)
         connectionEnded()
       }

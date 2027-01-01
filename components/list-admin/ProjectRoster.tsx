@@ -71,7 +71,7 @@ export function ProjectRoster({ listId, userId, roster, reload, leaveButton, onL
     async () => { await Promise.all([reload(), reloadInvitations()]) },
     [reload, reloadInvitations],
   )
-  useSSESubscription(PEOPLE_EVENTS, () => void refresh(), { componentName: "ProjectRoster" })
+  useSSESubscription(PEOPLE_EVENTS, () => void refresh(), { componentName: "ProjectRoster", onChangesMissed: () => void refresh() })
 
   /** Send one change, say what came of it, and read everybody again. */
   const send = async (request: () => Promise<Response>, done: string, failed: string): Promise<boolean> => {

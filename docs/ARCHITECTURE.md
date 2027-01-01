@@ -318,6 +318,7 @@ Astrid implements a comprehensive offline-first strategy for seamless operation 
 - Automatic reconnection with exponential backoff
 - Heartbeat monitoring (30s timeout)
 - Graceful reconnection on page visibility change
+- Closes while nobody uses the page (ADEV-1428): 5 minutes hidden, or 30 minutes visible but untouched ([lib/realtime/idle-policy.ts](../lib/realtime/idle-policy.ts)). Showing or touching the page reconnects and asks for what was missed. The server replays only 15 minutes, so anything that shows live data must also read it again: `onReconnection` in [hooks/use-sse-subscription.ts](../hooks/use-sse-subscription.ts) runs after every gap, `onChangesMissed` skips the server's own refresh. Each tab keeps its own connection
 - Connection state management and listeners
 
 #### **SSE Server** ([app/api/sse/route.ts](../app/api/sse/route.ts))
@@ -325,7 +326,7 @@ Astrid implements a comprehensive offline-first strategy for seamless operation 
 - Multi-instance delivery goes through the realtime bus ([lib/realtime/bus.ts](../lib/realtime/bus.ts), AWTD-1459), chosen by `REALTIME_BUS`. **`upstash`** (default, astrid.cc): each event goes into a per-user sorted set (`sse:events:<userId>`, 15-minute TTL) in one pipelined call, and each instance polls once per user every 15 s (5 s for agent streams). The cursor only moves to the highest score the server returned, so a local delivery can no longer hide another instance's event. **Instant delivery on top of it** (ADEV-1293): when `REDIS_URL` is the TCP address of the same Upstash database and the `instant_updates` feature flag includes the person, a publish also sends `PUBLISH` over REST, and an instance with a stream open hears it over one TCP connection ([lib/realtime/push-channel.ts](../lib/realtime/push-channel.ts)), closed with its last stream. So peak connections equal the instances holding streams at that moment. The poll keeps running underneath: turning the flag off, an unreachable Redis or an older instance costs latency, never an event. The `Realtime delivery window` log line gives cross-instance delivery times by path. **`redis`** (self-host): `PUBLISH`/`SUBSCRIBE` per user over `REDIS_URL`, with the same sorted set for replay. Either way each connection gets each event once (dedupe by event id). Conformance: `tests/integration/realtime-bus-conformance.test.ts`
 - Event types: `task_updated`, `task_created`, `task_deleted`, `list_updated`, etc.
 - Heartbeat every 15 seconds to keep connection alive
-- Automatic cleanup on client disconnect
+- Cleanup on client disconnect. On Vercel a hang-up reaches the function only for routes with `supportsCancellation` in [vercel.json](../vercel.json) (ADEV-1428); without it a closed stream runs, and is billed, to its time limit. Only the three stream routes have it, because Vercel may stop the function outright, which a route that writes must not risk
 
 #### **Broadcast Utility** ([lib/sse-utils.ts](../lib/sse-utils.ts))
 - `broadcastToUsers()`: Send events to specific users
@@ -659,8 +660,10 @@ deployments. The detailed guides own their deployment-specific settings and oper
   "framework": "nextjs",
   "buildCommand": "npm run build",
   "functions": {
+    "app/api/sse/route.ts": { "maxDuration": 300, "supportsCancellation": true },
+    "app/api/v1/sse/route.ts": { "maxDuration": 300, "supportsCancellation": true },
+    "app/api/v1/agent/events/route.ts": { "maxDuration": 300, "supportsCancellation": true },
     "app/api/**/*.ts": { "maxDuration": 30 },
-    "app/api/sse/route.ts": { "maxDuration": 300 },
     "app/api/cron/github-sync/route.ts": { "maxDuration": 60 }
   },
   "crons": [

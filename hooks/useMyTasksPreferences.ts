@@ -18,6 +18,8 @@ import {
 import { VIEW_FILTER_KEYS, VIEW_NO_FILTER } from '@/lib/view-filters'
 
 const DEFAULT_PREFERENCES: MyTasksPreferences = MY_TASKS_DEFAULTS
+/** Long enough for a change to be saved: the debounce below and the request. */
+const SAVE_SETTLE_MS = 5000
 
 export function useMyTasksPreferences() {
   const [preferences, setPreferences] = useState<MyTasksPreferences>(DEFAULT_PREFERENCES)
@@ -25,6 +27,7 @@ export function useMyTasksPreferences() {
   const updateTimeoutRef = useRef<NodeJS.Timeout | null>(null)
   /** Changes shown but not sent yet. What the server says never undoes one. */
   const unsavedRef = useRef<Partial<MyTasksPreferences>>({})
+  const changedAtRef = useRef(0)
 
   // Fetch initial preferences from API
   useEffect(() => {
@@ -48,11 +51,13 @@ export function useMyTasksPreferences() {
 
   // How a rejected save is undone: the optimistic value is replaced by the
   // stored one rather than kept until reload (AWTD-1324).
-  const reloadPreferences = useCallback(async () => {
+  const reloadPreferences = useCallback(async ({ unlessJustChanged = false } = {}) => {
     try {
       const response = await fetch('/api/v1/users/me/my-tasks-preferences')
       if (response.ok) {
         const stored = normalizeMyTasksPreferences(await response.json())
+        // A save in flight is in neither `stored` nor `unsavedRef`.
+        if (unlessJustChanged && Date.now() - changedAtRef.current < SAVE_SETTLE_MS) return
         setPreferences({ ...stored, ...unsavedRef.current })
       }
     } catch (error) {
@@ -68,12 +73,13 @@ export function useMyTasksPreferences() {
         setPreferences({ ...normalizeMyTasksPreferences(event.data), ...unsavedRef.current })
       }
     }, []),
-    { componentName: 'MyTasksPreferences' }
+    { componentName: 'MyTasksPreferences', onChangesMissed: () => void reloadPreferences({ unlessJustChanged: true }) }
   )
 
   // Update preferences on server with debouncing
   const updatePreferences = useCallback(async (updates: Partial<MyTasksPreferences>) => {
     // Optimistically update local state
+    changedAtRef.current = Date.now()
     setPreferences(prev => ({ ...prev, ...updates }))
     unsavedRef.current = { ...unsavedRef.current, ...updates }
 
