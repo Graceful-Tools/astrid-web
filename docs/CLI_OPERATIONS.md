@@ -32,7 +32,14 @@ For project architecture, code patterns, and the per-task coding workflow, see
 > with production env (`DATABASE_URL_DIRECT` is Production-scoped). The Vercel
 > build in the deploy job receives a localhost placeholder and does not migrate
 > (`scripts/lib/build-migration-policy.js`). **Pending migrations apply when you
-> deploy.** Verify migration impact against production data before deploying.
+> dispatch the workflow.** Verify migration impact against production data before deploying.
+>
+> **`./scripts/deploy-preview.sh --production` ships code only** (ADEV-1661). Its build runs on
+> Vercel with the real database URL but refuses to migrate, because only the workflow checks for
+> a destructive migration first. If a migration is pending, use the workflow: the script would put
+> code live against a schema it does not match. A production build migrates only when its project
+> sets `ASTRID_MIGRATE_PRODUCTION_DB=1`, which `scripts/push-brand-env.ts` does for a partner's
+> own project. **Never set it on `astrid-web`.**
 >
 > Two failure modes, both of which have burned an agent here:
 > - **Do not report work as shipped because you pushed.** Merged code sits on `main`,
@@ -155,6 +162,7 @@ ships — without it, merged code sits on `main` and no user ever sees it:**
 ```bash
 ./scripts/deploy-preview.sh --production      # → astrid.cc
 ```
+It ships **code only**: with a migration pending, dispatch the workflow instead.
 It deploys the **working directory**, not a commit, so check out the commit you mean
 to ship and confirm `git status` is clean before running it.
 Alternatives: Vercel dashboard → Deployments → **Promote to Production**; or the Vercel

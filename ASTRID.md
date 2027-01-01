@@ -378,8 +378,8 @@ Agents deploy feature branches to preview subdomains for review before merging:
 ```
 
 > **Merging does not ship.** `production-deployment.yml` is `workflow_dispatch`
-> only (#204), so production is released by the `--production` command above or from
-> the Actions tab, and migrations apply during *that* deploy. Merged code sits on
+> only (#204), so production is released from the Actions tab, where migrations apply, or
+> by the `--production` command above, which ships code only. Merged code sits on
 > `main`, seen by nobody, until someone deploys it. Full rule and how to verify:
 > [docs/CLI_OPERATIONS.md §0](./docs/CLI_OPERATIONS.md) — do not restate it from
 > memory, it has been documented wrongly four times.

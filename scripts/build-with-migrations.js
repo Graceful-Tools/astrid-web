@@ -4,9 +4,11 @@
  * Build script that safely handles database migrations.
  *
  * This is the Vercel build command for EVERY environment, so what it may touch
- * is decided by ./lib/build-migration-policy: Vercel production builds migrate,
- * local builds do not, and previews migrate only the shared astrid_preview
- * database when the preview workflow opts in (task 2b3e7469, AWTD-1373).
+ * is decided by ./lib/build-migration-policy: local builds never migrate, a
+ * production build migrates only when its project opts in, which a partner's
+ * does and Astrid's does not (ADEV-1661), and previews migrate only the shared
+ * astrid_preview database when the preview workflow opts in (task 2b3e7469,
+ * AWTD-1373).
  * Failed migrations are auto-resolved before new ones are applied.
  */
 

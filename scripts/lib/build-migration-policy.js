@@ -76,7 +76,7 @@ function previewMigrationPlan(env) {
 }
 
 /**
- * @param {{ VERCEL_ENV?: string, DATABASE_URL?: string, DATABASE_URL_DIRECT?: string, ASTRID_MIGRATE_PREVIEW_DB?: string }} env
+ * @param {{ VERCEL_ENV?: string, DATABASE_URL?: string, DATABASE_URL_DIRECT?: string, ASTRID_MIGRATE_PREVIEW_DB?: string, ASTRID_MIGRATE_PRODUCTION_DB?: string }} env
  * @returns {{ migrate: boolean, reason: string }}
  */
 function migrationPlan(env) {
@@ -115,7 +115,20 @@ function migrationPlan(env) {
     }
   }
 
-  return { migrate: true, reason: 'Vercel production build with DATABASE_URL set.' }
+  // Nothing in a build checks for a destructive migration; only the deploy
+  // workflow does. `deploy-preview.sh --production` builds here with Astrid's
+  // real URL, so a pending DROP would have applied unguarded (ADEV-1661).
+  if (env.ASTRID_MIGRATE_PRODUCTION_DB !== '1') {
+    return {
+      migrate: false,
+      reason:
+        'This production build did not opt in with ASTRID_MIGRATE_PRODUCTION_DB=1, so it ships ' +
+        'code only. Astrid migrates in production-deployment.yml; a partner project gets the ' +
+        'opt-in from scripts/push-brand-env.ts.',
+    }
+  }
+
+  return { migrate: true, reason: 'Vercel production build opted in, with DATABASE_URL set.' }
 }
 
 module.exports = { migrationPlan }

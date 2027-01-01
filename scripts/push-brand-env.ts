@@ -26,7 +26,9 @@
  *
  * The database is NOT set here: attach one to the project (Vercel → Storage →
  * Neon), which sets DATABASE_URL and DATABASE_URL_UNPOOLED; this then maps the
- * latter to the DATABASE_URL_DIRECT the build migrates through.
+ * latter to the DATABASE_URL_DIRECT the build migrates through. It also sets
+ * ASTRID_MIGRATE_PRODUCTION_DB=1: without it a production build ships code only
+ * and never migrates (ADEV-1661). Refuses Astrid's own project.
  *
  * Never prints a secret value. Never touches .env.local (no `vercel env pull`).
  */
@@ -36,6 +38,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { loadScriptEnv } from './lib/load-env'
 import { formatBrandEnvDryRun, parseBrandProfile, profileEnv } from '../lib/brand/profile'
+import { assertPartnerProject, partnerDeploymentWrites } from './lib/brand-database'
 import { resolveVercelTarget, VERCEL_TARGET_FLAGS, type VercelTarget } from './lib/vercel-target'
 import { bootPreflightProblems } from '../lib/brand/boot-preflight'
 import { deploymentEnv, refuseIfBootWouldFail, storedKeysFor, type VercelEnvRow } from './lib/brand-boot-preflight'
@@ -100,6 +103,9 @@ async function vercel<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 async function main() {
+  // Astrid's project must never get a partner's origin or the migration opt-in (ADEV-1661).
+  assertPartnerProject(await vercel<{ id: string; name: string }>(`/v9/projects/${project}`))
+
   const existing = (await vercel<{ envs: EnvRow[] }>(`/v9/projects/${project}/env`)).envs
   const has = (key: string) => existing.some(row => row.key === key)
 
@@ -108,10 +114,8 @@ async function main() {
     ([key, value]) => ({ key, value, why: 'profile' }),
   )
 
-  // The origin, from the brand domain. NEXTAUTH_URL drives callbacks and every
-  // absolute link; a partner inheriting someone else's would sign in elsewhere.
-  writes.push({ key: 'NEXTAUTH_URL', value: `https://${domain}`, why: 'brand domain' })
-  writes.push({ key: 'NEXT_PUBLIC_APP_URL', value: `https://${domain}`, why: 'brand domain' })
+  // The origin, and the opt-in that lets this project's production builds migrate.
+  writes.push(...partnerDeploymentWrites(domain as string))
 
   // Secrets: generated once, never rotated by this script.
   for (const key of ['NEXTAUTH_SECRET', 'ENCRYPTION_KEY', 'CRON_SECRET', 'INTERNAL_API_SECRET']) {

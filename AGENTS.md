@@ -23,9 +23,9 @@ exactly one place:
 
 1. **Production deploys are MANUAL — pushing to `main` does NOT ship.** True by
    construction since #204 (2026-08-18): `production-deployment.yml` is
-   `workflow_dispatch` only. Deploy from the Actions tab or with
-   `./scripts/deploy-preview.sh --production`; migrations apply during that deploy,
-   so verify their impact against production data first. Do not report work as
+   `workflow_dispatch` only. Deploy from the Actions tab; migrations apply during that
+   deploy, so verify their impact against production data first.
+   `./scripts/deploy-preview.sh --production` ships code only, no migrations. Do not report work as
    shipped because you pushed.
    (docs/CLI_OPERATIONS.md §0 — this rule has been wrong four times, mostly by
    inferring the trigger from the Vercel deployment list, where Actions builds show

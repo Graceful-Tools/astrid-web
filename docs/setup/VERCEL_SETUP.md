@@ -7,7 +7,9 @@
 
 ## 🎯 Quick Setup Guide
 
-The deploy build runs database migrations, so it needs these variables set:
+The deploy needs these variables set. The build itself migrates only on a project that sets
+`ASTRID_MIGRATE_PRODUCTION_DB=1` (a partner's own project, never `astrid-web`); otherwise the
+*Production Deployment* workflow applies migrations before it deploys:
 
 ### 1. Set Environment Variables in Vercel Dashboard
 
@@ -89,7 +91,7 @@ git commit -m "Initial production deployment"
 git push
 ```
 
-Watch the Vercel build logs to see migrations running.
+Watch the workflow's *Database Migration* job, or the Vercel build logs on a project that opted in.
 
 ### 2. Test Health Check
 Once deployed, visit:
@@ -192,5 +194,5 @@ If deployment fails:
 - [ ] Test core app functionality
 - [ ] Update OAuth redirect URIs if using Google/GitHub auth
 
-Your app is now configured to run database migrations as part of the deploy build.
+Your app is now configured. Migrations apply in the *Production Deployment* workflow.
 Remember that the deploy itself is manual — see the note at the top of this page. 🚀
