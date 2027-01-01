@@ -6,6 +6,7 @@ import { useTranslations } from "@/lib/i18n/client"
 import { Button } from "@/components/ui/button"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
 import { cn } from "@/lib/utils"
+import { messagesHref } from "@/lib/messages-link"
 import type { NotificationKind } from "@/lib/notifications"
 
 /*
@@ -28,12 +29,23 @@ export type NotificationItem = {
     title: string
     completed: boolean
   } | null
+  /** The chat it is about, when that is not a task (ADEV-1701). */
+  chat?: { channelId: string; messageId: string; listId: string | null } | null
 }
 
-/** Where tapping a notification goes: the task it is about (ADEV-917). `/t/KEY-N` picks the task's list. */
-function notificationTaskHref(task: NotificationItem["task"]): string | null {
-  if (!task) return null
-  return task.identifier ? `/t/${encodeURIComponent(task.identifier)}` : `/?task=${encodeURIComponent(task.id)}`
+/** What a row is about, as PUT /api/v1/notifications takes it. */
+export type NotificationSubject = { taskIds: string[] } | { channelIds: string[] }
+
+/**
+ * Where tapping a notification goes, and what that deals with: its task (ADEV-917; `/t/KEY-N` picks
+ * the task's list), or the messages it was said in (ADEV-1701).
+ */
+function notificationTarget({ task, chat }: NotificationItem): { href: string; subject: NotificationSubject } | null {
+  if (task) {
+    const href = task.identifier ? `/t/${encodeURIComponent(task.identifier)}` : `/?task=${encodeURIComponent(task.id)}`
+    return { href, subject: { taskIds: [task.id] } }
+  }
+  return chat ? { href: messagesHref(chat.listId), subject: { channelIds: [chat.channelId] } } : null
 }
 
 function formatCreatedAt(value: string): string {
@@ -56,8 +68,8 @@ export type NotificationBellPopoverProps = {
   notifications: NotificationItem[]
   unreadCount: number
   onMarkAllRead: () => void
-  /** A row was opened: its task's notifications are dealt with. */
-  onClearTask: (taskId: string) => void
+  /** A row was opened: the notifications of its task or chat are dealt with. */
+  onClear: (subject: NotificationSubject) => void
   onNavigate: (href: string) => void
 }
 
@@ -71,7 +83,7 @@ export function NotificationBellPopover({
   notifications,
   unreadCount,
   onMarkAllRead,
-  onClearTask,
+  onClear,
   onNavigate,
 }: NotificationBellPopoverProps) {
   const { t } = useTranslations()
@@ -114,7 +126,7 @@ export function NotificationBellPopover({
           ) : (
             <ul className="divide-y">
               {notifications.map(notification => {
-                const href = notificationTaskHref(notification.task)
+                const target = notificationTarget(notification)
                 const row = (
                   <>
                     <div className="break-words font-medium">{notification.title}</div>
@@ -133,16 +145,16 @@ export function NotificationBellPopover({
                       notification.readAt ? "bg-background" : "bg-muted/40"
                     )}
                   >
-                    {href ? (
+                    {target ? (
                       // A plain <a> routed by hand, not next/link: the bell is in every page's first
                       // load, and next/link put 14 routes over the bundle ceiling (ADEV-917).
                       <a
-                        href={href}
+                        href={target.href}
                         onClick={event => {
-                          if (notification.task) onClearTask(notification.task.id)
+                          onClear(target.subject)
                           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
                           event.preventDefault()
-                          onNavigate(href)
+                          onNavigate(target.href)
                         }}
                         className="block px-5 py-4 hover:bg-muted"
                       >

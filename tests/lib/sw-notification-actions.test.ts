@@ -17,7 +17,7 @@ type FetchCall = { url: string; init: { method?: string; body?: string; credenti
 function runServiceWorker(respond: (call: FetchCall) => { ok: boolean; status: number }) {
   const listeners: Record<string, (event: unknown) => void> = {}
   const shown: string[] = []
-  const shownOptions: Array<{ data?: Record<string, unknown> }> = []
+  const shownOptions: Array<{ tag?: string; data?: Record<string, unknown> }> = []
   const opened: string[] = []
   const calls: FetchCall[] = []
   class FakeDexie {
@@ -74,7 +74,12 @@ function runServiceWorker(respond: (call: FetchCall) => { ok: boolean; status: n
     await work
   }
   const message = (type: string, data: unknown) => listeners.message({ data: { type, data } })
-  return { click, dismiss, message, calls, shown, shownOptions, opened }
+  async function push(payload: Record<string, unknown>) {
+    let work: Promise<unknown> = Promise.resolve()
+    listeners.push({ data: { json: () => payload }, waitUntil: (promise: Promise<unknown>) => { work = promise } })
+    await work
+  }
+  return { click, dismiss, push, message, calls, shown, shownOptions, opened }
 }
 
 const NOW = new Date('2026-10-30T09:00:00Z')
@@ -160,6 +165,18 @@ describe("dealing with an OS notification clears its task's rows in the app (ADE
     await sw.click('', { taskId: 'task-1', action: 'task_reminder' })
     await sw.dismiss({ action: 'chat_mention' })
     expect(sw.calls).toEqual([])
+  })
+
+  it("a chat mention clears its chat's rows, opens the chat, and replaces no other chat's (ADEV-1701)", async () => {
+    const sw = runServiceWorker(ok)
+    const mention = { channelId: 'chat-1', action: 'chat_mention', url: '/lists/l1?messages=1' }
+    await sw.click('', mention)
+    expect(cleared(sw)).toEqual([['PUT', '/api/v1/notifications', 'include', { channelIds: ['chat-1'] }]])
+    expect(sw.opened).toEqual(['/lists/l1?messages=1'])
+
+    await sw.push({ title: 'Ana mentioned you in chat', data: mention })
+    await sw.push({ title: 'Ana mentioned you in chat', data: { ...mention, channelId: 'chat-2' } })
+    expect(sw.shownOptions.map(options => options.tag)).toEqual(['chat-chat-1', 'chat-chat-2'])
   })
 })
 

@@ -180,6 +180,7 @@ export async function commitImport(
       },
       actorId: userId,
       requireAssigneeListMembership: true,
+      quietAssignee: true,
     })
     if (!result.ok) failed.push({ line: row.line, error: result.error })
     else if (!result.idempotent) created++

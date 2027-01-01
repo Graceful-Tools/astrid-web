@@ -61,9 +61,11 @@ describe('localized push notifications (AWTD-1592)', () => {
   it('a German user gets a German chat-mention title', async () => {
     userLocale.value = 'de'
     await new PushNotificationService(prismaMock as any).sendChatMentionNotification('u1', {
-      channelId: 'ch', messageId: 'm', senderName: 'Ana', content: 'hallo',
+      channelId: 'ch', messageId: 'm', listId: 'l1', place: 'Reise', senderName: 'Ana', content: 'hallo',
     })
     expect(sent[0].title).toBe(deN.push.chatMentionTitle.replace('{name}', 'Ana'))
+    expect(sent[0].body).toContain('Reise')
+    expect(sent[0].data).toMatchObject({ channelId: 'ch', url: '/lists/l1?messages=1' })
   })
 
   it('an unknown language stays English, word for word', async () => {

@@ -12,6 +12,8 @@ import { LoadingScreen } from "@/components/loading-screen"
 import { createLogger } from '@/lib/logger'
 import { signInHrefForCurrentPage } from '@/lib/sign-in-href'
 import { useTranslations } from '@/lib/i18n/client'
+import { MessagesLinkContext } from '@/hooks/messages-link-context'
+import { MESSAGES_PARAM } from '@/lib/messages-link'
 
 const log = createLogger('[locale].lists.[listId].page.tsx')
 
@@ -117,10 +119,12 @@ export default function ListsPage() {
 
   // Pass both listId and taskId to the main app
   return (
-    <AuthenticatedApp
-      initialSelectedListId={listId}
-      initialSelectedTaskId={taskId || undefined}
-      listMetadata={listData}
-    />
+    <MessagesLinkContext.Provider value={searchParams?.get(MESSAGES_PARAM) === '1' ? listId : null}>
+      <AuthenticatedApp
+        initialSelectedListId={listId}
+        initialSelectedTaskId={taskId || undefined}
+        listMetadata={listData}
+      />
+    </MessagesLinkContext.Provider>
   )
 }

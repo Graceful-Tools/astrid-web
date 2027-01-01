@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test'
 import type { APIRequestContext, Page } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { freshList, postJson } from './utils/v1-seed'
+import { settled } from './utils/settled'
+import { OUTSIDER_EMAIL, addMember, freshList, postJson, readList, seat } from './utils/v1-seed'
 
 /**
  * Messages stays on its newest line (ADEV-1573). It scrolled down only when a message or the
@@ -68,6 +69,40 @@ test('the newest message stays in view when a picture loads late, and when the c
   await expect.poll(async () => (await composer.boundingBox())!.height).toBeGreaterThan(before + 20)
   await expect(message(page, NEWEST)).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: testInfo.outputPath('tall-composer.png') })
+})
+
+test('a chat mention is in the bell, and opens the messages it was said in (ADEV-1701)', async ({ page, request, browser }, testInfo) => {
+  const list = await freshList(request, 'Mentions')
+  await addMember(request, list.id, OUTSIDER_EMAIL)
+  const { ownerId } = await readList(request, list.id) as unknown as { ownerId: string }
+  const { channel } = await postJson<{ channel: { id: string } }>(request, '/api/v1/chat/channels', { listId: list.id })
+  const other = await seat(browser, 'outsider.json')
+
+  // From another view, then with the list itself already on screen.
+  for (const [start, words] of [['/', 'Lunch at noon'], [`/lists/${list.id}`, 'Or dinner instead']]) {
+    await postJson(other.request, `/api/v1/chat/channels/${channel.id}/messages`, { content: `@[Owner](${ownerId}) ${words}` })
+    await gotoWithRetry(page, start)
+    const bell = page.getByTitle('Notifications').locator('visible=true').first()
+    const menu = page.locator('[data-hamburger-button]').locator('visible=true').first()
+    await expect(bell.or(menu).first()).toBeVisible()
+    if (await menu.count()) await menu.click()
+    await bell.click()
+    // Named by its list too: every screen size runs as the same person, so their mentions share this bell.
+    const mention = page.getByRole('dialog').getByRole('link').filter({ hasText: words }).filter({ hasText: list.name })
+    await expect(mention).toBeVisible()
+    await settled(page.getByRole('dialog'), 'the notifications popover')
+    await page.screenshot({ path: testInfo.outputPath(`bell-${words.split(' ')[0]}.png`) })
+    await mention.click()
+
+    await expect(message(page, words)).toBeInViewport()
+    await expect(page).toHaveURL(new RegExp(`/lists/${list.id}$`))
+    await page.screenshot({ path: testInfo.outputPath(`opened-${words.split(' ')[0]}.png`) })
+    await expect.poll(async () => {
+      const inbox = await (await request.get('/api/v1/notifications?unread=1')).json() as { notifications: Array<{ chat?: { channelId: string } | null }> }
+      return inbox.notifications.filter(row => row.chat?.channelId === channel.id).length
+    }, 'opening it clears that chat').toBe(0)
+  }
+  await other.close()
 })
 
 test('a reader who scrolled up stays where they are when a picture loads', async ({ page, request }) => {

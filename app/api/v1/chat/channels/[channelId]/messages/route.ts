@@ -248,8 +248,7 @@ export const POST = withAuth<RouteContext>(
         content,
         channelId,
         messageId: message.id,
-        senderId: author.authorId,
-        senderName: message.author?.name || 'Someone',
+        sender: message.author ?? { id: author.authorId },
         handledAgentIds,
       })
     } catch (mentionError) {
