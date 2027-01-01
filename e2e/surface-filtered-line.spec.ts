@@ -5,7 +5,7 @@
 import path from 'node:path'
 import { test, expect, type APIRequestContext, type Page, type TestInfo } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
-import { freshList, row, seedTask } from './utils/v1-seed'
+import { clearTasks, freshList, row, seedTask } from './utils/v1-seed'
 import { isProject, open, seed, wholeBoard, type Seed } from './utils/surface-fixtures'
 
 const line = (page: Page) => page.getByTestId('filtered-line')
@@ -111,6 +111,13 @@ for (const surface of ['list', 'project-list'] as const) {
     expect(bar.y + bar.height).toBeLessThanOrEqual(below.y)
     await expect(empty.getByRole('button', { name: /clear/i })).toHaveCount(0)
     await shot(page, testInfo, `${surface}-nothing-matching`)
+    for (const theme of ['light', 'dark']) {
+      await page.evaluate(name => {
+        document.documentElement.classList.remove('ocean', 'light', 'dark')
+        document.documentElement.classList.add(name)
+      }, theme)
+      await shot(page, testInfo, `${surface}-nothing-matching-${theme}`)
+    }
 
     // Words longer than the line are cut; Clear stays whole.
     await words(page).evaluate(text => text.append(' and a very long name that no phone, iPad or desktop has room for'.repeat(6)))
@@ -139,7 +146,10 @@ test.describe('My Tasks', () => {
     storageState: async ({}, provide, testInfo) => provide(path.resolve('.auth', SEATS[testInfo.project.name] ?? 'outsider.json')),
   })
   test.beforeEach(({ request }) => save(request, NO_FILTER))
-  test.afterEach(({ request }) => save(request, NO_FILTER))
+  test.afterEach(async ({ request }) => {
+    await save(request, NO_FILTER)
+    await clearTasks(request, 'Home')
+  })
 
   test('says it is filtered, and Clear shows every task again with the same sort', async ({ page, request }, testInfo) => {
     const { user } = (await (await request.get('/api/auth/session')).json()) as { user: { id: string } }

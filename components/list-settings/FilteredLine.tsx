@@ -52,8 +52,8 @@ export function FilteredLine({
     else if (action) onReturnToDefault?.()
   }
 
-  // A wide list view has the add box above, which brings its own space; a phone's board has none below.
-  const margin = isOneColumn ? (view === "board" ? "mx-2 my-2" : "mx-2 mt-2") : view === "board" ? "mx-4 mt-3" : "mx-4"
+  // A phone's board starts right at its columns, with no space of its own.
+  const margin = isOneColumn ? (view === "board" ? "mx-2 my-2" : "mx-2 mt-2") : "mx-4 mt-3"
   return (
     <div
       className={`flex shrink-0 items-center gap-2 rounded-md border theme-border theme-bg-secondary px-3 text-sm ${margin}`}

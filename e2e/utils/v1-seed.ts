@@ -91,6 +91,19 @@ export async function myLists(request: APIRequestContext): Promise<ApiList[]> {
   return ((await response.json()) as { lists: ApiList[] }).lists
 }
 
+/**
+ * Deletes the tasks in this seat's lists made by `freshList(request, label)`. A My Tasks spec gives its
+ * seat tasks, and e2e/empty-state.spec.ts needs the viewer's My Tasks to be empty.
+ */
+export async function clearTasks(request: APIRequestContext, label: string): Promise<void> {
+  const mine = (await myLists(request)).filter(list => new RegExp(`^${label} \\d+$`).test(list.name))
+  for (const list of mine) {
+    for (const task of await listTasks(request, list.id)) {
+      expect((await request.delete(`/api/v1/tasks/${task.id}`)).ok()).toBe(true)
+    }
+  }
+}
+
 /** Adds an existing account to a list as a member (no invitation round trip). */
 export async function addMember(request: APIRequestContext, listId: string, email: string): Promise<{ id: string }> {
   const body = await postJson<{ member: { id: string } }>(request, `/api/v1/lists/${listId}/members`, {
