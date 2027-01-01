@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 // colour of the list and the selected tab stopped showing. The list keeps the
 // primitive's own `bg-muted`, which the pill (`bg-background`) always differs from.
 describe('tab lists keep the active pill visible (AWTD-1574)', () => {
-  for (const file of ['components/list-settings-popover.tsx', 'components/image-picker.tsx']) {
+  for (const file of ['components/list-settings/SettingsTabs.tsx', 'components/image-picker.tsx']) {
     it(`${file} does not repaint its TabsList`, () => {
       const source = readFileSync(file, 'utf8')
       const lists = source.match(/<TabsList[^>]*>/g) ?? []
