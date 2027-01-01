@@ -125,15 +125,17 @@ Check that your workflows have proper git configuration for any steps that creat
 ### From Local CLI (Command Line)
 
 ```bash
-# Deploy to production (dispatches the workflow — pushing alone does nothing)
-npm run deploy:production
+# Deploy main to production (pushing alone does nothing)
+gh workflow run production-deployment.yml --ref main \
+  -f skip_tests=false -f allow_destructive_migrations=false
 
-# Trigger any workflow manually
+# Shorthands that dispatch a workflow with its default inputs
 npm run deploy:trigger production    # Production deployment
 npm run deploy:trigger preview       # Preview deployment
-npm run deploy:trigger ai-agent --task-id <taskId>  # AI agent workflow
-npm run deploy:trigger monitor       # Run deployment monitoring
 ```
+
+Check the gates and pending migrations first, and verify afterwards:
+[docs/CLI_OPERATIONS.md §0](../CLI_OPERATIONS.md) has the full sequence.
 
 ### From Cloud AI Agent (astrid.cc)
 
@@ -189,11 +191,8 @@ The cloud agent uses the `ASTRID_MCP_TOKEN` secret to authenticate and the workf
 ```bash
 # There is no automatic path. Pushing to main ships nothing.
 
-# Manual via npm script
-npm run deploy:production
-
-# Manual via GitHub CLI
-gh workflow run production-deployment.yml
+gh workflow run production-deployment.yml --ref main \
+  -f skip_tests=false -f allow_destructive_migrations=false
 ```
 
 ### Preview Deployment

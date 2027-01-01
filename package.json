@@ -72,8 +72,6 @@
     "monitor:vercel:no-fix": "tsx scripts/monitor-vercel-logs.ts --no-fix",
     "db:optimize": "tsx scripts/optimize-database.ts",
     "db:health": "tsx -e \"import { PerformanceMonitoring } from './lib/database-utils'; PerformanceMonitoring.healthCheck().then(r => console.log(JSON.stringify(r, null, 2)))\"",
-    "deploy:production": "tsx scripts/deploy-production.ts",
-    "deploy:staging": "tsx scripts/deploy-production.ts --staging",
     "deploy:trigger": "tsx scripts/trigger-workflow.ts",
     "predev": "tsx scripts/check-next-cache.ts",
     "dev": "next dev -H 0.0.0.0",
