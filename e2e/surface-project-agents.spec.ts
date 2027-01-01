@@ -8,7 +8,7 @@ import type { APIRequestContext, Locator, Page } from '@playwright/test'
 import { OWNERS_CLAUDE, openPicker, ownClaude } from './utils/personal-agents'
 import { gear } from './utils/surface-fixtures'
 import { gotoWithRetry } from './utils/test-helpers'
-import { freshList, postJson, readTask, seedTask } from './utils/v1-seed'
+import { OUTSIDER_EMAIL, freshList, postJson, readTask, seedTask } from './utils/v1-seed'
 
 const HERE_THROUGH_PROJECT = 'This agent is here through the project. Remove it from the project instead.'
 
@@ -38,6 +38,9 @@ async function listSettings(page: Page, listId: string, tab: string): Promise<Lo
 test('an agent in the project works on its lists, and leaves them with it (ADEV-1684)', async ({ page, request }, testInfo) => {
   const mine = await ownClaude(request)
   const { project: launch, lists } = await project(request)
+  // Two Playwrights in the project: every screen has to say whose Claude it is.
+  const joined = await request.post(`/api/v1/projects/${launch.id}/members`, { data: { email: OUTSIDER_EMAIL } })
+  expect(joined.ok(), await joined.text()).toBeTruthy()
   const tasks = await Promise.all(lists.map(list => seedTask(request, [list.id], `Work on ${list.name}`, { assigneeId: null })))
 
   const settings = await projectSettings(page, launch.id)
@@ -92,7 +95,7 @@ test('goals and an AI agent choice made for the project are the ones its lists s
   const tab = settings.getByTestId('list-agents-settings')
   await expect(tab.getByTestId('list-board-statuses')).toBeVisible()
   await expect(tab.getByTestId('list-agents-goals')).toBeVisible()
-  await expect(tab.getByTestId('orchestration-policy-project')).toBeVisible()
+  await expect(tab.getByTestId('orchestration-project-merge')).toBeVisible()
   // Only a list chooses its project and has a loop of its own.
   await expect(tab.getByTestId('list-project-picker')).toHaveCount(0)
   await expect(tab.getByText('Run a loop for this list')).toHaveCount(0)

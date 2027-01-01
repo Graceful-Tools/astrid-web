@@ -1350,7 +1350,8 @@ with no list, only the owner may assign it.
 
 **What it is called on a list** (ADEV-1414). The `name` of a personal agent in v1 tasks, comments, lists,
 members and search, and in their live events, is made from the people on those lists: with two Jons
-there, "Jon Paris's Claude" and "Jon Smith's Claude". So one agent can have a different `name` on
+there, "Jon Paris's Claude" and "Jon Smith's Claude". `GET /projects/:id/members` makes it the same way
+from the people in the project. So one agent can have a different `name` on
 another list; compare agents by `id`. A name its owner chose is sent as it is. Draw `name` as sent.
 Server: `lib/custom-agents/agent-names.ts`.
 
