@@ -32,6 +32,11 @@ describe('list and project parity (ADEV-1687)', () => {
     expect(run([{ path: AGENTS, for: only, reason: ' ' }], [AGENTS]).join('\n')).toContain('gives no "reason"')
   })
 
+  it.each([undefined, 'porject'])('fails an entry that answers %s, which JSON lets through', answer => {
+    const entry = { path: AGENTS, for: answer } as unknown as ParityEntry
+    expect(run([entry], [AGENTS]).join('\n')).toContain('must be "both", "list", "project" or "owed"')
+  })
+
   it('fails a piece that is owed without a task', () => {
     expect(run([{ path: AGENTS, for: 'owed', task: 'later' }], [AGENTS]).join('\n')).toContain('names no "task"')
   })

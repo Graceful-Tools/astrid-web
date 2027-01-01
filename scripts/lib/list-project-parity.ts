@@ -27,6 +27,8 @@ export interface ListProjectParityRegister {
 }
 
 const TASK_ID = /^[A-Z][A-Z0-9]*-\d+$/
+/** The register is JSON, so its types are not checked when it loads. */
+const ANSWERS: unknown[] = ["both", "list", "project", "owed"]
 const REGISTER = '"listProjectParity" in tests/rules/pattern-homes.json'
 
 export function checkListProjectParity(register: ListProjectParityRegister, paths: string[]): string[] {
@@ -44,6 +46,9 @@ export function checkListProjectParity(register: ListProjectParityRegister, path
   for (const entry of register.files) {
     if (!present.has(entry.path)) {
       problems.push(`[list-project-parity] ${entry.path} is gone. Remove it from ${REGISTER}.`)
+    }
+    if (!ANSWERS.includes(entry.for)) {
+      problems.push(`[list-project-parity] ${entry.path} has "for": ${JSON.stringify(entry.for) ?? "nothing"}. It must be "both", "list", "project" or "owed".`)
     }
     if ((entry.for === "list" || entry.for === "project") && !entry.reason?.trim()) {
       problems.push(`[list-project-parity] ${entry.path} serves only a ${entry.for} and gives no "reason". Say why the other has no such thing, or make it serve both.`)
