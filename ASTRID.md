@@ -628,7 +628,9 @@ Full rule: [docs/FIXALL_WORKFLOW.md → One fix, every client](./docs/FIXALL_WOR
   the pattern (add-task input, row, card, picker, header, empty state) and every surface that shows
   it. Fix it in astrid-core if another client would need the same answer, else in the pattern's one
   component, and on one surface only with a stated reason. A call site passes where it is, never
-  how to behave. Rule: [docs/FIXALL_WORKFLOW.md](./docs/FIXALL_WORKFLOW.md) → *Fix the pattern, not
+  how to behave. **A list and a project are one pattern with two sources:** what one has (settings,
+  members, agents, header, board, filters), the other has, from the same component, without being
+  asked. `npm run check:pattern-homes` fails a settings piece that does not say whom it serves. Rule: [docs/FIXALL_WORKFLOW.md](./docs/FIXALL_WORKFLOW.md) → *Fix the pattern, not
   the place*; register: [docs/specs/SHARED_PATTERNS.md](./docs/specs/SHARED_PATTERNS.md).
 - **Search for an existing helper/key/component before writing new logic.** Good
   abstractions already exist and get bypassed; current policy and reproducible

@@ -2,7 +2,7 @@
  * The logic behind `npm run check:pattern-homes` (ADEV-949).
  *
  * `check:reuse` is lexical: it cannot see two components doing one job, or a
- * TypeScript file that re-decides a rule astrid-core already answers. Three
+ * TypeScript file that re-decides a rule astrid-core already answers. Four
  * registers (tests/rules/pattern-homes.json) make the machine hold that:
  *
  *  1. Single-home imports. A UI pattern has one home; only files in that home
@@ -13,11 +13,14 @@
  *     rule must call lib/core-rules/ or it fails.
  *  3. Stale responses (ADEV-1475). A late answer is dropped in hooks/useAsyncData.ts
  *     only. The detection is in ./stale-responses.ts.
+ *  4. List and project parity (ADEV-1687). Every settings piece says whether it serves a list, a
+ *     project or both. The rule is in ./list-project-parity.ts.
  *
  * Pure functions over `{ path, source }` so the tests can feed fixtures.
  */
 import { posix } from "node:path"
 
+import { checkListProjectParity, type ListProjectParityRegister } from "./list-project-parity"
 import { checkStaleResponses, type StaleResponseRegister } from "./stale-responses"
 
 export interface SourceFile {
@@ -53,6 +56,7 @@ export interface PatternHomesRegister {
   patterns: PatternHome[]
   coreRuleShadows: ShadowRegister
   staleResponses: StaleResponseRegister
+  listProjectParity: ListProjectParityRegister
 }
 
 const IMPORT_SPECIFIER = /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*)(["'])([^"'\n]+)\1/g
@@ -194,5 +198,6 @@ export function checkPatternHomes(
     problems.push(`[core-rule-shadows] ${path} names a core rule in its header but never calls lib/core-rules/. Ask the core, do not decide it again in TypeScript.`)
   }
   problems.push(...checkStaleResponses(register.staleResponses, files))
+  problems.push(...checkListProjectParity(register.listProjectParity, files.map(file => file.path)))
   return problems
 }
