@@ -101,6 +101,7 @@ export interface TaskList {
   filterInLists?: string | null // "dont_filter", "not_in_list", "in_list", "list:<id>" (ADEV-701)
   filterProjectField?: string | null // "<fieldId>:<valueId>" on a GitHub board — lib/project-field-filter.ts
   followsDefaultView?: boolean // true: the caller has no view of their own and sees the list's default (ADEV-697)
+  listDefaultView?: ListDefaultViewValues | null // the list's default view, null when it has none (ADEV-1711)
   filterHiddenStatuses?: string | null // comma-separated hidden board-column ids — lib/status-filter.ts (ADEV-397)
   isVirtual?: boolean // For virtual lists
   virtualListType?: string | null // "today", "not-in-list", "assigned" for predefined virtual lists
@@ -164,6 +165,7 @@ export interface SecureFile {
 }
 
 import type { CustomRepeatingPattern } from "./repeating"
+import type { ListDefaultViewValues } from "@/lib/list-default-view"
 
 export type RepeatFromMode = "DUE_DATE" | "COMPLETION_DATE"
 

@@ -49,6 +49,7 @@
 
 import type { ListSupports } from '@/lib/backends/supports'
 import type { ListRemote } from '@/lib/backends/list-wire'
+import type { ListDefaultViewValues } from '@/lib/list-default-view'
 
 // ── Shared meta block ─────────────────────────────────────────────────
 
@@ -123,6 +124,13 @@ export interface V1List {
    * clients read as "their own view". Additive.
    */
   followsDefaultView?: boolean
+  /**
+   * The list's default view, whatever the caller's own is: what Clear puts filters back to. Null
+   * when the list has no default; absent when the server did not say (ADEV-1711). Additive.
+   * Read-only: the key that sets a default is `defaultView`, so a client that sends whole lists
+   * back never writes one.
+   */
+  listDefaultView?: ListDefaultViewValues | null
   defaultPriority: number | null
   defaultRepeating: string | null
   defaultAssigneeId: string | null
