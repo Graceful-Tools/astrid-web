@@ -22,6 +22,7 @@
  * to sort, filter or switch back to the list.
  */
 
+import { useId } from "react"
 import { Button } from "@/components/ui/button"
 import { Columns3, Copy, List, MessagesSquare, Settings } from "lucide-react"
 import { FilterCircleIcon, HEADER_ICON } from "@/components/ui/header-icons"
@@ -86,10 +87,13 @@ export function ListSettingsButton({ onOpen, label, testId }: { onOpen: () => vo
  * Still a separate control from the gear, and that seam has not moved: sort and
  * filters are PER-USER state (lib/list-view-preferences.ts), while List Settings
  * changes the list for everyone who can see it (task aa4e7eb0).
-
+ *
+ * `filtersOn` is for screen readers. The button looks the same either way, as on
+ * iPhone and iPad (ADEV-1681, ADEV-1165).
  */
 export function ListSortFiltersButton({ onOpen, filtersOn = false }: { onOpen: () => void; filtersOn?: boolean }) {
   const { t } = useTranslations()
+  const filtersOnId = useId()
   return (
     <Button
       variant="ghost"
@@ -103,16 +107,14 @@ export function ListSortFiltersButton({ onOpen, filtersOn = false }: { onOpen: (
       data-sort-filters-button="true"
       data-testid="list-sort-filters-button"
       aria-label={t('listSettings.sortAndFilters')}
+      aria-describedby={filtersOn ? filtersOnId : undefined}
       title={t('listSettings.sortAndFilters')}
     >
       <FilterCircleIcon className={HEADER_ICON} />
       {filtersOn && (
-        <span
-          className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand"
-          data-testid="list-sort-filters-on"
-          role="status"
-          aria-label={t('listSettings.filtersOn')}
-        />
+        <span id={filtersOnId} className="sr-only" data-testid="list-sort-filters-on">
+          {t('listSettings.filtersOn')}
+        </span>
       )}
     </Button>
   )
