@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useRef, useEffect } from 'react'
 import type { User, TaskList, Task } from '@/types/task'
+import { matchesMention } from '@/lib/mention-people'
 import {
   MIN_TASK_SEARCH_LENGTH,
   TASK_SEARCH_DEBOUNCE_MS,
@@ -78,11 +79,7 @@ export function useChatMentions({
   const filteredUsers = useMemo(() => {
     const users = mentionableUsers.filter(u => u.id !== currentUserId)
     if (!autocompleteSearch || autocompleteType !== 'mention') return users
-    const search = autocompleteSearch.toLowerCase()
-    return users.filter(u =>
-      (u.name?.toLowerCase().includes(search)) ||
-      (u.email?.toLowerCase().includes(search))
-    )
+    return users.filter(u => matchesMention(u, autocompleteSearch))
   }, [mentionableUsers, currentUserId, autocompleteSearch, autocompleteType])
 
   // Filter lists for # references

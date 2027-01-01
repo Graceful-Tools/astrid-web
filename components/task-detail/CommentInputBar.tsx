@@ -1,8 +1,8 @@
 "use client"
 
 import { useTranslations } from '@/lib/i18n/client'
-import { BRAND } from '@/lib/brand/config'
-import { useState, useMemo, useEffect } from "react"
+import { useState } from "react"
+import { useTaskMentionPeople } from "@/hooks/use-mention-people"
 import { RichTextInput } from "@/components/shared/RichTextInput"
 import type { Comment, Task, User } from "@/types/task"
 import type { FileAttachment } from "@/hooks/task-detail/useTaskDetailState"
@@ -65,42 +65,7 @@ export function CommentInputBar({
   const { t } = useTranslations()
   const [composerOpen, setComposerOpen] = useState(false)
   const [handingBack, setHandingBack] = useState(false)
-  // Fetch Astrid agent so it's available in the @-mention list.
-  const [defaultAgent, setDefaultAgent] = useState<User | null>(null)
-  useEffect(() => {
-    fetch("/api/v1/users/me/available-agents")
-      .then(r => r.json())
-      .then(data => {
-        const astrid = (data.agents || []).find((a: { email: string }) => a.email === `astrid@${BRAND.agentEmailDomain}`)
-        if (astrid) {
-          setDefaultAgent({
-            id: astrid.id,
-            name: astrid.name,
-            email: astrid.email,
-            image: astrid.image,
-            createdAt: new Date(),
-            isAIAgent: true,
-          })
-        }
-      })
-      .catch(() => {})
-  }, [])
-
-  const mentionableUsers = useMemo(() => {
-    const users = new Map<string, User>()
-    if (defaultAgent) users.set(defaultAgent.id, defaultAgent)
-    if (task.creator) users.set(task.creator.id, task.creator)
-    if (task.assignee) users.set(task.assignee.id, task.assignee)
-    task.lists?.forEach(list => {
-      if (list.owner) users.set(list.owner.id, list.owner)
-      list.members?.forEach(member => users.set(member.id, member))
-      list.listMembers?.forEach(lm => {
-        if (lm.user) users.set(lm.user.id, lm.user)
-      })
-      list.admins?.forEach(admin => users.set(admin.id, admin))
-    })
-    return Array.from(users.values()).filter(u => u.id !== currentUser.id)
-  }, [task, currentUser.id, defaultAgent])
+  const mentionableUsers = useTaskMentionPeople(task, currentUser.id, availableLists)
 
   const handleAddComment = () => { void postComment(newComment, attachedFiles, true) }
 
