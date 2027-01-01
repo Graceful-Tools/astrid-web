@@ -60,7 +60,7 @@ function isRequest(message: unknown): message is { id: string | number; method: 
   return id !== undefined && id !== null && typeof method === "string"
 }
 
-/** bodyParser is disabled for SSE, so read the POST body ourselves. */
+/** bodyParser is off, so a malformed body gets a JSON-RPC parse error: read it ourselves. */
 async function readJsonBody(req: NextApiRequest): Promise<unknown> {
   const chunks: Buffer[] = []
   for await (const chunk of req) chunks.push(chunk as Buffer)
@@ -90,7 +90,8 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   if (req.method === "OPTIONS") {
-    res.setHeader("Allow", "GET,POST,OPTIONS")
+    res.setHeader("Allow", "POST,OPTIONS")
+    // GET stays here so a browser client reads the 405 below instead of failing preflight.
     res.setHeader("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
     // Task 1b4260ec: extractAuthContext reads the documented X-Astrid-*
     // headers, so preflight must allow them or browser-based MCP clients
@@ -104,7 +105,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
   }
 
   if (req.method !== "GET" && req.method !== "POST") {
-    res.setHeader("Allow", "GET,POST,OPTIONS")
+    res.setHeader("Allow", "POST,OPTIONS")
     res.status(405).json({ error: "Method Not Allowed" })
     return
   }
@@ -173,27 +174,12 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     return
   }
 
-  // GET: a Streamable-HTTP client's optional listen stream (AWTD-1569).
-  //
-  // Clients such as Claude Code open this after initialize so the server can
-  // push requests and notifications. This server never pushes anything — every
-  // reply goes back in the body of the POST it answers — so the stream stays
-  // open and silent until the client hangs up or the function times out. That
-  // is what these clients saw while GET also served the legacy SSE transport
-  // (they ignored its `endpoint` event), minus the per-instance session that
-  // transport kept. Answering 405 instead is a separate, client-visible decision.
-  res.writeHead(200, {
-    "Content-Type": "text/event-stream",
-    "Cache-Control": "no-cache, no-transform",
-    Connection: "keep-alive",
-  })
-  // An SSE comment: flushes the headers now, and every client parser skips it.
-  res.write(": listening\n\n")
-  // The response (not the request) closes when the client disconnects; a GET's
-  // request stream can report "close" as soon as its empty body is read.
-  await new Promise<void>(resolve => {
-    if (res.destroyed) resolve()
-    else res.once("close", () => resolve())
-  })
-  if (!res.writableEnded) res.end()
+  // GET: a Streamable HTTP client asking for the optional listen stream. This
+  // server never pushes anything — every reply goes back in the body of the POST
+  // it answers — and holding a silent stream open until the client left was 15%
+  // of function memory (ADEV-1674). 405 is the spec's answer for "no stream
+  // here", and clients carry on with POST alone. An unauthenticated GET still
+  // gets the sign-in challenge above, which some clients discover OAuth from.
+  res.setHeader("Allow", "POST,OPTIONS")
+  res.status(405).json({ error: "Method Not Allowed" })
 }
