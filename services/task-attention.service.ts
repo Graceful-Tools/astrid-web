@@ -15,7 +15,7 @@ import { effectiveOrchestrationPolicy } from '@/lib/core-rules/orchestration-cor
 import { attentionClearFor, attentionSetFor, escalationComment, type TaskAttentionReason } from '@/lib/task-attention'
 import { actorNameOn } from '@/lib/notification-actor'
 import { notificationCopy } from '@/lib/notification-copy'
-import { shouldDeliverExternally } from '@/lib/notifications'
+import { wantsPush } from '@/lib/notification-recipient'
 import { brandIconUrl } from '@/lib/brand/icons'
 import { hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
 import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
@@ -96,12 +96,18 @@ export async function attentionWriteFor(
  * (hand-back) or `recordEscalation`'s, so this adds only the push. Never the person who just
  * acted, never an agent, and it honours the user's push preference. Best-effort.
  */
-export async function pushWaitingOnPerson(args: { taskId: string; targetId: string; actorId: string | null }): Promise<boolean> {
-  const { taskId, targetId, actorId } = args
+export async function pushWaitingOnPerson(args: AssignmentPush): Promise<boolean> {
+  return pushAssignment(args, true)
+}
+
+interface AssignmentPush { taskId: string; targetId: string; actorId: string | null }
+
+/** The push beside an `assigned` row, in its words: who assigned it, or with `waiting` what they ask (ADEV-1701). */
+export async function pushAssignment({ taskId, targetId, actorId }: AssignmentPush, waiting = false): Promise<boolean> {
   if (!targetId || targetId === actorId) return false
   try {
-    const [target, task, actor] = await Promise.all([
-      prisma.user.findUnique({ where: { id: targetId }, select: { isAIAgent: true, reminderSettings: { select: { enablePushReminders: true } } } }),
+    if (!(await wantsPush(targetId, 'assigned'))) return false
+    const [task, actor] = await Promise.all([
       prisma.task.findUnique({
         where: { id: taskId },
         select: {
@@ -113,33 +119,32 @@ export async function pushWaitingOnPerson(args: { taskId: string; targetId: stri
       }),
       actorId ? prisma.user.findUnique({ where: { id: actorId }, select: { id: true, name: true, email: true, isAIAgent: true } }) : null,
     ])
-    if (!target || target.isAIAgent || !task) return false
-    if (!shouldDeliverExternally('assigned', target.reminderSettings).push) return false
+    if (!task) return false
     const actorName = actor && await actorNameOn(actor, (task.lists ?? []).map(list => list.id))
-    const comment = actorId ? task.comments[0]?.content : null
+    const comment = waiting && actorId ? task.comments[0]?.content : null
     const { PushNotificationService } = await import('@/lib/push-notification-service')
     await new PushNotificationService().sendLocalizedNotification(targetId, (t, _locale, bell) => ({
-      ...notificationCopy({ t, bell }, { kind: 'assigned', waiting: true, actorName, task, comment }),
-      data: { taskId, action: 'waiting_on_you', url: `/tasks/${taskId}` },
+      ...notificationCopy({ t, bell }, { kind: 'assigned', waiting, actorName, task, comment }),
+      data: { taskId, action: waiting ? 'waiting_on_you' : 'task_assigned', url: `/tasks/${taskId}` },
       icon: brandIconUrl({ kind: 'icon', size: 192 }),
       badge: brandIconUrl({ kind: 'icon', size: 72 }),
     }))
     return true
   } catch (err) {
-    log.error({ err, taskId }, 'Failed to push that a task is waiting on a person')
+    log.error({ err, taskId }, 'Failed to push an assignment')
     return false
   }
 }
 
-/** An update that newly set `agent_question` on a task handed to a person pushes once; any other write does not. */
+/** An update that newly set `agent_question` on a task handed to a person pushes once; any other write does not. True when it pushed. */
 export async function pushIfHandedBack(
   before: { attentionAt?: Date | string | null },
   after: { id: string; assigneeId?: string | null; attentionReason?: string | null; attentionAt?: Date | string | null },
   actorId: string,
-): Promise<void> {
+): Promise<boolean> {
   const at = (value: Date | string | null | undefined) => new Date(value ?? 0).getTime()
-  if (after.attentionReason !== 'agent_question' || !after.assigneeId || at(after.attentionAt) === at(before.attentionAt)) return
-  await pushWaitingOnPerson({ taskId: after.id, targetId: after.assigneeId, actorId })
+  if (after.attentionReason !== 'agent_question' || !after.assigneeId || at(after.attentionAt) === at(before.attentionAt)) return false
+  return pushWaitingOnPerson({ taskId: after.id, targetId: after.assigneeId, actorId })
 }
 
 /**

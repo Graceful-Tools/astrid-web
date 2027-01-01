@@ -16,6 +16,7 @@ function notificationIdFor(dedupeKey: string, row: { userId: string; kind: strin
   return 'c' + createHash('sha256').update(`${dedupeKey}:${row.userId}:${row.kind}`).digest('hex').slice(0, 24)
 }
 
+/** Returns how many rows were written: none when `dedupeKey` had written them already. */
 export async function persistNotifications(args: {
   targets: NotificationTarget[]
   context: NotificationRecordContext
@@ -29,11 +30,11 @@ export async function persistNotifications(args: {
   const rows = dedupeKey ? built.map(row => ({ ...row, id: notificationIdFor(dedupeKey, row) })) : built
 
   try {
-    await (args.client ?? prisma).notification.createMany({ data: rows, ...(dedupeKey ? { skipDuplicates: true } : {}) })
+    const { count } = await (args.client ?? prisma).notification.createMany({ data: rows, ...(dedupeKey ? { skipDuplicates: true } : {}) })
     // Open apps read the list again (ADEV-1695). The rows are written; a lost event only delays it.
     await broadcastToUsers([...new Set(rows.map(row => row.userId))], { type: 'notifications_updated', data: { cleared: null } })
       .catch(err => log.error({ err }, 'Failed to announce new notifications'))
-    return rows.length
+    return count
   } catch (error) {
     log.error({ err: error, count: rows.length }, 'Failed to persist notifications')
     return 0

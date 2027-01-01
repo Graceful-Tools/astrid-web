@@ -65,16 +65,16 @@ describe('clearing notifications (ADEV-1695)', () => {
     await notify(me.id, untouched.id)
     await notify(other.id, dealtWith.id)
 
-    expect(await inbox.clearNotifications(me.id, { ids: [], taskIds: [dealtWith.id] })).toBe(2)
+    expect(await inbox.clearNotifications(me.id, { ids: [], taskIds: [dealtWith.id], channelIds: [] })).toBe(2)
 
     expect(await unreadOf(me.id)).toBe(1)
     expect(await unreadOf(other.id)).toBe(1)
-    const cleared = { all: false, taskIds: [dealtWith.id], unreadCount: 1 }
+    const cleared = { all: false, taskIds: [dealtWith.id], channelIds: [], unreadCount: 1 }
     expect(broadcast).toHaveBeenCalledExactlyOnceWith([me.id], { type: 'notifications_updated', data: { cleared } })
     expect(sendCleared).toHaveBeenCalledExactlyOnceWith(me.id, cleared)
 
     // Nothing left to clear: no second round of pushes, so two devices cannot answer each other.
-    expect(await inbox.clearNotifications(me.id, { ids: [], taskIds: [dealtWith.id] })).toBe(0)
+    expect(await inbox.clearNotifications(me.id, { ids: [], taskIds: [dealtWith.id], channelIds: [] })).toBe(0)
     expect(sendCleared).toHaveBeenCalledTimes(1)
   })
 
@@ -84,11 +84,11 @@ describe('clearing notifications (ADEV-1695)', () => {
     const first = await notify(me.id, task.id)
     await notify(me.id, task.id)
 
-    await inbox.clearNotifications(me.id, { ids: [first.id], taskIds: [] })
-    expect(sendCleared).toHaveBeenCalledWith(me.id, { all: false, taskIds: [], unreadCount: 1 })
+    await inbox.clearNotifications(me.id, { ids: [first.id], taskIds: [], channelIds: [] })
+    expect(sendCleared).toHaveBeenCalledWith(me.id, { all: false, taskIds: [], channelIds: [], unreadCount: 1 })
 
     await inbox.clearNotifications(me.id, { all: true })
-    expect(sendCleared).toHaveBeenLastCalledWith(me.id, { all: true, taskIds: [], unreadCount: 0 })
+    expect(sendCleared).toHaveBeenLastCalledWith(me.id, { all: true, taskIds: [], channelIds: [], unreadCount: 0 })
   })
 })
 

@@ -9,7 +9,8 @@ import type { ApnsDeviceToken, FcmDeviceToken, PrismaClient } from '@prisma/clie
 import { createLogger } from '@/lib/logger'
 import { getUserNotificationTranslator, type NotificationBellTranslator, type NotificationTranslator } from '@/lib/i18n/user-locale'
 import type { Locale } from '@/lib/i18n/config'
-import { notificationCopy, plainReferences } from '@/lib/notification-copy'
+import { notificationCopy } from '@/lib/notification-copy'
+import { messagesHref } from '@/lib/messages-link'
 import type { NotificationKind } from '@/lib/notifications'
 import { apnsConfigFromEnv, sendApns, sendApnsClear, type ApnsConfig, type ApnsResult, type ClearPush } from '@/lib/apns'
 import { fcmConfigFromEnv, sendFcm, sendFcmClear, type FcmConfig, type FcmResult } from '@/lib/fcm'
@@ -128,7 +129,7 @@ export class PushNotificationService {
    * web push must always show something, so an open page closes them (lib/os-notifications.ts).
    */
   async sendCleared(userId: string, cleared: ClearPush): Promise<void> {
-    if (!cleared.all && cleared.taskIds.length === 0) return
+    if (!cleared.all && cleared.taskIds.length + cleared.channelIds.length === 0) return
     const where = { userId, clearsNotifications: true as const }
     await Promise.all([
       this.toAppleDevices(where, (config, device) => sendApnsClear(config, device, cleared))
@@ -361,24 +362,26 @@ export class PushNotificationService {
     }))
   }
 
+  /** A chat mention's push, in the words its row in the app uses. It opens the chat (ADEV-1701). */
   async sendChatMentionNotification(userId: string, data: {
     channelId: string
     messageId: string
+    listId: string | null
+    /** What the chat is called. */
+    place: string | null
     senderName: string
     content: string
   }): Promise<void> {
-    const { channelId, messageId, senderName, content } = data
+    const { channelId, messageId, listId, place, senderName, content } = data
 
-    const cleanContent = plainReferences(content)
-
-    await this.sendLocalizedNotification(userId, (t) => ({
-      title: t('push.chatMentionTitle', { name: senderName }),
-      body: `"${cleanContent.substring(0, 80)}${cleanContent.length > 80 ? '...' : ''}"`,
+    await this.sendLocalizedNotification(userId, (t, _locale, bell) => ({
+      ...notificationCopy({ t, bell }, { kind: 'mentioned', actorName: senderName, chat: { place, message: content } }),
       data: {
         channelId,
         messageId,
+        listId,
         action: 'chat_mention',
-        url: '/',
+        url: messagesHref(listId),
       },
       icon: brandIconUrl({ kind: 'icon', size: 192 }),
       badge: brandIconUrl({ kind: 'icon', size: 72 }),

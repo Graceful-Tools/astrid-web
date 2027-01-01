@@ -5,7 +5,7 @@
 import { SignJWT, importPKCS8 } from 'jose'
 import { z } from 'zod'
 import type { PushNotificationPayload } from '@/types/reminder'
-import { MAX_CLEARED_TASKS, type ClearPush } from '@/lib/apns'
+import { withinClearLimit, type ClearPush } from '@/lib/apns'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('fcm')
@@ -58,14 +58,16 @@ export function buildFcmMessage(token: string, payload: PushNotificationPayload)
 }
 
 /** Data only, so Android draws nothing and the app takes its own notifications down (ADEV-1695). */
-export function buildFcmClearMessage(token: string, { all, taskIds, unreadCount }: ClearPush) {
+export function buildFcmClearMessage(token: string, cleared: ClearPush) {
+  const { taskIds, channelIds } = withinClearLimit(cleared)
   return {
     token,
     data: {
       action: 'notifications_cleared',
-      all: String(all),
-      taskIds: taskIds.slice(0, MAX_CLEARED_TASKS).join(','),
-      unreadCount: String(unreadCount),
+      all: String(cleared.all),
+      taskIds: taskIds.join(','),
+      channelIds: channelIds.join(','),
+      unreadCount: String(cleared.unreadCount),
     },
     android: { priority: 'NORMAL' as const },
   }

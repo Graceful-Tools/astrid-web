@@ -2,7 +2,7 @@
  * Notification inbox (task ab0572cb).
  *
  * GET  /api/v1/notifications?unread=1 — the caller's inbox + unread count
- * PUT  /api/v1/notifications — clear (mark read) on every device: { ids?, taskIds?, all? }
+ * PUT  /api/v1/notifications — clear (mark read) on every device: { ids?, taskIds?, channelIds?, all? }
  *
  * Rows are created by fan-out from TaskEvent; this endpoint only reads and
  * acknowledges them.
@@ -14,7 +14,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
 import { spokenActorName } from '@/lib/notification-actor'
-import { clearNotifications, inboxWords } from '@/services/notification-inbox.service'
+import { INBOX_CHAT_SELECT, clearNotifications, inboxWords } from '@/services/notification-inbox.service'
 
 const log = createLogger('v1.notifications')
 
@@ -29,6 +29,14 @@ const stringsIn = (value: unknown): string[] =>
 interface NotificationRow {
   actorId: string | null
   task: { lists: Array<{ id: string }> } | null
+  chatMessage?: { channel: { listId: string | null } } | null
+}
+
+/** The lists a row is seen through: its task's, or its chat's. */
+function listsOf({ task, chatMessage }: NotificationRow): Array<{ id: string }> {
+  if (task) return task.lists
+  const listId = chatMessage?.channel.listId
+  return listId ? [{ id: listId }] : []
 }
 
 /**
@@ -46,7 +54,7 @@ async function actorsOf(rows: NotificationRow[]): Promise<Array<{ id: string; na
   const byId = new Map(users.map(user => [user.id, user]))
   // nameTaskAgents names a task's people by its lists; the actor stands where a creator would.
   const named = await nameTaskAgents(rows.map(row => ({
-    lists: row.task?.lists ?? [],
+    lists: listsOf(row),
     creator: row.actorId ? byId.get(row.actorId) : undefined,
   })))
   return named.map(({ creator }) => {
@@ -82,6 +90,7 @@ export const GET = withAuth(
               statusRole: true, assigneeId: true, attentionReason: true, attentionAt: true,
             },
           },
+          chatMessage: { select: INBOX_CHAT_SELECT },
         },
       }),
       prisma.notification.count({ where: { userId: auth.userId, readAt: null } }),
@@ -89,11 +98,14 @@ export const GET = withAuth(
 
     const actors = await actorsOf(rows)
     const words = await inboxWords(auth.userId, rows, actors.map(actor => actor?.name ?? null))
-    const notifications = rows.map(({ task, ...row }, i) => ({
+    const notifications = rows.map(({ task, chatMessage, chatMessageId: _chatMessageId, ...row }, i) => ({
       ...row,
       ...words[i],
       actor: actors[i],
       task: task && { id: task.id, identifier: task.identifier, title: task.title, completed: task.completed },
+      chat: chatMessage
+        ? { channelId: chatMessage.channelId, messageId: chatMessage.id, listId: chatMessage.channel.listId }
+        : null,
     }))
 
     return NextResponse.json({
@@ -111,13 +123,14 @@ export const PUT = withAuth(
     const markAll = body.all === true
     const ids = stringsIn(body.ids)
     const taskIds = stringsIn(body.taskIds)
+    const channelIds = stringsIn(body.channelIds)
 
-    if (!markAll && ids.length === 0 && taskIds.length === 0) {
-      return NextResponse.json({ error: 'Provide ids, taskIds or all: true' }, { status: 400 })
+    if (!markAll && ids.length + taskIds.length + channelIds.length === 0) {
+      return NextResponse.json({ error: 'Provide ids, taskIds, channelIds or all: true' }, { status: 400 })
     }
 
     try {
-      const updated = await clearNotifications(auth.userId, markAll ? { all: true } : { ids, taskIds })
+      const updated = await clearNotifications(auth.userId, markAll ? { all: true } : { ids, taskIds, channelIds })
       return NextResponse.json({ updated })
     } catch (error) {
       log.error({ err: error }, 'Failed to mark notifications read')

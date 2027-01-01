@@ -16,11 +16,11 @@ vi.mock('@/lib/fcm', async () => ({
 }))
 vi.mock('@/lib/prisma', () => ({ prisma: {} }))
 
-import { buildApnsClearPayload, MAX_CLEARED_TASKS } from '@/lib/apns'
+import { buildApnsClearPayload, MAX_CLEARED_IDS } from '@/lib/apns'
 import { buildFcmClearMessage } from '@/lib/fcm'
 import { PushNotificationService } from '@/lib/push-notification-service'
 
-const cleared = { all: false, taskIds: ['t1', 't2'], unreadCount: 3 }
+const cleared = { all: false, taskIds: ['t1', 't2'], channelIds: ['c1'], unreadCount: 3 }
 
 describe('the silent push that clears notifications (ADEV-1695)', () => {
   beforeEach(() => vi.clearAllMocks())
@@ -41,26 +41,30 @@ describe('the silent push that clears notifications (ADEV-1695)', () => {
     expect(sendFcmClear).toHaveBeenCalledExactlyOnceWith({}, expect.objectContaining({ token: 'android' }), cleared)
     expect(sendWeb).not.toHaveBeenCalled()
 
-    await service.sendCleared('u1', { all: false, taskIds: [], unreadCount: 3 })
+    await service.sendCleared('u1', { all: false, taskIds: [], channelIds: [], unreadCount: 3 })
     expect(apple).toHaveBeenCalledTimes(1)
+    await service.sendCleared('u1', { all: false, taskIds: [], channelIds: ['c1'], unreadCount: 3 })
+    expect(apple).toHaveBeenCalledTimes(2)
   })
 
   it('draws nothing: no alert, sound or notification in either payload', () => {
     expect(buildApnsClearPayload(cleared)).toEqual({
-      action: 'notifications_cleared', all: false, taskIds: ['t1', 't2'], unreadCount: 3, aps: { 'content-available': 1 },
+      action: 'notifications_cleared', all: false, taskIds: ['t1', 't2'], channelIds: ['c1'], unreadCount: 3, aps: { 'content-available': 1 },
     })
     // FCM data values must be strings.
     expect(buildFcmClearMessage('tok', cleared)).toEqual({
       token: 'tok',
-      data: { action: 'notifications_cleared', all: 'false', taskIds: 't1,t2', unreadCount: '3' },
+      data: { action: 'notifications_cleared', all: 'false', taskIds: 't1,t2', channelIds: 'c1', unreadCount: '3' },
       android: { priority: 'NORMAL' },
     })
   })
 
-  it("stays under APNs' 4 KB however many tasks were cleared", () => {
-    const taskIds = Array.from({ length: 200 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
-    const payload = buildApnsClearPayload({ all: false, taskIds, unreadCount: 0 })
-    expect(payload.taskIds).toHaveLength(MAX_CLEARED_TASKS)
-    expect(JSON.stringify(payload).length).toBeLessThan(4096)
+  it("stays under APNs' 4 KB however many tasks and chats were cleared", () => {
+    const ids = Array.from({ length: 200 }, (_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`)
+    for (const taskIds of [ids, ids.slice(0, 30)]) {
+      const payload = buildApnsClearPayload({ all: false, taskIds, channelIds: ids, unreadCount: 0 })
+      expect([...payload.taskIds as string[], ...payload.channelIds as string[]]).toHaveLength(MAX_CLEARED_IDS)
+      expect(JSON.stringify(payload).length).toBeLessThan(4096)
+    }
   })
 })

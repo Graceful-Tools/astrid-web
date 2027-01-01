@@ -718,16 +718,20 @@ model Notification {
   kind      String
   taskId    String?
   commentId String?
+  /// The chat message that mentioned them (ADEV-1701). Such a row has no task.
+  chatMessageId String?
   /// Who caused it. Never equal to userId — nobody is told what they just did.
   actorId   String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
   user      User      @relation("UserNotifications", fields: [userId], references: [id], onDelete: Cascade)
   task      Task?     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  chatMessage ChatMessage? @relation(fields: [chatMessageId], references: [id], onDelete: Cascade)
 
   /// The unread-count query.
   @@index([userId, readAt, createdAt])
   @@index([taskId])
+  @@index([chatMessageId])
 }
 
 model Comment {
@@ -1573,6 +1577,7 @@ model ChatMessage {
   replyTo         ChatMessage?  @relation("ChatMessageReplies", fields: [replyToId], references: [id])
   replies         ChatMessage[] @relation("ChatMessageReplies")
   secureFiles     SecureFile[]
+  notifications   Notification[]
 
   computerRequest ChatComputerRequest?
 

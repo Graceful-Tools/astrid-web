@@ -307,9 +307,9 @@ export async function createTaskWithSideEffects(args: {
    */
   requireAssigneeListMembership?: boolean
   /** Who caused it, when not `actorId` as a person: the agent wake's loop guard (AWTD-1695). */
-  wakeActor?: WakeActor
+  wakeActor?: WakeActor; quietAssignee?: boolean // quietAssignee: services/task-create-broadcast.ts
 }): Promise<CreateTaskResult> {
-  const { input, actorId, actorName, platform, analyticsClient, requireAssigneeListMembership, wakeActor } = args
+  const { input, actorId, actorName, platform, analyticsClient, requireAssigneeListMembership, wakeActor, quietAssignee } = args
 
   const title = typeof input.title === 'string' ? input.title.trim() : ''
   if (!title) {
@@ -532,7 +532,7 @@ export async function createTaskWithSideEffects(args: {
   // waitOnTaskId: attached now the task exists — or, if that fails and it was the only condition, Inbox.
   if (waiting.attachBlockerId) Object.assign(task, await (await import('@/services/task-waiting')).attachCreatedBlocker(task, waiting.attachBlockerId, actorId))
 
-  await runCreateSideEffects({ task, actorId, actorName, platform, analyticsClient, connectListIds, wakeActor })
+  await runCreateSideEffects({ task, actorId, actorName, platform, analyticsClient, connectListIds, wakeActor, quietAssignee })
 
   return { ok: true, task, idempotent: false }
 }
@@ -552,9 +552,9 @@ async function runCreateSideEffects(args: {
   platform?: AnalyticsPlatformValue
   analyticsClient?: AnalyticsClient
   connectListIds: string[]
-  wakeActor?: WakeActor
+  wakeActor?: WakeActor; quietAssignee?: boolean // quietAssignee: services/task-create-broadcast.ts
 }): Promise<void> {
-  const { task, actorId, actorName, platform, analyticsClient, connectListIds, wakeActor } = args
+  const { task, actorId, actorName, platform, analyticsClient, connectListIds, wakeActor, quietAssignee } = args
   const anyTask = task as unknown as Record<string, any>
   const creatorName =
     actorName || anyTask.creator?.name || anyTask.creator?.email || 'Someone'
@@ -602,7 +602,7 @@ async function runCreateSideEffects(args: {
   }
 
   // task_assigned to the assignee, task_created to the rest of the lists.
-  const memberIds = await broadcastTaskCreated({ task, actorId, creatorName, wakeActor })
+  const memberIds = await broadcastTaskCreated({ task, actorId, creatorName, wakeActor, quietAssignee })
 
   // An AI agent has to be told, or the one feature agent assignment exists for
   // never starts. Same helper as the update path.

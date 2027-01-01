@@ -8,7 +8,7 @@
  *
  * THREE KINDS OF MENTION, and they are NOT equally safe to dispatch from v1:
  *
- *   human           → push notification.        Safe. iOS does nothing with
+ *   human           → a bell row and its push.  Safe. iOS does nothing with
  *                     these; its only mention notification is driven by a
  *                     COMMENT sse event, not chat. Silently missing today.
  *
@@ -38,6 +38,10 @@ import { PushNotificationService } from '@/lib/push-notification-service'
 import { createLogger } from '@/lib/logger'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
 import { mentionedUserIds } from '@/lib/chat-mentions'
+import { canAccessChatChannels } from '@/lib/chat-access'
+import { actorNameOn } from '@/lib/notification-actor'
+import { persistNotifications } from '@/lib/notification-store'
+import { chatPlace } from '@/services/notification-inbox.service'
 
 const log = createLogger('chat.mention-dispatch')
 
@@ -45,8 +49,7 @@ export interface MentionDispatchArgs {
   content: string | null | undefined
   channelId: string
   messageId: string
-  senderId: string
-  senderName: string
+  sender: { id: string; name?: string | null; email?: string | null; isAIAgent?: boolean | null }
   /** Agents the sender's own computer answers as (ADEV-1284); they are not told as well. */
   handledAgentIds?: readonly string[]
 }
@@ -59,7 +62,9 @@ export interface MentionDispatchResult {
 export async function dispatchChatMentions(
   args: MentionDispatchArgs
 ): Promise<MentionDispatchResult> {
-  const { content, channelId, messageId, senderId, senderName } = args
+  const { content, channelId, messageId, sender } = args
+  const senderId = sender.id
+  const senderName = sender.name || 'Someone'
   let agentMentioned = false
 
   // Mentioning yourself notifies nobody. Deduped as well, so `@[X] @[X]`
@@ -75,7 +80,7 @@ export async function dispatchChatMentions(
 
   const channel = await prisma.chatChannel.findUnique({
     where: { id: channelId },
-    select: { listId: true },
+    select: { listId: true, name: true, list: { select: { name: true } } },
   })
 
   for (const user of users) {
@@ -100,22 +105,49 @@ export async function dispatchChatMentions(
           mentionedAgentId: user.id,
         },
       })
-      continue
-    }
-
-    // A failed push must not fail the message that is already saved.
-    try {
-      const pushService = new PushNotificationService()
-      await pushService.sendChatMentionNotification(user.id, {
-        channelId,
-        messageId,
-        senderName,
-        content: content || '',
-      })
-    } catch (pushError) {
-      log.error({ err: pushError }, 'Push notification error')
     }
   }
 
+  const people = users.filter(user => !user.isAIAgent).map(user => user.id)
+  if (people.length > 0) {
+    // A failure here must not fail the message that is already saved.
+    await notifyPeople({ ...args, people, channel, senderName }).catch(err =>
+      log.error({ err }, 'Failed to notify people mentioned in chat'))
+  }
   return { agentMentioned }
+}
+
+/**
+ * The bell row, then its push in the same words (ADEV-1701): a push that is missed is still in the
+ * bell. Only for somebody who can open the chat: the ids come from the message's own text, and both
+ * quote it.
+ */
+async function notifyPeople(args: MentionDispatchArgs & {
+  people: string[]
+  channel: { listId: string | null; name: string | null; list: { name: string } | null } | null
+  senderName: string
+}): Promise<void> {
+  const { people, channel, channelId, messageId, sender, senderName } = args
+  const allowed = await canAccessChatChannels(people.map(userId => ({ channelId, userId })))
+  const told = people.filter((_, i) => allowed[i])
+  if (told.length === 0) return
+
+  await persistNotifications({
+    targets: told.map(userId => ({ userId, kind: 'mentioned' as const })),
+    context: { chatMessageId: messageId, actorId: sender.id },
+  })
+  const listId = channel?.listId ?? null
+  const push = {
+    channelId,
+    messageId,
+    listId,
+    place: chatPlace(channel),
+    senderName: (await actorNameOn(sender, listId ? [listId] : [])) ?? senderName,
+    content: args.content || '',
+  }
+  const pushService = new PushNotificationService()
+  const sent = await Promise.allSettled(told.map(async userId => pushService.sendChatMentionNotification(userId, push)))
+  for (const result of sent) {
+    if (result.status === 'rejected') log.error({ err: result.reason }, 'Push notification error')
+  }
 }
