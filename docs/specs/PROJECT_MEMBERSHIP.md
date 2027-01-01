@@ -83,9 +83,9 @@ counts as a list admin here (R2).
   not by adding or inviting themselves, not by raising a seat they have to admin, and not by making
   their own agent an admin. 403 `OWN_SEAT_VIA_PROJECT`. Otherwise M6 would stop nobody. The list's
   owner, or an admin with a seat, can still give them one.
-- **A personal agent in the project is made admin of a list only where its owner is an admin by a seat
-  of their own** (ADEV-1682), whoever asks. Its key is in its owner's hands, so anything more would be a
-  seat for them. Core leaves the choice out (`listRoleChoices` is empty); the server must refuse it too.
+- **A personal agent in the project is made admin of a list only where its owner owns the list, or is an
+  admin by a seat of their own** (ADEV-1682), whoever asks. Its key is in its owner's hands, so anything
+  more would be a seat for them. Core leaves the choice out (`listRoleChoices` is empty); the server must refuse it too.
 - **Two project admins can seat each other, and that is accepted.** It takes a second person the
   project trusts as an admin (or a second account), the list's owner sees the new admin in the roster
   and keeps the list, and no task is lost. Stopping it would mean no project admin could make anyone
@@ -375,7 +375,7 @@ being lists, `L9` outside the project.
 | L2 | Remove `PM+LA` | `L1` stays, `L2` goes; the answer names `L1` |
 | L3 | The same with `alsoFromLists` | Both go. A list the remover can't manage stays, and is named |
 | L4 | Remove `PM` with an open live connection | No later event from any project list reaches them |
-| L5 | Remove `PM` whose own agent is in the project, or has a seat on `L1` | The agent leaves the project and `L1`, and is offered none of their tasks. The answer names it |
+| L5 | Remove `PM` whose own agent is in the project, or has a seat on `L1` | The agent leaves the project and `L1`, and is offered none of their tasks. Core's `projectDeparture` names the ones leaving the project, in `agents` |
 | L6 | Remove `PM+LA` whose agent is in the project and has a seat on `L1` | It leaves the project and `L2`, and stays on `L1` by its seat. With no seat of its own it leaves `L1` too |
 | L7 | `PM` created one task and is assigned another, then is removed | Can still open those two and nothing else (today's rule) |
 | L8 | `PM` leaves; `PM` leaves `L1` alone | Same as removal; 409 `MEMBER_VIA_PROJECT` |
@@ -427,7 +427,7 @@ For a shared agent and for `PM`'s own. H3 is in core's `personal-agents.json`.
 | # | Case | Expected |
 |---|---|---|
 | H1 | The agent opens and works on `L1`, `L2` and a list added later; `L9` | As a member; never `L9` |
-| H2 | Anyone reads the project's people or `L1`'s roster | The agent is marked as one, with whose it is. No role to give in the project, no removal from `L1` alone, and admin of `L1` only where its owner has that by a seat |
+| H2 | Anyone reads the project's people or `L1`'s roster | The agent is marked as one, with whose it is. No role to give in the project, no removal from `L1` alone, and for a personal one, admin of `L1` only where its owner owns `L1` or is an admin by a seat |
 | H3 | Each person gives `PM`'s agent work on `L1`, under *Only me*, *Everyone*, and with a seat of its own that says otherwise | *Only me*: `PM` alone. *Everyone*: whoever can change tasks there. The seat's own choice wins on `L1` |
 | H4 | The agent asks for its queue, claims, comments and listens live on a list it has no seat on (S) | As an agent with a seat does |
 | H5 | The agent is removed, or a list moves out, while it holds a task there (S) | The task goes back to Ready with a comment |
