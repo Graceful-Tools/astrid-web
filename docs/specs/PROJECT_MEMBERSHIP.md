@@ -201,8 +201,21 @@ never their own copy of the rules.
 
 ## Screens (web, iPhone, iPad, Mac)
 
-Core decides the groups, the roles and what the viewer may do; each client draws it. Everything stays
-in **List settings → Membership**. No new tab and no project screen.
+Core decides the groups, the roles and what the viewer may do; each client draws it. It is in two
+places, drawn by the same code: **List settings → Members** and **Project settings → Members**.
+
+> Jon, 2027-01-01 (ADEV-1632), after looking for it in project settings: *"Expect to see a members tab
+> in projects setting that matches members of lists"*, *"Expect code reuse on the tab and settings"*.
+> This reverses "no new tab and no project screen".
+
+- **Project settings → Members** shows the project's own people and its pending invitations, in one
+  group with no heading. Adding there is always to the whole project, so it says what that gives and
+  does not ask where. Roles, *Remove from the project* and *Leave project* are as in a list. Members is
+  the first tab and opens first; name, colour, lists and delete are under **Admin**.
+- **The project's gear** opens project settings when the project has more than one list, even if the
+  board shows only one of them. A project of one list still opens that list's settings.
+
+In a list's settings:
 
 - **Two groups**, when the list is in a project: **From the project** (with its name) and **Only on
   this list**. Outside a project the tab is as today.
@@ -220,7 +233,7 @@ in **List settings → Membership**. No new tab and no project screen.
   (`hooks/use-add-list-in-project.ts`). They are on it already, and a copied seat would survive their
   removal from the project.
 
-On the web (ADEV-1582) the tab is `components/list-admin/ProjectRoster.tsx`, and every place that moves
+On the web (ADEV-1582) both tabs are `components/list-admin/ProjectRoster.tsx`, and every place that moves
 a list or deletes a project asks through `components/projects/AccessChangeConfirm.tsx` or
 `MoveIntoProject.tsx`. A move that changes nobody's access is not asked about. A project member made
 admin of one list is a tick, "Admin on this list", in their row's menu. A list somebody stays on and

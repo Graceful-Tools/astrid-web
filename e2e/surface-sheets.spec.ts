@@ -87,6 +87,8 @@ test.describe('panes and settings', () => {
     await page.setViewportSize({ width: page.viewportSize()!.width, height: 680 })
     await open(page, s)
     await gear(page).click()
+    // This account has project people on, so settings open on Members (ADEV-1632).
+    await page.getByTestId('project-settings-dialog').getByRole('tab', { name: 'Admin', exact: true }).click()
     await expect(page.getByTestId('project-settings-name')).toBeVisible()
     const add = page.getByTestId('project-settings-add-list')
     await expect(add).toBeAttached()

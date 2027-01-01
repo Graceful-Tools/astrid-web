@@ -44,6 +44,7 @@ export interface SettingsModalShellProps {
    * take over the screen (AWTD-1271).
    */
   variant?: "modal" | "sheet"
+  testId?: string
 }
 
 /**
@@ -72,6 +73,7 @@ export function SettingsModalShell({
   children,
   footer,
   variant = "modal",
+  testId = "settings-modal-card",
 }: SettingsModalShellProps) {
   const layout = LAYOUT[variant]
   // Portals need a document, and this renders during SSR too.
@@ -96,7 +98,7 @@ export function SettingsModalShell({
   if (variant === "sheet") {
     // The one bottom sheet (ADEV-1088): detents, backdrop, drag to dismiss and Escape are its.
     return (
-      <BottomSheet open={open} onClose={() => onOpenChange(false)} testId="settings-modal-card" className="overflow-hidden">
+      <BottomSheet open={open} onClose={() => onOpenChange(false)} testId={testId} className="overflow-hidden">
         <div className="border-b theme-border p-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">{header}</div>
@@ -136,7 +138,7 @@ export function SettingsModalShell({
     >
       <Card
         className={`theme-bg-primary theme-border p-0 shadow-lg flex flex-col overflow-hidden relative z-modal-card ${layout.card}`}
-        data-testid="settings-modal-card"
+        data-testid={testId}
         onClick={e => e.stopPropagation()}
       >
         <div className="p-4 border-b theme-border">

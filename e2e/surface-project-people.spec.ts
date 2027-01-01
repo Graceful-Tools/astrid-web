@@ -207,6 +207,43 @@ test('M1, M2, M8: moving a list out and back names who loses and gains it (ADEV-
   }
 })
 
+test('project settings has the Members tab too: add, change and remove somebody in the whole project (ADEV-1632)', async ({ page, request, browser }, testInfo) => {
+  const w = await launch(request)
+  await gotoWithRetry(page, `/?project=${w.projectId}`)
+  await expect(page.getByTestId('project-board')).toBeVisible()
+  await gear(page).click()
+  const settings = page.getByTestId('project-settings-dialog')
+  await expect(settings.getByRole('tab', { name: 'Members', exact: true })).toHaveAttribute('aria-selected', 'true')
+  await expect(rowOf(settings, MEMBER)).toHaveCount(1)
+  await page.screenshot({ path: testInfo.outputPath('project-members.png'), animations: 'disabled' })
+
+  await settings.getByTestId('list-members-invite').click()
+  await settings.getByLabel('Email Address').fill(VIEWER_EMAIL)
+  await expect(settings.getByText(`They'll see every list in ${w.projectName}, including lists added later.`)).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('project-add.png'), animations: 'disabled' })
+  await settings.getByRole('button', { name: 'Send Invitation' }).click()
+  await expect(rowOf(settings, NEWCOMER)).toHaveCount(1)
+  const newcomer = await seat(browser, 'viewer.json')
+  try {
+    for (const list of [w.website, w.budget]) expect(await opens(newcomer.request, list.id)).toBe(true)
+
+    await choose(page, settings, NEWCOMER, 'Make Admin')
+    await expect.poll(() => roleInProject(request, w.projectId, VIEWER_EMAIL)).toBe('admin')
+
+    await choose(page, settings, NEWCOMER, `Remove from ${w.projectName}`)
+    await page.getByTestId('project-departure-confirm-action').click()
+    await expect(page.getByTestId('project-departure-confirm')).toHaveCount(0)
+    await expect(rowOf(settings, NEWCOMER)).toHaveCount(0)
+    for (const list of [w.website, w.budget]) expect(await opens(newcomer.request, list.id)).toBe(false)
+  } finally {
+    await newcomer.close()
+  }
+
+  await settings.getByRole('tab', { name: 'Admin', exact: true }).click()
+  await expect(settings.getByTestId('project-settings-name')).toHaveValue(w.projectName)
+  await page.screenshot({ path: testInfo.outputPath('project-admin.png'), animations: 'disabled' })
+})
+
 test('I5: an invitation to the project waits there, and its role is changed or it is cancelled (ADEV-1582)', async ({ page, request }) => {
   const w = await launch(request)
   const email = `invited-${Date.now()}@example.test`

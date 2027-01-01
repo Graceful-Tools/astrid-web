@@ -2,8 +2,9 @@
 
 import React, { useState } from "react"
 import { useTranslations } from "@/lib/i18n/client"
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
+import { TabsContent } from "@/components/ui/tabs"
 import { SettingsModalShell } from "./list-settings/SettingsModalShell"
+import { SettingsTabs } from "./list-settings/SettingsTabs"
 import { ListMembership } from "./list-membership"
 import { ListAdminSettings } from "./list-admin-settings"
 import type { ProjectBoardColumn } from "@/lib/project-status"
@@ -95,22 +96,9 @@ export function ListSettingsPopover({
         </>
       }
     >
-            <Tabs value={activeTab} onValueChange={value => setActiveTab(value as ListSettingsTabId)} className="w-full">
-              {/* Filters, Members, Insights, Admin, then Project & Agents, as astrid-core's
-                  `listSettings` says (ADEV-536); a viewer who cannot edit settings gets the first
-                  three. The segments stay put while the tab scrolls, as on the iPad. On a phone each
-                  is as wide as its word, so five fit. */}
-              <div className="sticky top-0 z-10 p-4 border-b theme-border theme-bg-primary">
-                <TabsList className="flex w-full">
-                  {tabs.map(id => (
-                    <TabsTrigger key={id} value={id} className="min-w-0 flex-auto px-2 text-xs sm:flex-1">
-                      <span className="truncate">{t(TAB_TITLE_KEYS[id])}</span>
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-              </div>
-
-              <div className="p-4 pb-40 md:pb-4">
+            {/* Filters, Members, Insights, Admin, then Project & Agents, as astrid-core's `listSettings`
+                says (ADEV-536); a viewer who cannot edit settings gets the first three. */}
+            <SettingsTabs tabs={tabs.map(id => ({ id, title: t(TAB_TITLE_KEYS[id]) }))} active={activeTab} onChange={setActiveTab}>
                 <TabsContent value="filters" className="mt-0 space-y-4">
                   {/* The one tab that is the viewer's own, not the list's (task aa4e7eb0). */}
                   <p className="text-sm theme-text-muted">{t('listSettings.sortAndFiltersAreYours')}</p>
@@ -184,8 +172,7 @@ export function ListSettingsPopover({
                     )}
                   </TabsContent>
                 )}
-              </div>
-            </Tabs>
+            </SettingsTabs>
     </SettingsModalShell>
   )
 }

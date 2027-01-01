@@ -1,24 +1,30 @@
 "use client"
 
 /**
- * The group dialog (ADEV-477): a project is just a group of lists, so this is all that is left of
- * project settings — the name, the colour, which lists are in it, and delete. Goals, agents and
- * statuses are edited in a list's settings (ADEV-474). Opened by the board's gear when the board
- * shows several lists, and by Settings → Projects. Save writes the name and colour; moving a list
- * in or out writes at once, as it does in the lists section. It is the settings modal list settings
- * uses, whose body is the one thing that scrolls (ADEV-1677).
+ * Project settings: who is in the project, its name and colour, which lists are in it, and delete.
+ * A project is just a group of lists (ADEV-477), so goals, agents and statuses are edited in a list's
+ * settings (ADEV-474). It is drawn in the list settings modal, with its tabs and its roster
+ * (ADEV-1632); without the `project_members` flag there is no Members tab, and so no tabs. Opened by
+ * the board's gear and by Settings → Projects. Save writes the name and colour; moving a list in or
+ * out, and every change to people, writes at once. The body is the one thing that scrolls, with the
+ * Admin tab's actions under it (ADEV-1677).
  */
 import React from "react"
 import { useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
+import { TabsContent } from "@/components/ui/tabs"
 import { SettingsModalShell } from "@/components/list-settings/SettingsModalShell"
+import { SettingsTabs } from "@/components/list-settings/SettingsTabs"
+import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
 import { ProjectListsSection } from "@/components/projects/ProjectListsSection"
+import { ProjectMembers } from "@/components/projects/ProjectMembers"
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import { apiCall, apiPatch, refusalReason } from "@/lib/api"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
 import { removeLoadedProject, renameLoadedProject } from "@/lib/client-projects"
 import { mayDeleteProject } from "@/lib/list-project-moves"
+import { PROJECT_MEMBERS_FEATURE_KEY } from "@/lib/project-members-shared"
 import { useTranslations } from "@/lib/i18n/client"
 import { useUserLists } from "@/hooks/use-user-lists"
 import type { TaskList } from "@/types/task"
@@ -33,9 +39,13 @@ interface ProjectGroupDialogProps {
   onOpenList?: (list: TaskList) => void
   /** The owner may delete the group; the lists stay. Needs the project's owner. */
   project?: { id: string; ownerId?: string | null; members?: Array<{ userId: string; role?: string | null }> | null }
+  /** The reader left the project: read the lists again, some are gone. */
+  onLeftProject?: () => void
   open: boolean
   onOpenChange: (open: boolean) => void
 }
+
+type ProjectSettingsTab = "members" | "admin"
 
 export function ProjectGroupDialog({
   projectId,
@@ -44,6 +54,7 @@ export function ProjectGroupDialog({
   onSaved,
   onOpenList,
   project,
+  onLeftProject,
   open,
   onOpenChange,
 }: ProjectGroupDialogProps) {
@@ -52,6 +63,9 @@ export function ProjectGroupDialog({
   const { data: session } = useSession()
   const userId = (session?.user as { id?: string } | undefined)?.id ?? ""
   const { lists, reload: reloadLists } = useUserLists(open)
+  const hasMembers = useFeatureFlags().isEnabled(PROJECT_MEMBERS_FEATURE_KEY)
+  // Members before Admin, and open on the first, as a list's settings are.
+  const [tab, setTab] = React.useState<ProjectSettingsTab>("members")
   const storedColor = projectColor ?? DEFAULT_LIST_COLOR
   const [name, setName] = React.useState(projectName)
   const [color, setColor] = React.useState(storedColor)
@@ -60,6 +74,11 @@ export function ProjectGroupDialog({
   const [confirmingDelete, setConfirmingDelete] = React.useState(false)
   const [deleteBusy, setDeleteBusy] = React.useState(false)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
+
+  // Only on opening: a rename made elsewhere must not move the reader off their tab.
+  React.useEffect(() => {
+    if (open) setTab("members")
+  }, [open])
 
   React.useEffect(() => {
     if (open) {
@@ -113,64 +132,92 @@ export function ProjectGroupDialog({
 
   const mayDelete = project ? mayDeleteProject(userId, project) : false
 
+  const actions = (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      {mayDelete ? (
+        <Button
+          type="button"
+          variant="outline"
+          className="text-danger"
+          data-testid="project-settings-delete"
+          onClick={() => setConfirmingDelete(true)}
+        >
+          {t("projectMode.deleteProject")}
+        </Button>
+      ) : <span />}
+      <div className="flex gap-2">
+        <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          {t("projectMode.settingsCancel")}
+        </Button>
+        <Button type="submit" form={formId} disabled={!trimmed || saving} data-testid="project-settings-save">
+          {t("projectMode.settingsSave")}
+        </Button>
+      </div>
+    </div>
+  )
+
+  const admin = (
+    <form id={formId} onSubmit={event => void save(event)} className="space-y-4">
+      <label className="block space-y-1 text-sm theme-text-primary">
+        {t("projectMode.settingsNameLabel")}
+        {/* Behind a tab the focus stays on the tab that was chosen. */}
+        <Input autoFocus={!hasMembers} value={name} onChange={event => setName(event.target.value)} data-testid="project-settings-name" />
+      </label>
+      <div className="flex items-center justify-between text-sm theme-text-primary">
+        {t("listSettings.color.label")}
+        <div className="flex flex-wrap justify-end gap-1.5" role="radiogroup" aria-label={t("listSettings.color.label")}>
+          {LIST_COLOR_PALETTE.map(swatch => (
+            <button
+              key={swatch}
+              type="button"
+              role="radio"
+              aria-checked={color.toLowerCase() === swatch}
+              aria-label={swatch}
+              data-testid={`project-settings-color-${swatch}`}
+              onClick={() => setColor(swatch)}
+              className={`h-6 w-6 rounded-full ring-offset-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand ${color.toLowerCase() === swatch ? "ring-2 ring-brand" : ""}`}
+              style={{ backgroundColor: swatch }}
+            />
+          ))}
+        </div>
+      </div>
+      <div className="border-t theme-border pt-3">
+        <ProjectListsSection projectId={projectId} lists={lists} onChanged={() => void reloadLists()} onOpenList={onOpenList} />
+      </div>
+      {failed && <p role="alert" className="text-xs text-danger">{t("projectMode.settingsSaveFailed")}</p>}
+    </form>
+  )
+
   return (
     <>
       <SettingsModalShell
         open={open}
         onOpenChange={onOpenChange}
+        testId="project-settings-dialog"
+        footer={!hasMembers || tab === "admin" ? actions : undefined}
         header={<h2 className="text-lg font-semibold theme-text-primary">{t("projectMode.settingsTitle")}</h2>}
-        footer={
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {mayDelete ? (
-              <Button
-                type="button"
-                variant="outline"
-                className="text-danger"
-                data-testid="project-settings-delete"
-                onClick={() => setConfirmingDelete(true)}
-              >
-                {t("projectMode.deleteProject")}
-              </Button>
-            ) : <span />}
-            <div className="flex gap-2">
-              <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-                {t("projectMode.settingsCancel")}
-              </Button>
-              <Button type="submit" form={formId} disabled={!trimmed || saving} data-testid="project-settings-save">
-                {t("projectMode.settingsSave")}
-              </Button>
-            </div>
-          </div>
-        }
       >
-        <form id={formId} onSubmit={event => void save(event)} className="space-y-4 p-4" data-testid="project-settings-dialog">
-          <label className="block space-y-1 text-sm theme-text-primary">
-            {t("projectMode.settingsNameLabel")}
-            <Input autoFocus value={name} onChange={event => setName(event.target.value)} data-testid="project-settings-name" />
-          </label>
-          <div className="flex items-center justify-between text-sm theme-text-primary">
-            {t("listSettings.color.label")}
-            <div className="flex flex-wrap justify-end gap-1.5" role="radiogroup" aria-label={t("listSettings.color.label")}>
-              {LIST_COLOR_PALETTE.map(swatch => (
-                <button
-                  key={swatch}
-                  type="button"
-                  role="radio"
-                  aria-checked={color.toLowerCase() === swatch}
-                  aria-label={swatch}
-                  data-testid={`project-settings-color-${swatch}`}
-                  onClick={() => setColor(swatch)}
-                  className={`h-6 w-6 rounded-full ring-offset-1 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-brand ${color.toLowerCase() === swatch ? "ring-2 ring-brand" : ""}`}
-                  style={{ backgroundColor: swatch }}
-                />
-              ))}
-            </div>
-          </div>
-          <div className="border-t theme-border pt-3">
-            <ProjectListsSection projectId={projectId} lists={lists} onChanged={() => void reloadLists()} onOpenList={onOpenList} />
-          </div>
-          {failed && <p role="alert" className="text-xs text-danger">{t("projectMode.settingsSaveFailed")}</p>}
-        </form>
+        {hasMembers ? (
+          <SettingsTabs
+            tabs={[{ id: "members", title: t("lists.members") }, { id: "admin", title: t("listSettings.adminTab") }]}
+            active={tab}
+            onChange={setTab}
+          >
+            <TabsContent value="members" className="mt-0">
+              <ProjectMembers
+                project={{ id: projectId, name: projectName }}
+                userId={userId}
+                onLeftProject={() => {
+                  onOpenChange(false)
+                  onLeftProject?.()
+                }}
+              />
+            </TabsContent>
+            <TabsContent value="admin" className="mt-0">{admin}</TabsContent>
+          </SettingsTabs>
+        ) : (
+          <div className="p-4">{admin}</div>
+        )}
       </SettingsModalShell>
       <AccessChangeConfirm
         question={{ kind: "delete", projectId }}
