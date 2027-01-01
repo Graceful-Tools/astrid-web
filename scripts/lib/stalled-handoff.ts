@@ -141,13 +141,23 @@ export function staleCoreHandoff(input: {
  * `agent/<agent>/<KEY>-…`, and the Mac's landing sweep takes a hand-opened `…awtd-<n>…`
  * (carriesTaskId). GitHub's own Copilot agent names its branches itself. Null when any PR at that
  * head can land, which is how it looks once the agent has pushed the commit under a proper name.
+ *
+ * ADEV-1705: an agent branch lands only for the task it names, so one naming another task is refused
+ * for `holder`. #1791 sat green for 4 hours on a branch named after the report its task came from.
  */
-export function refusedBranchPr<T extends PullRequestHead>(sha: string, openPrs: T[]): T | null {
+export function refusedBranchPr<T extends PullRequestHead>(sha: string, openPrs: T[], holder?: {
+  /** The task whose handoff names `sha`. */
+  identifier: string
+  /** Other tasks with a live handoff at `sha`: a PR on one of their branches lands through that task. */
+  landsFor?: string[]
+}): T | null {
   const atHead = openPrs.filter(pr => pr.headRefOid?.startsWith(sha.toLowerCase()))
+  const landsFor = holder && [holder.identifier, ...(holder.landsFor ?? [])].map(id => id.toUpperCase())
   const refused = (branch: string) => {
     if (branch.startsWith('copilot/')) return false
-    const agent = AGENT_BRANCH.exec(branch)?.[1]
-    return agent ? !branchMailbox(agent) : !carriesTaskId(branch)
+    const [, agent, named] = AGENT_BRANCH.exec(branch) ?? []
+    if (!agent) return !carriesTaskId(branch)
+    return !branchMailbox(agent) || (landsFor !== undefined && !landsFor.includes(named.toUpperCase()))
   }
   return atHead.length && atHead.every(pr => refused(pr.headRefName)) ? atHead[0] : null
 }

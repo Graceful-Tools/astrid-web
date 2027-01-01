@@ -40,6 +40,7 @@ import {
   skipTasksWithOpenPr,
   type ClaimCandidate,
 } from './lib/claim-next'
+import { branchToUse } from './lib/cloud-handoff'
 import { recordClaim, requestFixallClaim } from './lib/fixall-claim-request'
 import { scriptClient } from './lib/script-client'
 import { FIXALL_CLAIM_MAILBOXES } from '@/lib/fixall-claim'
@@ -139,6 +140,7 @@ async function main() {
   }
   recordClaim(result.claimed.id, 'ready')
   console.log(`CLAIMED ${result.claimed.id} ${result.claimed.identifier ?? ''} — ${result.claimed.title ?? ''}`)
+  if (result.claimed.identifier) console.log(branchToUse(agent, result.claimed.identifier))
 }
 
 main().catch(error => {

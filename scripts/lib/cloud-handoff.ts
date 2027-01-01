@@ -39,6 +39,15 @@ export function agentBranchTaskId(branch: string): string | null {
   return id ? id.toUpperCase() : null
 }
 
+/**
+ * ADEV-1705: the branch to work a claimed task on, printed by the claim scripts. A task filed from
+ * another board's report got a branch named after the report, which the ship bot never lands.
+ */
+export function branchToUse(mailbox: string, identifier: string): string {
+  const harness = Object.keys(FIXALL_HARNESS_MAILBOXES).find(key => FIXALL_HARNESS_MAILBOXES[key] === mailbox) ?? mailbox
+  return `Branch: agent/${harness}/${identifier}-<slug> (the ship bot does not land it from a branch named after another task)`
+}
+
 export function claimsCloudHandoff(comments: CloudHandoffComment[]): boolean {
   return Boolean(parseBlockedConditions(comments).awaitingDeploy)
 }
