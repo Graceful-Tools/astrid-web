@@ -68,7 +68,7 @@ const prisma = {
     },
     async findUnique({ select }) {
       // An unassigned task on no list: the orchestration policy (ADEV-36) has nothing to refuse.
-      return projectSelectedFields({ comments: state.claim.task.comments, assigneeId: null, lists: [] }, select)
+      return projectSelectedFields({ comments: state.claim.task.comments, assigneeId: null, assigneeIds: [], lists: [] }, select)
     },
     async updateMany({ where }) {
       if (state.claim.forceConflict) return { count: 0 }

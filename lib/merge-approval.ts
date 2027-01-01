@@ -145,11 +145,14 @@ const cardAuthorCounts = (task: CloudHandoffTask, comment: CloudHandoffComment) 
   Boolean(comment.authorId) && (comment.authorId === task.assignee?.id ||
     (heldByOwner(task) && comment.author?.isAIAgent === true))
 
-/** An owner's "1 — Land it". An agent's comment never counts, whatever it says. */
-const isOwnerTap = (task: CloudHandoffTask, comment: CloudHandoffComment) =>
-  Boolean(comment.authorId) && boardOwners(task).has(comment.authorId!) &&
-  comment.author != null && comment.author.isAIAgent !== true &&
+/** A person's "1 — Land it", whoever they are. An agent's comment never counts, whatever it says. */
+const isPersonTap = (comment: CloudHandoffComment) =>
+  Boolean(comment.authorId) && comment.author != null && comment.author.isAIAgent !== true &&
   isOptionOneReply(comment.content ?? '')
+
+/** The only tap that approves: an owner's. */
+const isOwnerTap = (task: CloudHandoffTask, comment: CloudHandoffComment) =>
+  isPersonTap(comment) && boardOwners(task).has(comment.authorId!)
 
 const isTapAfter = (task: CloudHandoffTask, comment: CloudHandoffComment, card: CloudHandoffComment) =>
   commentTime(comment) > commentTime(card) && isOwnerTap(task, comment)
@@ -160,29 +163,51 @@ const ownerTappedAfter = (task: CloudHandoffTask, comments: CloudHandoffComment[
 /**
  * ADEV-1389: is the owner's approval all that has been said since the handoff at `since`? Then the
  * handoff still stands: nobody asked for the work to be redone. True when the newest card (for
- * whichever PR it names) is approved, and every later comment is a card that counts or an owner's
+ * whichever PR it names) is approved, and every later comment is a card that counts or a person's
  * option 1. Any other words, "2 — Not yet" included, make it false. System events (no author) are
  * nobody's words: the tap itself writes one when it reassigns the task.
  */
-export function onlyMergeApprovalSince(input: {
+export function onlyMergeApprovalSince(input: SinceHandoff): boolean {
+  const card = newestMergeCard(input.comments)
+  return Boolean(card) && personApprovedMerge({ ...card!, task: input.task, comments: input.comments }) &&
+    onlyCardsAndTapsSince(input)
+}
+
+/**
+ * ADEV-1716: the card that somebody who does not own the board answered "1 — Land it", when no owner
+ * has and nothing else was said since the handoff at `since`; otherwise null. That tap approves
+ * nothing, but it asks for the work to land, not to be redone, so the handoff stands and the
+ * question is still the owner's. Ask with the owner as the task's assignee: they are who it goes to.
+ */
+export function mergeCardOnlyOthersApproved(input: SinceHandoff): { prNumber: number; headSha: string } | null {
+  const { task, comments } = input
+  const found = newestMergeCard(comments)
+  const card = found && newestMergeCardForHead({ ...found, task, comments })
+  if (!card || ownerTappedAfter(task, comments, card)) return null
+  const tapped = comments.some(comment => commentTime(comment) > commentTime(card) && isPersonTap(comment))
+  return tapped && onlyCardsAndTapsSince(input) ? found : null
+}
+
+interface SinceHandoff {
   task: CloudHandoffTask
   comments: CloudHandoffComment[]
   since: string | Date
-}): boolean {
-  const { task, comments } = input
-  const since = new Date(input.since).getTime()
-  const newestCard = comments
+}
+
+/** What the newest card asks about, whichever PR it names and whoever wrote it. */
+function newestMergeCard(comments: CloudHandoffComment[]): { prNumber: number; headSha: string } | null {
+  const newest = comments
     .map(comment => ({ comment, match: REQUEST_LINE.exec(comment.content ?? '') }))
     .filter(({ match }) => match)
     .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]
-  if (!newestCard?.match) return false
-  const [, prNumber, headSha] = newestCard.match
-  if (!personApprovedMerge({ prNumber: Number(prNumber), headSha, task, comments })) return false
-  return comments
-    .filter(comment => comment.authorId && commentTime(comment) > since)
-    .every(comment => isOwnerTap(task, comment) ||
-      (REQUEST_LINE.test(comment.content ?? '') && cardAuthorCounts(task, comment)))
+  return newest?.match ? { prNumber: Number(newest.match[1]), headSha: newest.match[2] } : null
 }
+
+const onlyCardsAndTapsSince = ({ task, comments, since }: SinceHandoff) =>
+  comments
+    .filter(comment => comment.authorId && commentTime(comment) > new Date(since).getTime())
+    .every(comment => isPersonTap(comment) ||
+      (REQUEST_LINE.test(comment.content ?? '') && cardAuthorCounts(task, comment)))
 
 /**
  * The newest MERGE-APPROVAL-REQUEST card for this PR whose author counts, when it names `headSha`.

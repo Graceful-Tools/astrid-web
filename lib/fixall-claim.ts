@@ -6,7 +6,14 @@ import { parseAgentResumeContext, type AgentResumeContext } from '@/lib/agent-ha
 import { handoffIn, handoffMarker, type Handoff } from '@/lib/handoff-markers'
 import { parseClaimOrigin } from '@/lib/agent-claim-origin'
 import { claimLeaseExpiry } from '@/lib/agent-task-claim'
-import { onlyMergeApprovalSince, type CloudHandoffComment, type CloudHandoffTask } from '@/lib/merge-approval'
+import {
+  mergeApprovalRequestComment,
+  mergeCardHandover,
+  mergeCardOnlyOthersApproved,
+  onlyMergeApprovalSince,
+  type CloudHandoffComment,
+  type CloudHandoffTask,
+} from '@/lib/merge-approval'
 
 /**
  * The Copilot cloud identity — the DEFAULT claimant, not the only one.
@@ -314,6 +321,49 @@ export function pendingHandoff(
   return marked && onlyMergeApprovalSince({ task, comments, since: marked.createdAt ?? new Date(0) })
     ? handoffIn(marked)
     : null
+}
+
+/** Finished work whose merge card only somebody other than the board's owner has approved. */
+export interface HandoffForOwner {
+  handoff: Handoff
+  card: { prNumber: number; headSha: string }
+  ownerId: string
+}
+
+/**
+ * ADEV-1716: the handoff a claim must leave alone because a member who does not own the board
+ * tapped "1 — Land it" on its card, and the owner who still has to answer; otherwise null.
+ */
+export function handoffAwaitingOwner(
+  comments: CloudHandoffComment[],
+  lists: CloudHandoffTask['lists'],
+): HandoffForOwner | null {
+  const ownerId = mergeCardHandover({ lists })?.assigneeId
+  const marked = [...comments]
+    .sort((a, b) => new Date(b.createdAt ?? 0).getTime() - new Date(a.createdAt ?? 0).getTime())
+    .find(comment => handoffIn(comment))
+  const handoff = marked && handoffIn(marked)
+  if (!ownerId || !handoff) return null
+  const card = mergeCardOnlyOthersApproved({
+    task: { assignee: { id: ownerId }, lists }, comments, since: marked.createdAt ?? new Date(0),
+  })
+  return card && { handoff, card, ownerId }
+}
+
+/**
+ * The note that gives such a task back to the owner. It asks again, because anybody's answer makes
+ * a card inert in the apps (lib/decision-thread.ts), and repeats the marker so it stays the newest.
+ */
+export function ownerMustApproveComment({ handoff, card }: HandoffForOwner): string {
+  return [
+    mergeApprovalRequestComment({
+      ...card,
+      why: 'The "Land it" above didn\'t count, because only the board\'s owner can approve this merge. ' +
+        'The finished work stands and nothing needs redoing. The task is back with the owner, and this card replaces the one above.',
+    }),
+    '',
+    handoffMarker(handoff),
+  ].join('\n')
 }
 
 /**
