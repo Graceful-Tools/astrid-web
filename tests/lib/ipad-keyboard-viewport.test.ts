@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { applyIPadKeyboardViewport, keyboardInsetFor, trackIPadKeyboardInset } from '@/lib/ipad-keyboard-viewport'
+import { applyIPadKeyboardViewport, heightAboveKeyboard, keyboardInsetFor, trackIPadKeyboardInset } from '@/lib/ipad-keyboard-viewport'
 
 const IPAD_UA = 'Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
 const IPHONE_UA = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
@@ -61,6 +61,48 @@ describe('ADEV-1177 iPad keyboard inset shrinks the shell instead of scrolling t
   it('does nothing on an iPhone', () => {
     vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPHONE_UA)
     expect(trackIPadKeyboardInset()).toBeNull()
+  })
+})
+
+describe('ADEV-1670 iPad portrait: innerHeight loses the keyboard while the events fire', () => {
+  const inset = () => document.documentElement.style.getPropertyValue('--keyboard-inset')
+  const setInnerHeight = (value: number) => Object.defineProperty(window, 'innerHeight', { value, configurable: true })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    Reflect.deleteProperty(document.documentElement, 'clientHeight')
+  })
+
+  // The values ADEV-1671 recorded on an iPad Air simulator (iPadOS 27.2).
+  it('still publishes the keyboard height, and keeps it once innerHeight returns', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue(IPAD_UA)
+    vi.spyOn(window, 'scrollTo').mockImplementation(() => {})
+    const vv = Object.assign(new EventTarget(), { height: 1128, offsetTop: 0 })
+    Object.defineProperty(window, 'visualViewport', { value: vv, configurable: true })
+    Object.defineProperty(document.documentElement, 'clientHeight', { value: 1128, configurable: true })
+    setInnerHeight(1128)
+    const stop = trackIPadKeyboardInset()!
+    expect(inset()).toBe('0px')
+
+    // iOS pans the page for the field, then the page is put back; innerHeight reads 811 for both.
+    setInnerHeight(811)
+    Object.assign(vv, { height: 811, offsetTop: 317 })
+    vv.dispatchEvent(new Event('resize'))
+    vv.offsetTop = 0
+    vv.dispatchEvent(new Event('scroll'))
+    expect(inset()).toBe('317px')
+    expect(heightAboveKeyboard()).toBe(811)
+
+    // innerHeight returns to full with no event to re-measure on.
+    setInnerHeight(1128)
+    expect(inset()).toBe('317px')
+    expect(heightAboveKeyboard()).toBe(811)
+
+    vv.height = 1128
+    vv.dispatchEvent(new Event('resize'))
+    expect(inset()).toBe('0px')
+    expect(heightAboveKeyboard()).toBe(1128)
+    stop()
   })
 })
 

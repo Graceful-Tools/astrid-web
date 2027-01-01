@@ -27,11 +27,22 @@ export function keyboardInsetFor(layoutHeight: number, vv: { height: number; off
 }
 
 /**
- * The keyboard's height right now, for a caller that measures in JavaScript; the stylesheet reads
- * `--keyboard-inset`. 0 off iPad, where the page itself is resized or pinch zoom shrinks the viewport.
+ * The layout viewport's height. Not `innerHeight`: on an iPad in portrait that loses the keyboard's
+ * height while the visualViewport events fire and gets it back with no event, so the inset came out
+ * 0 and stayed there (ADEV-1670). jsdom has no layout and reports 0, hence the fallback.
  */
-export function currentKeyboardInset(win: Window = window): number {
-  return win.visualViewport && isIPadDevice() ? keyboardInsetFor(win.innerHeight, win.visualViewport) : 0
+function layoutViewportHeight(win: Window): number {
+  return win.document.documentElement.clientHeight || win.innerHeight
+}
+
+/**
+ * Where the visible part of the window ends, for a caller that measures in JavaScript; the stylesheet
+ * reads `--keyboard-inset`. The smaller of the two, because `innerHeight` may or may not have lost the
+ * keyboard's height already. Off iPad the page itself is resized, or pinch zoom shrinks the viewport.
+ */
+export function heightAboveKeyboard(win: Window = window): number {
+  const vv = win.visualViewport
+  return vv && isIPadDevice() ? Math.min(win.innerHeight, Math.round(vv.height + vv.offsetTop)) : win.innerHeight
 }
 
 /**
@@ -56,7 +67,7 @@ export function trackIPadKeyboardInset(win: Window = window): (() => void) | nul
   if (!isIPadDevice() || !vv) return null
   const root = win.document.documentElement
   const update = () => {
-    const inset = keyboardInsetFor(win.innerHeight, vv)
+    const inset = keyboardInsetFor(layoutViewportHeight(win), vv)
     root.style.setProperty('--keyboard-inset', `${inset}px`)
     if (win.scrollY !== 0 || win.scrollX !== 0) win.scrollTo(0, 0)
     revealFocusedPanelField(win.document)
