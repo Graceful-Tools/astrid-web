@@ -7,7 +7,6 @@ import { requireTaskAccess, requireTaskReadAccess } from '@/lib/api-auth-middlew
 import { installSearchQueryCore } from '@/lib/core-rules/search-query-core'
 import { HANDOFF_REQUEST_EVENT, loadRequestedFrom } from '@/lib/handoff-origin'
 import { listVisibilityWhere } from '@/lib/list-permissions'
-import { hashMCPToken } from '@/lib/mcp-token'
 import { loadListAgentRoster } from '@/services/agent-presence.service'
 import { findReadableIds } from '@/services/sync-existence.service'
 import { buildListCreate, buildTaskCreate, buildUserCreate } from '@/tests/fixtures/prisma'
@@ -142,14 +141,6 @@ async function polled(role: Role) {
   }
 }
 
-async function mcpSynced(role: Role) {
-  const accessToken = `${prefix}-${role}-${Math.random()}`
-  await prisma.mCPToken.create({ data: { token: hashMCPToken(accessToken), userId: id[role], permissions: ['read'] } })
-  const { POST } = await import('@/app/api/mcp/sync/route')
-  const { body } = await call(role, POST, '/api/mcp/sync', { method: 'POST', body: { accessToken } })
-  return { tasks: names(body.tasks.created), lists: body.lists.created.map((list: { id: string }) => list.id) as string[] }
-}
-
 const REFUSED = /access denied/i
 const since = `&updatedSince=${encodeURIComponent(new Date(0).toISOString())}`
 
@@ -175,10 +166,6 @@ describe.each(['guest', 'viewer'] as const)('ADEV-1587: a %s of list A and a tas
     const heard = await polled(role)
     expect(heard.tasks).toEqual(['A'])
     expect(heard.text).not.toContain('secret remark')
-  })
-
-  it('is not sent it by MCP sync', async () => {
-    expect((await mcpSynced(role)).tasks).toEqual(['A'])
   })
 
   it('may not change or delete it', async () => {
@@ -236,7 +223,6 @@ describe('ADEV-1587: what keeps working', () => {
       select: { id: true },
     })
     expect(new Set(visible.map(list => list.id))).toEqual(new Set([listA, statusList]))
-    expect((await mcpSynced(role)).lists).toEqual(expect.arrayContaining([listA, statusList]))
     await expect(requireTaskReadAccess(id[role], taskA)).resolves.toBeUndefined()
     await expect(getTaskDetails('', taskA, id[role])).resolves.toBeTruthy()
   })
@@ -255,7 +241,6 @@ describe('ADEV-1587: what keeps working', () => {
       await listed(role, ''),
       await listed(role, `&listId=${statusList}`),
       await found(role),
-      (await mcpSynced(role)).tasks,
     ]
     for (const answer of answers) expect(answer).toEqual(expect.arrayContaining(['A', 'B']))
     expect((await loadRequestedFrom([handedOff], id[role])).get(handedOff)).toMatchObject({ taskId: taskB })

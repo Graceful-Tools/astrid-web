@@ -1,14 +1,12 @@
 /**
- * Route tests for the last three routes the ADEV-293 allowlist held (ADEV-302):
- * /api/coding-workflow/status/[taskId], /api/v1/contacts/recommended and
- * /api/mcp/sync.
+ * Route tests for the last routes the ADEV-293 allowlist held (ADEV-302):
+ * /api/coding-workflow/status/[taskId] and /api/v1/contacts/recommended.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { mockPrisma } from '../setup'
 import { resetRouteHarness, signIn, callRoute, ensurePrismaModels } from '../utils/route-harness'
 import { requireScopes, ForbiddenError } from '@/lib/api-auth-middleware'
-import { listVisibilityWhere } from '@/lib/list-permissions'
 
 vi.mock('@/lib/api-auth-middleware', async () => (await import('../utils/route-harness')).authMiddlewareMock())
 
@@ -17,7 +15,6 @@ vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: session.getUnifiedSes
 
 import { GET as workflowStatus } from '@/app/api/coding-workflow/status/[taskId]/route'
 import { GET as recommended } from '@/app/api/v1/contacts/recommended/route'
-import { POST as mcpSync } from '@/app/api/mcp/sync/route'
 
 beforeEach(() => {
   resetRouteHarness()
@@ -124,43 +121,5 @@ describe('GET /api/v1/contacts/recommended (ADEV-302)', () => {
     expect(body.recommended.map((r: { id: string }) => r.id)).toEqual(['ub', 'ua'])
     expect(body.stats).toEqual({ mutual: 1, nonMutual: 1, total: 2 })
     expect(abc.mock.calls[1][0].where.email).toBe('me@example.com')
-  })
-})
-
-describe('POST /api/mcp/sync (ADEV-302)', () => {
-  const post = (body: unknown) => callRoute(mcpSync as never, { path: '/api/mcp/sync', method: 'POST', body })
-
-  it('400 without an access token', async () => {
-    expect((await post({})).status).toBe(400)
-  })
-
-  it('401 for an unknown or expired token', async () => {
-    mockPrisma.mCPToken.findFirst.mockResolvedValue(null)
-    expect((await post({ accessToken: 'nope' })).status).toBe(401)
-    const where = mockPrisma.mCPToken.findFirst.mock.calls[0][0].where
-    expect(where.isActive).toBe(true)
-    expect(where.OR).toHaveLength(2)
-  })
-
-  it('returns created and updated rows since the checkpoint, scoped to visible lists', async () => {
-    mockPrisma.mCPToken.findFirst.mockResolvedValue({ user: { id: 'user-1' } } as never)
-    mockPrisma.taskList.findMany
-      .mockResolvedValueOnce([{ id: 'l1' }] as never)
-      .mockResolvedValueOnce([{ id: 'l1' }] as never)
-      .mockResolvedValueOnce([] as never)
-    mockPrisma.task.findMany.mockResolvedValueOnce([{ id: 't1' }] as never).mockResolvedValueOnce([] as never)
-    const { status, body } = await post({ accessToken: 'tok', lastSyncTimestamp: '2026-01-01T00:00:00.000Z' })
-    expect(status).toBe(200)
-    expect(body.tasks.created).toEqual([{ id: 't1' }])
-    expect(body.lists.created).toEqual([{ id: 'l1' }])
-    expect(body.stats).toMatchObject({ listsCreated: 1, tasksCreated: 1, tasksUpdated: 0 })
-    const taskWhere = mockPrisma.task.findMany.mock.calls[0][0].where
-    // Not the lists above by id: some of those are seen without their tasks (ADEV-1587).
-    expect(taskWhere.lists.some).toEqual(listVisibilityWhere('user-1', { includePublic: false, reachesTasks: true }))
-  })
-
-  it('500 when a query throws', async () => {
-    mockPrisma.mCPToken.findFirst.mockRejectedValue(new Error('db down'))
-    expect((await post({ accessToken: 'tok' })).status).toBe(500)
   })
 })

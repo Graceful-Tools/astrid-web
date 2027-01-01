@@ -85,7 +85,6 @@ export const LEGACY_API_ROUTE_PATTERNS: readonly string[] = [
   '/api/lists/upload-image',
   '/api/mcp/context',
   '/api/mcp/operations',
-  '/api/mcp/sync',
   '/api/mcp/user-tokens',
   '/api/push/subscribe',
   '/api/reminders/status',
