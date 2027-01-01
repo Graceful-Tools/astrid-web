@@ -3,7 +3,8 @@ import { useMyTasksPreferences } from './useMyTasksPreferences'
 import type { Task, TaskList } from '@/types/task'
 import { usePolicyEstimates } from '@/hooks/use-policy-estimates'
 import { hasListAccess } from '@/lib/list-member-utils'
-import { applyDateFilter, coreDueDateWindow, type DueDateWindow } from '@/lib/date-filter-utils'
+import { applyDateFilter, type DueDateWindow } from '@/lib/date-filter-utils'
+import { savedAssigneeFilter, savedDueDateFilter, savedPriorityFilter } from '@/lib/saved-list-filters'
 import { sortTasksForList } from '@/lib/task-sort'
 import { matchesStatusFilter, parseHiddenStatuses } from '@/lib/status-filter'
 import { browserCoreRules, browserRowsCore } from '@/lib/core-rules/browser'
@@ -34,26 +35,6 @@ interface UseFilterStateProps {
   /** Resolves a saved `current_user` assignee filter. */
   currentUserId?: string | null
 }
-
-/** A list's saved priority ("all" | "0".."3") as the live filter (task ADEV-91). */
-export const savedPriorityFilter = (value?: string | null): number[] => {
-  // "all" and other words are NaN; the empty string would read as 0.
-  const n = Number(value)
-  return value && n >= 0 && n <= 3 && n % 1 === 0 ? [n] : []
-}
-
-/**
- * A list's saved assignee as the live filter (task ADEV-91). `not_current_user` stays that word,
- * which matchesAssigneeFilter reads (ADEV-1714). A `current_user` with nobody signed in is unfiltered.
- */
-export const savedAssigneeFilter = (value?: string | null, currentUserId?: string | null): string[] => {
-  if (!value || value === "all") return []
-  if (value === "current_user") return currentUserId ? [currentUserId] : []
-  return [value]
-}
-
-export const savedDueDateFilter = (value?: string | null): DueDateWindow =>
-  coreDueDateWindow(value || "all") as DueDateWindow
 
 const getValidSortBy = (value?: string | null): FilterState['sortBy'] => {
   switch (value) {

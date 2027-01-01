@@ -33,6 +33,7 @@ import { DEFAULT_LIST_SHOW_SUBTASKS } from '@/lib/list-subtask-visibility'
 import { serializeListAgentFields } from '@/lib/resolve-default-agent'
 import { listBackendFields, loadListBackendInfo, type ListBackendInfo } from '@/lib/backends/list-wire'
 import { hydrateBoardStates, type ListBoardState } from '@/lib/lists/board-states'
+import type { ListDefaultViewValues } from '@/lib/list-default-view'
 import { overlayListViewPreferences, type ListViewPreferences } from '@/lib/list-view-preferences'
 
 const log = createLogger('lists.v1-list-shape')
@@ -62,6 +63,8 @@ export type V1ListRow = Prisma.TaskListGetPayload<{ include: typeof V1_LIST_READ
   filterHiddenStatuses?: string | null
   /** Set by the view-preference overlay: true when the viewer has no row of their own (ADEV-697). */
   followsDefaultView?: boolean
+  /** Set by the same overlay: the list's default view, null when it has none (ADEV-1711). */
+  listDefaultView?: ListDefaultViewValues | null
   /** Set by hydrateBoardStates, only on a list that is in a project (ADEV-1334, ADEV-1624). */
   boardStates?: ListBoardState[]
 }
@@ -121,6 +124,7 @@ export function shapeV1List(
     // Whether the viewer sees the list's default view (no row of their own). A row that was not
     // overlaid says false, which is how a client reads "the server did not say" (ADEV-697).
     followsDefaultView: list.followsDefaultView ?? false,
+    listDefaultView: list.listDefaultView ?? null,
     defaultPriority: list.defaultPriority,
     defaultRepeating: list.defaultRepeating,
     ownerId: list.ownerId,

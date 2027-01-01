@@ -3,7 +3,7 @@ import path from 'node:path'
 import { test as base, expect, type APIRequestContext } from '@playwright/test'
 import { gotoWithRetry } from './utils/test-helpers'
 import { funnel } from './utils/surface-fixtures'
-import { freshList, row, seedTask } from './utils/v1-seed'
+import { clearTasks, freshList, row, seedTask } from './utils/v1-seed'
 
 const PREFERENCES = '/api/v1/users/me/my-tasks-preferences'
 const NO_FILTER = {
@@ -23,7 +23,10 @@ const save = async (request: APIRequestContext, data: Record<string, unknown>) =
 }
 
 test.beforeEach(({ request }) => save(request, NO_FILTER))
-test.afterEach(({ request }) => save(request, NO_FILTER))
+test.afterEach(async ({ request }) => {
+  await save(request, NO_FILTER)
+  await clearTasks(request, 'Home')
+})
 
 test("My Tasks offers a list's filters, narrows by one, and is still narrowed after a reload", async ({ page, request }, testInfo) => {
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), animations: 'disabled' })

@@ -52,7 +52,7 @@ test.describe('a project\'s Sort & Filters', () => {
     await expect(card(s.taskTitle)).toHaveCount(0)
     await expect(card(urgent.title)).toHaveCount(1)
     await page.reload()
-    await expect(page.getByTestId('list-sort-filters-on')).toBeVisible()
+    await expect(page.getByTestId('filtered-line')).toBeVisible()
     await expect(card(urgent.title)).toHaveCount(1)
     await expect(card(s.taskTitle)).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('project-filtered.png') })
@@ -79,7 +79,7 @@ test.describe('a project\'s Sort & Filters', () => {
 
     await expect(card(waiting.title)).toHaveCount(0)
     await page.reload()
-    await expect(page.getByTestId('list-sort-filters-on')).toBeVisible()
+    await expect(page.getByTestId('filtered-line')).toBeVisible()
     await expect(card(s.taskTitle)).toHaveCount(1)
     await expect(card(waiting.title)).toHaveCount(0)
     await page.screenshot({ path: testInfo.outputPath('project-board-state-hidden.png') })

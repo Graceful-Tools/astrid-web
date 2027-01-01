@@ -435,7 +435,7 @@ export function TaskManagerHeader({
                 this second one would be a duplicate there. */}
             {projectName && projectActions && activeView === 'list' && (
               <>
-                <ListSortFiltersButton filtersOn={projectActions.filtersOn} onOpen={projectActions.openSortFilters} />
+                <ListSortFiltersButton onOpen={projectActions.openSortFilters} />
                 {projectActions.openSettings && (
                   <ListSettingsButton label={t('projectMode.boardSettings')} onOpen={projectActions.openSettings} />
                 )}

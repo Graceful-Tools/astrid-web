@@ -10,8 +10,10 @@ export interface ListFilterState {
     assignee: any
     dueDate: any
     completed: any
+    hiddenStatuses?: string[]
     sortBy: any
   }
+  setHiddenStatuses?: (value: string[]) => void
   setPriority: (value: any) => void
   setAssignee: (value: any) => void
   setDueDate: (value: any) => void

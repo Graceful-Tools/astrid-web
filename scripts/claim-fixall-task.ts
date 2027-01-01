@@ -1,5 +1,7 @@
 #!/usr/bin/env tsx
 
+import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
+import { branchToUse } from './lib/cloud-handoff'
 import { loadScriptEnv } from './lib/load-env'
 import { parseClaimArgs } from './lib/fixall-claim-args'
 import { recordClaim, requestFixallClaim } from './lib/fixall-claim-request'
@@ -55,6 +57,10 @@ async function main() {
 
   console.log(`CLAIMED ${taskId}`)
   recordClaim(taskId, action)
+  if (action === 'pause') return
+  // Only a hint: the claim stands whether or not the task can be read back.
+  const identifier = await client.getTask(taskId).then(task => task.identifier, () => null)
+  if (identifier) console.log(branchToUse(agent ?? AGENT_MAILBOXES.copilot, identifier))
 }
 
 main().catch(error => {
