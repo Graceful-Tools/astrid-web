@@ -2363,7 +2363,11 @@
     "adminTab": "Administração",
     "filtersTab": "Filtros",
     "agentsTab": "Projeto e agentes",
-    "agentsSharedGoals": "Estas metas são compartilhadas com as outras {count} listas deste projeto."
+    "agentsSharedGoals": "Estas metas são compartilhadas com as outras {count} listas deste projeto.",
+    "projectAiAgent": {
+      "everyList": "Uma escolha feita aqui é salva em todas as listas que estão agora neste projeto. Cada lista ainda pode ser alterada nas próprias configurações.",
+      "differs": "Diferente em cada lista"
+    }
   },
   "reminderSettings": {
     "title": "Configurações de lembretes",

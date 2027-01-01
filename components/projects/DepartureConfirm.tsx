@@ -81,6 +81,9 @@ export function DepartureConfirm({ project, person, userId, words, onCancel, onD
               {line("remove.not_removed", data.notRemovable)}
             </>
           )}
+          {data.agents.length > 0 && (
+            <span className="block">{words.word("remove.agents_leave", { agents: data.agents.join(", ") })}</span>
+          )}
         </span>
       )}
       confirmLabel={title}

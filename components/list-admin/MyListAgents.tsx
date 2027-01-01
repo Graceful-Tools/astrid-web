@@ -1,9 +1,10 @@
 "use client"
 
 /**
- * The viewer's own agents, in a list's settings (ADEV-1381): add one to the list, take it off, and
- * choose who may give it work there. For anyone who can edit the list's tasks, not only its admins;
- * the server asks core again (`mayAddAgent`). Draws nothing for a person with no agent of their own.
+ * The viewer's own agents, in a list's settings (ADEV-1381) and a project's (ADEV-1684): add one,
+ * take it out, and choose who may give it work there. For anyone who can edit the tasks, not only
+ * the admins; the server asks core again (`mayAddAgent`). One that is on a list through its project
+ * says so, and is changed in the project. Draws nothing for a person with no agent of their own.
  */
 import { useCallback, useEffect, useId, useState } from "react"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
@@ -15,13 +16,21 @@ import { apiCall, apiDelete, apiGet, apiPost } from "@/lib/api"
 import { WORK_FROM, isWorkFrom, type WorkFrom } from "@/lib/custom-agents/agent-kinds"
 import { useTranslations } from "@/lib/i18n/client"
 import { getInitials } from "@/lib/initials"
+import { useCoreWords } from "@/hooks/use-core-words"
+import { subjectPath, type SettingsSubject } from "@/lib/settings-subject"
+
+interface Seat {
+  id: string
+  workFrom: WorkFrom
+}
 
 interface MyAgent {
   id: string
   email: string
   name: string | null
   image: string | null
-  lists: Array<{ id: string; workFrom: WorkFrom }>
+  lists: Seat[]
+  projects?: Seat[]
 }
 
 const WORK_FROM_KEY: Record<WorkFrom, string> = {
@@ -30,13 +39,18 @@ const WORK_FROM_KEY: Record<WorkFrom, string> = {
 }
 
 interface MyListAgentsProps {
-  listId: string
-  /** An agent joined or left the list. */
+  subject: SettingsSubject
+  /** Agents on this list because they are in its project. */
+  throughProject?: ReadonlySet<string>
+  /** An agent joined or left. */
   onMembersChanged: () => void
 }
 
-export function MyListAgents({ listId, onMembersChanged }: MyListAgentsProps) {
+export function MyListAgents({ subject, throughProject, onMembersChanged }: MyListAgentsProps) {
   const { t } = useTranslations()
+  const inProject = subject.for === 'project'
+  const members = `${subjectPath(subject)}/members`
+  const coreWord = useCoreWords(inProject || (throughProject?.size ?? 0) > 0)
   const [agents, setAgents] = useState<MyAgent[]>([])
   const [busy, setBusy] = useState<string | null>(null)
 
@@ -68,7 +82,10 @@ export function MyListAgents({ listId, onMembersChanged }: MyListAgentsProps) {
     <section className="border-t theme-border pt-4 space-y-3" data-testid="my-list-agents">
       <h3 className="text-sm font-medium theme-text-primary">{t('settingsPages.aiAgents.yourAgents.title')}</h3>
       {agents.map(agent => {
-        const seat = agent.lists.find(list => list.id === listId)
+        const fromProject = throughProject?.has(agent.id) === true
+        const seat = fromProject
+          ? undefined
+          : (inProject ? agent.projects ?? [] : agent.lists).find(({ id }) => id === subject.id)
         const label = agent.name || agent.email
         return (
           <div key={agent.id} className="space-y-3 rounded-lg border border-theme-surface p-3" data-my-agent={agent.id}>
@@ -78,15 +95,20 @@ export function MyListAgents({ listId, onMembersChanged }: MyListAgentsProps) {
                   <AvatarImage src={agent.image || undefined} alt="" />
                   <AvatarFallback>{getInitials(label)}</AvatarFallback>
                 </Avatar>
-                <span className="truncate text-sm font-medium theme-text-primary">{label}</span>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-medium theme-text-primary">{label}</div>
+                  {fromProject && (
+                    <div className="text-xs theme-text-muted">{coreWord('project_people.agent_here_through_project')}</div>
+                  )}
+                </div>
               </div>
-              {seat ? (
+              {fromProject ? null : seat ? (
                 <Button
                   variant="outline"
                   size="sm"
                   disabled={busy === agent.id}
                   className="shrink-0 text-danger hover:text-danger hover:bg-danger-subtle border-danger"
-                  onClick={() => change(agent, () => apiDelete(`/api/v1/lists/${listId}/members/${agent.id}`), true)}
+                  onClick={() => change(agent, () => apiDelete(`${members}/${agent.id}`), true)}
                 >
                   {t('lists.membershipPanel.removeAgent')}
                 </Button>
@@ -97,7 +119,7 @@ export function MyListAgents({ listId, onMembersChanged }: MyListAgentsProps) {
                   disabled={busy === agent.id}
                   className="shrink-0 text-brand hover:text-brand-hover hover:bg-brand-subtle border-brand"
                   onClick={() =>
-                    change(agent, () => apiPost(`/api/v1/lists/${listId}/members`, { email: agent.email, role: 'member' }), true)
+                    change(agent, () => apiPost(members, { email: agent.email, role: 'member' }), true)
                   }
                 >
                   {t('lists.membershipPanel.addAgent')}
@@ -107,6 +129,7 @@ export function MyListAgents({ listId, onMembersChanged }: MyListAgentsProps) {
             {seat && (
               <WorkFromChoice
                 value={seat.workFrom}
+                everyone={(inProject && coreWord('agents.personal.work_from.everyone_in_project')) || t(WORK_FROM_KEY.everyoneOnList)}
                 disabled={busy === agent.id}
                 onChange={workFrom =>
                   change(
@@ -115,7 +138,7 @@ export function MyListAgents({ listId, onMembersChanged }: MyListAgentsProps) {
                       apiCall(`/api/v1/custom-agents/agents/${agent.id}`, {
                         method: 'PATCH',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ workFrom: { [listId]: workFrom } }),
+                        body: JSON.stringify({ [inProject ? 'projectWorkFrom' : 'workFrom']: { [subject.id]: workFrom } }),
                       }),
                     false,
                   )
@@ -129,7 +152,13 @@ export function MyListAgents({ listId, onMembersChanged }: MyListAgentsProps) {
   )
 }
 
-function WorkFromChoice({ value, disabled, onChange }: { value: WorkFrom; disabled: boolean; onChange: (value: WorkFrom) => void }) {
+function WorkFromChoice({ value, everyone, disabled, onChange }: {
+  value: WorkFrom
+  /** "Everyone on this list", or on the project's lists. */
+  everyone: string
+  disabled: boolean
+  onChange: (value: WorkFrom) => void
+}) {
   const { t } = useTranslations()
   const id = useId()
   return (
@@ -141,7 +170,7 @@ function WorkFromChoice({ value, disabled, onChange }: { value: WorkFrom; disabl
         </SelectTrigger>
         <SelectContent className="z-above-modal">
           {WORK_FROM.map(choice => (
-            <SelectItem key={choice} value={choice}>{t(WORK_FROM_KEY[choice])}</SelectItem>
+            <SelectItem key={choice} value={choice}>{choice === 'everyoneOnList' ? everyone : t(WORK_FROM_KEY[choice])}</SelectItem>
           ))}
         </SelectContent>
       </Select>

@@ -940,6 +940,18 @@ significance, verdict and recommendation are its service's, stored as given (cli
   inconclusive result at `decideBy`, or a source silent past `decideBy` hands the task back to the policy's
   escalation target with a Decision (iterate, roll back, ship anyway). Nothing rolls back automatically.
 
+### GET `/api/v1/lists/{id}/agents` and `/api/v1/projects/{id}/agents`
+Which agents are alive (AWTD-1697, ADEV-1684): `{ roster: { expectedIntervalSeconds, agents, readyWait } }`.
+Each of `agents` is `{ agent: { id, name, email, image }, lastQueueCheckAt, lastHeartbeatAt, lastSeenAt,
+state, heldTask }`, with `state` `active` or `quiet` and `heldTask` `{ id, identifier, title }` or null.
+`readyWait` is `{ count, oldestSince, reason }` when Ready work has waited past the pickup time, else null.
+
+- **List.** Scope `lists:read`; for anyone who may see the list's tasks, otherwise 404.
+- **Project.** Scopes `projects:read` and `lists:read`; for the project's people, otherwise 404. It covers
+  the project's lists whose tasks the caller may see, each agent once, last seen on any of them.
+
+Server: `services/agent-presence.service.ts`.
+
 ### Project people: `/api/v1/projects/{id}/members`, `/leave`, `/invitations` (ADEV-1581)
 Who is in a project, and so on every list in it. Needs Project Mode and the `project_members` flag
 (`GET /api/v1/features`), which is **off** for everyone; without either, 403 `not_granted`. Turning the

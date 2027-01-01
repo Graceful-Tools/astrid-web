@@ -28,18 +28,3 @@ export function useUserLists(enabled: boolean) {
 
   return { lists, reload }
 }
-
-/**
- * One stand-in list for a project: the first list's own fields, with the owners and members of
- * every list in the project, so a policy can name any of them. Null while loading or when the
- * project has no list yet.
- */
-export function projectPolicyList(lists: TaskList[] | null, projectId: string): TaskList | null {
-  const inProject = (lists ?? []).filter(list => list.projectId === projectId)
-  if (inProject.length === 0) return null
-  const everyone = inProject.flatMap(list => [
-    ...(list.owner ? [{ userId: list.owner.id, role: "member", user: list.owner }] : []),
-    ...(list.listMembers ?? []),
-  ])
-  return { ...inProject[0], listMembers: everyone as never }
-}

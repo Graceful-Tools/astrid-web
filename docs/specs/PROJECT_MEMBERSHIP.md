@@ -256,6 +256,11 @@ places, drawn by the same code: **List settings → Members** and **Project sett
   group with no heading. Adding there is always to the whole project, so it says what that gives and
   does not ask where. Roles, *Remove from the project* and *Leave project* are as in a list. Members is
   the first tab and opens first; name, colour, lists and delete are under **Admin**.
+- **The Members tab is one component** for a list and a project (`components/list-membership.tsx`,
+  ADEV-1684): the people, the shared agents, then the reader's own agents with who may give them work.
+  Astrid-core's `settingsParts` says which of these somebody is shown. Only a list adds privacy.
+- **Project settings → Project & Agents** is a list's tab too; see
+  [PROJECT_SETTINGS.md](./PROJECT_SETTINGS.md) → *The group dialog*.
 - **The project's gear** opens project settings when the project has more than one list, even if the
   board shows only one of them. A project of one list still opens that list's settings.
 

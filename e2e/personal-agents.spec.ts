@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test'
-import type { APIRequestContext, Page } from '@playwright/test'
+import type { Page } from '@playwright/test'
+import { OWNERS_CLAUDE, openPicker, ownClaude } from './utils/personal-agents'
 import { gotoWithRetry } from './utils/test-helpers'
-import { OUTSIDER_EMAIL, addMember, detail, freshList, postJson, readTask, row, seat, seedTask } from './utils/v1-seed'
+import { OUTSIDER_EMAIL, addMember, detail, freshList, readTask, seat, seedTask } from './utils/v1-seed'
 
 /**
  * Two people, one list, each with their own Claude (ADEV-1381).
@@ -11,17 +12,6 @@ import { OUTSIDER_EMAIL, addMember, detail, freshList, postJson, readTask, row, 
  */
 test.describe.configure({ mode: 'serial' })
 
-type Agent = { id: string; email: string; kind: string }
-
-/** This seat's own Claude. Registering is limited per hour, so one from an earlier test is reused. */
-async function ownClaude(request: APIRequestContext): Promise<Agent> {
-  const response = await request.get('/api/v1/custom-agents/agents')
-  expect(response.ok(), await response.text()).toBeTruthy()
-  const existing = ((await response.json()) as { agents: Agent[] }).agents.find(agent => agent.kind === 'claude')
-  if (existing) return existing
-  return (await postJson<{ agent: Agent }>(request, '/api/v1/custom-agents/register', { kind: 'claude' })).agent
-}
-
 /** Opens the list's settings on Members and returns the section with the viewer's own agents. */
 async function openMyAgents(page: Page, listId: string) {
   await gotoWithRetry(page, `/lists/${listId}`)
@@ -30,17 +20,7 @@ async function openMyAgents(page: Page, listId: string) {
   return page.getByTestId('my-list-agents')
 }
 
-/** Opens the task and its who picker. */
-async function openPicker(page: Page, listId: string, title: string) {
-  await gotoWithRetry(page, `/lists/${listId}`)
-  await row(page, title).getByText(title).click()
-  const field = detail(page).getByTestId('task-detail-assignee')
-  await field.getByText('Unassigned', { exact: true }).click()
-  await expect(field.getByRole('textbox')).toBeVisible()
-  return field
-}
-
-const OWNERS = "Playwright Owner's Claude"
+const OWNERS = OWNERS_CLAUDE
 const OUTSIDERS = "Playwright Outsider's Claude"
 
 for (const [layout, viewport] of [

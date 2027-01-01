@@ -2363,7 +2363,11 @@
     "adminTab": "管理",
     "filtersTab": "篩選",
     "agentsTab": "專案與代理",
-    "agentsSharedGoals": "這些目標與此專案中的其他 {count} 個清單共用。"
+    "agentsSharedGoals": "這些目標與此專案中的其他 {count} 個清單共用。",
+    "projectAiAgent": {
+      "everyList": "這裡的選擇會儲存到目前在此專案中的每個清單。每個清單仍可在各自的設定中變更。",
+      "differs": "各清單不同"
+    }
   },
   "reminderSettings": {
     "title": "提醒設定",

@@ -2363,7 +2363,11 @@
     "adminTab": "Verwaltung",
     "filtersTab": "Filter",
     "agentsTab": "Projekt & Agenten",
-    "agentsSharedGoals": "Diese Ziele teilen sich die {count} anderen Listen in diesem Projekt."
+    "agentsSharedGoals": "Diese Ziele teilen sich die {count} anderen Listen in diesem Projekt.",
+    "projectAiAgent": {
+      "everyList": "Eine Auswahl hier wird auf allen Listen gespeichert, die jetzt in diesem Projekt sind. Jede Liste lässt sich weiterhin in ihren eigenen Einstellungen ändern.",
+      "differs": "Auf jeder Liste anders"
+    }
   },
   "reminderSettings": {
     "title": "Erinnerungseinstellungen",

@@ -2363,7 +2363,11 @@
     "adminTab": "管理",
     "filtersTab": "筛选",
     "agentsTab": "项目与代理",
-    "agentsSharedGoals": "这些目标与此项目中的其他 {count} 个列表共享。"
+    "agentsSharedGoals": "这些目标与此项目中的其他 {count} 个列表共享。",
+    "projectAiAgent": {
+      "everyList": "此处的选择会保存到目前在此项目中的每个列表。每个列表仍可在各自的设置中更改。",
+      "differs": "各列表不同"
+    }
   },
   "reminderSettings": {
     "title": "提醒设置",

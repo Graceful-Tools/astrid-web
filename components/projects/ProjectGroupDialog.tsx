@@ -1,15 +1,16 @@
 "use client"
 
 /**
- * Project settings: who is in the project, its name and colour, which lists are in it, and delete.
- * A project is just a group of lists (ADEV-477), so goals, agents and statuses are edited in a list's
- * settings (ADEV-474). It is drawn in the list settings modal, with its tabs and its roster
- * (ADEV-1632); without the `project_members` flag there is no Members tab, and so no tabs. Opened by
- * the board's gear and by Settings → Projects. Save writes the name and colour; moving a list in or
- * out, and every change to people, writes at once. The body is the one thing that scrolls, with the
- * Admin tab's actions under it (ADEV-1677).
+ * Project settings: who is in the project, its name and colour, which lists are in it and delete, and
+ * its goals, board and agents. It is the list settings modal with that modal's own Members and
+ * Project & Agents tabs (ADEV-1632, ADEV-1684); which tabs, and in what order, is astrid-core's
+ * (`settingsLayout`). Without the `project_members` flag it has no tabs, and only what Admin holds.
+ * Opened by the board's gear and by Settings → Projects. Save writes the name and colour; everything
+ * else writes at once. The body is the one thing that scrolls, with the Admin tab's actions under it
+ * (ADEV-1677).
  */
 import React from "react"
+import dynamic from "next/dynamic"
 import { useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -18,16 +19,30 @@ import { SettingsModalShell } from "@/components/list-settings/SettingsModalShel
 import { SettingsTabs } from "@/components/list-settings/SettingsTabs"
 import { AccessChangeConfirm } from "@/components/projects/AccessChangeConfirm"
 import { ProjectListsSection } from "@/components/projects/ProjectListsSection"
-import { ProjectMembers } from "@/components/projects/ProjectMembers"
 import { useFeatureFlags } from "@/contexts/feature-flag-context"
 import { apiCall, apiPatch, refusalReason } from "@/lib/api"
 import { DEFAULT_LIST_COLOR, LIST_COLOR_PALETTE } from "@/lib/brand/colors"
 import { removeLoadedProject, renameLoadedProject } from "@/lib/client-projects"
-import { mayDeleteProject } from "@/lib/list-project-moves"
+import { mayAdministerProject, mayDeleteProject } from "@/lib/list-project-moves"
+import { SETTINGS_TAB_TITLE_KEYS, settingsLayout, type ListSettingsTabId } from "@/lib/list-settings-layout"
 import { PROJECT_MEMBERS_FEATURE_KEY } from "@/lib/project-members-shared"
+import { getProjectBoardColumns } from "@/lib/project-status"
 import { useTranslations } from "@/lib/i18n/client"
+import { useProjectCustomStates } from "@/hooks/useProjectCustomStates"
 import { useUserLists } from "@/hooks/use-user-lists"
+import { loadWhenOnline } from "@/lib/load-when-online"
 import type { TaskList } from "@/types/task"
+
+// List settings' own tabs, loaded when they are opened, so no route pays for them in its first load
+// (npm run check:bundle).
+const ListMembership = dynamic(
+  () => loadWhenOnline(() => import("@/components/list-membership")).then(module => module.ListMembership),
+  { ssr: false },
+)
+const ListAgentsSettings = dynamic(
+  () => loadWhenOnline(() => import("@/components/list-settings/ListAgentsSettings")).then(module => module.ListAgentsSettings),
+  { ssr: false },
+)
 
 interface ProjectGroupDialogProps {
   projectId: string
@@ -38,14 +53,12 @@ interface ProjectGroupDialogProps {
   /** Makes each list's name open that list's settings. */
   onOpenList?: (list: TaskList) => void
   /** The owner may delete the group; the lists stay. Needs the project's owner. */
-  project?: { id: string; ownerId?: string | null; members?: Array<{ userId: string; role?: string | null }> | null }
+  project?: { id: string; key?: string | null; ownerId?: string | null; members?: Array<{ userId: string; role?: string | null }> | null }
   /** The reader left the project: read the lists again, some are gone. */
   onLeftProject?: () => void
   open: boolean
   onOpenChange: (open: boolean) => void
 }
-
-type ProjectSettingsTab = "members" | "admin"
 
 export function ProjectGroupDialog({
   projectId,
@@ -64,8 +77,15 @@ export function ProjectGroupDialog({
   const userId = (session?.user as { id?: string } | undefined)?.id ?? ""
   const { lists, reload: reloadLists } = useUserLists(open)
   const hasMembers = useFeatureFlags().isEnabled(PROJECT_MEMBERS_FEATURE_KEY)
-  // Members before Admin, and open on the first, as a list's settings are.
-  const [tab, setTab] = React.useState<ProjectSettingsTab>("members")
+  // Opens on the first tab, as a list's settings do. Both callers open it for those who run the project.
+  const canEditSettings = project ? mayAdministerProject(userId, project) : true
+  const tabs = settingsLayout({ settingsFor: "project", canEditSettings }).map(({ id }) => id)
+  const [tab, setTab] = React.useState<ListSettingsTabId>("members")
+  const columns = getProjectBoardColumns(useProjectCustomStates(open && hasMembers ? projectId : null))
+  const ownLists = React.useMemo(
+    () => lists && lists.filter(list => list.projectId === projectId && list.listType !== "status"),
+    [lists, projectId],
+  )
   const storedColor = projectColor ?? DEFAULT_LIST_COLOR
   const [name, setName] = React.useState(projectName)
   const [color, setColor] = React.useState(storedColor)
@@ -199,21 +219,34 @@ export function ProjectGroupDialog({
       >
         {hasMembers ? (
           <SettingsTabs
-            tabs={[{ id: "members", title: t("lists.members") }, { id: "admin", title: t("listSettings.adminTab") }]}
+            tabs={tabs.map(id => ({ id, title: t(SETTINGS_TAB_TITLE_KEYS[id]) }))}
             active={tab}
             onChange={setTab}
           >
             <TabsContent value="members" className="mt-0">
-              <ProjectMembers
+              <ListMembership
                 project={{ id: projectId, name: projectName }}
-                userId={userId}
+                currentUser={{ id: userId }}
                 onLeftProject={() => {
                   onOpenChange(false)
                   onLeftProject?.()
                 }}
               />
             </TabsContent>
-            <TabsContent value="admin" className="mt-0">{admin}</TabsContent>
+            {tabs.includes("admin") && <TabsContent value="admin" className="mt-0">{admin}</TabsContent>}
+            {tabs.includes("projectAgents") && (
+              <TabsContent value="projectAgents" className="mt-0">
+                {/* Mounted only while selected, as in list settings: its reads cost nothing until opened. */}
+                {tab === "projectAgents" && (
+                  <ListAgentsSettings
+                    project={{ id: projectId, key: project?.key }}
+                    lists={ownLists}
+                    canEditSettings={canEditSettings}
+                    statuses={columns}
+                  />
+                )}
+              </TabsContent>
+            )}
           </SettingsTabs>
         ) : (
           <div className="p-4">{admin}</div>

@@ -73,15 +73,21 @@ describe('ADEV-474 agent policy in list settings', () => {
     expect(within(section).queryByText('Orchestration policy')).toBeNull()
   })
 
-  it('ADEV-430: the project screen draws the agent controls without the trade-off, and the trade-off apart', async () => {
-    mockView()
-    const { unmount } = render(<OrchestrationPolicySection list={list} scopes={['project']} parts={['agents']} />)
+  it('ADEV-430, ADEV-1684: a project draws its own policy alone, the agent controls and the trade-off apart', async () => {
+    // What GET /projects/:id/orchestration-policy answers: no list, and one yes or no.
+    global.fetch = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => String(url).endsWith('/members')
+        ? { members: [], canManage: true }
+        : { projectId: 'p1', project, effective: resolvePolicy(project, null), canEdit: true },
+    })) as never
+    const { unmount } = render(<OrchestrationPolicySection project={{ id: 'p1' }} parts={['agents']} />)
     await waitFor(() => expect(screen.getByTestId('orchestration-project-merge')).toBeTruthy())
     expect(screen.queryByTestId('orchestration-project-tradeoff')).toBeNull()
     expect(screen.queryByTestId('orchestration-list-merge')).toBeNull()
     unmount()
 
-    render(<OrchestrationPolicySection list={list} scopes={['project']} parts={['tradeoff']} />)
+    render(<OrchestrationPolicySection project={{ id: 'p1' }} parts={['tradeoff']} />)
     await waitFor(() => expect(screen.getByTestId('orchestration-project-tradeoff')).toBeTruthy())
     expect(within(screen.getByTestId('orchestration-policy')).queryByTestId('orchestration-project-merge')).toBeNull()
   })
