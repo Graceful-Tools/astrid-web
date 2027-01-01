@@ -8,15 +8,18 @@
  * same person added twice at once is one row (B5).
  */
 import type { Prisma } from '@prisma/client'
+import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { accountForAddress } from '@/lib/auth/proven-address'
 import { agentMailboxFromEmail, isCustomAgentEmail } from '@/lib/brand/agent-emails'
 import {
   mayChangeProjectPeople,
   projectDeparture,
   projectPeople,
+  type CoreProjectAgent,
   type GivenRole,
   type ProjectPeopleChange,
 } from '@/lib/core-rules/project-people-core'
+import { describeMembers, PROJECT_AGENT_SELECT, projectAgentOf } from '@/lib/custom-agents/project-agents'
 import { UNASSIGNED } from '@/lib/default-assignee'
 import { sendProjectInvitationEmail } from '@/lib/email'
 import { generateInvitationToken, INVITE_TTL_MS, inviteLimit, invitationUrl } from '@/lib/list-invite'
@@ -40,7 +43,8 @@ const REFUSALS: Record<string, string> = {
   PROJECT_MEMBERS_FORBIDDEN: 'Only the project owner or a project admin can change who is in it',
   PROJECT_OWNER_FIXED: "The project's owner cannot leave, be removed or change role",
   PROJECT_MEMBER_NOT_FOUND: 'That person is not in this project',
-  AGENTS_JOIN_LISTS: 'Agents are added to a list, not to a project',
+  AGENT_NOT_YOURS: 'You can only add your own agent',
+  AGENTS_ARE_MEMBERS: 'An agent is always a member of a project, never an admin',
   PROJECT_MEMBERS_ON_GITHUB: 'GitHub decides who is on this board. Add people there',
   PROJECT_IS_GOALS_ONLY: "This project only holds one list's goals. Add people to the list",
   PERSON_NOT_FOUND: 'No such person among the people you share a list or project with. Add them by email address',
@@ -61,15 +65,25 @@ export class ProjectPeopleRefusal extends Error {
 const PROJECT_SELECT = {
   id: true, name: true, ownerId: true, goalsOnly: true,
   githubBinding: { select: { projectId: true } },
-  members: { select: { userId: true, role: true }, orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }] },
+  members: {
+    select: { userId: true, role: true, user: { select: PROJECT_AGENT_SELECT } },
+    orderBy: [{ createdAt: 'asc' as const }, { id: 'asc' as const }],
+  },
 } satisfies Prisma.ProjectSelect
 
-type LoadedProject = Prisma.ProjectGetPayload<{ select: typeof PROJECT_SELECT }>
+type LoadedProject = NonNullable<Awaited<ReturnType<typeof loadProject>>>
 
-const PERSON_SELECT = { id: true, name: true, email: true, image: true } as const
+const PERSON_SELECT = { id: true, name: true, email: true, image: true, isAIAgent: true } as const
 const INVITATION_SELECT = { id: true, email: true, role: true, createdAt: true, expiresAt: true } as const
 
-const loadProject = (db: Db, id: string) => db.project.findUnique({ where: { id }, select: PROJECT_SELECT })
+/** The project as core reads it: a member who is an agent says whose it is (ADEV-1683). */
+async function loadProject(db: Db, id: string) {
+  const project = await db.project.findUnique({ where: { id }, select: PROJECT_SELECT })
+  return project && {
+    ...project,
+    members: project.members.map(({ userId, role, user }) => ({ userId, role, agent: projectAgentOf(user) })),
+  }
+}
 
 /** Hold the project's row until the transaction ends, then read who is in it. */
 async function lockProject(tx: Prisma.TransactionClient, id: string) {
@@ -98,18 +112,19 @@ export async function readProjectMembers(projectId: string, viewerId: string) {
   if (!people?.role) throw new ProjectPeopleRefusal('PROJECT_NOT_FOUND', 404)
 
   const users = await prisma.user.findMany({ where: { id: { in: people.people.map(p => p.userId) } }, select: PERSON_SELECT })
-  const byId = new Map(users.map(user => [user.id, user]))
+  const byId = new Map((await describeMembers(users, viewerId)).map(user => [user.id, user]))
   const members = people.people.flatMap(({ userId, role }) => {
     const user = byId.get(userId)
     return user ? [{ user, role }] : []
   })
-  if (!people.canManage) return { members, canManage: false }
+  const { canAddOwnAgent } = people
+  if (!people.canManage) return { members, canManage: false, canAddOwnAgent }
   const invitations = await prisma.invitation.findMany({
     where: { projectId, type: 'PROJECT_SHARING', status: 'PENDING', expiresAt: { gt: new Date() } },
     select: INVITATION_SELECT,
     orderBy: { createdAt: 'desc' },
   })
-  return { members, invitations, canManage: true }
+  return { members, invitations, canManage: true, canAddOwnAgent }
 }
 
 /**
@@ -124,7 +139,37 @@ async function personSharedWith(actorId: string, userId: string) {
     (await prisma.listMember.findFirst({ where: { userId, list: actorsLists }, select: { id: true } })) ??
     (await prisma.taskList.findFirst({ where: { AND: [{ ownerId: userId }, actorsLists] }, select: { id: true } })) ??
     (await prisma.project.findFirst({ where: { AND: [inProject(actorId), inProject(userId)] }, select: { id: true } }))
-  return shared && prisma.user.findUnique({ where: { id: userId }, select: { ...PERSON_SELECT, isAIAgent: true } })
+  return shared && prisma.user.findUnique({ where: { id: userId }, select: PERSON_SELECT })
+}
+
+/**
+ * The agent being added, or null for anything that may be a person. Any id or address of an agent is
+ * answered by core's rule alone, whoever asks: somebody else's agent and an address no agent has get
+ * the same refusal, so neither says which accounts exist.
+ */
+async function agentNamed(named: { id: string } | { email: string }): Promise<{
+  agent: CoreProjectAgent
+  /** Runs once the actor is known to be allowed. */
+  account: () => Promise<JoiningPerson | null>
+} | null> {
+  const user = await prisma.user.findFirst({
+    where: { ...named, isAIAgent: true }, select: { ...PERSON_SELECT, ...PROJECT_AGENT_SELECT },
+  })
+  if (user) {
+    const { id, name, email, image, isAIAgent } = user
+    return { agent: projectAgentOf(user) ?? {}, account: async () => ({ id, name, email, image, isAIAgent }) }
+  }
+  if (!('email' in named) || !agentMailboxFromEmail(named.email)) return null
+  const { email } = named
+  if (isCustomAgentEmail(email)) return { agent: {}, account: async () => null }
+  // A built-in agent nobody has used here yet has no account until now.
+  return {
+    agent: { shared: true },
+    account: async () => {
+      const made = await ensureAgentUser(email)
+      return made && { ...made, email, isAIAgent: true }
+    },
+  }
 }
 
 /** One address, trimmed and lower-cased, or null for something that is not one. */
@@ -136,6 +181,10 @@ function asAddress(value: unknown): string | null {
 /**
  * Add an account at once, or invite an address that has none, or whose account has not proven it is
  * theirs (ADEV-1626). Somebody already in stays as they are, role included.
+ *
+ * An agent joins at once too (ADEV-1683): a shared one by whoever manages the project, a personal one
+ * by its owner alone, whatever their role. It is always a member, and only its owner gives it work
+ * until they say otherwise (`projectWorkFrom`).
  */
 export async function addProjectMember(args: {
   projectId: string
@@ -147,34 +196,41 @@ export async function addProjectMember(args: {
   const { projectId, actor } = args
   const role = asRole(args.role ?? 'member')
   const add: ProjectPeopleChange = { action: 'add', role, isAgent: false }
-  // astrid-core takes agents in a project now (ADEV-1682), and needs to be told whose each one is.
-  // Until the server does that (ADEV-1683) it answers as it did: PROJECT_MEMBERSHIP.md, R8.
-  const agentsJoinLists = () => new ProjectPeopleRefusal('AGENTS_JOIN_LISTS', 400)
   // First, so a stranger learns nothing and spends nothing.
   const project = await loadProject(prisma, projectId)
-  assertMay(project, actor.id, add)
+  if (!project || !getUserRoleInProject({ id: actor.id }, project)) throw new ProjectPeopleRefusal('PROJECT_NOT_FOUND', 404)
 
   const byId = typeof args.userId === 'string' && args.userId ? args.userId : null
   const email = asAddress(args.email)
-  if (byId ? args.email !== undefined : !email) throw new ProjectPeopleRefusal('INVALID_REQUEST', 400)
+  const valid = byId ? args.email === undefined : !!email
+
+  const agent = valid ? await agentNamed(byId ? { id: byId } : { email: email! }) : null
+  if (agent) {
+    const addAgent: ProjectPeopleChange = { action: 'add', role, isAgent: true, agent: agent.agent }
+    assertMay(project, actor.id, addAgent)
+    const person = await agent.account()
+    if (!person) throw new ProjectPeopleRefusal('PERSON_NOT_FOUND', 404)
+    return { member: await joinProject({ projectId, person, role, actor, authorise: now => assertMay(now, actor.id, addAgent) }) }
+  }
+
+  assertMay(project, actor.id, add)
+  if (!valid) throw new ProjectPeopleRefusal('INVALID_REQUEST', 400)
 
   let person: Awaited<ReturnType<typeof personSharedWith>>
   if (byId) {
     person = await personSharedWith(actor.id, byId)
     if (!person) throw new ProjectPeopleRefusal('PERSON_NOT_FOUND', 404)
   } else {
-    if (isCustomAgentEmail(email) || agentMailboxFromEmail(email)) throw agentsJoinLists()
     // Before the look-up, so the answer cannot be used to test who has an account.
     const limited = await inviteLimit(actor.id)
     if (limited) throw new ProjectPeopleRefusal('INVITE_LIMIT', 429, limited.retryAfterSeconds)
     person = await accountForAddress(email!, id => !!getUserRoleInProject({ id }, project))
     if (!person) return { invitation: await inviteToProject({ projectId, actor, email: email!, change: add, role }) }
   }
-  if (person.isAIAgent) throw agentsJoinLists()
   return { member: await joinProject({ projectId, person, role, actor, authorise: now => assertMay(now, actor.id, add) }) }
 }
 
-interface JoiningPerson { id: string; name: string | null; email: string; image: string | null }
+interface JoiningPerson { id: string; name: string | null; email: string; image: string | null; isAIAgent?: boolean | null }
 
 /** Put somebody in the project, and tell everyone. `authorise` runs under the lock and may throw. */
 async function joinProject(args: {
@@ -206,8 +262,9 @@ async function joinProject(args: {
       gained: lists.filter(list => !ownPeople(list).includes(person.id)),
     })
   }
-  const { id, name, email, image } = person
-  return { user: { id, name, email, image }, role: joined.role }
+  const { id, name, email, image, isAIAgent } = person
+  const [user] = await describeMembers([{ id, name, email, image, isAIAgent }], actor.id)
+  return { user, role: joined.role }
 }
 
 /** One pending invitation per address: asking again answers with it, and sends nothing. */
@@ -294,12 +351,14 @@ export async function changeProjectMemberRole(args: { projectId: string; userId:
       type: 'project_member_updated', projectId, project, lists: await listsOf(prisma, projectId), personId: userId, role, actor,
     })
   }
-  return { user: await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: PERSON_SELECT }), role }
+  const [user] = await describeMembers([await prisma.user.findUniqueOrThrow({ where: { id: userId }, select: PERSON_SELECT })], actor.id)
+  return { user, role }
 }
 
 /**
  * Take somebody out, or leave: `userId` is the actor. Access through the project ends on every list
- * at once, and their own agents leave the lists they lost. Seats of their own stay, unless
+ * at once, their own agents leave the project with them (ADEV-1683) and the lists they lost, and work
+ * those agents can no longer open goes back to Ready. Seats of their own stay, unless
  * `alsoFromLists`, which takes those the actor may manage. Answers with the lists they are still on.
  */
 export async function removeProjectMember(args: { projectId: string; userId: string; alsoFromLists?: boolean; actor: MemberActor }) {
@@ -314,7 +373,8 @@ export async function removeProjectMember(args: { projectId: string; userId: str
     })
     const alsoFrom = args.alsoFromLists ? departure.alsoRemovable : []
 
-    await tx.projectMember.deleteMany({ where: { projectId, userId } })
+    const leaving = [userId, ...departure.agents]
+    await tx.projectMember.deleteMany({ where: { projectId, userId: { in: leaving } } })
     await tx.listMember.deleteMany({ where: { userId, listId: { in: alsoFrom } } })
     const person = await tx.user.findUnique({ where: { id: userId }, select: { email: true } })
     // An older invitation must not be a way back in.
@@ -322,23 +382,31 @@ export async function removeProjectMember(args: { projectId: string; userId: str
       where: { projectId, type: 'PROJECT_SHARING', status: 'PENDING', email: person?.email.toLowerCase() ?? '' },
       data: { status: 'EXPIRED' },
     })
-    const detached = await detachDepartedAgents(tx, { personIds: [userId], listIds: lists.map(list => list.id) })
+    const detached = await detachDepartedAgents(tx, {
+      personIds: leaving, listIds: lists.map(list => list.id), leftProject: leaving,
+    })
     const kept = new Set(departure.stillOnLists.filter(id => !alsoFrom.includes(id)))
     // Or those lists would go on handing them every new task, and each task opens for its assignee.
     await tx.taskList.updateMany({
       where: { id: { in: lists.map(list => list.id).filter(id => !kept.has(id)) }, defaultAssigneeId: userId },
       data: { defaultAssigneeId: UNASSIGNED },
     })
-    return { project, lists, kept, detached }
+    return { project, lists, kept, detached, agents: departure.agents }
   }, DETACH_TRANSACTION)
 
-  const { project, lists, kept, detached } = gone
-  await announceProjectPeopleChange({
-    type: 'project_member_removed', projectId, lists, personId: userId, role: null, actor,
-    project: { ownerId: project.ownerId, members: project.members.filter(member => member.userId !== userId) },
+  const { project, lists, kept, detached, agents } = gone
+  const left = new Set([userId, ...agents])
+  const announceGone = (personId: string, stillOn: Set<string>) => announceProjectPeopleChange({
+    type: 'project_member_removed', projectId, lists, personId, role: null, actor,
+    project: { ownerId: project.ownerId, members: project.members.filter(member => !left.has(member.userId)) },
     // Somebody still on one of the lists still sees the board's columns.
-    lost: lists.filter(list => !kept.has(list.id) && !(list.listType === 'status' && kept.size > 0)),
+    lost: lists.filter(list => !stillOn.has(list.id) && !(list.listType === 'status' && stillOn.size > 0)),
   })
+  await announceGone(userId, kept)
+  for (const agentId of agents) {
+    // A seat that ended with its owner's access is announced with the others below.
+    await announceGone(agentId, new Set(lists.filter(list => ownPeople(list).includes(agentId)).map(list => list.id)))
+  }
   await announceDetachedAgents(detached, actor)
   return { stillOnLists: lists.filter(list => kept.has(list.id)).map(({ id, name }) => ({ id, name })) }
 }

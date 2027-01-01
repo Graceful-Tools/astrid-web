@@ -1,7 +1,7 @@
 /**
  * ADEV-1584, the access audit of docs/specs/PROJECT_MEMBERSHIP.md: the rows of the matrix that had no
- * server test. Section A cell by cell for all ten people, and L4, L6, L7, M1 and G4. Each name starts
- * with its row. The other rows are in project-members-adev-1581, project-members-everywhere-adev-1580,
+ * server test. Section A cell by cell for all ten people, L4, L6, L7, M1 and G4, and the agents in a
+ * project: L5, L6 and section H (ADEV-1683). Each name starts with its row. The other rows are in project-members-adev-1581, project-members-everywhere-adev-1580,
  * moved-task-leaves-old-list-adev-1589 (G3) and project-addresses-adev-1598 (G5, G6).
  *
  * Real rows, the real routes and, for L4, the real live stream. Only the signed-in person and the
@@ -10,6 +10,7 @@
 import type { PrismaClient } from '@prisma/client'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentEmail } from '@/lib/brand/agent-emails'
 import { buildListCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import { cleanupPrefix, connectAppPrisma, runPrefix } from './support/db'
 import { createPeople, createProject, request, TRANSPORTS, type Name, type Person, type World } from './support/project-people'
@@ -43,22 +44,26 @@ const prefix = runPrefix('accessmatrix').toLowerCase()
 let prisma: PrismaClient
 let people: World['people']
 let pmlv: Person
+/** The built-in Claude, nobody's own. One row per database, so it is not deleted here. */
+let shared: Person
 let world: World
 /** Public and collaborative, PO's. */
 let L4: string
 /** A leftover status list, from before board columns stopped being lists. */
 let S: string
 
-const person = (who: Who | 'AG'): Person => (who === 'PMLV' ? pmlv : people[who as Name])
-const id = (who: Who | 'AG') => person(who).id
-function as(who: Who) {
+/** AG is PM's own Claude, SH the shared one. */
+type Agent = 'AG' | 'SH'
+const person = (who: Who | Agent): Person => (who === 'PMLV' ? pmlv : who === 'SH' ? shared : people[who as Name])
+const id = (who: Who | Agent) => person(who).id
+function as(who: Who | Agent) {
   caller.userId = id(who)
   caller.email = person(who).email
 }
 
 type Handler = (req: NextRequest, ctx: { params: Promise<Record<string, string>> }) => Promise<Response>
 /** Call a route the shared dispatcher does not serve. */
-async function call(who: Who, load: Promise<Record<string, unknown>>, method: string, params: Record<string, string>, options: { query?: string; body?: object } = {}) {
+async function call(who: Who | Agent, load: Promise<Record<string, unknown>>, method: string, params: Record<string, string>, options: { query?: string; body?: object } = {}) {
   as(who)
   const response = await ((await load)[method] as Handler)(
     new NextRequest(`http://localhost/api${options.query ?? ''}`, {
@@ -76,12 +81,12 @@ const newTask = async (listIds: string[], creator: Who = 'LO', title = 'task') =
   (await prisma.task.create({
     data: { title: `${prefix} ${title}`, creatorId: id(creator), isPrivate: false, lists: { connect: listIds.map(listId => ({ id: listId })) } },
   })).id
-const list = async (who: Who, listId: string) => { as(who); return request('GET', `/api/v1/lists/${listId}`) }
-const readTask = (who: Who, taskId: string) => call(who, taskRoute(), 'GET', { id: taskId })
-const rename = (who: Who, taskId: string) => call(who, taskRoute(), 'PUT', { id: taskId }, { body: { title: `${prefix} renamed` } })
+const list = async (who: Who | Agent, listId: string) => { as(who); return request('GET', `/api/v1/lists/${listId}`) }
+const readTask = (who: Who | Agent, taskId: string) => call(who, taskRoute(), 'GET', { id: taskId })
+const rename = (who: Who | Agent,taskId: string) => call(who, taskRoute(), 'PUT', { id: taskId }, { body: { title: `${prefix} renamed` } })
 const add = (who: Who, listId: string, body: object = {}) =>
   call(who, tasksRoute(), 'POST', {}, { body: { title: `${prefix} added`, listIds: [listId], ...body } })
-const tasksOn = async (who: Who, listId: string) =>
+const tasksOn = async (who: Who | Agent,listId: string) =>
   ((await call(who, tasksRoute(), 'GET', {}, { query: `?listId=${listId}&limit=1000` })).body.tasks as Array<{ id: string }>).map(task => task.id)
 
 /** Ask the same question of all ten, and compare the whole row at once. */
@@ -96,6 +101,12 @@ beforeAll(async () => {
   people = await createPeople(prisma, prefix)
   pmlv = await prisma.user.create({
     data: buildUserCreate({ email: `${prefix}-pmlv@example.test`, name: 'PMLV' }), select: { id: true, email: true },
+  })
+  shared = await prisma.user.upsert({
+    where: { email: agentEmail('claude') },
+    update: { isAIAgent: true, isActive: true },
+    create: { email: agentEmail('claude'), name: 'Claude', isAIAgent: true, aiAgentType: 'claude_agent' },
+    select: { id: true, email: true },
   })
 }, 60_000)
 
@@ -260,24 +271,24 @@ describe('A. public lists in the project (ADEV-1584)', () => {
   })
 })
 
-describe('D. losing access (ADEV-1584)', () => {
-  /** A real connection to the live stream, and what arrives on it. */
-  async function listen(who: Who) {
-    const { registerConnection, removeConnection } = await import('@/lib/sse-utils')
-    const heard: Array<{ type: string; text: string }> = []
-    const controller = {
-      enqueue: (chunk: Uint8Array) => {
-        const text = new TextDecoder().decode(chunk)
-        heard.push({ type: JSON.parse(text.replace(/^data: /, '')).type, text })
-      },
-      close: () => {},
-    }
-    const connection = registerConnection(id(who), controller as never)
-    return { heard, close: () => removeConnection(id(who), connection) }
+/** A real connection to the live stream, and what arrives on it. */
+async function listen(who: Who | Agent) {
+  const { registerConnection, removeConnection } = await import('@/lib/sse-utils')
+  const heard: Array<{ type: string; text: string }> = []
+  const controller = {
+    enqueue: (chunk: Uint8Array) => {
+      const text = new TextDecoder().decode(chunk)
+      heard.push({ type: JSON.parse(text.replace(/^data: /, '')).type, text })
+    },
+    close: () => {},
   }
+  const connection = registerConnection(id(who), controller as never)
+  return { heard, close: () => removeConnection(id(who), connection) }
+}
 
-  const types = ({ heard }: { heard: Array<{ type: string }> }) => heard.map(event => event.type)
+const types = ({ heard }: { heard: Array<{ type: string }> }) => heard.map(event => event.type)
 
+describe('D. losing access (ADEV-1584)', () => {
   it('L4 an open live connection hears nothing more from any list of the project', async () => {
     const [removed, stays] = [await listen('PM'), await listen('PMLV')]
     try {
@@ -455,5 +466,286 @@ describe('E and G (ADEV-1584)', () => {
       .filter(([, { body }]) => ['Budget', world.L2].some(secret => JSON.stringify(body).includes(secret)))
       .map(([name]) => name)
     expect(naming).toEqual([])
+  })
+})
+
+describe('H. agents in a project (ADEV-1683)', () => {
+  const AGENTS = ['AG', 'SH'] as const
+  const ADDED_BY = { AG: 'PM', SH: 'PA' } as const
+  const bring = async (agent: Agent) => {
+    as(ADDED_BY[agent])
+    const answer = await TRANSPORTS.v1.add(world.projectId, { email: person(agent).email })
+    expect(answer.ok, answer.error).toBe(true)
+  }
+  const takeOut = async (who: Who, out: Who | Agent) => {
+    as(who)
+    const answer = await TRANSPORTS.v1.remove(world.projectId, id(out))
+    expect(answer.ok, answer.error).toBe(true)
+  }
+  const inProject = async (who: Who | Agent) =>
+    (await prisma.projectMember.count({ where: { projectId: world.projectId, userId: id(who) } })) === 1
+  const seat = (listId: string, who: Who | Agent, role = 'member') =>
+    prisma.listMember.create({ data: { listId, userId: id(who), role } })
+  const seatsOf = async (who: Who | Agent) =>
+    (await prisma.listMember.findMany({ where: { userId: id(who), listId: { in: [world.L1, world.L2] } }, select: { listId: true } })).map(row => row.listId)
+  /** A task the agent is working, as a claim leaves it. */
+  const held = async (agent: Agent, listIds: string[]) => {
+    const task = await newTask(listIds)
+    await prisma.task.update({
+      where: { id: task }, data: { assigneeId: id(agent), assigneeIds: [id(agent)], statusRole: 'doing', claimHolderId: id(agent) },
+    })
+    return task
+  }
+  const now = (task: string) => prisma.task.findUniqueOrThrow({ where: { id: task }, include: { comments: true } })
+  async function expectGivenBack(task: string, agent: Agent) {
+    const after = await now(task)
+    expect(after).toMatchObject({ assigneeId: null, assigneeIds: [], statusRole: 'ready', claimHolderId: null })
+    expect(after.comments.map(comment => comment.content)).toEqual([expect.stringContaining('is no longer on this list')])
+    expect((await readTask(agent, task)).ok).toBe(false)
+  }
+  const ownAgent = (who: Who) => prisma.user.update({
+    where: { id: id('AG') }, data: { agentOwnerId: id(who), aiAgentConfig: JSON.stringify({ registeredBy: id(who) }) },
+  })
+
+  it.each(AGENTS)('H1 %s opens and works on every list of the project, later ones too, and no other', async agent => {
+    for (const listId of [world.L1, world.L2]) expect((await list(agent, listId)).ok).toBe(false)
+    await bring(agent)
+    const later = (await prisma.taskList.create({ data: buildListCreate(id('PO'), { name: 'Later' }) })).id
+    as('PO')
+    expect((await request('PUT', `/api/v1/lists/${later}`, { projectId: world.projectId })).ok).toBe(true)
+    for (const listId of [world.L1, world.L2, later]) {
+      const task = await newTask([listId], 'PO')
+      expect((await list(agent, listId)).ok).toBe(true)
+      expect(await tasksOn(agent, listId)).toContain(task)
+      expect((await rename(agent, task)).ok).toBe(true)
+      // A member: it changes tasks, not the list.
+      expect((await request('PUT', `/api/v1/lists/${listId}`, { description: 'no' })).ok).toBe(false)
+    }
+    expect((await list(agent, world.L9)).ok).toBe(false)
+    expect((await readTask(agent, await newTask([world.L9]))).ok).toBe(false)
+  })
+
+  it('H2 a roster marks each agent and says whose it is', async () => {
+    for (const agent of AGENTS) await bring(agent)
+    for (const who of ['PM', 'LM'] as const) {
+      as(who)
+      const rows = (await TRANSPORTS.v1.roster(world.L1)).body.projectMembers as Array<{ user: Record<string, unknown> }>
+      const row = (of: Who | Agent) => rows.find(({ user }) => user.id === id(of))
+      expect(row('AG')).toMatchObject({
+        projectRole: 'member', role: 'member',
+        user: {
+          isAIAgent: true, email: person('AG').email,
+          agent: { kind: 'claude', owner: { id: id('PM'), name: 'PM' }, isMine: who === 'PM' },
+        },
+      })
+      expect(row('SH')?.user).toMatchObject({ isAIAgent: true, email: person('SH').email })
+      expect(row('SH')?.user).not.toHaveProperty('agent')
+      expect(row('PO')?.user.isAIAgent).toBe(false)
+      // Rule R9: saying whose agent it is never gives a guest that person's address.
+      if (who === 'LM') expect(JSON.stringify(rows)).not.toContain(people.PM.email)
+    }
+  })
+
+  it('H2 the project\'s own people, and the projects list, say the same', async () => {
+    for (const agent of AGENTS) await bring(agent)
+    as('PO')
+    const { members, canAddOwnAgent } = (await TRANSPORTS.v1.see(world.projectId)).body as {
+      members: Array<{ user: { id: string; isAIAgent: boolean }; role: string }>; canAddOwnAgent: boolean
+    }
+    expect(canAddOwnAgent).toBe(true)
+    expect(members.filter(({ user }) => user.isAIAgent).map(({ user, role }) => [user.id, role]))
+      .toEqual([[id('AG'), 'member'], [id('SH'), 'member']])
+    const { projects } = (await call('PO', import('@/app/api/v1/projects/route'), 'GET', {})).body as {
+      projects: Array<{ id: string; members: Array<{ userId: string; user: object }> }>
+    }
+    const own = projects.find(project => project.id === world.projectId)?.members.find(member => member.userId === id('AG'))
+    expect(own?.user).toMatchObject({ isAIAgent: true, agent: { owner: { id: id('PM') } } })
+  })
+
+  it.each(['PO', 'LO'] as const)('H2 %s makes it an admin of L1 only when its owner is one by a seat', async who => {
+    await bring('AG')
+    const promote = () => {
+      as(who)
+      return request('PUT', `/api/v1/lists/${world.L1}/members/${id('AG')}`, { role: 'admin' })
+    }
+    expect(await promote()).toMatchObject({ status: 403, code: 'AGENT_ADMIN_VIA_PROJECT' })
+    // Managing L1 through the project is not enough: the seat would outlast it.
+    const member = { projectId_userId: { projectId: world.projectId, userId: id('PM') } }
+    await prisma.projectMember.update({ where: member, data: { role: 'admin' } })
+    expect((await promote()).code).toBe('AGENT_ADMIN_VIA_PROJECT')
+    expect(await seatsOf('AG')).toEqual([])
+    await seat(world.L1, 'PM', 'admin')
+    expect((await promote()).ok).toBe(true)
+  })
+
+  it('H2 it is not taken off one list of the project', async () => {
+    await bring('AG')
+    as('LO')
+    expect(await request('DELETE', `/api/v1/lists/${world.L1}/members/${id('AG')}`)).toMatchObject({ status: 409, code: 'MEMBER_VIA_PROJECT' })
+  })
+
+  const givesWork = (listId: string) => row(async who => (await add(who, listId, { assigneeId: id('AG') })).ok)
+  const choose = (who: Who, choice: string) => call(
+    who, import('@/app/api/v1/custom-agents/agents/[id]/route'), 'PATCH', { id: id('AG') },
+    { body: { projectWorkFrom: { [world.projectId]: choice } } },
+  )
+
+  it('H3 only its owner gives it work until they say otherwise, whatever anybody\'s role', async () => {
+    await bring('AG')
+    expect(await givesWork(world.L1)).toEqual(['PM'])
+    expect(await givesWork(world.L2)).toEqual(['PM'])
+    expect((await choose('PO', 'everyoneOnList')).status).toBe(404)
+    expect((await choose('PM', 'everyoneOnList')).ok).toBe(true)
+    expect(await givesWork(world.L1)).toEqual(WRITE_L1)
+    expect(await givesWork(world.L2)).toEqual(IN_PROJECT)
+    const { agents } = (await call('PM', import('@/app/api/v1/custom-agents/agents/route'), 'GET', {})).body as {
+      agents: Array<{ id: string; projects: object[] }>
+    }
+    expect(agents.find(agent => agent.id === id('AG'))?.projects)
+      .toContainEqual({ id: world.projectId, name: `${prefix} Launch`, workFrom: 'everyoneOnList' })
+  })
+
+  it('H3 a seat of its own keeps its own choice on that list, both ways', async () => {
+    await bring('AG')
+    await choose('PM', 'everyoneOnList')
+    await seat(world.L1, 'AG')
+    expect(await givesWork(world.L1)).toEqual(['PM'])
+    expect(await givesWork(world.L2)).toEqual(IN_PROJECT)
+    await choose('PM', 'onlyMe')
+    await prisma.listMember.updateMany({ where: { listId: world.L1, userId: id('AG') }, data: { agentWorkFrom: 'everyoneOnList' } })
+    expect(await givesWork(world.L1)).toEqual(WRITE_L1)
+    expect(await givesWork(world.L2)).toEqual(['PM'])
+  })
+
+  it('H3 the picker offers it on a list it has no seat on, with the same answer', async () => {
+    await bring('AG')
+    const found = async (who: Who) => {
+      as(who)
+      const { users } = (await request('GET', `/api/v1/users/search?listIds=${world.L1}`)).body as { users: Array<{ id: string }> }
+      return users.find(user => user.id === id('AG'))
+    }
+    expect(await found('PM')).toMatchObject({ isOnList: true, agent: { canAssign: true } })
+    expect(await found('LO')).toMatchObject({ isOnList: true, agent: { canAssign: false } })
+  })
+
+  it.each(AGENTS)('H4 %s is queued, claims, comments and hears on a list it has no seat on', async agent => {
+    await bring(agent)
+    const task = await newTask([world.L2], 'PO')
+    await prisma.task.update({ where: { id: task }, data: { assigneeId: id(agent), assigneeIds: [id(agent)], statusRole: 'ready' } })
+    const { buildAgentQueue } = await import('@/lib/agent-queue')
+    const { queue } = await buildAgentQueue({ agent: person(agent).email, userId: id(agent), listId: world.L2 })
+    expect(queue.map(queued => queued.id)).toEqual([task])
+    const { claimAgentTask } = await import('@/services/agent-task-claim.service')
+    const claim = await claimAgentTask({
+      taskId: task, userId: id(agent), agentId: id(agent), agentEmail: person(agent).email, action: 'claim',
+    })
+    expect(claim.outcome).toBe('claimed')
+    expect((await call(agent, commentsRoute(), 'POST', { id: task }, { body: { content: 'on it' } })).ok).toBe(true)
+    const live = await listen(agent)
+    try {
+      expect((await rename('PO', task)).ok).toBe(true)
+      await vi.waitFor(() => expect(types(live)).toContain('task_updated'))
+    } finally {
+      live.close()
+    }
+  })
+
+  it.each(AGENTS)('H5 %s taken out of the project gives back what it held there, and hears no more', async agent => {
+    await bring(agent)
+    const [task, elsewhere] = [await held(agent, [world.L2]), await held(agent, [world.L1, world.L2])]
+    await seat(world.L1, agent)
+    await prisma.taskList.update({ where: { id: world.L2 }, data: { defaultAssigneeId: id(agent) } })
+    const live = await listen(agent)
+    try {
+      await takeOut('PO', agent)
+      await expectGivenBack(task, agent)
+      // It is on L1 by a seat of its own, so what is there too is still its to do.
+      expect(await now(elsewhere)).toMatchObject({ assigneeId: id(agent), statusRole: 'doing' })
+      expect([(await list(agent, world.L1)).ok, (await list(agent, world.L2)).ok]).toEqual([true, false])
+      expect((await prisma.taskList.findUniqueOrThrow({ where: { id: world.L2 } })).defaultAssigneeId).toBe('unassigned')
+      await vi.waitFor(() => expect(types(live)).toContain('project_member_removed'))
+      live.heard.length = 0
+      expect((await rename('PO', task)).ok).toBe(true)
+      expect((await rename('PO', elsewhere)).ok).toBe(true)
+      await vi.waitFor(() => expect(types(live)).toContain('task_updated'))
+      expect(live.heard.filter(event => event.text.includes(task))).toEqual([])
+    } finally {
+      live.close()
+    }
+  })
+
+  it.each(AGENTS)('H5 a list moved out is lost to %s, and one moved in is its to open', async agent => {
+    await bring(agent)
+    const task = await held(agent, [world.L1])
+    as('LO')
+    expect((await request('PUT', `/api/v1/lists/${world.L1}`, { projectId: null })).ok).toBe(true)
+    await expectGivenBack(task, agent)
+    await seat(world.L1, 'PO', 'admin')
+    as('PO')
+    expect((await request('PUT', `/api/v1/lists/${world.L1}`, { projectId: world.projectId })).ok).toBe(true)
+    expect((await readTask(agent, task)).ok).toBe(true)
+  })
+
+  it('H5 a project that is deleted gives its agents\' work back', async () => {
+    await bring('SH')
+    const task = await held('SH', [world.L1])
+    as('PO')
+    expect((await request('DELETE', `/api/v1/projects/${world.projectId}`)).ok).toBe(true)
+    await expectGivenBack(task, 'SH')
+  })
+
+  it('L5 somebody removed takes their own agent with them, seats and all, and nobody else\'s', async () => {
+    for (const agent of AGENTS) await bring(agent)
+    await seat(world.L1, 'AG')
+    const [onL1, onL2, kept] = [await held('AG', [world.L1]), await held('AG', [world.L2]), await held('SH', [world.L2])]
+    await takeOut('PA', 'PM')
+    expect([await inProject('PM'), await inProject('AG'), await inProject('SH')]).toEqual([false, false, true])
+    expect(await seatsOf('AG')).toEqual([])
+    await expectGivenBack(onL1, 'AG')
+    await expectGivenBack(onL2, 'AG')
+    expect(await now(kept)).toMatchObject({ assigneeId: id('SH'), statusRole: 'doing' })
+  })
+
+  it('L5 somebody who leaves does too', async () => {
+    await bring('AG')
+    as('PM')
+    expect((await request('POST', `/api/v1/projects/${world.projectId}/leave`)).ok).toBe(true)
+    expect(await inProject('AG')).toBe(false)
+    expect((await list('AG', world.L2)).ok).toBe(false)
+  })
+
+  it.each([true, false])('L6 its owner keeps L1 by a seat; its own seat there: %s', async hasSeat => {
+    await ownAgent('PMLA')
+    try {
+      as('PMLA')
+      expect((await TRANSPORTS.v1.add(world.projectId, { email: person('AG').email })).ok).toBe(true)
+      if (hasSeat) await seat(world.L1, 'AG')
+      await takeOut('PA', 'PMLA')
+      expect(await inProject('AG')).toBe(false)
+      expect([(await list('AG', world.L1)).ok, (await list('AG', world.L2)).ok]).toEqual([hasSeat, false])
+    } finally {
+      await ownAgent('PM')
+    }
+  })
+
+  it('L5 a deleted account takes the agents out of its projects', async () => {
+    const { deleteUserWithAgentSeats } = await import('@/services/departed-member-agents.service')
+    const gone = await prisma.user.create({ data: buildUserCreate({ email: `${world.projectId}@example.test` }), select: { id: true } })
+    const project = await prisma.project.create({
+      data: { name: `${prefix} Gone`, color: '#3b82f6', ownerId: gone.id, members: { create: { userId: id('SH'), role: 'member' } } },
+    })
+    const outlives = buildListCreate(id('LO'), { name: 'Outlives', project: { connect: { id: project.id } } })
+    const task = await held('SH', [(await prisma.taskList.create({ data: outlives })).id])
+    await deleteUserWithAgentSeats(gone.id)
+    await expectGivenBack(task, 'SH')
+  })
+
+  it('an agent turned Off leaves the projects that person owns, and no others', async () => {
+    await bring('SH')
+    const { removeAgentFromOwnedLists } = await import('@/lib/ai/agent-list-membership')
+    await removeAgentFromOwnedLists({ id: id('PA') }, 'claude')
+    expect(await inProject('SH')).toBe(true)
+    await removeAgentFromOwnedLists({ id: id('PO') }, 'claude')
+    expect(await inProject('SH')).toBe(false)
   })
 })

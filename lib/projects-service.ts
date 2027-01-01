@@ -10,6 +10,7 @@
 
 import { Prisma } from '@prisma/client'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
+import { describeMembers } from '@/lib/custom-agents/project-agents'
 import { prisma } from '@/lib/prisma'
 import { PROJECT_LIST_SELECT } from '@/lib/project-lists'
 import { boardPresets } from '@/lib/waiting-rules'
@@ -63,7 +64,7 @@ const projectInclude = {
  * in the same change as the migration that deleted them.
  */
 export async function listProjectsForUser(userId: string) {
-  return prisma.project.findMany({
+  const projects = await prisma.project.findMany({
     where: {
       // A project that only holds a list's goals is not a group, so no project list shows it (ADEV-476).
       goalsOnly: false,
@@ -75,6 +76,17 @@ export async function listProjectsForUser(userId: string) {
     include: projectInclude,
     orderBy: { createdAt: 'desc' },
   })
+  // A client puts these people to astrid-core, which has to know whose each agent is (ADEV-1683).
+  const described = await describeMembers(projects.flatMap(project => project.members.map(member => member.user)), userId)
+  const agentById = new Map(described.flatMap(({ id, agent }) => (agent ? [[id, agent] as const] : [])))
+  if (agentById.size === 0) return projects
+  return projects.map(project => ({
+    ...project,
+    members: project.members.map(member => {
+      const agent = agentById.get(member.userId)
+      return agent ? { ...member, user: { ...member.user, agent } } : member
+    }),
+  }))
 }
 
 export interface CreateProjectInput {
@@ -285,6 +297,7 @@ export async function deleteProjectAndDetachLists(projectId: string) {
     return detachDepartedAgents(tx, {
       personIds: Array.from(userIdsToInvalidate),
       listIds: project.lists.map((list) => list.id),
+      leftProject: Array.from(userIdsToInvalidate),
     })
   }, DETACH_TRANSACTION)
 

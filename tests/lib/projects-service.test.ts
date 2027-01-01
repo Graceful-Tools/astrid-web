@@ -83,8 +83,8 @@ describe('listProjectsForUser', () => {
     // D (task b7b0c2f5) made columns config, so there is nothing to merge —
     // and, critically, this read no longer writes.
     mockProjectFindMany.mockResolvedValue(rowsWith([
-      { id: 'p1', name: 'Board A', lists: [{ id: 'domain-a', listType: 'regular' }] },
-      { id: 'p2', name: 'Board B', lists: [] },
+      { id: 'p1', name: 'Board A', members: [], lists: [{ id: 'domain-a', listType: 'regular' }] },
+      { id: 'p2', name: 'Board B', members: [], lists: [] },
     ]))
 
     const projects = await listProjectsForUser('user-1')
@@ -135,7 +135,7 @@ describe('listProjectsForUser', () => {
     // it on the way out.
     const states = [{ role: 'blocked', name: 'Blocked', order: 4 }]
     mockProjectFindMany.mockResolvedValue(rowsWith([
-      { id: 'p1', name: 'Board A', lists: [], customStates: states },
+      { id: 'p1', name: 'Board A', members: [], lists: [], customStates: states },
     ]))
 
     const projects = await listProjectsForUser('user-1')
@@ -147,7 +147,7 @@ describe('listProjectsForUser', () => {
     // The lazy backfill that used to live here re-seeded the status rows on an
     // ordinary "list my projects" call — which would have undone the migration
     // within minutes of the deploy.
-    mockProjectFindMany.mockResolvedValue(rowsWith([{ id: 'p1', name: 'Board A', lists: [] }]))
+    mockProjectFindMany.mockResolvedValue(rowsWith([{ id: 'p1', name: 'Board A', members: [], lists: [] }]))
 
     await listProjectsForUser('user-1')
 

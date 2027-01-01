@@ -11,7 +11,7 @@ import {
   type ProjectAccessChange,
 } from "@/lib/core-rules/project-people-core"
 import { fetchProjects, type ClientProject } from "@/lib/client-projects"
-import { fetchListMembers, listOfAnswer, peopleOfAnswer, projectOfAnswer } from "@/lib/list-roster"
+import { coreAgentOf, fetchListMembers, listOfAnswer, peopleOfAnswer, projectOfAnswer } from "@/lib/list-roster"
 
 type MovingList = Parameters<typeof listOfAnswer>[0]
 
@@ -34,7 +34,8 @@ export interface NamedDeparture {
 
 const coreProject = (project: ClientProject): CoreProject => ({
   ownerId: project.ownerId ?? "",
-  members: (project.members ?? []).map(member => ({ userId: member.userId, role: member.role ?? "member" })),
+  members: (project.members ?? [])
+    .map(member => ({ userId: member.userId, role: member.role ?? "member", agent: coreAgentOf(member.user) })),
 })
 
 /** A project's lists. Its board columns are its own and come and go with it. */

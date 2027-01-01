@@ -248,7 +248,7 @@ export async function updateListWithSideEffects(args: {
         data: joinsProject ? { ...data, projectJoinedAt: new Date() } : data,
         include: V1_LIST_READ_INCLUDE,
       })
-      detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [listId] })
+      detachedAgents = await detachDepartedAgents(client, { personIds: projectPeople, listIds: [listId], leftProject: projectPeople })
       // The row just read still names the agents that left, and a default assignee who did.
       return projectPeople.length === 0
         ? saved
