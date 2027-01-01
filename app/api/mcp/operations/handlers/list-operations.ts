@@ -312,7 +312,7 @@ export async function updateList(accessToken: string, listId: string, updates: a
 
   // Handle isFavorite via per-user table
   if (updates.isFavorite !== undefined) {
-    await toggleFavorite(mcpToken.userId, listId, updates.isFavorite)
+    await toggleFavorite(mcpToken.userId, list.id, updates.isFavorite)
   }
 
   const agentConfig = agentConfigForUpdate({ aiAgentsEnabled: updates.aiAgentsEnabled }, list.aiAgentsEnabled)
@@ -431,7 +431,7 @@ export async function deleteList(accessToken: string, listId: string, userId: st
   }
 
   await deleteListWithSideEffects({
-    listId,
+    listId: list.id,
     actor: { id: mcpToken.userId, name: mcpToken.user.name },
   })
 

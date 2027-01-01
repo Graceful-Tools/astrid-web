@@ -111,7 +111,7 @@ export async function addListMember(accessToken: string, listId: string, typedEm
   // own, as a member, and an admin may not add somebody else's. A non-admin gets one refusal for
   // everything else, which does not say whether the address has an account.
   const isAdmin = canUserManageMembers(caller, list as never)
-  const agentVerdict = isCustomAgentEmail(email) ? await agentMembership(email, listId, caller.id) : null
+  const agentVerdict = isCustomAgentEmail(email) ? await agentMembership(email, list.id, caller.id) : null
   if (isAdmin && agentVerdict && !agentVerdict.allowed) throw new Error((await agentRefusal(agentVerdict)).error)
   if (!isAdmin && !(agentVerdict?.allowed && memberRole === 'member')) throw new Error(NOT_ALLOWED)
 
@@ -127,7 +127,7 @@ export async function addListMember(accessToken: string, listId: string, typedEm
     // Check if user is already a member
     const existingMember = await prisma.listMember.findFirst({
       where: {
-        listId,
+        listId: list.id,
         userId: existingUser.id
       }
     })
@@ -161,7 +161,7 @@ export async function addListMember(accessToken: string, listId: string, typedEm
   } else {
     // Invitation, not ListInvite: only an Invitation's link can be accepted, and only it is emailed.
     const pending = await prisma.invitation.updateMany({
-      where: { listId, email, type: 'LIST_SHARING', status: 'PENDING', expiresAt: { gt: new Date() } },
+      where: { listId: list.id, email, type: 'LIST_SHARING', status: 'PENDING', expiresAt: { gt: new Date() } },
       data: { role: memberRole }
     })
     if (pending.count > 0) {
@@ -203,13 +203,13 @@ export async function updateListMember(accessToken: string, listId: string, memb
   // Check if member exists
   const existingMember = await prisma.listMember.findFirst({
     where: {
-      listId,
+      listId: list.id,
       userId: memberId
     }
   })
 
   // Somebody here through the project may have no seat; the service gives or takes one (rule R4).
-  if (!existingMember && !(await projectRoleOnList(listId, memberId))) {
+  if (!existingMember && !(await projectRoleOnList(list.id, memberId))) {
     throw new Error('Member not found')
   }
 
@@ -217,7 +217,7 @@ export async function updateListMember(accessToken: string, listId: string, memb
   if (existingMember?.role === 'admin' && role !== 'admin') {
     const adminCount = await prisma.listMember.count({
       where: {
-        listId,
+        listId: list.id,
         role: 'admin'
       }
     })
@@ -263,13 +263,13 @@ export async function removeListMember(accessToken: string, listId: string, memb
     }
 
     const cancelled = await prisma.invitation.updateMany({
-      where: { listId, email: email.trim().toLowerCase(), type: 'LIST_SHARING', status: 'PENDING' },
+      where: { listId: list.id, email: email.trim().toLowerCase(), type: 'LIST_SHARING', status: 'PENDING' },
       data: { status: 'EXPIRED' }
     })
     // Rows from before MCP sent real invitations.
     const deleteResult = await prisma.listInvite.deleteMany({
       where: {
-        listId,
+        listId: list.id,
         email
       }
     })
@@ -288,20 +288,20 @@ export async function removeListMember(accessToken: string, listId: string, memb
   // Check if this would remove the last admin
   const memberToRemove = await prisma.listMember.findFirst({
     where: {
-      listId,
+      listId: list.id,
       userId: memberId
     }
   })
 
   if (!memberToRemove) {
-    await assertNotOnlyViaProject(listId, memberId)
+    await assertNotOnlyViaProject(list.id, memberId)
     throw new Error('Member not found')
   }
 
   if (memberToRemove.role === 'admin') {
     const adminCount = await prisma.listMember.count({
       where: {
-        listId,
+        listId: list.id,
         role: 'admin'
       }
     })

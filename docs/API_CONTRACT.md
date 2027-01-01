@@ -1516,6 +1516,10 @@ Limits:
   is a 403, `{ "error": "Missing required scopes: lists:write" }`. The repository and deployment
   operations have no scope, so OAuth tokens cannot run them. An `accessToken` in the body of an
   OAuth call is ignored.
+  Every caller's `args` are checked against the operation's own shape
+  (`app/api/mcp/operations/operation-args.ts`, ADEV-1650): a missing or blank required id, or a value
+  of the wrong type, is a 400, `{ "error": "Invalid argument taskId: …" }`. An operation that does not
+  exist is a 400 too.
 - `GET /api/v1/users/me/connections` lists a scoped token with its own `scopes` and
   `detail.scoped: true`. `detail.scopeEnforced` says whether the flag holds it to them now. An
   unscoped token shows `["*"]`.
