@@ -1,11 +1,32 @@
 import React from "react"
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { NotificationBell } from "@/components/notification-bell"
 
 const push = vi.fn()
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push }) }))
+
+const sse = vi.hoisted(() => ({ notify: undefined as ((event: unknown) => void) | undefined }))
+vi.mock("@/hooks/use-sse-subscription", () => ({
+  useSSESubscription: (type: string, callback: (event: unknown) => void) => {
+    if (type === 'notifications_updated') sse.notify = callback
+  },
+}))
+
+/** Three OS notifications this browser is showing. */
+function showInBrowser() {
+  const shown = {
+    comment: { data: { taskId: 'task-1', action: 'comment' }, close: vi.fn() },
+    reminder: { data: { taskId: 'task-1', action: 'task_reminder' }, close: vi.fn() },
+    otherTask: { data: { taskId: 'task-2', action: 'comment' }, close: vi.fn() },
+  }
+  Object.defineProperty(navigator, 'serviceWorker', {
+    configurable: true,
+    value: { getRegistration: async () => ({ getNotifications: async () => Object.values(shown) }) },
+  })
+  return shown
+}
 
 const notificationResponse = {
   notifications: [
@@ -14,6 +35,8 @@ const notificationResponse = {
       kind: "assigned",
       readAt: null,
       createdAt: "2026-08-21T23:00:00.000Z",
+      title: "Assigned",
+      body: "AST-1 · Ship the thing",
       task: {
         id: "task-1",
         identifier: "AST-1",
@@ -35,6 +58,7 @@ describe('NotificationBell', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals()
+    Reflect.deleteProperty(navigator, 'serviceWorker')
   })
 
   it('loads unread notifications and marks them read', async () => {
@@ -93,35 +117,38 @@ describe('NotificationBell', () => {
     await waitFor(() => expect(screen.queryByRole('link', { name: /Ship the thing/ })).toBeNull())
   })
 
-  it('says who when the server names them, and keeps the plain words when it does not (ADEV-1433)', async () => {
-    const row = (kind: string, name: string | null) => ({
-      id: `${kind}-${name}`,
-      kind,
-      readAt: null,
-      createdAt: "2026-12-29T00:00:00.000Z",
-      actor: name ? { id: "someone", name } : null,
-      task: { id: "task-1", identifier: "AST-1", title: "Ship the thing", completed: false },
-    })
-    const kinds = ["commented", "replied", "mentioned", "assigned", "status_changed", "completed", "agent_quiet"]
-    fetchMock.mockImplementation(async () => ({
-      ok: true,
-      status: 200,
-      json: async () => ({
-        notifications: [...kinds.map(kind => row(kind, "Jon Paris")), ...kinds.map(kind => row(kind, null))],
-        unreadCount: 14,
-      }),
-    }) as Response)
+  // What each kind says is the server's to write: tests/lib/notification-copy-adev-1695.test.ts.
+  it("clears a task's notifications everywhere when its row is opened (ADEV-1695)", async () => {
+    fetchMock.mockImplementation(async () => ({ ok: true, status: 200, json: async () => notificationResponse }) as Response)
+    const shown = showInBrowser()
 
     const user = userEvent.setup()
     render(<NotificationBell />)
     await user.click(screen.getByTitle('Notifications'))
+    await user.click(await screen.findByRole('link', { name: /Ship the thing/ }))
 
-    const links = await screen.findAllByRole('link', { name: /Ship the thing/ })
-    expect(links.map(link => link.textContent?.split("AST-1")[0])).toEqual([
-      "Comment from Jon Paris", "Reply from Jon Paris", "Jon Paris mentioned you", "Assigned by Jon Paris",
-      "Status changed", "Done", "Agent went quiet",
-      "Commented", "Replied", "Mentioned", "Assigned", "Status changed", "Done", "Agent went quiet",
-    ])
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([, init]) => init?.method === 'PUT').map(([, init]) => JSON.parse(init.body)))
+      .toEqual([{ taskIds: ['task-1'] }]))
+    await waitFor(() => expect(shown.comment.close).toHaveBeenCalled())
+    expect(shown.reminder.close).not.toHaveBeenCalled()
+    expect(shown.otherTask.close).not.toHaveBeenCalled()
+  })
+
+  it('catches up when they are cleared on another device (ADEV-1695)', async () => {
+    let body: unknown = notificationResponse
+    fetchMock.mockImplementation(async () => ({ ok: true, status: 200, json: async () => body }) as Response)
+    const shown = showInBrowser()
+    render(<NotificationBell />)
+    await waitFor(() => expect(screen.getByTitle('Notifications')).toHaveTextContent('1'))
+    expect(shown.comment.close).not.toHaveBeenCalled()
+
+    body = { notifications: [], unreadCount: 0 }
+    act(() => sse.notify?.({ data: { cleared: { all: true, taskIds: [], unreadCount: 0 } } }))
+
+    await waitFor(() => expect(screen.getByTitle('Notifications')).not.toHaveTextContent('1'))
+    await waitFor(() => expect(shown.comment.close).toHaveBeenCalled())
+    expect(shown.otherTask.close).toHaveBeenCalled()
+    expect(shown.reminder.close).not.toHaveBeenCalled()
   })
 
   // Sizes and wrapping are measured in a browser: e2e/surface-notifications.spec.ts.

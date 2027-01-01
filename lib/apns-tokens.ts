@@ -6,12 +6,19 @@ export interface ApnsTokenInput {
   environment: 'production' | 'sandbox'
   platform: 'ios' | 'macos'
   bundleId?: string
+  /** This build takes its notifications down when they are cleared elsewhere (ADEV-1695). */
+  clearsNotifications?: boolean
 }
 
 /** Upsert on (user, token), reactivating a token that was deactivated. */
 export async function registerApnsToken(userId: string, input: ApnsTokenInput) {
   const token = input.token.toLowerCase()
-  const fields = { environment: input.environment, platform: input.platform, bundleId: input.bundleId }
+  const fields = {
+    environment: input.environment,
+    platform: input.platform,
+    bundleId: input.bundleId,
+    clearsNotifications: input.clearsNotifications ?? false,
+  }
   // ADEV-929: a token is one physical install, so another user's active row for it
   // (a sign-out whose DELETE never arrived) must stop receiving this user's pushes.
   const [, row] = await prisma.$transaction([

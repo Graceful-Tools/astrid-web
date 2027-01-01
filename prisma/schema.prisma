@@ -1126,6 +1126,8 @@ model ApnsDeviceToken {
   /// The app's bundle id, which APNs requires as the apns-topic.
   bundleId    String?
   isActive    Boolean  @default(true)
+  /// This build takes its notifications down on a silent "cleared elsewhere" push (ADEV-1695).
+  clearsNotifications Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -1142,6 +1144,8 @@ model FcmDeviceToken {
   /// The app that registered it: partner builds have their own package.
   packageName String?
   isActive    Boolean  @default(true)
+  /// This build takes its notifications down on a silent "cleared elsewhere" push (ADEV-1695).
+  clearsNotifications Boolean @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)

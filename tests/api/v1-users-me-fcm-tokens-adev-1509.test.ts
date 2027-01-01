@@ -60,6 +60,14 @@ describe('POST /api/v1/users/me/fcm-tokens (ADEV-1509)', () => {
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
   })
 
+  it('gets silent clears only while its app says it understands them (ADEV-1695)', async () => {
+    mockPrisma.fcmDeviceToken.upsert.mockResolvedValue({ id: 'f1' } as never)
+    await POST(req('POST', { token, clearsNotifications: true }))
+    await POST(req('POST', { token }))
+    const saved = mockPrisma.fcmDeviceToken.upsert.mock.calls.map(([arg]) => [arg.create.clearsNotifications, arg.update.clearsNotifications])
+    expect(saved).toEqual([[true, true], [false, false]])
+  })
+
   it.each([{}, { token: 'short' }, { token: `${token} with spaces` }])('rejects %j', async body => {
     expect((await POST(req('POST', body))).status).toBe(400)
     expect(mockPrisma.fcmDeviceToken.upsert).not.toHaveBeenCalled()

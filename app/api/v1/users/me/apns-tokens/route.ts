@@ -18,6 +18,7 @@ const Body = z.object({
   environment: z.enum(['production', 'sandbox']).default('production'),
   platform: z.enum(['ios', 'macos']).default('ios'),
   bundleId: z.string().min(1).max(200).optional(),
+  clearsNotifications: z.boolean().optional(),
 })
 
 export const POST = withAuth(

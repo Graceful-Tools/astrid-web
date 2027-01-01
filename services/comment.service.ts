@@ -66,6 +66,8 @@ export const COMMENT_INCLUDE = {
  */
 export interface CommentTaskContext {
   id: string
+  /** Named in the comment's notification when the caller loaded it. */
+  identifier?: string | null
   title: string
   creatorId: string | null
   assigneeId: string | null
@@ -380,6 +382,7 @@ async function runSideEffects(
       comment: { id: comment.id, content: comment.content },
       task: {
         id: task.id,
+        identifier: task.identifier,
         title: task.title,
         creatorId: task.creatorId,
         assigneeId: task.assigneeId,

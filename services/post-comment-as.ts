@@ -18,6 +18,7 @@ import { createCommentWithSideEffects, type CreatedComment } from '@/services/co
 /** What createCommentWithSideEffects reads off the task: audience and agent wake-up. */
 const COMMENT_TASK_CONTEXT = {
   id: true,
+  identifier: true,
   title: true,
   creatorId: true,
   assigneeId: true,

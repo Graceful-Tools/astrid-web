@@ -2,6 +2,7 @@ import { createHash } from 'crypto'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { buildNotificationRows, taskUpdateNotificationTargets, type NotificationRecordContext, type NotificationTarget, type TaskAudience } from '@/lib/notifications'
+import { broadcastToUsers } from '@/lib/sse-utils'
 import type { TaskEventInput } from '@/lib/task-events'
 
 const log = createLogger('notifications')
@@ -29,6 +30,9 @@ export async function persistNotifications(args: {
 
   try {
     await (args.client ?? prisma).notification.createMany({ data: rows, ...(dedupeKey ? { skipDuplicates: true } : {}) })
+    // Open apps read the list again (ADEV-1695). The rows are written; a lost event only delays it.
+    await broadcastToUsers([...new Set(rows.map(row => row.userId))], { type: 'notifications_updated', data: { cleared: null } })
+      .catch(err => log.error({ err }, 'Failed to announce new notifications'))
     return rows.length
   } catch (error) {
     log.error({ err: error, count: rows.length }, 'Failed to persist notifications')

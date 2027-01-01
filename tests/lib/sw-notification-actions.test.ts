@@ -68,8 +68,13 @@ function runServiceWorker(respond: (call: FetchCall) => { ok: boolean; status: n
     })
     await work
   }
+  async function dismiss(data: Record<string, unknown>) {
+    let work: Promise<unknown> = Promise.resolve()
+    listeners.notificationclose({ notification: { data }, waitUntil: (promise: Promise<unknown>) => { work = promise } })
+    await work
+  }
   const message = (type: string, data: unknown) => listeners.message({ data: { type, data } })
-  return { click, message, calls, shown, shownOptions, opened }
+  return { click, dismiss, message, calls, shown, shownOptions, opened }
 }
 
 const NOW = new Date('2026-10-30T09:00:00Z')
@@ -122,6 +127,39 @@ describe('reminder notification actions (AWTD-1405)', () => {
     await sw.click('snooze_15', { taskId: 'task-1' })
     await sw.click('complete', { taskId: 'task-1', completesWithoutAsking: true })
     expect(sw.calls.map((c) => c.init.credentials)).toEqual(['include', 'include'])
+  })
+})
+
+describe("dealing with an OS notification clears its task's rows in the app (ADEV-1695)", () => {
+  const cleared = (sw: ReturnType<typeof runServiceWorker>) =>
+    sw.calls.map(call => [call.init.method, call.url, call.init.credentials, JSON.parse(call.init.body!)])
+  const once = [['PUT', '/api/v1/notifications', 'include', { taskIds: ['task-1'] }]]
+  const data = { taskId: 'task-1', action: 'comment', url: '/?task=task-1' }
+  const ok = () => ({ ok: true, status: 200 })
+
+  it('when it is opened, which still opens the task', async () => {
+    const sw = runServiceWorker(ok)
+    await sw.click('', data)
+    expect(cleared(sw)).toEqual(once)
+    expect(sw.opened).toEqual(['/?task=task-1'])
+  })
+
+  it('when it is swiped away, or dismissed with its button', async () => {
+    const swiped = runServiceWorker(ok)
+    await swiped.dismiss(data)
+    expect(cleared(swiped)).toEqual(once)
+
+    const button = runServiceWorker(ok)
+    await button.click('dismiss', data)
+    expect(cleared(button)).toEqual(once)
+  })
+
+  it('but a due reminder, which has no row there, clears nothing', async () => {
+    const sw = runServiceWorker(ok)
+    await sw.dismiss({ taskId: 'task-1', action: 'task_reminder' })
+    await sw.click('', { taskId: 'task-1', action: 'task_reminder' })
+    await sw.dismiss({ action: 'chat_mention' })
+    expect(sw.calls).toEqual([])
   })
 })
 

@@ -5,6 +5,7 @@
 import { SignJWT, importPKCS8 } from 'jose'
 import { z } from 'zod'
 import type { PushNotificationPayload } from '@/types/reminder'
+import { MAX_CLEARED_TASKS, type ClearPush } from '@/lib/apns'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('fcm')
@@ -56,6 +57,20 @@ export function buildFcmMessage(token: string, payload: PushNotificationPayload)
   }
 }
 
+/** Data only, so Android draws nothing and the app takes its own notifications down (ADEV-1695). */
+export function buildFcmClearMessage(token: string, { all, taskIds, unreadCount }: ClearPush) {
+  return {
+    token,
+    data: {
+      action: 'notifications_cleared',
+      all: String(all),
+      taskIds: taskIds.slice(0, MAX_CLEARED_TASKS).join(','),
+      unreadCount: String(unreadCount),
+    },
+    android: { priority: 'NORMAL' as const },
+  }
+}
+
 /**
  * Only UNREGISTERED means this device is gone. A wrong key or payload is our
  * mistake, and must not retire every device it was tried on.
@@ -103,16 +118,20 @@ async function requestAccessToken(config: FcmConfig): Promise<string> {
   return token
 }
 
-export async function sendFcm(
-  config: FcmConfig,
-  device: { token: string },
-  payload: PushNotificationPayload,
-): Promise<FcmResult> {
+export function sendFcm(config: FcmConfig, device: { token: string }, payload: PushNotificationPayload): Promise<FcmResult> {
+  return post(config, buildFcmMessage(device.token, payload))
+}
+
+export function sendFcmClear(config: FcmConfig, device: { token: string }, cleared: ClearPush): Promise<FcmResult> {
+  return post(config, buildFcmClearMessage(device.token, cleared))
+}
+
+async function post(config: FcmConfig, message: object): Promise<FcmResult> {
   const bearer = await accessToken(config)
   const response = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(config.projectId)}/messages:send`, {
     method: 'POST',
     headers: { authorization: `Bearer ${bearer}`, 'content-type': 'application/json' },
-    body: JSON.stringify({ message: buildFcmMessage(device.token, payload) }),
+    body: JSON.stringify({ message }),
     signal: AbortSignal.timeout(TIMEOUT_MS),
   })
   if (response.ok) return { ok: true }
