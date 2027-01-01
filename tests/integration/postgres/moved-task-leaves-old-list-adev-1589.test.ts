@@ -28,7 +28,8 @@ let publicList: string
 let outside: string
 
 const eventsFor = (person: Person) => sent.filter(({ to }) => to.includes(id[person])).map(({ event }) => event)
-const typesFor = (person: Person) => eventsFor(person).map(event => event.type)
+/** What they are told about the task. Their bell hears of a new row separately, and it names no task (ADEV-1695). */
+const typesFor = (person: Person) => eventsFor(person).map(event => event.type).filter(type => type !== 'notifications_updated')
 
 const newTask = async (listIds: string[], assignee?: Person) => (await prisma.task.create({
   data: {

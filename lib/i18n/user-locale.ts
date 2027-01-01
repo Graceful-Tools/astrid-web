@@ -98,6 +98,22 @@ export async function getNotificationTranslator(stored: string | null | undefine
 
 export type NotificationTranslator = Awaited<ReturnType<typeof getNotificationTranslator>>
 
+/** The same over `notificationBell`, the words the apps' own lists share (ADEV-1695). */
+export async function getNotificationBellTranslator(stored: string | null | undefined) {
+  const locale = renderLocale(stored)
+  const [messages, english] = await Promise.all([loadMessages(locale), loadMessages(defaultLocale)])
+  const englishT = createTranslator({ locale: defaultLocale, messages: english, namespace: 'notificationBell' })
+  return createTranslator({
+    locale,
+    messages,
+    namespace: 'notificationBell',
+    onError: () => {},
+    getMessageFallback: ({ key }) => englishT(key as Parameters<typeof englishT>[0]),
+  })
+}
+
+export type NotificationBellTranslator = Awaited<ReturnType<typeof getNotificationBellTranslator>>
+
 let english: NotificationTranslator | null = null
 
 /**
@@ -114,14 +130,15 @@ export function englishNotificationTranslator(): NotificationTranslator {
   return english
 }
 
-/** The recipient's language and a translator for it, in one read. */
+/** The recipient's language and the translators for it, in one read. */
 export async function getUserNotificationTranslator(
   prisma: Pick<PrismaClient, 'user'>,
   userId: string,
-): Promise<{ locale: Locale; t: NotificationTranslator }> {
+): Promise<{ locale: Locale; t: NotificationTranslator; bell: NotificationBellTranslator }> {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { locale: true } })
   const locale = renderLocale(user?.locale)
-  return { locale, t: await getNotificationTranslator(locale) }
+  const [t, bell] = await Promise.all([getNotificationTranslator(locale), getNotificationBellTranslator(locale)])
+  return { locale, t, bell }
 }
 
 /**

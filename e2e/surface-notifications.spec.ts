@@ -16,6 +16,7 @@ test.describe('the notifications list', () => {
         notifications: kinds.map((kind, i) => ({
           id: `matrix-${i}`, kind, readAt: i < 2 ? null : '2026-12-28T12:00:00.000Z', createdAt: '2026-12-28T12:00:00.000Z',
           actor: { id: 'matrix-sam', name: 'Sam Rivera' },
+          title: 'Comment from Sam Rivera', body: `MTX-${i + 1} · ${i === 0 ? long : 'Water the plants'}`,
           task: { id: `matrix-task-${i}`, identifier: `MTX-${i + 1}`, title: i === 0 ? long : 'Water the plants', completed: false },
         })),
       },

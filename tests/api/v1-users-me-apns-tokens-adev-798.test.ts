@@ -59,6 +59,14 @@ describe('POST /api/v1/users/me/apns-tokens (ADEV-798)', () => {
     expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
   })
 
+  it('gets silent clears only while its app says it understands them (ADEV-1695)', async () => {
+    mockPrisma.apnsDeviceToken.upsert.mockResolvedValue({ id: 'a1' } as never)
+    await POST(req('POST', { token, clearsNotifications: true }))
+    await POST(req('POST', { token }))
+    const saved = mockPrisma.apnsDeviceToken.upsert.mock.calls.map(([arg]) => [arg.create.clearsNotifications, arg.update.clearsNotifications])
+    expect(saved).toEqual([[true, true], [false, false]])
+  })
+
   it('rejects a non-hex token', async () => {
     const res = await POST(req('POST', { token: 'not a token' }))
     expect(res.status).toBe(400)

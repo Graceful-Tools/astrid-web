@@ -20,6 +20,7 @@
 
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { HANDOFF_RESULT_PREFIX } from '@/lib/task-needs'
 import { defuse, quoteUntrusted } from '@/lib/untrusted-quote'
 import { everyReaderCanOpen } from '@/services/task-access'
 
@@ -49,14 +50,14 @@ function renderHandoffResultComment(args: {
     const count = args.files.length
     const carries = count > 0 ? ` It carries ${count} attachment${count === 1 ? '' : 's'}.` : ''
     return [
-      `Handoff result: the other half of this task is complete.${carries}`,
+      `${HANDOFF_RESULT_PREFIX} the other half of this task is complete.${carries}`,
       '',
       'Not everybody who can read this task can open that one, so its details are not shown here. If you have access to it, open it from the tasks this one was waiting on (`blockedBy`).',
     ].join('\n')
   }
 
   const name = half.identifier ? `${half.identifier} — ${oneLine(half.title)}` : oneLine(half.title)
-  const lines = [`Handoff result: the other half, ${name}, is complete.`]
+  const lines = [`${HANDOFF_RESULT_PREFIX} the other half, ${name}, is complete.`]
 
   if (args.files.length > 0) {
     lines.push('', 'Attachments (open each by its secure-file id, `GET /api/v1/secure-files/<id>`):')

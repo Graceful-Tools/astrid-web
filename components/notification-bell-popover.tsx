@@ -14,31 +14,14 @@ import type { NotificationKind } from "@/lib/notifications"
  * TaskManager route's first load (ADEV-911).
  */
 
-const NOTIFICATION_KIND_KEYS: Record<NotificationKind, string> = {
-  assigned: "notificationBell.kinds.assigned",
-  mentioned: "notificationBell.kinds.mentioned",
-  replied: "notificationBell.kinds.replied",
-  commented: "notificationBell.kinds.commented",
-  status_changed: "notificationBell.kinds.statusChanged",
-  completed: "tasks.completed",
-  agent_quiet: "notificationBell.kinds.agentQuiet",
-}
-
-/** The same, naming who did it (ADEV-1433). A kind that is not here keeps its plain words. */
-const NOTIFICATION_FROM_KEYS: Partial<Record<NotificationKind, string>> = {
-  assigned: "notificationBell.from.assigned",
-  mentioned: "notificationBell.from.mentioned",
-  replied: "notificationBell.from.replied",
-  commented: "notificationBell.from.commented",
-}
-
 export type NotificationItem = {
   id: string
   kind: NotificationKind
   readAt: string | null
   createdAt: string
-  /** Who caused it, named as the server says to draw it. Null when it cannot say. */
-  actor?: { id: string; name: string } | null
+  /** What it says, written by the server: the same words as its OS notification (ADEV-1695). */
+  title: string
+  body: string
   task?: {
     id: string
     identifier: string | null
@@ -73,6 +56,8 @@ export type NotificationBellPopoverProps = {
   notifications: NotificationItem[]
   unreadCount: number
   onMarkAllRead: () => void
+  /** A row was opened: its task's notifications are dealt with. */
+  onClearTask: (taskId: string) => void
   onNavigate: (href: string) => void
 }
 
@@ -86,6 +71,7 @@ export function NotificationBellPopover({
   notifications,
   unreadCount,
   onMarkAllRead,
+  onClearTask,
   onNavigate,
 }: NotificationBellPopoverProps) {
   const { t } = useTranslations()
@@ -129,19 +115,10 @@ export function NotificationBellPopover({
             <ul className="divide-y">
               {notifications.map(notification => {
                 const href = notificationTaskHref(notification.task)
-                const fromKey = NOTIFICATION_FROM_KEYS[notification.kind]
                 const row = (
                   <>
-                    <div className="break-words font-medium">
-                      {fromKey && notification.actor?.name
-                        ? t(fromKey, { name: notification.actor.name })
-                        : t(NOTIFICATION_KIND_KEYS[notification.kind])}
-                    </div>
-                    <div className="line-clamp-2 break-words text-muted-foreground">
-                      {notification.task
-                        ? `${notification.task.identifier ? `${notification.task.identifier} · ` : ""}${notification.task.title}`
-                        : t('notificationBell.taskUpdate')}
-                    </div>
+                    <div className="break-words font-medium">{notification.title}</div>
+                    <div className="line-clamp-2 break-words text-muted-foreground">{notification.body}</div>
                     <div className="mt-1 text-xs text-muted-foreground">
                       {formatCreatedAt(notification.createdAt)}
                     </div>
@@ -162,6 +139,7 @@ export function NotificationBellPopover({
                       <a
                         href={href}
                         onClick={event => {
+                          if (notification.task) onClearTask(notification.task.id)
                           if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) return
                           event.preventDefault()
                           onNavigate(href)

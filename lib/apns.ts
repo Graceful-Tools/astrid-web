@@ -39,6 +39,26 @@ export function buildApnsPayload(payload: PushNotificationPayload): Record<strin
   }
 }
 
+/** What a silent push tells an app to take down: docs/API_CONTRACT.md, Notification Endpoints (ADEV-1695). */
+export interface ClearPush {
+  all: boolean
+  taskIds: string[]
+  unreadCount: number
+}
+
+/** APNs allows 4 KB and an id is 36 characters. Past this, the app catches up when it next reads the list. */
+export const MAX_CLEARED_TASKS = 50
+
+export function buildApnsClearPayload({ all, taskIds, unreadCount }: ClearPush): Record<string, unknown> {
+  return {
+    action: 'notifications_cleared',
+    all,
+    taskIds: taskIds.slice(0, MAX_CLEARED_TASKS),
+    unreadCount,
+    aps: { 'content-available': 1 },
+  }
+}
+
 /** APNs says the token is dead: unregistered (410) or malformed/wrong-environment (400). */
 export function isInvalidApnsToken(status: number, reason: string): boolean {
   return status === 410 || (status === 400 && (reason === 'BadDeviceToken' || reason === 'DeviceTokenNotForTopic'))
@@ -60,14 +80,26 @@ async function providerToken(config: ApnsConfig): Promise<string> {
   return jwt
 }
 
-export async function sendApns(
+type ApnsTarget = { token: string; environment: string; bundleId?: string | null }
+
+export function sendApns(config: ApnsConfig, device: ApnsTarget, payload: PushNotificationPayload): Promise<ApnsResult> {
+  return post(config, device, buildApnsPayload(payload), { 'apns-push-type': 'alert', 'apns-priority': '10' })
+}
+
+/** Silent: APNs refuses a background push at any priority but 5. */
+export function sendApnsClear(config: ApnsConfig, device: ApnsTarget, cleared: ClearPush): Promise<ApnsResult> {
+  return post(config, device, buildApnsClearPayload(cleared), { 'apns-push-type': 'background', 'apns-priority': '5' })
+}
+
+async function post(
   config: ApnsConfig,
-  device: { token: string; environment: string; bundleId?: string | null },
-  payload: PushNotificationPayload,
+  device: ApnsTarget,
+  payload: Record<string, unknown>,
+  kind: { 'apns-push-type': string; 'apns-priority': string },
 ): Promise<ApnsResult> {
   const jwt = await providerToken(config)
   const host = device.environment === 'sandbox' ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com'
-  const body = JSON.stringify(buildApnsPayload(payload))
+  const body = JSON.stringify(payload)
 
   return new Promise<ApnsResult>((resolve, reject) => {
     const client = http2.connect(host)
@@ -77,8 +109,7 @@ export async function sendApns(
       ':path': `/3/device/${device.token}`,
       authorization: `bearer ${jwt}`,
       'apns-topic': device.bundleId || config.bundleId,
-      'apns-push-type': 'alert',
-      'apns-priority': '10',
+      ...kind,
     })
     req.setTimeout(10_000, () => req.close(http2.constants.NGHTTP2_CANCEL))
     let status = 0

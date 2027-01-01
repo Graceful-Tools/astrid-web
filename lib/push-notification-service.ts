@@ -5,12 +5,14 @@ import { prisma as defaultPrisma } from '@/lib/prisma'
 import { decryptField } from '@/lib/field-encryption'
 import type { PushNotificationPayload } from '@/types/reminder'
 import { workerLabels } from '@/lib/i18n/worker-labels'
-import type { PrismaClient } from '@prisma/client'
+import type { ApnsDeviceToken, FcmDeviceToken, PrismaClient } from '@prisma/client'
 import { createLogger } from '@/lib/logger'
-import { getUserNotificationTranslator, type NotificationTranslator } from '@/lib/i18n/user-locale'
+import { getUserNotificationTranslator, type NotificationBellTranslator, type NotificationTranslator } from '@/lib/i18n/user-locale'
 import type { Locale } from '@/lib/i18n/config'
-import { apnsConfigFromEnv, sendApns } from '@/lib/apns'
-import { fcmConfigFromEnv, sendFcm } from '@/lib/fcm'
+import { notificationCopy, plainReferences } from '@/lib/notification-copy'
+import type { NotificationKind } from '@/lib/notifications'
+import { apnsConfigFromEnv, sendApns, sendApnsClear, type ApnsConfig, type ApnsResult, type ClearPush } from '@/lib/apns'
+import { fcmConfigFromEnv, sendFcm, sendFcmClear, type FcmConfig, type FcmResult } from '@/lib/fcm'
 
 const log = createLogger('push-notification-service')
 
@@ -68,14 +70,14 @@ export class PushNotificationService {
 
   /**
    * Send a push whose copy is written in the recipient's language (AWTD-1592):
-   * `build` gets a translator for their `User.locale`, English when unknown.
+   * `build` gets the translators for their `User.locale`, English when unknown.
    */
   async sendLocalizedNotification(
     userId: string,
-    build: (t: NotificationTranslator, locale: Locale) => PushNotificationPayload,
+    build: (t: NotificationTranslator, locale: Locale, bell: NotificationBellTranslator) => PushNotificationPayload,
   ): Promise<void> {
-    const { t, locale } = await getUserNotificationTranslator(this.prisma, userId)
-    await this.deliver(userId, withWorkerLabels(build(t, locale), t))
+    const { t, locale, bell } = await getUserNotificationTranslator(this.prisma, userId)
+    await this.deliver(userId, withWorkerLabels(build(t, locale, bell), t))
   }
 
   /**
@@ -120,14 +122,37 @@ export class PushNotificationService {
     }
   }
 
+  /**
+   * Notifications were cleared somewhere (ADEV-1695): a silent push to the devices whose app says it
+   * takes its own down. An older build might draw it, so it gets none. Browsers get none either:
+   * web push must always show something, so an open page closes them (lib/os-notifications.ts).
+   */
+  async sendCleared(userId: string, cleared: ClearPush): Promise<void> {
+    if (!cleared.all && cleared.taskIds.length === 0) return
+    const where = { userId, clearsNotifications: true as const }
+    await Promise.all([
+      this.toAppleDevices(where, (config, device) => sendApnsClear(config, device, cleared))
+        .catch(err => log.error({ err }, 'APNs clear failed')),
+      this.toAndroidDevices(where, (config, device) => sendFcmClear(config, device, cleared))
+        .catch(err => log.error({ err }, 'FCM clear failed')),
+    ])
+  }
+
   private async deliverToApple(userId: string, payload: PushNotificationPayload): Promise<void> {
+    await this.toAppleDevices({ userId }, (config, device) => sendApns(config, device, payload))
+  }
+
+  private async toAppleDevices(
+    where: { userId: string; clearsNotifications?: true },
+    send: (config: ApnsConfig, device: ApnsDeviceToken) => Promise<ApnsResult>,
+  ): Promise<void> {
     const config = apnsConfigFromEnv()
     if (!config) return
-    const devices = await this.prisma.apnsDeviceToken.findMany({ where: { userId, isActive: true } })
+    const devices = await this.prisma.apnsDeviceToken.findMany({ where: { ...where, isActive: true } })
     await Promise.allSettled(
       devices.map(async device => {
         try {
-          const result = await sendApns(config, device, payload)
+          const result = await send(config, device)
           if (!result.ok && result.invalidToken) {
             await this.prisma.apnsDeviceToken.update({ where: { id: device.id }, data: { isActive: false } })
           }
@@ -142,13 +167,20 @@ export class PushNotificationService {
     // The Android app rings task reminders itself, and a closed app cannot drop the
     // server's copy, so the phone would show both (ADEV-1554).
     if (payload.data?.action === 'task_reminder') return
+    await this.toAndroidDevices({ userId }, (config, device) => sendFcm(config, device, payload))
+  }
+
+  private async toAndroidDevices(
+    where: { userId: string; clearsNotifications?: true },
+    send: (config: FcmConfig, device: FcmDeviceToken) => Promise<FcmResult>,
+  ): Promise<void> {
     const config = fcmConfigFromEnv()
     if (!config) return
-    const devices = await this.prisma.fcmDeviceToken.findMany({ where: { userId, isActive: true } })
+    const devices = await this.prisma.fcmDeviceToken.findMany({ where: { ...where, isActive: true } })
     await Promise.allSettled(
       devices.map(async device => {
         try {
-          const result = await sendFcm(config, device, payload)
+          const result = await send(config, device)
           if (!result.ok && result.invalidToken) {
             await this.prisma.fcmDeviceToken.update({ where: { id: device.id }, data: { isActive: false } })
           }
@@ -303,27 +335,24 @@ export class PushNotificationService {
     await this.sendNotification(userId, payload)
   }
 
+  /** A comment's push, in the words its row in the app uses (ADEV-1695). */
   async sendCommentNotification(userId: string, data: {
     taskId: string
     commentId: string
-    taskTitle: string
+    task: { title: string; identifier?: string | null }
+    /** As the reader knows them (lib/notification-actor.ts). */
     commenterName: string
     content: string
-    type: 'mention' | 'assignment'
+    /** The kind of the recipient's row for this comment. */
+    kind: NotificationKind
   }): Promise<void> {
-    const { taskId, taskTitle, commenterName, content, type } = data
-    const excerpt = `${content.substring(0, 50)}${content.length > 50 ? '...' : ''}`
+    const { taskId, commentId, task, commenterName, content, kind } = data
 
-    await this.sendLocalizedNotification(userId, (t) => ({
-      title: type === 'mention'
-        ? t('push.mentionTitle', { name: commenterName })
-        : t('push.commentTitle'),
-      body: type === 'mention'
-        ? t('push.mentionBody', { excerpt, task: taskTitle })
-        : t('push.commentBody', { name: commenterName, excerpt }),
+    await this.sendLocalizedNotification(userId, (t, _locale, bell) => ({
+      ...notificationCopy({ t, bell }, { kind, actorName: commenterName, task, comment: content }),
       data: {
         taskId,
-        commentId: data.commentId,
+        commentId,
         action: 'comment',
         url: `/?task=${taskId}`,
       },
@@ -340,11 +369,7 @@ export class PushNotificationService {
   }): Promise<void> {
     const { channelId, messageId, senderName, content } = data
 
-    // Strip reference markup for display: @[Name](id) → @Name
-    const cleanContent = content
-      .replace(/@\[([^\]]+)\]\([^)]+\)/g, '@$1')
-      .replace(/#\[([^\]]+)\]\([^)]+\)/g, '#$1')
-      .replace(/!\[([^\]]+)\]\([^)]+\)/g, '!$1')
+    const cleanContent = plainReferences(content)
 
     await this.sendLocalizedNotification(userId, (t) => ({
       title: t('push.chatMentionTitle', { name: senderName }),

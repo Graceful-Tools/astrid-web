@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import { apiGet, apiPut } from "@/lib/api"
 import { loadWhenOnline } from "@/lib/load-when-online"
+import { closeOsNotifications, tasksAllRead } from "@/lib/os-notifications"
+import { useSSESubscription } from "@/hooks/use-sse-subscription"
+import type { SSEEvent } from "@/lib/sse-manager"
 import type { NotificationBellPopoverProps, NotificationItem } from "./notification-bell-popover"
 
 /*
@@ -65,9 +68,12 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
       }
 
       const data = (await response.json()) as NotificationResponse
-      setNotifications(data.notifications ?? [])
+      const rows = data.notifications ?? []
+      setNotifications(rows)
       setUnreadCount(data.unreadCount ?? 0)
       setError(null)
+      // Cleared on another device while this one was away: the browser may still be showing them.
+      void closeOsNotifications({ taskIds: tasksAllRead(rows) })
     } catch {
       setError({ key: "notificationBell.loadFailed" })
     } finally {
@@ -84,6 +90,27 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
     void loadNotifications()
   }, [open, loadNotifications])
 
+  // Something new, or some cleared on any of this person's devices, this one included (ADEV-1695).
+  useSSESubscription(
+    'notifications_updated',
+    React.useCallback((event: SSEEvent) => {
+      const { cleared } = (event.data ?? {}) as { cleared?: { all: boolean; taskIds: string[] } | null }
+      if (cleared) void closeOsNotifications(cleared)
+      void loadNotifications()
+    }, [loadNotifications]),
+    { componentName: 'NotificationBell', onChangesMissed: () => void loadNotifications() },
+  )
+
+  const clearTask = React.useCallback(async (taskId: string) => {
+    try {
+      await apiPut("/api/v1/notifications", { taskIds: [taskId] })
+      await closeOsNotifications({ taskIds: [taskId] })
+      await loadNotifications()
+    } catch {
+      // The task opens either way; the row stays unread and can be cleared again.
+    }
+  }, [loadNotifications])
+
   const markAllRead = React.useCallback(async () => {
     try {
       const response = await apiPut("/api/v1/notifications", { all: true })
@@ -93,6 +120,7 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
         return
       }
 
+      await closeOsNotifications({ all: true })
       await loadNotifications()
     } catch {
       setError({ key: "notificationBell.updateFailed" })
@@ -123,11 +151,13 @@ export function NotificationBell({ align = "end", className, iconClassName }: No
       onOpenChange={setOpen}
       align={align}
       trigger={bellButton}
-      loading={loading}
+      // A live refresh swaps the rows in place; only a first load has nothing to show meanwhile.
+      loading={loading && notifications.length === 0}
       error={error}
       notifications={notifications}
       unreadCount={unreadCount}
       onMarkAllRead={() => void markAllRead()}
+      onClearTask={taskId => void clearTask(taskId)}
       onNavigate={href => {
         setOpen(false)
         router.push(href)

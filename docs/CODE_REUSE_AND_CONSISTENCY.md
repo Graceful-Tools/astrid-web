@@ -63,6 +63,12 @@ the hand-rolled-visibility rule.
   when you move one to the hook, lower its count or remove it. A new exception is a visible edit
   with its own reason. The detection is `scripts/lib/stale-responses.ts`, with fixtures in
   `tests/rules/stale-responses-adev-1475.test.ts`.
+- The same check holds a fourth register, **list and project parity** (ADEV-1687). Every component
+  in the settings and project folders is listed in `listProjectParity` as `both`, `list` or
+  `project` with the reason the other has no such thing, or `owed` with the task that builds it.
+  A new file that is not listed fails. Before you list it, look for the piece that already does this
+  for the other and make that one take either. `owedBudget` only goes down. The rule is
+  `scripts/lib/list-project-parity.ts`.
 - `tests/rules/oversized-files-ratchet.test.ts` holds a line limit for each file over 800 lines
   and fails when one grows or a new one appears. It also fails when a file shrank and its limit
   did not: run `npm run sizes:lower`, which lowers those limits (ADEV-1475).

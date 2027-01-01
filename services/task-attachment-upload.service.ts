@@ -163,6 +163,7 @@ export async function completeTaskAttachmentUpload(
   const outcome = await createCommentWithSideEffects({
     task: {
       id: task.id,
+      identifier: task.identifier,
       title: task.title,
       creatorId: task.creatorId,
       assigneeId: task.assigneeId,

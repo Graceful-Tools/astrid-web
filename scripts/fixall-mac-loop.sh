@@ -97,7 +97,7 @@ export ASTRID_FIXALL_LOCK_HELD=1
 
 PROMPT="/fixall — NARROW MAC RUN. Do only these four things, in this order, and nothing else:
 1. The landing sweep (docs/FIXALL_WORKFLOW.md → Doing must not be a dead end): npm run fixall:held, then review and land only PRs that already carry a passing agent-security-review check, through the GitHub ship workflow, whose GitHub-hosted runners run the gates. Do not run npm run predeploy or build:next on this Mac for it. Never use local production credentials.
-2. Ready tasks titled [mac] or carrying a NEEDS-MAC: comment on the Astrid Web To-do board.
+2. Ready tasks titled [mac] or carrying a NEEDS-MAC: comment that no newer MAC-DONE: or Handoff result: comment has cleared, on the Astrid Web To-do board. If you finish the Mac part but not the task, comment MAC-DONE: <what was done> and return it to Ready so a cloud run can take the rest.
 3. Ready tasks flagged LONG-RUN.
 4. Cloud runs' handbacks asking for a production fact: answer them on the task.
 Take no other Ready task. If none of the four has work, end with RESULT: SKIPPED."

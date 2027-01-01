@@ -32,7 +32,7 @@ import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { ensureAstridAgent } from '@/lib/astrid-agent'
 import { spokenAgentName, startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
 import { AGENT_MAILBOXES, agentEmail } from '@/lib/brand/agent-emails'
-import { canAccessChatChannel, getChatChannelRecipients } from '@/lib/chat-access'
+import { canAccessChatChannel, canAccessChatChannels, getChatChannelRecipients } from '@/lib/chat-access'
 import type { ComputerHarness } from '@/lib/chat-computer-request'
 import { mentionedUserIds } from '@/lib/chat-mentions'
 import { MESSAGE_AUTHOR_SELECT, SECURE_FILE_SELECT } from '@/lib/chat-message-page'
@@ -236,11 +236,8 @@ export async function checkIn(args: { userId: string; computerId: string; name?:
 
   // Access is asked again now: the person may have left the list since. Such a row
   // can never be answered, so it goes, or it would hold a place in this page for good.
-  const readable = new Map<string, boolean>()
-  for (const channelId of new Set(rows.map(row => row.channelId))) {
-    readable.set(channelId, await canAccessChatChannel(channelId, userId))
-  }
-  const unreadable = [...readable].filter(([, allowed]) => !allowed).map(([channelId]) => channelId)
+  const readable = await canAccessChatChannels(rows.map(row => ({ channelId: row.channelId, userId })))
+  const unreadable = [...new Set(rows.filter((_, index) => !readable[index]).map(row => row.channelId))]
   if (unreadable.length > 0) {
     await prisma.chatComputerRequest.deleteMany({
       where: { userId, forService: false, answeredAt: null, channelId: { in: unreadable } },
@@ -253,7 +250,7 @@ export async function checkIn(args: { userId: string; computerId: string; name?:
     checkInSeconds: CHECK_IN_SECONDS,
     person: { name: person?.name ?? null },
     pending: rows
-      .filter(row => readable.get(row.channelId))
+      .filter((_, index) => readable[index])
       .map(row => ({
         messageId: row.messageId,
         channelId: row.channelId,
@@ -280,7 +277,7 @@ export async function pendingForService(): Promise<{
     take: PENDING_LIMIT,
     select: { messageId: true, channelId: true, userId: true, createdAt: true, channel: { select: { listId: true } } },
   })
-  const readable = await Promise.all(rows.map(row => canAccessChatChannel(row.channelId, row.userId)))
+  const readable = await canAccessChatChannels(rows)
   const gone = rows.filter((_, index) => !readable[index]).map(row => row.messageId)
   if (gone.length > 0) {
     await prisma.chatComputerRequest.deleteMany({ where: { forService: true, answeredAt: null, messageId: { in: gone } } })

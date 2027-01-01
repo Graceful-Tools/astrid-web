@@ -16,6 +16,7 @@ const log = createLogger('v1.users.me.fcm-tokens')
 const Body = z.object({
   token: z.string().regex(/^[A-Za-z0-9:_-]{32,1024}$/, 'token must be an FCM registration token'),
   packageName: z.string().min(1).max(200).optional(),
+  clearsNotifications: z.boolean().optional(),
 })
 
 export const POST = withAuth(
