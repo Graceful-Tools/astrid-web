@@ -1072,7 +1072,9 @@ branch each held finished work in Doing for hours. The ship bot now acts on such
 - **A draft with a current handoff** is marked ready for review by the ship job. If GitHub refuses,
   the task goes back to Ready with the reason. A PR a person turned back into a draft stays held.
 - **A branch name it cannot land** sends the task holding the handoff back to Ready, naming the
-  branch to use. Push the same work there and open a new PR. On web this waits 30 minutes, and leaves
+  branch to use. Push the same work there and open a new PR. A branch named after another task counts
+  (ADEV-1705), which is easy to do when the task came from another board's report: use the
+  `Branch:` line the claim printed. On web this waits 30 minutes, and leaves
   hand-opened `awtd-<n>` branches to the landing sweep below.
 - **A core or sibling-repo PR only a person can clear** (a `.github/` change, or a sensitive path in a
   repo with no `agent-security-review`) gets the merge approval card once its checks are green, and

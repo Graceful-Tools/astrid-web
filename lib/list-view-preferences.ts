@@ -42,7 +42,8 @@
  * `TaskList` columns ({@link LIST_DEFAULT_VIEW_FIELDS}) with `defaultView`, and
  * anyone returns to it with `resetView` (their row is deleted). A person with no row
  * follows the default and sees it change; `followsDefaultView` on the list payload
- * says which state a caller is in. Spec: astrid-core docs/LIST_DEFAULT_VIEW.md.
+ * says which state a caller is in, and `listDefaultView` what the default is, or `null`
+ * when the list has none (ADEV-1711). Spec: astrid-core docs/LIST_DEFAULT_VIEW.md.
  *
  * `manualSortOrder` is deliberately NOT one of these fields. The hand-arranged
  * order is shared — people arrange a shared list together, and
@@ -52,7 +53,12 @@
  */
 
 import { prisma } from '@/lib/prisma'
-import { LIST_DEFAULT_VIEW_FIELDS, type ListDefaultViewField } from '@/lib/list-default-view'
+import {
+  LIST_DEFAULT_VIEW_FIELDS,
+  listDefaultViewOf,
+  type ListDefaultViewField,
+  type ListDefaultViewValues,
+} from '@/lib/list-default-view'
 import { VIEW_FILTER_KEYS } from '@/lib/view-filters'
 
 
@@ -96,7 +102,11 @@ export type ListViewPreferences = Partial<Record<ListViewPreferenceField, string
 export type ListDefaultView = Partial<Record<ListDefaultViewField, string | null>>
 
 /** A list payload carrying the view fields, however it was loaded. */
-type ViewPreferenceCarrier = { id: string; followsDefaultView?: boolean } & ListViewPreferences
+type ViewPreferenceCarrier = {
+  id: string
+  followsDefaultView?: boolean
+  listDefaultView?: ListDefaultViewValues | null
+} & ListViewPreferences
 
 function isViewPreferenceField(key: string): key is ListViewPreferenceField {
   return (LIST_VIEW_PREFERENCE_FIELDS as readonly string[]).includes(key)
@@ -183,11 +193,14 @@ export async function saveListViewPreferences(args: {
  * Overlay one stored row onto a list payload, leaving absent fields alone.
  * Exported for callers that have already batch-loaded the rows for many users
  * of one list (lib/lists/v1-list-shape.ts, AWTD-1046).
+ *
+ * Once per row: the list's default is read from its columns here, before the overlay hides them.
  */
 export function overlayListViewPreferences(
   list: ViewPreferenceCarrier,
   stored: ListViewPreferences | undefined
 ): void {
+  list.listDefaultView = listDefaultViewOf(list)
   // No row is how a person follows the list's default (ADEV-697); a row is their own view.
   list.followsDefaultView = !stored
   if (!stored) return

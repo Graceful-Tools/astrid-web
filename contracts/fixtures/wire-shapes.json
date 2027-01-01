@@ -898,7 +898,7 @@
       "name": "list.read",
       "route": "GET /api/v1/lists/:id",
       "shaper": "V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts)",
-      "note": "A classic list, favorited by the viewer: backend and remote are null, supports is the classic set.",
+      "note": "A classic list, favorited by the viewer: backend and remote are null, supports is the classic set. ADEV-1711: the viewer has their own view (followsDefaultView false), and listDefaultView is the list's default beside it: all eight values, null for one not set, and null as a whole on a list with no default (list.event).",
       "body": {
         "list": {
           "id": "list-0000-0000-0000-000000000001",
@@ -965,11 +965,11 @@
           "taskCount": 7,
           "isVirtual": false,
           "virtualListType": null,
-          "sortBy": "manual",
+          "sortBy": "priority",
           "manualSortOrder": [
             "task-0000-0000-0000-000000000001"
           ],
-          "filterPriority": null,
+          "filterPriority": "3",
           "filterAssignee": null,
           "filterDueDate": null,
           "filterCompletion": "default",
@@ -979,6 +979,16 @@
           "filterProjectField": null,
           "filterHiddenStatuses": null,
           "followsDefaultView": false,
+          "listDefaultView": {
+            "sortBy": "manual",
+            "filterPriority": null,
+            "filterAssignee": null,
+            "filterDueDate": null,
+            "filterCompletion": "default",
+            "filterRepeating": null,
+            "filterAssignedBy": null,
+            "filterInLists": null
+          },
           "defaultPriority": 0,
           "defaultRepeating": "never",
           "ownerId": "user-owner-0001",
@@ -1108,6 +1118,16 @@
           "filterProjectField": null,
           "filterHiddenStatuses": null,
           "followsDefaultView": false,
+          "listDefaultView": {
+            "sortBy": "manual",
+            "filterPriority": null,
+            "filterAssignee": null,
+            "filterDueDate": null,
+            "filterCompletion": "default",
+            "filterRepeating": null,
+            "filterAssignedBy": null,
+            "filterInLists": null
+          },
           "defaultPriority": 0,
           "defaultRepeating": "never",
           "ownerId": "user-owner-0001",
@@ -1238,7 +1258,7 @@
           "taskCount": 0,
           "isVirtual": false,
           "virtualListType": null,
-          "sortBy": "manual",
+          "sortBy": "auto",
           "manualSortOrder": null,
           "filterPriority": null,
           "filterAssignee": null,
@@ -1250,6 +1270,7 @@
           "filterProjectField": null,
           "filterHiddenStatuses": null,
           "followsDefaultView": false,
+          "listDefaultView": null,
           "defaultPriority": 0,
           "defaultRepeating": "never",
           "ownerId": "user-owner-0001",

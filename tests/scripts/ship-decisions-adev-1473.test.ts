@@ -38,6 +38,7 @@ const macos = (endedMinutesAgo: number): Check => ({ name: 'macos', bucket: 'can
 const WORKFLOW = ['.github/workflows/ci.yml']
 
 const noHandoff = (why: string) => `held: cloud handoff is absent, stale, or no longer eligible on the Astrid board (${why})`
+const wrongBranch = 'branch names ADEV-3, the handoff is on the task: rename the branch to agent/<agent>/ADEV-1-…'
 const noLander = 'held: changes .github/workflows/ci.yml — this run cannot merge workflow files: it holds no workflow lander token ' +
   '(ASTRID_LANDER_GH_TOKEN) for this repository. The Agent ship job holds one for astrid-web and astrid-core only, and a local dry run never does'
 const permissions = '.github/workflows/ci.yml changes token permissions — a person approves this one in Astrid'
@@ -106,6 +107,21 @@ const CASES: Recorded[] = [
       noHandoff('marker sha <other> names another commit than head <head>'),
       'sent back: marker sha <other> names another commit than head <head>',
     ],
+  },
+  {
+    // ADEV-1705: #1791, whose branch was named after the iOS report its web task came from.
+    name: 'the branch names another task, which has no handoff',
+    given: { branch: 'agent/claude-code/ADEV-3-work' },
+    today: {
+      web: [
+        noHandoff('no AWAITING-DEPLOY marker with a 7–40 hex sha in the task comments'),
+        'sent back: the ship bot does not take the branch name agent/claude-code/ADEV-3-work, the handoff is on the task: ' +
+          'an agent branch is agent/<agent>/ADEV-1-…',
+      ],
+      core: [noHandoff(wrongBranch), `sent back: ${wrongBranch}`],
+      android: [noHandoff(wrongBranch), `sent back: ${wrongBranch}`],
+    },
+    differs: 'intended: the same answer; a sibling marker names its PR, so that path finds the task from the PR',
   },
   {
     name: 'a failed check',

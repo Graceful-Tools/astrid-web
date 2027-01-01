@@ -507,7 +507,11 @@ async function completeDeployedTasks(listId: string, sentBack: string[]): Promis
     }
     // ADEV-1362: its PR is open at that commit, on a branch name nothing here can land. The same
     // grace as unlanded work, so a session still finishing its own handoff is not interrupted.
-    const refused = refusedBranchPr(task.sha, markerPullRequests().openPrs ?? [])
+    const refused = task.identifier ? refusedBranchPr(task.sha, markerPullRequests().openPrs ?? [], {
+      identifier: task.identifier,
+      landsFor: awaiting.flatMap(other => other.identifier &&
+        (other.sha.startsWith(task.sha) || task.sha.startsWith(other.sha)) ? [other.identifier] : []),
+    }) : null
     if (refused?.headRefOid && task.identifier && unlandedIsDue({ ...task, handoffAt: task.handoffAt ?? 0, now: Date.now() })) {
       const reason = refusedBranchReason(refused.headRefName, task.identifier)
       if (!options.dryRun) {
