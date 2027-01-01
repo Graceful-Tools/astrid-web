@@ -270,9 +270,9 @@ describe('being on a list through its project (ADEV-1580)', () => {
       expect((await getListMembers('', L1, id.projectMember)).members.length).toBeGreaterThan(0)
       await expect(getListMembers('', L2, id.guest)).rejects.toThrow('access denied')
       const task = await newTask([L1])
-      expect((await addComment('', task.id, { content: 'hi' }, id.projectMember)).success).toBe(true)
+      expect((await addComment('', task.id, { content: 'hi' }, { userId: id.projectMember, source: 'session' })).success).toBe(true)
       expect(heard('comment_created')).toEqual(ON_L1)
-      await expect(addComment('', task.id, { content: 'hi' }, id.siblingGuest)).rejects.toThrow('access denied')
+      await expect(addComment('', task.id, { content: 'hi' }, { userId: id.siblingGuest, source: 'session' })).rejects.toThrow('access denied')
     })
 
     it('lets a project member favourite the list', async () => {

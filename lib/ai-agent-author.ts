@@ -44,6 +44,14 @@ export type ResolveAgentAuthorResult =
   | { ok: true; authorId: string; agentEmail?: string; agentName?: string }
   | { ok: false; error: string }
 
+/** A write refused because of who it asked to be signed by. The message is for the caller. */
+export class AgentAuthorError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'AgentAuthorError'
+  }
+}
+
 /** An MCP access token can repeat its bound identity, but cannot select another. */
 export function validateMcpAgentSelection(
   auth: Pick<AuthContext, 'source' | 'agentUser'>,
