@@ -41,6 +41,7 @@ vi.mock('@/lib/i18n/client', () => ({
     locale: 'en',
     messages: null,
   }),
+  useLocale: () => 'en',
 }))
 vi.mock('@/hooks/use-toast', () => ({ useToast: () => ({ toast: vi.fn() }) }))
 const api = vi.hoisted(() => ({ apiGet: vi.fn(), apiPut: vi.fn() }))

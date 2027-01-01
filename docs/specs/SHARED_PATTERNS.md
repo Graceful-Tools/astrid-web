@@ -229,7 +229,7 @@ project with no web change. My Tasks has a list's rows without Who, being what i
 (ADEV-1560). `sort-and-filter-groups.ts` asks it and holds the same rows for before it has loaded.
 Web adds its words and colours, the people Assignee and Assigned by name, the GitHub field filter
 (lists only), and draws Sort first. A new **filter** also needs somewhere to be saved: a column on
-both saved views and its name in `lib/view-filters.ts`, which Clear all, the funnel's dot and both
+both saved views and its name in `lib/view-filters.ts`, which Clear all, the "Filtered" line and both
 views read (ADEV-1443). `tests/rules/view-filters-parity-adev-1443.test.ts` fails on the re-pin until
 it has them.
 
@@ -239,6 +239,22 @@ its board ask core for Assigned By, Repeating and List Membership in one place
 (`lib/my-tasks-filters.ts`); the rest are live filters matched on web.
 
 The other system lists (Today, Not in a List and so on) offer fewer values in the same popover and share the options and the row (`filter-options.tsx`), not this component.
+
+### The "Filtered" line (`components/list-settings/FilteredLine.tsx`, ADEV-1707)
+
+One thin line above the tasks, only while filters are on: what they are, and **Clear**. Tapping the
+words opens Sort & Filters. The gear and the Sort & Filters button never change with filters
+(ADEV-1165, ADEV-1185), and this line is what tells a screen reader.
+
+| Surface | Mounted by | Clear writes to |
+|---|---|---|
+| List and its board, saved filter, other system lists | `components/TaskManager/MainContent/ListFilteredLine.tsx` | the person's view of the list; a system list keeps nothing |
+| My Tasks | the same file | the person's My Tasks preferences |
+| Project list and project board | `components/projects/ProjectBoard.tsx` | the person's view of the project |
+
+astrid-core decides when it shows, its words and what Clear does (`filteredLine`, ADEV-1706), so a new
+filter is named with no change here. Clear keeps the sort. A search shows no line: it looks through
+every list. Web's GitHub field filter is not one core knows, so the line neither names nor clears it.
 
 Fill in a cell you have looked at; leave `?` for one you have not, rather than guessing.
 

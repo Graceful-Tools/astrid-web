@@ -52,7 +52,7 @@ export const NO_SAVED_VIEW: ProjectViewSaved = {
   ...noSavedFilters(),
 }
 
-/** Whether any filter narrows the view: what the funnel's dot says. The sort is not a filter. */
+/** Whether any filter narrows the view: whether the sheet offers Clear all. The sort is not a filter. */
 export function projectViewIsFiltered(view: ProjectViewSaved): boolean {
   return VIEW_FILTER_KEYS.some(key => Boolean(view[key]) && view[key] !== VIEW_NO_FILTER[key])
 }

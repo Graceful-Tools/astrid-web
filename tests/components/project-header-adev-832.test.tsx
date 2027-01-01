@@ -169,23 +169,23 @@ describe('the project header is the list header (ADEV-832)', () => {
     expect(api.apiPut).toHaveBeenCalledWith('/api/v1/projects/p1/board-rows', { sortBy: 'priority' })
   })
 
-  it('"in lists" names only the project\'s lists, saves the pick and lights the funnel (ADEV-832)', async () => {
+  it('"in lists" names only the project\'s lists, saves the pick and shows the "Filtered" line (ADEV-832)', async () => {
     renderBoard()
     await openSortAndFilters()
     const filterRow = await screen.findByTestId('project-in-lists-row')
     // The list's own any/none values too, as on iOS (ADEV-1442); never a list outside the project.
     // The lists by name, as core orders them (ADEV-1450).
     expect(optionValues(filterRow)).toEqual(['dont_filter', 'in_list', 'not_in_list', 'list:ios', 'list:web'])
-    expect(screen.queryByTestId('list-sort-filters-on')).toBeNull()
+    expect(screen.queryByTestId('filtered-line')).toBeNull()
     fireEvent.change(within(filterRow).getByRole('combobox'), { target: { value: 'list:ios' } })
     expect(api.apiPut).toHaveBeenCalledWith('/api/v1/projects/p1/board-rows', { filterInLists: 'list:ios' })
-    expect(await screen.findByTestId('list-sort-filters-on')).toBeInTheDocument()
+    expect(await screen.findByTestId('filtered-line')).toBeInTheDocument()
   })
 
   it('clearing "in lists" saves no filter (ADEV-832)', async () => {
     api.apiGet.mockResolvedValue(jsonResponse({ listIds: null, view: { filterInLists: 'list:web' } }))
     renderBoard()
-    expect(await screen.findByTestId('list-sort-filters-on')).toBeInTheDocument()
+    expect(await screen.findByTestId('filtered-line')).toBeInTheDocument()
     await openSortAndFilters()
     const filterRow = await screen.findByTestId('project-in-lists-row')
     fireEvent.change(within(filterRow).getByRole('combobox'), { target: { value: 'dont_filter' } })

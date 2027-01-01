@@ -13,7 +13,6 @@ export interface ProjectHeaderActions {
   openSortFilters: () => void
   /** Absent when the person cannot edit the project's settings. */
   openSettings?: () => void
-  filtersOn: boolean
   /** The board's List/Board switch, so the header carries it and the board needs no second row (ADEV-911). */
   viewMode: 'list' | 'board'
   onViewModeChange: (mode: 'list' | 'board') => void
