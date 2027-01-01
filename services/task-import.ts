@@ -2,6 +2,7 @@ import { prisma } from '@/lib/prisma'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { importRequestId } from '@/lib/importers/dedup'
 import { MAX_IMPORT_ROWS, parseImport, type ImportFormat, type ImportRow } from '@/lib/importers'
+import { afterListCreated } from '@/services/list-update.service'
 import { createTaskWithSideEffects } from '@/services/task.service'
 
 /**
@@ -159,6 +160,7 @@ export async function commitImport(
       select: { id: true },
     })
     listIds.set(key(name), list.id)
+    await afterListCreated({ listId: list.id, actor: { id: userId } })
   }
 
   let created = 0

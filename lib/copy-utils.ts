@@ -1,5 +1,6 @@
 import type { Prisma, Task as TaskRow, Comment as CommentRow, SecureFile as SecureFileRow } from "@prisma/client"
 import { prisma } from "@/lib/prisma"
+import { afterListCreated } from "@/services/list-update.service"
 import { createTasksInBulk, type BulkTaskInput } from "@/services/task-bulk-create"
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { getTaskCountInclude, getMultipleListTaskCounts } from "@/lib/task-count-utils"
@@ -352,6 +353,7 @@ export async function copyListWithTasks(
       where: { id: copiedList.id },
       data: { imageUrl: originalList.imageUrl || consistentImage.filename }
     })
+    await afterListCreated({ listId: copiedList.id, actor: { id: options.newOwnerId, name: options.newOwnerName } })
 
     let copiedTasksCount = 0
 
