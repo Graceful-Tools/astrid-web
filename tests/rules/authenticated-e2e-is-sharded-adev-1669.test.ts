@@ -47,7 +47,9 @@ describe('the signed-in e2e suite is sharded (ADEV-1669)', () => {
     expect(job.if).toMatch(/always\(\)/)
     const gate = job.steps[0]
     expect(Object.values(gate.env ?? {}).sort()).toEqual(PARTS.map(part => `\${{ needs.${part}.result }}`))
-    for (const name of Object.keys(gate.env ?? {})) expect(gate.run).toContain(`[ "$${name}" = success ]`)
+    // The last line decides the step, so it must need every part: an `||` would pass on one.
+    const everyPart = Object.keys(gate.env ?? {}).map(name => `[ "$${name}" = success ]`).join(' && ')
+    expect(gate.run!.trim().split('\n').at(-1)!.trim()).toBe(everyPart)
   })
 
   it.each([
