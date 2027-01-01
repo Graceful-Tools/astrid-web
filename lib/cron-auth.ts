@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import type { NextRequest } from 'next/server'
 import { createLogger } from '@/lib/logger'
+import { safeEqual } from '@/lib/safe-equal'
 
 const log = createLogger('cron-auth')
 
@@ -72,7 +73,7 @@ export function requireCronSecret(request: NextRequest): NextResponse | null {
 
   // Header only. A secret in a query string lands in logs, browser history and
   // referrers, so it is not accepted as an alternative.
-  if (request.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!safeEqual(request.headers.get('authorization'), `Bearer ${secret}`)) {
     log.warn(
       {
         path: request.nextUrl?.pathname,

@@ -14,6 +14,20 @@ Why this shape (ADEV-650, 2026-12-06):
 - **Other agents audit these runs.** A run is judged against its prompt, so the prompt has to
   say exactly what was supposed to happen.
 
+## One schedule, and the latest Opus
+
+**A review is scheduled only by its repeating Astrid task** (Jon, 2027-01-01, ADEV-1697). Never
+give it a Claude cloud schedule, a cron entry or a launchd job as well, and don't start a new
+review that way: add a row to the map and a trigger task. Four Claude cloud schedules repeated
+what these reviews ask. They had no Astrid sign-in, so nothing they found was ever filed. They
+are switched off.
+
+**Every review runs on the latest Opus.** Where the model is named depends on who runs it:
+- **Cloud runs** name it in full on each `claude -p` line in `.github/workflows/agent-run.yml`.
+  That is what changes when a new Opus ships, together with the other workflows and the pinned CLI
+  that `tests/rules/cloud-claude-model-adev-1272.test.ts` holds to the same model.
+- **The Mac loop** (`scripts/fixall-mac-loop.sh`) uses the `opus` alias, which follows by itself.
+
 ## The map
 
 | Task title (Astrid Web To-do) | The one question | Prompt | Cadence | Needs |

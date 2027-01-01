@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { emailToTaskService } from '@/lib/email-to-task-service'
 import type { ParsedEmail } from '@/lib/email-to-task-service'
 import { createLogger } from '@/lib/logger'
+import { safeEqual } from '@/lib/safe-equal'
 import { createSafeErrorResponse } from '@/lib/logging/error-sanitizer'
 
 const log = createLogger('api.webhooks.email')
@@ -189,7 +190,7 @@ export async function POST(request: NextRequest) {
         // POST to create tasks + placeholder users.
         const expected = process.env.CLOUDFLARE_EMAIL_WEBHOOK_SECRET
         const provided = request.headers.get('x-astrid-webhook-secret')
-        if (!expected || provided !== expected) {
+        if (!expected || !safeEqual(provided, expected)) {
           log.error('❌ Cloudflare email webhook: missing/invalid shared secret')
           return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
         }

@@ -4,6 +4,7 @@ import { createLogger } from '@/lib/logger'
 import { recordLegacyApiHit, getLegacyUsageReport } from '@/lib/legacy-api-usage-service'
 import { detectPlatform } from '@/lib/analytics-events'
 import { isAdmin } from '@/lib/admin-auth'
+import { safeEqual } from '@/lib/safe-equal'
 import { getUnifiedSession } from '@/lib/session-utils'
 
 const log = createLogger('internal.legacy-api-usage')
@@ -53,7 +54,7 @@ export async function POST(request: NextRequest) {
   const internalSecret = request.headers.get('X-Internal-Secret')
   const expectedSecret = process.env.INTERNAL_API_SECRET
 
-  if (!expectedSecret || internalSecret !== expectedSecret) {
+  if (!expectedSecret || !safeEqual(internalSecret, expectedSecret)) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 

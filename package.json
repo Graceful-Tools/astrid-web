@@ -58,8 +58,6 @@
     "predeploy:with-e2e": "npm run predeploy:full",
     "predeploy:no-e2e": "npm run predeploy",
     "fix:deployment": "tsx scripts/fix-deployment-issues.ts",
-    "weekly-review": "tsx scripts/weekly-review.ts",
-    "weekly-review:save": "tsx scripts/weekly-review.ts --save",
     "maintenance:expire-stale-auth": "tsx scripts/expire-stale-auth-records.ts",
     "feedback:pull": "tsx scripts/pull-user-feedback.ts",
     "feedback:pull:dry": "tsx scripts/pull-user-feedback.ts --dry-run",
