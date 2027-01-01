@@ -16,7 +16,7 @@
 
 import { EXPIRED_LEASE_MARKER } from '@/lib/agent-task-claim'
 import { personAnsweredSinceOpenPullRequest, type PullRequestEventComment } from '@/lib/fixall-claim'
-import { SIBLING_PUSH_NEED, parseTaskNeeds } from '@/lib/task-needs'
+import { SIBLING_PUSH_NEED, holdsForMac, parseTaskNeeds, type NeedsMacComment } from '@/lib/task-needs'
 import { RELEASE_MARKER, REWORK_MARKER } from './doing-release'
 
 export interface ClaimCandidate {
@@ -42,25 +42,13 @@ export function isNeedsMacCandidate(task: ClaimCandidate): boolean {
 }
 
 /**
- * ADEV-363: a cloud run blocked only by its environment (emulator, self-hosted iOS runner,
- * sibling checkouts, local credentials) leaves the task Ready, assigned to the agent, with a
- * comment that starts with this marker and says what it needs. Cloud runs skip such a task;
- * the local /fixall takes it first. It never goes to Jon's Inbox: only a genuinely human step
- * (a credential, a high-risk Decision) does, as an item on "Jon's setup checklist".
+ * Title tag, or a NEEDS-MAC comment that still stands (`holdsForMac`, lib/task-needs.ts).
+ * FAIL-OPEN: a comment read that errors does not hold the task.
  */
-export const NEEDS_MAC_MARKER = 'NEEDS-MAC:'
-
-type CommentReader = (task: ClaimCandidate) => Promise<readonly { content?: string | null }[]>
-
-export function hasNeedsMacMarker(comments: readonly { content?: string | null }[]): boolean {
-  return comments.some(comment => (comment.content ?? '').trimStart().startsWith(NEEDS_MAC_MARKER))
-}
-
-/** Title tag or marker comment. FAIL-OPEN: a comment read that errors does not hold the task. */
-export async function needsMac(task: ClaimCandidate, comments: CommentReader): Promise<boolean> {
+export async function needsMac(task: ClaimCandidate, comments: CommentReaderOf<NeedsMacComment>): Promise<boolean> {
   if (isNeedsMacCandidate(task)) return true
   try {
-    return hasNeedsMacMarker(await comments(task))
+    return holdsForMac(await comments(task))
   } catch {
     return false
   }
@@ -146,7 +134,10 @@ export function skipForThisRun(input: {
 }
 
 /** The local /fixall takes `needs-mac` tasks first; the rest keep the queue's order. */
-export async function needsMacFirst<T extends ClaimCandidate>(tasks: readonly T[], comments: CommentReader): Promise<T[]> {
+export async function needsMacFirst<T extends ClaimCandidate>(
+  tasks: readonly T[],
+  comments: CommentReaderOf<NeedsMacComment>,
+): Promise<T[]> {
   const flags = await Promise.all(tasks.map(task => needsMac(task, comments)))
   return [...tasks.filter((_, i) => flags[i]), ...tasks.filter((_, i) => !flags[i])]
 }

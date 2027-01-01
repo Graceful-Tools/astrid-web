@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ciLogsEnv, failedLogArgs, parseCiLogsArgs, prBranchArgs, runListArgs, tailLines } from '../../scripts/lib/ci-logs'
 import { renewalUrgency, usageLimitReset } from '../../scripts/lib/harness-start'
-import { hasNeedsMacMarker, needsMac, needsMacFirst, isNeedsMacCandidate } from '../../scripts/lib/claim-next'
+import { holdsForMac } from '../../lib/task-needs'
+import { needsMac, needsMacFirst, isNeedsMacCandidate } from '../../scripts/lib/claim-next'
 import { pickHandoffPr } from '../../scripts/lib/cloud-handoff'
 
 const SHA = 'a'.repeat(40)
@@ -72,8 +73,8 @@ describe('ADEV-338: handing work off', () => {
 
   it('ADEV-363: a NEEDS-MAC comment keeps cloud runs off a task and puts it first locally', async () => {
     const marked = [{ content: 'NEEDS-MAC: needs the iOS emulator' }]
-    expect(hasNeedsMacMarker(marked)).toBe(true)
-    expect(hasNeedsMacMarker([{ content: 'a NEEDS-MAC: mention mid-text' }])).toBe(false)
+    expect(holdsForMac(marked)).toBe(true)
+    expect(holdsForMac([{ content: 'a NEEDS-MAC: mention mid-text' }])).toBe(false)
     const comments = async (t: { id: string }) => (t.id === 'b' ? marked : [])
     expect(await needsMac({ id: 'b', title: 'x' }, comments)).toBe(true)
     expect(await needsMac({ id: 'a', title: 'x' }, comments)).toBe(false)

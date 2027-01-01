@@ -219,7 +219,7 @@ describe('ADEV-452 buildAgentQueue spill', () => {
 
   it('treats a NEEDS-MAC comment as an xcode need', async () => {
     spill = [row('ios-1', 'list-ios')]
-    mockPrisma.comment.findMany.mockResolvedValue([{ taskId: 'ios-1' }])
+    mockPrisma.comment.findMany.mockResolvedValue([{ taskId: 'ios-1', content: 'NEEDS-MAC: a simulator', createdAt: minutesAgo(90), authorId: 'agent' }])
     const result = await poll()
     expect(result.queue).toEqual([])
     expect(result.spill?.boards[0].reason).toBe('needsExceedCapabilities')

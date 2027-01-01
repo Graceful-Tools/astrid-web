@@ -12,7 +12,8 @@ const state = vi.hoisted(() => ({
 const db = vi.hoisted(() => ({
   comment: {
     findMany: vi.fn(async ({ where }: { where: { taskId: { in: string[] } } }) =>
-      state.macComments.filter(id => where.taskId.in.includes(id)).map(taskId => ({ taskId }))),
+      state.macComments.filter(id => where.taskId.in.includes(id)).map(taskId => (
+        { taskId, content: 'NEEDS-MAC: Xcode', createdAt: new Date(0), authorId: 'agent' }))),
   },
 }))
 vi.mock('@/lib/prisma', () => ({ prisma: db }))

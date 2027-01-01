@@ -35,7 +35,8 @@ of boards (`listId` is home, `spillListIds` the rest) and its `capabilities` (`x
 - Home work and the home attention inbox always come first.
 - A later board's Ready task is offered only when home is idle, the oldest eligible Ready task there
   has waited past the threshold (45 minutes), and its declared needs fit the caller's capabilities.
-- Needs are one set: `[mac]`, `[needs-mac]` or a `NEEDS-MAC:` comment (xcode), `[core]` (cargo),
+- Needs are one set: `[mac]`, `[needs-mac]` or a `NEEDS-MAC:` comment that nothing newer has cleared
+  (xcode; what clears it: FIXALL_WEB.md → *What is different here*), `[core]` (cargo),
   `LONG-RUN`, a `[dependabot] <repo>#n:` title for a repo other than astrid-web or astrid-core
   (`sibling-push`: the cloud token cannot push there; `xcode`, `windows` or `android` implies it,
   ADEV-1420), plus `[needs:a,b]` or a `NEEDS: a, b` line. No declaration means it runs anywhere its
