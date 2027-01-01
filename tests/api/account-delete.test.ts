@@ -32,6 +32,10 @@ vi.mock("@/lib/prisma", () => ({
     taskList: {
       updateMany: vi.fn()
     },
+    // No agents in their projects either (ADEV-1683).
+    projectMember: {
+      findMany: async () => []
+    },
     session: {
       findUnique: vi.fn()
     }
