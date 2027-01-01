@@ -105,6 +105,10 @@ The sectioned project settings screen (`ProjectSettingsDialog`, Goals / Data sou
 Statuses / Lists / Basics) and the `project_settings` flag are deleted. What remains of a project
 is `components/projects/ProjectGroupDialog.tsx`: name, colour, which lists are in it, and delete.
 
+**Since ADEV-1632** it is drawn in the list settings modal (`SettingsModalShell`, `SettingsTabs`), with
+a **Members** tab before **Admin** while `project_members` is on; see
+[PROJECT_MEMBERSHIP.md](./PROJECT_MEMBERSHIP.md) → *Screens*. Without the flag it has no tabs.
+
 | Setting | Lives in |
 |---|---|
 | Goals and guardrails, data sources, how ideas are judged | A list's settings → Agents |
@@ -116,7 +120,8 @@ is `components/projects/ProjectGroupDialog.tsx`: name, colour, which lists are i
 | Project description | Dropped from the UI (still stored; the endpoint keeps it for iOS and agents) |
 
 Entry points: the board's gear opens **list settings** when the board shows one list and the group
-dialog when it shows several (each list's name there opens that list's settings); Settings →
+dialog when it shows several, or when the project has several and `project_members` is on (each
+list's name there opens that list's settings); Settings →
 Projects lists the groups and opens the same dialog. A project holding one list was created
 silently for its goals (step 3) and is not listed there. The project endpoints are unchanged.
 

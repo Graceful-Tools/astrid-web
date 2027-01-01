@@ -9,10 +9,14 @@
 import { apiCall } from "@/lib/api"
 import {
   listRoster,
+  mayChangeProjectPeople,
   type CoreProject,
+  type GivenRole,
   type ListRoster,
   type NamedList,
   type ProjectKind,
+  type ProjectPeopleChange,
+  type ProjectRole,
   type RosterPerson,
 } from "@/lib/core-rules/project-people-core"
 
@@ -30,7 +34,7 @@ export interface ListMemberRow {
 
 interface ProjectMemberRow {
   user: { id: string; name: string | null; image: string | null; email?: string }
-  projectRole: "owner" | "admin" | "member"
+  projectRole: ProjectRole
   role: string
 }
 
@@ -50,8 +54,24 @@ export interface DrawnRoster extends Omit<ListRoster, "fromProject" | "onlyOnLis
   project: { id: string; name: string }
   fromProject: RosterEntry[]
   onlyOnList: RosterEntry[]
-  /** Invitations to this one list. The project's own are read from the project. */
+  /** Invitations to this one list. */
   invitations: ListMemberRow[]
+  /** Invitations to the whole project, when they came with its people. A list's roster reads them itself. */
+  projectInvitations?: ProjectInvitation[]
+}
+
+export interface ProjectInvitation { id: string; email: string; role: string }
+
+/** `GET /api/v1/projects/:id/members`. */
+export interface ProjectMembersAnswer {
+  members: Array<{ user: ProjectMemberRow["user"]; role: ProjectRole }>
+  /** Only for those who may manage the project's people. */
+  invitations?: ProjectInvitation[]
+  canManage: boolean
+}
+
+export async function fetchProjectMembers(projectId: string, signal?: AbortSignal): Promise<ProjectMembersAnswer> {
+  return (await apiCall(`/api/v1/projects/${projectId}/members`, { signal })).json()
 }
 
 export async function fetchListMembers(listId: string, signal?: AbortSignal): Promise<ListMembersAnswer> {
@@ -112,5 +132,49 @@ export function drawnRoster(list: RosterList, answer: ListMembersAnswer, userId:
     fromProject: fromProject.flatMap(named),
     onlyOnList: onlyOnList.flatMap(named),
     invitations: (answer.members ?? []).filter(row => row.type === "invite"),
+  }
+}
+
+const GIVEN_ROLES: GivenRole[] = ["member", "admin"]
+
+/**
+ * The project's own people, in the shape the roster draws (ADEV-1632): one group and no list, so
+ * nothing about a seat. astrid-core answers each choice, by the verdict the server asks it for. Whether
+ * somebody may be added also depends on the kind of project, which the server has read: `canManage`.
+ */
+export function projectRoster(
+  project: { id: string; name: string },
+  { members, invitations = [], canManage }: ProjectMembersAnswer,
+  userId: string,
+): DrawnRoster {
+  const people: CoreProject = {
+    ownerId: members.find(({ role }) => role === "owner")?.user.id ?? "",
+    members: members.filter(({ role }) => role !== "owner").map(({ user, role }) => ({ userId: user.id, role })),
+  }
+  const may = (change: ProjectPeopleChange) =>
+    mayChangeProjectPeople({ project: people, projectKind: "ordinary", userId, change }).allowed
+  return {
+    project,
+    fromProject: members.map(({ user, role }) => ({
+      userId: user.id,
+      person: { ...user, role, type: "member" },
+      role,
+      projectRole: role,
+      listRole: null,
+      adminOnList: false,
+      showsEmail: true,
+      listRoleChoices: [],
+      canRemove: false,
+      canRemoveSeat: false,
+      projectRoleChoices: GIVEN_ROLES.filter(next => may({ action: "setRole", personId: user.id, role: next })),
+      // Your own row offers Leave, not Remove.
+      canRemoveFromProject: user.id !== userId && may({ action: "remove", personId: user.id }),
+    })),
+    onlyOnList: [],
+    invitations: [],
+    projectInvitations: invitations,
+    canAddToList: false,
+    canAddToProject: canManage,
+    leave: may({ action: "leave" }) ? "project" : null,
   }
 }

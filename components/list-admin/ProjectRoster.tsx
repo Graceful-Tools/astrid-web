@@ -5,6 +5,8 @@
  * through the project, then those only on this list, each person once. Who is in which group, their
  * roles and everything a row offers are astrid-core's `listRoster`; this draws them and sends what is
  * chosen. A list in no project keeps list-members-manager.tsx's own roster.
+ *
+ * Project settings draws it too, with no list (ADEV-1632): one group, and adding is to the project.
  */
 import React from "react"
 import { Plus, Shield, UserCheck, UserMinus, Users } from "lucide-react"
@@ -21,14 +23,16 @@ import { useToast } from "@/hooks/use-toast"
 import { apiCall } from "@/lib/api"
 import { refreshLoadedProjects } from "@/lib/client-projects"
 import { useTranslations } from "@/lib/i18n/client"
-import type { DrawnRoster, ListMemberRow, RosterEntry } from "@/lib/list-roster"
+import type { DrawnRoster, ListMemberRow, ProjectInvitation, RosterEntry } from "@/lib/list-roster"
+import { fetchProjectMembers } from "@/lib/list-roster"
 import { getUserDisplay } from "@/lib/user-display"
 
 interface ProjectRosterProps {
-  listId: string
+  /** The list whose people these are. Without one they are the project's own. */
+  listId?: string
   userId: string
   roster: DrawnRoster
-  /** Read the list's people again. */
+  /** Read the people again. */
   reload: () => Promise<void> | void
   /** Draw the Leave button under the roster. Somebody who runs the list has it in their row's menu. */
   leaveButton: boolean
@@ -39,7 +43,6 @@ interface ProjectRosterProps {
 }
 
 type Where = "list" | "project"
-interface ProjectInvitation { id: string; email: string; role: string }
 
 /** Somebody joined, left or changed role, here or in the project. */
 const PEOPLE_EVENTS = [
@@ -60,9 +63,9 @@ export function ProjectRoster({ listId, userId, roster, reload, leaveButton, onL
   const [departing, setDeparting] = React.useState<{ id: string; name: string } | null>(null)
 
   // Invitations to the project are for those who may manage it (R8); the server sends them to nobody else.
-  const { data: projectInvitations, refetch: reloadInvitations } = useAsyncData<ProjectInvitation[]>(
-    async signal => (await (await apiCall(`/api/v1/projects/${project.id}/members`, { signal })).json()).invitations ?? [],
-    { queryKey: project.id, skip: !roster.canAddToProject },
+  const { data: readInvitations, refetch: reloadInvitations } = useAsyncData<ProjectInvitation[]>(
+    async signal => (await fetchProjectMembers(project.id, signal)).invitations ?? [],
+    { queryKey: project.id, skip: !roster.canAddToProject || roster.projectInvitations !== undefined },
   )
   const refresh = React.useCallback(
     async () => { await Promise.all([reload(), reloadInvitations()]) },
@@ -108,7 +111,7 @@ export function ProjectRoster({ listId, userId, roster, reload, leaveButton, onL
       toast({ title: t("messages.error"), description: t(problem), variant: "destructive" })
       return
     }
-    const whole = where === "project"
+    const whole = !listId || where === "project"
     const path = whole ? `/api/v1/projects/${project.id}/members` : `/api/v1/lists/${listId}/members`
     if (!(await send(put(path, "POST", { email: email.trim(), role }), "invitationSent", "addFailed"))) return
     setInviting(false)
@@ -213,7 +216,7 @@ export function ProjectRoster({ listId, userId, roster, reload, leaveButton, onL
       onMenuCloseAutoFocus={afterMenu}
     />
   )
-  const invitations = projectInvitations ?? []
+  const invitations = roster.projectInvitations ?? readInvitations ?? []
   const count = roster.fromProject.length + roster.onlyOnList.length + invitations.length + roster.invitations.length
 
   // The groups are headed in core's words; without them they would be two unexplained lists.
@@ -251,7 +254,10 @@ export function ProjectRoster({ listId, userId, roster, reload, leaveButton, onL
             onSubmit={() => void invite()}
             onCancel={() => setInviting(false)}
           >
-            {roster.canAddToProject && (
+            {!listId && (
+              <p className="text-xs theme-text-muted">{words.word("add.whole_project_note", { project: project.name })}</p>
+            )}
+            {listId && roster.canAddToProject && (
               <div className="space-y-2" role="radiogroup" aria-label={project.name}>
                 {([["list", "add.only_this_list"], ["project", "add.whole_project"]] as const).map(([value, key]) => (
                   <label key={value} className="flex items-start gap-2 text-sm theme-text-primary">
@@ -278,10 +284,12 @@ export function ProjectRoster({ listId, userId, roster, reload, leaveButton, onL
           </InviteMemberForm>
         )}
 
-        <section className="space-y-2" data-testid="roster-from-project" aria-labelledby="roster-from-project-heading">
-          <h4 id="roster-from-project-heading" className="text-xs font-medium theme-text-secondary">
-            {words.word("group.from_project", { project: project.name })}
-          </h4>
+        <section className="space-y-2" data-testid="roster-from-project" aria-labelledby={listId && "roster-from-project-heading"}>
+          {listId && (
+            <h4 id="roster-from-project-heading" className="text-xs font-medium theme-text-secondary">
+              {words.word("group.from_project", { project: project.name })}
+            </h4>
+          )}
           {roster.fromProject.map(row)}
           {invitations.map(invitation => (
             <MemberRow

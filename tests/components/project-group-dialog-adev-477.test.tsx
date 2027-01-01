@@ -169,8 +169,9 @@ describe('ADEV-477 the board gear', () => {
   // Jon, 2026-12-02: "the project settings doesn't scroll". The dialog is capped to the viewport and scrolls.
   it('caps the settings dialog to the viewport so it scrolls', () => {
     render(<ProjectGroupDialog projectId="p1" projectName="Fund" project={{ id: 'p1', ownerId: 'owner' }} open onOpenChange={() => {}} />)
+    // The list settings modal (ADEV-1632): the card fits the viewport and its body scrolls.
     const dialog = screen.getByTestId('project-settings-dialog')
-    expect(dialog.className).toMatch(/max-h-\[\d+dvh\]/)
-    expect(dialog.className).toContain('overflow-y-auto')
+    expect(dialog.className).toContain('h-dvh')
+    expect(screen.getByTestId('project-settings-name').closest('.overflow-y-auto')).not.toBeNull()
   })
 })

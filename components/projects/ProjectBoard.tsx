@@ -56,6 +56,8 @@ const ListSettingsPopover = dynamic(
   () => loadWhenOnline(() => import("@/components/list-settings-popover")).then(module => module.ListSettingsPopover),
   { ssr: false, loading: () => null },
 )
+import { useFeatureFlags } from "@/contexts/feature-flag-context"
+import { PROJECT_MEMBERS_FEATURE_KEY } from "@/lib/project-members-shared"
 import { useLoadedProjects } from "@/hooks/use-loaded-projects"
 import { updateLoadedProject } from "@/lib/client-projects"
 import { DEFAULT_LIST_COLOR } from "@/lib/brand/colors"
@@ -99,7 +101,7 @@ export interface ProjectBoardProps {
   headerHasControls?: boolean
   /**
    * What list settings need (ADEV-477). With it the gear opens the list's own settings when the
-   * board shows one list; without it the gear always opens the group dialog.
+   * board shows one list; without it the gear always opens project settings.
    */
   listSettings?: {
     availableUsers: User[]
@@ -224,7 +226,12 @@ export function ProjectBoard({
   const surface = useSurfaceState({ hasTasks: hasCards, filtered: tasksHidden })
   const awaitingLoad = surface.state === "loading" || surface.state === "failed"
 
-  // One list on the board: the gear is that list's settings. Several: the group dialog (ADEV-477).
+  // One list on the board: the gear is that list's settings. Several: the project's (ADEV-477). Who is
+  // in the project is in its own settings, so with that on, a project of several lists always opens
+  // those, whatever the board shows (ADEV-1632).
+  const hasMembers = useFeatureFlags().isEnabled(PROJECT_MEMBERS_FEATURE_KEY)
+  const opensProject =
+    hasMembers && lists.filter(list => list.projectId === projectId && list.listType !== "status").length > 1
   const settingsList = settingsListId ? lists.find(list => list.id === settingsListId) : undefined
   // A list's owner or admin gets the gear without being the project's admin: it opens their list's
   // settings, or a picker of the lists they run (ADEV-1185).
@@ -234,7 +241,7 @@ export function ProjectBoard({
     if (!canEditSettings) {
       if (manageableRows.length === 1) setSettingsListId(manageableRows[0].id)
       else setListPickerOpen(true)
-    } else if (listSettings && rows.length === 1) setSettingsListId(rows[0].id)
+    } else if (listSettings && rows.length === 1 && !opensProject) setSettingsListId(rows[0].id)
     else setGroupOpen(true)
   }
 
@@ -402,6 +409,7 @@ export function ProjectBoard({
           project={loadedProject}
           onSaved={changes => updateLoadedProject(projectId, changes)}
           onOpenList={listSettings ? list => { setGroupOpen(false); setSettingsListId(list.id) } : undefined}
+          onLeftProject={listSettings?.onStatusesChanged}
           open={groupOpen}
           onOpenChange={setGroupOpen}
         />
