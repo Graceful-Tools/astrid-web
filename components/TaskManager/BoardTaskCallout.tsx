@@ -40,7 +40,7 @@ import {
   type CalloutRect,
   type CalloutSide,
 } from "@/lib/callout-placement"
-import { currentKeyboardInset } from "@/lib/ipad-keyboard-viewport"
+import { heightAboveKeyboard } from "@/lib/ipad-keyboard-viewport"
 import { listColumnGutter, taskDetailsWidth } from "./task-pane-position"
 
 /** Marks the element whose top edge the callout may not rise above: the board's scroller. */
@@ -96,7 +96,7 @@ function boardViewport(card: HTMLElement | null): CalloutRect {
   // A project board holds one board per list (ADEV-1270); the page's edge is the outer one's.
   board = board?.parentElement?.closest<HTMLElement>(`[${BOARD_CALLOUT_VIEWPORT_ATTR}]`) ?? board
   const top = Math.max(0, board ? board.getBoundingClientRect().top : 0)
-  return { left: 0, top, width: window.innerWidth, height: Math.max(0, window.innerHeight - currentKeyboardInset() - top) }
+  return { left: 0, top, width: window.innerWidth, height: Math.max(0, heightAboveKeyboard() - top) }
 }
 
 /** Escape belongs to whatever inner layer is open (a menu, a picker, a field being edited) first. */
