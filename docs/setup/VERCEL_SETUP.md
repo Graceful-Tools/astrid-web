@@ -91,7 +91,8 @@ git commit -m "Initial production deployment"
 git push
 ```
 
-Watch the workflow's *Database Migration* job, or the Vercel build logs on a project that opted in.
+Then dispatch *Production Deployment* (pushing alone deploys nothing) and watch its *Database
+Migration* job. On a project that opted in, watch the Vercel build logs instead.
 
 ### 2. Test Health Check
 Once deployed, visit:
@@ -176,10 +177,8 @@ When you modify `prisma/schema.prisma`:
    migration before the new code is deployed ([CLI_OPERATIONS.md §0](../CLI_OPERATIONS.md)).
 
 ### Rollback if Needed
-If deployment fails:
-1. Revert your commit: `git revert HEAD`
-2. Push: `git push`
-3. Vercel will deploy the previous working version
+Follow [CLI_OPERATIONS.md §0 → *Rolling back production*](../CLI_OPERATIONS.md#rolling-back-production).
+Pushing a revert does not deploy it.
 
 ## ✅ Deployment Checklist
 
