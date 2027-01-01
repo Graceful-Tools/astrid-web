@@ -205,8 +205,11 @@ const EXPORTS: Record<string, () => Record<string, unknown>> = {
  *     window ticks (ADEV-577 core-first; ADEV-663: lib/recently-completed-presets.ts is replayed by
  *     tests/lib/recently-completed-picks-contract-adev-663.test.ts). Copied from core, ahead of
  *     REVISION, without moving the pin; the next re-vendor brings it in with the rest.
+ *   live-updates.json — when an unused page's live connection closes, and what it asks for on
+ *     return, astrid-core `liveConnection` and `liveResume` (ADEV-1673; lib/realtime/idle-policy.ts
+ *     is replayed by tests/lib/live-updates-contract-adev-1678.test.ts).
  */
-const CORE_OWNED = ['waiting.json', 'sidebar-projects.json', 'permissions.json', 'search.json', 'recently-completed-picks.json'] as const
+const CORE_OWNED = ['waiting.json', 'sidebar-projects.json', 'permissions.json', 'search.json', 'recently-completed-picks.json', 'live-updates.json'] as const
 const vendoredDir = join(webRoot, 'packages', 'astrid-rules', 'fixtures')
 
 let failed = false

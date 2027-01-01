@@ -318,7 +318,7 @@ Astrid implements a comprehensive offline-first strategy for seamless operation 
 - Automatic reconnection with exponential backoff
 - Heartbeat monitoring (30s timeout)
 - Graceful reconnection on page visibility change
-- Closes while nobody uses the page (ADEV-1428): 5 minutes hidden, or 30 minutes visible but untouched ([lib/realtime/idle-policy.ts](../lib/realtime/idle-policy.ts)). Showing or touching the page reconnects and asks for what was missed. The server replays only 15 minutes, so anything that shows live data must also read it again: `onReconnection` in [hooks/use-sse-subscription.ts](../hooks/use-sse-subscription.ts) runs after every gap, `onChangesMissed` skips the server's own refresh. Each tab keeps its own connection
+- Closes while nobody uses the page (ADEV-1428): 5 minutes hidden, or 30 minutes visible but untouched ([lib/realtime/idle-policy.ts](../lib/realtime/idle-policy.ts), a copy of astrid-core's rule that its fixture `live-updates.json` checks). Showing or touching the page reconnects and asks for what was missed. The server replays only 15 minutes, so anything that shows live data must also read it again: `onReconnection` in [hooks/use-sse-subscription.ts](../hooks/use-sse-subscription.ts) runs after every gap, `onChangesMissed` skips the server's own refresh, unless it took longer than the replay covers. Each tab keeps its own connection
 - Connection state management and listeners
 
 #### **SSE Server** ([app/api/sse/route.ts](../app/api/sse/route.ts))
