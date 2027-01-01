@@ -17,24 +17,34 @@ import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { prisma } from '@/lib/prisma'
 import { selectAgentQueueTasks } from '@/lib/agent-queue-due-first'
 import { READY_STATUS_ROLE } from '@/lib/task-status'
-import { CLOUD_CAPABILITIES, missingCapabilities, normalizeCapabilities, parseTaskNeeds } from '@/lib/task-needs'
+import {
+  CLOUD_CAPABILITIES,
+  HANDOFF_RESULT_PREFIX,
+  MAC_DONE_MARKER,
+  NEEDS_MAC_MARKER,
+  holdsForMac,
+  missingCapabilities,
+  normalizeCapabilities,
+  parseTaskNeeds,
+} from '@/lib/task-needs'
 
 export const DEFAULT_SPILL_THRESHOLD_MINUTES = 45
-
-/** Comments that declare a need the title and description do not (ADEV-363). */
-export const NEEDS_MAC_COMMENT_PREFIX = 'NEEDS-MAC:'
 
 // The pure half lives in lib/task-needs.ts so scripts can use it without prisma (ADEV-1166).
 export { CLOUD_CAPABILITIES, missingCapabilities, normalizeCapabilities, parseTaskNeeds }
 
-/** The ids among `taskIds` carrying a `NEEDS-MAC:` comment. */
+/** The ids among `taskIds` whose `NEEDS-MAC:` comment still stands (`holdsForMac`). */
 export async function needsMacCommentIds(taskIds: readonly string[]): Promise<Set<string>> {
   if (!taskIds.length) return new Set()
-  const marked = await prisma.comment.findMany({
-    where: { taskId: { in: [...taskIds] }, content: { startsWith: NEEDS_MAC_COMMENT_PREFIX } },
-    select: { taskId: true },
+  // `contains`, not `startsWith`: the rule itself ignores leading blank lines.
+  const comments = await prisma.comment.findMany({
+    where: {
+      taskId: { in: [...taskIds] },
+      OR: [NEEDS_MAC_MARKER, MAC_DONE_MARKER, HANDOFF_RESULT_PREFIX].map(marker => ({ content: { contains: marker } })),
+    },
+    select: { taskId: true, content: true, createdAt: true, authorId: true },
   })
-  return new Set(marked.map(m => m.taskId))
+  return new Set(taskIds.filter(id => holdsForMac(comments.filter(comment => comment.taskId === id))))
 }
 
 /**

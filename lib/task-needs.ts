@@ -26,13 +26,56 @@ export function dependabotTaskRef(title: string): { repoName: string; number: nu
   return match ? { repoName: match[1], number: Number(match[2]) } : null
 }
 
+/**
+ * ADEV-363: a cloud run blocked only by its environment (emulator, self-hosted iOS runner,
+ * sibling checkouts, local credentials) leaves the task Ready, assigned to the agent, with a
+ * comment that starts with this marker and says what it needs. Cloud runs skip such a task;
+ * the local /fixall takes it first. It never goes to Jon's Inbox: only a genuinely human step
+ * (a credential, a high-risk Decision) does, as an item on "Jon's setup checklist".
+ */
+export const NEEDS_MAC_MARKER = 'NEEDS-MAC:'
+/** A person or an agent starts a comment with this once the Mac part is done (ADEV-1689). */
+export const MAC_DONE_MARKER = 'MAC-DONE:'
+/** How the server's comment on a woken handoff source begins (services/handoff-result-comment.ts). */
+export const HANDOFF_RESULT_PREFIX = 'Handoff result:'
+
+export interface NeedsMacComment {
+  content?: string | null
+  createdAt?: string | Date | null
+  /** Null on a comment the server wrote. */
+  authorId?: string | null
+}
+
+/**
+ * Does a NEEDS-MAC comment still hold this task? Only until a newer comment says the Mac part is
+ * done: a MAC-DONE line, or the server's own handoff result (no author, so a typed one does not
+ * count). Any other comment leaves it standing, because agents comment while the Mac work is still
+ * open (ADEV-1670). A newer NEEDS-MAC holds the task again. One rule for the claim script and the
+ * server's queue (ADEV-1689).
+ */
+export function holdsForMac(comments: readonly NeedsMacComment[]): boolean {
+  const newest = (matches: (content: string, comment: NeedsMacComment) => boolean) =>
+    Math.max(
+      -1,
+      ...comments
+        .filter(comment => matches((comment.content ?? '').trimStart(), comment))
+        .map(comment => (comment.createdAt ? new Date(comment.createdAt).getTime() || 0 : 0)),
+    )
+  const marked = newest(content => content.startsWith(NEEDS_MAC_MARKER))
+  const cleared = newest(
+    (content, comment) =>
+      content.startsWith(MAC_DONE_MARKER) || (comment.authorId === null && content.startsWith(HANDOFF_RESULT_PREFIX)),
+  )
+  return marked >= 0 && marked >= cleared
+}
+
 function names(raw: string): string[] {
   return raw.split(/[\s,]+/).map(s => s.trim().toLowerCase()).filter(Boolean)
 }
 
 /**
  * The needs a task declares, as one set. Generalises the older markers, which keep working:
- * `[mac]` / `[needs-mac]` / a NEEDS-MAC comment → xcode, `[core]` or a mention of astrid-core → cargo,
+ * `[mac]` / `[needs-mac]` / a standing NEEDS-MAC comment (`holdsForMac`) → xcode, `[core]` or a mention of astrid-core → cargo,
  * `LONG-RUN` → long-run. A `[dependabot]` title for a repo the cloud cannot push to → sibling-push.
  * New: a `[needs:a,b]` title tag, or a `NEEDS: a, b` line in the description.
  * A task that declares nothing needs nothing: it runs anywhere its repo's toolchain exists.
