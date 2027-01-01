@@ -17,8 +17,8 @@
  */
 
 import { type NextRequest, NextResponse } from 'next/server'
-import { timingSafeEqual } from 'crypto'
 import { createLogger } from '@/lib/logger'
+import { safeEqual } from '@/lib/safe-equal'
 import { isValidUITestRunId } from '@/lib/uitest-fixtures'
 import { deleteRunInAppDatabase, mintRunInAppDatabase } from '@/lib/uitest-run-service'
 import { mintUITestSessionCookie } from '@/lib/uitest-session-cookie'
@@ -30,9 +30,7 @@ export const maxDuration = 60
 function authorized(request: NextRequest): boolean {
   const secret = process.env.UITEST_MINT_SECRET
   if (!secret) return false
-  const given = Buffer.from(request.headers.get('authorization') ?? '')
-  const expected = Buffer.from(`Bearer ${secret}`)
-  return given.length === expected.length && timingSafeEqual(given, expected)
+  return safeEqual(request.headers.get('authorization'), `Bearer ${secret}`)
 }
 
 const unauthorized = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401 })

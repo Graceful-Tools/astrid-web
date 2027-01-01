@@ -93,12 +93,11 @@ the lesson holds for anything that goes back to a scheduler.
 ## Changing the review
 
 Edit `scripts/weekly-deep-review.prompt.md`. Nothing else needs to change; both repos read
-that one file. Take particular care with three passages that are there because something went
+that one file. Take particular care with two passages that are there because something went
 wrong:
 
 - The **`monitor:vercel*` ban** — it posts comments to real Astrid tasks and wrote three
   misleading ones on 2026-08-18.
-- The **`weekly-review` ban** — it prints local dev counts under production headings.
 - The **deploy-trigger paragraph** — this repo has been wrong about deploy behaviour three
   times in both directions, and an agent acted on each.
 

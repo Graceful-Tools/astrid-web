@@ -19,6 +19,7 @@
  */
 
 import crypto from 'crypto'
+import { safeEqual } from '@/lib/safe-equal'
 
 /**
  * How far a signed timestamp may be from now, in either direction.
@@ -33,22 +34,6 @@ function timestampWithinTolerance(seconds: number, now = Date.now()): boolean {
   if (!Number.isFinite(seconds)) return false
   const deltaSeconds = Math.abs(now / 1000 - seconds)
   return deltaSeconds <= SIGNATURE_TOLERANCE_SECONDS
-}
-
-/**
- * Constant-time comparison that tolerates differing lengths.
- *
- * crypto.timingSafeEqual THROWS when the buffers differ in length, and the
- * value being compared arrives in the request. The old Mailgun path relied on
- * that throw reaching a catch — the right answer by the wrong route, and it
- * meant the timing-safe comparison was never reached for the case it exists to
- * protect.
- */
-function safeEqual(a: string, b: string): boolean {
-  const left = Buffer.from(a)
-  const right = Buffer.from(b)
-  if (left.length !== right.length) return false
-  return crypto.timingSafeEqual(left, right)
 }
 
 /**

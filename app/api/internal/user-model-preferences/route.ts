@@ -4,6 +4,7 @@ import { z } from "zod"
 import { DEFAULT_MODELS, type AIService } from "@/lib/ai/agent-config"
 import { MCPSettingsSchema, parseUserAIConfig } from "@/lib/ai/user-config-schemas"
 import { createLogger } from '@/lib/logger'
+import { safeEqual } from '@/lib/safe-equal'
 
 const log = createLogger('internal.user-model-preferences')
 
@@ -29,7 +30,7 @@ export async function POST(request: NextRequest) {
     const expectedSecret = process.env.INTERNAL_API_SECRET
 
     // Require secret to be configured and matching
-    if (!expectedSecret || internalSecret !== expectedSecret) {
+    if (!expectedSecret || !safeEqual(internalSecret, expectedSecret)) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
