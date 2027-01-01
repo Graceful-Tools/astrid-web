@@ -11,6 +11,8 @@
  * crash on start. That release says so and does not count (doing-release.ts, START_FAILURE_MARKER).
  * A harness that printed anything started, and its failure counts as before.
  */
+import { whyYouLine } from '@/lib/person-action'
+
 export function harnessStartFailure(input: { outcome: string; transcript: string }): string | null {
   if (input.outcome !== 'failure') return null
   if (input.transcript.trim().length > 0) return null
@@ -52,7 +54,8 @@ export function renewalDescription(input: { runUrl: string; repo: string }): str
     `A cloud agent run could not start Claude Code: the token in \`CLAUDE_CODE_OAUTH_TOKEN\` was refused (${input.runUrl}).`,
     'No cloud worker claims a task until it works again, so nothing on the board is held or handed back meanwhile.',
     '',
-    'Only the token\'s owner can fix this:',
+    whyYouLine('only the token\'s owner can fix this.'),
+    '',
     '1. On the Mac: `claude setup-token`, and copy the token it prints.',
     `2. \`gh secret set CLAUDE_CODE_OAUTH_TOKEN --repo ${input.repo} --env agent\`, and paste it.`,
     '   It must be the `agent` environment\'s secret: agent-run.yml runs in that environment, and its',

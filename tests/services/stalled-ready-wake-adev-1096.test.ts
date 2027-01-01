@@ -24,6 +24,7 @@ vi.mock('@/lib/agent-wake', () => ({
 vi.mock('@/lib/agent-queue-spill', () => ({ CLOUD_CAPABILITIES: ['node', 'cargo'], withinCapabilities: m.capable }))
 vi.mock('@/services/task.service', () => ({ createTaskWithSideEffects: m.create }))
 
+import { awaitsClarification } from '@/lib/inbox-ideas'
 import { planStalledWake, runStalledReadyWake } from '@/services/stalled-ready-wake.service'
 
 const NOW = new Date('2026-12-22T12:00:00Z')
@@ -94,6 +95,13 @@ describe('runStalledReadyWake (ADEV-1096)', () => {
       input: expect.objectContaining({ title: 'Worker stalled: Cloud (agent-run.yml)', listIds: ['list-1'], assigneeId: 'owner-1' }),
     }))
     expect(m.wake).not.toHaveBeenCalled()
+  })
+
+  it('ADEV-1668: the posted task is an action for a person, not an idea to clarify', async () => {
+    m.wakeEvent.mockResolvedValue({ createdAt: ago(11) })
+    await runStalledReadyWake(NOW)
+    const { description } = m.create.mock.calls[0][0].input
+    expect(awaitsClarification({ description, comments: [] })).toBe(false)
   })
 
   it('does not post twice', async () => {
