@@ -68,7 +68,7 @@ beforeEach(() => {
   }) as never)
   mockPrisma.task.findFirst.mockResolvedValue(row({
     id: '11111111-1111-4111-8111-111111111111', title: 'A task', creatorId: CALLER.id, assigneeId: null, assignee: null, lists: [],
-  }) as never)
+  }))
   mockPrisma.mCPToken.findFirst.mockImplementation((async (query: { where: { token: { in: string[] } } }) => {
     const found = TOKENS.find(({ token }) =>
       mcpTokenLookup(token).some(stored => query.where.token.in.includes(stored)))
