@@ -53,6 +53,8 @@ export interface ShipCase {
   /** What the lander token is told, when it differs. */
   asLander?: { mergeStateStatus: string; reviewDecision?: string }
   isDraft?: boolean
+  /** The PR's branch, when it is not named after the task. `ADEV-3` is a task on another board. */
+  branch?: string
   /** The branch the PR merges into. */
   base?: string
   /** The sha in the agent's AWAITING-DEPLOY / AWAITING-MERGE line. Null: no marker at all. */
@@ -119,7 +121,7 @@ export async function shipTick(
 
   const pr = {
     number, title: 'work', body: '', url: `https://github.com/${repo}/pull/${number}`,
-    headRefName: 'agent/claude-code/ADEV-1-work', headRefOid: HEAD, baseRefName: given.base ?? 'main', isCrossRepository: false,
+    headRefName: given.branch ?? 'agent/claude-code/ADEV-1-work', headRefOid: HEAD, baseRefName: given.base ?? 'main', isCrossRepository: false,
     isDraft: given.isDraft ?? false, state: 'OPEN',
     mergeable: given.mergeable ?? 'MERGEABLE', mergeStateStatus: given.mergeState ?? 'CLEAN',
     files: files.map(name => ({ path: name })), mergeCommit: null as { oid: string } | null,
@@ -279,6 +281,10 @@ export async function shipTick(
       if (onComments) neighbourComments.push({ content: body.content, createdAt: at(0), authorId: body.aiAgentId, author: agent })
       else if (body.statusRole) neighbourTask.statusRole = body.statusRole
       return json({ task: neighbourTask })
+    }
+    if (/^\/api\/v1\/tasks\/ADEV-3(\/comments)?$/.test(pathname) && method === 'GET') {
+      return json(pathname.endsWith('/comments') ? { comments: [] }
+        : { task: { ...task, id: 'ADEV-3', identifier: 'ADEV-3', lists: [{ id: 'another-board', ownerId: OWNER }] } })
     }
     if (pathname.endsWith('/comments')) {
       if (method === 'GET') return given.commentsStatus ? json({}, given.commentsStatus) : json({ comments })
