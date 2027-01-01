@@ -11,6 +11,7 @@ import {
   listRoster,
   mayChangeProjectPeople,
   type CoreProject,
+  type CoreProjectAgent,
   type GivenRole,
   type ListRoster,
   type NamedList,
@@ -32,8 +33,22 @@ export interface ListMemberRow {
   type: "member" | "invite"
 }
 
+/** What a row says of an agent, and how core is told whose it is (ADEV-1683). */
+interface AgentMark {
+  isAIAgent?: boolean
+  /** A personal agent's. `owner` is null when nobody can say whose it is. */
+  agent?: { owner: { id: string } | null }
+}
+
+/** Undefined for a person. An agent that is nobody's own is one of the built-in ones. */
+export function coreAgentOf(user: AgentMark | null | undefined): CoreProjectAgent | undefined {
+  if (!user?.isAIAgent) return undefined
+  if (!user.agent) return { shared: true }
+  return user.agent.owner ? { ownerId: user.agent.owner.id } : {}
+}
+
 interface ProjectMemberRow {
-  user: { id: string; name: string | null; image: string | null; email?: string }
+  user: { id: string; name: string | null; image: string | null; email?: string } & AgentMark
   projectRole: ProjectRole
   role: string
 }
@@ -68,6 +83,8 @@ export interface ProjectMembersAnswer {
   /** Only for those who may manage the project's people. */
   invitations?: ProjectInvitation[]
   canManage: boolean
+  /** May the reader bring their own agent in? */
+  canAddOwnAgent?: boolean
 }
 
 export async function fetchProjectMembers(projectId: string, signal?: AbortSignal): Promise<ProjectMembersAnswer> {
@@ -87,7 +104,8 @@ export function projectOfAnswer(answer: ListMembersAnswer): CoreProject | null {
   if (!owner) return null
   return {
     ownerId: owner.user.id,
-    members: people.filter(person => person !== owner).map(person => ({ userId: person.user.id, role: person.projectRole })),
+    members: people.filter(person => person !== owner)
+      .map(person => ({ userId: person.user.id, role: person.projectRole, agent: coreAgentOf(person.user) })),
   }
 }
 
@@ -144,12 +162,12 @@ const GIVEN_ROLES: GivenRole[] = ["member", "admin"]
  */
 export function projectRoster(
   project: { id: string; name: string },
-  { members, invitations = [], canManage }: ProjectMembersAnswer,
+  { members, invitations = [], canManage, canAddOwnAgent = false }: ProjectMembersAnswer,
   userId: string,
 ): DrawnRoster {
   const people: CoreProject = {
     ownerId: members.find(({ role }) => role === "owner")?.user.id ?? "",
-    members: members.filter(({ role }) => role !== "owner").map(({ user, role }) => ({ userId: user.id, role })),
+    members: members.filter(({ role }) => role !== "owner").map(({ user, role }) => ({ userId: user.id, role, agent: coreAgentOf(user) })),
   }
   const may = (change: ProjectPeopleChange) =>
     mayChangeProjectPeople({ project: people, projectKind: "ordinary", userId, change }).allowed
@@ -175,6 +193,7 @@ export function projectRoster(
     projectInvitations: invitations,
     canAddToList: false,
     canAddToProject: canManage,
+    canAddOwnAgentToProject: canAddOwnAgent,
     leave: may({ action: "leave" }) ? "project" : null,
   }
 }

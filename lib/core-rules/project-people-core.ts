@@ -15,14 +15,30 @@ export type ProjectKind = 'ordinary' | 'goalsOnly' | 'githubBacked'
 export type ProjectRole = 'owner' | 'admin' | 'member'
 export type GivenRole = 'admin' | 'member'
 
-/** The project as the core reads it. */
+/** Whose an agent is. With neither field nobody can say, and then nobody may add it (ADEV-1682). */
+export interface CoreProjectAgent {
+  /** One of the built-in agents, which belong to nobody. */
+  shared?: boolean
+  /** The person a personal agent belongs to. */
+  ownerId?: string
+}
+
+/** The project as the core reads it. A member with no `agent` is a person. */
 export interface CoreProject {
   ownerId: string
-  members: Array<{ userId: string; role: string }>
+  members: Array<{ userId: string; role: string; agent?: CoreProjectAgent }>
+}
+
+/** What an answer says of an agent in the project. */
+export interface ProjectAgentRow {
+  /** Null for a shared one. */
+  ownerId: string | null
+  /** The reader's own. */
+  isMine: boolean
 }
 
 export type ProjectPeopleChange =
-  | { action: 'add'; role: GivenRole; isAgent: boolean }
+  | { action: 'add'; role: GivenRole; isAgent: boolean; agent?: CoreProjectAgent }
   | { action: 'setRole'; personId: string; role: GivenRole }
   | { action: 'remove'; personId: string }
   | { action: 'leave' }
@@ -34,7 +50,9 @@ export type ProjectPeopleVerdict =
 export interface ProjectPeople {
   role: ProjectRole | null
   canManage: boolean
-  people: Array<{ userId: string; role: ProjectRole }>
+  /** May the reader bring their own agent in? Anybody in the project may. */
+  canAddOwnAgent: boolean
+  people: Array<{ userId: string; role: ProjectRole; agent?: ProjectAgentRow }>
 }
 
 /** One person on a list, and what the reader may do to them. */
@@ -53,6 +71,8 @@ export interface RosterPerson {
   canRemoveSeat: boolean
   projectRoleChoices: GivenRole[]
   canRemoveFromProject: boolean
+  /** Set for an agent that is here through the project. */
+  agent?: ProjectAgentRow
 }
 
 /** Who is on a list, in the two groups the Membership tab draws. */
@@ -61,6 +81,7 @@ export interface ListRoster {
   onlyOnList: RosterPerson[]
   canAddToList: boolean
   canAddToProject: boolean
+  canAddOwnAgentToProject: boolean
   /** What "Leave" means for the reader here; null when they cannot. */
   leave: 'list' | 'project' | null
 }
@@ -81,6 +102,8 @@ export interface ProjectDeparture {
   alsoRemovable: string[]
   /** Of the lists they stay on, the ones the remover may not take them off. */
   notRemovable: string[]
+  /** Their own agents in the project, which go out of it in the same step. */
+  agents: string[]
 }
 
 type CoreList = NonNullable<ListDecisionQuestion['list']>

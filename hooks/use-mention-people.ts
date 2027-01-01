@@ -44,6 +44,7 @@ function useProjectPeople(lists: ListRef[]): ReadonlyMap<string, User[]> {
         name: user.name || (user.email ? null : unknown),
         email: user.email ?? "",
         image: user.image,
+        isAIAgent: user.isAIAgent,
         createdAt: new Date(0),
       }))]
     }),

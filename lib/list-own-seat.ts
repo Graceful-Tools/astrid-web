@@ -9,8 +9,8 @@
  * services/list-member.service.ts asks this before it writes a seat, so every route is covered.
  */
 import { AGENT_SEAT_SELECT, SEAT_LIST_SELECT } from '@/lib/custom-agents/agent-list-seats'
-import { personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
-import { managesListOnlyThroughProject } from '@/lib/list-permissions'
+import { isPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
+import { canUserManageList, getUserRoleInProject, managesListOnlyThroughProject } from '@/lib/list-permissions'
 import { prisma } from '@/lib/prisma'
 
 /** The refusal as a response body, sent with a 403. */
@@ -19,16 +19,27 @@ export const OWN_SEAT_VIA_PROJECT_BODY = {
   code: 'OWN_SEAT_VIA_PROJECT',
 } as const
 
+/**
+ * The same rule for somebody's agent in the project, whoever asks (ADEV-1682): its key is in its
+ * owner's hands, so making it an admin would make them one.
+ */
+export const AGENT_ADMIN_VIA_PROJECT_BODY = {
+  error: 'This agent is here through the project. It can be an admin of this list only when the person it belongs to owns the list, or is one of its own admins.',
+  code: 'AGENT_ADMIN_VIA_PROJECT',
+} as const
+
 export class OwnSeatViaProjectError extends Error {
-  readonly code = OWN_SEAT_VIA_PROJECT_BODY.code
-  constructor() {
-    super(OWN_SEAT_VIA_PROJECT_BODY.error)
+  readonly code: string
+  constructor(readonly body: { error: string; code: string } = OWN_SEAT_VIA_PROJECT_BODY) {
+    super(body.error)
+    this.code = body.code
   }
 }
 
 /**
  * Throws when `actorId` would be giving the seat to themselves and manages the list only through its
- * project. An admin seat for their own agent counts as theirs: the agent could then add them.
+ * project. An admin seat for their own agent counts as theirs: the agent could then add them. And
+ * throws for an admin seat for anybody's agent in the project that its owner could not hold.
  */
 export async function assertNotOwnSeatViaProject(args: {
   listId: string
@@ -37,11 +48,20 @@ export async function assertNotOwnSeatViaProject(args: {
   role: string
 }): Promise<void> {
   const { listId, actorId, memberId, role } = args
-  if (memberId !== actorId) {
-    if (role !== 'admin') return
-    const member = await prisma.user.findUnique({ where: { id: memberId }, select: AGENT_SEAT_SELECT })
-    if (personalAgentOwnerId(member) !== actorId) return
-  }
+  const agent = role === 'admin'
+    ? await prisma.user.findUnique({ where: { id: memberId }, select: AGENT_SEAT_SELECT })
+    : null
+  const isAgent = isPersonalAgent(agent)
+  if (memberId !== actorId && !isAgent) return
+
   const list = await prisma.taskList.findUnique({ where: { id: listId }, select: SEAT_LIST_SELECT })
-  if (list && managesListOnlyThroughProject({ id: actorId }, list)) throw new OwnSeatViaProjectError()
+  if (!list) return
+  const ownerId = personalAgentOwnerId(agent)
+  if ((memberId === actorId || ownerId === actorId) && managesListOnlyThroughProject({ id: actorId }, list)) {
+    throw new OwnSeatViaProjectError()
+  }
+  if (isAgent && getUserRoleInProject({ id: memberId }, list.project)) {
+    const managesByThemselves = !!ownerId && canUserManageList({ id: ownerId }, { ...list, project: null } as never)
+    if (!managesByThemselves) throw new OwnSeatViaProjectError(AGENT_ADMIN_VIA_PROJECT_BODY)
+  }
 }

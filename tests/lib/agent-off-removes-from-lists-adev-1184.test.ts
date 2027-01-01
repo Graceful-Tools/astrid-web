@@ -3,8 +3,11 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 const removeListMember = vi.hoisted(() => vi.fn())
 vi.mock('@/services/list-member.service', () => ({ removeListMember }))
+const { removeProjectMember, inProjects } = vi.hoisted(() => ({ removeProjectMember: vi.fn(), inProjects: vi.fn() }))
+vi.mock('@/services/project-member.service', () => ({ removeProjectMember }))
 
 import { mockPrisma } from '../setup'
+Object.assign(mockPrisma, { projectMember: { findMany: inProjects } })
 import { removeAgentFromOwnedLists } from '@/lib/ai/agent-list-membership'
 import { agentEmail } from '@/lib/brand/agent-emails'
 
@@ -15,6 +18,16 @@ describe('removeAgentFromOwnedLists (ADEV-1184)', () => {
   beforeEach(() => {
     removeListMember.mockReset()
     mockPrisma.listMember.findMany.mockReset()
+    removeProjectMember.mockReset()
+    inProjects.mockReset().mockResolvedValue([])
+  })
+
+  it('takes it out of the projects the user owns too (ADEV-1683)', async () => {
+    mockPrisma.listMember.findMany.mockResolvedValue([])
+    inProjects.mockResolvedValue([{ projectId: 'p1', userId: claude.id }])
+    await removeAgentFromOwnedLists(owner, 'claude')
+    expect(inProjects.mock.calls[0][0]).toMatchObject({ where: { project: { ownerId: 'u1' } } })
+    expect(removeProjectMember.mock.calls).toEqual([[{ projectId: 'p1', userId: claude.id, actor: owner }]])
   })
 
   it('removes the agent only from lists the user owns, as any member is removed', async () => {

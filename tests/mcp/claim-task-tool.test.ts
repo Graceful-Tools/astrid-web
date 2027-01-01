@@ -176,8 +176,9 @@ describe('MCP claim_task tool (AWTD-1557)', () => {
     // Re-pinned for ADEV-1380: handoff_task takes toAgent, finished, next and worker; only taskId is always required.
     // Re-pinned for ADEV-1543: update_task's closedReason text says what completed: false and null do.
     // Re-pinned for ADEV-1581: get_list_members and the four project-member tools; no existing tool changed.
+    // Re-pinned for ADEV-1683: those five tools' descriptions say what they do with agents; no schema changed.
     expect(createHash('sha256').update(JSON.stringify(OAUTH_MCP_TOOLS)).digest('hex')).toBe(
-      '621899aeebb4fbb7678a3431cc2ef68c02dc5a3e1012092c1d764cc9c8a46056',
+      '08c679f87c24152683f79209bcef6cd371c7efe9a3145ec56ba31b2698c90d1b',
     )
   })
 

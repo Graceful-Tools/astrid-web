@@ -11,7 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { nameAgents } from '@/lib/custom-agents/agent-names'
 import { findPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner, getListMemberIds } from '@/lib/list-member-utils'
-import { OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
+import { OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
 import { getUserRoleInList, getUserRoleInProject, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
@@ -99,7 +99,7 @@ export const PUT = withAuth<RouteContext>(
       })
     } catch (error) {
       if (error instanceof OwnSeatViaProjectError) {
-        return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
+        return NextResponse.json(error.body, { status: 403 })
       }
       if (error instanceof MemberViaProjectError) {
         return NextResponse.json(MEMBER_VIA_PROJECT_BODY, { status: 409 })

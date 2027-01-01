@@ -28,7 +28,12 @@ function projectOf(project: ListLike['project']) {
     ownerId: isString(project.ownerId) ? project.ownerId : null,
     members: (project.members ?? [])
       .filter((member) => isString(member?.userId))
-      .map((member) => ({ userId: member.userId, role: isString(member.role) ? member.role : null })),
+      .map((member) => ({
+        userId: member.userId,
+        role: isString(member.role) ? member.role : null,
+        // Changes nobody's access; the project-people rules read it (ADEV-1682).
+        ...(member.agent ? { agent: member.agent } : {}),
+      })),
     lists: (project.lists ?? []).map((sibling) => ({
       listMembers: (sibling?.listMembers ?? [])
         .filter((member) => isString(member?.userId))
