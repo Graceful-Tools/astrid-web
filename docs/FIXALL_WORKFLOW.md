@@ -693,6 +693,24 @@ to **new work and to fixes**, in every repo.
    surface gets the fix. If the surfaces each have their own, or share a component but each pass it
    different behaviour, **that is the bug**: make the one component first, then fix it once.
 
+**A list and a project are one pattern with two sources (Jon, 2027-01-01, ADEV-1687).** What one
+has, the other has: settings tabs, members, agents, roles, invitations, the header, rows, board,
+filters and empty states. Nobody has to ask for it. Project settings shipped with people but no
+agents, because each agent piece took a list and the spec never asked about the project.
+
+- **Asked to add something to one?** Build it for both in the same piece of work, or file the other
+  half before you hand off. "The task only said lists" is not a reason.
+- **Take the list's component and let it accept a project.** Pass which one it is for
+  (`{ list }` or `{ project }`). Never start a `ProjectX` beside a `ListX`.
+- **A list inherits what its project has**, people and agents alike. It shows where each came from
+  and can't take it away by itself.
+- **Leaving something out is a decision.** Write the reason where core and the check look for it.
+  A spec that gives a list and a project different answers says why, and asks Jon if the reason is
+  not in the product already.
+- **What enforces it:** on web `check:pattern-homes` fails when a component in the settings or
+  project folders does not say whom it serves. In core, each settings section answers for both
+  (ADEV-1686).
+
 **The order of preference**, highest first:
 
 | Fix it in | When |
