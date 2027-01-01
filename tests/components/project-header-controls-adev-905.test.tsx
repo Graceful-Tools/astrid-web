@@ -50,7 +50,7 @@ describe('project header controls (ADEV-905)', () => {
     const openSortFilters = vi.fn()
     const openSettings = vi.fn()
     render(<TaskManagerHeader {...props} setShowSettingsPopover={setShowSettingsPopover} />)
-    act(() => setProjectHeaderActions({ openSortFilters, openSettings, filtersOn: false, viewMode: 'list', onViewModeChange: vi.fn() }))
+    act(() => setProjectHeaderActions({ openSortFilters, openSettings, viewMode: 'list', onViewModeChange: vi.fn() }))
 
     fireEvent.click(funnel()!)
     fireEvent.click(gear()!)
@@ -62,7 +62,7 @@ describe('project header controls (ADEV-905)', () => {
 
   it('ADEV-905: no gear when the person cannot edit the project', () => {
     render(<TaskManagerHeader {...props} setShowSettingsPopover={vi.fn()} />)
-    act(() => setProjectHeaderActions({ openSortFilters: vi.fn(), filtersOn: false, viewMode: 'list', onViewModeChange: vi.fn() }))
+    act(() => setProjectHeaderActions({ openSortFilters: vi.fn(), viewMode: 'list', onViewModeChange: vi.fn() }))
 
     expect(funnel()).not.toBeNull()
     expect(gear()).toBeNull()

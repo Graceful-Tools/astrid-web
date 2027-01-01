@@ -169,7 +169,7 @@ describe('a project\'s Sort & Filters (ADEV-1442)', () => {
     expect(onProject).toEqual(onList)
   })
 
-  it.each(FILTERS)('%s saves the pick, narrows the lanes and lights the funnel', async (row, field, value) => {
+  it.each(FILTERS)('%s saves the pick, narrows the lanes and shows the "Filtered" line', async (row, field, value) => {
     renderProject()
     expect(await screen.findByText('Task drop')).toBeInTheDocument()
     await openSheet()
@@ -177,7 +177,7 @@ describe('a project\'s Sort & Filters (ADEV-1442)', () => {
     expect(api.apiPut).toHaveBeenCalledWith(VIEW_URL, { [field]: value })
     await waitFor(() => expect(screen.queryByText('Task drop')).toBeNull())
     expect(screen.getByText('Task keep')).toBeInTheDocument()
-    expect(screen.getByTestId('list-sort-filters-on')).toBeInTheDocument()
+    expect(await screen.findByTestId('filtered-line')).toBeInTheDocument()
   })
 
   it.each(['list', 'board'])('a saved filter narrows the flat %s view when the project opens', async viewMode => {
@@ -202,8 +202,9 @@ describe('a project\'s Sort & Filters (ADEV-1442)', () => {
   it('keeps finished cards on the lanes when only open tasks are asked for', async () => {
     const done = task('done', [web], { completed: true, completedAt: new Date() } as Partial<Task>)
     renderProject({ filterCompletion: 'incomplete' }, [drop, done])
-    await screen.findByTestId('list-sort-filters-on')
-    expect(screen.getByText('Task done')).toBeInTheDocument()
+    expect(await screen.findByText('Task done')).toBeInTheDocument()
+    // A board ignores this filter, so the line doesn't claim it either (ADEV-1707).
+    expect(screen.queryByTestId('filtered-line')).toBeNull()
     expect(screen.getByText('Task drop')).toBeInTheDocument()
   })
 
@@ -225,7 +226,7 @@ describe('a project\'s Sort & Filters (ADEV-1442)', () => {
       filterInLists: null,
     })
     expect(await screen.findByText('Task drop')).toBeInTheDocument()
-    expect(screen.queryByTestId('list-sort-filters-on')).toBeNull()
+    expect(screen.queryByTestId('filtered-line')).toBeNull()
   })
 
   it('narrows the lanes before core has loaded too', async () => {
@@ -257,7 +258,7 @@ describe('Board state in a project\'s Sort & Filters (ADEV-1443)', () => {
     expect(await openStates('status-filter-row')).toEqual(onProject)
   })
 
-  it('hiding a state saves it, takes its cards off the lanes and lights the funnel', async () => {
+  it('hiding a state saves it, takes its cards off the lanes and shows the "Filtered" line', async () => {
     renderProject({}, [drop, waiting, review])
     expect(await screen.findByText('Task waiting')).toBeInTheDocument()
     await openSheet()
@@ -269,7 +270,7 @@ describe('Board state in a project\'s Sort & Filters (ADEV-1443)', () => {
     await waitFor(() => expect(screen.queryByText('Task waiting')).toBeNull())
     expect(screen.queryByText('Task review')).toBeNull()
     expect(screen.getByText('Task drop')).toBeInTheDocument()
-    expect(screen.getByTestId('list-sort-filters-on')).toBeInTheDocument()
+    expect(await screen.findByTestId('filtered-line')).toBeInTheDocument()
   })
 
   it.each([['core answers', true], ['core has loaded', false]])('hiding Done takes finished cards off the lanes, %s or before (ADEV-1450)', async (_name, ready) => {
@@ -288,14 +289,14 @@ describe('Board state in a project\'s Sort & Filters (ADEV-1443)', () => {
   it('a hidden Done saved under the board\'s own id hides it too (ADEV-1450)', async () => {
     const done = task('done', [web], { completed: true, completedAt: new Date() } as Partial<Task>)
     renderProject({ filterHiddenStatuses: '__virtual_done__' }, [drop, done])
-    await screen.findByTestId('list-sort-filters-on')
+    await screen.findByTestId('filtered-line')
     await waitFor(() => expect(screen.queryByText('Task done')).toBeNull())
     expect(screen.getByText('Task drop')).toBeInTheDocument()
   })
 
   it('showing every state again saves null, not an empty string', async () => {
     renderProject({ filterHiddenStatuses: 'waiting' }, [drop, waiting])
-    await screen.findByTestId('list-sort-filters-on')
+    await screen.findByTestId('filtered-line')
     await openSheet()
     await openStates('project-status-filter-row')
     fireEvent.click(screen.getByRole('menuitemcheckbox', { name: 'Waiting' }))

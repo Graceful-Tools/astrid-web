@@ -111,7 +111,8 @@ const BUDGETS: Record<string, number> = {
   // ADEV-911: an unused Radix Popover import removed.
   // ADEV-1472: what an empty list says is worked out in ListEmptyState.
   // 895 → 876: the filter state's type moved to list-filter-state.ts (ADEV-1560).
-  'components/TaskManager/MainContent/MainContent.tsx': 876,
+  // 876 → 874: two unused icon imports went as the "Filtered" line came (ADEV-1707).
+  'components/TaskManager/MainContent/MainContent.tsx': 874,
   'lib/cache-manager.ts': 935,
   // 819 → 797: its two hand-rolled comment inserts and SSE fan-outs went
   // through the comment service (spec §5.2 step 4).
