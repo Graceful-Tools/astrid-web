@@ -406,6 +406,7 @@ describe('/api/lists - List Defaults', () => {
           favoriteOrder: null,
           // No view of their own, so they follow the list's default (ADEV-697)
           followsDefaultView: true,
+          listDefaultView: null,
           owner: mockSession.user,
           // Removed legacy admins
           defaultAssigneeId: 'assignee-1',
@@ -431,6 +432,7 @@ describe('/api/lists - List Defaults', () => {
           isFavorite: false,
           favoriteOrder: null,
           followsDefaultView: true,
+          listDefaultView: null,
           owner: mockSession.user,
           // Removed legacy admins
           defaultAssigneeId: null,

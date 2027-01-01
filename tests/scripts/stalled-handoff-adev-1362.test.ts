@@ -5,7 +5,7 @@
  */
 import { describe, expect, it, vi } from 'vitest'
 import { agentEmail } from '@/lib/brand/agent-emails'
-import { mergeCardHandover, type CloudHandoffComment } from '@/scripts/lib/cloud-handoff'
+import { agentBranchTaskId, branchToUse, mergeCardHandover, type CloudHandoffComment } from '@/scripts/lib/cloud-handoff'
 import {
   CORE_REPO,
   coreHandoffEligible,
@@ -103,6 +103,24 @@ describe('ADEV-1362 stall 2: a branch name the bot refuses', () => {
     expect(refusedBranchPr(head, [open('copilot/fix-thing')])).toBeNull()
     expect(refusedBranchPr(head, [open('fix/adev-1346-rules'), open('agent/claude-code/ADEV-1346-x', 8)])).toBeNull()
     expect(refusedBranchPr('d'.repeat(40), [open('fix/adev-1346-rules')])).toBeNull()
+  })
+
+  it('ADEV-1705, web: refuses a branch named after another task, for the task that holds the handoff', () => {
+    const open = (headRefName: string, number = 1791) => ({ number, headRefName, headRefOid: head })
+    const wrong = open('agent/claude-code/ADEV-1680-sort-dot')
+    expect(refusedBranchPr(head, [wrong], { identifier: 'ADEV-1681' })?.number).toBe(1791)
+    expect(refusedBranchPr(head, [open('agent/claude-code/adev-1681-sort-dot')], { identifier: 'ADEV-1681' })).toBeNull()
+    // The same commit on a properly named branch wins, and the landing sweep keeps its awtd branches.
+    expect(refusedBranchPr(head, [wrong, open('agent/claude-code/ADEV-1681-sort-dot', 1801)], { identifier: 'ADEV-1681' })).toBeNull()
+    expect(refusedBranchPr(head, [open('fix/awtd-1680-x')], { identifier: 'ADEV-1681' })).toBeNull()
+    // One PR finishing two tasks lands through the task its branch names.
+    expect(refusedBranchPr(head, [wrong], { identifier: 'ADEV-1681', landsFor: ['ADEV-1680'] })).toBeNull()
+  })
+
+  it.each(['claude', 'copilot', 'codex'])('ADEV-1705: the branch a %s claim prints is one the bot takes for that task', mailbox => {
+    const branch = /^Branch: (\S+)-<slug> /.exec(branchToUse(mailbox, 'ADEV-1681'))?.[1] ?? ''
+    expect(agentBranchTaskId(branch)).toBe('ADEV-1681')
+    expect(refusedBranchPr(head, [{ number: 7, headRefName: branch, headRefOid: head }], { identifier: 'ADEV-1681' })).toBeNull()
   })
 })
 

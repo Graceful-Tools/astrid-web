@@ -28,6 +28,7 @@ import {
 import { parseBlockedConditions } from '@/lib/ready-queue-scope'
 import { RUNNER_PR_MARKER } from './lib/land-and-deploy'
 import { readOwnAgents } from './lib/own-agents'
+import { refusedBranchPr, refusedBranchReason } from './lib/stalled-handoff'
 import {
   cardedHandoffEligible, claimsCloudHandoff, cloudHandoffEligible, handoffAlreadyOnMain, heldByOwner, pickHandoffPr,
   type CloudHandoffComment,
@@ -60,6 +61,18 @@ function onMain(repo: string, sha: string): boolean {
     return true
   } catch {
     return false
+  }
+}
+
+/** The origin branches whose head is `sha`; none when the commit is not in this checkout. */
+function originBranchesAt(repo: string, sha: string) {
+  try {
+    return git(repo, 'for-each-ref', '--format=%(refname:lstrip=3) %(objectname)', `--points-at=${sha}`, 'refs/remotes/origin')
+      .split('\n').filter(Boolean)
+      .map(line => line.split(' '))
+      .map(([headRefName, headRefOid]) => ({ number: 0, headRefName, headRefOid }))
+  } catch {
+    return []
   }
 }
 
@@ -157,7 +170,13 @@ async function main() {
         continue
       }
       if (cloudAgent && claimsCloudHandoff(comments)) failed = true
-      console.log(`  PR: ${task.identifier} — finished, but no unmerged branch carries its id (nothing to open)`)
+      // ADEV-1705: say so here when the work is on a branch named after another task.
+      const misnamed = cloudAgent && awaitingSha && task.identifier
+        ? refusedBranchPr(awaitingSha, originBranchesAt(repo, awaitingSha), { identifier: task.identifier })
+        : null
+      console.log(`  PR: ${task.identifier} — ${misnamed
+        ? refusedBranchReason(misnamed.headRefName, task.identifier)
+        : 'finished, but no unmerged branch carries its id (nothing to open)'}`)
       continue
     }
 
