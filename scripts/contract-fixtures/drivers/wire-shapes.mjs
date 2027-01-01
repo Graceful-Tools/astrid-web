@@ -66,6 +66,7 @@ const { shapeV1Task, shapeV1ListPageTask, v1TaskListSelect, v1TaskPageMeta, V1_T
 const { parseOmittedTaskFields } = await load('lib/tasks/v1-task-omit.ts')
 const { encodeTaskCursor } = await load('lib/tasks/v1-sync-cursor.ts')
 const { shapeV1List, V1_LIST_READ_INCLUDE } = await load('lib/lists/v1-list-shape.ts')
+const { overlayListViewPreferences } = await load('lib/list-view-preferences.ts')
 const { boardStatesFrom } = await load('lib/lists/board-states.ts')
 
 // ── Reading a record the way Prisma does ──────────────────────────────
@@ -224,6 +225,8 @@ const githubList = list(GITHUB_LIST, {
   aiAgentsEnabled: null,
   githubRepositoryId: 'acme/web',
   aiAgentConfiguredBy: OWNER,
+  // As a new list is saved: no default view (ADEV-1711).
+  sortBy: 'auto',
   manualSortOrder: null,
   recentlyCompletedWindow: { amount: 3, unit: 'days' },
   showSubtasks: false,
@@ -488,8 +491,11 @@ const AGENT_ASSIGNMENT = {
 
 // The route hydrates the viewer's favorite and view preferences onto the row before shaping.
 function readList(rec, viewer) {
+  const row = { ...read(rec, { include: V1_LIST_READ_INCLUDE }), ...viewer.overlay }
+  // A view of their own that changes nothing, unless the surface says what it changes.
+  overlayListViewPreferences(row, viewer.ownView ?? {})
   return shapeV1List(
-    { ...read(rec, { include: V1_LIST_READ_INCLUDE }), ...viewer.overlay },
+    row,
     new Map([[MEMBER, read(memberUser, true)]]),
     viewer.backendInfo ?? new Map(),
     viewer.id ?? OWNER,
@@ -543,8 +549,14 @@ const surfaces = [
     name: 'list.read',
     route: 'GET /api/v1/lists/:id',
     shaper: 'V1_LIST_READ_INCLUDE → shapeV1List (lib/lists/v1-list-shape.ts)',
-    note: 'A classic list, favorited by the viewer: backend and remote are null, supports is the classic set.',
-    body: wire({ list: readList(classicList, { overlay: { isFavorite: true, favoriteOrder: 2 } }), meta: META }),
+    note: 'A classic list, favorited by the viewer: backend and remote are null, supports is the classic set. ADEV-1711: the viewer has their own view (followsDefaultView false), and listDefaultView is the list\'s default beside it: all eight values, null for one not set, and null as a whole on a list with no default (list.event).',
+    body: wire({
+      list: readList(classicList, {
+        overlay: { isFavorite: true, favoriteOrder: 2 },
+        ownView: { sortBy: 'priority', filterPriority: '3' },
+      }),
+      meta: META,
+    }),
   },
   {
     name: 'list.read.publicBoard',

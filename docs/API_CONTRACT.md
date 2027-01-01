@@ -591,6 +591,16 @@ has none of its own. Absent for a list in no project, and always absent from `GE
 the one list to get it. Nothing else about the project is sent. A client that has the project from
 `GET /api/v1/projects` uses its `customStates` instead. The live `v1List` carries it too.
 
+### Lists — `followsDefaultView` and `listDefaultView`
+Every list read carries both (`GET /api/lists`, `GET /api/v1/lists`, `GET|PUT /api/v1/lists/{id}`
+and the live `v1List`). `sortBy` and the `filter*` fields are the caller's own view.
+`followsDefaultView` is `true` when they have none and see the list's default (ADEV-697).
+`listDefaultView` (ADEV-1711) is that default whatever the caller's view is: `{ sortBy,
+filterPriority, filterAssignee, filterDueDate, filterCompletion, filterRepeating, filterAssignedBy,
+filterInLists }`, each `null` when not set. It is `null` as a whole when the list has no default: no
+filter is set and the sort is unset or `auto`. Absent means the server did not say. It is read-only;
+an owner or admin sets the default with `defaultView` on `PUT /api/v1/lists/{id}`.
+
 ### POST `/api/v1/lists` — `projectId`
 Optional. Creates the list **in** that project in the same write (no create-then-PUT). The
 caller must be the project's owner, admin or member, else 403 `PROJECT_CREATE_FORBIDDEN`;
