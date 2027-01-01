@@ -31,7 +31,7 @@ import {
 import { deleteListWithSideEffects } from "@/services/list-update.service"
 import { leaveList } from '@/lib/list-leave'
 import { transferListOwnership } from '@/lib/list-ownership-transfer'
-import {OwnSeatViaProjectError } from '@/lib/list-own-seat'
+import { OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { assertNotOnlyViaProject, MEMBER_VIA_PROJECT_BODY, MemberViaProjectError } from '@/lib/list-via-project'
 
 const log = createLogger('api.lists.members')

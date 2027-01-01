@@ -4,7 +4,7 @@ import { prisma } from "@/lib/prisma"
 import type { RouteContextParams } from "@/types/next"
 import { createLogger } from '@/lib/logger'
 import { senderMayStillInvite } from '@/lib/invitation-sender'
-import { assertNotOwnSeatViaProject,OwnSeatViaProjectError } from '@/lib/list-own-seat'
+import { assertNotOwnSeatViaProject, OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { announceListMemberAdded, assertSavedFilterHoldsNoTasks } from '@/services/list-member.service'
 import { projectPeopleRefusalResponse } from '@/lib/project-member-routes'
 import { acceptProjectInvitation, invitedProjectName, ProjectPeopleRefusal } from '@/services/project-member.service'

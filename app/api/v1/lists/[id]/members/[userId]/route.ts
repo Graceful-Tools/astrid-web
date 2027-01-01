@@ -11,7 +11,7 @@ import { prisma } from '@/lib/prisma'
 import { nameAgents } from '@/lib/custom-agents/agent-names'
 import { findPersonalAgent, personalAgentOwnerId } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner, getListMemberIds } from '@/lib/list-member-utils'
-import {OwnSeatViaProjectError } from '@/lib/list-own-seat'
+import { OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
 import { getUserRoleInList, getUserRoleInProject, PROJECT_ACCESS_INCLUDE } from "@/lib/list-permissions"
