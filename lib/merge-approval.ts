@@ -44,7 +44,7 @@ const OPTION_ONE = /^\s*1\s*[\u2014\u2013-]/
 const OPTION_ONE_TYPED = /^(?:1[\s.):]*)?(?:land it)?$/i
 
 /** The card tap ("1 \u2014 Land it") or an owner's typed reply that is just option 1's label. */
-const isOptionOneReply = (content: string) => {
+export const isOptionOneReply = (content: string) => {
   if (OPTION_ONE.test(content)) return true
   const words = content.trim().replace(/[\s.!,;:)]+$/, '').replace(/\s+/g, ' ')
   return words !== '' && OPTION_ONE_TYPED.test(words)
@@ -195,6 +195,41 @@ function newestMergeCardForHead({ prNumber, headSha, task, comments }: MergeCard
     .filter(({ match }) => match && Number(match[1]) === prNumber)
     .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]
   return newest && cardAuthorCounts(task, newest.comment) && newest.match![2] === headSha ? newest.comment : null
+}
+
+/**
+ * ADEV-1717: the open merge card that a person who owns none of the task's lists just answered with
+ * option 1, or null. Their tap approves nothing, yet any reply makes a card inert in every app, so the
+ * owner needs a fresh one. Null once an owner has said anything since the card: the answer is theirs.
+ */
+export function mergeCardTappedByNonOwner(input: {
+  task: CloudHandoffTask
+  /** The thread, the reply included. */
+  comments: CloudHandoffComment[]
+  reply: CloudHandoffComment
+}): { authorId: string; prNumber: number; headSha: string } | null {
+  const { task, comments, reply } = input
+  const owners = boardOwners(task)
+  if (!owners.size || !reply.authorId || owners.has(reply.authorId) || reply.author?.isAIAgent !== false ||
+      !isOptionOneReply(reply.content ?? '')) return null
+  const newest = comments
+    .map(comment => ({ comment, match: REQUEST_LINE.exec(comment.content ?? '') }))
+    .filter(({ match }) => match)
+    .sort((a, b) => commentTime(b.comment) - commentTime(a.comment))[0]
+  if (!newest?.match || !newest.comment.authorId || newest.comment.author?.isAIAgent !== true) return null
+  const sinceCard = (comment: CloudHandoffComment) => commentTime(comment) > commentTime(newest.comment)
+  if (!sinceCard(reply) || comments.some(comment => owners.has(comment.authorId ?? '') && sinceCard(comment))) return null
+  return { authorId: newest.comment.authorId, prNumber: Number(newest.match[1]), headSha: newest.match[2] }
+}
+
+/** ADEV-1717: what the card's agent posts after such a tap: why it did not count, and the card again. */
+export function ownerMustApproveCard(input: { prNumber: number; headSha: string }): string {
+  return mergeApprovalRequestComment({
+    ...input,
+    why: '"Land it" didn\'t count this time: only the board\'s owner can approve this merge. ' +
+      'Nothing has landed, and the finished work still stands. Here is the card again for the owner. ' +
+      'The earlier one says why it needs a person.',
+  })
 }
 
 /**
