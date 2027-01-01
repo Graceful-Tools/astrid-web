@@ -17,6 +17,8 @@ const eslintConfig = [
       // .claude/worktrees/<name>/.next/server/edge-runtime-webpack.js — a
       // predeploy failure about code nobody wrote (AWTD-865).
       ".claude/worktrees/**",
+      // Agent scratch space: the weekly deep review clones other repos here (ADEV-1657).
+      ".agent-output/**",
       "dist/**",
       "docs/**",
       "astrid-mcp/**",
