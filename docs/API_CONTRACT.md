@@ -1516,6 +1516,10 @@ Limits:
   is a 403, `{ "error": "Missing required scopes: lists:write" }`. The repository and deployment
   operations have no scope, so OAuth tokens cannot run them. An `accessToken` in the body of an
   OAuth call is ignored.
+  Every caller's `args` are checked against the operation's own shape
+  (`app/api/mcp/operations/operation-args.ts`, ADEV-1650): a missing or blank required id, or a value
+  of the wrong type, is a 400, `{ "error": "Invalid argument taskId: …" }`. An operation that does not
+  exist is a 400 too.
 - **`add_comment` on `/api/mcp/operations`** signs by the rule of `POST /api/v1/tasks/:id/comments`
   (ADEV-1651). A credential bound to an agent signs as that agent. An access token can name no other
   `aiAgentId`, and nobody can name a person: both answer 400 with the reason.

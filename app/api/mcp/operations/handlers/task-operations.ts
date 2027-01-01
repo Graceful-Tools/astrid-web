@@ -43,7 +43,7 @@ export async function getListTasks(accessToken: string, listId: string, userId: 
 
   const tasks = await prisma.task.findMany({
     where: {
-      lists: { some: { id: listId } },
+      lists: { some: { id: list.id } },
       ...(includeCompleted ? {} : { completed: false })
     },
     include: {
@@ -74,7 +74,7 @@ export async function getListTasks(accessToken: string, listId: string, userId: 
   })
 
   return {
-    listId,
+    listId: list.id,
     tasks: tasks.map(task => ({
       id: task.id,
       title: task.title,
@@ -269,7 +269,7 @@ export async function updateTask(accessToken: string, taskId: string, updates: a
   if (typeof updates.waitOnTaskId === 'string' && updates.waitOnTaskId) intent.waitOnTaskId = updates.waitOnTaskId
 
   const result = await updateTaskWithSideEffects({
-    taskId,
+    taskId: task.id,
     actorId: mcpToken.userId,
     actorName: mcpToken.user?.name || mcpToken.user?.email || 'MCP Agent',
     actorType: 'agent',
@@ -383,7 +383,7 @@ export async function deleteTask(accessToken: string, taskId: string, userId: st
   // refetch, because `updatedSince` had nothing to report for a row that no
   // longer existed (epic 9dedd8aa).
   await deleteTaskWithSideEffects({
-    taskId,
+    taskId: task.id,
     actorId: mcpToken.userId,
     actorName: mcpToken.user.name || mcpToken.user.email || 'MCP Agent',
   })
@@ -492,7 +492,7 @@ export async function addTaskAttachment(accessToken: string, taskId: string, att
       url: attachmentData.url,
       type: attachmentData.type || 'file',
       size: attachmentData.size || 0,
-      taskId
+      taskId: task.id
     }
   })
 

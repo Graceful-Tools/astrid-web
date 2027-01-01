@@ -84,6 +84,7 @@ import {
   updateUserSettings
 } from './handlers'
 import { operationScopeViolation } from './operation-scopes'
+import { parseOperationArgs } from './operation-args'
 import { createSafeErrorResponse } from '@/lib/logging/error-sanitizer'
 
 /**
@@ -128,6 +129,13 @@ async function processMCPRequest(request: NextRequest, operation: unknown, incom
         { status: 403 }
       )
     }
+
+    // These values go into queries, so nothing reads them unchecked (ADEV-1650).
+    const checked = parseOperationArgs(operation, args)
+    if ('error' in checked) {
+      return NextResponse.json({ error: checked.error }, { status: 400 })
+    }
+    args = checked.args
 
     const result = await hideProjectAddresses(
       auth.userId,

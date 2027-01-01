@@ -171,7 +171,7 @@ export async function getTaskComments(accessToken: string, taskId: string, userI
   }
 
   const comments = await prisma.comment.findMany({
-    where: { taskId },
+    where: { taskId: task.id },
     include: {
       author: {
         select: { id: true, name: true, email: true }
@@ -238,7 +238,7 @@ export async function deleteComment(accessToken: string, commentId: string, user
   log.info(`[MCP deleteComment] Access granted. Deleting comment ${commentId}`)
 
   await deleteCommentWithSideEffects({
-    commentId,
+    commentId: existingComment.id,
     task,
     actor: {
       id: mcpToken.userId,
