@@ -32,6 +32,7 @@
  */
 import { hasReadyStatus, isDueToStart } from '@/lib/ready-queue-scope'
 import { AGENT_EXPECTED_INTERVAL_SECONDS, AGENT_MISSED_INTERVALS_BEFORE_QUIET } from '@/lib/agent-presence'
+import { whyYouLine } from '@/lib/person-action'
 import { CLOUD_CAPABILITIES, missingCapabilities, normalizeCapabilities, parseTaskNeeds } from '@/lib/task-needs'
 import type { Board } from '../../packages/astrid-sdk/src/board'
 
@@ -86,6 +87,9 @@ export const FLEET_WORKERS: readonly FleetWorker[] = [
 export function stallTitle(worker: Pick<FleetWorker, 'machine'>): string {
   return `Worker stalled: ${worker.machine}`
 }
+
+/** Keeps a stall task, which is rewritten hourly, from waking a run as an idea (ADEV-1668). */
+export const STALL_WHY_YOU = whyYouLine('an agent cannot restart a worker that has stopped.')
 
 export type BoardTask = {
   id: string
@@ -240,6 +244,8 @@ export function stallTaskFields(input: {
     `- **Checked:** ${stamp(input.now)}`,
     '',
     queueNote,
+    '',
+    STALL_WHY_YOU,
     '',
     'Likely fix:',
     ...worker.fix.map((step, index) => `${index + 1}. ${step}`),

@@ -1168,7 +1168,8 @@ hand-backs of one step on one long thread). Instead:
 2. **Create a new task** on the same board with MCP `create_task`, assigned to that person, in
    the **Inbox** (no status). The title is the action. The description holds only the steps, what
    to do if they fail, and one line on why it needs them. Start that line with exactly
-   `**Why you:**`: it is what keeps the task out of `inbox.ideas` (ADEV-1454).
+   `**Why you:**`: it is what keeps the task out of `inbox.ideas` (ADEV-1454). Code that files
+   such a task builds the line with `whyYouLine` (`lib/person-action.ts`, ADEV-1668).
 3. **Block the original on it and move it to Waiting**, in one call. Completing the new task
    wakes the original:
 
