@@ -8,7 +8,7 @@ import { NextRequest } from 'next/server'
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     notification: { findMany: vi.fn(), count: vi.fn() },
-    user: { findMany: vi.fn() },
+    user: { findMany: vi.fn(), findUnique: vi.fn(async () => null) },
   },
 }))
 vi.mock('@/lib/api-auth-middleware', async () => ({
@@ -31,7 +31,7 @@ const findNotifications = vi.mocked(prisma.notification.findMany)
 const findUsers = vi.mocked(prisma.user.findMany)
 
 const row = (id: string, actorId: string | null, listId = 'plain') => ({
-  id, userId: 'u1', kind: 'commented', taskId: 't1', commentId: null, actorId, readAt: null,
+  id, userId: 'u1', kind: 'commented', taskId: 't1', commentId: null, actorId, readAt: null, createdAt: new Date(),
   task: { id: 't1', identifier: 'ADEV-1', title: 'Ship it', completed: false, lists: [{ id: listId }] },
 })
 

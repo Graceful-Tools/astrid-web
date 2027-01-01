@@ -561,14 +561,38 @@ self.addEventListener('push', (event) => {
   }
 });
 
+// An OS notification stands for its task's rows in the app's own list, so dealing with
+// one clears those rows, on every device (ADEV-1695). A due reminder has no row there.
+async function clearInAppNotifications(notificationData) {
+  if (!notificationData.taskId || notificationData.action === 'task_reminder') {
+    return;
+  }
+  try {
+    await fetch('/api/v1/notifications', {
+      method: 'PUT',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ taskIds: [notificationData.taskId] })
+    });
+  } catch (error) {
+    // Offline: the rows stay unread, and can still be cleared in the app.
+  }
+}
+
+// Swiped away or dismissed by the person. Closing one from code does not fire this.
+self.addEventListener('notificationclose', (event) => {
+  event.waitUntil(clearInAppNotifications(event.notification.data || {}));
+});
+
 // Handle notification clicks
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  
+
   const notificationData = event.notification.data || {};
   const action = event.action;
-  
-  
+
   if (action === 'snooze_15') {
     // Handle snooze action
     event.waitUntil(handleSnoozeAction(notificationData, 15));
@@ -579,8 +603,10 @@ self.addEventListener('notificationclick', (event) => {
     // Handle complete action
     event.waitUntil(handleCompleteAction(notificationData));
   } else if (action === 'dismiss') {
-    // Just close the notification (already done above)
+    // Closed above, and dealt with
+    event.waitUntil(clearInAppNotifications(notificationData));
   } else {
+    event.waitUntil(clearInAppNotifications(notificationData));
     // Default action - open the app with deep linking
     const targetUrl = notificationData.url || '/';
     event.waitUntil(openAppWindow(targetUrl));

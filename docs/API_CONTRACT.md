@@ -1198,6 +1198,8 @@ The caller's inbox, newest first, at most 100 rows: `{ notifications, unreadCoun
   "commentId": null,
   "actorId": "user id",
   "actor": { "id": "user id", "name": "Claude" },
+  "title": "Comment from Claude",
+  "body": "\"Ready for review\" in ADEV-1 · Ship it",
   "readAt": null,
   "createdAt": "2026-12-29T02:27:31.308Z",
   "task": { "id": "task UUID", "identifier": "ADEV-1", "title": "Ship it", "completed": false }
@@ -1208,12 +1210,33 @@ The caller's inbox, newest first, at most 100 rows: `{ notifications, unreadCoun
 - `actor` (optional, ADEV-1433) is who caused it. It is `null` when nobody did, the account is gone or it
   has no name; older servers do not send it. Draw `name` as sent: a shared agent is "Claude", not
   "Claude Agent", and a personal agent is named by the people on that task's lists, so compare by `id`.
-- With a name, say "Comment from {name}", "Reply from {name}", "{name} mentioned you" and "Assigned by
-  {name}" (web keys `notificationBell.from.*`). Without one, and for every other kind, use the plain
-  words (`notificationBell.kinds.*`).
+- `title` and `body` (optional, ADEV-1695) are what the row says, in the caller's stored language. They are
+  the words of its OS notification too, so draw them as sent and compose nothing. Older servers do not
+  send them; then say "Comment from {name}", "Reply from {name}", "{name} mentioned you" and "Assigned by
+  {name}" (web keys `notificationBell.from.*`), or the plain words (`notificationBell.kinds.*`).
+- An `assigned` row whose task is still waiting on the caller says "{name} is waiting on you", with the
+  question as its `body`. Once answered, it reads as a plain assignment again.
 
 ### PUT `/api/v1/notifications`
-Mark read: `{ "ids": ["…"] }` or `{ "all": true }`. Returns `{ updated }`. Scope `user:write`.
+Clear (mark read) on every device: `{ "ids": ["…"] }`, `{ "taskIds": ["…"] }` or `{ "all": true }`; `ids`
+and `taskIds` may be sent together. Returns `{ updated }`. Scope `user:write`.
+
+An OS notification stands for its whole task, so clear by `taskIds` when a person taps one, dismisses
+one, or opens a row. A due reminder (`action: "task_reminder"`) is not in this list: dealing with one
+clears nothing here, and clearing here must not take one down.
+
+What the person's other devices are told (ADEV-1695):
+- **Over SSE**, `notifications_updated` with `{ "cleared": { "all", "taskIds", "unreadCount" } }`, or
+  `{ "cleared": null }` when there is a new row. Read the list again; take down the OS notifications of
+  `taskIds`, or with `all: true` every one that has a task and is not a reminder.
+- **By silent push**, to devices registered with `"clearsNotifications": true` on
+  `POST /api/v1/users/me/apns-tokens` or `/fcm-tokens`. It carries `action: "notifications_cleared"`,
+  `all`, `taskIds` (at most 50) and `unreadCount`. Apple gets a `content-available` background push with
+  these at the top level; Android gets a data-only message, so every value is a string and `taskIds` is
+  comma-separated. A build that does not send the flag gets no such push. Send it on every registration:
+  leaving it out turns it off.
+- Silent pushes can be delayed or dropped. On opening, also read the list and take down the OS
+  notifications of tasks that have only read rows.
 
 ---
 
@@ -1949,6 +1972,7 @@ AI agents:
 
 User and app state:
 - `my_tasks_preferences_updated` - My Tasks filter/sort preferences changed
+- `notifications_updated` - A new notification for the recipient, or some cleared on any device
 - `user_settings_updated` - User settings changed
 - `feature_flags_updated` - Feature flags changed; refetch them
 - `external_sync_refresh` - An external source (e.g. GitHub issues) changed; refetch the affected list

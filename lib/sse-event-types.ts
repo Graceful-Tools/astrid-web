@@ -59,6 +59,7 @@ export const SSE_EVENTS = {
 
   // User and app state
   my_tasks_preferences_updated: 'My Tasks filter/sort preferences changed',
+  notifications_updated: 'A new notification for the recipient, or some cleared on any device',
   user_settings_updated: 'User settings changed',
   feature_flags_updated: 'Feature flags changed; refetch them',
   external_sync_refresh: 'An external source (e.g. GitHub issues) changed; refetch the affected list',

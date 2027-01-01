@@ -179,7 +179,7 @@ describe('dispatchPostCommentSideEffects', () => {
     })
     expect(sendCommentNotification).toHaveBeenCalledWith(
       'human-2',
-      expect.objectContaining({ type: 'mention', taskId: 'task-1' })
+      expect.objectContaining({ kind: 'mentioned', taskId: 'task-1' })
     )
   })
 
@@ -216,7 +216,7 @@ describe('dispatchPostCommentSideEffects', () => {
     })
     expect(sendCommentNotification).toHaveBeenCalledWith(
       'human-2',
-      expect.objectContaining({ type: 'mention' }),
+      expect.objectContaining({ kind: 'mentioned' }),
     )
   })
 

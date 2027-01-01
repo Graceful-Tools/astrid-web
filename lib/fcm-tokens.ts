@@ -4,10 +4,12 @@ import { prisma } from '@/lib/prisma'
 export interface FcmTokenInput {
   token: string
   packageName?: string
+  /** This build takes its notifications down when they are cleared elsewhere (ADEV-1695). */
+  clearsNotifications?: boolean
 }
 
 /** Upsert on (user, token), reactivating a token that was deactivated. */
-export async function registerFcmToken(userId: string, { token, packageName }: FcmTokenInput) {
+export async function registerFcmToken(userId: string, { token, packageName, clearsNotifications = false }: FcmTokenInput) {
   // As ADEV-929 for Apple: a token is one install, so whoever was signed in on it before
   // (a sign-out whose DELETE never arrived) stops receiving pushes there.
   const [, row] = await prisma.$transaction([
@@ -17,8 +19,8 @@ export async function registerFcmToken(userId: string, { token, packageName }: F
     }),
     prisma.fcmDeviceToken.upsert({
       where: { userId_token: { userId, token } },
-      update: { packageName, isActive: true },
-      create: { userId, token, packageName },
+      update: { packageName, clearsNotifications, isActive: true },
+      create: { userId, token, packageName, clearsNotifications },
     }),
   ])
   return row

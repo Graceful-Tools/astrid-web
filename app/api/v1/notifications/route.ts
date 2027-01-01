@@ -2,7 +2,7 @@
  * Notification inbox (task ab0572cb).
  *
  * GET  /api/v1/notifications?unread=1 — the caller's inbox + unread count
- * PUT  /api/v1/notifications — mark read: { ids?: string[], all?: boolean }
+ * PUT  /api/v1/notifications — clear (mark read) on every device: { ids?, taskIds?, all? }
  *
  * Rows are created by fan-out from TaskEvent; this endpoint only reads and
  * acknowledges them.
@@ -11,9 +11,10 @@
 import { NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
 import { withAuth } from '@/lib/api-auth-wrapper'
-import { spokenAgentName } from '@/lib/astrid-agent/typing-indicator'
 import { nameTaskAgents } from '@/lib/custom-agents/agent-names'
 import { createLogger } from '@/lib/logger'
+import { spokenActorName } from '@/lib/notification-actor'
+import { clearNotifications, inboxWords } from '@/services/notification-inbox.service'
 
 const log = createLogger('v1.notifications')
 
@@ -21,6 +22,9 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const MAX_LIMIT = 100
+
+const stringsIn = (value: unknown): string[] =>
+  Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []
 
 interface NotificationRow {
   actorId: string | null
@@ -46,7 +50,7 @@ async function actorsOf(rows: NotificationRow[]): Promise<Array<{ id: string; na
     creator: row.actorId ? byId.get(row.actorId) : undefined,
   })))
   return named.map(({ creator }) => {
-    const name = creator?.isAIAgent ? spokenAgentName(creator.name) : creator?.name
+    const name = spokenActorName(creator)
     return creator && name ? { id: creator.id, name } : null
   })
 }
@@ -72,8 +76,11 @@ export const GET = withAuth(
         take: limit,
         include: {
           task: {
-            // `lists` only names the actor; it is not sent.
-            select: { id: true, identifier: true, title: true, completed: true, lists: { select: { id: true } } },
+            // `lists` only names the actor, and the last line only words the row; neither is sent.
+            select: {
+              id: true, identifier: true, title: true, completed: true, lists: { select: { id: true } },
+              statusRole: true, assigneeId: true, attentionReason: true, attentionAt: true,
+            },
           },
         },
       }),
@@ -81,8 +88,10 @@ export const GET = withAuth(
     ])
 
     const actors = await actorsOf(rows)
+    const words = await inboxWords(auth.userId, rows, actors.map(actor => actor?.name ?? null))
     const notifications = rows.map(({ task, ...row }, i) => ({
       ...row,
+      ...words[i],
       actor: actors[i],
       task: task && { id: task.id, identifier: task.identifier, title: task.title, completed: task.completed },
     }))
@@ -100,25 +109,16 @@ export const PUT = withAuth(
   async (req, auth) => {
     const body = await req.json().catch(() => ({}))
     const markAll = body.all === true
-    const ids = Array.isArray(body.ids) ? body.ids.filter((id: unknown) => typeof id === 'string') : []
+    const ids = stringsIn(body.ids)
+    const taskIds = stringsIn(body.taskIds)
 
-    if (!markAll && ids.length === 0) {
-      return NextResponse.json({ error: 'Provide ids or all: true' }, { status: 400 })
+    if (!markAll && ids.length === 0 && taskIds.length === 0) {
+      return NextResponse.json({ error: 'Provide ids, taskIds or all: true' }, { status: 400 })
     }
 
     try {
-      // userId in the where clause is the authorization: a caller can only ever
-      // mark their own notifications read, whatever ids they send.
-      const result = await prisma.notification.updateMany({
-        where: {
-          userId: auth.userId,
-          readAt: null,
-          ...(markAll ? {} : { id: { in: ids } }),
-        },
-        data: { readAt: new Date() },
-      })
-
-      return NextResponse.json({ updated: result.count })
+      const updated = await clearNotifications(auth.userId, markAll ? { all: true } : { ids, taskIds })
+      return NextResponse.json({ updated })
     } catch (error) {
       log.error({ err: error }, 'Failed to mark notifications read')
       return NextResponse.json({ error: 'Failed to update notifications' }, { status: 500 })

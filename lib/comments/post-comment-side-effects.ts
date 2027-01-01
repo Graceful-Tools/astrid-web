@@ -17,7 +17,8 @@ import { invalidateUserStats } from '@/lib/user-stats'
 import { getAgentService } from '@/lib/ai/agent-config'
 import { isPollingOnlyAgent, resolveAgentRunOwnerId } from '@/lib/ai/agent-execution-mode'
 import { createLogger } from '@/lib/logger'
-import { fanOutComment } from '@/lib/notifications'
+import { actorNameOn } from '@/lib/notification-actor'
+import { fanOutComment, type NotificationKind } from '@/lib/notifications'
 import { persistNotifications } from '@/lib/notification-store'
 import { boundDispatchHold } from '@/lib/runtime-binding/task-runtime'
 
@@ -33,6 +34,7 @@ interface CommenterInfo {
 
 interface TaskInfo {
   id: string
+  identifier?: string | null
   title: string
   creatorId: string | null
   assigneeId: string | null
@@ -127,10 +129,25 @@ async function notifyMentionsAndTriggerAgents(
 ): Promise<void> {
   const mentionedUserIds = extractMentionedUserIds(comment.content || '')
 
-  await persistInAppCommentNotifications(comment, task, commenter, mentionedUserIds)
+  const kindByUser = await persistInAppCommentNotifications(comment, task, commenter, mentionedUserIds)
 
   let pushService: import('@/lib/push-notification-service').PushNotificationService | null = null
   const commenterName = commenter.name || commenter.email || 'Someone'
+  /** One person's push, saying what their row for this comment says (ADEV-1695). */
+  const pushComment = async (userId: string, kind: NotificationKind) => {
+    if (!pushService) {
+      const { PushNotificationService } = await import('@/lib/push-notification-service')
+      pushService = new PushNotificationService()
+    }
+    await pushService.sendCommentNotification(userId, {
+      taskId: task.id,
+      commentId: comment.id,
+      task: { title: task.title, identifier: task.identifier },
+      commenterName: (await actorNameOn(commenter, (task.lists ?? []).map(list => list.id))) ?? commenterName,
+      content: comment.content,
+      kind: kindByUser.get(userId) ?? kind,
+    })
+  }
   const recipientIds = Array.from(mentionedUserIds).filter(id => id !== commenter.id)
   let mentionedUsers: Array<{ id: string; isAIAgent: boolean; email: string | null }> = []
   let batchLookupFailed = false
@@ -197,18 +214,7 @@ async function notifyMentionsAndTriggerAgents(
           )
         }
       } else {
-        if (!pushService) {
-          const { PushNotificationService } = await import('@/lib/push-notification-service')
-          pushService = new PushNotificationService()
-        }
-        await pushService.sendCommentNotification(mentionedUserId, {
-          taskId: task.id,
-          commentId: comment.id,
-          taskTitle: task.title,
-          commenterName,
-          content: comment.content,
-          type: 'mention',
-        })
+        await pushComment(mentionedUserId, 'mentioned')
       }
     } catch (err) {
       log.error({ err: err }, `[comments] mention handling failed for user ${mentionedUserId}:`)
@@ -220,7 +226,7 @@ async function notifyMentionsAndTriggerAgents(
     task: TaskInfo,
     commenter: CommenterInfo,
     mentionedUserIds: Set<string>
-  ): Promise<void> {
+  ): Promise<Map<string, NotificationKind>> {
     try {
       // One query serves the two audiences fanOutComment supports but this
       // caller historically never supplied (task 9535a5a9): everyone who has
@@ -244,25 +250,28 @@ async function notifyMentionsAndTriggerAgents(
         )
       )
 
+      const targets = fanOutComment({
+        actorId: commenter.id,
+        audience: {
+          assigneeId: task.assigneeId,
+          creatorId: task.creatorId,
+          commenterIds,
+          mentionedUserIds: Array.from(mentionedUserIds),
+        },
+        parentAuthorId,
+      })
       await persistNotifications({
-        targets: fanOutComment({
-          actorId: commenter.id,
-          audience: {
-            assigneeId: task.assigneeId,
-            creatorId: task.creatorId,
-            commenterIds,
-            mentionedUserIds: Array.from(mentionedUserIds),
-          },
-          parentAuthorId,
-        }),
+        targets,
         context: {
           taskId: task.id,
           commentId: comment.id,
           actorId: commenter.id,
         },
       })
+      return new Map(targets.map(target => [target.userId, target.kind]))
     } catch (err) {
       log.error({ err: err }, '[comments] failed to persist in-app notifications:')
+      return new Map()
     }
   }
 
@@ -274,18 +283,7 @@ async function notifyMentionsAndTriggerAgents(
     !task.assignee?.isAIAgent
   ) {
     try {
-      if (!pushService) {
-        const { PushNotificationService } = await import('@/lib/push-notification-service')
-        pushService = new PushNotificationService()
-      }
-      await pushService.sendCommentNotification(task.assigneeId, {
-        taskId: task.id,
-        commentId: comment.id,
-        taskTitle: task.title,
-        commenterName,
-        content: comment.content,
-        type: 'assignment',
-      })
+      await pushComment(task.assigneeId, 'commented')
     } catch (err) {
       log.error({ err: err }, '[comments] assignee push notification failed:')
     }

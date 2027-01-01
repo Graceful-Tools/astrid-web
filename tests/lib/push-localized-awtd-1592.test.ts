@@ -50,11 +50,11 @@ describe('localized push notifications (AWTD-1592)', () => {
   it('a German user gets a German comment push', async () => {
     userLocale.value = 'de'
     await new PushNotificationService(prismaMock as any).sendCommentNotification('u1', {
-      taskId: 't1', commentId: 'c1', taskTitle: 'Miete', commenterName: 'Ana', content: 'Erledigt?', type: 'assignment',
+      taskId: 't1', commentId: 'c1', task: { title: 'Miete' }, commenterName: 'Ana', content: 'Erledigt?', kind: 'commented',
     })
     expect(sent).toHaveLength(1)
-    expect(sent[0].title).toBe(deN.push.commentTitle)
-    expect(sent[0].body).toContain('Ana')
+    expect(sent[0].title).toBe(de.notificationBell.from.commented.replace('{name}', 'Ana'))
+    expect(sent[0].body).toContain('Miete')
     expect(sent[0].body).toContain('Erledigt?')
   })
 
@@ -68,7 +68,7 @@ describe('localized push notifications (AWTD-1592)', () => {
 
   it('an unknown language stays English, word for word', async () => {
     await new PushNotificationService(prismaMock as any).sendCommentNotification('u1', {
-      taskId: 't1', commentId: 'c1', taskTitle: 'Rent', commenterName: 'Ana', content: 'Done?', type: 'mention',
+      taskId: 't1', commentId: 'c1', task: { title: 'Rent' }, commenterName: 'Ana', content: 'Done?', kind: 'mentioned',
     })
     expect(sent[0].title).toBe('Ana mentioned you')
     expect(sent[0].body).toBe('"Done?" in Rent')

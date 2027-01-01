@@ -12,10 +12,11 @@ import { persistNotifications } from '@/lib/notification-store'
 import { recordTaskEvents, type TaskEventInput } from '@/lib/task-events'
 import { defaultOrchestrationPolicy, escalateTo, parsePolicyOverride, type OrchestrationPolicy } from '@/lib/orchestration-policy'
 import { effectiveOrchestrationPolicy } from '@/lib/core-rules/orchestration-core'
-import { attentionClearFor, attentionSetFor, escalationComment, questionFirstLine, type TaskAttentionReason } from '@/lib/task-attention'
+import { attentionClearFor, attentionSetFor, escalationComment, type TaskAttentionReason } from '@/lib/task-attention'
+import { actorNameOn } from '@/lib/notification-actor'
+import { notificationCopy } from '@/lib/notification-copy'
 import { shouldDeliverExternally } from '@/lib/notifications'
 import { brandIconUrl } from '@/lib/brand/icons'
-import { BRAND } from '@/lib/brand/config'
 import { hasCurrentHandoffMarker } from '@/lib/agent-task-claim'
 import { TASK_FULL_INCLUDE } from '@/lib/task-query-utils'
 import { broadcastServerTaskMove } from '@/services/task-move-broadcast'
@@ -105,18 +106,20 @@ export async function pushWaitingOnPerson(args: { taskId: string; targetId: stri
         where: { id: taskId },
         select: {
           title: true,
+          identifier: true,
+          lists: { select: { id: true } },
           comments: { where: { authorId: actorId ?? undefined, systemEventType: null }, orderBy: { createdAt: 'desc' }, take: 1, select: { content: true } },
         },
       }),
-      actorId ? prisma.user.findUnique({ where: { id: actorId }, select: { name: true } }) : null,
+      actorId ? prisma.user.findUnique({ where: { id: actorId }, select: { id: true, name: true, email: true, isAIAgent: true } }) : null,
     ])
     if (!target || target.isAIAgent || !task) return false
     if (!shouldDeliverExternally('assigned', target.reminderSettings).push) return false
-    const question = actorId ? questionFirstLine(task.comments[0]?.content) : null
+    const actorName = actor && await actorNameOn(actor, (task.lists ?? []).map(list => list.id))
+    const comment = actorId ? task.comments[0]?.content : null
     const { PushNotificationService } = await import('@/lib/push-notification-service')
-    await new PushNotificationService().sendLocalizedNotification(targetId, t => ({
-      title: t('push.waitingTitle', { name: actor?.name || BRAND.appName }),
-      body: question ?? task.title,
+    await new PushNotificationService().sendLocalizedNotification(targetId, (t, _locale, bell) => ({
+      ...notificationCopy({ t, bell }, { kind: 'assigned', waiting: true, actorName, task, comment }),
       data: { taskId, action: 'waiting_on_you', url: `/tasks/${taskId}` },
       icon: brandIconUrl({ kind: 'icon', size: 192 }),
       badge: brandIconUrl({ kind: 'icon', size: 72 }),

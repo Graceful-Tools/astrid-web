@@ -121,6 +121,7 @@ export const POST = withAgentAuth<RouteContext>(
     const outcome = await createCommentWithSideEffects({
       task: {
         id: task.id,
+        identifier: task.identifier,
         title: task.title,
         creatorId: task.creatorId,
         assigneeId: task.assigneeId,
