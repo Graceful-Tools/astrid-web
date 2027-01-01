@@ -205,7 +205,7 @@ const surfaces: Array<{ name: string; post: () => Promise<unknown> }> = [
     name: 'MCP app/api/mcp/operations/handlers/comment-operations',
     post: async () => {
       const { addComment } = await import('@/app/api/mcp/operations/handlers/comment-operations')
-      return addComment('mcp-token', 'task-1', { content: CONTENT, type: 'TEXT' }, JON)
+      return addComment('mcp-token', 'task-1', { content: CONTENT, type: 'TEXT' }, { userId: JON, source: 'legacy_mcp' })
     },
   },
 ]

@@ -147,11 +147,11 @@ describe('ADEV-1405: collaborative public lists', () => {
 
 describe('ADEV-1405: MCP comments', () => {
   it('a viewer may comment, as in v1', async () => {
-    await expect(addComment('', taskId, { content: 'Looks good' }, id.viewer)).resolves.toMatchObject({ success: true })
+    await expect(addComment('', taskId, { content: 'Looks good' }, { userId: id.viewer, source: 'session' })).resolves.toMatchObject({ success: true })
   })
 
   it.each(['label-viewer', 'stranger'] as const)('%s may not comment', async role => {
-    await expect(addComment('', taskId, { content: 'Hello' }, id[role])).rejects.toThrow(REFUSED)
+    await expect(addComment('', taskId, { content: 'Hello' }, { userId: id[role], source: 'session' })).rejects.toThrow(REFUSED)
   })
 })
 

@@ -9,7 +9,7 @@ import { BRAND } from '@/lib/brand/config'
 import { capabilityGate } from '@/lib/brand/capabilities'
 import { type NextRequest, NextResponse } from "next/server"
 import { RATE_LIMITS, withRateLimitAsync } from "@/lib/rate-limiter"
-import { authenticateAPI, getDeprecationWarning, UnauthorizedError } from "@/lib/api-auth-middleware"
+import { authenticateAPI, getDeprecationWarning, UnauthorizedError, type AuthContext } from "@/lib/api-auth-middleware"
 import { isAdmin } from '@/lib/admin-auth'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 import { createLogger } from '@/lib/logger'
@@ -82,6 +82,7 @@ import {
   getUserSettings,
   updateUserSettings
 } from './handlers'
+import { CommentAuthorError } from './handlers/comment-operations'
 import { operationScopeViolation } from './operation-scopes'
 import { createSafeErrorResponse } from '@/lib/logging/error-sanitizer'
 
@@ -130,7 +131,7 @@ async function processMCPRequest(request: NextRequest, operation: unknown, incom
 
     const result = await hideProjectAddresses(
       auth.userId,
-      await executeMCPOperation(operation, args, auth.userId),
+      await executeMCPOperation(operation, args, auth),
       typeof args.taskId === 'string' ? { taskId: args.taskId } : undefined,
     )
     log.info({
@@ -151,6 +152,9 @@ async function processMCPRequest(request: NextRequest, operation: unknown, incom
   } catch (error) {
     if (error instanceof ForbiddenOperationError) {
       return NextResponse.json({ error: error.message }, { status: 403 })
+    }
+    if (error instanceof CommentAuthorError) {
+      return NextResponse.json({ error: error.message }, { status: 400 })
     }
     if (error instanceof UnauthorizedError) {
       return NextResponse.json(
@@ -330,7 +334,8 @@ const READ_ONLY_OPERATIONS = new Set([
 /**
  * Execute an MCP operation by routing to the appropriate handler
  */
-async function executeMCPOperation(operation: string, args: any, userId: string) {
+async function executeMCPOperation(operation: string, args: any, auth: AuthContext) {
+  const { userId } = auth
   if (OPERATOR_CREDENTIAL_OPERATIONS.has(operation) && !(await isAdmin(userId))) {
     throw new ForbiddenOperationError(
       `Operation "${operation}" runs on this deployment's own credentials and is restricted to platform admins.`,
@@ -411,7 +416,7 @@ async function executeMCPOperation(operation: string, args: any, userId: string)
 
     // Comment operations
     case 'add_comment':
-      return await addComment(args.accessToken, args.taskId, args.comment, userId, args.aiAgentId)
+      return await addComment(args.accessToken, args.taskId, args.comment, auth, args.aiAgentId)
 
     case 'get_task_comments':
       return await getTaskComments(args.accessToken, args.taskId, userId)

@@ -13,11 +13,25 @@ import { canDeleteComment } from "@/lib/comment-permissions"
 import { LIST_PROJECT_PEOPLE, onListWhere } from "@/lib/list-people"
 import { listVisibilityWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
+import { resolveAgentAuthor, validateMcpAgentSelection } from '@/lib/ai-agent-author'
+import type { AuthContext } from '@/lib/api-auth-middleware'
 
 const log = createLogger('mcp.comment-operations')
 
 
-export async function addComment(accessToken: string, taskId: string, commentData: any, userId: string, aiAgentId?: string) {
+/** The request named an author this caller may not sign as: a 400, as on v1. */
+export class CommentAuthorError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'CommentAuthorError'
+  }
+}
+
+/** The signed-in caller: whose access is checked, and which agent, if any, the credential is bound to. */
+export type CommentCaller = Pick<AuthContext, 'userId' | 'source' | 'agentUser'>
+
+export async function addComment(accessToken: string, taskId: string, commentData: any, caller: CommentCaller, aiAgentId?: string) {
+  const { userId } = caller
   log.info({
     taskId,
     commentData: typeof commentData === 'string' ? `STRING: "${commentData.substring(0, 50)}..."` : commentData,
@@ -74,8 +88,12 @@ export async function addComment(accessToken: string, taskId: string, commentDat
     throw new Error('Task not found or access denied')
   }
 
-  // Use AI agent ID as author if provided, otherwise use authenticated user
-  const authorId = aiAgentId || userId
+  // The same rule as POST /api/v1/tasks/:id/comments (lib/ai-agent-author.ts).
+  const selectionError = validateMcpAgentSelection(caller, aiAgentId)
+  if (selectionError) throw new CommentAuthorError(selectionError)
+  const author = await resolveAgentAuthor(caller, aiAgentId, task.id)
+  if (!author.ok) throw new CommentAuthorError(author.error)
+  const { authorId } = author
 
   // The audience MCP has always computed: members of every list the task is in,
   // resolved through its own query rather than the include.
