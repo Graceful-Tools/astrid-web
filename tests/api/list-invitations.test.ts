@@ -43,7 +43,7 @@ vi.mock('@/lib/list-permissions', () => ({
   canUserManageMembers: vi.fn(),
   canAssignRole: vi.fn(),
   prismaToTaskList: vi.fn(),
-  PROJECT_ACCESS_INCLUDE: {},
+  PROJECT_ACCESS_INCLUDE: { project: { select: {} } },
   // The route asks the canonical helper whether the invitee is already the
   // owner (task e2803305). Real implementation: owner is decided by ownerId or
   // the owner relation, so mirror that rather than returning a constant.

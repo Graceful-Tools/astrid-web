@@ -30,7 +30,7 @@ const getUserRoleInList = vi.hoisted(() => vi.fn(() => null))
 vi.mock('@/lib/list-permissions', () => ({
   canUserManageMembers, canAssignRole, getUserRoleInList,
   prismaToTaskList: vi.fn((l: unknown) => l),
-  PROJECT_ACCESS_INCLUDE: {},
+  PROJECT_ACCESS_INCLUDE: { project: { select: {} } },
 }))
 
 const sendListInvitationEmail = vi.hoisted(() => vi.fn())

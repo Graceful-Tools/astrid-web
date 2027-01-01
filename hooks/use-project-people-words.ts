@@ -13,12 +13,13 @@ import type { NamedAccessChange } from "@/lib/project-access-note"
 
 /** What the API says is wrong, in core's words for it. */
 const REFUSED: Record<string, string> = {
-  PROJECT_MEMBERS_FORBIDDEN: "refused.forbidden",
-  PROJECT_OWNER_FIXED: "refused.owner_fixed",
-  AGENTS_JOIN_LISTS: "refused.agent",
-  PROJECT_MEMBERS_ON_GITHUB: "refused.on_github",
-  PROJECT_IS_GOALS_ONLY: "refused.goals_only",
-  MEMBER_VIA_PROJECT: "here_through_project",
+  PROJECT_MEMBERS_FORBIDDEN: "project_people.refused.forbidden",
+  PROJECT_OWNER_FIXED: "project_people.refused.owner_fixed",
+  AGENTS_ARE_MEMBERS: "project_people.refused.agent_role",
+  AGENT_NOT_YOURS: "agents.personal.not_your_agent",
+  PROJECT_MEMBERS_ON_GITHUB: "project_people.refused.on_github",
+  PROJECT_IS_GOALS_ONLY: "project_people.refused.goals_only",
+  MEMBER_VIA_PROJECT: "project_people.here_through_project",
 }
 
 export function useProjectPeopleWords(needed: boolean) {
@@ -46,7 +47,7 @@ export function useProjectPeopleWords(needed: boolean) {
   /** Why the server said no, or null when it did not say. */
   const refusal = (error: unknown): string | null => {
     const code = error instanceof ApiError ? (error.detail as { code?: unknown } | null)?.code : null
-    const known = typeof code === "string" && REFUSED[code] ? word(REFUSED[code]) : ""
+    const known = typeof code === "string" && REFUSED[code] ? coreWord(REFUSED[code]) : null
     return known || refusalReason(error)
   }
 

@@ -38,6 +38,7 @@ const TASK = {
 } as unknown as Task
 
 let requests: string[]
+let agentsInProject: object[]
 beforeAll(() => {
   globalThis.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} } as unknown as typeof ResizeObserver
   Element.prototype.scrollIntoView ??= () => {}
@@ -46,6 +47,7 @@ beforeEach(() => {
   flags.clear()
   flags.add('project_members')
   requests = []
+  agentsInProject = []
   vi.stubGlobal('fetch', vi.fn(async (input: string) => {
     requests.push(String(input))
     if (String(input) === '/api/v1/lists/L1/members') {
@@ -55,6 +57,7 @@ beforeEach(() => {
           { user: { id: 'Owner', name: 'Owner', image: null, email: 'owner@example.test' }, projectRole: 'owner', role: 'owner' },
           { user: { id: 'Mia', name: 'Mia', image: null }, projectRole: 'member', role: 'member' },
           { user: { id: 'Me', name: 'Me', image: null, email: 'me@example.test' }, projectRole: 'member', role: 'member' },
+          ...agentsInProject,
         ],
       })
     }
@@ -108,6 +111,15 @@ describe('ADEV-1691 `@` offers the project\'s people', () => {
     await waitFor(() => expect(rows()).toHaveLength(1))
     expect(rows()[0]).toHaveTextContent('Mia')
     expect(within(rows()[0]).queryByText(/@/)).toBeNull()
+  })
+
+  it.each(surfaces)('in %s: marks an agent that is in the project as one (ADEV-1683)', async (_name, Surface) => {
+    agentsInProject = [{ user: { id: 'Robo', name: 'Robo', image: null, email: 'robo@example.test', isAIAgent: true }, projectRole: 'member', role: 'member' }]
+    await typeAt(Surface)
+    const row = (name: string) => rows().find(one => one.textContent?.includes(name))
+    await waitFor(() => expect(row('Robo')).toBeDefined())
+    expect(within(row('Robo')!).getByText('AI')).toBeInTheDocument()
+    expect(within(row('Mia')!).queryByText('AI')).toBeNull()
   })
 
   it.each(surfaces)('in %s: asks for nobody and offers the list\'s own people while the feature is off', async (_name, Surface) => {

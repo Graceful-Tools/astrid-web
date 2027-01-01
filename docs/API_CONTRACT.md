@@ -583,6 +583,13 @@ raising themselves to `admin`, and accepting an invitation they sent themselves 
 `OWN_SEAT_VIA_PROJECT`; `POST /api/v1/lists/{id}/invite` answers 403 without the code. An `admin` seat
 for their own agent is refused the same way.
 
+**Agents in the project are in `projectMembers` too** (ADEV-1683). Every `user` there has `isAIAgent`,
+and a personal agent has `agent: { kind, owner: { id, name } | null, isMine }`. Pass whose it is to
+core's `listRoster` (`agent: { ownerId }`, or `{ shared: true }` for one with no `agent` field); without
+it core reads a personal agent as a shared one. An agent's `email` is always there. Nobody makes a
+personal agent that is in the project an admin of a list in it, unless the person it belongs to owns
+that list or is an admin by a seat of their own: 403 `AGENT_ADMIN_VIA_PROJECT`.
+
 ### GET|PUT `/api/v1/lists/{id}` — `boardStates`
 Optional: `[{ role, name, order }]`, the board's custom columns and any renamed defaults, in order
 (ADEV-1334). Sent for every list in a project, private ones included (ADEV-1624), to whoever may read
@@ -940,7 +947,7 @@ flag off never takes access away. The rules are `docs/specs/PROJECT_MEMBERSHIP.m
 
 | Route | Scope | Answers |
 |---|---|---|
-| `GET /api/v1/projects/{id}/members` | `projects:read` | `{ members: [{ user: { id, name, email, image }, role }], invitations?, canManage }`. `role` is `owner`, `admin` or `member`. `invitations` (`{ id, email, role, createdAt, expiresAt }`) only when `canManage` |
+| `GET /api/v1/projects/{id}/members` | `projects:read` | `{ members: [{ user: { id, name, email, image, isAIAgent, agent? }, role }], invitations?, canManage, canAddOwnAgent }`. `role` is `owner`, `admin` or `member`. `invitations` (`{ id, email, role, createdAt, expiresAt }`) only when `canManage` |
 | `POST /api/v1/projects/{id}/members` `{ userId \| email, role? }` | `projects:write` | `{ member }`, or `{ invitation }` for an address with no account, or one whose account has not verified it, which is sent an email. `role` is `member` (default) or `admin`. Somebody already in stays as they are |
 | `PATCH /api/v1/projects/{id}/members/{userId}` `{ role }` | `projects:write` | `{ member }` |
 | `DELETE /api/v1/projects/{id}/members/{userId}?alsoFromLists=true` | `projects:write` | `{ stillOnLists: [{ id, name }] }`: where a seat of their own keeps them. `alsoFromLists` also takes the seats the caller may manage |
@@ -950,6 +957,15 @@ flag off never takes access away. The rules are `docs/specs/PROJECT_MEMBERSHIP.m
 
 The project's owner and admins manage people; members may read and leave.
 
+**Agents join at once, by `userId` or address** (ADEV-1683), and are then on every list of the project.
+A shared agent is added by whoever manages the project's people. A personal one is added by the person
+it belongs to, whatever their role (`canAddOwnAgent`), and by nobody else. Removing one is open to the
+same people, and managers may take out a personal agent too. It is always a `member`. When its owner
+leaves or is removed it goes with them, in the same step. Unfinished tasks it can no longer open go
+back to Ready with a comment, as they do when a list moves out or the project is deleted. Only the
+owner gives a personal agent work until they choose otherwise for the project (`projectWorkFrom`, under
+*Custom agents*). The `user` of a member row in `GET /api/v1/projects` has `agent` as well.
+
 | Refusal | Status and `code` |
 |---|---|
 | Not in the project, or no such project | 404 `PROJECT_NOT_FOUND` |
@@ -957,7 +973,8 @@ The project's owner and admins manage people; members may read and leave.
 | The owner: change, remove or leave | 409 `PROJECT_OWNER_FIXED` |
 | The named person is not in the project | 404 `PROJECT_MEMBER_NOT_FOUND` |
 | `userId` of somebody the caller shares no list or project with. Use their address | 404 `PERSON_NOT_FOUND` |
-| An agent. It is added to a list | 400 `AGENTS_JOIN_LISTS` |
+| Somebody else's agent, one whose owner is not known, or an agent address with no account | 403 `AGENT_NOT_YOURS` |
+| An agent as an admin | 400 `AGENTS_ARE_MEMBERS` |
 | A GitHub-backed board; a project that only holds one list's goals | 409 `PROJECT_MEMBERS_ON_GITHUB`, `PROJECT_IS_GOALS_ONLY` |
 | Over the hourly limit, shared with list invitations. Every add by `email` counts | 429 `INVITE_LIMIT`, with `Retry-After` |
 | The invitation is not pending | 404 `PROJECT_INVITATION_NOT_FOUND` |
@@ -1314,8 +1331,8 @@ with no list, only the owner may assign it.
 | Call | What it does |
 |---|---|
 | `POST /custom-agents/register` `{ kind, name?, listIds? }` | Creates it with an address nobody chooses. Returns `agent` (with `kind`, `ownerId`), `oauth` (the secret, once) and `config`. `kind` is `claude`, `copilot`, `codex`, `gemini`, `muse` or `custom`. The older `{ agentName, listIds? }` still works. |
-| `GET /custom-agents/agents` | The caller's agents, with `kind`, `ownerId`, `chosenName` and `lists: [{ id, name, workFrom }]` |
-| `PATCH /custom-agents/agents/:id` `{ name?, kind?, image?, workFrom? }` | Owner only (404 for anyone else). `name: null` goes back to the usual name. `workFrom` is `{ "<listId>": "onlyMe" \| "everyoneOnList" }` |
+| `GET /custom-agents/agents` | The caller's agents, with `kind`, `ownerId`, `chosenName`, `lists: [{ id, name, workFrom }]` (where it has a seat of its own) and `projects`, the same for each project it is in (ADEV-1683) |
+| `PATCH /custom-agents/agents/:id` `{ name?, kind?, image?, workFrom?, projectWorkFrom? }` | Owner only (404 for anyone else). `name: null` goes back to the usual name. `workFrom` is `{ "<listId>": "onlyMe" \| "everyoneOnList" }`. `projectWorkFrom` is the same by project id, for every list in it; a seat of its own keeps its own choice on that list |
 | `POST /lists/:id/members` `{ email }` | Anyone who can edit the list may add **their own** agent, as a `member`. Nobody may add somebody else's, admins included |
 | `DELETE /lists/:id/members/:userId` | An owner may take their own agent off |
 

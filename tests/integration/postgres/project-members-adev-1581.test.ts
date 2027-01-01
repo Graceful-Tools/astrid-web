@@ -6,6 +6,7 @@
 import type { PrismaClient } from '@prisma/client'
 import { NextRequest } from 'next/server'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentEmail, customAgentEmail } from '@/lib/brand/agent-emails'
 import { buildUserCreate } from '@/tests/fixtures/prisma'
 import { cleanupPrefix,connectAppPrisma, runPrefix } from './support/db'
 import {
@@ -160,25 +161,82 @@ describe.each(VIA)('B. managing project people, through %s', via => {
     expect(await prisma.projectMember.count({ where: { projectId: world.projectId, userId: id('X') } })).toBe(1)
   })
 
-  it('B6 an agent is refused, by address and by id', async () => {
-    as('PO')
-    expect((await api.add(world.projectId, { email: people.AG.email })).code).toBe('AGENTS_JOIN_LISTS')
-    expect(await projectRole('AG')).toBeNull()
-    // An agent address with no account yet is still an agent, never an invitation.
-    const { agentEmail } = await import('@/lib/brand/agent-emails')
-    expect((await api.add(world.projectId, { email: agentEmail('claude') })).code).toBe('AGENTS_JOIN_LISTS')
+  const has = async (email: string) =>
+    (await prisma.projectMember.count({ where: { projectId: world.projectId, user: { email } } })) === 1
+
+  // AG is PM's own. Claude is shared, and has an account only once somebody uses it here.
+  it.each([
+    ['PO', undefined, 'AGENT_NOT_YOURS'], ['PA', undefined, 'AGENT_NOT_YOURS'], ['PM', FORBIDDEN, undefined],
+    ['PMLA', FORBIDDEN, 'AGENT_NOT_YOURS'], ['LO', STRANGER, STRANGER], ['LM', STRANGER, STRANGER], ['X', STRANGER, STRANGER],
+  ] as const)('B6 %s adds the shared agent, and PM\'s (ADEV-1683)', async (who, sharing, adding) => {
+    as(who)
+    for (const [email, refused] of [[agentEmail('claude'), sharing], [people.AG.email, adding]] as const) {
+      // Nobody makes one an admin.
+      const asAdmin = await api.add(world.projectId, { email }, 'admin')
+      expect(asAdmin.ok).toBe(false)
+      if (!refused) expect(asAdmin.code).toBe('AGENTS_ARE_MEMBERS')
+      const added = await api.add(world.projectId, { email })
+      expect(added.code).toBe(refused)
+      expect(await has(email)).toBe(!refused)
+      if (added.ok) expect(added.body.member).toMatchObject({ role: 'member', user: { email, isAIAgent: true } })
+    }
+    // An agent is never sent an invitation.
     expect(mails).toEqual([])
+  })
+
+  it.each([
+    ['PO', undefined, undefined], ['PA', undefined, undefined], ['PM', FORBIDDEN, undefined],
+    ['PMLA', FORBIDDEN, FORBIDDEN], ['LO', STRANGER, STRANGER], ['X', STRANGER, STRANGER],
+  ] as const)('B6 %s removes the shared agent, and PM\'s (ADEV-1683)', async (who, sharing, removing) => {
+    as('PO')
+    const shared = (await api.add(world.projectId, { email: agentEmail('claude') })).body.member.user.id as string
+    as('PM')
+    expect((await api.add(world.projectId, { email: people.AG.email })).ok).toBe(true)
+    as(who)
+    expect((await api.setRole(world.projectId, id('AG'), 'admin')).ok).toBe(false)
+    expect((await api.remove(world.projectId, shared)).code).toBe(sharing)
+    expect((await api.remove(world.projectId, id('AG'))).code).toBe(removing)
+    expect([await has(agentEmail('claude')), await has(people.AG.email)]).toEqual([!!sharing, !!removing])
+  })
+
+  it('B6 somebody else\'s agent and an address nobody has are refused alike, and by id too', async () => {
+    as('PO')
+    const real = await api.add(world.projectId, { email: people.AG.email })
+    const none = await api.add(world.projectId, { email: customAgentEmail(`nobody-${prefix}`) })
+    expect(real.code).toBe('AGENT_NOT_YOURS')
+    expect({ ...none }).toEqual({ ...real })
+    expect((await api.add(world.projectId, { userId: id('AG') })).code).toBe('AGENT_NOT_YOURS')
+    as('PM')
+    expect((await api.add(world.projectId, { userId: id('AG') })).ok).toBe(true)
+    as('PO')
+    expect((await api.setRole(world.projectId, id('AG'), 'admin')).code).toBe('AGENTS_ARE_MEMBERS')
+  })
+
+  it('B6 an agent nobody can say the owner of is refused to everybody', async () => {
+    await prisma.user.update({ where: { id: id('AG') }, data: { agentOwnerId: null, aiAgentConfig: null } })
+    try {
+      for (const who of ['PO', 'PM'] as const) {
+        as(who)
+        expect((await api.add(world.projectId, { email: people.AG.email })).code).toBe('AGENT_NOT_YOURS')
+      }
+    } finally {
+      await prisma.user.update({
+        where: { id: id('AG') }, data: { agentOwnerId: id('PM'), aiAgentConfig: JSON.stringify({ registeredBy: id('PM') }) },
+      })
+    }
   })
 
   it('B7 a goals-only project and a GitHub-backed board take nobody', async () => {
     as('PO')
     await prisma.project.update({ where: { id: world.projectId }, data: { goalsOnly: true } })
     expect((await api.add(world.projectId, { email: people.X.email })).code).toBe('PROJECT_IS_GOALS_ONLY')
+    expect((await api.add(world.projectId, { email: agentEmail('claude') })).code).toBe('PROJECT_IS_GOALS_ONLY')
     await prisma.project.update({ where: { id: world.projectId }, data: { goalsOnly: false } })
     await prisma.gitHubProjectBinding.create({
       data: { projectId: world.projectId, installationId: 1, projectNodeId: `${world.projectId}-node`, number: 1, statusOptionMap: {} },
     })
     expect((await api.add(world.projectId, { email: people.X.email })).code).toBe('PROJECT_MEMBERS_ON_GITHUB')
+    expect((await api.add(world.projectId, { email: agentEmail('claude') })).code).toBe('PROJECT_MEMBERS_ON_GITHUB')
     expect(await projectRole('X')).toBeNull()
   })
 

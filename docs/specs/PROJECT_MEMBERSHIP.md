@@ -109,8 +109,7 @@ not stop new project people from reaching it.
 list that should be private belongs outside the project.
 
 **R8. Agents join a project the way people do** (ADEV-1682, Jon, 2027-01-01). This rule used to refuse
-them. The rules are in core; the server and the apps follow in ADEV-1683 and after, and until then the
-API still answers `AGENTS_JOIN_LISTS`.
+them. The rules are in core and the server follows them (ADEV-1683); the apps' own screens come after.
 
 - **An agent in a project is on every list in it**, including lists added later. It can be a shared
   agent (Claude, Copilot) or somebody's own.
@@ -202,8 +201,11 @@ All under Project Mode and the `project_members` feature flag. Errors carry a `c
 | Goals-only project | 409 `PROJECT_IS_GOALS_ONLY` |
 | Over the hourly invitation limit | 429, shared with list invitations |
 
-**Agents** (ADEV-1683 builds these)
-- `POST` takes an agent's `userId` like anybody's.
+**Agents** (ADEV-1683)
+- `POST` takes an agent's `userId` or address like anybody's.
+- `GET /api/v1/projects/:id/members` says `canAddOwnAgent` beside `canManage`.
+- An admin seat on a list for a personal agent in the project, where R4 does not allow it: 403
+  `AGENT_ADMIN_VIA_PROJECT`.
 - Every `user` on a member row says `isAIAgent`, and for a personal agent `agent: { kind, owner, … }`, as
   people search does. Core reads whose it is from there; an agent with no `agent` counts as shared, so a
   personal one must never be sent without it.
@@ -222,8 +224,8 @@ Accepting one joins the project. It takes the emailed link and being signed in w
 address; it does not mark that address verified, because the inviter may pass the link on. The email and the accept page name the project and say it includes
 every list in it.
 
-**Database:** one added enum value and one nullable column (`TaskList.projectJoinedAt`).
-`ProjectMember` exists. Nothing is rewritten.
+**Database:** one added enum value, one nullable column (`TaskList.projectJoinedAt`), and
+`ProjectMember.agentWorkFrom`, `onlyMe` by default (ADEV-1683). `ProjectMember` exists. Nothing is rewritten.
 
 **Live updates:** `project_member_added`, `project_member_updated` and `project_member_removed` go to
 the project's people, to the person affected, **and to every list's owner and own people**, whose
@@ -443,6 +445,9 @@ fixture and `tests/components/project-people-adev-1582.test.tsx`. **Every row pa
 A11 failed for people on one private list until ADEV-1624, and G4 until ADEV-1623. "As today" for
 `LV` in A3 to A5: they can be assigned a task, and cannot read or write Messages or comments, nor
 open attachments.
+
+The rows about agents came with ADEV-1683: B6 and B7 in `project-members-adev-1581`, and L5, L6 and H1 to
+H5 in `access-matrix-adev-1584`, for a shared agent and a personal one.
 
 The security review added two rules, tested in the same file. An invitation to a list or a task lasts
 only as long as its sender's right to give it, as one to a project does. Somebody who has left a list

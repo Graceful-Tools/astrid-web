@@ -19,7 +19,7 @@ import { isCustomAgentEmail } from '@/lib/brand/agent-emails'
 import { nameAgents, nameListAgents } from '@/lib/custom-agents/agent-names'
 import { agentMembership, agentRefusal, agentRefusalBody } from '@/lib/custom-agents/personal-agent'
 import { isListAdminOrOwner } from '@/lib/list-member-utils'
-import { OWN_SEAT_VIA_PROJECT_BODY, OwnSeatViaProjectError } from '@/lib/list-own-seat'
+import { OwnSeatViaProjectError } from '@/lib/list-own-seat'
 import { projectMembersOfList, projectOfRoster } from '@/lib/list-via-project'
 import { sendListInvitationEmail } from '@/lib/email'
 import { randomBytes } from 'crypto'
@@ -350,7 +350,7 @@ export const POST = withAuth<RouteContext>(
       })
     } catch (error) {
       if (error instanceof OwnSeatViaProjectError) {
-        return NextResponse.json(OWN_SEAT_VIA_PROJECT_BODY, { status: 403 })
+        return NextResponse.json(error.body, { status: 403 })
       }
       throw error
     }

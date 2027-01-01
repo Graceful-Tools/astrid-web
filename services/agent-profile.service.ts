@@ -1,6 +1,6 @@
 /**
  * What an owner sets on their own agent (ADEV-1378): which tool it is, what it is called, its photo,
- * and, list by list, who may give it work. The routes keep their auth and envelope; this holds the
+ * and, by list and by project, who may give it work. The routes keep their auth and envelope; this holds the
  * writes. What a name or kind may be: lib/custom-agents/agent-profile.ts.
  */
 import { CUSTOM_AGENT_IMAGE, agentKindImage, parseAgentKind, parseAgentName } from '@/lib/custom-agents/agent-profile'
@@ -24,12 +24,26 @@ export async function agentLists(agentIds: string[]): Promise<Map<string, AgentL
     select: { userId: true, agentWorkFrom: true, list: { select: { id: true, name: true } } },
     orderBy: { createdAt: 'asc' },
   })
-  const lists = new Map<string, AgentListSetting[]>()
-  for (const row of rows) {
-    const setting = { id: row.list.id, name: row.list.name, workFrom: isWorkFrom(row.agentWorkFrom) ? row.agentWorkFrom : 'onlyMe' as const }
-    lists.set(row.userId, [...(lists.get(row.userId) ?? []), setting])
+  return settingsByAgent(rows.map(row => ({ ...row, place: row.list })))
+}
+
+/** The projects each agent is in, and who may give it work on their lists (ADEV-1683). */
+export async function agentProjects(agentIds: string[]): Promise<Map<string, AgentListSetting[]>> {
+  const rows = agentIds.length === 0 ? [] : await prisma.projectMember.findMany({
+    where: { userId: { in: agentIds } },
+    select: { userId: true, agentWorkFrom: true, project: { select: { id: true, name: true } } },
+    orderBy: { createdAt: 'asc' },
+  })
+  return settingsByAgent(rows.map(row => ({ ...row, place: row.project })))
+}
+
+function settingsByAgent(rows: Array<{ userId: string; agentWorkFrom: string; place: { id: string; name: string } }>) {
+  const settings = new Map<string, AgentListSetting[]>()
+  for (const { userId, agentWorkFrom, place } of rows) {
+    const setting = { id: place.id, name: place.name, workFrom: isWorkFrom(agentWorkFrom) ? agentWorkFrom : 'onlyMe' as const }
+    settings.set(userId, [...(settings.get(userId) ?? []), setting])
   }
-  return lists
+  return settings
 }
 
 export type AgentProfileResult =
@@ -69,23 +83,34 @@ export async function updateAgentProfile(
     data.name = await agentDisplayName({ ...agent, ...data }, owner.locale)
   }
 
-  const workFrom = body.workFrom === undefined ? [] : await parseWorkFrom(agent.id, body.workFrom)
+  const workFrom = body.workFrom === undefined ? [] : await parseWorkFrom(agent.id, body.workFrom, 'list')
   if (typeof workFrom === 'string') return bad(workFrom)
-  if (Object.keys(data).length === 0 && workFrom.length === 0) return bad('No valid fields to update')
+  const projectWorkFrom = body.projectWorkFrom === undefined ? [] : await parseWorkFrom(agent.id, body.projectWorkFrom, 'project')
+  if (typeof projectWorkFrom === 'string') return bad(projectWorkFrom)
+  if (Object.keys(data).length + workFrom.length + projectWorkFrom.length === 0) return bad('No valid fields to update')
 
   await prisma.$transaction([
     ...(Object.keys(data).length > 0 ? [prisma.user.update({ where: { id: agent.id }, data })] : []),
     ...workFrom.map(([listId, agentWorkFrom]) =>
       prisma.listMember.updateMany({ where: { listId, userId: agent.id }, data: { agentWorkFrom } })),
+    ...projectWorkFrom.map(([projectId, agentWorkFrom]) =>
+      prisma.projectMember.updateMany({ where: { projectId, userId: agent.id }, data: { agentWorkFrom } })),
   ])
   return { ok: true, name: data.name ?? agent.name, image: data.image ?? agent.image }
 }
 
-/** `{ [listId]: "onlyMe" | "everyoneOnList" }`, for lists the agent is on; or what is wrong with it. */
-async function parseWorkFrom(agentId: string, value: unknown): Promise<Array<[string, WorkFrom]> | string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'workFrom must be an object of list id to choice'
+/**
+ * `{ [listId]: "onlyMe" | "everyoneOnList" }`, for lists the agent has a seat on, or the same by
+ * project id for projects it is in; or what is wrong with it.
+ */
+async function parseWorkFrom(agentId: string, value: unknown, place: 'list' | 'project'): Promise<Array<[string, WorkFrom]> | string> {
+  const field = place === 'list' ? 'workFrom' : 'projectWorkFrom'
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return `${field} must be an object of ${place} id to choice`
   const entries = Object.entries(value)
-  if (!entries.every((entry): entry is [string, WorkFrom] => isWorkFrom(entry[1]))) return `workFrom must be one of: ${WORK_FROM.join(', ')}`
-  const on = await prisma.listMember.count({ where: { userId: agentId, listId: { in: entries.map(([id]) => id) } } })
-  return on === entries.length ? entries : 'workFrom names a list this agent is not on'
+  if (!entries.every((entry): entry is [string, WorkFrom] => isWorkFrom(entry[1]))) return `${field} must be one of: ${WORK_FROM.join(', ')}`
+  const ids = entries.map(([id]) => id)
+  const on = place === 'list'
+    ? await prisma.listMember.count({ where: { userId: agentId, listId: { in: ids } } })
+    : await prisma.projectMember.count({ where: { userId: agentId, projectId: { in: ids } } })
+  return on === entries.length ? entries : `${field} names a ${place} this agent is not ${place === 'list' ? 'on' : 'in'}`
 }

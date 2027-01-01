@@ -57,13 +57,13 @@ interface Row {
   isAIAgent: boolean; isActive: boolean; aiAgentType: string | null; aiAgentConfig: null
   agentOwnerId: string | null; agentKind: string | null; agentChosenName: null
   agentOwner: { id: string; name: string; email: string } | null
-  ownedLists: Array<{ id: string }>; listMemberships: Array<{ listId: string }>
+  ownedLists: Array<{ id: string }>; listMemberships: Array<{ listId: string }>; projectMemberships: object[]
 }
 const row = (id: string, over: Partial<Row> = {}): Row => ({
   id, name: id, email: `${id}@example.test`, image: null, mcpSettings: null,
   isAIAgent: false, isActive: true, aiAgentType: null, aiAgentConfig: null,
   agentOwnerId: null, agentKind: null, agentChosenName: null, agentOwner: null,
-  ownedLists: [], listMemberships: [{ listId: SHARED }], ...over,
+  ownedLists: [], listMemberships: [{ listId: SHARED }], projectMemberships: [], ...over,
 })
 const builtIn = (mailbox: string, over: Partial<Row> = {}) =>
   row(mailbox, { email: agentEmail(mailbox), isAIAgent: true, aiAgentType: 'coding_agent', ...over })

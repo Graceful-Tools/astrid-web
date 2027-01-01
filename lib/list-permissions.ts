@@ -60,7 +60,8 @@ export interface ListLike {
   project?: {
     id?: string
     ownerId?: string
-    members?: Array<{ userId: string; role: string }> | null
+    // `agent` says whose an agent is, for lib/core-rules/project-people-core.ts alone.
+    members?: Array<{ userId: string; role: string; agent?: { shared?: boolean; ownerId?: string } }> | null
     // The project's other lists, with their members. Used only to decide
     // access to *status* lists (task 142e4dd9).
     lists?: Array<{ id?: string; listMembers?: Array<{ userId: string }> | null }> | null

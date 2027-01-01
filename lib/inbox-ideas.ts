@@ -101,8 +101,8 @@ export async function buildInboxIdeas({
           id: listId,
           AND: [
             onListWhere(userId),
-            // The agent needs a seat of its own: agents are never project members (ADEV-1578, R8).
-            { OR: [{ listMembers: { some: { userId: agentId } } }, { privacy: 'PUBLIC' as const }] },
+            // The agent too, by a seat or through the list's project (ADEV-1683), or the list is public.
+            { OR: [onListWhere(agentId), { privacy: 'PUBLIC' as const }] },
           ],
         },
         ...boundScope,

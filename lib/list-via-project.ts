@@ -6,6 +6,8 @@
  */
 import { getUserRoleInProject, hasExplicitListRole, type ListLike } from '@/lib/list-permissions'
 import { listRoster, type ProjectKind, type ProjectRole } from '@/lib/core-rules/project-people-core'
+import { nameAgents } from '@/lib/custom-agents/agent-names'
+import { describeMembers, type MemberAgent } from '@/lib/custom-agents/project-agents'
 import { prisma } from '@/lib/prisma'
 import { canUseProjectMembers } from '@/lib/project-members'
 
@@ -43,7 +45,8 @@ export async function assertNotOnlyViaProject(listId: string, userId: string): P
 }
 
 export interface ProjectMemberOnList {
-  user: { id: string; name: string | null; image: string | null; email?: string }
+  /** `agent` says whose it is, for a personal agent (ADEV-1683). */
+  user: { id: string; name: string | null; image: string | null; email?: string; isAIAgent: boolean; agent?: MemberAgent }
   projectRole: ProjectRole
   /** What they can do on this list: the higher of the project's role and their own seat. */
   role: string
@@ -82,7 +85,8 @@ export async function projectOfRoster(
  * only browses a public list (R10).
  *
  * astrid-core says whose address the viewer may see (R9): somebody on this one list is not shown the
- * address of a person who is here only through the project. The key is then left out.
+ * address of a person who is here only through the project. The key is then left out. An agent's
+ * address says which agent it is and belongs to nobody, so it is always there.
  */
 export async function projectMembersOfList(
   list: ListLike & { id: string },
@@ -94,13 +98,14 @@ export async function projectMembersOfList(
   const { fromProject } = listRoster({ list, projectKind: 'ordinary', userId: viewerId })
   const users = await prisma.user.findMany({
     where: { id: { in: fromProject.map(person => person.userId) } },
-    select: { id: true, name: true, email: true, image: true },
+    select: { id: true, name: true, email: true, image: true, isAIAgent: true },
   })
-  const byId = new Map(users.map(user => [user.id, user]))
+  const described = await describeMembers(await nameAgents(users, [list.id]), viewerId)
+  const byId = new Map(described.map(user => [user.id, user]))
   return fromProject.flatMap(({ userId, projectRole, role, showsEmail }) => {
     const user = byId.get(userId)
     if (!user) return []
     const { email, ...person } = user
-    return [{ user: showsEmail ? { ...person, email } : person, projectRole, role }]
+    return [{ user: showsEmail || person.isAIAgent ? { ...person, email } : person, projectRole, role }]
   })
 }

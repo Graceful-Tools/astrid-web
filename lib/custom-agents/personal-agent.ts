@@ -13,6 +13,7 @@
 import { AIAgentConfigSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
 import { coreRulesDoor } from '@/lib/core-rules/agent-connections'
 import { coreAccessListFor } from '@/lib/core-rules/list-permissions-decider'
+import { listPeopleIds } from '@/lib/list-people'
 import { PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
 import { isAgentKind, type AgentKind } from '@/lib/custom-agents/agent-kinds'
 import { prisma } from '@/lib/prisma'
@@ -86,17 +87,32 @@ export function personalAgentChosenName(agent: Pick<PersonalAgentRow, 'agentKind
   return agent.agentChosenName ?? (agent.agentKind ? null : configOf(agent).agentName ?? null)
 }
 
-/** Core's `PersonalAgent`, on a list where its owner's choice is `workFrom`. */
-export function coreAgent(agent: PersonalAgentRow, workFrom?: string | null, { nameOwner = true } = {}) {
+/**
+ * Core's `PersonalAgent`, on a list where its owner's choice is `workFrom`, in a project where it is
+ * `projectWorkFrom`. Core says which of the two counts. `owner` is the record to name them by.
+ */
+export function coreAgent(agent: PersonalAgentRow, { workFrom, projectWorkFrom, owner = agent.agentOwner }: {
+  workFrom?: string | null
+  projectWorkFrom?: string | null
+  owner?: AgentPerson | null
+} = {}) {
   return {
     id: agent.id,
     ownerId: personalAgentOwnerId(agent) ?? '',
-    owner: nameOwner ? agent.agentOwner ?? null : null,
+    owner: owner ?? null,
     kind: personalAgentKind(agent),
     name: personalAgentChosenName(agent),
     workFrom: workFrom ?? null,
+    projectWorkFrom: projectWorkFrom ?? null,
   }
 }
+
+/**
+ * The owner as `people` know them. Somebody there only through the project is known without their
+ * address (rule R9), and the agent's own record of its owner would give it away.
+ */
+const ownerAmong = (agent: PersonalAgentRow, people: readonly AgentPerson[]): AgentPerson | null =>
+  people.find(person => person.id === personalAgentOwnerId(agent)) ?? agent.agentOwner ?? null
 
 function ask<T>(kind: string, request: object): T | null {
   try {
@@ -106,6 +122,19 @@ function ask<T>(kind: string, request: object): T | null {
     return null
   }
 }
+
+const PERSON_SELECT = { id: true, name: true, email: true } as const
+const MEMBER_SELECT = { select: { ...PERSON_SELECT, isAIAgent: true } } as const
+
+/** Who is on a list and in its project, as {@link peopleOn} reads them. */
+export const PEOPLE_LIST_SELECT = {
+  ownerId: true,
+  owner: { select: PERSON_SELECT },
+  listMembers: { select: { userId: true, user: MEMBER_SELECT } },
+  project: {
+    select: { ownerId: true, owner: { select: PERSON_SELECT }, members: { select: { userId: true, user: MEMBER_SELECT } } },
+  },
+} as const
 
 /** The list as both rules read it, with each member's name for telling two Jons apart. */
 export const AGENT_LIST_SELECT = {
@@ -117,11 +146,15 @@ export const AGENT_LIST_SELECT = {
   privacy: true,
   publicListType: true,
   listType: true,
-  owner: { select: { id: true, name: true, email: true } },
-  listMembers: {
-    select: { userId: true, role: true, agentWorkFrom: true, user: { select: { id: true, name: true, email: true, isAIAgent: true } } },
+  owner: { select: PERSON_SELECT },
+  listMembers: { select: { userId: true, role: true, agentWorkFrom: true, user: MEMBER_SELECT } },
+  project: {
+    select: {
+      ...PROJECT_ACCESS_INCLUDE.project.select,
+      owner: { select: PERSON_SELECT },
+      members: { select: { userId: true, role: true, agentWorkFrom: true, user: MEMBER_SELECT } },
+    },
   },
-  ...PROJECT_ACCESS_INCLUDE,
 } as const
 
 export type AgentList = NonNullable<Awaited<ReturnType<typeof loadAgentLists>>>[number]
@@ -134,24 +167,48 @@ export function loadAgentLists(listIds: readonly string[]) {
 export interface PeopleList {
   ownerId: string
   owner: AgentPerson | null
-  listMembers: Array<{ user: (AgentPerson & { isAIAgent?: boolean | null }) | null }>
+  listMembers: Array<MemberOfList>
+  /** Its people are on the list too (ADEV-1683). Null for a list in no project. */
+  project: { ownerId: string; owner: AgentPerson | null; members: Array<MemberOfList> } | null
 }
 
-/** The people on a list, for a name that has to be told apart from theirs. */
+interface MemberOfList { userId: string; user: (AgentPerson & { isAIAgent?: boolean | null }) | null }
+
+/**
+ * The people on a list, by a seat or through its project, for a name that has to be told apart from
+ * theirs. Somebody who is there only through the project comes without an address: a guest on the
+ * list may not learn it (rule R9), and a name can be made of one.
+ */
 export function peopleOn(list: PeopleList): AgentPerson[] {
-  const members = list.listMembers.flatMap(member => (member.user && !member.user.isAIAgent ? [member.user] : []))
-  return [...(list.owner ? [list.owner] : []), ...members.filter(member => member.id !== list.ownerId)]
-    .map(({ id, name, email }) => ({ id, name, email }))
+  const among = (owner: AgentPerson | null | undefined, members: MemberOfList[]) =>
+    [...(owner ? [owner] : []), ...members.flatMap(({ user }) => (user && !user.isAIAgent ? [user] : []))]
+  const own = among(list.owner, list.listMembers).map(({ id, name, email }) => ({ id, name, email }))
+  const throughProject = among(list.project?.owner, list.project?.members ?? []).map(({ id, name }) => ({ id, name }))
+  // The first of each: the list's own record of somebody, before the project's.
+  const people = new Map<string, AgentPerson>()
+  for (const person of [...own, ...throughProject]) if (!people.has(person.id)) people.set(person.id, person)
+  return [...people.values()]
+}
+
+/** Is this agent, or its owner, on the list? Anybody else there learns nothing about that owner. */
+export const knownOn = (agent: PersonalAgentRow, list: PeopleList): boolean => {
+  const on = listPeopleIds(list)
+  const ownerId = personalAgentOwnerId(agent)
+  return on.includes(agent.id) || (!!ownerId && on.includes(ownerId))
 }
 
 /** May `actorId` give this agent work on this list? */
 export function mayGiveWork(agent: PersonalAgentRow, list: AgentList, actorId: string): AgentVerdict {
-  const member = list.listMembers.find(row => row.userId === agent.id)
+  const choiceIn = (members?: Array<{ userId: string; agentWorkFrom: string }>) =>
+    members?.find(row => row.userId === agent.id)?.agentWorkFrom
   const people = peopleOn(list)
-  // Somebody who names an agent that is not on their list learns nothing about its owner.
-  const known = !!member || people.some(person => person.id === personalAgentOwnerId(agent))
+  const known = knownOn(agent, list)
   return ask<AgentVerdict>('mayGiveWork', {
-    agent: coreAgent(agent, member?.agentWorkFrom, { nameOwner: known }),
+    agent: coreAgent(agent, {
+      workFrom: choiceIn(list.listMembers),
+      projectWorkFrom: choiceIn(list.project?.members),
+      owner: known ? ownerAmong(agent, people) : null,
+    }),
     list: coreAccessListFor(list as never),
     actorId,
     people: known ? people : [],
@@ -165,7 +222,7 @@ export function mayAddAgent(agent: PersonalAgentRow, list: AgentList, actorId: s
 
 /** What to call the agent among `people`. */
 export function personalAgentName(agent: PersonalAgentRow, people: AgentPerson[] = []): AgentName {
-  return ask<AgentName>('personalAgentName', { agent: coreAgent(agent), people }) ?? { chosen: agent.name ?? undefined }
+  return ask<AgentName>('personalAgentName', { agent: coreAgent(agent, { owner: ownerAmong(agent, people) }), people }) ?? { chosen: agent.name ?? undefined }
 }
 
 /** The patterns; the screens' own words sit beside them in nested groups. */

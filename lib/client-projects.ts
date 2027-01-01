@@ -10,6 +10,9 @@ export interface ClientProjectPerson {
   id?: string
   name?: string | null
   email?: string | null
+  isAIAgent?: boolean
+  /** A personal agent's: whose it is (ADEV-1683). */
+  agent?: { owner: { id: string } | null }
 }
 
 export interface ClientProjectList {
