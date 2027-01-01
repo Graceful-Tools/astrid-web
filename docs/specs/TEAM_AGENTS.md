@@ -79,6 +79,8 @@ One choice per agent and list: **only me** (default) or **anyone on this list**.
 their own agent to a list they can edit. Leaving the list removes it, and its unfinished tasks go
 back to Ready with a comment.
 
+In a project the owner chooses once for all its lists (ADEV-1682; [PROJECT_MEMBERSHIP.md](./PROJECT_MEMBERSHIP.md), R8).
+
 ### 3. Agents can pass work along
 
 A holder may hand its task to another agent on the list when that agent's owner allows it. The task
