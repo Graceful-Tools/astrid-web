@@ -7,9 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 vi.unmock('@/lib/sse-manager')
 vi.mock('next-auth/react', () => ({ getSession: async () => ({ user: { id: 'person-1' } }) }))
 
-import { HIDDEN_CLOSE_MS, UNTOUCHED_CLOSE_MS } from '@/lib/realtime/idle-policy'
+import { HIDDEN_CLOSE_SECS, UNTOUCHED_CLOSE_SECS } from '@/lib/realtime/idle-policy'
 
 const MINUTE = 60_000
+const HIDDEN_CLOSE_MS = HIDDEN_CLOSE_SECS * 1000
+const UNTOUCHED_CLOSE_MS = UNTOUCHED_CLOSE_SECS * 1000
 
 class Stream {
   static all: Stream[] = []
@@ -165,6 +167,20 @@ describe('nothing is skipped between connections (ADEV-1428)', () => {
     await pass(200)
     expect(Stream.last.since).not.toBeNull()
     expect(Stream.last.since).toBeLessThanOrEqual(lastPing - 15_000)
+  })
+
+  // The server replays 15 minutes, asked for from 30 seconds before the last ping (ADEV-1678).
+  it.each([
+    [14, true],
+    [14.75, false],
+  ])('a planned refresh that took %d minutes, the computer asleep, is planned: %s', async (minutes, planned) => {
+    const back = vi.fn()
+    manager.onReconnection(back)
+    await pass(4 * 15_000)
+    Stream.last.send({ type: 'reconnect' })
+    vi.setSystemTime(Date.now() + minutes * MINUTE)
+    await pass(200)
+    expect(back).toHaveBeenCalledWith({ planned })
   })
 
   it('hands a repeated change over once, and does not call the planned refresh an absence', async () => {

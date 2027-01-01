@@ -3,7 +3,7 @@
 import { getSession } from "next-auth/react"
 import { CLIENT_ID_QUERY_PARAM, browserClientId } from '@/lib/realtime/client-id'
 import { safeEventParse } from "./safe-parse"
-import { closesAt } from '@/lib/realtime/idle-policy'
+import { liveConnection, liveResume } from '@/lib/realtime/idle-policy'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('sse-manager')
@@ -31,12 +31,7 @@ export interface ConnectionGap {
 /** Any of these means somebody is using the page. */
 const USE_EVENTS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart', 'scroll', 'focus'] as const
 
-/**
- * A ping proves the connection works, not that everything sent before it has arrived: a change made
- * on another server is read up to 15 s later (lib/realtime/upstash-bus.ts). So the point to ask
- * again from stays this far behind the last ping. What is then sent twice is dropped.
- */
-const DELIVERY_SLACK_MS = 30_000
+const secsSince = (ms: number) => Math.max(0, Math.floor((Date.now() - ms) / 1000))
 
 /**
  * Centralized SSE Manager - Singleton pattern
@@ -52,13 +47,14 @@ class SSEManagerClass {
   private connectionAttempts = 0
   private lastEventTime = Date.now()
 
-  /** Everything up to here (server clock) has arrived: what a reconnection asks from. */
-  private deliveredUpTo: number | null = null
+  /** The last ping, on the server's clock and on this one: what a reconnection asks from. */
+  private lastPing: { sentAt: number; heardAt: number } | null = null
 
   // Nobody is using the page, so its connection is closed (ADEV-1428, lib/realtime/idle-policy.ts).
   private isAtRest = false
-  private hiddenSince: number | null = null
-  private lastUsedAt = Date.now()
+  private isHidden = false
+  private shownOrHiddenAt = Date.now()
+  private lastUsedAt: number | null = null
   private restTimeout: NodeJS.Timeout | null = null
 
   // Connection state change listeners
@@ -82,7 +78,7 @@ class SSEManagerClass {
       const handleUse = this.handleUse.bind(this)
       // Capture: a scroll inside the page does not bubble to the window.
       USE_EVENTS.forEach(type => window.addEventListener(type, handleUse, { capture: true, passive: true }))
-      if (document.hidden) this.hiddenSince = Date.now()
+      this.isHidden = document.hidden
       this.watchForRest()
     }
   }
@@ -215,9 +211,10 @@ class SSEManagerClass {
       // clientId: this tab's own edits are not echoed back to it (AWTD-1497).
       const clientParam = `${CLIENT_ID_QUERY_PARAM}=${browserClientId()}`
       let sseUrl = `/api/sse?${clientParam}`
-      if (this.wasDisconnected && this.deliveredUpTo !== null) {
-        sseUrl = `/api/sse?since=${this.deliveredUpTo}&${clientParam}`
-        log.info({ since: new Date(this.deliveredUpTo).toISOString() }, '🔗 [SSEManager] Reconnecting')
+      const { sinceMs } = this.resume()
+      if (this.wasDisconnected && sinceMs !== null) {
+        sseUrl = `/api/sse?since=${sinceMs}&${clientParam}`
+        log.info({ since: new Date(sinceMs).toISOString() }, '🔗 [SSEManager] Reconnecting')
       }
 
       this.eventSource = new EventSource(sseUrl, { withCredentials: true })
@@ -233,6 +230,13 @@ class SSEManagerClass {
       }, '🔗 [SSE Manager] Error details:')
       this.handleError(error as Event)
     }
+  }
+
+  /** On the server's clock: its last ping, and the time since. This device's own can be wrong. */
+  private resume() {
+    if (!this.lastPing) return liveResume({ lastPingMs: null, nowMs: Date.now() })
+    const { sentAt, heardAt } = this.lastPing
+    return liveResume({ lastPingMs: sentAt, nowMs: sentAt + Date.now() - heardAt })
   }
 
   /**
@@ -261,9 +265,11 @@ class SSEManagerClass {
       if (process.env.NODE_ENV === 'development') {
         log.info('🔄 [SSE Manager] Reconnected - notifying listeners')
       }
+      // A computer that slept through the refresh can come back too late for the replay (ADEV-1678).
+      const planned = this.isPlannedGap && !this.resume().readEverything
       this.reconnectionListeners.forEach(callback => {
         try {
-          callback({ planned: this.isPlannedGap })
+          callback({ planned })
         } catch (error) {
           log.error({ err: error }, '❌ [SSE Manager] Error in reconnection listener:')
         }
@@ -304,10 +310,8 @@ class SSEManagerClass {
 
       // The first thing heard starts the record, and after that only a ping moves it. A change does
       // not: one that arrives live can overtake older ones still being replayed.
-      if (this.deliveredUpTo === null) {
-        this.deliveredUpTo = this.lastEventTime
-      } else if (eventData.type === 'ping') {
-        this.deliveredUpTo = Math.max(this.deliveredUpTo, this.lastEventTime - DELIVERY_SLACK_MS)
+      if (this.lastPing === null || eventData.type === 'ping') {
+        this.lastPing = { sentAt: this.lastEventTime, heardAt: Date.now() }
       }
 
       // Handle reconnect event from server (graceful close before timeout)
@@ -482,7 +486,8 @@ class SSEManagerClass {
    * Handle page visibility changes
    */
   private handleVisibilityChange() {
-    this.hiddenSince = document.hidden ? Date.now() : null
+    this.isHidden = document.hidden
+    this.shownOrHiddenAt = Date.now()
     if (document.hidden) {
       this.watchForRest()
       return
@@ -494,7 +499,7 @@ class SSEManagerClass {
   /** Somebody is using the page: note it, and reconnect one that was at rest. */
   private handleUse() {
     // A hidden page can still be sent events; only showing it counts.
-    if (this.hiddenSince !== null) return
+    if (this.isHidden) return
     this.lastUsedAt = Date.now()
     if (!this.isAtRest) return
     this.isAtRest = false
@@ -507,9 +512,13 @@ class SSEManagerClass {
     if (this.restTimeout) clearTimeout(this.restTimeout)
     this.restTimeout = null
     if (this.isAtRest) return
-    const left = closesAt({ hiddenSince: this.hiddenSince, lastUsedAt: this.lastUsedAt }) - Date.now()
-    if (left <= 0) this.rest()
-    else this.restTimeout = setTimeout(() => this.watchForRest(), left)
+    const { closesInSecs } = liveConnection({
+      onScreen: !this.isHidden,
+      changedSecsAgo: secsSince(this.shownOrHiddenAt),
+      usedSecsAgo: this.lastUsedAt === null ? null : secsSince(this.lastUsedAt),
+    })
+    if (closesInSecs === null) this.rest()
+    else this.restTimeout = setTimeout(() => this.watchForRest(), closesInSecs * 1000)
   }
 
   private rest() {
