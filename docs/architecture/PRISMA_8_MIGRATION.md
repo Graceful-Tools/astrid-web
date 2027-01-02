@@ -89,7 +89,7 @@ Use these in every query that moves (ADEV-1722). Each file explains itself; this
 | A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction` |
 | A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
 | A task or list with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts` |
-| Faking the client in a unit test | `tests/helpers/fake-prisma8.ts` |
+| Faking the client in a unit test | `tests/helpers/fake-prisma8.ts`. `tests/setup.ts` applies it by default, so a test that still fakes only Prisma 7 fails with the query's name instead of reaching a database |
 | Running a moved query on the real test database | `connectBothClients()` in `tests/integration/postgres/support/db.ts` |
 | The count of files still on Prisma 7 | `tests/rules/prisma7-imports-ratchet-adev-1722.test.ts`. Lower its number when a file moves |
 
