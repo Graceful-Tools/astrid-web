@@ -10,30 +10,16 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const caller = vi.hoisted(() => ({ userId: 'owner-1' }))
-const reminderFindUnique = vi.hoisted(() => vi.fn())
-const reminderWrites = vi.hoisted(() => ({
-  update: vi.fn(),
-  delete: vi.fn(),
-  deleteMany: vi.fn(),
-  findMany: vi.fn(),
-  count: vi.fn(),
-}))
-const taskUpdate = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/api-auth-wrapper', () => ({
   withAuth: (_opts: unknown, handler: (...args: unknown[]) => unknown) =>
     (req: NextRequest, ctx: unknown) =>
       handler(req, { userId: caller.userId, scopes: ['user:write'], source: 'oauth' }, ctx),
 }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    reminderQueue: { findUnique: reminderFindUnique, ...reminderWrites },
-    task: { update: taskUpdate },
-  },
-}))
 
 import { POST as dismiss } from '@/app/api/v1/reminders/[id]/dismiss/route'
 import { POST as snooze } from '@/app/api/v1/reminders/[id]/snooze/route'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const REMINDER = {
   id: 'rem-1',
@@ -53,18 +39,20 @@ const req = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   })
 
+const WRITES = ['ReminderQueue.updateFirst', 'ReminderQueue.deleteFirst', 'ReminderQueue.deleteAndCount', 'Task.updateFirst']
+
+/** Any other write would fail the request, having no answer. */
 function expectUntouched() {
-  for (const fn of Object.values(reminderWrites)) expect(fn).not.toHaveBeenCalled()
-  expect(taskUpdate).not.toHaveBeenCalled()
+  expect(WRITES.flatMap(name => prisma8.calls(name))).toEqual([])
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
   caller.userId = 'owner-1'
-  reminderFindUnique.mockImplementation(async ({ where }) => (where.id === 'rem-1' ? REMINDER : null))
-  reminderWrites.update.mockImplementation(async ({ data }) => ({ ...REMINDER, ...data }))
-  reminderWrites.count.mockResolvedValue(0)
-  reminderWrites.findMany.mockResolvedValue([REMINDER])
+  prisma8.reset()
+  // By id, or the task's other pending reminders: there are none.
+  prisma8.answer('ReminderQueue.first', ({ where }: FakeCall) => ((where[0] as { id?: string }).id === 'rem-1' ? REMINDER : null))
+  prisma8.answer('ReminderQueue.deleteAndCount', 1)
+  for (const name of ['ReminderQueue.updateFirst', 'ReminderQueue.deleteFirst', 'Task.updateFirst']) prisma8.answer(name, REMINDER)
 })
 
 describe('POST /api/v1/reminders/:id/dismiss authorization (AWTD-1341)', () => {
@@ -88,7 +76,7 @@ describe('POST /api/v1/reminders/:id/dismiss authorization (AWTD-1341)', () => {
   it('AWTD-1341: the owner can dismiss (control)', async () => {
     const res = await dismiss(req('dismiss', {}), ctx())
     expect(res.status).toBe(200)
-    expect(reminderWrites.delete).toHaveBeenCalledWith({ where: { id: 'rem-1' } })
+    expect(prisma8.calls('ReminderQueue.deleteFirst').map(({ where }) => where)).toEqual([[{ id: 'rem-1' }]])
   })
 })
 
@@ -107,6 +95,6 @@ describe('POST /api/v1/reminders/:id/snooze authorization (AWTD-1341)', () => {
   it('AWTD-1341: the owner can snooze (control)', async () => {
     const res = await snooze(req('snooze', { minutes: 10 }), ctx())
     expect(res.status).toBe(200)
-    expect(reminderWrites.update).toHaveBeenCalledWith(expect.objectContaining({ where: { id: 'rem-1' } }))
+    expect(prisma8.calls('ReminderQueue.updateFirst').map(({ where }) => where)).toEqual([[{ id: 'rem-1' }]])
   })
 })

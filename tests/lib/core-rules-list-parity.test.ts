@@ -19,9 +19,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({ prisma: { reminderQueue: { findUnique: vi.fn(), update: vi.fn() } } }))
-
-import { prisma } from '@/lib/prisma'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 import { applyDateFilter } from '@/lib/date-filter-utils'
 import { myTasksShows } from '@/lib/my-tasks-scope'
 import { shouldShowCompletedByFilter, type RecentlyCompletedWindow } from '@/lib/recently-completed-window'
@@ -148,13 +146,13 @@ describe('AWTD-1583 manual-order.json (display)', () => {
 describe('AWTD-1583 reminders.json: a reminder snoozes as often as asked (D37)', () => {
   it('answers every step of every sequence, the sixth snooze included', async () => {
     const rows = new Map<string, Json>()
-    const queue = vi.mocked(prisma, true).reminderQueue
-    queue.findUnique.mockImplementation((async ({ where }: Json) => rows.get(where.id) ?? null) as never)
-    queue.update.mockImplementation((async ({ where, data }: Json) => {
-      const row = { ...rows.get(where.id), ...data }
-      rows.set(where.id, row)
+    const idOf = ({ where }: FakeCall) => (where[0] as { id: string }).id
+    prisma8.answer('ReminderQueue.first', (call: FakeCall) => rows.get(idOf(call)) ?? null)
+    prisma8.answer('ReminderQueue.updateFirst', (call: FakeCall) => {
+      const row = { ...rows.get(idOf(call)), ...(call.args[0] as object) }
+      rows.set(idOf(call), row)
       return row
-    }) as never)
+    })
 
     const all = [...reminders.cases, ...reminders.disputed].sort((a: Json, b: Json) => a.id.localeCompare(b.id, 'en', { numeric: true }))
     expect(all).toHaveLength(10)

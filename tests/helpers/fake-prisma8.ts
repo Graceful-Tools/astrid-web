@@ -34,7 +34,7 @@ export interface FakeCall extends FakeQuery {
 type Answer = (call: FakeCall) => unknown
 
 const TERMINALS = [
-  'first', 'all', 'aggregate',
+  'first', 'firstOrThrow', 'all', 'aggregate',
   'create', 'createAll', 'createAndCount', 'upsert',
   'updateFirst', 'updateAll', 'updateAndCount',
   'deleteFirst', 'deleteAll', 'deleteAndCount',

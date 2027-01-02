@@ -1,16 +1,16 @@
-import type { ReminderSettings } from '@prisma/client'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 
 /**
  * A person's reminder settings, made with the schema's defaults on first use.
  *
- * Not `upsert`: with nothing to update, Prisma runs one as a read then an insert, so of several
- * tabs opening a new account at once all but one got a unique-constraint error (ADEV-1574).
- * `skipDuplicates` is ON CONFLICT DO NOTHING, so the loser reads the winner's row.
+ * Not one `upsert`, which would write on every read. Several tabs opening a new account at once all
+ * find nothing (ADEV-1574): the losers' insert is ON CONFLICT DO NOTHING, and they read the winner's row.
  */
-export async function getOrCreateReminderSettings(userId: string): Promise<ReminderSettings> {
-  const existing = await prisma.reminderSettings.findUnique({ where: { userId } })
+export async function getOrCreateReminderSettings(userId: string) {
+  const db = await getPrisma8()
+  const settings = db.orm.public.ReminderSettings.where({ userId })
+  const existing = await settings.first()
   if (existing) return existing
-  await prisma.reminderSettings.createMany({ data: [{ userId }], skipDuplicates: true })
-  return prisma.reminderSettings.findUniqueOrThrow({ where: { userId } })
+  await db.orm.public.ReminderSettings.createAndCount([{ userId }], { onConflict: 'skip', conflictOn: ['userId'] })
+  return settings.firstOrThrow()
 }

@@ -7,9 +7,8 @@
  * size of the table.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import type { PrismaClient } from '@prisma/client'
 import { ReminderService } from '@/lib/reminder-service'
-import { digestSettings, fakeDigestPrisma, type FakeDigestUser, type FakeTask } from '../utils/fake-digest-prisma'
+import { digestSettings, fakeDigestRows, type FakeDigestUser, type FakeTask } from '../utils/fake-digest-rows'
 
 const NOW = new Date('2026-07-15T09:00:00Z') // a Wednesday
 const TOMORROW_9AM = new Date('2026-07-16T09:00:00Z')
@@ -39,12 +38,12 @@ const TASKS: FakeTask[] = Array.from({ length: 5 }, (_, i) => ({
 }))
 
 async function tick(users: FakeDigestUser[]) {
-  const { prisma, stats } = fakeDigestPrisma(users, TASKS)
+  const { stats } = fakeDigestRows(users, TASKS)
   const email = { sendTaskReminder: vi.fn(), sendDailyDigest: vi.fn(), sendWeeklyDigest: vi.fn() }
-  const service = new ReminderService(prisma as unknown as PrismaClient, email as any, { sendNotification: vi.fn() } as any)
+  const service = new ReminderService(email as any, { sendNotification: vi.fn() } as any)
   await service.processDailyDigests()
   await service.processWeeklyDigests()
-  return { stats, email, prisma }
+  return { stats, email }
 }
 
 describe('digest pass query budget (AWTD-1454)', () => {
@@ -55,9 +54,9 @@ describe('digest pass query budget (AWTD-1454)', () => {
   afterEach(() => vi.useRealTimers())
 
   it('AWTD-1454: a tick with 1,000 users and none due reads no user or settings rows', async () => {
-    const { stats, prisma } = await tick(population(1000, 0))
+    // A scan of the User table would fail the tick: the fake has no answer for one.
+    const { stats } = await tick(population(1000, 0))
 
-    expect(prisma.user.findMany, 'the User table must not be scanned').not.toHaveBeenCalled()
     expect(stats.rowsRead, stats.log.join('\n')).toBe(0)
     // Daily and weekly: find the unscheduled rows, find the due rows. Nothing else.
     expect(stats.statements, stats.log.join('\n')).toBeLessThanOrEqual(4)

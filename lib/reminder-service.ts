@@ -1,4 +1,5 @@
-import { Prisma, PrismaClient } from '@prisma/client'
+import { getPrisma8 } from '@/lib/prisma8'
+import { toJsonColumn } from '@/lib/prisma-values'
 import type { ReminderSettings, TaskReminderData, DailyDigestData } from '@/types/reminder'
 import { createLogger } from '@/lib/logger'
 import { completionNeedsConfirmation } from '@/lib/task-leading-control'
@@ -6,16 +7,14 @@ import { clockOptions, getNotificationTranslator, intlTag, renderLocale, type No
 import type { Locale } from '@/lib/i18n/config'
 import { digestTasksFor } from '@/lib/digest-tasks'
 import { listsShownTo } from '@/lib/hidden-task-lists'
-import { digestDay, dueBefore, dueBetween, dueOn, nextDigestAt, WEEKLY_DIGEST_WEEKDAY } from '@/lib/digest-schedule'
+import { digestDay, dueBefore, dueBetween, dueOn, nextDigestAt, WEEKLY_DIGEST_WEEKDAY, type DueRange } from '@/lib/digest-schedule'
 
-/** The columns a digest send reads (AWTD-1454): no full User row. */
-interface DigestRow {
+/** Who a digest goes to (AWTD-1454): no full User row. */
+interface DigestReader {
   id: string
-  dailyDigestTime: string
-  dailyDigestTimezone: string
-  nextDailyDigestAt: Date | null
-  nextWeeklyDigestAt: Date | null
-  user: { id: string; email: string; name: string | null; locale?: string | null }
+  email: string
+  name: string | null
+  locale: string | null
 }
 
 const log = createLogger('reminder-service')
@@ -33,7 +32,6 @@ interface PushService {
 
 export class ReminderService {
   constructor(
-    private prisma: PrismaClient,
     private emailService: EmailService,
     private pushService: PushService
   ) {}
@@ -75,28 +73,18 @@ export class ReminderService {
     let failed = 0
 
     // Get pending reminders that are due, bounded and oldest-first.
-    const dueReminders = await this.prisma.reminderQueue.findMany({
-      where: {
-        status: 'pending',
-        type: 'due_reminder',
-        scheduledFor: {
-          lte: now,
-        },
-      },
-      orderBy: { scheduledFor: 'asc' },
-      take: ReminderService.REMINDER_BATCH_SIZE,
-      include: {
-        task: {
-          include: {
-            // Only what the send reads: the email names the lists and links the first, and
-            // fetches the members itself with a narrow select. This used to load every member's
-            // full User row too, and nothing read it (AWTD-1454).
-            lists: { select: { id: true, name: true } },
-          },
-        },
-        user: { select: { email: true, name: true, locale: true } },
-      },
-    })
+    const db = await getPrisma8()
+    const dueReminders = await db.orm.public.ReminderQueue
+      .where({ status: 'pending', type: 'due_reminder' })
+      .where(reminder => reminder.scheduledFor.lte(now))
+      .orderBy(reminder => reminder.scheduledFor.asc())
+      .limit(ReminderService.REMINDER_BATCH_SIZE)
+      // Only what the send reads: the email names the lists and links the first, and
+      // fetches the members itself with a narrow select. This used to load every member's
+      // full User row too, and nothing read it (AWTD-1454).
+      .include('task', task => task.include('lists', lists => lists.select('id', 'name')))
+      .include('user', user => user.select('email', 'name', 'locale'))
+      .all()
 
     for (const reminder of dueReminders) {
       // Claim it FIRST, conditionally on it still being pending. This is what
@@ -105,11 +93,10 @@ export class ReminderService {
       // and skips it. Previously the row stayed pending until after the email
       // and push had gone out, so a timeout mid-batch re-sent everything
       // already delivered (task 134bf288).
-      const claimed = await this.prisma.reminderQueue.updateMany({
-        where: { id: reminder.id, status: 'pending' },
-        data: { status: 'sending' },
-      })
-      if (claimed.count === 0) continue
+      const claimed = await db.orm.public.ReminderQueue
+        .where({ id: reminder.id, status: 'pending' })
+        .updateAndCount({ status: 'sending' })
+      if (claimed === 0) continue
 
       try {
         const outcome = await this.processSingleReminder(reminder)
@@ -137,16 +124,17 @@ export class ReminderService {
   private async releaseStaleClaims(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - ReminderService.STALE_CLAIM_MS)
 
-    const released = await this.prisma.reminderQueue.updateMany({
-      where: { status: 'sending', updatedAt: { lt: cutoff } },
-      data: { status: 'pending' },
-    })
+    const db = await getPrisma8()
+    const released = await db.orm.public.ReminderQueue
+      .where({ status: 'sending' })
+      .where(reminder => reminder.updatedAt.lt(cutoff))
+      .updateAndCount({ status: 'pending' })
 
-    if (released.count > 0) {
-      log.warn(`Released ${released.count} reminder(s) stuck mid-delivery back to pending`)
+    if (released > 0) {
+      log.warn(`Released ${released} reminder(s) stuck mid-delivery back to pending`)
     }
 
-    return released.count
+    return released
   }
 
   /**
@@ -159,14 +147,15 @@ export class ReminderService {
   /** @returns how many reminders were too stale to deliver and were expired. */
   private async expireAbandonedReminders(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - ReminderService.EXPIRE_AFTER_MS)
-    const result = await this.prisma.reminderQueue.updateMany({
-      where: { status: 'pending', type: 'due_reminder', scheduledFor: { lt: cutoff } },
-      data: { status: 'expired' },
-    })
-    if (result.count > 0) {
-      log.warn(`Expired ${result.count} reminder(s) overdue by more than 7 days`)
+    const db = await getPrisma8()
+    const expired = await db.orm.public.ReminderQueue
+      .where({ status: 'pending', type: 'due_reminder' })
+      .where(reminder => reminder.scheduledFor.lt(cutoff))
+      .updateAndCount({ status: 'expired' })
+    if (expired > 0) {
+      log.warn(`Expired ${expired} reminder(s) overdue by more than 7 days`)
     }
-    return result.count
+    return expired
   }
 
   /**
@@ -175,6 +164,9 @@ export class ReminderService {
    * delivered, so the cron stats must not count it as sent.
    */
   private async processSingleReminder(reminder: any): Promise<'sent' | 'deferred'> {
+    const db = await getPrisma8()
+    const stored = db.orm.public.ReminderQueue.where({ id: reminder.id })
+
     // No row means the schema defaults (AWTD-1448): push and email on, no quiet
     // hours, UTC. Skipping them left 69 of 133 users with no reminders at all.
     const userSettings =
@@ -196,11 +188,8 @@ export class ReminderService {
         log.info(`Reminder for task ${task.id} is too far in advance, rescheduling`)
         // Reschedule to 7 days before due date
         const newScheduledFor = new Date(new Date(task.dueDateTime).getTime() - maxAdvance)
-        await this.prisma.reminderQueue.update({
-          where: { id: reminder.id },
-          // Postponed, not delivered — release the claim (task 134bf288).
-          data: { scheduledFor: newScheduledFor, status: 'pending' }
-        })
+        // Postponed, not delivered — release the claim (task 134bf288).
+        await stored.updateFirst({ scheduledFor: newScheduledFor, status: 'pending' })
         return 'deferred'
       }
     }
@@ -217,22 +206,13 @@ export class ReminderService {
     }
 
     // Mark reminder as sent
-    await this.prisma.reminderQueue.update({
-      where: { id: reminder.id },
-      data: {
-        status: 'sent',
-        data: {
-          ...reminder.data,
-          sentAt: new Date(),
-        },
-      },
+    await stored.updateFirst({
+      status: 'sent',
+      data: toJsonColumn({ ...reminder.data, sentAt: new Date() }),
     })
 
     // Update task reminder status
-    await this.prisma.task.update({
-      where: { id: reminder.taskId },
-      data: { reminderSent: true },
-    })
+    await db.orm.public.Task.where({ id: reminder.taskId }).updateFirst({ reminderSent: true })
     return 'sent'
   }
 
@@ -296,36 +276,27 @@ export class ReminderService {
     // Get the first list ID for URL generation
     const firstListId = listIds.length > 0 ? listIds[0] : undefined
 
+    const db = await getPrisma8()
+
     // Fetch existing shortcode for this task if available
     let shortcode: string | undefined
     if (task.id) {
-      const existingShortcode = await this.prisma.shortcode.findFirst({
-        where: {
-          targetId: task.id,
-          targetType: 'task',
-          isActive: true,
-        },
-        select: {
-          code: true,
-        },
-      })
+      const existingShortcode = await db.orm.public.Shortcode
+        .where({ targetId: task.id, targetType: 'task', isActive: true })
+        .select('code')
+        .first()
       shortcode = existingShortcode?.code
     }
 
     if (listIds.length > 0) {
-      const listMembers = await this.prisma.listMember.findMany({
-        where: {
-          listId: { in: listIds },
-          userId: { not: reminder.userId } // Exclude the assignee (the query loads no user.id, AWTD-1475)
-        },
-        include: {
-          user: {
-            select: { id: true, name: true, email: true }
-          }
-        }
-      })
+      const listMembers = await db.orm.public.ListMember
+        .where(member => member.listId.in(listIds))
+        .where(member => member.userId.neq(reminder.userId)) // Exclude the assignee (the query loads no user.id, AWTD-1475)
+        .include('user', user => user.select('id', 'name', 'email'))
+        .all()
 
       listMembers.forEach(member => {
+        if (!member.user) return
         collaboratorsMap.set(member.user.id, {
           id: member.user.id,
           name: member.user.name || member.user.email,
@@ -335,14 +306,16 @@ export class ReminderService {
 
       // People on the list through its project (ADEV-1580). Without their address: the reader may be
       // a guest on this one list, who sees them by name only.
-      const inProject = { lists: { some: { id: { in: listIds } } } }
-      const projectPeople = await this.prisma.user.findMany({
-        where: {
-          id: { not: reminder.userId },
-          OR: [{ ownedProjects: { some: inProject } }, { projectMemberships: { some: { project: inProject } } }],
-        },
-        select: { id: true, name: true },
-      })
+      const { or } = await import('@prisma/orm-postgres/orm-client')
+      const projectPeople = await db.orm.public.User
+        .where(user => user.id.neq(reminder.userId))
+        .where(user => or(
+          user.ownedProjects.some(project => project.lists.some(list => list.id.in(listIds))),
+          user.projectMemberships.some(membership =>
+            membership.project.some(project => project.lists.some(list => list.id.in(listIds)))),
+        ))
+        .select('id', 'name')
+        .all()
       for (const { id, name } of projectPeople) {
         if (!collaboratorsMap.has(id)) collaboratorsMap.set(id, { id, name: name ?? '', email: '' })
       }
@@ -447,16 +420,14 @@ export class ReminderService {
 
     log.info(`Rescheduled reminder ${reminder.id} to end of quiet hours: ${endOfQuietHours}`)
 
-    await this.prisma.reminderQueue.update({
-      where: { id: reminder.id },
-      data: {
-        scheduledFor: endOfQuietHours,
-        retryCount: (reminder.retryCount || 0) + 1,
-        // Release the claim taken in processDueReminders: this reminder was not
-        // delivered, it was postponed, so it must be pending again for the run
-        // that covers its new time (task 134bf288).
-        status: 'pending',
-      },
+    const db = await getPrisma8()
+    await db.orm.public.ReminderQueue.where({ id: reminder.id }).updateFirst({
+      scheduledFor: endOfQuietHours,
+      retryCount: (reminder.retryCount || 0) + 1,
+      // Release the claim taken in processDueReminders: this reminder was not
+      // delivered, it was postponed, so it must be pending again for the run
+      // that covers its new time (task 134bf288).
+      status: 'pending',
     })
   }
 
@@ -500,105 +471,104 @@ export class ReminderService {
    * out at the user's own `dailyDigestTime` (AWTD-1453).
    */
   async processDailyDigests(): Promise<void> {
-    await this.processDigests('nextDailyDigestAt', undefined, (row, now) => this.sendDailyDigestForUser(row, now))
+    await this.processDigests('nextDailyDigestAt', undefined, (...args) => this.sendDailyDigestForUser(...args))
   }
 
   /** Weekly digests: Mondays on the user's clock, at their digest time. */
   async processWeeklyDigests(): Promise<void> {
-    await this.processDigests('nextWeeklyDigestAt', WEEKLY_DIGEST_WEEKDAY, (row, now) =>
-      this.sendWeeklyDigestForUser(row, now)
+    await this.processDigests('nextWeeklyDigestAt', WEEKLY_DIGEST_WEEKDAY, (...args) =>
+      this.sendWeeklyDigestForUser(...args)
     )
   }
 
   private async processDigests(
     field: 'nextDailyDigestAt' | 'nextWeeklyDigestAt',
     weekday: number | undefined,
-    send: (row: DigestRow, now: Date) => Promise<void>
+    send: (reader: DigestReader, zone: string, now: Date) => Promise<void>
   ): Promise<void> {
     const now = new Date()
-    const nextSlot = (row: { dailyDigestTime: string; dailyDigestTimezone: string }) =>
-      nextDigestAt(row.dailyDigestTime, row.dailyDigestTimezone, now, weekday)
+    const nextSlot = (row: { dailyDigestTime: string; dailyDigestTimezone: string }) => {
+      const at = nextDigestAt(row.dailyDigestTime, row.dailyDigestTimezone, now, weekday)
+      return field === 'nextDailyDigestAt' ? { nextDailyDigestAt: at } : { nextWeeklyDigestAt: at }
+    }
+    const db = await getPrisma8()
+    const allSettings = db.orm.public.ReminderSettings
 
     // Schedule the rows that have no slot yet: every row once after the column was added, and any
     // whose digest settings changed since (digestScheduleReset clears the slot). Conditional on
     // still being null, so a concurrent run cannot move a slot this one just set.
-    const unscheduled = await this.prisma.reminderSettings.findMany({
-      where: { enableDailyDigest: true, [field]: null } as Prisma.ReminderSettingsWhereInput,
-      select: { id: true, dailyDigestTime: true, dailyDigestTimezone: true },
-      take: ReminderService.DIGEST_BATCH_SIZE,
-    })
+    const unscheduled = await allSettings
+      .where({ enableDailyDigest: true })
+      .where(settings => settings[field].isNull())
+      .select('id', 'dailyDigestTime', 'dailyDigestTimezone')
+      .limit(ReminderService.DIGEST_BATCH_SIZE)
+      .all()
     for (const row of unscheduled) {
-      await this.prisma.reminderSettings.updateMany({
-        where: { id: row.id, [field]: null } as Prisma.ReminderSettingsWhereInput,
-        data: { [field]: nextSlot(row) },
-      })
+      await allSettings
+        .where({ id: row.id })
+        .where(settings => settings[field].isNull())
+        .updateAndCount(nextSlot(row))
     }
 
-    const due = await this.prisma.reminderSettings.findMany({
-      where: { enableDailyDigest: true, [field]: { lte: now } } as Prisma.ReminderSettingsWhereInput,
-      orderBy: { [field]: 'asc' },
-      take: ReminderService.DIGEST_BATCH_SIZE,
-      select: {
-        id: true,
-        dailyDigestTime: true,
-        dailyDigestTimezone: true,
-        nextDailyDigestAt: true,
-        nextWeeklyDigestAt: true,
-        user: { select: { id: true, email: true, name: true, locale: true } },
-      },
-    })
+    const due = await allSettings
+      .where({ enableDailyDigest: true })
+      .where(settings => settings[field].lte(now))
+      .orderBy(settings => settings[field].asc())
+      .limit(ReminderService.DIGEST_BATCH_SIZE)
+      .select('id', 'dailyDigestTime', 'dailyDigestTimezone', 'nextDailyDigestAt', 'nextWeeklyDigestAt')
+      .include('user', user => user.select('id', 'email', 'name', 'locale'))
+      .all()
 
     for (const row of due) {
-      const slot = row[field]
-      if (!slot) continue
+      const { user, [field]: slot } = row
+      if (!slot || !user) continue
       // Claim FIRST, by moving the slot on, conditionally on it being unchanged: a concurrent or
       // re-run tick sees a different slot and skips it, so one slot is one send (as
       // processDueReminders claims before sending, task 134bf288).
-      const claimed = await this.prisma.reminderSettings.updateMany({
-        where: { id: row.id, [field]: slot } as Prisma.ReminderSettingsWhereInput,
-        data: { [field]: nextSlot(row) },
-      })
-      if (claimed.count === 0) continue
+      const claimed = await allSettings
+        .where({ id: row.id })
+        .where(settings => settings[field].eq(slot))
+        .updateAndCount(nextSlot(row))
+      if (claimed === 0) continue
       if (now.getTime() - slot.getTime() > ReminderService.DIGEST_LATE_LIMIT_MS) continue
 
       try {
-        await send(row, now)
+        await send(user, row.dailyDigestTimezone, now)
       } catch (error) {
-        log.error({ err: error }, `Failed to send ${field === 'nextDailyDigestAt' ? 'daily' : 'weekly'} digest for user ${row.user.id}:`)
+        log.error({ err: error }, `Failed to send ${field === 'nextDailyDigestAt' ? 'daily' : 'weekly'} digest for user ${user.id}:`)
       }
     }
   }
 
-  private async sendDailyDigestForUser(row: DigestRow, now: Date): Promise<void> {
-    const { user, dailyDigestTimezone: zone } = row
+  /** A person's open tasks due in `range`, soonest first, with only what a digest says of them. */
+  private async openTasksDue(userId: string, range: DueRange) {
+    const db = await getPrisma8()
+    const { and, or } = await import('@prisma/orm-postgres/orm-client')
+    return db.orm.public.Task
+      .where({ assigneeId: userId, completed: false })
+      .where(task => {
+        const within = ({ from, to }: DueRange['timed']) =>
+          from ? and(task.dueDateTime.gte(from), task.dueDateTime.lt(to)) : task.dueDateTime.lt(to)
+        return or(
+          and(task.isAllDay.eq(false), within(range.timed)),
+          and(task.isAllDay.eq(true), within(range.allDay)),
+        )
+      })
+      .select('id', 'title', 'dueDateTime', 'isAllDay')
+      .include('lists', lists => lists.select('id', 'name'))
+      .orderBy(task => task.dueDateTime.asc())
+      .all()
+  }
 
+  private async sendDailyDigestForUser(user: DigestReader, zone: string, now: Date): Promise<void> {
     // Today and tomorrow are the user's calendar days, not the server's (AWTD-1453).
     const today = digestDay(now, zone, 0)
     const tomorrow = digestDay(now, zone, 1)
-    const openTasksFor = { assigneeId: user.id, completed: false }
 
     const [dueTodayTasks, dueTomorrowTasks, overdueTasks] = await Promise.all([
-      // Due today
-      this.prisma.task.findMany({
-        where: { ...openTasksFor, ...dueOn(today) },
-        include: {
-          lists: { select: { id: true, name: true } },
-        },
-      }),
-      // Due tomorrow
-      this.prisma.task.findMany({
-        where: { ...openTasksFor, ...dueOn(tomorrow) },
-        include: {
-          lists: { select: { id: true, name: true } },
-        },
-      }),
-      // Overdue
-      this.prisma.task.findMany({
-        where: { ...openTasksFor, ...dueBefore(today) },
-        include: {
-          lists: { select: { id: true, name: true } },
-        },
-      }),
+      this.openTasksDue(user.id, dueOn(today)),
+      this.openTasksDue(user.id, dueOn(tomorrow)),
+      this.openTasksDue(user.id, dueBefore(today)),
     ])
 
     // Only send digest if there are tasks to report
@@ -621,26 +591,12 @@ export class ReminderService {
     await this.emailService.sendDailyDigest(digestData)
   }
 
-  private async sendWeeklyDigestForUser(row: DigestRow, now: Date): Promise<void> {
-    const { user, dailyDigestTimezone: zone } = row
-
+  private async sendWeeklyDigestForUser(user: DigestReader, zone: string, now: Date): Promise<void> {
     // From now to the end of the user's Sunday (the start of next Monday).
     const today = digestDay(now, zone, 0)
     const endOfWeek = digestDay(now, zone, 7)
 
-    const upcomingTasks = await this.prisma.task.findMany({
-      where: {
-        assigneeId: user.id,
-        completed: false,
-        ...dueBetween(today, endOfWeek, now),
-      },
-      include: {
-        lists: { select: { id: true, name: true } },
-      },
-      orderBy: {
-        dueDateTime: 'asc',
-      },
-    })
+    const upcomingTasks = await this.openTasksDue(user.id, dueBetween(today, endOfWeek, now))
 
     if (upcomingTasks.length === 0) {
       return
@@ -656,70 +612,14 @@ export class ReminderService {
     })
   }
 
-  async snoozeReminder(reminderId: string, minutes: number): Promise<{ success: boolean; error?: string }> {
-    try {
-      // Validate snooze duration
-      if (minutes <= 0 || minutes > 10080) { // Max 1 week
-        return { success: false, error: 'Invalid snooze duration. Must be between 1 minute and 1 week.' }
-      }
-
-      const reminder = await this.prisma.reminderQueue.findUnique({
-        where: { id: reminderId },
-      })
-
-      if (!reminder) {
-        return { success: false, error: 'Reminder not found' }
-      }
-
-      // No snooze cap (AWTD-1583, astrid-core D37) — the same rule as lib/reminder-snooze.ts.
-      const reminderData = reminder.data as any || {}
-      const currentSnoozeCount = reminderData.snoozeCount || 0
-
-      // Calculate new scheduled time
-      const newScheduledFor = new Date(Date.now() + minutes * 60 * 1000)
-
-      await this.prisma.reminderQueue.update({
-        where: { id: reminderId },
-        data: {
-          scheduledFor: newScheduledFor,
-          retryCount: (reminder.retryCount || 0) + 1,
-          data: {
-            ...reminderData,
-            snoozedAt: new Date(),
-            snoozeCount: currentSnoozeCount + 1,
-            originalScheduledFor: reminderData.originalScheduledFor || reminder.scheduledFor,
-          },
-        },
-      })
-
-      return { success: true }
-    } catch (error) {
-      log.error({ err: error }, 'Error snoozing reminder:')
-      return { success: false, error: 'Failed to snooze reminder' }
-    }
-  }
-
-  async dismissReminder(reminderId: string): Promise<{ success: boolean; error?: string }> {
-    try {
-      await this.prisma.reminderQueue.delete({
-        where: { id: reminderId },
-      })
-
-      return { success: true }
-    } catch (error) {
-      log.error({ err: error }, 'Error dismissing reminder:')
-      return { success: false, error: 'Failed to dismiss reminder' }
-    }
-  }
-
   /** @returns how many failed reminders were rescheduled, and how many could not be. */
   async retryFailedReminders(): Promise<{ eligible: number; rescheduled: number; failed: number }> {
-    const failedReminders = await this.prisma.reminderQueue.findMany({
-      where: {
-        status: 'failed',
-        retryCount: { lt: 3 }, // Max 3 retries
-      },
-    })
+    const db = await getPrisma8()
+    const failedReminders = await db.orm.public.ReminderQueue
+      .where({ status: 'failed' })
+      .where(reminder => reminder.retryCount.lt(3)) // Max 3 retries
+      .select('id', 'retryCount')
+      .all()
 
     let rescheduled = 0
     let failed = 0
@@ -730,13 +630,10 @@ export class ReminderService {
         const backoffMinutes = Math.pow(2, reminder.retryCount)
         const newScheduledFor = new Date(Date.now() + backoffMinutes * 60 * 1000)
 
-        await this.prisma.reminderQueue.update({
-          where: { id: reminder.id },
-          data: {
-            scheduledFor: newScheduledFor,
-            status: 'pending',
-          },
-        })
+        const updated = await db.orm.public.ReminderQueue
+          .where({ id: reminder.id })
+          .updateFirst({ scheduledFor: newScheduledFor, status: 'pending' })
+        if (!updated) continue // Dismissed, or its task deleted, since it was read.
 
         rescheduled++
         log.info(`Rescheduled failed reminder ${reminder.id} with ${backoffMinutes}min backoff`)
@@ -750,17 +647,15 @@ export class ReminderService {
   }
 
   private async handleReminderFailure(reminder: any, error: any): Promise<void> {
-    await this.prisma.reminderQueue.update({
-      where: { id: reminder.id },
-      data: {
-        status: 'failed',
-        retryCount: (reminder.retryCount || 0) + 1,
-        data: {
-          ...reminder.data,
-          lastError: error?.message ?? String(error),
-          lastAttempt: new Date(),
-        },
-      },
+    const db = await getPrisma8()
+    await db.orm.public.ReminderQueue.where({ id: reminder.id }).updateFirst({
+      status: 'failed',
+      retryCount: (reminder.retryCount || 0) + 1,
+      data: toJsonColumn({
+        ...reminder.data,
+        lastError: error?.message ?? String(error),
+        lastAttempt: new Date(),
+      }),
     })
   }
 
@@ -786,8 +681,7 @@ export class ReminderService {
   }
 
   private async getUserReminderSettings(userId: string): Promise<ReminderSettings | null> {
-    return await this.prisma.reminderSettings.findUnique({
-      where: { userId },
-    })
+    const db = await getPrisma8()
+    return db.orm.public.ReminderSettings.where({ userId }).first()
   }
 }

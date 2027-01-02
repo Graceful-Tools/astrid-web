@@ -3,40 +3,26 @@
  * recipient's `User.locale`, read from the row the reminder query already loads.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { PrismaClient } from '@prisma/client'
 import { ReminderService } from '@/lib/reminder-service'
+import { fakeReminderRun } from '@/tests/helpers/fake-reminder-run'
 import de from '@/lib/i18n/locales/de.json'
 
 function setup(locale: string | null) {
-  const prisma = {
-    reminderQueue: {
-      findMany: vi.fn().mockResolvedValue([{
-        id: 'r1', taskId: 't1', userId: 'u1', type: 'due_reminder', status: 'pending',
-        scheduledFor: new Date('2024-01-15T15:00:00Z'),
-        task: {
-          id: 't1', title: 'Miete zahlen', dueDateTime: new Date('2024-01-15T16:00:00Z'),
-          reminderType: 'both', assigneeId: 'u1', creatorId: 'u1', lists: [{ id: 'l1', name: 'Haus' }],
-        },
-        user: { email: 'u@example.com', name: 'U', locale },
-      }]),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      update: vi.fn(),
+  fakeReminderRun([{
+    id: 'r1', taskId: 't1', userId: 'u1', type: 'due_reminder', status: 'pending',
+    scheduledFor: new Date('2024-01-15T15:00:00Z'),
+    task: {
+      id: 't1', title: 'Miete zahlen', dueDateTime: new Date('2024-01-15T16:00:00Z'),
+      reminderType: 'both', assigneeId: 'u1', creatorId: 'u1', lists: [{ id: 'l1', name: 'Haus' }],
     },
-    reminderSettings: {
-      findUnique: vi.fn().mockResolvedValue({
-        enablePushReminders: true, enableEmailReminders: true, dailyDigestTimezone: 'Europe/Berlin',
-        quietHoursStart: null, quietHoursEnd: null,
-      }),
-    },
-    listMember: { findMany: vi.fn().mockResolvedValue([]) },
-    user: { findMany: vi.fn().mockResolvedValue([]) },
-    taskList: { findMany: vi.fn().mockResolvedValue([]) },
-    shortcode: { findFirst: vi.fn().mockResolvedValue(null) },
-    task: { findUnique: vi.fn(), update: vi.fn() },
-  }
+    user: { email: 'u@example.com', name: 'U', locale },
+  }], {
+    enablePushReminders: true, enableEmailReminders: true, dailyDigestTimezone: 'Europe/Berlin',
+    quietHoursStart: null, quietHoursEnd: null,
+  })
   const email = { sendTaskReminder: vi.fn(), sendDailyDigest: vi.fn(), sendWeeklyDigest: vi.fn() }
   const push = { sendNotification: vi.fn() }
-  return { service: new ReminderService(prisma as unknown as PrismaClient, email, push), email, push }
+  return { service: new ReminderService(email, push), email, push }
 }
 
 describe('reminder push and email language (AWTD-1592)', () => {

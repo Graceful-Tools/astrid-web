@@ -28,34 +28,16 @@ vi.mock('@/lib/api-auth-middleware', () => {
   }
 })
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    reminderQueue: {
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      findMany: vi.fn(),
-      deleteMany: vi.fn(),
-      count: vi.fn(),
-      groupBy: vi.fn(),
-    },
-    task: {
-      findMany: vi.fn(),
-      update: vi.fn(),
-    },
-  },
-}))
-
 import { getServerSession } from 'next-auth'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
-import { prisma } from '@/lib/prisma'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const mockGetServerSession = getServerSession as any
-const mockPrisma = prisma as any
 
 describe('Reminder API Endpoints', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
     mockGetServerSession.mockResolvedValue({
       user: { id: 'user1', email: 'test@example.com' },
     })
@@ -78,8 +60,8 @@ describe('Reminder API Endpoints', () => {
         data: {},
       }
 
-      mockPrisma.reminderQueue.findUnique.mockResolvedValue(mockReminder)
-      mockPrisma.reminderQueue.update.mockResolvedValue({
+      prisma8.answer('ReminderQueue.first', mockReminder)
+      prisma8.answer('ReminderQueue.updateFirst', {
         ...mockReminder,
         scheduledFor: new Date('2024-01-15T10:15:00Z'),
       })
@@ -95,19 +77,18 @@ describe('Reminder API Endpoints', () => {
 
       expect(response.status).toBe(200)
       expect(result.success).toBe(true)
-      expect(mockPrisma.reminderQueue.update).toHaveBeenCalledWith({
-        where: { id: 'reminder1' },
+      const [{ where, args }] = prisma8.calls('ReminderQueue.updateFirst')
+      expect(where).toEqual([{ id: 'reminder1' }])
+      expect(args).toEqual([{
+        scheduledFor: expect.any(Date),
+        retryCount: 1,
+        status: 'pending',
         data: {
-          scheduledFor: expect.any(Date),
-          retryCount: 1,
-          status: 'pending',
-          data: expect.objectContaining({
-            snoozedAt: expect.any(Date),
-            snoozeCount: 1,
-            originalScheduledFor: expect.any(Date),
-          }),
+          snoozedAt: expect.any(String),
+          snoozeCount: 1,
+          originalScheduledFor: '2024-01-15T10:00:00.000Z',
         },
-      })
+      }])
     })
 
     it('should reject snooze if reminder does not belong to user', async () => {
@@ -117,7 +98,7 @@ describe('Reminder API Endpoints', () => {
         scheduledFor: new Date('2024-01-15T10:00:00Z'),
       }
 
-      mockPrisma.reminderQueue.findUnique.mockResolvedValue(mockReminder)
+      prisma8.answer('ReminderQueue.first',mockReminder)
 
       const request = new NextRequest('http://localhost/api/v1/reminders/reminder1/snooze', {
         method: 'POST',
@@ -139,11 +120,8 @@ describe('Reminder API Endpoints', () => {
         data: { snoozeCount: 5 }, // Already snoozed 5 times
       }
 
-      mockPrisma.reminderQueue.findUnique.mockResolvedValue(mockReminder)
-      mockPrisma.reminderQueue.update.mockImplementation(async ({ data }: { data: { scheduledFor: Date } }) => ({
-        ...mockReminder,
-        scheduledFor: data.scheduledFor,
-      }))
+      prisma8.answer('ReminderQueue.first',mockReminder)
+      prisma8.answer('ReminderQueue.updateFirst', ({ args }: FakeCall) => ({ ...mockReminder, ...(args[0] as object) }))
 
       const request = new NextRequest('http://localhost/api/v1/reminders/reminder1/snooze', {
         method: 'POST',
@@ -167,7 +145,7 @@ describe('Reminder API Endpoints', () => {
         data: {},
       }
 
-      mockPrisma.reminderQueue.findUnique.mockResolvedValue(mockReminder)
+      prisma8.answer('ReminderQueue.first',mockReminder)
 
       // Test invalid durations
       const invalidDurations = [-5, 0, 10081] // negative, zero, too long (> 1 week)
@@ -193,10 +171,10 @@ describe('Reminder API Endpoints', () => {
         taskId: 'task1',
       }
 
-      mockPrisma.reminderQueue.findUnique.mockResolvedValue(mockReminder)
-      mockPrisma.reminderQueue.delete.mockResolvedValue(mockReminder)
-      mockPrisma.reminderQueue.count.mockResolvedValue(0)
-      mockPrisma.task.update.mockResolvedValue({ id: 'task1' })
+      // The reminder itself, and then none of the task's others.
+      prisma8.answer('ReminderQueue.first', ({ where }: FakeCall) => ('id' in (where[0] as object) ? mockReminder : null))
+      prisma8.answer('ReminderQueue.deleteFirst', mockReminder)
+      prisma8.answer('Task.updateFirst', { id: 'task1' })
 
       const request = new NextRequest('http://localhost/api/v1/reminders/reminder1/dismiss', {
         method: 'POST',
@@ -207,9 +185,7 @@ describe('Reminder API Endpoints', () => {
 
       expect(response.status).toBe(200)
       expect(result.success).toBe(true)
-      expect(mockPrisma.reminderQueue.delete).toHaveBeenCalledWith({
-        where: { id: 'reminder1' },
-      })
+      expect(prisma8.calls('ReminderQueue.deleteFirst').map(({ where }) => where)).toEqual([[{ id: 'reminder1' }]])
     })
 
     it('should dismiss all reminders for a task when dismissAll is true', async () => {
@@ -219,15 +195,9 @@ describe('Reminder API Endpoints', () => {
         taskId: 'task1',
       }
 
-      const mockTaskReminders = [
-        { id: 'reminder1', taskId: 'task1', userId: 'user1' },
-        { id: 'reminder2', taskId: 'task1', userId: 'user1' },
-      ]
-
-      mockPrisma.reminderQueue.findUnique.mockResolvedValue(mockReminder)
-      mockPrisma.reminderQueue.findMany.mockResolvedValue(mockTaskReminders)
-      mockPrisma.reminderQueue.deleteMany.mockResolvedValue({ count: 2 })
-      mockPrisma.task.update.mockResolvedValue({ id: 'task1' })
+      prisma8.answer('ReminderQueue.first', mockReminder)
+      prisma8.answer('ReminderQueue.deleteAndCount', 2)
+      prisma8.answer('Task.updateFirst', { id: 'task1' })
 
       const request = new NextRequest('http://localhost/api/v1/reminders/reminder1/dismiss', {
         method: 'POST',
@@ -265,10 +235,10 @@ describe('Reminder API Endpoints', () => {
         },
       ]
 
-      mockPrisma.reminderQueue.findMany.mockResolvedValue(mockReminders)
-      mockPrisma.reminderQueue.groupBy.mockResolvedValue([
-        { type: 'due_reminder', _count: { _all: 1 } },
-        { type: 'daily_digest', _count: { _all: 1 } }
+      prisma8.answer('ReminderQueue.all',mockReminders)
+      prisma8.answer('ReminderQueue.aggregate', [
+        { type: 'due_reminder', count: 1 },
+        { type: 'daily_digest', count: 1 },
       ])
 
       const request = new NextRequest('http://localhost/api/reminders/status')
@@ -276,6 +246,8 @@ describe('Reminder API Endpoints', () => {
       const result = await response.json()
 
       expect(response.status).toBe(200)
+      expect(result.total).toBe(2)
+      expect(result.summary).toEqual({ due_reminder: 1, daily_digest: 1 })
       expect(result.reminders).toHaveLength(2)
       expect(result.reminders[0]).toMatchObject({
         id: 'reminder1',
@@ -293,29 +265,22 @@ describe('Reminder API Endpoints', () => {
           id: 'reminder1',
           scheduledFor: new Date('2024-01-15T15:00:00Z'),
           type: 'due_reminder',
-          task: { id: 'task1', title: 'Task 1' },
+          task: { id: 'task1', title: 'Task 1', lists: [] },
         },
       ]
 
-      mockPrisma.reminderQueue.findMany.mockResolvedValue(mockReminders)
-      mockPrisma.reminderQueue.groupBy.mockResolvedValue([
-        { type: 'due_reminder', _count: { _all: 1 } }
-      ])
+      prisma8.answer('ReminderQueue.all',mockReminders)
+      prisma8.answer('ReminderQueue.aggregate', [{ type: 'due_reminder', count: 1 }])
 
       const request = new NextRequest('http://localhost/api/reminders/status?type=due_reminder')
       const response = await statusHandler(request)
 
-      expect(mockPrisma.reminderQueue.findMany).toHaveBeenCalledWith({
-        where: {
-          userId: 'user1',
-          status: 'pending',
-          type: 'due_reminder',
-          scheduledFor: { gte: expect.any(Date) },
-        },
-        include: expect.any(Object),
-        orderBy: { scheduledFor: 'asc' },
-        take: 50,
-      })
+      expect(response.status).toBe(200)
+      expect(prisma8.calls('ReminderQueue.all')).toMatchObject([{
+        where: [{ userId: 'user1', status: 'pending' }, { scheduledFor: { gte: expect.any(Date) } }, { type: 'due_reminder' }],
+        orderBy: [{ scheduledFor: { asc: true } }],
+        limit: 50,
+      }])
     })
   })
 
@@ -323,8 +288,8 @@ describe('Reminder API Endpoints', () => {
     it('should respect user preferences when processing reminders', async () => {
       // This would be tested in the reminder service, but we can test
       // that the API correctly handles preference-related data
-      mockPrisma.reminderQueue.findMany.mockResolvedValue([])
-      mockPrisma.reminderQueue.groupBy.mockResolvedValue([])
+      prisma8.answer('ReminderQueue.all',[])
+      prisma8.answer('ReminderQueue.aggregate', [])
       
       const request = new NextRequest('http://localhost/api/reminders/status')
       const response = await statusHandler(request)

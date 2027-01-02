@@ -7,10 +7,9 @@
  * count what goes out.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import type { PrismaClient } from '@prisma/client'
 import { ReminderService } from '@/lib/reminder-service'
 import type { DailyDigestData } from '@/types/reminder'
-import { digestSettings, fakeDigestPrisma, type FakeTask } from '../utils/fake-digest-prisma'
+import { digestSettings, fakeDigestRows, type FakeTask } from '../utils/fake-digest-rows'
 import { nextDigestAt } from '@/lib/digest-schedule'
 
 const TASKS: FakeTask[] = [
@@ -29,7 +28,7 @@ function settings(dailyDigestTime: string, dailyDigestTimezone: string, override
 
 function serviceFor(reminderSettings: ReturnType<typeof settings>) {
   // Stateful: the slot the service schedules and claims persists from one tick to the next.
-  const { prisma } = fakeDigestPrisma([{ id: 'user1', email: 'user@example.com', name: 'Test User', settings: reminderSettings }], TASKS)
+  fakeDigestRows([{ id: 'user1', email: 'user@example.com', name: 'Test User', settings: reminderSettings }], TASKS)
   const sentAt: string[] = []
   const email = {
     sendTaskReminder: vi.fn(),
@@ -37,7 +36,7 @@ function serviceFor(reminderSettings: ReturnType<typeof settings>) {
     sendWeeklyDigest: vi.fn(async () => { sentAt.push(new Date().toISOString()) }),
   }
   const push = { sendNotification: vi.fn() }
-  const service = new ReminderService(prisma as unknown as PrismaClient, email as any, push as any)
+  const service = new ReminderService(email as any, push as any)
   return { service, email, sentAt }
 }
 
@@ -102,12 +101,12 @@ describe('daily digest schedule (AWTD-1453)', () => {
 
   it('AWTD-1592: the daily and weekly digests are handed the user language', async () => {
     const sendAt = new Date('2026-07-16T00:30:00Z')
-    const { prisma } = fakeDigestPrisma(
+    fakeDigestRows(
       [{ id: 'user1', email: 'user@example.com', name: 'Test User', locale: 'ja', settings: settings('17:30', 'America/Los_Angeles', { nextDailyDigestAt: sendAt, nextWeeklyDigestAt: sendAt }) }],
       TASKS,
     )
     const email = { sendTaskReminder: vi.fn(), sendDailyDigest: vi.fn(), sendWeeklyDigest: vi.fn() }
-    const service = new ReminderService(prisma as unknown as PrismaClient, email as any, { sendNotification: vi.fn() } as any)
+    const service = new ReminderService(email as any, { sendNotification: vi.fn() } as any)
 
     vi.setSystemTime(sendAt)
     await service.processDailyDigests()
