@@ -91,7 +91,7 @@ async function main(): Promise<void> {
   loadScriptEnv()
 
   // Imported after loadScriptEnv so the keyring and Prisma see the env.
-  const { createScriptPrisma } = await import('./lib/script-prisma')
+  const { withScriptPrisma } = await import('./lib/script-prisma')
   const { encryptionKeyHexes, currentEncryptionKeyHex } = await import('../lib/encryption-keys')
 
   const keyCount = encryptionKeyHexes().length
@@ -111,14 +111,7 @@ async function main(): Promise<void> {
     throw new Error(`${options.databaseUrlEnv} is not set`)
   }
   console.log(`🗄️  target: ${options.databaseUrlEnv}`)
-  const prisma = createScriptPrisma({ url: databaseUrl })
-  let total: RowOutcome
-
-  try {
-    total = await reencrypt(prisma, options, consoleReporter)
-  } finally {
-    await prisma.$disconnect()
-  }
+  const total = await withScriptPrisma(({ db }) => reencrypt(db, options, consoleReporter), { url: databaseUrl })
 
   const mode = options.verify ? 'verify' : options.dryRun ? 'dry run' : 'rewrite'
   console.log(

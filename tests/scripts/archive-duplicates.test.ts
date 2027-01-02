@@ -26,9 +26,6 @@ describe('script archive hygiene', () => {
       .filter(name => existsSync(join(root, 'scripts', basename(name))))
       .sort()
 
-    expect(pairs).toEqual([
-      'create-specific-ai-agents.ts',
-      'validate-secrets.ts',
-    ])
+    expect(pairs).toEqual(['validate-secrets.ts'])
   })
 })

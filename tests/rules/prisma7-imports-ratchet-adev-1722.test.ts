@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 import { repoFiles } from '@/tests/helpers/repo-files'
 
 /** Files that import the Prisma 7 client or its types. Lower it when a file moves. */
-const CEILING = 437
+const CEILING = 337
 
 /**
  * How far the count may fall below CEILING before this asks for a lower one. Not zero, because steps
@@ -22,7 +22,7 @@ const CEILING = 437
 const SLACK = 5
 
 const FOLDERS = ['app', 'components', 'e2e', 'hooks', 'lib', 'mcp', 'scripts', 'services', 'types']
-const PRISMA_7 = /(?:from|import|import\(|require\()\s*['"](?:@prisma\/client|(?:@|\.{1,2})\/(?:[\w./-]*\/)?(?:lib\/prisma|script-prisma))(?:\.[jt]s)?['"]/
+const PRISMA_7 = /(?:from|import|import\(|require\()\s*['"](?:@prisma\/client|(?:@|\.{1,2})\/(?:[\w./-]*\/)?lib\/prisma)(?:\.[jt]s)?['"]/
 
 const onPrisma7 = FOLDERS
   .flatMap(folder => repoFiles(join(process.cwd(), folder), /\.[cm]?[jt]sx?$/))
@@ -37,6 +37,12 @@ describe('files on the Prisma 7 client (ADEV-1722)', () => {
     expect(onPrisma7.length, `Lower CEILING to ${onPrisma7.length}`).toBeGreaterThanOrEqual(CEILING - SLACK)
   })
 
+  it('are none of the scripts, the MCP server, the hooks or the e2e helpers (ADEV-1728)', () => {
+    const back = onPrisma7.map(file => relative(process.cwd(), file)).filter(file => /^(?:scripts|mcp|hooks|e2e)\//.test(file))
+    // These two only name the import, in a message and a comment.
+    expect(back.sort()).toEqual(['scripts/check-reuse.ts', 'scripts/lib/prisma-client-freshness.ts'])
+  })
+
   it('leave the error codes to lib/prisma-errors.ts, where Prisma 8 is understood too', () => {
     const own = ['app', 'lib', 'mcp', 'services']
       .flatMap(folder => repoFiles(join(process.cwd(), folder), /\.tsx?$/))
@@ -49,7 +55,7 @@ describe('files on the Prisma 7 client (ADEV-1722)', () => {
     [`import { prisma } from '@/lib/prisma'`, true],
     [`import type { Prisma } from "@prisma/client"`, true],
     [`const { prisma } = await import('../lib/prisma')`, true],
-    [`import { createScriptPrisma } from './lib/script-prisma'`, true],
+    [`import { withScriptPrisma } from './lib/script-prisma'`, false],
     [`import { getPrisma8 } from '@/lib/prisma8'`, false],
     [`import { definedOnly } from '@/lib/prisma-values'`, false],
     [`import { isUniqueConstraintError } from '@/lib/prisma-errors'`, false],

@@ -1,4 +1,5 @@
 import { AGENT_MAILBOXES, agentEmail } from "@/lib/brand/agent-emails"
+import type { Prisma8Client } from "@/lib/prisma8"
 
 /** The fixall harness's mailbox on this brand's agent domain, not a hardcoded Astrid one (ADEV-103). */
 export const FIXALL_AGENT_EMAIL = agentEmail(AGENT_MAILBOXES.copilot).toLowerCase()
@@ -70,6 +71,19 @@ export async function propagateFixallMcpToken(
     await setRepositorySecret(repository, plaintext)
   }
   return deactivateSupersededTokens()
+}
+
+/**
+ * Runs `operation` while no other rotation runs. The transaction does nothing but hold the lock: a
+ * session lock would not stay on one connection behind Neon's pooler, and this one is let go
+ * however the transaction ends. What `operation` writes is on other connections, so it is kept.
+ */
+export function withRotationLock<T>(db: Prisma8Client, operation: () => Promise<T>): Promise<T> {
+  return db.transaction(async tx => {
+    await tx.query(tx.raw.sql`SELECT 1 AS locked FROM pg_advisory_xact_lock(730251, 1)`
+      .returnsRow({ locked: "pg/int4@1" }).build())
+    return operation()
+  }, { timeout: 300_000 })
 }
 
 export async function runSerializedFixallMcpRotation(

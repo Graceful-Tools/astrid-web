@@ -7,9 +7,6 @@
  * re-running the aggregation per day — an upsert on a @unique date column, safe
  * to repeat (task 82752f76).
  *
- * This is NOT scripts/backfill-analytics.ts, which fabricates AnalyticsEvent rows
- * and rewrites every day in the table. Prefer this one.
- *
  * Usage:
  *   npx tsx scripts/reaggregate-analytics.ts --from 2026-08-16 --to 2026-09-05 --dry-run
  *   npx tsx scripts/reaggregate-analytics.ts --prod --from 2026-08-16 --to 2026-09-05
@@ -67,8 +64,4 @@ main()
   .catch((error) => {
     console.error(`❌ ${error instanceof Error ? error.message : String(error)}`)
     process.exit(1)
-  })
-  .then(async () => {
-    const { prisma } = await import('../lib/prisma')
-    await prisma.$disconnect()
   })

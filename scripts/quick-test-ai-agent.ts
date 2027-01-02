@@ -5,22 +5,15 @@
  * Simple test to verify AI agent responds to task assignments
  */
 
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { aiAgentWebhookService } from '@/lib/ai-agent-webhook-service'
 
-const prisma = createScriptPrisma()
-
-async function quickTest() {
+async function quickTest({ models }: ScriptDatabase) {
   console.log('🚀 Quick AI Agent Response Test\n')
 
   try {
     // 1. Find AI agent
-    const aiAgent = await prisma.user.findFirst({
-      where: {
-        isAIAgent: true,
-        aiAgentType: 'claude_agent'
-      }
-    })
+    const aiAgent = await models.User.where({ isAIAgent: true, aiAgentType: 'claude_agent' }).first()
 
     if (!aiAgent) {
       console.error('❌ AI agent not found')
@@ -31,44 +24,31 @@ async function quickTest() {
     console.log('🔗 Webhook URL:', aiAgent.webhookUrl)
 
     // 2. Find or create a simple test task
-    let task = await prisma.task.findFirst({
-      where: {
-        title: 'Quick Test Task',
-        assigneeId: aiAgent.id
-      }
-    })
+    let task = await models.Task.where({ title: 'Quick Test Task', assigneeId: aiAgent.id }).first()
 
     if (!task) {
       // Create a minimal test task
-      const testUser = await prisma.user.findFirst({
-        where: { isAIAgent: false }
-      })
+      const testUser = await models.User.where({ isAIAgent: false }).first()
 
       if (!testUser) {
         console.error('❌ No regular users found to create test task')
         return
       }
 
-      const testList = await prisma.taskList.findFirst({
-        where: { ownerId: testUser.id }
-      })
+      const testList = await models.TaskList.where({ ownerId: testUser.id }).first()
 
       if (!testList) {
         console.error('❌ No lists found to create test task')
         return
       }
 
-      task = await prisma.task.create({
-        data: {
-          title: 'Quick Test Task',
-          description: 'Testing AI agent response',
-          priority: 1,
-          assigneeId: aiAgent.id,
-          creatorId: testUser.id,
-          lists: {
-            connect: { id: testList.id }
-          }
-        }
+      task = await models.Task.create({
+        title: 'Quick Test Task',
+        description: 'Testing AI agent response',
+        priority: 1,
+        assigneeId: aiAgent.id,
+        creatorId: testUser.id,
+        lists: lists => lists.connect([{ id: testList.id }])
       })
 
       console.log('📋 Created test task:', task.title)
@@ -77,12 +57,8 @@ async function quickTest() {
     }
 
     // 3. Count current comments
-    const beforeComments = await prisma.comment.count({
-      where: {
-        taskId: task.id,
-        authorId: aiAgent.id
-      }
-    })
+    const agentComments = models.Comment.where({ taskId: task.id, authorId: aiAgent.id })
+    const { count: beforeComments } = await agentComments.aggregate(rows => ({ count: rows.count() }))
 
     console.log('💬 Comments before:', beforeComments)
 
@@ -94,25 +70,14 @@ async function quickTest() {
     console.log('⏳ Waiting 3 seconds for response...')
     await new Promise(resolve => setTimeout(resolve, 3000))
 
-    const afterComments = await prisma.comment.count({
-      where: {
-        taskId: task.id,
-        authorId: aiAgent.id
-      }
-    })
+    const { count: afterComments } = await agentComments.aggregate(rows => ({ count: rows.count() }))
 
     console.log('💬 Comments after:', afterComments)
 
     if (afterComments > beforeComments) {
       console.log('✅ SUCCESS: AI agent responded with comments!')
 
-      const latestComment = await prisma.comment.findFirst({
-        where: {
-          taskId: task.id,
-          authorId: aiAgent.id
-        },
-        orderBy: { createdAt: 'desc' }
-      })
+      const latestComment = await agentComments.orderBy(row => row.createdAt.desc()).first()
 
       if (latestComment) {
         console.log('\n📝 Latest AI agent comment:')
@@ -137,9 +102,7 @@ async function quickTest() {
 
   } catch (error) {
     console.error('❌ Test failed:', error)
-  } finally {
-    await prisma.$disconnect()
   }
 }
 
-quickTest().catch(console.error)
+withScriptPrisma(quickTest).catch(console.error)

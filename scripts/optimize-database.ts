@@ -5,10 +5,10 @@
  * This script ensures all performance optimizations are applied
  */
 
-import { prisma } from '../lib/prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { DatabaseMaintenance, PerformanceMonitoring } from '../lib/database-utils'
 
-async function main() {
+async function main({ models }: ScriptDatabase) {
   console.log('🚀 Starting database optimization...')
   
   try {
@@ -50,28 +50,16 @@ async function main() {
     console.log('\n⚡ Testing optimized queries performance...')
     
     // Get a sample user for testing
-    const sampleUser = await prisma.user.findFirst({
-      select: { id: true, email: true }
-    })
+    const sampleUser = await models.User.select('id', 'email').first()
 
     if (sampleUser) {
       const startTime = Date.now()
       
       // Test query performance with new indexes
       await Promise.all([
-        prisma.task.findMany({
-          where: { assigneeId: sampleUser.id, completed: false },
-          take: 10
-        }),
-        prisma.invitation.findMany({
-          where: { email: sampleUser.email, status: 'PENDING' },
-          take: 10
-        }),
-        prisma.comment.findMany({
-          where: { authorId: sampleUser.id },
-          orderBy: { createdAt: 'desc' },
-          take: 10
-        })
+        models.Task.where({ assigneeId: sampleUser.id, completed: false }).limit(10).all(),
+        models.Invitation.where({ email: sampleUser.email, status: 'PENDING' }).limit(10).all(),
+        models.Comment.where({ authorId: sampleUser.id }).orderBy(row => row.createdAt.desc()).limit(10).all()
       ])
       
       const queryTime = Date.now() - startTime
@@ -89,14 +77,13 @@ async function main() {
   } catch (error) {
     console.error('❌ Database optimization failed:', error)
     process.exit(1)
-  } finally {
-    await prisma.$disconnect()
   }
 }
 
 // Run the optimization if called directly
 if (require.main === module) {
-  main().catch(console.error)
+  withScriptPrisma(main).catch((error) => {
+    console.error('❌', error)
+    process.exit(1)
+  })
 }
-
-export { main as optimizeDatabase }

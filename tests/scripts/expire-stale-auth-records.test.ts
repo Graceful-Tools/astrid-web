@@ -9,6 +9,8 @@ describe('expire-stale-auth-records safety', () => {
     const source = readFileSync(join(root, 'scripts/expire-stale-auth-records.ts'), 'utf8')
 
     expect(source).toContain("process.argv.includes('--apply')")
-    expect(source).toContain('updateMany')
+    // What it changes, and that a dry run changes nothing, is shown on a real database:
+    // tests/integration/postgres/scripts-on-prisma8-adev-1728.test.ts
+    expect(source).toContain('updateAndCount')
   })
 })

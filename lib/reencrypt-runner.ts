@@ -11,7 +11,7 @@
  * id=…`), never by value, so the result is safe to log and to return to an
  * admin.
  */
-import type { PrismaClient } from '@prisma/client'
+import type { Prisma8Client } from '@/lib/prisma8'
 import {
   ENCRYPTED_COLUMNS,
   addOutcome,
@@ -48,7 +48,7 @@ const silent: ReencryptReporter = { table() {}, problem() {} }
  * counts-only output.
  */
 async function walkMcpSettings(
-  prisma: PrismaClient,
+  db: Prisma8Client,
   options: ReencryptOptions,
   reporter: ReencryptReporter,
 ): Promise<RowOutcome> {
@@ -57,15 +57,13 @@ async function walkMcpSettings(
   const keyHexes = encryptionKeyHexes()
 
   let outcome = emptyOutcome()
-  let cursor: string | undefined
+  const ordered = db.orm.public.User
+    .where(user => user.mcpSettings.isNotNull())
+    .select('id', 'mcpSettings')
+    .orderBy(user => user.id.asc())
+  let page = ordered
   for (;;) {
-    const rows = await prisma.user.findMany({
-      where: { mcpSettings: { not: null } },
-      select: { id: true, mcpSettings: true },
-      orderBy: { id: 'asc' },
-      take: options.batchSize,
-      ...(cursor ? { cursor: { id: cursor }, skip: 1 } : {}),
-    })
+    const rows = await page.limit(options.batchSize).all()
     if (rows.length === 0) break
 
     for (const row of rows) {
@@ -78,10 +76,9 @@ async function walkMcpSettings(
         reporter.problem(`User.mcpSettings id=${row.id} ${problem}`)
       }
       if (plan.next !== undefined && !options.dryRun && !options.verify) {
-        const { count } = await prisma.user.updateMany({
-          where: { id: row.id, mcpSettings: row.mcpSettings },
-          data: { mcpSettings: plan.next },
-        })
+        const count = await db.orm.public.User
+          .where({ id: row.id, mcpSettings: row.mcpSettings })
+          .updateAndCount({ mcpSettings: plan.next })
         if (count === 0) {
           plan.outcome.conflicts += plan.outcome.rewritten
           plan.outcome.rewritten = 0
@@ -89,7 +86,7 @@ async function walkMcpSettings(
       }
       outcome = addOutcome(outcome, plan.outcome)
     }
-    cursor = rows[rows.length - 1].id
+    page = ordered.cursor({ id: rows[rows.length - 1].id })
   }
 
   reporter.table('User.mcpSettings', outcome)
@@ -98,7 +95,7 @@ async function walkMcpSettings(
 
 /** Every column in ENCRYPTED_COLUMNS, paged by cursor. */
 async function walkColumns(
-  prisma: PrismaClient,
+  db: Prisma8Client,
   options: ReencryptOptions,
   reporter: ReencryptReporter,
 ): Promise<RowOutcome> {
@@ -106,21 +103,17 @@ async function walkColumns(
   let total = emptyOutcome()
 
   for (const table of ENCRYPTED_COLUMNS) {
-    const model = (prisma as unknown as Record<string, any>)[table.model]
-    if (!model) throw new Error(`No Prisma model named ${table.model}`)
+    const model = (db.orm.public as unknown as Record<string, any>)[table.table]
+    if (!model) throw new Error(`No Prisma model named ${table.table}`)
 
     let outcome = emptyOutcome()
-    let cursor: string | undefined
+    const ordered = model
+      .select(table.cursor, ...table.columns)
+      .orderBy((row: any) => row[table.cursor].asc())
+    let page = ordered
 
     for (;;) {
-      const rows: Record<string, unknown>[] = await model.findMany({
-        select: Object.fromEntries(
-          [table.cursor, ...table.columns].map(column => [column, true]),
-        ),
-        orderBy: { [table.cursor]: 'asc' },
-        take: options.batchSize,
-        ...(cursor ? { cursor: { [table.cursor]: cursor }, skip: 1 } : {}),
-      })
+      const rows: Record<string, unknown>[] = await page.limit(options.batchSize).all()
       if (rows.length === 0) break
 
       for (const row of rows) {
@@ -150,13 +143,9 @@ async function walkColumns(
           // Compare-and-swap: write only if every column still holds what was
           // read. A token the app refreshed meanwhile is already under the
           // current key; overwriting it would roll it back (AWTD-1380).
-          const { count } = await model.updateMany({
-            where: {
-              [table.cursor]: row[table.cursor] as string,
-              ...Object.fromEntries(Object.keys(updates).map(column => [column, row[column]])),
-            },
-            data: updates,
-          })
+          const count: number = await model
+            .where(Object.fromEntries([table.cursor, ...Object.keys(updates)].map(column => [column, row[column]])))
+            .updateAndCount(updates)
           if (count === 0) {
             rowOutcome.conflicts += rowOutcome.rewritten
             rowOutcome.rewritten = 0
@@ -165,7 +154,7 @@ async function walkColumns(
         outcome = addOutcome(outcome, rowOutcome)
       }
 
-      cursor = rows[rows.length - 1][table.cursor] as string
+      page = ordered.cursor({ [table.cursor]: rows[rows.length - 1][table.cursor] })
     }
 
     reporter.table(table.table, outcome)
@@ -179,13 +168,13 @@ async function walkColumns(
  * blob. tests/integration/postgres/postgres-risk.test.ts proves it on a real database.
  */
 export async function reencrypt(
-  prisma: PrismaClient,
+  db: Prisma8Client,
   options: ReencryptOptions,
   reporter: ReencryptReporter = silent,
 ): Promise<RowOutcome> {
   return addOutcome(
-    await walkColumns(prisma, options, reporter),
-    await walkMcpSettings(prisma, options, reporter),
+    await walkColumns(db, options, reporter),
+    await walkMcpSettings(db, options, reporter),
   )
 }
 
@@ -198,6 +187,6 @@ export async function reencryptAppDatabase(
   options: ReencryptOptions,
   reporter: ReencryptReporter = silent,
 ): Promise<RowOutcome> {
-  const { prisma } = await import('@/lib/prisma')
-  return reencrypt(prisma, options, reporter)
+  const { getPrisma8 } = await import('@/lib/prisma8')
+  return reencrypt(await getPrisma8(), options, reporter)
 }

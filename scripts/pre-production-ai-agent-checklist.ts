@@ -5,10 +5,9 @@
  * Comprehensive checks before deploying AI agent workflow to production
  */
 
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { describeSecret } from '../lib/secret-display'
 
-const prisma = createScriptPrisma()
 const PROD_BASE_URL = 'https://astrid.cc'
 
 interface CheckResult {
@@ -20,6 +19,8 @@ interface CheckResult {
 
 class PreProductionChecker {
   private results: CheckResult[] = []
+
+  constructor(private readonly models: ScriptDatabase['models']) {}
 
   private addCheck(name: string, status: 'PASS' | 'FAIL' | 'WARNING', message: string, fix?: string) {
     this.results.push({ name, status, message, fix })
@@ -33,12 +34,7 @@ class PreProductionChecker {
     console.log('🔍 Checking AI Agent Configuration...\n')
 
     try {
-      const aiAgent = await prisma.user.findFirst({
-        where: {
-          isAIAgent: true,
-          aiAgentType: 'claude_agent'
-        }
-      })
+      const aiAgent = await this.models.User.where({ isAIAgent: true, aiAgentType: 'claude_agent' }).first()
 
       if (!aiAgent) {
         this.addCheck(
@@ -91,12 +87,7 @@ class PreProductionChecker {
       }
 
       // Check for MCP token
-      const mcpToken = await prisma.mCPToken.findFirst({
-        where: {
-          userId: aiAgent.id,
-          isActive: true
-        }
-      })
+      const mcpToken = await this.models.MCPToken.where({ userId: aiAgent.id, isActive: true }).first()
 
       if (!mcpToken) {
         this.addCheck(
@@ -203,19 +194,16 @@ class PreProductionChecker {
     console.log('\n🔍 Checking Database Connectivity...\n')
 
     try {
-      await prisma.$connect()
+      // The first query also opens the connection
+      const users = await this.models.User.aggregate(rows => ({ count: rows.count() }))
       this.addCheck('Database Connection', 'PASS', 'Successfully connected to database')
-
-      // Test a simple query
-      const userCount = await prisma.user.count()
-      this.addCheck('Database Query', 'PASS', `Query successful (${userCount} users)`)
+      this.addCheck('Database Query', 'PASS', `Query successful (${users.count} users)`)
 
       // Check for AI agent in production database
-      const aiAgent = await prisma.user.count({
-        where: { isAIAgent: true, aiAgentType: 'claude_agent' }
-      })
+      const aiAgent = await this.models.User
+        .where({ isAIAgent: true, aiAgentType: 'claude_agent' }).select('id').first()
 
-      if (aiAgent === 0) {
+      if (!aiAgent) {
         this.addCheck(
           'AI Agent in Database',
           'FAIL',
@@ -393,8 +381,6 @@ class PreProductionChecker {
 
     this.printSummary()
 
-    await prisma.$disconnect()
-
     // Exit with error code if critical issues found
     const failed = this.results.filter(r => r.status === 'FAIL').length
     if (failed > 0) {
@@ -403,13 +389,9 @@ class PreProductionChecker {
   }
 }
 
-async function main() {
-  const checker = new PreProductionChecker()
-  await checker.runAllChecks()
-}
-
 if (require.main === module) {
-  main().catch(console.error)
+  withScriptPrisma(({ models }) => new PreProductionChecker(models).runAllChecks()).catch((error) => {
+    console.error('❌', error)
+    process.exit(1)
+  })
 }
-
-export { PreProductionChecker }

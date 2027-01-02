@@ -7,35 +7,15 @@ import {
   buildTaskCreate,
   buildUserCreate,
 } from '@/tests/fixtures/prisma'
+import type { Prisma8Client } from '@/lib/prisma8'
+import { connectBothClients } from './support/db'
 
 let prisma: PrismaClient
+let db: Prisma8Client
 const runPrefix = `risk-integration-${process.pid}-${Date.now()}`
 
-function requireSafeTestDatabaseUrl(): string {
-  const value = process.env.TEST_DATABASE_URL
-  if (!value) {
-    throw new Error('TEST_DATABASE_URL is required for PostgreSQL integration tests')
-  }
-
-  const url = new URL(value)
-  const databaseName = url.pathname.slice(1).toLowerCase()
-  const isLocal = ['localhost', '127.0.0.1', '::1'].includes(url.hostname)
-  if (!isLocal || !databaseName.includes('test')) {
-    throw new Error(
-      'TEST_DATABASE_URL must point to a localhost database whose name contains "test"'
-    )
-  }
-  return value
-}
-
 beforeAll(async () => {
-  const databaseUrl = requireSafeTestDatabaseUrl()
-  process.env.DATABASE_URL = databaseUrl
-  process.env.DATABASE_URL_DIRECT = databaseUrl
-
-  const { createScriptPrisma } = await import('@/scripts/lib/script-prisma')
-  prisma = createScriptPrisma({ url: databaseUrl })
-  await prisma.$connect()
+  ;({ prisma, db } = await connectBothClients())
 })
 
 afterAll(async () => {
@@ -401,21 +381,21 @@ describe('re-encryption pass against a real database (AWTD-1380)', () => {
 
     // verify-before: the new key alone cannot read what the old key wrote.
     ring(NEW)
-    expect((await reencrypt(prisma, options({ verify: true }))).failed).toBeGreaterThanOrEqual(seeded)
+    expect((await reencrypt(db,options({ verify: true }))).failed).toBeGreaterThanOrEqual(seeded)
 
     // Mid-rotation: ENCRYPTION_KEY is still the old key, NEXT the new one.
     ring(OLD, NEW)
-    const dry = await reencrypt(prisma, options({ dryRun: true }))
+    const dry = await reencrypt(db,options({ dryRun: true }))
     expect(dry.failed).toBe(0)
     expect(dry.rewritten).toBeGreaterThanOrEqual(seeded)
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).mcpSettings).toBe(mcpSettings)
 
-    const rewrite = await reencrypt(prisma, options())
+    const rewrite = await reencrypt(db,options())
     expect(rewrite).toMatchObject({ failed: 0, conflicts: 0 })
 
     // verify-after, the finish line: the new key alone reads everything.
     ring(NEW)
-    expect((await reencrypt(prisma, options({ verify: true }))).failed).toBe(0)
+    expect((await reencrypt(db,options({ verify: true }))).failed).toBe(0)
 
     // Read back through the app's own readers, under the new key only.
     const stored = JSON.parse((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).mcpSettings!)
@@ -449,20 +429,29 @@ describe('re-encryption pass against a real database (AWTD-1380)', () => {
     // the current key, between the pass's read and its write.
     const refreshed = JSON.stringify({ apiKeys: { claude: cc.encryptCredential('sk-fresh') } })
     let raced = false
-    const racingUser = {
-      findMany: async (args: Parameters<typeof prisma.user.findMany>[0]) => {
-        const rows = await prisma.user.findMany(args)
-        if (!raced && rows.some(r => r.id === user.id)) {
-          raced = true
-          await prisma.user.update({ where: { id: user.id }, data: { mcpSettings: refreshed } })
-        }
-        return rows
-      },
-      updateMany: (args: Parameters<typeof prisma.user.updateMany>[0]) => prisma.user.updateMany(args),
+    const saveMeanwhile = async (rows: Array<{ id: string }>) => {
+      if (!raced && rows.some(r => r.id === user.id)) {
+        raced = true
+        await prisma.user.update({ where: { id: user.id }, data: { mcpSettings: refreshed } })
+      }
+      return rows
     }
-    const racing = new Proxy(prisma, {
-      get: (target, prop) => (prop === 'user' ? racingUser : Reflect.get(target, prop)),
+    // Every step of a query answers a new collection, so each is wrapped until `.all()` reads the rows.
+    const racingQuery = (query: object): object => new Proxy(query, {
+      get: (target, prop) => {
+        const member = Reflect.get(target, prop)
+        if (typeof member !== 'function') return member
+        return (...args: unknown[]) => {
+          const answer = member.apply(target, args)
+          if (prop === 'all') return answer.then(saveMeanwhile)
+          return 'all' in answer ? racingQuery(answer) : answer
+        }
+      },
     })
+    const models = new Proxy(db.orm.public, {
+      get: (target, prop) => (prop === 'User' ? racingQuery(target.User) : Reflect.get(target, prop)),
+    })
+    const racing = { orm: { public: models } } as unknown as Prisma8Client
 
     const outcome = await reencrypt(racing, options())
     expect(raced).toBe(true)
@@ -483,7 +472,7 @@ describe('re-encryption pass against a real database (AWTD-1380)', () => {
     })
 
     ring(OLD, NEW)
-    const outcome = await reencrypt(prisma, options())
+    const outcome = await reencrypt(db,options())
     expect(outcome.failed).toBeGreaterThanOrEqual(1)
     expect((await prisma.user.findUniqueOrThrow({ where: { id: user.id } })).mcpSettings).toBe(mcpSettings)
 

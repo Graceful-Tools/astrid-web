@@ -47,7 +47,8 @@ Files that mention the client: 114 in `app/`, 175 in `lib/`, 62 in `services/`, 
 | `prisma migrate deploy`, `db execute`, `migrate resolve` | `prisma db migrate`, `db sign` | Used in the production, preview, e2e and image workflows |
 
 Prisma 8 is ESM-only. Its config and control packages fail to load from a `.ts` script under `tsx`
-here; a `.mts` script works.
+here; a `.mts` script works. The query client has no such limit: every script in `scripts/` is `.ts`
+and uses it (ADEV-1728).
 
 ## Decisions
 
@@ -88,6 +89,7 @@ Use these in every query that moves (ADEV-1722). Each file explains itself; this
 | Ids | Nothing: `lib/prisma8.ts` gives new rows the ids Prisma 7 writes |
 | A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction` |
 | A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
+| A repo script or an e2e helper | `withScriptPrisma` in `scripts/lib/script-prisma.ts` (ADEV-1728). The caller names the database, and the connections close when the work ends. Its `raw` runs SQL as text and keeps dates in UTC, which node-postgres alone does not |
 | A task, list or comment with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
 | Faking the client in a unit test | `tests/helpers/fake-prisma8.ts`. `tests/setup.ts` applies it by default, so a test that still fakes only Prisma 7 fails with the query's name instead of reaching a database |
 | Running a moved query on the real test database | `connectBothClients()` in `tests/integration/postgres/support/db.ts` |

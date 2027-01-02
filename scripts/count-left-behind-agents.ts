@@ -22,18 +22,13 @@ async function main(): Promise<void> {
   // Without the rule every owner reads as having no role, and every agent as left behind.
   assertListPermissionsCoreInstalled()
   const { findLeftBehindAgents } = await import('../lib/custom-agents/agent-list-seats')
-  const { prisma } = await import('../lib/prisma')
-  try {
-    const found = await findLeftBehindAgents()
-    const distinct = (values: string[]) => new Set(values).size
-    console.log(`Database: ${target.label}`)
-    console.log(`List seats held by an agent whose owner is off the list: ${found.length}`)
-    console.log(`  agents: ${distinct(found.map(row => row.agentId))}, lists: ${distinct(found.map(row => row.listId))}`)
-    console.log(`  of those seats, owner's account deleted: ${found.filter(row => !row.ownerExists).length}`)
-    console.log(`  open tasks those agents hold there: ${found.reduce((sum, row) => sum + row.openTasks, 0)}`)
-  } finally {
-    await prisma.$disconnect()
-  }
+  const found = await findLeftBehindAgents()
+  const distinct = (values: string[]) => new Set(values).size
+  console.log(`Database: ${target.label}`)
+  console.log(`List seats held by an agent whose owner is off the list: ${found.length}`)
+  console.log(`  agents: ${distinct(found.map(row => row.agentId))}, lists: ${distinct(found.map(row => row.listId))}`)
+  console.log(`  of those seats, owner's account deleted: ${found.filter(row => !row.ownerExists).length}`)
+  console.log(`  open tasks those agents hold there: ${found.reduce((sum, row) => sum + row.openTasks, 0)}`)
 }
 
 main().then(

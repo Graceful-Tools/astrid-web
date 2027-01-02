@@ -1,68 +1,59 @@
 /**
- * AWTD-1393: createScriptPrisma() must build exactly the client each script
- * built for itself, so moving 80 scripts onto it changes no behaviour.
- *
- * AWTD-1408: Prisma 7 connects through a driver adapter, so the URL now goes
- * to PrismaPg rather than `datasources`. Which URL is unchanged: the caller's,
- * or DATABASE_URL when the caller names none.
+ * AWTD-1393, ADEV-1728: repo scripts open the database in one place, and withScriptPrisma() uses the
+ * database its caller chose and always closes it.
  */
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const constructed: Array<{ adapter?: { connectionString?: string }; log?: unknown }> = []
-
-vi.mock('@prisma/client', () => ({
-  PrismaClient: class {
-    constructor(options: (typeof constructed)[number]) {
-      constructed.push(options)
-    }
+const opened = vi.hoisted(() => [] as Array<{ url: string | undefined; end: ReturnType<typeof vi.fn> }>)
+vi.mock('@/lib/prisma-adapter', () => ({
+  createPgPool: (url: string | undefined) => {
+    const pool = { url, end: vi.fn(async () => undefined) }
+    opened.push(pool)
+    return pool
   },
 }))
-vi.mock('@prisma/adapter-pg', () => ({
-  PrismaPg: class {
-    connectionString?: string
-    constructor(config: { connectionString?: string }) {
-      this.connectionString = config.connectionString
-    }
-  },
-}))
+vi.mock('@/lib/prisma8', () => ({ createPrisma8: async () => ({ orm: { public: 'the models' } }) }))
 
-import { createScriptPrisma } from '../../scripts/lib/script-prisma'
+import { withScriptPrisma } from '../../scripts/lib/script-prisma'
 
-const saved = process.env.DATABASE_URL
-
-describe('createScriptPrisma (AWTD-1393, AWTD-1408)', () => {
+describe('withScriptPrisma (AWTD-1393, ADEV-1728)', () => {
   beforeEach(() => {
-    constructed.length = 0
-    process.env.DATABASE_URL = 'postgresql://from-env/db'
+    opened.length = 0
+    vi.stubEnv('DATABASE_URL', 'postgresql://from-env/db')
   })
-  afterEach(() => {
-    process.env.DATABASE_URL = saved
+  afterEach(() => vi.unstubAllEnvs())
+
+  it('connects to an explicit URL, not the environment', async () => {
+    await withScriptPrisma(async () => undefined, { url: 'postgresql://example/db' })
+    expect(opened.map(pool => pool.url)).toEqual(['postgresql://example/db'])
   })
 
-  it('with no options connects to DATABASE_URL', () => {
-    createScriptPrisma()
-    expect(constructed).toHaveLength(1)
-    expect(constructed[0].adapter?.connectionString).toBe('postgresql://from-env/db')
-    expect(constructed[0]).not.toHaveProperty('log')
+  it('reads DATABASE_URL when it is called, so an env file loaded before then counts', async () => {
+    vi.stubEnv('DATABASE_URL', 'postgresql://loaded-later/db')
+    await withScriptPrisma(async () => undefined)
+    await withScriptPrisma(async () => undefined, { url: undefined })
+    expect(opened.map(pool => pool.url)).toEqual(['postgresql://loaded-later/db', 'postgresql://loaded-later/db'])
   })
 
-  it('connects to an explicit URL, not the environment', () => {
-    createScriptPrisma({ url: 'postgresql://example/db' })
-    expect(constructed[0].adapter?.connectionString).toBe('postgresql://example/db')
+  it('refuses without a database, rather than trying one on this machine', async () => {
+    vi.stubEnv('DATABASE_URL', undefined)
+    const work = vi.fn()
+    await expect(withScriptPrisma(work)).rejects.toThrow('DATABASE_URL is not set')
+    expect(work).not.toHaveBeenCalled()
+    expect(opened).toEqual([])
   })
 
-  it('treats an undefined URL as "use the environment", like the scripts it replaced', () => {
-    createScriptPrisma({ url: undefined })
-    expect(constructed[0].adapter?.connectionString).toBe('postgresql://from-env/db')
+  it('answers what the work answers, and closes the connections after it', async () => {
+    const answer = await withScriptPrisma(async ({ models }) => {
+      expect(opened[0].end).not.toHaveBeenCalled()
+      return models
+    })
+    expect(answer).toBe('the models')
+    expect(opened[0].end).toHaveBeenCalledOnce()
   })
 
-  it('passes log levels through', () => {
-    createScriptPrisma({ log: ['error'] })
-    expect(constructed[0].log).toEqual(['error'])
-  })
-
-  it('never passes the removed `datasources` option', () => {
-    createScriptPrisma({ url: 'postgresql://example/db' })
-    expect(constructed[0]).not.toHaveProperty('datasources')
+  it('closes the connections when the work fails, and passes the failure on', async () => {
+    await expect(withScriptPrisma(async () => { throw new Error('no such list') })).rejects.toThrow('no such list')
+    expect(opened[0].end).toHaveBeenCalledOnce()
   })
 })
