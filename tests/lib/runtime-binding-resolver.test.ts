@@ -14,6 +14,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mockPrisma } from '@/tests/setup'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { BRAND } from '@/lib/brand/config'
 import { agentEmail } from '@/lib/brand/agent-emails'
 import {
@@ -110,9 +111,14 @@ function prismaCalls(): Record<string, number> {
       if (calls) out[`${model}.${method}`] = calls
     }
   }
+  // The board's chat channel is asked for on Prisma 8.
+  const channelReads = prisma8.calls('ChatChannel.first').length
+  if (channelReads) out['ChatChannel.first'] = channelReads
   return out
 }
 function clearPrismaCalls() {
+  prisma8.reset()
+  prisma8.answer('ChatChannel.first', null)
   for (const methods of Object.values(mockPrisma)) {
     if (!methods || typeof methods !== 'object') continue
     for (const fn of Object.values(methods as Record<string, unknown>)) {

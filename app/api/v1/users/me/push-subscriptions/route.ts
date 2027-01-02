@@ -22,7 +22,7 @@
 
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { definedOnly } from '@/lib/prisma-values'
 import { z } from 'zod'
 import { createLogger } from '@/lib/logger'
@@ -42,17 +42,12 @@ export const GET = withAuth(
   { scopes: ['user:read'], tag: 'v1.users.me.push-subscriptions' },
   async (_req, auth) => {
     try {
-      const subscriptions = await prisma.pushSubscription.findMany({
-        where: { userId: auth.userId, isActive: true },
-        select: {
-          id: true,
-          endpoint: true,
-          userAgent: true,
-          createdAt: true,
-          updatedAt: true,
-        },
-        orderBy: { createdAt: 'desc' },
-      })
+      const db = await getPrisma8()
+      const subscriptions = await db.orm.public.PushSubscription
+        .where({ userId: auth.userId, isActive: true })
+        .select('id', 'endpoint', 'userAgent', 'createdAt', 'updatedAt')
+        .orderBy(subscription => subscription.createdAt.desc())
+        .all()
 
       return NextResponse.json({
         subscriptions,
@@ -72,8 +67,9 @@ export const POST = withAuth(
       const body = await req.json().catch(() => ({}))
       const data = PushSubscriptionSchema.parse(body)
 
-      const subscription = await prisma.pushSubscription.upsert({
-        where: { userId_endpoint: { userId: auth.userId, endpoint: data.endpoint } },
+      const db = await getPrisma8()
+      const subscription = await db.orm.public.PushSubscription.select('id').upsert({
+        conflictOn: ['userId', 'endpoint'],
         update: {
           p256dh: data.keys.p256dh,
           auth: data.keys.auth,
@@ -121,13 +117,13 @@ export const DELETE = withAuth(
 
       // Scoped to the caller: matching on endpoint alone would let anyone
       // silence another user's device by guessing it.
-      const result = await prisma.pushSubscription.updateMany({
-        where: { userId: auth.userId, endpoint },
-        data: { isActive: false, updatedAt: new Date() },
-      })
+      const db = await getPrisma8()
+      const deactivated = await db.orm.public.PushSubscription
+        .where({ userId: auth.userId, endpoint })
+        .updateAndCount({ isActive: false, updatedAt: new Date() })
 
       return NextResponse.json({
-        deactivated: result.count,
+        deactivated,
         meta: { apiVersion: 'v1' as const, authSource: auth.source },
       })
     } catch (error) {

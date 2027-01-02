@@ -43,24 +43,14 @@ vi.mock('@/lib/api-auth-wrapper', () => ({
       handler(req, { userId: 'user-1', scopes: ['chat:write'], source: 'oauth' }, ctx),
 }))
 
-const chatMessageCreate = vi.hoisted(() => vi.fn())
-const channelFindUnique = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    chatMessage: { create: chatMessageCreate, findUnique: vi.fn(), findFirst: vi.fn() },
-    chatChannel: { findUnique: channelFindUnique },
-    secureFile: { update: vi.fn() },
-    user: { findUnique: vi.fn() },
-  },
-}))
-
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn() }))
 
 import { isV1CommentType, V1_COMMENT_TYPE_VALUES } from '@/lib/api-contracts/v1-request-shapes'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  channelFindUnique.mockResolvedValue({ id: 'channel-1', listId: null })
+  prisma8.reset()
 })
 
 describe('chat message type shares the CommentType enum (task 87e19910)', () => {
@@ -92,13 +82,13 @@ describe('POST /api/v1/chat/channels/:id/messages validates type (task 87e19910)
 
     expect(response.status).toBe(400)
     expect((await response.json()).error).toContain('TEXT')
-    expect(chatMessageCreate).not.toHaveBeenCalled()
+    expect(prisma8.calls('ChatMessage.create')).toEqual([])
   })
 
   it('400s the lower-case spelling of a real type', async () => {
     const { POST } = await import('@/app/api/v1/chat/channels/[channelId]/messages/route')
 
     expect((await POST(post({ content: 'hi', type: 'text' }), ctx)).status).toBe(400)
-    expect(chatMessageCreate).not.toHaveBeenCalled()
+    expect(prisma8.calls('ChatMessage.create')).toEqual([])
   })
 })

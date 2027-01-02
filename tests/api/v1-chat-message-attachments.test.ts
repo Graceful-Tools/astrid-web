@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { row, rowWith, rows } from '../fixtures/prisma-rows'
+import { rows } from '../fixtures/prisma-rows'
 import { NextRequest } from 'next/server'
-import { mockPrisma } from '../setup'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 // Mock modules before importing route handlers
 vi.mock('@/lib/api-auth-middleware', () => {
@@ -90,6 +90,8 @@ const createSecureFile = (overrides: Partial<any> = {}) => ({
 describe('v1 Chat Message Attachments', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
+    prisma8.answer('ChatMessage.deleteFirst', { id: 'msg-1' })
     mockRequireScopes.mockImplementation(() => {})
     mockGetDeprecationWarning.mockReturnValue(null)
     mockAuthenticateAPI.mockResolvedValue(createAuth() as any)
@@ -107,7 +109,7 @@ describe('v1 Chat Message Attachments', () => {
         createMessage({ id: 'msg-2', content: 'No attachment' }),
         createMessage({ secureFiles: [file] }),
       ]
-      mockPrisma.chatMessage.findMany.mockResolvedValue(messages)
+      prisma8.answer('ChatMessage.all', messages)
 
       const req = new NextRequest(`http://localhost/api/v1/chat/channels/${CHANNEL_ID}/messages`)
       const res = await GET(req, { params: Promise.resolve({ channelId: CHANNEL_ID }) })
@@ -132,7 +134,7 @@ describe('v1 Chat Message Attachments', () => {
     })
 
     it('supports pagination with before cursor', async () => {
-      mockPrisma.chatMessage.findMany.mockResolvedValue(rows([]))
+      prisma8.answer('ChatMessage.all', [])
 
       const req = new NextRequest(`http://localhost/api/v1/chat/channels/${CHANNEL_ID}/messages?before=2026-03-29T10:00:00Z&limit=10`)
       const res = await GET(req, { params: Promise.resolve({ channelId: CHANNEL_ID }) })
@@ -140,15 +142,10 @@ describe('v1 Chat Message Attachments', () => {
 
       expect(res.status).toBe(200)
       expect(data.hasMore).toBe(false)
-      expect(mockPrisma.chatMessage.findMany).toHaveBeenCalledWith(
-        expect.objectContaining({
-          where: {
-            channelId: CHANNEL_ID,
-            createdAt: { lt: expect.any(Date) },
-          },
-          take: 11,
-        })
-      )
+      expect(prisma8.calls('ChatMessage.all')).toMatchObject([{
+        where: [{ channelId: CHANNEL_ID }, { createdAt: { lt: createMessage().createdAt } }],
+        limit: 11,
+      }])
     })
   })
 
@@ -160,9 +157,9 @@ describe('v1 Chat Message Attachments', () => {
       const messageWithoutFile = createMessage()
       const messageWithFile = createMessage({ secureFiles: [file] })
 
-      mockPrisma.chatMessage.create.mockResolvedValue(messageWithoutFile)
-      mockPrisma.secureFile.update.mockResolvedValue(row({}))
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(messageWithFile)
+      prisma8.answer('ChatMessage.create',messageWithoutFile)
+      prisma8.answer('SecureFile.updateFirst', { id: 'file-1' })
+      prisma8.answer('ChatMessage.first',messageWithFile)
 
       const req = new NextRequest(`http://localhost/api/v1/chat/channels/${CHANNEL_ID}/messages`, {
         method: 'POST',
@@ -178,24 +175,19 @@ describe('v1 Chat Message Attachments', () => {
       expect(data.message.secureFiles[0].id).toBe('file-1')
 
       // Verify SecureFile was associated
-      expect(mockPrisma.secureFile.update).toHaveBeenCalledWith({
-        where: {
-          id: 'file-1',
-          uploadedBy: USER_ID,
-        },
-        data: {
-          chatMessageId: 'msg-1',
-        },
-      })
+      expect(prisma8.calls('SecureFile.updateFirst')).toMatchObject([{
+        where: [{ id: 'file-1', uploadedBy: USER_ID }],
+        args: [{ chatMessageId: 'msg-1' }],
+      }])
     })
 
     it('creates a message with only fileId (no content)', async () => {
       const file = createSecureFile()
       const messageWithFile = createMessage({ content: '', secureFiles: [file] })
 
-      mockPrisma.chatMessage.create.mockResolvedValue(createMessage({ content: '' }))
-      mockPrisma.secureFile.update.mockResolvedValue(row({}))
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(messageWithFile)
+      prisma8.answer('ChatMessage.create',createMessage({ content: '' }))
+      prisma8.answer('SecureFile.updateFirst', { id: 'file-1' })
+      prisma8.answer('ChatMessage.first',messageWithFile)
 
       const req = new NextRequest(`http://localhost/api/v1/chat/channels/${CHANNEL_ID}/messages`, {
         method: 'POST',
@@ -212,7 +204,7 @@ describe('v1 Chat Message Attachments', () => {
 
     it('creates a message without attachment', async () => {
       const msg = createMessage()
-      mockPrisma.chatMessage.create.mockResolvedValue(msg)
+      prisma8.answer('ChatMessage.create',msg)
 
       const req = new NextRequest(`http://localhost/api/v1/chat/channels/${CHANNEL_ID}/messages`, {
         method: 'POST',
@@ -225,7 +217,7 @@ describe('v1 Chat Message Attachments', () => {
 
       expect(res.status).toBe(201)
       expect(data.message.secureFiles).toHaveLength(0)
-      expect(mockPrisma.secureFile.update).not.toHaveBeenCalled()
+      expect(prisma8.calls('SecureFile.updateFirst')).toEqual([])
     })
 
     it('rejects message with no content and no fileId', async () => {
@@ -246,7 +238,7 @@ describe('v1 Chat Message Attachments', () => {
       const file = createSecureFile()
       const existingMsg = createMessage({ clientRequestId: 'req-123', secureFiles: [file] })
 
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(existingMsg)
+      prisma8.answer('ChatMessage.first',existingMsg)
 
       const req = new NextRequest(`http://localhost/api/v1/chat/channels/${CHANNEL_ID}/messages`, {
         method: 'POST',
@@ -259,12 +251,12 @@ describe('v1 Chat Message Attachments', () => {
 
       expect(res.status).toBe(200)
       expect(data.message.secureFiles).toHaveLength(1)
-      expect(mockPrisma.chatMessage.create).not.toHaveBeenCalled()
+      expect(prisma8.calls('ChatMessage.create')).toEqual([])
     })
 
     it('broadcasts message with attachment to other channel members', async () => {
       const msg = createMessage()
-      mockPrisma.chatMessage.create.mockResolvedValue(msg)
+      prisma8.answer('ChatMessage.create',msg)
 
       const req = new NextRequest(`http://localhost/api/v1/chat/channels/${CHANNEL_ID}/messages`, {
         method: 'POST',
@@ -287,8 +279,8 @@ describe('v1 Chat Message Attachments', () => {
 
     it('still creates message if SecureFile association fails', async () => {
       const msg = createMessage()
-      mockPrisma.chatMessage.create.mockResolvedValue(msg)
-      mockPrisma.secureFile.update.mockRejectedValue(new Error('File not found'))
+      prisma8.answer('ChatMessage.create',msg)
+      prisma8.answer('SecureFile.updateFirst', null)
 
       const req = new NextRequest(`http://localhost/api/v1/chat/channels/${CHANNEL_ID}/messages`, {
         method: 'POST',
@@ -308,7 +300,7 @@ describe('v1 Chat Message Attachments', () => {
     it('returns message with secureFiles', async () => {
       const file = createSecureFile()
       const msg = createMessage({ secureFiles: [file] })
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(msg)
+      prisma8.answer('ChatMessage.first',msg)
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1')
       const res = await GET_MESSAGE(req, { params: Promise.resolve({ id: 'msg-1' }) })
@@ -320,7 +312,7 @@ describe('v1 Chat Message Attachments', () => {
     })
 
     it('returns 404 for non-existent message', async () => {
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(null)
+      prisma8.answer('ChatMessage.first',null)
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/nonexistent')
       const res = await GET_MESSAGE(req, { params: Promise.resolve({ id: 'nonexistent' }) })
@@ -330,7 +322,7 @@ describe('v1 Chat Message Attachments', () => {
 
     it('returns 404 when user cannot access channel', async () => {
       const msg = createMessage()
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(msg)
+      prisma8.answer('ChatMessage.first',msg)
       mockCanAccessChatChannel.mockResolvedValue(false)
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1')
@@ -345,11 +337,11 @@ describe('v1 Chat Message Attachments', () => {
   describe('PUT message', () => {
     it('updates message content and preserves secureFiles', async () => {
       const file = createSecureFile()
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(row({
+      prisma8.answer('ChatMessage.first', {
         authorId: USER_ID,
         channelId: CHANNEL_ID,
-      }))
-      mockPrisma.chatMessage.update.mockResolvedValue(
+      })
+      prisma8.answer('ChatMessage.updateFirst',
         createMessage({ content: 'Updated content', secureFiles: [file] })
       )
 
@@ -368,10 +360,10 @@ describe('v1 Chat Message Attachments', () => {
     })
 
     it('rejects update by non-author', async () => {
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(row({
+      prisma8.answer('ChatMessage.first', {
         authorId: OTHER_USER_ID,
         channelId: CHANNEL_ID,
-      }))
+      })
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1', {
         method: 'PUT',
@@ -382,7 +374,7 @@ describe('v1 Chat Message Attachments', () => {
       const res = await PUT_MESSAGE(req, { params: Promise.resolve({ id: 'msg-1' }) })
 
       expect(res.status).toBe(403)
-      expect(mockPrisma.chatMessage.update).not.toHaveBeenCalled()
+      expect(prisma8.calls('ChatMessage.updateFirst')).toEqual([])
     })
 
     it('rejects update with empty content', async () => {
@@ -398,11 +390,11 @@ describe('v1 Chat Message Attachments', () => {
     })
 
     it('broadcasts update to other channel members', async () => {
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(row({
+      prisma8.answer('ChatMessage.first', {
         authorId: USER_ID,
         channelId: CHANNEL_ID,
-      }))
-      mockPrisma.chatMessage.update.mockResolvedValue(
+      })
+      prisma8.answer('ChatMessage.updateFirst',
         createMessage({ content: 'Updated' })
       )
 
@@ -427,7 +419,7 @@ describe('v1 Chat Message Attachments', () => {
 
   describe('DELETE message', () => {
     it('allows author to delete their message', async () => {
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(row({
+      prisma8.answer('ChatMessage.first', {
         id: 'msg-1',
         authorId: USER_ID,
         channelId: CHANNEL_ID,
@@ -437,7 +429,7 @@ describe('v1 Chat Message Attachments', () => {
             listMembers: [],
           },
         },
-      }))
+      })
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1', {
         method: 'DELETE',
@@ -446,13 +438,13 @@ describe('v1 Chat Message Attachments', () => {
       const res = await DELETE_MESSAGE(req, { params: Promise.resolve({ id: 'msg-1' }) })
 
       expect(res.status).toBe(200)
-      expect(mockPrisma.chatMessage.delete).toHaveBeenCalledWith({ where: { id: 'msg-1' } })
+      expect(prisma8.calls('ChatMessage.deleteFirst')).toMatchObject([{ where: [{ id: 'msg-1' }] }])
     })
 
     it('allows list owner to delete any message', async () => {
       mockAuthenticateAPI.mockResolvedValue(createAuth(OTHER_USER_ID) as any)
 
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(row({
+      prisma8.answer('ChatMessage.first', {
         id: 'msg-1',
         authorId: USER_ID,
         channelId: CHANNEL_ID,
@@ -462,7 +454,7 @@ describe('v1 Chat Message Attachments', () => {
             listMembers: [],
           },
         },
-      }))
+      })
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1', {
         method: 'DELETE',
@@ -477,7 +469,7 @@ describe('v1 Chat Message Attachments', () => {
       const adminId = 'admin-user'
       mockAuthenticateAPI.mockResolvedValue(createAuth(adminId) as any)
 
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(row({
+      prisma8.answer('ChatMessage.first', {
         id: 'msg-1',
         authorId: USER_ID,
         channelId: CHANNEL_ID,
@@ -487,7 +479,7 @@ describe('v1 Chat Message Attachments', () => {
             listMembers: [{ userId: adminId, role: 'admin' }],
           },
         },
-      }))
+      })
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1', {
         method: 'DELETE',
@@ -498,11 +490,22 @@ describe('v1 Chat Message Attachments', () => {
       expect(res.status).toBe(200)
     })
 
+    it('ADEV-1726: answers 404, and tells nobody, when somebody else deleted it first', async () => {
+      prisma8.answer('ChatMessage.first', { authorId: USER_ID, channelId: CHANNEL_ID, channel: { list: null } })
+      prisma8.answer('ChatMessage.deleteFirst', null)
+
+      const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1', { method: 'DELETE' })
+      const res = await DELETE_MESSAGE(req, { params: Promise.resolve({ id: 'msg-1' }) })
+
+      expect(res.status).toBe(404)
+      expect(mockBroadcastToUsers).not.toHaveBeenCalled()
+    })
+
     it('rejects delete by non-author non-admin', async () => {
       const randomUser = 'random-user'
       mockAuthenticateAPI.mockResolvedValue(createAuth(randomUser) as any)
 
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(row({
+      prisma8.answer('ChatMessage.first', {
         id: 'msg-1',
         authorId: USER_ID,
         channelId: CHANNEL_ID,
@@ -512,7 +515,7 @@ describe('v1 Chat Message Attachments', () => {
             listMembers: [{ userId: randomUser, role: 'member' }],
           },
         },
-      }))
+      })
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1', {
         method: 'DELETE',
@@ -521,11 +524,11 @@ describe('v1 Chat Message Attachments', () => {
       const res = await DELETE_MESSAGE(req, { params: Promise.resolve({ id: 'msg-1' }) })
 
       expect(res.status).toBe(403)
-      expect(mockPrisma.chatMessage.delete).not.toHaveBeenCalled()
+      expect(prisma8.calls('ChatMessage.deleteFirst')).toEqual([])
     })
 
     it('broadcasts deletion to other channel members', async () => {
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(row({
+      prisma8.answer('ChatMessage.first', {
         id: 'msg-1',
         authorId: USER_ID,
         channelId: CHANNEL_ID,
@@ -535,7 +538,7 @@ describe('v1 Chat Message Attachments', () => {
             listMembers: [],
           },
         },
-      }))
+      })
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/msg-1', {
         method: 'DELETE',
@@ -555,7 +558,7 @@ describe('v1 Chat Message Attachments', () => {
     })
 
     it('returns 404 for non-existent message', async () => {
-      mockPrisma.chatMessage.findUnique.mockResolvedValue(null)
+      prisma8.answer('ChatMessage.first',null)
 
       const req = new NextRequest('http://localhost/api/v1/chat/messages/nonexistent', {
         method: 'DELETE',

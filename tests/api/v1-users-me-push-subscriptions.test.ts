@@ -17,10 +17,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: { pushSubscription: { upsert: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() } },
-}))
-
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {
     constructor(msg = 'Unauthorized') { super(msg); this.name = 'UnauthorizedError' }
@@ -35,10 +31,9 @@ vi.mock('@/lib/api-auth-middleware', () => {
 })
 
 import { GET, POST, DELETE } from '@/app/api/v1/users/me/push-subscriptions/route'
-import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
 
 const url = 'http://localhost/api/v1/users/me/push-subscriptions'
@@ -56,39 +51,36 @@ const validBody = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
+  prisma8.answer('PushSubscription.upsert', { id: 's1' })
+  prisma8.answer('PushSubscription.updateAndCount', 1)
+  prisma8.answer('PushSubscription.all', [{ id: 's1', endpoint: 'e' }])
   mockAuth.mockResolvedValue({ userId: 'u1', source: 'session', scopes: ['*'], clientId: null } as never)
 })
 
 describe('POST /api/v1/users/me/push-subscriptions (task 641a7615)', () => {
   it('upserts on (user, endpoint) so re-subscribing is not a duplicate', async () => {
-    mockPrisma.pushSubscription.upsert.mockResolvedValue({ id: 's1' } as never)
-
     const response = await POST(req('POST', validBody))
 
     expect(response.status).toBe(200)
-    expect(mockPrisma.pushSubscription.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { userId_endpoint: { userId: 'u1', endpoint: validBody.endpoint } },
-      }),
-    )
+    expect(prisma8.calls('PushSubscription.upsert')).toMatchObject([{
+      args: [{ conflictOn: ['userId', 'endpoint'], create: { userId: 'u1', endpoint: validBody.endpoint } }],
+    }])
   })
 
   it('reactivates a previously deactivated subscription', async () => {
     // DELETE only flips isActive; without this the browser could re-subscribe
     // to the same endpoint and still receive nothing.
-    mockPrisma.pushSubscription.upsert.mockResolvedValue({ id: 's1' } as never)
-
     await POST(req('POST', validBody))
 
-    const call = mockPrisma.pushSubscription.upsert.mock.calls[0][0] as never as { update: { isActive: boolean } }
-    expect(call.update.isActive).toBe(true)
+    expect(prisma8.calls('PushSubscription.upsert')).toMatchObject([{ args: [{ update: { isActive: true } }] }])
   })
 
   it('rejects an endpoint that is not a url', async () => {
     const response = await POST(req('POST', { ...validBody, endpoint: 'not-a-url' }))
 
     expect(response.status).toBe(400)
-    expect(mockPrisma.pushSubscription.upsert).not.toHaveBeenCalled()
+    expect(prisma8.calls('PushSubscription.upsert')).toEqual([])
   })
 
   it('rejects a body missing the encryption keys', async () => {
@@ -97,54 +89,44 @@ describe('POST /api/v1/users/me/push-subscriptions (task 641a7615)', () => {
     const response = await POST(req('POST', { endpoint: validBody.endpoint }))
 
     expect(response.status).toBe(400)
-    expect(mockPrisma.pushSubscription.upsert).not.toHaveBeenCalled()
+    expect(prisma8.calls('PushSubscription.upsert')).toEqual([])
   })
 })
 
 describe('DELETE /api/v1/users/me/push-subscriptions (task 641a7615)', () => {
   it('deactivates rather than deleting', async () => {
-    mockPrisma.pushSubscription.updateMany.mockResolvedValue({ count: 1 } as never)
-
     const response = await DELETE(req('DELETE', undefined, '?endpoint=https%3A%2F%2Fpush.example.com%2Fabc'))
 
     expect(response.status).toBe(200)
-    const call = mockPrisma.pushSubscription.updateMany.mock.calls[0][0] as never as { data: { isActive: boolean } }
-    expect(call.data.isActive).toBe(false)
+    expect(await response.json()).toMatchObject({ deactivated: 1 })
+    expect(prisma8.calls('PushSubscription.updateAndCount')).toMatchObject([{ args: [{ isActive: false }] }])
   })
 
   it('scopes the deactivation to the caller', async () => {
-    // updateMany with an endpoint alone would let anyone kill another user's
-    // subscription by guessing its endpoint.
-    mockPrisma.pushSubscription.updateMany.mockResolvedValue({ count: 1 } as never)
-
+    // An endpoint alone would let anyone kill another user's subscription by
+    // guessing it.
     await DELETE(req('DELETE', undefined, '?endpoint=https%3A%2F%2Fpush.example.com%2Fabc'))
 
-    const call = mockPrisma.pushSubscription.updateMany.mock.calls[0][0] as never as { where: { userId: string } }
-    expect(call.where.userId).toBe('u1')
+    expect(prisma8.calls('PushSubscription.updateAndCount')[0].where)
+      .toEqual([{ userId: 'u1', endpoint: 'https://push.example.com/abc' }])
   })
 
   it('requires the endpoint', async () => {
     const response = await DELETE(req('DELETE'))
 
     expect(response.status).toBe(400)
-    expect(mockPrisma.pushSubscription.updateMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('PushSubscription.updateAndCount')).toEqual([])
   })
 })
 
 describe('GET /api/v1/users/me/push-subscriptions (task 641a7615)', () => {
   it('lists only active subscriptions, without the secrets', async () => {
-    mockPrisma.pushSubscription.findMany.mockResolvedValue([{ id: 's1', endpoint: 'e' }] as never)
-
     const body = await (await GET(req('GET'))).json()
 
-    const call = mockPrisma.pushSubscription.findMany.mock.calls[0][0] as never as {
-      where: { userId: string; isActive: boolean }
-      select: Record<string, boolean>
-    }
-    expect(call.where).toMatchObject({ userId: 'u1', isActive: true })
+    const [call] = prisma8.calls('PushSubscription.all')
+    expect(call.where).toEqual([{ userId: 'u1', isActive: true }])
     // p256dh/auth are the encryption secrets; they are write-only by design.
-    expect(call.select.p256dh).toBeUndefined()
-    expect(call.select.auth).toBeUndefined()
+    expect(call.select).toEqual(['id', 'endpoint', 'userAgent', 'createdAt', 'updatedAt'])
     expect(body.meta).toMatchObject({ apiVersion: 'v1' })
   })
 })

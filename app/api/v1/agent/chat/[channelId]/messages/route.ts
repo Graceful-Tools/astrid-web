@@ -12,8 +12,9 @@ import {
   isV1CommentType,
   V1_COMMENT_TYPE_VALUES,
 } from '@/lib/api-contracts/v1-request-shapes'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { definedOnly } from '@/lib/prisma-values'
+import { TASK_USER_COLUMNS } from '@/lib/user-select'
 import { canAccessChatChannel, getChatChannelRecipients, isMessageInChannel } from '@/lib/chat-access'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAgentAuth } from '@/lib/api-agent-auth-wrapper'
@@ -21,15 +22,6 @@ import { createLogger } from '@/lib/logger'
 import { hideProjectAddresses } from '@/lib/project-addresses'
 
 const log = createLogger('v1.agent.chat.messages')
-
-const MESSAGE_AUTHOR_SELECT = {
-  id: true,
-  name: true,
-  email: true,
-  image: true,
-  isAIAgent: true,
-  aiAgentType: true,
-}
 
 type RouteContext = { params: Promise<{ channelId: string }> }
 
@@ -61,11 +53,11 @@ export const POST = withAgentAuth<RouteContext>(
       )
     }
 
+    const db = await getPrisma8()
+    const messages = db.orm.public.ChatMessage.include('author', user => user.select(...TASK_USER_COLUMNS))
+
     if (clientRequestId) {
-      const existing = await prisma.chatMessage.findUnique({
-        where: { clientRequestId },
-        include: { author: { select: MESSAGE_AUTHOR_SELECT } },
-      })
+      const existing = await messages.where({ clientRequestId }).first()
       if (existing) {
         return NextResponse.json({
           message: await hideProjectAddresses(auth.userId, {
@@ -81,15 +73,12 @@ export const POST = withAgentAuth<RouteContext>(
       return NextResponse.json({ error: 'replyToId must be a message in this channel' }, { status: 400 })
     }
 
-    const message = await prisma.chatMessage.create({
-      data: {
-        channelId,
-        authorId: auth.userId,
-        content: content.trim(),
-        type: type || 'MARKDOWN',
-        ...definedOnly({ clientRequestId, replyToId }),
-      },
-      include: { author: { select: MESSAGE_AUTHOR_SELECT } },
+    const message = await messages.create({
+      channelId,
+      authorId: auth.userId,
+      content: content.trim(),
+      type: type || 'MARKDOWN',
+      ...definedOnly({ clientRequestId, replyToId }),
     })
 
     const serializedMessage = {

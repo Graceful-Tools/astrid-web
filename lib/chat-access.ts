@@ -2,23 +2,17 @@
  * Chat channel access control utilities
  */
 
-import type { Prisma } from '@prisma/client'
+import type { CollectionRowOf } from '@prisma/orm-postgres/orm-client'
 import { parseVirtualChatKey } from '@/lib/chat-channel-eligibility'
-import { prisma } from '@/lib/prisma'
-import { LIST_PEOPLE_SELECT, listPeopleIds } from '@/lib/list-people'
-import { TASK_ACCESS_PROJECT } from '@/services/task-access'
+import { getPrisma8, type Prisma8Client } from '@/lib/prisma8'
+import { listForAccess, listPeople } from '@/lib/prisma8-shapes'
+import { listPeopleIds } from '@/lib/list-people'
 import { hasExplicitListRole } from "@/lib/list-permissions"
 import { getUserInstallationIds } from '@/lib/public-list-org-access'
 import { canSeePublicList } from '@/lib/public-list-org-scope'
 
-const CHANNEL_ACCESS_INCLUDE = {
-  list: {
-    include: {
-      listMembers: true,
-      project: TASK_ACCESS_PROJECT,
-    },
-  },
-} as const
+const channelForAccess = (db: Prisma8Client) => db.orm.public.ChatChannel.include('list', listForAccess(db.orm.public))
+type ChannelForAccess = CollectionRowOf<ReturnType<typeof channelForAccess>>
 
 /**
  * The access rule, for a channel already in hand.
@@ -28,7 +22,7 @@ const CHANNEL_ACCESS_INCLUDE = {
  * `installationIds` is asked only for a public list, the one case that needs it.
  */
 async function channelAllows(
-  channel: Prisma.ChatChannelGetPayload<{ include: typeof CHANNEL_ACCESS_INCLUDE }> | null | undefined,
+  channel: ChannelForAccess | null | undefined,
   userId: string,
   installationIds: () => Promise<number[]>,
 ): Promise<boolean> {
@@ -64,10 +58,7 @@ export async function canAccessChatChannel(
   channelId: string,
   userId: string
 ): Promise<boolean> {
-  const channel = await prisma.chatChannel.findUnique({
-    where: { id: channelId },
-    include: CHANNEL_ACCESS_INCLUDE,
-  })
+  const channel = await channelForAccess(await getPrisma8()).where({ id: channelId }).first()
   return channelAllows(channel, userId, () => getUserInstallationIds(userId))
 }
 
@@ -79,10 +70,8 @@ export async function canAccessChatChannels(
   asked: ReadonlyArray<{ channelId: string; userId: string }>,
 ): Promise<boolean[]> {
   if (asked.length === 0) return []
-  const channels = await prisma.chatChannel.findMany({
-    where: { id: { in: [...new Set(asked.map(({ channelId }) => channelId))] } },
-    include: CHANNEL_ACCESS_INCLUDE,
-  })
+  const channelIds = [...new Set(asked.map(({ channelId }) => channelId))]
+  const channels = await channelForAccess(await getPrisma8()).where(channel => channel.id.in(channelIds)).all()
   const byId = new Map(channels.map(channel => [channel.id, channel]))
 
   const installations = new Map<string, Promise<number[]>>()
@@ -99,7 +88,8 @@ export async function canAccessChatChannels(
 /** Is this a message in this channel? A reply may not point anywhere else. */
 export async function isMessageInChannel(messageId: unknown, channelId: string): Promise<boolean> {
   if (typeof messageId !== 'string') return false
-  const message = await prisma.chatMessage.findUnique({ where: { id: messageId }, select: { channelId: true } })
+  const db = await getPrisma8()
+  const message = await db.orm.public.ChatMessage.where({ id: messageId }).select('channelId').first()
   return message?.channelId === channelId
 }
 
@@ -107,12 +97,11 @@ export async function isMessageInChannel(messageId: unknown, channelId: string):
  * Get user IDs who should receive broadcasts for a channel
  */
 export async function getChatChannelRecipients(channelId: string): Promise<string[]> {
-  const channel = await prisma.chatChannel.findUnique({
-    where: { id: channelId },
-    include: {
-      list: { select: LIST_PEOPLE_SELECT },
-    },
-  })
+  const db = await getPrisma8()
+  const channel = await db.orm.public.ChatChannel
+    .where({ id: channelId })
+    .include('list', listPeople(db.orm.public))
+    .first()
 
   if (!channel) return []
 

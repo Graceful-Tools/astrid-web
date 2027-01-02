@@ -14,7 +14,8 @@
 import { BRAND } from '@/lib/brand/config'
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { TASK_USER_COLUMNS } from '@/lib/user-select'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { ASTRID_EMAIL } from '@/lib/astrid-agent'
 import { AIAssistantSettingsSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
@@ -40,10 +41,8 @@ export const POST = withAuth<RouteContext>(
     }
 
     // Verify user has on-device model selected
-    const user = await prisma.user.findUnique({
-      where: { id: auth.userId },
-      select: { aiAssistantSettings: true },
-    })
+    const db = await getPrisma8()
+    const user = await db.orm.public.User.where({ id: auth.userId }).select('aiAssistantSettings').first()
     const settings = parseUserAIConfig(
       user?.aiAssistantSettings,
       AIAssistantSettingsSchema,
@@ -66,26 +65,15 @@ export const POST = withAuth<RouteContext>(
     }
 
     // Get Astrid agent user
-    const astridUser = await prisma.user.findFirst({
-      where: { email: ASTRID_EMAIL },
-      select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true },
-    })
+    const astridUser = await db.orm.public.User.where({ email: ASTRID_EMAIL }).select('id').first()
     if (!astridUser) {
       return NextResponse.json({ error: `${BRAND.appName} agent not found` }, { status: 500 })
     }
 
     // Create message as Astrid
-    const message = await prisma.chatMessage.create({
-      data: {
-        channelId,
-        authorId: astridUser.id,
-        content,
-        type: 'MARKDOWN',
-      },
-      include: {
-        author: { select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true } },
-      },
-    })
+    const message = await db.orm.public.ChatMessage
+      .include('author', author => author.select(...TASK_USER_COLUMNS))
+      .create({ channelId, authorId: astridUser.id, content, type: 'MARKDOWN' })
 
     // Broadcast to channel recipients
     const otherRecipients = recipients.filter(id => id !== astridUser.id)

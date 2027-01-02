@@ -23,14 +23,6 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 // is still in its temporal dead zone here. vi.hoisted with a dynamic import is
 // evaluated in the hoisted block itself, which is why it works (AWTD-867).
 const { BRAND } = await vi.hoisted(async () => await import('@/lib/brand/config'))
-const findMany = vi.hoisted(() => vi.fn())
-const findUnique = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: { findMany },
-    chatChannel: { findUnique },
-  },
-}))
 
 const broadcastToUsers = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers }))
@@ -50,6 +42,7 @@ vi.mock('@/lib/notification-actor', () => ({ actorNameOn: async (actor: { name?:
 vi.mock('@/services/notification-inbox.service', () => ({ chatPlace: () => 'Trip' }))
 
 import { dispatchChatMentions } from '@/lib/chat-mention-dispatch'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const SENDER = 'user-sender'
 const base = {
@@ -62,12 +55,13 @@ const mention = (id: string, name = 'Someone') => `@[${name}](${id})`
 
 beforeEach(() => {
   vi.clearAllMocks()
-  findUnique.mockResolvedValue({ listId: 'list-1' })
+  prisma8.reset()
+  prisma8.answer('ChatChannel.first', { listId: 'list-1' })
 })
 
 describe('dispatchChatMentions (task 26311472)', () => {
   it('pushes to a mentioned human', async () => {
-    findMany.mockResolvedValue([{ id: 'user-human', isAIAgent: false, email: 'a@b.c' }])
+    prisma8.answer('User.all',[{ id: 'user-human', isAIAgent: false, email: 'a@b.c' }])
 
     await dispatchChatMentions({ ...base, content: `hey ${mention('user-human')}` })
 
@@ -79,7 +73,7 @@ describe('dispatchChatMentions (task 26311472)', () => {
   })
 
   it('emits chat_mention to an external agent', async () => {
-    findMany.mockResolvedValue([{ id: 'agent-x', isAIAgent: true, email: 'x@agents.example' }])
+    prisma8.answer('User.all',[{ id: 'agent-x', isAIAgent: true, email: 'x@agents.example' }])
 
     const result = await dispatchChatMentions({ ...base, content: mention('agent-x', 'Agent X') })
 
@@ -90,7 +84,7 @@ describe('dispatchChatMentions (task 26311472)', () => {
   })
 
   it('does NOT dispatch Astrid — iOS answers her on device, and two answers is worse than none', async () => {
-    findMany.mockResolvedValue([{ id: 'agent-astrid', isAIAgent: true, email: `astrid@${BRAND.agentEmailDomain}` }])
+    prisma8.answer('User.all',[{ id: 'agent-astrid', isAIAgent: true, email: `astrid@${BRAND.agentEmailDomain}` }])
 
     const result = await dispatchChatMentions({ ...base, content: mention('agent-astrid', 'Astrid') })
 
@@ -102,16 +96,16 @@ describe('dispatchChatMentions (task 26311472)', () => {
   })
 
   it('never notifies the sender for mentioning themselves', async () => {
-    findMany.mockResolvedValue([])
+    prisma8.answer('User.all',[])
 
     await dispatchChatMentions({ ...base, content: mention(SENDER, 'Me') })
 
-    expect(findMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('User.all')).toEqual([])
     expect(sendChatMentionNotification).not.toHaveBeenCalled()
   })
 
   it('sends one push when the same person is mentioned twice', async () => {
-    findMany.mockResolvedValue([{ id: 'user-human', isAIAgent: false, email: 'a@b.c' }])
+    prisma8.answer('User.all',[{ id: 'user-human', isAIAgent: false, email: 'a@b.c' }])
 
     await dispatchChatMentions({
       ...base,
@@ -124,7 +118,7 @@ describe('dispatchChatMentions (task 26311472)', () => {
   it('does no work and no queries when there are no mentions', async () => {
     await dispatchChatMentions({ ...base, content: 'just a normal message' })
 
-    expect(findMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('User.all')).toEqual([])
     expect(broadcastToUsers).not.toHaveBeenCalled()
   })
 
@@ -135,7 +129,7 @@ describe('dispatchChatMentions (task 26311472)', () => {
   })
 
   it('does not let a failed push throw — the message is already saved', async () => {
-    findMany.mockResolvedValue([{ id: 'user-human', isAIAgent: false, email: 'a@b.c' }])
+    prisma8.answer('User.all',[{ id: 'user-human', isAIAgent: false, email: 'a@b.c' }])
     sendChatMentionNotification.mockRejectedValue(new Error('APNs down'))
 
     await expect(

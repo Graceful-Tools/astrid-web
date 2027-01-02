@@ -24,7 +24,7 @@
 import { describe, it, expect, beforeEach } from 'vitest'
 import { mockPrisma } from '@/tests/setup'
 import { buildAgentQueue } from '@/lib/agent-queue'
-import { REPLY_RULE_SINCE } from '@/lib/agent-queue-chat'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const AGENT = { id: 'agent-claude', name: 'Claude Agent', isAIAgent: true }
 
@@ -59,15 +59,13 @@ function attentionQuery() {
 beforeEach(() => {
   mockPrisma.user.findUnique.mockReset()
   mockPrisma.task.findMany.mockReset()
-  mockPrisma.chatChannel.findUnique.mockReset()
-  mockPrisma.chatMessage.findFirst.mockReset()
-  mockPrisma.chatMessage.findMany.mockReset()
+  prisma8.reset()
 
   mockPrisma.user.findUnique.mockResolvedValue(AGENT)
   mockPrisma.task.findMany.mockResolvedValue([])
-  mockPrisma.chatChannel.findUnique.mockResolvedValue(null)
-  mockPrisma.chatMessage.findFirst.mockResolvedValue(null)
-  mockPrisma.chatMessage.findMany.mockResolvedValue([])
+  prisma8.answer('ChatChannel.first', null)
+  prisma8.answer('ChatMessage.first', null)
+  prisma8.answer('ChatMessage.all', [])
 })
 
 describe('buildAgentQueue attention — task comments (AWTD-963)', () => {
@@ -182,12 +180,12 @@ describe('buildAgentQueue attention — list chat (AWTD-963)', () => {
     expect(result.attention.messages).toEqual([])
     // An unread channel and a quiet one are different facts.
     expect(result.attention.skipped.join(' ')).toMatch(/chat:read/)
-    expect(mockPrisma.chatChannel.findUnique).not.toHaveBeenCalled()
+    expect(prisma8.calls('ChatChannel.first')).toEqual([])
   })
 
   it('reads the board channel when the caller does hold chat:read', async () => {
-    mockPrisma.chatChannel.findUnique.mockResolvedValue({ id: 'chan-1' })
-    mockPrisma.chatMessage.findMany.mockResolvedValue([message()])
+    prisma8.answer('ChatChannel.first', { id: 'chan-1' })
+    prisma8.answer('ChatMessage.all', [message()])
 
     const result = await buildAgentQueue({
       agent: 'claude',
@@ -196,9 +194,7 @@ describe('buildAgentQueue attention — list chat (AWTD-963)', () => {
       includeChat: true,
     })
 
-    expect(mockPrisma.chatChannel.findUnique).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { listId: 'list-9' } }),
-    )
+    expect(prisma8.calls('ChatChannel.first')[0].where).toEqual([{ listId: 'list-9' }])
     expect(result.attention.messages).toHaveLength(1)
     expect(result.attention.messages[0].content).toBe('did the deploy go out?')
     expect(result.attention.skipped).toEqual([])
@@ -207,11 +203,9 @@ describe('buildAgentQueue attention — list chat (AWTD-963)', () => {
   it('asks the database for the agent LAST message, not the newest one on the page', async () => {
     // A page of recent messages need not contain the agent's own last one.
     // Deducing the watermark from the page would treat a whole quiet channel as
-    // unanswered every run.
-    mockPrisma.chatChannel.findUnique.mockResolvedValue({ id: 'chan-1' })
-    mockPrisma.chatMessage.findFirst.mockResolvedValue({
-      createdAt: new Date('2026-09-19T11:00:00Z'),
-    })
+    // unanswered every run. What it then leaves waiting is asked of real rows, in
+    // tests/integration/postgres/agent-queue-chat-adev-1283.test.ts.
+    prisma8.answer('ChatChannel.first', { id: 'chan-1' })
 
     await buildAgentQueue({
       agent: 'claude',
@@ -220,31 +214,20 @@ describe('buildAgentQueue attention — list chat (AWTD-963)', () => {
       includeChat: true,
     })
 
-    expect(mockPrisma.chatMessage.findFirst).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { channelId: 'chan-1', authorId: 'agent-claude' },
-        orderBy: { createdAt: 'desc' },
-      }),
-    )
-    const where = mockPrisma.chatMessage.findMany.mock.calls[0][0].where
-    // Only for messages older than the reply rule (ADEV-1283).
-    expect(where.AND).toContainEqual({ OR: [
-      { createdAt: { gte: REPLY_RULE_SINCE } },
-      { createdAt: { gt: new Date('2026-09-19T11:00:00Z') } },
-    ] })
-    expect(where.authorId).toEqual({ not: 'agent-claude' })
+    expect(prisma8.calls('ChatMessage.first')).toMatchObject([{
+      where: [{ channelId: 'chan-1', authorId: 'agent-claude' }],
+      orderBy: [{ createdAt: { desc: true } }],
+    }])
   })
 
   it('reads nothing when no board was named — there is no channel to read', async () => {
     await buildAgentQueue({ agent: 'claude', userId: 'user-1', includeChat: true })
 
-    expect(mockPrisma.chatChannel.findUnique).not.toHaveBeenCalled()
-    expect(mockPrisma.chatMessage.findMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('ChatChannel.first')).toEqual([])
+    expect(prisma8.calls('ChatMessage.all')).toEqual([])
   })
 
   it('treats a list with no channel yet as quiet, not as an error', async () => {
-    mockPrisma.chatChannel.findUnique.mockResolvedValue(null)
-
     const result = await buildAgentQueue({
       agent: 'claude',
       userId: 'user-1',
@@ -350,8 +333,8 @@ describe('buildAgentQueue attention — cost (AWTD-963)', () => {
     // scheduled loop is affordable; the inbox must not turn it into a fan-out.
     await buildAgentQueue({ agent: 'claude', userId: 'user-1', listId: 'list-9' })
 
-    expect(mockPrisma.chatMessage.findMany).not.toHaveBeenCalled()
-    expect(mockPrisma.chatMessage.findFirst).not.toHaveBeenCalled()
+    expect(prisma8.calls('ChatMessage.all')).toEqual([])
+    expect(prisma8.calls('ChatMessage.first')).toEqual([])
   })
 })
 

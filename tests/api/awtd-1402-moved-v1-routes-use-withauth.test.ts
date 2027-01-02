@@ -15,6 +15,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { mockPrisma } from '../setup'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 const authenticateAPI = vi.hoisted(() => vi.fn())
 const getUnifiedSession = vi.hoisted(() => vi.fn())
@@ -60,7 +61,7 @@ const ROUTES = [
     name: 'POST /api/v1/chat/channels',
     scope: 'chat:write',
     call: () => createChannel(json('/api/v1/chat/channels', { listId: 'list-1' })),
-    handlerRead: () => mockPrisma.taskList.findUnique,
+    handlerReads: () => prisma8.calls('TaskList.first').length,
   },
   {
     name: 'POST /api/v1/chat/channels/:id/agent-response',
@@ -69,7 +70,7 @@ const ROUTES = [
       agentResponse(json('/api/v1/chat/channels/c1/agent-response', { content: 'hi' }), {
         params: Promise.resolve({ channelId: 'c1' }),
       }),
-    handlerRead: () => mockPrisma.user.findUnique,
+    handlerReads: () => prisma8.calls('User.first').length,
   },
   {
     name: 'POST /api/v1/secure-upload/get-upload-url',
@@ -83,13 +84,13 @@ const ROUTES = [
           context: { taskId: 'task-1' },
         }),
       ),
-    handlerRead: () => mockPrisma.task.findFirst,
+    handlerReads: () => mockPrisma.task.findFirst.mock.calls.length,
   },
   {
     name: 'POST /api/v1/secure-upload/request-upload',
     scope: 'attachments:write',
     call: () => requestUpload(multipart('/api/v1/secure-upload/request-upload')),
-    handlerRead: () => mockPrisma.task.findFirst,
+    handlerReads: () => mockPrisma.task.findFirst.mock.calls.length,
   },
 ]
 
@@ -102,8 +103,10 @@ beforeEach(() => {
   // only the wrapper's authenticateAPI can admit a caller.
   getUnifiedSession.mockResolvedValue(null)
   mockPrisma.session.findUnique.mockResolvedValue(null)
-  mockPrisma.taskList.findUnique.mockResolvedValue(null)
-  mockPrisma.user.findUnique.mockResolvedValue(null)
+  prisma8.reset()
+  prisma8.answer('TaskList.first', null)
+  prisma8.answer('User.first', null)
+  prisma8.answer('ChatChannel.first', null)
   mockPrisma.task.findFirst.mockResolvedValue(null)
 })
 
@@ -111,13 +114,13 @@ describe.each(ROUTES)('AWTD-1402: $name authenticates through withAuth', route =
   it('AWTD-1402: answers 401 to an unauthenticated caller', async () => {
     authenticateAPI.mockRejectedValue(new UnauthorizedError('no credentials'))
     expect((await route.call()).status).toBe(401)
-    expect(route.handlerRead()).not.toHaveBeenCalled()
+    expect(route.handlerReads()).toBe(0)
   })
 
   it(`AWTD-1402: refuses an OAuth token without the required scope with 403`, async () => {
     oauth(['tasks:read'])
     expect((await route.call()).status).toBe(403)
-    expect(route.handlerRead()).not.toHaveBeenCalled()
+    expect(route.handlerReads()).toBe(0)
   })
 
   it(`AWTD-1402: admits an OAuth token carrying the required scope`, async () => {
@@ -125,7 +128,7 @@ describe.each(ROUTES)('AWTD-1402: $name authenticates through withAuth', route =
     // Not "status is not 403": past the wrapper, the handler's own checks
     // (list access, on-device model) still refuse these empty fixtures.
     expect((await route.call()).status).not.toBe(401)
-    expect(route.handlerRead()).toHaveBeenCalled()
+    expect(route.handlerReads()).toBeGreaterThan(0)
   })
 
   it('AWTD-1402: admits a session caller (scopes *) as before', async () => {
@@ -133,6 +136,6 @@ describe.each(ROUTES)('AWTD-1402: $name authenticates through withAuth', route =
     getUnifiedSession.mockResolvedValue({ user: { id: 'user-1' } })
     const res = await route.call()
     expect(res.status).not.toBe(401)
-    expect(route.handlerRead()).toHaveBeenCalled()
+    expect(route.handlerReads()).toBeGreaterThan(0)
   })
 })

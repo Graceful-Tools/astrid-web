@@ -3,7 +3,7 @@
  * Split out of lib/agent-queue.ts, which is on the oversized-files ratchet.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import type { AgentAttentionMessage } from '@/lib/agent-queue'
 import { AGENT_MAILBOXES } from '@/lib/brand/agent-emails'
 import { OWN_COMPUTER_MAILBOXES } from '@/lib/chat-computer-request'
@@ -60,48 +60,38 @@ export async function unansweredChatMessages({
   // have missed.
   if (!listId) return []
 
-  const channel = await prisma.chatChannel.findUnique({
-    where: { listId },
-    select: { id: true },
-  })
+  const db = await getPrisma8()
+  const channel = await db.orm.public.ChatChannel.where({ listId }).select('id').first()
 
   // A list whose chat nobody has opened has no channel row yet. Quiet, not broken.
   if (!channel) return []
 
-  const lastOwn = await prisma.chatMessage.findFirst({
-    where: { channelId: channel.id, authorId: agentId },
-    orderBy: { createdAt: 'desc' },
-    select: { createdAt: true },
-  })
+  const lastOwn = await db.orm.public.ChatMessage
+    .where({ channelId: channel.id, authorId: agentId })
+    .orderBy(message => message.createdAt.desc())
+    .select('createdAt')
+    .first()
 
-  const messages = await prisma.chatMessage.findMany({
-    where: {
-      channelId: channel.id,
-      authorId: { not: agentId },
-      replies: { none: { authorId: agentId } },
-      AND: [
-        // The sender's own computer answers these (ADEV-1285); a second answer from here would repeat it.
-        // The approved service (ADEV-1377) answers for the assistant alone.
-        ...(mailbox === AGENT_MAILBOXES.astrid ? [{ computerRequest: null }] : []),
-        ...(mailbox !== AGENT_MAILBOXES.astrid && OWN_COMPUTER_MAILBOXES.includes(mailbox)
-          ? [{ OR: [{ computerRequest: null }, { computerRequest: { forService: true } }] }]
-          : []),
-        { OR: [{ author: { isAIAgent: false } }, { content: { contains: `](${agentId})` } }] },
-        ...(lastOwn
-          ? [{ OR: [{ createdAt: { gte: REPLY_RULE_SINCE } }, { createdAt: { gt: lastOwn.createdAt } }] }]
-          : []),
-      ],
-    },
-    orderBy: { createdAt: 'desc' },
-    take: ATTENTION_LIMIT,
-    select: {
-      id: true,
-      content: true,
-      createdAt: true,
-      authorId: true,
-      author: { select: { id: true, name: true, isAIAgent: true } },
-    },
-  })
+  const { or } = await import('@prisma/orm-postgres/orm-client')
+  const messages = await db.orm.public.ChatMessage
+    .where({ channelId: channel.id })
+    .where(message => message.authorId.neq(agentId))
+    .where(message => message.replies.none({ authorId: agentId }))
+    // The sender's own computer answers these (ADEV-1285); a second answer from here would repeat it.
+    // The approved service (ADEV-1377) answers for the assistant alone.
+    .with(rows => mailbox === AGENT_MAILBOXES.astrid && rows.where(message => message.computerRequest.none()))
+    .with(rows => mailbox !== AGENT_MAILBOXES.astrid && OWN_COMPUTER_MAILBOXES.includes(mailbox)
+      && rows.where(message => message.computerRequest.none({ forService: false })))
+    .where(message => or(message.author.some({ isAIAgent: false }), message.content.like(`%](${agentId})%`)))
+    .with(rows => lastOwn !== null && rows.where(message => or(
+      message.createdAt.gte(REPLY_RULE_SINCE),
+      message.createdAt.gt(lastOwn.createdAt),
+    )))
+    .orderBy(message => message.createdAt.desc())
+    .limit(ATTENTION_LIMIT)
+    .select('id', 'content', 'createdAt', 'authorId')
+    .include('author', user => user.select('name'))
+    .all()
 
   // Oldest first: a conversation reads in the order it was said.
   return messages.reverse().map(message => ({
