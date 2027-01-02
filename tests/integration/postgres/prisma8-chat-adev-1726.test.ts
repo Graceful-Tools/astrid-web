@@ -51,6 +51,9 @@ const channelFor = async (data: Parameters<typeof buildListCreate>[1]) => {
 }
 const say = (channelId: string, author: Person, content: string, over: object = {}) =>
   prisma.chatMessage.create({ data: { channelId, authorId: author.id, content, ...over } })
+/** Minute 1, 2, 3… of the last hour, so a test can say what was sent before what. */
+const hourAgo = Date.now() - 3_600_000
+const at = (minute: number) => ({ createdAt: new Date(hourAgo + minute * 60_000) })
 const fileOf = (uploader: Person, name: string) => prisma.secureFile.create({
   data: { blobUrl: `https://example.test/${prefix}/${name}`, originalName: name, mimeType: 'image/png', fileSize: 1, uploadedBy: uploader.id },
 })
@@ -190,14 +193,13 @@ describe('messages', () => {
   it('page backwards through one channel, oldest first on the page', async () => {
     const { fetchChatMessagePage } = await import('@/lib/chat-message-page')
     const { channelId } = await channelFor({})
-    const at = (minute: number) => new Date(Date.UTC(2026, 0, 1, 0, minute))
-    for (const minute of [1, 2, 3, 4, 5]) await say(channelId, owner, `m${minute}`, { createdAt: at(minute) })
-    await say(home.channelId, owner, 'elsewhere', { createdAt: at(3) })
+    for (const minute of [1, 2, 3, 4, 5]) await say(channelId, owner, `m${minute}`, at(minute))
+    await say(home.channelId, owner, 'elsewhere', at(3))
 
-    const words = ({ messages }: { messages: Array<{ content: string }> }) => messages.map(message => message.content)
+    const words = ({ messages }: { messages: Array<Record<string, unknown>> }) => messages.map(message => message.content)
     const newest = await fetchChatMessagePage({ channelId, limit: 2 })
     expect(words(newest)).toEqual(['m4', 'm5'])
-    expect(newest).toMatchObject({ hasMore: true, nextCursor: at(4).toISOString() })
+    expect(newest).toMatchObject({ hasMore: true, nextCursor: at(4).createdAt.toISOString() })
     const next = await fetchChatMessagePage({ channelId, limit: 2, before: newest.nextCursor })
     expect(words(next)).toEqual(['m2', 'm3'])
     const last = await fetchChatMessagePage({ channelId, limit: 2, before: next.nextCursor })
@@ -331,7 +333,6 @@ describe('whose message it is (ADEV-1561)', () => {
 
   it('answers her question only right after it, or as a reply to it', async () => {
     const { channelId } = await channelFor({})
-    const at = (minute: number) => ({ createdAt: new Date(Date.UTC(2026, 0, 1, 0, minute)) })
     const question = await say(channelId, her, 'Want me to add Plank?', at(1))
     const yes = await say(channelId, owner, 'Yes', at(2))
     await say(home.channelId, owner, 'noise in another channel', at(1))

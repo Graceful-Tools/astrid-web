@@ -143,7 +143,7 @@ describe('v1 Chat Message Attachments', () => {
       expect(res.status).toBe(200)
       expect(data.hasMore).toBe(false)
       expect(prisma8.calls('ChatMessage.all')).toMatchObject([{
-        where: [{ channelId: CHANNEL_ID }, { createdAt: { lt: new Date('2026-03-29T10:00:00Z') } }],
+        where: [{ channelId: CHANNEL_ID }, { createdAt: { lt: createMessage().createdAt } }],
         limit: 11,
       }])
     })
