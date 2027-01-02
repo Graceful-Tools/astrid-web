@@ -16,6 +16,9 @@
       "maxDuration": 300,
       "supportsCancellation": true
     },
+    "app/api/v1/import/tasks/route.ts": {
+      "maxDuration": 300
+    },
     "app/api/**/*.ts": {
       "maxDuration": 30
     },

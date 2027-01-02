@@ -267,6 +267,7 @@ export function TaskManagerHeader({
     'connections': t("settingsPages.agentsConnections.title"),
     'api-access': t("settingsPages.agentsConnections.title"),
     'contacts': t("settingsPages.contacts.title"),
+    'import': t("settingsPages.importTasks.title"),
     'projects': t("projectMode.projectsHeading"),
     'debug': t("settingsPages.debug.title"),
     'tasks': 'Task Settings',

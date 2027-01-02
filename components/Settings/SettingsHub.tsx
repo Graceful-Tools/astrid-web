@@ -14,6 +14,7 @@ import {
   ChevronRight,
   Users,
   FolderKanban,
+  FileUp,
   HelpCircle,
   RefreshCw
 } from "lucide-react"
@@ -82,7 +83,8 @@ export default function SettingsHub({ onNavigate }: SettingsHubProps) {
         { icon: Bell, title: t("settingsPages.remindersNotifications.title"), page: "reminders", color: "text-category-orange" },
         ...(projectMode
           ? [{ icon: FolderKanban, title: t("projectMode.projectsHeading"), page: "projects", color: "text-brand" }]
-          : [])
+          : []),
+        { icon: FileUp, title: t("settingsPages.importTasks.title"), page: "import", color: "text-category-blue" }
       ]
     },
     {
