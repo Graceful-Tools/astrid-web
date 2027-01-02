@@ -435,11 +435,6 @@ describe('every task-write surface goes through the service (epic 9dedd8aa)', ()
     'app/api/v1/tasks/[id]/route.ts',
     'app/api/v1/agent/tasks/[id]/route.ts',
     'app/api/mcp/operations/handlers/task-operations.ts',
-    // mcp/handlers/tasks.ts mixes ESM imports with require() for its schema and
-    // token modules, so vitest cannot load it and it cannot be driven above.
-    // Covered structurally instead — the same way the DELETE and CREATE slices
-    // cover this one file, and for the same reason.
-    'mcp/handlers/tasks.ts',
   ])('%s does not hand-roll the update', async (file) => {
     const { readFileSync } = await import('node:fs')
     const { join } = await import('node:path')

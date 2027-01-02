@@ -25,7 +25,7 @@ import {
 } from "@modelcontextprotocol/sdk/types.js"
 import { z } from "zod"
 import { BRAND, mcpDefaultBaseUrl, mcpServerName } from "../lib/brand/config"
-// Shared with mcp/schemas.ts and the v1 HTTP API — see lib/task-priority.ts
+// Shared with mcp/task-schemas.ts and the v1 HTTP API — see lib/task-priority.ts
 // for why this stopped being a literal in four places (task 17fea642).
 import { MIN_TASK_PRIORITY, MAX_TASK_PRIORITY } from "../lib/task-priority"
 import { createLogger } from "../lib/logger"
@@ -336,7 +336,7 @@ export default class AstridMCPServerOAuth {
      * This used to name each field it forwarded, so a field the schema
      * accepted but this list forgot was dropped in silence — which is exactly
      * what happened to `assigneeId`, and to `repeatFrom`, which the tool
-     * schema advertises (task ba84653c). One gate, in mcp/schemas.ts, is the
+     * schema advertises (task ba84653c). One gate, in mcp/task-schemas.ts, is the
      * fix; a second hand-maintained list is the bug.
      *
      * listId/listIds are resolved above because they pick the target list

@@ -43,8 +43,6 @@
     "archived/**/*",
     "scripts/archive/**/*",
     "packages/**/*",
-    "deploy/messages-agent/**/*",
-    "mcp/mcp-server-v2.ts",
-    "mcp/mcp-server-v2.js"
+    "deploy/messages-agent/**/*"
   ]
 }

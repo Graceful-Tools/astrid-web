@@ -51,8 +51,7 @@ Focused regressions: `npm run test:run -- tests/mcp/mcp-server-oauth-task-writes
 
 ### **🔧 Getting Started**
 1. **Web Testing**: Visit `http://localhost:3001/settings/mcp-testing` for interactive testing
-2. **Command Line**: Use `npm run mcp-test list-operations` to see all options
-3. **Documentation**: All 10 operations are fully documented below with examples
+2. **Documentation**: All 10 operations are fully documented below with examples
 
 ## 🧪 Updated Test Suite
 
@@ -79,28 +78,6 @@ Focused regressions: `npm run test:run -- tests/mcp/mcp-server-oauth-task-writes
 ✓ createMCPTask validates user permissions
 ✓ updateMCPTask enforces edit permissions
 ✓ addMCPComment validates task existence
-```
-
-#### `tests/mcp/mcp-server-v2.test.ts` - NEW
-- **Tests the V2 MCP server implementation**
-- **Validates database-backed token storage**
-- **Tests enhanced error handling and responses**
-- **Covers all tool operations with V2 features**
-
-**Key Test Cases:**
-```typescript
-// V2 Server features
-✓ Server initializes with V2 configuration
-✓ Database-backed token validation
-✓ List-level MCP settings enforcement
-✓ User-level MCP settings enforcement
-✓ Access level restrictions (READ/WRITE/BOTH)
-
-// Enhanced operations
-✓ get_shared_lists returns V2 metadata
-✓ create_task with enhanced validation
-✓ update_task with permission checks
-✓ Error handling for all access control layers
 ```
 
 #### `tests/mcp/mcp-tokens-v2.test.ts` - NEW
@@ -159,62 +136,12 @@ Located at: `/app/settings/mcp-testing/page.tsx`
 - Copy-paste functionality for examples
 - Performance monitoring (response times)
 
-### **2. Command Line Testing Tool**
+### **2. Direct MCP Server Testing**
 
-#### **MCP Test Client**
-Located at: `tools/mcp-test-client.ts`
+Build the stdio server and point a client at the launcher:
+[MCP OAuth Setup](../setup/MCP_OAUTH_SETUP.md).
 
-**Usage:**
-```bash
-# List all available operations
-node tools/mcp-test-client.ts list-operations
-
-# Test specific operation
-node tools/mcp-test-client.ts test-operation get_shared_lists --token=your_token
-
-# Test all operations
-node tools/mcp-test-client.ts test-all --token=your_token --list=list_id
-
-# Generate test data
-node tools/mcp-test-client.ts generate-test-data
-```
-
-**Benefits:**
-- Automated testing workflows
-- Batch operation testing
-- CI/CD integration ready
-- Colored console output
-- Performance metrics
-
-### **3. Direct MCP Server Testing**
-
-#### **Using the MCP Server Directly**
-
-**Setup MCP Server V2:**
-```bash
-# Build the TypeScript server
-npm run build
-
-# Run the MCP server
-node dist/mcp-server-v2.js
-```
-
-**Configure Claude Desktop:**
-```json
-{
-  "mcpServers": {
-    "astrid-v2": {
-      "command": "node",
-      "args": ["/path/to/your/project/mcp-server-v2.js"],
-      "env": {
-        "DATABASE_URL": "postgresql://user:password@localhost:5432/astrid_dev"
-      }
-    }
-  }
-}
-```
-
-### **4. API Testing with Postman/Insomnia**
+### **3. API Testing with Postman/Insomnia**
 
 Use the token management API directly:
 
@@ -575,7 +502,6 @@ npm test tests/mcp/
 
 # Run specific test files
 npm test tests/mcp/useMCPController.test.ts
-npm test tests/mcp/mcp-server-v2.test.ts
 npm test tests/mcp/mcp-tokens-v2.test.ts
 ```
 
@@ -590,9 +516,6 @@ DATABASE_URL="postgresql://user:password@localhost:5432/astrid_test" npm test te
 # Start the web testing interface
 npm run dev
 # Navigate to http://localhost:3000/settings/mcp-testing
-
-# Or use the command line tool
-node tools/mcp-test-client.ts list-operations
 ```
 
 ## 🎯 Recommended Testing Workflow
@@ -605,7 +528,6 @@ node tools/mcp-test-client.ts list-operations
 ### **For CI/CD:**
 1. **Run all unit tests** - Fast feedback
 2. **Run integration tests** - Database validation
-3. **Use CLI tool** - Automated operation testing
 
 ### **For Manual QA:**
 1. **Use the web UI** - Complete CRUD testing

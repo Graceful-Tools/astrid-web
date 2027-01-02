@@ -278,7 +278,7 @@ export const OAUTH_MCP_TOOLS = [
           },
           required: ["title"],
           // Anything not listed here is an error rather than a silent strip
-          // (task ba84653c). See mcp/schemas.ts for why.
+          // (task ba84653c). See mcp/task-schemas.ts for why.
           additionalProperties: false,
         },
       },
@@ -385,7 +385,7 @@ export const OAUTH_MCP_TOOLS = [
           },
           required: ["taskId"],
           // Anything not listed here is an error rather than a silent strip
-          // (task ba84653c). See mcp/schemas.ts for why.
+          // (task ba84653c). See mcp/task-schemas.ts for why.
           additionalProperties: false,
         },
       },

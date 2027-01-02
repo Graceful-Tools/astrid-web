@@ -118,7 +118,6 @@ type CoreHost = { [CORE_KEY]?: ListPermissionsCore | null }
  * - the browser: lib/core-rules/browser-list-permissions.ts once the browser door has loaded.
  *   Until then the app shell waits (components/core-rules-gate.tsx), so no affordance is drawn
  *   from a refusal that is only "not loaded yet";
- * - the token-based stdio MCP server (mcp/mcp-server-v2.ts), which refuses to start without it;
  * - tests, through tests/helpers/list-permissions-core.ts.
  *
  * The edge middleware asks no permission question (tests/middleware/middleware-edge-safety.test.ts

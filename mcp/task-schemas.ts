@@ -62,10 +62,6 @@ const RepeatingFields = {
  * is the one gate deciding what the tools honour, and
  * tests/mcp/tool-schemas-match-what-the-server-honours.test.ts goes red if it
  * and OAUTH_MCP_TOOLS ever disagree in either direction.
- *
- * These duplicate mcp/schemas.ts, which serves the shared-list MCP surface.
- * The same test pins the two to each other so they cannot drift further, but
- * the duplication itself is still worth deleting.
  */
 export const CreateTaskSchema = z.object({
   title: z.string().min(1),

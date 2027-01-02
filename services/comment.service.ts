@@ -7,7 +7,7 @@
  *
  *   legacy app/api/tasks/[id]/comments        idempotency ✅  side effects ✅
  *   v1     app/api/v1/tasks/[id]/comments     idempotency ✅  side effects ✅
- *   MCP    mcp/handlers/comments.ts (stdio)   idempotency ❌  side effects ✅
+ *   MCP    mcp/handlers/comments.ts (stdio)   idempotency ❌  side effects ✅  (deleted, ADEV-1737)
  *   agent  app/api/v1/agent/tasks/[id]/...    idempotency ❌  side effects ❌
  *   MCP    operations/comment-operations.ts   idempotency ❌  side effects ❌
  *
