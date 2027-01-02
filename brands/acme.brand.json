@@ -150,6 +150,10 @@
       "assigned": {
         "name": "Delegated",
         "description": "items you have assigned to others"
+      },
+      "assigned-to-me": {
+        "name": "Assigned to You",
+        "description": "items that colleagues and agents have assigned to you"
       }
     }
   }

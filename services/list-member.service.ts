@@ -37,6 +37,7 @@ import { assertNotOwnSeatViaProject } from '@/lib/list-own-seat'
 import { getUserRoleInList } from '@/lib/list-permissions'
 import { MemberViaProjectError, projectRoleOnList } from '@/lib/list-via-project'
 import { invalidateMemberCache, invalidateMemberCaches } from '@/lib/list-member-operations'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 import { DETACH_TRANSACTION, detachDepartedAgents } from '@/services/departed-member-agents.service'
 import { announceDetachedAgents } from '@/services/departed-member-agents-announce'
 
@@ -157,6 +158,7 @@ export async function addListMember(args: {
   })
 
   await announceListMemberAdded({ list, member, role, actor })
+  if (member.isAIAgent) await giveAssignedToMeFilter(actor.id)
 }
 
 /**

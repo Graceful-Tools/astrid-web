@@ -2,6 +2,7 @@
  * Per-user list favorites — read/write helpers for UserListFavorite table.
  */
 
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 
 /**
@@ -11,24 +12,25 @@ import { prisma } from '@/lib/prisma'
 export async function toggleFavorite(
   userId: string,
   listId: string,
-  isFavorite: boolean
+  isFavorite: boolean,
+  db: Prisma.TransactionClient = prisma
 ): Promise<void> {
   if (isFavorite) {
     // Find current max order for this user
-    const max = await prisma.userListFavorite.findFirst({
+    const max = await db.userListFavorite.findFirst({
       where: { userId },
       orderBy: { favoriteOrder: 'desc' },
       select: { favoriteOrder: true },
     })
     const nextOrder = (max?.favoriteOrder ?? 0) + 1
 
-    await prisma.userListFavorite.upsert({
+    await db.userListFavorite.upsert({
       where: { userId_listId: { userId, listId } },
       create: { userId, listId, favoriteOrder: nextOrder },
       update: { favoriteOrder: nextOrder },
     })
   } else {
-    await prisma.userListFavorite.deleteMany({
+    await db.userListFavorite.deleteMany({
       where: { userId, listId },
     })
   }
