@@ -508,7 +508,7 @@ describe('off, everything is as it was (ADEV-1377)', () => {
       expect(await prisma.chatComputerRequest.count({ where: { messageId: ana.messageId } })).toBe(0)
       expect(await record(ana.messageId, ana.userId)).toEqual({ chosen: false })
       expect(await computer.getComputerStatus(ana.userId, null)).toEqual({
-        enabled: false, computer: { online: false, lastSeenAt: null, name: null }, requests: [],
+        enabled: false, computer: { online: false, lastSeenAt: null, name: null, harness: null }, requests: [],
       })
     } finally {
       process.env.ASTRID_RUNTIME_BINDING_SINGLE_BUSINESS = 'true'

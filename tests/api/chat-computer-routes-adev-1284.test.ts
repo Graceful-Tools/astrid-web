@@ -70,6 +70,14 @@ describe('/api/v1/chat/computer (ADEV-1284)', () => {
     }
   })
 
+  it('passes on the agent a computer checks in with, and ignores one it does not know (ADEV-1761)', async () => {
+    lib.checkIn.mockResolvedValue({ enabled: true, pending: [], checkInSeconds: 45 })
+    await postCheckIn(request('/api/v1/chat/computer', { computerId: 'mac-1', harness: 'codex' }))
+    expect(lib.checkIn).toHaveBeenLastCalledWith({ userId: 'user-1', computerId: 'mac-1', harness: 'codex' })
+    expect((await postCheckIn(request('/api/v1/chat/computer', { computerId: 'mac-1', harness: 'someone' }))).status).toBe(200)
+    expect(lib.checkIn.mock.lastCall![0].harness).toBeUndefined()
+  })
+
   it('needs chat:write to check in', async () => {
     caller.source = 'oauth'
     caller.scopes = ['chat:read']

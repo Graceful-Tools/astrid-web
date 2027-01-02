@@ -377,6 +377,30 @@ describe('what the person sees (ADEV-1284)', () => {
     expect(await state(userId, channelId)).toBe('offline')
   })
 
+  it('names the agent the computer last seen answers with (ADEV-1761)', async () => {
+    const { userId, messageId } = await waitingMessage()
+    const harness = async () => (await computer.getComputerStatus(userId, null)).computer.harness
+    expect(await harness()).toBeNull()
+
+    // A helper published before this says it only when it claims, and its later calls leave it alone.
+    await computer.checkIn({ userId, computerId: 'mac' })
+    expect(await harness()).toBeNull()
+    const claim = await computer.claimRequest({ userId, computerId: 'mac', messageId, harness: 'codex' })
+    if (!claim.ok) throw new Error('not claimed')
+    await computer.renewClaim({ userId, computerId: 'mac', messageId, claimToken: claim.claimToken })
+    await computer.checkIn({ userId, computerId: 'mac' })
+    expect(await harness()).toBe('codex')
+
+    // The command was run again with another agent, before any message.
+    await computer.checkIn({ userId, computerId: 'mac', harness: 'copilot' })
+    expect(await harness()).toBe('copilot')
+
+    // Another computer, seen since.
+    await prisma.chatComputer.updateMany({ where: { userId }, data: { lastSeenAt: new Date(Date.now() - 60_000) } })
+    await computer.checkIn({ userId, computerId: 'pc', harness: 'claude' })
+    expect(await harness()).toBe('claude')
+  })
+
   it('is working for a minute after each renewal, and no longer', async () => {
     const { userId, channelId, messageId } = await waitingMessage()
     const claim = await computer.claimRequest({ userId, computerId: 'mac', messageId })

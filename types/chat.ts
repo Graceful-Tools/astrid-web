@@ -49,7 +49,13 @@ export interface ChatComputerStatus {
   enabled: boolean
   /** Set when the deployment's own service answers everyone's Messages (ADEV-1377). */
   answeredBy?: 'service'
-  computer: { online: boolean; lastSeenAt: string | null; name: string | null }
+  computer: {
+    online: boolean
+    lastSeenAt: string | null
+    name: string | null
+    /** The agent it answers with, as it last said (ADEV-1761). Null until it has said one. */
+    harness: string | null
+  }
   requests: Array<{
     messageId: string
     channelId: string

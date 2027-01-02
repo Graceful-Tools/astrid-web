@@ -1600,6 +1600,8 @@ model ChatComputer {
   /// The id the computer chose for itself. Opaque.
   computerId String
   name       String?
+  /// The agent it answers with, as it last said: claude, copilot or codex (ADEV-1761).
+  harness    String?
   lastSeenAt DateTime
   createdAt  DateTime @default(now())
   user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
