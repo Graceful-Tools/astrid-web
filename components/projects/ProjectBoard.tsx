@@ -328,6 +328,8 @@ export function ProjectBoard({
   // Above the tasks, as on a list: under the add box in list view, under the header on the board (ADEV-1707).
   const filteredLine = (
     <FilteredLine
+      viewKey={`project:${projectId}`}
+      loaded={loaded}
       list={filteredView}
       view={mode}
       lists={lists}

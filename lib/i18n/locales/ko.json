@@ -925,6 +925,9 @@
     "releaseToRefresh": "놓아서 새로고침",
     "clearAll": "모두 지우기"
   },
+  "filtered": {
+    "hide_sentence": "필터 줄 숨기기"
+  },
   "search": {
     "placeholder": "작업 및 사용자 검색",
     "noResults": "결과를 찾을 수 없습니다",

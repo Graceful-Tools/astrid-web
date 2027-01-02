@@ -93,7 +93,7 @@ describe('Scroll-to-close task detail behavior', () => {
       setSortBy: vi.fn(),
       hasActiveFilters: false,
       clearAllFilters: vi.fn(),
-      myTasks: { values: myTasksView({}), onChange: vi.fn() }
+      myTasks: { values: myTasksView({}), onChange: vi.fn(), loading: false }
     },
     selectedTaskId: 'task-1',
     showSettingsPopover: null,

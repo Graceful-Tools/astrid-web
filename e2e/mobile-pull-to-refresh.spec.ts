@@ -66,6 +66,21 @@ test.describe('Mobile pull-to-refresh', () => {
     await expect(page.getByText('Refreshing...')).toHaveCount(0, { timeout: 10_000 })
   })
 
+  test('a refresh shows a hidden "Filtered" line again for a moment (ADEV-1750)', async ({ page, request }) => {
+    const listId = await seededList(request, 3)
+    const saved = await request.put(`/api/v1/lists/${listId}`, { data: { filterPriority: '0' } })
+    expect(saved.ok(), await saved.text()).toBeTruthy()
+    await gotoWithRetry(page, `/lists/${listId}`)
+    const line = page.getByTestId('filtered-line')
+    await page.getByTestId('filtered-line-hide').click()
+    await expect(line).toHaveCount(0)
+
+    const box = (await list(page).boundingBox())!
+    await touchDrag(page, box.x + box.width / 2, box.y + 20, box.y + 180)
+    await expect(line).toBeVisible()
+    await expect(line).toHaveCount(0, { timeout: 12_000 })
+  })
+
   test('a short pull does not refresh', async ({ page, request }) => {
     const listId = await seededList(request, 3)
     await gotoWithRetry(page, `/lists/${listId}`)

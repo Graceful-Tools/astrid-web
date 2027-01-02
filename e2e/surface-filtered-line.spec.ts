@@ -11,6 +11,7 @@ import { isProject, open, seed, wholeBoard, type Seed } from './utils/surface-fi
 const line = (page: Page) => page.getByTestId('filtered-line')
 const words = (page: Page) => page.getByTestId('filtered-line-words')
 const clear = (page: Page) => page.getByTestId('filtered-line-clear')
+const hide = (page: Page) => page.getByTestId('filtered-line-hide')
 const shot = (page: Page, testInfo: TestInfo, name: string) =>
   page.screenshot({ path: testInfo.outputPath(`${name}.png`), animations: 'disabled' })
 
@@ -35,20 +36,25 @@ async function expectSlimLine(page: Page) {
   await expect(clear(page)).toBeInViewport({ ratio: 1 })
   const size = await line(page).evaluate(bar => {
     const button = bar.querySelector<HTMLElement>('[data-testid="filtered-line-clear"]')!
-    const box = button.getBoundingClientRect()
-    const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-    const hit = (dx: number, dy: number) => document.elementFromPoint(centre.x + dx, centre.y + dy) === button
+    const touch = (target: HTMLElement) => {
+      const box = target.getBoundingClientRect()
+      const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
+      const hit = (dx: number, dy: number) => document.elementFromPoint(centre.x + dx, centre.y + dy) === target
+      return [hit(0, -21), hit(0, 21), hit(-21, 0), hit(21, 0)]
+    }
     return {
       height: bar.getBoundingClientRect().height,
       overflow: bar.scrollWidth - bar.clientWidth,
-      clearInside: box.right <= bar.getBoundingClientRect().right,
-      touch: [hit(0, -21), hit(0, 21), hit(-21, 0), hit(21, 0)],
+      clearInside: button.getBoundingClientRect().right <= bar.getBoundingClientRect().right,
+      touch: touch(button),
+      hideTouch: touch(bar.querySelector<HTMLElement>('[data-testid="filtered-line-hide"]')!),
     }
   })
   expect(size.height).toBeLessThan(40)
   expect(size.clearInside).toBe(true)
-  // The touch area may reach past the bar; nothing that is drawn may.
+  // The touch area may reach past the bar; nothing that is drawn may. Neither button takes the other's.
   expect(size.touch).toEqual([true, true, true, true])
+  expect(size.hideTouch).toEqual([true, true, true, true])
 }
 
 for (const surface of ['list', 'list-board', 'project-list', 'project-board'] as const) {
@@ -95,6 +101,38 @@ for (const surface of ['list', 'list-board', 'project-list', 'project-board'] as
       expect(at(urgent.title)).toBeLessThan(at(s.taskTitle))
     }
     await shot(page, testInfo, `${surface}-cleared`)
+  })
+}
+
+for (const surface of ['list', 'list-board', 'project-list', 'project-board'] as const) {
+  test(`on a ${surface} Hide removes the line and keeps the filter; a reload shows it briefly, and a changed filter brings it back (ADEV-1750)`, async ({ page, request }, testInfo) => {
+    const s = await seed(request, surface)
+    const urgent = await seedTask(request, [s.listId], `Urgent ${Date.now()}`, { priority: 3 })
+    await saveView(request, s, { filterPriority: '3' })
+    await open(page, s)
+    const board = surface.endsWith('board')
+    const task = (title: string) => (board ? wholeBoard(page, s).getByText(title) : row(page, title))
+    const stillFiltered = async () => {
+      await expect(task(urgent.title)).toHaveCount(1)
+      await expect(task(s.taskTitle)).toHaveCount(0)
+    }
+    await expectSlimLine(page)
+    await shot(page, testInfo, `${surface}-with-hide`)
+
+    await hide(page).click()
+    await expect(line(page)).toHaveCount(0)
+    await stillFiltered()
+    expect((await savedView(request, s)).filterPriority).toBe('3')
+    await shot(page, testInfo, `${surface}-hidden`)
+
+    await page.reload()
+    // A wide window comes back to a list's list view, where the line is the same one.
+    await expect(words(page)).toHaveText('Filtered: Highest priority')
+    await expect(line(page)).toHaveCount(0, { timeout: 12_000 })
+
+    await saveView(request, s, { filterPriority: '2' })
+    await page.reload()
+    await expect(words(page)).toHaveText('Filtered: High priority')
   })
 }
 
@@ -164,6 +202,18 @@ test.describe('My Tasks', () => {
     await expect(words(page)).toHaveText(/^Filtered: /)
     await expectSlimLine(page)
     await shot(page, testInfo, 'my-tasks-filtered')
+
+    // Hide, then the moment a reload gives it (ADEV-1750).
+    await hide(page).click()
+    await expect(line(page)).toHaveCount(0)
+    await expect(row(page, once.title)).toHaveCount(0)
+    await page.reload()
+    await expect(line(page)).toBeVisible()
+
+    await expect(line(page)).toHaveCount(0, { timeout: 12_000 })
+    await page.evaluate(() => window.localStorage.removeItem('astrid-filtered-line-hidden'))
+    await page.reload()
+    await expect(row(page, daily.title)).toBeVisible()
 
     await words(page).click()
     await expect(page.getByTestId('settings-modal-card').getByTestId('repeating-filter-row')).toBeVisible()

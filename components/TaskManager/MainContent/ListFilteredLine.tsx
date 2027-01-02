@@ -91,6 +91,8 @@ export function ListFilteredLine({
 
   return (
     <FilteredLine
+      viewKey={selectedListId}
+      loaded={!isMyTasks || !myTasks.loading}
       list={saved}
       live={live}
       view={boardMode ? "board" : "list"}
