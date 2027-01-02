@@ -19,17 +19,15 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    reminderQueue: { findUnique: vi.fn(), update: vi.fn() },
-  },
-}))
-
 import { snoozeReminder } from '@/lib/reminder-snooze'
-import { prisma } from '@/lib/prisma'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
+interface Written {
+  status: string
+  retryCount: number
+  data: Record<string, unknown>
+}
+const written = () => prisma8.calls('ReminderQueue.updateFirst').map(({ args }) => args[0] as Written)
 
 const BASE = {
   id: 'rem-1',
@@ -40,14 +38,11 @@ const BASE = {
 }
 
 beforeEach(() => {
-  vi.clearAllMocks()
   vi.useFakeTimers()
   vi.setSystemTime(new Date('2026-08-13T09:00:00.000Z'))
-  mockPrisma.reminderQueue.findUnique.mockResolvedValue({ ...BASE } as never)
-  mockPrisma.reminderQueue.update.mockImplementation((async (args: { data: { scheduledFor: Date } }) => ({
-    ...BASE,
-    scheduledFor: args.data.scheduledFor,
-  })) as never)
+  prisma8.reset()
+  prisma8.answer('ReminderQueue.first', BASE)
+  prisma8.answer('ReminderQueue.updateFirst', ({ args }: FakeCall) => ({ ...BASE, ...(args[0] as object) }))
 })
 
 describe('snoozeReminder (task e0613ae5)', () => {
@@ -61,30 +56,36 @@ describe('snoozeReminder (task e0613ae5)', () => {
   })
 
   it('refuses a reminder that does not exist', async () => {
-    mockPrisma.reminderQueue.findUnique.mockResolvedValue(null as never)
+    prisma8.answer('ReminderQueue.first', null)
 
     const result = await snoozeReminder({ reminderId: 'nope', userId: 'owner-1', minutes: 15 })
 
     expect(result).toMatchObject({ ok: false, status: 404 })
-    expect(mockPrisma.reminderQueue.update).not.toHaveBeenCalled()
+    expect(written()).toEqual([])
+  })
+
+  it('ADEV-1768: answers 404 for one removed between the read and the write', async () => {
+    prisma8.answer('ReminderQueue.updateFirst', null)
+
+    const result = await snoozeReminder({ reminderId: 'rem-1', userId: 'owner-1', minutes: 15 })
+
+    expect(result).toMatchObject({ ok: false, status: 404 })
   })
 
   it("refuses someone else's reminder", async () => {
     const result = await snoozeReminder({ reminderId: 'rem-1', userId: 'stranger', minutes: 15 })
 
     expect(result).toMatchObject({ ok: false, status: 403 })
-    expect(mockPrisma.reminderQueue.update).not.toHaveBeenCalled()
+    expect(written()).toEqual([])
   })
 
   it('AWTD-1583 (D37): snoozes as often as asked — a sixth snooze is accepted, as on iOS and in the core', async () => {
-    mockPrisma.reminderQueue.findUnique.mockResolvedValue({
-      ...BASE, data: { snoozeCount: 5 },
-    } as never)
+    prisma8.answer('ReminderQueue.first', { ...BASE, data: { snoozeCount: 5 } })
 
     const result = await snoozeReminder({ reminderId: 'rem-1', userId: 'owner-1', minutes: 15 })
 
     expect(result).toMatchObject({ ok: true, snoozeCount: 6 })
-    expect(mockPrisma.reminderQueue.update).toHaveBeenCalled()
+    expect(written()).toHaveLength(1)
   })
 
   it('preserves the ORIGINAL scheduledFor across repeated snoozes', async () => {
@@ -92,29 +93,24 @@ describe('snoozeReminder (task e0613ae5)', () => {
     // overwrites it with the already-snoozed time and the record of when the
     // reminder was actually due is lost. Both old implementations had this;
     // it is the kind of detail an extraction quietly drops.
-    mockPrisma.reminderQueue.findUnique.mockResolvedValue({
+    prisma8.answer('ReminderQueue.first', {
       ...BASE,
       scheduledFor: new Date('2026-08-13T09:15:00.000Z'),
       data: { snoozeCount: 1, originalScheduledFor: '2026-08-13T10:00:00.000Z' },
-    } as never)
+    })
 
     await snoozeReminder({ reminderId: 'rem-1', userId: 'owner-1', minutes: 30 })
 
-    const written = mockPrisma.reminderQueue.update.mock.calls[0][0] as unknown as {
-      data: { data: Record<string, unknown>; status: string; retryCount: number }
-    }
-    expect(written.data.data.originalScheduledFor).toBe('2026-08-13T10:00:00.000Z')
-    expect(written.data.data.snoozeCount).toBe(2)
-    expect(written.data.status).toBe('pending')
-    expect(written.data.retryCount).toBe(1)
+    const [{ data, status, retryCount }] = written()
+    expect(data.originalScheduledFor).toBe('2026-08-13T10:00:00.000Z')
+    expect(data.snoozeCount).toBe(2)
+    expect(status).toBe('pending')
+    expect(retryCount).toBe(1)
   })
 
   it('records the original scheduledFor on the FIRST snooze', async () => {
     await snoozeReminder({ reminderId: 'rem-1', userId: 'owner-1', minutes: 15 })
 
-    const written = mockPrisma.reminderQueue.update.mock.calls[0][0] as unknown as {
-      data: { data: Record<string, unknown> }
-    }
-    expect(written.data.data.originalScheduledFor).toEqual(BASE.scheduledFor)
+    expect(written()[0].data.originalScheduledFor).toBe(BASE.scheduledFor.toISOString())
   })
 })

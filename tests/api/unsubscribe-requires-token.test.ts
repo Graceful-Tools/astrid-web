@@ -12,28 +12,23 @@
  * that merely FETCHES the link unsubscribes the recipient.
  */
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    reminderSettings: { findUnique: vi.fn(), update: vi.fn() },
-  },
-}))
-
 import { GET, POST } from '@/app/api/settings/reminders/unsubscribe/route'
-import { prisma } from '@/lib/prisma'
 import { createUnsubscribeToken } from '@/lib/unsubscribe-token'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const ORIGINAL = process.env.NEXTAUTH_SECRET
 const USER = 'user-1'
 
+const written = () => prisma8.calls('ReminderSettings.updateFirst').map(({ where, args }) => [...where, ...args])
+const TURNED_OFF = [{ userId: USER }, { enableEmailReminders: false }]
+
 beforeEach(() => {
-  vi.clearAllMocks()
+  prisma8.reset()
   process.env.NEXTAUTH_SECRET = 'test-secret'
-  mockPrisma.reminderSettings.findUnique.mockResolvedValue({ userId: USER } as never)
-  mockPrisma.reminderSettings.update.mockResolvedValue({} as never)
+  prisma8.answer('ReminderSettings.updateFirst', { userId: USER })
 })
 afterEach(() => { process.env.NEXTAUTH_SECRET = ORIGINAL })
 
@@ -46,14 +41,14 @@ describe('unsubscribe requires a signed link (task e0613ae5)', () => {
     const res = await get(`userId=${USER}`)
 
     expect(res.status).toBe(403)
-    expect(mockPrisma.reminderSettings.update).not.toHaveBeenCalled()
+    expect(written()).toEqual([])
   })
 
   it("refuses another user's token", async () => {
     const res = await get(`userId=${USER}&token=${createUnsubscribeToken('someone-else')}`)
 
     expect(res.status).toBe(403)
-    expect(mockPrisma.reminderSettings.update).not.toHaveBeenCalled()
+    expect(written()).toEqual([])
   })
 
   it('honours a properly signed link', async () => {
@@ -62,10 +57,15 @@ describe('unsubscribe requires a signed link (task e0613ae5)', () => {
     const res = await get(`userId=${USER}&token=${createUnsubscribeToken(USER)}`)
 
     expect(res.status).toBe(200)
-    expect(mockPrisma.reminderSettings.update).toHaveBeenCalledWith({
-      where: { userId: USER },
-      data: { enableEmailReminders: false },
-    })
+    expect(written()).toEqual([TURNED_OFF])
+  })
+
+  it('answers 404 when the person has no reminder settings', async () => {
+    prisma8.answer('ReminderSettings.updateFirst', null)
+
+    const res = await get(`userId=${USER}&token=${createUnsubscribeToken(USER)}`)
+
+    expect(res.status).toBe(404)
   })
 
   it('applies the same rule to POST', async () => {
@@ -75,7 +75,7 @@ describe('unsubscribe requires a signed link (task e0613ae5)', () => {
       headers: { 'Content-Type': 'application/json' },
     }))
     expect(bad.status).toBe(403)
-    expect(mockPrisma.reminderSettings.update).not.toHaveBeenCalled()
+    expect(written()).toEqual([])
 
     const good = await POST(new NextRequest('http://localhost/api/settings/reminders/unsubscribe', {
       method: 'POST',
@@ -83,6 +83,6 @@ describe('unsubscribe requires a signed link (task e0613ae5)', () => {
       headers: { 'Content-Type': 'application/json' },
     }))
     expect(good.status).toBe(200)
-    expect(mockPrisma.reminderSettings.update).toHaveBeenCalled()
+    expect(written()).toEqual([TURNED_OFF])
   })
 })

@@ -8,9 +8,6 @@ vi.mock('@/lib/prisma', () => ({
       update: vi.fn(),
     },
     reminderSettings: {
-      // The row is already there; making it on first use is
-      // tests/integration/postgres/reminder-settings-race-adev-1574.test.ts.
-      findUnique: vi.fn(async () => ({})),
       upsert: vi.fn(),
     },
   },
@@ -40,6 +37,14 @@ vi.mock('@/lib/analytics-events', () => ({
 import { GET, PUT } from '@/app/api/v1/users/me/settings/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI, UnauthorizedError } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
+
+beforeEach(() => {
+  prisma8.reset()
+  // The row is already there; making it on first use is
+  // tests/integration/postgres/reminder-settings-race-adev-1574.test.ts.
+  prisma8.answer('ReminderSettings.first', {})
+})
 
 const mockPrisma = vi.mocked(prisma, true)
 const mockAuthenticateAPI = vi.mocked(authenticateAPI)

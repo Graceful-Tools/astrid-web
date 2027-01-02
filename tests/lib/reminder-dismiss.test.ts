@@ -13,99 +13,90 @@
  * one, not delete somebody's whole queue.
  */
 
-import { describe, it, expect, vi, beforeEach } from 'vitest'
-
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    reminderQueue: {
-      findUnique: vi.fn(), findMany: vi.fn(), deleteMany: vi.fn(),
-      delete: vi.fn(), count: vi.fn(),
-    },
-    task: { update: vi.fn() },
-  },
-}))
-
+import { describe, it, expect, beforeEach } from 'vitest'
 import { dismissReminder } from '@/lib/reminder-dismiss'
-import { prisma } from '@/lib/prisma'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
+const REMINDER = { id: 'rem-1', userId: 'owner-1', taskId: 'task-1' as string | null }
 
-const REMINDER = { id: 'rem-1', userId: 'owner-1', taskId: 'task-1' }
+/** What is stored: the reminder asked for, and another still pending for its task (or none). */
+function stored(reminder: typeof REMINDER | null, stillPending: { id: string } | null = null) {
+  prisma8.answer('ReminderQueue.first', (call: FakeCall) => ('id' in (call.where[0] as object) ? reminder : stillPending))
+}
+
+const deletedOne = () => prisma8.calls('ReminderQueue.deleteFirst').map(({ where }) => where)
+const deletedMany = () => prisma8.calls('ReminderQueue.deleteAndCount').map(({ where }) => where)
+const tasksMarked = () => prisma8.calls('Task.updateFirst').map(({ where, args }) => [...where, ...args])
 
 beforeEach(() => {
-  vi.clearAllMocks()
-  mockPrisma.reminderQueue.findUnique.mockResolvedValue({ ...REMINDER } as never)
-  mockPrisma.reminderQueue.findMany.mockResolvedValue([] as never)
-  mockPrisma.reminderQueue.count.mockResolvedValue(0 as never)
+  prisma8.reset()
+  stored(REMINDER)
+  prisma8.answer('ReminderQueue.deleteFirst', REMINDER)
+  prisma8.answer('ReminderQueue.deleteAndCount', 3)
+  prisma8.answer('Task.updateFirst', {})
 })
 
 describe('dismissReminder (task e0613ae5)', () => {
   it('refuses a reminder that does not exist', async () => {
-    mockPrisma.reminderQueue.findUnique.mockResolvedValue(null as never)
+    stored(null)
 
     const result = await dismissReminder({ reminderId: 'nope', userId: 'owner-1', dismissAll: false })
 
     expect(result).toMatchObject({ ok: false, status: 404 })
-    expect(mockPrisma.reminderQueue.delete).not.toHaveBeenCalled()
-    expect(mockPrisma.reminderQueue.deleteMany).not.toHaveBeenCalled()
+    expect([...deletedOne(), ...deletedMany()]).toEqual([])
   })
 
   it("refuses someone else's reminder", async () => {
     const result = await dismissReminder({ reminderId: 'rem-1', userId: 'stranger', dismissAll: false })
 
     expect(result).toMatchObject({ ok: false, status: 403 })
-    expect(mockPrisma.reminderQueue.delete).not.toHaveBeenCalled()
-    expect(mockPrisma.reminderQueue.deleteMany).not.toHaveBeenCalled()
+    expect([...deletedOne(), ...deletedMany()]).toEqual([])
   })
 
   it('dismisses just the one, and marks the task when nothing is left pending', async () => {
-    mockPrisma.reminderQueue.count.mockResolvedValue(0 as never)
-
     const result = await dismissReminder({ reminderId: 'rem-1', userId: 'owner-1', dismissAll: false })
 
     expect(result).toMatchObject({ ok: true, dismissedCount: 1 })
-    expect(mockPrisma.reminderQueue.delete).toHaveBeenCalledWith({ where: { id: 'rem-1' } })
-    expect(mockPrisma.task.update).toHaveBeenCalledWith({
-      where: { id: 'task-1' }, data: { reminderSent: true },
-    })
+    expect(deletedOne()).toEqual([[{ id: 'rem-1' }]])
+    expect(tasksMarked()).toEqual([[{ id: 'task-1' }, { reminderSent: true }]])
   })
 
   it('leaves the task alone when other reminders are still pending', async () => {
-    mockPrisma.reminderQueue.count.mockResolvedValue(2 as never)
+    stored(REMINDER, { id: 'rem-2' })
 
     const result = await dismissReminder({ reminderId: 'rem-1', userId: 'owner-1', dismissAll: false })
 
     expect(result).toMatchObject({ ok: true, dismissedCount: 1 })
-    expect(mockPrisma.task.update).not.toHaveBeenCalled()
+    expect(tasksMarked()).toEqual([])
+  })
+
+  it('ADEV-1768: one that somebody else removed in between is dismissed all the same', async () => {
+    prisma8.answer('ReminderQueue.deleteFirst', null)
+
+    const result = await dismissReminder({ reminderId: 'rem-1', userId: 'owner-1', dismissAll: false })
+
+    expect(result).toMatchObject({ ok: true, dismissedCount: 1 })
   })
 
   it('dismissAll clears every pending reminder for the task and counts them', async () => {
-    mockPrisma.reminderQueue.findMany.mockResolvedValue([{ id: 'a' }, { id: 'b' }, { id: 'c' }] as never)
-
     const result = await dismissReminder({ reminderId: 'rem-1', userId: 'owner-1', dismissAll: true })
 
     expect(result).toMatchObject({ ok: true, dismissedCount: 3 })
-    expect(mockPrisma.reminderQueue.deleteMany).toHaveBeenCalledWith({
-      where: { taskId: 'task-1', userId: 'owner-1', status: 'pending' },
-    })
-    expect(mockPrisma.task.update).toHaveBeenCalledWith({
-      where: { id: 'task-1' }, data: { reminderSent: true },
-    })
+    expect(deletedMany()).toEqual([[{ taskId: 'task-1', userId: 'owner-1', status: 'pending' }]])
+    expect(tasksMarked()).toEqual([[{ id: 'task-1' }, { reminderSent: true }]])
   })
 
   it('dismissAll on a reminder with NO task dismisses only that reminder', async () => {
     // The edge the original `dismissAll && reminder.taskId` guard exists for.
     // Without it, a task-less reminder would take the fan-out path with
     // taskId: null and could match far more rows than the caller asked for.
-    mockPrisma.reminderQueue.findUnique.mockResolvedValue({
-      ...REMINDER, taskId: null,
-    } as never)
+    stored({ ...REMINDER, taskId: null })
 
     const result = await dismissReminder({ reminderId: 'rem-1', userId: 'owner-1', dismissAll: true })
 
     expect(result).toMatchObject({ ok: true, dismissedCount: 1 })
-    expect(mockPrisma.reminderQueue.deleteMany).not.toHaveBeenCalled()
-    expect(mockPrisma.reminderQueue.delete).toHaveBeenCalledWith({ where: { id: 'rem-1' } })
-    expect(mockPrisma.task.update).not.toHaveBeenCalled()
+    expect(deletedMany()).toEqual([])
+    expect(deletedOne()).toEqual([[{ id: 'rem-1' }]])
+    expect(tasksMarked()).toEqual([])
   })
 })

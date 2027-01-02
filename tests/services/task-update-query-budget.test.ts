@@ -139,8 +139,15 @@ vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers: vi.fn() }))
 vi.mock('@/lib/ai-agent-webhook-service', () => ({ aiAgentWebhookService: { notifyTaskAssignment: vi.fn() } }))
 
 import { updateTaskWithSideEffects } from '@/services/task.service'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 beforeEach(() => {
+  // Reminders are on Prisma 8 (ADEV-1768). Any other Prisma 8 statement fails, having no answer.
+  prisma8.reset()
+  prisma8.answer('ReminderQueue.updateAndCount', () => {
+    ;(calls.phase === 'request' ? calls.request : calls.after).push('ReminderQueue.updateAndCount')
+    return 0
+  })
   calls.request.length = 0
   calls.after.length = 0
   calls.deferredWork.length = 0
@@ -209,13 +216,13 @@ describe('task update query budget (AWTD-1462)', () => {
 
     expect(request.length, request.join('\n')).toBeLessThanOrEqual(COMPLETION_BUDGET)
     // None of the four runs on the response's clock any more…
-    for (const deferred of ['reminderQueue.updateMany', 'taskDependency.findMany', 'notification.createMany', 'user.updateMany']) {
+    for (const deferred of ['ReminderQueue.updateAndCount', 'taskDependency.findMany', 'notification.createMany', 'user.updateMany']) {
       expect(request, deferred).not.toContain(deferred)
     }
     // …one job carries them…
     expect(request.filter(c => c === 'job.createMany')).toHaveLength(1)
     // …and every one of them still happens, after the response.
-    for (const deferred of ['reminderQueue.updateMany', 'taskDependency.findMany', 'notification.createMany', 'user.updateMany']) {
+    for (const deferred of ['ReminderQueue.updateAndCount', 'taskDependency.findMany', 'notification.createMany', 'user.updateMany']) {
       expect(after, deferred).toContain(deferred)
     }
     expect(calls.jobs.map(job => [job.kind, Boolean(job.doneAt)])).toEqual([['task-updated', true]])

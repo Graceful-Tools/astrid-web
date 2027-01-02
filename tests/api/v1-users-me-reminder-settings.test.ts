@@ -13,10 +13,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: { reminderSettings: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn(), createMany: vi.fn(), upsert: vi.fn() } },
-}))
-
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {
     constructor(msg = 'Unauthorized') { super(msg); this.name = 'UnauthorizedError' }
@@ -31,10 +27,9 @@ vi.mock('@/lib/api-auth-middleware', () => {
 })
 
 import { GET, PUT } from '@/app/api/v1/users/me/reminder-settings/route'
-import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
 
 const req = (method: 'GET' | 'PUT', body?: unknown) =>
@@ -45,14 +40,22 @@ const req = (method: 'GET' | 'PUT', body?: unknown) =>
 
 const existing = { userId: 'u1', enablePushReminders: true, defaultReminderTime: 60 }
 
+interface Upsert {
+  conflictOn: string[]
+  create: Record<string, unknown>
+  update: Record<string, unknown>
+}
+const upserts = () => prisma8.calls('ReminderSettings.upsert').map(({ args }) => args[0] as Upsert)
+
 describe('GET /api/v1/users/me/reminder-settings (task 641a7615)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
     mockAuth.mockResolvedValue({ userId: 'u1', source: 'oauth', scopes: ['*'], clientId: 'c1' } as never)
   })
 
   it('returns the settings with a v1 meta envelope', async () => {
-    mockPrisma.reminderSettings.findUnique.mockResolvedValue(existing as never)
+    prisma8.answer('ReminderSettings.first', existing)
 
     const body = await (await GET(req('GET'))).json()
 
@@ -63,22 +66,25 @@ describe('GET /api/v1/users/me/reminder-settings (task 641a7615)', () => {
   it('seeds defaults when the user has none yet', async () => {
     // Legacy behaviour: the GET creates the row. Clients depend on always
     // receiving a complete object rather than null on first read.
-    mockPrisma.reminderSettings.findUnique.mockResolvedValue(null as never)
-    mockPrisma.reminderSettings.findUniqueOrThrow.mockResolvedValue({ userId: 'u1', defaultReminderTime: 60 } as never)
+    prisma8.answer('ReminderSettings.first', null)
+    prisma8.answer('ReminderSettings.createAndCount', 1)
+    prisma8.answer('ReminderSettings.firstOrThrow', { userId: 'u1', defaultReminderTime: 60 })
 
     const body = await (await GET(req('GET'))).json()
 
     // Two tabs asking first at once must both be answered (ADEV-1574).
-    expect(mockPrisma.reminderSettings.createMany).toHaveBeenCalledWith({ data: [{ userId: 'u1' }], skipDuplicates: true })
+    expect(prisma8.calls('ReminderSettings.createAndCount').map(({ args }) => args)).toEqual([
+      [[{ userId: 'u1' }], { onConflict: 'skip', conflictOn: ['userId'] }],
+    ])
     expect(body.defaultReminderTime).toBe(60)
   })
 
   it('scopes to the authenticated user', async () => {
-    mockPrisma.reminderSettings.findUnique.mockResolvedValue(existing as never)
+    prisma8.answer('ReminderSettings.first', existing)
 
     await GET(req('GET'))
 
-    expect(mockPrisma.reminderSettings.findUnique).toHaveBeenCalledWith({ where: { userId: 'u1' } })
+    expect(prisma8.calls('ReminderSettings.first').map(({ where }) => where)).toEqual([[{ userId: 'u1' }]])
   })
 })
 
@@ -86,29 +92,32 @@ describe('PUT /api/v1/users/me/reminder-settings (task 641a7615)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAuth.mockResolvedValue({ userId: 'u1', source: 'session', scopes: ['*'], clientId: null } as never)
-    mockPrisma.reminderSettings.upsert.mockResolvedValue(existing as never)
+    prisma8.reset()
+    prisma8.answer('ReminderSettings.upsert', existing)
   })
 
   it('upserts a partial update', async () => {
     const response = await PUT(req('PUT', { enablePushReminders: false }))
 
     expect(response.status).toBe(200)
-    expect(mockPrisma.reminderSettings.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: 'u1' } }),
-    )
+    expect(upserts()).toEqual([{
+      conflictOn: ['userId'],
+      create: { userId: 'u1', enablePushReminders: false },
+      update: { enablePushReminders: false, updatedAt: expect.any(Date) },
+    }])
   })
 
   it('AWTD-1454: a digest time change clears both digest slots so the cron reschedules them', async () => {
     await PUT(req('PUT', { dailyDigestTime: '07:15' }))
 
-    const { update } = mockPrisma.reminderSettings.upsert.mock.calls[0][0] as { update: Record<string, unknown> }
+    const [{ update }] = upserts()
     expect(update).toMatchObject({ dailyDigestTime: '07:15', nextDailyDigestAt: null, nextWeeklyDigestAt: null })
   })
 
   it('AWTD-1454: a change to anything else keeps the digest slots', async () => {
     await PUT(req('PUT', { enablePushReminders: false }))
 
-    const { update } = mockPrisma.reminderSettings.upsert.mock.calls[0][0] as { update: Record<string, unknown> }
+    const [{ update }] = upserts()
     expect(update).not.toHaveProperty('nextDailyDigestAt')
   })
 
@@ -118,14 +127,14 @@ describe('PUT /api/v1/users/me/reminder-settings (task 641a7615)', () => {
     const response = await PUT(req('PUT', { defaultReminderTime: 10081 }))
 
     expect(response.status).toBe(400)
-    expect(mockPrisma.reminderSettings.upsert).not.toHaveBeenCalled()
+    expect(upserts()).toEqual([])
   })
 
   it('rejects a malformed digest time', async () => {
     const response = await PUT(req('PUT', { dailyDigestTime: '25:00' }))
 
     expect(response.status).toBe(400)
-    expect(mockPrisma.reminderSettings.upsert).not.toHaveBeenCalled()
+    expect(upserts()).toEqual([])
   })
 
   it('allows quiet hours to be cleared with null', async () => {

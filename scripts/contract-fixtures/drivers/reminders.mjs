@@ -11,7 +11,7 @@
 // (lib/reminder-manager.ts) decides nothing a client could share — its check loop is a stub — so
 // the core's `due_now` has no web counterpart to lock and stays covered by its unit tests.
 //
-// Runs the real rule against an in-memory reminder queue (stubs/prisma-reminder-queue.mjs) under a
+// Runs the real rule against an in-memory reminder queue (stubs/prisma8-reminder-queue.mjs) under a
 // clock the script moves.
 //
 // Usage: node scripts/contract-fixtures/drivers/reminders.mjs <path-to-astrid-web>
@@ -29,7 +29,7 @@ if (!webRoot) {
 }
 
 const here = dirname(fileURLToPath(import.meta.url))
-const queueStub = join(here, 'stubs', 'prisma-reminder-queue.mjs')
+const queueStub = join(here, 'stubs', 'prisma8-reminder-queue.mjs')
 
 let now = '2026-09-09T09:00:00.000Z'
 const RealDate = Date
@@ -43,7 +43,7 @@ class MovableDate extends RealDate {
 }
 globalThis.Date = MovableDate
 
-registerWebAliases(webRoot, { '@/lib/prisma': queueStub })
+registerWebAliases(webRoot, { '@/lib/prisma8': queueStub })
 
 const { snoozeReminder } = await import(pathToFileURL(join(webRoot, 'lib/reminder-snooze.ts')).href)
 const { reminderRows } = await import(pathToFileURL(queueStub).href)

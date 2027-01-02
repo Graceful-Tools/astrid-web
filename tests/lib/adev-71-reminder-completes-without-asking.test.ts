@@ -9,39 +9,26 @@
  * client-side reminders for the signed-in user.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { PrismaClient } from '@prisma/client'
 import { ReminderService } from '@/lib/reminder-service'
 import { clientReminderSync } from '@/lib/client-reminder-sync'
+import { fakeReminderRun } from '@/tests/helpers/fake-reminder-run'
 
 function cron(assigneeId: string | null) {
-  const prisma = {
-    reminderQueue: {
-      findMany: vi.fn().mockResolvedValue([{
-        id: 'r1', taskId: 't1', userId: 'u1', type: 'due_reminder', status: 'pending',
-        scheduledFor: new Date('2024-01-15T15:00:00Z'),
-        task: {
-          id: 't1', title: 'Pay rent', dueDateTime: new Date('2024-01-15T16:00:00Z'),
-          reminderType: 'push', assigneeId, creatorId: 'u1', lists: [],
-        },
-        user: { email: 'u@example.com', name: 'U', locale: null },
-      }]),
-      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
-      update: vi.fn(),
+  fakeReminderRun([{
+    id: 'r1', taskId: 't1', userId: 'u1', type: 'due_reminder', status: 'pending',
+    scheduledFor: new Date('2024-01-15T15:00:00Z'),
+    task: {
+      id: 't1', title: 'Pay rent', dueDateTime: new Date('2024-01-15T16:00:00Z'),
+      reminderType: 'push', assigneeId, creatorId: 'u1', lists: [],
     },
-    reminderSettings: {
-      findUnique: vi.fn().mockResolvedValue({
-        enablePushReminders: true, enableEmailReminders: false, dailyDigestTimezone: 'UTC',
-        quietHoursStart: null, quietHoursEnd: null,
-      }),
-    },
-    listMember: { findMany: vi.fn().mockResolvedValue([]) },
-    taskList: { findMany: vi.fn().mockResolvedValue([]) },
-    shortcode: { findFirst: vi.fn().mockResolvedValue(null) },
-    task: { findUnique: vi.fn(), update: vi.fn() },
-  }
+    user: { email: 'u@example.com', name: 'U', locale: null },
+  }], {
+    enablePushReminders: true, enableEmailReminders: false, dailyDigestTimezone: 'UTC',
+    quietHoursStart: null, quietHoursEnd: null,
+  })
   const email = { sendTaskReminder: vi.fn(), sendDailyDigest: vi.fn(), sendWeeklyDigest: vi.fn() }
   const push = { sendNotification: vi.fn() }
-  return { service: new ReminderService(prisma as unknown as PrismaClient, email, push), push }
+  return { service: new ReminderService(email, push), push }
 }
 
 describe("the cron's reminder push says whether Complete may complete (ADEV-71)", () => {

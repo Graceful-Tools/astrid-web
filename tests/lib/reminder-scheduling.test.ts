@@ -1,13 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-
-const reminderQueue = vi.hoisted(() => ({
-  updateMany: vi.fn(),
-  create: vi.fn(),
-  findFirst: vi.fn(),
-}))
-vi.mock('@/lib/prisma', () => ({ prisma: { reminderQueue } }))
-
 import { computeAutomaticReminders, rescheduleRemindersForUpdate } from '@/lib/reminder-scheduling'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 describe('reminder-scheduling — computeAutomaticReminders', () => {
   const fixedNow = new Date('2026-04-28T12:00:00Z')
@@ -92,12 +85,15 @@ describe('reminder-scheduling — rescheduleRemindersForUpdate', () => {
     reminderType: null,
   }
 
-  const createdRows = () => reminderQueue.create.mock.calls.map(([arg]) => arg.data)
+  const createdRows = () => prisma8.calls('ReminderQueue.create').map(({ args }) => args[0])
+  const cancelled = () => prisma8.calls('ReminderQueue.updateAndCount').map(({ where, args }) => [...where, ...args])
 
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(fixedNow)
-    vi.clearAllMocks()
+    prisma8.reset()
+    prisma8.answer('ReminderQueue.updateAndCount', 0)
+    prisma8.answer('ReminderQueue.create', {})
   })
 
   afterEach(() => {
@@ -111,8 +107,8 @@ describe('reminder-scheduling — rescheduleRemindersForUpdate', () => {
       actorId: 'actor-1',
     })
 
-    expect(reminderQueue.updateMany).not.toHaveBeenCalled()
-    expect(reminderQueue.create).not.toHaveBeenCalled()
+    expect(cancelled()).toEqual([])
+    expect(createdRows()).toEqual([])
   })
 
   it('cancels pending reminders and queues none when the task is completed', async () => {
@@ -122,11 +118,8 @@ describe('reminder-scheduling — rescheduleRemindersForUpdate', () => {
       actorId: 'actor-1',
     })
 
-    expect(reminderQueue.updateMany).toHaveBeenCalledWith({
-      where: { taskId: 'task-1', status: 'pending' },
-      data: { status: 'cancelled' },
-    })
-    expect(reminderQueue.create).not.toHaveBeenCalled()
+    expect(cancelled()).toEqual([[{ taskId: 'task-1', status: 'pending' }, { status: 'cancelled' }]])
+    expect(createdRows()).toEqual([])
   })
 
   it('re-queues the automatic schedule for the assignee when a task is reopened', async () => {
@@ -155,8 +148,8 @@ describe('reminder-scheduling — rescheduleRemindersForUpdate', () => {
       actorId: 'actor-1',
     })
 
-    expect(reminderQueue.updateMany).toHaveBeenCalledOnce()
-    expect(reminderQueue.create).not.toHaveBeenCalled()
+    expect(cancelled()).toHaveLength(1)
+    expect(createdRows()).toEqual([])
   })
 
   it('prefers a future explicit reminderTime over the automatic schedule', async () => {
@@ -183,11 +176,11 @@ describe('reminder-scheduling — rescheduleRemindersForUpdate', () => {
       actorId: 'actor-1',
     })
 
-    expect(reminderQueue.create).not.toHaveBeenCalled()
+    expect(createdRows()).toEqual([])
   })
 
   it('never throws when the queue write fails', async () => {
-    reminderQueue.updateMany.mockRejectedValueOnce(new Error('db down'))
+    prisma8.answer('ReminderQueue.updateAndCount', () => { throw new Error('db down') })
 
     await expect(
       rescheduleRemindersForUpdate({ before: task, after: { ...task, completed: true }, actorId: 'a' })

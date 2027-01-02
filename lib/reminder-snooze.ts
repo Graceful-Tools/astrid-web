@@ -14,7 +14,8 @@
  * change a response shape. (Task e0613ae5.)
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { toJsonColumn } from '@/lib/prisma-values'
 
 export type SnoozeResult =
   | { ok: true; scheduledFor: Date; snoozeCount: number }
@@ -27,7 +28,9 @@ export async function snoozeReminder(args: {
 }): Promise<SnoozeResult> {
   const { reminderId, userId, minutes } = args
 
-  const reminder = await prisma.reminderQueue.findUnique({ where: { id: reminderId } })
+  const db = await getPrisma8()
+  const stored = db.orm.public.ReminderQueue.where({ id: reminderId })
+  const reminder = await stored.first()
   if (!reminder) {
     return { ok: false, status: 404, error: 'Reminder not found' }
   }
@@ -42,23 +45,24 @@ export async function snoozeReminder(args: {
 
   const newScheduledFor = new Date(Date.now() + minutes * 60 * 1000)
 
-  const updated = await prisma.reminderQueue.update({
-    where: { id: reminderId },
-    data: {
-      scheduledFor: newScheduledFor,
-      retryCount: (reminder.retryCount || 0) + 1,
-      status: 'pending',
-      data: {
-        ...reminderData,
-        snoozedAt: new Date(),
-        snoozeCount: currentSnoozeCount + 1,
-        // Keep the first value: on a second snooze, `reminder.scheduledFor` is
-        // already a snoozed time, so overwriting here would lose when the
-        // reminder was actually due.
-        originalScheduledFor: reminderData.originalScheduledFor ?? reminder.scheduledFor,
-      },
-    },
+  const updated = await stored.updateFirst({
+    scheduledFor: newScheduledFor,
+    retryCount: (reminder.retryCount || 0) + 1,
+    status: 'pending',
+    data: toJsonColumn({
+      ...reminderData,
+      snoozedAt: new Date(),
+      snoozeCount: currentSnoozeCount + 1,
+      // Keep the first value: on a second snooze, `reminder.scheduledFor` is
+      // already a snoozed time, so overwriting here would lose when the
+      // reminder was actually due.
+      originalScheduledFor: reminderData.originalScheduledFor ?? reminder.scheduledFor,
+    }),
   })
+  // Dismissed, or its task deleted, since it was read.
+  if (!updated) {
+    return { ok: false, status: 404, error: 'Reminder not found' }
+  }
 
   return {
     ok: true,
