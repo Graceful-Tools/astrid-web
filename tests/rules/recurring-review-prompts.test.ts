@@ -40,6 +40,13 @@ describe('recurring review prompts (ADEV-650)', () => {
     expect(linked.filter(rel => !fs.existsSync(path.join(ROOT, rel)))).toEqual([])
   })
 
+  // This repo is public; the market review is product strategy, so its task holds the instructions.
+  it('ADEV-1730: the market review keeps its instructions out of this public repo', () => {
+    expect(recurringPrompts().filter(rel => rel.includes('market'))).toEqual([])
+    const row = fs.readFileSync(MAP, 'utf8').split('\n').find(line => line.includes('[recurring] Market review`'))
+    expect(row).toContain("the task's own description")
+  })
+
   it.each(recurringPrompts())('ADEV-650: %s has every required section and follows the protocol', rel => {
     const text = read(rel)
     expect(REQUIRED_SECTIONS.filter(section => !text.includes(section))).toEqual([])

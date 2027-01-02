@@ -11,6 +11,10 @@ Why this shape (ADEV-650, 2026-12-06):
 - **Instructions live in the repo.** A description typed into a task drifts, can't be reviewed,
   and can't be tested. Prompt files go through PRs, and `tests/rules/recurring-review-prompts.test.ts`
   holds them to the template below.
+- **One exception: the market review's instructions are its task's description** (Jon, 2027-01-01).
+  This repo is public and product strategy is not. Never copy them, or its proposals, into a file,
+  PR or issue. To improve them, edit the description (read it first: an update replaces all of it)
+  and say so in the summary. If that task goes missing, ask Jon instead of recreating it from the map.
 - **Other agents audit these runs.** A run is judged against its prompt, so the prompt has to
   say exactly what was supposed to happen.
 
@@ -38,7 +42,7 @@ are switched off.
 | `[mac] [recurring] Workflow audit` | Where did agent work lose time or fail last week, and what one change prevents it? | [`scripts/recurring/workflow-audit.prompt.md`](../scripts/recurring/workflow-audit.prompt.md) | weekly | `gh` (run history and logs), local transcripts; a Mac session |
 | `[recurring] Rule verification` | Do the shared rules (repeats, permissions, Waiting) hold for inputs nobody wrote a test for? | [`scripts/recurring/rule-verification.prompt.md`](../scripts/recurring/rule-verification.prompt.md) | weekly | the astrid-core checkout with a Rust toolchain; Kani for the proofs (missing is `could not measure`) |
 | `[recurring] White label drill` | Could a partner install, upgrade, brand and run agents on what we ship, using only our docs? | [`scripts/recurring/white-label-drill.prompt.md`](../scripts/recurring/white-label-drill.prompt.md) | weekly | `gh` (run history and logs); the runs themselves are GitHub's |
-| `[mac] [recurring] Market review` | What should Astrid add, change, simplify or remove next, judging by what people say about similar apps? | [`scripts/recurring/market-review.prompt.md`](../scripts/recurring/market-review.prompt.md) | weekly, due Saturday | web search, which cloud runs don't have; a Mac session |
+| `[mac] [recurring] Market review` | What should Astrid add, change, simplify or remove next, judging by what people say about similar apps? | the task's own description (private, see below) | weekly, due Saturday | web search, which cloud runs don't have; a Mac session |
 
 ### Who owns what, in short
 
@@ -170,7 +174,7 @@ board.
 | Assignee | none. A task entering Waiting is unassigned by the board's lane rules, and an unassigned Ready task is eligible for any agent queue |
 | Priority | 1. A recurring chore at a higher priority pins the top of the board. |
 | Repeat | `repeating: "weekly"`, **`repeatFrom: "DUE_DATE"`**, so a late run doesn't drag the slot. If one ever needs a custom weekly pattern, **always give `weekdays`**: without it the series ended on completion (2026-12-06, ADEV-667) |
-| Description | the short pointer below, nothing else |
+| Description | the short pointer below, nothing else (the market review holds its full instructions) |
 
 ```
 <The one question, from the map.>
