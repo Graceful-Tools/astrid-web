@@ -141,7 +141,8 @@ export const PUT = withAuth(
       create: {
         userId: auth.userId,
         webhookUrl: encryptedUrl,
-        webhookSecret: encryptedSecret!,
+        // No new secret means a config exists (see generateSecret above).
+        webhookSecret: encryptedSecret ?? existing!.webhookSecret,
         enabled: data.enabled ?? true,
         events: data.events ?? DEFAULT_EVENTS,
         agents: data.agents ?? [],

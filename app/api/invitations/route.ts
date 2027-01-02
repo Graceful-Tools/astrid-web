@@ -4,6 +4,7 @@ import { getUnifiedSession } from "@/lib/session-utils"
 import { accountForAddress } from "@/lib/auth/proven-address"
 import { mayInviteToList, mayInviteToTask } from "@/lib/invitation-sender"
 import { prisma } from "@/lib/prisma"
+import { definedOnly } from '@/lib/prisma-values'
 import { sendInvitationEmail } from "@/lib/email"
 import { createLogger } from '@/lib/logger'
 // One generator for Invitation.token, shared with the telemetry normaliser that
@@ -147,9 +148,7 @@ export async function POST(request: NextRequest) {
         token,
         type: data.type,
         senderId: session.user.id,
-        taskId: data.taskId,
-        listId: data.listId,
-        message: data.message,
+        ...definedOnly({ taskId: data.taskId, listId: data.listId, message: data.message }),
         expiresAt
       },
       include: {

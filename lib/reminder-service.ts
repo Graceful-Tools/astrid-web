@@ -757,7 +757,7 @@ export class ReminderService {
         retryCount: (reminder.retryCount || 0) + 1,
         data: {
           ...reminder.data,
-          lastError: error.message,
+          lastError: error?.message ?? String(error),
           lastAttempt: new Date(),
         },
       },

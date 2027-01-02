@@ -105,15 +105,15 @@ export const PUT = withAuth(
           astridUpdatedAt: body.astridUpdatedAt ? new Date(body.astridUpdatedAt) : null,
           remoteUpdatedAt: body.remoteUpdatedAt ? new Date(body.remoteUpdatedAt) : null,
           lastSyncedAt: new Date(),
-          metadata: mergedMetadata,
+          ...(mergedMetadata ? { metadata: mergedMetadata } : {}),
         },
         update: {
           remoteId,
           remoteContainerId,
-          astridUpdatedAt: body.astridUpdatedAt ? new Date(body.astridUpdatedAt) : undefined,
-          remoteUpdatedAt: body.remoteUpdatedAt ? new Date(body.remoteUpdatedAt) : undefined,
+          ...(body.astridUpdatedAt ? { astridUpdatedAt: new Date(body.astridUpdatedAt) } : {}),
+          ...(body.remoteUpdatedAt ? { remoteUpdatedAt: new Date(body.remoteUpdatedAt) } : {}),
           lastSyncedAt: new Date(),
-          metadata: mergedMetadata,
+          ...(mergedMetadata ? { metadata: mergedMetadata } : {}),
         },
       })
     } catch (e: unknown) {

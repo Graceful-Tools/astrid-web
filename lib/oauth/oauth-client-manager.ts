@@ -5,6 +5,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import crypto from 'crypto'
 import { DEVICE_CODE_GRANT } from './device-grant'
 import { hashClientSecret, verifyClientSecret } from './oauth-token-manager'
@@ -242,7 +243,7 @@ export async function createOAuthClient(
       clientSecret: clientSecretHash,
       tokenEndpointAuthMethod: 'client_secret_post',
       name: params.name,
-      description: params.description,
+      ...definedOnly({ description: params.description }),
       userId: params.userId,
       redirectUris: params.redirectUris || [],
       grantTypes,

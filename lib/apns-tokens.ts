@@ -1,5 +1,6 @@
 /** ADEV-798: storage for the Apple device tokens the apps register. */
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 
 export interface ApnsTokenInput {
   token: string
@@ -13,12 +14,12 @@ export interface ApnsTokenInput {
 /** Upsert on (user, token), reactivating a token that was deactivated. */
 export async function registerApnsToken(userId: string, input: ApnsTokenInput) {
   const token = input.token.toLowerCase()
-  const fields = {
+  const fields = definedOnly({
     environment: input.environment,
     platform: input.platform,
     bundleId: input.bundleId,
     clearsNotifications: input.clearsNotifications ?? false,
-  }
+  })
   // ADEV-929: a token is one physical install, so another user's active row for it
   // (a sign-out whose DELETE never arrived) must stop receiving this user's pushes.
   const [, row] = await prisma.$transaction([

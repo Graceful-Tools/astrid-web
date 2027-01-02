@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { z } from 'zod'
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { getUnifiedSession } from '@/lib/session-utils'
 import { requireAdmin, AdminAuthError } from '@/lib/admin-auth'
 import { prisma } from '@/lib/prisma'
@@ -123,7 +124,7 @@ export async function PUT(request: Request) {
       data: {
         featureFlagId: current.id,
         changedByUserId: auth.userId,
-        before: before as Prisma.InputJsonValue,
+        before: toJsonColumn(before),
         after: {
           enabled: flag.enabled,
           rolloutMode: flag.rolloutMode,

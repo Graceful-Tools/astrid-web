@@ -1,6 +1,7 @@
 /** Post a chat message as Astrid and broadcast it to everyone else in the channel. */
 
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { createLogger } from '@/lib/logger'
 
@@ -21,7 +22,7 @@ export async function postChatReply(args: {
   let message
   try {
     message = await prisma.chatMessage.create({
-      data: { channelId, authorId, content, type: 'MARKDOWN', clientRequestId },
+      data: { channelId, authorId, content, type: 'MARKDOWN', ...definedOnly({ clientRequestId }) },
       include: {
         author: { select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true } },
       },

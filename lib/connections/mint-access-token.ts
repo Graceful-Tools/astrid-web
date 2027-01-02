@@ -19,6 +19,7 @@
 
 import { z } from 'zod'
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { agentEmail } from '@/lib/brand/agent-emails'
 import { CONSENT_AGENT_MAILBOXES } from '@/lib/oauth/agent-consent'
 import { mcpTokenStorageFields } from '@/lib/mcp-token'
@@ -95,7 +96,7 @@ export async function mintAccessToken(
       permissions: input.permissions,
       scope: tokenScopeColumn(input.scopes),
       expiresAt,
-      description: input.description,
+      ...definedOnly({ description: input.description }),
       isActive: true,
     },
   })

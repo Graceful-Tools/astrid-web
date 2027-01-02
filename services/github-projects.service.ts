@@ -21,6 +21,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { hasCapability } from '@/lib/brand/capabilities'
@@ -391,7 +392,7 @@ export async function bindGitHubProject(args: {
         ownerId: userId,
         // No key: a GitHub board's tasks carry owner/repo#N (§8.1).
         githubInstallationId: installationId,
-        customStates: proposal.customStates as unknown as Prisma.InputJsonValue,
+        customStates: toJsonColumn(proposal.customStates),
         members: { create: { userId, role: 'admin' } },
       },
     })

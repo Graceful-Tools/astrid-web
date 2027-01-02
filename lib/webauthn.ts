@@ -1,4 +1,5 @@
 import { brandEnv } from '@/lib/brand/runtime-env'
+import { definedOnly } from '@/lib/prisma-values'
 import { BRAND } from '@/lib/brand/config'
 import {
   generateRegistrationOptions,
@@ -197,15 +198,13 @@ export async function storeChallenge(sessionId: string, data: Omit<StoredChallen
     where: { id: sessionId },
     update: {
       challenge: data.challenge,
-      userId: data.userId,
-      email: data.email,
+      ...definedOnly({ userId: data.userId, email: data.email }),
       expiresAt,
     },
     create: {
       id: sessionId,
       challenge: data.challenge,
-      userId: data.userId,
-      email: data.email,
+      ...definedOnly({ userId: data.userId, email: data.email }),
       expiresAt,
     },
   })
@@ -345,7 +344,7 @@ export async function persistRegisteredCredential(
       counter: BigInt(credential.counter),
       credentialDeviceType,
       credentialBackedUp,
-      transports: response.response.transports?.join(","),
+      ...definedOnly({ transports: response.response.transports?.join(",") }),
     },
   })
 }
