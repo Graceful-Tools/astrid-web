@@ -10,6 +10,7 @@ import { NextResponse } from 'next/server'
 import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { nameListAgents } from '@/lib/custom-agents/agent-names'
 import { getMultipleListTaskCounts } from '@/lib/task-count-utils'
 import { resolveDefaultAssignees, pickDefaultAssignee } from '@/lib/default-assignee'
@@ -323,19 +324,21 @@ export const POST = withAuth(
             name,
             description: body.description || '',
             color: body.color || DEFAULT_LIST_COLOR,
-            imageUrl: body.imageUrl,
             privacy: body.privacy || 'PRIVATE',
             ownerId: auth.userId,
             projectId,
             // Saved, not left null: a client that reads a missing sort as Manual (ADEV-894).
             sortBy: 'auto',
-            defaultAssigneeId: body.defaultAssigneeId,
-            defaultPriority: body.defaultPriority,
-            defaultRepeating: body.defaultRepeating,
-            defaultIsPrivate: body.defaultIsPrivate,
-            defaultDueDate: body.defaultDueDate,
-            githubRepositoryId: body.githubRepositoryId,
-            preferredAiProvider: body.preferredAiProvider,
+            ...definedOnly({
+              imageUrl: body.imageUrl,
+              defaultAssigneeId: body.defaultAssigneeId,
+              defaultPriority: body.defaultPriority,
+              defaultRepeating: body.defaultRepeating,
+              defaultIsPrivate: body.defaultIsPrivate,
+              defaultDueDate: body.defaultDueDate,
+              githubRepositoryId: body.githubRepositoryId,
+              preferredAiProvider: body.preferredAiProvider,
+            }),
             listMembers: { create: people.members },
           },
           include: {

@@ -1,5 +1,6 @@
 /** ADEV-1509: storage for the FCM device tokens the Android app registers. */
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 
 export interface FcmTokenInput {
   token: string
@@ -19,8 +20,8 @@ export async function registerFcmToken(userId: string, { token, packageName, cle
     }),
     prisma.fcmDeviceToken.upsert({
       where: { userId_token: { userId, token } },
-      update: { packageName, clearsNotifications, isActive: true },
-      create: { userId, token, packageName, clearsNotifications },
+      update: { ...definedOnly({ packageName }), clearsNotifications, isActive: true },
+      create: { userId, token, ...definedOnly({ packageName }), clearsNotifications },
     }),
   ])
   return row

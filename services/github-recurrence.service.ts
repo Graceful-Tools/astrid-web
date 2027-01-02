@@ -21,6 +21,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { definedOnly, toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { BRAND } from '@/lib/brand/config'
@@ -182,7 +183,7 @@ async function enqueueRecur(taskId: string, occurrenceCount: number, installatio
         kind: 'recur',
         installationId,
         dedupeKey: recurDedupeKey(taskId, occurrenceCount),
-        payload: payload as unknown as Prisma.InputJsonValue,
+        payload: toJsonColumn(payload),
       },
     ],
     skipDuplicates: true,
@@ -351,7 +352,7 @@ export async function runRecurSpawn(
     if (!isUniqueConstraintError(err)) throw err
     successor = await prisma.task.update({
       where: { remoteNodeId: created.remoteNodeId },
-      data: series,
+      data: definedOnly(series),
       select: { id: true },
     })
   }

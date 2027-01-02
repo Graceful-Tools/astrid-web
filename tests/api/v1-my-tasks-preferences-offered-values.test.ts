@@ -72,8 +72,8 @@ beforeEach(() => vi.clearAllMocks())
 
 describe('My Tasks offers only what the API stores (AWTD-1324)', () => {
   it.each(['core', 'fallback'] as const)('every value the %s rows offer is accepted', async from => {
-    // All eight, so it cannot pass by offering nothing.
-    expect(Object.keys(offers[from])).toHaveLength(8)
+    // All nine, so it cannot pass by offering nothing.
+    expect(Object.keys(offers[from])).toHaveLength(9)
     const rejected: string[] = []
     for (const [field, values] of Object.entries(offers[from])) {
       expect(values.length, field).toBeGreaterThan(2)
@@ -107,6 +107,18 @@ describe("ADEV-1556: My Tasks stores a list's other sorts and filters", () => {
     vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({ myTasksPreferences: JSON.stringify(filters) } as never)
     expect((await patch({ filterDueDate: 'today', filterRepeating: 'all' })).status).toBe(200)
     expect(await stored()).toMatchObject({ ...filters, filterDueDate: 'today', filterRepeating: 'all' })
+  })
+
+  it('ADEV-1741: keeps "Assigned to me by others" when a write leaves it out, and answers it', async () => {
+    const { prisma } = await import('@/lib/prisma')
+    vi.mocked(prisma.user.findUnique).mockResolvedValueOnce({ myTasksPreferences: JSON.stringify({ includeAssigned: 'recent' }) } as never)
+    const res = await patch({ filterDueDate: 'today' })
+    expect(await res.json()).toMatchObject({ includeAssigned: 'recent', filterDueDate: 'today' })
+    expect(await stored()).toMatchObject({ includeAssigned: 'recent', filterDueDate: 'today' })
+  })
+
+  it.each(['sometimes', '', null, ['all']])('ADEV-1741: refuses includeAssigned %o', async includeAssigned => {
+    expect((await patch({ includeAssigned })).status).toBe(400)
   })
 
   it.each(['filterAssignedBy', 'filterHiddenStatuses', 'filterRepeating', 'filterInLists'])('refuses a %s that is not text', async field => {

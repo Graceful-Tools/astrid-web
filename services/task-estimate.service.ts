@@ -207,7 +207,7 @@ async function persist(
       risk: body.risk as never,
       costMicrocents: body.costMicrocents === null ? null : BigInt(body.costMicrocents),
       effortHours: body.effortHours,
-      reach: (body.reach ?? undefined) as never,
+      ...(body.reach ? { reach: body.reach as never } : {}),
       confidence: body.confidence,
       rationale: body.rationale,
     },

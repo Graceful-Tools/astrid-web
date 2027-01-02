@@ -13,6 +13,7 @@ import {
   V1_COMMENT_TYPE_VALUES,
 } from '@/lib/api-contracts/v1-request-shapes'
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { canAccessChatChannel, getChatChannelRecipients, isMessageInChannel } from '@/lib/chat-access'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAgentAuth } from '@/lib/api-agent-auth-wrapper'
@@ -86,8 +87,7 @@ export const POST = withAgentAuth<RouteContext>(
         authorId: auth.userId,
         content: content.trim(),
         type: type || 'MARKDOWN',
-        clientRequestId,
-        replyToId,
+        ...definedOnly({ clientRequestId, replyToId }),
       },
       include: { author: { select: MESSAGE_AUTHOR_SELECT } },
     })

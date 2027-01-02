@@ -15,6 +15,7 @@ import { recordForOwnComputer } from '@/lib/chat-computer'
 import { resolveAgentAuthor } from '@/lib/ai-agent-author'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { canAccessChatChannel, getChatChannelRecipients, isMessageInChannel } from '@/lib/chat-access'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
@@ -159,8 +160,7 @@ export const POST = withAuth<RouteContext>(
         authorId: author.authorId,
         content: content?.trim() || '',
         type: type || 'TEXT',
-        replyToId,
-        clientRequestId,
+        ...definedOnly({ replyToId, clientRequestId }),
       },
       include: {
         author: { select: MESSAGE_AUTHOR_SELECT },

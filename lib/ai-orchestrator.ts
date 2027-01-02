@@ -1297,10 +1297,10 @@ Generate a complete revised implementation including updated code.`
         deploymentUrl: vercelDeployment?.url || workflow.deploymentUrl,
         metadata: {
           ...(workflow.metadata as any),
-          revisedPlan: revisedCode,
+          revisedPlan: JSON.parse(JSON.stringify(revisedCode)),
           revisionFeedback: feedback,
           lastRevisionAt: new Date().toISOString(),
-          deploymentId: vercelDeployment?.id || (workflow.metadata as any)?.deploymentId,
+          deploymentId: vercelDeployment?.id || (workflow.metadata as any)?.deploymentId || null,
         },
       },
     })

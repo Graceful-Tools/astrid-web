@@ -17,11 +17,13 @@ import { NextRequest } from 'next/server'
 
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    notification: { findMany: vi.fn(), count: vi.fn(), updateMany: vi.fn() },
+    notification: { findMany: vi.fn(), updateMany: vi.fn() },
     featureAccessRequest: { findUnique: vi.fn(), upsert: vi.fn() },
     user: { findUnique: vi.fn() },
   },
 }))
+
+vi.mock('@/lib/unread-notifications', () => ({ countUnreadNotifications: async () => 0 }))
 
 vi.mock('@/lib/api-auth-middleware', async () => {
   const actual = await vi.importActual<typeof import('@/lib/api-auth-middleware')>(

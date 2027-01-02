@@ -129,7 +129,7 @@ export const GET = withAuth(
     // (ADEV-281): only the policy sort reads them, and a project with no policy has none.
     const includeEstimate = included.has('estimate')
     // Who gave each task its current assignee, and when (ADEV-393), OPT-IN for the same budget
-    // reason: one more query over the page's TaskEvent rows, and only the hand-back reads it.
+    // reason: one more query over the page's TaskEvent rows. Web's sync asks for it (ADEV-1741).
     // GET /api/v1/tasks/:id and the task events always carry it.
     const includeAssignedBy = included.has('assignedBy')
     // What changes when a task's comments do (ADEV-1425), OPT-IN: one grouped query over the page,

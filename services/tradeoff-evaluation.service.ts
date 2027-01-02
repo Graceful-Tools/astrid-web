@@ -16,6 +16,7 @@
  */
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { enqueueJob } from '@/lib/jobs/queue'
@@ -131,8 +132,8 @@ function evaluateRow(row: EstimateRow, inputs: ProjectInputs, listOverride: Poli
   if (!answer.value) return { label: null, labelReasons: Prisma.DbNull, sortKey: Prisma.DbNull, policyDigest }
   return {
     label: answer.value.label,
-    labelReasons: answer.value.reasons as unknown as Prisma.InputJsonValue,
-    sortKey: answer.value.sortKey as unknown as Prisma.InputJsonValue,
+    labelReasons: toJsonColumn(answer.value.reasons),
+    sortKey: toJsonColumn(answer.value.sortKey),
     policyDigest,
   }
 }

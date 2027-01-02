@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { prisma } from '@/lib/prisma'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { AIOrchestrator } from '@/lib/ai-orchestrator'
 import { getAgentService } from '@/lib/ai/agent-config'
 import { createLogger } from '@/lib/logger'
@@ -132,11 +133,11 @@ export const POST = withAuth(
           taskId,
           status: 'PENDING',
           aiService,
-          metadata: {
+          metadata: toJsonColumn({
             githubTrigger: true,
             githubContext,
             triggeredAt: new Date().toISOString(),
-          },
+          }),
         },
       })
       log.info(`✅ [GitHub Trigger] Created workflow: ${workflow.id}`)
@@ -147,12 +148,12 @@ export const POST = withAuth(
         where: { id: workflow.id },
         data: {
           status: 'PENDING',
-          metadata: {
+          metadata: toJsonColumn({
             ...(workflow.metadata as any),
             githubTrigger: true,
             githubContext,
             retriggeredAt: new Date().toISOString(),
-          },
+          }),
         },
       })
     }
@@ -185,11 +186,11 @@ export const POST = withAuth(
           where: { id: workflow.id },
           data: {
             status: 'FAILED',
-            metadata: {
+            metadata: toJsonColumn({
               ...(workflow.metadata as any),
-              error: error.message,
+              error: error?.message ?? String(error),
               failedAt: new Date().toISOString(),
-            },
+            }),
           },
         })
         .catch((err) => log.error({ err }, 'workflow update failed'))

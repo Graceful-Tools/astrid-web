@@ -91,6 +91,7 @@ export const POST = withAuth(
     const body = await req.json()
     // Client-acknowledged cursor commit: persist the cursor the client applied.
     if (body?.action === 'commitCursor') {
+      if (!body.linkId) return NextResponse.json({ error: 'linkId required' }, { status: 400 })
       const link = await prisma.externalListLink.findFirst({ where: { id: body.linkId, userId: auth.userId } })
       if (!link) return NextResponse.json({ error: 'Link not found' }, { status: 404 })
       if (body.cursor && body.cursor !== link.cursor) {

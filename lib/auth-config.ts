@@ -7,6 +7,7 @@ import AppleProvider from "next-auth/providers/apple"
 import { PrismaAdapter } from "@next-auth/prisma-adapter"
 import { prisma } from "./prisma"
 import type { Prisma } from "@prisma/client"
+import { definedOnly } from '@/lib/prisma-values'
 import { getConsistentDefaultImage } from "./default-images"
 import { getDevBaseUrl, isLocalDevelopment } from "./port-detection"
 import { getBaseUrl } from "./base-url"
@@ -93,8 +94,9 @@ const customAdapter = {
     // verified — left null, the user's next sign-in would "adopt" their own
     // account and revoke passkeys they had added in between (AWTD-1088).
     return await prisma.user.create({
+      // A provider may leave a profile field out (no picture), which arrives as `undefined`.
       data: {
-        ...user,
+        ...definedOnly(user as Prisma.UserCreateInput),
         email: user.email.toLowerCase(),
         emailVerified: user.emailVerified ?? new Date()
       }
@@ -158,7 +160,7 @@ const customAdapter = {
     }
     
     return await prisma.session.create({
-      data: session
+      data: definedOnly(session) as Prisma.SessionUncheckedCreateInput
     })
   }
 }

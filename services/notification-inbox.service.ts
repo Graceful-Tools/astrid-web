@@ -16,6 +16,7 @@ import { notificationCopy, type NotificationWords } from '@/lib/notification-cop
 import type { NotificationKind } from '@/lib/notifications'
 import { taskAttention } from '@/lib/task-attention'
 import { broadcastToUsers } from '@/lib/sse-utils'
+import { countUnreadNotifications } from '@/lib/unread-notifications'
 
 const log = createLogger('notification-inbox')
 
@@ -174,7 +175,7 @@ async function announceCleared(userId: string, all: boolean, { taskIds, channelI
       readAt: null,
       OR: [{ taskId: { in: taskIds } }, { chatMessage: { channelId: { in: channelIds } } }],
     }),
-    prisma.notification.count({ where: { userId, readAt: null } }),
+    countUnreadNotifications(userId),
   ])
   const cleared: ClearedNotifications = {
     all,

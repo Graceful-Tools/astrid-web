@@ -914,6 +914,8 @@ it without commenting. Additive and nullable.
   response, and the SSE `task_created` / `task_updated` events' `data.v1Task`.
 - **Opt-in** on `GET /api/v1/tasks?include=assignedBy` (combinable: `include=fields,assignedBy`), for the wire
   budget reason as `include=estimate`. Without it the keys are absent; apply absent as unchanged.
+  My Tasks' "Assigned to me by others" needs it: `includeAssigned` (`none`, `recent` or `all`) on
+  `GET|PATCH /api/v1/users/me/my-tasks-preferences`. Left out of a PATCH it is kept; another value is a 400.
 - The value is the newest `TaskEvent` of kind `assigned` whose `to` is the task's current
   `assigneeId` and whose actor is known (`lib/tasks/task-assigned-by.ts`). An agent writing through
   the v1 API with an agent-bound credential or `aiAgentId` is recorded as the agent (actorType
@@ -1290,6 +1292,11 @@ What also pushes (ADEV-1701). A push and its row say the same and carry the same
 
 Other rows (a comment on a task you only follow, a status change, a quiet agent) show in the list without
 a push. A due reminder pushes and has no row.
+
+**Who gets which push.** Browsers get all of them. Android gets all but due reminders, which its app rings
+itself (ADEV-1554). iPhone, iPad and Mac get only `waiting_on_you` (ADEV-1734), plus the silent clear above;
+their app rings due reminders itself. Apple's payload has `aps.alert` and `aps.sound`, with `action`, `taskId`
+and `url` at the top level.
 
 ---
 

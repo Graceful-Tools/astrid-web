@@ -117,6 +117,28 @@ describe('recurring review prompts (ADEV-650)', () => {
     expect(commands.match(/^rm -rf .*\.agent-output\/dr-ios/gm)).toHaveLength(2)
   })
 
+  // ADEV-1739: a cloud worker was refused `cargo xtask verify-rules; echo "exit=$?"` and a `cd`
+  // joined to a git command. Each printed line has to run as a call of its own.
+  it('ADEV-1739: rule verification prints commands a cloud worker may run, one per line', () => {
+    const text = read('scripts/recurring/rule-verification.prompt.md')
+    const commands = [...text.matchAll(/```bash\n([\s\S]*?)```/g)]
+      .flatMap(block => block[1].split('\n'))
+      .filter(line => line.trim() && !/^\s*#/.test(line))
+    expect(commands).toContain('cargo xtask verify-rules')
+    expect(commands.filter(line => /;|&&|\$/.test(line))).toEqual([])
+  })
+
+  it('ADEV-1739: rule verification installs Kani before it runs the rules, and states no property count', () => {
+    const text = read('scripts/recurring/rule-verification.prompt.md')
+    const install = text.indexOf('\ncargo install --locked kani-verifier\n')
+    const setup = text.indexOf('\ncargo kani setup\n')
+    expect(install).toBeGreaterThan(-1)
+    expect(setup).toBeGreaterThan(install)
+    expect(text.indexOf('\ncargo xtask verify-rules\n')).toBeGreaterThan(setup)
+    expect(text).toContain('count the `PROPERTY` lines')
+    expect(text).not.toMatch(/\d+ as of/)
+  })
+
   it('ADEV-1657: the deep review regenerates the Prisma client before it type-checks', () => {
     const text = read(DEEP_REVIEW)
     const generate = text.indexOf('npx prisma generate')

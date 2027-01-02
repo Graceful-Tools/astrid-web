@@ -27,6 +27,7 @@
  */
 
 import type { Prisma, RuntimeBinding } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { AdminAuthError, requireAdmin } from '@/lib/admin-auth'
 import { canUserManageList, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
@@ -240,7 +241,7 @@ export async function createRuntimeBinding(actor: EnrollmentActor, raw: unknown)
       data: { ...config, ownerUserId: ownerUserId ?? actor.userId, enrolledBy: actor.userId, state: 'pending', revision: 1 },
     })
     await tx.runtimeBindingRevision.create({
-      data: { bindingId: binding.id, revision: 1, snapshot: snapshotOf(config) as Prisma.InputJsonValue, createdByUserId: actor.userId },
+      data: { bindingId: binding.id, revision: 1, snapshot: toJsonColumn(snapshotOf(config)), createdByUserId: actor.userId },
     })
     await recordRuntimeBindingAudit(tx, {
       bindingId: binding.id,
@@ -306,7 +307,7 @@ export async function updateRuntimeBinding(
     const state = reapprovalRequired && row.state !== 'pending' ? 'pending' : row.state
 
     await tx.runtimeBindingRevision.create({
-      data: { bindingId: id, revision, snapshot: snapshotOf(next) as Prisma.InputJsonValue, createdByUserId: actor.userId },
+      data: { bindingId: id, revision, snapshot: toJsonColumn(snapshotOf(next)), createdByUserId: actor.userId },
     })
     const updated = await guardedUpdate(tx, row, {
       ...parsed.value,
@@ -399,7 +400,7 @@ export async function transitionRuntimeBinding(
         }
         if (!existing) {
           await tx.runtimeBindingRevision.create({
-            data: { bindingId: id, revision: row.revision, snapshot: snapshot as Prisma.InputJsonValue, createdByUserId: actor.userId },
+            data: { bindingId: id, revision: row.revision, snapshot: toJsonColumn(snapshot), createdByUserId: actor.userId },
           })
         }
         data = { ...data, approvedBy: actor.userId, approvedRevision: row.revision, approvedAt: now }

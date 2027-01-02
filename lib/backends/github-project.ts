@@ -30,6 +30,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { hasCapability } from '@/lib/brand/capabilities'
 import { agentLabelName, type AgentLabelPayload } from '@/lib/github/projects/agent-labels'
@@ -332,7 +333,7 @@ async function claimCreate(clientRequestId: string, installationId: number): Pro
 const recordCreated = (clientRequestId: string, remote: CreatedContent) =>
   prisma.gitHubSyncJob.update({
     where: { dedupeKey: createKey(clientRequestId) },
-    data: { payload: { remote } as unknown as Prisma.InputJsonValue, lockedUntil: null },
+    data: { payload: toJsonColumn({ remote }), lockedUntil: null },
   })
 
 const releaseCreate = (clientRequestId: string) =>
@@ -468,12 +469,12 @@ export function createGithubProjectTaskBackend(deps: GithubBackendDeps): TaskBac
               kind: 'writeback',
               installationId: binding.installationId,
               dedupeKey: `writeback:${content.remoteNodeId}`,
-              payload: {
+              payload: toJsonColumn({
                 actorId: ctx.actorId,
                 projectId: binding.projectId,
                 content,
                 fields: Object.fromEntries(FIELD_KEYS.filter(k => k in data).map(k => [k, data[k]])),
-              } as unknown as Prisma.InputJsonValue,
+              }),
             },
           ],
           skipDuplicates: true,

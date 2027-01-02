@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { mcpTokenLookup } from "@/lib/mcp-token"
 import { prisma } from '@/lib/prisma'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { isCodingAgent } from '@/lib/ai-agent-utils'
 import { createLogger } from '@/lib/logger'
 import { postCommentAs } from '@/services/post-comment-as'
@@ -122,14 +123,14 @@ export async function POST(request: NextRequest) {
     const updatedWorkflow = await prisma.codingTaskWorkflow.update({
       where: { id: workflow.id },
       data: {
-        metadata: {
+        metadata: toJsonColumn({
           ...workflow.metadata as any,
           githubActionsComplete: true,
           githubActionsStatus: workflowStatus,
           githubActionsMessage: message,
           githubActionsContext: githubContext,
           completedAt: new Date().toISOString()
-        }
+        })
       }
     })
 

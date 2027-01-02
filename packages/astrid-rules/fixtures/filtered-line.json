@@ -615,6 +615,268 @@
           "clear": {
             "action": {
               "changes": {
+                "filterAssignee": "all",
+                "filterPriority": "3"
+              },
+              "kind": "changes"
+            },
+            "sentenceKey": "filtered.clear_sentence",
+            "titleKey": "filtered.clear"
+          },
+          "filters": [
+            {
+              "field": "filterAssignee",
+              "titleKey": "filtered.assignee.me"
+            },
+            {
+              "field": "filterPriority",
+              "titleKey": "filtered.priority.high"
+            }
+          ],
+          "labelKey": "filtered.label",
+          "sentenceKey": "filtered.sentence.two",
+          "textKey": "filtered.two"
+        }
+      },
+      "name": "default-view/known-a-chosen-sort-stays-and-its-filters-come-back",
+      "request": {
+        "kind": "filteredLine",
+        "list": {
+          "filterAssignee": "current_user",
+          "filterPriority": "2",
+          "followsDefaultView": false,
+          "id": "l1",
+          "listDefaultView": {
+            "filterPriority": "3",
+            "sortBy": "priority"
+          },
+          "name": "Work",
+          "sortBy": "when"
+        },
+        "view": "list"
+      },
+      "rule": "filteredLine"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "clear": {
+            "action": {
+              "kind": "returnToDefaultView"
+            },
+            "sentenceKey": "filtered.clear_sentence",
+            "titleKey": "filtered.clear"
+          },
+          "filters": [
+            {
+              "field": "filterAssignee",
+              "titleKey": "filtered.assignee.me"
+            },
+            {
+              "field": "filterPriority",
+              "titleKey": "filtered.priority.high"
+            }
+          ],
+          "labelKey": "filtered.label",
+          "sentenceKey": "filtered.sentence.two",
+          "textKey": "filtered.two"
+        }
+      },
+      "name": "default-view/known-no-sort-returns-to-it",
+      "request": {
+        "kind": "filteredLine",
+        "list": {
+          "filterAssignee": "current_user",
+          "filterPriority": "2",
+          "followsDefaultView": false,
+          "id": "l1",
+          "listDefaultView": {
+            "filterPriority": "3"
+          },
+          "name": "Work"
+        },
+        "view": "list"
+      },
+      "rule": "filteredLine"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "clear": {
+            "action": {
+              "kind": "returnToDefaultView"
+            },
+            "sentenceKey": "filtered.clear_sentence",
+            "titleKey": "filtered.clear"
+          },
+          "filters": [
+            {
+              "field": "filterAssignee",
+              "titleKey": "filtered.assignee.me"
+            },
+            {
+              "field": "filterPriority",
+              "titleKey": "filtered.priority.high"
+            }
+          ],
+          "labelKey": "filtered.label",
+          "sentenceKey": "filtered.sentence.two",
+          "textKey": "filtered.two"
+        }
+      },
+      "name": "default-view/known-the-defaults-own-sort-is-no-sort-to-keep",
+      "request": {
+        "kind": "filteredLine",
+        "list": {
+          "filterAssignee": "current_user",
+          "filterPriority": "2",
+          "followsDefaultView": false,
+          "id": "l1",
+          "listDefaultView": {
+            "filterPriority": "3",
+            "sortBy": "when"
+          },
+          "name": "Work",
+          "sortBy": "when"
+        },
+        "view": "list"
+      },
+      "rule": "filteredLine"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "filters": [
+            {
+              "field": "filterAssignee",
+              "titleKey": "filtered.assignee.me"
+            },
+            {
+              "field": "filterPriority",
+              "titleKey": "filtered.priority.high"
+            }
+          ],
+          "labelKey": "filtered.label",
+          "sentenceKey": "filtered.sentence.two",
+          "textKey": "filtered.two"
+        }
+      },
+      "name": "default-view/known-and-already-showing-its-filters-has-no-clear",
+      "request": {
+        "kind": "filteredLine",
+        "list": {
+          "filterAssignee": "current_user",
+          "filterPriority": "2",
+          "followsDefaultView": false,
+          "id": "l1",
+          "listDefaultView": {
+            "filterAssignee": "current_user",
+            "filterPriority": "2"
+          },
+          "name": "Work",
+          "sortBy": "when"
+        },
+        "view": "list"
+      },
+      "rule": "filteredLine"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "clear": {
+            "action": {
+              "changes": {
+                "filterAssignee": "all",
+                "filterPriority": "all"
+              },
+              "kind": "changes"
+            },
+            "sentenceKey": "filtered.clear_sentence",
+            "titleKey": "filtered.clear"
+          },
+          "filters": [
+            {
+              "field": "filterAssignee",
+              "titleKey": "filtered.assignee.me"
+            },
+            {
+              "field": "filterPriority",
+              "titleKey": "filtered.priority.high"
+            }
+          ],
+          "labelKey": "filtered.label",
+          "sentenceKey": "filtered.sentence.two",
+          "textKey": "filtered.two"
+        }
+      },
+      "name": "default-view/none-on-the-list-and-a-chosen-sort-turns-filters-off",
+      "request": {
+        "kind": "filteredLine",
+        "list": {
+          "filterAssignee": "current_user",
+          "filterPriority": "2",
+          "followsDefaultView": false,
+          "id": "l1",
+          "listDefaultView": null,
+          "name": "Work",
+          "sortBy": "when"
+        },
+        "view": "list"
+      },
+      "rule": "filteredLine"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "clear": {
+            "action": {
+              "kind": "returnToDefaultView"
+            },
+            "sentenceKey": "filtered.clear_sentence",
+            "titleKey": "filtered.clear"
+          },
+          "filters": [
+            {
+              "field": "filterAssignee",
+              "titleKey": "filtered.assignee.me"
+            },
+            {
+              "field": "filterPriority",
+              "titleKey": "filtered.priority.high"
+            }
+          ],
+          "labelKey": "filtered.label",
+          "sentenceKey": "filtered.sentence.two",
+          "textKey": "filtered.two"
+        }
+      },
+      "name": "default-view/none-on-the-list-and-no-sort-returns-to-it",
+      "request": {
+        "kind": "filteredLine",
+        "list": {
+          "filterAssignee": "current_user",
+          "filterPriority": "2",
+          "followsDefaultView": false,
+          "id": "l1",
+          "listDefaultView": null,
+          "name": "Work"
+        },
+        "view": "list"
+      },
+      "rule": "filteredLine"
+    },
+    {
+      "answer": {
+        "ok": true,
+        "value": {
+          "clear": {
+            "action": {
+              "changes": {
                 "filterAssignee": "current_user",
                 "filterDueDate": "all"
               },
