@@ -80,9 +80,11 @@ test('ADEV-1741: set to Today, My Tasks still shows an undated task somebody jus
   await addMember(request, list.id, OWNER_EMAIL)
   // Both made here by the reader, so only who assigned them tells the two apart.
   const own = await seedTask(request, [list.id], `Buy milk ${Date.now()}`, { assigneeId: user.id })
-  const given = await seedTask(request, [list.id], `Sign the lease ${Date.now()}`)
+  const given = await seedTask(request, [list.id], `Sign the lease ${Date.now()}`, { assigneeId: null })
   const handOver = await other.request.put(`/api/v1/tasks/${given.id}`, { data: { assigneeId: user.id } })
   expect(handOver.ok(), await handOver.text()).toBeTruthy()
+  expect((await handOver.json()).task.assignedBy?.id).not.toBe(user.id)
+  expect((await handOver.json()).task.assignedBy).toBeTruthy()
   await other.close()
 
   await save(request, { filterDueDate: 'today' })
