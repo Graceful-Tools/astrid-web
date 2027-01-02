@@ -17,6 +17,7 @@ import { ListChatAvailableContext } from "@/hooks/list-chat-available-context"
 import { userCanRequestListChatChannel } from "@/lib/chat-channel-eligibility"
 import type { TaskList, User } from "@/types/task"
 import { getProjectIdForBoard } from "@/lib/project-status"
+import { signalRefreshed } from "@/lib/refresh-signal"
 
 interface TaskManagerProps {
   initialSelectedListId?: string
@@ -62,6 +63,7 @@ export function TaskManager({
     onRefresh: async () => {
       if (loadDataRef.current) {
         await loadDataRef.current()
+        signalRefreshed()
       }
     },
     onSearchClear: () => {

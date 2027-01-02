@@ -52,6 +52,8 @@ interface FixedListSettingsPopoverProps {
 export interface MyTasksSortAndFilters {
   values: SortAndFilterValues
   onChange: (patch: Partial<SortAndFilterValues>) => void
+  /** The preferences have not been read yet, so `values` are only the defaults. */
+  loading?: boolean
 }
 
 export function FixedListSettingsPopover({

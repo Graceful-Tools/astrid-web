@@ -61,6 +61,18 @@ export function askFilteredLine({ list, live, view, lists, customStates }: Filte
   }) as FilteredLineAnswer | null
 }
 
+/**
+ * Each filter that is on, with its value, one entry for each value of a filter that holds several.
+ * Asked of the list view whatever is drawn, because a board leaves Show Tasks out and the same filters
+ * are on in both (ADEV-1750).
+ */
+export function filtersOn(input: FilteredLineInput): string[] {
+  const shown = input.live ?? input.list
+  const fields = new Set(askFilteredLine({ ...input, view: "list" })?.filters.map(filter => filter.field))
+  return [...fields].flatMap(field =>
+    (shown[field as ViewFilterKey] ?? "").split(",").map(value => `${field}=${value.trim()}`))
+}
+
 export interface FilteredLineWords {
   label: string
   text: string

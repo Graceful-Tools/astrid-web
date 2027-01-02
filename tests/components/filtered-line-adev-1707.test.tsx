@@ -144,7 +144,7 @@ describe('the "Filtered" line on a project (ADEV-1707)', () => {
   it.each(['list', 'board'] as const)('Clear on the %s hands back the filters alone', async view => {
     const onClear = vi.fn()
     const project = { ...noSavedFilters(), id: 'project-view', sortBy: 'priority', filterPriority: '3' } as never
-    render(<FilteredLine list={project} view={view} lists={[]} onOpenSortFilters={vi.fn()} onClear={onClear} />)
+    render(<FilteredLine viewKey="project:p1" list={project} view={view} lists={[]} onOpenSortFilters={vi.fn()} onClear={onClear} />)
     await pressClear()
     expect(onClear).toHaveBeenCalledTimes(1)
     expect(Object.keys(onClear.mock.calls[0][0])).toEqual(['filterPriority'])

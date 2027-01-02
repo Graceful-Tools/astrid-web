@@ -477,7 +477,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     setSortBy: (value: FilterState['sortBy']) => setFilterValue('sortBy', value),
     
     /** My Tasks' own Sort & Filters: its values, and how a change is saved (ADEV-1560). */
-    myTasks: { values: myTasksPreferences.view, onChange: myTasksPreferences.setView },
+    myTasks: { values: myTasksPreferences.view, onChange: myTasksPreferences.setView, loading: myTasksPreferences.isLoading },
 
     // Actions
     clearAllFilters,
