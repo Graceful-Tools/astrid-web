@@ -10,6 +10,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { createLogger } from '@/lib/logger'
 import type { GraphqlClient } from '@/lib/github/rate-limiter'
 import {
@@ -116,7 +117,7 @@ export async function syncRemoteComment(
         })
       } catch (err) {
         // Another job mirrored it first: that one told the clients.
-        if ((err as { code?: string }).code === 'P2002') return 'none'
+        if (isUniqueConstraintError(err)) return 'none'
         throw err
       }
       broadcastCommentCreated(comment, context, plan.authorId ?? GITHUB_ACTOR.id)

@@ -5,9 +5,7 @@ import { describe, it, expect, vi, beforeAll, beforeEach, afterEach } from 'vite
 import { NextRequest } from 'next/server'
 import { decodeJwt, exportPKCS8, generateKeyPair } from 'jose'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: { fcmDeviceToken: { upsert: vi.fn(), updateMany: vi.fn() }, $transaction: vi.fn() },
-}))
+vi.mock('@/lib/prisma8', async () => (await import('@/tests/helpers/fake-prisma8')).fakePrisma8Module())
 
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {}
@@ -19,12 +17,11 @@ vi.mock('@/lib/api-auth-middleware', () => {
 })
 
 import { POST, DELETE } from '@/app/api/v1/users/me/fcm-tokens/route'
-import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
 import { buildFcmMessage, fcmConfigFromEnv, isUnregisteredFcmToken, resetFcmAccessToken } from '@/lib/fcm'
 import { PushNotificationService } from '@/lib/push-notification-service'
 
-const mockPrisma = vi.mocked(prisma, true)
 const url = 'http://localhost/api/v1/users/me/fcm-tokens'
 const req = (method: string, body?: unknown, query = '') =>
   new NextRequest(`${url}${query}`, {
@@ -36,53 +33,57 @@ const token = 'fMEP0vJqS0:APA91bHqX-Yz_' + 'aB3'.repeat(30)
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockPrisma.$transaction.mockImplementation((async (ops: Promise<unknown>[]) => Promise.all(ops)) as never)
+  prisma8.reset()
+  prisma8.answer('FcmDeviceToken.upsert', { id: 'f1' })
+  prisma8.answer('FcmDeviceToken.updateAndCount', 1)
   vi.mocked(authenticateAPI).mockResolvedValue({ userId: 'u1', source: 'session', scopes: ['*'], clientId: null } as never)
 })
 
 describe('POST /api/v1/users/me/fcm-tokens (ADEV-1509)', () => {
   it('upserts on (user, token) with its case kept, and reactivates', async () => {
-    mockPrisma.fcmDeviceToken.upsert.mockResolvedValue({ id: 'f1' } as never)
     const res = await POST(req('POST', { token, packageName: 'com.gracefultools.astrid' }))
     expect(res.status).toBe(200)
-    const arg = mockPrisma.fcmDeviceToken.upsert.mock.calls[0][0]
-    expect(arg.where).toEqual({ userId_token: { userId: 'u1', token } })
-    expect(arg.update).toMatchObject({ isActive: true, packageName: 'com.gracefultools.astrid' })
+    expect(await res.json()).toMatchObject({ id: 'f1' })
+    expect(prisma8.calls('FcmDeviceToken.upsert')[0].args).toMatchObject([{
+      conflictOn: ['userId', 'token'],
+      create: { userId: 'u1', token },
+      update: { isActive: true, packageName: 'com.gracefultools.astrid' },
+    }])
   })
 
   it('takes the device away from whoever was signed in on it before', async () => {
-    mockPrisma.fcmDeviceToken.upsert.mockResolvedValue({ id: 'f1' } as never)
     await POST(req('POST', { token }))
-    expect(mockPrisma.fcmDeviceToken.updateMany).toHaveBeenCalledWith({
-      where: { token, userId: { not: 'u1' }, isActive: true },
-      data: { isActive: false },
-    })
-    expect(mockPrisma.$transaction).toHaveBeenCalledTimes(1)
+    expect(prisma8.calls('FcmDeviceToken.updateAndCount')).toEqual([{
+      where: [{ token, isActive: true }, { userId: { neq: 'u1' } }],
+      args: [{ isActive: false }],
+      inTransaction: true,
+    }])
+    expect(prisma8.calls('FcmDeviceToken.upsert')).toMatchObject([{ inTransaction: true }])
   })
 
   it('gets silent clears only while its app says it understands them (ADEV-1695)', async () => {
-    mockPrisma.fcmDeviceToken.upsert.mockResolvedValue({ id: 'f1' } as never)
     await POST(req('POST', { token, clearsNotifications: true }))
     await POST(req('POST', { token }))
-    const saved = mockPrisma.fcmDeviceToken.upsert.mock.calls.map(([arg]) => [arg.create.clearsNotifications, arg.update.clearsNotifications])
-    expect(saved).toEqual([[true, true], [false, false]])
+    const saving = (clearsNotifications: boolean) =>
+      ({ args: [{ create: { clearsNotifications }, update: { clearsNotifications } }] })
+    expect(prisma8.calls('FcmDeviceToken.upsert')).toMatchObject([saving(true), saving(false)])
   })
 
   it.each([{}, { token: 'short' }, { token: `${token} with spaces` }])('rejects %j', async body => {
     expect((await POST(req('POST', body))).status).toBe(400)
-    expect(mockPrisma.fcmDeviceToken.upsert).not.toHaveBeenCalled()
+    expect(prisma8.calls('FcmDeviceToken.upsert')).toEqual([])
   })
 })
 
 describe('DELETE /api/v1/users/me/fcm-tokens (ADEV-1509)', () => {
   it("deactivates only the caller's token", async () => {
-    mockPrisma.fcmDeviceToken.updateMany.mockResolvedValue({ count: 1 } as never)
     const res = await DELETE(req('DELETE', undefined, `?token=${encodeURIComponent(token)}`))
     expect(res.status).toBe(200)
-    expect(mockPrisma.fcmDeviceToken.updateMany).toHaveBeenCalledWith({
-      where: { userId: 'u1', token },
-      data: { isActive: false },
-    })
+    expect(await res.json()).toMatchObject({ deactivated: 1 })
+    expect(prisma8.calls('FcmDeviceToken.updateAndCount')).toMatchObject([{
+      where: [{ userId: 'u1', token }],
+      args: [{ isActive: false }],
+    }])
   })
 
   it('requires a token', async () => {

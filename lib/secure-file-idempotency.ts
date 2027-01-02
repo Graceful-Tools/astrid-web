@@ -1,4 +1,3 @@
-import { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
 
 /**
@@ -28,9 +27,4 @@ export async function findSecureFileByClientRequestId(uploadedBy: string, client
   return prisma.secureFile.findUnique({
     where: { uploadedBy_clientRequestId: { uploadedBy, clientRequestId } },
   })
-}
-
-/** True when a create failed because another concurrent retry won the race. */
-export function isUniqueConstraintError(error: unknown): boolean {
-  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002'
 }

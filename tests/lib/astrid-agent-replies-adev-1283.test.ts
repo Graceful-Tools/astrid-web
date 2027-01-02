@@ -10,12 +10,13 @@ import { BRAND } from '@/lib/brand/config'
 import en from '@/lib/i18n/locales/en.json'
 
 const db = vi.hoisted(() => ({
-  userFindFirst: vi.fn(), userFindUnique: vi.fn(), create: vi.fn(), listFindUnique: vi.fn(),
+  userFindFirst: vi.fn(), userFindUnique: vi.fn(), listFindUnique: vi.fn(),
 }))
+vi.mock('@/lib/prisma8', async () => (await import('@/tests/helpers/fake-prisma8')).fakePrisma8Module())
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     user: { findFirst: db.userFindFirst, findUnique: db.userFindUnique },
-    chatMessage: { create: db.create, findMany: vi.fn().mockResolvedValue([]) },
+    chatMessage: { findMany: vi.fn().mockResolvedValue([]) },
     task: { findMany: vi.fn().mockResolvedValue([]), findUnique: vi.fn().mockResolvedValue(null) },
     taskList: { findUnique: db.listFindUnique },
     reminderSettings: { findUnique: vi.fn().mockResolvedValue(null) },
@@ -46,6 +47,7 @@ vi.mock('@/lib/redis', () => ({
 }))
 
 import { processAstridComment, processAstridMessage } from '@/lib/astrid-agent-runtime'
+import { duplicateError, prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const chat = (over: Record<string, unknown> = {}) => ({
   userMessage: 'delete the milk task', userId: 'user-1', userName: 'Jon', channelId: 'chan-1',
@@ -71,7 +73,8 @@ beforeEach(() => {
   db.userFindFirst.mockResolvedValue({ id: 'astrid-id', name: 'Astrid' })
   db.userFindUnique.mockResolvedValue({ aiAssistantSettings: null })
   db.listFindUnique.mockResolvedValue(null)
-  db.create.mockImplementation(async ({ data }) => ({ ...data, id: 'r1', createdAt: new Date(0), updatedAt: new Date(0) }))
+  prisma8.reset()
+  prisma8.answer('ChatMessage.create', { id: 'r1', createdAt: new Date(0), updatedAt: new Date(0) })
   postCommentAs.mockResolvedValue({ ok: true })
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {
     const url = String(input)
@@ -88,7 +91,8 @@ beforeEach(() => {
 })
 afterEach(() => vi.unstubAllGlobals())
 
-const replies = () => db.create.mock.calls.map(([args]) => args.data.content as string)
+const posts = () => prisma8.calls('ChatMessage.create').map(call => call.args[0] as Record<string, string>)
+const replies = () => posts().map(post => post.content)
 const deletes = () => apiCalls.filter(call => call.method === 'DELETE')
 const settingsLink = '](/settings/agents)'
 
@@ -107,7 +111,7 @@ describe('ADEV-1283: a failure is said, not swallowed', () => {
     expect(replies()[0]).toContain(reason)
     // Plain words: no status code, no provider text.
     expect(replies()[0]).not.toContain(String(status))
-    expect(db.create.mock.calls[0][0].data).toMatchObject({ authorId: 'astrid-id', clientRequestId: 'astrid-reply:m1' })
+    expect(posts()[0]).toMatchObject({ authorId: 'astrid-id', clientRequestId: 'astrid-reply:m1' })
     expect(typing.stopTyping).toHaveBeenCalled()
   })
 
@@ -133,9 +137,9 @@ describe('ADEV-1283: a failure is said, not swallowed', () => {
 
   it('does not post a second message when the reply was already posted by a racing run', async () => {
     modelTurns = [say('Hello')]
-    db.create.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }))
+    prisma8.answer('ChatMessage.create', () => { throw duplicateError() })
     await processAstridMessage(chat())
-    expect(db.create).toHaveBeenCalledTimes(1)
+    expect(posts()).toHaveLength(1)
   })
 
   it('answers a failed task comment on the task', async () => {

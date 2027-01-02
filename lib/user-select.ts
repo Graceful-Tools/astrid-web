@@ -36,3 +36,6 @@ export const taskUserSelect = {
   ...safeUserSelect,
   aiAgentType: true,
 } as const
+
+/** `taskUserSelect` for a Prisma 8 query, which takes names: `user.select(...TASK_USER_COLUMNS)`. */
+export const TASK_USER_COLUMNS = ['id', 'name', 'email', 'image', 'isAIAgent', 'aiAgentType'] as const

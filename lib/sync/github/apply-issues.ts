@@ -30,6 +30,7 @@
 
 import { createHash } from 'node:crypto'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { createLogger } from '@/lib/logger'
 import { mapWithConcurrency } from '@/lib/concurrency'
 import type { PulledIssue } from '@/lib/sync/github/pull-issues'
@@ -287,7 +288,7 @@ export async function applyPulledIssues(args: {
         // constraint violation, bad data) would advance the watermark past an
         // issue that was never imported — the exact silent loss this module is
         // built to prevent. A failed run that retries is always the cheaper bug.
-        if ((error as { code?: string })?.code !== 'P2002') throw error
+        if (!isUniqueConstraintError(error)) throw error
 
         log.warn({ remoteId: item.remoteId }, 'Concurrent create; treating as skip')
         return 'skipped'

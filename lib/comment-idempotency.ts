@@ -15,8 +15,9 @@
  * shapes: legacy nests `replies`, v1 returns them flat.
  */
 
-import { Prisma } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { COMMENT_CLIENT_REQUEST_ID_MAX } from '@/lib/task-attachment-key'
 
 /** Long enough that a collision is not an accident, short enough to index. */
@@ -78,12 +79,11 @@ export async function findCommentByClientRequestId<T extends Prisma.CommentInclu
 /**
  * Did this write lose a race to a concurrent retry?
  *
- * P2002 is Prisma's unique-constraint violation. Two replays of the same queued
- * comment can arrive close enough together that both pass the lookup above and
- * both try to insert; the loser lands here and should return the winner's row,
+ * Two replays of the same queued comment can arrive close enough together that
+ * both pass the lookup above and both try to insert; the loser lands here and should return the winner's row,
  * not an error. This is the case that makes the whole mechanism actually
  * idempotent rather than merely usually-idempotent.
  */
 export function isDuplicateClientRequestId(err: unknown): boolean {
-  return err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002'
+  return isUniqueConstraintError(err)
 }

@@ -1,15 +1,17 @@
 /** Post a chat message as Astrid and broadcast it to everyone else in the channel. */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { definedOnly } from '@/lib/prisma-values'
+import { TASK_USER_COLUMNS } from '@/lib/user-select'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('astrid-agent.post-chat-reply')
 
 /**
- * `clientRequestId` is the reply's idempotency key: the unique index turns a
- * racing second post into P2002, which means the message is already answered.
+ * `clientRequestId` is the reply's idempotency key: the unique index refuses a
+ * racing second post, which means the message is already answered.
  */
 export async function postChatReply(args: {
   channelId: string
@@ -18,17 +20,15 @@ export async function postChatReply(args: {
   clientRequestId?: string
 }): Promise<void> {
   const { channelId, authorId, content, clientRequestId } = args
+  const db = await getPrisma8()
 
   let message
   try {
-    message = await prisma.chatMessage.create({
-      data: { channelId, authorId, content, type: 'MARKDOWN', ...definedOnly({ clientRequestId }) },
-      include: {
-        author: { select: { id: true, name: true, email: true, image: true, isAIAgent: true, aiAgentType: true } },
-      },
-    })
+    message = await db.orm.public.ChatMessage
+      .include('author', user => user.select(...TASK_USER_COLUMNS))
+      .create({ channelId, authorId, content, type: 'MARKDOWN', ...definedOnly({ clientRequestId }) })
   } catch (err) {
-    if ((err as { code?: string })?.code === 'P2002') {
+    if (isUniqueConstraintError(err)) {
       log.info({ channelId, clientRequestId }, 'Reply already posted for this message')
       return
     }

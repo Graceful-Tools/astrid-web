@@ -19,7 +19,7 @@
  * permanent data loss. So:
  *
  *   - the FIRST error is rethrown, and rethrown as itself, because callers
- *     match on it (`code === 'P2002'` decides concurrent-create vs real failure)
+ *     match on it (`isUniqueConstraintError` decides concurrent-create vs real failure)
  *   - every in-flight call is awaited before that throw, so nothing lands after
  *     the caller has moved on and no rejection escapes unhandled
  *   - no further items start once one has failed: the caller is going to

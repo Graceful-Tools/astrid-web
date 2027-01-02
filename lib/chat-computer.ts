@@ -26,8 +26,9 @@
  */
 
 import { randomUUID } from 'node:crypto'
-import { Prisma } from '@prisma/client'
+import type { Prisma } from '@prisma/client'
 import { prisma } from '@/lib/prisma'
+import { isUniqueConstraintError } from '@/lib/prisma-errors'
 import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { ensureAstridAgent } from '@/lib/astrid-agent'
 import { spokenAgentName, startTyping, stopTyping } from '@/lib/astrid-agent/typing-indicator'
@@ -518,7 +519,7 @@ export async function replyToRequest(
       })
     })
   } catch (err) {
-    if (!(err instanceof Prisma.PrismaClientKnownRequestError) || err.code !== 'P2002') throw err
+    if (!isUniqueConstraintError(err)) throw err
     // Answered already by another path (the server, before the choice changed). Close the row.
     await prisma.chatComputerRequest.updateMany({
       where: { messageId, userId, answeredAt: null },

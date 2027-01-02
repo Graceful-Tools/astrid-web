@@ -275,7 +275,7 @@ const unknownFailure = (place: ReplyPlace, locale: string) =>
 
 /**
  * `replyClientRequestId` is unique on `ChatMessage`, so a second generation
- * racing the first fails its insert with P2002 and is swallowed rather than
+ * racing the first fails its insert as a duplicate and is swallowed rather than
  * posting a duplicate reply (task f0700542).
  */
 export async function processAstridMessage(params: AstridHandoffPayload): Promise<void> {

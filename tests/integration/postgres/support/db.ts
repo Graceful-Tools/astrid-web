@@ -7,6 +7,7 @@
  * decides what the query returns.
  */
 import type { PrismaClient } from '@prisma/client'
+import type { Prisma8Client } from '@/lib/prisma8'
 
 export function requireSafeTestDatabaseUrl(): string {
   const value = process.env.TEST_DATABASE_URL
@@ -30,6 +31,16 @@ export async function connectAppPrisma(): Promise<PrismaClient> {
   const { prisma } = await import('@/lib/prisma')
   await prisma.$connect()
   return prisma
+}
+
+/**
+ * Both clients on the test database, for a query that moves to Prisma 8 (ADEV-1722): seed and check
+ * with `prisma`, run the moved code, and compare the two answers. Call from `beforeAll`.
+ */
+export async function connectBothClients(): Promise<{ prisma: PrismaClient; db: Prisma8Client }> {
+  const prisma = await connectAppPrisma()
+  const { getPrisma8 } = await import('@/lib/prisma8')
+  return { prisma, db: await getPrisma8() }
 }
 
 /** A prefix unique to this run and file, so parallel CI jobs and reruns never collide. */
