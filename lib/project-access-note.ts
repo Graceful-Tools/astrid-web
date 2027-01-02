@@ -30,6 +30,8 @@ export interface NamedDeparture {
   stillOn: string[]
   alsoRemovable: string[]
   notRemovable: string[]
+  /** Their own agents, which leave the project with them. */
+  agents: string[]
 }
 
 const coreProject = (project: ClientProject): CoreProject => ({
@@ -93,5 +95,6 @@ export async function readDeparture(args: { projectId: string; personId: string;
     stillOn: named(answer.stillOnLists),
     alsoRemovable: named(answer.alsoRemovable),
     notRemovable: named(answer.notRemovable),
+    agents: answer.agents.map(id => shownName(project.members?.find(member => member.userId === id)?.user) || id),
   }
 }

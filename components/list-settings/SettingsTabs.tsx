@@ -18,7 +18,8 @@ interface SettingsTabsProps<Id extends string> {
 export function SettingsTabs<Id extends string>({ tabs, active, onChange, children }: SettingsTabsProps<Id>) {
   return (
     <Tabs value={active} onValueChange={value => onChange(value as Id)} className="w-full">
-      <div className="sticky top-0 z-10 p-4 border-b theme-border theme-bg-primary">
+      {/* One pixel up: at a phone's fractional pixels the tab showed through above the bar. */}
+      <div className="sticky -top-px z-10 p-4 border-b theme-border theme-bg-primary">
         <TabsList className="flex w-full">
           {tabs.map(({ id, title }) => (
             <TabsTrigger key={id} value={id} className="min-w-0 flex-auto px-2 text-xs sm:flex-1">

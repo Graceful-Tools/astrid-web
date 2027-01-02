@@ -2362,7 +2362,11 @@
     "adminTab": "Admin",
     "filtersTab": "Filters",
     "agentsTab": "Project & Agents",
-    "agentsSharedGoals": "These goals are shared with the {count} other lists in this project."
+    "agentsSharedGoals": "These goals are shared with the {count} other lists in this project.",
+    "projectAiAgent": {
+      "everyList": "A choice here is saved on every list now in this project. Each list can still be changed in its own settings.",
+      "differs": "Different on each list"
+    }
   },
   "reminderSettings": {
     "title": "Reminder Settings",

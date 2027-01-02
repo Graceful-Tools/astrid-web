@@ -1,436 +1,156 @@
 "use client"
 
+/**
+ * The Members tab, of a list's settings and of a project's (ADEV-1684): the people, the agents they
+ * share, and the reader's own agents. Which of them somebody is shown is astrid-core's
+ * (`settingsParts`); a list adds who may see it, and its own ways to leave.
+ */
+import React, { useMemo, useState } from "react"
 import { useTranslations } from '@/lib/i18n/client'
-import { assignableUsersUrl } from "@/lib/assignable-users"
-import { BRAND } from '@/lib/brand/config'
 import { unwrapList } from '@/lib/v1-response'
-import React, { useState, useEffect } from "react"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { ListMembersManager } from "./list-members-manager"
 import type { TaskList, User } from "../types/task"
-import { Globe, Lock, Bot, Sparkles, ExternalLink } from "lucide-react"
+import { Globe, Lock } from "lucide-react"
 import { getAllListMembers } from "@/lib/list-member-utils"
-import { UserLink } from "./user-link"
-import Link from "next/link"
 import { apiGet } from "@/lib/api"
 import { CAPABILITIES } from "@/lib/brand/capabilities"
+import { refreshLoadedProjects } from "@/lib/client-projects"
 import { canUserDeleteList, canUserEditTasks } from "@/lib/list-permissions"
+import type { DrawnRoster } from "@/lib/list-roster"
+import { settingsParts } from "@/lib/list-settings-layout"
+import type { SettingsSubject } from "@/lib/settings-subject"
 import { LeaveListConfirm } from "./list-admin/LeaveListConfirm"
 import { MyListAgents } from "./list-admin/MyListAgents"
+import { SharedAgents, type SharedAgent } from "./list-admin/SharedAgents"
 
-// AI agent type from the database
-interface AIAgent {
-  id: string
-  name: string
-  email: string
-  image: string | null
-  isAIAgent: boolean
-  aiAgentType: string | null
-  /** Present on a person's own agent (ADEV-1378). */
-  agent?: object
-}
-
-interface ListMembershipProps {
+interface ForList {
   list: TaskList
-  currentUser: User
+  project?: undefined
   canEditSettings: boolean
   onUpdate: (list: TaskList) => void
   onLeave?: (list: TaskList, isOwnerLeaving?: boolean) => void
-  /** The reader left the project this list is in (ADEV-1582). */
+}
+
+/** What the reader may do in a project comes with its people. */
+interface ForProject {
+  project: { id: string; name: string }
+  list?: undefined
+  canEditSettings?: undefined
+  onUpdate?: undefined
+  onLeave?: undefined
+}
+
+type ListMembershipProps = (ForList | ForProject) & {
+  currentUser: Pick<User, "id">
+  /** The reader left the project, or the one this list is in (ADEV-1582). */
   onLeftProject?: () => void
 }
 
 export function ListMembership({
   list,
+  project,
   currentUser,
-  canEditSettings,
+  canEditSettings = false,
   onUpdate,
   onLeave,
   onLeftProject
 }: ListMembershipProps) {
-
   const { t } = useTranslations()
-  // AI Coding Agent state
-  const [availableAiAgents, setAvailableAiAgents] = useState<AIAgent[]>([])
-  const [loadingAiProviders, setLoadingAiProviders] = useState(false)
-  const [removingAgents, setRemovingAgents] = useState<Set<string>>(new Set())
-  const [isGitHubConnected, setIsGitHubConnected] = useState(false)
   // Leaving cannot be undone by the member — only an owner or admin can add
   // them back — so it asks first, naming the list (AWTD-1594). Both the
   // panel's Leave List button and the roster row's Leave come through here.
   const [confirmingLeave, setConfirmingLeave] = useState(false)
-  // A list in a project says itself what leaving means, under its roster (ADEV-1582).
-  const [projectRoster, setProjectRoster] = useState(false)
-  const requestLeave = onLeave ? () => setConfirmingLeave(true) : undefined
-
-  // Whoever can edit the list's tasks brings their own agents (ADEV-1381). They have their own
-  // section, so the admins' list of shared agents leaves them out.
-  const offersOwnAgents =
-    CAPABILITIES.integrationCustomAgents && !list.isVirtual && canUserEditTasks(currentUser, list as never)
-  const sharedAgents = offersOwnAgents ? availableAiAgents.filter(agent => !agent.agent) : availableAiAgents
+  // A project's people, or those of the project this list is in, once they are read.
+  const [roster, setRoster] = useState<DrawnRoster | null>(null)
   const [rosterVersion, setRosterVersion] = useState(0)
-  const handleOwnAgentsChanged = async () => {
+
+  const subject: SettingsSubject = project ? { for: 'project', id: project.id } : { for: 'list', id: list.id }
+  const canEditTasks = project
+    ? roster?.canAddOwnAgentToProject === true
+    : canUserEditTasks(currentUser, list as never)
+  const parts = settingsParts({
+    settingsFor: subject.for,
+    isSavedFilter: Boolean(list?.isVirtual),
+    canEditSettings: project ? roster?.canAddToProject === true : canEditSettings,
+    canEditTasks,
+  }).filter(part => part.section === 'members').map(part => part.id)
+  // Whoever can edit the tasks brings their own agents (ADEV-1381), where a person can have one.
+  const offersOwnAgents = CAPABILITIES.integrationCustomAgents && parts.includes('ownAgents')
+
+  const inProject = useMemo(
+    () => new Set((roster?.fromProject ?? []).filter(({ person }) => person.isAIAgent).map(({ userId }) => userId)),
+    [roster],
+  )
+  /** On this list because it is in the project, which is where it is taken out. */
+  const throughProject = project ? NOBODY : inProject
+  const isMember = (agent: SharedAgent) =>
+    project ? inProject.has(agent.id) : getAllListMembers(list).some(member => member.email === agent.email)
+
+  /** Read everybody again. Only someone who edits the list's settings hands the list back: that saves it. */
+  const membersChanged = async (changed?: { agent: SharedAgent; joined: boolean }) => {
     setRosterVersion(version => version + 1)
-    // Only someone who edits the list's settings hands the list back: that saves it.
+    if (project) {
+      void refreshLoadedProjects()
+      return
+    }
     if (!canEditSettings) return
+    let fresh: TaskList | null = null
     try {
-      const freshList = unwrapList<TaskList>(await (await apiGet(`/api/v1/lists/${list.id}`)).json())
-      if (freshList) onUpdate(freshList)
+      fresh = unwrapList<TaskList>(await (await apiGet(`/api/v1/lists/${list.id}`)).json())
     } catch (error) {
       // The agent's place on the list is saved; only this copy of the list is behind.
       console.error('Failed to refresh the list:', error)
     }
-  }
-
-  // Load AI agents on mount - fetch actual agents from database based on user's API keys
-  useEffect(() => {
-    const loadAiAgents = async () => {
-      try {
-        setLoadingAiProviders(true)
-
-        // Check GitHub status first
-        const githubResponse = await fetch('/api/v1/github/status')
-        if (githubResponse.ok) {
-          const githubData = await githubResponse.json()
-          setIsGitHubConnected(githubData.isGitHubConnected)
-        }
-
-        // Fetch actual AI agents from database (based on user's configured API keys)
-        const agentsResponse = await fetch(assignableUsersUrl({ includeAIAgents: true }))
-        if (agentsResponse.ok) {
-          const agentsData = await agentsResponse.json()
-          // Filter to only AI agents
-          const aiAgents = (agentsData.users || []).filter((u: AIAgent) => u.isAIAgent)
-          setAvailableAiAgents(aiAgents)
-        }
-      } catch (error) {
-        console.error('Error loading AI agents:', error)
-      } finally {
-        setLoadingAiProviders(false)
-      }
+    if (!changed) {
+      if (fresh) onUpdate?.(fresh)
+      return
     }
-
-    loadAiAgents()
-  }, [])
-
-  // Check if an AI agent is already a member of this list
-  const isAgentMember = (agentEmail: string) => {
-    // Use the same utility function that other components use to get all members
-    const allMembers = getAllListMembers(list)
-    return allMembers.some(member => member.email === agentEmail)
+    const { agent, joined } = changed
+    const enabled = (Array.isArray(list.aiAgentsEnabled) ? list.aiAgentsEnabled as string[] : [])
+      .filter(id => id !== agent.aiAgentType && id !== agent.id)
+    onUpdate?.({ ...(fresh ?? list), aiAgentsEnabled: joined ? [...enabled, agent.aiAgentType || agent.id] : enabled })
   }
 
-  const handleAddCodingAgent = async (agent: AIAgent) => {
-    try {
-      // Add agent to list members
-      const response = await fetch(`/api/v1/lists/${list.id}/members`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          email: agent.email,
-          role: 'member'
-        }),
-      })
+  const people = project
+    ? { project }
+    : { list, canEditSettings, onLeave: onLeave ? () => setConfirmingLeave(true) : undefined }
 
-      if (!response.ok) {
-        const errorText = await response.text()
-        // If agent is already a member (409), treat as success for UI purposes
-        if (response.status === 409) {
-          console.log(`Agent ${agent.email} is already a member`)
-        } else {
-          console.warn(`Failed to add ${agent.email} to list:`, errorText)
-          return false
-        }
-      } else {
-        console.log(`✅ Added ${agent.email} to list`)
-      }
-
-      // Update the list settings to mark this agent as enabled
-      const currentEnabledAgents = Array.isArray(list.aiAgentsEnabled) ? list.aiAgentsEnabled as string[] : []
-      const newEnabledAgents = [...currentEnabledAgents, agent.aiAgentType || agent.id]
-
-      // Fetch fresh list data to get updated members
-      const listResponse = await fetch(`/api/v1/lists/${list.id}`)
-      if (listResponse.ok) {
-        const freshList = unwrapList<TaskList>(await listResponse.json())
-        // Fall back to the list we already hold rather than spreading a null.
-        onUpdate({ ...(freshList ?? list), aiAgentsEnabled: newEnabledAgents })
-      } else {
-        // Fallback to old behavior if fetch fails
-        onUpdate({ ...list, aiAgentsEnabled: newEnabledAgents })
-      }
-
-      return true
-    } catch (error) {
-      console.error(`Error adding AI agent ${agent.name}:`, error)
-      return false
-    }
-  }
-
-  const handleRemoveCodingAgent = async (agent: AIAgent) => {
-    // Set loading state
-    setRemovingAgents(prev => new Set([...prev, agent.id]))
-
-    try {
-      // Find the agent directly by looking at current list members
-      const allMembers = getAllListMembers(list)
-      const memberRecord = allMembers.find(member => member.email === agent.email)
-
-      if (!memberRecord?.id) {
-        console.warn(`Agent ${agent.email} not found in current list members`)
-        // Update UI anyway since the agent should be removed from the enabled list
-        const currentEnabledAgents = Array.isArray(list.aiAgentsEnabled) ? list.aiAgentsEnabled as string[] : []
-        const newEnabledAgents = currentEnabledAgents.filter(id => id !== agent.aiAgentType && id !== agent.id)
-        onUpdate({ ...list, aiAgentsEnabled: newEnabledAgents })
-        return false
-      }
-
-      // Remove the agent from the list members. Always a real member here
-      // (`isInvitation: false` on the legacy call it replaces) — the agent was
-      // just looked up in getAllListMembers, so it has a userId to address.
-      // (Task dc143ab2)
-      const response = await fetch(`/api/v1/lists/${list.id}/members/${memberRecord.id}`, {
-        method: 'DELETE',
-      })
-
-      if (!response.ok) {
-        const errorText = await response.text()
-        console.error(`Failed to remove ${agent.email} from list:`, response.status, errorText)
-        return false
-      }
-
-      // Update the list settings to remove this agent from enabled
-      const currentEnabledAgents = Array.isArray(list.aiAgentsEnabled) ? list.aiAgentsEnabled as string[] : []
-      const newEnabledAgents = currentEnabledAgents.filter(id => id !== agent.aiAgentType && id !== agent.id)
-
-      // Fetch fresh list data to get updated members
-      const listResponse = await fetch(`/api/v1/lists/${list.id}`)
-      if (listResponse.ok) {
-        const freshList = unwrapList<TaskList>(await listResponse.json())
-        // Fall back to the list we already hold rather than spreading a null.
-        onUpdate({ ...(freshList ?? list), aiAgentsEnabled: newEnabledAgents })
-      } else {
-        // Fallback to old behavior if fetch fails
-        onUpdate({ ...list, aiAgentsEnabled: newEnabledAgents })
-      }
-
-      return true
-    } catch (error) {
-      console.error(`Error removing AI agent ${agent.name}:`, error)
-      return false
-    } finally {
-      // Clear loading state
-      setRemovingAgents(prev => {
-        const newSet = new Set(prev)
-        newSet.delete(agent.id)
-        return newSet
-      })
-    }
-  }
-
-  return (
-    <div className="space-y-4">
-      {/* Members Management */}
+  const drawn: Record<string, () => React.ReactNode> = {
+    people: () => (
       <div>
         <h3 className="text-sm font-medium theme-text-primary mb-3">{t('lists.members')}</h3>
         <ListMembersManager
-          key={rosterVersion}
-          list={list}
+          {...people}
+          version={rosterVersion}
           currentUser={currentUser}
-          onUpdate={onUpdate}
-          onLeave={requestLeave}
           onLeftProject={onLeftProject}
-          onProjectRoster={setProjectRoster}
-          canEditSettings={canEditSettings}
+          onRoster={setRoster}
         />
       </div>
+    ),
+    sharedAgents: () => (
+      <SharedAgents
+        subject={subject}
+        hideOwn={offersOwnAgents}
+        isMember={isMember}
+        throughProject={throughProject}
+        onChanged={(agent, joined) => membersChanged({ agent, joined })}
+      />
+    ),
+    ownAgents: () => offersOwnAgents && (
+      <MyListAgents subject={subject} throughProject={throughProject} onMembersChanged={() => void membersChanged()} />
+    ),
+    privacy: () => list && onUpdate && <ListPrivacy list={list} onUpdate={onUpdate} />,
+  }
 
-      {offersOwnAgents && <MyListAgents listId={list.id} onMembersChanged={handleOwnAgentsChanged} />}
+  return (
+    <div className="space-y-4" data-testid="members-tab">
+      {parts.map(part => <React.Fragment key={part}>{drawn[part]?.()}</React.Fragment>)}
 
-      {/* AI Agents Section - Shown when user has AI agents available */}
-      {canEditSettings && sharedAgents.length > 0 && (
-        <div className="border-t theme-border pt-4">
-          <div className="space-y-4">
-            <div className="flex items-center space-x-2 mb-3">
-              <Bot className="w-4 h-4 text-agent" />
-              <Label className="text-sm font-medium theme-text-primary">
-                {t(isGitHubConnected ? 'lists.membershipPanel.aiCodingAgents' : 'lists.membershipPanel.aiAgents')}
-              </Label>
-            </div>
-
-            <div className="space-y-3">
-              <Label className="text-sm theme-text-secondary">{t('lists.membershipPanel.availableAgents')}</Label>
-              {loadingAiProviders ? (
-                <p className="text-xs theme-text-muted">{t('lists.membershipPanel.loadingAgents')}</p>
-              ) : (
-                sharedAgents.map((agent) => {
-                  const agentDescription = t(
-                    isGitHubConnected ? 'lists.membershipPanel.agentForCoding' : 'lists.membershipPanel.agentForTasks',
-                    { name: agent.name },
-                  )
-                  const isAlreadyMember = isAgentMember(agent.email)
-                  const isRemoving = removingAgents.has(agent.id)
-
-                  return (
-                    <div key={agent.id} className="flex items-center justify-between p-3 border border-theme-surface rounded-lg">
-                      <div className="flex items-center space-x-3">
-                        {/* AI agents are users - use same UserLink as members */}
-                        <UserLink
-                          user={{
-                            id: agent.id,
-                            name: agent.name,
-                            email: agent.email,
-                            image: agent.image,
-                            createdAt: new Date(),
-                          }}
-                          showAvatar={true}
-                          avatarSize="md"
-                        >
-                          <div className="space-y-1">
-                            <div className="text-sm font-medium">{agent.name}</div>
-                            <div className="text-xs theme-text-muted">{agentDescription}</div>
-                          </div>
-                        </UserLink>
-                      </div>
-
-                      {isAlreadyMember ? (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleRemoveCodingAgent(agent)}
-                          disabled={isRemoving}
-                          className="text-danger hover:text-danger hover:bg-danger-subtle border-danger disabled:opacity-disabled"
-                        >
-                          {t(isRemoving ? 'settingsPages.customAgents.remove.removing' : 'lists.membershipPanel.removeAgent')}
-                        </Button>
-                      ) : (
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => handleAddCodingAgent(agent)}
-                          className="text-brand hover:text-brand-hover hover:bg-brand-subtle border-brand"
-                        >
-                          {t('lists.membershipPanel.addAgent')}
-                        </Button>
-                      )}
-                    </div>
-                  )
-                })
-              )}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* AI Agents Promotion - Shown if NO AI agents configured */}
-      {canEditSettings && availableAiAgents.length === 0 && !loadingAiProviders && (
-        <div className="border-t theme-border pt-4">
-          <div className="flex items-center justify-between p-3 bg-theme-secondary rounded-lg">
-            <div className="flex items-center space-x-3">
-              <div className="w-8 h-8 relative flex items-center justify-center bg-agent-bubble rounded-full">
-                <Bot className="w-5 h-5 text-agent" />
-                <Sparkles className="w-3 h-3 text-category-amber absolute -top-0.5 -right-0.5" />
-              </div>
-              <div className="space-y-0.5">
-                <div className="text-sm font-medium theme-text-primary">{t('lists.membershipPanel.aiHelpTitle')}</div>
-                <Link
-                  href="/settings/agents-connections"
-                  className="text-xs text-agent hover:text-agent/80 flex items-center gap-1"
-                >
-                  {t('lists.membershipPanel.addApiKeys')}
-                  <ExternalLink className="w-3 h-3" />
-                </Link>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Privacy Toggle Options */}
-      {canEditSettings && (
-        <div className="pt-4 border-t theme-border">
-          <div className="space-y-3">
-            <Label className="text-sm theme-text-secondary">{t('lists.membershipPanel.privacyLabel')}</Label>
-            {list.privacy !== "PUBLIC" ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onUpdate({ ...list, privacy: "PUBLIC" })
-                }}
-                className="w-full text-success hover:text-success hover:bg-success-subtle border-success"
-              >
-                <Globe className="w-4 h-4 mr-2" />
-                {t('lists.membershipPanel.makePublic')}
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onUpdate({ ...list, privacy: "SHARED" })
-                }}
-                className="w-full text-warning hover:text-warning hover:bg-warning-subtle border-warning"
-              >
-                <Lock className="w-4 h-4 mr-2" />
-                {t('lists.membershipPanel.makePrivate')}
-              </Button>
-            )}
-            <div className="text-xs theme-text-muted">
-              {list.privacy === "PUBLIC"
-                ? t('lists.membershipPanel.publicHint')
-                : t('lists.membershipPanel.privateHint')
-              }
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Public List Type Toggle - only shown for PUBLIC lists */}
-      {canEditSettings && list.privacy === "PUBLIC" && (
-        <div className="pt-4 border-t theme-border">
-          <div className="space-y-3">
-            <Label className="text-sm theme-text-secondary">{t('lists.membershipPanel.publicListType')}</Label>
-            {list.publicListType === "collaborative" ? (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onUpdate({ ...list, publicListType: "copy_only" })
-                }}
-                className="w-full text-warning hover:text-warning hover:bg-warning-subtle border-warning"
-              >
-                <Lock className="w-4 h-4 mr-2" />
-                {t('lists.membershipPanel.makeCopyOnly')}
-              </Button>
-            ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  onUpdate({ ...list, publicListType: "collaborative" })
-                }}
-                className="w-full text-success hover:text-success hover:bg-success-subtle border-success"
-              >
-                <Globe className="w-4 h-4 mr-2" />
-                {t('lists.membershipPanel.makeCollaborative')}
-              </Button>
-            )}
-            <div className="text-xs theme-text-muted">
-              {list.publicListType === "collaborative"
-                ? t('lists.membershipPanel.collaborativeHint')
-                : t('lists.membershipPanel.copyOnlyHint')
-              }
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Leave List Button - for non-owners */}
-      {!canEditSettings && onLeave && !projectRoster && (
+      {/* Leave List Button - for non-owners. A roster that is a project's has its own Leave. */}
+      {list && !canEditSettings && onLeave && !roster && (
         <div className="border-t theme-border pt-4">
           <Button
             variant="destructive"
@@ -443,7 +163,7 @@ export function ListMembership({
         </div>
       )}
 
-      {confirmingLeave && onLeave && (
+      {list && confirmingLeave && onLeave && (
         <LeaveListConfirm
           listName={list.name}
           onCancel={() => setConfirmingLeave(false)}
@@ -455,7 +175,7 @@ export function ListMembership({
       )}
 
       {/* Owner Leave List Button - with succession planning */}
-      {canEditSettings && canUserDeleteList(currentUser, list as never) && onLeave && (
+      {list && canEditSettings && canUserDeleteList(currentUser, list as never) && onLeave && (
         <div className="border-t theme-border pt-4">
           <Button
             variant="destructive"
@@ -469,6 +189,65 @@ export function ListMembership({
           </Button>
         </div>
       )}
+    </div>
+  )
+}
+
+const NOBODY: ReadonlySet<string> = new Set()
+
+/** Who can see the list, and what the public may do with it. A project has no such choice. */
+function ListPrivacy({ list, onUpdate }: { list: TaskList; onUpdate: (list: TaskList) => void }) {
+  const { t } = useTranslations()
+  const isPublic = list.privacy === "PUBLIC"
+  const collaborative = list.publicListType === "collaborative"
+  return (
+    <>
+      <PrivacyChoice
+        label={t('lists.membershipPanel.privacyLabel')}
+        hint={t(isPublic ? 'lists.membershipPanel.publicHint' : 'lists.membershipPanel.privateHint')}
+        action={t(isPublic ? 'lists.membershipPanel.makePrivate' : 'lists.membershipPanel.makePublic')}
+        opens={!isPublic}
+        onChoose={() => onUpdate({ ...list, privacy: isPublic ? "SHARED" : "PUBLIC" })}
+      />
+      {isPublic && (
+        <PrivacyChoice
+          label={t('lists.membershipPanel.publicListType')}
+          hint={t(collaborative ? 'lists.membershipPanel.collaborativeHint' : 'lists.membershipPanel.copyOnlyHint')}
+          action={t(collaborative ? 'lists.membershipPanel.makeCopyOnly' : 'lists.membershipPanel.makeCollaborative')}
+          opens={!collaborative}
+          onChoose={() => onUpdate({ ...list, publicListType: collaborative ? "copy_only" : "collaborative" })}
+        />
+      )}
+    </>
+  )
+}
+
+function PrivacyChoice({ label, hint, action, opens, onChoose }: {
+  label: string
+  hint: string
+  action: string
+  /** The choice lets more people in. */
+  opens: boolean
+  onChoose: () => void
+}) {
+  const Icon = opens ? Globe : Lock
+  return (
+    <div className="pt-4 border-t theme-border">
+      <div className="space-y-3">
+        <Label className="text-sm theme-text-secondary">{label}</Label>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={onChoose}
+          className={opens
+            ? "w-full text-success hover:text-success hover:bg-success-subtle border-success"
+            : "w-full text-warning hover:text-warning hover:bg-warning-subtle border-warning"}
+        >
+          <Icon className="w-4 h-4 mr-2" />
+          {action}
+        </Button>
+        <div className="text-xs theme-text-muted">{hint}</div>
+      </div>
     </div>
   )
 }

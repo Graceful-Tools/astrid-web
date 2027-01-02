@@ -14,11 +14,13 @@ import * as glue from '@/packages/astrid-rules/web/astrid_rules_wasm.js'
 import { coreRulesDoor } from '@/lib/core-rules/agent-connections'
 import {
   connectFieldsFallback,
-  listSettingsTabs,
-  listSettingsTabsFallback,
   projectSourceConnectFields,
   projectSourceOffering,
   setListSettingsCore,
+  settingsLayout,
+  settingsLayoutFallback,
+  settingsParts,
+  settingsPartsFallback,
   sourceOfferingFallback,
 } from '@/lib/list-settings-layout'
 
@@ -37,29 +39,41 @@ glue.initSync({ module: readFileSync(join(process.cwd(), 'packages/astrid-rules/
 const asNamed = <T extends Case>(cases: T[]) => cases.map((c) => [c.name, c] as const)
 const ask = (runJson: (r: string) => string, c: Case) => JSON.parse(runJson(JSON.stringify(c.request)))
 
-// Web asks for a list's tabs only. Both builds still replay core's `settingsFor: 'project'` cases
-// (ADEV-1686) above; project settings on web does not ask this rule yet.
+// Both of web's windows ask this rule, a list's and a project's (ADEV-1684).
 const webTabCases = fixture.cases.filter(
   (c) =>
     c.request.kind === 'listSettings' &&
-    c.request.settingsFor !== 'project' &&
     c.request.filtersAsTab === true &&
     ['regular', 'savedFilter'].includes(c.request.listKind as string),
 )
 const offeringCases = fixture.cases.filter((c) => c.request.kind === 'projectSourceOffering')
 const connectCases = fixture.cases.filter((c) => c.request.kind === 'projectSourceConnectFields')
 
-const tabIds = (c: Case) => (c.answer.value.tabs as { id: string }[]).map((tab) => tab.id)
+const partCases = fixture.cases.filter((c) => c.request.kind === 'settingsParts')
+
+const tabsOf = (c: Case) =>
+  (c.answer.value.tabs as { id: string; sections: { id: string }[] }[]).map((tab) => ({
+    id: tab.id,
+    sections: tab.sections.map((section) => section.id),
+  }))
+const partsOf = (c: Case) =>
+  (c.answer.value as { section: string; id: string }[]).map(({ section, id }) => ({ section, id }))
 const settingsInput = (c: Case) => ({
+  settingsFor: (c.request.settingsFor ?? 'list') as 'list' | 'project',
   isSavedFilter: c.request.listKind === 'savedFilter',
   canEditSettings: c.request.canEditSettings === true,
+  canEditTasks: c.request.canEditTasks === true,
+  inProject: c.request.inProject === true,
+  hasBoard: c.request.hasBoard === true,
 })
+const tabIds = (input: Partial<Parameters<typeof settingsLayout>[0]>) =>
+  settingsLayout({ settingsFor: 'list', canEditSettings: true, ...input }).map((tab) => tab.id)
 
 afterEach(() => setListSettingsCore(null))
 
 describe('both committed builds answer the fixture themselves, with no fallback (ADEV-536)', () => {
   it('the browser build advertises the list-settings rules', () => {
-    for (const kind of ['listSettings', 'projectSourceOffering', 'projectSourceConnectFields']) {
+    for (const kind of ['listSettings', 'settingsParts','projectSourceOffering', 'projectSourceConnectFields']) {
       expect(glue.kinds()).toContain(kind)
     }
   })
@@ -78,38 +92,57 @@ describe('both committed builds answer the fixture themselves, with no fallback 
 describe('web draws its tabs and offering from the rule (ADEV-536)', () => {
   it('has web cases to replay', () => {
     expect(webTabCases.length).toBeGreaterThan(0)
+    expect(webTabCases.some((c) => c.request.settingsFor === 'project')).toBe(true)
+    expect(partCases.length).toBeGreaterThan(0)
     expect(offeringCases.length).toBeGreaterThan(0)
     expect(connectCases.length).toBeGreaterThan(0)
   })
 
   it.each(asNamed(webTabCases))('the fallback table answers %s', (_name, c) => {
-    // The fixture varies inProject and hasBoard; web's tabs do not depend on them.
-    expect(listSettingsTabsFallback(settingsInput(c))).toEqual(tabIds(c))
+    expect(settingsLayoutFallback(settingsInput(c))).toEqual(tabsOf(c))
   })
 
   it.each(asNamed(webTabCases))('the door answers %s through the wrapper', (_name, c) => {
     setListSettingsCore(glue.runJson)
-    expect(listSettingsTabs(settingsInput(c))).toEqual(tabIds(c))
+    expect(settingsLayout(settingsInput(c))).toEqual(tabsOf(c))
+  })
+
+  it.each(asNamed(partCases))('the fallback table answers %s', (_name, c) => {
+    expect(settingsPartsFallback(settingsInput(c))).toEqual(partsOf(c))
+  })
+
+  it.each(asNamed(partCases))('the door answers %s through the wrapper', (_name, c) => {
+    setListSettingsCore(glue.runJson)
+    expect(settingsParts(settingsInput(c))).toEqual(partsOf(c))
+  })
+
+  it('ADEV-1684: the fallback and the door agree on every question web can ask, not only the fixture\'s', () => {
+    setListSettingsCore(glue.runJson)
+    for (let bits = 0; bits < 64; bits += 1) {
+      const on = (bit: number) => (bits & (1 << bit)) !== 0
+      const input = {
+        settingsFor: on(0) ? ('project' as const) : ('list' as const),
+        isSavedFilter: on(1),
+        canEditSettings: on(2),
+        canEditTasks: on(3),
+        inProject: on(4),
+        hasBoard: on(5),
+      }
+      expect(settingsLayoutFallback(input), JSON.stringify(input)).toEqual(settingsLayout(input))
+      expect(settingsPartsFallback(input), JSON.stringify(input)).toEqual(settingsParts(input))
+    }
   })
 
   it('ADEV-1233: the iPad\'s order, Filters first: Filters, Members, Insights, Admin, Project & Agents', () => {
     setListSettingsCore(glue.runJson)
-    expect(listSettingsTabs({ isSavedFilter: false, canEditSettings: true })).toEqual([
-      'filters',
-      'members',
-      'insights',
-      'admin',
-      'projectAgents',
-    ])
-    expect(listSettingsTabs({ isSavedFilter: false, canEditSettings: false })).toEqual(['filters', 'members', 'insights'])
-    expect(listSettingsTabs({ isSavedFilter: true, canEditSettings: true })).toEqual(['filters', 'members', 'admin'])
+    expect(tabIds({})).toEqual(['filters', 'members', 'insights', 'admin', 'projectAgents'])
+    expect(tabIds({ canEditSettings: false })).toEqual(['filters', 'members', 'insights'])
+    expect(tabIds({ isSavedFilter: true })).toEqual(['filters', 'members', 'admin'])
   })
 
   it('falls back when the door cannot answer', () => {
     setListSettingsCore(() => JSON.stringify({ ok: false }))
-    expect(listSettingsTabs({ isSavedFilter: false, canEditSettings: true })).toEqual(
-      listSettingsTabsFallback({ isSavedFilter: false, canEditSettings: true }),
-    )
+    expect(tabIds({})).toEqual(['filters', 'members', 'insights', 'admin', 'projectAgents'])
   })
 
   const toOffering = (value: any) => ({

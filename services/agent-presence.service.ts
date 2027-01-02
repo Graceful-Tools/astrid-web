@@ -9,7 +9,7 @@
  */
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
-import { listReadByIdWhere, listTasksByIdWhere } from '@/lib/list-permissions'
+import { getUserRoleInProject, listReadByIdWhere, listTasksByIdWhere } from '@/lib/list-permissions'
 import { getVisiblePublicWhere } from '@/lib/public-list-org-access'
 import { persistNotifications } from '@/lib/notification-store'
 import { DOING_STATUS_ROLE, READY_STATUS_ROLE } from '@/lib/task-status'
@@ -19,6 +19,7 @@ import {
   lastSeenAt,
   readyWaitFlag,
   type AgentPresenceState,
+  type AgentPresenceTimes,
   type ReadyWaitFlag,
 } from '@/lib/agent-presence'
 
@@ -129,46 +130,70 @@ export async function loadListAgentRoster(listId: string, userId: string, now = 
     where: { id: listId, ...listTasksByIdWhere(userId, await getVisiblePublicWhere(userId)) },
     select: { id: true },
   })
-  if (!visible) return null
+  return visible && rosterOfLists([listId], now)
+}
+
+/**
+ * The same over a whole project (ADEV-1684), each agent once; null when the caller is not in it. It
+ * reads only the project's lists whose tasks they may see, since it names tasks.
+ */
+export async function loadProjectAgentRoster(projectId: string, userId: string, now = new Date()): Promise<ListAgentRoster | null> {
+  const project = await prisma.project.findUnique({
+    where: { id: projectId },
+    select: { ownerId: true, members: { select: { userId: true, role: true } } },
+  })
+  if (!project || !getUserRoleInProject({ id: userId }, project)) return null
+  const lists = await prisma.taskList.findMany({
+    where: { AND: [{ projectId }, listTasksByIdWhere(userId, await getVisiblePublicWhere(userId))] },
+    select: { id: true },
+  })
+  return rosterOfLists(lists.map(list => list.id), now)
+}
+
+const later = (a: Date | null, b: Date | null) => (a && b ? (a > b ? a : b) : a ?? b)
+
+/** Callers have checked that the reader may see these lists' tasks. */
+async function rosterOfLists(listIds: string[], now: Date): Promise<ListAgentRoster> {
+  const onLists = { lists: { some: { id: { in: listIds } } }, completed: false }
   const [rows, ready] = await Promise.all([
     prisma.agentListPresence.findMany({
-      where: { listId },
+      where: { listId: { in: listIds } },
       include: { agent: { select: { id: true, name: true, email: true, image: true } } },
       orderBy: { createdAt: 'asc' },
     }),
-    prisma.task.findMany({
-      where: { lists: { some: { id: listId } }, statusRole: READY_STATUS_ROLE, completed: false },
-      select: { updatedAt: true },
-    }),
+    prisma.task.findMany({ where: { ...onLists, statusRole: READY_STATUS_ROLE }, select: { updatedAt: true } }),
   ])
-  const doing = rows.length === 0 ? [] : await prisma.task.findMany({
-    where: {
-      lists: { some: { id: listId } },
-      statusRole: DOING_STATUS_ROLE,
-      completed: false,
-      assigneeId: { in: rows.map(row => row.agentId) },
-    },
+  // An agent that works several of the lists was last seen when it was last on any of them.
+  const seen = new Map<string, { agent: ListAgentPresence['agent']; times: AgentPresenceTimes }>()
+  for (const { agentId, agent, lastQueueCheckAt, lastHeartbeatAt } of rows) {
+    const before = seen.get(agentId)?.times
+    seen.set(agentId, {
+      agent,
+      times: {
+        lastQueueCheckAt: later(lastQueueCheckAt, before?.lastQueueCheckAt ?? null),
+        lastHeartbeatAt: later(lastHeartbeatAt, before?.lastHeartbeatAt ?? null),
+      },
+    })
+  }
+  const doing = seen.size === 0 ? [] : await prisma.task.findMany({
+    where: { ...onLists, statusRole: DOING_STATUS_ROLE, assigneeId: { in: [...seen.keys()] } },
     select: { id: true, identifier: true, title: true, assigneeId: true },
     orderBy: { updatedAt: 'desc' },
   })
 
-  const agents = rows.map((row): ListAgentPresence => {
-    const times = { lastQueueCheckAt: row.lastQueueCheckAt, lastHeartbeatAt: row.lastHeartbeatAt }
-    const held = doing.find(task => task.assigneeId === row.agentId)
+  const agents = [...seen].map(([agentId, { agent, times }]): ListAgentPresence => {
+    const held = doing.find(task => task.assigneeId === agentId)
     return {
-      agent: row.agent,
-      lastQueueCheckAt: row.lastQueueCheckAt?.toISOString() ?? null,
-      lastHeartbeatAt: row.lastHeartbeatAt?.toISOString() ?? null,
+      agent,
+      lastQueueCheckAt: times.lastQueueCheckAt?.toISOString() ?? null,
+      lastHeartbeatAt: times.lastHeartbeatAt?.toISOString() ?? null,
       lastSeenAt: lastSeenAt(times)?.toISOString() ?? null,
       state: agentPresenceState(times, now),
       heldTask: held ? { id: held.id, identifier: held.identifier, title: held.title } : null,
     }
   })
 
-  const flag = readyWaitFlag({
-    readySince: ready.map(task => task.updatedAt),
-    agents: rows.map(row => ({ times: { lastQueueCheckAt: row.lastQueueCheckAt, lastHeartbeatAt: row.lastHeartbeatAt } })),
-  }, now)
+  const flag = readyWaitFlag({ readySince: ready.map(task => task.updatedAt), agents: [...seen.values()] }, now)
 
   return {
     expectedIntervalSeconds: AGENT_EXPECTED_INTERVAL_SECONDS,

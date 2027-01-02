@@ -77,27 +77,27 @@ function mutation() {
 
 describe('ListMembersManager with the v1 members response (AWTD-1419)', () => {
   it("links a member's name to their profile", async () => {
-    render(<ListMembersManager list={list} currentUser={currentUser} onUpdate={() => {}} />)
+    render(<ListMembersManager list={list} currentUser={currentUser} />)
     const name = await screen.findByText('Jane Smith')
     expect(name.closest('a')?.getAttribute('href')).toBe('/u/user-2')
   })
 
   it('changes a member role at /members/:userId', async () => {
     const user = userEvent.setup()
-    render(<ListMembersManager list={list} currentUser={currentUser} onUpdate={() => {}} />)
+    render(<ListMembersManager list={list} currentUser={currentUser} />)
     await useRowMenu(user, 'Jane Smith', 'Make Admin')
     await waitFor(() => expect(mutation()).toEqual({ url: '/api/v1/lists/list-1/members/user-2', method: 'PUT' }))
   })
 
   it('removes a member at /members/:userId', async () => {
     const user = userEvent.setup()
-    render(<ListMembersManager list={list} currentUser={currentUser} onUpdate={() => {}} />)
+    render(<ListMembersManager list={list} currentUser={currentUser} />)
     await useRowMenu(user, 'Jane Smith', 'Remove')
     await waitFor(() => expect(mutation()).toEqual({ url: '/api/v1/lists/list-1/members/user-2', method: 'DELETE' }))
   })
 
   it('still treats a pending invite as an invite, not a user', async () => {
-    render(<ListMembersManager list={list} currentUser={currentUser} onUpdate={() => {}} />)
+    render(<ListMembersManager list={list} currentUser={currentUser} />)
     const invite = await screen.findByText('pending@example.com')
     expect(invite.closest('a')).toBeNull()
   })

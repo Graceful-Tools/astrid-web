@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label"
 import { apiGet } from "@/lib/api"
 import { useTranslations } from "@/lib/i18n/client"
 import { formatRelativeFromNow } from "@/lib/i18n/date-format"
+import { subjectPath, type SettingsSubject } from "@/lib/settings-subject"
 import { cn } from "@/lib/utils"
 import type { ListAgentRoster as Roster } from "@/services/agent-presence.service"
 
@@ -14,19 +15,21 @@ import type { ListAgentRoster as Roster } from "@/services/agent-presence.servic
  * Which agents are alive on this board (AWTD-1697): per agent, when it was last
  * seen, the task it holds, and a plain "not seen since" once it has missed its
  * expected interval. Also flags Ready work that has waited past the pickup time.
+ * For a project it is the same over all its lists, each agent once (ADEV-1684).
  */
-export function ListAgentRoster({ listId }: { listId: string }) {
+export function ListAgentRoster({ subject }: { subject: SettingsSubject }) {
+  const agentsUrl = `${subjectPath(subject)}/agents`
   const { t, locale } = useTranslations()
   const [roster, setRoster] = useState<Roster | null>(null)
 
   useEffect(() => {
     let cancelled = false
-    apiGet(`/api/v1/lists/${listId}/agents`)
+    apiGet(agentsUrl)
       .then(r => (r.ok ? r.json() : null))
       .then(data => { if (!cancelled && data?.roster) setRoster(data.roster) })
       .catch(() => {})
     return () => { cancelled = true }
-  }, [listId])
+  }, [agentsUrl])
 
   if (!roster) return null
   const ago = (iso: string) => formatRelativeFromNow(new Date(iso).getTime() - Date.now(), locale)

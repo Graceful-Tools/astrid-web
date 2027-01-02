@@ -2362,7 +2362,11 @@
     "adminTab": "관리",
     "filtersTab": "필터",
     "agentsTab": "프로젝트 및 에이전트",
-    "agentsSharedGoals": "이 목표는 이 프로젝트의 다른 목록 {count}개와 공유됩니다."
+    "agentsSharedGoals": "이 목표는 이 프로젝트의 다른 목록 {count}개와 공유됩니다.",
+    "projectAiAgent": {
+      "everyList": "여기서 선택한 내용은 현재 이 프로젝트에 있는 모든 목록에 저장됩니다. 각 목록의 설정에서 따로 변경할 수도 있습니다.",
+      "differs": "목록마다 다름"
+    }
   },
   "reminderSettings": {
     "title": "알림 설정",

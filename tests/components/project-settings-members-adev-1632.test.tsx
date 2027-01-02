@@ -84,7 +84,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>, name: string) 
 describe('ADEV-1632 the Members tab of project settings', () => {
   it('opens on Members, with everybody in the project and the invitations still waiting', async () => {
     dialog()
-    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Members', 'Admin'])
+    expect(screen.getAllByRole('tab').map(tab => tab.textContent)).toEqual(['Members', 'Admin', 'Project & Agents'])
     expect(screen.getByRole('tab', { name: 'Members' })).toHaveAttribute('aria-selected', 'true')
     await screen.findByTestId('project-roster')
     for (const name of ['PO', 'PA', 'PM', 'new@example.test']) expect(rowOf(name)).toBeInTheDocument()

@@ -2362,7 +2362,11 @@
     "adminTab": "Amministrazione",
     "filtersTab": "Filtri",
     "agentsTab": "Progetto e agenti",
-    "agentsSharedGoals": "Questi obiettivi sono condivisi con le altre {count} liste di questo progetto."
+    "agentsSharedGoals": "Questi obiettivi sono condivisi con le altre {count} liste di questo progetto.",
+    "projectAiAgent": {
+      "everyList": "Una scelta fatta qui viene salvata su tutte le liste ora in questo progetto. Ogni lista si può ancora modificare nelle proprie impostazioni.",
+      "differs": "Diverso in ogni lista"
+    }
   },
   "reminderSettings": {
     "title": "Impostazioni promemoria",

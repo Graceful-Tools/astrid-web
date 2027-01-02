@@ -185,6 +185,30 @@ describe('agents of two people who share a first name (ADEV-1414)', () => {
     expect(name(nightShift.id)).toBe('Night shift')
   })
 
+  it('in the people of a project, by who is in it (ADEV-1684)', async () => {
+    const { changeProjectMemberRole, readProjectMembers } = await import('@/services/project-member.service')
+    const projectOf = (name: string, members: Row[]) => prisma.project.create({
+      data: {
+        name: `${prefix}-${name}`, color: '#3b82f6', ownerId: paris.id,
+        members: { create: members.map(({ id }) => ({ userId: id, role: 'member' })) },
+      },
+      select: { id: true },
+    })
+    const [both, alone] = await Promise.all([
+      projectOf('both', [smith, parisClaude, smithClaude, nightShift]),
+      projectOf('one-jon', [parisClaude]),
+    ])
+    const { members } = await readProjectMembers(both.id, paris.id)
+    const name = (id: string) => members.find(({ user }) => user.id === id)?.user.name
+    expect([parisClaude, smithClaude, nightShift, smith].map(({ id }) => name(id))).toEqual([PARIS, SMITH, 'Night shift', 'Jon Smith'])
+    const one = await readProjectMembers(alone.id, paris.id)
+    expect(one.members.find(({ user }) => user.id === parisClaude.id)?.user.name).toBe(ALONE)
+
+    const actor = { id: paris.id, name: 'Jon Paris', email: paris.email }
+    const changed = await changeProjectMemberRole({ projectId: both.id, userId: smithClaude.id, role: 'member', actor })
+    expect(changed.user.name).toBe(SMITH)
+  })
+
   it('on one list, on all lists and in a list event: its members and its default assignee', async () => {
     const one = await import('@/app/api/v1/lists/[id]/route')
     const all = await import('@/app/api/v1/lists/route')

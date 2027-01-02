@@ -2362,7 +2362,11 @@
     "adminTab": "Beheer",
     "filtersTab": "Filters",
     "agentsTab": "Project & agenten",
-    "agentsSharedGoals": "Deze doelen worden gedeeld met de {count} andere lijsten in dit project."
+    "agentsSharedGoals": "Deze doelen worden gedeeld met de {count} andere lijsten in dit project.",
+    "projectAiAgent": {
+      "everyList": "Een keuze hier wordt opgeslagen op elke lijst die nu in dit project zit. Elke lijst kun je nog steeds in de eigen instellingen wijzigen.",
+      "differs": "Verschilt per lijst"
+    }
   },
   "reminderSettings": {
     "title": "Herinneringsinstellingen",
