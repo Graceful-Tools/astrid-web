@@ -2,6 +2,7 @@ import { isOfflineMode, OfflineSyncManager } from './offline-sync'
 import { CLIENT_ID_HEADER, browserClientId } from "@/lib/realtime/client-id"
 import { APP_VERSION_HEADER, webAppVersion } from "@/lib/app-version-header"
 import { OfflineTaskOperations } from './offline-db'
+import { withEdit } from '@/lib/task-giver'
 import { createLogger } from '@/lib/logger'
 import { z } from 'zod'
 import { decodeV1Resource, type DecodedV1Resource } from '@/lib/v1-response'
@@ -324,7 +325,7 @@ const queueingWrite = async <TBody extends object>(
         if (entity === 'task') {
           const existingTask = await OfflineTaskOperations.getTask(entityId)
           if (existingTask) {
-            const updatedTask = { ...existingTask, ...data, updatedAt: new Date() }
+            const updatedTask = withEdit(existingTask, { ...data, updatedAt: new Date() })
             await OfflineTaskOperations.saveTask(updatedTask)
 
             // Return fake response
@@ -351,7 +352,7 @@ const queueingWrite = async <TBody extends object>(
         if (entity === 'task') {
           const existingTask = await OfflineTaskOperations.getTask(entityId)
           if (existingTask) {
-            const updatedTask = { ...existingTask, ...data, updatedAt: new Date() }
+            const updatedTask = withEdit(existingTask, { ...data, updatedAt: new Date() })
             await OfflineTaskOperations.saveTask(updatedTask)
 
             return new Response(JSON.stringify({ task: updatedTask }), {

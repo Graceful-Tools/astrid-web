@@ -72,7 +72,37 @@ test("My Tasks offers a list's filters, narrows by one, and is still narrowed af
   await shot('my-tasks-filtered')
 })
 
-test('ADEV-1741: set to Today, My Tasks still shows an undated task somebody just gave you', async ({ page, request, browser }, testInfo) => {
+test('ADEV-1747: "Assigned by: Not me" shows a task you made and somebody else gave you', async ({ page, request, browser }, testInfo) => {
+  const { user } = (await (await request.get('/api/auth/session')).json()) as { user: { id: string } }
+  const list = await freshList(request, 'Home')
+  const other = await seat(browser, 'user.json')
+  await addMember(request, list.id, OWNER_EMAIL)
+  // Both made here by the reader, so only who assigned them tells the two apart.
+  const own = await seedTask(request, [list.id], `Buy milk ${Date.now()}`, { assigneeId: user.id })
+  const given = await seedTask(request, [list.id], `Sign the lease ${Date.now()}`, { assigneeId: null })
+  const handOver = await other.request.put(`/api/v1/tasks/${given.id}`, { data: { assigneeId: user.id } })
+  expect(handOver.ok(), await handOver.text()).toBeTruthy()
+  await other.close()
+
+  await save(request, { filterAssignedBy: 'not_current_user' })
+  await gotoWithRetry(page, '/')
+  await expect(row(page, given.title)).toBeVisible()
+  await expect(row(page, own.title)).toHaveCount(0)
+  await page.screenshot({ path: testInfo.outputPath('assigned-by-not-me.png'), animations: 'disabled' })
+
+  // A saved filter, which web matches itself.
+  const filter = await freshList(request, 'Handed to me')
+  const saved = await request.put(`/api/v1/lists/${filter.id}`, {
+    data: { isVirtual: true, filterAssignee: 'current_user', filterAssignedBy: 'not_current_user' },
+  })
+  expect(saved.ok(), await saved.text()).toBeTruthy()
+  await gotoWithRetry(page, `/lists/${filter.id}`)
+  await expect(row(page, given.title)).toBeVisible()
+  await expect(row(page, own.title)).toHaveCount(0)
+  expect((await request.delete(`/api/v1/lists/${filter.id}`)).ok()).toBe(true)
+})
+
+test('ADEV-1741: set to Today,My Tasks still shows an undated task somebody just gave you', async ({ page, request, browser }, testInfo) => {
   const shot = (name: string) => page.screenshot({ path: testInfo.outputPath(`${name}.png`), animations: 'disabled' })
   const { user } = (await (await request.get('/api/auth/session')).json()) as { user: { id: string } }
   const list = await freshList(request, 'Home')
