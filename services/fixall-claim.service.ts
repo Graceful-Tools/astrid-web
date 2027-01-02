@@ -4,6 +4,9 @@ import {
   buildFixallClaimData,
   fixallClaimAgentEmail,
   handedOffParkComment,
+  handoffAwaitingOwner,
+  ownerMustApproveComment,
+  type HandoffForOwner,
   openPullRequestCarryingTask,
   openPullRequestParkComment,
   nativeCopilotClaimMarker,
@@ -11,6 +14,7 @@ import {
   pendingHandoff,
 } from "@/lib/fixall-claim"
 import { latestHandoff, type Handoff } from '@/lib/handoff-markers'
+import { MERGE_APPROVAL_REQUEST } from '@/lib/merge-approval'
 import { agentLocalPart, personalClaimant } from '@/lib/custom-agents/agents-of-kind'
 import { prisma } from "@/lib/prisma"
 import { routingRefusal } from '@/services/orchestration-policy.service'
@@ -29,6 +33,8 @@ export type FixallClaimResult =
   | { status: "conflict" }
   /** Finished work already waits for this deploy or merge, so the claim was refused and it was parked. */
   | { status: "handed-off"; handoff: Handoff }
+  /** Somebody other than the board's owner approved its merge card, so it went back to the owner (ADEV-1716). */
+  | { status: "owner-must-approve"; handoff: Handoff }
   /** An open PR already carries this task, so the claim was refused and it was parked (ADEV-480). */
   | { status: "pr-open"; number: number | null }
   /** The board's orchestration policy does not let this agent take unassigned work (ADEV-36). */
@@ -209,6 +215,40 @@ async function claimFixallTaskOnce(
     })
   }
 
+  /** Refuse the claim and hand the task to the board's owner, in Ready, with the card to answer. */
+  const giveToOwner = async (
+    task: { assigneeId: string | null; assigneeIds: string[] },
+    forOwner: HandoffForOwner,
+  ): Promise<FixallClaimResult> => {
+    const { ownerId, handoff } = forOwner
+    // Loaded here: it brings the push and broadcast stack, which an ordinary claim never needs.
+    const { escalatedAssigneeIds, recordEscalation } = await import('@/services/task-attention.service')
+    const result = await transact(async (tx): Promise<FixallClaimResult> => {
+      const given = await tx.task.updateMany({
+        where: {
+          id: taskId, completed: false, statusRole: READY_STATUS_ROLE,
+          OR: [{ assigneeId: null }, { assigneeId: agent.id }],
+        },
+        data: {
+          assigneeId: ownerId,
+          assigneeIds: escalatedAssigneeIds(ownerId, (task.assigneeIds ?? []).filter(id => id !== agent.id)),
+          attentionReason: 'agent_question',
+          attentionAt: new Date(),
+        },
+      })
+      if (given.count !== 1) return { status: 'conflict' }
+      await tx.comment.create({ data: { taskId, authorId: agent.id, type: 'MARKDOWN', content: ownerMustApproveComment(forOwner) } })
+      return { status: 'owner-must-approve', handoff }
+    }, false)
+    if (result.status === 'owner-must-approve') {
+      await recordEscalation({
+        taskId, targetId: ownerId, actorId: agent.id, formerAssigneeId: task.assigneeId,
+        fromStatusRole: READY_STATUS_ROLE, toStatusRole: READY_STATUS_ROLE, reason: 'agent_question',
+      })
+    }
+    return result
+  }
+
   // A handoff somebody asked to have redone: claimable, but the claim marks the
   // new attempt so the old marker stops reading as finished work.
   let redoOf: string | null = null
@@ -217,6 +257,7 @@ async function claimFixallTaskOnce(
       where: { id: taskId },
       select: {
         assigneeId: true,
+        assigneeIds: true,
         lists: { select: { id: true, ownerId: true } },
         comments: { orderBy: { createdAt: 'desc' }, take: 100, select: {
           authorId: true, content: true, createdAt: true, remoteNodeId: true, author: { select: { isAIAgent: true } },
@@ -229,6 +270,12 @@ async function claimFixallTaskOnce(
     const handoff = task
       ? pendingHandoff(task.comments, holdable ? { assignee: { id: agent.id }, lists: task.lists } : undefined)
       : null
+    // A "Land it" from somebody who does not own the board approves nothing and asks for no redo
+    // (ADEV-1716): the work stays handed off, and the owner gets the question back.
+    const forOwner = task && !handoff && holdable ? handoffAwaitingOwner(task.comments, task.lists) : null
+    if (task && forOwner) return giveToOwner(task, forOwner)
+    // The owner holds it with that card open. In Doing under them nothing could land it.
+    if (handoff && !holdable && task?.comments[0]?.content?.includes(MERGE_APPROVAL_REQUEST)) return { status: 'conflict' }
     redoOf = task && !handoff ? latestHandoff(task.comments)?.sha ?? null : null
     if (handoff) {
       // Put it back rather than only refusing: left in Ready, every run would

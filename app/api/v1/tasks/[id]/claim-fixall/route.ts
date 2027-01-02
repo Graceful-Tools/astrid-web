@@ -54,6 +54,12 @@ export const POST = withAuth<RouteContext>(
         { status: 409 },
       )
     }
+    if (result.status === "owner-must-approve") {
+      return NextResponse.json(
+        { error: "Already handed off: waiting for the board's owner to approve its merge. Given to the owner." },
+        { status: 409 },
+      )
+    }
     if (result.status === "pr-open") {
       const pr = result.number ? `#${result.number}` : "A pull request"
       return NextResponse.json(

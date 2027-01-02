@@ -20,6 +20,7 @@ import { createLogger } from '@/lib/logger'
 import { actorNameOn } from '@/lib/notification-actor'
 import { fanOutComment, type NotificationKind } from '@/lib/notifications'
 import { persistNotifications } from '@/lib/notification-store'
+import { isOptionOneReply } from '@/lib/merge-approval'
 import { wantsPush } from '@/lib/notification-recipient'
 import { boundDispatchHold } from '@/lib/runtime-binding/task-runtime'
 
@@ -93,7 +94,22 @@ export async function dispatchPostCommentSideEffects(
     detectWorkflowAction(comment, task.id, commenter),
     notifyAssigneeAgent(comment, task, commenter, isSystemGenerated),
     wakePollingAgent(comment, task, commenter),
+    reopenMergeCard(comment, task, commenter),
   ])
+}
+
+/**
+ * A "1 — Land it" from somebody who does not own the board approves nothing, but it makes the merge
+ * card inert: post the card again (ADEV-1717). Imported lazily because it posts a comment itself.
+ */
+async function reopenMergeCard(
+  comment: CommentInfo,
+  task: TaskInfo,
+  commenter: CommenterInfo
+): Promise<void> {
+  if (commenter.isAIAgent || !isOptionOneReply(comment.content)) return
+  const { answerNonOwnerMergeTap } = await import('@/services/merge-card-tap.service')
+  await answerNonOwnerMergeTap({ taskId: task.id, commentId: comment.id })
 }
 
 /**
