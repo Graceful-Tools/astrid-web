@@ -68,12 +68,10 @@ vi.mock('@/lib/prisma', () => {
         }),
         updateMany: vi.fn(async () => ({ count: 1 })),
       },
+      // These two are for the event loader. The GET reads the same rows through Prisma 8, below.
       userListFavorite: {
-        findUnique: vi.fn(async ({ where }: any) =>
-          db.favorites.find(f => f.userId === where.userId_listId.userId && f.listId === where.userId_listId.listId) ?? null),
         findMany: vi.fn(async ({ where }: any) => db.favorites.filter(f => inUsers(where, f) && (!where.listId || f.listId === where.listId))),
       },
-      // For the event loader. The GET reads the same rows through Prisma 8, below.
       userListViewPreference: {
         findMany: vi.fn(async ({ where }: any) => db.preferences.filter(p => inUsers(where, p))),
       },
@@ -118,10 +116,15 @@ import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 prisma8.answer('TaskList.first', () => listRow())
 prisma8.answer('TaskList.updateFirst', () => listRow())
 prisma8.answer('Task.all', [])
-prisma8.answer('UserListViewPreference.first', ({ where: [own] }: FakeCall) => {
+// No list here is in a project, so nobody's address is hidden (lib/project-addresses.ts).
+prisma8.answer('TaskList.all', [])
+/** The asked-for person's own row for the asked-for list. */
+const ownRow = (rows: () => Array<{ userId: string; listId: string }>) => ({ where: [own] }: FakeCall) => {
   const { userId, listId } = own as { userId: string; listId: string }
-  return db.preferences.find(p => p.userId === userId && p.listId === listId) ?? null
-})
+  return rows().find(row => row.userId === userId && row.listId === listId) ?? null
+}
+prisma8.answer('UserListViewPreference.first', ownRow(() => db.preferences))
+prisma8.answer('UserListFavorite.first', ownRow(() => db.favorites))
 
 const json = (value: unknown) => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)))
 

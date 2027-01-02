@@ -31,7 +31,7 @@ vi.mock('@/lib/prisma', () => ({
     // ADEV-1378: nobody here is an agent, so the default assignee is a person.
     user: { findMany: vi.fn(async () => []), findUnique: vi.fn(async () => null) },
     listViewPreference: { findUnique: vi.fn(async () => null), findMany: vi.fn(async () => []), upsert: vi.fn() },
-    task: { findMany: vi.fn(async () => []), updateMany: vi.fn() },
+    task: { updateMany: vi.fn() },
   },
 }))
 
@@ -115,7 +115,8 @@ beforeEach(() => {
   existing({})
   mockPrisma.taskList.update.mockImplementation((async (args: { data: Record<string, unknown> }) =>
     ({ ...listRow, ...args.data })) as never)
-  mockPrisma.task.findMany.mockResolvedValue([{ id: 'task-a' }, { id: 'task-b' }] as never)
+  prisma8.reset()
+  prisma8.answer('Task.all', [{ id: 'task-a' }, { id: 'task-b' }])
 })
 
 describe('a list going public unassigns its tasks (AWTD-1401, AWTD-1109)', () => {
@@ -124,9 +125,8 @@ describe('a list going public unassigns its tasks (AWTD-1401, AWTD-1109)', () =>
 
     expect(res.status).toBe(200)
     expect(mockPrisma.task.updateMany).not.toHaveBeenCalled()
-    expect(mockPrisma.task.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { lists: { some: { id: 'l1' } }, assigneeId: { not: null } } }),
-    )
+    expect(prisma8.calls('Task.all').map(call => call.where))
+      .toEqual([[{ lists: { some: { id: 'l1' } } }, { assigneeId: { isNotNull: true } }]])
     const calls = updateTaskWithSideEffects.mock.calls.map(([args]) => args)
     expect(calls.map(c => c.taskId).sort()).toEqual(['task-a', 'task-b'])
     for (const call of calls) expect(call).toMatchObject({ actorId: 'owner', intent: { assigneeId: null } })

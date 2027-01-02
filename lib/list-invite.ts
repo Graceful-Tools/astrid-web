@@ -15,9 +15,10 @@
  */
 
 import { randomBytes } from 'crypto'
-import { ADDRESS_PROOF_SELECT, isAddressProven } from '@/lib/auth/proven-address'
-import { prisma } from '@/lib/prisma'
+import { isAddressProven } from '@/lib/auth/proven-address'
 import { definedOnly } from '@/lib/prisma-values'
+import { getPrisma8 } from '@/lib/prisma8'
+import { projectAccess } from '@/lib/prisma8-shapes'
 import { inviteRateLimiter } from '@/lib/rate-limiter'
 import {
   canUserManageMembers,
@@ -25,13 +26,12 @@ import {
   getUserRoleInList,
   managesListOnlyThroughProject,
   prismaToTaskList,
-  PROJECT_ACCESS_INCLUDE,
 } from '@/lib/list-permissions'
 import { OWN_SEAT_VIA_PROJECT_BODY } from '@/lib/list-own-seat'
 import { sendListInvitationEmail } from '@/lib/email'
 import { createLogger } from '@/lib/logger'
 import { INVITE_TOKEN_BYTES, INVITE_TOKEN_PREFIX } from '@/lib/invite-token-format'
-import { safeUserSelect } from '@/lib/user-select'
+import { PERSON_COLUMNS } from '@/lib/user-select'
 
 const log = createLogger('list-invite')
 
@@ -98,17 +98,16 @@ export async function createListInvitation(args: {
 }) {
   const { list, inviter, email, role, message, receiverId } = args
 
-  const invitation = await prisma.invitation.create({
-    data: {
-      email,
-      token: generateInvitationToken(),
-      type: 'LIST_SHARING',
-      listId: list.id,
-      role,
-      senderId: inviter.id,
-      ...definedOnly({ message, receiverId }),
-      expiresAt: new Date(Date.now() + INVITE_TTL_MS),
-    },
+  const db = await getPrisma8()
+  const invitation = await db.orm.public.Invitation.create({
+    email,
+    token: generateInvitationToken(),
+    type: 'LIST_SHARING',
+    listId: list.id,
+    role,
+    senderId: inviter.id,
+    ...definedOnly({ message, receiverId }),
+    expiresAt: new Date(Date.now() + INVITE_TTL_MS),
   })
 
   // Best-effort: the invitation row is what makes the link work, so a mail
@@ -159,15 +158,14 @@ export async function inviteToList(args: {
     return { ok: false, status: 400, error: "Invalid role. Must be 'admin' or 'member'" }
   }
 
-  const list = await prisma.taskList.findUnique({
-    where: { id: listId },
-    include: {
-      owner: { select: safeUserSelect },
-      listMembers: { include: { user: { select: safeUserSelect } } },
-      // A project owner/admin manages the project's lists' members (AWTD-1321).
-      ...PROJECT_ACCESS_INCLUDE,
-    },
-  })
+  const { orm: { public: models } } = await getPrisma8()
+  const list = await models.TaskList
+    .where({ id: listId })
+    .include('owner', user => user.select(...PERSON_COLUMNS))
+    .include('listMembers', members => members.include('user', user => user.select(...PERSON_COLUMNS)))
+    // A project owner/admin manages the project's lists' members (AWTD-1321).
+    .include('project', projectAccess(models))
+    .first()
 
   if (!list) {
     return { ok: false, status: 404, error: 'List not found' }
@@ -191,7 +189,12 @@ export async function inviteToList(args: {
     return { ok: false, status: 403, error: 'Cannot assign this role' }
   }
 
-  const existingUser = await prisma.user.findUnique({ where: { email }, select: { id: true, ...ADDRESS_PROOF_SELECT } })
+  // With what isAddressProven reads, as ADDRESS_PROOF_SELECT asks for it on Prisma 7.
+  const existingUser = await models.User
+    .where({ email })
+    .select('id', 'emailVerified')
+    .include('accounts', accounts => accounts.select('provider').limit(1))
+    .first()
   if (existingUser) {
     const isOwner = getUserRoleInList({ id: existingUser.id }, list as never) === 'owner'
     const isAlreadyMember = list.listMembers?.some(lm => lm.userId === existingUser.id)
@@ -206,9 +209,10 @@ export async function inviteToList(args: {
     }
   }
 
-  const existingInvitation = await prisma.invitation.findFirst({
-    where: { email, listId, status: 'PENDING', type: 'LIST_SHARING' },
-  })
+  const existingInvitation = await models.Invitation
+    .where({ email, listId, status: 'PENDING', type: 'LIST_SHARING' })
+    .select('id')
+    .first()
   if (existingInvitation) {
     return { ok: false, status: 400, error: 'Invitation already pending for this user' }
   }

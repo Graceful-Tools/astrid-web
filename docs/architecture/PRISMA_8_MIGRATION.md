@@ -90,6 +90,7 @@ Use these in every query that moves (ADEV-1722). Each file explains itself; this
 | A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
 | A task or list with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
 | A list's project, for a permission check | `.include('project', projectAccess(models))` from `lib/prisma8-shapes.ts`, the twin of `PROJECT_ACCESS_INCLUDE` |
+| "Lists this person is on" and "lists they can see" | `onList` and `canSeeList` in `lib/prisma8-filters.ts`, the twins of `onListWhere` and `listVisibilityWhere`. Await them: `.where(await onList(userId))`. Change both of a pair until the old one is deleted |
 | `OR` in a filter | `const { or } = await import('@prisma/orm-postgres/orm-client')`, where it is used: the module is large, so do not import it at the top of a file |
 | A JSON column | `toJsonColumn` in `lib/prisma-values.ts` fits both clients. `null` is SQL `NULL`, which Prisma 7 wrote as `Prisma.DbNull` |
 | Faking the client in a unit test | `tests/helpers/fake-prisma8.ts`. `tests/setup.ts` applies it by default, so a test that still fakes only Prisma 7 fails with the query's name instead of reaching a database |
@@ -180,7 +181,8 @@ expect(await rowsFor(token)).toMatchObject([
 | 4 | Move tasks and comments | 2, 3 | [ADEV-1723](https://astrid.cc/t/ADEV-1723) |
 | 5 | Move lists, projects and members: settings and views first | 2, 3 | [ADEV-1724](https://astrid.cc/t/ADEV-1724) |
 | 5b | Everything that gives or ends access to a list or project, in one pull request | 2, 3 | [ADEV-1770](https://astrid.cc/t/ADEV-1770) |
-| 5c | The list, project and invitation routes, and the remaining list reads | 2, 3 | [ADEV-1771](https://astrid.cc/t/ADEV-1771) |
+| 5c | The remaining list reads, and a list's invitations | 2, 3 | [ADEV-1771](https://astrid.cc/t/ADEV-1771) |
+| 5d | The list, project and invitation routes that share list shapes or step 5b's access helpers | 5b, 5c | [ADEV-1775](https://astrid.cc/t/ADEV-1775) |
 | 6 | Move GitHub and Google sync, webhooks and jobs | 2, 3 | [ADEV-1725](https://astrid.cc/t/ADEV-1725) |
 | 7 | Move agents, chat, notifications and everything left in `app`, `lib`, `services` | 2, 3 | [ADEV-1726](https://astrid.cc/t/ADEV-1726) |
 | 8 | Move sign-in and OAuth, with our own NextAuth adapter | 2, 3 | [ADEV-1727](https://astrid.cc/t/ADEV-1727) |

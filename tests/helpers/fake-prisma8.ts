@@ -42,9 +42,12 @@ const TERMINALS = [
 
 /**
  * The only answers a test need not give. Every list response reads the caller's own sort and filters
- * (lib/list-view-preferences.ts), and someone who saved none follows the list's default view.
+ * (lib/list-view-preferences.ts) and their favourites (lib/favorites.ts), and someone who saved none
+ * follows the list's default view and has no favourites.
  */
 const NOTHING_SAVED = new Map<string, Answer>([
+  ['UserListFavorite.all', () => []],
+  ['UserListFavorite.first', () => null],
   ['UserListViewPreference.all', () => []],
   ['UserListViewPreference.first', () => null],
 ])

@@ -6,12 +6,12 @@
  * Who may read or save it is decided by rules that already exist:
  *   - the project: its owner or a member (`authorizeProjectAttach`), the same
  *     people `GET /api/v1/projects` lists it for;
- *   - each list: one the person can see (`listVisibilityWhere`), so a board can
+ *   - each list: one the person can see (`canSeeList`), so a board can
  *     never become a way to read a list they are not on.
  * The route runs `projectModeGate` before either.
  */
-import { prisma } from '@/lib/prisma'
-import { listVisibilityWhere } from '@/lib/list-permissions'
+import { getPrisma8 } from '@/lib/prisma8'
+import { canSeeList } from '@/lib/prisma8-filters'
 import { authorizeProjectAttach } from '@/lib/projects-service'
 import { PROJECT_BOARD_MAX_ROWS } from '@/lib/project-board-rows'
 import { noSavedFilters, type ViewFilterKey } from '@/lib/view-filters'
@@ -24,10 +24,12 @@ export type BoardViewRefusal =
 /** Of `listIds`, the ones this person can see, in the order asked. */
 async function visibleListIds(userId: string, listIds: string[]): Promise<string[]> {
   if (listIds.length === 0) return []
-  const rows = await prisma.taskList.findMany({
-    where: { AND: [{ id: { in: listIds } }, listVisibilityWhere(userId, { includePublic: false })] },
-    select: { id: true },
-  })
+  const db = await getPrisma8()
+  const rows = await db.orm.public.TaskList
+    .where(list => list.id.in(listIds))
+    .where(await canSeeList(userId))
+    .select('id')
+    .all()
   const visible = new Set(rows.map(row => row.id))
   return listIds.filter(id => visible.has(id))
 }
@@ -61,7 +63,7 @@ const EMPTY_VIEW: ProjectViewSettings = {
   ...noSavedFilters(),
 }
 
-const VIEW_COLUMNS = Object.fromEntries(Object.keys(EMPTY_VIEW).map(key => [key, true])) as Record<keyof ProjectViewSettings, true>
+const VIEW_COLUMNS = Object.keys(EMPTY_VIEW) as (keyof ProjectViewSettings)[]
 
 /**
  * Validate the view fields of a request body. `{ patch }` holds only the keys the body carried;
@@ -93,8 +95,9 @@ export function parseProjectViewPatch(body: unknown): { patch: ProjectViewPatch 
  * no lists, which must not read as "removed every list" (ADEV-1442). A row older than `rowsSaved`
  * cannot say which it was when it is empty, so it reads as never chosen: the lists come back.
  */
-function chosenRows(saved: { listIds: string[]; rowsSaved?: boolean | null }): string[] | null {
-  return (saved.rowsSaved ?? saved.listIds.length > 0) ? saved.listIds : null
+function chosenRows(saved: { listIds: readonly (string | null)[] | null; rowsSaved?: boolean | null }): string[] | null {
+  const listIds = (saved.listIds ?? []).filter(id => id !== null)
+  return (saved.rowsSaved ?? listIds.length > 0) ? listIds : null
 }
 
 /**
@@ -108,10 +111,11 @@ export async function readProjectBoardRows(
   const access = await authorizeProjectAttach(projectId, userId)
   if ('error' in access) return access
 
-  const saved = await prisma.projectBoardView.findUnique({
-    where: { userId_projectId: { userId, projectId } },
-    select: { listIds: true, rowsSaved: true, ...VIEW_COLUMNS },
-  })
+  const db = await getPrisma8()
+  const saved = await db.orm.public.ProjectBoardView
+    .where({ userId, projectId })
+    .select('listIds', 'rowsSaved', ...VIEW_COLUMNS)
+    .first()
   if (!saved) return { listIds: null, view: { ...EMPTY_VIEW } }
 
   const view: ProjectViewSettings = { ...EMPTY_VIEW }
@@ -154,12 +158,14 @@ export async function saveProjectBoardRows(
   if (unreadable.length > 0) return { error: 'unreadable', listIds: unreadable }
 
   const data = { ...(listIds === undefined ? {} : { listIds, rowsSaved: true }), ...view }
-  const saved = await prisma.projectBoardView.upsert({
-    where: { userId_projectId: { userId, projectId } },
-    create: { userId, projectId, rowsSaved: false, ...data },
-    update: data,
-    select: { listIds: true, rowsSaved: true, ...VIEW_COLUMNS },
-  })
+  const db = await getPrisma8()
+  const saved = await db.orm.public.ProjectBoardView
+    .select('listIds', 'rowsSaved', ...VIEW_COLUMNS)
+    .upsert({
+      conflictOn: ['userId', 'projectId'],
+      create: { userId, projectId, rowsSaved: false, ...data },
+      update: data,
+    })
   const savedView: ProjectViewSettings = { ...EMPTY_VIEW }
   for (const key of Object.keys(EMPTY_VIEW) as (keyof ProjectViewSettings)[]) {
     ;(savedView as unknown as Record<string, unknown>)[key] = (saved as Record<string, unknown>)[key] ?? null

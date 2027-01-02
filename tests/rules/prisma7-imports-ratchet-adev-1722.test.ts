@@ -12,7 +12,7 @@ import { describe, expect, it } from 'vitest'
 import { repoFiles } from '@/tests/helpers/repo-files'
 
 /** Files that import the Prisma 7 client or its types. Lower it when a file moves. */
-const CEILING = 439
+const CEILING = 428
 
 /**
  * How far the count may fall below CEILING before this asks for a lower one. Not zero, because steps

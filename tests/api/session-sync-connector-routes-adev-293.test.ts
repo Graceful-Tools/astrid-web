@@ -11,8 +11,6 @@ const m = vi.hoisted(() => ({
   authenticateAPI: vi.fn(),
   requireScopes: vi.fn(),
   getUnifiedSession: vi.fn(),
-  listFindUnique: vi.fn(),
-  invitationFindMany: vi.fn(),
   canUserManageMembers: vi.fn(),
   handOffAstridReply: vi.fn(),
   connectorRouteGuard: vi.fn(),
@@ -41,12 +39,6 @@ vi.mock('@/lib/api-auth-middleware', () => {
   }
 })
 vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: m.getUnifiedSession }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: { findUnique: m.listFindUnique },
-    invitation: { findMany: m.invitationFindMany },
-  },
-}))
 vi.mock('@/lib/list-permissions', () => ({
   canUserManageMembers: m.canUserManageMembers,
   getUserRoleInList: vi.fn(),
@@ -73,6 +65,7 @@ import { POST as testConnectorRoute } from '@/app/api/v1/projects/[id]/connector
 import { GET as githubRepos } from '@/app/api/v1/sync/github/repos/route'
 import { GET as googleTasklists, POST as createGoogleTasklist } from '@/app/api/v1/sync/google/tasklists/route'
 import { UnauthorizedError } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const auth = {
   userId: 'user-1',
@@ -100,35 +93,37 @@ describe('GET /api/lists/:id/invites (ADEV-293)', () => {
   const call = () => invites(req('/api/lists/l1/invites'), ctx({ id: 'l1' }))
   beforeEach(() => {
     m.getUnifiedSession.mockResolvedValue({ user: { id: 'user-1', email: 'jon@example.com', name: 'Jon' } })
-    m.listFindUnique.mockResolvedValue({ id: 'l1' })
+    prisma8.reset()
+    prisma8.answer('TaskList.first', { id: 'l1' })
     m.canUserManageMembers.mockReturnValue(true)
-    m.invitationFindMany.mockResolvedValue([{ id: 'inv-1', email: 'a@example.com', role: 'member' }])
+    prisma8.answer('Invitation.all', [{ id: 'inv-1', email: 'a@example.com', role: 'member' }])
   })
 
   it('401 without a session', async () => {
     m.getUnifiedSession.mockResolvedValue(null)
     expect((await call()).status).toBe(401)
-    expect(m.invitationFindMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('Invitation.all')).toEqual([])
   })
 
   it('404 for an unknown list', async () => {
-    m.listFindUnique.mockResolvedValue(null)
+    prisma8.answer('TaskList.first', null)
     expect((await call()).status).toBe(404)
   })
 
   it('403 for someone who cannot manage members, and no invitations are read', async () => {
     m.canUserManageMembers.mockReturnValue(false)
     expect((await call()).status).toBe(403)
-    expect(m.invitationFindMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('Invitation.all')).toEqual([])
   })
 
   it('lists only pending, unexpired list-sharing invitations', async () => {
     const res = await call()
     expect(res.status).toBe(200)
     expect((await res.json()).invites).toHaveLength(1)
-    const where = m.invitationFindMany.mock.calls[0][0].where
-    expect(where).toMatchObject({ listId: 'l1', status: 'PENDING', type: 'LIST_SHARING' })
-    expect(where.expiresAt.gt).toBeInstanceOf(Date)
+    expect(prisma8.calls('Invitation.all')[0].where).toEqual([
+      { listId: 'l1', status: 'PENDING', type: 'LIST_SHARING' },
+      { expiresAt: { gt: expect.any(Date) } },
+    ])
   })
 })
 

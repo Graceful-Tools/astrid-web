@@ -14,7 +14,6 @@
  * The same two calls leave out the lists of a task that its reader cannot open (ADEV-1623,
  * lib/hidden-task-lists.ts), so a route that sends tasks has one thing to remember, not two.
  */
-import type { Prisma } from '@prisma/client'
 import { isBrandAgentEmail } from '@/lib/brand/agent-emails'
 import { namesTaskLists, splitByTaskLists } from '@/lib/hidden-task-lists'
 import { createLogger } from '@/lib/logger'
@@ -157,13 +156,6 @@ interface ListPeople {
   project: Set<string> | null
 }
 
-const LIST_PEOPLE = {
-  id: true,
-  ownerId: true,
-  listMembers: { select: { userId: true } },
-  project: { select: { ownerId: true, members: { select: { userId: true } } } },
-} as const
-
 const placesOf = (context: Context): AddressPlace[] =>
   context.around ? [context.place, ...placesOf(context.around)] : [context.place]
 
@@ -173,16 +165,17 @@ const placeKey = (place: AddressPlace): string =>
 /** The lists of each place, and the people on them. */
 async function readPeople(found: FoundAddress[]) {
   // Loaded when first needed, so the live-event sender does not pull Prisma into everything using it.
-  const { prisma } = await import('@/lib/prisma')
+  const { getPrisma8 } = await import('@/lib/prisma8')
+  const { orm: { public: models } } = await getPrisma8()
   const places = found.flatMap(({ context }) => placesOf(context))
   const taskIds = [...new Set(places.flatMap(place => ('taskId' in place ? [place.taskId] : [])))]
   const channelIds = [...new Set(places.flatMap(place => ('channelId' in place ? [place.channelId] : [])))]
   const [tasks, channels] = await Promise.all([
     taskIds.length > 0
-      ? prisma.task.findMany({ where: { id: { in: taskIds } }, select: { id: true, lists: { select: { id: true } } } })
+      ? models.Task.where(task => task.id.in(taskIds)).select('id').include('lists', lists => lists.select('id')).all()
       : [],
     channelIds.length > 0
-      ? prisma.chatChannel.findMany({ where: { id: { in: channelIds } }, select: { id: true, listId: true } })
+      ? models.ChatChannel.where(channel => channel.id.in(channelIds)).select('id', 'listId').all()
       : [],
   ])
   const listsOfPlace = new Map<string, string[]>([
@@ -194,8 +187,15 @@ async function readPeople(found: FoundAddress[]) {
 
   const allIds = [...new Set(places.flatMap(listIdsOf))]
   const lists = new Map<string, ListPeople>()
-  const read = async (where: { id: { in: string[] }; projectId?: { not: null } }) => {
-    for (const row of await prisma.taskList.findMany({ where, select: LIST_PEOPLE })) {
+  const withPeople = (ids: string[]) => models.TaskList
+    .where(list => list.id.in(ids))
+    .select('id', 'ownerId')
+    .include('listMembers', members => members.select('userId'))
+    .include('project', project => project
+      .select('ownerId')
+      .include('members', members => members.select('userId')))
+  const keep = (rows: Awaited<ReturnType<ReturnType<typeof withPeople>['all']>>) => {
+    for (const row of rows) {
       lists.set(row.id, {
         seats: new Set([row.ownerId, ...row.listMembers.map(member => member.userId)]),
         project: row.project ? new Set([row.project.ownerId, ...row.project.members.map(member => member.userId)]) : null,
@@ -203,15 +203,15 @@ async function readPeople(found: FoundAddress[]) {
     }
   }
   // Most lists are in no project, and then there is nothing to hide and nothing more to read.
-  if (allIds.length > 0) await read({ id: { in: allIds }, projectId: { not: null } })
+  if (allIds.length > 0) keep(await withPeople(allIds).where(list => list.projectId.isNotNull()).all())
   const others = allIds.filter(id => !lists.has(id))
-  if (lists.size > 0 && others.length > 0) await read({ id: { in: others } })
+  if (lists.size > 0 && others.length > 0) keep(await withPeople(others).all())
 
   // Whose the addresses are that stand in for a name.
   const personByEmail = new Map(found.flatMap(({ email, personId }) => (personId ? [[email, personId] as const] : [])))
   const unknown = [...new Set(found.flatMap(({ email }) => (personByEmail.has(email) ? [] : [email])))]
   if (lists.size > 0 && unknown.length > 0) {
-    for (const user of await prisma.user.findMany({ where: { email: { in: unknown } }, select: { id: true, email: true } })) {
+    for (const user of await models.User.where(user => user.email.in(unknown)).select('id', 'email').all()) {
       personByEmail.set(user.email, user.id)
     }
   }
@@ -230,8 +230,12 @@ function mayShow(viewerId: string, personId: string | null, lists: ListPeople[])
 const hasSeat = (userId: string) => ({ OR: [{ ownerId: userId }, { listMembers: { some: { userId } } }] })
 const inProject = (userId: string) => ({ project: { OR: [{ ownerId: userId }, { members: { some: { userId } } }] } })
 
-/** Tasks on which every address shows to `viewerId`: each list is in no project, or in one of theirs. */
-export const everyAddressShowsWhere = (viewerId: string): Prisma.TaskWhereInput => ({
+/**
+ * Tasks on which every address shows to `viewerId`: each list is in no project, or in one of theirs.
+ * This and {@link assigneeAddressWhere} are still Prisma 7 filters, for the task queries that use
+ * them, and move when those do.
+ */
+export const everyAddressShowsWhere = (viewerId: string) => ({
   lists: { every: { OR: [{ projectId: null }, inProject(viewerId)] } },
 })
 
@@ -243,14 +247,15 @@ const MAX_SAME_ADDRESS = 50
  * address alone would confirm a guessed one. This is `mayShow` as a query, so counts and pages agree
  * with it; tests/integration/postgres/guest-webhooks-and-filters-adev-1600.test.ts compares the two.
  */
-export async function assigneeAddressWhere(viewerId: string, address: string): Promise<Prisma.TaskWhereInput> {
-  const { prisma } = await import('@/lib/prisma')
-  const matches = await prisma.user.findMany({
-    where: { email: { equals: address, mode: 'insensitive' } },
-    select: { id: true, email: true, isAIAgent: true },
-    take: MAX_SAME_ADDRESS,
-  })
-  // Postgres answers a case-insensitive `equals` with ILIKE, which reads `%` and `_` as wildcards.
+export async function assigneeAddressWhere(viewerId: string, address: string) {
+  const { getPrisma8 } = await import('@/lib/prisma8')
+  const db = await getPrisma8()
+  const matches = await db.orm.public.User
+    .where(user => user.email.ilike(address))
+    .select('id', 'email', 'isAIAgent')
+    .limit(MAX_SAME_ADDRESS)
+    .all()
+  // ILIKE reads `%` and `_` as wildcards.
   const people = matches.filter(({ email }) => email.toLowerCase() === address.toLowerCase())
   const alwaysShown = people.filter(({ id, email, isAIAgent }) => id === viewerId || isAIAgent || isBrandAgentEmail(email))
   return {

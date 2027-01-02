@@ -34,7 +34,6 @@ const ALLOWED: Record<string, { count: number; why: string }> = {
 
   // ── Permission checks ──────────────────────────────────────────────────
   'app/api/secure-files/[fileId]/route.ts': { count: 7, why: PERMISSION_READ },
-  'app/api/lists/[id]/invites/route.ts': { count: 1, why: PERMISSION_READ },
   'app/api/mcp/operations/handlers/comment-operations.ts': { count: 2, why: PERMISSION_READ },
   'app/api/mcp/operations/handlers/member-operations.ts': { count: 1, why: PERMISSION_READ },
 

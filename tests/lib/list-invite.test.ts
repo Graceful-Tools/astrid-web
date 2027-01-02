@@ -11,14 +11,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: { findUnique: vi.fn() },
-    user: { findUnique: vi.fn() },
-    invitation: { findFirst: vi.fn(), create: vi.fn() },
-  },
-}))
-
 const checkRateLimitByKeyAsync = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/rate-limiter', () => ({
   inviteRateLimiter: { checkRateLimitByKeyAsync },
@@ -37,9 +29,12 @@ const sendListInvitationEmail = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/email', () => ({ sendListInvitationEmail }))
 
 import { inviteToList } from '@/lib/list-invite'
-import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
+/** What the invitation was created with. */
+const created = () => prisma8.calls('Invitation.create')[0].args[0] as {
+  receiverId?: string; token: string; expiresAt: Date; type: string
+}
 
 const inviter = { id: 'inviter-1', email: 'jon@example.com', name: 'Jon' }
 const base = { listId: 'list-1', inviter, email: 'new@example.com', role: 'member' }
@@ -50,15 +45,14 @@ beforeEach(() => {
   canUserManageMembers.mockReturnValue(true)
   canAssignRole.mockReturnValue(true)
   getUserRoleInList.mockReturnValue(null)
-  mockPrisma.taskList.findUnique.mockResolvedValue(
-    { id: 'list-1', name: 'Work', owner: {}, listMembers: [] } as never
-  )
-  mockPrisma.user.findUnique.mockResolvedValue(null as never)
-  mockPrisma.invitation.findFirst.mockResolvedValue(null as never)
-  mockPrisma.invitation.create.mockResolvedValue({
+  prisma8.reset()
+  prisma8.answer('TaskList.first', { id: 'list-1', name: 'Work', owner: {}, listMembers: [] })
+  prisma8.answer('User.first', null)
+  prisma8.answer('Invitation.first', null)
+  prisma8.answer('Invitation.create', {
     id: 'inv-1', email: 'new@example.com', role: 'member',
     type: 'LIST_SHARING', createdAt: new Date(), token: 'inv_abc',
-  } as never)
+  })
   sendListInvitationEmail.mockResolvedValue(undefined)
 })
 
@@ -78,7 +72,7 @@ describe('inviteToList (task e0613ae5)', () => {
 
     expect(result).toMatchObject({ ok: false, status: 429 })
     expect(result.ok === false && result.retryAfterSeconds).toBeGreaterThan(0)
-    expect(mockPrisma.taskList.findUnique).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskList.first')).toEqual([])
     expect(sendListInvitationEmail).not.toHaveBeenCalled()
   })
 
@@ -99,11 +93,11 @@ describe('inviteToList (task e0613ae5)', () => {
     for (const role of ['owner', 'viewer', 'ADMIN', 'superuser']) {
       expect(await inviteToList({ ...base, role })).toMatchObject({ ok: false, status: 400 })
     }
-    expect(mockPrisma.invitation.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Invitation.create')).toEqual([])
   })
 
   it('404s a list that does not exist', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(null as never)
+    prisma8.answer('TaskList.first', null)
 
     expect(await inviteToList(base)).toMatchObject({ ok: false, status: 404, error: 'List not found' })
   })
@@ -112,7 +106,7 @@ describe('inviteToList (task e0613ae5)', () => {
     canUserManageMembers.mockReturnValue(false)
 
     expect(await inviteToList(base)).toMatchObject({ ok: false, status: 403, error: 'Access denied' })
-    expect(mockPrisma.invitation.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Invitation.create')).toEqual([])
   })
 
   it('refuses a caller who may manage members but not grant THIS role', async () => {
@@ -126,7 +120,7 @@ describe('inviteToList (task e0613ae5)', () => {
   })
 
   it('refuses to invite the list owner', async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({ id: 'owner-1' } as never)
+    prisma8.answer('User.first', { id: 'owner-1' })
     getUserRoleInList.mockReturnValue('owner' as never)
 
     expect(await inviteToList(base))
@@ -134,32 +128,25 @@ describe('inviteToList (task e0613ae5)', () => {
   })
 
   it('refuses to invite an existing member', async () => {
-    mockPrisma.user.findUnique.mockResolvedValue({ id: 'member-2' } as never)
-    mockPrisma.taskList.findUnique.mockResolvedValue(
-      { id: 'list-1', name: 'Work', owner: {}, listMembers: [{ userId: 'member-2' }] } as never
-    )
+    prisma8.answer('User.first', { id: 'member-2' })
+    prisma8.answer('TaskList.first', { id: 'list-1', name: 'Work', owner: {}, listMembers: [{ userId: 'member-2' }] })
 
     expect(await inviteToList(base)).toMatchObject({ ok: false, status: 400 })
   })
 
   it('invites an address with no account yet', async () => {
-    mockPrisma.user.findUnique.mockResolvedValue(null as never)
-
     const result = await inviteToList(base)
 
     expect(result.ok).toBe(true)
-    const data = (mockPrisma.invitation.create.mock.calls[0][0] as never as {
-      data: { receiverId?: string }
-    }).data
-    expect(data.receiverId).toBeUndefined()
+    expect(created().receiverId).toBeUndefined()
   })
 
   it('refuses a duplicate pending invitation', async () => {
-    mockPrisma.invitation.findFirst.mockResolvedValue({ id: 'inv-old' } as never)
+    prisma8.answer('Invitation.first', { id: 'inv-old' })
 
     expect(await inviteToList(base))
       .toMatchObject({ ok: false, status: 400, error: 'Invitation already pending for this user' })
-    expect(mockPrisma.invitation.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Invitation.create')).toEqual([])
   })
 
   it('mints an unguessable token and a 7-day expiry', async () => {
@@ -167,9 +154,7 @@ describe('inviteToList (task e0613ae5)', () => {
 
     await inviteToList(base)
 
-    const data = (mockPrisma.invitation.create.mock.calls[0][0] as never as {
-      data: { token: string; expiresAt: Date; type: string }
-    }).data
+    const data = created()
     expect(data.token).toMatch(/^inv_[0-9a-f]{32}$/)
     expect(data.type).toBe('LIST_SHARING')
     const days = (data.expiresAt.getTime() - before) / (24 * 60 * 60 * 1000)

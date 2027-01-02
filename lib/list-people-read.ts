@@ -6,10 +6,9 @@
  * in one and the row does not have it already.
  */
 
-import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
+import { getPrisma8 } from '@/lib/prisma8'
 import {
-  LIST_PROJECT_PEOPLE,
   listPeopleIds,
   type ListWithPeople,
   type ProjectWithPeople,
@@ -37,10 +36,15 @@ export async function readPeopleOnLists(lists: ReadonlyArray<LoadedList>): Promi
   const unread = [...new Set(lists.filter(list => list.project === undefined && list.projectId !== null).map(list => list.id))]
   if (unread.length > 0) {
     try {
-      const rows = await prisma.taskList.findMany({
-        where: { id: { in: unread }, projectId: { not: null } },
-        select: { id: true, project: LIST_PROJECT_PEOPLE },
-      })
+      const db = await getPrisma8()
+      const rows = await db.orm.public.TaskList
+        .where(list => list.id.in(unread))
+        .where(list => list.projectId.isNotNull())
+        .select('id')
+        .include('project', project => project
+          .select('ownerId')
+          .include('members', members => members.select('userId')))
+        .all()
       for (const row of rows) projects.set(row.id, row.project)
     } catch (err) {
       log.error({ err, listIds: unread }, "Failed to read a list's project people")
