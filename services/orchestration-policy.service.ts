@@ -20,6 +20,7 @@
  *   someone who cannot open the task would reach nobody.
  */
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { AGENT_MAILBOXES, agentEmail } from '@/lib/brand/agent-emails'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
@@ -138,7 +139,7 @@ function strangers(override: PolicyOverride | null, people: Iterable<string>): s
 
 /** `null` clears the column (SQL NULL: nothing stored), never a stored JSON `null`. */
 const asJson = (override: PolicyOverride | null) =>
-  override ? (override as unknown as Prisma.InputJsonValue) : Prisma.DbNull
+  override ? toJsonColumn(override) : Prisma.DbNull
 
 type LoadedList = NonNullable<Awaited<ReturnType<typeof loadList>>>
 

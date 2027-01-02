@@ -9,6 +9,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { DEFAULT_LIST_COLOR } from '@/lib/brand/colors'
 import { describeMembers } from '@/lib/custom-agents/project-agents'
 import { prisma } from '@/lib/prisma'
@@ -450,7 +451,7 @@ export async function addUserStatus(
 
   await prisma.project.update({
     where: { id: projectId },
-    data: { customStates: write.states as unknown as Prisma.InputJsonValue },
+    data: { customStates: toJsonColumn(write.states) },
   })
 
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
@@ -472,7 +473,7 @@ export async function addUserPresetStatus(
   if ('error' in write) return { error: write.error === 'duplicate' ? 'duplicate' : 'invalid', message: write.message }
   await prisma.project.update({
     where: { id: projectId },
-    data: { customStates: write.states as unknown as Prisma.InputJsonValue },
+    data: { customStates: toJsonColumn(write.states) },
   })
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
 }
@@ -559,7 +560,7 @@ export async function renameUserStatus(
 
   await prisma.project.update({
     where: { id: projectId },
-    data: { customStates: write.states as unknown as Prisma.InputJsonValue },
+    data: { customStates: toJsonColumn(write.states) },
   })
 
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
@@ -599,7 +600,7 @@ export async function reorderUserStatus(
 
   await prisma.project.update({
     where: { id: projectId },
-    data: { customStates: write.states as unknown as Prisma.InputJsonValue },
+    data: { customStates: toJsonColumn(write.states) },
   })
 
   return { state: write.state, userIdsToInvalidate: new Set<string>([userId]) }
@@ -659,7 +660,7 @@ export async function removeUserStatus(
     // Remove the state from the board config.
     prisma.project.update({
       where: { id: projectId },
-      data: { customStates: write.states as unknown as Prisma.InputJsonValue },
+      data: { customStates: toJsonColumn(write.states) },
     }),
   ])
 

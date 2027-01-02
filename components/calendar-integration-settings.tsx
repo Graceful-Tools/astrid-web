@@ -8,7 +8,7 @@ import { Switch } from "@/components/ui/switch"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Button } from "@/components/ui/button"
 import { useToast } from "@/hooks/use-toast"
-import { Calendar, Download, ExternalLink, RefreshCw } from "lucide-react"
+import { Calendar, Download, RefreshCw } from "lucide-react"
 import type { ReminderSettings } from "@/types/reminder"
 
 interface CalendarIntegrationSettingsProps {}
@@ -72,36 +72,18 @@ export function CalendarIntegrationSettings({}: CalendarIntegrationSettingsProps
     }
   }
 
-  const generateCalendarUrl = (format: 'ics' | 'webcal') => {
-    const baseUrl = window.location.origin
+  const downloadCalendar = () => {
     const params = new URLSearchParams()
-    
     if (settings?.calendarSyncType === 'with_due_times') {
       params.set('filter', 'due_times_only')
     }
-    
-    const path = format === 'webcal' 
-      ? `/api/calendar/tasks.ics?${params}`.replace('http://', 'webcal://').replace('https://', 'webcal://')
-      : `/api/calendar/tasks.ics?${params}`
-    
-    return format === 'webcal' 
-      ? `webcal://${window.location.host}/api/calendar/tasks.ics?${params}`
-      : `${baseUrl}${path}`
-  }
 
-  const downloadCalendar = () => {
-    const url = generateCalendarUrl('ics')
     const link = document.createElement('a')
-    link.href = url
+    link.href = `${window.location.origin}/api/calendar/tasks.ics?${params}`
     link.download = 'astrid-tasks.ics'
     document.body.appendChild(link)
     link.click()
     document.body.removeChild(link)
-  }
-
-  const subscribeToCalendar = () => {
-    const url = generateCalendarUrl('webcal')
-    window.open(url, '_blank')
   }
 
   if (loading) {
@@ -195,20 +177,6 @@ export function CalendarIntegrationSettings({}: CalendarIntegrationSettingsProps
                       {t('settingsPages.calendar.downloadDescription')}
                     </p>
                   </div>
-
-                  <div className="flex flex-col space-y-2">
-                    <Button
-                      onClick={subscribeToCalendar}
-                      variant="outline"
-                      className="w-full justify-start bg-success-subtle hover:bg-success/20 border-success/30 text-success"
-                    >
-                      <ExternalLink className="w-4 h-4 mr-2" />
-                      {t('settingsPages.calendar.subscribe')}
-                    </Button>
-                    <p className="text-xs theme-text-muted ml-6">
-                      {t('settingsPages.calendar.subscribeDescription')}
-                    </p>
-                  </div>
                 </div>
 
                 {/* Instructions */}
@@ -216,9 +184,7 @@ export function CalendarIntegrationSettings({}: CalendarIntegrationSettingsProps
                   <h4 className="text-sm font-medium theme-text-secondary mb-2">{t('settingsPages.calendar.howToUse')}</h4>
                   <ul className="text-xs theme-text-muted space-y-1">
                     <li>• <strong>{t('settingsPages.calendar.downloadLabel')}</strong> {t('settingsPages.calendar.howDownload')}</li>
-                    <li>• <strong>{t('settingsPages.calendar.subscribeLabel')}</strong> {t('settingsPages.calendar.howSubscribe')}</li>
                     <li>• {t('settingsPages.calendar.howAppear')}</li>
-                    <li>• {t('settingsPages.calendar.howUpdates')}</li>
                   </ul>
                 </div>
               </div>

@@ -6,6 +6,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { Webhooks, createNodeMiddleware } from '@octokit/webhooks'
 import { prisma } from '@/lib/prisma'
+import { toJsonColumn } from '@/lib/prisma-values'
 import crypto from 'crypto'
 import { createLogger } from '@/lib/logger'
 import { completeTask } from '@/services/complete-task'
@@ -135,12 +136,12 @@ webhooks?.on('pull_request', async ({ payload }) => {
           where: { id: workflow.id },
           data: {
             status: 'TESTING',
-            metadata: {
+            metadata: toJsonColumn({
               ...workflow.metadata as any,
               prCreated: true,
               prUrl: payload.pull_request.html_url,
               prNumber: payload.pull_request.number
-            }
+            })
           }
         })
 
@@ -183,12 +184,12 @@ webhooks?.on('pull_request', async ({ payload }) => {
         where: { id: workflow.id },
         data: {
           status: 'COMPLETED',
-          metadata: {
+          metadata: toJsonColumn({
             ...workflow.metadata as any,
             prMerged: true,
             mergedAt: new Date().toISOString(),
             mergeCommitSha: payload.pull_request.merge_commit_sha
-          }
+          })
         }
       })
 

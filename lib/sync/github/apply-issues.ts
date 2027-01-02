@@ -231,7 +231,7 @@ export async function applyPulledIssues(args: {
         await prisma.externalTaskLink.update({
           where: { id: existing.id },
           data: {
-            remoteUpdatedAt: item.remoteUpdatedAt ? new Date(item.remoteUpdatedAt) : undefined,
+            ...(item.remoteUpdatedAt ? { remoteUpdatedAt: new Date(item.remoteUpdatedAt) } : {}),
             lastSyncedAt: new Date(),
           },
         })

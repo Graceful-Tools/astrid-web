@@ -15,6 +15,7 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { z } from 'zod'
 import { createLogger } from '@/lib/logger'
 import { digestScheduleReset } from '@/lib/digest-schedule'
@@ -65,8 +66,8 @@ export const PUT = withAuth(
       const settings = await prisma.reminderSettings.upsert({
         where: { userId: auth.userId },
         // A digest time / zone / switch change reschedules the digests (AWTD-1454).
-        update: { ...data, ...digestScheduleReset(data), updatedAt: new Date() },
-        create: { userId: auth.userId, ...data },
+        update: { ...definedOnly(data), ...digestScheduleReset(data), updatedAt: new Date() },
+        create: { userId: auth.userId, ...definedOnly(data) },
       })
 
       return NextResponse.json({

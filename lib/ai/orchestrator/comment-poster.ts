@@ -1,4 +1,5 @@
 import { createAIAgentComment } from '../../ai-agent-comment-service'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '../../prisma'
 import { createLogger } from '../../logger'
 import {
@@ -48,8 +49,7 @@ export async function postPlanComment(
 
   await prisma.codingTaskWorkflow.updateMany({
     where: { taskId },
-     
-    data: { metadata: { plan: plan as any } },
+    data: { metadata: toJsonColumn({ plan }) },
   })
 
   // MCP mirror is optional — never fail the workflow if it can't reach.

@@ -24,6 +24,7 @@
  */
 import { createHash } from 'node:crypto'
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { canUseGoalSignals } from '@/lib/goal-signals'
@@ -274,7 +275,7 @@ export async function linkTaskExperiment(
       state: 'running',
       startedAt: now,
       decideBy: end,
-      baseline: baseline as unknown as Prisma.InputJsonValue,
+      baseline: toJsonColumn(baseline),
       fetchedAt: now,
     },
   })
@@ -364,8 +365,8 @@ async function refreshExperimentKind(row: Row, project: { id: string; ownerId: s
     data: {
       state,
       verdict: reading.verdict,
-      recommendation: reading.recommendation ? (reading.recommendation as unknown as Prisma.InputJsonValue) : Prisma.DbNull,
-      snapshot: snapshot as unknown as Prisma.InputJsonValue,
+      recommendation: reading.recommendation ? toJsonColumn(reading.recommendation) : Prisma.DbNull,
+      snapshot: toJsonColumn(snapshot),
       snapshotDigest: digestOf(snapshot),
       ...(reading.url ? { url: reading.url } : {}),
       ...(reading.startedAt ? { startedAt: new Date(reading.startedAt) } : {}),
@@ -395,7 +396,7 @@ async function refreshVerificationKind(row: Row, project: { id: string; ownerId:
       state: ended ? 'concluded' : 'running',
       // Only a window that has ended has a verdict: before that it is progress, not a result.
       verdict: ended ? result.verdict : null,
-      snapshot: snapshot as unknown as Prisma.InputJsonValue,
+      snapshot: toJsonColumn(snapshot),
       snapshotDigest: digestOf(snapshot),
       fetchedAt: now,
       lastError: null,

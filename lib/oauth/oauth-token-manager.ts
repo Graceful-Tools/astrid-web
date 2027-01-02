@@ -9,6 +9,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import crypto from 'crypto'
 import { type OAuthScope, validateScopes, hasRequiredScopes } from './oauth-scopes'
 import { createLogger } from '@/lib/logger'
@@ -471,8 +472,7 @@ export async function generateAuthorizationCode(
       redirectUri,
       scopes: validScopes,
       agentMailbox: agentMailbox ?? null,
-      codeChallenge,
-      codeChallengeMethod,
+      ...definedOnly({ codeChallenge, codeChallengeMethod }),
       expiresAt,
     },
   })
