@@ -15,16 +15,6 @@
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    userListViewPreference: {
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      upsert: vi.fn(),
-    },
-  },
-}))
-
 vi.mock('@/lib/redis', () => ({
   RedisCache: { invalidate: { userListsAllVersions: vi.fn() } },
 }))
@@ -36,10 +26,9 @@ import {
   saveListViewPreferences,
   splitListViewPreferences,
 } from '@/lib/list-view-preferences'
-import { prisma } from '@/lib/prisma'
 import { RedisCache } from '@/lib/redis'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockRedis = vi.mocked(RedisCache, true)
 
 const HUMAN = 'user-1'
@@ -47,9 +36,8 @@ const AGENT = 'ai-agent-claude'
 
 beforeEach(() => {
   vi.clearAllMocks()
-  mockPrisma.userListViewPreference.findMany.mockResolvedValue([] as never)
-  mockPrisma.userListViewPreference.findUnique.mockResolvedValue(null as never)
-  mockPrisma.userListViewPreference.upsert.mockResolvedValue({} as never)
+  prisma8.reset()
+  prisma8.answer('UserListViewPreference.upsert', {})
   mockRedis.invalidate.userListsAllVersions.mockResolvedValue(undefined as never)
 })
 
@@ -128,11 +116,11 @@ describe('saveListViewPreferences (task aa4e7eb0)', () => {
       preferences: { sortBy: 'priority' },
     })
 
-    expect(mockPrisma.userListViewPreference.upsert).toHaveBeenCalledWith({
-      where: { userId_listId: { userId: HUMAN, listId: 'list-1' } },
+    expect(prisma8.calls('UserListViewPreference.upsert')[0].args).toEqual([{
+      conflictOn: ['userId', 'listId'],
       create: { userId: HUMAN, listId: 'list-1', sortBy: 'priority' },
       update: { sortBy: 'priority' },
-    })
+    }])
   })
 
   it('evicts no cached list set — preferences are hydrated after the cache read (AWTD-1320)', async () => {
@@ -151,7 +139,7 @@ describe('saveListViewPreferences (task aa4e7eb0)', () => {
   it('writes nothing when there is nothing to write', async () => {
     await saveListViewPreferences({ userId: HUMAN, listId: 'list-1', preferences: {} })
 
-    expect(mockPrisma.userListViewPreference.upsert).not.toHaveBeenCalled()
+    expect(prisma8.calls('UserListViewPreference.upsert')).toEqual([])
   })
 
   it('treats an AI agent as an ordinary principal', async () => {
@@ -161,19 +149,17 @@ describe('saveListViewPreferences (task aa4e7eb0)', () => {
       preferences: { filterCompletion: 'hide' },
     })
 
-    expect(mockPrisma.userListViewPreference.upsert).toHaveBeenCalledWith(
-      expect.objectContaining({
-        where: { userId_listId: { userId: AGENT, listId: 'list-1' } },
-      })
-    )
+    expect(prisma8.calls('UserListViewPreference.upsert')[0].args).toMatchObject([
+      { create: { userId: AGENT, listId: 'list-1', filterCompletion: 'hide' } },
+    ])
   })
 })
 
 describe('hydrateListViewPreferences (task aa4e7eb0)', () => {
   it('overlays the viewer’s stored values onto the list', async () => {
-    mockPrisma.userListViewPreference.findMany.mockResolvedValue([
+    prisma8.answer('UserListViewPreference.all', [
       { listId: 'list-1', sortBy: 'priority', filterCompletion: 'hide' },
-    ] as never)
+    ])
 
     const lists = [{ id: 'list-1', sortBy: 'created', filterCompletion: 'show' }]
     await hydrateListViewPreferences(lists, HUMAN)
@@ -194,9 +180,9 @@ describe('hydrateListViewPreferences (task aa4e7eb0)', () => {
   it('honours a stored null as "this filter is cleared"', async () => {
     // Not the same as having no preference: the user turned the list's default
     // filter off, and that has to win over the shared column.
-    mockPrisma.userListViewPreference.findMany.mockResolvedValue([
+    prisma8.answer('UserListViewPreference.all', [
       { listId: 'list-1', sortBy: null, filterCompletion: null },
-    ] as never)
+    ])
 
     const lists = [{ id: 'list-1', sortBy: 'created', filterCompletion: 'show' }]
     await hydrateListViewPreferences(lists, HUMAN)
@@ -206,9 +192,7 @@ describe('hydrateListViewPreferences (task aa4e7eb0)', () => {
   })
 
   it('does not touch manualSortOrder', async () => {
-    mockPrisma.userListViewPreference.findMany.mockResolvedValue([
-      { listId: 'list-1', sortBy: 'manual' },
-    ] as never)
+    prisma8.answer('UserListViewPreference.all', [{ listId: 'list-1', sortBy: 'manual' }])
 
     const lists = [
       { id: 'list-1', sortBy: 'created', manualSortOrder: ['t1', 't2'] } as Record<string, unknown> &
@@ -222,23 +206,19 @@ describe('hydrateListViewPreferences (task aa4e7eb0)', () => {
 
   it('reads in one query for many lists, and none for zero', async () => {
     await hydrateListViewPreferences([], HUMAN)
-    expect(mockPrisma.userListViewPreference.findMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('UserListViewPreference.all')).toEqual([])
 
     await hydrateListViewPreferences(
       [{ id: 'a' }, { id: 'b' }, { id: 'c' }],
       HUMAN
     )
-    expect(mockPrisma.userListViewPreference.findMany).toHaveBeenCalledTimes(1)
-    expect(mockPrisma.userListViewPreference.findMany).toHaveBeenCalledWith({
-      where: { userId: HUMAN, listId: { in: ['a', 'b', 'c'] } },
-    })
+    expect(prisma8.calls('UserListViewPreference.all').map(call => call.where)).toEqual([
+      [{ userId: HUMAN }, { listId: { in: ['a', 'b', 'c'] } }],
+    ])
   })
 
   it('hydrates a single list the same way', async () => {
-    mockPrisma.userListViewPreference.findUnique.mockResolvedValue({
-      listId: 'list-1',
-      filterPriority: '3',
-    } as never)
+    prisma8.answer('UserListViewPreference.first', { listId: 'list-1', filterPriority: '3' })
 
     const list = { id: 'list-1', filterPriority: '0' }
     await hydrateSingleListViewPreferences(list, HUMAN)
@@ -252,12 +232,10 @@ describe('hydrateListViewPreferences (task aa4e7eb0)', () => {
     // last decided what the other saw.
     const shared = () => ({ id: 'list-1', sortBy: 'created', filterCompletion: 'show' })
 
-    mockPrisma.userListViewPreference.findMany.mockImplementation((async (args: {
-      where: { userId: string }
-    }) =>
-      args.where.userId === HUMAN
+    prisma8.answer('UserListViewPreference.all', (call: FakeCall) =>
+      (call.where[0] as { userId: string }).userId === HUMAN
         ? [{ listId: 'list-1', sortBy: 'priority', filterCompletion: 'hide' }]
-        : [{ listId: 'list-1', sortBy: 'dueDate', filterCompletion: 'show' }]) as never)
+        : [{ listId: 'list-1', sortBy: 'dueDate', filterCompletion: 'show' }])
 
     const humanView = await hydrateListViewPreferences([shared()], HUMAN)
     const agentView = await hydrateListViewPreferences([shared()], AGENT)

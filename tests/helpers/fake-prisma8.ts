@@ -22,6 +22,7 @@ export interface FakeQuery {
   orderBy?: unknown[]
   limit?: number
   offset?: number
+  groupBy?: string[]
   lock?: 'forUpdate' | 'forNoKeyUpdate'
 }
 
@@ -39,16 +40,34 @@ const TERMINALS = [
   'deleteFirst', 'deleteAll', 'deleteAndCount',
 ]
 
+/**
+ * The only answers a test need not give. Every list response reads the caller's own sort and filters
+ * (lib/list-view-preferences.ts), and someone who saved none follows the list's default view.
+ */
+const NOTHING_SAVED = new Map<string, Answer>([
+  ['UserListViewPreference.all', () => []],
+  ['UserListViewPreference.first', () => null],
+])
+
 const answers = new Map<string, Answer>()
 const made: Array<{ name: string; call: FakeCall }> = []
 
 /** Stands in for a row in a callback: `row.userId.neq('u1')` gives `{ userId: { neq: 'u1' } }`. */
 const row = new Proxy({}, {
   get: (_, field: string) => new Proxy({}, {
-    get: (_, operator: string) => (...values: unknown[]) => ({ [field]: { [operator]: values.length ? values[0] : true } }),
+    get: (_, operator: string) => (...values: unknown[]) => ({ [field]: { [operator]: values.length ? evaluate(values[0]) : true } }),
   }),
 })
-const evaluate = (condition: unknown) => typeof condition === 'function' ? condition(row) : condition
+function evaluate(condition: unknown): unknown {
+  return typeof condition === 'function' ? condition(row) : condition
+}
+
+/** `and`, `or` and `not`, which refuse a condition from a fake row: `or(a, b)` is recorded as `{ or: [a, b] }`. */
+export const fakeOrmClientModule = () => ({
+  and: (...conditions: unknown[]) => ({ and: conditions }),
+  or: (...conditions: unknown[]) => ({ or: conditions }),
+  not: (condition: unknown) => ({ not: condition }),
+})
 
 /** `run` is absent for the query inside an `include`, which has nothing to run. */
 function collection(query: FakeQuery, run?: (method: string, args: unknown[], query: FakeQuery) => Promise<unknown>) {
@@ -64,6 +83,7 @@ function collection(query: FakeQuery, run?: (method: string, args: unknown[], qu
     orderBy: (order: unknown) => next({ orderBy: [order].flat().map(evaluate) }),
     limit: (limit: number) => next({ limit }),
     offset: (offset: number) => next({ offset }),
+    groupBy: (...groupBy: string[]) => next({ groupBy }),
     forUpdate: () => next({ lock: 'forUpdate' }),
     forNoKeyUpdate: () => next({ lock: 'forNoKeyUpdate' }),
     fragment: (body: unknown) => body,
@@ -79,7 +99,7 @@ function client(inTransaction: boolean) {
       const name = `${model}.${method}`
       const call = { ...query, args, inTransaction }
       made.push({ name, call })
-      const answer = answers.get(name)
+      const answer = answers.get(name) ?? NOTHING_SAVED.get(name)
       if (!answer) throw new Error(`The test gave no answer for ${name}: prisma8.answer('${name}', …)`)
       return answer(call)
     }),

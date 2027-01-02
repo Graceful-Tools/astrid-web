@@ -70,6 +70,7 @@ vi.mock('@/lib/api-auth-middleware', () => {
 import { PUT } from '@/app/api/v1/lists/[id]/route'
 import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 
@@ -212,6 +213,7 @@ describe('other members hear about the change (AWTD-1401)', () => {
   })
 
   it("a change to the caller's own view only broadcasts nothing", async () => {
+    prisma8.answer('UserListViewPreference.upsert', {})
     const res = await put({ sortBy: 'priority' })
 
     expect(res.status).toBe(200)

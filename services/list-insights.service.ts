@@ -5,9 +5,10 @@
  * query shapes live together (tests/rules/prisma-in-routes-ratchet.test.ts).
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { projectAccess } from '@/lib/prisma8-shapes'
 import { RedisCache } from '@/lib/redis'
-import { getUserRoleInList, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
+import { getUserRoleInList } from '@/lib/list-permissions'
 import { getProjectBoardColumns } from '@/lib/project-status'
 import {
   computeListInsights,
@@ -47,17 +48,13 @@ export async function loadListInsights(
   userId: string,
   { days, timeZone, now = new Date() }: { days: InsightWindowDays; timeZone: string; now?: Date },
 ): Promise<ListInsights | null> {
-  const list = await prisma.taskList.findUnique({
-    where: { id: listId },
-    select: {
-      id: true,
-      ownerId: true,
-      privacy: true,
-      projectId: true,
-      listMembers: { select: { userId: true, role: true } },
-      ...PROJECT_ACCESS_INCLUDE,
-    },
-  })
+  const { orm: { public: models } } = await getPrisma8()
+  const list = await models.TaskList
+    .where({ id: listId })
+    .select('id', 'ownerId', 'privacy', 'projectId')
+    .include('listMembers', members => members.select('userId', 'role'))
+    .include('project', projectAccess(models))
+    .first()
   // A list the caller cannot see answers exactly like one that does not exist.
   if (!list || !getUserRoleInList({ id: userId }, list as never)) return null
 
@@ -76,62 +73,60 @@ async function computeFromHistory(
   const since = windowQueryStart(now, days, timeZone)
   const laneMoveKinds = [...LANE_MOVE_KINDS]
 
-  const tasks = await prisma.task.findMany({
-    where: {
-      lists: { some: { id: listId } },
-      // Only the tasks this window can say something about (AWTD-1367). Loading the whole
-      // list meant 1,386 task rows to answer a question about 370 of them on the Astrid Web
-      // board, and 132 rows to answer one about none of them on a quiet list — and the id
-      // set goes on to bound the event and comment queries below, so it multiplies.
-      //
-      // Every branch is load-bearing. computeListInsights filters events and comments by
-      // `taskIds.has(...)`, so a task missing from this set loses its edit and comment
-      // credits as well as its own created/completed counts.
-      OR: [
-        { createdAt: { gte: since } },
-        { completedAt: { gte: since } },
-        { events: { some: { createdAt: { gte: since } } } },
-        // A lane stay is timed when it ENDS in the window, from the move that opened it —
-        // and that move can be arbitrarily old, so this branch carries no date bound.
-        { events: { some: { kind: { in: laneMoveKinds } } } },
-        { comments: { some: { createdAt: { gte: since } } } },
-      ],
-    },
-    select: { id: true, createdAt: true, creatorId: true, assigneeId: true, completed: true, completedAt: true, repeating: true, statusRole: true, statusRoleBeforeDone: true },
-  })
+  const { orm: { public: models } } = await getPrisma8()
+  const { and, or } = await import('@prisma/orm-postgres/orm-client')
+  const tasks = await models.Task
+    .where(task => task.lists.some({ id: listId }))
+    // Only the tasks this window can say something about (AWTD-1367). Loading the whole
+    // list meant 1,386 task rows to answer a question about 370 of them on the Astrid Web
+    // board, and 132 rows to answer one about none of them on a quiet list — and the id
+    // set goes on to bound the event and comment queries below, so it multiplies.
+    //
+    // Every branch is load-bearing. computeListInsights filters events and comments by
+    // `taskIds.has(...)`, so a task missing from this set loses its edit and comment
+    // credits as well as its own created/completed counts.
+    .where(task => or(
+      task.createdAt.gte(since),
+      task.completedAt.gte(since),
+      task.events.some(event => event.createdAt.gte(since)),
+      // A lane stay is timed when it ENDS in the window, from the move that opened it —
+      // and that move can be arbitrarily old, so this branch carries no date bound.
+      task.events.some(event => event.kind.in(laneMoveKinds)),
+      task.comments.some(comment => comment.createdAt.gte(since)),
+    ))
+    .select('id', 'createdAt', 'creatorId', 'assigneeId', 'completed', 'completedAt', 'repeating', 'statusRole', 'statusRoleBeforeDone')
+    .all()
   const taskIds = tasks.map(task => task.id)
 
   const [events, comments, project] = await Promise.all([
     taskIds.length
-      ? prisma.taskEvent.findMany({
-          where: {
-            taskId: { in: taskIds },
-            // Lane history from before the window times the stays that end in it: a move, or the
-            // completion that tells laneDurations a card born after LANE_HISTORY_START left its birth lane.
-            //
-            // The lane branch deliberately has NO date bound, and in particular not
-            // LANE_HISTORY_START (AWTD-1367): production holds 14 `unblocked` events from
-            // 2026-10-11 and `status_changed` events from 2026-10-20, all older than that
-            // constant, so bounding by it would silently stop timing real stays. It is bounded
-            // where it counts instead — by `kind`, against @@index([kind, createdAt]), over 98
-            // rows repo-wide.
-            OR: [
-              { createdAt: { gte: since } },
-              { kind: { in: laneMoveKinds } },
-              { kind: { in: ['completed', 'closed', 'reopened'] }, createdAt: { gte: LANE_HISTORY_START } },
-            ],
-          },
-          select: { taskId: true, actorId: true, kind: true, from: true, to: true, createdAt: true },
-        })
+      ? models.TaskEvent
+          .where(event => event.taskId.in(taskIds))
+          // Lane history from before the window times the stays that end in it: a move, or the
+          // completion that tells laneDurations a card born after LANE_HISTORY_START left its birth lane.
+          //
+          // The lane branch deliberately has NO date bound, and in particular not
+          // LANE_HISTORY_START (AWTD-1367): production holds 14 `unblocked` events from
+          // 2026-10-11 and `status_changed` events from 2026-10-20, all older than that
+          // constant, so bounding by it would silently stop timing real stays. It is bounded
+          // where it counts instead — by `kind`, against @@index([kind, createdAt]), over 98
+          // rows repo-wide.
+          .where(event => or(
+            event.createdAt.gte(since),
+            event.kind.in(laneMoveKinds),
+            and(event.kind.in(['completed', 'closed', 'reopened']), event.createdAt.gte(LANE_HISTORY_START)),
+          ))
+          .select('taskId', 'actorId', 'kind', 'from', 'to', 'createdAt')
+          .all()
       : [],
     taskIds.length
-      ? prisma.comment.findMany({
-          where: { taskId: { in: taskIds }, createdAt: { gte: since }, authorId: { not: null } },
-          select: { taskId: true, authorId: true, createdAt: true },
-        })
+      ? models.Comment
+          .where(comment => and(comment.taskId.in(taskIds), comment.createdAt.gte(since), comment.authorId.isNotNull()))
+          .select('taskId', 'authorId', 'createdAt')
+          .all()
       : [],
     projectId
-      ? prisma.project.findUnique({ where: { id: projectId }, select: { customStates: true } })
+      ? models.Project.where({ id: projectId }).select('customStates').first()
       : null,
   ])
 
@@ -140,10 +135,7 @@ async function computeFromHistory(
   for (const event of events) if (event.actorId) userIds.add(event.actorId)
   for (const comment of comments) if (comment.authorId) userIds.add(comment.authorId)
   const users = userIds.size
-    ? await prisma.user.findMany({
-        where: { id: { in: [...userIds] } },
-        select: { id: true, name: true, image: true, isAIAgent: true },
-      })
+    ? await models.User.where(user => user.id.in([...userIds])).select('id', 'name', 'image', 'isAIAgent').all()
     : []
 
   // The board's lanes in column order — Inbox and each status. Done is a
