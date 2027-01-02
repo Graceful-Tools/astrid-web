@@ -78,7 +78,19 @@ for (const [layout, viewport] of [
     await page.reload()
     await expect(runner.getByRole('radio', { name: 'Codex' })).toHaveAttribute('aria-checked', 'true')
     await runner.scrollIntoViewIfNeeded()
-    await shot(page, testInfo, `settings-i-run-it-reopened-${layout}`)  })
+    await shot(page, testInfo, `settings-i-run-it-reopened-${layout}`)
+
+    // ADEV-1767: picking another agent changes only the command, and a line says so until it is run.
+    const stillCodex = runner.getByText('Your computer still answers with Codex. To change that, run the command below on it.')
+    await expect(stillCodex).toHaveCount(0)
+    await copilot.click()
+    await expect(stillCodex).toBeVisible()
+    await shot(page, testInfo, `settings-i-run-it-switching-${layout}`)
+    await postJson(request, COMPUTER, { computerId: 'e2e-computer', harness: 'copilot' })
+    await runner.getByRole('button', { name: 'Test', exact: true }).click()
+    await expect(stillCodex).toHaveCount(0)
+    await expect(copilot).toHaveAttribute('aria-checked', 'true')
+  })
 }
 
 test('a message waits for the computer and gets one answer', async ({ page, request }, testInfo) => {

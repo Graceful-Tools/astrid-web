@@ -116,6 +116,12 @@ export function MessagesRunner({ children }: { children: ReactNode }) {
               value={agent}
               onSelect={setPicked}
             />
+            {/* Picking changes only the command, until it is run on that computer (ADEV-1767). */}
+            {answering && answering !== agent && (
+              <p role="status" className="text-xs theme-text-primary">
+                {t('chat.computer.stillAnswers', { agent: AGENTS[answering].program })}
+              </p>
+            )}
           </>
         )}
         {reading ? (
