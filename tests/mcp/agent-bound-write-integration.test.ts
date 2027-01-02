@@ -38,7 +38,7 @@ beforeEach(() => {
   })
   mockCreateComment.mockResolvedValue({
     kind: 'created',
-    comment: { id: 'comment-id', authorId: COPILOT.id },
+    comment: rowWith({ id: 'comment-id', authorId: COPILOT.id }),
   })
 })
 
