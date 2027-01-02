@@ -11,6 +11,7 @@
 - **Database**: PostgreSQL (Neon serverless)
 - **ORM**: Prisma 7.10.1 (CLI connection in `prisma.config.ts`)
 - **Client**: @prisma/client 7.10.1, through `@prisma/adapter-pg` (`lib/prisma-adapter.ts`)
+- **Prisma 8, being moved to**: `@prisma/orm-postgres` (`lib/prisma8.ts`), on the same connection pool. `npm run db:generate` also builds its contract (`scripts/emit-prisma8-contract.mts`), which is not committed; rerun it after a schema change (ADEV-1720)
 - **Caching**: Redis (Upstash) - serverless REST API
 - **File Storage**: Vercel Blob
 - **Offline Storage**: IndexedDB via Dexie 4.4.7

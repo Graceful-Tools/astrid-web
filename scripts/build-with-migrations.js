@@ -134,8 +134,9 @@ function extractFailedMigrationFromError(errorOutput) {
 async function main() {
   console.log('🚀 Starting build with database migrations...');
 
-  // 1. Generate Prisma client (critical)
+  // 1. Generate the Prisma 7 client and the Prisma 8 contract (critical)
   runCommand('npx prisma generate', 'Generating Prisma client', true);
+  runCommand('node scripts/emit-prisma8-contract.mts', 'Generating Prisma 8 contract', true);
 
   // 2. Deploy database migrations — Vercel production builds ONLY.
   //
