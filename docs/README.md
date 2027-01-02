@@ -87,7 +87,6 @@ and stack versions with `npm run check:docs`.
 - **[Copilot Local](./COPILOT_LOCAL_PLAN.md)** - for later (December): Copilot working tasks on your own Mac or Windows PC as a `copilot-local@` agent, through the Rust SDK
 - **[SDK channel restart recovery](./SDK_CHANNEL_RECOVERY.md)** - AWTD-1565: opt-in session recovery for SDK channels after a restart
 - **[Agent integration benchmark](./benchmarks/AGENT_INTEGRATION.md)** - AWTD-1551: what Astrid adds to an agent run versus Claude Code or Codex directly, measured. First results: [AGENT_INTEGRATION_RESULTS.md](./benchmarks/AGENT_INTEGRATION_RESULTS.md)
-- **[Testing the GitHub coding agent locally](./guides/testing-github-agent-locally.md)** - run the GitHub agent workflow on your machine
 - **[Recurring reviews](./RECURRING_REVIEWS.md)** - the repeating review tasks: which question each owns, their prompts, and the protocol they share
 - **[Weekly deep review](./WEEKLY_DEEP_REVIEW.md)** - the weekly eight-lens review over astrid-web and astrid-ios
 - **[Legacy AI agent setup (archived)](./archive/ai-agents/README.md)** - superseded GitHub-App walkthrough, kept for history
@@ -162,7 +161,6 @@ The native iOS app is maintained in a separate repository:
 - **[Cloud AI workflow fixes](./fixes/README.md)** - Index of the fixes that made the cloud coding workflow reliable
 - **[iOS Timezone Date Handling Fix](./fixes/IOS_TIMEZONE_DATE_HANDLING_FIX.md)** - ⚠️ **Critical**: API date/time handling patterns for mobile clients
 - **[Insecure Connection Warnings Fix](./fixes/INSECURE-CONNECTION-WARNINGS-FIX.md)** - Resolving HTTPS connection warnings
-- **[Local Testing Guide](./fixes/LOCAL_TESTING_GUIDE.md)** - Guide for testing locally
 - **[Dev Server 500s: Corrupt `.next` Cache](./fixes/DEV_SERVER_500_CORRUPT_NEXT_CACHE.md)** - Why every `npm run dev` route can 500 while the build stays green
 - **[AI Agent Consolidation Analysis](./fixes/AI_AGENT_CONSOLIDATION_ANALYSIS.md)** - Analysis of AI agent system
 

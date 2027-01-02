@@ -138,25 +138,17 @@ Test your database connection:
 
 ```javascript
 // test-db.ts (in the repo root)
-// Prisma 7 needs a driver adapter, so build the client with the script factory.
-import { createScriptPrisma } from './scripts/lib/script-prisma'
-const prisma = createScriptPrisma()
+// Opens the database in DATABASE_URL and closes it again.
+import { loadScriptEnv } from './scripts/lib/load-env'
+import { withScriptPrisma } from './scripts/lib/script-prisma'
 
-async function main() {
-  try {
-    await prisma.$connect()
-    console.log('✅ Database connected successfully')
-    
-    const userCount = await prisma.user.count()
-    console.log(`📊 Users in database: ${userCount}`)
-  } catch (error) {
-    console.error('❌ Database connection failed:', error)
-  } finally {
-    await prisma.$disconnect()
-  }
-}
+loadScriptEnv()
 
-main()
+withScriptPrisma(async ({ models }) => {
+  const users = await models.User.aggregate(rows => ({ count: rows.count() }))
+  console.log('✅ Database connected successfully')
+  console.log(`📊 Users in database: ${users.count}`)
+}).catch(error => console.error('❌ Database connection failed:', error))
 ```
 
 Run with: `npx tsx test-db.ts`

@@ -7,6 +7,7 @@
 import { execSync } from 'child_process'
 import * as fs from 'fs'
 import * as path from 'path'
+import { withScriptPrisma } from './lib/script-prisma'
 
 const DATABASE_URL = process.env.DATABASE_URL
 
@@ -64,17 +65,16 @@ try {
 
   async function createJsonBackup() {
     try {
-      const tables = ['User', 'TaskList', 'Task', 'Comment', 'Attachment']
-      const backupData: any = {}
+      const tables = ['User', 'TaskList', 'Task', 'Comment', 'Attachment'] as const
+      const backupData: Record<string, unknown[]> = {}
 
-      const { createScriptPrisma } = require('./lib/script-prisma')
-      const prisma = createScriptPrisma()
-
-      for (const table of tables) {
-        const data = await (prisma as any)[table.toLowerCase()].findMany()
-        backupData[table] = data
-        console.log(`  - Exported ${data.length} ${table} records`)
-      }
+      await withScriptPrisma(async ({ models }) => {
+        for (const table of tables) {
+          const data: unknown[] = await models[table].all()
+          backupData[table] = data
+          console.log(`  - Exported ${data.length} ${table} records`)
+        }
+      })
 
       const jsonBackup = backupFile.replace('.sql', '.json')
       fs.writeFileSync(jsonBackup, JSON.stringify(backupData, null, 2))
@@ -84,8 +84,6 @@ try {
 
       console.log(`✅ JSON backup created (${fileSizeInMB} MB)`)
       console.log(`📁 Location: ${jsonBackup}`)
-
-      await prisma.$disconnect()
     } catch (jsonError) {
       console.error('❌ JSON backup also failed:', jsonError)
       process.exit(1)

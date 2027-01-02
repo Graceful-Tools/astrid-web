@@ -22,7 +22,7 @@
  * `--to` defaults to BRAND_AGENT_EMAIL_DOMAIN from the environment.
  */
 
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { loadScriptEnv } from './lib/load-env'
 
 loadScriptEnv()
@@ -47,13 +47,14 @@ if (FROM === TO) {
   process.exit(0)
 }
 
-const prisma = createScriptPrisma()
-
-async function main() {
-  const agents = await prisma.user.findMany({
-    where: { isAIAgent: true, email: { endsWith: `@${FROM}` } },
-    select: { id: true, email: true, name: true },
-  })
+async function main({ models }: ScriptDatabase) {
+  const suffix = `@${FROM}`
+  // Checked again in code: `_` and `%` in a domain would be wildcards to LIKE.
+  const agents = (await models.User
+    .where({ isAIAgent: true })
+    .where(user => user.email.like(`%${suffix}`))
+    .select('id', 'email', 'name')
+    .all()).filter(agent => agent.email.endsWith(suffix))
 
   if (agents.length === 0) {
     console.log(`✅ No AI agent rows at @${FROM} — nothing to migrate.`)
@@ -66,12 +67,7 @@ async function main() {
   // User.email is unique, so renaming into it would throw — report and skip instead.
   const targets = agents.map((a) => `${a.email!.split('@')[0]}@${TO}`)
   const collisions = new Set(
-    (
-      await prisma.user.findMany({
-        where: { email: { in: targets } },
-        select: { email: true },
-      })
-    ).map((u) => u.email!)
+    (await models.User.where((user) => user.email.in(targets)).select('email').all()).map((u) => u.email!)
   )
 
   let moved = 0
@@ -88,7 +84,7 @@ async function main() {
 
     if (APPLY) {
       // id is untouched, so Task.assigneeId keeps pointing at this same row.
-      await prisma.user.update({ where: { id: agent.id }, data: { email: next } })
+      await models.User.where({ id: agent.id }).updateAndCount({ email: next })
     }
     console.log(`   ${APPLY ? '✓' : '·'}  ${agent.email} → ${next}`)
     moved++
@@ -101,9 +97,8 @@ async function main() {
   )
 }
 
-main()
+withScriptPrisma(main)
   .catch((err) => {
     console.error('❌ Migration failed:', err)
     process.exit(1)
   })
-  .finally(() => prisma.$disconnect())

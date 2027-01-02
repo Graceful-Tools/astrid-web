@@ -37,7 +37,7 @@
 export {}
 
 import { loadScriptEnv } from './lib/load-env'
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { randomUUID } from 'crypto'
 import {
   UITEST_ACCOUNT_EMAIL,
@@ -52,6 +52,7 @@ import {
   deleteStaleUITestRuns,
   deleteUITestRun,
   mintUITestRun,
+  type RawDb,
 } from '../lib/uitest-run-accounts'
 import { mintUITestSessionCookie } from '../lib/uitest-session-cookie'
 import { BRAND } from '../lib/brand/config'
@@ -82,8 +83,6 @@ loadScriptEnv()
 const DATASOURCE_URL = process.env.UITEST_DATABASE_URL
   ?? process.env.DATABASE_URL_PROD
   ?? process.env.DATABASE_URL
-
-const prisma = createScriptPrisma({ url: DATASOURCE_URL || undefined })
 
 /**
  * THE NARROW LOGIN (ADEV-390). A dev-only machine — the unattended second Mac — has no production
@@ -119,8 +118,8 @@ async function mintRoute(method: 'POST' | 'DELETE', runId: string): Promise<any>
  * shipped, and it fails on a query that had nothing to do with the new field. Naming columns
  * keeps this working across that gap in both directions.
  */
-async function ensureAccount(quiet: boolean): Promise<{ id: string; email: string | null; name: string | null }> {
-  const found: any[] = await prisma.$queryRawUnsafe(
+async function ensureAccount(db: RawDb, quiet: boolean): Promise<{ id: string; email: string | null; name: string | null }> {
+  const found: any[] = await db.$queryRawUnsafe(
     `SELECT id, email, name FROM "User" WHERE email = $1`, EMAIL)
   if (found.length) {
     if (!quiet) console.log(`• Account: ${EMAIL} (${found[0].id})`)
@@ -132,8 +131,8 @@ async function ensureAccount(quiet: boolean): Promise<{ id: string; email: strin
   // which a raw INSERT bypasses. Without it this fails with 23502 and the message names the
   // whole row rather than the column, which reads like the account data is wrong. The TaskList
   // insert below has always set both timestamps; this one drifted.
-  await prisma.$executeRawUnsafe(
-    `INSERT INTO "User" (id, email, name, "emailVerified", "updatedAt")
+  await db.$executeRawUnsafe(
+    `INSERT INTO "User"(id, email, name, "emailVerified", "updatedAt")
      VALUES ($1, $2, $3, NOW(), NOW())`,
     id, EMAIL, NAME)
   if (!quiet) console.log(`✅ Created ${EMAIL} (${id})`)
@@ -143,8 +142,8 @@ async function ensureAccount(quiet: boolean): Promise<{ id: string; email: strin
 /**
  * One list of its own, so the suite has somewhere to work that is not a real board.
  */
-async function ensureList(userId: string, quiet: boolean): Promise<string> {
-  const found: any[] = await prisma.$queryRawUnsafe(
+async function ensureList(db: RawDb, userId: string, quiet: boolean): Promise<string> {
+  const found: any[] = await db.$queryRawUnsafe(
     `SELECT id FROM "TaskList" WHERE "ownerId" = $1 AND name = $2 LIMIT 1`, userId, LIST_NAME)
   if (found.length) {
     if (!quiet) console.log(`• List: "${LIST_NAME}" (${found[0].id})`)
@@ -152,8 +151,8 @@ async function ensureList(userId: string, quiet: boolean): Promise<string> {
   }
 
   const id = randomUUID()
-  await prisma.$executeRawUnsafe(
-    `INSERT INTO "TaskList" (id, name, "ownerId", "createdAt", "updatedAt")
+  await db.$executeRawUnsafe(
+    `INSERT INTO "TaskList"(id, name, "ownerId", "createdAt", "updatedAt")
      VALUES ($1, $2, $3, NOW(), NOW())`, id, LIST_NAME, userId)
   if (!quiet) console.log(`✅ Created list "${LIST_NAME}" (${id})`)
   return id
@@ -169,21 +168,21 @@ async function ensureList(userId: string, quiet: boolean): Promise<string> {
  * that accumulates their leftovers gives a different starting state every run. The guard runs
  * first because the next statement deletes every task the account has.
  */
-async function seedFixtures(userId: string, email: string | null, listId: string, quiet: boolean) {
+async function seedFixtures(db: RawDb, userId: string, email: string | null, listId: string, quiet: boolean) {
   assertUITestAccount(email)
 
   // The selection lives in lib/uitest-fixtures.ts so it can be tested; see the
   // note there for why it matches on creatorId as well as list ownership, and
   // why it must not match on assigneeId.
-  const existing: any[] = await prisma.$queryRawUnsafe(FIXTURE_RESET_TASK_QUERY, userId)
+  const existing: any[] = await db.$queryRawUnsafe(FIXTURE_RESET_TASK_QUERY, userId)
   const plan = planFixtureReset(existing.map(t => t.id))
 
   for (const id of plan.delete) {
-    await prisma.$executeRawUnsafe(`DELETE FROM "_TaskToTaskList" WHERE "A" = $1`, id)
-    await prisma.$executeRawUnsafe(`DELETE FROM "Task" WHERE id = $1`, id)
+    await db.$executeRawUnsafe(`DELETE FROM "_TaskToTaskList" WHERE "A" = $1`, id)
+    await db.$executeRawUnsafe(`DELETE FROM "Task" WHERE id = $1`, id)
   }
 
-  // Explicit columns rather than `prisma.task.create`. The generated client is built from the
+  // Explicit columns rather than `models.Task.create`. The generated client is built from the
   // checked-in schema, which currently carries a column production has not migrated yet
   // (`costEstimateMicrocents`), so a model-level insert names it and fails. Naming the columns
   // here keeps the seeder working against the deployed database, which is the one the iOS test
@@ -195,8 +194,8 @@ async function seedFixtures(userId: string, email: string | null, listId: string
     // exist on the server and are invisible in the app, so the suite lands on an empty screen
     // and every test that taps a task row skips or fails. That is the bug one layer down from
     // "the account is empty", and it looks identical from the outside.
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO "Task" (id, title, priority, completed, "completedAt", "creatorId", "assigneeId", "createdAt", "updatedAt")
+    await db.$executeRawUnsafe(
+      `INSERT INTO "Task"(id, title, priority, completed, "completedAt", "creatorId", "assigneeId", "createdAt", "updatedAt")
        VALUES ($1, $2, $3, $4, $5, $6, $7, NOW(), NOW())`,
       taskId,
       fixture.title,
@@ -206,8 +205,8 @@ async function seedFixtures(userId: string, email: string | null, listId: string
       userId,
       userId
     )
-    await prisma.$executeRawUnsafe(
-      `INSERT INTO "_TaskToTaskList" ("A", "B") VALUES ($1, $2)`,
+    await db.$executeRawUnsafe(
+      `INSERT INTO "_TaskToTaskList"("A", "B") VALUES ($1, $2)`,
       taskId,
       listId
     )
@@ -252,16 +251,20 @@ async function main() {
     process.exit(1)
   }
 
+  await withScriptPrisma(mainWithDatabase, { url: DATASOURCE_URL || undefined })
+}
+
+async function mainWithDatabase({ raw }: ScriptDatabase) {
   const deleteRunId = flagValue('--delete-run')
   if (deleteRunId) {
-    const removed = await deleteUITestRun(prisma, deleteRunId)
+    const removed = await deleteUITestRun(raw,deleteRunId)
     console.error(`✅ Run ${deleteRunId}: removed ${removed} account(s) and everything they held`)
     return
   }
 
   const staleHours = flagValue('--delete-stale')
   if (staleHours) {
-    const reaped = await deleteStaleUITestRuns(prisma, Number(staleHours))
+    const reaped = await deleteStaleUITestRuns(raw,Number(staleHours))
     console.error(`✅ Reaped ${reaped.length} stale run(s)${reaped.length ? `: ${reaped.join(', ')}` : ''}`)
     return
   }
@@ -275,9 +278,9 @@ async function main() {
 
   const runId = flagValue('--run')
   if (runId) {
-    const reaped = await deleteStaleUITestRuns(prisma, UITEST_RUN_STALE_HOURS)
+    const reaped = await deleteStaleUITestRuns(raw,UITEST_RUN_STALE_HOURS)
     if (reaped.length) console.error(`• Reaped ${reaped.length} stale run(s): ${reaped.join(', ')}`)
-    const fixtures = await mintUITestRun(prisma, runId)
+    const fixtures = await mintUITestRun(raw,runId)
     const { cookie, exp } = await mintCookie(
       { id: fixtures.user.id, email: fixtures.user.email, name: `UI Test ${runId}` }, secret)
     // One JSON document on stdout, so a runner can write the cookie and the fixture ids into the
@@ -286,9 +289,9 @@ async function main() {
     return
   }
 
-  const user = await ensureAccount(quiet)
-  const listId = await ensureList(user.id, quiet)
-  await seedFixtures(user.id, user.email, listId, quiet)
+  const user = await ensureAccount(raw, quiet)
+  const listId = await ensureList(raw, user.id, quiet)
+  await seedFixtures(raw, user.id, user.email, listId, quiet)
 
   const { cookie, exp } = await mintCookie(user, secret)
 
@@ -314,4 +317,3 @@ main()
     console.error('❌ uitest-account failed:', error)
     process.exit(1)
   })
-  .finally(() => prisma.$disconnect())

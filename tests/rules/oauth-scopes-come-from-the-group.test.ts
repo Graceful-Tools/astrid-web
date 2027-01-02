@@ -22,7 +22,6 @@ const PROVISIONING_PATHS = [
   'app/api/v1/custom-agents/register/route.ts',
   'scripts/setup-ios-oauth.ts',
   'scripts/test-oauth-local.ts',
-  'scripts/test-oauth-locally.ts',
   'lib/oauth/oauth-client-presets.ts',
 ]
 

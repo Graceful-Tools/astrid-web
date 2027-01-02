@@ -9,6 +9,7 @@
  * for anything should not pay to load it. That also keeps a build without a DATABASE_URL working,
  * as the stand-in client in lib/prisma.ts does: nothing fails until something queries.
  */
+import type { Pool } from 'pg'
 import { createCuid } from '@/lib/cuid'
 import { appPgPool } from '@/lib/prisma-adapter'
 
@@ -42,10 +43,8 @@ function withTodaysIds(contract: ContractJson) {
   return { ...contract, execution: { ...execution, mutations: { ...execution.mutations, defaults } } }
 }
 
-async function createClient() {
-  if (!process.env.DATABASE_URL) {
-    throw new Error('Database not available - DATABASE_URL not configured')
-  }
+/** A client on a pool the caller owns and ends. The app wants `getPrisma8()`; scripts come here. */
+export async function createPrisma8(pool: Pool) {
   // Prisma 8 checks its input with arktype, which by default writes and compiles a function for
   // every check as it loads. That was about a third of the delay on a fresh server's first request,
   // so Jon chose to turn it off. It must be set before anything loads arktype, and an upgrade can
@@ -62,7 +61,7 @@ async function createClient() {
     contract: contractFromJson<Contract>(withTodaysIds(contractJson)),
     extensions: [cuidExtension],
     transactionOptions: { timeout: TRANSACTION_TIMEOUT_MS },
-    pg: appPgPool(),
+    pg: pool,
     // The signature is a row Prisma 8 writes to the database to say which contract it matches.
     // Prisma 7 owns this database and never writes one, so the check can only cost a query and a
     // warning on every start. Turn it on when Prisma 8 takes over the migrations.
@@ -70,13 +69,20 @@ async function createClient() {
   })
 }
 
-export type Prisma8Client = Awaited<ReturnType<typeof createClient>>
+export type Prisma8Client = Awaited<ReturnType<typeof createPrisma8>>
+
+async function createAppClient(): Promise<Prisma8Client> {
+  if (!process.env.DATABASE_URL) {
+    throw new Error('Database not available - DATABASE_URL not configured')
+  }
+  return createPrisma8(appPgPool())
+}
 
 const globalForPrisma8 = globalThis as unknown as { prisma8: Promise<Prisma8Client> | undefined }
 
 /** One client per process. A failed start is forgotten, so the next caller tries again. */
 export function getPrisma8(): Promise<Prisma8Client> {
-  globalForPrisma8.prisma8 ??= createClient().catch(error => {
+  globalForPrisma8.prisma8 ??= createAppClient().catch(error => {
     globalForPrisma8.prisma8 = undefined
     throw error
   })

@@ -11,7 +11,6 @@
  */
 import { availableParallelism } from 'os'
 import { Pool } from 'pg'
-import { PrismaPg } from '@prisma/adapter-pg'
 import { createLogger } from '@/lib/logger'
 
 export const poolLog = createLogger('pg-pool')
@@ -19,12 +18,18 @@ export const poolLog = createLogger('pg-pool')
 export const POOL_MAX = availableParallelism() * 2 + 1
 export const POOL_WAIT_MS = 10_000
 
-const poolConfig = (connectionString: string | undefined) =>
-  ({ connectionString, max: POOL_MAX, connectionTimeoutMillis: POOL_WAIT_MS })
-
-/** An adapter with a pool of its own, closed by the client's `$disconnect()`. For scripts. */
-export function createPgAdapter(connectionString: string | undefined): PrismaPg {
-  return new PrismaPg(poolConfig(connectionString))
+/**
+ * A pool of its own, which whoever asked for it ends. `allowExitOnIdle` is what lets a script or a
+ * test that did not end it still exit.
+ */
+export function createPgPool(connectionString: string | undefined): Pool {
+  const pool = new Pool({ connectionString, max: POOL_MAX, connectionTimeoutMillis: POOL_WAIT_MS, allowExitOnIdle: true })
+  // Without a listener, a dropped idle connection would end the process. Prisma 7 adds one only
+  // once it connects, and Prisma 8 may be the first to use the pool.
+  // Message and code only: pg attaches the whole client, connection details included.
+  pool.on('error', (err: Error & { code?: string }) =>
+    poolLog.warn({ message: err.message, code: err.code }, 'Idle database connection dropped'))
+  return pool
 }
 
 const globalForPool = globalThis as unknown as { appPgPool: Pool | undefined }
@@ -33,18 +38,9 @@ const globalForPool = globalThis as unknown as { appPgPool: Pool | undefined }
  * The app's one pool, which Prisma 7 and Prisma 8 share while the app moves between them
  * (ADEV-1720): two pools would double the connections an instance can open.
  *
- * Neither client owns it, so `prisma.$disconnect()` leaves it open. `allowExitOnIdle` is what
- * lets a script or a test that only disconnected still exit.
+ * Neither client owns it, so `prisma.$disconnect()` leaves it open.
  */
 export function appPgPool(): Pool {
-  if (!globalForPool.appPgPool) {
-    const pool = new Pool({ ...poolConfig(process.env.DATABASE_URL), allowExitOnIdle: true })
-    // Without a listener, a dropped idle connection would end the process. Prisma 7 adds one only
-    // once it connects, and Prisma 8 may be the first to use the pool.
-    // Message and code only: pg attaches the whole client, connection details included.
-    pool.on('error', (err: Error & { code?: string }) =>
-      poolLog.warn({ message: err.message, code: err.code }, 'Idle database connection dropped'))
-    globalForPool.appPgPool = pool
-  }
+  globalForPool.appPgPool ??= createPgPool(process.env.DATABASE_URL)
   return globalForPool.appPgPool
 }

@@ -1,78 +1,37 @@
 /**
- * AWTD-1393: repo scripts build their database client in ONE place.
+ * AWTD-1393, ADEV-1728: repo scripts open the database in ONE place, `withScriptPrisma()` in
+ * scripts/lib/script-prisma.ts.
  *
- * Prisma 7 stops connecting by itself — every `PrismaClient` needs a driver
- * adapter passed to its constructor — and when that task was filed, 80 files
- * under scripts/ each called `new PrismaClient()` directly. The upgrade would
- * have been 80 edits, each one a chance to point a script at the wrong pool.
- *
- * So scripts call `createScriptPrisma()` from scripts/lib/script-prisma.ts, and
- * the adapter goes in there once. `npm run check:reuse` already lists scripts/
- * under `direct-prisma-client`, but that support-code report never blocks — this
- * is the check that does.
- *
- * The factory takes the target URL from its caller and never imports the
- * lib/prisma app singleton: operational scripts choose their database on
- * purpose (scripts/lib/database-target.ts), and a shared client must not
- * quietly choose it for them.
+ * It takes the target URL from its caller and never uses the app's own client: operational scripts
+ * choose their database on purpose (scripts/lib/database-target.ts), and a shared client must not
+ * quietly choose it for them. It also closes the connections, without which a script never exits.
  */
-import { describe, it, expect } from 'vitest'
-import { execFileSync } from 'child_process'
-import { existsSync, readFileSync } from 'fs'
+import { readFileSync } from 'node:fs'
+import { join, relative } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { repoFiles } from '@/tests/helpers/repo-files'
 
 const FACTORY = 'scripts/lib/script-prisma.ts'
+/** A client or a pool of its own, or the app's. */
+const OWN_CONNECTION = /new (?:PrismaClient|PrismaPg|Pool)\(|\b(?:createPrisma8|getPrisma8|createPgPool|appPgPool)\(/
 
-/**
- * check-reuse.ts holds the rule's own pattern; *.md files describe it.
- * scripts/archive/ is excluded from tsconfig and from every gate.
- */
-const NOT_A_CONSTRUCTOR = new Set([FACTORY, 'scripts/check-reuse.ts'])
+/** check-reuse.ts holds the pattern of its own rule. scripts/archive/ is outside every gate. */
+const files = ['scripts', 'mcp', 'hooks', 'e2e']
+  .flatMap(folder => repoFiles(join(process.cwd(), folder), /\.[cm]?[jt]sx?$/))
+  .map(file => relative(process.cwd(), file))
+  .filter(file => !file.startsWith('scripts/archive/') && file !== 'scripts/check-reuse.ts')
+const opensOne = (file: string) => OWN_CONNECTION.test(readFileSync(file, 'utf8'))
 
-/**
- * Plain-node CommonJS one-offs that cannot require a .ts module, all listed as
- * unreferenced in docs/SCRIPT_INVENTORY.md. The Prisma 7 follow-up archives or
- * converts them. Shrink-only: never add a file here.
- */
-const LEGACY_JS = new Set<string>([
-  // Empty since AWTD-1408 archived the last five. Shrink-only: never add to it.
-])
-
-function constructorSites(): string[] {
-  const out = execFileSync(
-    'git',
-    ['grep', '-n', '-F', 'new PrismaClient(', '--', 'scripts', ':!scripts/archive', ':!*.md'],
-    { encoding: 'utf8' }
-  ).toString()
-  return out
-    .split('\n')
-    .filter(Boolean)
-    .filter((line) => {
-      const file = line.split(':')[0]
-      return !NOT_A_CONSTRUCTOR.has(file) && !LEGACY_JS.has(file)
-    })
-}
-
-describe('scripts build PrismaClient through the factory (AWTD-1393)', () => {
-  it('no script under scripts/ constructs its own PrismaClient', () => {
-    let sites: string[]
-    try {
-      sites = constructorSites()
-    } catch {
-      // git grep exits 1 when nothing matches, which is the passing case.
-      sites = []
-    }
-    expect(sites).toEqual([])
+describe('scripts open the database through the factory (AWTD-1393, ADEV-1728)', () => {
+  it('no script opens its own connection or uses the app\'s', () => {
+    expect(files.length).toBeGreaterThan(100)
+    expect(files.filter(file => file !== FACTORY && opensOne(file))).toEqual([])
   })
 
-  it('the legacy JS allowlist only shrinks', () => {
-    for (const file of LEGACY_JS) {
-      expect(existsSync(file), `${file} is gone: remove it from LEGACY_JS`).toBe(true)
-    }
-  })
-
-  it('the factory never reaches for the app singleton', () => {
+  it('the factory opens one of its own, never the app\'s', () => {
     const source = readFileSync(FACTORY, 'utf8')
-    expect(source).not.toMatch(/from ['"](@\/|\.\.\/\.\.\/)lib\/prisma['"]/)
-    expect(source).toContain('new PrismaClient(')
+    expect(source).toContain('createPrisma8(pool)')
+    expect(source).not.toMatch(/\b(?:getPrisma8|appPgPool)\(/)
+    expect(source).not.toMatch(/lib\/prisma['"]/)
   })
 })

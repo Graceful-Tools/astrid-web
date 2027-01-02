@@ -10,7 +10,9 @@ import {
   recoverActiveStagedToken,
   runSerializedFixallMcpRotation,
   validateFixallAgent,
+  withRotationLock,
 } from "./lib/fixall-mcp-rotation"
+import { withScriptPrisma } from "./lib/script-prisma"
 
 const TOKEN_DESCRIPTION = "GitHub Actions fixall token"
 
@@ -45,20 +47,14 @@ async function main() {
     throw new Error("ENCRYPTION_KEY is required to store the MCP token encrypted")
   }
 
-  process.env.DATABASE_URL = databaseUrl
-  const { createScriptPrisma } = await import("./lib/script-prisma")
-  const prisma = createScriptPrisma({ url: databaseUrl })
-
-  try {
-    const agent = await prisma.user.findUnique({
-      where: { email: FIXALL_AGENT_EMAIL },
-      select: { id: true, email: true, isAIAgent: true, isActive: true },
-    })
+  await withScriptPrisma(async ({ db, models }) => {
+    const agent = await models.User
+      .select("id", "email", "isAIAgent", "isActive")
+      .first({ email: FIXALL_AGENT_EMAIL })
     validateFixallAgent(agent)
 
-    const activeTokenCount = await prisma.mCPToken.count({
-      where: { userId: agent.id, isActive: true },
-    })
+    const activeTokens = models.MCPToken.where({ userId: agent.id, isActive: true })
+    const { count: activeTokenCount } = await activeTokens.aggregate(tokens => ({ count: tokens.count() }))
 
     console.log(`Validated active fixall agent: ${FIXALL_AGENT_EMAIL}`)
     console.log(`Active agent tokens to replace after propagation: ${activeTokenCount}`)
@@ -74,67 +70,33 @@ async function main() {
     }
 
     const plaintext = `astrid_mcp_${randomBytes(32).toString("hex")}`
-    const stagedToken = await prisma.mCPToken.create({
-      data: {
-        ...mcpTokenStorageFields(plaintext),
-        userId: agent.id,
-        permissions: ["read", "write"],
-        description: TOKEN_DESCRIPTION,
-        isActive: true,
-      },
-      select: { id: true },
+    const stagedToken = await models.MCPToken.select("id").create({
+      ...mcpTokenStorageFields(plaintext),
+      userId: agent.id,
+      permissions: ["read", "write"],
+      description: TOKEN_DESCRIPTION,
+      isActive: true,
     })
 
+    // Not on the connection that holds the rotation lock, so it stays when that transaction fails.
     const ensureStagedTokenActive = async () => {
-      await prisma.$transaction(async recovery => {
-        await recovery.mCPToken.update({
-          where: { id: stagedToken.id },
-          data: { isActive: true },
-        })
-      })
+      const activated = await models.MCPToken.where({ id: stagedToken.id }).updateAndCount({ isActive: true })
+      if (activated !== 1) throw new Error("The staged token no longer exists")
     }
 
     let githubPropagationStarted = false
     const deactivatedCount = await recoverActiveStagedToken(
-      () => prisma.$transaction(async lockConnection => {
-        return runSerializedFixallMcpRotation(
-          plaintext,
-          async operation => {
-            // A session lock, held by this pinned transaction connection,
-            // serializes durable activation, both GitHub writes, and retirement.
-            // $executeRaw: pg_advisory_lock returns void, which Prisma 7's
-            // adapter refuses to deserialize through $queryRaw (AWTD-1408).
-            await lockConnection.$executeRaw`SELECT pg_advisory_lock(730251, 1)`
-            try {
-              return await operation()
-            } finally {
-              await lockConnection.$queryRaw`SELECT pg_advisory_unlock(730251, 1)`
-            }
-          },
-          ensureStagedTokenActive,
-          async (repository, token) => {
-            githubPropagationStarted = true
-            await runGh(["secret", "set", "ASTRID_MCP_TOKEN", "--repo", repository], token)
-            console.log(`Updated ASTRID_MCP_TOKEN for ${repository}`)
-          },
-          async () => {
-            const deactivated = await prisma.$transaction(async retirement => {
-              return retirement.mCPToken.updateMany({
-                where: {
-                  userId: agent.id,
-                  isActive: true,
-                  id: { not: stagedToken.id },
-                },
-                data: { isActive: false },
-              })
-            })
-            return deactivated.count
-          },
-        )
-      }, {
-        maxWait: 300_000,
-        timeout: 300_000,
-      }),
+      () => runSerializedFixallMcpRotation(
+        plaintext,
+        operation => withRotationLock(db, operation),
+        ensureStagedTokenActive,
+        async (repository, token) => {
+          githubPropagationStarted = true
+          await runGh(["secret", "set", "ASTRID_MCP_TOKEN", "--repo", repository], token)
+          console.log(`Updated ASTRID_MCP_TOKEN for ${repository}`)
+        },
+        () => activeTokens.where(token => token.id.neq(stagedToken.id)).updateAndCount({ isActive: false }),
+      ),
       ensureStagedTokenActive,
     ).catch(error => {
       if (githubPropagationStarted) {
@@ -146,9 +108,7 @@ async function main() {
     })
 
     console.log(`Rotation complete; deactivated ${deactivatedCount} superseded agent token(s).`)
-  } finally {
-    await prisma.$disconnect()
-  }
+  }, { url: databaseUrl })
 }
 
 main().catch(error => {

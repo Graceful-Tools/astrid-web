@@ -6,7 +6,7 @@
  * Or: npx tsx --env-file=.env.local scripts/test-oauth-local.ts
  */
 
-import { prisma } from '../lib/prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { generateMCPToken } from '../lib/mcp-token-utils'
 import { mcpTokenStorageFields } from '../lib/mcp-token'
 import { SCOPE_GROUPS } from '../lib/oauth/oauth-scopes'
@@ -15,14 +15,14 @@ import { describeSecret } from '../lib/secret-display'
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3000'
 
-async function main() {
+async function main({ models }: ScriptDatabase) {
   console.log('🧪 Testing OAuth Flows Locally\n')
 
   try {
     // Step 1: Create test user
     console.log('1️⃣  Creating test user...')
-    const testUser = await prisma.user.upsert({
-      where: { email: 'oauth-test@local.dev' },
+    const testUser = await models.User.upsert({
+      conflictOn: ['email'],
       update: {},
       create: {
         email: 'oauth-test@local.dev',
@@ -152,13 +152,11 @@ async function main() {
     // Step 7: Test with legacy MCP token
     console.log('7️⃣  Testing with legacy MCP token...')
     const mcpTokenPlaintext = generateMCPToken()
-    await prisma.mCPToken.create({
-      data: {
-        ...mcpTokenStorageFields(mcpTokenPlaintext),
-        userId: testUser.id,
-        permissions: ['read', 'write'],
-        isActive: true,
-      },
+    await models.MCPToken.create({
+      ...mcpTokenStorageFields(mcpTokenPlaintext),
+      userId: testUser.id,
+      permissions: ['read', 'write'],
+      isActive: true,
     })
 
     const legacyMcpResponse = await fetch(`${API_BASE}/api/mcp/operations`, {
@@ -187,11 +185,11 @@ async function main() {
 
     // Cleanup
     console.log('8️⃣  Cleaning up test data...')
-    await prisma.task.deleteMany({ where: { creatorId: testUser.id } })
-    await prisma.oAuthToken.deleteMany({ where: { userId: testUser.id } })
-    await prisma.oAuthClient.deleteMany({ where: { userId: testUser.id } })
-    await prisma.mCPToken.deleteMany({ where: { userId: testUser.id } })
-    await prisma.user.delete({ where: { id: testUser.id } })
+    await models.Task.where({ creatorId: testUser.id }).deleteAndCount()
+    await models.OAuthToken.where({ userId: testUser.id }).deleteAndCount()
+    await models.OAuthClient.where({ userId: testUser.id }).deleteAndCount()
+    await models.MCPToken.where({ userId: testUser.id }).deleteAndCount()
+    await models.User.where({ id: testUser.id }).deleteAndCount()
     console.log('✅ Cleanup complete\n')
 
     console.log('🎉 All OAuth tests passed successfully!')
@@ -210,7 +208,7 @@ async function main() {
   }
 }
 
-main()
+withScriptPrisma(main)
   .then(() => process.exit(0))
   .catch((error) => {
     console.error('Fatal error:', error)

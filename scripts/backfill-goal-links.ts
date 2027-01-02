@@ -16,7 +16,7 @@ import { loadScriptEnv } from './lib/load-env'
 
 loadScriptEnv()
 
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma } from './lib/script-prisma'
 import { goalIdsServed, storedGoalsAndGuardrails } from '../lib/goals-guardrails'
 
 async function main() {
@@ -26,24 +26,21 @@ async function main() {
   const url = prod ? process.env.DATABASE_URL_PROD : process.env.DATABASE_URL
   if (!url) throw new Error(prod ? 'DATABASE_URL_PROD is not set in .env.local' : 'DATABASE_URL is not set in .env.local')
 
-  const prisma = createScriptPrisma({ url })
-  try {
-    const comments = await prisma.comment.findMany({
-      where: { content: { contains: 'GOAL:' }, task: { lists: { some: { projectId: { not: null } } } } },
-      select: {
-        taskId: true,
-        authorId: true,
-        content: true,
-        task: { select: { lists: { select: { project: { select: { id: true, goalsAndGuardrails: true } } } } } },
-      },
-      orderBy: { createdAt: 'asc' },
-    })
+  await withScriptPrisma(async ({ models }) => {
+    const comments = await models.Comment
+      .where(comment => comment.content.like('%GOAL:%'))
+      .where(comment => comment.task.some(task => task.lists.some(list => list.projectId.isNotNull())))
+      .select('taskId', 'authorId', 'content')
+      .include('task', task => task.select('id').include('lists', lists => lists.select('id')
+        .include('project', project => project.select('id', 'goalsAndGuardrails'))))
+      .orderBy(comment => comment.createdAt.asc())
+      .all()
 
     const wanted = new Map<string, { taskId: string; projectId: string; goalId: string; createdById: string }>()
     for (const comment of comments) {
       const ids = goalIdsServed(comment.content)
       if (!ids.length) continue
-      const projects = new Map(comment.task.lists.flatMap(l => (l.project ? [[l.project.id, l.project] as const] : [])))
+      const projects = new Map((comment.task?.lists ?? []).flatMap(l => (l.project ? [[l.project.id, l.project] as const] : [])))
       for (const project of projects.values()) {
         const stated = new Set(storedGoalsAndGuardrails(project.goalsAndGuardrails as never).goals.map(g => g.id))
         for (const goalId of ids) {
@@ -56,14 +53,12 @@ async function main() {
 
     console.log(`${comments.length} comments name a goal; ${wanted.size} links to make${apply ? '' : ' (dry run, pass --apply to write)'}`)
     if (!apply) return
-    const result = await prisma.goalLink.createMany({
-      data: [...wanted.values()].map(link => ({ ...link, source: 'report' })),
-      skipDuplicates: true,
-    })
-    console.log(`created ${result.count} links`)
-  } finally {
-    await prisma.$disconnect()
-  }
+    const created = await models.GoalLink.createAndCount(
+      [...wanted.values()].map(link => ({ ...link, source: 'report' })),
+      { onConflict: 'skip' },
+    )
+    console.log(`created ${created} links`)
+  }, { url })
 }
 
 main().catch(error => {

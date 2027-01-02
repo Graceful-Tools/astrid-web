@@ -12,29 +12,27 @@
  */
 import crypto from 'crypto'
 import { loadScriptEnv } from './lib/load-env'
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 
 loadScriptEnv()
 
 const APPLY = process.argv.includes('--apply')
-const prisma = createScriptPrisma({ url: process.env.DATABASE_URL_PROD || process.env.DATABASE_URL })
 const hash = (t: string) => crypto.createHash('sha256').update(t).digest('hex')
 const isPlaintext = (v: string | null) => !!v && v.startsWith('astrid_')
 
-async function main() {
-  const rows = await prisma.oAuthToken.findMany({
-    select: { id: true, accessToken: true, refreshToken: true },
-  })
+async function main({ models }: ScriptDatabase) {
+  const rows = await models.OAuthToken.select('id', 'accessToken', 'refreshToken').all()
   let access = 0, refresh = 0
   for (const r of rows) {
     const data: { accessToken?: string; refreshToken?: string } = {}
     if (isPlaintext(r.accessToken)) { data.accessToken = hash(r.accessToken); access++ }
     if (isPlaintext(r.refreshToken)) { data.refreshToken = hash(r.refreshToken!); refresh++ }
     if (Object.keys(data).length && APPLY) {
-      await prisma.oAuthToken.update({ where: { id: r.id }, data })
+      await models.OAuthToken.where({ id: r.id }).updateAndCount(data)
     }
   }
   console.log(`${APPLY ? 'Hashed' : 'Would hash'}: ${access} access + ${refresh} refresh tokens (of ${rows.length} rows)`)
   if (!APPLY && access + refresh > 0) console.log('Re-run with --apply.')
 }
-main().catch(e => { console.error(e); process.exit(1) }).finally(() => prisma.$disconnect())
+withScriptPrisma(main, { url: process.env.DATABASE_URL_PROD || process.env.DATABASE_URL })
+  .catch(e => { console.error(e); process.exit(1) })

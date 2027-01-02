@@ -44,6 +44,7 @@
 import { loadScriptEnv } from './lib/load-env'
 import { applyDatabaseTarget } from './lib/database-target'
 import { findPrefixRedundantIndexes, describePrefixRedundant } from './lib/schema-indexes'
+import { withScriptPrisma } from './lib/script-prisma'
 
 loadScriptEnv()
 
@@ -68,8 +69,6 @@ async function main() {
   const useProd = args.includes('--prod')
   const asJson = args.includes('--json')
 
-  // Assigned before the Prisma client is imported: lib/prisma binds at module
-  // scope, so a later assignment would be read too late.
   try {
     applyDatabaseTarget({ useProd })
   } catch (error) {
@@ -77,24 +76,22 @@ async function main() {
     process.exit(1)
   }
 
-  const { createScriptPrisma } = await import('./lib/script-prisma')
-  const prisma = createScriptPrisma()
-
-  try {
+  await withScriptPrisma(async ({ raw }) => {
     const targets = findPrefixRedundantIndexes()
 
     // Neon leaves pg_stat_database.stats_reset NULL and drops cumulative stats
     // when the compute restarts, so the postmaster start is the honest floor
     // for how long anything has been counted.
-    const [window] = await prisma.$queryRawUnsafe<
+    const [window] = await raw.$queryRawUnsafe<
       { started: Date; now: Date }[]
     >(`SELECT pg_postmaster_start_time() AS started, now() AS now`)
     const observationDays =
       (window.now.getTime() - window.started.getTime()) / 86_400_000
     const windowSufficient = observationDays >= MIN_OBSERVATION_DAYS
 
-    const stats = await prisma.$queryRawUnsafe<
-      { tbl: string; idx: string; scans: bigint; bytes: bigint }[]
+    // node-postgres hands a bigint back as a string.
+    const stats = await raw.$queryRawUnsafe<
+      { tbl: string; idx: string; scans: string; bytes: string }[]
     >(
       `SELECT relname AS tbl, indexrelname AS idx, idx_scan AS scans,
               pg_relation_size(indexrelid) AS bytes
@@ -230,9 +227,7 @@ async function main() {
       'Re-run this immediately before the manual deploy — the window moves, ' +
         'and a KEEP that appeared since the last run is a read regression avoided.',
     )
-  } finally {
-    await prisma.$disconnect()
-  }
+  })
 }
 
 main().catch(err => {

@@ -17,15 +17,14 @@
 import { hashMCPToken } from '../lib/mcp-token'
 import { encryptField, decryptField } from '../lib/field-encryption'
 import { loadScriptEnv } from './lib/load-env'
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 
 loadScriptEnv()
 const APPLY = process.argv.includes('--apply')
-const prisma = createScriptPrisma({ url: process.env.DATABASE_URL_PROD || process.env.DATABASE_URL })
 
-async function main() {
+async function main({ models }: ScriptDatabase) {
   if (decryptField(encryptField('probe')) !== 'probe') throw new Error('ENCRYPTION_KEY round-trip failed')
-  const rows = await prisma.mCPToken.findMany({ select: { id: true, token: true, tokenEncrypted: true } })
+  const rows = await models.MCPToken.select('id', 'token', 'tokenEncrypted').all()
   let hashed = 0, skipped = 0
   for (const r of rows) {
     const alreadyHashed = /^[0-9a-f]{64}$/.test(r.token) && !!r.tokenEncrypted &&
@@ -33,9 +32,8 @@ async function main() {
     if (alreadyHashed) { skipped++; continue }
     // Current plaintext is in `token`; keep an encrypted copy, then hash `token`.
     if (APPLY) {
-      await prisma.mCPToken.update({
-        where: { id: r.id },
-        data: { tokenEncrypted: r.tokenEncrypted ?? encryptField(r.token), token: hashMCPToken(r.token) },
+      await models.MCPToken.where({ id: r.id }).updateAndCount({
+        tokenEncrypted: r.tokenEncrypted ?? encryptField(r.token), token: hashMCPToken(r.token),
       })
     }
     hashed++
@@ -43,4 +41,5 @@ async function main() {
   console.log(`${APPLY ? 'Hashed' : 'Would hash'}: ${hashed}; already-hashed skipped: ${skipped}`)
   if (!APPLY && hashed > 0) console.log('Re-run with --apply (only after the dual-read code is deployed).')
 }
-main().catch(e => { console.error(e); process.exit(1) }).finally(() => prisma.$disconnect())
+withScriptPrisma(main, { url: process.env.DATABASE_URL_PROD || process.env.DATABASE_URL })
+  .catch(e => { console.error(e); process.exit(1) })

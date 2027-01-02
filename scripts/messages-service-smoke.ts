@@ -9,7 +9,7 @@
  */
 
 import { spawn, type ChildProcess } from 'node:child_process'
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma } from './lib/script-prisma'
 import { startNextServer, stopServer } from './lib/next-server'
 import { messagesServiceSmoke, waitUntilHealthy, type StackControl } from './lib/messages-service-smoke'
 
@@ -30,7 +30,6 @@ process.env.DATABASE_URL_DIRECT = databaseUrl
 
 const port = '3111'
 const base = `http://localhost:${port}`
-const prisma = createScriptPrisma()
 let server: ChildProcess | null = null
 
 async function stop(): Promise<void> {
@@ -41,7 +40,9 @@ async function stop(): Promise<void> {
 
 const stack: StackControl = {
   async sql(statements) {
-    for (const statement of statements.split(';\n').filter(part => part.trim())) await prisma.$executeRawUnsafe(statement)
+    await withScriptPrisma(async ({ raw }) => {
+      for (const statement of statements.split(';\n').filter(part => part.trim())) await raw.$executeRawUnsafe(statement)
+    }, { url: databaseUrl })
   },
   async restart(settings) {
     await stop()
@@ -87,7 +88,4 @@ main()
     console.error(`❌ ${error instanceof Error ? error.message : String(error)}`)
     process.exitCode = 1
   })
-  .finally(async () => {
-    await stop()
-    await prisma.$disconnect()
-  })
+  .finally(stop)

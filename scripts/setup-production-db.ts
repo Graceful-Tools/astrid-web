@@ -7,24 +7,27 @@
  * Run this after configuring your PostgreSQL database.
  */
 
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 
-const prisma = createScriptPrisma()
+async function main({ models, raw }: ScriptDatabase) {
+  const countOf = async (table: 'User' | 'TaskList' | 'Task' | 'Account' | 'Session') => {
+    const [row] = await raw.$queryRawUnsafe<Array<{ count: string }>>(`SELECT COUNT(*) AS count FROM "${table}"`)
+    return Number(row.count)
+  }
 
-async function main() {
   console.log('🚀 Setting up production database...\n')
 
   try {
     // Test database connection
     console.log('1. Testing database connection...')
-    await prisma.$connect()
+    await raw.$queryRawUnsafe('SELECT 1')
     console.log('   ✅ Database connected successfully')
 
     // Check if tables exist
     console.log('\n2. Checking database schema...')
     
     try {
-      const userCount = await prisma.user.count()
+      const userCount = await countOf('User')
       console.log(`   ✅ User table exists (${userCount} users)`)
     } catch (error) {
       console.log('   ⚠️  Tables not found - need to push schema')
@@ -35,11 +38,11 @@ async function main() {
 
     // Verify key tables exist
     const counts = await Promise.all([
-      prisma.user.count(),
-      prisma.taskList.count(),
-      prisma.task.count(),
-      prisma.account.count(),
-      prisma.session.count(),
+      countOf('User'),
+      countOf('TaskList'),
+      countOf('Task'),
+      countOf('Account'),
+      countOf('Session'),
     ])
 
     console.log('\n3. Database health check:')
@@ -55,17 +58,13 @@ async function main() {
     // Test user creation (if no users exist)
     if (counts[0] === 0) {
       console.log('   Creating test data...')
-      const testUser = await prisma.user.create({
-        data: {
-          name: 'Test User',
-          email: `test-${Date.now()}@example.com`,
-        }
+      const testUser = await models.User.create({
+        name: 'Test User',
+        email: `test-${Date.now()}@example.com`,
       })
-      
+
       // Clean up test user
-      await prisma.user.delete({
-        where: { id: testUser.id }
-      })
+      await models.User.where({ id: testUser.id }).deleteFirst()
       
       console.log('   ✅ Database operations working')
     } else {
@@ -97,8 +96,6 @@ async function main() {
     }
     
     process.exit(1)
-  } finally {
-    await prisma.$disconnect()
   }
 }
 
@@ -115,7 +112,7 @@ function displayEnvironmentInfo() {
 // Display environment info before running
 displayEnvironmentInfo()
 
-main()
+withScriptPrisma(main)
   .catch((error) => {
     console.error('Script failed:', error)
     process.exit(1)

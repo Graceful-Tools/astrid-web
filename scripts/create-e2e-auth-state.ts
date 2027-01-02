@@ -1,6 +1,6 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { mintSessionToken, sessionStorageState } from '../e2e/utils/minted-session'
 
 function requireEnvironment(name: 'TEST_DATABASE_URL' | 'NEXTAUTH_SECRET'): string {
@@ -28,7 +28,6 @@ if (
 process.env.DATABASE_URL = databaseUrl
 process.env.DATABASE_URL_DIRECT = databaseUrl
 
-const prisma = createScriptPrisma()
 const authDirectory = path.resolve('.auth')
 
 // A NextAuth JWT, not a database Session row: the web UI only reads the JWT,
@@ -41,60 +40,42 @@ async function writeState(fileName: string, user: Parameters<typeof mintSessionT
   )
 }
 
-async function main() {
+async function main({ models }: ScriptDatabase) {
   await mkdir(authDirectory, { recursive: true })
 
   // Verified, as most accounts are: one that is not is invited, never added, by its address (ADEV-1626).
   const active = { isActive: true, emailVerified: new Date() }
-  const owner = await prisma.user.upsert({
-    where: { email: 'playwright-owner@example.test' },
-    update: { name: 'Playwright Owner', ...active },
-    create: { email: 'playwright-owner@example.test', name: 'Playwright Owner', ...active },
+  const account = (email: string, name: string) => models.User.upsert({
+    conflictOn: ['email'],
+    update: { name, ...active },
+    create: { email, name, ...active },
   })
-  const outsider = await prisma.user.upsert({
-    where: { email: 'playwright-outsider@example.test' },
-    update: { name: 'Playwright Outsider', ...active },
-    create: { email: 'playwright-outsider@example.test', name: 'Playwright Outsider', ...active },
-  })
+  const owner = await account('playwright-owner@example.test', 'Playwright Owner')
+  const outsider = await account('playwright-outsider@example.test', 'Playwright Outsider')
   // A third seat, so a sharing journey can hold an editor and a read-only
   // viewer at once (AWTD-1405).
-  const viewer = await prisma.user.upsert({
-    where: { email: 'playwright-viewer@example.test' },
-    update: { name: 'Playwright Viewer', ...active },
-    create: { email: 'playwright-viewer@example.test', name: 'Playwright Viewer', ...active },
-  })
+  const viewer = await account('playwright-viewer@example.test', 'Playwright Viewer')
   // Someone in the owner's project who is on none of its lists by name (ADEV-1526).
-  const projectMember = await prisma.user.upsert({
-    where: { email: 'playwright-project-member@example.test' },
-    update: { name: 'Playwright Project Member', ...active },
-    create: { email: 'playwright-project-member@example.test', name: 'Playwright Project Member', ...active },
+  const projectMember = await account('playwright-project-member@example.test', 'Playwright Project Member')
+  const include = (featureFlagId: string, userId: string) => models.FeatureFlagTarget.upsert({
+    conflictOn: ['featureFlagId', 'userId'],
+    update: { treatment: 'INCLUDE' },
+    create: { featureFlagId, userId, treatment: 'INCLUDE' },
   })
 
   // The board specs need Project Mode (AWTD-1338): /api/v1/projects/from-list
   // answers 403 "not enabled for this account" without it. The flag row exists
   // after `prisma migrate deploy`; the owner and the project member are INCLUDEd
   // rather than rolling it out to everyone, so the outsider still sees the account default.
-  const projectMode = await prisma.featureFlag.findUnique({ where: { key: 'project_mode' } })
-  for (const { id: userId } of projectMode ? [owner, projectMember] : []) {
-    await prisma.featureFlagTarget.upsert({
-      where: { featureFlagId_userId: { featureFlagId: projectMode!.id, userId } },
-      update: { treatment: 'INCLUDE' },
-      create: { featureFlagId: projectMode!.id, userId, treatment: 'INCLUDE' },
-    })
-  }
+  const projectMode = await models.FeatureFlag.first({ key: 'project_mode' })
+  for (const { id: userId } of projectMode ? [owner, projectMember] : []) await include(projectMode!.id, userId)
 
   // These two rows are seeded OFF, which ignores targets, so their mode changes too.
   const offerTo = async (key: string, users: Array<{ id: string }>) => {
-    const flag = await prisma.featureFlag.findUnique({ where: { key } })
+    const flag = await models.FeatureFlag.first({ key })
     if (!flag) return
-    await prisma.featureFlag.update({ where: { id: flag.id }, data: { rolloutMode: 'SELECTED_USERS' } })
-    for (const { id: userId } of users) {
-      await prisma.featureFlagTarget.upsert({
-        where: { featureFlagId_userId: { featureFlagId: flag.id, userId } },
-        update: { treatment: 'INCLUDE' },
-        create: { featureFlagId: flag.id, userId, treatment: 'INCLUDE' },
-      })
-    }
+    await models.FeatureFlag.where({ id: flag.id }).updateAndCount({ rolloutMode: 'SELECTED_USERS' })
+    for (const { id: userId } of users) await include(flag.id, userId)
   }
   // e2e/messages-own-computer.spec.ts needs its choice offered to the owner (ADEV-1284).
   await offerTo('messages_own_computer', [owner])
@@ -109,9 +90,8 @@ async function main() {
   ])
 }
 
-main()
+withScriptPrisma(main)
   .catch((error) => {
     console.error(error)
     process.exitCode = 1
   })
-  .finally(() => prisma.$disconnect())

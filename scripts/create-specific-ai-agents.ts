@@ -12,7 +12,7 @@
  * running it up front also issues each agent its MCP token.
  */
 
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { loadScriptEnv } from './lib/load-env'
 import { generateMCPToken } from '../lib/mcp-token-utils'
 import { mcpTokenStorageFields } from '../lib/mcp-token'
@@ -23,9 +23,7 @@ import { harnessAgentByMailbox } from '../lib/ai/harness-agents'
 // Load .env.local for database URL
 loadScriptEnv()
 
-const prisma = createScriptPrisma()
-
-// AI agent profile images, uploaded via scripts/upload-ai-agent-images.ts
+// AI agent profile images, uploaded once by hand
 const BLOB_BASE = 'https://uvq3rbgqrtvvavdq.public.blob.vercel-storage.com/ai-agents'
 
 /** Seed display name and image file per agent — distinct from the routing displayName. */
@@ -50,7 +48,7 @@ function harnessSeedProfile(mailbox: string): { name: string; image: string } {
   return { name: harness.displayName, image: harness.icon.localFallback }
 }
 
-async function createSpecificAIAgents() {
+async function createSpecificAIAgents({ models }: ScriptDatabase) {
   try {
     console.log('🤖 Creating specific AI agents...')
 
@@ -77,8 +75,8 @@ async function createSpecificAIAgents() {
         isActive: true,
       }
 
-      const agent = await prisma.user.upsert({
-        where: { email },
+      const agent = await models.User.upsert({
+        conflictOn: ['email'],
         update: fields,
         create: { email, ...fields },
       })
@@ -89,19 +87,15 @@ async function createSpecificAIAgents() {
 
     // Create MCP tokens for each agent
     for (const agent of agents) {
-      const existingToken = await prisma.mCPToken.findFirst({
-        where: { userId: agent.id }
-      })
+      const existingToken = await models.MCPToken.where({ userId: agent.id }).select('id').first()
 
       if (!existingToken) {
-        await prisma.mCPToken.create({
-          data: {
-            ...mcpTokenStorageFields(generateMCPToken()),
-            userId: agent.id,
-            description: `${agent.name} MCP Token`,
-            permissions: ['read', 'write'],
-            isActive: true
-          }
+        await models.MCPToken.create({
+          ...mcpTokenStorageFields(generateMCPToken()),
+          userId: agent.id,
+          description: `${agent.name} MCP Token`,
+          permissions: ['read', 'write'],
+          isActive: true
         })
         console.log(`🔑 Created MCP token for ${agent.name}`)
       } else {
@@ -123,11 +117,12 @@ async function createSpecificAIAgents() {
   } catch (error) {
     console.error('❌ Error creating AI agents:', error)
     process.exit(1)
-  } finally {
-    await prisma.$disconnect()
   }
 }
 
 if (require.main === module) {
-  createSpecificAIAgents().catch(console.error)
+  withScriptPrisma(createSpecificAIAgents).catch((error) => {
+    console.error('❌', error)
+    process.exit(1)
+  })
 }

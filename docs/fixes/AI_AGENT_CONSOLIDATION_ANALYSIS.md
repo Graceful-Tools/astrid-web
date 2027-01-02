@@ -392,7 +392,6 @@ This will:
 
 - [Implementation summary](../archive/implementations/IMPLEMENTATION_SUMMARY.md) - Historical implementation notes
 - [Cloud Workflow Fixes](../archive/analysis/CLOUD_WORKFLOW_FIXES.md) - Archived technical analysis
-- [Local Testing Guide](./LOCAL_TESTING_GUIDE.md) - How to test consolidated system
 
 ---
 

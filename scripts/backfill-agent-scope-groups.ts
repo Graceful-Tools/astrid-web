@@ -47,7 +47,7 @@ import { loadScriptEnv } from './lib/load-env'
 
 loadScriptEnv()
 
-import { createScriptPrisma } from './lib/script-prisma'
+import { withScriptPrisma } from './lib/script-prisma'
 import { SCOPE_GROUPS, isScopeGroup, type ScopeGroup } from '../lib/oauth/oauth-scopes'
 
 interface Options {
@@ -99,28 +99,19 @@ async function main() {
     )
   }
 
-  const prisma = createScriptPrisma({ url })
-
-  try {
+  await withScriptPrisma(async ({ models }) => {
     // Explicitly named clients are taken as given — someone decided. Otherwise
     // only clients owned by an agent USER qualify; see the header for why that
     // predicate and no broader one.
-    const where = options.clientIds.length
-      ? { clientId: { in: options.clientIds } }
-      : { scopeGroup: null, user: { isAIAgent: true } }
+    const wanted = options.clientIds.length
+      ? models.OAuthClient.where(client => client.clientId.in(options.clientIds))
+      : models.OAuthClient.where({ scopeGroup: null }).where(client => client.user.some({ isAIAgent: true }))
 
-    const candidates = await prisma.oAuthClient.findMany({
-      where,
-      select: {
-        id: true,
-        clientId: true,
-        name: true,
-        scopes: true,
-        scopeGroup: true,
-        user: { select: { email: true, isAIAgent: true } },
-      },
-      orderBy: { createdAt: 'asc' },
-    })
+    const candidates = await wanted
+      .select('id', 'clientId', 'name', 'scopes', 'scopeGroup')
+      .include('user', user => user.select('email', 'isAIAgent'))
+      .orderBy(client => client.createdAt.asc())
+      .all()
 
     if (candidates.length === 0) {
       console.log('No candidate connections — nothing to stamp.')
@@ -137,7 +128,7 @@ async function main() {
     let wouldChange = 0
 
     for (const client of candidates) {
-      const held = new Set(client.scopes)
+      const held = new Set(client.scopes ?? [])
       const wouldAdd = target.filter(scope => scope !== '*' && !held.has(scope))
 
       console.log(`${client.name}  (…${client.clientId.slice(-6)})`)
@@ -151,10 +142,7 @@ async function main() {
         // Stamp only. The scopes are written by reconcileClientScopes on the
         // client's next token request, through the same bounds that apply
         // everywhere else — this script never writes `scopes` itself.
-        await prisma.oAuthClient.update({
-          where: { id: client.id },
-          data: { scopeGroup: options.group },
-        })
+        await models.OAuthClient.where({ id: client.id }).updateAndCount({ scopeGroup: options.group })
         console.log('  stamped.')
       }
 
@@ -166,9 +154,7 @@ async function main() {
         ? `Stamped ${candidates.length} connection(s). Scopes catch up on each one's next token request.`
         : `${wouldChange} of ${candidates.length} connection(s) would change. Re-run with --apply to write.`,
     )
-  } finally {
-    await prisma.$disconnect()
-  }
+  }, { url })
 }
 
 main().catch(error => {

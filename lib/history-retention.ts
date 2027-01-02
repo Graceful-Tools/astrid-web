@@ -59,7 +59,7 @@ export const TASK_EVENT_KEPT_KINDS: readonly string[] = [
  * `/admin/analytics`' per-platform event counts (getEventCountsByPlatform),
  * whose range selector tops out at 90 days (CACHE_METRICS_MAX_REPORT_DAYS) —
  * so retention is that plus a month, which also leaves room to re-run
- * scripts/backfill-analytics.ts over a recent bad aggregation.
+ * scripts/reaggregate-analytics.ts over a recent bad aggregation.
  */
 export const ANALYTICS_EVENT_RETENTION_DAYS = CACHE_METRICS_MAX_REPORT_DAYS + 30
 

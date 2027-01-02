@@ -12,38 +12,32 @@ import { resolve } from 'path'
 // Load .env.local
 config({ path: resolve(process.cwd(), '.env.local') })
 
-import { prisma } from '../lib/prisma'
+import { withScriptPrisma, type ScriptDatabase } from './lib/script-prisma'
 import { createOAuthClient } from '../lib/oauth/oauth-client-manager'
 
-async function main() {
+async function main({ models }: ScriptDatabase) {
   console.log('📱 Setting up OAuth for iOS App\n')
 
   try {
     // Find or create system user for iOS app
     console.log('1️⃣  Finding iOS app system user...')
-    let systemUser = await prisma.user.findFirst({
-      where: { email: 'ios-app@system.astrid.cc' }
-    })
+    let systemUser = await models.User.first({ email: 'ios-app@system.astrid.cc' })
 
     if (!systemUser) {
       console.log('   Creating system user for iOS app...')
-      systemUser = await prisma.user.create({
-        data: {
-          email: 'ios-app@system.astrid.cc',
-          name: 'iOS App (System)',
-          isAIAgent: false,
-        }
+      systemUser = await models.User.create({
+        email: 'ios-app@system.astrid.cc',
+        name: 'iOS App (System)',
+        isAIAgent: false,
       })
     }
     console.log(`   ✅ User: ${systemUser.email} (${systemUser.id})\n`)
 
     // Check if OAuth client already exists
-    const existingClient = await prisma.oAuthClient.findFirst({
-      where: {
-        userId: systemUser.id,
-        name: 'Astrid iOS App (Production)'
-      }
-    })
+    const existingClient = await models.OAuthClient
+      .where({ userId: systemUser.id, name: 'Astrid iOS App (Production)' })
+      .select('clientId')
+      .first()
 
     if (existingClient) {
       console.log('⚠️  OAuth client already exists!')
@@ -151,7 +145,7 @@ Scopes: ${client.scopes.join(', ')}
   }
 }
 
-main()
+withScriptPrisma(main)
   .then(() => process.exit(0))
   .catch((error) => {
     console.error('Fatal error:', error)

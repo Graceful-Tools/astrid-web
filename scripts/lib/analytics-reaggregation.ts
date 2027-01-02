@@ -5,10 +5,8 @@
  * AnalyticsEvent rows were never lost, and AnalyticsDailyStats.date is @unique
  * with an upsert behind it, so re-running a day is idempotent (task 82752f76).
  *
- * The guard rails live here because the alternative already exists and is
- * dangerous: scripts/backfill-analytics.ts takes no window at all and rewrites
- * every day from the earliest event to the latest. A backfill that cannot say
- * which days it will touch is one nobody can review before it runs.
+ * The window is required: a backfill that cannot say which days it will touch is
+ * one nobody can review before it runs.
  */
 
 /** Refuse windows past this, so a typo'd year cannot rewrite the whole table. */

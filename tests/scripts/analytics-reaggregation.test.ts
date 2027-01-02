@@ -6,12 +6,8 @@
  * nothing but aggregateDailyStats(day) over the gap — an upsert against a
  * @unique date column, so it is safe to repeat.
  *
- * The script the task pointed at, scripts/backfill-analytics.ts, does something
- * else entirely: it FABRICATES AnalyticsEvent rows from Task/Comment/TaskList
- * records with platform 'unknown' and approximate timestamps, inserts them into
- * the real event table, and re-aggregates all of history. Its
- * `skipDuplicates: true` is a no-op because AnalyticsEvent has no unique
- * constraint, so each run adds another full copy of every synthetic event.
+ * The script the task pointed at invented events instead, a further copy on every
+ * run, and re-aggregated all of history. ADEV-1728 deleted it.
  */
 import { describe, it, expect } from 'vitest'
 import { parseDayWindow, MAX_WINDOW_DAYS } from '@/scripts/lib/analytics-reaggregation'
