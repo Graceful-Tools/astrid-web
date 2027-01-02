@@ -6,7 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import * as glue from '@/packages/astrid-rules/web/astrid_rules_wasm.js'
 import { coreOrderedIds } from '@/lib/core-rules/rows-core'
 import { applySavedListViewFilters } from '@/lib/list-view-filters'
@@ -33,7 +33,11 @@ const ids = (tasks: Task[]) => tasks.map(task => task.id).sort()
 const notMe = rows.find(c => c.name.endsWith('not-me-has-what-an-agent-handed-back'))!
 const DOORS = [['core loaded', glue.runJson], ['core not loaded', null]] as const
 
-afterEach(() => setProjectViewCore(null))
+beforeEach(() => { vi.setSystemTime(new Date('2026-11-12T12:00:00.000Z')) })
+afterEach(() => {
+  setProjectViewCore(null)
+  vi.useRealTimers()
+})
 
 describe('ADEV-1747 "Assigned by" is who gave the task (assigned-by-filter.json)', () => {
   it('has list cases to replay', () => expect(rows.length).toBeGreaterThan(4))
@@ -98,7 +102,7 @@ describe('ADEV-1747 "Assigned by" is who gave the task (assigned-by-filter.json)
       },
       candidates: shown,
       currentUserId: 'me',
-      now: new Date('2026-11-12T12:00:00.000Z'),
+      now: new Date(),
     })
     expect([...(ordered ?? [])].sort()).toEqual(ids(shown))
   })
