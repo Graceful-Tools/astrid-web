@@ -25,12 +25,11 @@ vi.mock('@/lib/tasks/v1-task-shape', () => ({
   loadV1TasksForEvent: vi.fn(async () => new Map()),
 }))
 vi.mock('@/lib/agent-protocol', () => ({ enrichTaskForAgent: (t: unknown) => t }))
-const db = vi.hoisted(() => ({ user: { findUnique: vi.fn() } }))
-vi.mock('@/lib/prisma', () => ({ prisma: db }))
 
 import { broadcastTaskCreated } from '@/services/task-create-broadcast'
 import { resetActorKindCache } from '@/services/task-event-audience'
 import { broadcastBulkCreated } from '@/services/task-bulk-create'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const ACTOR = 'user-actor'
 const MATE = 'user-mate'
@@ -51,7 +50,8 @@ describe('task events reach the actor\'s other devices (AWTD-1497)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     resetActorKindCache()
-    db.user.findUnique.mockResolvedValue({ isAIAgent: false })
+    prisma8.reset()
+    prisma8.answer('User.first',{ isAIAgent: false })
   })
 
   it('task_created goes to the creator as well as the rest of the list', async () => {
@@ -66,7 +66,7 @@ describe('task events reach the actor\'s other devices (AWTD-1497)', () => {
   })
 
   it('an AI-agent actor still never receives its own task events', async () => {
-    db.user.findUnique.mockResolvedValue({ isAIAgent: true })
+    prisma8.answer('User.first',{ isAIAgent: true })
     await broadcastTaskCreated({ task: task(ACTOR), actorId: ACTOR, creatorName: 'Agent' })
     expect(recipientsOf('task_created')).toEqual([MATE])
     expect(recipientsOf('task_assigned')).toEqual([])

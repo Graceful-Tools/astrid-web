@@ -9,7 +9,7 @@
  * one that does not exist, so a guessed `AWTD-1` teaches nothing — the same
  * rule GitHub applies to a private repo's issue.
  */
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { requireTaskReadAccess } from '@/lib/api-auth-middleware'
 import { parseIdentifier, resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 
@@ -39,10 +39,12 @@ export async function resolveTaskLink(
     return { kind: 'not-found' }
   }
 
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: { lists: { select: { id: true, projectId: true }, orderBy: { createdAt: 'asc' } } },
-  })
+  const db = await getPrisma8()
+  const task = await db.orm.public.Task
+    .where({ id: taskId })
+    .select('id')
+    .include('lists', lists => lists.select('id', 'projectId').orderBy(list => list.createdAt.asc()))
+    .first()
   const lists = task?.lists ?? []
   // The board the id belongs to reads best; any list beats none.
   const list = lists.find(candidate => candidate.projectId) ?? lists[0]

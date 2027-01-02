@@ -4,7 +4,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-vi.mock('@/lib/prisma', () => ({ prisma: { task: { findUnique: vi.fn() } } }))
 vi.mock('@/lib/api-auth-middleware', () => ({ requireTaskReadAccess: vi.fn() }))
 vi.mock('@/lib/task-identifier', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -12,11 +11,10 @@ vi.mock('@/lib/task-identifier', async (importOriginal) => ({
 }))
 
 import { resolveTaskLink } from '@/lib/task-link'
-import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { requireTaskReadAccess } from '@/lib/api-auth-middleware'
 import { resolveTaskIdOrIdentifier } from '@/lib/task-identifier'
 
-const findUnique = vi.mocked(prisma.task.findUnique)
 const resolve = vi.mocked(resolveTaskIdOrIdentifier)
 const readAccess = vi.mocked(requireTaskReadAccess)
 
@@ -25,12 +23,13 @@ describe('resolveTaskLink (AWTD-1016)', () => {
     vi.clearAllMocks()
     resolve.mockImplementation(async (value: string) => (value.toUpperCase() === 'AWTD-7' ? 'task-uuid' : null))
     readAccess.mockResolvedValue(undefined)
-    findUnique.mockResolvedValue({
+    prisma8.reset()
+    prisma8.answer('Task.first', {
       lists: [
         { id: 'inbox', projectId: null },
         { id: 'board', projectId: 'project-1' },
       ],
-    } as never)
+    })
   })
 
   it('redirects a visible task to its board, preferring the project list (AWTD-1016)', async () => {
@@ -63,7 +62,7 @@ describe('resolveTaskLink (AWTD-1016)', () => {
   })
 
   it('a task on no list opens in My Tasks (AWTD-1016)', async () => {
-    findUnique.mockResolvedValue({ lists: [] } as never)
+    prisma8.answer('Task.first', { lists: [] })
     expect(await resolveTaskLink('AWTD-7', 'user-1')).toEqual({ kind: 'redirect', href: '/?task=task-uuid' })
   })
 })

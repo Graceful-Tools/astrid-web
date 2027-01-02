@@ -13,7 +13,8 @@
  * the reason a task update or delete fails.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { type WorkflowMetadata } from '@/lib/task-query-utils'
 import { createLogger } from '@/lib/logger'
 
@@ -30,25 +31,22 @@ export async function cancelActiveCodingWorkflow(args: {
   const { taskId, reason } = args
 
   try {
-    const activeWorkflow = await prisma.codingTaskWorkflow.findUnique({
-      where: { taskId },
-    })
+    const { CodingTaskWorkflow } = (await getPrisma8()).orm.public
+    const activeWorkflow = await CodingTaskWorkflow.where({ taskId }).select('status', 'metadata').first()
 
     if (!activeWorkflow || TERMINAL_STATUSES.includes(activeWorkflow.status)) {
       return { cancelled: false }
     }
 
-    await prisma.codingTaskWorkflow.update({
-      where: { taskId },
-      data: {
-        status: 'CANCELLED',
-        metadata: {
-          ...((activeWorkflow.metadata as WorkflowMetadata) || {}),
-          cancelledAt: new Date().toISOString(),
-          cancelReason: reason,
-        },
-      },
+    const stopped = await CodingTaskWorkflow.where({ taskId }).select('id').updateFirst({
+      status: 'CANCELLED',
+      metadata: toJsonColumn({
+        ...((activeWorkflow.metadata as WorkflowMetadata) || {}),
+        cancelledAt: new Date().toISOString(),
+        cancelReason: reason,
+      }),
     })
+    if (!stopped) return { cancelled: false }
 
     log.info({ taskId, reason }, 'Cancelled active coding workflow')
     return { cancelled: true }

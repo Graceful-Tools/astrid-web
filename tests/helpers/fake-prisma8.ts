@@ -24,6 +24,7 @@ export interface FakeQuery {
   offset?: number
   groupBy?: string[]
   lock?: 'forUpdate' | 'forNoKeyUpdate'
+  distinctOn?: string[]
 }
 
 export interface FakeCall extends FakeQuery {
@@ -86,6 +87,7 @@ function collection(query: FakeQuery, run?: (method: string, args: unknown[], qu
     groupBy: (...groupBy: string[]) => next({ groupBy }),
     forUpdate: () => next({ lock: 'forUpdate' }),
     forNoKeyUpdate: () => next({ lock: 'forNoKeyUpdate' }),
+    distinctOn: (...distinctOn: string[]) => next({ distinctOn }),
     fragment: (body: unknown) => body,
     with: (fragment: (rows: unknown) => unknown) => fragment(self) || self,
   }

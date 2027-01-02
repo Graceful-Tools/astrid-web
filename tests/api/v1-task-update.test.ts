@@ -9,6 +9,7 @@
 
 import { describe, it, expect, vi, beforeEach, beforeAll, type Mock } from 'vitest'
 import { mockPrisma } from '../setup'
+import { prisma8 } from '../helpers/fake-prisma8'
 import {
   callRoute,
   ensurePrismaModels,
@@ -207,6 +208,7 @@ describe('PUT /api/v1/tasks/:id rejects wrong-typed scalars (task 87e19910)', ()
   })
 
   it('still accepts the correct types', async () => {
+    prisma8.answer('Task.first', { ...TASK, repeating: 'never' })
     expect((await put({ priority: 2, completed: true, title: 'ok' })).status).toBe(200)
     expect(taskUpdate).toHaveBeenCalled()
   })

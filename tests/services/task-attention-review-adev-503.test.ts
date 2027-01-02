@@ -5,10 +5,10 @@
  * - Completing an escalated recurring task left the next occurrence carrying the old reason.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const m = vi.hoisted(() => ({
   taskFindUnique: vi.fn(),
-  taskUpdate: vi.fn(),
   updateMany: vi.fn(),
   commentFindMany: vi.fn(),
   commentCreate: vi.fn(),
@@ -21,7 +21,7 @@ vi.mock('@/lib/prisma', () => {
   const tx = { task: { updateMany: m.updateMany }, comment: { create: m.commentCreate } }
   return {
     prisma: {
-      task: { findUnique: m.taskFindUnique, update: m.taskUpdate, updateMany: m.updateMany },
+      task: { findUnique: m.taskFindUnique, updateMany: m.updateMany },
       comment: { findMany: m.commentFindMany, create: m.commentCreate },
       taskEvent: { createMany: m.eventCreateMany },
       notification: { createMany: m.notificationCreateMany },
@@ -91,13 +91,14 @@ describe('the wake cap leaves finished work alone (ADEV-503)', () => {
 
 describe('a recurring task rolls forward without the old attention (ADEV-503)', () => {
   it('clears the reason and its time on the next occurrence', async () => {
-    m.taskUpdate.mockResolvedValue({})
+    prisma8.reset()
+    prisma8.answer('Task.updateFirst', { id: 'task-1' })
     const { applyRepeatingTaskRollForward } = await import('@/lib/repeating-task-handler')
 
     await applyRepeatingTaskRollForward('task-1', {
       shouldRollForward: true, shouldTerminate: false, nextDueDate: new Date('2026-12-07T12:00:00Z'), newOccurrenceCount: 2,
     } as never)
 
-    expect(m.taskUpdate.mock.calls[0][0].data).toMatchObject({ completed: false, attentionReason: null, attentionAt: null })
+    expect(prisma8.calls('Task.updateFirst')[0].args[0]).toMatchObject({ completed: false, attentionReason: null, attentionAt: null })
   })
 })

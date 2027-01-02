@@ -3,17 +3,8 @@
  * assignee, read off the TaskEvent trail, so the hand-back button can return a task to an agent
  * that assigned it without a comment.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-
-const findEvents = vi.hoisted(() => vi.fn())
-const findUsers = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskEvent: { findMany: (...a: unknown[]) => findEvents(...a) },
-    user: { findMany: (...a: unknown[]) => findUsers(...a) },
-  },
-}))
-
+import { beforeEach, describe, expect, it } from 'vitest'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { loadTaskAssignments, pickAssignmentEvents, NO_ASSIGNMENT } from '@/lib/tasks/task-assigned-by'
 import { shapeV1Task } from '@/lib/tasks/v1-task-shape'
 
@@ -47,15 +38,14 @@ describe('ADEV-393 pickAssignmentEvents', () => {
 
 describe('ADEV-393 loadTaskAssignments', () => {
   beforeEach(() => {
-    findEvents.mockReset()
-    findUsers.mockReset()
+    prisma8.reset()
   })
 
   it('ADEV-393: returns the actor without an email, and the time as ISO', async () => {
-    findEvents.mockResolvedValue([
+    prisma8.answer('TaskEvent.all', [
       { taskId: 't1', actorId: 'ai-agent-claude', to: 'jon', createdAt: at('2026-11-03T10:00:00Z') },
     ])
-    findUsers.mockResolvedValue([{ id: 'ai-agent-claude', name: 'Claude', image: null, isAIAgent: true }])
+    prisma8.answer('User.all', [{ id: 'ai-agent-claude', name: 'Claude', image: null, isAIAgent: true }])
 
     const result = await loadTaskAssignments([{ id: 't1', assigneeId: 'jon' }])
 
@@ -64,16 +54,16 @@ describe('ADEV-393 loadTaskAssignments', () => {
       assignedAt: '2026-11-03T10:00:00.000Z',
     })
     // Only assigned rows with a known actor are read, and the user select never names email.
-    expect(findEvents.mock.calls[0][0].where).toEqual({
-      taskId: { in: ['t1'] },
-      kind: 'assigned',
-      actorId: { not: null },
-    })
-    expect(findUsers.mock.calls[0][0].select).not.toHaveProperty('email')
+    expect(prisma8.calls('TaskEvent.all')[0].where).toEqual([
+      { kind: 'assigned' },
+      { taskId: { in: ['t1'] } },
+      { actorId: { isNotNull: true } },
+    ])
+    expect(prisma8.calls('User.all')[0].select).toEqual(['id', 'name', 'image', 'isAIAgent'])
   })
 
   it('ADEV-393: a failed read is nulls, not a failed task read', async () => {
-    findEvents.mockRejectedValue(new Error('db down'))
+    prisma8.answer('TaskEvent.all', () => { throw new Error('db down') })
     const result = await loadTaskAssignments([{ id: 't1', assigneeId: 'jon' }])
     expect(result.size).toBe(0)
   })
@@ -81,7 +71,7 @@ describe('ADEV-393 loadTaskAssignments', () => {
   it('ADEV-393: does not query for tasks nobody is assigned', async () => {
     const result = await loadTaskAssignments([{ id: 't1', assigneeId: null }])
     expect(result.size).toBe(0)
-    expect(findEvents).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskEvent.all')).toEqual([])
   })
 })
 

@@ -207,6 +207,8 @@ describe('MCP SSE Integration', () => {
       vi.mocked(prisma.mCPToken.findFirst).mockResolvedValue(rowWith(mockMcpToken))
       vi.mocked(prisma.task.findFirst).mockResolvedValue(rowWith(mockTask))
       vi.mocked(prisma.task.update).mockResolvedValue(rowWith(mockTask))
+      // The repeat rule reads the task it is completing.
+      prisma8.answer('Task.first', { ...mockTask, repeating: 'never' })
 
       // Mock list member retrieval
       vi.mocked(prisma.taskList.findFirst).mockResolvedValue(rowWith({

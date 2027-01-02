@@ -10,8 +10,7 @@
  * - Default mode: COMPLETION_DATE (per spec requirement)
  */
 
-import { prisma } from '@/lib/prisma'
-import { Prisma } from '@prisma/client'
+import { getPrisma8 } from '@/lib/prisma8'
 import type { RepeatFromMode } from '@/types/task'
 import { isKnownTimeZone } from '@/types/repeating'
 import { nextOccurrenceForTask, RolloverUnavailableError } from '@/lib/repeating-rollover'
@@ -64,17 +63,11 @@ export async function handleRepeatingTaskCompletion(
   }
 
   // Get the task with its current state
-  const task = await prisma.task.findUnique({
-    where: { id: taskId },
-    select: {
-      repeating: true,
-      repeatingData: true,
-      repeatFrom: true,
-      occurrenceCount: true,
-      dueDateTime: true,
-      isAllDay: true,
-    }
-  })
+  const db = await getPrisma8()
+  const task = await db.orm.public.Task
+    .where({ id: taskId })
+    .select('repeating', 'repeatingData', 'repeatFrom', 'occurrenceCount', 'dueDateTime', 'isAllDay')
+    .first()
 
   if (!task) {
     return null
@@ -155,33 +148,30 @@ export async function applyRepeatingTaskRollForward(
    */
   nextStatusRole?: string,
 ): Promise<void> {
+  const db = await getPrisma8()
   if (result.shouldTerminate) {
     // Series has ended - clear the repeating config. Completing the final
     // occurrence is the caller's ordinary completion path, not this write
     // (AWTD-1092: this branch used to be the only write, so it never completed).
-    await prisma.task.update({
-      where: { id: taskId },
-      data: {
-        repeating: 'never',
-        repeatingData: Prisma.DbNull,  // Use Prisma.DbNull to clear the JSON field
-        // Note: repeatFrom cannot be null per schema, keep existing value
-        occurrenceCount: result.newOccurrenceCount
-      }
+    const ended = await db.orm.public.Task.where({ id: taskId }).select('id').updateFirst({
+      repeating: 'never',
+      repeatingData: null,
+      // Note: repeatFrom cannot be null per schema, keep existing value
+      occurrenceCount: result.newOccurrenceCount,
     })
+    if (!ended) throw new Error(`Task ${taskId} was deleted before its series could end`)
   } else if (result.shouldRollForward && result.nextDueDate) {
     // Roll forward to next occurrence
-    await prisma.task.update({
-      where: { id: taskId },
-      data: {
-        completed: false,
-        dueDateTime: result.nextDueDate,
-        occurrenceCount: result.newOccurrenceCount,
-        reminderSent: false, // Reset reminder flag for next occurrence
-        // The next occurrence starts fresh: an escalation was about this one (ADEV-503).
-        attentionReason: null,
-        attentionAt: null,
-        ...(nextStatusRole !== undefined ? { statusRole: nextStatusRole } : {}),
-      }
+    const rolled = await db.orm.public.Task.where({ id: taskId }).select('id').updateFirst({
+      completed: false,
+      dueDateTime: result.nextDueDate,
+      occurrenceCount: result.newOccurrenceCount,
+      reminderSent: false, // Reset reminder flag for next occurrence
+      // The next occurrence starts fresh: an escalation was about this one (ADEV-503).
+      attentionReason: null,
+      attentionAt: null,
+      ...(nextStatusRole !== undefined ? { statusRole: nextStatusRole } : {}),
     })
+    if (!rolled) throw new Error(`Task ${taskId} was deleted before it could roll forward`)
   }
 }

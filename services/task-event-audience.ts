@@ -15,7 +15,7 @@
  * actor on purpose — tests/services/completion-does-not-echo-to-actor.test.ts.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 
 /** Agent-ness never changes for a user id; cache it per process, bounded. */
 const actorKind = new Map<string, boolean>()
@@ -32,7 +32,8 @@ export async function isAgentActor(actorId: string): Promise<boolean> {
   if (cached !== undefined) return cached
   let isAgent = false
   try {
-    const user = await prisma.user.findUnique({ where: { id: actorId }, select: { isAIAgent: true } })
+    const db = await getPrisma8()
+    const user = await db.orm.public.User.where({ id: actorId }).select('isAIAgent').first()
     isAgent = user?.isAIAgent === true
   } catch {
     // A failed lookup must not cost the event; a person is the safe default
