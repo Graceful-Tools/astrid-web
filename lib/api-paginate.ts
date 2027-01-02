@@ -48,6 +48,12 @@ export interface FetchAllPagesResult<T> {
   serverTime?: string
 }
 
+/**
+ * The read that fills the app's tasks. With `assignedBy`, so My Tasks knows what others gave you
+ * (ADEV-1741). One address, so the two syncs that read it share one download.
+ */
+export const TASK_SYNC_URL = '/api/v1/tasks?include=assignedBy'
+
 /** v1 accepts up to 1000; asking for the max keeps most collections to one trip. */
 const DEFAULT_PAGE_SIZE = 1000
 const DEFAULT_MAX_PAGES = 50

@@ -28,7 +28,8 @@ export interface FetchListTasksOptions {
 export async function fetchListTasks(listId: string, options: FetchListTasksOptions = {}): Promise<Task[]> {
   try {
     const { items } = await fetchAllTasks(
-      `/api/v1/tasks?listId=${encodeURIComponent(listId)}`,
+      // These rows replace the synced ones, so they carry the same fields (TASK_SYNC_URL).
+      `/api/v1/tasks?listId=${encodeURIComponent(listId)}&include=assignedBy`,
       { fetchImpl: options.fetchImpl },
     )
     // Best-effort: an unavailable IndexedDB must not cost the user the list.

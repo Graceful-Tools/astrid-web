@@ -1,4 +1,4 @@
-import { useState, useCallback, useMemo, useEffect } from 'react'
+import { useState, useCallback, useMemo, useEffect, useSyncExternalStore } from 'react'
 import { useMyTasksPreferences } from './useMyTasksPreferences'
 import type { Task, TaskList } from '@/types/task'
 import { usePolicyEstimates } from '@/hooks/use-policy-estimates'
@@ -10,7 +10,8 @@ import { matchesStatusFilter, parseHiddenStatuses } from '@/lib/status-filter'
 import { browserCoreRules, browserRowsCore } from '@/lib/core-rules/browser'
 import { isInMyTasksScope, matchesAssigneeFilter, matchesPriorityFilter } from '@/lib/my-tasks-scope'
 import { applySavedListViewFilters, savedListViewFiltersNarrow } from '@/lib/list-view-filters'
-import { filterMyTasks } from '@/lib/my-tasks-filters'
+import { filterMyTasks, keptPastDateFilter } from '@/lib/my-tasks-filters'
+import { projectViewCoreReady, subscribeProjectViewCore } from '@/lib/project-view'
 import {
   shouldShowCompletedByFilter,
   type CompletionFilterMode,
@@ -115,6 +116,8 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
 
   // My Tasks persistent filters (synced across devices)
   const myTasksPreferences = useMyTasksPreferences()
+  // Only core answers "Assigned to me by others", so My Tasks is filtered again once it has loaded.
+  const coreReady = useSyncExternalStore(subscribeProjectViewCore, projectViewCoreReady, () => false)
 
   // Load a list's saved completion/sort defaults when you switch lists or when
   // the list's saved default actually changes. Keyed on the primitive values —
@@ -413,7 +416,9 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
       // Use date-filter-utils which correctly handles timezone for all-day vs timed tasks
       // All-day tasks: UTC comparison (timezone-independent)
       // Timed tasks: Local timezone comparison
+      const keptAnyway = isMyTasks ? keptPastDateFilter(filtered, myTasksPreferences.view, userId) : null
       filtered = filtered.filter(task => {
+        if (keptAnyway?.has(task.id)) return true
         // Special handling for overdue filter - exclude completed tasks
         if (activeFilters.dueDate === "overdue") {
           if (!task.dueDateTime || task.completed) return false
@@ -451,6 +456,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
         savedSortBy: getValidSortBy(currentList?.sortBy),
         saved,
         manualOrder: activeFilters.sortBy === "manual" ? getManualOrder?.(selectedListId) : undefined,
+        includeAssigned: myTasksPreferences.view.includeAssigned,
       })
       if (view) {
         const ids = rows.coreOrderedIds({ runJson: door.runJson, view, candidates: sortedTasks, currentUserId: userId, now: new Date() })
@@ -459,7 +465,7 @@ export const useFilterState = ({ selectedListId, currentList, getManualOrder, cu
     }
 
     return sortedTasks
-  }, [activeFilters, selectedListId, currentList, getManualOrder, saved, savedOnly, policyEstimates, isMyTasks, myTasksPreferences.view])
+  }, [activeFilters, selectedListId, currentList, getManualOrder, saved, savedOnly, policyEstimates, isMyTasks, myTasksPreferences.view, coreReady])
 
   return {
     // Current filter values

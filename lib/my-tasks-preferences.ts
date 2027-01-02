@@ -26,6 +26,11 @@ export interface MyTasksPreferences {
   filterHiddenStatuses?: string
   filterRepeating?: string
   filterInLists?: string
+  /**
+   * "Assigned to me by others" (ADEV-1741, astrid-core D81 point 10): what My Tasks shows whatever
+   * its date filter says. It only adds tasks, so it is not a filter and Clear leaves it alone.
+   */
+  includeAssigned?: string
 }
 
 /** The preferences that are one free value: a person, a list or board states can be named in them. */
@@ -33,6 +38,7 @@ export const MY_TASKS_TEXT_FILTERS = ['filterAssignedBy', 'filterHiddenStatuses'
 
 export const MY_TASKS_DUE_DATE_VALUES: readonly string[] = ['all', 'overdue', 'today', 'this_week', 'this_month', 'no_date']
 export const MY_TASKS_COMPLETION_VALUES: readonly string[] = ['default', 'all', 'completed', 'incomplete']
+export const MY_TASKS_INCLUDE_ASSIGNED_VALUES: readonly string[] = ['none', 'recent', 'all']
 export const MY_TASKS_SORT_VALUES: readonly string[] = ['auto', 'priority', 'when', 'manual', 'createdAt', 'completedAt']
 
 /**
@@ -68,10 +74,11 @@ export const MY_TASKS_DEFAULTS: MyTasksPreferences = {
   filterHiddenStatuses: '',
   filterRepeating: 'all',
   filterInLists: 'dont_filter',
+  includeAssigned: 'none',
 }
 
 /** The preferences as Sort & Filters shows them: a list's values, under a list's names (ADEV-1560). */
-export type MyTasksView = ViewFilterValues & { sortBy: string }
+export type MyTasksView = ViewFilterValues & { sortBy: string; includeAssigned: string }
 
 export function myTasksView(preferences: MyTasksPreferences): MyTasksView {
   const { filterPriority, sortBy } = preferences
@@ -83,6 +90,7 @@ export function myTasksView(preferences: MyTasksPreferences): MyTasksView {
       filterAssignee: null,
     }),
     sortBy: sortBy || 'auto',
+    includeAssigned: preferences.includeAssigned || 'none',
   }
 }
 
