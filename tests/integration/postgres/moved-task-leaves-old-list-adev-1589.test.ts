@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client'
+import { definedOnly } from '@/lib/prisma-values'
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildListCreate, buildUserCreate } from '@/tests/fixtures/prisma'
 import { cleanupPrefix, connectAppPrisma, runPrefix } from './support/db'
@@ -56,7 +57,7 @@ beforeAll(async () => {
   })).id } }
   const list = async (name: string, guests: Person[], extra: object = {}) => (await prisma.taskList.create({
     data: {
-      ...buildListCreate(id.owner, { project, ...extra }), name,
+      ...definedOnly(buildListCreate(id.owner, { project, ...extra })), name,
       listMembers: { create: guests.map(guest => ({ userId: id[guest], role: 'member' })) },
     },
   })).id

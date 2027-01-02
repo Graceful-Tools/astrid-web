@@ -114,7 +114,7 @@ export async function pushAssignment({ taskId, targetId, actorId }: AssignmentPu
           title: true,
           identifier: true,
           lists: { select: { id: true } },
-          comments: { where: { authorId: actorId ?? undefined, systemEventType: null }, orderBy: { createdAt: 'desc' }, take: 1, select: { content: true } },
+          comments: { where: { ...(actorId ? { authorId: actorId } : {}), systemEventType: null }, orderBy: { createdAt: 'desc' }, take: 1, select: { content: true } },
         },
       }),
       actorId ? prisma.user.findUnique({ where: { id: actorId }, select: { id: true, name: true, email: true, isAIAgent: true } }) : null,

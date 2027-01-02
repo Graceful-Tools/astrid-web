@@ -87,7 +87,7 @@ export async function validateMCPToken(token: string, listId?: string) {
       token: { in: mcpTokenLookup(token) },
       isActive: true,
       OR: [
-        { listId: listId },
+        ...(listId ? [{ listId }] : []),
         { listId: null } // User-level tokens
       ],
       // Check token hasn't expired

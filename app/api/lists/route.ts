@@ -1,7 +1,9 @@
 import { type NextRequest, NextResponse } from "next/server"
 import { DEFAULT_LIST_COLOR, isListColor } from '@/lib/brand/colors'
 import { isV1ListPrivacy, V1_LIST_PRIVACY_VALUES } from '@/lib/api-contracts/v1-request-shapes'
+import type { Prisma } from '@prisma/client'
 import { prisma } from "@/lib/prisma"
+import { definedOnly } from '@/lib/prisma-values'
 import { getConsistentDefaultImage } from "@/lib/default-images"
 import { listVisibilityWhere } from "@/lib/list-permissions"
 import { getVisiblePublicWhere } from "@/lib/public-list-org-access"
@@ -259,7 +261,7 @@ export async function POST(request: NextRequest) {
         data.imageUrl,
         session.user.id,
         client => client.taskList.create({
-          data: listData,
+          data: definedOnly(listData) as Prisma.TaskListUncheckedCreateInput,
           include: {
             owner: { select: safeUserSelect },
             _count: {

@@ -34,6 +34,9 @@ async function validateAccessToken(
   listId: string,
   requiredPermission: "read" | "write" | "admin"
 ): Promise<{ userId: string; permissions: string[]; user: any; list: any }> {
+  // Every handler filters by this id, so without one it would reach every list (ADEV-1721).
+  if (typeof listId !== 'string' || !listId) throw new Error("listId is required")
+
   const mcpToken = await prisma.mCPToken.findFirst({
     where: {
       token: { in: mcpTokenLookup(accessToken) },

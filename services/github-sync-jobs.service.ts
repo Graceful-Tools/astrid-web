@@ -14,6 +14,7 @@
  */
 
 import { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { BRAND } from '@/lib/brand/config'
@@ -57,7 +58,7 @@ const log = createLogger('services.github-sync-jobs')
 
 async function enqueue(kind: SyncJobKind, installationId: number, dedupeKey: string, payload: object): Promise<boolean> {
   const { count } = await prisma.gitHubSyncJob.createMany({
-    data: [{ kind, installationId, dedupeKey, payload: payload as Prisma.InputJsonValue }],
+    data: [{ kind, installationId, dedupeKey, payload: toJsonColumn(payload) }],
     skipDuplicates: true,
   })
   return count > 0

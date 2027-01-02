@@ -12,6 +12,7 @@
  */
 
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { accountForAddress } from '@/lib/auth/proven-address'
 import { sendInvitationEmail } from '@/lib/email'
 import { generateInvitationToken } from '@/lib/list-invite'
@@ -245,10 +246,7 @@ export class PlaceholderUserService {
         type: taskId ? 'TASK_ASSIGNMENT' : 'LIST_SHARING',
         expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000), // 7 days
         senderId: inviter.id,
-        receiverId,
-        taskId,
-        listId,
-        role,
+        ...definedOnly({ receiverId, taskId, listId, role }),
         message: `You've been invited to collaborate on tasks${listId ? ' in a shared list' : ''}`,
       }
     })

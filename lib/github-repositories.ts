@@ -9,7 +9,7 @@
  * (Task e0613ae5.)
  */
 
-import type { Prisma } from '@prisma/client'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { prisma } from '@/lib/prisma'
 import { createLogger } from '@/lib/logger'
 import { installationReposForUser, replaceInstallationRepos } from '@/lib/github/installations'
@@ -97,10 +97,7 @@ export async function listGitHubRepositories(args: {
 
       await prisma.gitHubIntegration.update({
         where: { id: githubIntegration.id },
-        // `repositories` is a Json column; Prisma's input type does not accept
-        // a plain Record[]. The originals slipped past this only by typing the
-        // array as `any`.
-        data: { repositories: repositories as Prisma.InputJsonValue },
+        data: { repositories: toJsonColumn(repositories) },
       })
 
       // Dual-write (AWTD-1111). Best effort: the user asked for a fresh list and

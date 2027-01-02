@@ -163,6 +163,17 @@ describe('PUT /api/v1/users/me/webhook-settings (task 641a7615)', () => {
     expect(body.webhookSecret).toBeUndefined()
   })
 
+  it('names a stored secret in the create half of an ordinary update (ADEV-1721)', async () => {
+    // The column is required, so an undefined secret fails the whole save.
+    mockPrisma.userWebhookConfig.findUnique.mockResolvedValue(storedConfig as never)
+    mockPrisma.userWebhookConfig.upsert.mockResolvedValue(storedConfig as never)
+
+    await PUT(req('PUT', { webhookUrl: 'https://hooks.example.com/x', enabled: false }))
+
+    const { create } = mockPrisma.userWebhookConfig.upsert.mock.calls[0][0]
+    expect(create.webhookSecret).toBe(storedConfig.webhookSecret)
+  })
+
   it('issues a new secret when asked to regenerate', async () => {
     mockPrisma.userWebhookConfig.findUnique.mockResolvedValue(storedConfig as never)
     mockPrisma.userWebhookConfig.upsert.mockResolvedValue(storedConfig as never)

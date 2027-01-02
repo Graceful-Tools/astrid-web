@@ -23,6 +23,7 @@
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { z } from 'zod'
 import { createLogger } from '@/lib/logger'
 
@@ -76,7 +77,7 @@ export const POST = withAuth(
         update: {
           p256dh: data.keys.p256dh,
           auth: data.keys.auth,
-          userAgent: data.userAgent,
+          ...definedOnly({ userAgent: data.userAgent }),
           // Re-subscribing to a previously deactivated endpoint must bring it
           // back, or the browser registers happily and receives nothing.
           isActive: true,
@@ -87,7 +88,7 @@ export const POST = withAuth(
           endpoint: data.endpoint,
           p256dh: data.keys.p256dh,
           auth: data.keys.auth,
-          userAgent: data.userAgent,
+          ...definedOnly({ userAgent: data.userAgent }),
           isActive: true,
         },
       })

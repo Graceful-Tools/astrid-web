@@ -1,4 +1,5 @@
 import { prisma } from '../../prisma'
+import { toJsonColumn } from '@/lib/prisma-values'
 import { createLogger } from '../../logger'
 import type { ImplementationPlan } from '../types'
 
@@ -48,15 +49,14 @@ export async function storePlanningContext(args: {
     await prisma.codingTaskWorkflow.updateMany({
       where: { taskId },
       data: {
-        metadata: {
+        metadata: toJsonColumn({
           planningContext: {
             plan,
             exploredFiles: serializedExplored,
             astridMdContent,
             timestamp: Date.now(),
           },
-           
-        } as any,
+        }),
       },
     })
 

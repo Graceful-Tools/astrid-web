@@ -232,7 +232,7 @@ export async function pushTasksForLink(args: {
       data: {
         astridUpdatedAt: task.updatedAt,
         // The loop-closer: our own echo is now already stale to the pull.
-        remoteUpdatedAt: json?.updated_at ? new Date(json.updated_at) : undefined,
+        ...(json?.updated_at ? { remoteUpdatedAt: new Date(json.updated_at) } : {}),
         lastSyncedAt: new Date(),
       },
     })

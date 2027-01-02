@@ -17,6 +17,7 @@
 import { randomBytes } from 'crypto'
 import { ADDRESS_PROOF_SELECT, isAddressProven } from '@/lib/auth/proven-address'
 import { prisma } from '@/lib/prisma'
+import { definedOnly } from '@/lib/prisma-values'
 import { inviteRateLimiter } from '@/lib/rate-limiter'
 import {
   canUserManageMembers,
@@ -104,9 +105,8 @@ export async function createListInvitation(args: {
       type: 'LIST_SHARING',
       listId: list.id,
       role,
-      message,
       senderId: inviter.id,
-      receiverId,
+      ...definedOnly({ message, receiverId }),
       expiresAt: new Date(Date.now() + INVITE_TTL_MS),
     },
   })
