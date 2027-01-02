@@ -11,6 +11,10 @@ Why this shape (ADEV-650, 2026-12-06):
 - **Instructions live in the repo.** A description typed into a task drifts, can't be reviewed,
   and can't be tested. Prompt files go through PRs, and `tests/rules/recurring-review-prompts.test.ts`
   holds them to the template below.
+- **One exception: the market review's instructions are its task's description** (Jon, 2027-01-01).
+  This repo is public and product strategy is not. Never copy them, or its proposals, into a file,
+  PR or issue. To improve them, edit the description (read it first: an update replaces all of it)
+  and say so in the summary. If that task goes missing, ask Jon instead of recreating it from the map.
 - **Other agents audit these runs.** A run is judged against its prompt, so the prompt has to
   say exactly what was supposed to happen.
 
@@ -38,7 +42,7 @@ are switched off.
 | `[mac] [recurring] Workflow audit` | Where did agent work lose time or fail last week, and what one change prevents it? | [`scripts/recurring/workflow-audit.prompt.md`](../scripts/recurring/workflow-audit.prompt.md) | weekly | `gh` (run history and logs), local transcripts; a Mac session |
 | `[recurring] Rule verification` | Do the shared rules (repeats, permissions, Waiting) hold for inputs nobody wrote a test for? | [`scripts/recurring/rule-verification.prompt.md`](../scripts/recurring/rule-verification.prompt.md) | weekly | the astrid-core checkout with a Rust toolchain; Kani for the proofs (missing is `could not measure`) |
 | `[recurring] White label drill` | Could a partner install, upgrade, brand and run agents on what we ship, using only our docs? | [`scripts/recurring/white-label-drill.prompt.md`](../scripts/recurring/white-label-drill.prompt.md) | weekly | `gh` (run history and logs); the runs themselves are GitHub's |
-| `[mac] [recurring] Market review` | What should Astrid add, change, simplify or remove next, judging by what people say about similar apps? | [`scripts/recurring/market-review.prompt.md`](../scripts/recurring/market-review.prompt.md) | weekly, due Saturday | web search, which cloud runs don't have; a Mac session |
+| `[mac] [recurring] Market review` | What should Astrid add, change, simplify or remove next, judging by what people say about similar apps? | the task's own description (private, see above) | weekly, due Saturday | web search, which cloud runs don't have; a Mac session |
 
 ### Who owns what, in short
 
@@ -72,7 +76,8 @@ Each prompt adds its own question, commands and filing rules. These steps apply 
 and a prompt may tighten them but never loosen them.
 
 1. **Read first.** `CLAUDE.md`, `ASTRID.md`, this file, then the prompt, from `origin/main`.
-   Never run a prompt from memory or from an older copy in the task description.
+   Never run a prompt from memory or from an older copy in the task description. The market
+   review is the exception: its task description **is** the prompt, and there is no file to look for.
 2. **Claim it atomically** before anything else: MCP `claim_task` in ready mode, or
    `npx tsx scripts/claim-fixall-task.ts <id> ready --agent <mailbox> --list <board-id>`. The claim
    is one conditional update (Ready → Doing), so of two agents exactly one wins. On
@@ -120,7 +125,8 @@ and a prompt may tighten them but never loosen them.
    3. **Filed**: by title, never only by id.
    4. **Not filed**: what you found and deliberately left, and why.
    5. **Seen, owned elsewhere**: one line each, naming the owning review.
-   6. **Prompt changes**: the PR from step 12, or "none".
+   6. **Prompt changes**: the PR from step 12, or "none". For the market review, say that the
+      description was edited and why, without quoting it anywhere public.
 
    End the comment with exactly one line:
    `RESULT: OK — <n> filed, <m> not filed`, `RESULT: PARTIAL — <what was skipped>` or
@@ -136,14 +142,16 @@ and a prompt may tighten them but never loosen them.
 11. **Check the other triggers.** Before finishing, look for every title in the map on the board
     (`get_tasks` on the Web board; they sit in Waiting between runs). Recreate a missing one from
     the trigger table, due on its next slot, and name it in the summary. Two vanished on
-    2026-12-25 and nothing noticed (ADEV-1253). Leave a trigger a person closed on purpose closed:
+    2026-12-25 and nothing noticed (ADEV-1253). **Never recreate the market review:** its
+    instructions would be lost. Ask Jon in the summary instead. Leave a trigger a person closed on purpose closed:
     `closedReason`, or a comment saying so.
 12. **Keep the prompt evergreen.** If the prompt is wrong (a command that no longer exists, a
     stale fact, a rule that misfired), file a separate, non-repeating task for the fix, titled
     `[recurring] Fix <review> prompt: <what>`, and do the fix there in a small PR. Don't tie the PR
     to this recurring task: completing the review moves it to Waiting, and the ship bot only
     lands PRs whose task is still in Doing. Link the fix task in the summary. Never silently deviate from the prompt. Either follow it, or change it in the
-    open. Dated facts ("as of …", baselines) belong in the run's summary comment, not in the
+    open. The market review has no file, so it needs no fix task or PR: edit its description
+    (`get_task` first, because an update replaces all of it). Dated facts ("as of …", baselines) belong in the run's summary comment, not in the
     prompt.
 
 ## How to audit a recurring review
@@ -170,7 +178,7 @@ board.
 | Assignee | none. A task entering Waiting is unassigned by the board's lane rules, and an unassigned Ready task is eligible for any agent queue |
 | Priority | 1. A recurring chore at a higher priority pins the top of the board. |
 | Repeat | `repeating: "weekly"`, **`repeatFrom: "DUE_DATE"`**, so a late run doesn't drag the slot. If one ever needs a custom weekly pattern, **always give `weekdays`**: without it the series ended on completion (2026-12-06, ADEV-667) |
-| Description | the short pointer below, nothing else |
+| Description | the short pointer below, nothing else (the market review holds its full instructions) |
 
 ```
 <The one question, from the map.>
@@ -183,4 +191,4 @@ rolls it forward.
 ```
 
 If a trigger task goes missing (protocol step 11), recreate
-it from this table. MCP `create_task` takes `repeating`, `repeatingData` and `repeatFrom`.
+it from this table, except the market review: ask Jon, because this table doesn't hold its instructions. MCP `create_task` takes `repeating`, `repeatingData` and `repeatFrom`.
