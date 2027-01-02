@@ -41,9 +41,7 @@ const getListMemberIdsByListId = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     task: { findFirst: vi.fn(), findUnique: vi.fn() },
-    comment: { create: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), count: vi.fn() },
     user: { findUnique: vi.fn() },
-    secureFile: { findUnique: vi.fn(), update: vi.fn() },
   },
 }))
 
@@ -100,6 +98,7 @@ vi.mock('@/lib/analytics-events', () => ({
 
 import { prisma } from '@/lib/prisma'
 import { BRAND } from '@/lib/brand/config'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 const mockPrisma = vi.mocked(prisma, true)
 
@@ -159,10 +158,11 @@ beforeEach(() => {
   vi.clearAllMocks()
   mockPrisma.task.findFirst.mockResolvedValue(task() as never)
   mockPrisma.task.findUnique.mockResolvedValue(task() as never)
-  mockPrisma.comment.create.mockResolvedValue(created() as never)
-  mockPrisma.comment.findFirst.mockResolvedValue(null as never)
-  mockPrisma.comment.findUnique.mockResolvedValue(created() as never)
-  mockPrisma.comment.count.mockResolvedValue(0 as never)
+  prisma8.reset()
+  prisma8.answer('Task.first', task())
+  prisma8.answer('Comment.create', created())
+  prisma8.answer('Comment.aggregate', { comments: 0 }) // how many the agent wrote in the last minute
+  prisma8.answer('User.first', { id: JON, name: 'Jon', email: 'jon@example.com', isAIAgent: false })
   mockPrisma.user.findUnique.mockResolvedValue({ id: JON, name: 'Jon', email: 'jon@example.com', isAIAgent: false } as never)
 
   getUnifiedSession.mockResolvedValue({ user: { id: JON, email: 'jon@example.com' } })

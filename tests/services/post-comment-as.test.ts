@@ -8,7 +8,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { mockPrisma } from '../setup'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 const { createCommentWithSideEffects } = vi.hoisted(() => ({ createCommentWithSideEffects: vi.fn() }))
 vi.mock('@/services/comment.service', async (importOriginal) => ({
@@ -30,7 +30,8 @@ const TASK = {
 describe('postCommentAs', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockPrisma.task.findUnique.mockResolvedValue(TASK)
+    prisma8.reset()
+    prisma8.answer('Task.first', TASK)
     createCommentWithSideEffects.mockResolvedValue({ kind: 'created', comment: { id: 'c1' } })
   })
 
@@ -49,7 +50,7 @@ describe('postCommentAs', () => {
   })
 
   it('reports a missing task instead of writing', async () => {
-    mockPrisma.task.findUnique.mockResolvedValue(null)
+    prisma8.answer('Task.first', null)
 
     const result = await postCommentAs({ taskId: 'gone', authorId: 'agent-1', content: 'x' })
 

@@ -81,6 +81,47 @@ export const taskBeforeUpdate = (models: Models) =>
     .select('id', 'name', 'listType', 'privacy', 'publicListType', 'ownerId')
     .include('listMembers', members => members.select('userId', 'role')))
 
+/** A comment as it is created, listed and announced: `COMMENT_INCLUDE` in services/comment.service.ts. */
+export const commentWithAuthor = (models: Models) =>
+  models.Comment
+    .include('author', user => user.select('id', 'name', 'email', 'image', 'isAIAgent'))
+    .include('secureFiles', files => files.select('id', 'originalName', 'mimeType', 'fileSize', 'createdAt'))
+
+/** A comment as an edit answers it: the author without `isAIAgent`, which that response never had. */
+export const commentEdited = (models: Models) =>
+  models.Comment
+    .include('author', user => user.select('id', 'name', 'email', 'image'))
+    .include('secureFiles', files => files.select('id', 'originalName', 'mimeType', 'fileSize', 'createdAt'))
+
+/** A task for a comment on it: who may, who hears of it, which agent it wakes. Never for a response. */
+const withCommentContext = (tasks: Models['Task']) =>
+  tasks
+    .select('id', 'identifier', 'title', 'creatorId', 'assigneeId')
+    .include('assignee', user => user.select('id', 'email', 'name', 'isAIAgent', 'aiAgentType'))
+    .include('lists', lists => lists
+      .select('id', 'name', 'ownerId', 'privacy', 'publicListType', 'githubRepositoryId', 'aiAgentConfiguredBy')
+      .include('listMembers', members => members.select('userId', 'role'))
+      // `TASK_ACCESS_PROJECT` in services/task-access.ts.
+      .include('project', project => project
+        .select('ownerId', 'githubInstallationId')
+        .include('members', members => members.select('userId', 'role'))))
+
+export const taskForComment = (models: Models) => withCommentContext(models.Task)
+
+/** Who wrote a comment and the task it is on, for the check before it is edited or deleted. */
+export const commentForPermission = (models: Models) =>
+  models.Comment.select('id', 'authorId').include('task', models.Task.fragment(withCommentContext))
+
+/** One comment as `GET /api/v1/comments/:id` answers it, with the task to check and then leave out. */
+export const commentAlone = (models: Models) =>
+  models.Comment
+    .include('author', user => user.select('id', 'name', 'email', 'image'))
+    .include('secureFiles')
+    .include('task', models.Task.fragment(withCommentContext))
+
+export type CommentWithAuthor = CollectionRowOf<ReturnType<typeof commentWithAuthor>>
+export type CommentEdited = CollectionRowOf<ReturnType<typeof commentEdited>>
+
 export type TaskFull = CollectionRowOf<ReturnType<typeof taskFull>>
 export type TaskCreated = CollectionRowOf<ReturnType<typeof taskCreated>>
 export type TaskBeforeUpdate = CollectionRowOf<ReturnType<typeof taskBeforeUpdate>>

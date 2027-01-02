@@ -126,7 +126,7 @@ export const prisma8 = {
   },
 }
 
-export const fakePrisma8Module =() => ({ getPrisma8: async () => client(false), TRANSACTION_TIMEOUT_MS: 10_000 })
+export const fakePrisma8Module = () => ({ getPrisma8: async () => client(false), TRANSACTION_TIMEOUT_MS: 10_000 })
 
 /** A duplicate as Prisma 8 reports it, for an answer that fails. */
 export const duplicateError = () =>

@@ -88,13 +88,14 @@ Use these in every query that moves (ADEV-1722). Each file explains itself; this
 | Ids | Nothing: `lib/prisma8.ts` gives new rows the ids Prisma 7 writes |
 | A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction` |
 | A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
-| A task or list with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
+| A task, list or comment with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
 | A list's project, for a permission check | `.include('project', projectAccess(models))` from `lib/prisma8-shapes.ts`, the twin of `PROJECT_ACCESS_INCLUDE` |
 | "Lists this person is on" and "lists they can see" | `onList` and `canSeeList` in `lib/prisma8-filters.ts`, the twins of `onListWhere` and `listVisibilityWhere`. Await them: `.where(await onList(userId))`. Change both of a pair until the old one is deleted |
 | `OR` in a filter | `const { or } = await import('@prisma/orm-postgres/orm-client')`, where it is used: the module is large, so do not import it at the top of a file |
 | A JSON column | `toJsonColumn` in `lib/prisma-values.ts` fits both clients. `null` is SQL `NULL`, which Prisma 7 wrote as `Prisma.DbNull` |
 | Faking the client in a unit test | `tests/helpers/fake-prisma8.ts`. `tests/setup.ts` applies it by default, so a test that still fakes only Prisma 7 fails with the query's name instead of reaching a database |
 | Running a moved query on the real test database | `connectBothClients()` in `tests/integration/postgres/support/db.ts` |
+| A rule that looks for writes in source text | `prisma8Write` in `tests/helpers/prisma8-writes.ts`. A rule that only knows `prisma.comment.create(` stops seeing a write once it moves |
 | The count of files still on Prisma 7 | `tests/rules/prisma7-imports-ratchet-adev-1722.test.ts`. Lower its number when a file moves |
 
 **Rewriting `$transaction([...])`.** Each entry becomes an awaited statement, in the same order, on
@@ -105,7 +106,8 @@ transaction runs it, but a Prisma 8 one starts as soon as it is called.
 
 **Types.** A list column such as `assigneeIds` is `string[] | null` in Prisma 8's types, though the
 database never holds `null` there. So a Prisma 8 row does not fit a parameter typed as a Prisma 7 row:
-move the function that takes it too, or give it a type of only the fields it reads.
+move the function that takes it too, or give it a type of only the fields it reads. A single included
+row, such as a comment's `task`, is also typed as possibly `null`, even when the column is required.
 
 ### Worked example
 
@@ -178,7 +180,7 @@ expect(await rowsFor(token)).toMatchObject([
 | 1 | Run Prisma 8 beside Prisma 7, move one read, measure it, then go or stop | none | [ADEV-1720](https://astrid.cc/t/ADEV-1720) |
 | 2 | Find queries that pass `undefined` as a filter, still on Prisma 7 | none | [ADEV-1721](https://astrid.cc/t/ADEV-1721) |
 | 3 | Shared pieces: errors, ids, transactions, query types, test support, ratchet | 1 | [ADEV-1722](https://astrid.cc/t/ADEV-1722) |
-| 4 | Move tasks and comments | 2, 3 | [ADEV-1723](https://astrid.cc/t/ADEV-1723) |
+| 4 | Move tasks and comments | 2, 3 | Comments: [ADEV-1723](https://astrid.cc/t/ADEV-1723). Tasks, search, reminders and repeating tasks: [ADEV-1768](https://astrid.cc/t/ADEV-1768) |
 | 5 | Move lists, projects and members: settings and views first | 2, 3 | [ADEV-1724](https://astrid.cc/t/ADEV-1724) |
 | 5b | Everything that gives or ends access to a list or project, in one pull request | 2, 3 | [ADEV-1770](https://astrid.cc/t/ADEV-1770) |
 | 5c | The remaining list reads, and a list's invitations | 2, 3 | [ADEV-1771](https://astrid.cc/t/ADEV-1771) |

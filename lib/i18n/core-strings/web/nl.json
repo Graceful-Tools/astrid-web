@@ -88,6 +88,7 @@
   "chat_computer_server_note": "Antwoordt binnen enkele seconden. Gebruikt je API-sleutel.",
   "chat_computer_step_run": "Maak inloggegevens aan, voer dan deze opdracht uit op die computer en plak ze wanneer erom wordt gevraagd.",
   "chat_computer_step_test": "Controleer of je computer verbonden is.",
+  "chat_computer_still_answers": "Je computer antwoordt nog met {agent}. Voer daar de opdracht hieronder uit om dat te wijzigen.",
   "chat_computer_waiting": "Wachten op je computer…",
   "chat_computer_which_agent": "Welke agent",
   "chat_hide_messages": "Berichten verbergen",
