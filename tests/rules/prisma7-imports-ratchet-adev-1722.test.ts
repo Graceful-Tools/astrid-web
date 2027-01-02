@@ -11,8 +11,13 @@ import { join, relative } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { repoFiles } from '@/tests/helpers/repo-files'
 
-/** Files that import the Prisma 7 client or its types. Lower it when a file moves. */
-const CEILING = 445
+/**
+ * Files that import the Prisma 7 client or its types. Lower it when a file moves.
+ *
+ * Raised from 445 for ADEV-1743: services/assigned-to-me-filter.service.ts and lib/default-lists.ts
+ * share one Prisma 7 transaction with lib/favorites.ts. They move together with lists (ADEV-1724).
+ */
+const CEILING = 447
 
 /**
  * How far the count may fall below CEILING before this asks for a lower one. Not zero, because steps
