@@ -3,17 +3,19 @@
  */
 
 import { getPrisma8 } from '@/lib/prisma8'
+import type { Prisma8Transaction } from '@/lib/prisma8-transaction'
 
 /**
  * Toggle a list as favorite for a specific user.
- * When favoriting, assigns the next available order.
+ * When favoriting, assigns the next available order. Pass `tx` to write inside a transaction.
  */
 export async function toggleFavorite(
   userId: string,
   listId: string,
-  isFavorite: boolean
+  isFavorite: boolean,
+  tx?: Prisma8Transaction
 ): Promise<void> {
-  const { orm: { public: { UserListFavorite } } } = await getPrisma8()
+  const { UserListFavorite } = (tx ?? await getPrisma8()).orm.public
   if (isFavorite) {
     // Find current max order for this user
     const max = await UserListFavorite

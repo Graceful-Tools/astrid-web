@@ -14,6 +14,7 @@ import {
 import { formatScopeString } from "@/lib/oauth/oauth-scopes"
 import { resolveConsentAgentMailbox, type ConsentAgentMailbox } from "@/lib/oauth/agent-consent"
 import { agentEmail } from "@/lib/brand/agent-emails"
+import { giveAssignedToMeFilter } from "@/services/assigned-to-me-filter.service"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { OAuthConsentDetails } from "@/components/oauth-consent-details"
@@ -165,6 +166,7 @@ export default async function OAuthAuthorizePage({ searchParams }: PageProps) {
       requestContext,
       agentMailbox,
     )
+    if (agentMailbox) await giveAssignedToMeFilter(currentSession.user.id)
 
     redirect(redirectUrl)
   }

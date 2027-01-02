@@ -104,7 +104,7 @@ export interface TaskList {
   listDefaultView?: ListDefaultViewValues | null // the list's default view, null when it has none (ADEV-1711)
   filterHiddenStatuses?: string | null // comma-separated hidden board-column ids — lib/status-filter.ts (ADEV-397)
   isVirtual?: boolean // For virtual lists
-  virtualListType?: string | null // "today", "not-in-list", "assigned" for predefined virtual lists
+  virtualListType?: string | null // "today", "not-in-list", "assigned", "assigned-to-me" for predefined virtual lists
   sortBy?: string | null
   manualSortOrder?: string[] | null
 }

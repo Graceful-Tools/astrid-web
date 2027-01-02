@@ -25,6 +25,7 @@ import { chooseMessagesMode, offeredMessagesMode } from '@/lib/messages-choice'
 import { messagesServiceBindingId } from '@/lib/messages-service-setting'
 import { removeAgentFromOwnedLists } from '@/lib/ai/agent-list-membership'
 import { loadAgentLastWorkedAt } from '@/services/agent-presence.service'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 import { createLogger } from '@/lib/logger'
 
 const log = createLogger('v1.users.me.agent-modes')
@@ -108,6 +109,8 @@ export const PUT = withAuth(
 
       // Turning an agent off takes it out of this user's lists (ADEV-1184).
       if (mode === 'off') await removeAgentFromOwnedLists({ id: auth.userId, name: auth.user.name }, mailbox)
+      // Who answers Messages gives nobody tasks, so that choice turns on no agent (ADEV-1743).
+      else if (!isMessages) await giveAssignedToMeFilter(auth.userId)
 
       return NextResponse.json({
         agents: describeAgents(modes),

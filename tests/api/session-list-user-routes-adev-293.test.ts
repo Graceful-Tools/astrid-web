@@ -7,14 +7,13 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { NextRequest } from 'next/server'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const m = vi.hoisted(() => ({
   authenticateAPI: vi.fn(),
   requireScopes: vi.fn(),
   getUnifiedSession: vi.fn(),
   deleteLists: vi.fn(),
-  listCreate: vi.fn(),
-  listUpdate: vi.fn(),
   userFindUnique: vi.fn(),
   toggleFavorite: vi.fn(),
   writeFile: vi.fn(),
@@ -41,8 +40,7 @@ vi.mock('@/lib/api-auth-middleware', () => {
 vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: m.getUnifiedSession }))
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    taskList: { create: m.listCreate, update: m.listUpdate },
-    user: { findUnique: m.userFindUnique },
+    user: { findUnique: m.userFindUnique, findFirst: vi.fn(async () => null) },
   },
 }))
 vi.mock('@/lib/images/update-list-image', () => ({ deleteListsWithImageRelease: m.deleteLists }))
@@ -66,6 +64,7 @@ const ctx = (params: Record<string, string>) => ({ params: Promise.resolve(param
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
   m.getUnifiedSession.mockResolvedValue(session)
 })
 
@@ -74,24 +73,28 @@ describe('POST /api/lists/restore-defaults (ADEV-293)', () => {
     m.getUnifiedSession.mockResolvedValue(null)
     expect((await restoreDefaults(req('/api/lists/restore-defaults', { method: 'POST' }))).status).toBe(401)
     expect(m.deleteLists).not.toHaveBeenCalled()
-    expect(m.listCreate).not.toHaveBeenCalled()
+    expect(prisma8.calls('TaskList.create')).toEqual([])
   })
 
   it("replaces only the caller's default saved filters and favorites the three new ones", async () => {
     let n = 0
-    m.listCreate.mockImplementation(async ({ data }) => ({ id: `list-${++n}`, ...data }))
+    prisma8.answer('TaskList.create', ({ args }: FakeCall) => ({ id: `list-${++n}`, ...(args[0] as object) }))
+    prisma8.answer('TaskList.updateFirst', {})
     const res = await restoreDefaults(req('/api/lists/restore-defaults', { method: 'POST' }))
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ success: true, count: 3 })
     expect(m.deleteLists).toHaveBeenCalledWith(expect.objectContaining({ ownerId: 'user-1', isVirtual: true }))
-    expect(m.listCreate.mock.calls.map(c => c[0].data.virtualListType)).toEqual(['today', 'not-in-list', 'assigned'])
-    expect(m.listCreate.mock.calls.every(c => c[0].data.ownerId === 'user-1')).toBe(true)
+    expect(prisma8.calls('TaskList.create').map(call => call.args[0])).toMatchObject([
+      { ownerId: 'user-1', virtualListType: 'today' },
+      { ownerId: 'user-1', virtualListType: 'not-in-list' },
+      { ownerId: 'user-1', virtualListType: 'assigned' },
+    ])
     expect(m.toggleFavorite).toHaveBeenCalledTimes(3)
-    expect(m.toggleFavorite).toHaveBeenCalledWith('user-1', 'list-1', true)
+    expect(m.toggleFavorite).toHaveBeenCalledWith('user-1', 'list-1', true, undefined)
   })
 
   it('500 when the write fails', async () => {
-    m.listCreate.mockRejectedValue(new Error('db down'))
+    prisma8.answer('TaskList.create', () => { throw new Error('db down') })
     expect((await restoreDefaults(req('/api/lists/restore-defaults', { method: 'POST' }))).status).toBe(500)
   })
 })

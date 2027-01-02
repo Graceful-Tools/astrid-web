@@ -27,6 +27,7 @@ import { generateMCPToken } from '@/lib/mcp-token-utils'
 import { ensureAgentUser } from '@/lib/ai/ensure-agent-user'
 import { unregisterableScopes } from '@/lib/oauth/oauth-scopes'
 import { explicitTokenScopes, tokenScopeColumn } from '@/lib/token-scope-enforcement'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 
 export const MintAccessTokenSchema = z.object({
   permissions: z.array(z.enum(['read', 'write'])).min(1, 'At least one permission required'),
@@ -100,6 +101,7 @@ export async function mintAccessToken(
       isActive: true,
     },
   })
+  if (input.agent) await giveAssignedToMeFilter(userId)
 
   return {
     ok: true,

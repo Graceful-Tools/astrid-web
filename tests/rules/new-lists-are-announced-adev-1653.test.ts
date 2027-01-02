@@ -8,13 +8,14 @@
 import { describe, it, expect } from 'vitest'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { prisma8Write } from '@/tests/helpers/prisma8-writes'
 
 const ROOT = join(__dirname, '..', '..')
 const SCANNED = ['app', 'lib', 'services', 'mcp']
 
 /** Files that create lists and may skip it, with the reason. */
 const ALLOWED: Record<string, string> = {
-  'lib/default-lists.ts': 'runs while the account is being created: nobody has read its lists, so none are cached',
+  'lib/default-lists.ts': 'runs while the account is being created, when none are cached; its other callers announce (ADEV-1743)',
 }
 
 const CREATE = /\.taskList\s*\.(?:create|upsert)\(/g
@@ -23,13 +24,18 @@ const ANNOUNCE = /\bafterListCreated\(/g
 const CREATE_MANY = /\.taskList\s*\.(?:createMany|createManyAndReturn)\(/g
 const CLEAR = /\binvalidate\.(?:userLists|userListsAllVersions)\(|\bafterListCreated\(/g
 
-const matches = (source: string, pattern: RegExp) => source.match(pattern)?.length ?? 0
+/** The same writes on Prisma 8 (ADEV-1771). */
+const CREATE_8 = new RegExp(prisma8Write(['TaskList'], ['create', 'upsert']), 'g')
+const CREATE_MANY_8 = new RegExp(prisma8Write(['TaskList'], ['createAll', 'createAndCount']), 'g')
+
+const matches = (source: string, ...patterns: RegExp[]) =>
+  patterns.reduce((count, pattern) => count + (source.match(pattern)?.length ?? 0), 0)
 
 /** The file with its comments taken out, so naming the function in prose does not count. */
 const code = (file: string) => readFileSync(join(ROOT, file), 'utf8').replace(/\/\*[\s\S]*?\*\/|^\s*\/\/.*$/gm, '')
 
 const unannounced = (source: string) =>
-  matches(source, CREATE) > matches(source, ANNOUNCE) || matches(source, CREATE_MANY) > matches(source, CLEAR)
+  matches(source, CREATE, CREATE_8) > matches(source, ANNOUNCE) || matches(source, CREATE_MANY, CREATE_MANY_8) > matches(source, CLEAR)
 
 const offenders = SCANNED.flatMap(dir =>
   readdirSync(join(ROOT, dir), { recursive: true, encoding: 'utf8' })
@@ -43,6 +49,9 @@ describe('every list creation is announced (ADEV-1653)', () => {
     expect(unannounced('await tx.taskList.create({ data }); await tx.taskList.create({ data }); await afterListCreated({})')).toBe(true)
     expect(unannounced('await prisma.taskList.createMany({ data })')).toBe(true)
     expect(unannounced('await prisma.taskList.create({ data }); await afterListCreated({})')).toBe(false)
+    expect(unannounced('await db.orm.public.TaskList.create(data)')).toBe(true)
+    expect(unannounced('await db.orm.public.TaskList.createAll(rows)')).toBe(true)
+    expect(unannounced('await db.orm.public.TaskList.create(data); await afterListCreated({})')).toBe(false)
   })
 
   it('has no create without afterListCreated, and no exception that is no longer one', () => {

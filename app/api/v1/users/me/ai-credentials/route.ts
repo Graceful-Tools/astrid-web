@@ -17,6 +17,7 @@ import { z } from 'zod'
 import { encryptCredential, decryptCredential } from '@/lib/ai/credential-cipher'
 import { MCPSettingsSchema, parseUserAIConfig } from '@/lib/ai/user-config-schemas'
 import { createLogger } from '@/lib/logger'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 
 const log = createLogger('v1.users.me.ai-credentials')
 
@@ -127,6 +128,7 @@ export const PUT = withAuth(
         where: { id: auth.userId },
         data: { mcpSettings: JSON.stringify({ ...mcpSettings, apiKeys }) },
       })
+      await giveAssignedToMeFilter(auth.userId)
 
       return NextResponse.json({
         success: true,

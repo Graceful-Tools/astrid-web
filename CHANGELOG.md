@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 - **An imported due date with no time could show a day early.** It now becomes an all-day task, over the API too (ADEV-1733).
+- **A task in Pending results stayed there after its experiment passed.** It is now completed, with the comment and the goal measurement that go with it (ADEV-1774).
 
 ### Changed
 - **Apple push is only for questions.** A branded iPhone, iPad or Mac app that registers for push now rings only when something is waiting on the person's answer. Comments, assignments, chat mentions, digests and due reminders no longer go to Apple devices. Browsers and Android are unchanged (ADEV-1734).
