@@ -31,6 +31,7 @@
 import { vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { mockPrisma } from '../setup'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 const authenticateAPI = vi.fn()
 const requireScopes = vi.fn()
@@ -69,6 +70,7 @@ export function authMiddlewareMock() {
 /** Clear every mock and put auth back to "no one is signed in, no deprecation". Call from `beforeEach`. */
 export function resetRouteHarness(): void {
   vi.clearAllMocks()
+  prisma8.reset()
   requireScopes.mockImplementation(() => {})
   getDeprecationWarning.mockReturnValue(null)
   requireTaskAccess.mockResolvedValue(undefined)
@@ -196,9 +198,10 @@ export function taskOnList(
   }
 }
 
-/** Seed `mockPrisma.task.findUnique` with a task on a list. Returns the row. */
+/** Answer a task lookup by id, on either Prisma client, with a task on a list. Returns the row. */
 export function seedTask(overrides: Parameters<typeof taskOnList>[0] = {}) {
   const task = taskOnList(overrides)
   mockPrisma.task.findUnique.mockResolvedValue(task as never)
+  prisma8.answer('Task.first', task)
   return task
 }

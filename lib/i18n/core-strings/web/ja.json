@@ -88,6 +88,7 @@
   "chat_computer_server_note": "数秒で返信します。あなたのAPIキーを使います。",
   "chat_computer_step_run": "認証情報を作成し、そのコンピュータでこのコマンドを実行して、求められたら貼り付けます。",
   "chat_computer_step_test": "コンピュータが接続されているか確認します。",
+  "chat_computer_still_answers": "コンピュータはまだ{agent}で返信しています。変更するには、そのコンピュータで下のコマンドを実行してください。",
   "chat_computer_waiting": "あなたのコンピュータを待っています…",
   "chat_computer_which_agent": "使用するエージェント",
   "chat_hide_messages": "メッセージを隠す",

@@ -3021,6 +3021,7 @@
       "serverNote": "Replies in seconds. Uses your API key.",
       "whichAgent": "Which agent",
       "agentNote": "Replies take longer, and only while your computer is on. Uses your own {agent} plan.",
+      "stillAnswers": "Your computer still answers with {agent}. To change that, run the command below on it.",
       "installAgent": "On your computer, install {agent} and sign in to it with your own plan.",
       "installCopilot": "On your computer, install GitHub's command line (gh). Then run gh auth login and sign in with the account that has Copilot.",
       "stepRun": "Create credentials, then run this command on that computer and paste them when it asks.",

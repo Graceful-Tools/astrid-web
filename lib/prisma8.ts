@@ -54,7 +54,8 @@ export async function createPrisma8(pool: Pool) {
   const [{ default: postgres }, { contractFromJson }, { default: contractJson }] = await Promise.all([
     import('@prisma/orm-postgres/runtime'),
     import('@prisma/orm-postgres/static'),
-    import('@/generated/prisma8/contract.json'),
+    // Playwright leaves this import to Node, which refuses JSON that does not say it is JSON.
+    import('@/generated/prisma8/contract.json', { with: { type: 'json' } }),
   ])
   type Contract = import('@/generated/prisma8/contract').Contract
   return postgres({

@@ -3,6 +3,7 @@ import { row, rowWith, rows, rowsWith } from '../fixtures/prisma-rows'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/mcp/operations/route'
 import { broadcastToUsers } from '@/lib/sse-utils'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 // Mock the SSE utils
 vi.mock('@/lib/sse-utils', () => ({
@@ -36,9 +37,6 @@ vi.mock('@/lib/prisma', () => ({
       create: vi.fn(),
       update: vi.fn(),
       delete: vi.fn(),
-    },
-    comment: {
-      create: vi.fn(),
     },
   },
 }))
@@ -295,7 +293,9 @@ describe('MCP SSE Integration', () => {
         ...mockTask,
         lists: [{ id: 'test-list-id', name: 'Test List' }],
       }))
-      vi.mocked(prisma.comment.create).mockResolvedValue(rowWith(mockComment))
+      prisma8.reset()
+      prisma8.answer('Comment.create', mockComment)
+      prisma8.answer('User.first', mockMcpToken.user)
 
       // Mock list member retrieval
       vi.mocked(prisma.taskList.findFirst).mockResolvedValue(rowWith({
