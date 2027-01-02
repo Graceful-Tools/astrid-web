@@ -2,7 +2,7 @@
  * POST/DELETE /api/v1/users/me/apns-tokens (ADEV-798)
  *
  * The Apple apps register their APNs device token here so waiting-on-you
- * (and every other) push reaches them. POST upserts on (user, token) and
+ * pushes, and only those (ADEV-1734), reach them. POST upserts on (user, token) and
  * reactivates; DELETE (?token=) deactivates, scoped to the caller.
  */
 import { NextResponse } from 'next/server'

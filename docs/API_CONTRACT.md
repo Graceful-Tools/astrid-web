@@ -1291,6 +1291,11 @@ What also pushes (ADEV-1701). A push and its row say the same and carry the same
 Other rows (a comment on a task you only follow, a status change, a quiet agent) show in the list without
 a push. A due reminder pushes and has no row.
 
+**Who gets which push.** Browsers get all of them. Android gets all but due reminders, which its app rings
+itself (ADEV-1554). iPhone, iPad and Mac get only `waiting_on_you` (ADEV-1734), plus the silent clear above;
+their app rings due reminders itself. Apple's payload has `aps.alert` and `aps.sound`, with `action`, `taskId`
+and `url` at the top level.
+
 ---
 
 ## User Endpoints
