@@ -52,13 +52,14 @@ const userFindUnique = vi.hoisted(() => vi.fn())
 const userFindMany = vi.hoisted(() => vi.fn())
 vi.mock('@/lib/prisma', () => ({
   prisma: {
-    chatMessage: { findUnique: messageFindUnique, findFirst: vi.fn(async () => null) },
+    chatMessage: { findUnique: messageFindUnique },
     chatChannel: { findUnique: channelFindUnique },
     user: { findUnique: userFindUnique, findMany: userFindMany },
   },
 }))
 
 import { handOffAstridReply, replyRequestId } from '@/lib/astrid-handoff'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const base = {
   channelId: 'channel-1',
@@ -70,6 +71,10 @@ const base = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
+  // The message before this one, and who is on the list: she asked nothing, and nobody is.
+  prisma8.answer('ChatMessage.first', null)
+  prisma8.answer('TaskList.first', null)
   canAccessChatChannel.mockResolvedValue(true)
   messageFindUnique.mockResolvedValue({ channelId: 'channel-1' })
   channelFindUnique.mockResolvedValue({ listId: 'list-1' })

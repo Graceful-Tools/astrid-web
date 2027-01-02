@@ -20,10 +20,6 @@ const lib = vi.hoisted(() => ({
   checkIn: vi.fn(), getComputerStatus: vi.fn(), claimRequest: vi.fn(), renewClaim: vi.fn(), replyToRequest: vi.fn(),
   releaseClaim: vi.fn(), withdrawFromComputer: vi.fn(),
 }))
-const message = vi.hoisted(() => ({ update: vi.fn() }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: { chatMessage: { findUnique: async () => ({ authorId: 'user-1', channelId: 'c1' }), update: message.update } },
-}))
 vi.mock('@/lib/chat-access', () => ({ canAccessChatChannel: async () => true, getChatChannelRecipients: async () => [] }))
 vi.mock('@/lib/chat-computer', () => lib)
 
@@ -41,6 +37,7 @@ import { GET as getStatus, POST as postCheckIn } from '@/app/api/v1/chat/compute
 import { POST as postAction } from '@/app/api/v1/chat/computer/requests/[messageId]/route'
 import { PUT as putMessage } from '@/app/api/v1/chat/messages/[id]/route'
 import { GET as getModes, PUT as putModes } from '@/app/api/v1/users/me/agent-modes/route'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const request = (path: string, body?: unknown, method = body === undefined ? 'GET' : 'POST') =>
   new NextRequest(`http://localhost${path}`, { method, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
@@ -133,11 +130,15 @@ describe('/api/v1/chat/computer/requests/:messageId (ADEV-1284)', () => {
 })
 
 describe('editing a message the computer has not answered (ADEV-1284)', () => {
+  const update = vi.fn()
   const edit = () =>
     putMessage(request('/api/v1/chat/messages/m1', { content: 'run something else' }, 'PUT'), { params: Promise.resolve({ id: 'm1' }) })
   beforeEach(() => {
     const saved = new Date()
-    message.update.mockResolvedValue({ id: 'm1', content: 'run something else', createdAt: saved, updatedAt: saved })
+    update.mockReturnValue({ id: 'm1', content: 'run something else', createdAt: saved, updatedAt: saved })
+    prisma8.reset()
+    prisma8.answer('ChatMessage.first', { authorId: 'user-1', channelId: 'c1' })
+    prisma8.answer('ChatMessage.updateFirst', update)
   })
 
   it("keeps the person's own edit for their computer", async () => {
@@ -149,7 +150,7 @@ describe('editing a message the computer has not answered (ADEV-1284)', () => {
     caller.source = 'oauth'
     expect((await edit()).status).toBe(200)
     expect(lib.withdrawFromComputer).toHaveBeenCalledWith('m1')
-    expect(lib.withdrawFromComputer.mock.invocationCallOrder[0]).toBeLessThan(message.update.mock.invocationCallOrder[0])
+    expect(lib.withdrawFromComputer.mock.invocationCallOrder[0]).toBeLessThan(update.mock.invocationCallOrder[0])
   })
 })
 

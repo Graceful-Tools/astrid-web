@@ -4,16 +4,12 @@
  * Lets an on-device model post a message AS Astrid. The caller must be a
  * recipient of the channel (list owner/member, or the owner of a virtual
  * channel); anyone else is refused before a message is created or broadcast.
- * Uses the real lib/chat-access against a mocked prisma.
+ * Uses the real lib/chat-access against a fake Prisma 8.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
 const authenticateAPI = vi.hoisted(() => vi.fn())
-const userFindUnique = vi.hoisted(() => vi.fn())
-const userFindFirst = vi.hoisted(() => vi.fn())
-const channelFindUnique = vi.hoisted(() => vi.fn())
-const messageCreate = vi.hoisted(() => vi.fn())
 const broadcastToUsers = vi.hoisted(() => vi.fn())
 
 vi.mock('@/lib/api-auth-middleware', async importOriginal => ({
@@ -21,16 +17,10 @@ vi.mock('@/lib/api-auth-middleware', async importOriginal => ({
   authenticateAPI,
 }))
 vi.mock('@/lib/sse-utils', () => ({ broadcastToUsers }))
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    user: { findUnique: userFindUnique, findFirst: userFindFirst },
-    chatChannel: { findUnique: channelFindUnique },
-    chatMessage: { create: messageCreate },
-  },
-}))
 
 import { UnauthorizedError } from '@/lib/api-auth-middleware'
 import { POST } from '@/app/api/v1/chat/channels/[channelId]/agent-response/route'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const CHANNEL = {
   id: 'channel-1',
@@ -49,16 +39,21 @@ const post = (channelId = 'channel-1') =>
   )
 const signIn = (userId: string) => authenticateAPI.mockResolvedValue({ userId, source: 'session', scopes: ['*'] })
 
+/** The caller is asked for by id, Astrid by address. */
+const callerRuns = (defaultAgentId: string) => prisma8.answer('User.first', ({ where: [by] }: FakeCall) =>
+  'email' in (by as object) ? { id: 'astrid-1' } : { aiAssistantSettings: JSON.stringify({ defaultAgentId }) })
+
 beforeEach(() => {
   vi.clearAllMocks()
-  userFindUnique.mockResolvedValue({ aiAssistantSettings: JSON.stringify({ defaultAgentId: 'apple-foundation-model' }) })
-  userFindFirst.mockResolvedValue({ id: 'astrid-1', name: 'Astrid', email: 'astrid', image: null, isAIAgent: true, aiAgentType: 'astrid' })
-  channelFindUnique.mockImplementation(async ({ where }) => (where.id === 'channel-1' ? CHANNEL : null))
-  messageCreate.mockImplementation(async ({ data }) => ({ id: 'm1', ...data, createdAt: new Date(), updatedAt: new Date() }))
+  prisma8.reset()
+  callerRuns('apple-foundation-model')
+  prisma8.answer('ChatChannel.first', ({ where: [by] }: FakeCall) => (by as { id: string }).id === 'channel-1' ? CHANNEL : null)
+  prisma8.answer('ChatMessage.create', ({ args: [data] }: FakeCall) =>
+    ({ id: 'm1', ...(data as object), createdAt: new Date(), updatedAt: new Date() }))
 })
 
 function expectNothingPosted() {
-  expect(messageCreate).not.toHaveBeenCalled()
+  expect(prisma8.calls('ChatMessage.create')).toEqual([])
   expect(broadcastToUsers).not.toHaveBeenCalled()
 }
 
@@ -85,7 +80,7 @@ describe('POST /api/chat/channels/:channelId/agent-response authorization (AWTD-
 
   it('AWTD-1341: refuses a member without an on-device model with 403', async () => {
     signIn('member-1')
-    userFindUnique.mockResolvedValue({ aiAssistantSettings: JSON.stringify({ defaultAgentId: 'claude' }) })
+    callerRuns('claude')
     expect((await post()).status).toBe(403)
     expectNothingPosted()
   })
@@ -94,8 +89,6 @@ describe('POST /api/chat/channels/:channelId/agent-response authorization (AWTD-
     signIn('member-1')
     const res = await post()
     expect(res.status).toBe(201)
-    expect(messageCreate).toHaveBeenCalledWith(
-      expect.objectContaining({ data: expect.objectContaining({ channelId: 'channel-1', authorId: 'astrid-1' }) }),
-    )
+    expect(prisma8.calls('ChatMessage.create')).toMatchObject([{ args: [{ channelId: 'channel-1', authorId: 'astrid-1' }] }])
   })
 })

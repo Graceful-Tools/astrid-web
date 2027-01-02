@@ -8,34 +8,17 @@
 
 import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { chatMessageFull, projectPeople } from '@/lib/prisma8-shapes'
 import { canAccessChatChannel, getChatChannelRecipients } from '@/lib/chat-access'
 import { withdrawFromComputer } from '@/lib/chat-computer'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
-import { LIST_PROJECT_PEOPLE } from "@/lib/list-people"
 import { hideProjectAddresses } from '@/lib/project-addresses'
 import { canUserManageList } from "@/lib/list-permissions"
 
 const log = createLogger('v1.chat.messages.id')
-
-const MESSAGE_AUTHOR_SELECT = {
-  id: true,
-  name: true,
-  email: true,
-  image: true,
-  isAIAgent: true,
-  aiAgentType: true,
-}
-
-const SECURE_FILE_SELECT = {
-  id: true,
-  originalName: true,
-  mimeType: true,
-  fileSize: true,
-  createdAt: true,
-}
 
 type RouteContext = { params: Promise<{ id: string }> }
 
@@ -48,13 +31,8 @@ export const GET = withAuth<RouteContext>(
   async (_req, auth, { params }) => {
     const { id } = await params
 
-    const message = await prisma.chatMessage.findUnique({
-      where: { id },
-      include: {
-        author: { select: MESSAGE_AUTHOR_SELECT },
-        secureFiles: { select: SECURE_FILE_SELECT },
-      },
-    })
+    const db = await getPrisma8()
+    const message = await chatMessageFull(db.orm.public).where({ id }).first()
 
     if (!message) {
       return NextResponse.json({ error: 'Message not found' }, { status: 404 })
@@ -104,10 +82,8 @@ export const PUT = withAuth<RouteContext>(
       )
     }
 
-    const existingMessage = await prisma.chatMessage.findUnique({
-      where: { id },
-      select: { authorId: true, channelId: true },
-    })
+    const db = await getPrisma8()
+    const existingMessage = await db.orm.public.ChatMessage.where({ id }).select('authorId', 'channelId').first()
 
     if (!existingMessage) {
       return NextResponse.json({ error: 'Message not found' }, { status: 404 })
@@ -128,17 +104,13 @@ export const PUT = withAuth<RouteContext>(
     // Before the new words are saved, so a computer can never read them (ADEV-1284).
     if (auth.source !== 'session') await withdrawFromComputer(id)
 
-    const message = await prisma.chatMessage.update({
-      where: { id },
-      data: {
-        content: body.content.trim(),
-        updatedAt: new Date(),
-      },
-      include: {
-        author: { select: MESSAGE_AUTHOR_SELECT },
-        secureFiles: { select: SECURE_FILE_SELECT },
-      },
-    })
+    const message = await chatMessageFull(db.orm.public)
+      .where({ id })
+      .updateFirst({ content: body.content.trim(), updatedAt: new Date() })
+    // Deleted since it was read above.
+    if (!message) {
+      return NextResponse.json({ error: 'Message not found' }, { status: 404 })
+    }
 
     const serializedMessage = {
       ...message,
@@ -189,25 +161,16 @@ export const DELETE = withAuth<RouteContext>(
   async (_req, auth, { params }) => {
     const { id } = await params
 
-    const existingMessage = await prisma.chatMessage.findUnique({
-      where: { id },
-      include: {
-        channel: {
-          include: {
-            list: {
-              include: {
-                listMembers: {
-                  select: { userId: true, role: true },
-                },
-                project: LIST_PROJECT_PEOPLE,
-              },
-            },
-          },
-        },
-      },
-    })
+    const db = await getPrisma8()
+    const existingMessage = await db.orm.public.ChatMessage
+      .where({ id })
+      .select('authorId', 'channelId')
+      .include('channel', channel => channel.include('list', list => list
+        .include('listMembers', members => members.select('userId', 'role'))
+        .include('project', projectPeople(db.orm.public))))
+      .first()
 
-    if (!existingMessage) {
+    if (!existingMessage?.channel) {
       return NextResponse.json({ error: 'Message not found' }, { status: 404 })
     }
 
@@ -229,7 +192,11 @@ export const DELETE = withAuth<RouteContext>(
       )
     }
 
-    await prisma.chatMessage.delete({ where: { id } })
+    const deleted = await db.orm.public.ChatMessage.where({ id }).select('id').deleteFirst()
+    // Deleted since it was read above, and whoever did it told everyone.
+    if (!deleted) {
+      return NextResponse.json({ error: 'Message not found' }, { status: 404 })
+    }
 
     try {
       const recipientIds = await getChatChannelRecipients(existingMessage.channelId)

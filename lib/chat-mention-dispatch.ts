@@ -32,7 +32,7 @@
  * do when the device cannot; web always does (ADEV-1283).
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { broadcastToUsers } from '@/lib/sse-utils'
 import { PushNotificationService } from '@/lib/push-notification-service'
 import { createLogger } from '@/lib/logger'
@@ -73,15 +73,17 @@ export async function dispatchChatMentions(
 
   if (mentionedIds.length === 0) return { agentMentioned }
 
-  const users = await prisma.user.findMany({
-    where: { id: { in: mentionedIds } },
-    select: { id: true, isAIAgent: true, email: true },
-  })
+  const db = await getPrisma8()
+  const users = await db.orm.public.User
+    .where(user => user.id.in(mentionedIds))
+    .select('id', 'isAIAgent', 'email')
+    .all()
 
-  const channel = await prisma.chatChannel.findUnique({
-    where: { id: channelId },
-    select: { listId: true, name: true, list: { select: { name: true } } },
-  })
+  const channel = await db.orm.public.ChatChannel
+    .where({ id: channelId })
+    .select('listId', 'name')
+    .include('list', list => list.select('name'))
+    .first()
 
   for (const user of users) {
     if (user.isAIAgent) {

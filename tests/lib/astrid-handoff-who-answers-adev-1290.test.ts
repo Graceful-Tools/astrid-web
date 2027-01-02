@@ -40,7 +40,6 @@ vi.mock('@/lib/prisma', () => ({
   prisma: {
     chatMessage: {
       findUnique: vi.fn(async () => ({ channelId: 'channel-1', content: stored.content, createdAt: new Date(0) })),
-      findFirst: vi.fn(async () => stored.previous),
     },
     chatChannel: { findUnique: vi.fn(async () => ({ listId: stored.listId })) },
     user: {
@@ -52,6 +51,7 @@ vi.mock('@/lib/prisma', () => ({
 }))
 
 import { handOffAstridReply } from '@/lib/astrid-handoff'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const ask = (content: string) => {
   stored.content = content
@@ -62,6 +62,9 @@ beforeEach(() => {
   vi.clearAllMocks()
   getAgentExecutionMode.mockResolvedValue('api')
   stored.previous = null
+  prisma8.reset()
+  prisma8.answer('ChatMessage.first', () => stored.previous)
+  prisma8.answer('TaskList.first', null)
   stored.listId = 'list-1'
 })
 

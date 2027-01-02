@@ -36,6 +36,33 @@ const withAccess = (lists: Models['TaskList']) =>
 
 export const listWithAccess = (models: Models) => withAccess(models.TaskList)
 
+/** `LIST_PROJECT_PEOPLE` in lib/list-people.ts: a project's owner and members, with their roles. */
+export const projectPeople = (models: Models) =>
+  models.Project.fragment(project => project
+    .select('ownerId')
+    .include('members', members => members.select('userId', 'role')))
+
+/** `LIST_PEOPLE_SELECT` in lib/list-people.ts: who is on a list. */
+export const listPeople = (models: Models) =>
+  models.TaskList.fragment(list => list
+    .select('ownerId')
+    .include('listMembers', members => members.select('userId'))
+    .include('project', projectPeople(models)))
+
+/** A list with its seats and `TASK_ACCESS_PROJECT` (services/task-access.ts): a role, and a public list's organization. */
+export const listForAccess = (models: Models) =>
+  models.TaskList.fragment(list => list
+    .include('listMembers')
+    .include('project', project => project
+      .select('githubInstallationId', 'ownerId')
+      .include('members', members => members.select('userId', 'role'))))
+
+/** A chat message as the chat routes answer it. */
+export const chatMessageFull = (models: Models) =>
+  models.ChatMessage
+    .include('author', user => user.select(...TASK_USER_COLUMNS))
+    .include('secureFiles', files => files.select('id', 'originalName', 'mimeType', 'fileSize', 'createdAt'))
+
 /** `TASK_PERMISSION_INCLUDE`: for the check before a write, never for a response. */
 export const taskForPermission = (models: Models) =>
   models.Task

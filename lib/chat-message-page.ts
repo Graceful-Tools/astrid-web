@@ -13,7 +13,8 @@
  * until it is answered.
  */
 
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { chatMessageFull } from '@/lib/prisma8-shapes'
 import { parseLimit } from '@/lib/pagination'
 
 export const MESSAGE_AUTHOR_SELECT = {
@@ -65,21 +66,14 @@ export async function fetchChatMessagePage(args: {
   // falls back to the default rather than propagating into the query.
   const limit = parseLimit(args.limit, { fallback: DEFAULT_LIMIT, max: MAX_LIMIT })
 
-  const where: { channelId: string; createdAt?: { lt: Date } } = { channelId }
-  if (before) {
-    where.createdAt = { lt: new Date(before) }
-  }
-
   // Take one more than asked for: if it comes back, there is another page.
-  const messages = await prisma.chatMessage.findMany({
-    where,
-    include: {
-      author: { select: MESSAGE_AUTHOR_SELECT },
-      secureFiles: { select: SECURE_FILE_SELECT },
-    },
-    orderBy: { createdAt: 'desc' },
-    take: limit + 1,
-  })
+  const db = await getPrisma8()
+  const messages = await chatMessageFull(db.orm.public)
+    .where({ channelId })
+    .with(rows => before && rows.where(message => message.createdAt.lt(new Date(before))))
+    .orderBy(message => message.createdAt.desc())
+    .limit(limit + 1)
+    .all()
 
   const hasMore = messages.length > limit
   if (hasMore) messages.pop()

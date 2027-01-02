@@ -74,6 +74,7 @@ beforeEach(() => {
   db.userFindUnique.mockResolvedValue({ aiAssistantSettings: null })
   db.listFindUnique.mockResolvedValue(null)
   prisma8.reset()
+  prisma8.answer('TaskList.first', db.listFindUnique)
   prisma8.answer('ChatMessage.create', { id: 'r1', createdAt: new Date(0), updatedAt: new Date(0) })
   postCommentAs.mockResolvedValue({ ok: true })
   vi.stubGlobal('fetch', vi.fn(async (input: string | URL, init?: RequestInit) => {

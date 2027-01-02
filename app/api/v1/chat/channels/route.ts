@@ -10,10 +10,11 @@
 
 import { NextResponse } from 'next/server'
 import { withAuth } from '@/lib/api-auth-wrapper'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { projectPeople } from '@/lib/prisma8-shapes'
 import { getOrCreateChatChannel } from '@/lib/chat-channel'
 import { parseVirtualChatKey } from '@/lib/chat-channel-eligibility'
-import { LIST_PROJECT_PEOPLE, listPeopleIds } from '@/lib/list-people'
+import { listPeopleIds } from '@/lib/list-people'
 
 export const POST = withAuth(
   { scopes: ['chat:write'], tag: 'v1.chat.channels' },
@@ -30,17 +31,20 @@ export const POST = withAuth(
 
     // For real list channels, verify the user has access to the list
     if (listId) {
-      const list = await prisma.taskList.findUnique({
-        where: { id: listId },
-        include: { listMembers: true, project: LIST_PROJECT_PEOPLE },
-      })
+      const db = await getPrisma8()
+      const list = await db.orm.public.TaskList
+        .where({ id: listId })
+        .select('ownerId', 'name', 'privacy', 'publicListType')
+        .include('listMembers', members => members.select('userId'))
+        .include('project', projectPeople(db.orm.public))
+        .first()
 
       if (!list) {
         return NextResponse.json({ error: 'List not found' }, { status: 404 })
       }
 
       const isOnList = listPeopleIds(list).includes(auth.userId)
-      const publicType = String((list as { publicListType?: string | null }).publicListType || '').toLowerCase()
+      const publicType = String(list.publicListType || '').toLowerCase()
       const isPublicCollaborative = list.privacy === 'PUBLIC' && publicType === 'collaborative'
 
       if (!isOnList && !isPublicCollaborative) {

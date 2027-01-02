@@ -1,13 +1,12 @@
 /** ADEV-1697: a polled path asks about all its channels in one query, by the same rule as one channel. */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const db = vi.hoisted(() => ({
-  chatChannel: { findUnique: vi.fn(), findMany: vi.fn() },
-  gitHubInstallationAccess: { findMany: vi.fn() },
-}))
+// Whose organizations a person belongs to is still asked on Prisma 7.
+const db = vi.hoisted(() => ({ gitHubInstallationAccess: { findMany: vi.fn() } }))
 vi.mock('@/lib/prisma', () => ({ prisma: db }))
 
 import { canAccessChatChannel, canAccessChatChannels } from '@/lib/chat-access'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const list = (over: Record<string, unknown>) => ({
   ownerId: 'owner',
@@ -37,12 +36,11 @@ const IDS = [...CHANNELS.map(channel => channel.id), 'gone']
 describe('canAccessChatChannels (ADEV-1697)', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    db.chatChannel.findMany.mockImplementation(async ({ where }) =>
-      CHANNELS.filter(channel => where.id.in.includes(channel.id)),
-    )
-    db.chatChannel.findUnique.mockImplementation(
-      async ({ where }) => CHANNELS.find(channel => channel.id === where.id) ?? null,
-    )
+    prisma8.reset()
+    prisma8.answer('ChatChannel.all', ({ where: [by] }: FakeCall) =>
+      CHANNELS.filter(channel => (by as { id: { in: string[] } }).id.in.includes(channel.id)))
+    prisma8.answer('ChatChannel.first', ({ where: [by] }: FakeCall) =>
+      CHANNELS.find(channel => channel.id === (by as { id: string }).id) ?? null)
     // Ana belongs to installation 7, Ben to none.
     db.gitHubInstallationAccess.findMany.mockImplementation(async ({ where }) =>
       where.userId === 'ana' ? [{ installationId: 7 }] : [],
@@ -52,8 +50,8 @@ describe('canAccessChatChannels (ADEV-1697)', () => {
   it("reads every channel in one query, and each person's organizations at most once", async () => {
     const pairs = IDS.map(channelId => ({ channelId, userId: 'ana' }))
     expect(await canAccessChatChannels(pairs)).toEqual([true, true, false, true, false, true, false, false, false])
-    expect(db.chatChannel.findMany).toHaveBeenCalledOnce()
-    expect(db.chatChannel.findUnique).not.toHaveBeenCalled()
+    expect(prisma8.calls('ChatChannel.all')).toHaveLength(1)
+    expect(prisma8.calls('ChatChannel.first')).toEqual([])
     expect(db.gitHubInstallationAccess.findMany).toHaveBeenCalledOnce()
   })
 
@@ -68,6 +66,6 @@ describe('canAccessChatChannels (ADEV-1697)', () => {
 
   it('asks nothing when there is nothing to ask', async () => {
     expect(await canAccessChatChannels([])).toEqual([])
-    expect(db.chatChannel.findMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('ChatChannel.all')).toEqual([])
   })
 })

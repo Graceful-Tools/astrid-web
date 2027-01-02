@@ -105,6 +105,13 @@ export const prisma8 = {
 
 export const fakePrisma8Module = () => ({ getPrisma8: async () => client(false), TRANSACTION_TIMEOUT_MS: 10_000 })
 
+/** The real `or()` and its like take only real conditions. These record what they were given: `{ or: [a, b] }`. */
+export const fakeConditions = {
+  or: (...conditions: unknown[]) => ({ or: conditions }),
+  and: (...conditions: unknown[]) => ({ and: conditions }),
+  not: (condition: unknown) => ({ not: condition }),
+}
+
 /** A duplicate as Prisma 8 reports it, for an answer that fails. */
 export const duplicateError = () =>
   Object.assign(new Error('duplicate key value violates unique constraint'), { name: 'SqlQueryError', sqlState: '23505' })

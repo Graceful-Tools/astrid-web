@@ -14,7 +14,8 @@ import { dispatchChatMentions } from '@/lib/chat-mention-dispatch'
 import { recordForOwnComputer } from '@/lib/chat-computer'
 import { resolveAgentAuthor } from '@/lib/ai-agent-author'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
+import { chatMessageFull } from '@/lib/prisma8-shapes'
 import { definedOnly } from '@/lib/prisma-values'
 import { canAccessChatChannel, getChatChannelRecipients, isMessageInChannel } from '@/lib/chat-access'
 import { broadcastToUsers } from '@/lib/sse-utils'
@@ -22,11 +23,7 @@ import { withAuth } from '@/lib/api-auth-wrapper'
 import { createLogger } from '@/lib/logger'
 import { hideProjectAddresses } from '@/lib/project-addresses'
 
-import {
-  fetchChatMessagePage,
-  MESSAGE_AUTHOR_SELECT,
-  SECURE_FILE_SELECT,
-} from '@/lib/chat-message-page'
+import { fetchChatMessagePage } from '@/lib/chat-message-page'
 
 const log = createLogger('v1.chat.channels.messages')
 
@@ -118,14 +115,11 @@ export const POST = withAuth<RouteContext>(
       )
     }
 
+    const db = await getPrisma8()
+    const messages = chatMessageFull(db.orm.public)
+
     if (clientRequestId) {
-      const existing = await prisma.chatMessage.findUnique({
-        where: { clientRequestId },
-        include: {
-          author: { select: MESSAGE_AUTHOR_SELECT },
-          secureFiles: { select: SECURE_FILE_SELECT },
-        },
-      })
+      const existing = await messages.where({ clientRequestId }).first()
       if (existing) {
         log.info({ messageId: existing.id }, 'Idempotency hit (clientRequestId): returning existing chat message')
         return NextResponse.json({
@@ -154,39 +148,24 @@ export const POST = withAuth<RouteContext>(
       log.info({ agentEmail: author.agentEmail }, 'Posting chat message as AI agent')
     }
 
-    let message = await prisma.chatMessage.create({
-      data: {
-        channelId,
-        authorId: author.authorId,
-        content: content?.trim() || '',
-        type: type || 'TEXT',
-        ...definedOnly({ replyToId, clientRequestId }),
-      },
-      include: {
-        author: { select: MESSAGE_AUTHOR_SELECT },
-        secureFiles: { select: SECURE_FILE_SELECT },
-      },
+    let message = await messages.create({
+      channelId,
+      authorId: author.authorId,
+      content: content?.trim() || '',
+      type: type || 'TEXT',
+      ...definedOnly({ replyToId, clientRequestId }),
     })
 
     if (fileId) {
       try {
-        await prisma.secureFile.update({
-          where: {
-            id: fileId,
-            uploadedBy: auth.userId,
-          },
-          data: {
-            chatMessageId: message.id,
-          },
-        })
+        // Only a file the caller uploaded: for any other this changes nothing and answers null.
+        const attached = await db.orm.public.SecureFile
+          .where({ id: fileId, uploadedBy: auth.userId })
+          .select('id')
+          .updateFirst({ chatMessageId: message.id })
+        if (!attached) throw new Error('The caller uploaded no such file')
 
-        const updatedMessage = await prisma.chatMessage.findUnique({
-          where: { id: message.id },
-          include: {
-            author: { select: MESSAGE_AUTHOR_SELECT },
-            secureFiles: { select: SECURE_FILE_SELECT },
-          },
-        })
+        const updatedMessage = await messages.where({ id: message.id }).first()
 
         if (updatedMessage) {
           message = updatedMessage

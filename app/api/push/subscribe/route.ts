@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getUnifiedSession } from '@/lib/session-utils'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { encryptField } from '@/lib/field-encryption'
 import { z } from 'zod'
 import { createLogger } from '@/lib/logger'
@@ -35,10 +35,8 @@ export async function POST(request: NextRequest) {
     const targetEmail = userEmail || session.user.email
     
     // Get target user
-    const user = await prisma.user.findUnique({
-      where: { email: targetEmail },
-      select: { id: true, email: true }
-    })
+    const db = await getPrisma8()
+    const user = await db.orm.public.User.where({ email: targetEmail }).select('id', 'email').first()
 
     if (!user) {
       return NextResponse.json({ 
@@ -49,23 +47,18 @@ export async function POST(request: NextRequest) {
     log.info(`🔔 Setting up push subscription for user ${user.email} (${user.id})`)
 
     // Check if subscription already exists
-    const existingSubscription = await prisma.pushSubscription.findFirst({
-      where: {
-        userId: user.id,
-        endpoint: subscription.endpoint,
-      },
-    })
+    const existingSubscription = await db.orm.public.PushSubscription
+      .where({ userId: user.id, endpoint: subscription.endpoint })
+      .select('id')
+      .first()
 
     if (existingSubscription) {
       // Update existing subscription to active
       // Encrypt sensitive keys before storage
-      await prisma.pushSubscription.update({
-        where: { id: existingSubscription.id },
-        data: {
-          isActive: true,
-          p256dh: encryptField(subscription.keys.p256dh),
-          auth: encryptField(subscription.keys.auth),
-        },
+      await db.orm.public.PushSubscription.where({ id: existingSubscription.id }).updateAndCount({
+        isActive: true,
+        p256dh: encryptField(subscription.keys.p256dh),
+        auth: encryptField(subscription.keys.auth),
       })
       
       log.info(`🔔 Updated existing push subscription for user ${user.email}`)
@@ -78,14 +71,12 @@ export async function POST(request: NextRequest) {
     }
 
     // Create new subscription with encrypted keys
-    const newSubscription = await prisma.pushSubscription.create({
-      data: {
-        userId: user.id,
-        endpoint: subscription.endpoint,
-        p256dh: encryptField(subscription.keys.p256dh),
-        auth: encryptField(subscription.keys.auth),
-        isActive: true,
-      },
+    const newSubscription = await db.orm.public.PushSubscription.select('id').create({
+      userId: user.id,
+      endpoint: subscription.endpoint,
+      p256dh: encryptField(subscription.keys.p256dh),
+      auth: encryptField(subscription.keys.auth),
+      isActive: true,
     })
 
     log.info(`🔔 Created new push subscription for user ${user.email}: ${newSubscription.id}`)
