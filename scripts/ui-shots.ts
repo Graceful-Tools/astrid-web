@@ -10,10 +10,11 @@
  * collapsed, writes PNGs to --out, and with --task attaches them through
  * scripts/upload-task-attachment.ts. Predeploy opens no browser; this is the step that does.
  */
-import { spawn, spawnSync, type ChildProcess } from 'node:child_process'
+import { spawnSync, type ChildProcess } from 'node:child_process'
 import { existsSync, mkdirSync } from 'node:fs'
 import path from 'node:path'
-import { chromium } from '@playwright/test'
+import { chromium, type Browser } from '@playwright/test'
+import { startNextServer, stopServer } from './lib/next-server'
 import { SHOT_WIDTHS, SIDEBAR_COLLAPSED_KEY, parseUiShotsArgs, planShots } from './lib/ui-shots'
 
 async function answers(url: string): Promise<boolean> {
@@ -30,12 +31,12 @@ async function ensureServer(baseUrl: string): Promise<ChildProcess | null> {
   const url = new URL(baseUrl)
   if (!['localhost', '127.0.0.1'].includes(url.hostname)) throw new Error(`${baseUrl} does not answer`)
   if (!existsSync('.next/BUILD_ID')) throw new Error('No production build: run `npm run build:next` first')
-  const server = spawn('npx', ['next', 'start', '-p', url.port || '3000'], { stdio: 'ignore' })
+  const server = startNextServer(url.port || '3000')
   for (let i = 0; i < 60; i++) {
     if (await answers(baseUrl)) return server
     await new Promise(resolve => setTimeout(resolve, 1000))
   }
-  server.kill()
+  await stopServer(server)
   throw new Error(`next start did not answer on ${baseUrl} within 60s`)
 }
 
@@ -46,9 +47,10 @@ async function main() {
   mkdirSync(args.outDir, { recursive: true })
 
   const server = await ensureServer(args.baseUrl)
-  const browser = await chromium.launch()
   const files: string[] = []
+  let browser: Browser | null = null
   try {
+    browser = await chromium.launch()
     for (const shot of planShots(args)) {
       const context = await browser.newContext({
         storageState,
@@ -71,8 +73,8 @@ async function main() {
       await context.close()
     }
   } finally {
-    await browser.close()
-    server?.kill()
+    await browser?.close()
+    await stopServer(server)
   }
 
   if (!args.task) {
