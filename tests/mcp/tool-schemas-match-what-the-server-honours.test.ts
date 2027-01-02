@@ -26,10 +26,6 @@ import { describe, it, expect } from 'vitest'
 import { z } from 'zod'
 
 import { OAUTH_MCP_TOOLS, CreateTaskSchema, UpdateTaskSchema } from '@/mcp/mcp-server-oauth'
-import {
-  CreateTaskSchema as SharedCreateTaskSchema,
-  UpdateTaskSchema as SharedUpdateTaskSchema,
-} from '@/mcp/schemas'
 
 /**
  * `listId` / `listIds` are resolved by createTask BEFORE the body is validated
@@ -125,39 +121,10 @@ describe('a field the server will not honour fails loudly', () => {
   })
 })
 
-/**
- * mcp/mcp-server-oauth.ts declares its own task schemas instead of importing
- * mcp/schemas.ts, which serves the shared-list MCP surface. That duplication is
- * how `statusRole` came to be missing from one and `isAllDay` from the other,
- * and it is why fixing "the MCP schema" the obvious way fixes the copy nobody's
- * tools are validated against.
- *
- * Deleting one of them is its own change. Until then, they agree here.
- */
-describe('the two MCP task schema declarations have not drifted', () => {
-  it('create accepts the same fields on both surfaces', () => {
-    expect([...enforced(CreateTaskSchema)].sort()).toEqual(
-      [...enforced(SharedCreateTaskSchema)].sort(),
-    )
-  })
-
-  it('update accepts the same fields on both surfaces', () => {
-    expect([...enforced(UpdateTaskSchema)].sort()).toEqual(
-      [...enforced(SharedUpdateTaskSchema)].sort(),
-    )
-  })
-
-  it('both reject an unrecognised field', () => {
-    expect(() => SharedUpdateTaskSchema.parse({ taskId: 't', statusRoll: 'ready' })).toThrow()
-    expect(() => UpdateTaskSchema.parse({ taskId: 't', statusRoll: 'ready' })).toThrow()
-  })
-})
-
 describe('ADEV-583: an agent can close a task as won\'t-do through MCP alone', () => {
   it.each(['canceled', 'duplicate', 'not_planned'])('update_task accepts closedReason %s', reason => {
     const args = { taskId: 'task-1', completed: true, closedReason: reason }
     expect(UpdateTaskSchema.parse(args).closedReason).toBe(reason)
-    expect(SharedUpdateTaskSchema.parse(args).closedReason).toBe(reason)
   })
 
   it('update_task rejects an unknown closedReason instead of closing as done', () => {

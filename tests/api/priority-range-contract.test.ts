@@ -2,7 +2,7 @@
  * Priority is 0-3 EVERYWHERE, or it is 0-3 nowhere (task 17fea642).
  *
  * Four surfaces agree that a task's priority is one of 0, 1, 2, 3:
- *   mcp/schemas.ts            z.number().min(0).max(3)
+ *   mcp/task-schemas.ts       z.number().min(0).max(3)
  *   mcp/tool-definitions.ts   { minimum: 0, maximum: 3 }
  *   docs/API_CONTRACT.md      "0, 1, 2, 3"
  *   types/task.ts             priority: 0 | 1 | 2 | 3
@@ -54,7 +54,7 @@ describe('v1 enforces the same priority range as every other surface (task 17fea
   it('states the range once, so MCP and v1 cannot drift apart again', () => {
     // The point of the shared constant: the next person to change the range
     // changes it in one place, and both surfaces move together.
-    const mcpSchemas = readFileSync('mcp/schemas.ts', 'utf8')
+    const mcpSchemas = readFileSync('mcp/task-schemas.ts', 'utf8')
     expect(mcpSchemas).toMatch(/MIN_TASK_PRIORITY|MAX_TASK_PRIORITY/)
   })
 })
