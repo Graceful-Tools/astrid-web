@@ -88,6 +88,7 @@
   "chat_computer_server_note": "Responde em segundos. Usa sua chave de API.",
   "chat_computer_step_run": "Crie as credenciais, execute este comando nesse computador e cole-as quando ele pedir.",
   "chat_computer_step_test": "Verifique se seu computador está conectado.",
+  "chat_computer_still_answers": "Seu computador ainda responde com {agent}. Para mudar, execute nele o comando abaixo.",
   "chat_computer_waiting": "Aguardando seu computador…",
   "chat_computer_which_agent": "Qual agente",
   "chat_hide_messages": "Ocultar mensagens",

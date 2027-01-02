@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { row, rowWith, rows, rowsWith } from '../fixtures/prisma-rows'
+import { row, rows } from '../fixtures/prisma-rows'
+import { prisma8 } from '../helpers/fake-prisma8'
 import { NextRequest } from 'next/server'
 
 // Mock prisma
@@ -10,11 +11,6 @@ vi.mock('@/lib/prisma', () => ({
       findFirst: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
-    },
-    comment: {
-      findMany: vi.fn(),
-      create: vi.fn(),
-      count: vi.fn(),
     },
   },
 }))
@@ -98,6 +94,9 @@ const sampleTask = {
 
 beforeEach(() => {
   vi.clearAllMocks()
+  prisma8.reset()
+  prisma8.answer('Comment.aggregate', { comments: 0 }) // how many the agent wrote in the last minute
+  prisma8.answer('User.first', { id: 'agent-1', name: 'Agent', email: 'a@e.com', isAIAgent: true })
   mockAuth.mockResolvedValue(AUTH_CONTEXT as any)
 })
 
@@ -179,21 +178,24 @@ describe('PATCH /api/v1/agent/tasks/:id', () => {
 
 describe('GET /api/v1/agent/tasks/:id/comments', () => {
   it('returns comments in order', async () => {
-    mockPrisma.task.findFirst.mockResolvedValue(row({ id: 'task-1' }))
-    mockPrisma.comment.findMany.mockResolvedValue(rowsWith([
+    prisma8.answer('Task.first', { id: 'task-1' })
+    prisma8.answer('Comment.all', [
       { id: 'c1', content: 'First', authorId: 'u1', createdAt: new Date('2026-02-10T00:00:00Z'), author: { id: 'u1', name: 'Jon', email: 'j@e.com', isAIAgent: false } },
       { id: 'c2', content: 'Second', authorId: 'agent-1', createdAt: new Date('2026-02-11T00:00:00Z'), author: { id: 'agent-1', name: 'Agent', email: 'a@e.com', isAIAgent: true } },
-    ]))
+    ])
     const res = await getComments(makeReq('/api/v1/agent/tasks/task-1/comments'), makeContext('task-1'))
     const json = await res.json()
     expect(res.status).toBe(200)
     expect(json.comments).toHaveLength(2)
     expect(json.comments[0].content).toBe('First')
     expect(json.comments[1].isAgent).toBe(true)
+    expect(prisma8.calls('Comment.all')).toMatchObject([
+      { where: [{ taskId: 'task-1' }], orderBy: [{ createdAt: { asc: true } }] },
+    ])
   })
 
   it('returns 404 for inaccessible task', async () => {
-    mockPrisma.task.findFirst.mockResolvedValue(null)
+    prisma8.answer('Task.first', null)
     const res = await getComments(makeReq('/api/v1/agent/tasks/nope/comments'), makeContext('nope'))
     expect(res.status).toBe(404)
   })
@@ -201,11 +203,11 @@ describe('GET /api/v1/agent/tasks/:id/comments', () => {
 
 describe('POST /api/v1/agent/tasks/:id/comments', () => {
   it('creates a comment', async () => {
-    mockPrisma.task.findFirst.mockResolvedValue(rowWith({ ...sampleTask, lists: [] }))
-    mockPrisma.comment.create.mockResolvedValue(rowWith({
+    prisma8.answer('Task.first', { ...sampleTask, lists: [] })
+    prisma8.answer('Comment.create', {
       id: 'c-new', content: 'Hello', authorId: 'agent-1', createdAt: new Date('2026-02-16T00:00:00Z'),
       author: { id: 'agent-1', name: 'Agent', email: 'a@e.com', isAIAgent: true },
-    }))
+    })
     const res = await postComment(
       makeReq('/api/v1/agent/tasks/task-1/comments', { method: 'POST', body: JSON.stringify({ content: 'Hello' }) }),
       makeContext('task-1')
@@ -217,7 +219,7 @@ describe('POST /api/v1/agent/tasks/:id/comments', () => {
   })
 
   it('validates content is required', async () => {
-    mockPrisma.task.findFirst.mockResolvedValue(rowWith({ ...sampleTask, lists: [] }))
+    prisma8.answer('Task.first', { ...sampleTask, lists: [] })
     const res = await postComment(
       makeReq('/api/v1/agent/tasks/task-1/comments', { method: 'POST', body: JSON.stringify({}) }),
       makeContext('task-1')
@@ -226,7 +228,7 @@ describe('POST /api/v1/agent/tasks/:id/comments', () => {
   })
 
   it('returns 404 for inaccessible task', async () => {
-    mockPrisma.task.findFirst.mockResolvedValue(null)
+    prisma8.answer('Task.first', null)
     const res = await postComment(
       makeReq('/api/v1/agent/tasks/nope/comments', { method: 'POST', body: JSON.stringify({ content: 'Hi' }) }),
       makeContext('nope')

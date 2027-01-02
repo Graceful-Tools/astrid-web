@@ -21,7 +21,6 @@ vi.mock('@/lib/prisma', () => ({
       create: vi.fn(),
       update: vi.fn(),
     },
-    comment: { create: vi.fn() },
   },
 }))
 
@@ -42,6 +41,7 @@ import { POST } from '@/app/api/coding-agent/github-trigger/route'
 import { authenticateAPI, requireTaskAccess } from '@/lib/api-auth-middleware'
 import { prisma } from '@/lib/prisma'
 import { BRAND } from '@/lib/brand/config'
+import { prisma8 } from '../helpers/fake-prisma8'
 
 const TASK_ID = '11111111-1111-4111-8111-111111111111'
 const githubContext = {
@@ -79,9 +79,10 @@ describe('POST /api/coding-agent/github-trigger', () => {
       id: 'workflow-1',
       metadata: {},
     } as never)
-    vi.mocked(prisma.comment.create).mockResolvedValue({
-      id: 'comment-1',
-    } as never)
+    prisma8.reset()
+    prisma8.answer('Task.first', { id: TASK_ID, title: 'Fix the local runner', creatorId: 'owner-1', assignee: null, lists: [] })
+    prisma8.answer('User.first', null)
+    prisma8.answer('Comment.create', { id: 'comment-1' })
   })
 
   it('accepts OAuth and attributes run 33584352851 to the assigned Copilot agent', async () => {
@@ -104,14 +105,7 @@ describe('POST /api/coding-agent/github-trigger', () => {
 
     expect(response.status).toBe(200)
     expect(requireTaskAccess).toHaveBeenCalledWith('owner-1', TASK_ID)
-    expect(prisma.comment.create).toHaveBeenCalledWith(
-      expect.objectContaining({
-        data: expect.objectContaining({
-          authorId: 'copilot-1',
-          taskId: TASK_ID,
-        }),
-      }),
-    )
+    expect(prisma8.calls('Comment.create')[0].args).toMatchObject([{ authorId: 'copilot-1', taskId: TASK_ID }])
   })
 
   it('does not let an OAuth caller trigger a task assigned to another agent', async () => {
@@ -134,7 +128,7 @@ describe('POST /api/coding-agent/github-trigger', () => {
 
     expect(response.status).toBe(403)
     expect(prisma.codingTaskWorkflow.create).not.toHaveBeenCalled()
-    expect(prisma.comment.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('Comment.create')).toEqual([])
   })
 })
 

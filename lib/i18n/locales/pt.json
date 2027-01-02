@@ -3021,6 +3021,7 @@
       "serverNote": "Responde em segundos. Usa sua chave de API.",
       "whichAgent": "Qual agente",
       "agentNote": "As respostas demoram mais e só chegam enquanto seu computador está ligado. Usa seu próprio plano do {agent}.",
+      "stillAnswers": "Seu computador ainda responde com {agent}. Para mudar, execute nele o comando abaixo.",
       "installAgent": "No seu computador, instale o {agent} e entre com seu próprio plano.",
       "installCopilot": "No seu computador, instale a linha de comando do GitHub (gh). Depois execute gh auth login e entre com a conta que tem o Copilot.",
       "stepRun": "Crie as credenciais, execute este comando nesse computador e cole-as quando ele pedir.",

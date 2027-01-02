@@ -88,10 +88,11 @@ Use these in every query that moves (ADEV-1722). Each file explains itself; this
 | Ids | Nothing: `lib/prisma8.ts` gives new rows the ids Prisma 7 writes |
 | A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction` |
 | A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
-| A task or list with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
+| A task, list or comment with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
 | "Insert unless it is there" | `createAndCount([row], { onConflict: 'skip', conflictOn: ['userId'] })`, the twin of `createMany` with `skipDuplicates`: `lib/reminder-settings.ts` |
 | Faking the client in a unit test | `tests/helpers/fake-prisma8.ts`. `tests/setup.ts` applies it by default, so a test that still fakes only Prisma 7 fails with the query's name instead of reaching a database |
 | Running a moved query on the real test database | `connectBothClients()` in `tests/integration/postgres/support/db.ts` |
+| A rule that looks for writes in source text | `prisma8Write` in `tests/helpers/prisma8-writes.ts`. A rule that only knows `prisma.comment.create(` stops seeing a write once it moves |
 | The count of files still on Prisma 7 | `tests/rules/prisma7-imports-ratchet-adev-1722.test.ts`. Lower its number when a file moves |
 
 **Rewriting `$transaction([...])`.** Each entry becomes an awaited statement, in the same order, on
@@ -102,7 +103,8 @@ transaction runs it, but a Prisma 8 one starts as soon as it is called.
 
 **Types.** A list column such as `assigneeIds` is `string[] | null` in Prisma 8's types, though the
 database never holds `null` there. So a Prisma 8 row does not fit a parameter typed as a Prisma 7 row:
-move the function that takes it too, or give it a type of only the fields it reads.
+move the function that takes it too, or give it a type of only the fields it reads. A single included
+row, such as a comment's `task`, is also typed as possibly `null`, even when the column is required.
 
 ### Worked example
 
