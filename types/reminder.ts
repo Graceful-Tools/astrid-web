@@ -121,12 +121,6 @@ export type ReminderPreferenceKey =
   | 'quietHoursStart'
   | 'quietHoursEnd'
 
-export interface NotificationPermissionState {
-  permission: NotificationPermission
-  isSupported: boolean
-  isServiceWorkerSupported: boolean
-}
-
 export interface PushNotificationPayload {
   title: string
   body: string

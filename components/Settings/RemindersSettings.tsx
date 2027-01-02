@@ -4,7 +4,6 @@ import { useTranslations } from "@/lib/i18n/client"
 import { ReminderSettingsComponent } from "@/components/reminder-settings"
 import { CalendarIntegrationSettings } from "@/components/calendar-integration-settings"
 import { UserDefaultDueTimeSettings } from "@/components/user-default-due-time-settings"
-import { PushNotificationSettings } from "@/components/push-notification-settings"
 import {
   Bell,
 } from "lucide-react"
@@ -30,9 +29,6 @@ export default function RemindersSettings({ onNavigate }: RemindersSettingsProps
 
         {/* Reminder Settings */}
         <ReminderSettingsComponent />
-
-        {/* Push Notification Settings */}
-        <PushNotificationSettings />
 
         {/* Calendar Integration Settings */}
         <CalendarIntegrationSettings />
