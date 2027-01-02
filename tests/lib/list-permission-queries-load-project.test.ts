@@ -16,6 +16,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 import { PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
 const findUnique = vi.hoisted(() => vi.fn(async (_args: unknown) => null))
 
@@ -61,10 +62,6 @@ function requestedProject() {
 beforeEach(() => vi.clearAllMocks())
 
 const ENTRY_POINTS: Array<[string, () => Promise<unknown>]> = [
-  ['setListManualOrder', async () => {
-    const { setListManualOrder } = await import('@/lib/list-manual-order')
-    await setListManualOrder({ listId: 'l1', userId: 'caller', order: [] })
-  }],
   ['inviteToList', async () => {
     const { inviteToList } = await import('@/lib/list-invite')
     await inviteToList({
@@ -110,10 +107,24 @@ describe('permission-bearing list loads include the project (AWTD-1321)', () => 
     expect(requestedProject()).toEqual(PROJECT_ACCESS_INCLUDE.project)
   })
 
-  it('setListManualOrder also loads listType (status-list inheritance)', async () => {
+  // On Prisma 8, where the shape is `projectAccess` in lib/prisma8-shapes.ts.
+  it('setListManualOrder, which also loads listType (status-list inheritance)', async () => {
     const { setListManualOrder } = await import('@/lib/list-manual-order')
+    prisma8.answer('TaskList.first', null)
     await setListManualOrder({ listId: 'l1', userId: 'caller', order: [] })
-    const args = findUnique.mock.calls[0]?.[0] as unknown as { select: Record<string, unknown> }
-    expect(args.select.listType).toBe(true)
+    const [query] = prisma8.calls('TaskList.first')
+    expect(query.select).toContain('listType')
+    expect(query.include?.project).toEqual({
+      where: [],
+      select: ['id', 'ownerId'],
+      include: {
+        members: { where: [], select: ['userId', 'role'] },
+        lists: {
+          where: [{ isVirtual: { neq: true } }],
+          select: ['id'],
+          include: { listMembers: { where: [], select: ['userId'] } },
+        },
+      },
+    })
   })
 })

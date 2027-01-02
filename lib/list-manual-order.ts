@@ -23,12 +23,12 @@
  * paths and so could not reach the legacy route.)
  */
 
-import { prisma } from '@/lib/prisma'
-import { Prisma } from '@prisma/client'
+import { getPrisma8 } from '@/lib/prisma8'
+import { projectAccess } from '@/lib/prisma8-shapes'
 import { RedisCache } from '@/lib/redis'
 import { broadcastListEvent } from '@/lib/lists/v1-list-shape'
 import { getListMemberIds } from '@/lib/list-member-utils'
-import { canUserEditTasks, PROJECT_ACCESS_INCLUDE } from '@/lib/list-permissions'
+import { canUserEditTasks } from '@/lib/list-permissions'
 import { createLogger } from '@/lib/logger'
 import { hasCapability } from '@/lib/brand/capabilities'
 
@@ -66,23 +66,15 @@ export async function setListManualOrder(args: {
     return { ok: false, status: 400, error: 'Invalid payload' }
   }
 
-  const list = await prisma.taskList.findUnique({
-    where: { id: listId },
-    select: {
-      id: true,
-      ownerId: true,
-      isVirtual: true,
-      privacy: true,
-      publicListType: true,
-      backend: true,
-      manualSortOrder: true,
-      listMembers: { select: { userId: true, role: true } },
-      // canUserEditTasks needs the project (members/admins cascade) and the
-      // list type (status lists inherit sibling access) — AWTD-1321.
-      listType: true,
-      ...PROJECT_ACCESS_INCLUDE,
-    },
-  })
+  const { orm: { public: models } } = await getPrisma8()
+  const list = await models.TaskList
+    .where({ id: listId })
+    // canUserEditTasks needs the project (members/admins cascade) and the
+    // list type (status lists inherit sibling access) — AWTD-1321.
+    .select('id', 'ownerId', 'isVirtual', 'privacy', 'publicListType', 'listType', 'backend', 'manualSortOrder')
+    .include('listMembers', members => members.select('userId', 'role'))
+    .include('project', projectAccess(models))
+    .first()
 
   if (!list) {
     return { ok: false, status: 404, error: 'List not found' }
@@ -107,25 +99,26 @@ export async function setListManualOrder(args: {
     return { ok: false, status: 403, error: 'Forbidden' }
   }
 
-  const tasksInList = await prisma.task.findMany({
-    where: { lists: { some: { id: listId } } },
-    select: { id: true },
-    orderBy: { createdAt: 'asc' },
-  })
+  const tasksInList = await models.Task
+    .where(task => task.lists.some({ id: listId }))
+    .select('id')
+    .orderBy(task => task.createdAt.asc())
+    .all()
 
   const sanitizedOrder = sanitizeManualOrder(
     order,
     tasksInList.map(task => task.id)
   )
 
-  const updatedList = await prisma.taskList.update({
-    where: { id: listId },
-    data: { manualSortOrder: sanitizedOrder as Prisma.JsonArray },
-    include: {
-      owner: { select: { id: true, name: true, email: true, image: true } },
-      listMembers: { select: { userId: true, role: true } },
-    },
-  })
+  const updatedList = await models.TaskList
+    .where({ id: listId })
+    .include('owner', user => user.select('id', 'name', 'email', 'image'))
+    .include('listMembers', members => members.select('userId', 'role'))
+    .updateFirst({ manualSortOrder: sanitizedOrder })
+  // Deleted since it was read above.
+  if (!updatedList) {
+    return { ok: false, status: 404, error: 'List not found' }
+  }
 
   // A GitHub board's order lives on GitHub too (AWTD-1116 P5c): queue the
   // moves, as this user. Free without GitHub Projects — no import, no query.

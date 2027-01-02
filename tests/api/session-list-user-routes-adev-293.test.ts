@@ -42,7 +42,7 @@ vi.mock('@/lib/session-utils', () => ({ getUnifiedSession: m.getUnifiedSession }
 vi.mock('@/lib/prisma', () => ({
   prisma: {
     taskList: { create: m.listCreate, update: m.listUpdate },
-    user: { findUnique: m.userFindUnique },
+    user: { findUnique: m.userFindUnique, findFirst: vi.fn(async () => null) },
   },
 }))
 vi.mock('@/lib/images/update-list-image', () => ({ deleteListsWithImageRelease: m.deleteLists }))
@@ -87,7 +87,7 @@ describe('POST /api/lists/restore-defaults (ADEV-293)', () => {
     expect(m.listCreate.mock.calls.map(c => c[0].data.virtualListType)).toEqual(['today', 'not-in-list', 'assigned'])
     expect(m.listCreate.mock.calls.every(c => c[0].data.ownerId === 'user-1')).toBe(true)
     expect(m.toggleFavorite).toHaveBeenCalledTimes(3)
-    expect(m.toggleFavorite).toHaveBeenCalledWith('user-1', 'list-1', true)
+    expect(m.toggleFavorite).toHaveBeenCalledWith('user-1', 'list-1', true, expect.anything())
   })
 
   it('500 when the write fails', async () => {

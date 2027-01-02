@@ -4,12 +4,6 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
-const prismaMock = vi.hoisted(() => ({
-  project: { findUnique: vi.fn() },
-  taskExperiment: { groupBy: vi.fn() },
-  projectConnector: { findMany: vi.fn(), findFirst: vi.fn(), findUnique: vi.fn(), count: vi.fn(), create: vi.fn(), update: vi.fn(), deleteMany: vi.fn() },
-}))
-vi.mock('@/lib/prisma', () => ({ prisma: prismaMock }))
 // A name that resolves publicly, so the outbound guard passes without a network.
 vi.mock('node:dns/promises', () => ({ lookup: vi.fn(async () => [{ address: '93.184.216.34', family: 4 }]) }))
 
@@ -22,6 +16,7 @@ import {
   updateConnector,
 } from '@/services/project-connectors.service'
 import { decryptField } from '@/lib/field-encryption'
+import { prisma8, type FakeCall } from '@/tests/helpers/fake-prisma8'
 
 const project = { id: 'p1', ownerId: 'owner', members: [{ userId: 'admin', role: 'admin' }, { userId: 'member', role: 'member' }] }
 const row = (over: Record<string, unknown> = {}) => ({
@@ -41,34 +36,37 @@ const row = (over: Record<string, unknown> = {}) => ({
   ...over,
 })
 
+/** The values each call to that write was given. */
+const written = (name: string) => prisma8.calls(name).map(call => call.args[0] as Record<string, any>)
+
 beforeEach(() => {
-  vi.resetAllMocks()
+  prisma8.reset()
   process.env.ASTRID_SIGNAL_SERVICES = JSON.stringify([{ key: 'acme', kind: 'metric', name: 'Acme', baseUrl: 'https://acme.example.com', secretEnv: 'ACME_KEY' }])
   process.env.ACME_KEY = 'k'
   delete process.env.ASTRID_SIGNALS_ALLOW_CUSTOM_ENDPOINTS
-  prismaMock.project.findUnique.mockResolvedValue(project)
-  prismaMock.projectConnector.count.mockResolvedValue(0)
-  prismaMock.taskExperiment.groupBy.mockResolvedValue([])
-  prismaMock.projectConnector.create.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => row(data))
+  prisma8.answer('Project.first', project)
+  prisma8.answer('ProjectConnector.aggregate', { count: 0 })
+  prisma8.answer('TaskExperiment.aggregate', [])
+  prisma8.answer('ProjectConnector.create', (call: FakeCall) => row(call.args[0] as Record<string, unknown>))
 })
 
 describe('who may manage connectors (ADEV-277)', () => {
   it('lets the owner and an admin list them', async () => {
-    prismaMock.projectConnector.findMany.mockResolvedValue([row()])
+    prisma8.answer('ProjectConnector.all', [row()])
     expect((await listConnectors('p1', 'owner')).ok).toBe(true)
     expect((await listConnectors('p1', 'admin')).ok).toBe(true)
   })
 
   it('says what uses each connector: goals, metric guardrails and experiment tasks (ADEV-431)', async () => {
-    prismaMock.projectConnector.findMany.mockResolvedValue([row(), row({ id: 'c2', kind: 'experiment' })])
-    prismaMock.project.findUnique.mockResolvedValue({
+    prisma8.answer('ProjectConnector.all', [row(), row({ id: 'c2', kind: 'experiment' })])
+    prisma8.answer('Project.first', {
       ...project,
       goalsAndGuardrails: {
         goals: [{ id: 'g1', statement: 'Grow', metric: { direction: 'up', source: { connectorId: 'c1', metricKey: 'mrr' } } }],
         guardrails: [{ id: 'r1', statement: 'Stay up', kind: 'enforced', check: { type: 'metric', source: { connectorId: 'c1', metricKey: 'up' }, op: '>=', threshold: 99 } }],
       },
     })
-    prismaMock.taskExperiment.groupBy.mockResolvedValue([{ connectorId: 'c2', _count: { _all: 3 } }])
+    prisma8.answer('TaskExperiment.aggregate', [{ connectorId: 'c2', tasks: 3 }])
     const result = await listConnectors('p1', 'owner')
     expect(result.ok && result.value.connectors.map(c => c.usedBy)).toEqual([
       { goals: 1, guardrails: 1, tasks: 0 },
@@ -87,8 +85,8 @@ describe('who may manage connectors (ADEV-277)', () => {
       expect(await run('member')).toMatchObject({ ok: false, status: 403 })
       expect(await run('stranger')).toMatchObject({ ok: false, status: 404 })
     }
-    expect(prismaMock.projectConnector.create).not.toHaveBeenCalled()
-    expect(prismaMock.projectConnector.deleteMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('ProjectConnector.create')).toEqual([])
+    expect(prisma8.calls('ProjectConnector.deleteAndCount')).toEqual([])
   })
 })
 
@@ -110,7 +108,7 @@ describe('creating a connector (ADEV-277)', () => {
     process.env.ASTRID_SIGNALS_ALLOW_CUSTOM_ENDPOINTS = 'true'
     const made = await createConnector('p1', 'owner', { kind: 'metric', serviceKey: 'custom', endpointUrl: 'https://metrics.example.com/api', credential: 'super-secret' })
     expect(made.ok).toBe(true)
-    const data = prismaMock.projectConnector.create.mock.calls[0][0].data
+    const [data] = written('ProjectConnector.create')
     expect(data.credentialEnc).toBeTruthy()
     expect(data.credentialEnc).not.toContain('super-secret')
     expect(decryptField(data.credentialEnc)).toBe('super-secret')
@@ -124,7 +122,7 @@ describe('creating a connector (ADEV-277)', () => {
     for (const url of ['https://127.0.0.1/x', 'https://10.0.0.5/x', 'http://metrics.example.com', 'https://user:pw@metrics.example.com']) {
       expect(await createConnector('p1', 'owner', { kind: 'metric', serviceKey: 'custom', endpointUrl: url })).toMatchObject({ ok: false, status: 400 })
     }
-    expect(prismaMock.projectConnector.create).not.toHaveBeenCalled()
+    expect(prisma8.calls('ProjectConnector.create')).toEqual([])
   })
 })
 
@@ -139,33 +137,37 @@ describe('connectorView (ADEV-277)', () => {
 
 describe('updating and testing (ADEV-277)', () => {
   it('removes a stored credential with null, and refuses endpoint edits on an environment service', async () => {
-    prismaMock.projectConnector.findFirst.mockResolvedValue(row({ serviceKey: 'custom', credentialEnc: 'enc' }))
-    prismaMock.projectConnector.update.mockImplementation(async ({ data }: { data: Record<string, unknown> }) => row({ serviceKey: 'custom', ...data }))
+    prisma8.answer('ProjectConnector.first', row({ serviceKey: 'custom', credentialEnc: 'enc' }))
+    prisma8.answer('ProjectConnector.updateFirst', (call: FakeCall) => row({ serviceKey: 'custom', ...(call.args[0] as object) }))
     const cleared = await updateConnector('p1', 'c1', 'owner', { credential: null })
-    expect(prismaMock.projectConnector.update.mock.calls[0][0].data).toMatchObject({ credentialEnc: null, state: 'ok' })
+    expect(written('ProjectConnector.updateFirst')[0]).toMatchObject({ credentialEnc: null, state: 'ok' })
     expect(cleared.ok && cleared.value.hasCredential).toBe(false)
 
-    prismaMock.projectConnector.findFirst.mockResolvedValue(row())
+    prisma8.answer('ProjectConnector.first', row())
     expect(await updateConnector('p1', 'c1', 'owner', { endpointUrl: 'https://x.example.com' })).toMatchObject({ ok: false, status: 400 })
   })
 
+  it('answers 404 for a connector deleted while it was being changed (ADEV-1724)', async () => {
+    prisma8.answer('ProjectConnector.first', row())
+    prisma8.answer('ProjectConnector.updateFirst', null)
+    expect(await updateConnector('p1', 'c1', 'owner', { name: 'x' })).toMatchObject({ ok: false, status: 404 })
+  })
+
   it('tests a connector once and records how it went', async () => {
-    prismaMock.projectConnector.findFirst.mockResolvedValue(row())
-    prismaMock.projectConnector.update.mockResolvedValue({})
-    prismaMock.projectConnector.findUnique.mockResolvedValue(row({ lastOkAt: new Date('2026-11-25T17:00:00Z') }))
+    prisma8.answer('ProjectConnector.first', row({ lastOkAt: new Date('2026-11-25T17:00:00Z') }))
+    prisma8.answer('ProjectConnector.updateFirst', {})
     const fetchImpl = (async () =>
       new Response(JSON.stringify({ metrics: [{ key: 'conv', status: 'ok', value: 6.1, unit: '%', at: new Date().toISOString() }] }), { status: 200 })) as unknown as typeof fetch
     const result = await testConnector('p1', 'c1', 'owner', { metricKey: 'conv' }, fetchImpl)
     expect(result).toMatchObject({ ok: true, value: { ok: true, error: null, reading: { key: 'conv', value: 6.1 } } })
-    expect(prismaMock.projectConnector.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ state: 'ok', lastError: null }) }))
+    expect(written('ProjectConnector.updateFirst')).toMatchObject([{ state: 'ok', lastError: null }])
   })
 
   it('reports a failed call as ok:false with the error recorded', async () => {
-    prismaMock.projectConnector.findFirst.mockResolvedValue(row())
-    prismaMock.projectConnector.update.mockResolvedValue({})
-    prismaMock.projectConnector.findUnique.mockResolvedValue(row({ state: 'error', lastError: 'The service refused the request (401)' }))
+    prisma8.answer('ProjectConnector.first', row({ state: 'error', lastError: 'The service refused the request (401)' }))
+    prisma8.answer('ProjectConnector.updateFirst', {})
     const result = await testConnector('p1', 'c1', 'owner', {}, (async () => new Response('no', { status: 401 })) as unknown as typeof fetch)
     expect(result).toMatchObject({ ok: true, value: { ok: false, error: expect.stringContaining('401') } })
-    expect(prismaMock.projectConnector.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ state: 'error' }) }))
+    expect(written('ProjectConnector.updateFirst')).toMatchObject([{ state: 'error' }])
   })
 })

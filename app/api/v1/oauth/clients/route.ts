@@ -19,6 +19,7 @@ import {
 import { isConsentAgentMailbox } from '@/lib/oauth/agent-consent'
 import { isOAuthClientPreset, oauthClientPreset } from '@/lib/oauth/oauth-client-presets'
 import { withAuth } from '@/lib/api-auth-wrapper'
+import { giveAssignedToMeFilter } from '@/services/assigned-to-me-filter.service'
 
 /**
  * GET /api/v1/oauth/clients
@@ -109,6 +110,8 @@ export const POST = withAuth(
       ...params,
       userId: auth.userId,
     })
+    // A key an agent works with. The key for Messages gives nobody tasks (ADEV-1743).
+    if (body.preset !== undefined && body.preset !== 'ownComputer') await giveAssignedToMeFilter(auth.userId)
 
     return NextResponse.json(
       {

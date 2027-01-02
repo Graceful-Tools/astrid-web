@@ -22,6 +22,7 @@ export interface FakeQuery {
   orderBy?: unknown[]
   limit?: number
   offset?: number
+  groupBy?: string[]
   lock?: 'forUpdate' | 'forNoKeyUpdate'
 }
 
@@ -38,6 +39,15 @@ const TERMINALS = [
   'updateFirst', 'updateAll', 'updateAndCount',
   'deleteFirst', 'deleteAll', 'deleteAndCount',
 ]
+
+/**
+ * The only answers a test need not give. Every list response reads the caller's own sort and filters
+ * (lib/list-view-preferences.ts), and someone who saved none follows the list's default view.
+ */
+const NOTHING_SAVED = new Map<string, Answer>([
+  ['UserListViewPreference.all', () => []],
+  ['UserListViewPreference.first', () => null],
+])
 
 const answers = new Map<string, Answer>()
 const made: Array<{ name: string; call: FakeCall }> = []
@@ -73,6 +83,7 @@ function collection(query: FakeQuery, run?: (method: string, args: unknown[], qu
     orderBy: (order: unknown) => next({ orderBy: [order].flat().map(evaluate) }),
     limit: (limit: number) => next({ limit }),
     offset: (offset: number) => next({ offset }),
+    groupBy: (...groupBy: string[]) => next({ groupBy }),
     forUpdate: () => next({ lock: 'forUpdate' }),
     forNoKeyUpdate: () => next({ lock: 'forNoKeyUpdate' }),
     fragment: (body: unknown) => body,
@@ -88,7 +99,7 @@ function client(inTransaction: boolean) {
       const name = `${model}.${method}`
       const call = { ...query, args, inTransaction }
       made.push({ name, call })
-      const answer = answers.get(name)
+      const answer = answers.get(name) ?? NOTHING_SAVED.get(name)
       if (!answer) throw new Error(`The test gave no answer for ${name}: prisma8.answer('${name}', …)`)
       return answer(call)
     }),

@@ -3,7 +3,8 @@
  * key, agent and model it was set up with, one session id per conversation and agent, and the
  * empty folder the agent runs in. Readable by this user only.
  *
- * No agent's own login or token is ever read or stored here.
+ * No agent's own login is ever read or stored here. The one token is for Claude Code, made by the
+ * person for this and typed in with --claude-token (ADEV-1766).
  */
 
 import { randomUUID } from 'node:crypto'
@@ -35,6 +36,7 @@ const sessionKey = (channelId: string, harness: string) =>
   harness === DEFAULT_CHAT_HARNESS ? channelId : `${harness}:${channelId}`
 
 const KEY_FILE = 'key.json'
+const CLAUDE_TOKEN_FILE = 'claude-token.json'
 const MODEL_FILE = 'model.json'
 const SESSIONS_FILE = 'sessions.json'
 const COMPUTER_FILE = 'computer.json'
@@ -94,6 +96,20 @@ export class ChatStore {
 
   forgetKey(): void {
     rmSync(join(this.dir, KEY_FILE), { force: true })
+  }
+
+  /** The token from `claude setup-token` given for Messages, or null to use Claude Code's own login. */
+  claudeToken(): string | null {
+    const saved = this.read<{ token?: unknown }>(CLAUDE_TOKEN_FILE)?.token
+    return typeof saved === 'string' && saved ? saved : null
+  }
+
+  saveClaudeToken(token: string): void {
+    this.write(CLAUDE_TOKEN_FILE, { token })
+  }
+
+  forgetClaudeToken(): void {
+    rmSync(join(this.dir, CLAUDE_TOKEN_FILE), { force: true })
   }
 
   /** The agent it was set up with. One set up before --harness existed is Claude. */

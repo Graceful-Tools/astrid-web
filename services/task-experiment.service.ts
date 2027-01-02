@@ -488,7 +488,7 @@ export async function settleResultsTask(taskId: string, now: Date = new Date()):
   const report = rows.filter(row => !isOpenExperiment(row)).map(reportOf).join('\n\n')
 
   if (settlement.action === 'complete') {
-    const done = await completeTask({ taskId, actorId: ownerId, actorType: 'user', completedSource: 'results' })
+    const done = await completeTask({ taskId, actorId: ownerId, actorType: 'user' })
     if (!done.ok) {
       log.warn({ taskId, status: done.status }, 'Could not complete a task whose results passed')
       return 'skipped'
