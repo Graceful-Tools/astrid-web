@@ -30,13 +30,13 @@ import { CHAT_HARNESSES } from '@/packages/astrid-sdk/src/chat-harness'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
 let modes: Record<string, string>
-let computer: { online: boolean; lastSeenAt: string | null; name: string | null }
+let computer: { online: boolean; lastSeenAt: string | null; name: string | null; harness: string | null }
 
 beforeEach(() => {
   vi.clearAllMocks()
   flags.on = true
   modes = { claude: 'polling', astrid: 'api' }
-  computer = { online: false, lastSeenAt: null, name: null }
+  computer = { online: false, lastSeenAt: null, name: null, harness: null }
   api.apiGet.mockImplementation(async (url: string) =>
     url.includes('agent-modes') ? json({ modes }) : json({ enabled: true, computer, requests: [] }),
   )
@@ -123,6 +123,60 @@ describe("the choice on Astrid's row", () => {
     expect(screen.queryByText('gh auth login')).toBeNull()
   })
 
+  describe('the agent the computer really answers with (ADEV-1761)', () => {
+    const agent = (name: string) => screen.findByRole('radio', { name })
+
+    it('is the one the picker starts on', async () => {
+      modes = { astrid: 'polling' }
+      computer.harness = 'codex'
+      renderRow()
+      expect(await agent('Codex')).toBeChecked()
+      expect(screen.getByText(/astrid-agent chat --install --harness codex$/)).toBeInTheDocument()
+    })
+
+    it('does not undo what the person picks, which changes only the command', async () => {
+      modes = { astrid: 'polling' }
+      computer.harness = 'codex'
+      renderRow()
+      fireEvent.click(await agent('GitHub Copilot'))
+      // Test reads the computer again, which still answers with Codex.
+      fireEvent.click(screen.getByRole('button', { name: 'Test' }))
+      expect(await screen.findByText(/hasn't checked in/)).toBeInTheDocument()
+      expect(await agent('GitHub Copilot')).toBeChecked()
+      expect(screen.getByText(/--harness copilot$/)).toBeInTheDocument()
+      expect(api.apiPut).not.toHaveBeenCalled()
+    })
+
+    it('is read once "I run it" is saved, since the server names no computer before that', async () => {
+      api.apiPut.mockImplementation(async () => {
+        computer.harness = 'codex'
+        return json({ modes })
+      })
+      renderRow()
+      fireEvent.click(await agent('I run it'))
+      expect(await agent('Codex')).toBeChecked()
+    })
+
+    it.each([
+      ['not known', null],
+      ['one this page does not know', 'someone'],
+    ])('is Claude Code when it is %s', async (_name, harness) => {
+      modes = { astrid: 'polling' }
+      computer.harness = harness
+      renderRow()
+      expect(await agent('Claude Code')).toBeChecked()
+    })
+
+    it('does not keep the steps back when it cannot be read', async () => {
+      api.apiGet.mockImplementation(async (url: string) => {
+        if (url.includes('agent-modes')) return json({ modes: { astrid: 'polling' } })
+        throw new Error('offline')
+      })
+      renderRow()
+      expect(await agent('Claude Code')).toBeChecked()
+    })
+  })
+
   it('puts the choice back when saving fails', async () => {
     api.apiPut.mockRejectedValue(new Error('offline'))
     renderRow()
@@ -136,7 +190,7 @@ describe("the choice on Astrid's row", () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Test' }))
     expect(await screen.findByText(/hasn't checked in/)).toBeInTheDocument()
 
-    computer = { online: true, lastSeenAt: '2026-12-27T00:00:00.000Z', name: 'Studio' }
+    computer = { online: true, lastSeenAt: '2026-12-27T00:00:00.000Z', name: 'Studio', harness: null }
     fireEvent.click(await screen.findByRole('button', { name: 'Test' }))
     expect(await screen.findByText('Connected. Your computer answers Messages.')).toBeInTheDocument()
     expect(screen.getByText(/^Last seen/)).toBeInTheDocument()
