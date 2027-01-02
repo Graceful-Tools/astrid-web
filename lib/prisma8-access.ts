@@ -10,7 +10,7 @@
  * These decide who can see what, so every id is required and none may pass through `.with(…)` or
  * `optionalFilters`: a condition that is skipped matches everybody's rows.
  */
-import type { ModelAccessor, ModelCallbackTools } from '@prisma/orm-postgres/orm-client'
+import type { Condition, ModelAccessor, ModelCallbackTools } from '@prisma/orm-postgres/orm-client'
 import type { Contract } from '@/generated/prisma8/contract'
 import { PERSONAL_AGENT_TYPE } from '@/lib/custom-agents/personal-agent'
 
@@ -18,7 +18,7 @@ type Row<Model extends string> = ModelAccessor<Contract, Model, 'public'>
 type Tools<Model extends string> = ModelCallbackTools<Contract, Model, 'public'>
 
 /** A condition on a list, for a helper that takes one. It must name whose lists they are. */
-export type ListCondition = (list: Row<'TaskList'>, tools: Tools<'TaskList'>) => ReturnType<Tools<'TaskList'>['fns']['and']>
+export type ListCondition = (list: Row<'TaskList'>, tools: Tools<'TaskList'>) => Condition<Contract>
 
 /**
  * Lists this person is on: `onListWhere` in lib/list-people.ts. Also the lists whose TASKS they may

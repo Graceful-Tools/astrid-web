@@ -40,6 +40,7 @@ Files that mention the client: 114 in `app/`, 175 in `lib/`, 62 in `services/`, 
 | `error.code === 'P2002'` | `SqlQueryError`, with `sqlState === '23505'` | A missed check turns a handled duplicate into a 500 |
 | `update`, `delete` and `findUniqueOrThrow` throw `P2025` | `updateFirst`, `deleteFirst` and `first` answer `null` | A `catch` for "not found" never runs. Check for `null` |
 | `@default(cuid())` gives ids that start with `c` | Gives cuid2 ids, which start with any letter | `CUID` in `lib/legacy-api-usage.ts` would stop hiding those ids in usage records |
+| `listMembers: { create: [] }` writes no one | `listMembers: m => m.create([])` fails | Leave the relation out when there is nobody to add |
 | `$transaction([a, b])` (22 places left in `app`, `lib`, `services`) | No equivalent; use `prisma8Transaction(async tx => …)` | One transaction cannot span both clients |
 | `Prisma.TaskGetPayload`, `TaskWhereInput` | `ResultType`, `Shape`, `ShorthandWhereFilter` | Shared includes in `lib/task-query-utils.ts` feed many routes |
 | `$queryRaw`, `Prisma.sql` | `db.raw.sql` with declared result columns | |
@@ -86,7 +87,8 @@ Use these in every query that moves (ADEV-1722). Each file explains itself; this
 |---|---|
 | "Already exists" and "not found", from either client | `isUniqueConstraintError` and `isNotFoundError` in `lib/prisma-errors.ts` |
 | Ids | Nothing: `lib/prisma8.ts` gives new rows the ids Prisma 7 writes |
-| A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction` |
+| Who is on a list or in a project, and whose agent an account is | `onList`, `offList`, `inProject`, `assignedTo` and `agentOwnedByOneOf` in `lib/prisma8-access.ts` (ADEV-1770). Never through `.with(optionalFilters(…))`, and never with an id that may be missing |
+| A transaction | `prisma8Transaction` in `lib/prisma8-transaction.ts`: 5 seconds to start, 10 to finish. A helper that runs inside one takes a `Prisma8Transaction`. Pass `{ timeout }` for one that needs longer |
 | A row lock (`SELECT … FOR UPDATE`) | `.where({ id }).forUpdate().first()` inside the transaction. It cannot be combined with `.include()` |
 | A task or list with its relations | `lib/prisma8-shapes.ts`, the twins of `lib/task-query-utils.ts` and `services/task-includes.ts`. For a user alone, `TASK_USER_COLUMNS` in `lib/user-select.ts` |
 | Faking the client in a unit test | `tests/helpers/fake-prisma8.ts`. `tests/setup.ts` applies it by default, so a test that still fakes only Prisma 7 fails with the query's name instead of reaching a database |
@@ -175,7 +177,9 @@ expect(await rowsFor(token)).toMatchObject([
 | 2 | Find queries that pass `undefined` as a filter, still on Prisma 7 | none | [ADEV-1721](https://astrid.cc/t/ADEV-1721) |
 | 3 | Shared pieces: errors, ids, transactions, query types, test support, ratchet | 1 | [ADEV-1722](https://astrid.cc/t/ADEV-1722) |
 | 4 | Move tasks and comments | 2, 3 | [ADEV-1723](https://astrid.cc/t/ADEV-1723) |
-| 5 | Move lists, projects and members | 2, 3 | [ADEV-1724](https://astrid.cc/t/ADEV-1724) |
+| 5 | Move lists, projects and members: settings and views first | 2, 3 | [ADEV-1724](https://astrid.cc/t/ADEV-1724) |
+| 5b | Everything that gives or ends access to a list or project, in one pull request | 2, 3 | [ADEV-1770](https://astrid.cc/t/ADEV-1770) |
+| 5c | The list, project and invitation routes, and the remaining list reads | 2, 3 | [ADEV-1771](https://astrid.cc/t/ADEV-1771) |
 | 6 | Move GitHub and Google sync, webhooks and jobs | 2, 3 | [ADEV-1725](https://astrid.cc/t/ADEV-1725) |
 | 7 | Move agents, chat, notifications and everything left in `app`, `lib`, `services` | 2, 3 | [ADEV-1726](https://astrid.cc/t/ADEV-1726) |
 | 8 | Move sign-in and OAuth, with our own NextAuth adapter | 2, 3 | [ADEV-1727](https://astrid.cc/t/ADEV-1727) |

@@ -55,7 +55,8 @@ interface FakeState {
 }
 
 /** Global, because after `vi.resetModules()` the mocked client and the test hold two copies of this file. */
-const { answers, made } = ((globalThis as { fakePrisma8State?: FakeState }).fakePrisma8State ??= { answers: new Map(), made: [] })
+const shared = globalThis as { fakePrisma8State?: FakeState }
+const { answers, made }: FakeState = (shared.fakePrisma8State ??= { answers: new Map(), made: [] })
 
 /** Stands in for a row in a callback: `row.userId.neq('u1')` gives `{ userId: { neq: 'u1' } }`. */
 const row = new Proxy({}, {

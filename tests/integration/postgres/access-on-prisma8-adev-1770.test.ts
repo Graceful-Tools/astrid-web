@@ -126,6 +126,33 @@ describe('the access conditions match the rows Prisma 7 matches (ADEV-1770)', ()
       .where(row => row.id.in([led, shared, other])).where(assignedTo(people.seated)).select('id').all()
     expect(ids(moved)).toEqual([led, shared].sort())
   })
+
+  it('and the list shapes read what their Prisma 7 selects read', async () => {
+    const { seatList, projectList, v1List, withTaskCount } = await import('@/lib/prisma8-shapes')
+    const { SEAT_LIST_SELECT } = await import('@/lib/custom-agents/agent-list-seats')
+    const { PROJECT_LIST_SELECT } = await import('@/lib/project-lists')
+    const { V1_LIST_READ_INCLUDE } = await import('@/lib/lists/v1-list-shape')
+    const models = db.orm.public
+    // Neither client promises an order for related rows that nobody sorted, nor for columns.
+    const settled = (value: unknown): unknown => {
+      if (Array.isArray(value)) return value.map(settled).sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b)))
+      if (value === null || typeof value !== 'object') return value
+      return Object.fromEntries(Object.entries(value).sort(([a], [b]) => a.localeCompare(b)).map(([key, inner]) => [key, settled(inner)]))
+    }
+    for (const id of lists) {
+      const where = { id }
+      const v1 = await v1List(models).where(where).first()
+      const pairs = [
+        [await models.TaskList.with(seatList(models)).where(where).first(), await prisma.taskList.findUnique({ where, select: SEAT_LIST_SELECT })],
+        [await models.TaskList.with(projectList(models)).where(where).first(), await prisma.taskList.findUnique({ where, select: PROJECT_LIST_SELECT })],
+        [withTaskCount(v1!), await prisma.taskList.findUnique({ where, include: V1_LIST_READ_INCLUDE })],
+      ]
+      for (const [moved, before] of pairs) {
+        expect(moved).not.toBeNull()
+        expect(settled(wire(moved))).toEqual(settled(wire(before)))
+      }
+    }
+  })
 })
 
 describe('list pictures (ADEV-1770)', () => {
