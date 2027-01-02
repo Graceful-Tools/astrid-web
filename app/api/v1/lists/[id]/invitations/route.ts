@@ -12,15 +12,26 @@
 
 import { NextResponse } from 'next/server'
 import { getDeprecationWarning } from '@/lib/api-auth-middleware'
-import { prisma } from '@/lib/prisma'
+import { getPrisma8 } from '@/lib/prisma8'
 import { isListAdminOrOwner } from '@/lib/list-member-utils'
-import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
 import { withAuth } from '@/lib/api-auth-wrapper'
 
 type RouteContext = { params: Promise<{ id: string }> }
 
 /** Roles an invitation can be given. Ownership transfer is a separate flow. */
 const ASSIGNABLE_INVITE_ROLES = ['admin', 'member']
+
+/** The list with what isListAdminOrOwner reads to say who manages it, its project's people included. */
+async function listWithManagers(id: string) {
+  const db = await getPrisma8()
+  return db.orm.public.TaskList
+    .where({ id })
+    .include('listMembers', members => members.select('userId', 'role'))
+    .include('project', project => project
+      .select('ownerId')
+      .include('members', members => members.select('userId', 'role')))
+    .first()
+}
 
 /**
  * GET /api/v1/lists/:id/invitations
@@ -31,22 +42,7 @@ export const GET = withAuth<RouteContext>(
   async (_req, auth, { params }) => {
     const { id } = await params
 
-    const list = await prisma.taskList.findUnique({
-      where: { id },
-      include: {
-        project: LIST_PROJECT_PEOPLE,
-        owner: {
-          select: { id: true }
-        },
-        listMembers: {
-          include: {
-            user: {
-              select: { id: true }
-            }
-          }
-        }
-      }
-    })
+    const list = await listWithManagers(id)
 
     if (!list) {
       return NextResponse.json({ error: 'List not found' }, { status: 404 })
@@ -59,33 +55,20 @@ export const GET = withAuth<RouteContext>(
       )
     }
 
-    const memberEmails = new Set(
-      await prisma.listMember.findMany({
-        where: { listId: id },
-        include: { user: { select: { email: true } } }
-      }).then(members => members.map(m => m.user.email).filter(Boolean) as string[])
-    )
+    const { orm: { public: models } } = await getPrisma8()
+    const members = await models.ListMember
+      .where({ listId: id })
+      .select('userId')
+      .include('user', user => user.select('email'))
+      .all()
+    const memberEmails = members.flatMap(member => member.user?.email || [])
 
-    const invites = await prisma.listInvite.findMany({
-      where: {
-        listId: id,
-        NOT: {
-          email: {
-            in: Array.from(memberEmails)
-          }
-        }
-      },
-      include: {
-        creator: {
-          select: {
-            id: true,
-            name: true,
-            email: true
-          }
-        }
-      },
-      orderBy: { createdAt: 'desc' }
-    })
+    const invites = await models.ListInvite
+      .where({ listId: id })
+      .where(invite => invite.email.notIn(memberEmails))
+      .include('creator', user => user.select('id', 'name', 'email'))
+      .orderBy(invite => invite.createdAt.desc())
+      .all()
 
     const invitations = invites.map(i => ({
       id: i.id,
@@ -147,22 +130,7 @@ export const PUT = withAuth<RouteContext>(
       return NextResponse.json({ error: 'Invalid role' }, { status: 400 })
     }
 
-    const list = await prisma.taskList.findUnique({
-      where: { id },
-      include: {
-        project: LIST_PROJECT_PEOPLE,
-        owner: {
-          select: { id: true }
-        },
-        listMembers: {
-          include: {
-            user: {
-              select: { id: true }
-            }
-          }
-        }
-      }
-    })
+    const list = await listWithManagers(id)
 
     if (!list) {
       return NextResponse.json({ error: 'List not found' }, { status: 404 })
@@ -178,15 +146,12 @@ export const PUT = withAuth<RouteContext>(
     // Lowercased to match DELETE on this route. Legacy's PATCH compared the
     // raw string, so a role change on a mixed-case invite could miss the row
     // while the cancel of that same invite found it.
-    const updateResult = await prisma.listInvite.updateMany({
-      where: {
-        listId: id,
-        email: email.toLowerCase(),
-      },
-      data: { role },
-    })
+    const db = await getPrisma8()
+    const updated = await db.orm.public.ListInvite
+      .where({ listId: id, email: email.toLowerCase() })
+      .updateAndCount({ role })
 
-    if (updateResult.count === 0) {
+    if (updated === 0) {
       return NextResponse.json({ error: 'Invitation not found' }, { status: 404 })
     }
 
@@ -226,22 +191,7 @@ export const DELETE = withAuth<RouteContext>(
       return NextResponse.json({ error: 'Email is required' }, { status: 400 })
     }
 
-    const list = await prisma.taskList.findUnique({
-      where: { id },
-      include: {
-        project: LIST_PROJECT_PEOPLE,
-        owner: {
-          select: { id: true }
-        },
-        listMembers: {
-          include: {
-            user: {
-              select: { id: true }
-            }
-          }
-        }
-      }
-    })
+    const list = await listWithManagers(id)
 
     if (!list) {
       return NextResponse.json({ error: 'List not found' }, { status: 404 })
@@ -254,14 +204,12 @@ export const DELETE = withAuth<RouteContext>(
       )
     }
 
-    const deleteResult = await prisma.listInvite.deleteMany({
-      where: {
-        listId: id,
-        email: email.toLowerCase(),
-      }
-    })
+    const db = await getPrisma8()
+    const deleted = await db.orm.public.ListInvite
+      .where({ listId: id, email: email.toLowerCase() })
+      .deleteAndCount()
 
-    if (deleteResult.count === 0) {
+    if (deleted === 0) {
       return NextResponse.json({ error: 'Invitation not found' }, { status: 404 })
     }
 

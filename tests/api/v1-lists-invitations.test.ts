@@ -1,22 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { NextRequest } from 'next/server'
 
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: {
-      findUnique: vi.fn(),
-    },
-    listMember: {
-      findMany: vi.fn(),
-    },
-    listInvite: {
-      findMany: vi.fn(),
-      deleteMany: vi.fn(),
-      updateMany: vi.fn(),
-    },
-  },
-}))
-
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {
     constructor(msg = 'Unauthorized') { super(msg); this.name = 'UnauthorizedError' }
@@ -34,11 +18,11 @@ vi.mock('@/lib/api-auth-middleware', () => {
 })
 
 import { GET, DELETE, PUT } from '@/app/api/v1/lists/[id]/invitations/route'
-import { prisma } from '@/lib/prisma'
 import { authenticateAPI } from '@/lib/api-auth-middleware'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 
-const mockPrisma = vi.mocked(prisma, true)
 const mockAuth = vi.mocked(authenticateAPI)
+beforeEach(() => prisma8.reset())
 
 const authedUser = {
   userId: 'owner-123',
@@ -76,24 +60,24 @@ describe('GET /api/v1/lists/:id/invitations', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockAuth.mockResolvedValue(authedUser as any)
-    ;(mockPrisma.listMember.findMany as any).mockResolvedValue([])
+    prisma8.answer('ListMember.all', [])
   })
 
   it('returns 404 when list does not exist', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(null as any)
+    prisma8.answer('TaskList.first', null)
     const res = await GET(makeReq('GET'), { params } as any)
     expect(res.status).toBe(404)
   })
 
   it('returns 403 when caller is neither owner nor admin', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(foreignList as any)
+    prisma8.answer('TaskList.first', foreignList)
     const res = await GET(makeReq('GET'), { params } as any)
     expect(res.status).toBe(403)
   })
 
   it('returns invitations to list owners', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
-    ;(mockPrisma.listInvite.findMany as any).mockResolvedValue([
+    prisma8.answer('TaskList.first', ownedList)
+    prisma8.answer('ListInvite.all', [
       {
         id: 'invite-1',
         email: 'guest@example.com',
@@ -116,16 +100,14 @@ describe('GET /api/v1/lists/:id/invitations', () => {
   })
 
   it('excludes invitations whose email already joined the list', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
-    ;(mockPrisma.listMember.findMany as any).mockResolvedValue([
-      { user: { email: 'joined@example.com' } },
-    ])
-    ;(mockPrisma.listInvite.findMany as any).mockResolvedValue([])
+    prisma8.answer('TaskList.first', ownedList)
+    prisma8.answer('ListMember.all', [{ user: { email: 'joined@example.com' } }])
+    prisma8.answer('ListInvite.all', [])
 
     await GET(makeReq('GET'), { params } as any)
 
-    const findManyCall = (mockPrisma.listInvite.findMany as any).mock.calls[0][0]
-    expect(findManyCall.where.NOT.email.in).toContain('joined@example.com')
+    expect(prisma8.calls('ListInvite.all')[0].where)
+      .toEqual([{ listId: 'list-1' }, { email: { notIn: ['joined@example.com'] } }])
   })
 })
 
@@ -141,7 +123,7 @@ describe('DELETE /api/v1/lists/:id/invitations', () => {
   })
 
   it('returns 404 when list does not exist', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(null as any)
+    prisma8.answer('TaskList.first', null)
     const res = await DELETE(
       makeReq('DELETE', { email: 'guest@example.com' }),
       { params } as any
@@ -150,7 +132,7 @@ describe('DELETE /api/v1/lists/:id/invitations', () => {
   })
 
   it('returns 403 when caller is not owner/admin', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(foreignList as any)
+    prisma8.answer('TaskList.first', foreignList)
     const res = await DELETE(
       makeReq('DELETE', { email: 'guest@example.com' }),
       { params } as any
@@ -159,8 +141,8 @@ describe('DELETE /api/v1/lists/:id/invitations', () => {
   })
 
   it('returns 404 when invitation does not exist', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
-    ;(mockPrisma.listInvite.deleteMany as any).mockResolvedValue({ count: 0 })
+    prisma8.answer('TaskList.first', ownedList)
+    prisma8.answer('ListInvite.deleteAndCount', 0)
 
     const res = await DELETE(
       makeReq('DELETE', { email: 'noone@example.com' }),
@@ -170,17 +152,16 @@ describe('DELETE /api/v1/lists/:id/invitations', () => {
   })
 
   it('cancels invitation when caller is the owner (lowercases email)', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
-    ;(mockPrisma.listInvite.deleteMany as any).mockResolvedValue({ count: 1 })
+    prisma8.answer('TaskList.first', ownedList)
+    prisma8.answer('ListInvite.deleteAndCount', 1)
 
     const res = await DELETE(
       makeReq('DELETE', { email: 'GUEST@example.com' }),
       { params } as any
     )
     expect(res.status).toBe(200)
-    expect(mockPrisma.listInvite.deleteMany).toHaveBeenCalledWith({
-      where: { listId: 'list-1', email: 'guest@example.com' },
-    })
+    expect(prisma8.calls('ListInvite.deleteAndCount')[0].where)
+      .toEqual([{ listId: 'list-1', email: 'guest@example.com' }])
   })
 })
 
@@ -201,49 +182,48 @@ describe('PUT /api/v1/lists/:id/invitations', () => {
   })
 
   it('updates a pending invitation role when caller is the owner', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
-    ;(mockPrisma.listInvite.updateMany as any).mockResolvedValue({ count: 1 })
+    prisma8.answer('TaskList.first', ownedList)
+    prisma8.answer('ListInvite.updateAndCount', 1)
 
     const res = await PUT(
       makeReq('PUT', { email: 'guest@example.com', role: 'admin' }),
       { params } as any
     )
     expect(res.status).toBe(200)
-    expect(mockPrisma.listInvite.updateMany).toHaveBeenCalledWith({
-      where: { listId: 'list-1', email: 'guest@example.com' },
-      data: { role: 'admin' },
+    expect(prisma8.calls('ListInvite.updateAndCount')[0]).toMatchObject({
+      where: [{ listId: 'list-1', email: 'guest@example.com' }],
+      args: [{ role: 'admin' }],
     })
   })
 
   it('lowercases the email, matching DELETE on this route', async () => {
     // Legacy matched the raw string here while its sibling DELETE lowercased,
     // so a role change on a mixed-case invite could miss the row entirely.
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
-    ;(mockPrisma.listInvite.updateMany as any).mockResolvedValue({ count: 1 })
+    prisma8.answer('TaskList.first', ownedList)
+    prisma8.answer('ListInvite.updateAndCount', 1)
 
     await PUT(makeReq('PUT', { email: 'GUEST@Example.com', role: 'member' }), { params } as any)
-    expect((mockPrisma.listInvite.updateMany as any).mock.calls[0][0].where.email)
-      .toBe('guest@example.com')
+    expect(prisma8.calls('ListInvite.updateAndCount')[0].where).toMatchObject([{ email: 'guest@example.com' }])
   })
 
   it('rejects a role outside admin/member', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
+    prisma8.answer('TaskList.first', ownedList)
     const res = await PUT(
       makeReq('PUT', { email: 'guest@example.com', role: 'owner' }),
       { params } as any
     )
     expect(res.status).toBe(400)
-    expect(mockPrisma.listInvite.updateMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('ListInvite.updateAndCount')).toEqual([])
   })
 
   it('requires an email', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
+    prisma8.answer('TaskList.first', ownedList)
     const res = await PUT(makeReq('PUT', { role: 'admin' }), { params } as any)
     expect(res.status).toBe(400)
   })
 
   it('returns 404 when the list does not exist', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(null)
+    prisma8.answer('TaskList.first', null)
     const res = await PUT(
       makeReq('PUT', { email: 'guest@example.com', role: 'admin' }),
       { params } as any
@@ -252,18 +232,18 @@ describe('PUT /api/v1/lists/:id/invitations', () => {
   })
 
   it('returns 403 for a non-admin caller', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(foreignList as any)
+    prisma8.answer('TaskList.first', foreignList)
     const res = await PUT(
       makeReq('PUT', { email: 'guest@example.com', role: 'admin' }),
       { params } as any
     )
     expect(res.status).toBe(403)
-    expect(mockPrisma.listInvite.updateMany).not.toHaveBeenCalled()
+    expect(prisma8.calls('ListInvite.updateAndCount')).toEqual([])
   })
 
   it('returns 404 when no pending invitation matches', async () => {
-    mockPrisma.taskList.findUnique.mockResolvedValue(ownedList as any)
-    ;(mockPrisma.listInvite.updateMany as any).mockResolvedValue({ count: 0 })
+    prisma8.answer('TaskList.first', ownedList)
+    prisma8.answer('ListInvite.updateAndCount', 0)
 
     const res = await PUT(
       makeReq('PUT', { email: 'noone@example.com', role: 'admin' }),

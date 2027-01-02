@@ -11,9 +11,9 @@
  * reason the caller is told the list update failed.
  */
 
-import { prisma } from '@/lib/prisma'
 import { mapWithConcurrency } from '@/lib/concurrency'
 import { createLogger } from '@/lib/logger'
+import { getPrisma8 } from '@/lib/prisma8'
 import { updateTaskWithSideEffects } from '@/services/task.service'
 
 const log = createLogger('services.list-public-unassign')
@@ -28,10 +28,12 @@ export async function unassignTasksOnListGoingPublic(args: {
 }): Promise<{ unassigned: number; failed: number }> {
   const { listId, actorId, actorName } = args
 
-  const tasks = await prisma.task.findMany({
-    where: { lists: { some: { id: listId } }, assigneeId: { not: null } },
-    select: { id: true },
-  })
+  const db = await getPrisma8()
+  const tasks = await db.orm.public.Task
+    .where(task => task.lists.some({ id: listId }))
+    .where(task => task.assigneeId.isNotNull())
+    .select('id')
+    .all()
 
   const outcomes = await mapWithConcurrency(tasks, UNASSIGN_CONCURRENCY, async ({ id }) => {
     try {

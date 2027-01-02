@@ -1,27 +1,12 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
 import { NextRequest } from 'next/server'
 import { POST } from '@/app/api/v1/lists/[id]/invite/route'
-import { prisma } from '@/lib/prisma'
+import { prisma8 } from '@/tests/helpers/fake-prisma8'
 import { authenticateAPI, UnauthorizedError } from '@/lib/api-auth-middleware'
 import { sendListInvitationEmail } from '@/lib/email'
 import { canUserManageMembers, canAssignRole, prismaToTaskList } from '@/lib/list-permissions'
 
 // Mock dependencies
-vi.mock('@/lib/prisma', () => ({
-  prisma: {
-    taskList: {
-      findUnique: vi.fn(),
-    },
-    user: {
-      findUnique: vi.fn(),
-    },
-    invitation: {
-      findFirst: vi.fn(),
-      create: vi.fn(),
-    },
-  },
-}))
-
 vi.mock('@/lib/api-auth-middleware', () => {
   class UnauthorizedError extends Error {
     constructor(msg = 'Unauthorized') { super(msg); this.name = 'UnauthorizedError' }
@@ -78,6 +63,10 @@ const mockTaskList = {
 describe('/api/v1/lists/[id]/invite', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    prisma8.reset()
+    prisma8.answer('TaskList.first', mockList)
+    prisma8.answer('User.first', null)
+    prisma8.answer('Invitation.first', null)
     vi.mocked(authenticateAPI).mockResolvedValue({
       userId: mockUser.id,
       source: 'session',
@@ -106,10 +95,7 @@ describe('/api/v1/lists/[id]/invite', () => {
         createdAt: new Date(),
       }
 
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(mockList as any)
-      vi.mocked(prisma.user.findUnique).mockResolvedValue(null) // User doesn't exist
-      vi.mocked(prisma.invitation.findFirst).mockResolvedValue(null) // No existing invitation
-      vi.mocked(prisma.invitation.create).mockResolvedValue(mockInvitation as any)
+      prisma8.answer('Invitation.create', mockInvitation)
       vi.mocked(sendListInvitationEmail).mockResolvedValue(undefined)
 
       const request = new NextRequest('http://localhost:3000/api/v1/lists/list-123/invite', {
@@ -131,19 +117,16 @@ describe('/api/v1/lists/[id]/invite', () => {
       expect(data.invitation.role).toBe('member')
       expect(data.invitation.type).toBe('LIST_SHARING')
 
-      expect(prisma.invitation.create).toHaveBeenCalledWith({
-        data: {
-          email: 'newuser@example.com',
-          token: expect.stringMatching(/^inv_[a-f0-9]{32}$/),
-          type: 'LIST_SHARING',
-          listId: 'list-123',
-          role: 'member',
-          message: 'Join my list!',
-          senderId: 'user-123',
-          receiverId: undefined,
-          expiresAt: expect.any(Date),
-        },
-      })
+      expect(prisma8.calls('Invitation.create')[0].args).toEqual([{
+        email: 'newuser@example.com',
+        token: expect.stringMatching(/^inv_[a-f0-9]{32}$/),
+        type: 'LIST_SHARING',
+        listId: 'list-123',
+        role: 'member',
+        message: 'Join my list!',
+        senderId: 'user-123',
+        expiresAt: expect.any(Date),
+      }])
 
       expect(sendListInvitationEmail).toHaveBeenCalledWith({
         to: 'newuser@example.com',
@@ -177,10 +160,8 @@ describe('/api/v1/lists/[id]/invite', () => {
         createdAt: new Date(),
       }
 
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(mockList as any)
-      vi.mocked(prisma.user.findUnique).mockResolvedValue(existingUser as any)
-      vi.mocked(prisma.invitation.findFirst).mockResolvedValue(null)
-      vi.mocked(prisma.invitation.create).mockResolvedValue(mockInvitation as any)
+      prisma8.answer('User.first', existingUser)
+      prisma8.answer('Invitation.create', mockInvitation)
       vi.mocked(sendListInvitationEmail).mockResolvedValue(undefined)
 
       const request = new NextRequest('http://localhost:3000/api/v1/lists/list-123/invite', {
@@ -199,13 +180,11 @@ describe('/api/v1/lists/[id]/invite', () => {
       expect(data.invitation.email).toBe('existing@example.com')
       expect(data.invitation.role).toBe('admin')
 
-      expect(prisma.invitation.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          email: 'existing@example.com',
-          role: 'admin',
-          receiverId: 'existing-user-456',
-        }),
-      })
+      expect(prisma8.calls('Invitation.create')[0].args).toMatchObject([{
+        email: 'existing@example.com',
+        role: 'admin',
+        receiverId: 'existing-user-456',
+      }])
 
       expect(sendListInvitationEmail).toHaveBeenCalledWith({
         to: 'existing@example.com',
@@ -235,8 +214,8 @@ describe('/api/v1/lists/[id]/invite', () => {
         }],
       }
 
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(listWithMembers as any)
-      vi.mocked(prisma.user.findUnique).mockResolvedValue(existingMember as any)
+      prisma8.answer('TaskList.first', listWithMembers)
+      prisma8.answer('User.first', existingMember)
 
       const request = new NextRequest('http://localhost:3000/api/v1/lists/list-123/invite', {
         method: 'POST',
@@ -263,9 +242,7 @@ describe('/api/v1/lists/[id]/invite', () => {
         type: 'LIST_SHARING',
       }
 
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(mockList as any)
-      vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
-      vi.mocked(prisma.invitation.findFirst).mockResolvedValue(existingInvitation as any)
+      prisma8.answer('Invitation.first', existingInvitation)
 
       const request = new NextRequest('http://localhost:3000/api/v1/lists/list-123/invite', {
         method: 'POST',
@@ -284,7 +261,6 @@ describe('/api/v1/lists/[id]/invite', () => {
     })
 
     it('should require valid email format', async () => {
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(mockList as any)
 
       const request = new NextRequest('http://localhost:3000/api/v1/lists/list-123/invite', {
         method: 'POST',
@@ -303,7 +279,6 @@ describe('/api/v1/lists/[id]/invite', () => {
     })
 
     it('should require valid role', async () => {
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(mockList as any)
 
       const request = new NextRequest('http://localhost:3000/api/v1/lists/list-123/invite', {
         method: 'POST',
@@ -322,7 +297,7 @@ describe('/api/v1/lists/[id]/invite', () => {
     })
 
     it('should return 404 for non-existent list', async () => {
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(null)
+      prisma8.answer('TaskList.first', null)
 
       const request = new NextRequest('http://localhost:3000/api/v1/lists/nonexistent/invite', {
         method: 'POST',
@@ -360,7 +335,6 @@ describe('/api/v1/lists/[id]/invite', () => {
     })
 
     it('should check user permissions to manage members', async () => {
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(mockList as any)
       vi.mocked(canUserManageMembers).mockReturnValue(false)
 
       const request = new NextRequest('http://localhost:3000/api/v1/lists/list-123/invite', {
@@ -380,7 +354,6 @@ describe('/api/v1/lists/[id]/invite', () => {
     })
 
     it('should check user permissions to assign role', async () => {
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(mockList as any)
       vi.mocked(canUserManageMembers).mockReturnValue(true)
       vi.mocked(canAssignRole).mockReturnValue(false)
 
@@ -415,10 +388,7 @@ describe('/api/v1/lists/[id]/invite', () => {
         createdAt: new Date(),
       }
 
-      vi.mocked(prisma.taskList.findUnique).mockResolvedValue(mockList as any)
-      vi.mocked(prisma.user.findUnique).mockResolvedValue(null)
-      vi.mocked(prisma.invitation.findFirst).mockResolvedValue(null)
-      vi.mocked(prisma.invitation.create).mockResolvedValue(mockInvitation as any)
+      prisma8.answer('Invitation.create', mockInvitation)
       vi.mocked(sendListInvitationEmail).mockRejectedValue(new Error('Email service down'))
       const request = new NextRequest('http://localhost:3000/api/v1/lists/list-123/invite', {
         method: 'POST',

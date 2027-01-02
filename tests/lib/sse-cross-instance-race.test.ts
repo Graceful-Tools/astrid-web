@@ -55,6 +55,9 @@ describe('SSE cross-instance delivery (AWTD-1459 lastEventCheck race)', () => {
     globalThis.__sseConnections = undefined
     ;(globalThis as any).__realtimeBus = undefined
     sse = await import('@/lib/sse-utils')
+    // Whose address may show is looked up by the task's lists, and this task is on none.
+    const { prisma8 } = await import('@/tests/helpers/fake-prisma8')
+    prisma8.answer('Task.all', [])
   })
 
   afterEach(async () => {

@@ -3,20 +3,22 @@
  * A list they own or have a seat on is exported from that already.
  */
 
-import { prisma } from '@/lib/prisma'
-import { LIST_PROJECT_PEOPLE } from '@/lib/list-people'
 import { getUserRoleInList } from '@/lib/list-permissions'
+import { getPrisma8 } from '@/lib/prisma8'
 
 export async function listsReachedThroughProjects(userId: string) {
-  const lists = await prisma.taskList.findMany({
-    where: {
-      ownerId: { not: userId },
-      listMembers: { none: { userId } },
-      OR: [{ project: { ownerId: userId } }, { project: { members: { some: { userId } } } }],
-    },
-    select: { id: true, name: true, ownerId: true, project: LIST_PROJECT_PEOPLE },
-    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-  })
+  const db = await getPrisma8()
+  const { or } = await import('@prisma/orm-postgres/orm-client')
+  const lists = await db.orm.public.TaskList
+    .where(list => list.ownerId.neq(userId))
+    .where(list => list.listMembers.none({ userId }))
+    .where(list => list.project.some(project => or(project.ownerId.eq(userId), project.members.some({ userId }))))
+    .select('id', 'name', 'ownerId')
+    .include('project', project => project
+      .select('ownerId')
+      .include('members', members => members.select('userId', 'role')))
+    .orderBy([list => list.createdAt.asc(), list => list.id.asc()])
+    .all()
   return lists.map(({ project, ...list }) => ({
     list,
     role: getUserRoleInList({ id: userId }, { ...list, project } as never) ?? 'member',
